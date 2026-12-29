@@ -1,0 +1,9 @@
+error[strict::dynamic-key]: dynamic key access on an object
+ --> src/main.ts:5:3
+  |
+5 |   visits[page] += 1;
+  |   ^^^^^^^^^^^^ the type '{ about: number; home: number; }' has no fixed shape for a key of type 'string'
+  |
+  = help: Use `HashMap<K, V>` from `rt:collections`, or give the key a union of literal types.
+
+1 error

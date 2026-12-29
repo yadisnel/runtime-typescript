@@ -3,17 +3,20 @@
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 use std::{fs, io};
 
 use rt_names::{LINUX_X64, LOCK_FILE, Target};
 use rt_project::analysis::Analysis;
 use rt_project::project::{Project, toolchain};
+use rt_project::schema;
 use rtc_cache::Store;
+use rtc_cache::trim::DEFAULT_MAX_SIZE;
 use rtc_codegen_common::backend::{self, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_diag::{Code, Diagnostic, Span};
 use rtc_driver::locales::Locales;
-use rtc_driver::{BuildError, Built, Driver, Lowered, Timings};
+use rtc_driver::{BuildError, Built, Driver, Lowered, Stage, Timings};
 use rtc_link::dist::{DebugInfo, Dist};
 use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::licenses;
@@ -22,7 +25,7 @@ use rtc_link::manifest::{Backend, Manifest, Mode};
 use rtc_link::sbom::{self, Contents};
 use rtc_link::sections::Sections;
 
-use crate::cmd::clean::PROJECT_CACHE;
+use crate::record::{self, LinkRecord};
 
 /// What the command line and the manifest say of a build.
 #[derive(Clone, Debug)]
@@ -35,6 +38,10 @@ pub struct Settings {
     pub debug: DebugInfo,
     /// The folder of the results.
     pub out: PathBuf,
+    /// The folder of the cache.
+    pub cache: PathBuf,
+    /// The folder of the cache that every project of the user shares.
+    pub user_cache: Option<PathBuf>,
     /// The options of the code generator.
     pub code: CodegenOptions,
 }
@@ -65,6 +72,8 @@ pub struct Done {
     pub timings: Timings,
     /// What the person should know, one line for each.
     pub warnings: Vec<String>,
+    /// The files of the toolchain that the link read, and those it wrote.
+    pub files: Vec<PathBuf>,
 }
 
 /// The code generator that takes a target of the command line.
@@ -73,8 +82,8 @@ pub fn machine(target: Target) -> backend::Target {
     if target == LINUX_X64 { backend::Target::X64 } else { backend::Target::Arm64 }
 }
 
-fn driver<'a>(settings: &'a Settings, store: Option<&'a Store>) -> Driver<'a> {
-    Driver { backend: &Cranelift, store, options: &settings.code, toolchain: env!("CARGO_PKG_VERSION") }
+fn driver<'a>(settings: &'a Settings, toolchain: &'a str) -> Driver<'a> {
+    Driver { backend: &Cranelift, store: None, shared: None, options: &settings.code, toolchain }
 }
 
 /// The IR of the project.
@@ -85,7 +94,7 @@ fn driver<'a>(settings: &'a Settings, store: Option<&'a Store>) -> Driver<'a> {
 pub fn lower(analysis: &Analysis, settings: &Settings) -> Result<Lowered, Failure> {
     let names = analysis.names();
     let files = analysis.files(&names);
-    let lowered = driver(settings, None).lower(&analysis.checked.program, &files, Vec::new());
+    let lowered = driver(settings, "").lower(&analysis.checked.program, &files, Vec::new());
     lowered.map_err(|error| refused(error, &analysis.typed))
 }
 
@@ -105,26 +114,79 @@ fn refused(error: BuildError, typed: &[usize]) -> Failure {
     }
 }
 
+/// The folder of the standard library in the cache of the user.
+const STANDARD: &str = "std";
+
+/// Keeps the cache of the user under the size that the manifest gives.
+fn trim(project: &Project, settings: &Settings) {
+    let given = schema::size(project.manifest.text("build.cache_size")).unwrap_or(DEFAULT_MAX_SIZE);
+    if let Some(folder) = &settings.user_cache {
+        Store::new(folder.clone()).trim(given);
+    }
+}
+
+/// What the executable knows of its project when it runs (012 `contracts/program-object.md`).
+fn settings_of(project: &Project, mode: BuildMode) -> String {
+    let mode = if mode == BuildMode::Development { "build.mode=development\n" } else { "" };
+    rt_project::settings::of(&project.manifest) + mode
+}
+
 /// Builds the executable of the project.
 ///
 /// # Errors
 ///
 /// A problem of the link, or a file that cannot be written.
-pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
-    let store = Store::new(project.folder.join(PROJECT_CACHE));
+pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
+    lowered.program.settings = settings_of(project, settings.code.mode);
+    let store = Store::new(settings.cache.clone());
     let locales =
         Locales { all: &project.manifest.names("i18n.locales"), usual: project.manifest.text("i18n.default") };
     let locales = rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)?;
-    let built = driver(settings, Some(&store)).compile(lowered).map_err(|error| refused(error, &[]))?;
-    let warnings = warnings(&built);
+    let shared = settings.user_cache.as_ref().map(|folder| Store::new(folder.join(STANDARD)));
+    let version = record::version();
+    let driver = Driver { store: Some(&store), shared: shared.as_ref(), ..driver(settings, &version) };
+    let built = driver.compile(lowered).map_err(|error| refused(error, &[]))?;
+    if shared.is_some_and(|shared| shared.counts().1 > 0) {
+        trim(project, settings);
+    }
     // Two builds of a project write the same files, so the second waits for the first.
     let _lock = store.lock_link().map_err(|error| Failure::io(store.root(), &error))?;
+    let start = Instant::now();
+    let manifest = manifest(project, settings);
+    let dist = Dist::new(&settings.out, &manifest.name);
+    let done = |files: Vec<PathBuf>| -> Result<Done, Failure> {
+        let executable = dist.executable();
+        let size = fs::metadata(&executable).map_err(|error| Failure::io(&executable, &error))?.len();
+        let mut timings = built.timings.clone();
+        timings.stages.push((Stage::Link, start.elapsed()));
+        Ok(Done { executable, size, timings, warnings: warnings(&built), files })
+    };
+    let described = format!("{manifest:?} {:?} {} {locales:?}", settings.debug, settings.out.display());
+    let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
+    if let Some(files) = record.unchanged() {
+        return done(files);
+    }
     let folder = store.link_folder(settings.target.name, settings.code.mode.name());
     let program = Program { application: objects(&folder, &built)?, ..Program::default() };
     let inputs = inputs(&Toolchain::new(toolchain()), settings.target, settings.libc, &program, Path::new("/"))
         .map_err(Failure::Found)?;
-    let manifest = manifest(project, settings);
-    let bill = sbom::json_of(&Contents {
+    let mut files: Vec<PathBuf> = inputs.iter().map(|input| input.path.clone()).collect();
+    files.retain(|path| !path.starts_with(&folder) && path.is_file());
+    files.push(record::program());
+    let bill = bill(&manifest, &program);
+    let licenses = licenses::text(&program.std_crates, settings.libc);
+    let sections = Sections { sbom: &bill, licenses: &licenses, locales: &locales, ..Sections::default() };
+    let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
+    let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
+    dist.write(&linked, &bill).map_err(|error| Failure::Other(error.to_string()))?;
+    files.extend(dist.written());
+    record.keep(&files);
+    done(files)
+}
+
+/// The bill of materials of the executable.
+fn bill(manifest: &Manifest, program: &Program) -> String {
+    sbom::json_of(&Contents {
         name: &manifest.name,
         version: &manifest.version,
         rt: &manifest.rt,
@@ -132,16 +194,8 @@ pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result
         packages: &[],
         crates: &[],
         std_crates: &program.std_crates,
-        libc: settings.libc,
-    });
-    let licenses = licenses::text(&program.std_crates, settings.libc);
-    let sections = Sections { sbom: &bill, licenses: &licenses, locales: &locales, ..Sections::default() };
-    let dist = Dist::new(&settings.out, &manifest.name);
-    let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
-    let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
-    dist.write(&linked, &bill).map_err(|error| Failure::Other(error.to_string()))?;
-    let size = linked.executable.len() as u64;
-    Ok(Done { executable: dist.executable(), size, timings: built.timings, warnings })
+        libc: manifest.libc,
+    })
 }
 
 /// Writes the objects where the linker reads them, by their place in the program.

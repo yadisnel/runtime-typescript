@@ -53,7 +53,7 @@ impl FunctionCx<'_, '_> {
             return Ok(name);
         }
         let params = [self.cx.unknown()].into_iter().chain(refine.map(|refine| self.ty(refine))).collect();
-        let signature = Signature { params, ret: target.clone() };
+        let signature = Signature::new(params, target.clone());
         emit(self.cx, name.clone(), span, &signature, None, |f, params| {
             let (value, refine) = (params[0], params.get(1).copied());
             let made = match &asked.kind {

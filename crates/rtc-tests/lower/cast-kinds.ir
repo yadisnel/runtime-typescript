@@ -161,72 +161,90 @@ block10:
     call_runtime rt_cast_fail(v14)
     unreachable
 block11:
-    v15 = union_payload v0, 0
-    v16 = fconst.f64 0.0 span(27:30)
-    v17 = array_len v15 span(27:10)
-    v18 = iconst.i64 0
-    v19 = sitof.f64 v18
-    v20 = fcmp.eq v19, v16
-    branch v20, block13, block15
-block12(v21: union<1>):
-    v22 = union_tag v21
-    v23 = iconst.i32 1
-    v24 = icmp.eq v22, v23
-    branch v24, block16, block17
+    v15 = union_tag v0
+    v16 = iconst.i32 2
+    v17 = icmp.eq v15, v16
+    branch v17, block12, block13
+block12:
+    v18 = strconst "number[]"
+    call_runtime rt_cast_fail(v18)
+    unreachable
 block13:
-    v25 = icmp.ult v18, v17
-    branch v25, block14, block15
-block14:
-    v26 = load_elem v15, v18
-    v27 = make_union 1, 0, v26
-    jump block12(v27)
+    v19 = union_payload v0, 0
+    v20 = fconst.f64 0.0 span(27:30)
+    v21 = array_len v19 span(27:10)
+    v22 = iconst.i64 0
+    v23 = sitof.f64 v22
+    v24 = fcmp.eq v23, v20
+    branch v24, block15, block17
+block14(v25: union<1>):
+    v26 = union_tag v25
+    v27 = iconst.i32 1
+    v28 = icmp.eq v26, v27
+    branch v28, block18, block19
 block15:
-    v28 = undefined
-    v29 = make_union 1, 1, v28
-    jump block12(v29)
+    v29 = icmp.ult v22, v21
+    branch v29, block16, block17
 block16:
+    v30 = load_elem v19, v22
+    v31 = make_union 1, 0, v30
+    jump block14(v31)
+block17:
+    v32 = undefined
+    v33 = make_union 1, 1, v32
+    jump block14(v33)
+block18:
     call_runtime rt_null_assertion_fail()
     unreachable
-block17:
-    v30 = union_payload v21, 0
-    v31 = union_tag v0 span(27:37)
-    switch v31, block20 [0: block18, 1: block19]
-block18:
-    v32 = union_payload v0, 0
-    v33 = iconst.i1 1
-    branch v33, block23, block24
 block19:
-    v34 = union_payload v0, 1
-    v35 = iconst.i1 0
-    jump block25(v35)
+    v34 = union_payload v25, 0
+    v35 = union_tag v0 span(27:37)
+    switch v35, block22 [0: block20, 1: block21]
 block20:
-    v36 = union_payload v0, 2
-    v37 = iconst.i1 0
-    jump block26(v37)
-block21(v38: i1):
-    branch v38, block28, block27
-block22(v39: i1):
-    jump block21(v39)
-block23:
-    v40 = iconst.i1 1
-    jump block22(v40)
-block24:
+    v36 = union_payload v0, 0
+    v37 = iconst.i1 1
+    branch v37, block25, block26
+block21:
+    v38 = union_payload v0, 1
+    v39 = iconst.i1 0
+    jump block27(v39)
+block22:
+    v40 = union_payload v0, 2
     v41 = iconst.i1 0
-    jump block22(v41)
-block25(v42: i1):
-    jump block21(v42)
-block26(v43: i1):
-    jump block21(v43)
-block27:
-    v44 = strconst "number[]"
-    call_runtime rt_cast_fail(v44)
+    jump block28(v41)
+block23(v42: i1):
+    branch v42, block30, block29
+block24(v43: i1):
+    jump block23(v43)
+block25:
+    v44 = iconst.i1 1
+    jump block24(v44)
+block26:
+    v45 = iconst.i1 0
+    jump block24(v45)
+block27(v46: i1):
+    jump block23(v46)
+block28(v47: i1):
+    jump block23(v47)
+block29:
+    v48 = strconst "number[]"
+    call_runtime rt_cast_fail(v48)
     unreachable
-block28:
-    v45 = union_payload v0, 0
-    v46 = array_len v45 span(27:36)
-    v47 = sitof.f64 v46
-    v48 = fadd v30, v47 span(27:10)
-    return v48 span(27:3)
+block30:
+    v49 = union_tag v0
+    v50 = iconst.i32 2
+    v51 = icmp.eq v49, v50
+    branch v51, block31, block32
+block31:
+    v52 = strconst "number[]"
+    call_runtime rt_cast_fail(v52)
+    unreachable
+block32:
+    v53 = union_payload v0, 0
+    v54 = array_len v53 span(27:36)
+    v55 = sitof.f64 v54
+    v56 = fadd v34, v55 span(27:10)
+    return v56 span(27:3)
 }
 
 fn @main.ts#called(v0: union<0>) -> f64 span(main.ts:30:1) {

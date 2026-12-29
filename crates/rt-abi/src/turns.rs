@@ -93,16 +93,24 @@ thread_local! {
     /// The last request of the core.
     static LAST: Cell<u64> = const { Cell::new(0) };
     static OWNER: Cell<Owner> = const { Cell::new(Owner::CORE) };
+    /// The state struct of the `async` function that goes on in the running microtask, or null.
+    static RUNNING: Cell<*mut u8> = const { Cell::new(std::ptr::null_mut()) };
     static OUTSIDE: RefCell<Option<Outside>> = const { RefCell::new(None) };
     static PARKED: RefCell<Vec<Parked>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Runs `f` as the code of `owner`.
-pub(crate) fn owned<R>(owner: Owner, f: impl FnOnce() -> R) -> R {
-    let before = OWNER.replace(owner);
+/// Runs `f` as the code of `owner`: that of the `async` function with the state struct `state`, unless it is null.
+pub(crate) fn owned<R>(owner: Owner, state: *mut u8, f: impl FnOnce() -> R) -> R {
+    let before = (OWNER.replace(owner), RUNNING.replace(state));
     let result = f();
-    OWNER.set(before);
+    OWNER.set(before.0);
+    RUNNING.set(before.1);
     result
+}
+
+/// The state struct of the `async` function that goes on in the running microtask, or null.
+pub(crate) fn running() -> *mut u8 {
+    RUNNING.get()
 }
 
 /// Whether the running code is that of a turn.
@@ -161,6 +169,8 @@ pub(crate) fn park(leave: impl FnOnce()) {
     }
     let Some(outside) = OUTSIDE.take() else { return };
     let owner = OWNER.replace(outside.owner);
+    // The stack of the turn keeps the state alive.
+    let running = RUNNING.replace(std::ptr::null_mut());
     let parked = Parked { owner, queue: microtasks::take_of(owner), waiting: Vec::new() };
     PARKED.with_borrow_mut(|all| all.push(parked));
     let lowest = stack::replace_lowest(outside.lowest);
@@ -168,6 +178,7 @@ pub(crate) fn park(leave: impl FnOnce()) {
     let (context, pins) = unsafe { rt_gc::park(outside.context, leave) };
     let outside = Outside { context, lowest: stack::replace_lowest(lowest), owner: OWNER.replace(owner), pins };
     OUTSIDE.set(Some(outside));
+    RUNNING.set(running);
     let turn = PARKED.with_borrow_mut(|all| {
         let at = all.iter().position(|turn| turn.owner == owner).expect("the turn is parked");
         all.swap_remove(at)

@@ -147,7 +147,7 @@ impl FunctionCx<'_, '_> {
         }
         params.push(Type::I64);
         params.extend(walk.refine.map(|refine| self.ty(refine)));
-        let signature = Signature { params, ret: if notes { Type::Void } else { Type::I1 } };
+        let signature = Signature::new(params, if notes { Type::Void } else { Type::I1 });
         emit(self.cx, name.clone(), span, &signature, None, |f, params| {
             let (value, rest) = (params[0], &params[1..]);
             let (notes, rest) = if notes { (Some((rest[0], rest[1])), &rest[2..]) } else { (None, rest) };
@@ -235,7 +235,7 @@ impl FunctionCx<'_, '_> {
         let args = vec![issues, path, code, expected, issue.value, message];
         if self.cx.made.insert(name.clone()) {
             let params = args.iter().map(|arg| self.ty(*arg)).collect();
-            let signature = Signature { params, ret: Type::Void };
+            let signature = Signature::new(params, Type::Void);
             emit(self.cx, name.clone(), self.source, &signature, None, |f, params| {
                 let (issues, value) = (params[0], params[4]);
                 let (room, full) = (f.body.block(), f.body.block());

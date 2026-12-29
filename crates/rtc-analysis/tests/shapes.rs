@@ -235,6 +235,28 @@ fn structurally_identical_types_share_a_shape() {
 }
 
 #[test]
+fn a_field_that_may_hold_a_primitive_or_a_function_keeps_its_shape_apart() {
+    let text = concat!(
+        "class K { x = 1; }\ninterface Point { x: number }\nconst text: { v: string; n: number } = { v: \"\", n: 1 };\n",
+        "const point: { v: Point; n: number } = { v: { x: 1 }, n: 1 };\nconst sized: { v: { length: number }; n: number } = { v: \"\", n: 1 };\n",
+        "const both: { v: object & { x: number }; n: number } = { v: { x: 1 }, n: 1 };\n",
+        "const wide: { v: object; n: number } = { v: [], n: 1 };\nconst shown: { v: { toString(): string }; n: number } = { v: 5, n: 1 };\n",
+        "const made: { v: typeof K; n: number } = { v: K, n: 1 };\nconst maker: { v: new () => Point; n: number } = { v: K, n: 1 };\n",
+        "export { text, point, sized, both, wide, shown, made, maker };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, _, shapes) = shapes(&program);
+    let with_both = |id: &&ShapeId| shapes.shapes[**id].properties.iter().any(|p| p.name == "v");
+    let ids: Vec<ShapeId> = shapes.literals.values().filter(with_both).copied().collect();
+    let [text, point, sized, both, apart @ ..] = ids.as_slice() else { panic!("{ids:?}") };
+    assert!([point, sized, both].into_iter().all(|id| id == text), "{ids:?}");
+    let places = |id: &ShapeId| fields(&shapes, *id);
+    assert_eq!(places(text), "v@8 n@16 size 24");
+    let wide: Vec<String> = apart.iter().map(places).collect();
+    assert_eq!(wide, ["v@8 n@32 size 40", "v@8 n@24 size 32", "v@8 n@24 size 32", "v@8 n@24 size 32"]);
+}
+
+#[test]
 fn objects_with_functions_of_different_types_have_different_shapes() {
     let text = concat!(
         "const a = { f: (x: number) => x };\nconst b = { f: (x: number) => x + 1 };\n",

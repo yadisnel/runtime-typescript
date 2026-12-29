@@ -2,11 +2,14 @@
 //! `Promise`, `PromiseLike`, `Generator`, `Iterator`, `Iterable`, `IterableIterator` and their async forms, which
 //! `library.rs` declares. Each stays an instance of its generic, so its type arguments can be read.
 
+use rtc_swc::common::Spanned;
+
 use crate::binder::Checker;
 use crate::intern::{Type, TypeId, ValueTypes, well_known};
+use crate::thenables::Awaiting;
 
 /// The generics of the library whose type arguments the checker reads.
-const LIBRARY: [&str; 16] = [
+const LIBRARY: [&str; 18] = [
     "Promise",
     "PromiseLike",
     "Generator",
@@ -21,8 +24,10 @@ const LIBRARY: [&str; 16] = [
     "StringIterator",
     "MapIterator",
     "SetIterator",
+    "RegExpStringIterator",
     "IteratorObject",
     "IteratorResult",
+    "IteratorReturnResult",
 ];
 
 /// The names of the members that give an iterator.
@@ -30,7 +35,7 @@ pub(crate) const ITERATOR: &str = "[Symbol.iterator]";
 pub(crate) const ASYNC_ITERATOR: &str = "[Symbol.asyncIterator]";
 
 /// The generics a `for…of` or a `for await…of` iterates, whose first type argument is the element.
-const ITERATED: [&str; 11] = [
+const ITERATED: [&str; 12] = [
     "Generator",
     "Iterable",
     "IterableIterator",
@@ -41,6 +46,7 @@ const ITERATED: [&str; 11] = [
     "StringIterator",
     "MapIterator",
     "SetIterator",
+    "RegExpStringIterator",
     "IteratorObject",
 ];
 
@@ -82,6 +88,7 @@ impl Checker {
                 match name {
                     "Iterable" => self.types.set_iterable(generic),
                     "Promise" | "PromiseLike" => self.types.set_promise(generic),
+                    "IteratorReturnResult" => self.types.set_last_step(generic),
                     _ => {}
                 }
             }
@@ -186,7 +193,6 @@ impl Checker {
         annotation: &rtc_swc::ast::TsTypeAnn,
         declared: TypeId,
     ) {
-        use rtc_swc::common::Spanned;
         let named = self.unaliased(declared);
         let promise = self.library_argument(named, &["Promise"], 0).is_some();
         if !kind.is_async || kind.is_generator || promise || declared == well_known::ERROR {
@@ -220,7 +226,7 @@ impl Checker {
         self.member_of_symbol(object, &format!("[Symbol.{}]", name.sym))
     }
 
-    fn member_of_symbol(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
+    pub(crate) fn member_of_symbol(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let object = self.types.expand(object);
         let library = match self.types.get(object).clone() {
             Type::Union(members) => {
@@ -295,7 +301,9 @@ impl Checker {
             } else {
                 ["Generator", "Iterator", "IterableIterator"]
             };
-            return self.library_argument(declared, &names, 1).unwrap_or(well_known::ERROR);
+            let returned = self.library_argument(declared, &names, 1);
+            let returned = returned.or_else(|| self.returned_at_end(declared, kind.is_async));
+            return returned.unwrap_or(well_known::ERROR);
         }
         if kind.is_async {
             // Another type is TS1064, and what is returned still fits what awaiting it gives.
@@ -312,7 +320,6 @@ impl Checker {
         annotation: &rtc_swc::ast::TsTypeAnn,
         declared: TypeId,
     ) {
-        use rtc_swc::common::Spanned;
         let at = annotation.type_ann.span();
         if declared == well_known::VOID {
             self.report_official(2505, at, "A generator cannot have a 'void' type annotation.".to_owned());
@@ -324,7 +331,10 @@ impl Checker {
         let name = if kind.is_async { "AsyncGenerator" } else { "Generator" };
         // What an iterator alone returns and takes is compared where the body gives it.
         let arguments = match self.iterated(declared) {
-            Some(yields) => vec![yields, well_known::VOID, well_known::UNKNOWN],
+            Some(yields) => {
+                let returned = self.returned_at_end(declared, kind.is_async).unwrap_or(yields);
+                vec![yields, returned, well_known::UNKNOWN]
+            }
             None => vec![well_known::ERROR; 3],
         };
         let generator = self.library_instance(name, arguments);
@@ -449,36 +459,35 @@ impl Checker {
             let message = "'yield' expression implicitly results in an 'any' type because its containing generator lacks a return-type annotation.";
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }
-        let target = self.yield_target(kind, declared);
+        let target = self.yield_target(kind, declared).or_else(|| self.iterated(declared?));
         let expected = target.or_else(|| self.returns.last().and_then(|r| r.expected_yield));
         // The value of `yield` is what the caller sends back: the declared generator's third argument.
         let sent = declared.and_then(|d| self.library_argument(d, &["Generator", "AsyncGenerator"], 2));
         let mut result = sent.or(expected_sent).unwrap_or(well_known::ERROR);
         let ty = match (&value.arg, target) {
             (Some(arg), Some(target)) if !value.delegate => {
-                use rtc_swc::common::Spanned;
-                self.check_against(arg, target, arg.span(), false)
+                self.check_given(arg, target, arg.span(), kind.is_async.then_some(Awaiting::Yielded))
             }
             // `yield* source` yields what the source yields, which must fit, and is what a delegated generator
             // returns.
             (Some(arg), target) if value.delegate => {
-                use rtc_swc::common::Spanned;
                 let context = self.delegated_context(expected, context);
                 let source = self.check_expr(arg, context);
                 self.check_iterated(source, arg.span(), kind.is_async);
-                let element = self.element_of(source);
+                let element = if kind.is_async { self.awaited_element(source) } else { self.element_of(source) };
                 if let Some(target) = target
                     && !self.assignable(element, target)
                 {
                     let message = self.not_assignable(element, target, false);
                     self.report(crate::codes::NOT_ASSIGNABLE, arg.span(), message);
                 }
-                let names = ["Generator", "AsyncGenerator"];
-                result = self.library_argument(source, &names, 1).unwrap_or(well_known::ERROR);
+                let returned = self.record_delegation(source, (value.span.lo, arg.span()), kind.is_async);
+                result = returned.unwrap_or(well_known::ERROR);
                 element
             }
             (Some(arg), _) => {
                 let ty = self.check_expr(arg, expected);
+                let ty = if kind.is_async { self.awaited_at(ty, arg.span(), Awaiting::Yielded) } else { ty };
                 let kept = expected.is_some_and(|expected| self.context_keeps(expected, ty));
                 if kept { ty } else { self.types.widen(ty) }
             }

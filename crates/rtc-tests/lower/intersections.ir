@@ -21,13 +21,12 @@ block3:
     v5 = iconst.i1 0 span(13:7)
     branch v5, block4, block5 span(13:3)
 block4:
-    v6 = strconst "n" span(14:12)
-    unreachable
+    unreachable span(14:12)
 block5:
     jump block6 span(13:3)
 block6:
-    v7 = strconst "other" span(16:10)
-    return v7 span(16:3)
+    v6 = strconst "other" span(16:10)
+    return v6 span(16:3)
 }
 
 fn @"main.ts#described<number>"(v0: f64) -> str span(main.ts:9:1) {
@@ -36,28 +35,27 @@ block0:
     v1 = iconst.i1 0 span(10:7)
     branch v1, block1, block2 span(10:3)
 block1:
-    v2 = strconst "s" span(11:12)
-    unreachable
+    unreachable span(11:12)
 block2:
     jump block3 span(10:3)
 block3:
-    v3 = iconst.i1 1 span(13:7)
-    branch v3, block4, block5 span(13:3)
+    v2 = iconst.i1 1 span(13:7)
+    branch v2, block4, block5 span(13:3)
 block4:
-    v4 = strconst "n" span(14:12)
-    v5 = fconst.f64 2.0 span(14:26)
-    v6 = fdiv v0, v5 span(14:18)
-    v7 = iconst.i32 10 span(14:12)
-    v8 = iconst.i8 1
-    v9 = call_runtime rt_number_to_string(v6, v7, v8)
-    v10 = iconst.i8 1
-    v11 = call_runtime rt_string_concat(v4, v9, v10)
-    return v11 span(14:5)
+    v3 = strconst "n" span(14:12)
+    v4 = fconst.f64 2.0 span(14:26)
+    v5 = fdiv v0, v4 span(14:18)
+    v6 = iconst.i32 10 span(14:12)
+    v7 = iconst.i8 1
+    v8 = call_runtime rt_number_to_string(v5, v6, v7)
+    v9 = iconst.i8 1
+    v10 = call_runtime rt_string_concat(v3, v8, v9)
+    return v10 span(14:5)
 block5:
     jump block6 span(13:3)
 block6:
-    v12 = strconst "other" span(16:10)
-    return v12 span(16:3)
+    v11 = strconst "other" span(16:10)
+    return v11 span(16:3)
 }
 
 fn @"main.ts#described<boolean>"(v0: i1) -> str span(main.ts:9:1) {
@@ -66,21 +64,19 @@ block0:
     v1 = iconst.i1 0 span(10:7)
     branch v1, block1, block2 span(10:3)
 block1:
-    v2 = strconst "s" span(11:12)
-    unreachable
+    unreachable span(11:12)
 block2:
     jump block3 span(10:3)
 block3:
-    v3 = iconst.i1 0 span(13:7)
-    branch v3, block4, block5 span(13:3)
+    v2 = iconst.i1 0 span(13:7)
+    branch v2, block4, block5 span(13:3)
 block4:
-    v4 = strconst "n" span(14:12)
-    unreachable
+    unreachable span(14:12)
 block5:
     jump block6 span(13:3)
 block6:
-    v5 = strconst "other" span(16:10)
-    return v5 span(16:3)
+    v3 = strconst "other" span(16:10)
+    return v3 span(16:3)
 }
 
 fn @"main.ts#filled<string>"(v0: str) -> str span(main.ts:19:1) {
@@ -89,15 +85,14 @@ block0:
     v1 = iconst.i1 0 span(20:7)
     branch v1, block1, block2 span(20:3)
 block1:
-    v2 = strconst "none" span(21:12)
-    unreachable
+    unreachable span(21:12)
 block2:
     jump block3 span(20:3)
 block3:
-    v3 = strconst "!" span(23:18)
-    v4 = iconst.i8 1 span(23:10)
-    v5 = call_runtime rt_string_concat(v0, v3, v4)
-    return v5 span(23:3)
+    v2 = strconst "!" span(23:18)
+    v3 = iconst.i8 1 span(23:10)
+    v4 = call_runtime rt_string_concat(v0, v2, v3)
+    return v4 span(23:3)
 }
 
 fn @"main.ts#filled<undefined>"(v0: undefined) -> str span(main.ts:19:1) {

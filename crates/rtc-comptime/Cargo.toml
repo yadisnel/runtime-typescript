@@ -1,0 +1,23 @@
+[package]
+name = "rtc-comptime"
+description = "Compile-time evaluation (015): the calls of `comptime` in a program, and what they may take and give."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dependencies]
+rtc-analysis = { path = "../rtc-analysis" }
+rtc-swc = { path = "../rtc-swc" }
+rtc-types = { path = "../rtc-types" }
+
+[dev-dependencies]
+rtc-syntax = { path = "../rtc-syntax" }
+
+[lints]
+workspace = true

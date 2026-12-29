@@ -62,6 +62,15 @@ export abstract class Table<K> {
     return lengthOf(this.items);
   }
 
+  // What a `for…of` goes over the keys with, from the last one (009 `contracts/cursors.md`).
+  protected first$(): i64 {
+    return this.size - 1;
+  }
+
+  protected after$(at: i64): i64 {
+    return (at < this.size ? at : this.size) - 1;
+  }
+
   /** The place of `key`, whose hash is `hash`, or -1. */
   protected search(key: K, hash: i64): i64 {
     const last = lengthOf(this.controls) - 1;
@@ -223,8 +232,8 @@ export class FromLast<T> extends Iterator<T> {
     this.at = (this.at < size ? this.at : size) - 1;
     if (this.at < 0) {
       this.at = 0;
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
-    return { done: false, value: this.read(this.at) };
+    return { value: this.read(this.at), done: false };
   }
 }

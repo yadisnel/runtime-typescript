@@ -762,6 +762,10 @@ impl Frame<'_, '_> {
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_integer_to_string" => Data::Text(self.int(args[0]).to_string()),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
+            "rt_string_hash" => {
+                let join = |hash: i64, byte: u8| (hash * 31 + i64::from(byte)) & i64::from(i32::MAX);
+                Data::Int(self.text(args[0]).bytes().fold(0, join))
+            }
             // The texts of these programs have one unit per code point.
             "rt_string_length" => Data::Int(int_of(self.text(args[0]).chars().count())),
             "rt_string_char_at" => {
@@ -809,6 +813,8 @@ impl Frame<'_, '_> {
                 let [name, message] = ["name", "message"].map(|field| text_in(&fields[field]));
                 Data::Text(if message.is_empty() { name } else { format!("{name}: {message}") })
             }
+            // There is only one place for the objects here.
+            "rt_array_kept" => self.get(args[0]),
             "rt_list_length" => Data::Int(match self.get(args[0]) {
                 Data::Array(items) => int_of(items.borrow().len()),
                 Data::Object(object) if object.shapes.iter().any(|shape| shape.starts_with("@tuple.")) => {

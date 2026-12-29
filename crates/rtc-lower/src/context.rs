@@ -134,10 +134,13 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub name: String,
     /// Where each symbol of the function lives.
     pub places: HashMap<SymbolId, Place>,
-    /// The type of its result; for an `async` function, that of the value of its promise.
+    /// The type of its result; for an `async` function, that of the value of its promise, and for the body of a
+    /// generator, that of its `return`.
     pub ret: Type,
-    /// For an `async` function, where its promise and its state go.
+    /// For an `async` function or the body of a generator, where its promise and its state go.
     pub suspends: Option<rtc_ir::Suspends>,
+    /// For the body of a generator, what goes on with it.
+    pub turns: Option<crate::generators::Turns>,
     /// The types of the promises it returns, for [`Exit::Follow`](crate::exceptions::Exit).
     pub followed: Vec<Type>,
     pub targets: Vec<Target>,
@@ -154,6 +157,9 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub scope: Option<Scope>,
     /// The tuples and the empty arrays of literals that nothing else has yet, with where they go.
     pub fresh: HashMap<Value, rtc_analysis::escape::Region>,
+    /// The values that a group of a match may be, each with the list it was read from and its place there, if the code
+    /// knows them.
+    pub groups: HashMap<Value, Option<(Value, Value)>>,
     /// The objects that are no list: those of a literal, and those that a question to the runtime found to be none, in
     /// the code that runs then.
     pub no_lists: HashSet<Value>,
@@ -293,6 +299,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             places: HashMap::new(),
             ret,
             suspends: None,
+            turns: None,
             followed: Vec::new(),
             targets: Vec::new(),
             cleanups: Vec::new(),
@@ -303,6 +310,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             this: None,
             scope: None,
             fresh: HashMap::new(),
+            groups: HashMap::new(),
             no_lists: HashSet::new(),
         }
     }
@@ -380,7 +388,11 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let at = self.cx.span(span);
         let named = self.named();
         let suspends = self.suspends;
-        let ret = if suspends.is_some() { Type::promise(self.ret) } else { self.ret };
+        let ret = match self.turns {
+            Some(turns) => Type::Closure(Box::new(turns.resume)),
+            None if suspends.is_some() => Type::promise(self.ret),
+            None => self.ret,
+        };
         let name = self.name;
         let (params, locals, blocks) = match self.body.finish(&named) {
             Ok(done) => done,

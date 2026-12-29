@@ -197,6 +197,7 @@ impl FunctionCx<'_, '_> {
 
     fn store_binding(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
         let ty = self.cx.symbol_type(symbol, span)?;
+        let value = self.group_as(value, &ty);
         let value = self.convert(value, &ty, span)?;
         if !self.is_local(symbol) {
             let global = self.cx.globals_of(symbol, span)?.value;

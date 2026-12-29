@@ -4,5 +4,6 @@ error[strict::eval]: 'eval' runs code that was not compiled
 2 | const result: unknown = eval("1 + 2");
   |                         ^^^^^^^^^^^^^ code evaluation
   |
-  = help: rt has no code evaluation: write the code itself
-  |   const result = 1 + 2;
+  = help: Write the code as a function.
+
+1 error

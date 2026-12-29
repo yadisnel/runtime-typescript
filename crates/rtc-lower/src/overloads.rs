@@ -7,7 +7,7 @@
 use rtc_analysis::called::{erased, implementation};
 use rtc_analysis::escape::Region;
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Model};
-use rtc_ir::inst::{BinaryOp, IntCond};
+use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
@@ -268,7 +268,9 @@ impl FunctionCx<'_, '_> {
         let kept = self.cx.element_types(&[to], 0).first().copied().unwrap_or(well_known::UNKNOWN);
         let none = self.int(Type::I64, 0);
         let out = self.new_array(&element, none, Region::Both);
-        let present = self.present_from(given, position);
+        let rest: Vec<Value> = given.rest().into_iter().map(|(rest, _)| rest).collect();
+        let last = given.values.get(position..given.plain).unwrap_or_default();
+        let present = self.passed_among((last, given.required.saturating_sub(position)), &rest);
         for (place, is_there) in (position..given.plain).zip(present) {
             let (add, next) = (self.body.block(), self.body.block());
             self.body.branch(is_there, add, next);
@@ -278,41 +280,17 @@ impl FunctionCx<'_, '_> {
             self.body.jump(next);
             self.body.go_to(next);
         }
-        let Some((list, ty)) = given.rest() else { return Ok(out) };
-        let Type::Array(held) = self.ty(list) else { return self.fail(span, "this type of a rest parameter") };
+        let Some((rest, ty)) = given.rest() else { return Ok(out) };
+        let Type::Array(held) = self.ty(rest) else { return self.fail(span, "this type of a rest parameter") };
         let from = self.cx.element_types(&[ty], 0).first().copied().unwrap_or(well_known::UNKNOWN);
         let first = i64::from(crate::ssa::index(position.saturating_sub(given.plain)));
-        self.each_index(list, first, |f, at, _, _| {
-            let value = f.element(list, at, &held);
+        self.each_index(rest, first, |f, at, _, _| {
+            let value = f.element(rest, at, &held);
             let value = f.as_type(value, (from, kept), span)?;
             f.push(out, value);
             Ok(())
         })?;
         Ok(out)
-    }
-
-    /// Whether the call passes each of the values from `position` on: it does when it passes a later one.
-    fn present_from(&mut self, given: &Given<'_>, position: usize) -> Vec<Value> {
-        let mut later = match given.rest() {
-            Some((list, _)) => {
-                let (length, none) = (self.length(list), self.int(Type::I64, 0));
-                self.compare(IntCond::Sgt, length, none)
-            }
-            None => self.boolean(false),
-        };
-        let mut out = Vec::new();
-        for place in (position..given.plain).rev() {
-            let is_there = if place < given.required {
-                self.boolean(true)
-            } else {
-                let is_none = self.holds(given.values[place], |ty| *ty == Type::Undefined);
-                self.not(is_none)
-            };
-            later = self.binary(BinaryOp::Bor, is_there, later, Type::I1);
-            out.push(later);
-        }
-        out.reverse();
-        out
     }
 
     /// Returns `value`, what the implementation gives as a `from`, as the `to` that the overloads give. Where one of them

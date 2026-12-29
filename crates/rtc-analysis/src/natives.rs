@@ -191,8 +191,10 @@ pub fn function(name: &str) -> Native {
         "Number" | "Boolean" | "parseInt" | "parseFloat" | "isNaN" | "isFinite" | "BigInt" | "Symbol" => {
             native(Read, Returned::Scalar)
         }
-        "String" | "encodeURIComponent" | "decodeURIComponent" | "encodeURI" | "decodeURI" | "btoa" | "atob"
-        | "stackOf" => native(Read, Returned::String),
+        "String" | "encodeURIComponent" | "decodeURIComponent" | "encodeURI" | "decodeURI" | "btoa" | "atob" => {
+            native(Read, Returned::String)
+        }
+        "stackOf" => Native { calls_none: true, ..native(Read, Returned::String) },
         "structuredClone" => native(Read, Returned::Made),
         // The limit of the stacks is a variable of the runtime.
         "clearTimeout" | "clearInterval" | "errorStackLimit" | "errorSetStackLimit" => REPORTS,
@@ -203,6 +205,9 @@ pub fn function(name: &str) -> Native {
 /// It puts its second argument, or what that one holds, in the first.
 const PUT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
+/// It may keep its arguments, and calls none of their methods.
+const KEEPS: Native = Native { calls_none: true, ..native(Arguments::Kept, Returned::Scalar) };
+
 /// The function of a `native.ts` that makes an object of its type argument with the values of a list.
 pub const RECORD_OF: &str = "recordOf";
 
@@ -212,31 +217,36 @@ fn core_function(name: &str) -> Native {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
         // core. The functions of keys call methods of the program, which may keep their object.
-        "rejectPromise" | "detached" | "adoptPromise" | "forward" | "keyHash" | "isSameKey" | "naturalOrder" => {
+        // A refinement of the program may keep the value that it checks too.
+        "keyHash" | "isSameKey" | "naturalOrder" | "isValid" | "issuesOf" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
         }
+        "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" => REPORTS,
+        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew" | "timerIsLive" | "timerClear" => {
+            REPORTS
+        },
+        "timerWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
-        "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => native(Arguments::Kept, Returned::Scalar),
+        "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => KEEPS,
         // The `then` of an object of the program runs later: such an object is in the heap from the start.
         "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
         // may be another value later.
-        "weakCell" | "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
+        "weakCell" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
+        "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
         "weakValue" | "weakDeref" => {
             Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
         }
         // The buffer has the bytes from then on.
         "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
-        // A refinement of the program may keep the value that it checks.
-        "isValid" | "issuesOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
         "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
-        "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
-        _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
+        _ if name == "listOf" || name == "matchList" || name == RECORD_OF || lists_values(name) => {
+            Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
+        }
         // A method of the program may keep the locales and the options.
         "localTextOf" => Native { pure: false, ..native(Arguments::Kept, Returned::String) },
         _ => reading_function(name),
@@ -250,7 +260,8 @@ remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
 
 /// The functions that make a string of what they read.
 const TEXTS: &str = "\
-jsonIndent regexReplace schemaText stringCharAt stringFromCodePoint stringJoin stringNormalize stringPad \
+jsonIndent regexEscape regexReplace regexSource schemaText stringCharAt stringFromCodePoint stringJoin \
+stringNormalize stringPad \
 stringRepeat stringReplace stringSlice stringSubstring stringToLocaleCase stringToLowerCase stringToUpperCase \
 stringToWellFormed stringTrim stringUriDecode stringUriEncode textFold textOf textTitle textUnescape toJsonText";
 
@@ -287,9 +298,25 @@ fn reading_function(name: &str) -> Native {
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
         "elementAt" | "listedAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" | TOLD => Returned::Argument,
-        _ => return OPAQUE,
+        _ => return web_function(name),
     };
     Native { calls_none: true, ..native(Arguments::Read, result) }
+}
+
+/// The same for a function of `std/web/native.ts`.
+fn web_function(name: &str) -> Native {
+    let result = match name {
+        "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
+        "formPairs" | "requestHeaders" => Returned::Made,
+        "urlPlaces" => Returned::Fresh,
+        // The server changes between two calls, and an answer that nobody reads is still given. It copies its texts.
+        "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" => {
+            return Native { calls_none: true, ..REPORTS };
+        }
+        _ => return OPAQUE,
+    };
+    // The server gives the body of a request once.
+    Native { calls_none: true, pure: name != "requestPart", ..native(Arguments::Read, result) }
 }
 
 /// The member `name` of the global object `object`: `Math.max`, `Object.keys`.

@@ -34,6 +34,7 @@ pub mod preempt;
 pub mod promise;
 pub mod regex_entry;
 pub mod rejection;
+pub mod request_entry;
 #[cfg(not(miri))]
 pub mod settled;
 pub mod shared_bytes;
@@ -47,11 +48,13 @@ pub mod symbolize;
 mod text;
 pub mod text_entry;
 pub mod time_entry;
+pub mod timers;
 pub mod trace;
 pub mod turns;
 pub mod unicode_entry;
 mod unwind;
 pub mod uri_entry;
+pub mod url_entry;
 pub mod weak_entry;
 mod wide;
 
@@ -73,6 +76,7 @@ pub fn start_core() {
     error::register_types();
     microtasks::start();
     rt_gc::Heap::add_root_source(rejection::roots);
+    rt_gc::Heap::add_root_source(timers::roots);
     unwind::start();
 }
 
@@ -80,4 +84,5 @@ pub fn start_core() {
 pub fn stop_core() {
     microtasks::stop();
     rejection::stop();
+    timers::stop();
 }

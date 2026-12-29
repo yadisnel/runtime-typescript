@@ -98,6 +98,7 @@ fn safepoints_are_the_calls_the_allocations_and_the_polls() {
         "array_push v7, v0",
         "alloc_arena struct<1>",
         "alloc_beside struct<0>, v0",
+        "alloc_beside array<str>, v0",
         "preempt_check",
         "safepoint",
         "alloc_heap struct<3>",

@@ -19,6 +19,8 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-bytes.md",
         "api-rt-abi-hashes.md",
         "api-rt-abi-decimal.md",
+        "api-rt-abi-numbers.md",
+        "api-rt-abi-strings.md",
         "api-rt-abi-symbols.md",
         "api-rt-abi-text.md",
         "api-rt-abi-time.md",
@@ -141,7 +143,7 @@ fn linked_bytes() -> [EntryPoint; 12] {
 }
 
 /// Those of errors and of what ends a program.
-fn linked_failures() -> [EntryPoint; 17] {
+fn linked_failures() -> [EntryPoint; 18] {
     linked!(
         rt_throw,
         rt_catch,
@@ -158,19 +160,21 @@ fn linked_failures() -> [EntryPoint; 17] {
         rt_index_gap_fail,
         rt_property_type_fail,
         rt_cast_fail,
+        rt_group_fail,
         rt_tdz_fail,
         rt_arena_violation
     )
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 36] {
+fn linked_functions() -> [EntryPoint; 38] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_beside,
         rt_alloc_array,
         rt_array_grow,
+        rt_array_kept,
         rt_write_barrier,
         rt_string_from_utf8,
         rt_string_concat,
@@ -182,6 +186,7 @@ fn linked_functions() -> [EntryPoint; 36] {
         rt_bigint_unary,
         rt_bigint_compare,
         rt_bigint_compare_number,
+        rt_bigint_compare_string,
         rt_bigint_from_number,
         rt_bigint_from_string,
         rt_bigint_low,
@@ -205,8 +210,17 @@ fn linked_functions() -> [EntryPoint; 36] {
     )
 }
 
-fn linked_dates() -> [EntryPoint; 4] {
-    linked!(rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name)
+fn linked_dates() -> [EntryPoint; 8] {
+    linked!(
+        rt_date_now,
+        rt_date_offset,
+        rt_date_parse,
+        rt_date_zone_name,
+        rt_timer_clear,
+        rt_timer_is_live,
+        rt_timer_new,
+        rt_timer_wait
+    )
 }
 
 fn linked_intl() -> [EntryPoint; 6] {
@@ -284,8 +298,20 @@ fn linked_math() -> [(&'static str, *const ()); 29] {
     )
 }
 
-fn linked_regexes() -> [EntryPoint; 6] {
-    linked!(rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test)
+fn linked_regexes() -> [EntryPoint; 11] {
+    linked!(
+        rt_match_list,
+        rt_group_place,
+        rt_match_record,
+        rt_regex_escape,
+        rt_regex_known,
+        rt_regex_matches,
+        rt_regex_names,
+        rt_regex_replace,
+        rt_regex_source,
+        rt_regex_split,
+        rt_regex_test
+    )
 }
 
 fn linked_hashes() -> [EntryPoint; 6] {
@@ -307,6 +333,21 @@ fn linked_shared_bytes() -> [EntryPoint; 8] {
         rt_bytes_same,
         rt_bytes_to_text
     )
+}
+
+fn linked_requests() -> [EntryPoint; 6] {
+    linked!(
+        rt_request_answer,
+        rt_request_fail,
+        rt_request_has_body,
+        rt_request_headers,
+        rt_request_part,
+        rt_request_taken
+    )
+}
+
+fn linked_urls() -> [EntryPoint; 6] {
+    linked!(rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set)
 }
 
 fn linked_decimals() -> [EntryPoint; 15] {
@@ -354,6 +395,8 @@ fn compiled_code_links_with_each_name() {
         &linked_regexes(),
         &linked_cells(),
         &linked_decimals(),
+        &linked_urls(),
+        &linked_requests(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();

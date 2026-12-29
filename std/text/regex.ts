@@ -15,6 +15,8 @@ import {
 } from "./native.ts";
 
 const ALL: i64 = -1;
+/** The place where a text starts. */
+const START: i64 = 0;
 /** What `regexTest` gives for a text with a match. */
 const MATCHES = 2;
 /** How many numbers the place of a match or of a group takes: its two ends. */
@@ -93,14 +95,14 @@ export class Regex<Groups> {
   /** `s` with `by` in place of its first match. A text may have `$1`, `$<name>` and `$&`, as in JavaScript. */
   replace(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string {
     return typeof by === "string"
-      ? regexReplace(this.source, this.flags, s, by, false)
+      ? regexReplace(this.source, this.flags, s, by, START, false)
       : this.replaced(s, by, 1);
   }
 
   /** The same for every match. */
   replaceAll(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string {
     return typeof by === "string"
-      ? regexReplace(this.source, this.flags, s, by, true)
+      ? regexReplace(this.source, this.flags, s, by, START, true)
       : this.replaced(s, by, ALL);
   }
 

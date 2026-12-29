@@ -95,7 +95,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let (ty, ret) = (self.ty(value), self.cx.union(&[Type::Str, Type::Undefined]));
         let name = self.json_name("text", &ty, types);
         if self.cx.made.insert(name.clone()) {
-            let signature = Signature { params: vec![ty], ret: ret.clone() };
+            let signature = Signature::new(vec![ty], ret.clone());
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 let (region, none) = (f.int(Type::I8, REGION_HEAP), f.int(Type::I64, 0));
                 let buffer = f.call_runtime("rt_string_buffer_new", vec![region]);
@@ -421,7 +421,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let list = Type::array(Type::Ptr);
         let name = self.json_name("write", ty, types);
         if self.cx.made.insert(name.clone()) {
-            let signature = Signature { params: vec![ty.clone(), Type::Ptr, list], ret: Type::Void };
+            let signature = Signature::new(vec![ty.clone(), Type::Ptr, list], Type::Void);
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 let mut out = Out { buffer: params[1], open: params[2], pending: String::new() };
                 f.json_inside(params[0], ty, types, &mut out, span)?;
@@ -666,7 +666,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let unknown = self.cx.unknown();
         let function = format!("{}#@property", self.cx.out.name);
         if self.cx.made.insert(function.clone()) {
-            let signature = Signature { params: vec![Type::Ptr, Type::Str], ret: unknown.clone() };
+            let signature = Signature::new(vec![Type::Ptr, Type::Str], unknown.clone());
             emit(self.cx, function.clone(), span, &signature, None, |f, params| {
                 let types = [well_known::UNKNOWN];
                 let (object, name) = (params[0], params[1]);

@@ -2,14 +2,18 @@
 
 use std::fmt::{Display, Write as _};
 
+use crate::constant::Item;
 use crate::func::{Function, InlinedCall, Local, Module, Param, Shape, Span, Suspends, Vtable};
 use crate::inst::{BIG, Edge, Inst, OR_NULL, Op, Value};
 use crate::text::{hex, name, quote};
-use crate::types::{SIMPLE_TYPES, Signature, Type};
+use crate::types::{REST, SIMPLE_TYPES, Signature, Type};
 
 impl Display for Suspends {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "async.{}.{}", self.promise.suffix(), self.state.suffix())
+        match self.promise {
+            Some(promise) => write!(f, "async.{}.{}", promise.suffix(), self.state.suffix()),
+            None => write!(f, "generator.{}", self.state.suffix()),
+        }
     }
 }
 
@@ -43,7 +47,9 @@ impl Display for Type {
 
 impl Display for Signature {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "({}) -> {}", list(&self.params, ToString::to_string), self.ret)
+        let (plain, rest) = self.params.split_at(self.plain());
+        let plain = plain.iter().map(ToString::to_string).chain(rest.iter().map(|ty| format!("{REST} {ty}")));
+        write!(f, "({}) -> {}", plain.collect::<Vec<_>>().join(", "), self.ret)
     }
 }
 
@@ -84,6 +90,10 @@ pub fn print(module: &Module) -> String {
     }
     for (id, vtable) in module.vtables.iter().enumerate() {
         line(&mut out, format_args!("vtable {id}{}", print_vtable(vtable)));
+    }
+    for (id, constant) in module.constants.iter().enumerate() {
+        let objects = list(&constant.objects, |object| format!("{}({})", object.ty, list(&object.items, print_item)));
+        line(&mut out, format_args!("constant {id} {{ {objects} }}"));
     }
     for (id, global) in module.globals.iter().enumerate() {
         let external = if global.external { "extern " } else { "" };
@@ -181,6 +191,22 @@ fn inside(call: u32) -> String {
     if call == 0 { String::new() } else { format!(" in {call}") }
 }
 
+/// A part of an object of a constant.
+pub(crate) fn print_item(item: &Item) -> String {
+    match item {
+        Item::Absent => "absent".to_owned(),
+        Item::Null => "null".to_owned(),
+        Item::Undefined => "undefined".to_owned(),
+        Item::Int(value) => value.to_string(),
+        Item::F32(bits) => format!("f32 {}", print_float(&Type::F32, u64::from(*bits))),
+        Item::F64(bits) => format!("f64 {}", print_float(&Type::F64, *bits)),
+        Item::Str(text) => format!("str {}", quote(text.code_points())),
+        Item::BigInt(digits) => format!("bigint {digits}"),
+        Item::Object(id) => format!("object {id}"),
+        Item::Member(member, value) => format!("member {member} {}", print_item(value)),
+    }
+}
+
 /// The value of a variable and the fields that lead to it.
 pub(crate) fn print_place(local: &Local) -> String {
     let path = local.path.iter().map(ToString::to_string);
@@ -203,6 +229,7 @@ fn print_op(op: &Op) -> String {
         Op::Strconst(text) => format!("strconst {}", quote(text.code_points())),
         Op::Bigconst(digits) => format!("bigconst {digits}"),
         Op::Bytesconst(bytes) => format!("bytesconst {}", quote(hex(bytes).chars().map(u32::from))),
+        Op::LoadConstant(id) => format!("load_constant {id}"),
         Op::Null => "null".to_owned(),
         Op::Undefined => "undefined".to_owned(),
         Op::Int { op, overflow, unsigned, args } => {
@@ -277,6 +304,9 @@ fn print_terminator(op: &Op) -> String {
         Op::Return(None) => "return".to_owned(),
         Op::Return(Some(value)) => format!("return {value}"),
         Op::Throw(value) => format!("throw {value}"),
+        Op::Begin { then } => format!("begin {then}"),
+        Op::Yield { value, tell: None, then } => format!("yield {value}, {then}"),
+        Op::Yield { value, tell: Some(tell), then } => format!("yield {value} to {tell}, {then}"),
         Op::Suspend { promise, then } => format!("suspend {promise}, {then}"),
         _ => "unreachable".to_owned(),
     }

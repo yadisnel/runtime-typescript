@@ -4,5 +4,6 @@ error[strict::namespace]: 'namespace' blocks are not ES modules
 2 | namespace Geometry {
   | ^^^^^^^^^^^^^^^^^^ namespace block
   |
-  = help: move the declarations to module level, or to a module of their own
-  |   const unit = 1;
+  = help: Move the declarations to a file of their own and import it.
+
+1 error

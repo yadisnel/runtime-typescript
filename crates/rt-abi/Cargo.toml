@@ -21,6 +21,7 @@ rt-std-lang = { path = "../rt-std-lang" }
 rt-std-text = { path = "../rt-std-text" }
 rt-std-time = { path = "../rt-std-time" }
 rt-std-validate = { path = "../rt-std-validate" }
+rt-std-web = { path = "../rt-std-web" }
 rt-types = { path = "../rt-types" }
 rt-tz = { path = "../rt-tz" }
 
@@ -59,4 +60,9 @@ harness = false
 [[test]]
 name = "program_frames"
 path = "tests/program_frames.rs"
+harness = false
+
+[[test]]
+name = "timers"
+path = "tests/timers.rs"
 harness = false

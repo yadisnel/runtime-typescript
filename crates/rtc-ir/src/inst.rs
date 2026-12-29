@@ -289,6 +289,8 @@ pub enum Op {
     Bigconst(String),
     /// The address of constant bytes in read-only memory, in an object that only the runtime reads.
     Bytesconst(Vec<u8>),
+    /// The first object of the constant of this index, in read-only memory.
+    LoadConstant(u32),
     /// `null`.
     Null,
     /// `undefined`.
@@ -556,6 +558,20 @@ pub enum Op {
         /// The promise.
         promise: Value,
         /// The edge taken when the condition holds, or when the promise resolves.
+        then: Edge,
+    },
+    /// The start of the body of a generator: gives its caller the function that goes on from here.
+    Begin {
+        /// The edge taken when that function is called. Its block gets the arguments of the call first.
+        then: Edge,
+    },
+    /// Ends a call of the function that goes on with a generator. The next one continues at a block.
+    Yield {
+        /// What the call gives, or what it calls `tell` with.
+        value: Value,
+        /// The function that gets the value, in an `async` generator.
+        tell: Option<Value>,
+        /// The edge of the next call. Its block gets the arguments of the call first.
         then: Edge,
     },
     /// Calls a function with the state of an `async` function in a microtask once a promise is settled.

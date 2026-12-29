@@ -4,7 +4,7 @@
 //! An arena belongs to its task. [`ArenaTask`] makes it the current one each time the task runs and puts the previous
 //! one back when the task waits, because the tasks of a core run by turns.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
@@ -19,14 +19,22 @@ use crate::oom::OutOfMemory;
 use crate::params::ARENA_SHARED_MAX;
 use crate::pool::LAST_SIZE;
 
-/// Memory of an arena.
+/// The start of each block, which its objects follow: an arena is a list of them.
 #[derive(Debug)]
+#[repr(C, align(16))]
 pub(crate) struct Block {
-    pub(crate) start: NonNull<u8>,
-    /// The bytes with objects, from the start; for the block in use, `Arena::bump` says it.
-    pub(crate) filled: usize,
-    pub(crate) origin: Origin,
+    /// The block the arena had taken before.
+    pub(crate) before: Cell<*const Block>,
+    /// The bytes with objects, a multiple of [`OBJECT_ALIGN`], and in its low bits where the memory comes from: the
+    /// number of the size of a shared block, or [`DEDICATED`]. For the block in use, `Arena::bump` says the bytes.
+    filled: Cell<usize>,
 }
+
+/// The bytes at the start of a block that no object takes.
+pub(crate) const BLOCK_START: usize = size_of::<Block>();
+/// What says of a block that it was taken for one object.
+const DEDICATED: usize = OBJECT_ALIGN - 1;
+const _: () = assert!(BLOCK_START == OBJECT_ALIGN && LAST_SIZE < DEDICATED);
 
 /// Where the memory of a block comes from.
 #[derive(Debug, Clone, Copy)]
@@ -37,31 +45,60 @@ pub(crate) enum Origin {
     Dedicated(usize),
 }
 
+impl Block {
+    /// The bytes with objects.
+    fn filled(&self) -> usize {
+        self.filled.get() & !DEDICATED
+    }
+
+    fn set_filled(&self, filled: usize) {
+        self.filled.set(filled | (self.filled.get() & DEDICATED));
+    }
+
+    pub(crate) fn origin(&self) -> Origin {
+        match self.filled.get() & DEDICATED {
+            DEDICATED => Origin::Dedicated(self.filled()),
+            number => Origin::Shared(number),
+        }
+    }
+
+    /// The address of its first object.
+    fn first(&self) -> *const u8 {
+        std::ptr::from_ref(self).wrapping_add(1).cast()
+    }
+}
+
+/// The blocks from `last`, the newest one, on.
+fn blocks_from<'a>(last: *const Block) -> impl Iterator<Item = &'a Block> {
+    // SAFETY: an arena that is alive has its blocks, each one started when it took it.
+    let block = |at: *const Block| unsafe { at.as_ref() };
+    std::iter::successors(block(last), move |next| block(next.before.get()))
+}
+
 /// The memory of one request or task.
 #[derive(Debug)]
 pub struct Arena {
-    blocks: RefCell<Vec<Block>>,
+    /// Its newest block, or null without any.
+    blocks: Cell<*const Block>,
     /// The next free byte of the shared block in use, and its end.
     bump: Cell<*mut u8>,
     end: Cell<*mut u8>,
-    /// The position in `blocks` of the shared block in use.
-    current: Cell<usize>,
-    /// The number of the size of the next shared block (FR-008).
-    next: Cell<usize>,
-    /// The bytes of its objects.
-    bytes: Cell<usize>,
+    /// The shared block in use, or null without any.
+    current: Cell<*const Block>,
     /// The arena that was current when this one started.
     parent: Cell<*const Arena>,
-    /// The position in the pool's list of arenas in use.
-    pub(crate) at: Cell<usize>,
     /// Its name, from the first time something asks for it.
     pub(crate) id: Cell<ArenaId>,
     /// How many parked turns run in it. While there is one, its memory stays, also when its task has ended.
     pins: Cell<u32>,
+    /// The position in the pool's list of arenas in use.
+    pub(crate) at: Cell<u32>,
     /// Whether its task has ended.
     pub(crate) has_ended: Cell<bool>,
     /// What [`CoreContext::in_request`](core_ctx::CoreContext::in_request) reads for its code.
     request: u32,
+    /// The number of the size of the next shared block (FR-008).
+    next: Cell<u8>,
 }
 
 /// The name of an arena, for code that goes on later in the arena where it waited: an arena that ended leaves its name
@@ -82,18 +119,17 @@ pub enum TaskKind {
 impl Arena {
     fn new(parent: *const Self, request: u32) -> Self {
         Self {
-            blocks: RefCell::new(Vec::new()),
+            blocks: Cell::new(std::ptr::null()),
             bump: Cell::new(std::ptr::null_mut()),
             end: Cell::new(std::ptr::null_mut()),
-            current: Cell::new(0),
-            next: Cell::new(0),
-            bytes: Cell::new(0),
+            current: Cell::new(std::ptr::null()),
             parent: Cell::new(parent),
             at: Cell::new(0),
             id: Cell::new(ArenaId::default()),
             pins: Cell::new(0),
             has_ended: Cell::new(false),
             request,
+            next: Cell::new(0),
         }
     }
 
@@ -181,10 +217,16 @@ impl Arena {
             let holds = |arena: &Self| arena.each_filled(|start, end| (start..end).contains(&pointer.addr()));
             let current = core_ctx::with(|core| core.arena.get().cast::<Self>());
             // SAFETY: as in `try_alloc`.
-            let current = unsafe { current.as_ref() }.filter(|arena| holds(arena)).map(|arena| arena.at.get());
+            let current = unsafe { current.as_ref() }.filter(|arena| holds(arena)).map(|arena| arena.at.get() as usize);
             let position = current.or_else(|| pool.arenas().position(holds));
             position.map_or(ArenaId::default(), |at| pool.name(at))
         })
+    }
+
+    /// Whether the arena called `id` is in use. The default name is of none.
+    #[must_use]
+    pub fn is_in_use(id: ArenaId) -> bool {
+        with_cell(|cell| cell.pool.borrow().named(id)).is_some()
     }
 
     /// Runs `f` in the arena called `id`, or without one for the default name, and then puts the current one back.
@@ -203,28 +245,25 @@ impl Arena {
     /// Calls `f` with the bytes in use of each block until it answers `true`; whether it did.
     fn each_filled(&self, mut f: impl FnMut(usize, usize) -> bool) -> bool {
         self.sync();
-        self.blocks.borrow().iter().any(|block| {
-            let start = block.start.addr().get();
-            f(start, start + block.filled)
+        blocks_from(self.blocks.get()).any(|block| {
+            let start = block.first().addr();
+            f(start, start + block.filled())
         })
     }
 
     /// Writes the bump pointer into the block it belongs to.
     fn sync(&self) {
-        if let Some(block) = self.blocks.borrow_mut().get_mut(self.current.get()).filter(|_| !self.bump.get().is_null())
-        {
-            block.filled = self.bump.get().addr() - block.start.addr().get();
+        // SAFETY: a block of this arena.
+        if let Some(block) = unsafe { self.current.get().as_ref() } {
+            block.set_filled(self.bump.get().addr() - block.first().addr());
         }
     }
 
     /// The parts of the arena with objects, for the collector.
     pub(crate) fn filled(&self) -> Vec<(*const u8, *const u8)> {
         self.sync();
-        let range = |block: &Block| {
-            let start = block.start.as_ptr().cast_const();
-            (start, start.wrapping_add(block.filled))
-        };
-        self.blocks.borrow().iter().map(range).collect()
+        let range = |block: &Block| (block.first(), block.first().wrapping_add(block.filled()));
+        blocks_from(self.blocks.get()).map(range).collect()
     }
 
     /// Zeroed memory of `size` bytes.
@@ -239,36 +278,43 @@ impl Arena {
             NonNull::new(memory)?
         } else {
             let start = with_cell(|cell| cell.with_pressure(|| cell.pool.borrow_mut().dedicated(size, &cell.memory)))?;
-            self.add(Block { start, filled: size, origin: Origin::Dedicated(size) });
-            start
+            // SAFETY: the pool gives memory for a block with an object of `size` bytes.
+            unsafe { self.add(start, size | DEDICATED) };
+            // SAFETY: as before.
+            unsafe { start.add(BLOCK_START) }
         };
         // SAFETY: `size` bytes that belong to the arena and to no object yet.
         unsafe { memory.write_bytes(0, size) };
-        self.bytes.set(self.bytes.get() + size);
         Some(memory)
     }
 
-    /// Notes a new block. The arena of most requests has one, so the list has no room for more until there is another.
-    fn add(&self, block: Block) {
-        let mut blocks = self.blocks.borrow_mut();
-        if blocks.is_empty() {
-            blocks.reserve_exact(1);
-        }
-        blocks.push(block);
+    /// Starts a block at `start`; `filled` is what its field says. Gives the block.
+    ///
+    /// # Safety
+    ///
+    /// `start` is memory for a block, which only this arena has.
+    unsafe fn add(&self, start: NonNull<u8>, filled: usize) -> *const Block {
+        let block = start.cast::<Block>();
+        // SAFETY: the caller's contract; the pool aligns its blocks to `OBJECT_ALIGN` at least.
+        unsafe { block.write(Block { before: Cell::new(self.blocks.get()), filled: Cell::new(filled) }) };
+        self.blocks.set(block.as_ptr());
+        block.as_ptr()
     }
 
     /// Goes on in a new shared block, of the first size from the next one on where an object of `needed` bytes fits.
     fn next_block(&self, needed: usize) -> Option<()> {
         let (start, number, size) = with_cell(|cell| {
-            let wanted = cell.pool.borrow().size_for(self.next.get(), needed);
-            self.next.set((wanted + 1).min(LAST_SIZE));
-            let block = cell.with_pressure(|| cell.pool.borrow_mut().shared(wanted, needed, &cell.memory));
+            let wanted = cell.pool.borrow().size_for(self.next.get().into(), needed + BLOCK_START);
+            let next = u8::try_from((wanted + 1).min(LAST_SIZE)).expect("few sizes");
+            self.next.set(next);
+            let take = || cell.pool.borrow_mut().shared(wanted, needed + BLOCK_START, &cell.memory);
+            let block = cell.with_pressure(take);
             block.map(|(start, number)| (start, number, cell.pool.borrow().size(number)))
         })?;
         self.sync();
-        self.current.set(self.blocks.borrow().len());
-        self.add(Block { start, filled: 0, origin: Origin::Shared(number) });
-        self.bump.set(start.as_ptr());
+        // SAFETY: the pool has given this block to the arena.
+        self.current.set(unsafe { self.add(start, number) });
+        self.bump.set(start.as_ptr().wrapping_add(BLOCK_START));
         self.end.set(start.as_ptr().wrapping_add(size));
         Some(())
     }
@@ -328,8 +374,9 @@ impl Drop for ArenaGuard {
 unsafe fn release(arena: NonNull<Arena>) {
     // SAFETY: the caller's contract; the reference is not used after the pool frees the arena.
     let arena = unsafe { arena.as_ref() };
-    let (at, bytes, blocks) = (arena.at.get(), arena.bytes.get(), arena.blocks.take());
-    with_cell(|cell| cell.pool.borrow_mut().release(at, bytes, blocks, &cell.memory));
+    arena.sync();
+    let bytes = blocks_from(arena.blocks.get()).map(Block::filled).sum();
+    with_cell(|cell| cell.pool.borrow_mut().release(arena.at.get(), bytes, arena.blocks.get(), &cell.memory));
 }
 
 /// Keeps the memory of the arenas of a parked turn until it drops.

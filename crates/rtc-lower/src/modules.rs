@@ -13,9 +13,9 @@ use rtc_ir::{Declaration, Initializers, Module as IrModule, Op, Suspends, Type};
 use rtc_swc::ast::{Class, Constructor, Decl, DefaultDecl, Expr, Function, Ident, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
-use rtc_types::File;
 use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
+use rtc_types::{APPLICATION, File, HANDLE};
 
 use crate::body::{Body, to};
 use crate::captures::{Captures, blanks, names};
@@ -23,6 +23,7 @@ use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
+use crate::matches::REGEXPS;
 use crate::told::Told;
 use crate::{Lowered, Options, functions};
 
@@ -56,7 +57,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         late,
         blank,
         instances,
-        parses: program.modules.iter().any(|module| module.name == JSON),
+        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
@@ -76,6 +77,8 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();
+    let serves = program.modules.iter().any(|module| module.name == APPLICATION);
+    out.program.handler = serves.then(|| format!("{APPLICATION}#{HANDLE}"));
     out.program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
         out.program.modules.push(start(&initializers));
         Initializers::Waiting(START.to_owned())
@@ -95,10 +98,8 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     let mut declarations = Vec::new();
     for (function, waits) in initializers {
         let ret = if *waits { Type::promise(Type::Void) } else { Type::Void };
-        declarations.push(Declaration {
-            name: function.clone(),
-            signature: rtc_ir::Signature { params: Vec::new(), ret: ret.clone() },
-        });
+        declarations
+            .push(Declaration { name: function.clone(), signature: rtc_ir::Signature::new(Vec::new(), ret.clone()) });
         let call = Op::Call { function: function.clone(), args: Vec::new() };
         if *waits {
             let promise = body.emit(call, ret);
@@ -112,7 +113,7 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     body.end(Op::Return(None));
     let (params, locals, blocks) = body.finish(&[]).expect("a function without variables");
     // The modules are initialized outside requests, where there is no arena.
-    let suspends = Some(Suspends { promise: Region::Heap, state: Region::Heap });
+    let suspends = Some(Suspends { promise: Some(Region::Heap), state: Region::Heap });
     let ret = Type::promise(Type::Void);
     let function =
         rtc_ir::Function { name: START.to_owned(), params, ret, suspends, span, inlined: Vec::new(), locals, blocks };
@@ -225,7 +226,6 @@ impl ModuleCx<'_> {
         let instances = shared.functions.get(&symbol).and_then(|id| shared.instances.functions.get(id));
         let id = shared.functions.get(&symbol).copied();
         for (env, name) in instances.into_iter().flatten() {
-            self.runs_through(&source)?;
             let ty = self.instantiated(self.program().symbols[symbol].ty, env, id);
             self.env.clone_from(env);
             let done = functions::lower(self, name.clone(), &source, ty, None);

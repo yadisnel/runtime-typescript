@@ -112,7 +112,7 @@ interface Source<T> {
   return?(): IteratorResult<T, unknown>;
 }
 
-const END: IteratorReturnResult<undefined> = { done: true, value: undefined };
+const END: IteratorReturnResult<undefined> = { value: undefined, done: true };
 
 /** Closes `source` and throws `error`, also when closing it throws another. */
 function abandon<T>(source: Source<T>, error: unknown): never {
@@ -258,7 +258,7 @@ class Mapped<T, U> extends Helper<T, U> {
     }
     const value = this.ask(this.change, step.value, this.index);
     this.index += 1;
-    return { done: false, value };
+    return { value, done: false };
   }
 }
 
@@ -302,7 +302,7 @@ class FlatMapped<T, U> extends Helper<T, U> {
       const step = this.stepOf(inner);
       if (step.done !== true) {
         this.inner = inner;
-        return { done: false, value: step.value };
+        return { value: step.value, done: false };
       }
       this.inner = undefined;
     }
@@ -353,7 +353,7 @@ class Taken<T> extends Helper<T, T> {
     }
     this.left -= 1;
     const step = this.source.next();
-    return step.done === true ? END : { done: false, value: step.value };
+    return step.done === true ? END : { value: step.value, done: false };
   }
 }
 
@@ -369,21 +369,21 @@ class Dropped<T> extends Helper<T, T> {
       }
     }
     const step = this.source.next();
-    return step.done === true ? END : { done: false, value: step.value };
+    return step.done === true ? END : { value: step.value, done: false };
   }
 }
 
 /** What `keys`, `values` and `entries` of an array give: it reads each element when it gets there. */
-export class ListIterator<T, U> extends Iterator<U> {
+abstract class ListIterator<T, U> extends Iterator<U> {
   /** The next place; -1 at the end. */
   private place = 0;
 
-  constructor(
-    private readonly list: readonly T[],
-    private readonly read: (value: T, place: number) => U,
-  ) {
+  constructor(private readonly list: readonly T[]) {
     super();
   }
+
+  /** What the iterator gives of the element `value` at `place`. */
+  protected abstract read(value: T, place: number): U;
 
   override get [Symbol.toStringTag](): string {
     return "Array Iterator";
@@ -396,7 +396,25 @@ export class ListIterator<T, U> extends Iterator<U> {
       return END;
     }
     this.place = place + 1;
-    return { done: false, value: this.read(elementAt(this.list, place), place) };
+    return { value: this.read(elementAt(this.list, place), place), done: false };
+  }
+}
+
+export class ListEntries<T> extends ListIterator<T, [number, T]> {
+  protected override read(value: T, place: number): [number, T] {
+    return [place, value];
+  }
+}
+
+export class ListKeys<T> extends ListIterator<T, number> {
+  protected override read(_: T, place: number): number {
+    return place;
+  }
+}
+
+export class ListValues<T> extends ListIterator<T, T> {
+  protected override read(value: T): T {
+    return value;
   }
 }
 
@@ -443,10 +461,10 @@ class Listed<T> extends Iterator<T> {
     const place = this.place;
     if (place < 0 || place >= listedLength(this.source)) {
       this.place = -1;
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     this.place = place + 1;
-    return { done: false, value: listedAt(this.source, place) };
+    return { value: listedAt(this.source, place), done: false };
   }
 }
 

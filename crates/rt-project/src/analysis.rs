@@ -13,14 +13,14 @@ use rtc_resolve::graph::{Graph, GraphModule, build_with};
 use rtc_resolve::hash::interface;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind};
-use rtc_types::{Checked, File, Linked, check_linked};
+use rtc_types::{Checked, File, Linked, SCRIPT, check_linked};
 
 use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{durations, rtx, text_format, text_template, tsconfig, validated_types};
+use crate::{comptime_calls, durations, rtx, text_format, text_template, tsconfig, validated_types};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -63,6 +63,26 @@ pub fn analyse(
     Ok(analysis)
 }
 
+/// Checks the script `path`, from the folder of the project, and what it reaches. It may wait at its top level (003
+/// FR-017), and the `tsconfig.json` that is next to it is of no interest.
+///
+/// # Errors
+///
+/// When the manifest of a dependency is wrong.
+pub fn analyse_script(
+    project: &Project,
+    path: String,
+    threads: Threads,
+    files: &(dyn SourceProvider + Sync),
+) -> Result<Analysis, ProjectError> {
+    let context = project.context()?;
+    let entries = vec![Entry { path, kind: EntryKind::Script, patterns: Vec::new() }];
+    let roots = Entries { entries, ..Entries::default() };
+    let mut analysis = built(project, &context, &roots, threads, &Once::new(files), Imported::Whole);
+    analysis.found.retain(|d| d.code != tsconfig::DRIFT);
+    Ok(analysis)
+}
+
 /// How the modules that are not entry points are checked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Imported {
@@ -94,7 +114,7 @@ pub(crate) fn built(
     let habits = of_project(&graph);
     let (mut checked, typed) = check(&mut graph, &sources);
     found.extend(of_types(&checked, &typed));
-    found.extend(of_templates(&mut checked, &typed));
+    found.extend(of_calls(&mut checked, &typed));
     found = with_habits(found, &habits);
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
@@ -199,18 +219,21 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     found.map(|d| place(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
 }
 
-/// The templates of `format` and of `Template` that their calls do not fit, the types without a validator and
-/// the texts that are no duration.
-fn of_templates(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
+/// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, the types
+/// without a validator and the texts that are no duration.
+fn of_calls(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let diagnostic = |misfit: Misfit| {
         let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
         misfit.code.diagnostic(misfit.message).at(at, "")
     };
     let of_format = text_format::misfits(checked);
-    let of_template = text_template::misfits(checked);
-    let of_types = validated_types::misfits(checked);
-    let found = of_format.into_iter().chain(of_template).chain(of_types).chain(durations::misfits(checked));
-    found.map(diagnostic).collect()
+    let found = [
+        text_template::misfits(checked),
+        comptime_calls::misfits(checked),
+        validated_types::misfits(checked),
+        durations::misfits(checked),
+    ];
+    of_format.into_iter().chain(found.into_iter().flatten()).map(diagnostic).collect()
 }
 
 /// The habits of each source module of the project, with the module they are in.
@@ -272,6 +295,7 @@ fn message(d: &rtc_types::Diagnostic) -> String {
 /// checker knows `src/main.ts`.
 fn checker_name(module: &GraphModule) -> String {
     match &module.root {
+        Root::Project if module.entry == Some(EntryKind::Script) => format!("{SCRIPT}{}", module.path),
         Root::Project => module.path.strip_prefix("src/").map_or_else(|| format!("../{}", module.path), str::to_owned),
         Root::Std | Root::Dependency(_) => name(module),
     }

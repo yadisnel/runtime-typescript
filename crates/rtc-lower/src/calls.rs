@@ -130,6 +130,7 @@ impl FunctionCx<'_, '_> {
                 self.as_number(whole)
             }
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
+            ("timerWait", [id, delay]) => self.timer_wait(id, delay)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
@@ -255,10 +256,13 @@ impl FunctionCx<'_, '_> {
                 let zero = self.int(Type::I8, 0);
                 self.compare(IntCond::Ne, given, zero)
             }
-            // An array, whose type only the program knows.
+            // An array, whose type only the program knows; the call tells that of a match.
             Type::Ptr => {
-                let element = if runtime::gives_numbers(function) { Type::F64 } else { Type::Str };
-                let ty = Type::array(element);
+                let ty = match self.cx.given(span).first().copied() {
+                    Some(told) => self.cx.value_type(told, span)?,
+                    None if runtime::gives_numbers(function) => Type::array(Type::F64),
+                    None => Type::array(Type::Str),
+                };
                 self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: given }, ty)
             }
             _ => given,
@@ -397,8 +401,7 @@ impl FunctionCx<'_, '_> {
         let Type::Closure(signature) = self.ty(closure) else {
             return self.fail(callee.span(), "a call of this value");
         };
-        let ty = self.checked(callee)?;
-        let args = self.args(arguments, self.cx.has_rest(ty), &signature.params)?;
+        let args = self.args_of_closure(arguments, &signature)?;
         Ok(self.call_op(Op::CallIndirect { closure, args }, signature.ret.clone()))
     }
 

@@ -122,7 +122,29 @@ fn functions_and_texts_say_what_they_are() {
         // The names of the elements of a tuple are not kept.
         assert_eq!(found.replace("[number]", "[n: number]"), expected, "{name}");
     }
-    assert!(shown(types, "Awaited", plain, &[]).contains("Awaited"), "only the checker knows what a promise gives");
+}
+
+/// An object whose `then` takes a function that gets a `value`.
+fn thenable(types: &mut Interner, value: TypeId) -> TypeId {
+    let named = |ty| Parameter { name: "value".to_owned(), ty, optional: false, rest: false };
+    let callback = types.object(Vec::new(), vec![Signature::new(vec![named(value)], well_known::VOID)]);
+    let callback = types.union(&[callback, well_known::NULL]);
+    let then = types.object(Vec::new(), vec![Signature::new(vec![named(callback)], well_known::VOID)]);
+    types.object(vec![Property::new("then", then)], Vec::new())
+}
+
+#[test]
+fn awaited_follows_what_a_then_gives() {
+    let types = &mut Interner::default();
+    let user = user(types);
+    let of_text = thenable(types, well_known::STRING);
+    let of_other = thenable(types, of_text);
+    let union = types.union(&[of_other, well_known::NUMBER]);
+    let plain = types.object(vec![Property::new("then", well_known::NUMBER)], Vec::new());
+    assert_eq!(shown(types, "Awaited", of_other, &[]), "string");
+    assert_eq!(shown(types, "Awaited", union, &[]), "string | number");
+    assert_eq!(shown(types, "Awaited", user, &[]), types.display(user));
+    assert_eq!(shown(types, "Awaited", plain, &[]), types.display(plain));
 }
 
 #[test]
