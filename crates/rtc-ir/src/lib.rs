@@ -7,6 +7,7 @@
 pub mod cfg;
 pub mod constant;
 pub mod func;
+pub mod import;
 pub mod inst;
 mod lexer;
 mod op_parser;

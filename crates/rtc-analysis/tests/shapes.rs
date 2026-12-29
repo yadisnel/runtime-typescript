@@ -188,10 +188,11 @@ fn a_class_lays_its_fields_after_those_of_its_base() {
         "class Leaf extends Middle { override flag = false; accessor level = 1; \"quoted\" = 2 }\nexport { Leaf };\n",
     );
     assert_eq!(class_fields(text, "Base"), "flag@8 #secret@16 size 24");
-    assert_eq!(class_fields(text, "Middle"), "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@56 size 64");
+    // The constructor writes `undefined` in `size` when the call leaves it out, so the field has room for its tag.
+    assert_eq!(class_fields(text, "Middle"), "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@64 size 72");
     assert_eq!(
         class_fields(text, "Leaf"),
-        "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@56 level@64 quoted@72 size 80"
+        "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@64 level@72 quoted@80 size 88"
     );
 }
 

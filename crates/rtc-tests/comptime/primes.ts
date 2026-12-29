@@ -1,4 +1,5 @@
 // A table made by a function that only the build runs.
+// @absent: main.ts#sieve
 function sieve(limit: number): number[] {
   const composite: boolean[] = [];
   const primes: number[] = [];

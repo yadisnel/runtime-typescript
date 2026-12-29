@@ -320,8 +320,17 @@ fn linked_regexes() -> [EntryPoint; 11] {
     )
 }
 
-fn linked_hashes() -> [EntryPoint; 6] {
-    linked!(rt_bigint_hash, rt_hash_join, rt_integer_hash, rt_number_hash, rt_object_hash, rt_string_hash)
+fn linked_hashes() -> [EntryPoint; 8] {
+    linked!(
+        rt_bigint_hash,
+        rt_hash_join,
+        rt_hash_secret,
+        rt_constant_copy,
+        rt_integer_hash,
+        rt_number_hash,
+        rt_object_hash,
+        rt_string_hash
+    )
 }
 
 fn linked_symbols() -> [EntryPoint; 3] {

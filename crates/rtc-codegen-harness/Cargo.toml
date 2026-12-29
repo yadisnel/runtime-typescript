@@ -1,6 +1,6 @@
 [package]
 name = "rtc-codegen-harness"
-description = "Loads the objects of a back end in memory and runs them, for the tests of 012 and 052 (D-064)."
+description = "Loads the objects of a back end in memory and runs them, for the tests of 012 and 052 and the worker of 015 (D-064)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

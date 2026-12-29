@@ -19,16 +19,18 @@ export interface Hashable {
 class KeyHasher implements Hasher {
   state = 0;
 
+  constructor(private readonly secret: number) {}
+
   writeI64(v: i64): void {
-    this.join(integerHash(v));
+    this.join(integerHash(v, this.secret));
   }
 
   writeF64(v: f64): void {
-    this.join(keyHash<number>(v, hashOfOwn));
+    this.join(keyHash<number>(v, hashOfOwn, this.secret));
   }
 
   writeString(s: string): void {
-    this.join(keyHash<string>(s, hashOfOwn));
+    this.join(keyHash<string>(s, hashOfOwn, this.secret));
   }
 
   writeBytes(b: Uint8Array): void {
@@ -43,12 +45,12 @@ class KeyHasher implements Hasher {
   }
 
   private join(part: number): void {
-    this.state = hashJoin(this.state, part);
+    this.state = hashJoin(this.state, part, this.secret);
   }
 }
 
-function hashOfOwn(part: Hashable): number {
-  const hasher = new KeyHasher();
+function hashOfOwn(part: Hashable, secret: number): number {
+  const hasher = new KeyHasher(secret);
   part.hash(hasher);
   return hasher.state;
 }
@@ -57,9 +59,9 @@ function isOwnSame(one: Hashable, other: Hashable): boolean {
   return one.equals(other);
 }
 
-/** The hash of a key: 31 bits, with the secret that each process picks. */
-export function hashOf<K>(key: K): i64 {
-  return wholeOf(keyHash<K>(key, hashOfOwn));
+/** The hash of a key: 31 bits, with the secret of its table. */
+export function hashOf<K>(key: K, secret: number): i64 {
+  return wholeOf(keyHash<K>(key, hashOfOwn, secret));
 }
 
 export function isEqual<K>(one: K, other: K): boolean {

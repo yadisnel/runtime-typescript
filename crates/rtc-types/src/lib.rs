@@ -32,6 +32,7 @@ mod array_lengths;
 mod assign_patterns;
 mod big_literals;
 mod binder;
+mod build_results;
 mod builtins;
 mod check_decl;
 mod check_expr;

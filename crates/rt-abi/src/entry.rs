@@ -20,6 +20,7 @@ pub use crate::bigint_entry::{
 use crate::bytes_entry::bytes_entry_points;
 use crate::clone_entry::clone_entry_points;
 use crate::console_entry::console_entry_points;
+use crate::constant_entry::constant_entry_points;
 use crate::date_entry::date_entry_points;
 use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
@@ -645,6 +646,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(math_entry_points())
         .chain(clone_entry_points())
         .chain(console_entry_points())
+        .chain(constant_entry_points())
         .chain(date_entry_points())
         .chain(time_entry_points())
         .chain(decimal_entry_points())

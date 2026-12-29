@@ -289,11 +289,11 @@ fn reading_function(name: &str) -> Native {
         "bytesToBase64" | "bytesToHex" | "bytesToText" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass"
-        | "textIsWord" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue"
-        | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith"
-        | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith"
-        | "regexTest" => Returned::Scalar,
+        "hashOf" | "hashJoin" | "hashSecret" | "integer" | "integerHash" | "lengthOf" | "listedLength"
+        | "textClass" | "textIsWord" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isPromise"
+        | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt"
+        | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength"
+        | "stringStartsWith" | "regexTest" => Returned::Scalar,
         _ if TEXTS.split_whitespace().any(|function| function == name) => Returned::String,
         "stringSplit" | "textSegments" | "keysOf" | "fieldsOf" | "regexNames" => Returned::Made,
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,

@@ -15,7 +15,7 @@ fn the_fields_are_where_the_contract_says() {
 #[test]
 fn every_flag_is_set_and_cleared_alone() {
     let all = [Flags::MARK, Flags::OLD, Flags::PINNED, Flags::IMMORTAL, Flags::FROZEN, Flags::SECRET, Flags::LOCKED];
-    assert_eq!(all.map(Flags::bits), [1, 2, 4, 8, 16]);
+    assert_eq!(all.map(Flags::bits), [1, 2, 4, 8, 16, 32, 64]);
     let full = all.iter().fold(Header::new(7, Region::Heap), |h, f| h.with(*f));
     for flag in all {
         assert!(full.has(flag) && !full.without(flag).has(flag));
