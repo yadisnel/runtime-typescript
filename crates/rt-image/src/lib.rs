@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod avif;
 mod bytes;
 pub mod gif;
 pub mod jpeg;

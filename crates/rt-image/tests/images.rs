@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rt_image::{Error, Image, gif, jpeg, png, resized, webp};
+use rt_image::{Error, Image, avif, gif, jpeg, png, resized, webp};
 
 const MOST: usize = 1 << 20;
 
@@ -293,4 +293,71 @@ fn a_file_with_too_many_pixels_or_that_is_cut_is_refused() {
         assert_eq!(decode(&bytes[..12], MOST), Err(Error::Truncated));
         assert!(matches!(decode(b"what is this file, that is no image?", MOST), Err(Error::Invalid(_))));
     }
+}
+
+#[test]
+fn an_avif_says_the_size_of_its_image() {
+    for (width, height) in [(1, 1), (31, 18), (200, 3)] {
+        let bytes = avif::encode(&drawing(width, height, false), 60).expect("an AVIF");
+        assert_eq!(avif::size(&bytes), Ok((width, height)));
+        let opaque = avif::encode(&drawing(width, height, true), 60).expect("an AVIF");
+        assert_eq!(avif::size(&opaque), Ok((width, height)));
+        assert!(opaque.len() < bytes.len());
+    }
+    let long = drawing(65_536, 1, true);
+    assert_eq!(avif::encode(&long, 60), Err(Error::TooLarge));
+}
+
+/// A box with `name` and what the `parts` have.
+fn boxed(name: &str, parts: &[&[u8]]) -> Vec<u8> {
+    let data = parts.concat();
+    let size = u32::try_from(8 + data.len()).expect("a small box");
+    [&size.to_be_bytes(), name.as_bytes(), &data].concat()
+}
+
+/// An AVIF of 7 by 5 with the wide numbers of its second version, whose image has the properties of `owned`.
+fn wide(properties: &[&[u8]], owned: &[u8]) -> Vec<u8> {
+    let count = u8::try_from(owned.len()).expect("a few properties");
+    let places: Vec<u8> = owned.iter().flat_map(|place| [0x80, *place]).collect();
+    let other: &[u8] = &[0, 0, 0, 9, 1, 0, 1];
+    let main = [&[0, 0, 0, 3, count], &places[..]].concat();
+    let shared = boxed("ipco", properties);
+    let ipma = boxed("ipma", &[&[1, 0, 0, 1], &[0, 0, 0, 2], other, &main]);
+    let pitm = boxed("pitm", &[&[1, 0, 0, 0], &[0, 0, 0, 3]]);
+    let meta = boxed("meta", &[&[0; 4], &pitm, &boxed("iprp", &[&shared, &ipma])]);
+    [boxed("ftyp", &[b"avif"]), meta].concat()
+}
+
+#[test]
+fn an_avif_that_is_turned_changes_its_sides() {
+    let size = boxed("ispe", &[&[0; 4], &[0, 0, 0, 7], &[0, 0, 0, 5]]);
+    let turn = |angle: u8| boxed("irot", &[&[angle]]);
+    let shown = |angle: u8| avif::size(&wide(&[&boxed("pixi", &[]), &size, &turn(angle)], &[1, 2, 3]));
+    assert_eq!([0, 1, 2, 3].map(shown), [Ok((7, 5)), Ok((5, 7)), Ok((7, 5)), Ok((5, 7))]);
+    // A property that there is not says nothing.
+    assert_eq!(avif::size(&wide(&[&size], &[0, 1, 9])), Ok((7, 5)));
+}
+
+#[test]
+fn a_broken_avif_says_why() {
+    let good = avif::encode(&drawing(9, 9, true), 50).expect("an AVIF");
+    let data = good.windows(4).position(|name| name == b"mdat").expect("its data") - 4;
+    for cut in 0..data {
+        assert!(avif::size(&good[..cut]).is_err(), "cut at {cut}");
+    }
+    let size = boxed("ispe", &[&[0; 4], &[0, 0, 0, 7], &[0, 0, 0, 0]]);
+    let why = |bytes: &[u8]| avif::size(bytes).expect_err("a broken file").to_string();
+    assert_eq!(why(&file("vectors/turned-1.jpg")), "not an AVIF");
+    assert_eq!(why(&wide(&[&size], &[1])), "an image without pixels");
+    assert_eq!(why(&wide(&[&size], &[2])), "an AVIF without a size");
+    assert_eq!(why(&boxed("ftyp", &[])), "an AVIF without one of its boxes");
+    let ftyp = boxed("ftyp", &[]);
+    assert_eq!(why(&[&ftyp, &[0, 0, 0, 7][..], b"meta"].concat()), "a box smaller than its header");
+    assert_eq!(why(&[&ftyp, &[0, 0, 0, 1][..], b"meta", &[0; 8]].concat()), "a box smaller than its header");
+    // A box of 16 bytes of header, and one that goes on to the end.
+    let meta = good.windows(4).position(|name| name == b"meta").expect("its boxes") - 4;
+    let inner = &good[meta + 8..data];
+    let long = u64::try_from(inner.len() + 16).expect("a length").to_be_bytes();
+    assert_eq!(avif::size(&[&ftyp, &[0, 0, 0, 1][..], b"meta", &long, inner].concat()), Ok((9, 9)));
+    assert_eq!(avif::size(&[&ftyp, &[0; 4][..], b"meta", inner].concat()), Ok((9, 9)));
 }

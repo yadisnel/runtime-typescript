@@ -30,6 +30,14 @@ name = "rt-argon2"
 version = "0.1.0"
 
 [[package]]
+name = "rt-avif"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+ "rt-libm",
+]
+
+[[package]]
 name = "rt-bcrypt"
 version = "0.1.0"
 
@@ -184,6 +192,7 @@ dependencies = [
 name = "rt-image"
 version = "0.1.0"
 dependencies = [
+ "rt-avif",
  "rt-deflate",
  "rt-hash",
  "rt-jpeg",

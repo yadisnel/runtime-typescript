@@ -15,6 +15,7 @@ io = false
 workspace = true
 
 [dependencies]
+rt-avif = { path = "../rt-avif" }
 rt-deflate = { path = "../rt-deflate" }
 rt-hash = { path = "../rt-hash" }
 rt-jpeg = { path = "../rt-jpeg" }
