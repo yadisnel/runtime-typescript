@@ -854,10 +854,19 @@ block1:
     call_runtime rt_tdz_fail(v4)
     unreachable
 block2:
-    v5 = load_field v2, 0
-    v6 = fadd v5, v1
-    v7 = load_field v0, 0
-    store_field v7, 0, v6
+    v5 = load_field v0, 0
+    v6 = load_field v5, 0
+    v7 = fadd v6, v1
+    v8 = load_field v0, 0
+    v9 = load_field v8, 1
+    branch v9, block4, block3
+block3:
+    v10 = strconst "reads"
+    call_runtime rt_tdz_fail(v10)
+    unreachable
+block4:
+    v11 = load_field v0, 0
+    store_field v11, 0, v7
     return span(4:5)
 }
 
@@ -872,13 +881,22 @@ block1:
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = load_field v1, 0
-    v5 = fconst.f64 1.0
-    v6 = fadd v4, v5
-    v7 = load_field v0, 0
-    store_field v7, 0, v6
-    v8 = fconst.f64 5.0 span(10:14)
-    return v8 span(10:7)
+    v4 = load_field v0, 0
+    v5 = load_field v4, 0
+    v6 = fconst.f64 1.0
+    v7 = fadd v5, v6
+    v8 = load_field v0, 0
+    v9 = load_field v8, 1
+    branch v9, block4, block3
+block3:
+    v10 = strconst "reads"
+    call_runtime rt_tdz_fail(v10)
+    unreachable
+block4:
+    v11 = load_field v0, 0
+    store_field v11, 0, v7
+    v12 = fconst.f64 5.0 span(10:14)
+    return v12 span(10:7)
 }
 
 fn @"main.ts#run.get list"(v0: struct<4>) -> array<f64> span(main.ts:12:5) {
@@ -894,8 +912,9 @@ block1:
     call_runtime rt_tdz_fail(v5)
     unreachable
 block2:
-    v6 = load_field v3, 0
-    array_push v2, v6 span(13:14)
+    v6 = load_field v0, 0
+    v7 = load_field v6, 0
+    array_push v2, v7 span(13:14)
     return v2 span(13:7)
 }
 

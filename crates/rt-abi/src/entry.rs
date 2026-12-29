@@ -19,7 +19,7 @@ pub use crate::bigint_entry::{
     rt_bigint_from_string, rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
 use crate::bytes_entry::bytes_entry_points;
-use crate::date_entry::time_entry_points;
+use crate::date_entry::date_entry_points;
 use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
@@ -55,6 +55,7 @@ pub use crate::text_entry::{
     rt_text_class, rt_text_fold, rt_text_graphemes, rt_text_has_format, rt_text_is_word, rt_text_segments,
     rt_text_title, rt_text_unescape, rt_text_width,
 };
+use crate::time_entry::time_entry_points;
 use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
 use crate::unwind::{self, throw, throwing};
@@ -614,6 +615,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
+        .chain(date_entry_points())
         .chain(time_entry_points())
         .chain(decimal_entry_points())
         .chain(intl_entry_points())

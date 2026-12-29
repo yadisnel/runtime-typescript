@@ -53,6 +53,10 @@ fn clock() -> i64 {
     i64::try_from(since.as_millis()).expect("milliseconds")
 }
 
+/// The clocks of `rt:time` stand still at 2026-12-22T17:45:06.123456789Z.
+const CLOCKS: rt_abi::time_entry::Clocks =
+    rt_abi::time_entry::Clocks { now: || 1_797_961_506_123_456_789, monotonic: || 1_000_000_000 };
+
 /// Runs the test of a file in this process and gives how many calls it checked.
 fn run(path: &Path, build: Build) -> usize {
     let source = std::fs::read_to_string(path).expect("a test");
@@ -108,6 +112,7 @@ fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
+        rt_abi::time_entry::set_clocks(CLOCKS);
         rtc_codegen_harness::use_timers();
         rt_abi::intl_entry::set_data(LOCALES);
         let named = std::env::args().nth(2).unwrap_or_default();
