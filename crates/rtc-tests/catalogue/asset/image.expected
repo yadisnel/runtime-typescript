@@ -1,0 +1,9 @@
+error[asset::image]: `logo.svg` cannot be in a page: the elements of the SVG do not close in order
+ --> src/main.ts:1:18
+  |
+1 | import logo from "./logo.svg";
+  |                  ^^^^^^^^^^^^
+  |
+  = help: Export the image again as PNG, JPEG, WebP, GIF, AVIF or SVG.
+
+1 error

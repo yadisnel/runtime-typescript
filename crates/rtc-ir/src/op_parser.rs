@@ -28,10 +28,17 @@ impl Parser {
             "f64" => Item::F64(self.float(&Type::F64)?),
             "str" => Item::Str(self.string()?),
             "bigint" => Item::BigInt(self.digits()?),
+            "decimal" => Item::Decimal(self.decimal()?),
             "object" => Item::Object(self.number()?),
             "member" => Item::Member(self.number()?, Box::new(self.item()?)),
             _ => Item::Int(word.parse().or_else(|_| self.error(format!("`{word}` is not a part of a constant")))?),
         })
+    }
+
+    /// The hexadecimal digits of the 128 bits of a `decimal`.
+    fn decimal(&mut self) -> Parsed<u128> {
+        let word = self.word()?;
+        u128::from_str_radix(&word, 16).or_else(|_| self.error(format!("`{word}` is not the bits of a decimal")))
     }
 
     /// An instruction, from its name to its operands.

@@ -109,6 +109,24 @@ fn a_link_to_a_folder_is_a_folder_and_a_file_in_memory_is_the_one_read() {
     assert_eq!(changed.read(&format!("{path}/real/a.ts")), Some(b"1".to_vec()));
 }
 
+#[test]
+fn a_file_that_is_only_in_memory_is_in_its_folder() {
+    let folder = Folder::new("memory", &[("b.ts", "2")]);
+    let path = folder.0.to_str().expect("UTF-8");
+    let new = ["a.ts", "b.ts", "new/c.ts"].map(|name| (format!("{path}/{name}"), b"3".to_vec()));
+    let changed = Changed(BTreeMap::from(new));
+    let names = |dir: &str| {
+        let found = changed.entries(dir)?;
+        Some(found.into_iter().map(|entry| (entry.name, entry.dir)).collect::<Vec<_>>())
+    };
+    let is = |all: &[(&str, bool)]| Some(all.iter().map(|(name, dir)| ((*name).to_owned(), *dir)).collect());
+    assert_eq!(names(path), is(&[("a.ts", false), ("b.ts", false), ("new", true)]));
+    assert_eq!(names(&format!("{path}/new")), is(&[("c.ts", false)]));
+    assert_eq!(names(&format!("{path}/none")), None);
+    assert_eq!(changed.real_path(&format!("{path}/a.ts")), Some(format!("{path}/a.ts")));
+    assert_eq!(changed.real_path(&format!("{path}/d.ts")), None);
+}
+
 /// A folder of `files` with the manifest of the library, which `path` holds.
 fn library(name: &str, path: &str) -> Folder {
     let manifest = "[package]\nname = \"std\"\nversion = \"1.0.0\"\n\n[package.exports]\n\"./lang/native\" = \"lang/native.ts\"\n\"./num\" = \"num/mod.ts\"\n";

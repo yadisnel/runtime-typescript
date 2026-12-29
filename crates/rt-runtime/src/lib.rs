@@ -36,12 +36,17 @@ mod listen;
 #[cfg(target_os = "linux")]
 mod memory;
 #[cfg(target_os = "linux")]
+mod native;
+pub mod requests;
+#[cfg(target_os = "linux")]
 mod run;
 #[cfg(target_os = "linux")]
 mod sendfile;
 pub mod settings;
 #[cfg(target_os = "linux")]
 pub mod signals;
+#[cfg(target_os = "linux")]
+mod sigquit;
 pub mod start;
 pub mod steer;
 #[cfg(target_os = "linux")]
@@ -73,9 +78,11 @@ pub use run::{CoreId, core_count, core_id, probe};
 #[cfg(target_os = "linux")]
 pub use sendfile::sendfile;
 #[cfg(target_os = "linux")]
+pub use signals::exit;
+#[cfg(target_os = "linux")]
 pub use submit::submit_to;
 #[cfg(target_os = "linux")]
-pub use turns::{Owner, turn};
+pub use turns::{Owner, run_microtasks, turn};
 
 /// Installs the engine's per-core allocator as the global allocator of an executable (002 FR-006).
 /// Only the executables built by `rt build` invoke it; the compiler and the CLI keep the system

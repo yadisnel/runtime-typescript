@@ -437,6 +437,14 @@ impl ModuleCx<'_> {
         !members.contains(&Type::Ptr) && members.iter().any(is_list)
     }
 
+    /// Whether `target` has an array of `unknown` beside other objects, as `unknown[] | Uint8Array`: an object of no
+    /// known type is one or another by what it is when the program runs.
+    pub fn takes_unknown_list_or_object(&self, target: &Type) -> bool {
+        let members = self.members(target);
+        let is_list = |ty: &Type| matches!(ty, Type::Array(element) if self.is_unknown(element));
+        members.contains(&Type::Ptr) && members.iter().any(is_list)
+    }
+
     /// Whether `member` is a function that can be called as the one `target` holds: each of its parameters takes some
     /// value of the one given, and its result has some value of the one asked for. What is given as `undefined` where it
     /// does not fit has the type `never`, and nobody calls the function.

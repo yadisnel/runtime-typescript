@@ -2,7 +2,7 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
-use rtc_analysis::natives::TOLD;
+use rtc_analysis::natives::{SHIMS, TOLD};
 use rtc_analysis::rows;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
@@ -67,7 +67,11 @@ impl FunctionCx<'_, '_> {
             let closure = self.generic_value(symbol, function, through.as_ref(), arguments.span)?;
             self.call_value(closure, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
-            self.call_of_runtime(&name, arguments)?
+            if name.starts_with(SHIMS) {
+                self.call_of_shim(&name, callee, arguments)?
+            } else {
+                self.call_of_runtime(&name, arguments)?
+            }
         } else if let Expr::SuperProp(prop) = callee {
             let through = self.cx.chosen(callee, arguments.span);
             self.call_super(prop, through.as_ref(), arguments)?
@@ -141,6 +145,8 @@ impl FunctionCx<'_, '_> {
             ("integer", [value]) => self.without_fraction(value)?,
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
             ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, arguments.span)?,
+            ("ffiWait" | "ffiFinish", [job]) => self.about_job(name, job, arguments.span)?,
+            (name, [_]) if let Some(wait) = wait_named(name) => self.runtime_wait(wait, &args)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
@@ -247,6 +253,8 @@ impl FunctionCx<'_, '_> {
                 }
                 (ty, param) if ty == *param => value,
                 (Type::Union(_), Type::Ptr) => self.convert(value, param, arg.span())?,
+                // A native integer where the function takes a `number`.
+                (ty, param) if is_wider(param, &ty) => self.widened(value, param),
                 (ty, _) => return self.fail(arg.span(), format!("a value of type {ty} for the runtime")),
             });
         }
@@ -584,6 +592,16 @@ impl FunctionCx<'_, '_> {
     }
 }
 
+/// The entry point behind a function of a `native.ts` that waits for what comes from outside of the program.
+fn wait_named(name: &str) -> Option<&'static str> {
+    match name {
+        "terminalWait" => Some("rt_terminal_wait"),
+        "testWait" => Some("rt_test_wait"),
+        "reloadWait" => Some("rt_reload_wait"),
+        _ => None,
+    }
+}
+
 /// The arguments `arg` stands for: `...[a, b]` passes the elements one by one.
 fn spread_elements(arg: &ExprOrSpread) -> Vec<&ExprOrSpread> {
     let elements = match bare(&arg.expr) {
@@ -592,4 +610,9 @@ fn spread_elements(arg: &ExprOrSpread) -> Vec<&ExprOrSpread> {
     };
     let plain = elements.filter(|elements: &Vec<&ExprOrSpread>| elements.iter().all(|e| e.spread.is_none()));
     plain.unwrap_or_else(|| vec![arg])
+}
+
+/// Whether `param`, of a function of the runtime, has every value of the integer `ty`.
+fn is_wider(param: &Type, ty: &Type) -> bool {
+    is_number(ty) && ty.int_bits().zip(param.int_bits()).is_some_and(|(bits, wide)| bits < wide)
 }

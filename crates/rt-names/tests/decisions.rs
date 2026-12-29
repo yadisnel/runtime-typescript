@@ -33,6 +33,14 @@ fn default_registry_follows_d014() {
 }
 
 #[test]
+fn releases_follow_d030() {
+    let d030 = section(&decisions(), "D-030");
+    let repository =
+        rt_names::RELEASES.strip_prefix("https://github.com/").and_then(|rest| rest.strip_suffix("/releases"));
+    assert!(repository.is_some_and(|name| d030.contains(&format!("releases of `{name}`"))));
+}
+
+#[test]
 fn reserved_prefixes_match_the_reserved_paths_contract() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../specs/054-production-lifecycle/contracts/reserved-paths.md");

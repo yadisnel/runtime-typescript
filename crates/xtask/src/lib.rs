@@ -18,13 +18,16 @@ pub mod libfuzzer;
 pub mod manifest;
 pub mod origin;
 pub mod origin_doc;
+pub mod release;
 pub mod roots;
 pub mod sha256;
+pub mod sign;
 pub mod strict_suite;
 pub mod suites;
 pub mod temp;
 pub mod test262;
 pub mod test_runner;
+pub mod toolchain;
 pub mod tsc_agree;
 pub mod vsix;
 pub mod workflows;
@@ -36,7 +39,8 @@ use gates::{Shell, System};
 /// Help text printed on a usage error.
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
 fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, check-workflows, check-pinned, check-rtx,
-api-diff [<tag>], roots [--check | <csv>], vsix";
+api-diff [<tag>], roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
+release --version <v>, release-key <name> <first day> <last day>";
 
 /// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
 pub const COMMANDS: &[&str] = &[
@@ -63,6 +67,9 @@ pub const COMMANDS: &[&str] = &[
     "api-diff",
     "roots",
     "vsix",
+    "toolchain",
+    "release",
+    "release-key",
 ];
 
 /// Turns any error into a message with its context: `ctx(fs::read(p), "origin")` fails with `origin: <error>`.
@@ -122,6 +129,9 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
             println!("{}", vsix::pack(root, env!("CARGO_PKG_VERSION")).map_err(Error::Failed)?.display());
             Ok(())
         }
+        "toolchain" => run_toolchain(root, shell, rest),
+        "release" => run_release(root, rest),
+        "release-key" => run_release_key(rest),
         "check-pinned" => report("check-pinned", check_pinned::check(root)),
         "check-workflows" => {
             report("check-workflows", workflows::unpinned(root))?;
@@ -172,6 +182,112 @@ fn run_engine_compare(root: &Path, args: &[String]) -> Result<(), Error> {
         return engine_compare::run(root, &stage).map_err(Error::Failed);
     }
     in_linux(root, &["engine-compare".to_owned(), "--staged".to_owned()])
+}
+
+/// `toolchain --version <v> --host <target>` (058): the archive of a version for a host, built inside the pinned image.
+fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
+    let usage = || Error::Usage("toolchain takes --version <v> and --host linux-x64 or linux-arm64".to_owned());
+    let (version, host) = match args {
+        [one, version, two, host] if one == "--version" && two == "--host" => (version, host),
+        [one, host, two, version] if one == "--host" && two == "--version" => (version, host),
+        _ => return Err(usage()),
+    };
+    let host = rt_names::Target::from_name(host).ok_or_else(usage)?;
+    is_this_version(version)?;
+    if !cfg!(target_os = "linux") {
+        let command = ["toolchain", "--version", version, "--host", host.name].map(str::to_owned);
+        return in_linux(root, &command);
+    }
+    let said = |program: &str, arguments: &[&str]| output(root, program, arguments).map_err(Error::Failed);
+    let home = std::env::var_os("CARGO_HOME").map(PathBuf::from);
+    let home = home.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cargo")));
+    let place = toolchain::Place {
+        root: root.to_path_buf(),
+        target: root.join("target/toolchain"),
+        sysroot: PathBuf::from(said("rustc", &["--print", "sysroot"])?),
+        cargo_home: home.ok_or_else(|| Error::Failed("there is no HOME".to_owned()))?,
+    };
+    // Of the commit, so that another build of it gives the same manifest.
+    let date = said("git", &["-c", "safe.directory=*", "log", "-1", "--format=%cs"])?;
+    let folder = root.join(toolchain::FOLDER).join(host.name);
+    let path = toolchain::build(shell, &place, &folder, (version, &date), host).map_err(Error::Failed)?;
+    println!("{}", path.display());
+    Ok(())
+}
+
+/// Fails when a version that was asked for is not the one of the workspace.
+fn is_this_version(version: &str) -> Result<(), Error> {
+    let own = env!("CARGO_PKG_VERSION");
+    if version == own {
+        Ok(())
+    } else {
+        Err(Error::Failed(format!("the workspace has the version {own}, not {version}")))
+    }
+}
+
+/// What a program writes, without the end of its line.
+fn output(root: &Path, program: &str, arguments: &[&str]) -> Result<String, String> {
+    let output = ctx(std::process::Command::new(program).args(arguments).current_dir(root).output(), program)?;
+    if !output.status.success() {
+        return Err(format!("`{program} {}`: {}", arguments.join(" "), String::from_utf8_lossy(&output.stderr)));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// Where the key of the releases is, from the variable that names it.
+fn vault() -> Result<sign::Vault, Error> {
+    let path = std::env::var(sign::PATH_VARIABLE);
+    let missing = |_| Error::Failed(format!("`{}` has to say the path of the key in Vault", sign::PATH_VARIABLE));
+    Ok(sign::Vault { program: "vault".to_owned(), path: path.map_err(missing)? })
+}
+
+/// `release --version <v>` (058 FR-006): the archives of the two hosts, signed and published if the owner says so.
+fn run_release(root: &Path, args: &[String]) -> Result<(), Error> {
+    let [option, version] = args else { return Err(Error::Usage("release takes --version <v>".to_owned())) };
+    if option != "--version" {
+        return Err(Error::Usage("release takes --version <v>".to_owned()));
+    }
+    is_this_version(version)?;
+    let vault = vault()?;
+    let keys = rt_pkg::release::keys().map_err(Error::Failed)?;
+    let git = |arguments: &[&str]| output(root, "git", arguments).map_err(Error::Failed);
+    if !git(&["status", "--porcelain"])?.is_empty() {
+        return Err(Error::Failed("a release is made from a commit, and there are changes without one".to_owned()));
+    }
+    let commit = git(&["rev-parse", "HEAD"])?;
+    for host in rt_names::TARGETS {
+        let own =
+            ["--target", host.name, "--", "cargo", "xtask", "toolchain", "--version", version, "--host", host.name];
+        let step = gates::Step::new("scripts/test-linux.sh", &own, root);
+        gates::run_all(&mut System, &[step]).map_err(Error::Failed)?;
+    }
+    let folder = root.join(toolchain::FOLDER);
+    let plan = release::Plan { root, folder: &folder, version, commit: &commit, keys: &keys };
+    let files = release::prepare(&plan, &vault).map_err(Error::Failed)?;
+    let mut publisher = release::Publisher { program: "gh".to_owned(), ask: &mut ask };
+    release::publish(&plan, &files, &mut publisher).map_err(Error::Failed)
+}
+
+/// Asks the person at the terminal. Without a terminal nobody has answered.
+fn ask(question: &str) -> Result<String, String> {
+    use std::io::{BufRead as _, IsTerminal as _};
+    if !std::io::stdin().is_terminal() {
+        return Err("a release is published by a person at a terminal".to_owned());
+    }
+    eprint!("{question}");
+    let mut line = String::new();
+    ctx(std::io::stdin().lock().read_line(&mut line), "the answer")?;
+    Ok(line)
+}
+
+/// `release-key <name> <first day> <last day>` (058 FR-004): a new key, whose seed goes to Vault.
+fn run_release_key(args: &[String]) -> Result<(), Error> {
+    let [name, from, until] = args else {
+        return Err(Error::Usage("release-key takes a name, a first day and a last day".to_owned()));
+    };
+    let line = sign::create(&vault()?, name, (from, until)).map_err(Error::Failed)?;
+    println!("add this line to crates/rt-pkg/release-keys.txt:\n{line}");
+    Ok(())
 }
 
 /// Runs `cargo xtask <command>` inside Linux with `scripts/test-linux.sh`, for the commands that need Linux programs.

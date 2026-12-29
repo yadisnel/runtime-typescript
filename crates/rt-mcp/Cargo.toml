@@ -15,6 +15,7 @@ io = true
 workspace = true
 
 [dependencies]
+rt-doc = { path = "../rt-doc" }
 rt-encoding-core = { path = "../rt-encoding-core" }
 rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }

@@ -23,6 +23,18 @@ pub struct Built {
 /// Builds the project. `rt build` is a command of the program that has this server, which gives it here.
 pub type Build = Box<dyn Fn() -> Built + Send + Sync>;
 
+/// The tests that an agent asks for: those of some files, or whose name a pattern finds.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    /// The pattern.
+    pub filter: Option<String>,
+    /// The files or the folders, from that of the project.
+    pub paths: Vec<String>,
+}
+
+/// Runs the tests and gives the report of `rt test --json`; when there is none, why. The command of the program does it.
+pub type Test = Box<dyn Fn(&Asked) -> Result<Value, String> + Send + Sync>;
+
 /// Where the server works.
 pub struct Host {
     /// The folder where it started.
@@ -33,6 +45,8 @@ pub struct Host {
     pub toolchain: PathBuf,
     /// What builds the project.
     pub build: Build,
+    /// What runs its tests.
+    pub test: Test,
 }
 
 impl fmt::Debug for Host {

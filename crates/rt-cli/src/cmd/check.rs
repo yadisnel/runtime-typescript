@@ -4,7 +4,7 @@ use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use rt_project::analysis::{Analysis, Packages, analyse, packages};
+use rt_project::analysis::{Packages, analyse, packages};
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
@@ -17,6 +17,7 @@ use rtc_resolve::rules::Root;
 use crate::args::{Color, Invocation, UsageError};
 use crate::cmd::members::{Member, Merged, members};
 use crate::commands::{Output, exit};
+use crate::crates;
 use crate::watch;
 
 /// Checks the project and prints what it finds, once or after each change.
@@ -45,13 +46,14 @@ pub(super) fn whole(invocation: &Invocation, members: &[Member]) -> Result<Outpu
     let (mut merged, mut modules, mut graphs) = (Merged::of(members), 0, String::new());
     for member in members {
         // A path is written from the folder the command runs in.
-        let Analysis { found, sources, graph, checked, typed } =
-            deep(|| analyse(&member.project, &member.paths, threads, &Disk))?;
-        modules += graph.modules.len();
+        let analysis = deep(|| analyse(&member.project, &member.paths, threads, &Disk))?;
+        modules += analysis.graph.modules.len();
         if invocation.has("--graph") {
             graphs.extend(member.path.iter().map(|path| format!("# {path}\n")));
-            graphs.push_str(&Analysis { found: Vec::new(), sources: Vec::new(), graph, checked, typed }.graph_text());
+            graphs.push_str(&analysis.graph_text());
         }
+        merged.add(member, analysis.found, analysis.sources);
+        let (found, sources) = crates::warnings(&member.project)?;
         merged.add(member, found, sources);
     }
     let written = members.first().map_or(Ok(()), |member| written(&member.project));
@@ -135,12 +137,12 @@ fn declarations(folder: &Path) -> io::Result<()> {
 }
 
 /// The exit code of a project that cannot be read: a registry or a repository that does not answer is of the machine, a
-/// dependency that is wrong is a failure, and the rest is its configuration (040 FR-003).
+/// dependency or a crate that is wrong is a failure, and the rest is its configuration (040 FR-003).
 fn code_of(report: &Report) -> u8 {
     let all = |start: &str| report.diagnostics.iter().all(|d| d.code.starts_with(start));
     if all(Code::DepSource.name()) {
         exit::ENVIRONMENT
-    } else if all("dep::") {
+    } else if all("dep::") || all("ffi::") {
         exit::FAILURE
     } else {
         exit::CONFIGURATION

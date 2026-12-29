@@ -144,6 +144,8 @@ pub enum Event {
     StartTls,
     /// The connection takes queries.
     Ready,
+    /// How many parameters a query of [`Session::describe`] takes, and the columns that it gives.
+    Described(u64, usize, Vec<Column>),
     /// The rows of a query come now, with these columns. A procedure can give several results.
     Started(u64, Rc<[Column]>),
     /// A row.
@@ -188,14 +190,24 @@ enum Step {
     Rows(Rc<[Column]>),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Query,
+    /// A query that the server only describes.
+    Description,
+    /// Several statements without parameters, whose rows nobody reads.
+    Script,
+}
+
 struct Query {
     id: u64,
-    /// Whether it is several statements without parameters, whose rows nobody reads.
-    is_script: bool,
+    kind: Kind,
     text: Rc<str>,
     parameters: Vec<Value>,
     step: Step,
     statement: Statement,
+    /// The parameters and the columns of a statement that is described.
+    defined: Vec<Column>,
     rows: u64,
     last_id: u64,
     /// Whether nothing of it ran yet, and it was not prepared again.
@@ -383,7 +395,7 @@ impl Session {
                 self.status = read_finish(finish)?.status;
                 self.phase = Phase::Open;
                 // The values of `timestamp` come on the clock of the connection.
-                self.add("SET time_zone = '+00:00'", Vec::new(), true, 0);
+                self.add("SET time_zone = '+00:00'", Vec::new(), Kind::Script, 0);
             }
             [0xFF, error @ ..] => return Err(Error::Server(read_error(error)?)),
             [0xFE, rest @ ..] => {
@@ -420,28 +432,36 @@ impl Session {
     /// Runs a query with its parameters, after the ones before it.
     pub fn query(&mut self, text: &str, parameters: Vec<Value>) -> u64 {
         self.last += 1;
-        self.add(text, parameters, false, self.last);
+        self.add(text, parameters, Kind::Query, self.last);
+        self.last
+    }
+
+    /// Asks for the types of a query, which does not run.
+    pub fn describe(&mut self, text: &str) -> u64 {
+        self.last += 1;
+        self.add(text, Vec::new(), Kind::Description, self.last);
         self.last
     }
 
     /// Runs several statements in a text, as those of a migration. The rows of any of them are not read.
     pub fn script(&mut self, text: &str) -> u64 {
         self.last += 1;
-        self.add(text, Vec::new(), true, self.last);
+        self.add(text, Vec::new(), Kind::Script, self.last);
         self.last
     }
 
-    fn add(&mut self, text: &str, parameters: Vec<Value>, is_script: bool, id: u64) {
+    fn add(&mut self, text: &str, parameters: Vec<Value>, kind: Kind, id: u64) {
         let query = Query {
             id,
-            is_script,
+            kind,
             text: text.into(),
             parameters,
             step: Step::Queued,
             statement: Statement::default(),
+            defined: Vec::new(),
             rows: 0,
             last_id: 0,
-            can_retry: !is_script,
+            can_retry: kind == Kind::Query,
         };
         // The first query is that of the connection itself, before those that wait for it.
         if id == 0 {
@@ -457,11 +477,13 @@ impl Session {
         while self.phase == Phase::Open {
             let Some(query) = self.queries.front_mut().filter(|query| query.step == Step::Queued) else { return };
             let text = Rc::clone(&query.text);
-            if query.is_script {
+            if query.kind == Kind::Script {
                 query.step = Step::Running;
                 return self.command(command::QUERY, text.as_bytes());
             }
-            let Some(place) = self.statements.iter().position(|(known, _)| *known == text) else {
+            // A statement that is ready does not say its columns again before it runs.
+            let place = self.statements.iter().position(|(known, _)| *known == text);
+            let Some(place) = place.filter(|_| query.kind == Kind::Query) else {
                 query.step = Step::Preparing;
                 return self.command(command::PREPARE, text.as_bytes());
             };
@@ -534,32 +556,28 @@ impl Session {
                 self.define(count);
             }
             Step::Defining(left) => {
-                read_column(&packet)?;
+                let column = read_column(&packet)?;
+                if query.kind == Kind::Description {
+                    query.defined.push(column);
+                }
                 let left = *left - 1;
                 self.define(left);
             }
             Step::Running if first == 0 => self.finish(&packet)?,
-            Step::Running => {
-                let mut body = Reader(&packet);
-                let count = usize::try_from(body.length()?).map_err(|_| Error::Malformed)?;
-                if count == 0 || !body.0.is_empty() {
-                    return Err(Error::Malformed);
-                }
-                query.step = Step::Columns(count, Vec::new());
-            }
+            Step::Running => query.step = Step::Columns(read_count(&packet)?, Vec::new()),
             Step::Columns(count, columns) => {
                 columns.push(read_column(&packet)?);
                 if columns.len() == *count {
                     let columns: Rc<[Column]> = std::mem::take(columns).into();
                     query.step = Step::Rows(Rc::clone(&columns));
-                    if !query.is_script {
+                    if query.kind != Kind::Script {
                         self.events.push_back(Event::Started(id, columns));
                     }
                 }
             }
             // A text of a script can start with the same byte when it is longer than a part of a packet.
             Step::Rows(_) if first == 0xFE && packet.len() < 0xFF_FFFF => self.finish(&packet)?,
-            Step::Rows(_) if query.is_script => {}
+            Step::Rows(_) if query.kind == Kind::Script => {}
             Step::Rows(columns) if first == 0 => {
                 query.rows += 1;
                 let row = read_row(packet, columns)?;
@@ -576,6 +594,14 @@ impl Session {
         if left > 0 {
             query.step = Step::Defining(left);
             return;
+        }
+        if query.kind == Kind::Description {
+            let Statement { number, parameters } = query.statement;
+            let columns = query.defined.split_off(parameters.min(query.defined.len()));
+            self.events.push_back(Event::Described(query.id, parameters, columns));
+            self.queries.pop_front();
+            self.command(command::CLOSE, &number.to_le_bytes());
+            return self.send();
         }
         self.statements.push_back((Rc::clone(&query.text), query.statement));
         if self.statements.len() > MOST_STATEMENTS {
@@ -664,4 +690,11 @@ fn write_parameters(parameters: &[Value], statement: Statement) -> Result<Vec<u8
         kinds.extend([encode(parameter, &mut values).map_err(|_| Failure::Parameter(at))?, 0]);
     }
     Ok([out, nulls, vec![1], kinds, values].concat())
+}
+
+/// How many columns the rows that come next have.
+fn read_count(packet: &[u8]) -> Result<usize, Error> {
+    let mut body = Reader(packet);
+    let count = usize::try_from(body.length()?).map_err(|_| Error::Malformed)?;
+    if count == 0 || !body.0.is_empty() { Err(Error::Malformed) } else { Ok(count) }
 }

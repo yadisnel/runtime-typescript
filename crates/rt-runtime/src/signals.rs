@@ -3,6 +3,7 @@
 //! once with code 130. `SIGHUP` runs the hooks of [`on_reload`] on every core. `SIGPIPE` is ignored, as the standard
 //! library already sets for Rust programs: a write to a closed peer fails with `EPIPE`.
 
+use std::io::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
@@ -26,6 +27,13 @@ static SHUTDOWN_HOOKS: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
 static RELOAD_HOOKS: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
 static DELAY: OnceLock<Duration> = OnceLock::new();
 static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
+
+/// Ends the process at once with `code`, after what the standard output still holds is written.
+pub fn exit(code: i32) -> ! {
+    // A closed output loses it.
+    let _ = std::io::stdout().flush();
+    exit_immediately(code)
+}
 
 /// Registers `hook`, run on every core by the first `SIGTERM` or `SIGINT`.
 pub fn on_shutdown(hook: fn()) {

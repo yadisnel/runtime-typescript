@@ -8,22 +8,26 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use rt_json_core::{Object, Value};
-use rt_project::analysis::analyse;
+use rt_project::analysis::analyse_with;
+use rt_project::assets::Making;
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::trace::Traced;
 use rt_std_http::address::{self, PORT_VARIABLE};
+use rtc_cache::Store;
 use rtc_diag::{Report, Severity, Source, json, terminal};
 
 use crate::args::{Invocation, UsageError};
+use crate::assets::KeptImages;
 use crate::build::{Failure, Settings, build, lower};
-use crate::cmd::build::settings;
+use crate::cmd::build::{settings, with_crates};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::PROJECT_CACHE;
 use crate::cmd::project;
 use crate::cmd::session::ready;
 use crate::commands::{Output, exit};
+use crate::comptime;
 use crate::dev::changes::Changes;
 use crate::dev::folder::Folder;
 use crate::dev::hub::Hub;
@@ -95,7 +99,8 @@ fn made(invocation: &Invocation) -> Result<Made, Wrong> {
     let project = project(invocation).and_then(|project| ready(invocation, project));
     let project = project.map_err(|error| unread(invocation, error))?;
     let cache = project.root().join(PROJECT_CACHE);
-    let settings = Settings { out: cache.join(EXECUTABLES), ..settings(invocation, &project) };
+    let settings = Settings { out: cache.join(EXECUTABLES), cdn: None, ..settings(invocation, &project) };
+    let settings = with_crates(invocation, &project, settings).map_err(|error| unread(invocation, error))?;
     let records = Records::new(&project, &settings).map_err(|error| unread(invocation, error))?;
     if let Some((executable, _)) = records.unchanged() {
         return Ok(Made { executable, output: Output::default() });
@@ -112,21 +117,26 @@ fn unread(invocation: &Invocation, error: ProjectError) -> Wrong {
 
 fn compiled(invocation: &Invocation, project: &Project, settings: &Settings, records: &Records) -> Result<Made, Wrong> {
     let files = Traced::new(&Disk, &records.written);
-    let analysis = analyse(project, &[], Threads::of(invocation.value("--jobs")), &files);
+    let store = Store::new(settings.cache.clone());
+    let kept = KeptImages(&store);
+    let making = Making::Files { kept: &kept, cdn: None };
+    let analysis = analyse_with(project, &[], (Threads::of(invocation.value("--jobs")), making), &files);
     let mut analysis = analysis.map_err(|error| unread(invocation, error))?;
-    let trace = files.finish();
     let report = Report::new(std::mem::take(&mut analysis.found));
     if report.fails(project.manifest.on("build.deny_warnings")) {
         return Err(Wrong::found(invocation, &report, &analysis.sources));
     }
     analysis.checked = analysis.checked.link();
-    let done = lower(&analysis, settings).and_then(|lowered| build(project, lowered, settings));
+    let done = lower(&analysis, settings).and_then(|mut lowered| {
+        comptime::resolve(&mut lowered, (project, &analysis), settings, &files)?;
+        build(project, lowered, &analysis.assets, settings)
+    });
     let done = done.map_err(|failure| match failure {
         Failure::Other(message) => Wrong::plain(Output::error(&message, exit::FAILURE)),
         Failure::Found(found) => Wrong::found(invocation, &Report::new(found), &analysis.sources),
     })?;
     if report.diagnostics.is_empty() && done.warnings.is_empty() {
-        records.keep(&trace, &done.files);
+        records.keep(&files.finish(), &done.files);
     }
     let mut output = printed(invocation, &report, &analysis.sources);
     for warning in &done.warnings {

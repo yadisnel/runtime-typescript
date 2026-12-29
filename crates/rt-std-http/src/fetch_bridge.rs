@@ -1,7 +1,7 @@
 //! The server of a program (014 FR-001, FR-002, FR-005): HTTP on every core, whose requests go to the `fetch` of the
 //! program, each in an arena of its own.
 
-use std::future::{Future as _, poll_fn};
+use std::future::poll_fn;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::pin;
@@ -9,15 +9,16 @@ use std::rc::Rc;
 use std::task::Poll;
 use std::time::{Duration, Instant};
 
-use rt_abi::request_entry::Exchange;
+use rt_abi::request_entry::{Exchange, Failure, Left, Reply};
 use rt_engine::engine::core::sleep::sleep_steady;
 use rt_gc::{Arena, TaskKind};
 use rt_http_proto::http1::Request;
 pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
-use rt_runtime::{Alarm, ListenOptions, Owner, app, core_id, listen, spawn, turn};
+use rt_runtime::{Alarm, ListenOptions, Owner, app, core_id, listen, requests, spawn, turn};
 
-use crate::connection::{self, Shared};
+use crate::assets::{FileBody, ServedAssets};
+use crate::connection::{self, Asking, Shared};
 use crate::dev::{self, Dev};
 use crate::dev_link;
 use crate::drain::Drain;
@@ -26,9 +27,11 @@ use crate::health::{self, Health};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::routing::Routing;
-use crate::sender::Proxies;
+use crate::security::Security;
+use crate::sender::{Client, Proxies};
 
 const UNAVAILABLE: u16 = 503;
+const HTTPS: &str = "https";
 const ACCEPT: &str = "accept";
 /// How long a core waits after an error of the system before it accepts again.
 const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
@@ -48,6 +51,8 @@ pub struct Options {
     pub limits: Limits,
     /// Whether a client reads the errors of the program, as in a development build (005 FR-016).
     pub shows_errors: bool,
+    /// The files that the program serves.
+    pub assets: ServedAssets,
     /// What the requests find before the program.
     pub routing: Routing,
     /// The proxies that say who their clients are.
@@ -56,6 +61,8 @@ pub struct Options {
     pub health: Health,
     /// The `rt dev` that started the program, in a development build (041).
     pub dev: Option<Dev>,
+    /// The headers that protect who reads the answers.
+    pub security: Security,
 }
 
 /// Serves the connections of this core on `address`, until the server stops accepting them and those that are open
@@ -120,67 +127,146 @@ async fn finish(drain: &Drain, limit: Duration) {
     }
 }
 
+/// An answer, and what the protocol has apart: the text of the status and the file with the body.
+#[derive(Debug)]
+pub(crate) struct Answered {
+    pub response: Response,
+    pub reason: String,
+    pub file: Option<FileBody>,
+}
+
 /// What the server answers to `request`, which came from `peer`.
-pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: &Shared) -> (Response, String) {
-    let Shared { options, host, .. } = shared;
-    // The address of the balancer, or of whom it says that it asks for.
-    let client = options.proxies.client(peer, &request);
-    if let Some(found) = options.health.answer(&request, client.address, app::phase()) {
-        return (found, String::new());
+pub(crate) async fn answer(request: Request, peer: IpAddr, shared: Rc<Shared>, asking: Asking) -> Answered {
+    let client = shared.options.proxies.client(peer, &request);
+    let is_tls = client.scheme == Some(HTTPS);
+    let early = shared.options.health.answer(&request, client.address, app::phase());
+    if let Some(mut response) = early.or_else(|| (!app::is_ready()).then(health::starting)) {
+        shared.options.security.protect(&mut response, is_tls, None);
+        return Answered { response, reason: String::new(), file: None };
     }
-    if !app::is_ready() {
-        return (health::starting(), String::new());
+    // The end of the path of an asset is its own, and no rule of the project takes it.
+    let Options { assets, routing, security, .. } = &shared.options;
+    if let Some((mut response, file)) =
+        routing.without_base(&request.target).and_then(|path| assets.answer(path, &request))
+    {
+        security.protect(&mut response, is_tls, None);
+        return Answered { response, reason: String::new(), file };
     }
+    let (mut response, reason, nonce) = made(request, &client, &shared, asking).await;
+    security.protect(&mut response, is_tls, nonce.as_deref());
+    Answered { response, reason, file: None }
+}
+
+/// The answer to the request of `client`, the text of its status and the nonce of its scripts.
+async fn made(
+    mut request: Request,
+    client: &Client,
+    shared: &Rc<Shared>,
+    asking: Asking,
+) -> (Response, String, Option<String>) {
+    let Shared { options, host, .. } = &**shared;
     if let Some(found) = options.routing.apply(&mut request) {
-        return (found, String::new());
+        return (found, String::new(), None);
     }
     let accept = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(ACCEPT));
     let accept = accept.map(|(_, value)| value.clone()).filter(|_| options.shows_errors);
-    let received = match received(request, &client, host) {
+    let received = match received(request, client, host) {
         Ok(received) => received,
-        Err(status) => return (Response::problem(status), String::new()),
+        Err(status) => return (Response::problem(status), String::new(), None),
     };
-    // What the log says of a request that fails: its query may have what is not for a log.
+    // What the log says of a request that fails, and the report of `SIGQUIT` of one under way: its query may have what is not for a log.
     let path = received.url.split(['?', '#']).next().unwrap_or_default();
-    let name = format!("{} {path}", received.method);
+    let under_way = requests::begin(&format!("{} {path}", received.method));
     let owner = Owner::request();
     let exchange = Rc::new(Exchange::new(received, owner));
-    let ended = Arena::run(TaskKind::Request, run(exchange, owner, options.handler)).await;
+    let Asking { running, since_ms, exchange: place } = asking;
+    let _ = place.set(Rc::clone(&exchange));
+    let program = Arena::run(TaskKind::Request, run(Rc::clone(&exchange), owner, Rc::clone(shared), since_ms));
+    let ended = reply(&exchange, async move {
+        let _running = running;
+        program.await;
+    });
+    let ended = ended.await;
+    let nonce = exchange.nonce();
     let of_browser = |answer| options.dev.as_ref().map_or_else(|| answer, |dev| dev.with_client(answer));
     match ended {
-        Some(Ok(reply)) => {
-            let (answer, reason) = response(reply);
-            (of_browser(answer), reason)
+        Ok(reply) => {
+            let (response, reason) = response(reply);
+            (of_browser(response), reason, nonce)
         }
-        Some(Err(failure)) => {
+        Err(failure) => {
             if !failure.stack.is_empty() {
-                eprintln!("error: {name} failed: {}", failure.stack);
+                eprintln!("error: {} failed: {}", under_way.name(), failure.stack);
             }
             let answer = if options.shows_errors {
                 of_browser(error_page::answer(failure, &accept.unwrap_or_default()))
             } else {
                 problem(failure)
             };
-            (answer, String::new())
+            (answer, String::new(), nonce)
         }
-        None => (Response::problem(UNAVAILABLE), String::new()),
     }
 }
 
-type Ended = Option<Result<rt_abi::request_entry::Reply, rt_abi::request_entry::Failure>>;
+/// The reply of the program that `running` runs, which goes on in a task of its own when it has more to do.
+async fn reply(exchange: &Exchange, running: impl Future<Output = ()> + 'static) -> Result<Reply, Failure> {
+    let (mut running, mut reply) = (Box::pin(running), pin!(exchange.reply()));
+    let mut goes_on = true;
+    let given = poll_fn(|context| {
+        goes_on = goes_on && running.as_mut().poll(context).is_pending();
+        reply.as_mut().poll(context)
+    })
+    .await;
+    if goes_on {
+        spawn(running);
+    }
+    given
+}
 
-/// Runs the program for a request, in the arena of the task; nothing when there is no memory for its stack. Its arena
-/// ends with the task, so the task ends after the code of the request.
-async fn run(exchange: Rc<Exchange>, owner: Owner, handler: Handler) -> Ended {
-    let given = Rc::clone(&exchange);
+/// Runs the program for a request until it has answered and its work has ended, or the time of the request has.
+async fn run(exchange: Rc<Exchange>, owner: Owner, shared: Rc<Shared>, since_ms: u64) {
+    let (given, handler) = (Rc::clone(&exchange), shared.options.handler);
     let started = turn(owner, move || {
         given.offer();
         handler();
     });
-    started.await.ok()?;
-    let reply = exchange.reply().await;
+    if started.await.is_err() {
+        return exchange.refuse(UNAVAILABLE);
+    }
+    exchange.answered().await;
+    if !ends_in_time(&exchange, &shared, since_ms).await {
+        exchange.leave(Left::Time);
+        exchange.told().await;
+    }
+    // The arena of the request ends with the task, so the task ends after its code.
     while owner.is_parked() {
         owner.free().await;
     }
-    Some(reply)
+    exchange.close();
+}
+
+/// Whether the work of a request that is answered ends before its time does.
+async fn ends_in_time(exchange: &Exchange, shared: &Shared, since_ms: u64) -> bool {
+    let (mut over, mut alarm, mut rings_ms) = (pin!(exchange.over()), Alarm::default(), 0);
+    poll_fn(|context| {
+        if over.as_mut().poll(context).is_ready() {
+            return Poll::Ready(true);
+        }
+        loop {
+            let limit_ms = exchange.limit_ms().unwrap_or(shared.options.limits.request_ms);
+            let (late_ms, now) = (since_ms.saturating_add(limit_ms), shared.now_ms());
+            if late_ms <= now {
+                return Poll::Ready(false);
+            }
+            if late_ms != rings_ms {
+                alarm.set(Duration::from_millis(late_ms - now));
+                rings_ms = late_ms;
+            }
+            if alarm.poll_rung(context).is_pending() {
+                return Poll::Pending;
+            }
+            rings_ms = 0;
+        }
+    })
+    .await
 }

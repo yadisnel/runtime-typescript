@@ -165,17 +165,19 @@ impl FunctionCx<'_, '_> {
         }
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);
-            if self.cx.narrows_to_list(target) {
-                return self.per_member(value, target, |f, inner, member| {
-                    if *member == Type::Ptr {
-                        return f.known_list(inner, target, span).map(Some);
-                    }
-                    if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
+            if self.cx.narrows_to_list(target) || self.cx.takes_unknown_list_or_object(target) {
+                return self.per_member(value, target, |f, inner, member| match member {
+                    Type::Ptr => f.convert_unknown(inner, target, span).map(Some),
+                    _ if shared.contains(member) => f.convert(inner, target, span).map(Some),
+                    _ => Ok(None),
                 });
             }
         }
         if takes_array && others.iter().any(|m| self.cx.is_open_object(m)) {
             self.refuse_other_list(value, target);
+        }
+        if let Some(promise) = self.cx.promise_in(target).filter(|_| others.contains(&Type::Ptr)) {
+            return self.told_promise(value, (&promise, target), span);
         }
         match shared.as_slice() {
             [] => self.fail(span, format!("a conversion from {source} to {target}")),
@@ -187,6 +189,18 @@ impl FunctionCx<'_, '_> {
                 if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
             }),
         }
+    }
+
+    /// `object`, which an `unknown` holds, as a `target` that has lists.
+    fn convert_unknown(&mut self, object: Value, target: &Type, span: Span) -> Lower<Value> {
+        if self.cx.narrows_to_list(target) {
+            return self.known_list(object, target, span);
+        }
+        let as_list = |f: &mut Self| {
+            let list = f.unknown_list(object);
+            f.convert(list, target, span)
+        };
+        self.when_list(object, target, as_list, |f| f.convert(object, target, span))
     }
 
     /// Throws when `value`, which `Array.isArray` says is an array, is held as an object: its elements are not of the type

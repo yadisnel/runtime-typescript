@@ -1,0 +1,143 @@
+// The connections of a core to a database (036 FR-004): the pool is that of `crates/rt-std-sql`, and who waits for a
+// connection waits here.
+
+import type { Call } from "../lang/calls.ts";
+import { i32 } from "../num/convert.ts";
+import {
+  ACQUIRE,
+  answered,
+  answeredNow,
+  CLOSE,
+  CONNECT,
+  DISCARD,
+  RELEASE,
+  sqlCall,
+  STATS,
+} from "./calls.ts";
+import { SqlError } from "./errors.ts";
+import type { Dialect } from "./fragment.ts";
+import type { Runner, Session } from "./runner.ts";
+
+/** What `ACQUIRE` gives first: a connection, the place for another one, or a ticket. */
+const HAS_ONE: i64 = 0;
+const OPENS: i64 = 1;
+/** What `RELEASE` gives first: nobody waited, or somebody gets the connection or its place. */
+const NOBODY: i64 = 0;
+const GIVES: i64 = 1;
+
+/** Those of this core. */
+export interface PoolStats {
+  /** The connections, with those that are opening. */
+  open: i32;
+  /** Those that nobody uses. */
+  idle: i32;
+  /** How many wait for one. */
+  waiting: i32;
+  /** How many times somebody got one. */
+  acquired: i64;
+}
+
+/** Someone who waits for a connection. */
+interface Waiter {
+  /** Without a connection, there is a place to open one. */
+  readonly give: (connection: i64 | null) => void;
+  readonly refuse: (error: SqlError) => void;
+}
+
+function closedError(): SqlError {
+  return new SqlError("the database is closed", "ERR_SQL_CLOSED");
+}
+
+export class Connections implements Runner {
+  readonly dialect: Dialect;
+  readonly #id: i64;
+  readonly #waiters = new Map<i64, Waiter>();
+
+  constructor(dialect: Dialect, id: i64) {
+    this.dialect = dialect;
+    this.#id = id;
+  }
+
+  async session(): Promise<Session> {
+    const connection = await this.acquire();
+    return {
+      connection,
+      enter: async () => () => {},
+      end: () => {
+        this.release(connection);
+      },
+    };
+  }
+
+  async acquire(): Promise<i64> {
+    const call = answeredNow(sqlCall(ACQUIRE).number(this.#id));
+    const [kind, value] = [call.numberAt(0), call.numberAt(1)];
+    call.end();
+    if (kind === HAS_ONE) {
+      return value;
+    }
+    return kind === OPENS ? await this.#connect() : await this.#waited(value);
+  }
+
+  release(connection: i64): void {
+    this.#pass(sqlCall(RELEASE).number(this.#id).number(connection));
+  }
+
+  /** Opens a connection that is of no pool. Who asks for it closes it with `LEAVE`. */
+  async dedicated(): Promise<i64> {
+    const call = await answered(sqlCall(CONNECT).number(this.#id));
+    const connection = call.numberAt(0);
+    call.end();
+    return connection;
+  }
+
+  async #connect(): Promise<i64> {
+    try {
+      return await this.dedicated();
+    } catch (error) {
+      this.#pass(sqlCall(DISCARD).number(this.#id));
+      throw error;
+    }
+  }
+
+  async #waited(ticket: i64): Promise<i64> {
+    const connection = await new Promise<i64 | null>((give, refuse) => {
+      this.#waiters.set(ticket, { give, refuse });
+    });
+    return connection ?? await this.#connect();
+  }
+
+  /** Runs a call that frees a connection or a place, which goes to the one who waited the longest. */
+  #pass(call: Call): void {
+    answeredNow(call);
+    const [kind, ticket, connection] = [call.numberAt(0), call.numberAt(1), call.numberAt(2)];
+    call.end();
+    const waiter = this.#waiters.get(ticket);
+    if (kind !== NOBODY && waiter !== undefined) {
+      this.#waiters.delete(ticket);
+      waiter.give(kind === GIVES ? connection : null);
+    }
+  }
+
+  /** Closes the free connections; those in use close when they end. */
+  close(): void {
+    answeredNow(sqlCall(CLOSE).number(this.#id)).end();
+    const waiters = [...this.#waiters.values()];
+    this.#waiters.clear();
+    for (const waiter of waiters) {
+      waiter.refuse(closedError());
+    }
+  }
+
+  stats(): PoolStats {
+    const call = answeredNow(sqlCall(STATS).number(this.#id));
+    const stats = {
+      open: i32(call.numberAt(0)),
+      idle: i32(call.numberAt(1)),
+      waiting: i32(call.numberAt(2)),
+      acquired: call.numberAt(3),
+    };
+    call.end();
+    return stats;
+  }
+}

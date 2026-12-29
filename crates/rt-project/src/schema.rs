@@ -1,6 +1,7 @@
 //! The keys of `rt.toml` and what each one takes (040 `contracts/manifest-schema.md`).
 
 use core::net::{IpAddr, Ipv4Addr};
+use core::ops::RangeInclusive;
 
 pub use rt_pkg::name::{NAME_RULE, is_name};
 use rt_pkg::version::Version;
@@ -33,10 +34,18 @@ pub enum Kind {
     Word(&'static [&'static str]),
     /// A path that starts with `/`, or `false` to turn it off.
     PathOrOff,
+    /// A policy for the content of a page, in one line, or `false` to turn it off.
+    PolicyOrOff,
+    /// A duration, or `false` to turn it off.
+    DurationOrOff,
+    /// One of these words, or `false` to turn it off.
+    WordOrOff(&'static [&'static str]),
     /// A list of texts.
     Texts,
     /// A list of address blocks: `"10.0.0.0/8"`.
     Blocks,
+    /// A list of ranges of characters: `"U+0020-007E"`.
+    CharacterRanges,
     /// The rules of `[[redirects]]` or, with `true`, of `[[rewrites]]`.
     Rules(bool),
     /// A path that starts with `/` and does not end with it, or nothing.
@@ -100,7 +109,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("build.cpu", Kind::Text),
     ("build.deny_warnings", Kind::Switch),
     ("build.cache_size", Kind::Size),
-    ("build.fonts.keep", Kind::Any),
+    ("build.fonts.keep", Kind::CharacterRanges),
     ("build.assets.cdn", Kind::Text),
     ("database.url", Kind::Text),
     ("database.*.url", Kind::Text),
@@ -157,9 +166,10 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("jobs.catch_up", Kind::Word(&["none", "latest", "all"])),
     ("security.native", Kind::Text),
     ("security.native_allow", Kind::Texts),
-    ("security.headers", Kind::Any),
-    ("security.csp", Kind::Any),
-    ("security.frame", Kind::Any),
+    ("security.headers", Kind::Switch),
+    ("security.csp", Kind::PolicyOrOff),
+    ("security.hsts", Kind::DurationOrOff),
+    ("security.frame", Kind::WordOrOff(&["deny", "sameorigin"])),
     ("storage.inline_types", Kind::Texts),
     ("content.allow_html", Kind::Switch),
     ("workspace.members", Kind::Texts),
@@ -190,6 +200,9 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("jobs.leader", "\"local\""),
     ("jobs.catch_up", "\"none\""),
     ("security.native", "\"allow\""),
+    ("security.headers", "true"),
+    ("security.hsts", "\"8760h\""),
+    ("security.frame", "\"sameorigin\""),
     ("content.allow_html", "false"),
 ];
 
@@ -241,7 +254,11 @@ impl Kind {
             Self::Duration => "a duration such as \"30s\"".to_owned(),
             Self::Word(words) => format!("one of {}", quoted(words)),
             Self::PathOrOff => "a path, or false to turn it off".to_owned(),
+            Self::PolicyOrOff => "a policy, or false to turn it off".to_owned(),
+            Self::DurationOrOff => "a duration such as \"30s\", or false to turn it off".to_owned(),
+            Self::WordOrOff(words) => format!("one of {}, or false to turn it off", quoted(words)),
             Self::Texts => "a list of texts".to_owned(),
+            Self::CharacterRanges => "a list of ranges of characters such as \"U+0020-007E\"".to_owned(),
             Self::Blocks => "a list of address blocks such as \"10.0.0.0/8\"".to_owned(),
             Self::Rules(_) => "a list of tables".to_owned(),
             Self::BasePath => "a path".to_owned(),
@@ -259,53 +276,76 @@ impl Kind {
         let ok = |right: bool| if right { Ok(()) } else { Err(None) };
         match (self, value) {
             (Self::Any, _)
-            | (Self::Text, Value::String(_))
+            | (Self::Text | Self::Source, Value::String(_))
+            | (Self::Source, Value::Table(_))
             | (Self::Switch, Value::Boolean(_))
-            | (Self::PathOrOff, Value::Boolean(false)) => Ok(()),
+            | (Self::PathOrOff | Self::PolicyOrOff | Self::DurationOrOff | Self::WordOrOff(_), Value::Boolean(false)) => {
+                Ok(())
+            }
             (Self::Factor, Value::Integer(n)) => reason(*n > 0, || format!("is {n}; it is above 0")),
             (Self::Factor, Value::Float(n)) => reason(*n > 0.0 && n.is_finite(), || format!("is {n}; it is above 0")),
-            (Self::Name, Value::String(text)) => reason(is_name(text), || format!("is \"{text}\"; {NAME_RULE}")),
-            (Self::Version, Value::String(text)) => reason(Version::parse(text).is_some(), || {
-                format!("is \"{text}\"; a version has three numbers, as in \"1.0.0\"")
-            }),
             (Self::Number(from, to), Value::Integer(n)) => {
                 reason((from..=to).contains(n), || format!("is {n}; it goes from {from} to {to}"))
             }
-            (Self::Host, Value::String(text)) => {
-                reason(host(text).is_some(), || format!("is \"{text}\"; it is an IP address or \"localhost\""))
-            }
             (Self::Size, Value::Integer(n)) => reason(*n >= 0, || format!("is {n}; a size is not negative")),
-            (Self::Size, Value::String(text)) => {
-                reason(size(text).is_some(), || format!("is \"{text}\"; a size is a number with B, KiB, MiB or GiB"))
-            }
-            (Self::Duration, Value::String(text)) => reason(duration(text).is_some(), || {
-                format!("is \"{text}\"; a duration is a number with us, ms, s, m or h")
-            }),
-            (Self::Word(words), Value::String(text)) => {
-                reason(words.contains(&text.as_str()), || format!("is \"{text}\"; it is one of {}", quoted(words)))
-            }
-            (Self::PathOrOff, Value::String(text)) => {
-                reason(text.starts_with('/'), || format!("is \"{text}\"; a path starts with /"))
-            }
-            (Self::Texts | Self::Blocks, Value::Array(items)) => {
+            (kind, Value::String(text)) => kind.check_text(text),
+            (Self::Texts | Self::Blocks | Self::CharacterRanges, Value::Array(items)) => {
                 ok(items.iter().all(|item| matches!(item.value, Value::String(_))))?;
-                let wrong = items.iter().find_map(|item| match &item.value {
-                    Value::String(text) if self == Self::Blocks && !is_block(text) => Some(text),
+                let texts = items.iter().filter_map(|item| match &item.value {
+                    Value::String(text) => Some(text.as_str()),
                     _ => None,
                 });
-                wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; a block is an address and its prefix"))))
+                self.check_items(texts)
             }
             (Self::Rules(is_rewrite), Value::Array(items)) => {
                 ok(items.iter().all(|item| matches!(item.value, Value::Table(_))))?;
                 routing::problem(value, is_rewrite).map_or(Ok(()), |problem| Err(Some(problem)))
             }
-            (Self::BasePath, Value::String(text)) => {
-                let is_path = text.starts_with('/') && !text.ends_with('/') && !text.contains(BESIDES_A_PATH);
-                reason(text.is_empty() || is_path, || format!("is \"{text}\"; it is a path such as \"/app\""))
-            }
-            (Self::Source, value) => ok(matches!(value, Value::String(_) | Value::Table(_))),
             _ => Err(None),
         }
+    }
+
+    /// The same for a text.
+    fn check_text(self, text: &str) -> Result<(), Option<String>> {
+        let (is_right, rule) = match self {
+            Self::Name => (is_name(text), NAME_RULE.to_owned()),
+            Self::Version => {
+                (Version::parse(text).is_some(), "a version has three numbers, as in \"1.0.0\"".to_owned())
+            }
+            Self::Host => (host(text).is_some(), "it is an IP address or \"localhost\"".to_owned()),
+            Self::Size => (size(text).is_some(), "a size is a number with B, KiB, MiB or GiB".to_owned()),
+            Self::Duration | Self::DurationOrOff => {
+                (duration(text).is_some(), "a duration is a number with us, ms, s, m or h".to_owned())
+            }
+            Self::PolicyOrOff => {
+                let is_policy = !text.is_empty() && text.bytes().all(|byte| matches!(byte, b' '..=b'~'));
+                return reason(is_policy, || format!("is {text:?}; a policy is one line of ASCII"));
+            }
+            Self::Word(words) | Self::WordOrOff(words) => {
+                (words.contains(&text), format!("it is one of {}", quoted(words)))
+            }
+            Self::PathOrOff => (text.starts_with('/'), "a path starts with /".to_owned()),
+            Self::BasePath => {
+                let is_path = text.starts_with('/') && !text.ends_with('/') && !text.contains(BESIDES_A_PATH);
+                (text.is_empty() || is_path, "it is a path such as \"/app\"".to_owned())
+            }
+            _ => return Err(None),
+        };
+        reason(is_right, || format!("is \"{text}\"; {rule}"))
+    }
+
+    /// The same for the texts of a list.
+    fn check_items<'t>(self, mut texts: impl Iterator<Item = &'t str>) -> Result<(), Option<String>> {
+        let (is_right, what): (fn(&str) -> bool, _) = match self {
+            Self::Blocks => (is_block, "a block is an address and its prefix"),
+            Self::CharacterRanges => (
+                |text| character_range(text).is_some(),
+                "a range is a character such as \"U+20AC\", or two with a hyphen",
+            ),
+            _ => return Ok(()),
+        };
+        let wrong = texts.find(|text| !is_right(text));
+        wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; {what}"))))
     }
 }
 
@@ -345,6 +385,19 @@ pub fn duration(text: &str) -> Option<u64> {
         &[("us", 1), ("ms", 1_000), ("s", 1_000_000), ("m", 60_000_000), ("h", 3_600_000_000)];
     let (count, (_, unit)) = with_unit(text, UNITS)?;
     count.checked_mul(*unit)
+}
+
+/// Reads a range of characters as `unicode-range` of CSS has it: `U+20AC` or `U+0400-04FF`.
+#[must_use]
+pub fn character_range(text: &str) -> Option<RangeInclusive<char>> {
+    let digits = text.strip_prefix("U+").or_else(|| text.strip_prefix("u+"))?;
+    let (first, last) = digits.split_once('-').unwrap_or((digits, digits));
+    let character = |digits: &str| {
+        let is_right = (1..=6).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_hexdigit());
+        char::from_u32(u32::from_str_radix(digits, 16).ok().filter(|_| is_right)?)
+    };
+    let (first, last) = (character(first)?, character(last)?);
+    (first <= last).then_some(first..=last)
 }
 
 fn is_block(text: &str) -> bool {

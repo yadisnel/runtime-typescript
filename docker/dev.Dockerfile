@@ -16,7 +16,7 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
       build-essential cmake pkg-config \
       gcc-x86-64-linux-gnu gcc-aarch64-linux-gnu \
       shellcheck qemu-user-static python3 python3-yaml wrk nghttp2-client \
-      gdb lldb linux-perf openssl \
+      gdb lldb linux-perf openssl zstd \
       unzip fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 \
       libdbus-1-3 libexpat1 libgbm1 libnspr4 libnss3 libpango-1.0-0 libudev1 libx11-6 libxcb1 libxcomposite1 \
       libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \

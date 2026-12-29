@@ -159,19 +159,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(22:35)
-    v1 = fneg v0 span(22:34)
-    v2 = fconst.f64 0.0 span(22:39)
-    v3 = fdiv v1, v2 span(22:34)
-    store_global 0, v3 span(22:8)
-    v4 = fconst.f64 0.0 span(23:20)
-    v5 = fconst.f64 0.0 span(23:24)
-    v6 = fdiv v4, v5 span(23:20)
-    store_global 1, v6 span(23:8)
-    v7 = fconst.f64 1.0 span(24:34)
-    v8 = fconst.f64 0.0 span(24:38)
-    v9 = fdiv v7, v8 span(24:34)
-    store_global 2, v9 span(24:8)
+    v0 = fconst.f64 1.0 span(23:35)
+    v1 = fneg v0 span(23:34)
+    v2 = fconst.f64 0.0 span(23:39)
+    v3 = fdiv v1, v2 span(23:34)
+    store_global 0, v3 span(23:8)
+    v4 = fconst.f64 0.0 span(24:20)
+    v5 = fconst.f64 0.0 span(24:24)
+    v6 = fdiv v4, v5 span(24:20)
+    store_global 1, v6 span(24:8)
+    v7 = fconst.f64 1.0 span(25:34)
+    v8 = fconst.f64 0.0 span(25:38)
+    v9 = fdiv v7, v8 span(25:34)
+    store_global 2, v9 span(25:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -297,25 +297,25 @@ union 2 = str | undefined
 union 3 = f64 | i1 | str | undefined
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#isArray<string | string[]>"(v0: union<0>) -> i1 span("rt:lang/array.ts":38:8) {
+fn @"rt:lang/array.ts#isArray<string | string[]>"(v0: union<0>) -> i1 span("rt:lang/array.ts":39:8) {
     local value v0
 block0:
-    v1 = union_tag v0 span(39:10)
+    v1 = union_tag v0 span(40:10)
     v2 = iconst.i32 0
     v3 = icmp.eq v1, v2
-    return v3 span(39:3)
+    return v3 span(40:3)
 }
 
-fn @"rt:lang/array.ts#concat<string>"(v0: array<str>, v1: array<union<0>>) -> array<str> span("rt:lang/array.ts":101:8) {
+fn @"rt:lang/array.ts#concat<string>"(v0: array<str>, v1: array<union<0>>) -> array<str> span("rt:lang/array.ts":102:8) {
     local self v0
     local items v1
     local made v3
     local value v8
     local item v17
 block0:
-    v2 = iconst.i64 0 span(102:21)
+    v2 = iconst.i64 0 span(103:21)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(103:3)
+    v4 = iconst.i64 0 span(104:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -323,16 +323,16 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    array_push.barrier v3, v8 span(104:5)
+    array_push.barrier v3, v8 span(105:5)
     v9 = array_len v3
     v10 = sitof.f64 v9
-    jump block3 span(103:3)
+    jump block3 span(104:3)
 block3:
     v11 = iconst.i64 1
     v12 = iadd.wrapping v5, v11
     jump block1(v12)
 block4:
-    v13 = iconst.i64 0 span(106:3)
+    v13 = iconst.i64 0 span(107:3)
     jump block5(v13)
 block5(v14: i64):
     v15 = array_len v1
@@ -340,19 +340,19 @@ block5(v14: i64):
     branch v16, block6, block8
 block6:
     v17 = load_elem v1, v14
-    v18 = fconst.f64 1.0 span(107:26)
-    v19 = iconst.i64 1 span(107:5)
+    v18 = fconst.f64 1.0 span(108:26)
+    v19 = iconst.i64 1 span(108:5)
     call @"rt:lang/array.ts#@flat.(array<str>|str).array<str>"(v3, v17, v19)
-    jump block7 span(106:3)
+    jump block7 span(107:3)
 block7:
     v20 = iconst.i64 1
     v21 = iadd.wrapping v14, v20
     jump block5(v21)
 block8:
-    return v3 span(109:3)
+    return v3 span(110:3)
 }
 
-fn @"rt:lang/array.ts#@flat.(array<str>|str).array<str>"(v0: array<str>, v1: union<0>, v2: i64) -> void span("rt:lang/array.ts":107:5) {
+fn @"rt:lang/array.ts#@flat.(array<str>|str).array<str>"(v0: array<str>, v1: union<0>, v2: i64) -> void span("rt:lang/array.ts":108:5) {
 block0:
     v3 = union_tag v1
     switch v3, block2 [0: block1]
@@ -394,22 +394,22 @@ block10:
     jump block6
 }
 
-fn @"rt:lang/array.ts#@flat.str.array<str>"(v0: array<str>, v1: str, v2: i64) -> void span("rt:lang/array.ts":107:5) {
+fn @"rt:lang/array.ts#@flat.str.array<str>"(v0: array<str>, v1: str, v2: i64) -> void span("rt:lang/array.ts":108:5) {
 block0:
     array_push.barrier v0, v1
     return
 }
 
-fn @"rt:lang/array.ts#concat<number>"(v0: array<f64>, v1: array<union<1>>) -> array<f64> span("rt:lang/array.ts":101:8) {
+fn @"rt:lang/array.ts#concat<number>"(v0: array<f64>, v1: array<union<1>>) -> array<f64> span("rt:lang/array.ts":102:8) {
     local self v0
     local items v1
     local made v3
     local value v8
     local item v17
 block0:
-    v2 = iconst.i64 0 span(102:21)
+    v2 = iconst.i64 0 span(103:21)
     v3 = alloc_arena array<f64>, v2
-    v4 = iconst.i64 0 span(103:3)
+    v4 = iconst.i64 0 span(104:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -417,16 +417,16 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    array_push v3, v8 span(104:5)
+    array_push v3, v8 span(105:5)
     v9 = array_len v3
     v10 = sitof.f64 v9
-    jump block3 span(103:3)
+    jump block3 span(104:3)
 block3:
     v11 = iconst.i64 1
     v12 = iadd.wrapping v5, v11
     jump block1(v12)
 block4:
-    v13 = iconst.i64 0 span(106:3)
+    v13 = iconst.i64 0 span(107:3)
     jump block5(v13)
 block5(v14: i64):
     v15 = array_len v1
@@ -434,19 +434,19 @@ block5(v14: i64):
     branch v16, block6, block8
 block6:
     v17 = load_elem v1, v14
-    v18 = fconst.f64 1.0 span(107:26)
-    v19 = iconst.i64 1 span(107:5)
+    v18 = fconst.f64 1.0 span(108:26)
+    v19 = iconst.i64 1 span(108:5)
     call @"rt:lang/array.ts#@flat.(array<f64>|f64).array<f64>"(v3, v17, v19)
-    jump block7 span(106:3)
+    jump block7 span(107:3)
 block7:
     v20 = iconst.i64 1
     v21 = iadd.wrapping v14, v20
     jump block5(v21)
 block8:
-    return v3 span(109:3)
+    return v3 span(110:3)
 }
 
-fn @"rt:lang/array.ts#@flat.(array<f64>|f64).array<f64>"(v0: array<f64>, v1: union<1>, v2: i64) -> void span("rt:lang/array.ts":107:5) {
+fn @"rt:lang/array.ts#@flat.(array<f64>|f64).array<f64>"(v0: array<f64>, v1: union<1>, v2: i64) -> void span("rt:lang/array.ts":108:5) {
 block0:
     v3 = union_tag v1
     switch v3, block2 [0: block1]
@@ -488,21 +488,21 @@ block10:
     jump block6
 }
 
-fn @"rt:lang/array.ts#@flat.f64.array<f64>"(v0: array<f64>, v1: f64, v2: i64) -> void span("rt:lang/array.ts":107:5) {
+fn @"rt:lang/array.ts#@flat.f64.array<f64>"(v0: array<f64>, v1: f64, v2: i64) -> void span("rt:lang/array.ts":108:5) {
 block0:
     array_push v0, v1
     return
 }
 
-fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<2>) -> str span("rt:lang/array.ts":278:8) {
+fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<2>) -> str span("rt:lang/array.ts":279:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(279:27)
+    v2 = iconst.i64 0 span(280:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(280:3)
+    v4 = iconst.i64 0 span(281:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -510,43 +510,43 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(281:16)
+    v9 = iconst.i1 0 span(282:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(280:3)
+    v10 = iconst.i64 1 span(281:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(283:10)
-    v13 = union_tag v1 span(283:28)
+    v12 = cast.ptr v3 span(284:10)
+    v13 = union_tag v1 span(284:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block9, block10
 block5:
-    unreachable span(281:56)
+    unreachable span(282:56)
 block6:
-    jump block7(v8) span(281:16)
+    jump block7(v8) span(282:16)
 block7(v16: str):
-    array_push.barrier v3, v16 span(281:5)
+    array_push.barrier v3, v16 span(282:5)
     v17 = array_len v3
     v18 = sitof.f64 v17
-    jump block3 span(280:3)
+    jump block3 span(281:3)
 block8:
-    v19 = iconst.i1 0 span(281:39)
-    branch v19, block5, block6 span(281:16)
+    v19 = iconst.i1 0 span(282:39)
+    branch v19, block5, block6 span(282:16)
 block9:
-    v20 = strconst "," span(283:54)
-    jump block11(v20) span(283:28)
+    v20 = strconst "," span(284:54)
+    jump block11(v20) span(284:28)
 block10:
-    v21 = union_payload v1, 0 span(283:60)
-    jump block11(v21) span(283:28)
+    v21 = union_payload v1, 0 span(284:60)
+    jump block11(v21) span(284:28)
 block11(v22: str):
-    v23 = iconst.i8 0 span(283:10)
+    v23 = iconst.i8 0 span(284:10)
     v24 = call_runtime rt_string_join(v12, v22, v23)
-    return v24 span(283:3)
+    return v24 span(284:3)
 }
 
-fn @"rt:lang/array.ts#map<Shown, string>"(v0: array<union<3>>, v1: closure<(union<3>, f64, array<union<3>>) -> str>) -> array<str> span("rt:lang/array.ts":305:8) {
+fn @"rt:lang/array.ts#map<Shown, string>"(v0: array<union<3>>, v1: closure<(union<3>, f64, array<union<3>>) -> str>) -> array<str> span("rt:lang/array.ts":306:8) {
     local self v0
     local callback v1
     local made v3
@@ -555,45 +555,45 @@ fn @"rt:lang/array.ts#map<Shown, string>"(v0: array<union<3>>, v1: closure<(unio
     local index v21
     local index v8
 block0:
-    v2 = iconst.i64 0 span(309:21)
+    v2 = iconst.i64 0 span(310:21)
     v3 = alloc_arena array<str>, v2
-    v4 = array_len v0 span(310:18)
+    v4 = array_len v0 span(311:18)
     v5 = sitof.f64 v4
-    v6 = fconst.f64 0.0 span(311:20)
-    v7 = iconst.i64 0 span(311:3)
+    v6 = fconst.f64 0.0 span(312:20)
+    v7 = iconst.i64 0 span(312:3)
     jump block1(v7)
 block1(v8: i64):
-    v9 = sitof.f64 v8 span(311:23)
-    v10 = sitof.f64 v4 span(311:31)
-    v11 = icmp.slt v8, v4 span(311:23)
-    branch v11, block5, block4 span(311:3)
+    v9 = sitof.f64 v8 span(312:23)
+    v10 = sitof.f64 v4 span(312:31)
+    v11 = icmp.slt v8, v4 span(312:23)
+    branch v11, block5, block4 span(312:3)
 block2:
-    v12 = sitof.f64 v8 span(312:40)
-    v13 = load_elem v0, v8 span(312:24)
-    v14 = sitof.f64 v8 span(312:48)
-    v15 = call_indirect v1(v13, v14, v0) span(312:15)
-    array_push.barrier v3, v15 span(312:5)
+    v12 = sitof.f64 v8 span(313:40)
+    v13 = load_elem v0, v8 span(313:24)
+    v14 = sitof.f64 v8 span(313:48)
+    v15 = call_indirect v1(v13, v14, v0) span(313:15)
+    array_push.barrier v3, v15 span(313:5)
     v16 = array_len v3
     v17 = sitof.f64 v16
-    jump block3 span(311:3)
+    jump block3 span(312:3)
 block3:
-    v18 = sitof.f64 v8 span(311:62)
-    v19 = fconst.f64 1.0 span(311:71)
-    v20 = iconst.i64 1 span(311:62)
+    v18 = sitof.f64 v8 span(312:62)
+    v19 = fconst.f64 1.0 span(312:71)
+    v20 = iconst.i64 1 span(312:62)
     v21 = iadd.wrapping v8, v20
     v22 = sitof.f64 v21
-    jump block1(v21) span(311:3)
+    jump block1(v21) span(312:3)
 block4:
-    return v3 span(314:3)
+    return v3 span(315:3)
 block5:
-    v23 = sitof.f64 v8 span(311:41)
-    v24 = array_len v0 span(311:49)
+    v23 = sitof.f64 v8 span(312:41)
+    v24 = array_len v0 span(312:49)
     v25 = sitof.f64 v24
-    v26 = icmp.slt v8, v24 span(311:41)
-    branch v26, block2, block4 span(311:3)
+    v26 = icmp.slt v8, v24 span(312:41)
+    branch v26, block2, block4 span(312:3)
 }
 
-fn @"rt:lang/array.ts#map<{ key: string; value: number; }, string>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> str>) -> array<str> span("rt:lang/array.ts":305:8) {
+fn @"rt:lang/array.ts#map<{ key: string; value: number; }, string>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> str>) -> array<str> span("rt:lang/array.ts":306:8) {
     local self v0
     local callback v1
     local made v3
@@ -602,45 +602,45 @@ fn @"rt:lang/array.ts#map<{ key: string; value: number; }, string>"(v0: array<pt
     local index v21
     local index v8
 block0:
-    v2 = iconst.i64 0 span(309:21)
+    v2 = iconst.i64 0 span(310:21)
     v3 = alloc_arena array<str>, v2
-    v4 = array_len v0 span(310:18)
+    v4 = array_len v0 span(311:18)
     v5 = sitof.f64 v4
-    v6 = fconst.f64 0.0 span(311:20)
-    v7 = iconst.i64 0 span(311:3)
+    v6 = fconst.f64 0.0 span(312:20)
+    v7 = iconst.i64 0 span(312:3)
     jump block1(v7)
 block1(v8: i64):
-    v9 = sitof.f64 v8 span(311:23)
-    v10 = sitof.f64 v4 span(311:31)
-    v11 = icmp.slt v8, v4 span(311:23)
-    branch v11, block5, block4 span(311:3)
+    v9 = sitof.f64 v8 span(312:23)
+    v10 = sitof.f64 v4 span(312:31)
+    v11 = icmp.slt v8, v4 span(312:23)
+    branch v11, block5, block4 span(312:3)
 block2:
-    v12 = sitof.f64 v8 span(312:40)
-    v13 = load_elem v0, v8 span(312:24)
-    v14 = sitof.f64 v8 span(312:48)
-    v15 = call_indirect v1(v13, v14, v0) span(312:15)
-    array_push.barrier v3, v15 span(312:5)
+    v12 = sitof.f64 v8 span(313:40)
+    v13 = load_elem v0, v8 span(313:24)
+    v14 = sitof.f64 v8 span(313:48)
+    v15 = call_indirect v1(v13, v14, v0) span(313:15)
+    array_push.barrier v3, v15 span(313:5)
     v16 = array_len v3
     v17 = sitof.f64 v16
-    jump block3 span(311:3)
+    jump block3 span(312:3)
 block3:
-    v18 = sitof.f64 v8 span(311:62)
-    v19 = fconst.f64 1.0 span(311:71)
-    v20 = iconst.i64 1 span(311:62)
+    v18 = sitof.f64 v8 span(312:62)
+    v19 = fconst.f64 1.0 span(312:71)
+    v20 = iconst.i64 1 span(312:62)
     v21 = iadd.wrapping v8, v20
     v22 = sitof.f64 v21
-    jump block1(v21) span(311:3)
+    jump block1(v21) span(312:3)
 block4:
-    return v3 span(314:3)
+    return v3 span(315:3)
 block5:
-    v23 = sitof.f64 v8 span(311:41)
-    v24 = array_len v0 span(311:49)
+    v23 = sitof.f64 v8 span(312:41)
+    v24 = array_len v0 span(312:49)
     v25 = sitof.f64 v24
-    v26 = icmp.slt v8, v24 span(311:41)
-    branch v26, block2, block4 span(311:3)
+    v26 = icmp.slt v8, v24 span(312:41)
+    branch v26, block2, block4 span(312:3)
 }
 
-fn @"rt:lang/array.ts#map<{ key: number; value: boolean; }, string>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> str>) -> array<str> span("rt:lang/array.ts":305:8) {
+fn @"rt:lang/array.ts#map<{ key: number; value: boolean; }, string>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> str>) -> array<str> span("rt:lang/array.ts":306:8) {
     local self v0
     local callback v1
     local made v3
@@ -649,42 +649,42 @@ fn @"rt:lang/array.ts#map<{ key: number; value: boolean; }, string>"(v0: array<p
     local index v21
     local index v8
 block0:
-    v2 = iconst.i64 0 span(309:21)
+    v2 = iconst.i64 0 span(310:21)
     v3 = alloc_arena array<str>, v2
-    v4 = array_len v0 span(310:18)
+    v4 = array_len v0 span(311:18)
     v5 = sitof.f64 v4
-    v6 = fconst.f64 0.0 span(311:20)
-    v7 = iconst.i64 0 span(311:3)
+    v6 = fconst.f64 0.0 span(312:20)
+    v7 = iconst.i64 0 span(312:3)
     jump block1(v7)
 block1(v8: i64):
-    v9 = sitof.f64 v8 span(311:23)
-    v10 = sitof.f64 v4 span(311:31)
-    v11 = icmp.slt v8, v4 span(311:23)
-    branch v11, block5, block4 span(311:3)
+    v9 = sitof.f64 v8 span(312:23)
+    v10 = sitof.f64 v4 span(312:31)
+    v11 = icmp.slt v8, v4 span(312:23)
+    branch v11, block5, block4 span(312:3)
 block2:
-    v12 = sitof.f64 v8 span(312:40)
-    v13 = load_elem v0, v8 span(312:24)
-    v14 = sitof.f64 v8 span(312:48)
-    v15 = call_indirect v1(v13, v14, v0) span(312:15)
-    array_push.barrier v3, v15 span(312:5)
+    v12 = sitof.f64 v8 span(313:40)
+    v13 = load_elem v0, v8 span(313:24)
+    v14 = sitof.f64 v8 span(313:48)
+    v15 = call_indirect v1(v13, v14, v0) span(313:15)
+    array_push.barrier v3, v15 span(313:5)
     v16 = array_len v3
     v17 = sitof.f64 v16
-    jump block3 span(311:3)
+    jump block3 span(312:3)
 block3:
-    v18 = sitof.f64 v8 span(311:62)
-    v19 = fconst.f64 1.0 span(311:71)
-    v20 = iconst.i64 1 span(311:62)
+    v18 = sitof.f64 v8 span(312:62)
+    v19 = fconst.f64 1.0 span(312:71)
+    v20 = iconst.i64 1 span(312:62)
     v21 = iadd.wrapping v8, v20
     v22 = sitof.f64 v21
-    jump block1(v21) span(311:3)
+    jump block1(v21) span(312:3)
 block4:
-    return v3 span(314:3)
+    return v3 span(315:3)
 block5:
-    v23 = sitof.f64 v8 span(311:41)
-    v24 = array_len v0 span(311:49)
+    v23 = sitof.f64 v8 span(312:41)
+    v24 = array_len v0 span(312:49)
     v25 = sitof.f64 v24
-    v26 = icmp.slt v8, v24 span(311:41)
-    branch v26, block2, block4 span(311:3)
+    v26 = icmp.slt v8, v24 span(312:41)
+    branch v26, block2, block4 span(312:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -693,7 +693,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 1 "@object.6" { key: str, value: f64 }
 shape 2 "@object.7" { key: f64, value: i1 }
 shape 3 "@tuple.f64.str" { 0: f64, 1: str }

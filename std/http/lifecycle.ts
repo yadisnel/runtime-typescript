@@ -94,6 +94,4 @@ export function onReload(f: () => void | Promise<void>): void {
   reloads.push(() => f());
 }
 
-void followStart();
-void followStop();
-void followReloads();
+const _following: Promise<void>[] = [followStart(), followStop(), followReloads()];

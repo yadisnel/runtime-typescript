@@ -205,6 +205,7 @@ pub(crate) fn print_item(item: &Item) -> String {
         Item::F64(bits) => format!("f64 {}", print_float(&Type::F64, *bits)),
         Item::Str(text) => format!("str {}", quote(text.code_points())),
         Item::BigInt(digits) => format!("bigint {digits}"),
+        Item::Decimal(bits) => format!("decimal {bits:032x}"),
         Item::Object(id) => format!("object {id}"),
         Item::Member(member, value) => format!("member {member} {}", print_item(value)),
     }

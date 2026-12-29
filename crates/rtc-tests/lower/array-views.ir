@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@object.0" { items: array<union<0>> }
-shape 1 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 1 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = f64 | str
 union 1 = f64 | str | undefined
 union 2 = array<union<0>> | undefined

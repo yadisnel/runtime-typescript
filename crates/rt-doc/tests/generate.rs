@@ -1,0 +1,134 @@
+//! The documentation of a package with everything that a comment may have (062 T001).
+
+use std::path::Path;
+
+use rt_doc::examples::examples;
+use rt_doc::package::{Item, Package};
+use rt_doc::{html, json, llms};
+use rt_project::project::Project;
+
+fn package(is_private: bool) -> Package {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/shapes");
+    Package::of(&Project::find(&folder, None).expect("the project of the fixture"), is_private)
+}
+
+fn item<'p>(package: &'p Package, module: &str, name: &str) -> &'p Item {
+    let module = package.modules.iter().find(|one| one.name == module).expect("the module");
+    module.items.iter().find(|item| item.name == name).expect("the item")
+}
+
+fn page(package: &Package, name: &str) -> String {
+    html::pages(package).into_iter().find(|(file, _)| file == name).expect("the page").1
+}
+
+#[test]
+fn every_export_has_an_entry_and_nothing_else_has() {
+    let package = package(false);
+    let names: Vec<(&str, Vec<&str>)> = package
+        .modules
+        .iter()
+        .map(|module| (module.name.as_str(), module.items.iter().map(|item| item.name.as_str()).collect()))
+        .collect();
+    let first = vec!["metres", "join", "Rectangle", "area", "unit", "Total"];
+    assert_eq!(names, [("shapes", first), ("shapes/units", vec!["Metres", "metres"])]);
+    assert_eq!(package.modules[0].text, "The shapes and their areas. Each area is in square metres.");
+    let members: Vec<&str> = item(&package, "shapes", "Total").members.iter().map(Item::own_name).collect();
+    assert_eq!(members, ["add", "value"]);
+}
+
+#[test]
+fn a_private_name_is_there_only_when_it_is_asked_for() {
+    let has = |package: &Package| package.modules[0].items.iter().any(|item| item.name == "hidden");
+    assert!(!has(&package(false)) && has(&package(true)));
+}
+
+#[test]
+fn what_a_module_takes_from_another_points_to_it() {
+    let package = package(false);
+    assert_eq!(item(&package, "shapes", "metres").from.as_deref(), Some("shapes/units"));
+    assert_eq!(item(&package, "shapes", "join").from.as_deref(), Some("rt:path"));
+    assert_eq!(item(&package, "shapes/units", "metres").from, None);
+}
+
+#[test]
+fn a_type_that_is_not_written_is_the_one_of_the_checker() {
+    assert_eq!(item(&package(false), "shapes", "unit").signature, "const unit: 1");
+}
+
+#[test]
+fn what_a_comment_lacks_is_told_with_its_place() {
+    let wanted = [
+        "src/mod.ts:33: the comment of `area` has a tag that TSDoc does not have: `@wrong`",
+        "src/mod.ts:40: `unit` has no documentation",
+    ];
+    assert_eq!(package(false).warnings, wanted);
+}
+
+#[test]
+fn a_page_links_the_types_and_shows_what_the_comment_says() {
+    let page = page(&package(false), "shapes.html");
+    for wanted in [
+        "<section class=\"item\" id=\"area\">",
+        "<a href=\"shapes.html#Rectangle\">Rectangle</a>",
+        "<a href=\"shapes-units.html#Metres\"><code>Metres</code></a>",
+        "<strong>zero</strong>",
+        "<code>&lt;b&gt;</code>",
+        "<dt><code>shape</code></dt><dd><p>the shape to measure</p>",
+        "<a href=\"shapes-units.html#metres\">shapes/units</a>",
+        "const size = area({ width: 2, height: 3 });",
+        "<section class=\"member\" id=\"Total.add\">",
+    ] {
+        assert!(page.contains(wanted), "{wanted} is not in\n{page}");
+    }
+}
+
+#[test]
+fn the_pages_are_whole_without_a_script_and_the_search_has_every_name() {
+    let package = package(false);
+    let names: Vec<String> = html::pages(&package).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["index.html", "style.css", "search.js", "shapes.html", "shapes-units.html"]);
+    assert!(page(&package, "index.html").contains("Areas of <code>flat</code> shapes."));
+    let search = page(&package, "search.js");
+    assert!(search.contains(r#"["Total.add","method","shapes.html#Total.add","Adds an area."]"#), "{search}");
+}
+
+#[test]
+fn the_json_has_what_the_pages_have() {
+    let whole = json::json(&package(false));
+    let value = rt_json_core::parse(whole.as_bytes()).expect("JSON");
+    let modules = value.get("modules").and_then(|all| all.as_array()).expect("the modules");
+    let items = modules[0].get("items").and_then(|all| all.as_array()).expect("the items");
+    let area = items.iter().find(|item| item.get("name").and_then(|name| name.as_str()) == Some("area"));
+    let throws = area.and_then(|area| area.get("throws")?.as_array()?.first()).expect("what it throws");
+    assert_eq!(throws.get("type").and_then(|class| class.as_str()), Some("RangeError"));
+}
+
+#[test]
+fn an_agent_gets_an_index_and_every_symbol_with_an_example() {
+    let package = package(false);
+    let line = "- [shapes](llms-full.txt#shapes): The shapes and their areas.\n";
+    let index = llms::index(&package);
+    assert!(
+        index.starts_with("# shapes\n\n> Areas of `flat` shapes.\n\n## Modules\n\n") && index.contains(line),
+        "{index}"
+    );
+    let full = llms::full(&package);
+    for wanted in [
+        "### area\n",
+        "### Metres\n",
+        "The area of a shape. It rounds nothing.\n\n```ts\nconst size",
+        ": Adds an area.\n",
+    ] {
+        assert!(full.contains(wanted), "{wanted} is not in\n{full}");
+    }
+}
+
+#[test]
+fn each_example_is_a_program_that_imports_its_module() {
+    let all = examples(&package(false), &|module| format!("../../{}", module.path));
+    assert_eq!(all.len(), 1);
+    assert_eq!((all[0].path.as_str(), all[0].programs.len()), ("src/mod.ts", 1));
+    let program = &all[0].programs[0];
+    assert!(program.contains("import { area } from \"../../src/mod.ts\";\n"), "{program}");
+    assert!(program.contains("(\"example of area\", async () => {\nconst size = area("), "{program}");
+}

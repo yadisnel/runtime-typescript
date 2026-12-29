@@ -5,8 +5,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Interner, Signature, TypeId, well_known};
+use rtc_types::intern::{Interner, Signature, Type, TypeId, well_known};
+use rtc_types::ir::SymbolId;
 use rtc_types::lang_kinds::KindCall;
+use rtc_types::relate::Relations;
 
 use crate::called::{chosen, function_arguments, is_of_another, method_arguments};
 use crate::compat::admits;
@@ -275,27 +277,7 @@ impl Maker<'_, '_> {
                     self.value(id, target, &env);
                 }
             }
-            for (symbol, span) in &uses.values {
-                if let Some(class) = model.class_of(*symbol) {
-                    let arguments = given(model, &mut self.mono.types, (file, *span), &env);
-                    let made = if arguments.is_empty() { None } else { self.new_class(class, &arguments, &env) };
-                    self.edges[id].extend(made);
-                    continue;
-                }
-                let Some(target) = model.function_of(*symbol).filter(|target| self.is_generic(*target)) else {
-                    continue;
-                };
-                let arguments = given(model, &mut self.mono.types, (file, *span), &env);
-                if !arguments.is_empty() {
-                    let info = &model.functions[target];
-                    let around = outer(model, info.parent, &env);
-                    let types = &mut self.mono.types;
-                    let arguments = function_arguments(model, types, (target, &around), (&arguments, None));
-                    let to = extended(around, &info.type_params, &arguments);
-                    let made = self.instance(target, to);
-                    self.edges[id].push(made);
-                }
-            }
+            self.named_values(id, file, &uses.values, &env);
             for literal in &uses.functions {
                 let named = model.by_symbol.values().any(|f| f == literal);
                 if !named || !self.is_generic(*literal) {
@@ -306,6 +288,34 @@ impl Maker<'_, '_> {
                 if self.reach.instantiated.contains(class) {
                     self.class_value(*class, &env);
                 }
+            }
+        }
+    }
+
+    /// The generic functions and classes that the code of `id` reads as values, with the type arguments that each place
+    /// gives them.
+    fn named_values(&mut self, id: InstanceId, file: usize, values: &[(SymbolId, Span)], env: &Env) {
+        let model = self.model;
+        for (symbol, span) in values {
+            let class = model.class_of(*symbol);
+            let function = model.function_of(*symbol).filter(|target| self.is_generic(*target));
+            if class.is_none() && function.is_none() {
+                continue;
+            }
+            let arguments = given(model, &mut self.mono.types, (file, *span), env);
+            if arguments.is_empty() {
+                continue;
+            }
+            if let Some(class) = class {
+                let made = self.new_class(class, &arguments, env);
+                self.edges[id].extend(made);
+            } else if let Some(target) = function {
+                let info = &model.functions[target];
+                let around = outer(model, info.parent, env);
+                let types = &mut self.mono.types;
+                let arguments = function_arguments(model, types, (target, &around), (&arguments, None));
+                let made = self.instance(target, extended(around, &info.type_params, &arguments));
+                self.edges[id].push(made);
             }
         }
     }
@@ -588,6 +598,9 @@ impl Maker<'_, '_> {
         for (class, env) in self.mono.classes.clone() {
             let Some(info) = &model.classes[class] else { continue };
             for method in &info.methods {
+                if !method.is_static && !self.fits_receiver(class, &method.name, &env) {
+                    continue;
+                }
                 let of = (!method.is_static).then_some(class);
                 let env = if method.is_static { outer(model, Some(info.parent), &env) } else { env.clone() };
                 self.method(method, of, env);
@@ -599,6 +612,29 @@ impl Maker<'_, '_> {
                 info.methods.iter().filter(|m| m.is_static).for_each(|m| self.method(m, None, Vec::new()));
             }
         }
+    }
+
+    /// Whether an object of `class` with the type arguments `env` has the type that the `this` parameter of its method
+    /// `name` declares. No call reaches the method of another one, whose code may have no sense.
+    fn fits_receiver(&mut self, class: ClassId, name: &str, env: &Env) -> bool {
+        let types = &mut self.mono.types;
+        let instance = self.model.program.classes[class].instance;
+        let method = types.declared_properties(instance).into_iter().find(|property| property.name == name);
+        let Some(Type::Object { calls, .. }) = method.map(|method| types.get(method.ty)) else { return true };
+        let wanted: Vec<TypeId> = calls.iter().filter_map(|call| call.this).collect();
+        if wanted.is_empty() || wanted.len() < calls.len() {
+            return true;
+        }
+        let object = apply(types, instance, env);
+        // Nothing makes an object with a value of `never` in it.
+        if types.declared_properties(object).iter().any(|property| property.ty == well_known::NEVER) {
+            return false;
+        }
+        let mut relations = Relations::default();
+        wanted.into_iter().any(|this| {
+            let this = apply(types, this, env);
+            relations.assignable(types, object, this)
+        })
     }
 
     /// The instantiations of `method`, one of the objects of the class `of` unless it is static.

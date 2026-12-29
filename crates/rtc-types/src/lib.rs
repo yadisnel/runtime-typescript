@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rtc_syntax::parse::{FileKind, parse_file};
 
@@ -45,6 +45,7 @@ pub mod codes;
 mod comparable;
 mod complexity;
 mod conditional_types;
+mod const_arguments;
 mod constant_parts;
 mod constraint_cycles;
 mod constructor_fields;
@@ -74,6 +75,7 @@ mod field_types;
 mod field_values;
 mod flow;
 mod function_members;
+mod function_objects;
 mod function_properties;
 mod generic_values;
 mod generics;
@@ -147,6 +149,7 @@ mod pattern_shapes;
 mod patterns;
 mod predicates;
 mod private_names;
+mod query_rows;
 mod receivers;
 mod recursive_returns;
 mod regex_class;
@@ -278,9 +281,28 @@ pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
 /// When `environment` or the text of `router` does not parse.
 #[must_use]
 pub fn check_routed(program: Vec<Linked<'_>>, environment: &str, router: Option<&Router>) -> Checked {
+    check_queried(program, environment, router, &QueryRows::new())
+}
+
+/// The types of the rows that a database gives to the queries that write none, by the file and the first byte of each
+/// one (036 FR-014). A type of a module is `import("…").Name`, with a specifier of the imports of the file.
+pub type QueryRows = HashMap<(usize, u32), String>;
+
+/// The same as [`check_routed`] with the types of the rows of the queries.
+///
+/// # Panics
+///
+/// When `environment`, the text of `router` or a type of `rows` does not parse.
+#[must_use]
+pub fn check_queried(
+    program: Vec<Linked<'_>>,
+    environment: &str,
+    router: Option<&Router>,
+    rows: &QueryRows,
+) -> Checked {
     let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
     let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
-    check_with_links(&files, modules, Links::Resolved(imports), (Some(environment), router))
+    check_with_links(&files, modules, Links::Resolved(imports), (Some((environment, rows)), router))
 }
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
@@ -386,7 +408,7 @@ fn check_with_links(
     files: &[File<'_>],
     modules: Vec<Option<rtc_swc::ast::Module>>,
     links: Links,
-    around: (Option<&str>, Option<&Router>),
+    around: (Option<(&str, &QueryRows)>, Option<&Router>),
 ) -> Checked {
     let mut read = files.iter().zip(&modules).filter(|(file, _)| file.text.contains('@'));
     if !read.any(|(_, module)| module.as_ref().is_some_and(decorated::has_decorators)) {
@@ -403,6 +425,8 @@ fn check_with_links(
         file.text = rewritten.get(&index).map_or(file.text, |one| one.text.as_str());
     }
     let modules = plain.iter().map(parse).collect();
+    let rows = around.0.map_or_else(QueryRows::new, |(_, rows)| moved(rows, &rewritten));
+    let around = (around.0.map(|(environment, _)| (environment, &rows)), around.1);
     let mut again = check_texts(&plain, modules, links, around, false);
     if let Some(wrong) = again.diagnostics.first() {
         // The lowering names the decorators of a program that still has them, with this.
@@ -414,13 +438,21 @@ fn check_with_links(
     checked
 }
 
+/// `rows` with the place of each query in the texts of `rewritten`.
+fn moved(rows: &QueryRows, rewritten: &BTreeMap<usize, decorated::Rewritten>) -> QueryRows {
+    let place = |(file, start): (usize, u32)| {
+        rewritten.get(&file).map_or(Some((file, start)), |text| text.after(start).map(|start| (file, start)))
+    };
+    rows.iter().filter_map(|(at, row)| Some((place(*at)?, row.clone()))).collect()
+}
+
 /// Checks the modules of a program, with the strict-mode rules if `is_strict`. The module of the error classes joins
 /// those that may name one.
 fn check_texts<'r>(
     files: &[File<'r>],
     mut modules: Vec<Option<rtc_swc::ast::Module>>,
     links: Links,
-    (environment, router): (Option<&str>, Option<&'r Router>),
+    (environment, router): (Option<(&str, &QueryRows)>, Option<&'r Router>),
     is_strict: bool,
 ) -> Checked {
     let mut checker = binder::Checker::new(0);
@@ -429,8 +461,9 @@ fn check_texts<'r>(
     let written = files.len();
     let application = join_toolchain(&mut checker, &mut files, &mut modules, router);
     checker.modules = files.iter().map(module_info).collect();
-    if let Some(text) = environment {
+    if let Some((text, rows)) = environment {
         checker.declare_environment(text);
+        checker.declare_query_rows(rows);
     }
     checker.record_value_types();
     check_modules(&mut checker, &modules);

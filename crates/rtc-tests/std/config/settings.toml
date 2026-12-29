@@ -1,0 +1,6 @@
+port = 8080
+mode = "green"
+origins = ["https://a.example"]
+
+[database]
+url = "db://from-the-file"

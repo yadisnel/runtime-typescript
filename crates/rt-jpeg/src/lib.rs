@@ -1,20 +1,23 @@
-//! This crate contains a JPEG decoder.
-//! It reads the sequential and the progressive processes of Huffman, with samples of 8 bits.
+//! JPEG: a decoder and an encoder.
+//! The decoder reads the sequential and the progressive processes of Huffman, with samples of 8 bits.
 
 #![forbid(unsafe_code)]
 
 pub use decoder::{ColorTransform, Decoder, ImageInfo, PixelFormat};
+pub use encoder::{BEST, encode};
 pub use error::{Error, UnsupportedFeature};
 pub use parser::CodingProcess;
 
 use std::io;
 
 mod decoder;
+mod encoder;
 mod error;
 mod huffman;
 mod idct;
 mod marker;
 mod parser;
+mod tables;
 mod upsampler;
 mod worker;
 

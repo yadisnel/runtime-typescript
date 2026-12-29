@@ -1,10 +1,13 @@
 //! One connection of the HTTP port without I/O: HTTP/1.1 or HTTP/2, as ALPN
 //! chose or, without TLS, as the first bytes say, behind one interface. Requests come out of
-//! [`Conn::feed`] with an id; each is answered whole ([`Conn::respond`]) or as a stream of bytes
-//! ([`Conn::start_stream`], for Server-Sent Events). HTTP/1.1 answers go out in the order of their
+//! [`Conn::feed`] with an id; each is answered whole ([`Conn::respond`]), with a body that the server has
+//! ([`Conn::respond_apart`], for files) or as a stream of bytes ([`Conn::start_stream`], for Server-Sent Events). HTTP/1.1 answers go out in the order of their
 //! requests, a stream in chunks; a request the protocol layer refuses (`413`, `431`, a malformed
 //! one) is answered here with its problem document (RFC 9457). The connection keeps the time of
 //! its activity for the deadlines of [`crate::limits`].
+
+#[path = "server_apart.rs"]
+mod apart;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
@@ -14,6 +17,8 @@ use crate::http1::{Limits, Request};
 use crate::http2::{self, Event as H2Event, Protocol};
 use crate::limits::{self, Timeouts};
 use crate::server1::{Asked, RequestReader, SERVER_LIMITS, encode_head, reason_phrase};
+
+pub use apart::Part;
 
 /// The media type of a problem document (RFC 9457).
 pub const PROBLEM_JSON: &str = "application/problem+json";
@@ -94,6 +99,8 @@ enum Progress {
     UntilClose,
     /// Its body is dropped, since the method or the status has none.
     NoBody,
+    /// The server writes its body to the socket.
+    Apart(apart::Rest),
     /// It is whole.
     Done,
 }
@@ -148,7 +155,7 @@ impl Slot {
                 self.bytes.extend_from_slice(b"\r\n");
             }
             Progress::UntilClose => self.bytes.extend_from_slice(bytes),
-            Progress::Waiting | Progress::NoBody | Progress::Done => {}
+            Progress::Waiting | Progress::NoBody | Progress::Apart(_) | Progress::Done => {}
         }
     }
 
@@ -157,7 +164,7 @@ impl Slot {
         if self.progress == Progress::Chunks {
             self.bytes.extend_from_slice(b"0\r\n\r\n");
         }
-        if self.progress != Progress::Waiting {
+        if !matches!(self.progress, Progress::Waiting | Progress::Apart(_)) {
             self.progress = Progress::Done;
         }
     }
@@ -234,6 +241,9 @@ pub struct Conn {
     closing: bool,
     /// The next answer is the last one.
     draining: bool,
+    /// The bodies of HTTP/2 that the server has, and the last one that had its turn.
+    apart: BTreeMap<u32, apart::Rest>,
+    last_apart: u32,
 }
 
 impl Conn {
@@ -250,6 +260,8 @@ impl Conn {
             partial_since_ms: None,
             closing: false,
             draining: false,
+            apart: BTreeMap::new(),
+            last_apart: 0,
         };
         if let Some(p) = protocol {
             c.start(p);

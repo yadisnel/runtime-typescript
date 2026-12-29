@@ -76,3 +76,11 @@ path = "tests/handover.rs"
 [[test]]
 name = "faults"
 path = "tests/faults.rs"
+
+[[test]]
+name = "assets"
+path = "tests/assets.rs"
+
+[[test]]
+name = "request_life"
+path = "tests/request_life.rs"

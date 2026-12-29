@@ -1,0 +1,15 @@
+before 1
+large stopped
+small ok
+after 0
+aborted before stopped
+free 2
+given 0
+back 1
+lock no door
+locked false
+gone left
+other ok
+select enough
+select late enough
+now 2

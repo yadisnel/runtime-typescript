@@ -1,0 +1,17 @@
+{"args":{"service":"api","files":[]},"options":{"replicas":2,"mode":"blue","region":"eu","force":false,"quiet":false,"tag":[]}}
+{"args":{"service":"api","files":["a","b"]},"options":{"replicas":4,"mode":"blue","region":"eu","force":false,"quiet":false,"tag":["one","two"]}}
+{"args":{"service":"api","files":[]},"options":{"replicas":2,"size":9007199254740991,"ratio":-150,"mode":"green","region":"eu","force":true,"quiet":true,"tag":[]}}
+{"args":{"service":"api","files":["--mode","-x"]},"options":{"replicas":2,"mode":"blue","region":"","force":false,"quiet":false,"tag":[]}}
+{"args":{"service":"api","files":[]},"options":{"replicas":2,"ratio":-2,"mode":"blue","region":"eu","force":false,"quiet":false,"tag":[]}}
+{"args":{"service":"api","files":["-3"]},"options":{"replicas":2,"mode":"blue","region":"eu","force":false,"quiet":false,"tag":[]}}
+<service> is missing
+--replicas is "2147483648", and it has to be an integer of 32 bits | --size is "9007199254740992", and it has to be an integer of at most 53 bits | --mode is "red", and it has to be one of blue, green
+--unknown is not an option of deploy | -z is not an option of deploy | --replicas needs a value: integer | --ratio is "1x", and it has to be a number | --force is "maybe", and it has to be true or false
+the arguments ask for the help
+--token is missing | RT_TEST_RETRIES (for --retries) is "many", and it has to be an integer of 32 bits | --names is missing
+{"args":{},"options":{"token":"a","retries":1,"names":["b"]}}
+parent deploy is another command
+parent does not take "other"; its commands are deploy
+parent needs a command: deploy
+api 3 5 blue 1
+api 3 none blue 0

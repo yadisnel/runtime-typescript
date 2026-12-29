@@ -102,6 +102,17 @@ impl FunctionCx<'_, '_> {
     /// arguments, calls it and converts the result. TypeScript lets a function have fewer parameters, wider ones or a
     /// narrower result than the type it is used as.
     pub fn adapted(&mut self, closure: Value, from: &Signature, to: &Signature, span: Span) -> Lower<Value> {
+        self.adapted_with((closure, None), from, to, span)
+    }
+
+    /// The same for `closure` with the object `properties`, which goes with it.
+    pub fn adapted_with(
+        &mut self,
+        (closure, properties): (Value, Option<Value>),
+        from: &Signature,
+        to: &Signature,
+        span: Span,
+    ) -> Lower<Value> {
         let ty = self.ty(closure);
         let env = self.cx.adapter_env();
         let key = format!("{} to {}", ty, Type::Closure(Box::new(to.clone())));
@@ -144,8 +155,11 @@ impl FunctionCx<'_, '_> {
             name
         };
         let held = self.cast(closure, &any_closure());
-        let object = self.alloc_beside(env, closure);
+        let object = self.alloc_beside(env, properties.unwrap_or(closure));
         self.store_field(object, 0, held);
+        if let Some(properties) = properties {
+            self.store_field(object, 1, properties);
+        }
         let ty = Type::Closure(Box::new(to.clone()));
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
     }

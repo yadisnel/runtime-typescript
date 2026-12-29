@@ -25,7 +25,7 @@ pub fn read(text: &str) -> Test {
     let calls: Vec<Call<'_>> = asked.iter().filter(|line| line.starts_with('@')).map(|line| Call::read(line)).collect();
     let expected = calls.iter().map(|call| (call.text.to_owned(), call.expected.clone())).collect();
     let cases = module_of(&module, &calls);
-    Test { program: Program { modules: vec![module, cases], ..Program::default() }, expected }
+    Test { program: Program { modules: vec![module, cases], ..Program::default() }, expected, places: Vec::new() }
 }
 
 /// A call and the text it gives.

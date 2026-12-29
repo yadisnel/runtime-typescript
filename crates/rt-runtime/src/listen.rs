@@ -301,7 +301,7 @@ impl TcpStream {
 
     /// The two directions of the connection, which may be used at the same time, and what stops them.
     pub fn split(&mut self) -> (Reader<'_>, Writer<'_>, Stopper) {
-        (Reader(&mut self.input), Writer(&mut self.output), Stopper(Rc::clone(&self.socket)))
+        (Reader(&mut self.input), Writer(&mut self.output, &self.socket), Stopper(Rc::clone(&self.socket)))
     }
 
     /// Writes all of `bytes` and flushes them.
@@ -310,7 +310,7 @@ impl TcpStream {
     ///
     /// The system error of the write.
     pub async fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
-        Writer(&mut self.output).write_all(bytes).await
+        Writer(&mut self.output, &self.socket).write_all(bytes).await
     }
 
     /// Whether `TCP_NODELAY` is on.
@@ -325,10 +325,7 @@ impl TcpStream {
     /// Sends `len` bytes of `file` from `offset` after the bytes already written (002 FR-015); see
     /// [`sendfile`](crate::sendfile).
     pub(crate) async fn send_file(&mut self, file: &std::fs::File, offset: u64, len: u64) -> io::Result<u64> {
-        use std::os::fd::AsRawFd as _;
-        self.output.flush().await.map_err(|e| io_error(&e))?;
-        let sending = self.socket.borrow_mut().sendfile(file.as_raw_fd(), offset, len);
-        sending.await.map_err(|e| io_error(&e))
+        Writer(&mut self.output, &self.socket).send_file(file, offset, len).await
     }
 
     /// Closes the connection: flushes and closes the output, then the input.
@@ -358,7 +355,7 @@ impl Reader<'_> {
 }
 
 /// What a connection sends.
-pub struct Writer<'a>(&'a mut OutputStream<u8>);
+pub struct Writer<'a>(&'a mut OutputStream<u8>, &'a RefCell<ConnectedSocket>);
 
 impl Writer<'_> {
     /// Writes all of `bytes` and flushes them.
@@ -369,6 +366,19 @@ impl Writer<'_> {
     pub async fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.0.write(bytes).await.map_err(|e| io_error(&e))?;
         self.0.flush().await.map_err(|e| io_error(&e))
+    }
+
+    /// Sends `len` bytes of `file` from `offset` after the bytes already written, with `sendfile(2)`, and gives how many
+    /// went: fewer when the file ends first.
+    ///
+    /// # Errors
+    ///
+    /// The error of the socket or of the file.
+    pub async fn send_file(&mut self, file: &std::fs::File, offset: u64, len: u64) -> io::Result<u64> {
+        use std::os::fd::AsRawFd as _;
+        self.0.flush().await.map_err(|e| io_error(&e))?;
+        let sending = self.1.borrow_mut().sendfile(file.as_raw_fd(), offset, len);
+        sending.await.map_err(|e| io_error(&e))
     }
 }
 

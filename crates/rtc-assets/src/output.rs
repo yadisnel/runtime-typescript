@@ -58,13 +58,19 @@ impl Output {
     /// The file `file`, a name without folders, with the bytes `plain`.
     #[must_use]
     pub fn new(file: &str, plain: Vec<u8>) -> Self {
-        let extension = file.rsplit_once('.').map(|(_, extension)| extension.to_ascii_lowercase()).unwrap_or_default();
+        Self::named(hashed(file, &plain), plain)
+    }
+
+    /// The file that is served as `name`, which already has a hash, with the bytes `plain`.
+    #[must_use]
+    pub fn named(name: String, plain: Vec<u8>) -> Self {
+        let extension = name.rsplit_once('.').map(|(_, extension)| extension.to_ascii_lowercase()).unwrap_or_default();
         let known = TYPES.iter().find(|(name, ..)| *name == extension);
         let (media_type, is_compressed) = known.map_or((UNKNOWN, false), |(_, kind, may_shrink)| (*kind, *may_shrink));
         let smaller = |made: Vec<u8>| (made.len() < plain.len()).then_some(made);
         let gzip = is_compressed.then(|| rt_deflate::gzip::compress(&plain, GZIP)).and_then(smaller);
         let brotli = is_compressed.then(|| rt_brotli::compress(&plain, rt_brotli::MAX_QUALITY)).and_then(smaller);
-        Self { name: hashed(file, &plain), media_type, plain, gzip, brotli }
+        Self { name, media_type, plain, gzip, brotli }
     }
 }
 

@@ -13,6 +13,7 @@ use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError};
 use rtc_diag::{Diagnostic, Edit, Report, Severity, Source};
 use rtc_resolve::entries::Entry;
+use rtc_resolve::routes::Route;
 use rtc_resolve::rules::Root;
 
 use crate::handlers;
@@ -116,6 +117,15 @@ impl Checked {
         self.manifest.parent().unwrap_or(&self.manifest)
     }
 
+    /// The routes of the project with its open documents; none when a manifest is wrong.
+    #[must_use]
+    pub fn routes(&self) -> Vec<Route> {
+        let files = changed(&self.open);
+        let project = read(&self.manifest, &self.open).ok();
+        let entries = project.and_then(|project| Some(project.entries(&files, &project.context().ok()?)));
+        entries.map(|entries| entries.routes).unwrap_or_default()
+    }
+
     /// The names of its modules; none when a manifest is wrong.
     #[must_use]
     pub fn names(&self) -> Option<&Index> {
@@ -208,20 +218,28 @@ fn shown(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// The project of a manifest, with the text that the editor has of it.
+fn read(manifest: &Path, open: &Open) -> Result<Project, ProjectError> {
+    match open.get(&shown(manifest)) {
+        Some(document) => Project::of(manifest, &document.text),
+        None => Project::find(manifest.parent().unwrap_or(manifest), Some(MANIFEST_FILE)),
+    }
+}
+
+/// The files of the disk with the text of the open documents.
+fn changed(open: &Open) -> Changed {
+    Changed(open.iter().map(|(path, document)| (path.clone(), document.text.clone().into_bytes())).collect())
+}
+
 /// Checks a project and runs the rules, with its open documents as entry points too when it is checked whole.
 fn analysed(manifest: &Path, open: &Open, scope: Scope<'_>) -> Result<(Project, Analysis, Vec<Entry>), ProjectError> {
-    let given = open.get(&shown(manifest)).map(|document| document.text.as_str());
-    let project = match given {
-        Some(text) => Project::of(manifest, text)?,
-        None => Project::find(manifest.parent().unwrap_or(manifest), Some(MANIFEST_FILE))?,
-    };
-    let files =
-        Changed(open.iter().map(|(path, document)| (path.clone(), document.text.clone().into_bytes())).collect());
+    let project = read(manifest, open)?;
+    let files = changed(open);
     if let Scope::File(path) = scope {
         let analysis = alone(&project, Path::new(path), Threads::of(None), &files)?;
         return Ok((project, analysis, Vec::new()));
     }
-    let is_source = |path: &&PathBuf| is_typescript(path) && !shown(path).ends_with(".d.ts") && path.is_file();
+    let is_source = |path: &&PathBuf| is_typescript(path) && !shown(path).ends_with(".d.ts");
     let is_own = |path: &&String| self::manifest(path).as_deref() == Some(manifest);
     let paths = open.keys().filter(is_own).map(PathBuf::from);
     let paths: Vec<PathBuf> = paths.filter(|path| is_source(&path)).collect();
@@ -435,7 +453,7 @@ impl Language for Projects {
             ("implementationProvider", true.into()),
             ("hoverProvider", true.into()),
             ("codeLensProvider", object([])),
-            ("completionProvider", object([("triggerCharacters", Value::Array(vec![".".into()]))])),
+            ("completionProvider", object([("triggerCharacters", Value::Array(vec![".".into(), "/".into()]))])),
             ("semanticTokensProvider", tokens),
             ("inlayHintProvider", true.into()),
             ("signatureHelpProvider", object([("triggerCharacters", Value::Array(vec!["(".into(), ",".into()]))])),

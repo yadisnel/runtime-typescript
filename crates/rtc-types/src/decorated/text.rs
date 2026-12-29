@@ -25,6 +25,15 @@ impl Rewritten {
         let Some(part) = next.checked_sub(1).map(|index| self.parts[index]) else { return offset };
         if part.is_kept { part.before + (offset - part.start) } else { part.before }
     }
+
+    /// The offset in the new text of the byte that was at `offset`, if it is still there.
+    #[must_use]
+    pub fn after(&self, offset: u32) -> Option<u32> {
+        let ends = self.parts.iter().skip(1).map(|part| part.start).chain([u32::try_from(self.text.len()).ok()?]);
+        let mut kept = self.parts.iter().zip(ends).filter(|(part, _)| part.is_kept);
+        let (part, _) = kept.find(|(part, end)| (part.before..part.before + (end - part.start)).contains(&offset))?;
+        Some(part.start + (offset - part.before))
+    }
 }
 
 /// A change: the bytes from `start` to `end` become `text`, which stands for what is at `of`.
@@ -107,5 +116,7 @@ mod tests {
         assert_eq!(out.text, "abXYZd-+e");
         let before: Vec<u32> = (0..9).map(|at| out.before(at)).collect();
         assert_eq!(before, [0, 1, 1, 1, 1, 3, 0, 5, 4]);
+        let after: Vec<Option<u32>> = (0..6).map(|at| out.after(at)).collect();
+        assert_eq!(after, [Some(0), Some(1), None, Some(5), Some(8), None]);
     }
 }

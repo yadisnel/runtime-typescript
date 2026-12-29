@@ -9,15 +9,17 @@ repository.workspace = true
 publish.workspace = true
 
 [package.metadata.rt]
-io = false
+io = true
 
 [dependencies]
 rt-gc = { path = "../rt-gc" }
 rt-abi = { path = "../rt-abi" }
 rt-std-fs = { path = "../rt-std-fs" }
+rt-std-sql = { path = "../rt-std-sql" }
 rt-std-http = { path = "../rt-std-http" }
 rt-std-mail = { path = "../rt-std-mail" }
 rt-std-net = { path = "../rt-std-net" }
+rt-std-storage = { path = "../rt-std-storage" }
 
 # The lints of the workspace, with `unsafe` allowed (constitution, technical constraints) and its comment required.
 [lints.rust]
@@ -31,6 +33,12 @@ pedantic = { level = "warn", priority = -1 }
 module_name_repetitions = "allow"
 must_use_candidate = "allow"
 undocumented_unsafe_blocks = "deny"
+
+# Each case is a process of its own (`harness = false`).
+[[test]]
+name = "confine_linux"
+path = "tests/confine_linux.rs"
+harness = false
 
 [dev-dependencies]
 rt-dwarf = { path = "../rt-dwarf" }

@@ -1,0 +1,6 @@
+{"sub":"7","name":"a","aud":[1]}
+{"sub":"7","name":"a","id":2}
+{"sub":"7","name":"a","aud":["b"]}
+a TypeError
+a TypeError
+{"sub":"7","name":"a"}

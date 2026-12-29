@@ -13,7 +13,8 @@ use rtc_resolve::provider::{Entry, SourceProvider};
 pub struct Disk;
 
 /// A path as the resolver writes it: with `/`, and nothing when it is not UTF-8.
-pub(crate) fn text(path: &Path) -> Option<String> {
+#[must_use]
+pub fn text(path: &Path) -> Option<String> {
     path.to_str().map(str::to_owned)
 }
 
@@ -44,7 +45,8 @@ impl SourceProvider for Disk {
     }
 }
 
-/// The file system with some files changed in memory, each by its path after links.
+/// The file system with some files changed in memory, each by its path after links. One that the disk does not have yet
+/// is a file too.
 #[derive(Clone, Debug, Default)]
 pub struct Changed(pub BTreeMap<String, Vec<u8>>);
 
@@ -54,11 +56,24 @@ impl SourceProvider for Changed {
     }
 
     fn entries(&self, dir: &str) -> Option<Vec<Entry>> {
-        Disk.entries(dir)
+        let own = self.0.keys().filter_map(|path| path.strip_prefix(dir)?.strip_prefix('/'));
+        let own: BTreeMap<&str, bool> =
+            own.map(|rest| rest.split_once('/').map_or((rest, false), |(folder, _)| (folder, true))).collect();
+        let on_disk = Disk.entries(dir);
+        if on_disk.is_none() && own.is_empty() {
+            return None;
+        }
+        let known = on_disk.unwrap_or_default();
+        let is_new = |name: &str| !known.iter().any(|entry| entry.name == name);
+        let new = own.into_iter().filter(|(name, _)| is_new(name));
+        let new: Vec<Entry> = new.map(|(name, dir)| Entry { name: name.to_owned(), dir }).collect();
+        let mut all = [known, new].concat();
+        all.sort_by(|a, b| a.name.cmp(&b.name));
+        Some(all)
     }
 
     fn real_path(&self, path: &str) -> Option<String> {
-        Disk.real_path(path)
+        Disk.real_path(path).or_else(|| self.0.contains_key(path).then(|| path.to_owned()))
     }
 }
 

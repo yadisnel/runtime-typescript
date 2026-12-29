@@ -6,20 +6,24 @@ use std::process::Command;
 
 use rt_names::MANIFEST_FILE;
 use rt_project::analysis::analyse_script;
+use rt_project::assets::Making;
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError};
 use rt_project::schema::is_name;
 use rt_project::trace::Traced;
+use rtc_cache::Store;
 use rtc_diag::Report;
 
 use crate::args::{Invocation, UsageError};
+use crate::assets::KeptImages;
 use crate::build::{Failure, Settings, build, lower};
-use crate::cmd::build::settings;
+use crate::cmd::build::{settings, with_crates};
 use crate::cmd::check::{in_folder, printed, without_project};
 use crate::cmd::clean::user_cache;
 use crate::cmd::session::ready;
 use crate::commands::{Output, exit};
+use crate::comptime;
 use crate::record::Records;
 
 /// The folder of the executables of scripts, in the cache that their modules use.
@@ -63,13 +67,24 @@ fn made(invocation: &Invocation, script: &Path) -> Result<(PathBuf, Output), Out
     // Half of the hash tells the scripts of a cache apart.
     let id = id.first_chunk().map_or(0, |half| u128::from_be_bytes(*half));
     let out = cache.join(EXECUTABLES).join(format!("{id:032x}"));
-    let settings = Settings { out, cache, ..settings(invocation, &project) };
+    let settings = Settings { out, cache, cdn: None, ..settings(invocation, &project) };
+    executable_of(invocation, &project, script, settings)
+}
+
+/// The executable of `script`, a file of `project`, compiled when something has changed since the last time.
+pub(super) fn executable_of(
+    invocation: &Invocation,
+    project: &Project,
+    script: &Path,
+    settings: Settings,
+) -> Result<(PathBuf, Output), Output> {
     let missing = |error: ProjectError| without_project(invocation, error);
-    let records = Records::new(&project, &settings).map_err(missing)?;
+    let settings = with_crates(invocation, project, settings).map_err(missing)?;
+    let records = Records::new(project, &settings).map_err(missing)?;
     if let Some((executable, _)) = records.unchanged() {
         return Ok((executable, Output::default()));
     }
-    deep(|| compiled(invocation, &project, script, &settings, &records))
+    deep(|| compiled(invocation, project, script, &settings, &records))
 }
 
 /// The project that the script is in, with the folder of its cache.
@@ -107,9 +122,11 @@ fn compiled(
     let path = script.strip_prefix(&project.folder).ok().and_then(Path::to_str).ok_or_else(outside)?;
     let files = Traced::new(&Disk, &records.written);
     let threads = Threads::of(invocation.value("--jobs"));
-    let analysis = analyse_script(project, path.to_owned(), threads, &files);
+    let store = Store::new(settings.cache.clone());
+    let kept = KeptImages(&store);
+    let making = Making::Files { kept: &kept, cdn: None };
+    let analysis = analyse_script(project, path.to_owned(), (threads, making), &files);
     let mut analysis = analysis.map_err(|error| without_project(invocation, error))?;
-    let trace = files.finish();
     let report = Report::new(std::mem::take(&mut analysis.found));
     let mut output = printed(invocation, &report, &analysis.sources);
     if report.fails(project.manifest.on("build.deny_warnings")) {
@@ -117,7 +134,10 @@ fn compiled(
         return Err(output);
     }
     analysis.checked = analysis.checked.link();
-    let done = lower(&analysis, settings).and_then(|lowered| build(project, lowered, settings));
+    let done = lower(&analysis, settings).and_then(|mut lowered| {
+        comptime::resolve(&mut lowered, (project, &analysis), settings, &files)?;
+        build(project, lowered, &analysis.assets, settings)
+    });
     let done = done.map_err(|failure| match failure {
         Failure::Other(message) => Output::error(&message, exit::FAILURE),
         Failure::Found(found) => {
@@ -125,7 +145,7 @@ fn compiled(
         }
     })?;
     if report.diagnostics.is_empty() && done.warnings.is_empty() {
-        records.keep(&trace, &done.files);
+        records.keep(&files.finish(), &done.files);
     }
     output.err.extend(done.warnings.iter().map(|warning| format!("warning: {warning}\n")));
     Ok((done.executable, output))

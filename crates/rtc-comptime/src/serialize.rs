@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use rt_abi::bigint::as_inline;
+use rt_abi::error::out_of_memory;
 use rt_abi::object::{NULL, UNDEFINED, kind};
 use rtc_analysis::repr::Repr;
 use rtc_codegen_common::backend::CodegenError;
@@ -21,21 +22,10 @@ use rtc_ir::{
     Value, import,
 };
 
-use crate::worker::{ERROR, Evaluation, VALUE};
+use crate::worker::{ERROR, Evaluation, Reason, VALUE};
 
 /// The runtime function that makes the objects of a constant again.
 const COPY: &str = "rt_constant_copy";
-
-/// What a function gave.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    /// A module with a function that gives its result.
-    Value(Box<Module>),
-    /// The text of the stack of the error that it threw.
-    Threw(String),
-    /// What its result has that no constant can hold.
-    Unfit(String),
-}
 
 /// Reads the objects of a loaded program.
 pub struct Reader<'p> {
@@ -73,10 +63,13 @@ impl<'p> Reader<'p> {
         Ok(Self { program, loaded, types })
     }
 
-    /// What running the declarations gave, whose object is at `kept`.
-    #[must_use]
-    pub fn started(&self, kept: u64) -> Outcome {
-        self.error(kept).map_or_else(|| Outcome::Value(Box::default()), Outcome::Threw)
+    /// Whether the declarations ran, which left the object at `kept`.
+    ///
+    /// # Errors
+    ///
+    /// The error that one of them threw.
+    pub fn started(&self, kept: u64) -> Result<(), Reason> {
+        self.error(kept).map_or(Ok(()), Err)
     }
 
     /// The bytes of the object at `kept` with the layout of its shape, and its module and shape.
@@ -86,22 +79,30 @@ impl<'p> Reader<'p> {
         Some((bytes, ShapeLayout::of(&self.program.modules[*module], *shape), *module, *shape))
     }
 
-    /// The text of the error that the object at `kept` has.
-    fn error(&self, kept: u64) -> Option<String> {
+    /// What the error is that the object at `kept` has.
+    fn error(&self, kept: u64) -> Option<Reason> {
         let (bytes, layout, ..) = self.kept(kept)?;
         let field = &layout.fields[ERROR as usize];
         let is_present = field.presence.is_some_and(|(byte, bit)| bytes[byte as usize] & bit != 0);
-        is_present.then(|| self.loaded.stack_of(word(&bytes, field.offset as usize, Scalar::I64)))
+        if !is_present {
+            return None;
+        }
+        let error = word(&bytes, field.offset as usize, Scalar::I64);
+        let is_memory = error == out_of_memory().addr().get() as u64;
+        Some(if is_memory { Reason::Memory } else { Reason::Threw(self.loaded.stack_of(error)) })
     }
 
-    /// What the function of `evaluation` gave, whose object is at `kept`.
-    #[must_use]
-    pub fn result(&self, evaluation: &Evaluation, kept: u64) -> Outcome {
-        if let Some(stack) = self.error(kept) {
-            return Outcome::Threw(stack);
+    /// A module with a function that gives what that of `evaluation` gave, whose object is at `kept`.
+    ///
+    /// # Errors
+    ///
+    /// The error that it threw, or what its result has that no constant can hold.
+    pub fn result(&self, evaluation: &Evaluation, kept: u64) -> Result<Module, Reason> {
+        if let Some(thrown) = self.error(kept) {
+            return Err(thrown);
         }
         let Some((bytes, layout, at, shape)) = self.kept(kept) else {
-            return Outcome::Unfit("no result".to_owned());
+            return Err(Reason::Unfit("no result".to_owned()));
         };
         let from = &self.program.modules[at];
         let field = &from.shapes[shape as usize].fields[VALUE as usize];
@@ -112,18 +113,16 @@ impl<'p> Reader<'p> {
             pending: Vec::new(),
         };
         let ty = import::ty(from, &mut writer.out, &field.ty);
-        let item = writer.value(&bytes, layout.fields[VALUE as usize].offset as usize, &ty);
-        let constants = item.and_then(|item| Ok((item, writer.objects()?))).and_then(|(item, objects)| {
-            writer.constants(objects, evaluation.is_copied)?;
-            Ok(item)
-        });
-        match constants {
-            Ok(item) => {
-                let span = from.functions.iter().find(|f| f.name == evaluation.function).map(|f| f.span);
-                Outcome::Value(Box::new(writer.function(&evaluation.function, (&item, ty), span)))
-            }
-            Err(what) => Outcome::Unfit(what),
+        let place = layout.fields[VALUE as usize].offset as usize;
+        if ty == Type::Decimal {
+            // The program has it inside an object of the class `decimal`.
+            return Err(Reason::Unfit("the digits of a `decimal` without their object".to_owned()));
         }
+        let item = writer.value(&bytes, place, &ty).map_err(Reason::Unfit)?;
+        let objects = writer.objects().map_err(Reason::Unfit)?;
+        writer.constants(objects, evaluation.is_copied).map_err(Reason::Unfit)?;
+        let span = from.functions.iter().find(|f| f.name == evaluation.function).map(|f| f.span);
+        Ok(writer.function(&evaluation.function, (&item, ty), span))
     }
 }
 
@@ -168,7 +167,11 @@ impl Writer<'_, '_> {
             Type::I1 => Ok(Item::Int(i64::from(bits != 0))),
             Type::I8 | Type::I16 | Type::I32 | Type::U32 | Type::I64 | Type::U64 => Ok(Item::Int(bits.cast_signed())),
             Type::BigInt => self.bigint(bits),
-            Type::Decimal | Type::Closure(_) | Type::Promise(_) | Type::Symbol | Type::RawPtr => {
+            Type::Decimal => {
+                let high = layout.parts.get(1).map_or(0, |part| word(bytes, at + part.offset as usize, part.scalar));
+                Ok(Item::Decimal(u128::from(high) << u64::BITS | u128::from(bits)))
+            }
+            Type::Closure(_) | Type::Promise(_) | Type::Symbol | Type::RawPtr => {
                 Err(format!("a value of type {}", self.out.identity(ty)))
             }
             _ => self.pointed(bits),
@@ -375,7 +378,7 @@ impl Code<'_> {
                 let made = self.module.constants[0].objects.first().map(|object| &object.ty);
                 if made == Some(ty) { object } else { self.cast(object, ty) }
             }
-            (Item::Absent | Item::Undefined | Item::Member(..), _) => self.emit(Op::Undefined),
+            (Item::Absent | Item::Undefined | Item::Decimal(_) | Item::Member(..), _) => self.emit(Op::Undefined),
         }
     }
 }

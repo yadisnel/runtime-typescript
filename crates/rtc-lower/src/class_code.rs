@@ -11,6 +11,7 @@ use rtc_types::intern::{Signature, TypeId};
 use crate::class_env::ClassRef;
 use crate::classes::{Callable, Member};
 use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
+use crate::coverage::Kind;
 use crate::functions::{Source, emit};
 use crate::instances::{ClassInstance, ClassKey};
 use crate::overloads::{Entry, constructs_by_overloads, implementation_name};
@@ -207,6 +208,7 @@ impl FunctionCx<'_, '_> {
         if self.cx.instance(key).base.is_none() {
             self.initialize(key)?;
         }
+        self.covered(Kind::Function, written.span);
         self.block(written.body.as_ref().map_or(&[], |body| &body.stmts))?;
         self.end_of_code(ast.span)
     }
