@@ -2,31 +2,21 @@
 //! A line with `// @error: capture <name>` or `// @error: not-serializable <path> <type>` has that problem, and every
 //! other line has none.
 
+mod support;
+
 use std::path::{Path, PathBuf};
 
 use rtc_analysis::model::Model;
 use rtc_comptime::check::{Problem, Refused, captures, result};
 use rtc_comptime::find::find;
-use rtc_types::ir::Program;
-use rtc_types::{File, Linked, check_linked};
-
-const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
 
 fn corpus() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtc-tests/comptime")
 }
 
-fn program(text: &str) -> Program {
-    let file = File { name: "main.ts", text };
-    let module = rtc_syntax::parse::parse_file(text.as_bytes(), rtc_syntax::parse::FileKind::Ts).program;
-    let checked = check_linked(vec![Linked { file, module, imports: std::collections::HashMap::new() }], ENVIRONMENT);
-    assert_eq!(checked.diagnostics, [], "the program has type errors");
-    checked.program
-}
-
 /// The problems of a program, each as the line it is in and the words of its comment.
 fn problems(text: &str) -> Vec<(usize, String)> {
-    let mut program = program(text);
+    let mut program = support::checked(text, |checked, _| checked.program);
     let model = Model::new(&program);
     let sites = find(&model);
     let mut found: Vec<Problem> = sites.iter().flat_map(|site| captures(&model, site, &sites)).collect();

@@ -1,6 +1,7 @@
 //! The orders of the dependencies over projects on disk, with a registry of this machine (059 stories 1 to 3).
 
 use crate::support::{Project, Ran};
+use crate::toolchain::install;
 use rt_pkg_test::{Registry, manifest};
 
 /// A project that asks this registry, with a main module.
@@ -209,4 +210,24 @@ fn a_registry_that_does_not_answer_is_of_the_machine() {
     }
     let ran = rt(&project, "check --format json");
     assert!(ran.code == 3 && ran.out.contains("dep::source"), "{ran:?}");
+}
+
+#[test]
+fn the_bill_of_an_executable_has_the_packages_it_reaches() {
+    let registry = Registry::new();
+    registry.publish("dates", "2.1.0", "zones = \"^1\"");
+    registry.publish("zones", "1.2.0", "");
+    registry.publish("mocks", "0.3.0", "");
+    let needs = "dates = \"2\"\n[dev-dependencies]\nmocks = \"0.3\"";
+    let project = shop(&registry, needs, USES_DATES);
+    install(&project);
+    let ran = rt(&project, "build --target linux-arm64");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let bill = read(&project, "app/dist/shop.cdx.json");
+    for has in
+        ["\"name\":\"dates\",\"version\":\"2.1.0\",\"hashes\"", "\"name\":\"zones\",\"version\":\"1.2.0\",\"hashes\""]
+    {
+        assert!(bill.contains(has), "{has}: {bill}");
+    }
+    assert!(!bill.contains("mocks"), "{bill}");
 }

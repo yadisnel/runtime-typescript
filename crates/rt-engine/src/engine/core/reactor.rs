@@ -8027,7 +8027,7 @@ static ONESHOT_SIGNALS: OneshotSignalState = OneshotSignalState {
 
 unsafe extern "C" {
     fn signal(signum: i32, handler: usize) -> usize;
-    fn pthread_kill(thread: usize, sig: i32) -> i32;
+    pub(crate) fn pthread_kill(thread: usize, sig: i32) -> i32;
 }
 
 const SIG_DFL: usize = 0;

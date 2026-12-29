@@ -27,6 +27,8 @@
 ; @virtual() = 42
 ; @first_of_array() = 7
 ; @churn(20000) = kept
+; @decimal(0) = -1.50
+; @decimal(1) = 7
 module "constant_objects.ts"
 file "constant_objects.ts"
 shape 0 Point { x: f64, name: str, note?: str, count?: i32, small: i8, big: bigint, next: union<0> }
@@ -52,6 +54,8 @@ constant 7 { array<struct<1>>(object 1, object 2), struct<2>(40, f32 0.5), struc
 constant 8 { array<union<4>>(member 0 -7, member 1 f32 0.5, member 3 null, member 2 bigint 36893488147419103232) }
 constant 9 { array<union<3>>(member 1 object 1), array<f64>(f64 7.0) }
 runtime rt_string_concat(str, str, i8) -> str safepoint
+constant 10 { array<decimal>(decimal 00000005000000000000000000000096, decimal 00000000000000000000000000000007) }
+runtime rt_decimal_to_string(decimal, i8) -> str safepoint
 runtime rt_bigint_to_string(bigint, i32, i8) -> str safepoint
 
 fn @base(v0: struct<1>) -> i64 span(constant_objects.ts:1:1) {
@@ -309,4 +313,13 @@ block2:
     jump block1(v13, v11)
 block3:
     return v9
+}
+
+fn @decimal(v0: i64) -> str span(constant_objects.ts:1:1) {
+block0:
+    v1 = load_constant 10
+    v2 = load_elem v1, v0
+    v3 = iconst.i8 0
+    v4 = call_runtime rt_decimal_to_string(v2, v3)
+    return v4
 }

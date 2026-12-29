@@ -151,6 +151,17 @@ fn write_stats(core: crate::CoreId) {
 #[cfg(target_os = "linux")]
 static ROOTS: OnceLock<rt_gc::roots::RootSource> = OnceLock::new();
 
+/// Gives the runtime the locales and the time zones of the executable.
+#[cfg(target_os = "linux")]
+fn use_sections(image: &Image) {
+    if !image.locales.is_empty() {
+        rt_abi::intl_entry::set_section(image.locales);
+    }
+    if !image.zones.is_empty() {
+        rt_abi::time_entry::set_zones(image.zones);
+    }
+}
+
 /// Runs the program and gives the exit code of the process. The modules are initialized once on each core, with its heap
 /// ready. Then it answers requests, if it is an application, or goes on until its last timer and its last operation end.
 #[cfg(target_os = "linux")]
@@ -160,12 +171,7 @@ pub fn run(image: Image, program: Program) -> i32 {
         return print(text, image.manifest);
     }
     rt_gc::TypeInfo::register_table(image.types);
-    if !image.locales.is_empty() {
-        rt_abi::intl_entry::set_section(image.locales);
-    }
-    if !image.zones.is_empty() {
-        rt_abi::time_entry::set_zones(image.zones);
-    }
+    use_sections(&image);
     let _ = ROOTS.set(program.roots);
     match program.settings.heap() {
         Ok(params) => crate::memory::set_params(params),

@@ -92,19 +92,23 @@ fn text<'v>(value: &'v Value, key: &str) -> &'v str {
 
 #[test]
 fn a_bill_validates_against_the_schema_and_lists_everything() {
-    let package = |name: &str, license: Option<&str>| Package {
+    let package = |name: &str, source: &str, license: Option<&str>| Package {
         name: name.to_owned(),
         version: "2.1.0".to_owned(),
-        source: "https://registry.rt.invalid/fechas".to_owned(),
-        checksum: "ab".repeat(32),
+        source: source.to_owned(),
+        checksum: (!source.starts_with("path+")).then(|| "ab".repeat(32)),
         license: license.map(str::to_owned),
     };
-    let packages = [package("fechas", Some("MIT")), package("@scope/tablas", None)];
+    let packages = [
+        package("fechas", "registry+https://registry.rt.invalid/fechas", Some("MIT")),
+        package("@scope/tablas", "git+https://example.com/tablas#ab12", None),
+        package("ui", "path+../ui", None),
+    ];
     let crates = [Crate {
         name: "image".to_owned(),
         version: "0.25.0".to_owned(),
         checksum: "cd".repeat(32),
-        license: "MIT OR Apache-2.0".to_owned(),
+        license: Some("MIT OR Apache-2.0".to_owned()),
     }];
     let std_crates = ["rt-toml".to_owned()];
     let contents = Contents {
@@ -118,7 +122,17 @@ fn a_bill_validates_against_the_schema_and_lists_everything() {
     assert_eq!(schema::errors(&rt_json_core::parse(json.as_bytes()).expect("JSON")), Vec::<String>::new());
     let found = components(&json);
     let names: Vec<&str> = found.iter().map(|component| text(component, "name")).collect();
-    for name in ["fechas", "@scope/tablas", "image", "rt-runtime", "rt-engine", "rt-abi", "rt-gc", "rt-toml", "musl"] {
+    for source in [
+        r#"{"type":"distribution","url":"https://registry.rt.invalid/fechas"}"#,
+        r#"{"type":"vcs","url":"https://example.com/tablas#ab12"}"#,
+        r#"{"type":"distribution","url":"../ui"}"#,
+    ] {
+        assert!(json.contains(source), "{source}: {json}");
+    }
+    assert!(found[2].get("hashes").is_none(), "a folder has no checksum");
+    for name in
+        ["fechas", "@scope/tablas", "ui", "image", "rt-runtime", "rt-engine", "rt-abi", "rt-gc", "rt-toml", "musl"]
+    {
         assert_eq!(names.iter().filter(|other| **other == name).count(), 1, "{name}: {names:?}");
     }
     let engine = &found[names.iter().position(|name| *name == "rt-engine").expect("the engine")];

@@ -80,6 +80,9 @@ live = "/live"
 allow = ["10.0.0.0/8", "::1/128"]
 [tls]
 mode = "auto"
+[i18n]
+default = "es"
+locales = ["es", "en-GB"]
 [[redirects]]
 source = "/a"
 destination = "/b"
@@ -92,6 +95,9 @@ destination = "/b"
     assert!(!manifest.on("features.none"));
     assert_eq!(manifest.names("dependencies"), ["acme", "other"]);
     assert_eq!(manifest.names("crates"), Vec::<&str>::new());
+    assert_eq!(manifest.texts("i18n.locales"), ["es", "en-GB"]);
+    assert_eq!(manifest.texts("comptime.read"), Vec::<&str>::new());
+    assert_eq!(manifest.texts("i18n.default"), Vec::<&str>::new());
     assert_eq!((manifest.text("package.license"), manifest.text("server.port.x")), ("", ""));
     assert!(manifest.get("").is_none());
 }

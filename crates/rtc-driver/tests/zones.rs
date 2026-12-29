@@ -29,7 +29,7 @@ fn lowered(text: &str) -> Lowered {
         workers: NonZeroUsize::new(2).expect("two"),
         ..CodegenOptions::new(Target::Arm64, BuildMode::Development)
     };
-    let driver = Driver { backend: &Cranelift, store: None, shared: None, options: &options, toolchain: "0.1.0" };
+    let driver = Driver { backend: &Cranelift, store: None, shared: &[], options: &options, toolchain: "0.1.0" };
     let run = checked.program.modules.iter().position(|module| module.name == "main.ts").expect("the module");
     driver.lower(&checked.program, &files, vec![(run, "run".to_owned())]).expect("a program that compiles")
 }

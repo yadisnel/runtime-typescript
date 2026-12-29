@@ -29,6 +29,8 @@ pub enum Kind<'a> {
     Check,
     /// The typed IR, the facts of the module and the lowered IR.
     Ir,
+    /// The results of the calls of `comptime` of a package (015 FR-009).
+    Comptime,
     /// The object code.
     Object {
         /// The code generator.
@@ -45,6 +47,7 @@ impl Kind<'_> {
             Self::Parse => PathBuf::from("parse"),
             Self::Check => PathBuf::from("check"),
             Self::Ir => PathBuf::from("ir"),
+            Self::Comptime => PathBuf::from("comptime"),
             Self::Object { backend, target } => Path::new("obj").join(backend).join(target),
         }
     }

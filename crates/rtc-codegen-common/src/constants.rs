@@ -233,6 +233,12 @@ impl Image<'_> {
 
     /// Writes `item`, a value of type `ty` held as `layout`, at `at`.
     fn value(&mut self, at: usize, layout: &ValueLayout, ty: &Type, item: &Item) -> Result<(), String> {
+        if let (Item::Decimal(bits), [low, high]) = (item, layout.parts.as_slice()) {
+            for (part, bits) in [(low, bits & u128::from(u64::MAX)), (high, bits >> u64::BITS)] {
+                self.write(at + part.offset as usize, &u64::try_from(bits).unwrap_or(0).to_le_bytes());
+            }
+            return Ok(());
+        }
         let (Item::Member(member, value), Type::Union(union)) = (item, ty) else {
             let word = self.scalar(item)?;
             let part = layout.parts.first().ok_or_else(|| format!("a constant of type {ty}"))?;
@@ -278,7 +284,9 @@ impl Image<'_> {
                 BigIntImage::Limbs(object) => self.whole(object)?,
             },
             Item::Object(id) => Word::Address(self.starts[*id as usize]),
-            Item::Absent | Item::Member(..) => return Err("a value of a constant out of its place".to_owned()),
+            Item::Absent | Item::Decimal(_) | Item::Member(..) => {
+                return Err("a value of a constant out of its place".to_owned());
+            }
         })
     }
 }

@@ -20,6 +20,7 @@ use crate::cmd::check::{in_folder, printed, without_project};
 use crate::cmd::clean::user_cache;
 use crate::cmd::session::ready;
 use crate::commands::{Output, exit};
+use crate::comptime;
 use crate::record::Records;
 
 /// The folder of the executables of scripts, in the cache that their modules use.
@@ -109,7 +110,6 @@ fn compiled(
     let threads = Threads::of(invocation.value("--jobs"));
     let analysis = analyse_script(project, path.to_owned(), threads, &files);
     let mut analysis = analysis.map_err(|error| without_project(invocation, error))?;
-    let trace = files.finish();
     let report = Report::new(std::mem::take(&mut analysis.found));
     let mut output = printed(invocation, &report, &analysis.sources);
     if report.fails(project.manifest.on("build.deny_warnings")) {
@@ -117,7 +117,10 @@ fn compiled(
         return Err(output);
     }
     analysis.checked = analysis.checked.link();
-    let done = lower(&analysis, settings).and_then(|lowered| build(project, lowered, settings));
+    let done = lower(&analysis, settings).and_then(|mut lowered| {
+        comptime::resolve(&mut lowered, (project, &analysis), settings, &files)?;
+        build(project, lowered, settings)
+    });
     let done = done.map_err(|failure| match failure {
         Failure::Other(message) => Output::error(&message, exit::FAILURE),
         Failure::Found(found) => {
@@ -125,7 +128,7 @@ fn compiled(
         }
     })?;
     if report.diagnostics.is_empty() && done.warnings.is_empty() {
-        records.keep(&trace, &done.files);
+        records.keep(&files.finish(), &done.files);
     }
     output.err.extend(done.warnings.iter().map(|warning| format!("warning: {warning}\n")));
     Ok((done.executable, output))

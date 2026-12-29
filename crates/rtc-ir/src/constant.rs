@@ -42,6 +42,8 @@ pub enum Item {
     Str(Wtf8),
     /// The decimal digits of a `bigint`, with a `-` when it is negative.
     BigInt(String),
+    /// A `decimal`, by its 128 bits.
+    Decimal(u128),
     /// Another object of the constant, or this same one.
     Object(u32),
     /// A value of a union: the index of its member, and the value.
@@ -90,7 +92,8 @@ impl Constant {
             | (Item::F32(_), Type::F32)
             | (Item::F64(_), Type::F64)
             | (Item::Str(_), Type::Str)
-            | (Item::BigInt(_), Type::BigInt) => true,
+            | (Item::BigInt(_), Type::BigInt)
+            | (Item::Decimal(_), Type::Decimal) => true,
             (Item::Int(value), ty) => typing::constant(ty, *value).is_ok(),
             (Item::Member(member, value), Type::Union(union)) => {
                 match module.unions[*union as usize].get(*member as usize) {

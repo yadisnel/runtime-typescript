@@ -6,12 +6,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{fs, io};
 
-use rt_names::{LINUX_X64, LOCK_FILE, MANIFEST_FILE, Target};
-use rt_pkg::archive::CHECKSUM;
-use rt_pkg::lock::Lock;
-use rt_pkg::store::user_cache;
+use rt_names::{LINUX_X64, LOCK_FILE, Target};
 use rt_project::analysis::Analysis;
-use rt_project::project::{Project, toolchain};
+use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::schema;
 use rtc_cache::Store;
 use rtc_cache::trim::DEFAULT_MAX_SIZE;
@@ -19,15 +16,16 @@ use rtc_codegen_common::backend::{self, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_diag::{Code, Diagnostic, Span};
 use rtc_driver::locales::Locales;
-use rtc_driver::{BuildError, Built, Driver, Lowered, Stage, Timings};
+use rtc_driver::{BuildError, Built, Driver, Lowered, Shared, Stage, Timings};
 use rtc_link::dist::{DebugInfo, Dist};
 use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::licenses;
 use rtc_link::link::Link;
 use rtc_link::manifest::{Backend, Manifest, Mode};
-use rtc_link::sbom::{self, Contents};
+use rtc_link::sbom::{self, Contents, Package};
 use rtc_link::sections::Sections;
 
+use crate::bill::{self, Parts};
 use crate::record::{self, LinkRecord};
 
 /// What the command line and the manifest say of a build.
@@ -64,6 +62,12 @@ impl Failure {
     }
 }
 
+impl From<ProjectError> for Failure {
+    fn from(error: ProjectError) -> Self {
+        Self::Other(error.text())
+    }
+}
+
 /// What a build made.
 #[derive(Debug)]
 pub struct Done {
@@ -86,7 +90,7 @@ pub fn machine(target: Target) -> backend::Target {
 }
 
 fn driver<'a>(settings: &'a Settings, toolchain: &'a str) -> Driver<'a> {
-    Driver { backend: &Cranelift, store: None, shared: None, options: &settings.code, toolchain }
+    Driver { backend: &Cranelift, store: None, shared: &[], options: &settings.code, toolchain }
 }
 
 /// The IR of the project.
@@ -118,8 +122,20 @@ fn refused(error: BuildError, typed: &[usize]) -> Failure {
     }
 }
 
-/// The folder of the standard library in the cache of the user.
+/// The folder of the standard library in the cache of the user, and the one of the packages.
 const STANDARD: &str = "std";
+const PACKAGES: &str = "deps";
+
+/// The caches in `folder`, the one of the user, for the standard library and for each version of a package. The key of an
+/// object comes from its code, so a package that changes without another version is compiled again.
+fn shared(folder: &Path, parts: &Parts) -> Vec<Shared> {
+    let standard = Shared { prefix: "rt:".to_owned(), store: Store::new(folder.join(STANDARD)) };
+    let of_package = |package: &Package| Shared {
+        prefix: format!("{}/", package.name),
+        store: Store::new(folder.join(PACKAGES).join(format!("{}@{}", package.name, package.version))),
+    };
+    std::iter::once(standard).chain(parts.packages.iter().map(of_package)).collect()
+}
 
 /// Keeps the cache of the user under the size that the manifest gives.
 fn trim(project: &Project, settings: &Settings) {
@@ -135,6 +151,17 @@ fn settings_of(project: &Project, mode: BuildMode) -> String {
     rt_project::settings::of(&project.manifest) + mode
 }
 
+/// The section `.rt_locales` of the program.
+///
+/// # Errors
+///
+/// A locale of the manifest that rt has no data for.
+pub(crate) fn locales(project: &Project, lowered: &Lowered) -> Result<Vec<u8>, Failure> {
+    let all = project.manifest.texts("i18n.locales");
+    let locales = Locales { all: &all, usual: project.manifest.text("i18n.default") };
+    rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)
+}
+
 /// Builds the executable of the project.
 ///
 /// # Errors
@@ -143,15 +170,14 @@ fn settings_of(project: &Project, mode: BuildMode) -> String {
 pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
     lowered.program.settings = settings_of(project, settings.code.mode);
     let store = Store::new(settings.cache.clone());
-    let locales =
-        Locales { all: &project.manifest.names("i18n.locales"), usual: project.manifest.text("i18n.default") };
-    let locales = rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)?;
+    let locales = locales(project, &lowered)?;
     let zones = rtc_driver::zones::section(&lowered.program, lowered.zones.as_ref()).map_err(Failure::Other)?;
-    let shared = settings.user_cache.as_ref().map(|folder| Store::new(folder.join(STANDARD)));
+    let parts = bill::parts(project)?;
+    let shared = settings.user_cache.as_ref().map_or_else(Vec::new, |folder| shared(folder, &parts));
     let version = record::version();
-    let driver = Driver { store: Some(&store), shared: shared.as_ref(), ..driver(settings, &version) };
+    let driver = Driver { store: Some(&store), shared: &shared, ..driver(settings, &version) };
     let built = driver.compile(lowered).map_err(|error| refused(error, &[]))?;
-    if shared.is_some_and(|shared| shared.counts().1 > 0) {
+    if shared.iter().any(|shared| shared.store.counts().1 > 0) {
         trim(project, settings);
     }
     // Two builds of a project write the same files, so the second waits for the first.
@@ -166,7 +192,8 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
         timings.stages.push((Stage::Link, start.elapsed()));
         Ok(Done { executable, size, timings, warnings: warnings(&built), files })
     };
-    let described = format!("{manifest:?} {:?} {} {locales:?} {zones:?}", settings.debug, settings.out.display());
+    let described =
+        format!("{manifest:?} {parts:?} {:?} {} {locales:?} {zones:?}", settings.debug, settings.out.display());
     let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
     if let Some(files) = record.unchanged() {
         return done(files);
@@ -178,7 +205,7 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
     let mut files: Vec<PathBuf> = inputs.iter().map(|input| input.path.clone()).collect();
     files.retain(|path| !path.starts_with(&folder) && path.is_file());
     files.push(record::program());
-    let bill = bill(&manifest, &program, &packages(project)?);
+    let bill = bill(&manifest, &program, &parts);
     let licenses = licenses::text(&program.std_crates, settings.libc);
     let sections =
         Sections { sbom: &bill, licenses: &licenses, locales: &locales, zones: &zones, ..Sections::default() };
@@ -196,36 +223,15 @@ pub(crate) fn file_name(project: &Project) -> &str {
     name.rsplit_once('/').map_or(name, |(_, name)| name)
 }
 
-/// The packages of other people that the project reaches, as the bill of materials has them.
-fn packages(project: &Project) -> Result<Vec<sbom::Package>, Failure> {
-    let failed = |trouble: rt_pkg::trouble::Trouble| Failure::Other(trouble.text());
-    let place = project.place().map_err(failed)?;
-    let reached = place.reached(&project.local(), user_cache().as_deref()).map_err(failed)?;
-    let lock = Lock::read(&place.root).map_err(failed)?.unwrap_or_default();
-    let locked = lock.packages.into_iter().filter_map(|package| {
-        let folder = &reached.found.get(&package.name)?.folder;
-        let text = fs::read_to_string(folder.join(MANIFEST_FILE)).unwrap_or_default();
-        let license = rt_project::manifest::read(&text, 0).ok().map(|read| read.text("package.license").to_owned());
-        Some(sbom::Package {
-            name: package.name,
-            version: package.version,
-            source: package.source,
-            checksum: package.checksum?.trim_start_matches(CHECKSUM).to_owned(),
-            license: license.filter(|license| !license.is_empty()),
-        })
-    });
-    Ok(locked.collect())
-}
-
 /// The bill of materials of the executable.
-fn bill(manifest: &Manifest, program: &Program, packages: &[sbom::Package]) -> String {
+fn bill(manifest: &Manifest, program: &Program, parts: &Parts) -> String {
     sbom::json_of(&Contents {
         name: &manifest.name,
         version: &manifest.version,
         rt: &manifest.rt,
         source_date: manifest.source_date,
-        packages,
-        crates: &[],
+        packages: &parts.packages,
+        crates: &parts.crates,
         std_crates: &program.std_crates,
         libc: manifest.libc,
     })

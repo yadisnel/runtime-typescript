@@ -24,6 +24,7 @@ use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
 use crate::cmd::members::{Member, members};
 use crate::commands::{Output, exit};
+use crate::comptime;
 use crate::record::Records;
 
 /// Builds the project, or writes or explains what the compiler makes of it. Of several members of a workspace, those
@@ -71,7 +72,8 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
         Ok(records) => records,
         Err(error) => return without_project(invocation, error),
     };
-    let is_whole = !["--emit", "--explain"].into_iter().any(|option| invocation.value(option).is_some());
+    let is_whole = !["--emit", "--explain"].into_iter().any(|option| invocation.value(option).is_some())
+        && !invocation.has(EXPLAINED);
     let is_right = tsconfig::drift(&project.folder, 0).is_none_or(|(found, _)| found.is_empty());
     if let Some((executable, size)) = records.unchanged().filter(|_| is_whole && is_right) {
         return up_to_date(invocation, &shown(&executable, project), size);
@@ -82,11 +84,17 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
             Ok(analysis) => analysis,
             Err(error) => return without_project(invocation, error),
         };
-        let trace = files.finish();
-        let keep = |done: &Done| records.keep(&trace, &done.files);
-        checked(invocation, project, analysis, &Asked { settings: &settings, start, keep: &keep })
+        let asked = Asked { settings: &settings, start, files: &files };
+        let (output, done) = checked(invocation, project, analysis, &asked);
+        if let Some(done) = done {
+            records.keep(&files.finish(), &done.files);
+        }
+        output
     })
 }
+
+/// The option that says what the calls of `comptime` did.
+const EXPLAINED: &str = "--explain-comptime";
 
 fn up_to_date(invocation: &Invocation, path: &str, bytes: u64) -> Output {
     if invocation.has("--quiet") {
@@ -120,37 +128,33 @@ struct Asked<'a> {
     settings: &'a Settings,
     /// When the command began.
     start: Instant,
-    /// Records what the build made.
-    keep: &'a dyn Fn(&Done),
+    /// The files, which remember what the build asks.
+    files: &'a Traced<'a>,
 }
 
-/// Builds a project whose modules are read.
-fn checked(invocation: &Invocation, project: &Project, mut analysis: Analysis, asked: &Asked<'_>) -> Output {
-    let settings = asked.settings;
+/// Builds a project whose modules are read. It gives what was built when another build would have nothing to do or to say.
+fn checked(
+    invocation: &Invocation,
+    project: &Project,
+    mut analysis: Analysis,
+    asked: &Asked<'_>,
+) -> (Output, Option<Done>) {
     let report = Report::new(std::mem::take(&mut analysis.found));
     // The next build would have to say the same again.
     let is_silent = report.diagnostics.is_empty();
     let mut output = printed(invocation, &report, &analysis.sources);
     if report.fails(project.manifest.on("build.deny_warnings")) {
         output.code = exit::FAILURE;
-        return output;
+        return (output, None);
     }
     analysis.checked = analysis.checked.link();
     if let Some(place) = invocation.value("--explain") {
-        return after(&output, explain(place, &analysis));
+        return (after(&output, explain(place, &analysis)), None);
     }
-    let form = invocation.value("--emit").and_then(Emit::from_name);
-    let made = lower(&analysis, settings).and_then(|lowered| match form {
-        Some(form) => emit(form, &project.folder, &lowered, settings).map(|paths| {
-            let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
-            Output::text(paths.collect())
-        }),
-        None => build(project, lowered, settings).map(|done| {
-            if is_silent && done.warnings.is_empty() {
-                (asked.keep)(&done);
-            }
-            told(invocation, project, &done, (settings, asked.start))
-        }),
+    let mut kept = None;
+    let made = made(invocation, project, &analysis, asked).map(|(output, done)| {
+        kept = done.filter(|done| is_silent && done.warnings.is_empty());
+        output
     });
     let made = match made {
         Ok(made) => made,
@@ -159,7 +163,29 @@ fn checked(invocation: &Invocation, project: &Project, mut analysis: Analysis, a
             Output { code: exit::FAILURE, ..printed(invocation, &Report::new(found), &analysis.sources) }
         }
     };
-    after(&output, made)
+    (after(&output, made), kept)
+}
+
+/// What the command line asks for of a program without errors, with what was built.
+fn made(
+    invocation: &Invocation,
+    project: &Project,
+    analysis: &Analysis,
+    asked: &Asked<'_>,
+) -> Result<(Output, Option<Done>), Failure> {
+    let settings = asked.settings;
+    let mut lowered = lower(analysis, settings)?;
+    let ran = comptime::resolve(&mut lowered, (project, analysis), settings, asked.files)?;
+    if invocation.has(EXPLAINED) {
+        return Ok((Output::text(comptime::explained(&ran, analysis)), None));
+    }
+    if let Some(form) = invocation.value("--emit").and_then(Emit::from_name) {
+        let paths = emit(form, &project.folder, &lowered, settings)?;
+        let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
+        return Ok((Output::text(paths.collect()), None));
+    }
+    let done = build(project, lowered, settings)?;
+    Ok((told(invocation, project, &done, (settings, asked.start)), Some(done)))
 }
 
 /// What the person reads of a build.

@@ -24,6 +24,7 @@ pub use crate::calls::{
     rt_call_put_bytes, rt_call_put_number, rt_call_put_text, rt_call_start, rt_call_text, rt_call_texts,
 };
 use crate::clone_entry::clone_entry_points;
+use crate::comptime_entry::comptime_entry_points;
 use crate::console_entry::console_entry_points;
 use crate::constant_entry::constant_entry_points;
 use crate::crypto_entry::crypto_entry_points;
@@ -652,6 +653,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(number_entry_points())
         .chain(math_entry_points())
         .chain(clone_entry_points())
+        .chain(comptime_entry_points())
         .chain(console_entry_points())
         .chain(constant_entry_points())
         .chain(date_entry_points())
