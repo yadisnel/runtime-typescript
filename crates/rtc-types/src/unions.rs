@@ -100,6 +100,10 @@ impl Checker {
     fn chosen(&mut self, ty: TypeId, place: (Option<&str>, bool), own: &[TypeId], all: Option<&[TypeId]>) -> TypeId {
         let mut kept = Vec::new();
         for member in self.types.members(ty) {
+            if place.0.is_none() && all.is_none() && let Some(literals) = self.literals_among(member, own) {
+                kept.extend(literals);
+                continue;
+            }
             // A type parameter is one of the members of its constraint.
             let choices = self.choices(member);
             let mut chosen = Vec::new();
@@ -118,6 +122,19 @@ impl Checker {
             }
         }
         self.types.union(&kept)
+    }
+
+    /// The literals among `own` that a `string`, a `number` or a `bigint` is one of; none when it may be any other value.
+    fn literals_among(&self, member: TypeId, own: &[TypeId]) -> Option<Vec<TypeId>> {
+        let kind_of = |ty: TypeId| match self.types.get(ty) {
+            Type::StringLiteral(_) => well_known::STRING,
+            Type::NumberLiteral(_) => well_known::NUMBER,
+            Type::BigIntLiteral(_) => well_known::BIGINT,
+            _ => ty,
+        };
+        let is_plain = [well_known::STRING, well_known::NUMBER, well_known::BIGINT].contains(&member);
+        let are_literals = own.iter().all(|value| kind_of(*value) != *value);
+        (is_plain && are_literals).then(|| own.iter().copied().filter(|value| kind_of(*value) == member).collect())
     }
 
     /// The types a member of a union is one of: itself, or those of the constraint of a type parameter.
