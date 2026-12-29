@@ -365,6 +365,7 @@ impl Checker {
     /// Checks the statements of a module whose declarations are hoisted and whose imports are bound here.
     pub fn check_module(&mut self, module: &Module) {
         self.declared.module_start = module.body.first().map_or(module.span.lo, |item| item.span().lo);
+        self.find_sql_module();
         self.check_export_assignment(module);
         self.check_syntax_rules(module);
         self.type_namespace_imports();
@@ -403,6 +404,7 @@ impl Checker {
         self.declared.block_assignments.pop();
         self.declared.auto_lets.assigned_names.pop();
         self.check_ambient_values(module);
+        self.check_sql(module);
     }
 
     /// `export =` in a module with other exports (TS2309).

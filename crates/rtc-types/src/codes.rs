@@ -132,6 +132,12 @@ pub const ARRAY_PROPERTY: &str = "strict::array-property";
 /// `strict::dynamic-key`, which the checker reports with the types it knows.
 pub const DYNAMIC_KEY: &str = "strict::dynamic-key";
 
+/// The code of a tag of `rt:sql` without its template (036 FR-002).
+pub const SQL_CONCATENATION: &str = "sql::concatenation";
+
+/// The code of a parameter of a query between quotes (036 FR-002).
+pub const SQL_QUOTED_PARAMETER: &str = "sql::quoted-parameter";
+
 /// The codes of the `strict::` family, one per rule of `specs/003-strict-language/contracts/strict-rules.md`.
 pub const STRICT: &[&str] = &[
     "strict::add-property",
