@@ -166,6 +166,7 @@ impl FunctionCx<'_, '_> {
             self.body.kill();
             return Ok(value);
         }
+        let value = self.as_literals(value, checked);
         let ty = self.type_at(expr)?;
         if self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr) {
             self.read_told(expr, value, &ty)?;
@@ -268,7 +269,7 @@ impl FunctionCx<'_, '_> {
         }
         let left = self.expr(&bin.left)?;
         if bin.op == BinaryOp::InstanceOf {
-            return self.instance_of(left, &bin.right);
+            return self.instance_of(left, &bin.left, &bin.right);
         }
         let right = self.expr(&bin.right)?;
         let types = [self.checked(&bin.left)?, self.checked(&bin.right)?];

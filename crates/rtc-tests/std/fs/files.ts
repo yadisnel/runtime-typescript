@@ -64,6 +64,10 @@ async function wholeFiles(root: string): Promise<void> {
   await tried("NUL", root, () => writeText("a\0b", ""));
   await tried("no file", root, () => readFile("http://a/b"));
   await tried("a URL", root, () => readFile(new URL("http://a/b")));
+  const { signal } = new AbortController();
+  await tried("a signal", root, async () => (await readFile(file, { signal })).length);
+  const reason = new FsError("not now", "ECANCELED", file, "read", 1);
+  await tried("aborted", root, () => readFile(file, { signal: AbortSignal.abort(reason) }));
 }
 
 async function names(root: string): Promise<void> {

@@ -81,7 +81,7 @@ pub fn frame(name: &str) -> Frame {
             "@get" => prefix = "get ",
             "@set" => prefix = "set ",
             // The code of an `async` function is in the one that goes on after its waits.
-            "@static" | "@resume" => {}
+            "@static" | "@resume" | "@placed" => {}
             _ if word.starts_with('@') => hidden = true,
             _ => words.push(word.split_once('<').map_or(word, |(word, _)| word)),
         }
@@ -95,7 +95,7 @@ mod tests {
     use super::{frame, symbol};
 
     /// The name in the IR, the symbol, the text of the frame and whether it is hidden.
-    const NAMES: [(&str, &str, &str, bool); 22] = [
+    const NAMES: [(&str, &str, &str, bool); 23] = [
         ("src/routes/users.ts#GET", "src/routes/users.ts::GET", "GET", false),
         ("main.ts#run.@arrow", "main.ts::run::{closure#0}", "<anonymous>", false),
         ("main.ts#run.@arrow@2", "main.ts::run::{closure#1}", "<anonymous>", false),
@@ -113,6 +113,7 @@ mod tests {
         ("main.ts#Derived.run.@as.Base", "main.ts::Derived.run.{as}.Base", "Derived.run.Base", true),
         ("main.ts#@adapter.3", "main.ts::{adapter}.3", "3", true),
         ("main.ts#load.@resume", "main.ts::load.{resume}", "load", false),
+        ("main.ts#read.@placed", "main.ts::read.{placed}", "read", false),
         ("main.ts#pick.@overloads", "main.ts::pick.{overloads}", "pick", true),
         ("main.ts#helper@2.@value", "main.ts::helper@2.{value}", "helper", true),
         ("main.ts#Box.@static.of<string>", "main.ts::Box.static of<string>", "Box.of", false),

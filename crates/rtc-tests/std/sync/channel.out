@@ -1,0 +1,14 @@
+2 sent a,sent b false
+a 2
+sent a,sent b,sent c
+bcde true 0
+undefined undefined false Error ERR_CHANNEL_CLOSED
+false undefined
+false 0 2
+true true false
+4 3 true
+Error ERR_CHANNEL_CLOSED Error ERR_CHANNEL_CLOSED 1 undefined
+undefined undefined
+1 undefined 3
+1000 true true true
+ERR_INDEX_RANGE

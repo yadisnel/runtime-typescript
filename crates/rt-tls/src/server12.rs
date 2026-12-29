@@ -115,7 +115,12 @@ impl Connection {
         if let Some(sni) = ch.extensions.get(msgs::ext::SERVER_NAME) {
             self.server_name = crate::server::parse_sni(sni)?;
         }
-        let key = &cfg.identity_for(self.server_name.as_deref()).key;
+        self.alpn = crate::server::choose_alpn(
+            cfg,
+            self.server_name.as_deref(),
+            ch.extensions.get(msgs::ext::ALPN),
+        )?;
+        let key = &self.identity(cfg).key;
         // A client that names its groups takes ECDSA keys only on those curves (RFC 8422, 5.3).
         let curve_offered = match (key, ch.extensions.get(msgs::ext::SUPPORTED_GROUPS)) {
             (PrivateKey::Ec(k), Some(_)) => {
@@ -130,9 +135,8 @@ impl Connection {
             .find(|s| ch.suites.contains(&s.code()) && s.fits(key) && curve_offered)
             .ok_or(failure())?;
         let scheme = tls12::choose_scheme(key, &peer_schemes).ok_or(failure())?;
-        self.alpn = crate::server::choose_alpn(cfg, ch.extensions.get(msgs::ext::ALPN))?;
-        let staple = cfg
-            .identity_for(self.server_name.as_deref())
+        let staple = self
+            .identity(cfg)
             .ocsp
             .as_ref()
             .filter(|_| ch.extensions.get(msgs::ext::STATUS_REQUEST).is_some());
@@ -169,12 +173,8 @@ impl Connection {
             extensions: e,
         };
         self.send_handshake(&sh.encode())?;
-        let chain: Vec<Vec<u8>> = cfg
-            .identity_for(self.server_name.as_deref())
-            .chain
-            .iter()
-            .map(|c| c.der().to_vec())
-            .collect();
+        let chain: Vec<Vec<u8>> =
+            self.identity(cfg).chain.iter().map(|c| c.der().to_vec()).collect();
         self.send_handshake(&tls12::certificate(&chain))?;
         if let Some(response) = staple {
             let status = crate::server::certificate_status(response);
@@ -185,7 +185,7 @@ impl Connection {
         let salt = self.random::<64>()?;
         let sig = tls12::sign(key, scheme, &signed, &salt)?;
         self.send_handshake(&ServerKeyExchange::encode(&params, scheme, &sig))?;
-        self.requested_cert = cfg.client_auth != ClientAuth::None;
+        self.requested_cert = self.asks_for_certificate(cfg);
         if self.requested_cert {
             self.send_handshake(&tls12::certificate_request(&SCHEMES))?;
         }

@@ -13,9 +13,17 @@ io = true
 
 [dependencies]
 rt-abi = { path = "../rt-abi" }
+rt-crypto = { path = "../rt-crypto" }
+rt-deflate = { path = "../rt-deflate" }
 rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }
+rt-std-encoding = { path = "../rt-std-encoding" }
+rt-std-net = { path = "../rt-std-net" }
 rt-std-web = { path = "../rt-std-web" }
+
+[dev-dependencies]
+rt-tls = { path = "../rt-tls" }
+rt-x509 = { path = "../rt-x509" }
 
 [lints]
 workspace = true

@@ -223,7 +223,7 @@ fn function(module: &Module, function: &Function) -> Vec<VerifyError> {
     for (id, block) in function.numbered_blocks() {
         errors.place = format!("@{} {id}", function.name);
         structure(module, function, id, &mut errors);
-        let types = block.params.iter().map(|p| &p.ty).chain(block.insts.iter().filter_map(|i| named_type(&i.op)));
+        let types = block.params.iter().map(|p| &p.ty).chain(block.insts.iter().flat_map(|i| named_types(&i.op)));
         types.flat_map(|ty| missing_types(module, ty)).for_each(|e| errors.add(e));
     }
     if errors.found.is_empty() {
@@ -232,11 +232,12 @@ fn function(module: &Module, function: &Function) -> Vec<VerifyError> {
     errors.found
 }
 
-/// The type an instruction writes in its text.
-fn named_type(op: &Op) -> Option<&Type> {
+/// The types an instruction writes in its text.
+fn named_types(op: &Op) -> &[Type] {
     match op {
-        Op::Convert { ty, .. } | Op::Alloc { ty, .. } | Op::PromiseNew { ty, .. } => Some(ty),
-        _ => None,
+        Op::Convert { ty, .. } | Op::Alloc { ty, .. } | Op::PromiseNew { ty, .. } => std::slice::from_ref(ty),
+        Op::FrameSpace(types) => types,
+        _ => &[],
     }
 }
 

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::ready;
 use std::pin::pin;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
@@ -13,8 +14,10 @@ use rt_crypto::{HashAlgorithm, sha256};
 use rt_json_core::{Value, parse};
 use rt_std_crypto::random::Pool;
 use rt_std_encoding::{Base64, base64};
-use rt_std_net::acme::challenges::{Kind, Proof};
+use rt_std_net::acme::challenges::{ALPN, Kind, Proof};
+use rt_std_net::acme::site;
 use rt_std_net::acme::{Host, Method, Request, Response, Solver};
+use rt_tls::{ClientConfig, Connection, ENTROPY_LEN, Trust, Version};
 use rt_x509::csr::CertificateRequest;
 use rt_x509::generate::{CertificateParams, issue, self_signed};
 use rt_x509::{Certificate, Name, PrivateKey};
@@ -94,6 +97,23 @@ struct State {
     chain: Option<String>,
 }
 
+/// `id-pe-acmeIdentifier`, 1.3.6.1.5.5.7.1.31.
+const ACME_IDENTIFIER: &[u8] = &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x1f];
+
+/// The certificate that a site gives to a client that offers a protocol for a name, if they agree.
+pub fn leaf_of(site: &site::Site, protocol: &[u8], name: &str) -> Option<Certificate> {
+    let trust = Trust { is_unchecked: true, ..Trust::anchors(Vec::new()) };
+    let config =
+        ClientConfig { alpn: vec![protocol.to_vec()], min_version: Version::Tls12, ..ClientConfig::new(trust) };
+    let mut client = Connection::client(Arc::new(config), Some(name), NOW * 1000, &[1; ENTROPY_LEN], None).ok()?;
+    let mut server = Connection::server(site.config(), NOW * 1000, &[2; ENTROPY_LEN]);
+    while client.is_handshaking() || server.is_handshaking() {
+        server.feed(&client.take_output()).ok()?;
+        client.feed(&server.take_output()).ok()?;
+    }
+    client.peer_certificates().first().cloned()
+}
+
 /// The authority and the network to it.
 #[derive(Clone, Debug, Default)]
 pub struct Authority {
@@ -106,6 +126,8 @@ pub struct Authority {
     /// The payload of the request for an account.
     pub registered: Rc<RefCell<Option<Value>>>,
     pub down: Rc<Cell<bool>>,
+    /// The site where it looks for the proofs of `tls-alpn-01`, in place of those of `shown`.
+    pub site: Rc<RefCell<Option<Arc<site::Site>>>>,
 }
 
 fn key(seed: u8) -> PrivateKey {
@@ -240,7 +262,16 @@ impl Authority {
         let payload = json(payload);
         let names = payload.get("identifiers").and_then(Value::as_array).expect("identifiers");
         assert!(names.iter().all(|name| text(name, "type") == "dns"));
-        self.state.borrow_mut().order = names.iter().map(|name| text(name, "value")).collect();
+        let order = names.iter().map(|name| text(name, "value")).collect();
+        let mut state = self.state.borrow_mut();
+        *state = State {
+            order,
+            polls: BTreeMap::new(),
+            proved: BTreeSet::new(),
+            chain: None,
+            ..std::mem::take(&mut *state)
+        };
+        drop(state);
         self.located(201, "order/1", &self.order_body("pending"))
     }
 
@@ -319,7 +350,14 @@ impl Authority {
         let canonical = format!(r#"{{"crv":"P-256","kty":"EC","x":"{}","y":"{}"}}"#, text(&jwk, "x"), text(&jwk, "y"));
         let expected = format!("Token_-{at}.{}", base64url(&sha256(canonical.as_bytes())));
         let shown = self.shown.borrow();
-        let found = shown.iter().any(|proof| proof.domain == state.order[at] && proof.authorization == expected);
+        let digest = sha256(expected.as_bytes());
+        let proves = |leaf: &Certificate| {
+            leaf.extension(ACME_IDENTIFIER).is_some_and(|found| found.critical && found.value.ends_with(&digest))
+        };
+        let of_site = self.site.borrow().as_ref().map(|site| leaf_of(site, ALPN, &state.order[at]));
+        let is_proved = of_site.flatten().is_some_and(|leaf| proves(&leaf));
+        let found =
+            is_proved || shown.iter().any(|proof| proof.domain == state.order[at] && proof.authorization == expected);
         if found && state.fault != Some(Fault::BadProof) {
             state.proved.insert(at);
         }

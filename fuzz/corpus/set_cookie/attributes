@@ -1,0 +1,1 @@
+a=b; Path=/a; Domain=.shop.example; Secure; HttpOnly; SameSite=Lax

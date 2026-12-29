@@ -1,0 +1,61 @@
+rfc HS256 expired: JwtError ERR_JWT_EXPIRED
+rfc HS256: joe 1300819380
+rfc RS256 expired: JwtError ERR_JWT_EXPIRED
+rfc RS256: joe 1300819380
+rfc ES256 expired: JwtError ERR_JWT_EXPIRED
+rfc ES256: joe 1300819380
+HS256: 7 Ana
+HS384: 7 Ana
+HS512: 7 Ana
+RS256: 7 Ana, 7 Ana
+RS256 changed: JwtError ERR_JWT_SIGNATURE
+PS256: 7 Ana, 7 Ana
+PS256 changed: JwtError ERR_JWT_SIGNATURE
+ES256: 7 Ana, 7 Ana
+ES256 changed: JwtError ERR_JWT_SIGNATURE
+ES384: 7 Ana, 7 Ana
+ES384 changed: JwtError ERR_JWT_SIGNATURE
+EdDSA: 7 Ana, 7 Ana
+EdDSA changed: JwtError ERR_JWT_SIGNATURE
+{"alg":"HS256","typ":"JWT"}: 7 Ana
+{"alg":"HS512","typ":"JWT"}: 7 Ana
+{"alg":"RS256","typ":"JWT"}: 7 Ana
+{"alg":"PS256","typ":"JWT"}: 7 Ana
+{"alg":"ES256","typ":"JWT"}: 7 Ana
+{"alg":"ES384","kid":"p384","typ":"JWT"}: 7 Ana
+{"alg":"EdDSA","typ":"JWT"}: 7 Ana
+options: {"alg":"HS256","kid":"k1","typ":"JWT"} {"sub":"7","iat":1000,"exp":1300,"iss":"me","aud":["a","b"]}
+another algorithm: JwtError ERR_JWT_ALGORITHM
+PEM as a secret: CryptoError ERR_CRYPTO_KEY
+alg none: JwtError ERR_JWT_ALGORITHM, JwtError ERR_JWT_ALGORITHM
+alg None: JwtError ERR_JWT_ALGORITHM, JwtError ERR_JWT_ALGORITHM
+alg : JwtError ERR_JWT_ALGORITHM, JwtError ERR_JWT_ALGORITHM
+alg HS256: JwtError ERR_JWT_ALGORITHM, JwtError ERR_JWT_ALGORITHM
+alg RS512: JwtError ERR_JWT_ALGORITHM, JwtError ERR_JWT_ALGORITHM
+alg ES256: JwtError ERR_JWT_ALGORITHM, JwtError ERR_JWT_ALGORITHM
+public key as a secret: CryptoError ERR_CRYPTO_KEY
+crit: JwtError ERR_JWT_ALGORITHM
+not accepted: JwtError ERR_JWT_ALGORITHM
+accepted: 7 Ana
+another kid: JwtError ERR_JWT_SIGNATURE
+no keys: JwtError ERR_JWT_ALGORITHM
+DER signature: JwtError ERR_JWT_SIGNATURE
+malformed 0: JwtError ERR_JWT_MALFORMED
+malformed 3: JwtError ERR_JWT_MALFORMED
+malformed 7: JwtError ERR_JWT_MALFORMED
+malformed 429: JwtError ERR_JWT_MALFORMED
+malformed 429: JwtError ERR_JWT_MALFORMED
+malformed 8: JwtError ERR_JWT_MALFORMED
+malformed 429: JwtError ERR_JWT_MALFORMED
+expired: JwtError ERR_JWT_EXPIRED
+expired in the tolerance: 7 Ana
+not yet: JwtError ERR_JWT_NOT_YET_VALID
+not yet in the tolerance: 7 Ana
+exp of text: JwtError ERR_JWT_CLAIM
+no audience: JwtError ERR_JWT_CLAIM
+another audience: JwtError ERR_JWT_CLAIM
+one audience: 7 Ana
+audience of numbers: JwtError ERR_JWT_CLAIM
+another issuer: JwtError ERR_JWT_CLAIM
+the issuer: 7 Ana
+claims of another type: ValidationError ERR_VALIDATION

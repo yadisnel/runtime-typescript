@@ -2,14 +2,13 @@
 
 import type { Bytes } from "rt:bytes";
 import type { Ctx, Middleware, RedisBackend } from "rt:http";
-import type { JsonValue } from "rt:json";
 import type { Mailer } from "rt:mail";
 import type { Database } from "rt:sql";
 import type { Duration } from "rt:time";
 import type { Component, TypedHref } from "rt:ui";
 import type { Email } from "rt:validate";
 
-export declare function session<S extends Serializable>(options: { secret: string | Bytes; cookie?: string; ttl?: Duration; rolling?: boolean; store?: "cookie" | RedisBackend | Database }): SessionManager<S>;
+export declare function session<S extends Serializable>(options: { secret: string | Bytes | (string | Bytes)[]; cookie?: string; ttl?: Duration; rolling?: boolean; store?: "cookie" | RedisBackend | Database }): SessionManager<S>;
 
 export declare function auth<U>(options: { session: SessionManager<{ userId: string }>; load: (id: string) => Promise<U | null> }): Middleware<object, { user: U | null }> & { require(ctx: Ctx): U };
 
@@ -28,7 +27,7 @@ export declare class SessionManager<S> {
 }
 
 export declare class OAuthClient {
-  authorize(ctx: Ctx, options?: { prompt?: string; loginHint?: string }): Response;
+  authorize(ctx: Ctx, options?: { prompt?: string; loginHint?: string }): Promise<Response>;
   callback(ctx: Ctx): Promise<{ tokens: OAuthTokens; idToken?: IdTokenClaims; profile?: OAuthProfile }>;
   refresh(refreshToken: string): Promise<OAuthTokens>;
 }
@@ -45,9 +44,9 @@ export declare const signedCookie: {
 };
 
 export declare const jwt: {
-  sign<C extends object>(claims: C, key: JwtKey, options?: { expiresIn?: Duration; issuer?: string; audience?: string | string[]; subject?: string; kid?: string }): Promise<string>;
+  sign<C extends object>(claims: C, key: JwtKey, options?: { algorithm?: JwtAlgorithm; expiresIn?: Duration; issuer?: string; audience?: string | string[]; subject?: string; kid?: string }): Promise<string>;
   verify<C>(token: string, keys: JwtKey | JwtKey[] | JwksSource, options?: { issuer?: string; audience?: string; clockTolerance?: Duration; algorithms?: string[] }): Promise<C & JwtClaims>;
-  decode(token: string): { header: object; payload: JsonValue };
+  decode(token: string): { header: object; payload: object };
 };
 
 export declare const jwks: {
@@ -65,10 +64,10 @@ export declare const totp: {
 };
 
 export declare const passkey: {
-  registrationOptions(ctx: Ctx, user: { id: Bytes; name: string; displayName: string }, options?: { residentKey?: "required" | "preferred" }): Promise<PublicKeyCredentialCreationOptionsJSON>;
+  registrationOptions(ctx: Ctx, user: { id: Bytes; name: string; displayName: string }, options?: { residentKey?: "required" | "preferred"; userVerification?: "required" | "preferred" }): Promise<PublicKeyCredentialCreationOptionsJSON>;
   verifyRegistration(ctx: Ctx, response: RegistrationResponseJSON): Promise<StoredCredential>;
-  authenticationOptions(ctx: Ctx, options?: { allowCredentials?: Bytes[]; conditional?: boolean }): Promise<PublicKeyCredentialRequestOptionsJSON>;
-  verifyAuthentication(ctx: Ctx, response: AuthenticationResponseJSON, credential: StoredCredential): Promise<{ newSignCount: u32 }>;
+  authenticationOptions(ctx: Ctx, options?: { allowCredentials?: Bytes[]; conditional?: boolean; userVerification?: "required" | "preferred" }): Promise<PublicKeyCredentialRequestOptionsJSON>;
+  verifyAuthentication(ctx: Ctx, response: AuthenticationResponseJSON, credential: StoredCredential): Promise<{ newSignCount: u32; isBackedUp: boolean }>;
   client(): { register(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON>; authenticate(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponseJSON> };
 };
 
@@ -80,12 +79,13 @@ export declare const magicLink: {
 // What the contracts name and do not declare.
 
 export interface Policy<U, R, A extends string> { readonly rules: Record<A, (user: U, resource: R) => boolean | Promise<boolean>> }
-export type JwtKey = string | Bytes | { readonly pem: string };
+export type JwtKey = string | Bytes | { readonly pem: string; readonly kid?: string };
+export type JwtAlgorithm = "HS256" | "HS384" | "HS512" | "RS256" | "PS256" | "ES256" | "ES384" | "EdDSA";
 export interface JwksSource { readonly url: string }
 export interface JwtClaims { iss?: string; sub?: string; aud?: string | string[]; exp?: number; iat?: number }
 export interface OidcDiscovery { readonly issuer: string }
 export interface OAuthTokens { accessToken: string; refreshToken?: string; expiresIn?: Duration }
 export interface IdTokenClaims extends JwtClaims { email?: string; name?: string }
 export interface OAuthProfile { id: string; email?: string; name?: string }
-export interface StoredCredential { id: Bytes; publicKey: Bytes; signCount: u32 }
+export interface StoredCredential { id: Bytes; publicKey: string; signCount: u32 }
 type Serializable = unknown;

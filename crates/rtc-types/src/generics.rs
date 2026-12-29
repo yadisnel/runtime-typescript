@@ -227,6 +227,7 @@ impl Checker {
             map.push((*param, ty));
         }
         self.check_constraints(&map, spans);
+        self.check_written_option(generic, args.first().copied(), spans.first().copied().unwrap_or(at));
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
         if self.building_types || params.is_empty() {
             return instance;

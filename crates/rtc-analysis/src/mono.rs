@@ -9,6 +9,7 @@ use rtc_types::intern::{Interner, Signature, TypeId, well_known};
 use rtc_types::lang_kinds::KindCall;
 
 use crate::called::{chosen, function_arguments, is_of_another, method_arguments};
+use crate::compat::admits;
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
@@ -72,9 +73,15 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         methods: Vec::new(),
         seen: HashMap::new(),
         depths: HashMap::new(),
+        reached: HashMap::new(),
     };
     if maker.is_adopted(THEN) {
-        maker.methods.push(MethodCall { name: THEN.to_owned(), arguments: Vec::new(), called: None });
+        maker.methods.push(MethodCall {
+            name: THEN.to_owned(),
+            arguments: Vec::new(),
+            called: None,
+            receiver: Receiver::Unknown,
+        });
     }
     for id in &reach.functions {
         if scope(model, *id).is_empty() {
@@ -181,6 +188,17 @@ struct MethodCall {
     arguments: Vec<TypeId>,
     /// The signature it is made through, when it is known.
     called: Option<Signature>,
+    receiver: Receiver,
+}
+
+/// The object a method is called on.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Receiver {
+    Unknown,
+    /// `this`, in code of this class.
+    This(ClassId),
+    /// A value of this type.
+    Of(TypeId),
 }
 
 struct Maker<'m, 'p> {
@@ -201,6 +219,8 @@ struct Maker<'m, 'p> {
     /// The instantiations that make each of `methods`, by its position there.
     callers: Vec<(InstanceId, usize)>,
     depths: HashMap<TypeId, usize>,
+    /// Whether a call on a receiver may be made on an object with the methods of a class.
+    reached: HashMap<(Receiver, ClassId), bool>,
 }
 
 impl Maker<'_, '_> {
@@ -463,14 +483,44 @@ impl Maker<'_, '_> {
             return;
         }
         let through = chosen(self.model, &mut self.mono.types, (file, callee, span), env);
+        let receiver = self.receiver(from, file, callee);
         for name in names {
-            let call = MethodCall { name, arguments: arguments.to_vec(), called: through.clone() };
+            let call = MethodCall { name, arguments: arguments.to_vec(), called: through.clone(), receiver };
             let at = *self.seen.entry(call.clone()).or_insert(self.methods.len());
             if at == self.methods.len() {
                 self.methods.push(call);
             }
             self.callers.push((from, at));
         }
+    }
+
+    /// The object whose member `callee`, in the code of `from`, is.
+    fn receiver(&self, from: InstanceId, file: usize, callee: &rtc_swc::ast::Expr) -> Receiver {
+        let Some(member) = callee_member(callee) else { return Receiver::Unknown };
+        let object = peel(&member.obj);
+        if matches!(object, rtc_swc::ast::Expr::This(_)) {
+            let around = self.model.class_around(self.mono.instances[from].function);
+            return around.map_or(Receiver::Unknown, Receiver::This);
+        }
+        self.model.program.type_of(file, object).map_or(Receiver::Unknown, Receiver::Of)
+    }
+
+    /// Whether a call on `receiver` may be made on an object with the methods of `class`: one of it or of a class that
+    /// extends it.
+    fn reaches(&mut self, receiver: Receiver, class: ClassId) -> bool {
+        let model = self.model;
+        *self.reached.entry((receiver, class)).or_insert_with(|| match receiver {
+            Receiver::Unknown => true,
+            Receiver::This(own) => model.ancestry(class).contains(&own) || model.ancestry(own).contains(&class),
+            Receiver::Of(receiver) => {
+                let types = &model.program.types;
+                let admitted = admits(types, receiver);
+                let heirs = (0..model.classes.len()).filter(|heir| model.ancestry(*heir).contains(&class));
+                heirs
+                    .map(|heir| types.declared_properties(model.program.classes[heir].instance))
+                    .any(|properties| admitted.object(types, &properties))
+            }
+        })
     }
 
     /// Whether no type argument of `arguments`, those of the call at `node`, is too deep.
@@ -553,11 +603,12 @@ impl Maker<'_, '_> {
             self.instance(function, env);
             return;
         }
+        let mut calls = self.methods.iter().filter(|call| call.name == method.name).cloned().collect::<Vec<_>>();
+        calls.retain(|call| of.is_none_or(|class| self.reaches(call.receiver, class)));
         let (model, types) = (self.model, &mut self.mono.types);
-        let calls = self.methods.iter().filter(|call| call.name == method.name);
-        let given = calls.map(|call| (&*call.arguments, call.called.as_ref())).collect::<Vec<_>>();
+        let given = calls.iter().map(|call| (&*call.arguments, call.called.as_ref()));
         let given: Vec<Vec<TypeId>> =
-            given.into_iter().map(|call| method_arguments(model, types, (function, &env), call)).collect();
+            given.map(|call| method_arguments(model, types, (function, &env), call)).collect();
         for arguments in given {
             let types = &mut self.mono.types;
             if of.is_some_and(|class| is_of_another(model, types, (class, &method.name, &env), &arguments)) {
