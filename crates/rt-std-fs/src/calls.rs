@@ -179,7 +179,8 @@ pub fn failed(error: &Error) -> Answer {
 }
 
 /// A call that this crate does not know, or of something that is closed.
-pub(crate) fn closed() -> Error {
+#[must_use]
+pub fn closed() -> Error {
     const EBADF: i32 = 9;
     Error::system(EBADF, "fcntl", Path::new(""))
 }

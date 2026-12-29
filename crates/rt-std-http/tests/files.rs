@@ -6,7 +6,7 @@ use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 use std::time::{Duration, UNIX_EPOCH};
 
-use rt_abi::calls::{Answer, Asked};
+use rt_abi::calls::{Answer, Asked, Buffer};
 use rt_abi::request_entry::{Exchange, Received, rt_request_taken};
 use rt_abi::turns::Owner;
 use rt_http_proto::server::Response;
@@ -14,6 +14,7 @@ use rt_std_http::files::{Opened, marked, open, select};
 use rt_std_http::request::wait;
 
 const FILE: i64 = 6;
+const READ: i64 = 7;
 const TIME: u64 = 784_111_777;
 const DATE: &str = "Sun, 06 Nov 1994 08:49:37 GMT";
 /// The nanoseconds of [`TIME`] and the length, in hexadecimal.
@@ -148,7 +149,19 @@ fn a_file_that_the_request_does_not_have_is_an_error() {
 }
 
 fn asked(id: i64, path: &str) -> Result<Answer, Answer> {
-    let asked = Asked { operation: FILE, numbers: vec![id], texts: vec![path.to_owned()], ..Asked::default() };
+    ended(Asked { operation: FILE, numbers: vec![id], texts: vec![path.to_owned()], ..Asked::default() })
+}
+
+fn read(id: i64, place: i64, first: i64) -> Result<Answer, Answer> {
+    ended(Asked { operation: READ, numbers: vec![id, place, first], ..Asked::default() })
+}
+
+fn bytes(answer: &Answer) -> &[u8] {
+    let [Buffer::Outside(bytes)] = &answer.bytes[..] else { panic!("{answer:?}") };
+    bytes
+}
+
+fn ended(asked: Asked) -> Result<Answer, Answer> {
     match pin!(wait(asked)).poll(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(ended) => ended,
         Poll::Pending => panic!("it waits only in a server"),
@@ -168,10 +181,23 @@ fn a_program_opens_files_for_its_request() {
     }
     assert_eq!(exchange.kept::<Opened>(1).map(|opened| opened.length), Some(10));
     assert!(exchange.kept::<Opened>(2).is_none() && exchange.kept::<String>(0).is_none());
+    assert_eq!(bytes(&read(id, 1, 4).expect("some bytes")), b"456789");
+    assert_eq!(bytes(&read(id, 1, 10).expect("the end")), b"");
+    for (place, first) in [(2, 0), (-1, 0), (0, -1)] {
+        assert_eq!(read(id, place, first).expect_err("no file").texts[1], "EBADF");
+    }
     let path = folder.path("none");
     let refused = asked(id, &path).expect_err("there is none");
     assert_eq!((refused.numbers, &refused.texts[1..]), (vec![2], &["ENOENT".to_owned(), path, "stat".to_owned()][..]));
     drop(exchange);
     let late = asked(id, &folder.path("a.txt")).expect_err("the request is forgotten");
     assert!(late.numbers.is_empty() && late.texts.is_empty());
+}
+
+#[test]
+fn a_request_of_no_server_gets_the_bytes() {
+    let folder = Folder::new("alone");
+    let answer = asked(0, &folder.path("a.txt")).expect("it opens");
+    assert_eq!((&answer.numbers[..], bytes(&answer)), (&[0, 10][..], &b"0123456789"[..]));
+    assert_eq!(answer.texts[0], TAG);
 }

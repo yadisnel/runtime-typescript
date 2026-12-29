@@ -204,7 +204,7 @@ impl Exchange {
     /// What [`keep`] left at `place`, when it is a `T`.
     #[must_use]
     pub fn kept<T: 'static>(&self, place: usize) -> Option<Rc<T>> {
-        with_request(self.0, |open| open.kept.get(place).cloned()).and_then(|kept| kept.downcast().ok())
+        kept(self.0, place)
     }
 
     /// Calls `reader` with the request.
@@ -296,6 +296,12 @@ pub fn keep(id: i64, thing: Rc<dyn Any>) -> Option<usize> {
         open.kept.push(thing);
         Some(open.kept.len() - 1)
     })
+}
+
+/// What [`keep`] left at `place` with the request `id`, when it is a `T`.
+#[must_use]
+pub fn kept<T: 'static>(id: i64, place: usize) -> Option<Rc<T>> {
+    with_request(id, |open| open.kept.get(place).cloned()).and_then(|kept| kept.downcast().ok())
 }
 
 /// Keeps the request `id` after its reply until [`release`].

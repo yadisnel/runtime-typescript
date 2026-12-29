@@ -2,6 +2,8 @@
 //! names it with a header that no program can write.
 
 use std::fs::{self, File};
+use std::io::Read as _;
+use std::os::unix::fs::FileExt as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -22,6 +24,8 @@ const INTERNAL_SERVER_ERROR: u16 = 500;
 const IS_A_FOLDER: i32 = 21;
 const INVALID: i32 = 22;
 const NANOS_PER_SECOND: i128 = 1_000_000_000;
+/// The bytes that a program reads at once.
+const CHUNK: usize = 64 << 10;
 /// The seconds after a change in which another one may leave the same date.
 const RECENT: i64 = 2;
 
@@ -67,6 +71,30 @@ pub fn open(path: &str) -> Result<Opened, Error> {
     let weak = if seconds(SystemTime::now()) - modified < RECENT { "W/" } else { "" };
     let tag = format!("{weak}\"{:x}-{length:x}\"", nanos(changed));
     Ok(Opened { file: Arc::new(file), length, modified, tag })
+}
+
+impl Opened {
+    /// What reads the bytes from `first` on, a chunk at most and none at the end, in a thread that may block.
+    pub fn chunk(&self, first: u64) -> impl FnOnce() -> Result<Vec<u8>, Error> + Send + 'static {
+        let file = Arc::clone(&self.file);
+        move || {
+            let mut bytes = vec![0; CHUNK];
+            let count = file.read_at(&mut bytes, first).map_err(Error::of("pread", Path::new("")))?;
+            bytes.truncate(count);
+            Ok(bytes)
+        }
+    }
+
+    /// Every byte. It blocks.
+    ///
+    /// # Errors
+    ///
+    /// The error of the system.
+    pub fn all(&self) -> Result<Vec<u8>, Error> {
+        let mut bytes = Vec::new();
+        (&*self.file).read_to_end(&mut bytes).map_err(Error::of("read", Path::new("")))?;
+        Ok(bytes)
+    }
 }
 
 /// Takes from `response` the header that names a file, and gives the place that it says.
