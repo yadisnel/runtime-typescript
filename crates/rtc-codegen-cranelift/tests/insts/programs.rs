@@ -246,7 +246,10 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
         }
     }
     let lowered = lower(analysis, &inputs, Options { release, coverage });
-    assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
+    let name = |file| checked.program.module(file).map_or("", |module| module.name.as_str());
+    let unsupported =
+        lowered.unsupported.iter().map(|part| format!("{} {:?}: {}", name(part.file), part.place(), part.what));
+    assert_eq!(unsupported.collect::<Vec<_>>(), Vec::<String>::new());
     let mut program = lowered.program;
     has_what_it_says(text, &program);
     inline::run(&mut program, &lowered.inlined);
