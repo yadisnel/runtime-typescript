@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 
 pub mod address;
+pub mod authority;
+pub mod client;
 #[cfg(target_os = "linux")]
 mod connection;
 pub mod error_page;
@@ -11,3 +13,4 @@ pub mod fetch_bridge;
 pub mod limits;
 pub mod message;
 pub mod routing;
+pub mod ws;

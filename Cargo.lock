@@ -310,6 +310,8 @@ dependencies = [
  "rt-runtime",
  "rt-std-fs",
  "rt-std-http",
+ "rt-std-mail",
+ "rt-std-net",
 ]
 
 [[package]]
@@ -356,12 +358,18 @@ name = "rt-std-http"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-crypto",
+ "rt-deflate",
  "rt-engine",
  "rt-gc",
  "rt-http-proto",
  "rt-json-core",
  "rt-runtime",
+ "rt-std-encoding",
+ "rt-std-net",
  "rt-std-web",
+ "rt-tls",
+ "rt-x509",
 ]
 
 [[package]]
@@ -387,8 +395,12 @@ dependencies = [
 name = "rt-std-mail"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-crypto",
+ "rt-engine",
+ "rt-runtime",
  "rt-std-encoding",
+ "rt-std-net",
  "rt-x509",
 ]
 
@@ -405,14 +417,17 @@ dependencies = [
 name = "rt-std-net"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-crypto",
  "rt-engine",
  "rt-json-core",
  "rt-random",
+ "rt-roots",
  "rt-runtime",
  "rt-std-crypto",
  "rt-std-encoding",
  "rt-std-fs",
+ "rt-tls",
  "rt-x509",
 ]
 
@@ -541,6 +556,7 @@ dependencies = [
  "rt-abi",
  "rt-cldr",
  "rt-gc",
+ "rt-std-http",
  "rt-std-lang",
  "rtc-analysis",
  "rtc-codegen-common",
@@ -563,6 +579,9 @@ dependencies = [
  "rt-link",
  "rt-object",
  "rt-std-fs",
+ "rt-std-http",
+ "rt-std-mail",
+ "rt-std-net",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",

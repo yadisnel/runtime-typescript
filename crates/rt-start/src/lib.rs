@@ -157,6 +157,24 @@ pub extern "C" fn rt_fs_module() -> i64 {
     rt_std_fs::calls::MODULE.address()
 }
 
+/// The operations of the client of `rt:http` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_http_client_module() -> i64 {
+    rt_std_http::client::calls::MODULE.address()
+}
+
+/// The operations of `rt:mail` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_mail_module() -> i64 {
+    rt_std_mail::calls::MODULE.address()
+}
+
+/// The operations of `rt:net` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_net_module() -> i64 {
+    rt_std_net::calls::MODULE.address()
+}
+
 /// The function that `_start` of the C library calls.
 ///
 /// # Safety

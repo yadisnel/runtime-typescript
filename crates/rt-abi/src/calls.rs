@@ -8,7 +8,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
-use std::pin::Pin;
+use std::pin::{Pin, pin};
 use std::ptr::NonNull;
 use std::task::{Context, Poll, Waker};
 
@@ -22,6 +22,7 @@ use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::{memory_error, string_error};
 use crate::promise::resolve;
 use crate::string_methods::{list_of, new_string};
+pub use crate::table::Table;
 use crate::turns::Owner;
 use crate::unwind::throwing;
 use crate::url_entry::text;
@@ -222,6 +223,12 @@ pub fn finish(id: i64, ended: Ended) -> bool {
     let settled = unsafe { resolve(promise, promise.as_ptr()) };
     debug_assert!(settled.is_ok(), "a promise without a value");
     true
+}
+
+/// Runs an operation that never waits, as those of the system that block, and ends its call. One that waits fails.
+pub fn finish_now(id: i64, operation: impl Future<Output = Ended>) {
+    let ended = pin!(operation).poll(&mut Context::from_waker(Waker::noop()));
+    finish(id, if let Poll::Ready(ended) = ended { ended } else { Err(Answer::default()) });
 }
 
 /// Forgets the calls of `owner`, a request that has ended, and stops their operations.
