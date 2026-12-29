@@ -5,7 +5,7 @@ import { Timestamp } from "../time/timestamp.ts";
 
 export type Result = "done" | "failed" | "skipped";
 
-export interface RunRecord {
+interface RunRecord {
   readonly scheduledAt: Timestamp;
   readonly startedAt: Timestamp;
   readonly endedAt: Timestamp;
@@ -75,13 +75,12 @@ export class Records {
     const line = lineOf(record);
     const before = this.#written;
     const write = async (): Promise<void> => {
-      await before;
+      // A write that fails is an error of its own record, not of those after it.
+      await Promise.allSettled([before]);
       await this.#append(line);
     };
-    const written = write();
-    // A write that fails is an error of its own record, not of those after it.
-    this.#written = written.catch(() => {});
-    return written;
+    this.#written = write();
+    return this.#written;
   }
 
   async #append(line: string): Promise<void> {

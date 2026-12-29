@@ -3,7 +3,7 @@
 import type { HashMap } from "../collections/mod.ts";
 import { badMetric } from "./errors.ts";
 
-export type MetricKind = "counter" | "gauge" | "histogram";
+type MetricKind = "counter" | "gauge" | "histogram";
 export type Aggregate = "sum" | "max" | "min";
 
 /** What a metric is, which is the same on every core. */

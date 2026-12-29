@@ -18,7 +18,7 @@ export interface JobContext {
   readonly log: Logger;
 }
 
-export interface Policy {
+interface Policy {
   readonly overlap: Overlap;
   readonly timeout: Duration | undefined;
   readonly retries: i32;
@@ -105,8 +105,10 @@ export class Job {
         await this.#attempts(last);
       }
     } else if (this.#policy.catchUp === "all") {
-      for (const second of this.#cron.between(from, to)) {
-        await this.#attempts(second);
+      let next = this.#cron.after(from);
+      while (next !== undefined && next <= to) {
+        await this.#attempts(next);
+        next = this.#cron.after(next);
       }
     }
   }
