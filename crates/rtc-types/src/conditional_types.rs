@@ -6,6 +6,8 @@ use rtc_swc::ast::{TsConditionalType, TsLit, TsType, TsTypeParam};
 use crate::binder::Checker;
 use crate::indexed_types::Bounds;
 use crate::intern::{Type, TypeId, well_known};
+use crate::spread_tuples::ElementKind;
+use crate::tuples::element_kind;
 use crate::waiting_places::names_in;
 
 /// How the types found for the `infer` of a conditional type go together.
@@ -154,13 +156,17 @@ impl Checker {
             let ty = self.types.intern(Type::Param(*id));
             self.declare_type(&param.name.sym, ty);
         }
-        let texts = names_in_templates(&conditional.extends_type);
+        let placed = placed_names(&conditional.extends_type);
+        let is_in = |names: &[String], param: &TsTypeParam| names.iter().any(|name| **name == *param.name.sym);
         for (param, id) in inferred.iter().zip(&ids) {
             if let Some(constraint) = &param.constraint {
                 let constraint = self.resolve(constraint);
                 self.types.set_constraint(*id, constraint);
-            } else if texts.contains(&param.name.sym.to_string()) {
+            } else if is_in(&placed.texts, param) {
                 self.types.set_constraint(*id, well_known::STRING);
+            } else if is_in(&placed.lists, param) {
+                let list = self.types.intern(Type::Array { element: well_known::UNKNOWN, readonly: false });
+                self.types.set_constraint(*id, list);
             }
         }
         let extends = self.resolve(&conditional.extends_type);
@@ -170,7 +176,8 @@ impl Checker {
         self.infer(extends, check, &ids, &mut map);
         self.declared.found = outer;
         let found: Vec<(u32, TypeId)> = ids.iter().map(|id| (*id, self.inferred_type(*id, &map))).collect();
-        (self.types.substitute(extends, &found), found)
+        let extends = self.types.substitute(extends, &found);
+        (self.settle(extends), found)
     }
 
     /// What the `infer` of type parameter `id` stands for: what was found for it if its constraint takes it, or its
@@ -309,23 +316,43 @@ impl Checker {
     }
 }
 
-/// The names of the `infer` that are a part of a template literal type of `ty`, which are texts.
-fn names_in_templates(ty: &TsType) -> Vec<String> {
-    struct Finder(Vec<String>);
+/// The names of the `infer` in `ty` whose place says what they are.
+#[derive(Default)]
+struct PlacedNames {
+    /// Those that are a part of a template literal type.
+    texts: Vec<String>,
+    /// Those that a tuple type spreads.
+    lists: Vec<String>,
+}
+
+fn placed_names(ty: &TsType) -> PlacedNames {
+    fn name_of(ty: &TsType) -> Option<String> {
+        match ty {
+            TsType::TsInferType(infer) => Some(infer.type_param.name.sym.to_string()),
+            TsType::TsParenthesizedType(inner) => name_of(&inner.type_ann),
+            _ => None,
+        }
+    }
+    struct Finder(PlacedNames);
     impl<'a> crate::walk::Visit<'a> for Finder {
         fn ts_type(&mut self, ty: &'a TsType) {
-            if let TsType::TsLitType(literal) = ty
-                && let TsLit::Tpl(template) = &literal.lit
-            {
-                self.0.extend(template.types.iter().filter_map(|part| match part.as_ref() {
-                    TsType::TsInferType(infer) => Some(infer.type_param.name.sym.to_string()),
-                    _ => None,
-                }));
+            match ty {
+                TsType::TsLitType(literal) => {
+                    if let TsLit::Tpl(template) = &literal.lit {
+                        self.0.texts.extend(template.types.iter().filter_map(|part| name_of(part)));
+                    }
+                }
+                TsType::TsTupleType(tuple) => {
+                    let spread =
+                        tuple.elem_types.iter().map(element_kind).filter(|(kind, _)| *kind == ElementKind::Spread);
+                    self.0.lists.extend(spread.filter_map(|(_, ty)| name_of(ty)));
+                }
+                _ => {}
             }
             crate::walk::walk_type(self, ty);
         }
     }
-    let mut finder = Finder(Vec::new());
+    let mut finder = Finder(PlacedNames::default());
     crate::walk::Visit::ts_type(&mut finder, ty);
     finder.0
 }

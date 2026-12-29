@@ -212,7 +212,6 @@ pub enum SyntaxError {
     InvalidLeadingDecorator,
     DecoratorOnExport,
 
-    TsRequiredAfterOptional,
     TsOptionalRestElement,
     TsInvalidParamPropPat,
 
@@ -456,7 +455,6 @@ impl SyntaxError {
             | SyntaxError::JSXNamespacedNameInMemberExpr
             | SyntaxError::InvalidLeadingDecorator
             | SyntaxError::DecoratorOnExport
-            | SyntaxError::TsRequiredAfterOptional
             | SyntaxError::TsOptionalRestElement
             | SyntaxError::TsInvalidParamPropPat
             | SyntaxError::AsyncConstructor
@@ -707,9 +705,6 @@ impl SyntaxError {
                                                class is not allowed. Please use `export @dec \
                                                class` instead."
                 .into(),
-            SyntaxError::TsRequiredAfterOptional => {
-                "A required element cannot follow an optional element.".into()
-            }
             SyntaxError::TsOptionalRestElement => {
                 "A tuple member cannot be both optional and rest.".into()
             }

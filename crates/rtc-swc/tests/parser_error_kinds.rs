@@ -113,7 +113,6 @@ fn every_kind() -> Vec<SyntaxError> {
         },
         SyntaxError::InvalidLeadingDecorator,
         SyntaxError::DecoratorOnExport,
-        SyntaxError::TsRequiredAfterOptional,
         SyntaxError::TsOptionalRestElement,
         SyntaxError::TsInvalidParamPropPat,
         SyntaxError::SpaceBetweenHashAndIdent,
@@ -225,7 +224,7 @@ fn every_kind() -> Vec<SyntaxError> {
 #[test]
 fn every_kind_has_a_message_and_a_family() {
     let kinds = every_kind();
-    assert_eq!(kinds.len(), 196);
+    assert_eq!(kinds.len(), 195);
     for kind in kinds {
         assert!(!kind.msg().is_empty(), "{kind:?}");
         let error = Error::new(DUMMY_SP, kind.clone());

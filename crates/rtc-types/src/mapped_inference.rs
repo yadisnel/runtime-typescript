@@ -24,6 +24,9 @@ impl Checker {
             return;
         }
         let expanded = self.types.expand(source);
+        if let Some(kinds) = crate::spread_tuples::spread_kinds(name) {
+            return self.infer_spread_tuple((&kinds, args), expanded, params, map);
+        }
         if crate::waiting_places::waits_at_place(name) {
             let target = self.types.intern(Type::Utility { name: name.to_owned(), args: args.to_vec() });
             return self.infer_through_mapped((target, name, args), expanded, params, map);

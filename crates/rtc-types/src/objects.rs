@@ -57,6 +57,10 @@ impl Checker {
             let kept = part.is_some_and(|part| self.context_keeps(part, ty));
             elements.push(if kept { ty } else { self.widen_value(&element.expr, ty) });
         }
+        let own: Vec<TypeId> = written.iter().map(|(place, _)| elements[*place]).collect();
+        if let Some(ty) = self.literal_that_spreads(array, &own, expected) {
+            return ty;
+        }
         // A list spread at the end is the rest of the tuple.
         if context.tuple.is_some() && (counted || ends_open) {
             return self.types.tuple(elements, false, TupleShape { rest: ends_open, ..TupleShape::default() });
@@ -240,7 +244,10 @@ impl Checker {
             let parts = checker.types.members(ty);
             let is_literal = |part: &TypeId| {
                 let literal = checker.types.get(*part);
-                matches!(literal, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_))
+                matches!(
+                    literal,
+                    Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BigIntLiteral(_) | Type::BooleanLiteral(_)
+                )
             };
             matches!(ty, well_known::NEVER | well_known::UNDEFINED) || parts.iter().all(is_literal)
         };

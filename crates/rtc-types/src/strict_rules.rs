@@ -709,7 +709,7 @@ fn primitive_name(types: &Interner, ty: TypeId) -> Option<&'static str> {
         Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some("a string"),
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some("a number"),
         Type::Boolean | Type::BooleanLiteral(_) => Some("a boolean"),
-        Type::BigInt => Some("a bigint"),
+        Type::BigInt | Type::BigIntLiteral(_) => Some("a bigint"),
         Type::Symbol => Some("a symbol"),
         Type::Null => Some("null"),
         Type::Undefined | Type::Void => Some("undefined"),
