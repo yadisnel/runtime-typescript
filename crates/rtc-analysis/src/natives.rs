@@ -223,9 +223,7 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew" | "timerIsLive" | "timerClear" => {
-            REPORTS
-        },
+        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew" | "timerIsLive" | "timerClear" => REPORTS,
         "timerWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
@@ -243,7 +241,8 @@ fn core_function(name: &str) -> Native {
         }
         // The buffer has the bytes from then on.
         "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
-        "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
+        "fromTexts" | "fromValues" | "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
+        "fieldKeys" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
         _ if name == "listOf" || name == "matchList" || name == RECORD_OF || lists_values(name) => {
             Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
         }

@@ -1,4 +1,5 @@
-// What the web standards ask of the runtime (021). No program imports this file.
+// What the web standards ask of the runtime (021), and what the validators that the router and `rt:validate` share ask of the
+// compiler (048). No program imports this file.
 
 /** What the library calls `Record<string, string>`: an object whose properties are the names. */
 export type Fields = Exclude<HeadersInit, [string, string][] | Headers>;
@@ -40,3 +41,36 @@ export declare function requestFail(
   headers: readonly string[],
   stack: string,
 ): void;
+
+/** Runs the refinement `name` of the program: `null` for a value that it accepts, and a message for another. */
+export type Refine = (name: string, value: unknown) => string | null;
+
+/** Whether a value is a `T`. It stops at the first problem. */
+export declare function isValid<T>(value: unknown, refine: Refine): boolean;
+/** The `T` that a value is, once `isValid` said yes. */
+export declare function madeOf<T>(value: unknown, refine: Refine): T;
+/**
+ * The `T` that some texts are, or `null` after adding its problems to `parts` as `issuesOf` does. `texts` gives the text of
+ * a name, or an array when it has several; `number`, the number of a text; and `whole`, its integer of so many bits, which
+ * are negative for a type without a sign.
+ */
+export declare function fromTexts<T>(
+  texts: (name: string) => unknown,
+  number: (text: string) => number | null,
+  whole: (text: string, bits: i32) => i64 | null,
+  parts: string[],
+  refine: Refine,
+): T | null;
+/** The names of the properties of `T`. */
+export declare function fieldKeys<T>(): string[];
+/** The names of the properties of `T` that are neither optional nor `undefined`. */
+export declare function requiredKeys<T>(): string[];
+
+/** The `T` whose properties have what `value` gives for their names, as it is. */
+export declare function fromValues<T>(value: (name: string) => unknown): T;
+
+export declare function addOrNull<T>(a: T, b: T): T | null;
+export declare function subOrNull<T>(a: T, b: T): T | null;
+export declare function mulOrNull<T>(a: T, b: T): T | null;
+/** The low bits of an integer as another integer. */
+export declare function wrapped<S, T>(value: S): T;

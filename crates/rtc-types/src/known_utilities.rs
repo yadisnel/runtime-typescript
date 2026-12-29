@@ -19,6 +19,16 @@ impl Interner {
         if self.names_utility(ty) { self.work_out(ty, &mut HashMap::new()) } else { ty }
     }
 
+    /// The same for the types of a signature.
+    pub fn worked_out_signature(&mut self, mut signature: Signature) -> Signature {
+        for param in &mut signature.params {
+            param.ty = self.worked_out(param.ty);
+        }
+        signature.ret = self.worked_out(signature.ret);
+        signature.this = signature.this.map(|this| self.worked_out(this));
+        signature
+    }
+
     /// `done` has the types met so far: a recursive one stays as it is inside itself.
     fn work_out(&mut self, ty: TypeId, done: &mut HashMap<TypeId, TypeId>) -> TypeId {
         if let Some(known) = done.get(&ty) {

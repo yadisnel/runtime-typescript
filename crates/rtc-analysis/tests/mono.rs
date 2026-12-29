@@ -241,3 +241,20 @@ fn a_static_method_called_with_an_unknown_has_its_instantiation() {
     let named = mono.instances.iter().filter(|instance| model.functions[instance.function].name == "size");
     assert_eq!(named.map(|instance| instance.is_asked).collect::<Vec<_>>(), [true]);
 }
+
+#[test]
+fn a_method_takes_the_keys_of_its_own_class_alone() {
+    let text = concat!(
+        "class Held<A extends object> {\n  held: unknown = 0;\n",
+        "  set<K extends keyof A & string>(key: K, value: A[K]): void { this.held = `${key} ${value}`; }\n}\n",
+        "const one = new Held<{ a: number; b: string }>();\none.set(\"a\", 1);\none.set(\"b\", \"x\");\n",
+        "const other = new Held<{ c: boolean }>();\nother.set(\"c\", true);\n",
+        "const none = new Held<object>();\nconsole.log(one.held, other.held, none.held);\n",
+    );
+    let made = instances(text, "set");
+    let mut found: Vec<&str> = made.iter().map(|s| s.split(" =").next().expect("the arguments")).collect();
+    found.sort_unstable();
+    let expected =
+        ["A={ a: number; b: string; } K=\"a\"", "A={ a: number; b: string; } K=\"b\"", "A={ c: boolean; } K=\"c\""];
+    assert_eq!(found, expected);
+}

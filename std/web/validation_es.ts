@@ -1,4 +1,4 @@
-import type { Messages } from "./table.ts";
+import type { Messages } from "./validation_messages.ts";
 
 export const es: Messages = {
   required: "Este campo es obligatorio.",

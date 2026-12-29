@@ -108,6 +108,7 @@ mod union_receivers;
 mod validate_gen;
 mod validate_make;
 mod validate_schema;
+mod validate_texts;
 mod views;
 mod weak;
 mod wholes;

@@ -17,6 +17,7 @@ use crate::mono::given;
 use crate::natives::{RECORD_OF, TOLD};
 use crate::repr::Repr;
 use crate::subst::{Env, apply, open};
+use crate::text_forms::named_properties;
 use crate::uses::CallSite;
 use crate::validated::{self, Kind};
 
@@ -229,6 +230,12 @@ impl Shapes {
         let Some(callee) = call.callee() else { return };
         let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
         let told = match model.named(call.node.file, callee) {
+            Some(Named::Native(name)) if name == validated::FROM_VALUES => {
+                for ty in given(model, types, (call.node.file, span), env) {
+                    self.of_values(model, types, ty);
+                }
+                None
+            }
             Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
                 given(model, types, (call.node.file, span), env).first().copied()
             }
@@ -246,6 +253,15 @@ impl Shapes {
                 self.validated.insert(asked.ty, id);
             }
         }
+    }
+
+    /// The shape of the `ty` that is made of values of any type.
+    fn of_values(&mut self, model: &Model<'_>, types: &mut Interner, ty: TypeId) {
+        let ty = open(types, ty);
+        let properties = named_properties(model.program, types, ty);
+        let level = properties.iter().map(|p| field(types, &p.name, p.ty, p.optional)).collect();
+        let id = self.add(types, None, false, vec![level], properties);
+        self.validated.insert(ty, id);
     }
 
     /// The shape of the instances of `class` with the type arguments `env` gives its parameters.
