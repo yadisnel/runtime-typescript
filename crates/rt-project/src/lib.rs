@@ -12,6 +12,7 @@ pub mod fix;
 pub mod jsonc;
 pub mod linted;
 pub mod manifest;
+mod messages;
 pub mod pool;
 pub mod project;
 mod routing;

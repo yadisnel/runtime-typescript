@@ -22,7 +22,7 @@ use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{comptime_calls, durations, rtx, text_format, text_template, tsconfig, validated_types, zones};
+use crate::{comptime_calls, durations, messages, rtx, text_format, text_template, tsconfig, validated_types, zones};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -280,6 +280,7 @@ fn of_calls(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
         validated_types::misfits(checked),
         durations::misfits(checked),
         zones::misfits(checked),
+        messages::misfits(checked),
     ];
     of_format.into_iter().chain(found.into_iter().flatten()).map(diagnostic).collect()
 }
