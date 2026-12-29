@@ -65,10 +65,10 @@ fn clock() -> i64 {
     i64::try_from(since.as_millis()).expect("milliseconds")
 }
 
-/// The clock of `rt:time` stands still at 2026-12-22T17:45:06.123456789Z, and the one that never goes back goes with the
+/// The clock of `rt:time` starts at 2026-12-22T17:45:06.123456789Z. It and the one that never goes back go with the
 /// timers.
 const CLOCKS: rt_abi::time_entry::Clocks = rt_abi::time_entry::Clocks {
-    now: || 1_797_961_506_123_456_789,
+    now: || 1_797_961_506_123_456_789 + rtc_codegen_harness::timer_time(),
     monotonic: || 1_000_000_000 + rtc_codegen_harness::timer_time(),
 };
 thread_local! {
@@ -93,7 +93,7 @@ fn keep_written(text: &str, to_error: bool) {
 /// Runs the test of a file in this process and gives how many calls it checked.
 fn run(path: &Path, build: Build) -> usize {
     let source = std::fs::read_to_string(path).expect("a test");
-    let source = smtp_server::with_server(http_server::with_server(source));
+    let source = process::with_folder(&smtp_server::with_server(http_server::with_server(source)));
     let test = if path.extension().is_some_and(|e| e == "ir") {
         cases::read(&source)
     } else {
@@ -150,7 +150,7 @@ fn files(dir: &Path, extension: &str) -> Vec<PathBuf> {
 /// The log goes with what `console` writes. A file in a folder that is not there does not open, and `fatal` does not end
 /// the test.
 const LOG: log_entry::Host =
-    log_entry::Host { write: keep_line, open: open_log, end: keep_line, setting: |_| None, dropped: || 0 };
+    log_entry::Host { write: keep_line, open: open_log, end: keep_line, setting: process::setting, dropped: || 0 };
 
 fn keep_line(line: &str) {
     keep_written(line, false);
@@ -178,7 +178,7 @@ fn main() {
         let named = std::env::args().nth(2).unwrap_or_default();
         let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");
         let source = std::fs::read_to_string(&argument).expect("a test");
-        process::install(&source);
+        process::install(&process::with_folder(&source));
         // What ends the process never gives what is kept: its lines go to the streams.
         if !process::ends(&source) {
             rt_abi::console_entry::set_writer(keep_written);

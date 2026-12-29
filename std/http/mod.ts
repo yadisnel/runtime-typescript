@@ -16,3 +16,4 @@ export { type Cookie, CookieJar, type CookieJarData } from "./client/cookie_jar.
 export { type ClientRequestInit, HttpClient, httpClient } from "./client/client.ts";
 export { HttpClientError } from "./client/errors.ts";
 export { type ClientOptions, type OutboundPolicy, strictPolicy } from "./client/options.ts";
+export { type JobContext, schedule } from "../jobs/schedule.ts";
