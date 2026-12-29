@@ -232,6 +232,7 @@ fn core_function(name: &str) -> Native {
         | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow"
         | "callCancel" | "callFailed" | "callNumber" | "callEnd" | "coreNext" | "coreAsked" | "logWrite"
         | "logFatal" | "logDropped" => REPORTS,
+        "taskContext" | "taskContextSet" => Native { pure: false, ..native(Arguments::Read, Returned::Scalar) },
         "coreId" | "coreCount" | "coreKind" => native(Arguments::Read, Returned::Scalar),
         "coreTake" => Native { pure: false, ..native(Arguments::FirstHolds, Returned::Made) },
         "callText" | "logOpen" | "programSetting" => {
@@ -340,8 +341,8 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`, `std/cli/native.ts` or `std/test/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "fsModule" | "httpClientModule" | "mailModule" | "netModule" | "requestModule" | "sqlModule"
-        | "storageModule" => Returned::Scalar,
+        "fsModule" | "httpClientModule" | "mailModule" | "natsModule" | "netModule" | "telemetryModule"
+        | "redisModule" | "requestModule" | "sqlModule" | "storageModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
         "formPairs" | "requestHeaders" | "processArguments" | "processVariables" | "testTimers" => Returned::Made,
         "urlPlaces" => Returned::Fresh,

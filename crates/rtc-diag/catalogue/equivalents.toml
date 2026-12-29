@@ -3603,10 +3603,10 @@ export const paid = (): void => orders.inc();
 [[equivalent]]
 from = ["tracer.startActiveSpan", "@opentelemetry/api"]
 framework = "Metrics"
-rt = "`trace.span` of `rt:metrics`"
+rt = "`trace.span` of `rt:trace`"
 notes = "The span ends when the function does."
 example = '''
-import { trace } from "rt:metrics";
+import { trace } from "rt:trace";
 export const load = (): Promise<string> => trace.span("load", async (span) => {
   span.setAttribute("source", "disk");
   return "loaded";

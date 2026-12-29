@@ -22,6 +22,8 @@ pub(crate) struct Microtask {
     pub is_state: bool,
     /// The request whose code asked for it. While a turn of it is parked, the function waits.
     pub owner: Owner,
+    /// The number that the program gave that code.
+    pub context: i64,
 }
 
 /// Microtasks in the order they run.
@@ -119,7 +121,7 @@ pub unsafe fn enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8) {
 ///
 /// As in [`enqueue`], and `env` is what `is_state` says.
 pub(crate) unsafe fn go_on(f: extern "C-unwind" fn(*mut u8), env: *mut u8, is_state: bool) {
-    add(Microtask { f, env, arena: Arena::id_of(env), is_state, owner: Owner::current() });
+    add(Microtask { f, env, arena: Arena::id_of(env), is_state, owner: Owner::current(), context: turns::context() });
 }
 
 /// Queues a function without state, which gets null, for the code of the runtime.
@@ -134,6 +136,7 @@ pub fn enqueue_function(f: extern "C-unwind" fn(*mut u8)) {
         arena: ArenaId::default(),
         is_state: false,
         owner: Owner::current(),
+        context: turns::context(),
     });
 }
 
@@ -145,9 +148,9 @@ pub fn enqueue_function(f: extern "C-unwind" fn(*mut u8)) {
 /// When the core has no queue.
 pub fn run() -> usize {
     let mut count = 0;
-    while let Some(Microtask { f, env, arena, is_state, owner }) = with_queue(VecDeque::pop_front) {
+    while let Some(Microtask { f, env, arena, is_state, owner, context }) = with_queue(VecDeque::pop_front) {
         let state = if is_state { env } else { std::ptr::null_mut() };
-        count += usize::from(turns::owned(owner, state, || Arena::resume(arena, || f(env))).is_some());
+        count += usize::from(turns::owned(owner, context, state, || Arena::resume(arena, || f(env))).is_some());
     }
     crate::rejection::check();
     count

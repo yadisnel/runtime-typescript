@@ -240,6 +240,10 @@ fn linked_logs() -> [EntryPoint; 5] {
     linked!(rt_log_dropped, rt_log_fatal, rt_log_open, rt_log_write, rt_program_setting)
 }
 
+fn linked_contexts() -> [EntryPoint; 2] {
+    linked!(rt_task_context, rt_task_context_set)
+}
+
 fn linked_dates() -> [EntryPoint; 11] {
     linked!(
         rt_clone_list,
@@ -480,6 +484,7 @@ fn compiled_code_links_with_each_name() {
     let values = [
         &linked_string_methods()[..],
         &linked_cores(),
+        &linked_contexts(),
         &linked_dates(),
         &linked_logs(),
         &linked_ffi(),

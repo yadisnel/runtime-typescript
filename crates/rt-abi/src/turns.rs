@@ -95,17 +95,31 @@ thread_local! {
     static OWNER: Cell<Owner> = const { Cell::new(Owner::CORE) };
     /// The state struct of the `async` function that goes on in the running microtask, or null.
     static RUNNING: Cell<*mut u8> = const { Cell::new(std::ptr::null_mut()) };
+    /// The number that the program gave the running code, as the span that it belongs to (053 FR-004); 0 at first.
+    static CONTEXT: Cell<i64> = const { Cell::new(0) };
     static OUTSIDE: RefCell<Option<Outside>> = const { RefCell::new(None) };
     static PARKED: RefCell<Vec<Parked>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Runs `f` as the code of `owner`: that of the `async` function with the state struct `state`, unless it is null.
-pub(crate) fn owned<R>(owner: Owner, state: *mut u8, f: impl FnOnce() -> R) -> R {
-    let before = (OWNER.replace(owner), RUNNING.replace(state));
+/// Runs `f` as the code of `owner`, with the number `context`: that of the `async` function with the state struct `state`,
+/// unless it is null.
+pub(crate) fn owned<R>(owner: Owner, context: i64, state: *mut u8, f: impl FnOnce() -> R) -> R {
+    let before = (OWNER.replace(owner), CONTEXT.replace(context), RUNNING.replace(state));
     let result = f();
     OWNER.set(before.0);
-    RUNNING.set(before.1);
+    CONTEXT.set(before.1);
+    RUNNING.set(before.2);
     result
+}
+
+/// The number of the running code.
+pub(crate) fn context() -> i64 {
+    CONTEXT.get()
+}
+
+/// Gives the running code another number, and gives the one it had.
+pub(crate) fn replace_context(context: i64) -> i64 {
+    CONTEXT.replace(context)
 }
 
 /// The state struct of the `async` function that goes on in the running microtask, or null.
@@ -148,6 +162,7 @@ fn in_turn<R>(owner: Owner, room: usize, f: impl FnOnce() -> R) -> R {
     let lowest = stack::replace_lowest(base.addr().saturating_sub(room));
     let outside = Outside { context, lowest, owner: OWNER.replace(owner), pins: ArenaPins::default() };
     OUTSIDE.with_borrow_mut(|current| assert!(current.replace(outside).is_none(), "a turn starts inside another one"));
+    let number = CONTEXT.replace(0);
     let result = f();
     // Each microtask has the arena of its state, and none has the one of `f`.
     Arena::resume(ArenaId::default(), microtasks::run);
@@ -156,6 +171,7 @@ fn in_turn<R>(owner: Owner, room: usize, f: impl FnOnce() -> R) -> R {
     unsafe { outside.context.make_current() };
     stack::replace_lowest(outside.lowest);
     OWNER.set(outside.owner);
+    CONTEXT.set(number);
     // Nothing of the turn uses its arenas any more.
     drop(outside.pins);
     result
@@ -171,6 +187,7 @@ pub(crate) fn park(leave: impl FnOnce()) {
     let owner = OWNER.replace(outside.owner);
     // The stack of the turn keeps the state alive.
     let running = RUNNING.replace(std::ptr::null_mut());
+    let number = CONTEXT.replace(0);
     let parked = Parked { owner, queue: microtasks::take_of(owner), waiting: Vec::new() };
     PARKED.with_borrow_mut(|all| all.push(parked));
     let lowest = stack::replace_lowest(outside.lowest);
@@ -179,6 +196,7 @@ pub(crate) fn park(leave: impl FnOnce()) {
     let outside = Outside { context, lowest: stack::replace_lowest(lowest), owner: OWNER.replace(owner), pins };
     OUTSIDE.set(Some(outside));
     RUNNING.set(running);
+    CONTEXT.set(number);
     let turn = PARKED.with_borrow_mut(|all| {
         let at = all.iter().position(|turn| turn.owner == owner).expect("the turn is parked");
         all.swap_remove(at)

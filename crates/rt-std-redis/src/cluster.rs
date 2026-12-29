@@ -5,7 +5,7 @@ use crate::resp3::{ServerError, Value};
 /// The slots of a cluster.
 pub const SLOTS: u16 = 16_384;
 /// The most times a command is sent again.
-const MOST_ATTEMPTS: u32 = 16;
+pub(crate) const MOST_ATTEMPTS: u32 = 16;
 /// The first wait before a command is sent again, and the longest one, in milliseconds.
 const FIRST_WAIT: u32 = 10;
 const LONGEST_WAIT: u32 = 1000;

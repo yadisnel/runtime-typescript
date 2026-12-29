@@ -12,6 +12,7 @@ import type { Fields } from "../../web/native.ts";
 import { Response as Answer } from "../../web/response.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { bodyOf, open, type Opened, type Outgoing } from "./exchange.ts";
+import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
 import { Attempts } from "./retry.ts";
 
@@ -262,7 +263,8 @@ export class HttpClient {
       headers.set("cookie", cookies.map(({ name, value }) => `${name}=${value}`).join("; "));
     }
     const limit = nanosOf(end?.since(Instant.now()));
-    const answer = await open(this.#id, { ...request, headers, limit }, signal);
+    const send = () => open(this.#id, { ...request, headers, limit }, signal);
+    const answer = await observed(request, headers, send);
     for (const cookie of answer.headers.getSetCookie()) {
       jar?.set(url, cookie);
     }

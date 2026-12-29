@@ -1,0 +1,21 @@
+[package]
+name = "rt-std-telemetry"
+description = "The native part of rt:trace (053): the spans of each core and the thread that exports them over OTLP."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[dependencies]
+rt-abi = { path = "../rt-abi" }
+rt-json-core = { path = "../rt-json-core" }
+rt-std-http = { path = "../rt-std-http" }
+rt-std-net = { path = "../rt-std-net" }
+
+[lints]
+workspace = true

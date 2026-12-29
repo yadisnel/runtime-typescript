@@ -10,12 +10,13 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 9] = [
+const TABLES: [&str; 10] = [
     "server.",
     "limits.",
     "gc.",
     "blocking.",
     "log.",
+    "telemetry.",
     "security.headers",
     "security.csp",
     "security.hsts",

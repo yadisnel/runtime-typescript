@@ -27,6 +27,7 @@ use crate::clone_entry::clone_entry_points;
 use crate::comptime_entry::comptime_entry_points;
 use crate::console_entry::console_entry_points;
 use crate::constant_entry::constant_entry_points;
+use crate::context_entry::context_entry_points;
 use crate::crypto_entry::crypto_entry_points;
 use crate::date_entry::date_entry_points;
 use crate::decimal_entry::decimal_entry_points;
@@ -665,6 +666,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(number_entry_points())
         .chain(math_entry_points())
         .chain(clone_entry_points())
+        .chain(context_entry_points())
         .chain(log_entry_points())
         .chain(smp_entry_points())
         .chain(comptime_entry_points())
