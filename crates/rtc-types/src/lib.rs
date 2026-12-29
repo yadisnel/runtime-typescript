@@ -180,6 +180,7 @@ mod variance;
 mod waiting_places;
 mod waiting_reader;
 mod weak_types;
+mod web_standards;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]

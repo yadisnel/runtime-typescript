@@ -1,0 +1,148 @@
+//! The web standards (021) that `std/web/` has in TypeScript, and the names with which a program uses them.
+
+use std::collections::BTreeSet;
+
+use crate::lang::exported_names;
+
+const ABORT: &str = "rt:web/abort.ts";
+const BASE64: &str = "rt:web/base64.ts";
+const BLOB: &str = "rt:web/blob.ts";
+const COMPRESSION: &str = "rt:web/compression.ts";
+const ENCODING: &str = "rt:web/encoding.ts";
+const EVENTS: &str = "rt:web/events.ts";
+const PERFORMANCE: &str = "rt:web/performance.ts";
+const READABLE: &str = "rt:web/readable.ts";
+const READABLE_BYTES: &str = "rt:web/readable_bytes.ts";
+const RESPONSE: &str = "rt:web/response.ts";
+const SERVE: &str = "rt:web/serve.ts";
+const STRATEGIES: &str = "rt:web/strategies.ts";
+const TRANSFORM: &str = "rt:web/transform.ts";
+const URLS: &str = "rt:web/url.ts";
+const WRITABLE: &str = "rt:web/writable.ts";
+const ITERATORS: &str = "rt:lang/iterator.ts";
+
+/// The name and the text of each module. A program gets those of the names that it writes, and what they import.
+pub(crate) const MODULES: [(&str, &str); 34] = [
+    ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
+    ("rt:web/base64.ts", include_str!("../../../std/web/base64.ts")),
+    ("rt:web/blob.ts", include_str!("../../../std/web/blob.ts")),
+    ("rt:web/body.ts", include_str!("../../../std/web/body.ts")),
+    ("rt:web/clock.ts", include_str!("../../../std/web/clock.ts")),
+    ("rt:web/compression.ts", include_str!("../../../std/web/compression.ts")),
+    ("rt:web/context.ts", include_str!("../../../std/web/context.ts")),
+    ("rt:web/cookies.ts", include_str!("../../../std/web/cookies.ts")),
+    ("rt:web/data_url.ts", include_str!("../../../std/web/data_url.ts")),
+    ("rt:web/dom_exception.ts", include_str!("../../../std/web/dom_exception.ts")),
+    ("rt:web/encoding.ts", include_str!("../../../std/web/encoding.ts")),
+    ("rt:web/events.ts", include_str!("../../../std/web/events.ts")),
+    ("rt:web/fetch.ts", include_str!("../../../std/web/fetch.ts")),
+    ("rt:web/formdata.ts", include_str!("../../../std/web/formdata.ts")),
+    ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
+    ("rt:web/http_error.ts", include_str!("../../../std/web/http_error.ts")),
+    ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
+    ("rt:web/performance.ts", include_str!("../../../std/web/performance.ts")),
+    ("rt:web/pipe.ts", include_str!("../../../std/web/pipe.ts")),
+    ("rt:web/readable.ts", include_str!("../../../std/web/readable.ts")),
+    ("rt:web/readable_bytes.ts", include_str!("../../../std/web/readable_bytes.ts")),
+    ("rt:web/readable_controller.ts", include_str!("../../../std/web/readable_controller.ts")),
+    ("rt:web/readable_default.ts", include_str!("../../../std/web/readable_default.ts")),
+    ("rt:web/request.ts", include_str!("../../../std/web/request.ts")),
+    ("rt:web/response.ts", include_str!("../../../std/web/response.ts")),
+    ("rt:web/router.ts", include_str!("../../../std/web/router.ts")),
+    ("rt:web/serve.ts", include_str!("../../../std/web/serve.ts")),
+    ("rt:web/strategies.ts", include_str!("../../../std/web/strategies.ts")),
+    ("rt:web/stream_parts.ts", include_str!("../../../std/web/stream_parts.ts")),
+    ("rt:web/tee.ts", include_str!("../../../std/web/tee.ts")),
+    ("rt:web/transform.ts", include_str!("../../../std/web/transform.ts")),
+    ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
+    ("rt:web/url_pattern.ts", include_str!("../../../std/web/url_pattern.ts")),
+    ("rt:web/writable.ts", include_str!("../../../std/web/writable.ts")),
+];
+
+/// The name of each interface, that of its class, and the module that declares it.
+pub(crate) const CLASSES: [(&str, &str, &str); 42] = [
+    ("Event", "Event", EVENTS),
+    ("CustomEvent", "CustomEvent", EVENTS),
+    ("EventTarget", "EventTarget", EVENTS),
+    ("AbortSignal", "AbortSignal", ABORT),
+    ("AbortController", "AbortController", ABORT),
+    ("DOMException", "DOMException", "rt:web/dom_exception.ts"),
+    ("URL", "URL", URLS),
+    ("URLPattern", "URLPattern", "rt:web/url_pattern.ts"),
+    ("Performance", "Performance", PERFORMANCE),
+    ("PerformanceEntry", "PerformanceEntry", PERFORMANCE),
+    ("PerformanceMark", "PerformanceMark", PERFORMANCE),
+    ("PerformanceMeasure", "PerformanceMeasure", PERFORMANCE),
+    ("URLSearchParams", "URLSearchParams", URLS),
+    ("URLSearchParamsIterator", "Iterator", ITERATORS),
+    ("Headers", "Headers", "rt:web/headers.ts"),
+    ("HeadersIterator", "Iterator", ITERATORS),
+    ("Request", "Request", "rt:web/request.ts"),
+    ("Response", "Response", RESPONSE),
+    ("Blob", "Blob", BLOB),
+    ("File", "File", BLOB),
+    ("FormData", "FormData", "rt:web/formdata.ts"),
+    ("FormDataIterator", "Iterator", ITERATORS),
+    ("TextEncoder", "TextEncoder", ENCODING),
+    ("TextDecoder", "TextDecoder", ENCODING),
+    ("TextEncoderStream", "TextEncoderStream", ENCODING),
+    ("TextDecoderStream", "TextDecoderStream", ENCODING),
+    ("CompressionStream", "CompressionStream", COMPRESSION),
+    ("DecompressionStream", "DecompressionStream", COMPRESSION),
+    ("ReadableStream", "ReadableStream", READABLE),
+    ("ReadableStreamDefaultReader", "ReadableStreamDefaultReader", READABLE),
+    ("ReadableStreamBYOBReader", "ReadableStreamBYOBReader", READABLE),
+    ("ReadableStreamAsyncIterator", "ReadableStreamAsyncIterator", READABLE),
+    ("ReadableStreamDefaultController", "ReadableStreamDefaultController", "rt:web/readable_default.ts"),
+    ("ReadableByteStreamController", "ReadableByteStreamController", READABLE_BYTES),
+    ("ReadableStreamBYOBRequest", "ReadableStreamBYOBRequest", READABLE_BYTES),
+    ("WritableStream", "WritableStream", WRITABLE),
+    ("WritableStreamDefaultWriter", "WritableStreamDefaultWriter", WRITABLE),
+    ("WritableStreamDefaultController", "WritableStreamDefaultController", WRITABLE),
+    ("TransformStream", "TransformStream", TRANSFORM),
+    ("TransformStreamDefaultController", "TransformStreamDefaultController", TRANSFORM),
+    ("ByteLengthQueuingStrategy", "ByteLengthQueuingStrategy", STRATEGIES),
+    ("CountQueuingStrategy", "CountQueuingStrategy", STRATEGIES),
+];
+
+/// The modules whose functions are of the global scope.
+const FUNCTIONS: [&str; 1] = [BASE64];
+
+/// The names of the global scope that are an object, and the module that exports it.
+pub(crate) const OBJECTS: [(&str, &str); 1] = [("performance", PERFORMANCE)];
+
+/// Whether the functions of `module` are of the global scope.
+pub(crate) fn has_functions(module: &str) -> bool {
+    FUNCTIONS.contains(&module)
+}
+
+/// The modules for a program where `is_written` tells of each name whether it writes it.
+pub(crate) fn written(is_written: impl Fn(&str) -> bool) -> BTreeSet<&'static str> {
+    let classes = CLASSES.iter().filter(|(interface, ..)| is_written(interface)).map(|(.., module)| *module);
+    let functions = FUNCTIONS.into_iter().filter(|module| exported_names(text_of(module)).any(&is_written));
+    let objects = OBJECTS.iter().filter(|(name, _)| is_written(name)).map(|(_, module)| *module);
+    let mut waiting: Vec<&str> = classes.chain(functions).chain(objects).collect();
+    // A program that answers requests is an application (014).
+    if waiting.contains(&RESPONSE) {
+        waiting.push(SERVE);
+    }
+    let mut found = BTreeSet::new();
+    while let Some(module) = waiting.pop() {
+        if found.insert(module) {
+            waiting.extend(imports(text_of(module)));
+        }
+    }
+    found
+}
+
+fn text_of(module: &str) -> &'static str {
+    MODULES.iter().find(|(name, _)| *name == module).map_or("", |(_, text)| text)
+}
+
+/// The modules of this folder that the module with this text imports.
+fn imports(text: &'static str) -> impl Iterator<Item = &'static str> {
+    let names = text.split("from \"./").skip(1).filter_map(|rest| rest.split_once('"')).map(|(name, _)| name);
+    names
+        .filter_map(|name| MODULES.iter().find(|(module, _)| module.rsplit('/').next() == Some(name)))
+        .map(|(module, _)| *module)
+}

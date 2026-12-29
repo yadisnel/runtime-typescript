@@ -307,17 +307,24 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
-        "formPairs" | "requestHeaders" => Returned::Made,
+        "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
+        | "encodingName" | "encodingDecode" => Returned::String,
+        "formPairs" | "formParts" | "requestHeaders" | "urlPattern" | "urlPatternInput" => Returned::Made,
         "urlPlaces" => Returned::Fresh,
+        "encodingNumber" | "encodingSize" | "encodingUnits" => Returned::Scalar,
         // The server changes between two calls, and an answer that nobody reads is still given. It copies its texts.
-        "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" => {
+        "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" | "encodingPut" | "compressionOpen"
+        | "compressionFeed" | "compressionFinish" | "compressionTake" | "compressionClose" => {
             return Native { calls_none: true, ..REPORTS };
         }
         _ => return OPAQUE,
     };
-    // The server gives the body of a request once.
-    Native { calls_none: true, pure: name != "requestPart", ..native(Arguments::Read, result) }
+    // The server gives the body of a request once, and a decoder keeps the end of a chunk for the next one.
+    Native {
+        calls_none: true,
+        pure: !matches!(name, "requestPart" | "encodingDecode"),
+        ..native(Arguments::Read, result)
+    }
 }
 
 /// The member `name` of the global object `object`: `Math.max`, `Object.keys`.

@@ -102,19 +102,27 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   /** An array of the same class over `buffer`. */
   protected abstract view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this;
 
+  override width$(): number {
+    return elementWidth<Kind>();
+  }
+
+  override over$(buffer: ArrayBuffer, byteOffset: number, byteLength: number): View {
+    return this.view$(buffer, byteOffset, byteLength / elementWidth<Kind>());
+  }
+
   get BYTES_PER_ELEMENT(): number {
     return elementWidth<Kind>();
   }
 
-  get buffer(): ArrayBuffer {
+  override get buffer(): ArrayBuffer {
     return this.#buffer;
   }
 
-  get byteOffset(): number {
+  override get byteOffset(): number {
     return this.#isOutside() ? 0 : this.#first * elementWidth<Kind>();
   }
 
-  get byteLength(): number {
+  override get byteLength(): number {
     return this.length * elementWidth<Kind>();
   }
 

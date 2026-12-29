@@ -476,8 +476,11 @@ version = "0.1.0"
 name = "rt-std-web"
 version = "0.1.0"
 dependencies = [
+ "rt-brotli",
  "rt-cldr",
+ "rt-deflate",
  "rt-json-core",
+ "rt-regex",
 ]
 
 [[package]]

@@ -98,6 +98,7 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 | test262 at `022c08cb` (the pinned commit of `contracts/pinned-tools.md` of 001): the 282 files that reach code of `rtc-swc` that SWC's fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/test262/` (fixtures of the reference test, with `tests/data/test262.LICENSE`) | BSD-3-Clause | 006 |
 | test262 at `022c08cb`: the functions of the files of its harness that a test kept by `cargo xtask test262 --select` uses, with types | `crates/rt-std-lang/test262/harness.ts` (with `test262.LICENSE`) | BSD-3-Clause | 019 |
 | test262 at `022c08cb`: the receivers and the arguments of the calls of `test/{built-ins,intl402,staging}/Temporal/` that `rt:time` also has, one time each | `crates/rtc-tests/std/time/temporal.ts` (with `temporal.LICENSE`) | BSD-3-Clause | 028 |
+| The Web Platform Tests at `cd9b3c15`: the functions of `resources/testharness.js` and of the helpers of its folders that a test kept by `cargo xtask wpt --select` uses, with types | `crates/rt-std-web/wpt/harness.ts` (with `wpt.LICENSE`) | BSD-3-Clause | 021 |
 | The test cases of TypeScript (`tests/cases` of `microsoft/TypeScript` at v7.0.2, `1e4744d6`, pinned as `fetch:typescript-tests`): the 176 files that reach code of `rtc-swc` that the other fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/typescript/` (fixtures of the reference test, with `tests/data/typescript.LICENSE`) | Apache-2.0 | 006 |
 | The JavaScript and TypeScript inputs of the other crates' tests of the pinned SWC (`da79677`): the 97 files that reach code of `rtc-swc` that the other fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/swc/` (fixtures of the reference test, under the crate's `LICENSE`) | Apache-2.0 | 006 |
 | The 500 most downloaded npm packages (`wooorm/npm-high-impact` commit `caacc114`, the first 500 names of `lib/top-download.js`) | `crates/rtc-resolve/data/npm-top.txt` (data, with `npm-top.LICENSE`) | MIT | 006 |
@@ -113,9 +114,10 @@ The tests of `rt-image` have the PNG files of PngSuite (Willem van Schaik, the v
 `crates/rt-image/tests/pngsuite/`, with its license beside them. `expected.txt` there and `crates/rt-image/tests/vectors/`
 were written for rt.
 
-The tests of `rt-std-web` have five files of `url/resources/` of the Web Platform Tests at the pinned commit `cd9b3c15`
-(BSD-3-Clause) in `crates/rt-std-web/tests/data/wpt/`, byte for byte and with their license: `urltestdata.json`,
-`setters_tests.json`, `percent-encoding.json`, `toascii.json` and `IdnaTestV2.json`.
+The tests of `rt-std-web` have five files of `url/resources/` and one of `urlpattern/resources/` of the Web Platform
+Tests at the pinned commit `cd9b3c15` (BSD-3-Clause) in `crates/rt-std-web/tests/data/wpt/`, byte for byte and with
+their license: `urltestdata.json`, `setters_tests.json`, `percent-encoding.json`, `toascii.json`, `IdnaTestV2.json` and
+`urlpatterntestdata.json`.
 
 ## External component
 

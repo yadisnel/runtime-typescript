@@ -133,6 +133,31 @@ fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
 block0:
     return
 }
+module "rt:lang/intl.ts"
+file "rt:lang/intl.ts"
+global 0 @"rt:lang/intl.ts#NUMBER_OPTIONS": str
+global 1 @"rt:lang/intl.ts#NUMBER_OPTIONS.@ready": i1
+global 2 @"rt:lang/intl.ts#DATE_OPTIONS": str
+global 3 @"rt:lang/intl.ts#DATE_OPTIONS.@ready": i1
+global 4 @"rt:lang/intl.ts#Resolved.@ready": i1
+global 5 @"rt:lang/intl.ts#Segments.@ready": i1
+
+fn @"rt:lang/intl.ts#@init"() -> void span("rt:lang/intl.ts":4:1) {
+block0:
+    v0 = strconst "localeMatcher style currency currencyDisplay currencySign unit unitDisplay notation compactDisplay numberingSystem useGrouping signDisplay minimumIntegerDigits minimumFractionDigits maximumFractionDigits minimumSignificantDigits maximumSignificantDigits roundingIncrement roundingMode roundingPriority trailingZeroDisplay" span(66:3)
+    store_global 0, v0 span(65:1)
+    v1 = iconst.i1 1
+    store_global 1, v1
+    v2 = strconst "localeMatcher calendar numberingSystem hour12 hourCycle timeZone weekday era year month day dayPeriod hour minute second fractionalSecondDigits timeZoneName formatMatcher dateStyle timeStyle" span(72:3)
+    store_global 2, v2 span(71:1)
+    v3 = iconst.i1 1
+    store_global 3, v3
+    v4 = iconst.i1 1 span(149:1)
+    store_global 4, v4
+    v5 = iconst.i1 1 span(640:8)
+    store_global 5, v5
+    return span(4:1)
+}
 module "rt:lang/number.ts"
 file "rt:lang/number.ts"
 global 0 @"rt:lang/number.ts#NEGATIVE_INFINITY": f64
@@ -158,70 +183,54 @@ block0:
 }
 module "rt:lang/collections.ts"
 file "rt:lang/collections.ts"
-global 0 @"rt:lang/collections.ts#Keys.@ready": i1
-global 1 @"rt:lang/collections.ts#Pairs.@ready": i1
-global 2 @"rt:lang/collections.ts#Entries.@ready": i1
-global 3 @"rt:lang/collections.ts#MapIterator.@ready": i1
-global 4 @"rt:lang/collections.ts#MapEntries.@ready": i1
-global 5 @"rt:lang/collections.ts#MapKeys.@ready": i1
-global 6 @"rt:lang/collections.ts#MapValues.@ready": i1
-global 7 @"rt:lang/collections.ts#SetIterator.@ready": i1
-global 8 @"rt:lang/collections.ts#SetEntries.@ready": i1
-global 9 @"rt:lang/collections.ts#SetValues.@ready": i1
-global 10 @"rt:lang/collections.ts#Map.@ready": i1
-global 11 @"rt:lang/collections.ts#Set.@ready": i1
+global 0 @"rt:lang/collections.ts#Copied.@ready": i1
+global 1 @"rt:lang/collections.ts#Uncloneable.@ready": i1
+global 2 @"rt:lang/collections.ts#Rehashed.@ready": i1
+global 3 @"rt:lang/collections.ts#Keys.@ready": i1
+global 4 @"rt:lang/collections.ts#Pairs.@ready": i1
+global 5 @"rt:lang/collections.ts#Entries.@ready": i1
+global 6 @"rt:lang/collections.ts#MapIterator.@ready": i1
+global 7 @"rt:lang/collections.ts#MapEntries.@ready": i1
+global 8 @"rt:lang/collections.ts#MapKeys.@ready": i1
+global 9 @"rt:lang/collections.ts#MapValues.@ready": i1
+global 10 @"rt:lang/collections.ts#SetIterator.@ready": i1
+global 11 @"rt:lang/collections.ts#SetEntries.@ready": i1
+global 12 @"rt:lang/collections.ts#SetValues.@ready": i1
+global 13 @"rt:lang/collections.ts#Map.@ready": i1
+global 14 @"rt:lang/collections.ts#Set.@ready": i1
 
 fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
 block0:
-    v0 = iconst.i1 1 span(13:1)
+    v0 = iconst.i1 1 span(13:8)
     store_global 0, v0
-    v1 = iconst.i1 1 span(202:1)
+    v1 = iconst.i1 1 span(16:8)
     store_global 1, v1
-    v2 = iconst.i1 1 span(212:1)
+    v2 = iconst.i1 1 span(19:8)
     store_global 2, v2
-    v3 = iconst.i1 1 span(234:1)
+    v3 = iconst.i1 1 span(24:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(244:1)
+    v4 = iconst.i1 1 span(222:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(250:1)
+    v5 = iconst.i1 1 span(232:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(256:1)
+    v6 = iconst.i1 1 span(254:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(262:1)
+    v7 = iconst.i1 1 span(264:1)
     store_global 7, v7
-    v8 = iconst.i1 1 span(272:1)
+    v8 = iconst.i1 1 span(270:1)
     store_global 8, v8
-    v9 = iconst.i1 1 span(279:1)
+    v9 = iconst.i1 1 span(276:1)
     store_global 9, v9
-    v10 = iconst.i1 1 span(285:8)
+    v10 = iconst.i1 1 span(282:1)
     store_global 10, v10
-    v11 = iconst.i1 1 span(420:8)
+    v11 = iconst.i1 1 span(292:1)
     store_global 11, v11
-    return span(4:1)
-}
-module "rt:lang/intl.ts"
-file "rt:lang/intl.ts"
-global 0 @"rt:lang/intl.ts#NUMBER_OPTIONS": str
-global 1 @"rt:lang/intl.ts#NUMBER_OPTIONS.@ready": i1
-global 2 @"rt:lang/intl.ts#DATE_OPTIONS": str
-global 3 @"rt:lang/intl.ts#DATE_OPTIONS.@ready": i1
-global 4 @"rt:lang/intl.ts#Resolved.@ready": i1
-global 5 @"rt:lang/intl.ts#Segments.@ready": i1
-
-fn @"rt:lang/intl.ts#@init"() -> void span("rt:lang/intl.ts":4:1) {
-block0:
-    v0 = strconst "localeMatcher style currency currencyDisplay currencySign unit unitDisplay notation compactDisplay numberingSystem useGrouping signDisplay minimumIntegerDigits minimumFractionDigits maximumFractionDigits minimumSignificantDigits maximumSignificantDigits roundingIncrement roundingMode roundingPriority trailingZeroDisplay" span(66:3)
-    store_global 0, v0 span(65:1)
-    v1 = iconst.i1 1
-    store_global 1, v1
-    v2 = strconst "localeMatcher calendar numberingSystem hour12 hourCycle timeZone weekday era year month day dayPeriod hour minute second fractionalSecondDigits timeZoneName formatMatcher dateStyle timeStyle" span(72:3)
-    store_global 2, v2 span(71:1)
-    v3 = iconst.i1 1
-    store_global 3, v3
-    v4 = iconst.i1 1 span(149:1)
-    store_global 4, v4
-    v5 = iconst.i1 1 span(640:8)
-    store_global 5, v5
+    v12 = iconst.i1 1 span(299:1)
+    store_global 12, v12
+    v13 = iconst.i1 1 span(305:8)
+    store_global 13, v13
+    v14 = iconst.i1 1 span(440:8)
+    store_global 14, v14
     return span(4:1)
 }
 module "rt:lang/date.ts"

@@ -1,5 +1,5 @@
 // `Response` (021 FR-003).
-import { Body, type BodyText, bodyOf } from "./body.ts";
+import { type Body, type BodySource, bodyOf, Message } from "./body.ts";
 import { Headers } from "./headers.ts";
 import type { Fields } from "./native.ts";
 import { URL } from "./url.ts";
@@ -16,6 +16,13 @@ export interface ResponseParts {
   status?: number;
   statusText?: string;
   headers?: [string, string][] | Fields | Headers;
+}
+
+/** What a server answers. */
+interface Received {
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: Headers;
 }
 
 function statusOf(given: number): number {
@@ -40,21 +47,21 @@ function reasonOf(given: string): string {
   return given;
 }
 
-export class Response {
-  readonly headers: Headers;
-  readonly redirected = false;
-  readonly url = "";
+export class Response extends Message {
+  override readonly headers: Headers;
   #status: number;
   #type: ResponseType = "default";
   #statusText: string;
-  #body: Body;
+  #redirected = false;
+  #url = "";
 
-  constructor(body?: BodyText | null, init: ResponseParts = {}) {
+  constructor(body?: BodySource | null, init: ResponseParts = {}) {
+    super();
     this.#status = statusOf(init.status ?? OK);
     this.#statusText = reasonOf(init.statusText ?? "");
     this.headers = new Headers(init.headers);
-    this.#body = bodyOf(body, this.headers);
-    if (this.#body.isPresent && WITHOUT_BODY.includes(this.#status)) {
+    this.body$ = bodyOf(body, this.headers);
+    if (this.body$.isPresent && WITHOUT_BODY.includes(this.#status)) {
       throw new TypeError(`A response with the status ${this.#status} has no body`);
     }
   }
@@ -86,8 +93,24 @@ export class Response {
     return new Response(null, { status, headers: [["location", href]] });
   }
 
+  /** The answer that a server gave to a request that ended at `url`, by a redirect when it began at `first`. */
+  static received$(answer: Received, body: Body, url: URL, first?: URL): Response {
+    const response = new Response(null, { statusText: answer.statusText, headers: answer.headers });
+    response.body$ = body;
+    response.#status = answer.status;
+    response.#type = first === undefined || first.origin === url.origin ? "basic" : "cors";
+    response.#redirected = first !== undefined;
+    const { hash, href } = url;
+    response.#url = href.slice(0, href.length - hash.length);
+    return response;
+  }
+
   get ok(): boolean {
     return this.#status >= OK && this.#status < 300;
+  }
+
+  get redirected(): boolean {
+    return this.#redirected;
   }
 
   get status(): number {
@@ -102,27 +125,22 @@ export class Response {
     return this.#type;
   }
 
-  get bodyUsed(): boolean {
-    return this.#body.isUsed;
-  }
-
-  async text(): Promise<string> {
-    return this.#body.read();
-  }
-
-  async json(): Promise<unknown> {
-    return JSON.parse(this.#body.read());
+  get url(): string {
+    return this.#url;
   }
 
   clone(): Response {
+    const body = this.body$.copy();
     const copy = new Response(null, {
       status: OK,
       statusText: this.#statusText,
       headers: this.headers,
     });
-    copy.#body = this.#body.copy();
+    copy.body$ = body;
     copy.#status = this.#status;
     copy.#type = this.#type;
+    copy.#redirected = this.#redirected;
+    copy.#url = this.#url;
     return copy;
   }
 }

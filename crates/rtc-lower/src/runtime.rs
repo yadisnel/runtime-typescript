@@ -345,6 +345,26 @@ const ENTRIES: &[Entry] = &[
     },
     throwing("rt_form_pairs", &[Type::Str, Type::I8], Type::Ptr),
     throwing("rt_form_text", &[Type::Ptr, Type::I8], Type::Str),
+    throwing("rt_url_pattern", &[Type::Ptr, Type::I8], Type::Ptr),
+    throwing("rt_url_pattern_input", &[Type::Ptr, Type::I8], Type::Ptr),
+    throwing("rt_form_parts", &[Type::Ptr, Type::I64, Type::I64, Type::Str, Type::I8], Type::Ptr),
+    throwing("rt_base64_read", &[Type::Str, Type::I8], Type::Str),
+    throwing("rt_base64_write", &[Type::Str, Type::I8], Type::Str),
+    throwing("rt_encoding_name", &[Type::I64, Type::I8], Type::Str),
+    throwing(
+        "rt_encoding_decode",
+        &[Type::I64, Type::Ptr, Type::Ptr, Type::I64, Type::I64, Type::I64, Type::I8],
+        Type::Str,
+    ),
+    of_bytes("rt_encoding_number", &[Type::Str], Type::I64),
+    of_bytes("rt_encoding_size", &[Type::Str], Type::I64),
+    of_bytes("rt_encoding_units", &[Type::Str, Type::I64], Type::I64),
+    of_bytes("rt_encoding_put", &[Type::Ptr, Type::I64, Type::I64, Type::Str], Type::I64),
+    of_bytes("rt_compression_open", &[Type::I64, Type::I8], Type::I64),
+    of_bytes("rt_compression_feed", &[Type::I64, Type::Ptr, Type::I64, Type::I64], Type::I64),
+    of_bytes("rt_compression_finish", &[Type::I64], Type::I64),
+    of_bytes("rt_compression_take", &[Type::I64, Type::Ptr], Type::Void),
+    of_bytes("rt_compression_close", &[Type::I64], Type::Void),
     Entry { name: "rt_text_is_word", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_text_graphemes", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
@@ -726,7 +746,7 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 12] = [
+        const CONTRACTS: [&str; 13] = [
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md"),
@@ -738,6 +758,7 @@ mod tests {
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-time.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-web.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md"),
         ];
         for entry in ENTRIES {
