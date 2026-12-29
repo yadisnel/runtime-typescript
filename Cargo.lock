@@ -168,6 +168,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-font"
+version = "0.1.0"
+dependencies = [
+ "rt-brotli",
+ "rt-deflate",
+]
+
+[[package]]
 name = "rt-gc"
 version = "0.1.0"
 
@@ -631,6 +639,7 @@ dependencies = [
  "rt-blake3",
  "rt-brotli",
  "rt-deflate",
+ "rt-font",
  "rt-std-assets",
 ]
 

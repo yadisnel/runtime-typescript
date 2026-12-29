@@ -64,8 +64,8 @@ impl Security {
         Self {
             is_on: !is_off("security.headers"),
             policy,
-            frame: Some(frame).filter(|_| !is_off("security.frame")),
-            hsts: Some(hsts / 1_000_000).filter(|_| !is_off("security.hsts")),
+            frame: (!is_off("security.frame")).then_some(frame),
+            hsts: (!is_off("security.hsts")).then_some(hsts / 1_000_000),
         }
     }
 

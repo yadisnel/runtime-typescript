@@ -18,4 +18,5 @@ workspace = true
 rt-blake3 = { path = "../rt-blake3" }
 rt-brotli = { path = "../rt-brotli" }
 rt-deflate = { path = "../rt-deflate" }
+rt-font = { path = "../rt-font" }
 rt-std-assets = { path = "../rt-std-assets" }

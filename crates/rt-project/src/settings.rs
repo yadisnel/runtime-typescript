@@ -78,7 +78,8 @@ mod tests {
 
     #[test]
     fn a_protection_that_is_off_is_a_setting_too() {
-        let text = "[security]\nnative = \"deny\"\nheaders = true\ncsp = \"default-src 'self'\"\nhsts = \"1h\"\nframe = false";
+        let text =
+            "[security]\nnative = \"deny\"\nheaders = true\ncsp = \"default-src 'self'\"\nhsts = \"1h\"\nframe = false";
         let expected = "security.headers=true\nsecurity.csp=default-src 'self'\nsecurity.hsts=3600000000\n\
                         security.frame=false\n";
         assert_eq!(settings(text), expected);

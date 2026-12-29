@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod css;
+pub mod font;
 pub mod manifest;
 pub mod output;
 pub mod section;

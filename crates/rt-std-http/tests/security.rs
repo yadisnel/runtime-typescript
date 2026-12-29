@@ -42,7 +42,10 @@ fn an_answer_has_the_usual_ones() {
 #[test]
 fn the_one_of_tls_goes_only_through_tls() {
     let own = [("Strict-Transport-Security", "max-age=1")];
-    assert_eq!(value(&protected(&Security::default(), &own, true, None), "Strict-Transport-Security").as_deref(), Some("max-age=1"));
+    assert_eq!(
+        value(&protected(&Security::default(), &own, true, None), "Strict-Transport-Security").as_deref(),
+        Some("max-age=1")
+    );
     for own in [&own[..], &[]] {
         let headers = protected(&Security::default(), own, false, None);
         assert!(!headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("strict-transport-security")), "{headers:?}");
@@ -70,7 +73,8 @@ fn what_the_program_writes_stays() {
 
 #[test]
 fn a_project_changes_them_one_by_one() {
-    let security = set(&[("security.csp", "default-src 'none'"), ("security.frame", "deny"), ("security.hsts", "3600000000")]);
+    let security =
+        set(&[("security.csp", "default-src 'none'"), ("security.frame", "deny"), ("security.hsts", "3600000000")]);
     let headers = protected(&security, &[], true, None);
     assert_eq!(value(&headers, POLICY).as_deref(), Some("default-src 'none'"));
     assert_eq!(value(&headers, "x-frame-options").as_deref(), Some("DENY"));
