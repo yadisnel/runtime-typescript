@@ -13,7 +13,8 @@ use rt_std_http::client::events::Events;
 use rt_std_http::client::policy::Policy;
 use rt_std_http::client::proxy::{Proxies, Proxy};
 use rt_std_http::client::{Body, Client, Head, Options, Request, Stats};
-use rt_std_net::{ClientOptions, NetError};
+use rt_std_net::dns::config::{Config, Hosts};
+use rt_std_net::{ClientOptions, NetError, configure};
 use servers::{Authority, scripted, secure};
 
 const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
@@ -159,6 +160,32 @@ fn the_policy_refuses_this_machine_unless_it_is_opened() {
         assert_eq!(error.code, "ERR_DESTINATION_BLOCKED", "{error}");
     }
     assert_eq!(client.stats().open, 0);
+}
+
+/// Makes `rebound.test` have these addresses from now on.
+fn rebind(addresses: &[&str]) {
+    let lines: Vec<String> = addresses.iter().map(|address| format!("{address} rebound.test")).collect();
+    configure(Config::parse("", |_| None), Hosts::parse(&lines.join("\n")));
+}
+
+/// The server of the test is right for the policy, and no other address that is not public.
+#[test]
+fn a_name_that_changes_its_address_after_a_request_reaches_nothing_private() {
+    let server = scripted(vec![vec![OK], vec![OK]]);
+    let allow = vec!["127.0.0.1/32".parse().expect("a block")];
+    let client =
+        || Client::new(Options { policy: Policy { allow: allow.clone(), ..Policy::default() }, ..Options::default() });
+    let asked = Request { host: "rebound.test".to_owned(), ..request("GET", server.port, "") };
+    rebind(&["127.0.0.1"]);
+    assert_eq!(ask(&client(), &asked).expect("an answer").1, "ok");
+    for private in ["127.0.0.2", "10.0.0.1", "169.254.169.254", "::1", "::ffff:10.0.0.1", "fd00:ec2::254"] {
+        rebind(&[private]);
+        let error = ask(&client(), &asked).expect_err("a private address");
+        assert_eq!(error.code, "ERR_DESTINATION_BLOCKED", "{private}: {error}");
+    }
+    // Each address is checked, and only those that are right are tried.
+    rebind(&["10.0.0.1", "127.0.0.1", "169.254.169.254"]);
+    assert_eq!(ask(&client(), &asked).expect("an answer").1, "ok");
 }
 
 /// Options with a proxy at a port of this machine and the policy closed, which is not for the proxy.
