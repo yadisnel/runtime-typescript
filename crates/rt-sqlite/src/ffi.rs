@@ -93,6 +93,7 @@ unsafe extern "C" {
     fn sqlite3_column_name(statement: *mut Sqlite3Stmt, at: c_int) -> *const c_char;
     fn sqlite3_column_decltype(statement: *mut Sqlite3Stmt, at: c_int) -> *const c_char;
     fn sqlite3_column_table_name(statement: *mut Sqlite3Stmt, at: c_int) -> *const c_char;
+    fn sqlite3_column_origin_name(statement: *mut Sqlite3Stmt, at: c_int) -> *const c_char;
     fn sqlite3_column_type(statement: *mut Sqlite3Stmt, at: c_int) -> c_int;
     fn sqlite3_column_int64(statement: *mut Sqlite3Stmt, at: c_int) -> i64;
     fn sqlite3_column_double(statement: *mut Sqlite3Stmt, at: c_int) -> f64;
@@ -279,8 +280,8 @@ impl Prepared {
         unsafe { sqlite3_column_count(self.0.as_ptr()) }
     }
 
-    /// The name of a column, the type that its table declares and the name of its table.
-    pub fn column(&self, at: c_int) -> [Option<String>; 3] {
+    /// The name of a column, the type that its table declares, the name of its table and the one that it has there.
+    pub fn column(&self, at: c_int) -> [Option<String>; 4] {
         let statement = self.0.as_ptr();
         // SAFETY: the statement was not freed, the library checks the place, and each text is copied before the next call.
         unsafe {
@@ -288,6 +289,7 @@ impl Prepared {
                 copy(sqlite3_column_name(statement, at)),
                 copy(sqlite3_column_decltype(statement, at)),
                 copy(sqlite3_column_table_name(statement, at)),
+                copy(sqlite3_column_origin_name(statement, at)),
             ]
         }
     }

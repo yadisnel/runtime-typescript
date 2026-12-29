@@ -25,6 +25,22 @@ pub(crate) fn is_chain(expr: &Expr) -> bool {
 }
 
 impl Checker {
+    /// What holds where the link of a chain after `object` runs, its arguments or its computed key: the chain did not stop
+    /// before it, nor at it when `stops` says that it is written with `?.`.
+    pub(crate) fn link_facts(&mut self, object: &Expr, stops: bool) -> Vec<Fact> {
+        let mut facts = self.chain_facts(object);
+        if stops && let Some((symbol, ty)) = self.reference(object) {
+            let there = self.non_null(ty);
+            facts.push((symbol, self.present(there)));
+        }
+        facts
+    }
+
+    /// Checks the link of a chain after `object`, which runs only where `facts` hold.
+    pub(crate) fn on_link<T>(&mut self, object: &Expr, facts: Vec<Fact>, check: impl FnOnce(&mut Self) -> T) -> T {
+        if facts.is_empty() { check(self) } else { self.checked_on_path(object, (facts, Vec::new()), check) }
+    }
+
     /// What a chain that did not stop tells (`a?.b?.c` with a value): each object read with `?.` is there.
     pub(crate) fn chain_facts(&mut self, expr: &Expr) -> Vec<Fact> {
         let (object, stops) = match expr {
@@ -38,12 +54,7 @@ impl Checker {
             },
             _ => return Vec::new(),
         };
-        let mut facts = self.chain_facts(object);
-        if stops && let Some((symbol, ty)) = self.reference(object) {
-            let there = self.non_null(ty);
-            facts.push((symbol, self.present(there)));
-        }
-        facts
+        self.link_facts(object, stops)
     }
 
     /// What `left == right` (or `!=`) tells of the chains compared: one compared with a value that is not what a

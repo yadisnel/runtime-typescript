@@ -67,7 +67,7 @@ fn lowered(source: &str) -> rtc_ir::Program {
     let main = inputs.iter().position(|file| file.name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
     let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
-    let lowered = lower(analysis, &inputs, Options { release: false });
+    let lowered = lower(analysis, &inputs, Options { release: false, coverage: false });
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
     inline::run(&mut program, &lowered.inlined);

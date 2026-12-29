@@ -30,11 +30,19 @@ struct Owner {
     parents: Vec<Place>,
 }
 
+impl Owner {
+    fn has(&self, place: Place) -> bool {
+        self.members.values().any(|member| *member == place)
+    }
+}
+
 /// The members of a project.
 pub struct Members<'u, 'a> {
     analysis: &'a Analysis,
     units: &'u Units<'a>,
     owners: HashMap<Place, Owner>,
+    /// The object types that have no name.
+    literals: Vec<Place>,
     by_name: HashMap<&'a str, Vec<Place>>,
 }
 
@@ -49,7 +57,8 @@ impl<'u, 'a> Members<'u, 'a> {
     /// Gathers the declarations with members.
     #[must_use]
     pub fn of(analysis: &'a Analysis, units: &'u Units<'a>) -> Self {
-        let mut members = Self { analysis, units, owners: HashMap::new(), by_name: HashMap::new() };
+        let mut members =
+            Self { analysis, units, owners: HashMap::new(), literals: Vec::new(), by_name: HashMap::new() };
         for unit in units.0.values() {
             let mut gather = Gather { members: &mut members, unit };
             walk::walk_module(&mut gather, unit.ast);
@@ -85,10 +94,30 @@ impl<'u, 'a> Members<'u, 'a> {
         Some((declared, self.root(owner, name, side, &mut Vec::new())?))
     }
 
-    /// The declarations that a type, read in a module, has its members from.
-    fn owners_of(&self, unit: &Unit<'a>, ty: TypeId) -> Vec<(Place, Side)> {
+    /// The declarations that a type, read at a byte of a module, has its members from.
+    fn owners_of(&self, unit: &Unit<'a>, at: u32, ty: TypeId) -> Vec<(Place, Side)> {
         let program = &self.analysis.checked.program;
-        program.types.members(ty).into_iter().filter_map(|ty| self.owner_of(unit, ty)).collect()
+        let of = |ty| self.owner_of(unit, ty).or_else(|| Some((self.literal(unit, at, ty)?, Side::Values)));
+        program.types.members(ty).into_iter().filter_map(of).collect()
+    }
+
+    /// The object type without a name that has the members of a type: the last one before a byte in the same item of the
+    /// module, or the only one of the module. The type is the same wherever it is written, so it does not say where.
+    fn literal(&self, unit: &Unit<'a>, at: u32, ty: TypeId) -> Option<Place> {
+        let types = &self.analysis.checked.program.types;
+        let mut names: Vec<String> = types.declared_properties(ty).into_iter().map(|one| one.name).collect();
+        names.sort_unstable();
+        let has_them = |place: &&Place| {
+            let mut own: Vec<&String> = self.owners[*place].members.keys().collect();
+            own.sort_unstable();
+            place.source == unit.source && !names.is_empty() && own.into_iter().eq(&names)
+        };
+        let all: Vec<Place> = self.literals.iter().filter(has_them).copied().collect();
+        let item =
+            unit.ast.body.iter().map(|item| Place::of(unit.source, item)).find(|item| item.holds(unit.source, at));
+        let near = all.iter().filter(|place| place.start < at && item.is_some_and(|item| item.start <= place.start));
+        let only = || if let [place] = all[..] { Some(place) } else { None };
+        near.max_by_key(|place| place.start).copied().or_else(only)
     }
 
     fn owner_of(&self, unit: &Unit<'a>, ty: TypeId) -> Option<(Place, Side)> {
@@ -131,13 +160,14 @@ impl<'u, 'a> Members<'u, 'a> {
             }
         }
         let ty = self.analysis.checked.program.type_of(unit.file, object);
-        ty.map(|ty| self.of_type(unit, ty, name)).unwrap_or_default()
+        let at = Place::of(unit.source, object).start;
+        ty.map(|ty| self.of_type(unit, at, ty, name)).unwrap_or_default()
     }
 
-    /// The declarations that give a type its members.
+    /// The declarations that give a type, read at a byte of a module, its members.
     #[must_use]
-    pub fn declarations(&self, unit: &Unit<'a>, ty: TypeId) -> Vec<Place> {
-        self.owners_of(unit, ty).into_iter().map(|(place, _)| place).collect()
+    pub fn declarations(&self, unit: &Unit<'a>, at: u32, ty: TypeId) -> Vec<Place> {
+        self.owners_of(unit, at, ty).into_iter().map(|(place, _)| place).collect()
     }
 
     /// The classes of each declaration, those of its own classes included.
@@ -162,8 +192,8 @@ impl<'u, 'a> Members<'u, 'a> {
         self.units.behind(place).unwrap_or(place)
     }
 
-    fn of_type(&self, unit: &Unit<'a>, ty: TypeId, name: &str) -> Vec<(Place, Place)> {
-        let owners = self.owners_of(unit, ty);
+    fn of_type(&self, unit: &Unit<'a>, at: u32, ty: TypeId, name: &str) -> Vec<(Place, Place)> {
+        let owners = self.owners_of(unit, at, ty);
         owners.into_iter().filter_map(|(owner, side)| self.member(owner, name, side)).collect()
     }
 
@@ -378,6 +408,21 @@ impl<'a> Visit<'a> for Gather<'_, '_, 'a> {
         }
         walk::walk_decl(self, decl);
     }
+
+    fn ts_type(&mut self, ty: &'a TsType) {
+        if let TsType::TsTypeLit(literal) = ty {
+            let mut owner = Owner::default();
+            self.elements(&literal.members, &mut owner);
+            // Those of an alias are of its name.
+            let is_new = |place: &Place| !self.members.owners.values().any(|known| known.has(*place));
+            if owner.members.values().all(is_new) && !owner.members.is_empty() {
+                let place = Place::of(self.unit.source, literal);
+                self.members.literals.push(place);
+                self.members.owners.insert(place, owner);
+            }
+        }
+        walk::walk_type(self, ty);
+    }
 }
 
 /// Gathers the uses of a module.
@@ -408,7 +453,7 @@ impl<'a> Uses<'_, '_, 'a> {
     }
 
     fn given(&mut self, ty: TypeId, (name, place): (String, Place), form: Form) {
-        let found = self.members.of_type(self.unit, ty, &name);
+        let found = self.members.of_type(self.unit, place.start, ty, &name);
         self.add(place, found, form);
     }
 

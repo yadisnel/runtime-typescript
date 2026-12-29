@@ -86,7 +86,7 @@ fn compiled() -> rtc_ir::Program {
     assert_eq!(checked.diagnostics, []);
     let handlers = HANDLERS.map(|name| (0, name.to_owned())).to_vec();
     let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
-    let lowered = lower(analysis, &files, Options { release: false });
+    let lowered = lower(analysis, &files, Options { release: false, ..Options::default() });
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
     inline::run(&mut program, &lowered.inlined);

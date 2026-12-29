@@ -1,0 +1,19 @@
+dry run: +0001_users 0002_names -
+status: 0001_users=false 0002_names=false
+first: +0001_users -
+status: 0001_users=true 0002_names=false
+all: +0002_names -
+again: + -
+no way back: ERR_MIGRATION the migration 0002_names has no file to undo it
+back: + -0002_names 0001_users
+status: 0001_users=false 0002_names=false
+forward: +0001_users 0002_names -
+bad: ERR_SQL_QUERY near "tabl": syntax error
+good: 0
+unknown target: ERR_MIGRATION there is no migration 9
+changed: ERR_MIGRATION_CHANGED the migration 0002_names changed after it was applied
+missing: ERR_MIGRATION the migration 0002_names was applied and its file is not there
+names: a b
+bad name: users.sql is not the name of a migration, such as 0001_users.sql
+same number: the migrations a and b have the same number
+alone: 0001_a.down.sql undoes a migration that there is not

@@ -2,8 +2,6 @@
 //! random from blocks with rules of their own.
 #![cfg(target_os = "linux")]
 
-mod support;
-
 use std::fmt::Write as _;
 use std::process::Command;
 

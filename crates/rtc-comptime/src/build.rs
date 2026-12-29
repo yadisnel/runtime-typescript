@@ -1,0 +1,159 @@
+//! The calls of `comptime` in a build (015 FR-003, FR-004, FR-009): those of each package run apart, with what its own
+//! `rt.toml` declares, and their results take the place of their code.
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use rtc_analysis::model::Node;
+use rtc_cache::Store;
+use rtc_ir::{Initializers, Program};
+use rtc_lower::{Evaluated, PREPARE};
+
+use crate::cache;
+use crate::embed::{place, remove};
+use crate::trim::{Trimmed, trim};
+use crate::wire::Request;
+use crate::worker::{self, Answer, Evaluation, INTL, Reason, Results};
+use crate::world::{Read, World};
+
+/// The project or one of its packages.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Package {
+    /// The folder of its `rt.toml`.
+    pub root: PathBuf,
+    /// Its `[comptime] read`.
+    pub patterns: Vec<String>,
+    /// The files of the checked program that are of it.
+    pub files: BTreeSet<usize>,
+}
+
+/// How a build runs its calls.
+#[derive(Clone, Copy)]
+pub struct Build<'a> {
+    /// The packages, each one after those that it imports.
+    pub packages: &'a [Package],
+    /// The cache of the project.
+    pub store: Option<&'a Store>,
+    /// The version of the toolchain.
+    pub toolchain: &'a str,
+    /// The bytes that the objects of a worker can take.
+    pub heap: u64,
+    /// `SOURCE_DATE_EPOCH` in milliseconds.
+    pub time: Option<i64>,
+    /// The section `.rt_locales` of the program.
+    pub locales: &'a [u8],
+    /// Runs a request in a new process.
+    pub run: &'a dyn Fn(&Request) -> Answer,
+}
+
+/// The calls of a package that ran, or whose results were in the cache.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ran {
+    /// The calls.
+    pub calls: Vec<Node>,
+    /// The folder that the paths of `reads` start at.
+    pub root: PathBuf,
+    /// What they read.
+    pub reads: Vec<Read>,
+    /// Whether the cache had the results.
+    pub is_cached: bool,
+}
+
+/// Why a program has no results.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refused {
+    /// The call; the first one of its package when the failure is of none of them.
+    pub node: Node,
+    /// What happened.
+    pub why: Why,
+}
+
+/// What stops a build.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// The call needs a variable of the program whose declaration the build cannot run.
+    Unknown(String),
+    /// The worker has no result.
+    Failed(Reason),
+}
+
+impl Build<'_> {
+    /// Runs the calls `evaluated` of `program` and puts their results in it.
+    ///
+    /// # Errors
+    ///
+    /// The first call without a result.
+    pub fn resolve(&self, program: &mut Program, evaluated: &[Evaluated]) -> Result<Vec<Ran>, Refused> {
+        let mut removable = BTreeSet::new();
+        let mut done = Vec::new();
+        for package in self.packages {
+            let calls: Vec<&Evaluated> = evaluated.iter().filter(|e| package.files.contains(&e.node.file)).collect();
+            if calls.is_empty() {
+                continue;
+            }
+            let (request, removed) = self.request(program, package, &calls)?;
+            let (results, is_cached) = self.results(&request, &calls)?;
+            place(program, &results.modules);
+            removable.extend(removed);
+            let calls = calls.iter().map(|call| call.node).collect();
+            done.push(Ran { calls, root: package.root.clone(), reads: results.reads, is_cached });
+        }
+        remove(program, &removable, &called(program));
+        Ok(done)
+    }
+
+    /// What a worker is asked for the calls of `package`, and the functions that only the build may need.
+    fn request(
+        &self,
+        program: &Program,
+        package: &Package,
+        calls: &[&Evaluated],
+    ) -> Result<(Request, BTreeSet<String>), Refused> {
+        let names: Vec<&str> = calls.iter().map(|call| &*call.function).collect();
+        let Trimmed { program: needed, unknown, removable } = trim(program, &names, PREPARE);
+        if !unknown.is_empty() {
+            return Err(unknown_of(program, calls));
+        }
+        let evaluation = |call: &&Evaluated| Evaluation { function: call.function.clone(), is_copied: call.is_copied };
+        let world = World { root: package.root.clone(), patterns: package.patterns.clone(), time: self.time };
+        let evaluations = calls.iter().map(evaluation).collect();
+        let locales = if worker::calls(&needed, INTL) { self.locales.to_vec() } else { Vec::new() };
+        Ok((Request { program: needed, evaluations, heap: self.heap, world, locales }, removable))
+    }
+
+    /// The results of `request`, and whether the cache had them.
+    fn results(&self, request: &Request, calls: &[&Evaluated]) -> Result<(Results, bool), Refused> {
+        let kept = self.store.map(|store| (store, cache::key(request, self.toolchain)));
+        if let Some(results) = kept.as_ref().and_then(|(store, key)| cache::find(store, key, request)) {
+            return Ok((results, true));
+        }
+        let results = (self.run)(request).map_err(|failure| {
+            let call = calls.iter().find(|call| Some(&call.function) == failure.function.as_ref());
+            Refused { node: call.unwrap_or(&calls[0]).node, why: Why::Failed(failure.reason) }
+        })?;
+        if let Some((store, key)) = kept {
+            cache::keep(store, &key, &results);
+        }
+        Ok((results, false))
+    }
+}
+
+/// The first of `calls` that needs a variable without a value, with its name in its module.
+fn unknown_of(program: &Program, calls: &[&Evaluated]) -> Refused {
+    let first = calls.iter().find_map(|call| {
+        let name = trim(program, &[&*call.function], PREPARE).unknown.pop_first()?;
+        Some((call.node, name))
+    });
+    let (node, name) = first.unwrap_or_else(|| (calls[0].node, String::new()));
+    let name = name.rsplit('#').next().unwrap_or_default().to_owned();
+    Refused { node, why: Why::Unknown(name) }
+}
+
+/// The functions that the runtime calls.
+fn called(program: &Program) -> BTreeSet<String> {
+    let initializers = match &program.initializers {
+        Initializers::Each(names) => names.clone(),
+        Initializers::Waiting(name) => vec![name.clone()],
+    };
+    initializers.into_iter().chain(program.handler.clone()).collect()
+}

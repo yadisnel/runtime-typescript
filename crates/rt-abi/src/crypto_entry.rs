@@ -29,6 +29,11 @@ const FINE: u8 = 0;
 /// The object of a hash in progress: its header and its number.
 const HASHER_SIZE: usize = 16;
 
+/// `length` random bytes of the core in base64url; nothing when the system gives none.
+pub(crate) fn token(length: usize) -> Option<String> {
+    RANDOM.with_borrow_mut(|random| random.token(length)).ok()
+}
+
 thread_local! {
     /// The random bytes of the core.
     static RANDOM: RefCell<Pool> = RefCell::new(Pool::new());

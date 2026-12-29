@@ -1,0 +1,51 @@
+_my_tool() {
+  local at='my-tool' word words=''
+  for word in "${COMP_WORDS[@]:1:COMP_CWORD-1}"; do
+    case "$at $word" in
+      'my-tool add') at="$at $word" ;;
+      *) ;;
+    esac
+  done
+  case "$at" in
+    'my-tool') words='add --quiet --help --version' ;;
+    'my-tool add') words='--dev --help --version' ;;
+  esac
+  COMPREPLY=($(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}"))
+}
+complete -o default -F _my_tool 'my-tool'
+---
+#compdef my-tool
+_my_tool() {
+  local at='my-tool' word
+  local -a known
+  for word in "${(@)words[2,CURRENT-1]}"; do
+    case "$at $word" in
+      'my-tool add') at="$at $word" ;;
+      *) ;;
+    esac
+  done
+  case "$at" in
+    'my-tool') known=('add:Adds: a package.' '--quiet:Don'\''t write.' '--help:Show this help.' '--version:Show the version.') ;;
+    'my-tool add') known=('--dev:' '--help:Show this help.' '--version:Show the version.') ;;
+  esac
+  _describe 'command' known || _files
+}
+compdef _my_tool 'my-tool'
+---
+function __fish_my_tool_at
+  set -l at 'my-tool'
+  for word in (commandline -opc)[2..-1]
+    switch "$at $word"
+      case 'my-tool add'
+        set at "$at $word"
+    end
+  end
+  echo $at
+end
+complete -c 'my-tool' -n 'test (__fish_my_tool_at) = "my-tool"' -f -a 'add' -d 'Adds: a package.'
+complete -c 'my-tool' -n 'test (__fish_my_tool_at) = "my-tool"' -l 'quiet' -d 'Don'\''t write.'
+complete -c 'my-tool' -n 'test (__fish_my_tool_at) = "my-tool"' -l 'help' -d 'Show this help.'
+complete -c 'my-tool' -n 'test (__fish_my_tool_at) = "my-tool"' -l 'version' -d 'Show the version.'
+complete -c 'my-tool' -n 'test (__fish_my_tool_at) = "my-tool add"' -l 'dev' -d ''
+complete -c 'my-tool' -n 'test (__fish_my_tool_at) = "my-tool add"' -l 'help' -d 'Show this help.'
+complete -c 'my-tool' -n 'test (__fish_my_tool_at) = "my-tool add"' -l 'version' -d 'Show the version.'

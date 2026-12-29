@@ -1,0 +1,309 @@
+//! The Rust crates of a project (060): the modules that `rt check` writes, the errors at their places and an executable
+//! with a crate inside. The Rust of the machine compiles them, without the network.
+
+mod support;
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use rt_pkg::archive::{CHECKSUM, checksum};
+use support::{MANIFEST, Project, Ran};
+
+#[path = "toolchain/mod.rs"]
+mod toolchain;
+
+const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+
+const CRATE: &str = "[package]\nname = \"image-tools\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n\
+    [dependencies]\nrt = \"0.1\"\n";
+
+const LIBRARY: &str = "\
+/// Makes an image smaller.
+#[rt::export(blocking)]
+pub fn thumbnail(png: &[u8], width: u32) -> Vec<u8> {
+    png.iter().copied().take(width as usize).collect()
+}
+
+/// The size of an image.
+#[rt::export]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
+}
+
+#[rt::export]
+pub fn size_of(png: &[u8]) -> Result<Size, std::num::TryFromIntError> {
+    Ok(Size { width: png.len().try_into()?, height: 1 })
+}
+";
+
+const MAIN: &str = "\
+import { size_of, thumbnail } from \"crate:image-tools\";
+
+export default {
+  async fetch(): Promise<Response> {
+    const small = await thumbnail(new Uint8Array([1, 2, 3]), 2);
+    return new Response(`${size_of(small).width}`);
+  },
+};
+";
+
+/// What the start of a program calls: without it, the linker leaves out the code of the program.
+const PROGRAM: &[&str] = &["rt_program_init", "rt_program_handler"];
+
+/// Copies a folder of the repository, without what cargo makes.
+fn copy(project: &Project, from: &str, to: &str) {
+    for entry in fs::read_dir(Path::new(REPOSITORY).join(from)).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        let name = path.file_name().expect("a name").to_string_lossy().into_owned();
+        if path.is_dir() {
+            copy(project, &format!("{from}/{name}"), &format!("{to}/{name}"));
+        } else {
+            project.write(&format!("{to}/{name}"), &fs::read(&path).expect("a file"));
+        }
+    }
+}
+
+/// A project with a crate, and a toolchain with the library and the crates that an author uses.
+fn app(main: &str, library: &str) -> Project {
+    let project = Project::app(&[
+        ("src/main.ts", main),
+        ("native/image/Cargo.toml", CRATE),
+        ("native/image/src/lib.rs", library),
+    ]);
+    let manifest = format!("{MANIFEST}\n[crates]\nimage-tools = {{ path = \"native/image\" }}\n");
+    project.write("rt.toml", manifest.as_bytes());
+    toolchain::install(&project);
+    toolchain::runtime(&project, &[], PROGRAM);
+    copy(&project, "std", "toolchain/std");
+    for name in ["rt-native", "rt-export", "rt-export-syn"] {
+        copy(&project, &format!("crates/{name}"), &format!("toolchain/crates/{name}"));
+    }
+    let workspace = fs::read(Path::new(REPOSITORY).join("crates/rt-native/toolchain.toml")).expect("the manifest");
+    project.write("toolchain/crates/Cargo.toml", &workspace);
+    project
+}
+
+fn read(project: &Project, path: &str) -> String {
+    fs::read_to_string(project.0.join(path)).unwrap_or_else(|error| panic!("{path}: {error}"))
+}
+
+/// The names that a link says that nobody defines.
+fn undefined(ran: &Ran) -> BTreeSet<String> {
+    let names = ran.err.lines().filter_map(|line| line.split_once(" is not defined"));
+    names.filter_map(|(before, _)| before.rsplit(' ').next()).map(|name| name.trim_matches('`').to_owned()).collect()
+}
+
+#[test]
+fn a_program_imports_a_crate() {
+    let project = app(MAIN, LIBRARY);
+    let ran = project.rt("check --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let module = read(&project, ".rt/types/crate/image-tools.ts");
+    assert!(module.contains("/** Makes an image smaller. */\nexport async function thumbnail("), "{module}");
+    assert!(module.contains("export interface Size {\n  width: u32;\n  height: u32;\n}"), "{module}");
+    assert!(read(&project, ".rt/types/crate/image-tools/native.ts").contains("rt_ffi_image_tools_thumbnail("));
+    // Nothing of the registry of Rust takes part.
+    assert!(!project.0.join("rt.lock").exists());
+
+    // The runtime of the test has none of the functions that the crate and the library call.
+    let ran = project.rt("build --offline --target linux-arm64");
+    let missing = undefined(&ran);
+    assert!(missing.contains("rt_ffi_start") && missing.contains("rt_ffi_throw"), "{}", ran.err);
+    // The crate has its own standard library of Rust: what it lacks is of the C library and of the runtime.
+    let is_of_rust = |name: &&String| name.starts_with("_ZN") || name.starts_with("_R") || name.starts_with("__rust");
+    assert_eq!(missing.iter().find(is_of_rust), None);
+    toolchain::runtime(&project, &missing.iter().map(String::as_str).collect::<Vec<_>>(), PROGRAM);
+    let ran = project.rt("build --offline --target linux-arm64");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.err.contains("built `dist/app`"), "{}", ran.err);
+    assert!(project.rt("build --offline --target linux-arm64").err.contains("is up to date"));
+
+    // Another body of a function is another executable, although its module is the same.
+    project.write("native/image/src/lib.rs", LIBRARY.replace("height: 1", "height: 2").as_bytes());
+    let ran = project.rt("build --offline --target linux-arm64");
+    assert!(ran.code == 0 && ran.err.contains("built `dist/app`"), "{}", ran.err);
+
+    // A crate that the project no longer names leaves nothing.
+    project.write("rt.toml", MANIFEST.as_bytes());
+    project.write("src/main.ts", b"export const one = 1;\n");
+    assert_eq!(project.rt("check --offline").code, 0);
+    assert!(!project.0.join(".rt/types/crate/image-tools.ts").exists());
+    assert!(!project.0.join(".rt/types/crate/image-tools/native.ts").exists());
+}
+
+#[test]
+fn what_is_wrong_in_a_crate_is_told_at_its_place() {
+    let main = "import { pair } from \"crate:image-tools\";\n\nexport const one = pair();\n";
+    let project = app(main, "#[rt::export]\npub fn pair() -> (u32, u32) {\n    (1, 2)\n}\n");
+    let ran = project.rt("check --offline");
+    assert_eq!(ran.code, 1, "{}", ran.err);
+    assert!(ran.err.contains("ffi::unsupported-type") && ran.err.contains("image/src/lib.rs:2:"), "{}", ran.err);
+
+    project.write("native/image/src/lib.rs", b"#[rt::export]\npub fn pair() -> u32 {\n    \"one\"\n}\n");
+    let ran = project.rt("check --offline");
+    assert!(ran.code == 1 && ran.err.contains("ffi::build"), "{}", ran.err);
+    assert!(ran.err.contains("mismatched types") && ran.err.contains("image/src/lib.rs:3:"), "{}", ran.err);
+
+    // A type of the crate that it does not export.
+    let hidden =
+        "pub struct Size {\n    pub width: u32,\n}\n\n#[rt::export]\npub fn pair() -> Vec<Size> {\n    Vec::new()\n}\n";
+    project.write("native/image/src/lib.rs", hidden.as_bytes());
+    let ran = project.rt("check --offline");
+    assert_eq!(ran.code, 1, "{}", ran.err);
+
+    let shared = "use std::sync::Mutex;\n\nstatic COUNT: Mutex<u32> = Mutex::new(0);\n\n#[rt::export]\n\
+        pub fn pair() -> u32 {\n    COUNT.lock().map_or(0, |count| *count)\n}\n";
+    project.write("native/image/src/lib.rs", shared.as_bytes());
+    let ran = project.rt("check --offline");
+    assert!(ran.code == 0 && ran.err.contains("ffi::static-mut"), "{}", ran.err);
+    assert!(ran.err.contains("native/image/src/lib.rs:3:1"), "{}", ran.err);
+    assert_eq!(project.rt("check --offline --deny-warnings").code, 1);
+    // On the pool, where nobody else waits, it is right.
+    let blocking = shared.replace("rt::export]", "rt::export(blocking)]");
+    project.write("native/image/src/lib.rs", blocking.as_bytes());
+    project.write("src/main.ts", main.replace("= pair", "= await pair").as_bytes());
+    let ran = project.rt("check --offline --deny-warnings");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+
+    // A crate that stops exporting has an empty module.
+    project.write("native/image/src/lib.rs", b"pub fn pair() -> u32 {\n    1\n}\n");
+    let ran = project.rt("check --offline");
+    assert!(ran.code == 1 && !read(&project, ".rt/types/crate/image-tools.ts").contains("pair"), "{}", ran.err);
+
+    project.write("native/image/Cargo.toml", CRATE.replace("rt = \"0.1\"", "rt = \"7\"").as_bytes());
+    let ran = project.rt("check --offline");
+    assert!(ran.code == 1 && ran.err.contains("ffi::abi-mismatch"), "{}", ran.err);
+}
+
+/// Adds a version of a crate to a copy of the registry of Rust, which cargo reads without the network.
+fn publish(project: &Project, version: &str, library: &str) {
+    let name = format!("image-tools-{version}");
+    let manifest = CRATE.replace("0.1.0", version) + "\n[lib]\npath = \"lib.rs\"\n";
+    project.write(&format!("sources/{name}/Cargo.toml"), manifest.as_bytes());
+    project.write(&format!("sources/{name}/lib.rs"), library.as_bytes());
+    let index = "registry/index/im/ag/image-tools";
+    let old = fs::read_to_string(project.0.join(index)).unwrap_or_default();
+    project.write(index, b"");
+    let archive = project.0.join(format!("registry/{name}.crate"));
+    let mut tar = Command::new("tar");
+    tar.env("COPYFILE_DISABLE", "1").arg("-czf").arg(&archive).arg("-C").arg(project.0.join("sources")).arg(&name);
+    assert!(tar.status().expect("tar runs").success());
+    let sum = checksum(&fs::read(&archive).expect("the archive")).replace(CHECKSUM, "");
+    let rt = "{\"name\":\"rt\",\"req\":\"^0.1\",\"features\":[],\"optional\":false,\"default_features\":true,\
+              \"target\":null,\"kind\":\"normal\"}";
+    let line = format!(
+        "{{\"name\":\"image-tools\",\"vers\":\"{version}\",\"deps\":[{rt}],\"cksum\":\"{sum}\",\"features\":{{}},\
+         \"yanked\":false}}\n"
+    );
+    project.write(index, (old + &line).as_bytes());
+    // Cargo reads the settings of the folder where the command runs.
+    let source =
+        "[source.crates-io]\nreplace-with = \"of-the-test\"\n\n[source.of-the-test]\nlocal-registry = \"registry\"\n";
+    project.write(".cargo/config.toml", source.as_bytes());
+}
+
+#[test]
+fn a_crate_of_the_registry_is_in_the_lock() {
+    let main = "import { answer } from \"crate:image-tools\";\n\nexport const one = answer();\n";
+    let library = |value: u32| format!("#[rt::export]\npub fn answer() -> u32 {{\n    {value}\n}}\n");
+    let project = app(main, LIBRARY);
+    publish(&project, "0.5.1", &library(1));
+    let asks = format!("{MANIFEST}\n[crates]\nimage-tools = {{ crate = \"0.5\" }}\n");
+    project.write("rt.toml", asks.as_bytes());
+    let ran = project.rt("check --offline --locked");
+    assert!(ran.code == 1 && ran.err.contains("dep::locked"), "{}", ran.err);
+    let ran = project.rt("check --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let lock = read(&project, "rt.lock");
+    assert!(lock.contains("[[crate]]\nname = \"image-tools\"\nversion = \"0.5.1\"\n"), "{lock}");
+
+    // Another project of the same user, or the same one without what rt wrote, takes what was compiled.
+    let compiled = || {
+        let folder = project.0.join("user-cache/rt/crates/release/deps");
+        let files = fs::read_dir(folder).expect("the cache").map(|entry| entry.expect("a file").path());
+        let of_crate = files.filter(|path| path.to_string_lossy().contains("libimage_tools"));
+        of_crate
+            .map(|path| (fs::metadata(&path).and_then(|about| about.modified()).expect("a time"), path))
+            .collect::<BTreeSet<_>>()
+    };
+    let before = compiled();
+    assert!(!before.is_empty());
+    // The lock keeps the version when there is a higher one.
+    publish(&project, "0.5.2", &library(2));
+    fs::remove_dir_all(project.0.join(".rt")).expect("the folder");
+    assert_eq!(project.rt("check --offline --locked").code, 0);
+    assert_eq!(read(&project, "rt.lock"), lock);
+    assert_eq!(compiled(), before);
+
+    let ran = project.rt("update image-tools --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.err.contains("image-tools") && ran.err.contains("0.5.2"), "{}", ran.err);
+    assert!(read(&project, "rt.lock").contains("version = \"0.5.2\""));
+    let ran = project.rt("update image-tools --precise 0.5.1 --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert_eq!(read(&project, "rt.lock"), lock);
+    let unknown = Ran::new(2, "", "error: `rt.lock` has no package `nothing`\n\nSee `rt help update`.\n");
+    assert_eq!(project.rt("update nothing --offline"), unknown);
+
+    // Without the crate, the lock has none.
+    project.write("rt.toml", MANIFEST.as_bytes());
+    project.write("src/main.ts", b"export const one = 1;\n");
+    assert_eq!(project.rt("check --offline").code, 0);
+    assert!(!read(&project, "rt.lock").contains("[[crate]]"));
+
+    let ran = project.rt("add --crate image-tools@0.5 --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(read(&project, "rt.lock").contains("version = \"0.5.2\""), "{}", ran.err);
+    // A version that nobody has changes nothing.
+    let manifest = read(&project, "rt.toml");
+    let ran = project.rt("add --crate image-tools@7 --offline");
+    assert_eq!(ran.code, 1, "{}", ran.err);
+    assert_eq!(read(&project, "rt.toml"), manifest);
+    assert_eq!(project.rt("remove image-tools --offline").code, 0);
+    assert!(!read(&project, "rt.lock").contains("[[crate]]"));
+}
+
+/// The Adler-32 of zlib, declared as the contract says.
+const CHECKSUMS: &str = "\
+declare module \"c:checksums\" {
+  /* Of zlib. */
+  export function adler32(start: u64, bytes: Bytes, length: u32): u64; /* @link sums @header zlib.h */
+  /** @blocking */
+  export function named(name: string): string | undefined;
+}
+";
+
+#[test]
+fn a_program_calls_a_c_library() {
+    let main = "import { adler32, named } from \"c:checksums\";\nimport { Bytes } from \"rt:bytes\";\n\n\
+        export default {\n  async fetch(): Promise<Response> {\n    const name = (await named(\"a\")) ?? \"none\";\n    \
+        return new Response(`${name}${adler32(1, Bytes.from(\"abc\"), 3)}`);\n  },\n};\n";
+    let project = app(main, LIBRARY);
+    project.write("rt.toml", MANIFEST.as_bytes());
+    project.write("native/checksums.d.ts", CHECKSUMS.as_bytes());
+    let ran = project.rt("check --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let module = read(&project, ".rt/types/c/checksums.ts");
+    assert!(module.contains("export function adler32(start: u64, bytes: Bytes | Uint8Array, length: u32): u64"));
+    assert!(module.contains("export async function named(name: string): Promise<string | undefined>"), "{module}");
+
+    let ran = project.rt("build --offline --target linux-arm64");
+    assert!(ran.code == 1 && ran.err.contains("build::dynamic-lib") && ran.err.contains("`libsums.a`"), "{}", ran.err);
+    project.write("native/linux-arm64/libsums.a", &toolchain::empty_archive());
+    let missing = undefined(&project.rt("build --offline --target linux-arm64"));
+    assert!(missing.contains("adler32") && missing.contains("named"), "{missing:?}");
+    toolchain::runtime(&project, &missing.iter().map(String::as_str).collect::<Vec<_>>(), PROGRAM);
+    let ran = project.rt("build --offline --target linux-arm64");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+
+    project.write("native/checksums.d.ts", CHECKSUMS.replace("Bytes,", "object,").as_bytes());
+    let ran = project.rt("check --offline");
+    assert!(ran.code == 1 && ran.err.contains("ffi::unsupported-type"), "{}", ran.err);
+    assert!(ran.err.contains("native/checksums.d.ts:3:"), "{}", ran.err);
+    project.write("native/checksums.d.ts", CHECKSUMS.replace("function named", "named").as_bytes());
+    let ran = project.rt("check --offline");
+    assert!(ran.code == 1 && ran.err.contains("ffi::declaration"), "{}", ran.err);
+}

@@ -1,0 +1,19 @@
+[package]
+name = "rt-font"
+description = "Fonts: their containers, and a font with only the characters that a project shows (045)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-brotli = { path = "../rt-brotli" }
+rt-deflate = { path = "../rt-deflate" }

@@ -270,3 +270,29 @@ fn the_answers_come_in_pieces_of_any_length() {
         assert_eq!(ends(&got), ["started 1", "row 1", "done 1 1 None"]);
     }
 }
+
+#[test]
+fn a_query_that_is_described_does_not_run() {
+    const NOT_NULL: u8 = 1;
+    let mut session = open();
+    let one = session.describe("select a, b from t where a = ?");
+    let next = session.describe("select 1");
+    assert_eq!(commands(&mut session), [0x16]);
+    let answer = [
+        vec![vec![0, 1, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0], column("?", kind::VAR_STRING, 63, 0)],
+        vec![column("a", kind::TINY, 63, NOT_NULL), column("b", kind::STRING, 45, 0)],
+    ];
+    let got = events(&mut session, &packets(1, &answer.concat()));
+    let [Event::Described(id, parameters, columns)] = got.as_slice() else { panic!("{got:?}") };
+    assert_eq!((*id, *parameters), (one, 1));
+    let seen: Vec<_> = columns.iter().map(|one| (one.name.as_str(), one.length, one.is_nullable)).collect();
+    assert_eq!(seen, [("a", 256, false), ("b", 256, true)]);
+    // The statement closes, and the next one goes.
+    assert_eq!(commands(&mut session), [0x19, 0x16]);
+    let got = events(&mut session, &packets(1, &prepared(2, 0, 0)));
+    assert!(
+        matches!(got.as_slice(), [Event::Described(id, 0, columns)] if *id == next && columns.is_empty()),
+        "{got:?}"
+    );
+    assert_eq!(session.pending(), 0);
+}

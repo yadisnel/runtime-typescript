@@ -1,5 +1,5 @@
 mod queries;
-mod server;
+pub mod server;
 mod start;
 mod types;
 mod wire;

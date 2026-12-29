@@ -132,6 +132,7 @@ pub fn use_collector() {
     rt_abi::preempt::set_yield(crate::turns::leave);
     crate::timers::install();
     crate::jobs::install();
+    crate::native::install();
     on_core_start(start);
     on_task_end(task_ended);
     on_idle(idle);

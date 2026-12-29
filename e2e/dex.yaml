@@ -1,0 +1,21 @@
+# The OpenID Connect provider of the tests of 047. Its secrets are only those of this container.
+issuer: http://127.0.0.1:5556/dex
+storage:
+  type: memory
+web:
+  http: 0.0.0.0:5556
+oauth2:
+  skipApprovalScreen: true
+enablePasswordDB: true
+staticPasswords:
+  - email: ana@example.com
+    username: ana
+    userID: 08a8684b-db88-4b73-90a9-3cd1661f5466
+    # The password is `test`.
+    hash: $2a$10$rn9zp2j0XrDkBM3ZJ8MmR.PUokMiS/iTJ30XFognRiRuF8TPEqH3u
+staticClients:
+  - id: rt
+    name: rt
+    secret: test
+    redirectURIs:
+      - http://127.0.0.1:3000/auth/callback

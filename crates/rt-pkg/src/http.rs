@@ -193,7 +193,7 @@ impl Client {
     }
 
     /// Sends a request, whose target and `Host` are those of the address, and follows the redirections of a `GET`.
-    /// `Authorization` does not go to another place.
+    /// `Authorization` does not go to another place. A request without `User-Agent` has that of rt.
     ///
     /// # Errors
     ///
@@ -204,10 +204,12 @@ impl Client {
         for _ in 0..=MAX_REDIRECTS {
             let host = ("Host".to_owned(), address.authority());
             let agent = ("User-Agent".to_owned(), format!("rt/{}", env!("CARGO_PKG_VERSION")));
+            let has_agent = headers.iter().any(|(name, _)| name.eq_ignore_ascii_case(&agent.0));
+            let own = [Some(host), (!has_agent).then_some(agent)].into_iter().flatten();
             let one = Request {
                 method: request.method.clone(),
                 target: address.target.clone(),
-                headers: [host, agent].into_iter().chain(headers.iter().cloned()).collect(),
+                headers: own.chain(headers.iter().cloned()).collect(),
                 body: request.body.clone(),
             };
             let answer = self.once(&address, &one, max_body)?;

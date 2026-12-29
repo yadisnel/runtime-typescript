@@ -3,9 +3,14 @@
 #![forbid(unsafe_code)]
 
 pub mod args;
+mod assets;
+pub mod bill;
 pub mod build;
 pub mod cmd;
 pub mod commands;
+pub mod comptime;
+pub mod crates;
 pub mod record;
+pub mod sandbox;
 pub mod toolchain;
 pub mod watch;

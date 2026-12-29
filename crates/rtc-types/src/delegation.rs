@@ -52,8 +52,40 @@ impl Checker {
         let of_async = if waits { self.iterator_by(expanded, ASYNC_ITERATOR) } else { None };
         let (iterator, steps) = match of_async {
             Some(iterator) => (iterator, Steps::Async),
-            None => (self.iterator_by(expanded, ITERATOR)?, if waits { Steps::Awaited } else { Steps::Plain }),
+            None => match self.iterator_by(expanded, ITERATOR) {
+                Some(iterator) => (iterator, if waits { Steps::Awaited } else { Steps::Plain }),
+                None if waits => return self.record_either(expanded, (at, span)),
+                None => return None,
+            },
         };
+        let arguments = self.given_by_iterator(iterator, steps)?;
+        let returned = arguments[1];
+        let arguments = arguments.into_iter().map(known).collect();
+        self.ir.delegation(self.file, span, Delegation { at, steps, iterator: Some(iterator), arguments });
+        returned
+    }
+
+    /// The same for a `source` that has members with an async iterator and others with a plain one.
+    fn record_either(&mut self, source: TypeId, (at, span): (BytePos, Span)) -> Option<TypeId> {
+        let mut given: [Vec<TypeId>; 3] = Default::default();
+        for member in self.types.members(source) {
+            let (iterator, steps) = match self.iterator_by(member, ASYNC_ITERATOR) {
+                Some(iterator) => (iterator, Steps::Async),
+                None => (self.iterator_by(member, ITERATOR)?, Steps::Awaited),
+            };
+            for (all, ty) in given.iter_mut().zip(self.given_by_iterator(iterator, steps)?) {
+                all.extend(ty);
+            }
+        }
+        let [value, returned, sent] = given.map(|all| (!all.is_empty()).then(|| self.types.union(&all)));
+        let arguments = [value, returned, sent].into_iter().map(known).collect();
+        self.ir.delegation(self.file, span, Delegation { at, steps: Steps::Either, iterator: None, arguments });
+        returned
+    }
+
+    /// The types of the values of `iterator`, of its result and of what its `next` takes, for a caller that takes its
+    /// steps in this way.
+    fn given_by_iterator(&mut self, iterator: TypeId, steps: Steps) -> Option<[Option<TypeId>; 3]> {
         let next = self.property(iterator, "next").and_then(|next| self.first_signature(next))?;
         let result = if steps == Steps::Async { self.awaited(next.ret) } else { next.ret };
         let (value, returned) = self.given_by_steps(result);
@@ -62,10 +94,7 @@ impl Checker {
             _ => (value, returned),
         };
         let sent = next.params.first().filter(|param| !param.rest).map(|param| param.ty);
-        let sent = self.library_argument(iterator, &GIVEN, 2).or(sent);
-        let arguments = [value, returned, sent].into_iter().map(known).collect();
-        self.ir.delegation(self.file, span, Delegation { at, steps, iterator, arguments });
-        returned
+        Some([value, returned, self.library_argument(iterator, &GIVEN, 2).or(sent)])
     }
 
     /// The type of what the iterator of a `source`, or `source` itself when it is an iterator alone, returns at its end.

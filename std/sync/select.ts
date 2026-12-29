@@ -1,3 +1,4 @@
+import { onAborted } from "./aborted.ts";
 import { branchOf, detached, elementAt, keysOf, valuesOf } from "./native.ts";
 
 /** Which branch of a `select` was the first one, and its value. */
@@ -24,9 +25,11 @@ async function follow<Result, Value>(
   }
 }
 
-export function select<T extends { [K in keyof T]: Promise<unknown> }>(branches: T): Promise<
-  SelectResult<T>
-> {
+export async function select<T extends { [K in keyof T]: Promise<unknown> }>(
+  branches: T,
+  signal?: AbortSignal,
+): Promise<SelectResult<T>> {
+  signal?.throwIfAborted();
   const { promise, resolve, reject } = Promise.withResolvers<SelectResult<T>>();
   const first: First<SelectResult<T>> = { resolve, reject };
   const names = keysOf(branches);
@@ -34,5 +37,10 @@ export function select<T extends { [K in keyof T]: Promise<unknown> }>(branches:
   for (let at = 0; at < names.length; at += 1) {
     detached(follow(first, elementAt(names, at), elementAt(tasks, at)));
   }
-  return promise;
+  const forget = onAborted(signal, () => reject(signal?.reason));
+  try {
+    return await promise;
+  } finally {
+    forget();
+  }
 }

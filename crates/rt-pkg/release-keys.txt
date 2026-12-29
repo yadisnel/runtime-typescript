@@ -1,0 +1,2 @@
+# The keys that sign the releases of rt (058 FR-004): name, public key of Ed25519, first and last day of the releases
+# that each one signs. `cargo xtask release-key` makes a key and prints its line. A key that leaks is taken out.

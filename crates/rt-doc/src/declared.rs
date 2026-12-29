@@ -12,13 +12,17 @@ use rtc_swc::ast::{
     Accessibility, Class, ClassDecl, ClassMember, Decl, ExportSpecifier, Expr, FnDecl, Function, Module, ModuleDecl,
     ModuleItem, Pat, Stmt, VarDecl, VarDeclKind, VarDeclarator,
 };
+use rtc_syntax::docs::documentation;
 
-use crate::docs::documented;
+use crate::members;
 
-/// A name that a module exports.
-pub(crate) struct Declared {
+/// A name that a module exports, or a member of one.
+#[derive(Clone, Debug)]
+pub struct Declared {
     /// Its name; that of a member of the library has its object, as `Array.prototype.at`.
     pub name: String,
+    /// What it is.
+    pub what: What,
     /// Its declaration.
     pub signature: String,
     /// Its documentation.
@@ -27,26 +31,51 @@ pub(crate) struct Declared {
     pub example: Option<String>,
     /// The declaration, when it leaves out a type that the checker knows.
     pub untyped: Option<Declaration>,
+    /// What can be used of a class or of an interface from outside.
+    pub members: Vec<Self>,
+    /// The byte where its statement starts, after the documentation.
+    pub start: u32,
 }
 
 impl Declared {
     /// A symbol without documentation.
-    pub(crate) fn plain(name: String, signature: String) -> Self {
-        Self { name, signature, doc: String::new(), example: None, untyped: None }
+    #[must_use]
+    pub const fn plain(name: String, what: What, signature: String) -> Self {
+        Self { name, what, signature, doc: String::new(), example: None, untyped: None, members: Vec::new(), start: 0 }
     }
 }
 
 /// The declarations of a module that something can import, in the order of the text.
-pub(crate) fn module(text: &str, module: &Module) -> Vec<Declared> {
+#[must_use]
+pub fn module(text: &str, module: &Module) -> Vec<Declared> {
+    declarations(text, module, false)
+}
+
+/// The declarations of a module: those that something can import, or all of them by their own names when `every`.
+#[must_use]
+pub fn declarations(text: &str, module: &Module, every: bool) -> Vec<Declared> {
     let mut out = Vec::new();
     for item in statements(module) {
         let (doc, example) = documented(text, item.start);
-        for Written { name, signature, untyped } in written(text, item.decl) {
-            let Some(name) = item.outside(&name) else { continue };
-            out.push(Declared { name, signature, doc: doc.clone(), example: example.clone(), untyped });
+        for Written { name, what, signature, untyped, members } in written(text, item.decl) {
+            let Some(name) = item.outside(&name).or_else(|| every.then_some(name)) else { continue };
+            let (doc, example, start) = (doc.clone(), example.clone(), item.start);
+            out.push(Declared { name, what, signature, doc, example, untyped, members, start });
         }
     }
     out
+}
+
+/// The documentation before a byte, and the example inside it.
+#[must_use]
+pub fn documented(text: &str, start: u32) -> (String, Option<String>) {
+    const EXAMPLE: &str = "@example";
+    let said = documentation(text, start).unwrap_or_default();
+    let Some((before, rest)) = said.split_once(EXAMPLE) else { return (said, None) };
+    let ends = rest.match_indices("\n@").next().map_or(rest.len(), |(at, _)| at);
+    let (example, after) = rest.split_at(ends);
+    let doc = format!("{}{after}", before.trim_end());
+    (doc.trim().to_owned(), Some(example.trim().to_owned()).filter(|example| !example.is_empty()))
 }
 
 /// A statement that declares something.
@@ -90,25 +119,31 @@ fn statements(module: &Module) -> Vec<Statement<'_>> {
 /// Something that a statement declares, by its own name.
 struct Written {
     name: String,
+    what: What,
     signature: String,
     untyped: Option<Declaration>,
+    members: Vec<Declared>,
 }
 
 /// The text of some nodes, in one line.
-pub(crate) fn line(text: &str, bytes: Range<usize>) -> String {
+#[must_use]
+pub fn line(text: &str, bytes: Range<usize>) -> String {
     let text = text.get(bytes).unwrap_or_default();
     text.trim().trim_end_matches(';').split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The text of a declaration as it is, without what says how it is exported.
-pub(crate) fn whole(text: &str, decl: &Decl) -> String {
+#[must_use]
+pub fn whole(text: &str, decl: &Decl) -> String {
     let text = text.get(bytes_of(decl)).unwrap_or_default().trim_end_matches(';');
     text.strip_prefix("declare ").unwrap_or(text).to_owned()
 }
 
 fn written(text: &str, decl: &Decl) -> Vec<Written> {
     let place = Place::of(0, decl);
-    let one = |name: &str, signature, untyped| vec![Written { name: name.to_owned(), signature, untyped }];
+    let one = |name: &str, what, signature, untyped, members| {
+        vec![Written { name: name.to_owned(), what, signature, untyped, members }]
+    };
     match decl {
         Decl::Fn(function) => {
             let name = &*function.ident.sym;
@@ -119,19 +154,24 @@ fn written(text: &str, decl: &Decl) -> Vec<Written> {
                 whole: place,
                 depth: 0,
             });
-            one(name, of_function(text, function), untyped)
+            one(name, What::Function, of_function(text, function), untyped, Vec::new())
         }
-        Decl::Class(class) => one(&class.ident.sym, of_class(text, class), None),
-        Decl::TsInterface(interface) => one(&interface.id.sym, whole(text, decl), None),
-        Decl::TsTypeAlias(alias) => one(&alias.id.sym, whole(text, decl), None),
-        Decl::TsEnum(e) => one(&e.id.sym, whole(text, decl), None),
+        Decl::Class(class) => {
+            one(&class.ident.sym, What::Class, of_class(text, class), None, members::of_class(text, class))
+        }
+        Decl::TsInterface(interface) => {
+            let members = members::of_interface(text, interface);
+            one(&interface.id.sym, What::Interface, whole(text, decl), None, members)
+        }
+        Decl::TsTypeAlias(alias) => one(&alias.id.sym, What::Alias, whole(text, decl), None, Vec::new()),
+        Decl::TsEnum(e) => one(&e.id.sym, What::Enum, whole(text, decl), None, Vec::new()),
         Decl::Var(var) => var.decls.iter().filter_map(|declarator| of_variable(text, var, declarator)).collect(),
         Decl::Using(_) | Decl::TsModule(_) => Vec::new(),
     }
 }
 
 /// Where what a function declares ends: before its body.
-fn head_end(function: &Function, end: usize) -> usize {
+pub(crate) fn head_end(function: &Function, end: usize) -> usize {
     let body = function.body.as_ref().map_or(end, |body| bytes_of(body).start);
     function.return_type.as_ref().map_or(body, |ty| bytes_of(ty.as_ref()).end)
 }
@@ -164,7 +204,8 @@ fn of_variable(text: &str, var: &VarDecl, declarator: &VarDeclarator) -> Option<
         whole: Place::of(0, declarator),
         depth: 0,
     });
-    Some(Written { name, signature: format!("{word} {}", line(text, bytes.start..end)), untyped })
+    let signature = format!("{word} {}", line(text, bytes.start..end));
+    Some(Written { name, what, signature, untyped, members: Vec::new() })
 }
 
 /// A class with what can be used of it from outside, a member in each line.
@@ -184,7 +225,7 @@ fn of_class(text: &str, declared: &ClassDecl) -> String {
     format!("{head} {{\n{}}}", members.concat())
 }
 
-fn of_member(text: &str, member: &ClassMember) -> Option<String> {
+pub(crate) fn of_member(text: &str, member: &ClassMember) -> Option<String> {
     let is_hidden = |access: Option<Accessibility>| access == Some(Accessibility::Private);
     let bytes = bytes_of(member);
     let end = match member {
