@@ -11,6 +11,7 @@ mod console;
 mod constants;
 mod crypto;
 mod decimals;
+mod encodings;
 #[cfg(not(miri))]
 mod exceptions;
 #[cfg_attr(miri, path = "frames_miri.rs")]

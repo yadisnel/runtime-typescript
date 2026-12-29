@@ -77,6 +77,7 @@ impl FunctionCx<'_, '_> {
                 self.object_from(ty, [*texts, *number, *whole, *issues, *refine], span)
             }
             (FROM_VALUES, [value]) => self.object_of_values(ty, *value, span),
+            ("fieldValues", [value]) => self.values_of(ty, *value, span),
             ("fieldKeys" | "requiredKeys", []) => Ok(self.keys_of(ty, name == "requiredKeys")),
             ("madeOf", [value, refine]) => self.made_of(*value, ty, Some(*refine), span),
             _ => self.fail(span, format!("the arguments of `{name}`")),

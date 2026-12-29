@@ -1,0 +1,27 @@
+   
+true
+Zg== MY====== 66 66
+true
+Zm8= MZXQ==== 666f 666F
+true
+Zm9v MZXW6=== 666f6f 666F6F
+true
+Zm9vYg== MZXW6YQ= 666f6f62 666F6F62
+true
+Zm9vYmE= MZXW6YTB 666f6f6261 666F6F6261
+true
+Zm9vYmFy MZXW6YTBOI====== 666f6f626172 666F6F626172
+true
++/8= -_8 -_8=
++/8 7P7Q
+fbff fbff
+ERR_BASE64: Invalid base64 at position 3
+ERR_BASE64: Invalid base64 at position 2
+ERR_BASE32: Invalid base32 at position 2
+ERR_HEX: Invalid hexadecimal at position 1
+a%20b%21%27%28%29%2A-._~%C3%B1%2F%E2%82%AC a bñ
+a+b=1%262&%C3%B1=&a+b=%7E* [["a b","1&2"],["ñ",""],["a b","~*"]] [["a",""],["b","c d"],["","e"]]
+6100f1003dd800de 006100f1d83dde00
+añ😀 añ😀
+true true
+ERR_UTF16: The 3 bytes are not of whole characters

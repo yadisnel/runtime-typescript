@@ -11,10 +11,12 @@ use rtc_swc::common::Span;
 use rtc_types::intern::{Property, TypeId};
 use rtc_types::numeric::Native;
 
+use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
 use crate::integers::{ir_type, is_unsigned};
 use crate::objects::Made;
+use crate::ssa::index;
 use crate::types::any_closure;
 use crate::validate_gen::Walk;
 use crate::validate_schema::{literal_text, pointer};
@@ -23,7 +25,7 @@ use crate::validate_schema::{literal_text, pointer};
 const GREATEST: [f64; 2] = [9_223_372_036_854_774_784.0, 18_446_744_073_709_549_568.0];
 
 /// The natives of `std/web/native.ts` about the names of a type, whose values may be of any type.
-const OPERATIONS: [&str; 3] = ["fieldKeys", FROM_VALUES, "requiredKeys"];
+const OPERATIONS: [&str; 4] = ["fieldKeys", "fieldValues", FROM_VALUES, "requiredKeys"];
 
 /// Whether `name` is one of the natives about a type and its values.
 pub(crate) fn is_about_a_type(name: &str) -> bool {
@@ -82,6 +84,36 @@ impl FunctionCx<'_, '_> {
         };
         let names: Vec<Value> = names.iter().map(|name| self.string(name)).collect();
         self.list_of(&names)
+    }
+
+    /// The call at `span` of `fieldValues` for `ty`: an array with what each property of `object` has, and the digits of an
+    /// integer that an `unknown` has no place for.
+    pub fn values_of(&mut self, ty: TypeId, object: Value, span: Span) -> Lower<Value> {
+        let properties = named_properties(self.cx.program(), &mut self.cx.shared.types.borrow_mut(), ty);
+        let receivers = self.cx.type_members(ty);
+        let object = self.convert(object, &Type::Ptr, span)?;
+        let unknown = self.cx.unknown();
+        let length = self.int(Type::I64, i64::from(index(properties.len())));
+        let values = self.new_array(&unknown, length, Decision::Heap);
+        for property in &properties {
+            let value = self.read_property(object, &receivers, &property.name, span)?;
+            let value = self.as_unknown_or_digits(value, &unknown, span)?;
+            self.push(values, value);
+        }
+        Ok(values)
+    }
+
+    fn as_unknown_or_digits(&mut self, value: Value, unknown: &Type, span: Span) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Union(_) => {
+                self.per_member(value, unknown, |f, inner, _| f.as_unknown_or_digits(inner, unknown, span).map(Some))
+            }
+            Type::I64 | Type::U64 => {
+                let text = self.text_of_native(value, REGION_HEAP);
+                self.convert(text, unknown, span)
+            }
+            _ => self.convert(value, unknown, span),
+        }
     }
 
     /// The call at `span` of `fromValues` for `ty`: an object with what the function `value` gives for each name.

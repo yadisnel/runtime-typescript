@@ -20,6 +20,7 @@ pub mod decimal;
 pub mod decimal_entry;
 pub mod decimal_math;
 pub mod dynamic;
+pub mod encoding_entry;
 pub mod entry;
 pub mod error;
 pub mod fail;

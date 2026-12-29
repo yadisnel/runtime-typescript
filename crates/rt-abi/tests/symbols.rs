@@ -356,6 +356,10 @@ fn linked_crypto() -> [EntryPoint; 5] {
     linked!(rt_crypto_hasher_digest, rt_crypto_hasher_new, rt_crypto_hasher_update, rt_crypto_run, rt_crypto_start)
 }
 
+fn linked_encodings() -> [EntryPoint; 2] {
+    linked!(rt_bytes_from_encoded, rt_bytes_to_encoded)
+}
+
 fn linked_requests() -> [EntryPoint; 6] {
     linked!(
         rt_request_answer,
@@ -437,6 +441,7 @@ fn compiled_code_links_with_each_name() {
         &linked_decimals(),
         &linked_urls(),
         &linked_requests(),
+        &linked_encodings(),
         &linked_calls(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
