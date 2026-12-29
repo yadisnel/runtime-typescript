@@ -44,7 +44,7 @@ export declare class RemoteCache<V> {
 
 export declare const cache: {
   local<K, V>(name: string, options: LruOptions<V>): () => LruCache<K, V>;
-  memo<A extends Sendable[], R>(f: (...args: A) => Promise<R>, options: { ttl: Duration; maxEntries?: i64; key?: (...args: A) => string }): (...args: A) => Promise<R>;
+  memo<A extends unknown[], R, K = A>(f: (...args: A) => Promise<R>, options: { ttl: Duration; maxEntries?: i64; key?: (...args: A) => K }): (...args: A) => Promise<R>;
   redis<V>(client: Redis, options: { prefix: string; ttl: Duration }): RemoteCache<V>;
 };
 

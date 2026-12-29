@@ -80,3 +80,22 @@ fn a_wrong_checksum_is_an_error() {
         assert_eq!(decompressed(format, &packed, 5), Err(Malformed), "{format:?}");
     }
 }
+
+#[test]
+fn every_format_gives_what_it_has_at_a_flush() {
+    for format in Format::ALL {
+        let (mut encoder, mut decoder) = (Encoder::with_level(format, 9), Decoder::new(format));
+        let mut plain = Vec::new();
+        for whole in ["one", "one, two", "one, two, three"] {
+            let mut out = Vec::new();
+            encoder.feed(&whole.as_bytes()[plain.len()..], &mut out);
+            encoder.flush(&mut out);
+            decoder.feed(&out, &mut plain).expect("valid bytes");
+            assert_eq!(plain, whole.as_bytes(), "{format:?}");
+        }
+        let mut out = Vec::new();
+        encoder.finish(&mut out);
+        decoder.feed(&out, &mut plain).expect("valid bytes");
+        decoder.finish().expect("the end");
+    }
+}

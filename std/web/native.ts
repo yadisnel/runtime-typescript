@@ -73,6 +73,7 @@ export declare function compressionFinish(id: number): number;
 export declare function compressionTake(id: number, bytes: Handle): void;
 export declare function compressionClose(id: number): void;
 
+export declare function numberOf(value: i64): number;
 /** The address of the operations of a request in `crates/rt-std-http`. */
 export declare function requestModule(): i64;
 /** The number of the request that the server has just given. */

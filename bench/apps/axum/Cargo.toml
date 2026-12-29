@@ -1,0 +1,20 @@
+# An application of the comparison of 057, which no part of rt uses: it is out of the workspace, with its own lock file.
+[package]
+name = "bench-axum"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+axum = "0.8.9"
+deadpool-postgres = "0.15"
+fastrand = "2"
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1.55", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tokio-postgres = "0.7.19"
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"

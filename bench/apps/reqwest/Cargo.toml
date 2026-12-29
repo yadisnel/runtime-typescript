@@ -1,0 +1,16 @@
+# The client that the one of `rt:http` is compared with (034 SC-002), which no part of rt uses: it is out of the
+# workspace, with its own lock file.
+[package]
+name = "bench-reqwest"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+reqwest = { version = "0.13.6", default-features = false }
+tokio = { version = "1.55", features = ["rt-multi-thread", "time"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"

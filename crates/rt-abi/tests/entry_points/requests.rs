@@ -10,7 +10,7 @@ use crate::common::Core;
 use rt_abi::entry::{rt_string_from_utf8, rt_string_split};
 use rt_abi::request_entry::{
     Exchange, Failure, Left, Received, Reply, end_of, hold, left, left_now, release, rt_request_answer,
-    rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken, set_limit,
+    rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken, set_limit, take_body,
 };
 use rt_abi::string_object::bytes;
 use rt_abi::turns::Owner;
@@ -19,7 +19,8 @@ const HEAP: u8 = 0;
 const METHOD: i64 = 0;
 const URL: i64 = 1;
 const ADDRESS: i64 = 3;
-const BODY: i64 = 2;
+/// The number of no part.
+const OTHER: i64 = 2;
 const NONCE: i64 = 4;
 
 /// Counts how many times it is woken.
@@ -58,7 +59,14 @@ fn exchange(url: &str, body: &[u8]) -> (Exchange, i64) {
 fn exchange_of(owner: Owner, url: &str, body: &[u8]) -> (Exchange, i64) {
     let headers = pairs(&[("host", "a")]);
     let address = "192.0.2.1".to_owned();
-    let received = Received { method: "PUT".to_owned(), url: url.to_owned(), address, headers, body: body.to_vec() };
+    let received = Received {
+        method: "PUT".to_owned(),
+        url: url.to_owned(),
+        address,
+        headers,
+        body: body.to_vec(),
+        is_large: false,
+    };
     let exchange = Exchange::new(received, owner);
     exchange.offer();
     (exchange, rt_request_taken())
@@ -94,8 +102,12 @@ fn the_program_reads_the_request_it_was_given() {
     // SAFETY: a live array of strings.
     let joined = unsafe { rt_abi::entry::rt_string_join(rt_request_headers(a, HEAP), string(b"|"), HEAP) };
     assert_eq!(text(joined), "host|a");
-    assert_eq!(part(b, BODY), "\u{fffd}hi");
-    assert_eq!(part(b, BODY), "", "the body is given once");
+    assert_eq!(part(b, OTHER), "");
+    assert_eq!(take_body(b), b"\xffhi");
+    assert_eq!((take_body(b), rt_request_has_body(b)), (Vec::new(), 0), "the body is given once");
+    let large = Exchange::new(Received { is_large: true, ..Received::default() }, Owner::request());
+    large.offer();
+    assert_eq!(rt_request_has_body(rt_request_taken()), 1, "it is on its way");
 }
 
 #[test]

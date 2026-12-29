@@ -5,10 +5,12 @@
 //!
 //! As in [`crate::entry`].
 
+use std::any::Any;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::poll_fn;
+use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use crate::alloc::region;
@@ -43,6 +45,8 @@ pub struct Received {
     pub headers: Vec<(String, String)>,
     /// The bytes of the body.
     pub body: Vec<u8>,
+    /// Whether the body passes its limit, so its client waits for the program to take it.
+    pub is_large: bool,
 }
 
 /// What the program answers.
@@ -94,10 +98,14 @@ struct Open {
     limit_ms: Option<u64>,
     /// The work of the program that goes on after the reply.
     works: usize,
+    /// The parts of its body that the program is still giving.
+    streams: usize,
     /// Why nobody waits for its reply.
     left: Option<Left>,
     /// How many wait to know it.
     watches: usize,
+    /// What the server keeps with it.
+    kept: Vec<Rc<dyn Any>>,
     /// Who waits for a change.
     waits: Vec<Waker>,
 }
@@ -194,13 +202,35 @@ impl Exchange {
 
     /// Waits until the request has its reply, which stays for [`Self::reply`], and no work of the program is left.
     pub async fn over(&self) {
-        self.once(|open| open.is_ended && open.works == 0).await;
+        self.once(|open| open.is_ended && open.works == 0 && open.streams == 0).await;
+    }
+
+    /// Leaves `thing` with the request, as [`keep`].
+    pub fn keep(&self, thing: Rc<dyn Any>) {
+        keep(self.0, thing);
+    }
+
+    /// What [`keep`] left at `place`, when it is a `T`.
+    #[must_use]
+    pub fn kept<T: 'static>(&self, place: usize) -> Option<Rc<T>> {
+        kept(self.0, place)
+    }
+
+    /// Calls `reader` with the request.
+    pub fn read<R: Default>(&self, reader: impl FnOnce(&Received) -> R) -> R {
+        read(self.0, reader)
     }
 
     /// The milliseconds that the program has given to the request.
     #[must_use]
     pub fn limit_ms(&self) -> Option<u64> {
         with_request(self.0, |open| open.limit_ms)
+    }
+
+    /// Whether the program is still giving the body of its reply, whose time does not count.
+    #[must_use]
+    pub fn is_streaming(&self) -> bool {
+        with_request(self.0, |open| open.streams > 0)
     }
 
     /// Ends the request with an error of the server.
@@ -210,12 +240,7 @@ impl Exchange {
 
     /// Says that nobody waits for the reply, or for the work after it. The first reason counts.
     pub fn leave(&self, left: Left) {
-        with_request(self.0, |open| {
-            if open.left.is_none() {
-                open.left = Some(left);
-                open.wake();
-            }
-        });
+        leave(self.0, left);
     }
 
     /// Waits until the code that asked with [`left`] knows the reason.
@@ -273,6 +298,49 @@ pub fn set_limit(id: i64, limit_ms: u64) {
         open.limit_ms = Some(limit_ms);
         open.wake();
     });
+}
+
+/// Says that nobody waits for the reply of the request `id`, as [`Exchange::leave`].
+pub fn leave(id: i64, left: Left) {
+    with_request(id, |open| {
+        if open.left.is_none() {
+            open.left = Some(left);
+            open.wake();
+        }
+    });
+}
+
+/// Keeps the request `id` after its reply until [`end_stream`], and does not count its time.
+pub fn begin_stream(id: i64) {
+    with_request(id, |open| open.streams += 1);
+}
+
+/// Ends what [`begin_stream`] keeps.
+pub fn end_stream(id: i64) {
+    with_request(id, |open| {
+        open.streams = open.streams.saturating_sub(1);
+        open.wake();
+    });
+}
+
+/// Leaves `thing` with the request `id` until it is forgotten, and gives its place; nothing when it is already.
+pub fn keep(id: i64, thing: Rc<dyn Any>) -> Option<usize> {
+    with_request(id, |open| {
+        open.kept.push(thing);
+        Some(open.kept.len() - 1)
+    })
+}
+
+/// What [`keep`] left at `place` with the request `id`, when it is a `T`.
+#[must_use]
+pub fn kept<T: 'static>(id: i64, place: usize) -> Option<Rc<T>> {
+    with_request(id, |open| open.kept.get(place).cloned()).and_then(|kept| kept.downcast().ok())
+}
+
+/// The bytes of the body of the request `id`, which are given once.
+#[must_use]
+pub fn take_body(id: i64) -> Vec<u8> {
+    with_request(id, |open| std::mem::take(&mut open.received.body))
 }
 
 /// Keeps the request `id` after its reply until [`release`].
@@ -352,11 +420,7 @@ unsafe extern "C" fn text_part(id: i64, part: i64, to: u8) -> *mut u8 {
         ADDRESS => open.received.address.clone(),
         // Without random bytes it is empty, and no browser runs a script for an empty nonce.
         NONCE => open.nonce.get_or_insert_with(|| token(NONCE_BYTES).unwrap_or_default()).clone(),
-        // The body goes to the program once.
-        _ => match String::from_utf8(std::mem::take(&mut open.received.body)) {
-            Ok(body) => body,
-            Err(error) => String::from_utf8_lossy(error.as_bytes()).into_owned(),
-        },
+        _ => String::new(),
     });
     or_throw(new_string(shown.as_bytes(), region(to)), string_error)
 }
@@ -368,10 +432,10 @@ unsafe extern "C" fn headers(id: i64, to: u8) -> *mut u8 {
     or_throw(list_of(&texts, region(to)), string_error)
 }
 
-/// Whether the request `id` has a body.
+/// Whether the request `id` has a body, here or on its way.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_request_has_body(id: i64) -> u8 {
-    u8::from(read(id, |received| !received.body.is_empty()))
+    u8::from(read(id, |received| received.is_large || !received.body.is_empty()))
 }
 
 /// The names and the values of `headers`, which has them one after the other.
@@ -421,8 +485,8 @@ pub unsafe extern "C" fn rt_request_fail(id: i64, status: i64, detail: *mut u8, 
 }
 
 throwing! {
-    /// The part `part` of the request `id`: its method, its URL, its body, the address of its client or the
-    /// nonce of its scripts.
+    /// The part `part` of the request `id`: its method, its URL, the address of its client or the nonce of
+    /// its scripts.
     fn rt_request_part(id: i64, part: i64, region: u8) -> *mut u8 = text_part;
 }
 throwing! {

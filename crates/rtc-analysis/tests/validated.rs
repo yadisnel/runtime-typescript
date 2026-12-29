@@ -142,6 +142,11 @@ fn a_type_of_texts_has_its_names() {
 }
 
 #[test]
+fn a_type_without_names_asks_no_text() {
+    assert_eq!(fields("object"), Ok(String::new()));
+}
+
+#[test]
 fn a_type_that_no_text_gives_is_told_with_its_property() {
     let wrong = [
         ("{ id: i32; at: Point }", "at: Point"),
@@ -155,6 +160,7 @@ fn a_type_that_no_text_gives_is_told_with_its_property() {
         ("{ lists: string[] | u8[] }", "lists: u8[]"),
         ("string[]", ": string[]"),
         ("bigint", ": bigint"),
+        ("() => void", ": () => void"),
     ];
     for (ty, expected) in wrong {
         assert_eq!(fields(ty), Err(expected.to_owned()), "{ty}");

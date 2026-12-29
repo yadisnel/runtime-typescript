@@ -1,6 +1,7 @@
 //! The server of a program (014 FR-001, FR-002, FR-005): HTTP on every core, whose requests go to the `fetch` of the
 //! program, each in an arena of its own.
 
+use std::cell::{Cell, RefCell};
 use std::future::poll_fn;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -20,11 +21,13 @@ use rt_runtime::{Alarm, ListenOptions, Owner, listen, requests, spawn, turn};
 use crate::assets::{FileBody, ServedAssets};
 use crate::connection::{self, Asking, Shared};
 use crate::error_page;
+use crate::files::{Opened, marked, select};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::routing::Routing;
 use crate::security::Security;
 use crate::sender::{Client, Proxies};
+use crate::sending::Sending;
 
 const UNAVAILABLE: u16 = 503;
 const HTTPS: &str = "https";
@@ -64,6 +67,7 @@ pub struct Options {
 /// The system error of listening on the address.
 pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
     let listener = listen(address, ListenOptions::default())?;
+    options.limits.bodies.enter();
     let shared = Rc::new(Shared { options, host: address.to_string().into(), start: Instant::now() });
     loop {
         match listener.accept().await {
@@ -81,12 +85,21 @@ pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
     }
 }
 
-/// An answer, and what the protocol has apart: the text of the status and the file with the body.
+/// The body of an answer that is not in it.
+#[derive(Debug)]
+pub(crate) enum Apart {
+    /// The bytes of a file.
+    File(FileBody),
+    /// What the program gives in chunks.
+    Stream(Rc<Sending>),
+}
+
+/// An answer, and what the protocol has apart: the text of the status and the body.
 #[derive(Debug)]
 pub(crate) struct Answered {
     pub response: Response,
     pub reason: String,
-    pub file: Option<FileBody>,
+    pub apart: Option<Apart>,
 }
 
 /// What the server answers to `request`, which came from `peer`.
@@ -99,36 +112,63 @@ pub(crate) async fn answer(request: Request, peer: IpAddr, shared: Rc<Shared>, a
         routing.without_base(&request.target).and_then(|path| assets.answer(path, &request))
     {
         security.protect(&mut response, is_tls, None);
-        return Answered { response, reason: String::new(), file };
+        return Answered { response, reason: String::new(), apart: file.map(Apart::File) };
     }
-    let (mut response, reason, nonce) = made(request, &client, &shared, asking).await;
-    security.protect(&mut response, is_tls, nonce.as_deref());
-    Answered { response, reason, file: None }
+    let (mut answered, nonce) = made(request, &client, &shared, asking).await;
+    security.protect(&mut answered.response, is_tls, nonce.as_deref());
+    answered
 }
 
-/// The answer to the request of `client`, the text of its status and the nonce of its scripts.
+/// The answer that the program gives with `reply`.
+fn replied(reply: Reply, exchange: &Exchange) -> Answered {
+    let (mut response, mut reason) = response(reply);
+    let status = response.status;
+    let apart = marked(&mut response).and_then(|place| {
+        if let Some(bytes) = exchange.kept::<RefCell<Vec<u8>>>(place) {
+            response.body = bytes.take();
+            return None;
+        }
+        if let Some(sending) = exchange.kept::<Sending>(place) {
+            return Some(Apart::Stream(sending));
+        }
+        let (method, headers) = exchange.read(|received| (received.method.clone(), received.headers.clone()));
+        let opened = exchange.kept::<Opened>(place);
+        select(&mut response, opened.as_deref(), (&method, &headers)).map(Apart::File)
+    });
+    if response.status != status {
+        reason.clear();
+    }
+    Answered { response, reason, apart }
+}
+
+/// The answer to the request of `client`, and the nonce of its scripts.
 async fn made(
     mut request: Request,
     client: &Client,
     shared: &Rc<Shared>,
     asking: Asking,
-) -> (Response, String, Option<String>) {
+) -> (Answered, Option<String>) {
+    let without_program = |response| Answered { response, reason: String::new(), apart: None };
     let Shared { options, host, .. } = &**shared;
     if let Some(found) = options.routing.apply(&mut request) {
-        return (found, String::new(), None);
+        return (without_program(found), None);
     }
     let accept = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(ACCEPT));
     let accept = accept.map(|(_, value)| value.clone()).filter(|_| options.shows_errors);
-    let received = match received(request, client, host) {
+    let received = match received(request, client, host, asking.upload.is_some()) {
         Ok(received) => received,
-        Err(status) => return (Response::problem(status), String::new(), None),
+        Err(status) => return (without_program(Response::problem(status)), None),
     };
     // What the log says of a request that fails, and the report of `SIGQUIT` of one under way: its query may have what is not for a log.
     let path = received.url.split(['?', '#']).next().unwrap_or_default();
     let under_way = requests::begin(&format!("{} {path}", received.method));
     let owner = Owner::request();
     let exchange = Rc::new(Exchange::new(received, owner));
-    let Asking { running, since_ms, exchange: place } = asking;
+    let Asking { running, since_ms, upload, exchange: place } = asking;
+    if let Some(upload) = upload {
+        // It is the first thing that the request keeps: `upload::PLACE`.
+        exchange.keep(upload);
+    }
     let _ = place.set(Rc::clone(&exchange));
     let program = Arena::run(TaskKind::Request, run(Rc::clone(&exchange), owner, Rc::clone(shared), since_ms));
     let ended = reply(&exchange, async move {
@@ -138,10 +178,7 @@ async fn made(
     let ended = ended.await;
     let nonce = exchange.nonce();
     match ended {
-        Ok(reply) => {
-            let (response, reason) = response(reply);
-            (response, reason, nonce)
-        }
+        Ok(reply) => (replied(reply, &exchange), nonce),
         Err(failure) => {
             if !failure.stack.is_empty() {
                 eprintln!("error: {} failed: {}", under_way.name(), failure.stack);
@@ -151,7 +188,7 @@ async fn made(
             } else {
                 problem(failure)
             };
-            (answer, String::new(), nonce)
+            (without_program(answer), nonce)
         }
     }
 }
@@ -172,7 +209,7 @@ async fn reply(exchange: &Exchange, running: impl Future<Output = ()> + 'static)
 }
 
 /// Runs the program for a request until it has answered and its work has ended, or the time of the request has.
-async fn run(exchange: Rc<Exchange>, owner: Owner, shared: Rc<Shared>, since_ms: u64) {
+async fn run(exchange: Rc<Exchange>, owner: Owner, shared: Rc<Shared>, since_ms: Rc<Cell<u64>>) {
     let (given, handler) = (Rc::clone(&exchange), shared.options.handler);
     let started = turn(owner, move || {
         given.offer();
@@ -182,7 +219,7 @@ async fn run(exchange: Rc<Exchange>, owner: Owner, shared: Rc<Shared>, since_ms:
         return exchange.refuse(UNAVAILABLE);
     }
     exchange.answered().await;
-    if !ends_in_time(&exchange, &shared, since_ms).await {
+    if !ends_in_time(&exchange, &shared, since_ms.get()).await {
         exchange.leave(Left::Time);
         exchange.told().await;
     }
@@ -199,6 +236,10 @@ async fn ends_in_time(exchange: &Exchange, shared: &Shared, since_ms: u64) -> bo
     poll_fn(|context| {
         if over.as_mut().poll(context).is_ready() {
             return Poll::Ready(true);
+        }
+        if exchange.is_streaming() {
+            // The time is that of the answer, and the client has begun to get it.
+            return Poll::Pending;
         }
         loop {
             let limit_ms = exchange.limit_ms().unwrap_or(shared.options.limits.request_ms);

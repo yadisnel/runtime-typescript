@@ -179,6 +179,7 @@ export function routed(
   within: Within,
 ): Application {
   return {
+    takesBodies$: true,
     async fetch(req: Request, ctx: Ctx): Promise<Response> {
       const segments = segmentsOf(ctx.url.pathname);
       const root = hosts.find(({ name }) => name === ctx.url.hostname)?.root ?? 0;
@@ -213,7 +214,14 @@ export async function called<P extends object, S extends object>(
   names: readonly string[],
   values: readonly string[],
 ): Promise<Response> {
-  return await handler(ctx.with$(parametersOf<P>(names, values)));
+  const last = names.length - 1;
+  ctx.rest$ = names.at(last)?.startsWith("*") === true ? values.slice(last) : undefined;
+  const params = parametersOf<P>(names, values);
+  const arriving = ctx.whole$();
+  if (arriving !== undefined) {
+    await arriving;
+  }
+  return await handler(ctx.with$(params));
 }
 
 /** A text that is no value of its type is an address that does not exist. */

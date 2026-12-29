@@ -23,9 +23,11 @@ pub const FROM_VALUES: &str = "fromValues";
 
 /// The interface of the library whose objects are instants.
 pub const DATE: &str = "Date";
+/// The native of `std/web/native.ts` that makes an object of texts.
+pub const FROM_TEXTS: &str = "fromTexts";
 
 /// The natives of `std/validate/native.ts` and of `std/web/native.ts` that take a type argument to validate.
-pub const NATIVES: [&str; 5] = ["fromTexts", "isValid", "issuesOf", "madeOf", "schemaText"];
+pub const NATIVES: [&str; 5] = [FROM_TEXTS, "isValid", "issuesOf", "madeOf", "schemaText"];
 
 /// The natives of `std/json/native.ts` that read a text as a type argument, or tell the names of its fields.
 pub const JSON_NATIVES: [&str; 3] = ["decoded", "decodedAs", "fieldNames"];

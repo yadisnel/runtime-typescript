@@ -192,3 +192,26 @@ fn decoders_by_default_are_new_ones() {
     gd.feed(&g, &mut out).expect("a gzip member");
     assert_eq!(out, b"y");
 }
+
+#[test]
+fn a_decoder_gives_all_the_input_before_a_flush() {
+    let mut rng = Rng::new(7);
+    for data in samples(&mut rng) {
+        for level in 0..=9 {
+            let (mut deflater, mut inflater) = (Deflater::new(level), Inflater::new());
+            let mut plain = Vec::new();
+            for piece in data.chunks(50_000) {
+                let mut out = Vec::new();
+                deflater.feed(piece, &mut out);
+                deflater.flush(&mut out);
+                let before = plain.len();
+                inflater.feed(&out, &mut plain).expect("valid bytes");
+                assert_eq!(plain[before..], *piece, "level {level}");
+            }
+            let mut out = Vec::new();
+            deflater.finish(&mut out);
+            let (_, status) = inflater.feed(&out, &mut plain).expect("valid bytes");
+            assert_eq!((status, plain == data), (Status::Done, true), "level {level}");
+        }
+    }
+}

@@ -7,7 +7,7 @@ use rtc_swc::ast::{Prop, PropOrSpread};
 use rtc_types::intern::{Property, Type, TypeId};
 use rtc_types::ir::SymbolId;
 
-use crate::compat::{admits, is_nominal, may_be_library};
+use crate::compat::{admits, is_function, is_nominal, may_be_library};
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, key_name};
 use crate::reach::Reach;
 use crate::served::{self, Served};
@@ -181,7 +181,8 @@ impl Facts {
     fn instances<'a>(&'a self, model: &'a Model<'_>, ty: Option<TypeId>) -> impl Iterator<Item = ClassId> + 'a {
         let types = &model.program.types;
         let admitted = ty.map(|ty| admits(types, ty));
-        let instances = self.instantiated.iter();
+        let is_callable = ty.is_some_and(|ty| is_function(types, ty));
+        let instances = self.instantiated.iter().filter(move |_| !is_callable);
         let fitting = instances.filter(move |(_, own)| admitted.as_ref().is_none_or(|a| a.object(types, own)));
         fitting.map(|(class, _)| *class)
     }

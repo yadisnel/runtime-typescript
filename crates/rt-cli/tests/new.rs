@@ -1,15 +1,29 @@
 //! `rt new`, `rt init` and `rt agents update`: the files they write and what they leave alone (040 FR-005, FR-017,
 //! SC-007).
 
+#[path = "new/evals.rs"]
+mod evals;
+#[path = "new/migrate.rs"]
+mod migrate;
+#[path = "new/skills.rs"]
+mod skills;
 mod support;
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 
+use rt_project::templates::SKILLS;
 use support::{Project, Ran};
 
-/// The files of the template `minimal`.
-const FILES: [&str; 11] = [
+/// The files of the template `minimal`, with the skills.
+const FILES: [&str; 17] = [
+    ".agents/skills/rt-add-module/SKILL.md",
+    ".agents/skills/rt-add-route/SKILL.md",
+    ".agents/skills/rt-fix-diagnostics/SKILL.md",
+    ".claude/skills/rt-add-module/SKILL.md",
+    ".claude/skills/rt-add-route/SKILL.md",
+    ".claude/skills/rt-fix-diagnostics/SKILL.md",
     ".gitignore",
     ".mcp.json",
     "AGENTS.md",
@@ -22,6 +36,16 @@ const FILES: [&str; 11] = [
     "tests/main.test.ts",
     "tsconfig.json",
 ];
+
+/// A folder with these files, and with a toolchain that has the standard library of the repository.
+fn installed(files: &[(&str, &str)]) -> Project {
+    let project = Project::new(files);
+    fs::create_dir_all(project.0.join("toolchain/bin")).expect("the folder");
+    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
+    symlink(library, project.0.join("toolchain/std")).expect("the library");
+    project
+}
 
 /// The files of a folder, by their path in it, without those of git.
 fn files(folder: &Path) -> Vec<String> {
@@ -137,9 +161,20 @@ fn agents_update_keeps_what_the_developer_wrote() {
     let old = whole.replace("rt check", "rt old");
     project.write("shop/AGENTS.md", format!("Mine above.\n\n{old}\nMine below.\n").as_bytes());
     project.write("shop/CLAUDE.md", b"Only mine.\n");
+    let skill = ".claude/skills/rt-add-route/SKILL.md";
+    let text = read(&project, &format!("shop/{skill}"));
+    project.write(&format!("shop/{skill}"), b"old\n");
     let servers = "{\n  // mine\n  \"mcpServers\": { \"db\": { \"command\": \"db\" } }\n}\n";
     project.write("shop/.mcp.json", servers.as_bytes());
-    assert_eq!(update(), Ran::new(0, "", "updated AGENTS.md\nupdated CLAUDE.md\nupdated .mcp.json\n"));
+    assert_eq!(
+        update(),
+        Ran::new(
+            0,
+            "",
+            "updated AGENTS.md\nupdated CLAUDE.md\nupdated .mcp.json\nupdated .claude/skills/rt-add-route/SKILL.md\n"
+        )
+    );
+    assert_eq!(read(&project, &format!("shop/{skill}")), text);
     assert_eq!(read(&project, "shop/AGENTS.md"), format!("Mine above.\n\n{whole}\nMine below.\n"));
     let claude = read(&project, "shop/CLAUDE.md");
     assert!(
@@ -175,7 +210,8 @@ fn agents_update_says_what_it_cannot_read() {
     let ran = project.rt("agents update");
     let block = "error: `AGENTS.md` has `<!-- rt:agents:start -->` without `<!-- rt:agents:end -->` after it\n";
     let config = "error: `.mcp.json` is not an object with the servers in `mcpServers`\n";
-    assert_eq!(ran, Ran::new(1, "", &format!("updated CLAUDE.md\n{block}{config}")));
+    let skills: String = SKILLS.iter().flat_map(|(path, _)| ["updated ", path, "\n"]).collect();
+    assert_eq!(ran, Ran::new(1, "", &format!("updated CLAUDE.md\n{skills}{block}{config}")));
     assert_eq!(read(&project, "AGENTS.md"), "<!-- rt:agents:start -->\nno end\n");
     assert_eq!(project.rt("agents").code, 2);
     assert_eq!(project.rt("agents refresh").code, 2);
