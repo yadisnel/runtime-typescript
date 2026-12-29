@@ -2,7 +2,7 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
-use rtc_analysis::natives::{self, TOLD};
+use rtc_analysis::natives::TOLD;
 use rtc_analysis::validated::NATIVES;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
@@ -18,6 +18,7 @@ use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
 use crate::integers::is_number;
 use crate::math::{CONVERSIONS, OPERATIONS};
+use crate::records::RECORDS;
 use crate::runtime;
 
 /// The arguments a call writes.
@@ -139,7 +140,7 @@ impl FunctionCx<'_, '_> {
                 [value],
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
-            ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
+            (name, args) if RECORDS.contains(&name) => self.about_record(name, args, arguments.span)?,
             (name, args) if NATIVES.contains(&name) => self.about_validation(name, args, arguments.span)?,
             ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
