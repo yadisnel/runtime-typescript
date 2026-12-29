@@ -17,7 +17,25 @@ pub enum Admits {
     /// Any object: the type says nothing of it.
     Anything,
     /// The objects that have the required properties of one of these object types.
-    Objects(Vec<Vec<Property>>),
+    Objects(Vec<Wanted>),
+}
+
+/// The properties of an object type, as an object is asked for them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wanted {
+    /// The index signatures.
+    indexed: Vec<Property>,
+    /// The others. Those that only the objects of a class have come first, since they tell the most.
+    named: Vec<Property>,
+}
+
+impl Wanted {
+    fn new(properties: impl IntoIterator<Item = Property>) -> Self {
+        let is_index = |p: &Property| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&p.name.as_str());
+        let (indexed, mut named): (Vec<_>, Vec<_>) = properties.into_iter().partition(is_index);
+        named.sort_by_key(|p| p.access == Access::Public);
+        Self { indexed, named }
+    }
 }
 
 /// How deep type parameters and generic types are followed to their object types.
@@ -29,10 +47,10 @@ pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     let Some(parts) = parts(types, ty) else { return Admits::Anything };
     let objects = parts.into_iter().filter_map(|part| match types.get(part) {
         Type::Object { properties, .. } if types.is_last_step(part) => {
-            Some(properties.iter().map(may_be_none).collect())
+            Some(Wanted::new(properties.iter().map(may_be_none)))
         }
-        Type::Object { properties, .. } => Some(properties.clone()),
-        Type::NonPrimitive => Some(Vec::new()),
+        Type::Object { properties, .. } => Some(Wanted::new(properties.iter().cloned())),
+        Type::NonPrimitive => Some(Wanted::new([])),
         _ => None,
     });
     Admits::Objects(objects.collect())
@@ -119,7 +137,9 @@ impl Admits {
         let is_known = |p: &Property| is_named(p) && (p.ty != well_known::UNKNOWN || p.access != Access::Public);
         match self {
             Admits::Anything => true,
-            Admits::Objects(objects) => objects.iter().any(|wanted| !wanted.iter().any(is_known)),
+            Admits::Objects(objects) => {
+                objects.iter().any(|wanted| !wanted.indexed.iter().chain(&wanted.named).any(is_known))
+            }
         }
     }
 
@@ -135,18 +155,18 @@ impl Admits {
 
 /// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes. An
 /// index signature asks for no property: it says what each one is, or each one with a number for a name.
-fn has_all(types: &Interner, has: &[Property], wanted: &[Property]) -> bool {
-    let is_index = |w: &&Property| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&w.name.as_str());
-    let (indexed, wanted): (Vec<&Property>, Vec<&Property>) = wanted.iter().partition(is_index);
-    let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
-    if indexed.iter().any(|w| has.iter().any(|p| is_indexed(p, w) && !may_fit(types, p, w))) {
-        return false;
-    }
-    wanted.iter().all(|w| match has.iter().find(|p| p.name == w.name) {
-        Some(p) => may_be_same(p.access, w.access) && may_fit(types, p, w),
+fn has_all(types: &Interner, has: &[Property], Wanted { indexed, named }: &Wanted) -> bool {
+    let held = |w: &Property| has.iter().find(|p| p.name == w.name);
+    let is_there = |w: &Property| match held(w) {
+        Some(p) => may_be_same(p.access, w.access),
         // Every object inherits the common members, as a class that does not declare `toLocaleString`.
         None => w.optional || COMMON_MEMBERS.split_whitespace().any(|name| name == w.name),
-    })
+    };
+    let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
+    // Most objects lack some name, and what a property holds takes longer to compare.
+    named.iter().all(is_there)
+        && indexed.iter().all(|w| has.iter().all(|p| !is_indexed(p, w) || may_fit(types, p, w)))
+        && named.iter().all(|w| held(w).is_none_or(|p| may_fit(types, p, w)))
 }
 
 /// Whether a member of access `has` may be the one of access `wanted`. A private one is the same only when the same class

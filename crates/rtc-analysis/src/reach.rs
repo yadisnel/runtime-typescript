@@ -93,10 +93,11 @@ pub fn reach_resolved(
         resolved,
         found: Reach::default(),
         pending: Vec::new(),
-        members: BTreeSet::new(),
+        members: BTreeMap::new(),
         admitted: HashMap::new(),
         readers: [PROPERTY_OF].into_iter().chain(VALIDATORS).filter_map(|name| exported(model, name)).collect(),
         told: BTreeSet::new(),
+        fits: HashMap::new(),
         local_text_of: exported(model, LOCAL_TEXT_OF),
     };
     walk.start(exports);
@@ -114,13 +115,15 @@ struct Walk<'m, 'p> {
     resolved: Option<&'m BTreeMap<Node, Vec<FunctionId>>>,
     found: Reach,
     pending: Vec<&'m Uses<'p>>,
-    /// The members used so far: name, type of the receiver, whether from `super`.
-    members: BTreeSet<(String, Option<TypeId>, bool)>,
+    /// The members used so far, by name: the type of each receiver and whether from `super`.
+    members: BTreeMap<String, BTreeSet<(Option<TypeId>, bool)>>,
     admitted: HashMap<TypeId, Admits>,
     /// The functions that read the properties of a value of any type.
     readers: Vec<SymbolId>,
     /// The names of the properties that the type guards called so far tell of.
     told: BTreeSet<&'m str>,
+    /// Whether each type asked about admits the instances of each class.
+    fits: HashMap<(TypeId, ClassId), bool>,
     /// The function that calls `toLocaleString`, which brings the data of the locales to the executable.
     local_text_of: Option<SymbolId>,
 }
@@ -159,8 +162,12 @@ impl Walk<'_, '_> {
             }
         }
         for name in IMPLICIT_MEMBERS.into_iter().filter(|name| *name != LOCAL_TEXT) {
-            self.members.insert((name.to_owned(), None, false));
+            self.uses_member(name, None, false);
         }
+    }
+
+    fn uses_member(&mut self, name: &str, receiver: Option<TypeId>, on_super: bool) {
+        self.members.entry(name.to_owned()).or_default().insert((receiver, on_super));
     }
 
     fn function(&mut self, id: FunctionId) {
@@ -242,7 +249,7 @@ impl Walk<'_, '_> {
             Receivers::Names => None,
             Receivers::Types => member.receiver,
         };
-        self.members.insert((member.name.clone(), receiver, member.on_super));
+        self.uses_member(&member.name, receiver, member.on_super);
         // `ns.f` names an export of a module.
         if let Some(symbol) = member.export {
             self.symbol(symbol);
@@ -257,18 +264,19 @@ impl Walk<'_, '_> {
         let gives_local_texts = self.local_text_of.as_ref().is_some_and(is_used);
         self.found.reads_by_name |= reads_by_name;
         if gives_local_texts {
-            self.members.insert((LOCAL_TEXT.to_owned(), None, false));
+            self.uses_member(LOCAL_TEXT, None, false);
         }
         let mut reached = Vec::new();
-        let used: Vec<(String, Option<TypeId>, bool)> = self.members.iter().cloned().collect();
+        let members = self.members.clone();
         for class in self.found.instantiated.clone() {
-            for (name, receiver, on_super) in &used {
-                if self.admits_instance(*receiver, class) {
-                    reached.extend(self.instance_methods(class, name, *on_super));
-                }
+            let infos = self.model.ancestry(class).into_iter().filter_map(|c| self.model.classes[c].as_ref());
+            let infos: Vec<_> = infos.collect();
+            let methods = infos.iter().flat_map(|info| &info.methods).filter(|m| !m.is_static);
+            for name in methods.map(|m| m.name.as_str()).collect::<BTreeSet<_>>() {
+                let Some(uses) = members.get(name) else { continue };
+                reached.extend(self.called(class, name, uses));
             }
-            let symbols = self.model.ancestry(class).into_iter().filter_map(|c| self.model.classes[c].as_ref());
-            for info in symbols {
+            for info in infos {
                 // The iteration and disposal protocols call the members named after well-known symbols.
                 let is_read = |m: &MethodInfo| {
                     let is_named = self.found.reads_by_name || self.told.contains(&*m.name);
@@ -281,8 +289,9 @@ impl Walk<'_, '_> {
         for class in self.found.classes.clone() {
             let Some(info) = &self.model.classes[class] else { continue };
             for method in info.methods.iter().filter(|m| m.is_static) {
-                let used = used.iter().any(|(n, receiver, _)| *n == method.name && self.is_class(*receiver));
-                reached.extend(method.function.filter(|_| used));
+                let uses = members.get(&method.name);
+                let is_called = uses.is_some_and(|uses| uses.iter().any(|(receiver, _)| self.is_class(*receiver)));
+                reached.extend(method.function.filter(|_| is_called));
             }
         }
         let before = self.found.functions.len();
@@ -290,6 +299,21 @@ impl Walk<'_, '_> {
             self.function(function);
         }
         self.found.functions.len() > before || !had_names && self.found.reads_by_name
+    }
+
+    /// The methods `name` of the instances of `class` that nothing reached and that `uses`, those of the name, call.
+    fn called(&mut self, class: ClassId, name: &str, uses: &BTreeSet<(Option<TypeId>, bool)>) -> Vec<FunctionId> {
+        let mut out = Vec::new();
+        for on_super in [false, true] {
+            let mut methods = self.instance_methods(class, name, on_super);
+            methods.retain(|method| !self.found.functions.contains(method));
+            // What a type admits takes longer to know than what is reached.
+            let mut receivers = uses.iter().filter(|(_, by)| *by == on_super);
+            if !methods.is_empty() && receivers.any(|(receiver, _)| self.admits_instance(*receiver, class)) {
+                out.append(&mut methods);
+            }
+        }
+        out
     }
 
     fn instance_methods(&self, class: ClassId, name: &str, on_super: bool) -> Vec<FunctionId> {
@@ -311,7 +335,9 @@ impl Walk<'_, '_> {
         let Some(receiver) = receiver else { return true };
         let types = &self.model.program.types;
         let admitted = self.admitted.entry(receiver).or_insert_with(|| admits(types, receiver));
-        admitted.object(types, &types.declared_properties(self.model.program.classes[class].instance))
+        let instance = self.model.program.classes[class].instance;
+        let fits = || admitted.object(types, &types.declared_properties(instance));
+        *self.fits.entry((receiver, class)).or_insert_with(fits)
     }
 
     /// Whether a value of type `receiver` may be a class.

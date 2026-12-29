@@ -463,7 +463,7 @@ impl Shapes {
     /// How `name` is reached in a value of type `receiver`.
     #[must_use]
     pub fn access(&self, types: &Interner, receiver: TypeId, name: &str) -> FieldAccess {
-        let (mut places, absent) = self.places(types, &[receiver], &[name]);
+        let (mut places, absent) = self.places(&self.admitted(types, &[receiver]), &[name]);
         match places.first() {
             None => FieldAccess::None,
             Some((_, first)) if !absent && places.iter().all(|(_, f)| f == first) => {
@@ -473,18 +473,14 @@ impl Shapes {
         }
     }
 
-    /// The shapes that a value of one of the types `receivers` may have and that hold one of the fields `names`, each with
-    /// its place, and whether some other shape it may have holds none.
+    /// Those of the shapes `admitted` that hold one of the fields `names`, each with its place, and whether some other
+    /// one holds none.
     #[must_use]
-    pub fn places(&self, types: &Interner, receivers: &[TypeId], names: &[&str]) -> (Vec<(ShapeId, Field)>, bool) {
-        let admitted: Vec<_> = receivers.iter().map(|receiver| admits(types, *receiver)).collect();
+    pub fn places(&self, admitted: &[ShapeId], names: &[&str]) -> (Vec<(ShapeId, Field)>, bool) {
         let mut places = Vec::new();
         let mut absent = false;
-        for (id, shape) in self.shapes.iter().enumerate() {
-            if !admitted.iter().any(|a| a.object(types, &shape.properties)) {
-                continue;
-            }
-            match names.iter().find_map(|name| shape.layout.field(name)) {
+        for &id in admitted {
+            match names.iter().find_map(|name| self.shapes[id].layout.field(name)) {
                 Some(field) => places.push((id, field.clone())),
                 None => absent = true,
             }

@@ -369,6 +369,8 @@ pub(crate) struct ValueTypes {
 #[derive(Clone, Debug)]
 pub struct Interner {
     types: Vec<Type>,
+    /// Whether each of them holds a utility type that waits for its arguments.
+    utilities: Vec<bool>,
     /// The parts of each large union that is their intersection.
     pub(crate) crossed: HashMap<TypeId, Vec<TypeId>>,
     ids: HashMap<Type, TypeId>,
@@ -456,6 +458,7 @@ impl Default for Interner {
         let mut interner = Interner {
             crossed: HashMap::new(),
             types: Vec::new(),
+            utilities: Vec::new(),
             ids: HashMap::new(),
             names: HashMap::new(),
             library_named: HashSet::new(),
@@ -513,6 +516,7 @@ impl Interner {
             return *id;
         }
         let id = TypeId(u32::try_from(self.types.len()).expect("fewer than 2^32 types"));
+        self.utilities.push(self.holds_utility(&ty));
         self.types.push(ty.clone());
         self.ids.insert(ty, id);
         id
@@ -746,38 +750,26 @@ impl Interner {
     /// Whether a type holds a utility type waiting for its arguments, those of a generic type included.
     #[must_use]
     pub fn mentions_utility(&self, id: TypeId) -> bool {
-        self.reaches_utility(id, false)
+        self.utilities[id.0 as usize]
     }
 
-    /// The same, looking into the type arguments of the generic types too.
-    pub(crate) fn names_utility(&self, id: TypeId) -> bool {
-        self.reaches_utility(id, true)
-    }
-
-    fn reaches_utility(&self, id: TypeId, in_arguments: bool) -> bool {
-        let mut seen = HashSet::new();
-        let mut pending = vec![id];
-        while let Some(current) = pending.pop() {
-            if !seen.insert(current) {
-                continue;
+    /// Whether `ty`, whose parts have their numbers, holds a utility type.
+    fn holds_utility(&self, ty: &Type) -> bool {
+        let holds = |id: &TypeId| self.utilities[id.0 as usize];
+        match ty {
+            Type::Utility { .. } => true,
+            Type::Array { element, .. } => holds(element),
+            Type::Template { parts: types, .. }
+            | Type::Tuple { elements: types, .. }
+            | Type::Union(types)
+            | Type::Intersection(types)
+            | Type::Instance { args: types, .. } => types.iter().any(holds),
+            Type::Object { properties, calls } => {
+                properties.iter().flat_map(Property::types).any(|ty| holds(&ty))
+                    || calls.iter().any(|call| holds(&call.ret) || call.params.iter().any(|p| holds(&p.ty)))
             }
-            match self.get(current) {
-                Type::Utility { .. } => return true,
-                Type::Template { parts, .. } => pending.extend(parts),
-                Type::Instance { args, .. } if in_arguments => pending.extend(args),
-                Type::Array { element, .. } => pending.push(*element),
-                Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
-                    pending.extend(elements);
-                }
-                Type::Object { properties, calls } => {
-                    pending.extend(properties.iter().flat_map(Property::types));
-                    pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
-                }
-                Type::Instance { args, .. } => pending.extend(args),
-                _ => {}
-            }
+            _ => false,
         }
-        false
     }
 
     /// Adds a generic type with its type parameters; its body comes with [`Self::set_generic_body`].
@@ -857,6 +849,19 @@ impl Interner {
         position.and_then(|generic| u32::try_from(generic).ok())
     }
 
+    /// Makes `id` the type `named`, and gives the object it was. What is known of the types made after it is worked out
+    /// again when that of `id` changes, since they may have it among their parts.
+    fn give_name(&mut self, id: TypeId, named: Type) -> Type {
+        let holds = self.holds_utility(&named);
+        let object = std::mem::replace(&mut self.types[id.0 as usize], named);
+        if std::mem::replace(&mut self.utilities[id.0 as usize], holds) != holds {
+            for later in id.0 as usize + 1..self.types.len() {
+                self.utilities[later] = self.holds_utility(&self.types[later]);
+            }
+        }
+        object
+    }
+
     /// Makes the objects that `generic` was expanded to instances of it again, since it has another body.
     pub(crate) fn close_opened(&mut self, generic: u32) {
         let of_it = self.opened.iter().filter_map(|(ty, from)| {
@@ -865,7 +870,7 @@ impl Interner {
         let of_it: Vec<(TypeId, Vec<TypeId>)> = of_it.collect();
         for (ty, args) in of_it {
             self.opened.remove(&ty);
-            let object = std::mem::replace(&mut self.types[ty.0 as usize], Type::Instance { generic, args });
+            let object = self.give_name(ty, Type::Instance { generic, args });
             self.ids.remove(&object);
         }
     }
@@ -876,7 +881,7 @@ impl Interner {
         let args = self.generic_params(generic).into_iter().map(|param| self.intern(Type::Param(param))).collect();
         self.close_opened(generic);
         if matches!(self.get(before), Type::Object { .. }) {
-            let object = std::mem::replace(&mut self.types[before.0 as usize], Type::Instance { generic, args });
+            let object = self.give_name(before, Type::Instance { generic, args });
             self.ids.remove(&object);
         }
         self.set_generic_body(generic, body);
@@ -888,7 +893,7 @@ impl Interner {
         let body = self.generic_body(generic);
         if matches!(self.get(body), Type::Object { .. }) {
             let named = Type::Instance { generic, args: Vec::new() };
-            let object = std::mem::replace(&mut self.types[body.0 as usize], named);
+            let object = self.give_name(body, named);
             self.ids.remove(&object);
         }
     }

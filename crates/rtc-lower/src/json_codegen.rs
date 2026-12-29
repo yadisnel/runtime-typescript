@@ -162,7 +162,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             return Vec::new();
         }
         let shapes = self.cx.shapes();
-        let mut found = shapes.admitted(&self.cx.shared.types.borrow(), types);
+        let mut found = self.cx.admitted(types).to_vec();
         found.retain(|id| match self.cx.shared.instances.of_shape(*id) {
             Some(key) if self.cx.owner(key, Member::method(TO_JSON)).is_some() => true,
             _ => shapes.shapes[*id].layout.field(TO_JSON).is_some(),

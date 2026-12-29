@@ -74,6 +74,7 @@ pub(crate) fn lower(
         tuple_lists: RefCell::default(),
         lists: RefCell::default(),
         marks: RefCell::default(),
+        admitted: RefCell::default(),
     };
     let (mut out, mut initializers) = (Lowered::default(), Vec::new());
     for module in modules {
