@@ -19,7 +19,7 @@ use crate::unwind::{FAILED, throwing};
 use crate::wide::split;
 
 /// The two words of `value`.
-fn words(value: Decimal) -> Words {
+pub(crate) fn words(value: Decimal) -> Words {
     let [first, second] = split(value.to_bits());
     Words { first, second }
 }

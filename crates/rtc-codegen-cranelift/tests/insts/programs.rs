@@ -207,7 +207,17 @@ fn has_what_it_says(text: &str, program: &Program) {
     }
 }
 
+/// Whether the program at `path` shows a divergence that is an error of compilation.
+pub fn is_refused(path: &Path) -> bool {
+    std::fs::read_to_string(path.with_extension("rt.out")).is_ok_and(|text| text.starts_with("error["))
+}
+
+/// The last line of a program of `crates/rtc-tests/differential`, which `cargo xtask differential` runs as it is. Here
+/// `run` gives the text.
+const PRINTED: [&str; 2] = ["\nconsole.log(run());\n", "\nconsole.log(await run());\n"];
+
 pub fn read(text: &str, path: &Path, build: Build) -> Test {
+    let text = PRINTED.iter().find_map(|line| text.strip_suffix(line)).unwrap_or(text);
     let release = build == Build::Release;
     let (parts, modules) = parts(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
@@ -258,6 +268,8 @@ fn expected(text: &str, path: &Path, release: bool) -> String {
     match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
         _ if release && path.with_extension("release.out").is_file() => output("release.out"),
         Some(thrown) => message(thrown),
+        // The program shows a divergence of JavaScript.
+        None if path.with_extension("rt.out").is_file() => output("rt.out"),
         None => output("out"),
     }
 }

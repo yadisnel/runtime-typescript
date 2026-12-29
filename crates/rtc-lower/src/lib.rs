@@ -70,6 +70,7 @@ mod iterable_views;
 mod iterators;
 pub mod js_lowering;
 mod json_codegen;
+mod json_decode;
 mod keys;
 mod kinds;
 mod library_tests;

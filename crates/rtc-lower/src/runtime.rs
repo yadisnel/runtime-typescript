@@ -728,6 +728,24 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry { name: "rt_json_parse", params: &[Type::Str, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
+    of_numbers("rt_json_read_back", &[Type::Ptr, Type::I64, Type::I64], Type::Void),
+    throwing("rt_json_read_decimal", &[Type::Str, Type::Ptr], Type::Decimal),
+    throwing("rt_json_read_end", &[Type::Str, Type::Ptr], Type::Void),
+    throwing("rt_json_read_enter", &[Type::Str, Type::Ptr], Type::Void),
+    throwing("rt_json_read_integer", &[Type::Str, Type::Ptr, Type::I32, Type::I8], Type::I64),
+    throwing("rt_json_read_is_decimal", &[Type::Str, Type::Ptr], Type::I64),
+    throwing("rt_json_read_key", &[Type::Str, Type::Ptr, Type::I8], Type::Str),
+    throwing("rt_json_read_more", &[Type::Str, Type::Ptr], Type::I64),
+    throwing("rt_json_read_next", &[Type::Str, Type::Ptr], Type::I64),
+    throwing("rt_json_read_open", &[Type::Str, Type::Ptr], Type::Void),
+    throwing("rt_json_read_paths", &[Type::Str, Type::Ptr, Type::Ptr, Type::I8], Type::Ptr),
+    throwing("rt_json_read_place", &[Type::Str, Type::Ptr, Type::Str], Type::I64),
+    throwing("rt_json_read_raw", &[Type::Str, Type::Ptr, Type::I8], Type::Str),
+    throwing("rt_json_read_scalar", &[Type::Str, Type::Ptr], Type::I64),
+    throwing("rt_json_read_skip", &[Type::Str, Type::Ptr], Type::Void),
+    throwing("rt_json_read_text", &[Type::Str, Type::Ptr, Type::I8], Type::Str),
+    throwing("rt_json_read_unique", &[Type::Str, Type::Ptr, Type::I8], Type::Str),
+    throwing("rt_json_read_unknown", &[Type::Str, Type::Ptr, Type::Ptr], Type::Void),
     Entry { name: "rt_list_length", params: &[Type::Ptr], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_unknown_list", params: &[Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry {
@@ -820,7 +838,9 @@ pub(crate) fn gives_integers(name: &str) -> bool {
         "rt_storage_module",
     ];
     let of_calls = ["rt_call_new", "rt_call_number", "rt_bigint_low"];
-    let of_module = ["rt_core_", "rt_decimal_", "rt_time_", "rt_zone_"].iter().any(|module| name.starts_with(module));
+    let of_module = ["rt_core_", "rt_decimal_", "rt_json_read_", "rt_time_", "rt_zone_"]
+        .iter()
+        .any(|module| name.starts_with(module));
     of_module || of_modules.contains(&name) || of_calls.contains(&name) || of_bytes.contains(&name)
 }
 
@@ -854,7 +874,7 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 21] = [
+        const CONTRACTS: [&str; 22] = [
             include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
@@ -873,6 +893,7 @@ mod tests {
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-web.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md"),
+            include_str!("../../../specs/026-rt-json/contracts/api-rt-abi-json.md"),
             include_str!("../../../specs/060-ffi/contracts/ffi-calls.md"),
             include_str!("../../../specs/039-rt-cli-config/contracts/api-process.md"),
             include_str!("../../../specs/055-rt-test-and-bench/contracts/api-test-process.md"),

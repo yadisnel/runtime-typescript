@@ -32,6 +32,7 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-turns.md",
         "api-rt-abi-web.md",
         "api-weak-cells.md",
+        "../../026-rt-json/contracts/api-rt-abi-json.md",
     ];
     let mut text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
     let others = [
@@ -282,7 +283,7 @@ fn linked_times() -> [EntryPoint; 12] {
     )
 }
 
-fn linked_json() -> [EntryPoint; 16] {
+fn linked_json() -> [EntryPoint; 34] {
     linked!(
         rt_dynamic_find,
         rt_dynamic_keys,
@@ -297,6 +298,24 @@ fn linked_json() -> [EntryPoint; 16] {
         rt_json_number,
         rt_json_object,
         rt_json_parse,
+        rt_json_read_back,
+        rt_json_read_decimal,
+        rt_json_read_end,
+        rt_json_read_enter,
+        rt_json_read_integer,
+        rt_json_read_is_decimal,
+        rt_json_read_key,
+        rt_json_read_more,
+        rt_json_read_next,
+        rt_json_read_open,
+        rt_json_read_paths,
+        rt_json_read_place,
+        rt_json_read_raw,
+        rt_json_read_scalar,
+        rt_json_read_skip,
+        rt_json_read_text,
+        rt_json_read_unique,
+        rt_json_read_unknown,
         rt_json_string,
         rt_list_length,
         rt_unknown_list
@@ -388,7 +407,7 @@ fn linked_crypto() -> [EntryPoint; 5] {
     linked!(rt_crypto_hasher_digest, rt_crypto_hasher_new, rt_crypto_hasher_update, rt_crypto_run, rt_crypto_start)
 }
 
-fn linked_encodings() -> [EntryPoint; 2] {
+fn linked_byte_texts() -> [EntryPoint; 2] {
     linked!(rt_bytes_from_encoded, rt_bytes_to_encoded)
 }
 
@@ -537,7 +556,7 @@ fn compiled_code_links_with_each_name() {
         &linked_encodings(),
         &linked_compression(),
         &linked_requests(),
-        &linked_encodings(),
+        &linked_byte_texts(),
         &linked_calls(),
         &linked_process(),
         &linked_tests(),

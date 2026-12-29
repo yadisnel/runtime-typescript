@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_swc::ast::{ClassMember, Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
-use rtc_types::intern::{Interner, NUMBER_INDEX_KEY, Place, Property, STRING_INDEX_KEY, Type, TypeId, well_known};
+use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_key, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
@@ -274,7 +274,7 @@ impl Shapes {
                 let types_of_row = given(model, types, (call.node.file, span), env);
                 return self.of_row(model, types, &types_of_row);
             }
-            Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
+            Some(Named::Native(name)) if validated::takes_type(&name) => {
                 given(model, types, (call.node.file, span), env).first().copied()
             }
             Some(Named::Native(name)) if name == TOLD => {
@@ -631,12 +631,11 @@ fn chosen_member(
     written: &[(String, FunctionKind)],
     units: &[(String, TypeId)],
 ) -> Vec<Property> {
-    let is_index = |name: &str| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&name);
     let members: Vec<TypeId> = types.members(ty).into_iter().map(|m| open(types, m)).collect();
     let objects: Vec<Vec<Property>> = members
         .into_iter()
         .filter(|m| matches!(types.get(*m), Type::Object { .. }))
-        .map(|m| types.declared_properties(m).into_iter().filter(|p| !is_index(&p.name)).collect())
+        .map(|m| types.declared_properties(m).into_iter().filter(|p| !is_signature_key(&p.name)).collect())
         .collect();
     let mut fits = |object: &Vec<Property>| {
         written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n))

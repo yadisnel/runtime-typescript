@@ -132,8 +132,8 @@ fn a_key_in_quotes_is_one_key() {
 }
 
 #[test]
-fn a_value_of_another_kind_says_what_the_key_takes() {
-    let cases = [
+fn a_value_of_another_kind_says_what_the_key_of_the_server_takes() {
+    says_what_the_key_takes(&[
         ("server", "port = \"80\"", "`server.port` is a number from 0 to 65535, and this is a string"),
         ("server", "port = 70000", "`server.port` is 70000; it goes from 0 to 65535"),
         ("server", "pin = 1", "`server.pin` is true or false, and this is an integer"),
@@ -159,6 +159,12 @@ fn a_value_of_another_kind_says_what_the_key_takes() {
             "`limits.idle_timeout` is \"1d\"; a duration is a number with us, ms, s, m or h",
         ),
         ("limits", "idle_timeout = 5", "`limits.idle_timeout` is a duration such as \"30s\", and this is an integer"),
+    ]);
+}
+
+#[test]
+fn a_value_of_another_kind_says_what_the_key_of_another_table_takes() {
+    says_what_the_key_takes(&[
         ("observability", "live = \"live\"", "`observability.live` is \"live\"; a path starts with /"),
         (
             "observability",
@@ -182,9 +188,13 @@ fn a_value_of_another_kind_says_what_the_key_takes() {
         ),
         ("i18n", "locales = [1]", "`i18n.locales` is a list of texts, and this is an array"),
         ("dependencies", "a = 1", "`dependencies.a` is a version or a table, and this is an integer"),
-    ];
+    ]);
+}
+
+/// Checks the message of each table, line and message of `cases`.
+fn says_what_the_key_takes(cases: &[(&str, &str, &str)]) {
     for (section, line, expected) in cases {
-        assert_eq!(only(&format!("[{section}]\n{line}\n")).0, expected);
+        assert_eq!(only(&format!("[{section}]\n{line}\n")).0, *expected);
     }
 }
 

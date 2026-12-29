@@ -1,0 +1,9 @@
+ok 8
+err 15
+err 14
+4,3,-1
+2,-1,-1
+ok 1+2
+err "b" is no digit
+true true true true
+The result is an error

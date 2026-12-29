@@ -220,6 +220,20 @@ impl FunctionCx<'_, '_> {
         Ok(takes || (*result != Type::Undefined && is_other(&method.signature.ret, result)))
     }
 
+    /// Whether the method of the class `key` takes one of `values`, an array, as one whose elements are held in another
+    /// way. The class is the only one that the object can be of, and the type that the program sees it with is another.
+    fn takes_other_list(&mut self, (key, member): (ClassKey, Member<'_>), values: &[Value], span: Span) -> Lower<bool> {
+        let owner = self.cx.owner(key, member).unwrap_or(key);
+        let method = self.cx.member(owner, member, span)?;
+        let is_other = |value: &Value, param: &Type| {
+            let given = self.ty(*value);
+            matches!(given, Type::Array(_)) && !self.cx.fits(&given, param)
+        };
+        Ok(!member.rest
+            && !method.rest
+            && values.iter().zip(method.own_params()).any(|(value, param)| is_other(value, param)))
+    }
+
     /// Whether a value of type `from` may be one of type `to`: false for a number and an object, or for an object and a
     /// tuple.
     fn meets(&self, from: &Type, to: &Type) -> bool {
@@ -383,10 +397,12 @@ impl FunctionCx<'_, '_> {
             holders,
             (&result, span),
             |f, key| {
-                let is_other = f.cx.takes_other_keys(key, member);
-                if is_other
-                    || holders.classes.len() > 1 && f.moves_other_list((key, member), &values, (&result, span))?
-                {
+                let is_other = if holders.classes.len() > 1 {
+                    f.moves_other_list((key, member), &values, (&result, span))?
+                } else {
+                    f.takes_other_list((key, member), &values, span)?
+                };
+                if is_other || f.cx.takes_other_keys(key, member) {
                     return Ok(f.fail_cast(receivers[0], &result));
                 }
                 f.invoke(object, (key, member), &values, (&result, span))

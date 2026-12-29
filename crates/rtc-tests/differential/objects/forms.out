@@ -1,0 +1,16 @@
+base 1 none undefined; copy 1 none undefined; deep 10 abc 3
+1,2
+2,10,b,a
+{"2":"two","10":"ten","b":"1","a":"2"}
+x
+{"one":1,"two":[2]}
+[{"one":1,"two":[2,3]},{"one":1,"two":[2,3,4]}]
+[["one",1],["two",[2,3]]]
+[["z",3],["a",2]]
+false undefined true
+{"name":"optional","size":7}
+[["m",1],["i",4],["s",4],["p",2]]
+1,4,4,2
+true false
+a default 0
+2 1 {"a":1,"b":3}

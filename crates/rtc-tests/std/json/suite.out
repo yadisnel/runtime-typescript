@@ -1,0 +1,20 @@
+i_string_UTF-16LE_with_BOM: ERR_JSON_UTF8
+i_string_UTF-8_invalid_sequence: ERR_JSON_UTF8
+i_string_UTF8_surrogate_U+D800: ERR_JSON_UTF8
+i_string_invalid_utf-8: ERR_JSON_UTF8
+i_string_iso_latin_1: ERR_JSON_UTF8
+i_string_lone_utf8_continuation_byte: ERR_JSON_UTF8
+i_string_not_in_unicode_range: ERR_JSON_UTF8
+i_string_overlong_sequence_2_bytes: ERR_JSON_UTF8
+i_string_overlong_sequence_6_bytes: ERR_JSON_UTF8
+i_string_overlong_sequence_6_bytes_null: ERR_JSON_UTF8
+i_string_truncated-utf-8: ERR_JSON_UTF8
+i_string_utf16BE_no_BOM: ERR_JSON_UTF8
+i_string_utf16LE_no_BOM: ERR_JSON_UTF8
+i_structure_UTF-8_BOM_empty_object: ERR_JSON_SYNTAX
+i read: 21
+i refused: 14
+n refused: 188
+t read: 19
+t refused: 3
+y read: 95

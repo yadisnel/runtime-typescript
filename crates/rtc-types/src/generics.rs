@@ -277,14 +277,22 @@ impl Checker {
         }
         // What the context expects of the result infers the parameters the arguments leave open.
         for (param, ty) in self.told_by_return(signature, return_context) {
-            if map.iter().all(|(p, _)| *p != param) {
-                map.push((param, ty));
+            match map.iter().position(|(p, _)| *p == param) {
+                None => map.push((param, ty)),
+                // The elements of an empty literal have no type, and the array is one of those the context expects.
+                Some(at) if self.is_empty_list(map[at].1) && self.assignable(map[at].1, ty) => map[at].1 = ty,
+                Some(_) => {}
             }
         }
         self.declared.fixed.clear();
         self.declared.told_by_mapped = outer;
         self.declared.found = taken;
         map
+    }
+
+    /// Whether `ty` is the type of the literal `[]`.
+    fn is_empty_list(&self, ty: TypeId) -> bool {
+        matches!(self.types.get(ty), Type::Array { element: well_known::NEVER, .. })
     }
 
     /// What the type a context expects of the result tells of the type parameters of `signature`.
@@ -893,12 +901,12 @@ impl Checker {
                 self.infer(property.ty, found.ty, params, map);
             } else if crate::intern::is_signature_key(&property.name) {
                 // An object without an index signature gives it the types of its properties together, and to one of
-                // numbers those of the properties that have a number as their name.
+                // numbers those of the properties that have a number as their name. Without any, it says nothing.
                 let by_number = property.name == crate::intern::NUMBER_INDEX_KEY;
                 let is_read = |name: &str| !by_number || crate::enum_constants::is_number_name(name);
                 let own = from.iter().filter(|p| !crate::intern::is_signature_key(&p.name) && is_read(&p.name));
                 let own: Vec<TypeId> = own.map(|p| p.ty).collect();
-                if !own.is_empty() || !by_number {
+                if !own.is_empty() {
                     let own = self.types.union(&own);
                     self.infer(property.ty, own, params, map);
                 }

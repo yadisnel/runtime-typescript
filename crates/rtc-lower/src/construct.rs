@@ -6,7 +6,7 @@ use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::layout::Absence;
 use rtc_analysis::model::ClassId;
 use rtc_ir::{Op, Signature, Type, Value};
-use rtc_swc::ast::{ClassMember, Expr, Key, NewExpr};
+use rtc_swc::ast::{BinExpr, BinaryOp, ClassMember, Expr, Key, MemberExpr, MemberProp, NewExpr};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::calls::Arguments;
@@ -14,7 +14,16 @@ use crate::class_code::written_constructor;
 use crate::class_env::ClassRef;
 use crate::classes::Callable;
 use crate::context::{FunctionCx, Lower, Receiver};
+use crate::exprs::bare;
 use crate::instances::ClassKey;
+
+/// The object whose `constructor` the expression reads.
+fn constructed(expr: &Expr) -> Option<&Expr> {
+    match bare(expr) {
+        Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) if &*name.sym == "constructor" => Some(obj),
+        _ => None,
+    }
+}
 
 impl FunctionCx<'_, '_> {
     /// The object the function runs on, seen as one of its class; in a static member of a class declared in a
@@ -31,7 +40,7 @@ impl FunctionCx<'_, '_> {
         let arguments =
             Arguments { args: new.args.as_deref().unwrap_or_default(), span: new.span, by_native: false, texts: None };
         let Some(of) = self.class_value(&new.callee)? else {
-            if self.cx.named(&new.callee).is_none() && !matches!(crate::exprs::bare(&new.callee), Expr::Ident(_)) {
+            if self.cx.named(&new.callee).is_none() && !matches!(bare(&new.callee), Expr::Ident(_)) {
                 return self.fail(new.span, "a `new` of this value");
             }
             let constructor = self.expr(&new.callee)?;
@@ -138,10 +147,46 @@ impl FunctionCx<'_, '_> {
         let Some(of) = self.class_value(class)? else {
             return self.instance_of_library(value, left, class);
         };
+        self.instance_of_class(value, of, class.span())
+    }
+
+    /// `value.constructor === C`, or `!==`: whether the object is of `C` itself and of no class that extends it. None
+    /// for any other expression.
+    pub fn constructor_test(&mut self, bin: &BinExpr) -> Lower<Option<Value>> {
+        let is_negated = match bin.op {
+            BinaryOp::EqEqEq => false,
+            BinaryOp::NotEqEq => true,
+            _ => return Ok(None),
+        };
+        let (object, class) = match (constructed(&bin.left), constructed(&bin.right)) {
+            (Some(object), None) => (object, &bin.right),
+            (None, Some(object)) => (object, &bin.left),
+            _ => return Ok(None),
+        };
+        let Some(of) = self.class_value(class)? else { return Ok(None) };
+        let value = self.expr(object)?;
+        let classes = &self.cx.program().classes;
+        let derived: Vec<ClassId> = (0..classes.len()).filter(|id| classes[*id].base == Some(of.class)).collect();
+        let (join, out) = self.join(Type::I1);
+        for class in derived {
+            let held = self.instance_of_class(value, ClassRef { class, environment: None }, bin.span)?;
+            let (yes, next) = (self.body.block(), self.body.block());
+            self.body.branch(held, yes, next);
+            self.body.go_to(yes);
+            let no = self.boolean(false);
+            self.body.jump_with(join, no);
+            self.body.go_to(next);
+        }
+        let held = self.instance_of_class(value, of, bin.span)?;
+        self.body.jump_with(join, held);
+        self.body.go_to(join);
+        Ok(Some(if is_negated { self.not(out) } else { out }))
+    }
+
+    fn instance_of_class(&mut self, value: Value, of: ClassRef, span: Span) -> Lower<Value> {
         let classes = &self.cx.shared.instances.classes;
         // The program may make no object of the class, or of several instantiations of it.
         let keys: Vec<ClassKey> = (0..classes.len()).filter(|key| classes[*key].class == of.class).collect();
-        let span = class.span();
         let ty = self.ty(value);
         if let Type::Union(_) = ty {
             return self.per_member(value, &Type::I1, |f, inner, member| {

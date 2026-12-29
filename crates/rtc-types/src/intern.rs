@@ -567,11 +567,8 @@ impl Interner {
             })
             .collect();
         self.drop_texts_of_templates(&mut kept);
-        // `T & object` says nothing `T` does not.
         let whole = kept.clone();
-        kept.retain(
-            |id| !matches!(self.get(*id), Type::Intersection(parts) if parts.iter().any(|p| whole.contains(p))),
-        );
+        kept.retain(|id| !self.adds_nothing_to(*id, &whole));
         kept.sort_unstable();
         kept.dedup();
         match kept.len() {
@@ -586,6 +583,23 @@ impl Interner {
         let required = &signature.params[..signature.min_args()];
         let takes_void = |p: &&Parameter| self.members(p.ty).contains(&well_known::VOID);
         required.len() - required.iter().rev().take_while(takes_void).count()
+    }
+
+    /// Whether `id` is a `T & object` beside its `T` among `members`, which says nothing that `T` does not. A branded
+    /// primitive stays beside the type of its brand: `{ id: 1 } | ({ id: 1 } & number)` has numbers.
+    fn adds_nothing_to(&self, id: TypeId, members: &[TypeId]) -> bool {
+        let Type::Intersection(parts) = self.get(id) else { return false };
+        let is_primitive = |part: &TypeId| {
+            matches!(self.get(*part), Type::Number | Type::String | Type::BigInt | Type::Boolean | Type::Symbol)
+                || matches!(self.get(*part), Type::Native(_) | Type::Template { .. } | Type::EnumMember { .. })
+                || matches!(self.get(*part), Type::NumberLiteral(_) | Type::StringLiteral(_) | Type::BigIntLiteral(_))
+        };
+        let is_object = |part: &TypeId| {
+            matches!(self.get(*part), Type::Object { .. } | Type::Instance { .. } | Type::Class(_))
+                || matches!(self.get(*part), Type::Array { .. } | Type::Tuple { .. })
+        };
+        let is_branded = parts.iter().any(is_primitive);
+        parts.iter().any(|part| members.contains(part) && !(is_branded && is_object(part)))
     }
 
     /// Drops from the members of a union the literals that a template literal type of it has.

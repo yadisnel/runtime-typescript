@@ -288,6 +288,8 @@ fn core_function(name: &str) -> Native {
         "fromTexts" | "fromValues" | "madeOf" | "rowOf" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Argument) }
         }
+        // What a decoder makes is new, and a refinement of the program may keep it.
+        "decoded" | "decodedAs" => Native { pure: false, ..native(Arguments::Kept, Returned::Made) },
         // The parts go to a function of the library.
         "packed" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
         "fieldKeys" | "fieldValues" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
@@ -354,9 +356,20 @@ fn reading_function(name: &str) -> Native {
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
         "elementAt" | "listedAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" | TOLD => Returned::Argument,
+        _ if name.starts_with("jsonRead") || name == "fieldNames" => return json_function(name),
         _ => return web_function(name),
     };
     Native { calls_none: true, ..native(Arguments::Read, result) }
+}
+
+/// The same for a function of `std/json/native.ts` that reads a text. Each one moves the reader it is given.
+fn json_function(name: &str) -> Native {
+    let result = match name {
+        "fieldNames" | "jsonReadKey" | "jsonReadRaw" | "jsonReadText" | "jsonReadUnique" => Returned::String,
+        "jsonReadPaths" => Returned::Made,
+        _ => Returned::Scalar,
+    };
+    Native { calls_none: true, pure: name == "fieldNames", ..native(Arguments::Read, result) }
 }
 
 /// The same for a function of `std/web/native.ts`, `std/cli/native.ts` or `std/test/native.ts`.

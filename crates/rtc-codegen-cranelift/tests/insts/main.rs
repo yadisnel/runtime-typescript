@@ -1,7 +1,7 @@
 //! What compiled code does (012 SC-001): the functions of each `.ir` file of this folder, whose first lines say what
 //! some calls give, and the programs of `crates/rtc-tests/lower` and `crates/rtc-tests/std`, which give what they give
-//! in Node, those of `crates/rtc-tests/overflow`, lowered for each build, and those of `crates/rtc-tests/differential/numbers`,
-//! which also run with every `number` in a double (004 FR-008). Each file runs in a process of its own,
+//! in Node, those of `crates/rtc-tests/overflow`, lowered for each build, and those of `crates/rtc-tests/differential`; the ones
+//! of its folder `numbers` also run with every `number` in a double (004 FR-008). Each file runs in a process of its own,
 //! this same executable with its path, on the architecture of the machine; both architectures compile it. The programs of
 //! `aborts` end the process, with the message their first line says, and those of `stacks` give stacks in the form of
 //! 005 `contracts/stack-format.md`. `// @tz: <zone>` in the first line is the time zone of the process, which is UTC in
@@ -128,15 +128,21 @@ fn run(path: &Path, build: Build) -> usize {
 /// The programs of the modules that `std/` has, each in the folder of its module, without the declarations of one that is
 /// not whole.
 fn of_modules(folder: &Path) -> Vec<PathBuf> {
-    let entries = std::fs::read_dir(folder).expect("the modules").map(|entry| entry.expect("an entry").path());
     let is_there = |path: &PathBuf| path.file_name().is_some_and(|name| programs::has_module(&name.to_string_lossy()));
-    let mut folders: Vec<PathBuf> = entries.filter(|path| path.is_dir()).filter(is_there).collect();
-    folders.sort();
-    folders
+    folders_of(folder)
         .iter()
+        .filter(|path| is_there(path))
         .flat_map(|folder| files(folder, "ts"))
         .filter(|path| !DECLARATIONS.iter().any(|name| path.ends_with(name)))
         .collect()
+}
+
+/// The folders of a folder, in the order of their names.
+fn folders_of(dir: &Path) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(dir).expect("a folder").map(|entry| entry.expect("an entry").path());
+    let mut out: Vec<PathBuf> = entries.filter(|path| path.is_dir()).collect();
+    out.sort();
+    out
 }
 
 /// The files with an extension in a folder, in the order of their names.
@@ -188,18 +194,14 @@ fn main() {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let all = files(&root.join("tests/insts"), "ir").into_iter();
-    let folders = [
-        "../rtc-tests/lower",
-        "../rtc-tests/std",
-        "../rtc-tests/overflow",
-        "../rtc-tests/differential/numbers",
-        "tests/insts/aborts",
-        "tests/insts/stacks",
-    ];
+    let folders =
+        ["../rtc-tests/lower", "../rtc-tests/std", "../rtc-tests/overflow", "tests/insts/aborts", "tests/insts/stacks"];
     let programs = folders.map(|folder| files(&root.join(folder), "ts"));
     let builds = |path: PathBuf| programs::builds(&path).into_iter().map(move |build| (path.clone(), build.name()));
+    let areas = folders_of(&root.join("../rtc-tests/differential"));
+    let areas = areas.iter().flat_map(|folder| files(folder, "ts")).filter(|path| !programs::is_refused(path));
     let modules = of_modules(&root.join("../rtc-tests/std"));
-    let all = all.chain(programs.into_iter().flatten()).chain(modules).flat_map(builds);
+    let all = all.chain(programs.into_iter().flatten()).chain(areas).chain(modules).flat_map(builds);
     let names: Vec<String> = std::env::args().skip(1).filter(|argument| !argument.starts_with('-')).collect();
     let is_asked =
         |path: &Path| names.is_empty() || names.iter().any(|name| path.to_string_lossy().contains(name.as_str()));
