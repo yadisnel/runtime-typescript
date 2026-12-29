@@ -259,6 +259,11 @@ thread_local! {
     static COMPILED: Program = compiled(include_str!("../programs/msgpack.ts"));
 }
 
+/// Compiles the program.
+pub fn prepare() {
+    COMPILED.with(|_| ());
+}
+
 /// Checks the input, which is the bytes of a value.
 pub fn fuzz(data: &[u8]) {
     let text = hex(data);

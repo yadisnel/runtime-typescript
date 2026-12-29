@@ -101,6 +101,11 @@ thread_local! {
     static COMPILED: Program = compiled(include_str!("../programs/csv.ts"));
 }
 
+/// Compiles the program.
+pub fn prepare() {
+    COMPILED.with(|_| ());
+}
+
 /// Checks the input: the delimiter, the quote and the trimming in the first byte, and the text.
 pub fn fuzz(data: &[u8]) {
     let Some((form, text)) = data.split_first() else { return };
