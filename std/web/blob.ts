@@ -1,0 +1,146 @@
+// `Blob` and `File` (021 FR-008): bytes in memory that nobody writes, so a slice sees those of its blob.
+import { ArrayBuffer, position, type View } from "../lang/array_buffer.ts";
+import { retyped } from "../lang/native.ts";
+import { Uint8Array } from "../lang/typed_arrays.ts";
+import { TextDecoder, TextEncoder } from "./encoding.ts";
+import { ReadableStream } from "./readable.ts";
+import { type ReadableByteStreamController } from "./readable_bytes.ts";
+
+export type BlobPart = ArrayBuffer | View | Blob | string;
+
+export interface BlobPropertyBag {
+  endings?: "native" | "transparent";
+  type?: string;
+}
+
+export interface FilePropertyBag extends BlobPropertyBag {
+  lastModified?: number;
+}
+
+/** The bytes of each chunk of a stream. */
+const CHUNK = 65_536;
+const LINE_ENDS = /\r\n?/g;
+/** The characters that a type may have. */
+const TYPE = /^[ -~]*$/;
+
+function typeOf(given: string): string {
+  return TYPE.test(given) ? given.toLowerCase() : "";
+}
+
+/** The bytes of `source`, which may change them later. */
+export function viewed(source: ArrayBuffer | View): Uint8Array {
+  if (source instanceof ArrayBuffer) {
+    return new Uint8Array(source);
+  }
+  return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+}
+
+/** A copy of `parts`, one after the other. */
+export function joined(parts: readonly Uint8Array[]): Uint8Array {
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  const all = new Uint8Array(size);
+  let place = 0;
+  for (const part of parts) {
+    all.set(part, place);
+    place += part.length;
+  }
+  return all;
+}
+
+export class Blob {
+  #bytes: Uint8Array;
+  #type: string;
+
+  constructor(blobParts: BlobPart[] = [], options: BlobPropertyBag = {}) {
+    this.#type = typeOf(options.type ?? "");
+    const [only] = blobParts;
+    if (blobParts.length === 1 && only instanceof Blob) {
+      this.#bytes = only.#bytes;
+      return;
+    }
+    const encoder = new TextEncoder();
+    const isNative = options.endings === "native";
+    this.#bytes = joined(blobParts.map((part) => {
+        if (typeof part === "string") {
+          return encoder.encode(isNative ? part.replace(LINE_ENDS, "\n") : part);
+        }
+        return part instanceof Blob ? part.#bytes : viewed(part);
+      }));
+  }
+
+  get size(): number {
+    return this.#bytes.length;
+  }
+
+  get type(): string {
+    return this.#type;
+  }
+
+  slice(start: number = 0, end?: number, contentType: string = ""): Blob {
+    const { length } = this.#bytes;
+    const first = position(start, length);
+    const last = end === undefined ? length : position(end, length);
+    const made = new Blob([], { type: contentType });
+    made.#bytes = this.#bytes.subarray(first, Math.max(first, last));
+    return made;
+  }
+
+  async arrayBuffer(): Promise<ArrayBuffer> {
+    return this.#bytes.slice().buffer;
+  }
+
+  async bytes(): Promise<Uint8Array> {
+    return this.#bytes.slice();
+  }
+
+  async text(): Promise<string> {
+    return new TextDecoder().decode(this.#bytes);
+  }
+
+  stream(): ReadableStream<Uint8Array> {
+    return streamOfBytes(this.#bytes);
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Blob";
+  }
+
+  /** The bytes, which nobody may write. */
+  bytes$(): Uint8Array {
+    return this.#bytes;
+  }
+}
+
+/** A stream with a copy of `bytes`, a chunk at a time. */
+export function streamOfBytes(bytes: Uint8Array): ReadableStream<Uint8Array> {
+  let place = 0;
+  return new ReadableStream<Uint8Array>({
+    type: "bytes",
+    pull: (given) => {
+      const controller: ReadableByteStreamController = retyped(given);
+      if (place < bytes.length) {
+        controller.enqueue(bytes.slice(place, place + CHUNK));
+        place += CHUNK;
+      }
+      if (place >= bytes.length) {
+        controller.close();
+        controller.byobRequest?.respond(0);
+      }
+    },
+  });
+}
+
+export class File extends Blob {
+  readonly name: string;
+  readonly lastModified: number;
+
+  constructor(fileBits: BlobPart[], fileName: string, options: FilePropertyBag = {}) {
+    super(fileBits, options);
+    this.name = fileName.toWellFormed();
+    this.lastModified = Math.trunc(options.lastModified ?? Date.now());
+  }
+
+  override get [Symbol.toStringTag](): string {
+    return "File";
+  }
+}

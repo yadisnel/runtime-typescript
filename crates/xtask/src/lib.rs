@@ -14,6 +14,7 @@ pub mod fuzz;
 pub mod gates;
 pub mod import;
 pub mod json;
+mod judge;
 pub mod libfuzzer;
 pub mod manifest;
 pub mod origin;
@@ -31,6 +32,7 @@ pub mod toolchain;
 pub mod tsc_agree;
 pub mod vsix;
 pub mod workflows;
+pub mod wpt;
 
 use std::path::{Path, PathBuf};
 
@@ -38,7 +40,7 @@ use gates::{Shell, System};
 
 /// Help text printed on a usage error.
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
-fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, check-workflows, check-pinned, check-rtx,
+fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, wpt, check-workflows, check-pinned, check-rtx,
 api-diff [<tag>], roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
 release --version <v>, release-key <name> <first day> <last day>";
 
@@ -61,6 +63,7 @@ pub const COMMANDS: &[&str] = &[
     "bench-reference",
     "tsc-agree",
     "test262",
+    "wpt",
     "check-workflows",
     "check-pinned",
     "check-rtx",
@@ -148,6 +151,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "tsc-agree" => run_tsc_agree(root, rest),
         "differential" => run_differential(root, rest),
         "test262" => run_test262(root, rest),
+        "wpt" => run_wpt(root, rest),
         name => run_suite_or_pending(root, shell, name),
     }
 }
@@ -389,24 +393,46 @@ fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
 /// official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned ones by default, which are programs
 /// of Linux.
 fn run_test262(root: &Path, args: &[String]) -> Result<(), Error> {
-    let options = test262::options(args).map_err(Error::Usage)?;
+    run_conformance(root, args, "test262", test262::pinned, test262::write_selection, test262::command)
+}
+
+/// `wpt [--release] [--filter <text>]` (021 FR-001): the same with the Web Platform Tests.
+fn run_wpt(root: &Path, args: &[String]) -> Result<(), Error> {
+    run_conformance(root, args, "wpt", wpt::pinned, wpt::write_selection, wpt::command)
+}
+
+/// Chooses the tests of the suite `name`.
+type Select = fn(&Path, &Path, &test262::Tools, usize) -> Result<String, String>;
+/// Builds and runs the tests chosen.
+type RunTests =
+    fn(&Path, &Path, &test262::Options, &(dyn strict_suite::Compiler + Sync), usize) -> Result<String, String>;
+
+fn run_conformance(
+    root: &Path,
+    args: &[String],
+    name: &str,
+    pinned: fn(&Path) -> Result<PathBuf, String>,
+    select: Select,
+    tests: RunTests,
+) -> Result<(), Error> {
+    let options = test262::options(name, args).map_err(Error::Usage)?;
     let (tsc, node) = (std::env::var_os("RT_TSC"), std::env::var_os("RT_NODE"));
     let is_native = options.select && tsc.is_some() && node.is_some();
     if !cfg!(target_os = "linux") && !is_native {
-        let mut command = vec!["test262".to_owned()];
+        let mut command = vec![name.to_owned()];
         command.extend(args.iter().cloned());
         return in_linux(root, &command);
     }
-    let suite = test262::pinned(root).map_err(Error::Failed)?;
+    let suite = pinned(root).map_err(Error::Failed)?;
     let threads = std::thread::available_parallelism().map_or(1, |cores| cores.get().div_ceil(2));
     let report = if options.select {
         let tsc = tsc.map_or_else(|| strict_suite::pinned_tsc(root), |exe| Ok(exe.into()));
         let node = node.map_or_else(|| strict_suite::pinned_node(root), |exe| Ok(exe.into()));
         let tools = test262::Tools { tsc: tsc.map_err(Error::Failed)?, node: node.map_err(Error::Failed)? };
-        test262::write_selection(root, &suite, &tools, threads)
+        select(root, &suite, &tools, threads)
     } else {
         let rt = compiler(root, true)?;
-        test262::command(root, &suite, &options, &strict_suite::RtCompiler { rt }, threads)
+        tests(root, &suite, &options, &strict_suite::RtCompiler { rt }, threads)
     };
     print!("{}", report.map_err(Error::Failed)?);
     Ok(())

@@ -645,7 +645,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     }
 
     /// `value` as an `unknown`, which has every number as a `number`.
-    fn as_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
+    pub fn as_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
         let (ty, unknown) = (self.ty(value), self.cx.unknown());
         if let Some(held) = self.cx.held(&ty) {
             let inner = self.load_field(value, 0, held);

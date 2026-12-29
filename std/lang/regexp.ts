@@ -63,7 +63,9 @@ export class IndicesRecord {
 }
 
 /** The groups with a name, `found` having the whole match first. Several may share a name, and one of them takes part. */
-function named<T, G>(names: readonly string[], found: readonly (T | undefined)[]): G | undefined {
+export function named<T, G>(names: readonly string[], found: readonly (T | undefined)[]):
+  | G
+  | undefined {
   const keys: string[] = [];
   const held: unknown[] = [];
   for (let at = 0; at < names.length; at += 1) {

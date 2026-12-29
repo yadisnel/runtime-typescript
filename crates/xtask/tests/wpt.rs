@@ -1,0 +1,277 @@
+//! `cargo xtask wpt` (021 FR-001): how a file of the Web Platform Tests is split, rewritten, chosen and run. The
+//! official compiler, the reference engine and `rt` are scripts that behave as the real ones do with these texts.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use xtask::strict_suite::Compiler;
+use xtask::temp::TempDir;
+use xtask::wpt::{
+    FOLDER, File, Group, Options, Tools, command, exported, file, groups, is_whole, module, names, pinned, rewrite,
+    scripts, write_selection,
+};
+
+const HARNESS: &str = "export function assert_true(): void {}\nexport async function finished(): Promise<void> {}\n\
+    export function later<T>(): T | undefined {}\nexport class Test {}\nexport function test(run: (value: unknown) => unknown): void {}\nfunction own() {}\n";
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().expect("a folder")).expect("folder");
+    std::fs::write(path, text).expect("write");
+}
+
+fn script(path: &Path, text: &str) -> PathBuf {
+    write(path, text);
+    assert!(std::process::Command::new("chmod").arg("+x").arg(path).status().expect("chmod").success());
+    path.to_path_buf()
+}
+
+fn of(text: &str) -> File {
+    File::new("a", &[], text)
+}
+
+/// The text `text` as a module, without its import and its end.
+fn body(text: &str, types: &[(&str, &str)]) -> String {
+    let types = types.iter().map(|(name, ty)| ((*name).to_owned(), (*ty).to_owned())).collect();
+    let module = rewrite(text, "./harness", &exported(HARNESS), &types);
+    let lines: Vec<&str> = module.lines().collect();
+    lines[1..lines.len() - 1].join("\n")
+}
+
+#[test]
+fn a_file_is_split_in_its_tests() {
+    let text = "// META: x\n'use strict';\n\nconst a = 1;\nlet b;\ntest(() => {\n  a;\n}, 'one');\n\nfor (const x of [1]) {\n  promise_test(async () => x);\n}\ntest(() => b, 'two')\nb = 2;\nother();\n";
+    let file = of(text);
+    assert_eq!(file.count(), 3);
+    assert_eq!(file.part(&[0]), "const a = 1;\ntest(() => {\n  a;\n}, 'one');");
+    assert_eq!(file.part(&[1]), "for (const x of [1]) {\n  promise_test(async () => x);\n}");
+    assert_eq!(file.part(&[2]), "let b;\ntest(() => b, 'two')\nb = 2;");
+    assert_eq!(file.part(&[0, 2]).matches("test(").count(), 2);
+    assert_eq!(file.own_part(1).matches("test(").count(), 1);
+    assert!(file.own_part(1).contains("other();"));
+}
+
+#[test]
+fn a_call_of_a_function_that_defines_tests_is_a_test() {
+    let text = "function check(x) {\n  test(() => x);\n}\nfunction twice(x) {\n  check(x);\n}\ntwice(1);\nplain(2);\n";
+    let file = of(text);
+    assert_eq!(file.count(), 1);
+    assert_eq!(file.part(&[0]), text.trim_end().trim_end_matches("\nplain(2);"));
+    let with_script = File::new("a", &["const n = 1;\ntest(() => 2);".to_owned()], "test(() => n);\n");
+    assert_eq!(with_script.count(), 1, "the tests of a script are not those of the file");
+    assert_eq!(with_script.part(&[0]), "const n = 1;\ntest(() => n);");
+    assert_eq!(with_script.own_part(0), "test(() => n);");
+}
+
+#[test]
+fn a_statement_that_goes_on_in_the_next_line_is_one() {
+    let text = "const f = async () => {\n}\n, g = 1;\nif (g) {\n}\nelse {\n}\nclass A {\n}\nasync function h() {\n}\nfunction* i() {\n}\nconst { j, k } = f;\ntest(() => { f; g; new A(); h(); i(); j; });\n";
+    let part = of(text).part(&[0]);
+    assert!(part.starts_with("const f = async () => {\n}\n, g = 1;\nclass A {"), "{part}");
+    assert!(part.contains("const { j, k } = f;") && part.contains("function* i()") && !part.contains("else"), "{part}");
+}
+
+#[test]
+fn the_module_imports_what_it_uses_of_the_harness() {
+    let all = exported(HARNESS);
+    let names: Vec<&str> = all.iter().map(String::as_str).collect();
+    assert_eq!(names, ["Test", "assert_true", "finished", "later", "test"]);
+    let module = rewrite("function test() {}\nassert_true(own());", "../harness", &all, &Vec::new());
+    assert_eq!(
+        module,
+        "import { assert_true, finished } from \"../harness\";\nfunction test() {}\nassert_true(own());\nawait finished();\n"
+    );
+}
+
+#[test]
+fn the_text_is_that_of_the_subset() {
+    assert_eq!(body("var a = b == c != d.var;", &[]), "let a = b === c !== d.var;");
+    assert_eq!(body("self.f(a.self.b, self);", &[]), "f(a.self.b, self);");
+    assert_eq!(body("assert_throws_js(TypeError, f);", &[]), "assert_throws_js(\"TypeError\", f);");
+    assert_eq!(body("promise_rejects_js(t, RangeError, p);", &[]), "promise_rejects_js(t, \"RangeError\", p);");
+    assert_eq!(body("f(TypeError, g); new TypeError(a, b);", &[]), "f(TypeError, g); new TypeError(a, b);");
+}
+
+#[test]
+fn a_name_without_a_type_takes_the_one_given() {
+    let types = [("c", "C"), ("d", "D")];
+    assert_eq!(body("x => 1; c => c.d;", &types), "x => 1; (c: C) => c.d;");
+    assert_eq!(body("function f(c, x) { c.d(); }", &types), "function f(c: C, x) { c.d(); }");
+    assert_eq!(
+        body("let c, d;\nf({ start(x) { c = x; } });\nc.d(d);\n({ c: 1 });", &types),
+        "let c = later<C>(), d = later<D>();\nf({ start(x) { c = x; } });\nc!.d(d!);\n({ c: 1 });"
+    );
+    assert_eq!(body("const c = 1;\nf(c);", &types), "const c = 1;\nf(c);");
+}
+
+#[test]
+fn brackets_that_do_not_close_are_seen() {
+    assert!(is_whole("f({ a: [1] }); // ("));
+    assert!(!is_whole("f({ a: [1] ;"));
+}
+
+const FAKE_TSC: &str = r#"#!/bin/bash
+[ "$1 $2 $5" = "-p . --noEmit" ] || { echo "arguments $*"; exit 9; }
+[ -f tsconfig.json ] && [ -f src/harness.ts ] || { echo "no project"; exit 9; }
+code=0
+for file in $(find src -name '*.ts' | sort); do
+  grep -q BAD "$file" && { echo "$file(1,1): error TS2345: bad"; code=2; }
+  place=$(awk 'at = index($0, "c => c") { print NR "," at; exit }' "$file")
+  [ -n "$place" ] && { echo "$file($place): error TS7006: Parameter 'c' implicitly has an 'any' type."; code=2; }
+  grep -q 'c: unknown' "$file" && { echo "$file(1,1): error TS2571: unknown"; code=2; }
+done
+exit $code
+"#;
+/// `node --no-warnings -e <program> <files>`: a module with `FAILS` fails, and an original test with `ENGINE`.
+const FAKE_NODE: &str = "#!/bin/bash\n[ \"$2\" = \"-e\" ] || exit 9\n[ $# = 4 ] && { ! grep -q FAILS \"$4\"; exit; }\n\
+    [[ \"$4\" = *resources/testharness.js ]] || exit 9\n! grep -q ENGINE \"${@: -1}\"\n";
+const FOLDERS: [&str; 17] = [
+    "FileAPI",
+    "WebCryptoAPI",
+    "compression",
+    "dom/abort",
+    "dom/events",
+    "encoding",
+    "fetch/api/headers",
+    "fetch/api/request",
+    "fetch/api/response",
+    "hr-time",
+    "html/webappapis/atob",
+    "streams",
+    "url",
+    "urlpattern",
+    "user-timing",
+    "webidl/ecmascript-binding/es-exceptions",
+    "xhr/formdata",
+];
+
+/// A repository with the harness and a suite of `files`, and the tools that judge it.
+fn repository(tag: &str, files: &[(&str, &str)]) -> (TempDir, Tools) {
+    let root = TempDir::new(&format!("wpt-tests-{tag}")).expect("a folder");
+    write(&root.join(FOLDER).join("harness.ts"), HARNESS);
+    for folder in FOLDERS {
+        std::fs::create_dir_all(root.join("suite").join(folder)).expect("folder");
+    }
+    for (name, text) in files {
+        write(&root.join("suite").join(name), text);
+    }
+    let tools = Tools { tsc: script(&root.join("tsc"), FAKE_TSC), node: script(&root.join("node"), FAKE_NODE) };
+    (root, tools)
+}
+
+#[test]
+fn the_files_are_those_of_the_folders_of_the_contracts() {
+    let names_of = ["url/b.any.js", "url/deep/a.any.js", "url/a.window.js", "url/a.tentative.any.js", "dom/x.any.js"];
+    let files: Vec<(&str, &str)> = names_of.iter().map(|name| (*name, "")).collect();
+    let (root, _) = repository("names", &files);
+    assert_eq!(names(&root.join("suite")), Ok(vec!["url/b.any".to_owned(), "url/deep/a.any".to_owned()]));
+    assert!(names(&root.join("absent")).unwrap_err().contains("absent"));
+}
+
+#[test]
+fn the_scripts_that_the_harness_does_not_have_come_first() {
+    let text = "// META: script=../common/a.js\n// META: script=/common/b.js\n// META: script=./c.js\n\
+        // META: script=/common/sab.js\n// META: title=x\ntest(() => a + b + c);\n";
+    assert_eq!(scripts(text), ["../common/a.js", "/common/b.js", "./c.js", "/common/sab.js"]);
+    let files = [
+        ("url/t.any.js", text),
+        ("common/a.js", "const a = 1;\n"),
+        ("common/b.js", "const b = 1;\n"),
+        ("url/c.js", "const c = 1;\n"),
+    ];
+    let (root, _) = repository("scripts", &files);
+    let read = file(&root.join("suite"), "url/t.any").expect("the file");
+    assert_eq!(read.part(&[0]), "const a = 1;\nconst b = 1;\nconst c = 1;\ntest(() => a + b + c);");
+    std::fs::remove_file(root.join("suite/url/c.js")).expect("the script");
+    assert!(file(&root.join("suite"), "url/t.any").unwrap_err().contains("c.js"));
+}
+
+#[test]
+fn a_selection_keeps_what_both_checkers_and_the_engine_accept() {
+    let text = "test(() => 1);\ntest(() => BAD);\ntest(() => FAILS);\ntest(() => { FAILS; ENGINE; });\n\
+        test(() => fetch('x'));\ntest(() => { eval('1'); });\ntest(c => c.x);\ntest((;\n";
+    let (root, tools) = repository("select", &[("url/a.any.js", text), ("url/b.any.js", "")]);
+    let run = |tools: &Tools| write_selection(&root, &root.join("suite"), tools, 2);
+    let said = run(&tools);
+    let written = std::fs::read_to_string(root.join(FOLDER).join("selection.tsv")).expect("the selection");
+    assert_eq!(
+        written,
+        "url/a.any/\t5 left out\t1 TS2345, 1 not whole, 1 strict::eval, 1 the rewrite changes it, 1 uses fetch\n\
+         url/a.any/000\nurl/a.any/003\nurl/a.any/006\tc: ReadableStreamDefaultController<unknown>\n"
+    );
+    assert_eq!(said, Ok("wpt: 3 of 8 tests kept\n".to_owned()));
+    assert!(run(&Tools { tsc: root.join("no-tsc"), node: tools.node.clone() }).unwrap_err().contains("no-tsc"));
+    assert!(run(&Tools { tsc: tools.tsc.clone(), node: root.join("no-node") }).unwrap_err().contains("no-node"));
+}
+
+#[test]
+fn the_tests_of_a_file_with_the_same_types_go_in_one_program() {
+    let selection = "url/a.any/\t1 left out\t1 TS1\nurl/a.any/000\nurl/a.any/001\tc: C\nurl/a.any/010\nurl/b.any/000\n";
+    let group = |file: &str, places: &[usize], types: &[(&str, &str)]| Group {
+        file: file.to_owned(),
+        places: places.to_vec(),
+        types: types.iter().map(|(name, ty)| ((*name).to_owned(), (*ty).to_owned())).collect(),
+    };
+    let a = group("url/a.any", &[0, 10], &[]);
+    let b = group("url/b.any", &[0], &[]);
+    assert_eq!(groups(selection, ""), [a, group("url/a.any", &[1], &[("c", "C")]), b]);
+    assert_eq!(groups(selection, "b.any"), [group("url/b.any", &[0], &[])]);
+    let (root, _) = repository("module", &[("url/b.any.js", "test(() => 1);\n")]);
+    let suite = root.join("suite");
+    let text = module(&suite, &group("url/b.any", &[0], &[]), HARNESS).expect("the module");
+    assert!(text.starts_with("import { finished, test } from \"./harness\";\ntest(() => 1);"), "{text}");
+    assert_eq!(module(&suite, &group("url/b.any", &[0, 1], &[]), HARNESS), Err("url/b.any: no test 1".to_owned()));
+}
+
+/// `rt`: a program is a script that fails when the module has `FAILS`; one with `BAD` does not compile.
+struct FakeRt;
+
+impl Compiler for FakeRt {
+    fn build(&self, source: &Path, out_dir: &Path, release: bool) -> Result<PathBuf, String> {
+        let text = std::fs::read_to_string(source).map_err(|error| error.to_string())?;
+        assert!(source.with_file_name("harness.ts").is_file(), "the harness is beside the test");
+        if text.contains("BAD") {
+            return Err("type::mismatch".to_owned());
+        }
+        let code = i32::from(text.contains("FAILS") || release);
+        Ok(script(&out_dir.join("program"), &format!("#!/bin/bash\necho wrong >&2\nexit {code}\n")))
+    }
+}
+
+#[test]
+fn the_tests_kept_are_built_and_run() {
+    let files = [
+        ("url/bad.any.js", "test(() => BAD);\n"),
+        ("url/fails.any.js", "test(() => FAILS);\n"),
+        ("url/good.any.js", "test(() => 1);\ntest(() => 2);\n"),
+    ];
+    let (root, _) = repository("run", &files);
+    let run = |filter: &str, release: bool| {
+        let options = Options { select: false, release, filter: filter.to_owned() };
+        command(&root, &root.join("suite"), &options, &FakeRt, 2)
+    };
+    assert!(run("", false).unwrap_err().contains("selection.tsv"));
+    let selection = "url/bad.any/000\nurl/fails.any/000\nurl/good.any/000\nurl/good.any/001\n";
+    write(&root.join(FOLDER).join("selection.tsv"), selection);
+    assert_eq!(run("good", false), Ok("wpt: 1 programs passed, 0 failed, with 2 tests\n".to_owned()));
+    assert!(run("good", true).is_err());
+    let report = run("", false).unwrap_err();
+    assert!(report.starts_with("wpt: url/bad.any FAILED: type::mismatch\nwpt: url/fails.any FAILED: "), "{report}");
+    assert!(report.ends_with(": wrong\nwpt: 1 programs passed, 2 failed, with 4 tests\n"), "{report}");
+    assert!(run("absent", false).unwrap_err().contains("`absent`"));
+}
+
+#[test]
+fn only_the_folders_of_the_contracts_are_extracted() {
+    let root = TempDir::new("wpt-tests-pinned").expect("a folder");
+    let kept: BTreeSet<&str> = FOLDERS.into_iter().chain(["common", "resources"]).collect();
+    for folder in kept {
+        write(&root.join("source/wpt-0").join(folder).join("testharness.js"), "");
+    }
+    write(&root.join("source/wpt-0/css/a.js"), "");
+    let fetch =
+        "#!/bin/bash\n[ \"$1\" = wpt ] || exit 9\ntar -czf \"$2/archive\" -C source wpt-0 && echo \"$2/archive\"\n";
+    write(&root.join("scripts/fetch-pinned.sh"), fetch);
+    let suite = pinned(&root).expect("the suite");
+    assert!(suite.join("url/testharness.js").is_file() && suite.join("resources/testharness.js").is_file());
+    assert!(!suite.join("css").exists());
+}

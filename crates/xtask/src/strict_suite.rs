@@ -252,6 +252,36 @@ fn find_node(dir: &Path) -> Option<PathBuf> {
     std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path().join("bin/node")).find(|node| node.is_file())
 }
 
+/// The pinned suite `name` under `root/target/tools/`, downloaded the first time: the folders and files `parts` of it, or all of
+/// it if there are none.
+///
+/// # Errors
+///
+/// A download, checksum or extraction that fails.
+pub fn extract_pinned(root: &Path, name: &str, parts: &[&str]) -> Result<PathBuf, String> {
+    let dir = root.join("target/tools").join(name);
+    let suite = dir.join("suite");
+    if suite.is_dir() {
+        return Ok(suite);
+    }
+    let archive = fetch_pinned(root, name, &dir)?;
+    let unread = || format!("{archive} could not be extracted");
+    let listed = Command::new("tar").arg("-tzf").arg(&archive).output().map_err(cause("tar"))?;
+    let listed = String::from_utf8_lossy(&listed.stdout);
+    let top = listed.split_once('/').ok_or_else(unread)?.0;
+    // It takes its name once it is whole.
+    let part = dir.join(format!("part-{}", std::process::id()));
+    std::fs::create_dir_all(&part).map_err(at(&part))?;
+    let mut tar = Command::new("tar");
+    tar.arg("-xzf").arg(&archive).arg("-C").arg(&part).args(["--strip-components", "1"]);
+    tar.args(parts.iter().map(|part| format!("{top}/{part}")));
+    if !tar.status().map_err(cause("tar"))?.success() {
+        return Err(unread());
+    }
+    std::fs::rename(&part, &suite).map_err(at(&suite))?;
+    Ok(suite)
+}
+
 /// Downloads the pinned tool `name` into `dir` and returns the archive's path.
 ///
 /// # Errors

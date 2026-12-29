@@ -19,13 +19,14 @@ pub(crate) const OPERATIONS: [&str; 6] =
 const ONLY_IN_BUFFERS: &str = "transferToFixedLength";
 
 /// The functions of the runtime that `std/lang/` writes in the bytes of a buffer with, their first argument.
-pub(crate) const WRITERS: [&str; 6] = [
+pub(crate) const WRITERS: [&str; 7] = [
     "rt_bytes_copy",
     "rt_bytes_from_base64",
     "rt_bytes_from_hex",
     "rt_bytes_set_bigint",
     "rt_bytes_set_number",
     "rt_bytes_sort",
+    "rt_encoding_put",
 ];
 
 /// Whether `expr` is the literal `true`.

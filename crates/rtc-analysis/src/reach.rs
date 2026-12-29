@@ -10,6 +10,7 @@ use rtc_types::ir::SymbolId;
 use crate::compat::{Admits, admits};
 use crate::model::{ClassId, FunctionId, FunctionKind, MethodInfo, Model, Node};
 use crate::uses::{MemberUse, MemberUseKind, NameUse, Uses};
+use crate::validated::told_names;
 
 /// The members that native code, a statement or an operator calls without naming them: the conversions to a string
 /// and JSON, the iteration and promise protocols, the cursors of the collections of `std` (009
@@ -42,6 +43,9 @@ const PROPERTY_OF: (&str, &str) = ("rt:lang/native.ts", "propertyOf");
 /// The one that calls the member [`LOCAL_TEXT`] of any object.
 const LOCAL_TEXT_OF: (&str, &str) = (PROPERTY_OF.0, "localTextOf");
 const LOCAL_TEXT: &str = "toLocaleString";
+/// The ones that read the properties of a value of any type to validate it (048).
+const VALIDATORS: [(&str, &str); 3] =
+    [("rt:web/native.ts", "isValid"), ("rt:web/native.ts", "issuesOf"), ("rt:web/native.ts", "madeOf")];
 
 /// What the use of a member tells of its receiver.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,7 +67,8 @@ pub struct Reach {
     pub instantiated: BTreeSet<ClassId>,
     /// The bindings something reads or writes.
     pub bindings: BTreeSet<SymbolId>,
-    /// Whether it reads properties by names that only the running program knows, so every getter may run.
+    /// Whether it reads properties of values of any type, by names that only the running program knows or to validate
+    /// them, so every getter may run.
     pub reads_by_name: bool,
 }
 
@@ -90,7 +95,8 @@ pub fn reach_resolved(
         pending: Vec::new(),
         members: BTreeSet::new(),
         admitted: HashMap::new(),
-        property_of: exported(model, PROPERTY_OF),
+        readers: [PROPERTY_OF].into_iter().chain(VALIDATORS).filter_map(|name| exported(model, name)).collect(),
+        told: BTreeSet::new(),
         local_text_of: exported(model, LOCAL_TEXT_OF),
     };
     walk.start(exports);
@@ -111,8 +117,10 @@ struct Walk<'m, 'p> {
     /// The members used so far: name, type of the receiver, whether from `super`.
     members: BTreeSet<(String, Option<TypeId>, bool)>,
     admitted: HashMap<TypeId, Admits>,
-    /// The function that reads a property of any name.
-    property_of: Option<SymbolId>,
+    /// The functions that read the properties of a value of any type.
+    readers: Vec<SymbolId>,
+    /// The names of the properties that the type guards called so far tell of.
+    told: BTreeSet<&'m str>,
     /// The function that calls `toLocaleString`, which brings the data of the locales to the executable.
     local_text_of: Option<SymbolId>,
 }
@@ -218,6 +226,7 @@ impl Walk<'_, '_> {
             for member in &uses.members {
                 self.member(member);
             }
+            self.told.extend(told_names(self.model, uses));
         }
     }
 
@@ -243,8 +252,9 @@ impl Walk<'_, '_> {
     /// Reaches the methods the members used so far may be; whether any was new.
     fn reach_methods(&mut self) -> bool {
         let had_names = self.found.reads_by_name;
-        let is_used = |symbol: Option<SymbolId>| symbol.is_some_and(|symbol| self.found.bindings.contains(&symbol));
-        let (reads_by_name, gives_local_texts) = (is_used(self.property_of), is_used(self.local_text_of));
+        let is_used = |symbol: &SymbolId| self.found.bindings.contains(symbol);
+        let reads_by_name = self.readers.iter().any(is_used);
+        let gives_local_texts = self.local_text_of.as_ref().is_some_and(is_used);
         self.found.reads_by_name |= reads_by_name;
         if gives_local_texts {
             self.members.insert((LOCAL_TEXT.to_owned(), None, false));
@@ -260,8 +270,10 @@ impl Walk<'_, '_> {
             let symbols = self.model.ancestry(class).into_iter().filter_map(|c| self.model.classes[c].as_ref());
             for info in symbols {
                 // The iteration and disposal protocols call the members named after well-known symbols.
-                let is_read =
-                    |m: &MethodInfo| self.found.reads_by_name && m.kind == FunctionKind::Getter && !m.is_static;
+                let is_read = |m: &MethodInfo| {
+                    let is_named = self.found.reads_by_name || self.told.contains(&*m.name);
+                    is_named && m.kind == FunctionKind::Getter && !m.is_static
+                };
                 let implicit = info.methods.iter().filter(|m| m.name.starts_with("[Symbol.") || is_read(m));
                 reached.extend(implicit.filter_map(|m| m.function));
             }

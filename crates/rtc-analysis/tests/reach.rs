@@ -73,6 +73,20 @@ fn an_export_other_code_calls_is_an_entry() {
 }
 
 #[test]
+fn a_type_guard_reaches_the_getters_that_its_type_names() {
+    const SIZED: &str = "class Sized { get size(): number { return 1; } get other(): number { return 2; } }\n\
+        function isSized(value: unknown): value is { size: number } { return value instanceof Sized; }\n\
+        const sized: unknown = new Sized();\n";
+    let getters = |last: &str| {
+        let program = program(&[("main.ts", &format!("{SIZED}{last}"))]);
+        let found = reached_in_main(&program, Receivers::Types);
+        ["other", "size"].map(|name| found.contains(name))
+    };
+    assert_eq!(getters("if (isSized(sized)) { show(1); }\n"), [false, true]);
+    assert_eq!(getters("show(isSized, sized);\n"), [false, false]);
+}
+
+#[test]
 fn the_initializer_of_an_unused_binding_reaches_nothing() {
     let program = program(&[(
         "main.ts",
