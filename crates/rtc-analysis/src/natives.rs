@@ -247,7 +247,8 @@ fn core_function(name: &str) -> Native {
         }
         // The buffer has the bytes from then on.
         "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
-        "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
+        // A row holds the values of its cells, and the function that refuses one of them throws.
+        "madeOf" | "rowOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
         _ if name == "listOf" || name == "matchList" || name == RECORD_OF || lists_values(name) => {
             Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
         }
@@ -264,7 +265,7 @@ remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
 
 /// The functions that make a string of what they read.
 const TEXTS: &str = "\
-jsonIndent regexEscape regexReplace regexSource schemaText stringCharAt stringFromCodePoint stringJoin \
+jsonIndent regexEscape regexReplace regexSource rowFields schemaText stringCharAt stringFromCodePoint stringJoin \
 stringNormalize stringPad \
 stringRepeat stringReplace stringSlice stringSubstring stringToLocaleCase stringToLowerCase stringToUpperCase \
 stringToWellFormed stringTrim stringUriDecode stringUriEncode textFold textOf textTitle textUnescape toJsonText";

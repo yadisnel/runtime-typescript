@@ -440,6 +440,7 @@ dependencies = [
  "rt-crypto",
  "rt-sqlite",
  "rt-std-encoding",
+ "rt-std-json",
  "rt-x509",
 ]
 

@@ -157,7 +157,7 @@ fn a_text_of_16_mib_is_not_the_end_of_a_script() {
 #[test]
 fn a_query_that_cannot_go_fails_alone() {
     let mut session = open();
-    session.query("a", vec![Value::Array(vec![])]);
+    session.query("a", vec![Value::Time(-1)]);
     session.query("a", vec![Value::Int(1), Value::Int(2)]);
     session.query("a", vec![Value::Int(1)]);
     session.take_output();

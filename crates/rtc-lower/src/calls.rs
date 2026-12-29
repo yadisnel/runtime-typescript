@@ -3,6 +3,7 @@
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::natives::{self, TOLD};
+use rtc_analysis::rows;
 use rtc_analysis::validated::NATIVES;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
@@ -140,6 +141,7 @@ impl FunctionCx<'_, '_> {
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
             (name, args) if NATIVES.contains(&name) => self.about_validation(name, args, arguments.span)?,
+            (name, args) if rows::NATIVES.contains(&name) => self.about_row(name, args, arguments.span)?,
             ("hashOf", [value, secret @ ..]) => self.hash_call(value, secret.first().copied(), arguments.span)?,
             ("keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
