@@ -151,6 +151,17 @@ fn write_stats(core: crate::CoreId) {
 #[cfg(target_os = "linux")]
 static ROOTS: OnceLock<rt_gc::roots::RootSource> = OnceLock::new();
 
+/// Gives the runtime the locales and the time zones of the executable.
+#[cfg(target_os = "linux")]
+fn use_sections(image: &Image) {
+    if !image.locales.is_empty() {
+        rt_abi::intl_entry::set_section(image.locales);
+    }
+    if !image.zones.is_empty() {
+        rt_abi::time_entry::set_zones(image.zones);
+    }
+}
+
 /// Runs the program and gives the exit code of the process. The modules are initialized once on each core, with its heap
 /// ready. Then it answers requests, if it is an application, or goes on until its last timer and its last operation end.
 #[cfg(target_os = "linux")]
@@ -160,12 +171,7 @@ pub fn run(image: Image, program: Program) -> i32 {
         return print(text, image.manifest);
     }
     rt_gc::TypeInfo::register_table(image.types);
-    if !image.locales.is_empty() {
-        rt_abi::intl_entry::set_section(image.locales);
-    }
-    if !image.zones.is_empty() {
-        rt_abi::time_entry::set_zones(image.zones);
-    }
+    use_sections(&image);
     let _ = ROOTS.set(program.roots);
     match program.settings.heap() {
         Ok(params) => crate::memory::set_params(params),
@@ -181,27 +187,7 @@ pub fn run(image: Image, program: Program) -> i32 {
         }
     });
     match program.settings.runtime(crate::Runtime::builder()).build() {
-        Ok(runtime) => runtime.run(move |core| async move {
-            match crate::turn(crate::Owner::CORE, program.initialize).await {
-                Ok(Some(started)) => {
-                    if let Err(rejection) = started.await {
-                        rt_abi::fail::end_uncaught(&rejection.text());
-                    }
-                }
-                Ok(None) => {}
-                Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
-            }
-            let code = if let Some(serve) = program.serve {
-                serve().await
-            } else {
-                work_ends().await;
-                0
-            };
-            if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
-                write_stats(core);
-            }
-            code
-        }),
+        Ok(runtime) => runtime.run(move |core| on_core(core, program)),
         Err(error) => {
             eprintln!("error: {error}");
             CONFIGURATION_EXIT_CODE
@@ -209,16 +195,42 @@ pub fn run(image: Image, program: Program) -> i32 {
     }
 }
 
-/// Waits until the core has no timer that may still run a callback, no slow work that something waits for and no operation
-/// of a native module.
+/// What each core does with the program, and its exit code.
+#[cfg(target_os = "linux")]
+async fn on_core(core: crate::CoreId, program: Program) -> i32 {
+    match crate::turn(crate::Owner::CORE, program.initialize).await {
+        Ok(Some(started)) => {
+            if let Err(rejection) = started.await {
+                rt_abi::fail::end_uncaught(&rejection.text());
+            }
+        }
+        Ok(None) => {}
+        Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
+    }
+    let status = if let Some(serve) = program.serve {
+        serve().await
+    } else {
+        work_ends().await;
+        0
+    };
+    if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
+        write_stats(core);
+    }
+    status
+}
+
+/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation of a
+/// native module and no job of a crate.
 #[cfg(target_os = "linux")]
 async fn work_ends() {
-    use rt_abi::{calls, jobs, timers};
+    use rt_abi::{calls, ffi_entry, jobs, timers};
+    let is_idle = || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle();
     // What goes on after any of them may start another one, and so may a callback that yielded.
-    while !timers::is_idle() || !jobs::is_idle() || !calls::is_idle() || crate::Owner::CORE.is_parked() {
+    while !is_idle() || crate::Owner::CORE.is_parked() {
         timers::Idle.await;
         jobs::Idle.await;
         calls::Idle.await;
+        ffi_entry::Idle.await;
         crate::Owner::CORE.free().await;
     }
 }

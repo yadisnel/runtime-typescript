@@ -1,0 +1,187 @@
+// The transactions of `rt:sql` (036 FR-005).
+
+import type { Call } from "../lang/calls.ts";
+import { answered, SCRIPT, sqlCall } from "./calls.ts";
+import type { Connections } from "./connections.ts";
+import { SqlError } from "./errors.ts";
+import { type Dialect, SqlFragment, type SqlValue } from "./fragment.ts";
+import { SqlQuery } from "./query.ts";
+import { inTurn, type Runner, runnerOf, type Session, setRunner } from "./runner.ts";
+
+export interface TransactionOptions {
+  isolation?: "read committed" | "repeatable read" | "serializable";
+  readOnly?: boolean;
+  /** How many times it starts again when the database could not put it in an order with others. */
+  retries?: i32;
+}
+
+const RETRIES: i32 = 3;
+/** The order of the transactions failed, and two of them waited for each other. */
+const TRY_AGAIN = ["40001", "40P01"];
+
+function scriptCall(connection: i64, text: string): Call {
+  return sqlCall(SCRIPT).number(connection).text(text);
+}
+
+/** The connection of a transaction, whose queries go one after another. */
+class Lane implements Runner {
+  readonly dialect: Dialect;
+  readonly #connection: i64;
+  #last: Promise<void> = Promise.resolve();
+  #isOpen = true;
+  #savepoints = 0;
+
+  constructor(dialect: Dialect, connection: i64) {
+    this.dialect = dialect;
+    this.#connection = connection;
+  }
+
+  async session(): Promise<Session> {
+    this.#check();
+    return { connection: this.#connection, enter: () => this.enter(), end: () => {} };
+  }
+
+  #check(): void {
+    if (!this.#isOpen) {
+      throw new SqlError("the transaction ended", "ERR_SQL_CLOSED");
+    }
+  }
+
+  async enter(): Promise<() => void> {
+    this.#check();
+    const before = this.#last;
+    let leave = (): void => {};
+    this.#last = new Promise((done) => {
+      leave = done;
+    });
+    await before;
+    return leave;
+  }
+
+  async script(text: string): Promise<void> {
+    const leave = await this.enter();
+    try {
+      (await answered(scriptCall(this.#connection, text))).end();
+    } finally {
+      leave();
+    }
+  }
+
+  /** Waits for the queries that nobody waited for, and takes no more. */
+  async finish(text: string): Promise<void> {
+    const last = this.script(text);
+    this.#isOpen = false;
+    await last;
+  }
+
+  nextSavepoint(): string {
+    this.#savepoints += 1;
+    return `rt_${this.#savepoints}`;
+  }
+}
+
+/** Runs the statements of `text` in the connection of a transaction. */
+export async function scriptIn(tx: Transaction, text: string): Promise<void> {
+  const session = await runnerOf(tx).session();
+  await inTurn(session, async () => {
+    (await answered(scriptCall(session.connection, text))).end();
+  });
+}
+
+export class Transaction {
+  readonly #lane: Lane;
+
+  constructor(lane: Lane) {
+    this.#lane = lane;
+    setRunner(this, lane);
+  }
+
+  sql<Row = void>(strings: TemplateStringsArray, ...values: SqlValue[]): SqlQuery<Row> {
+    return new SqlQuery<Row>(SqlFragment.ofTemplate(strings, values), () => this.#lane);
+  }
+
+  /** Runs `f`; when it throws, only what it did is undone. */
+  async savepoint<T>(f: (tx: Transaction) => Promise<T>): Promise<T> {
+    const name = this.#lane.nextSavepoint();
+    await this.#lane.script(`savepoint ${name}`);
+    try {
+      const result = await f(this);
+      await this.#lane.script(`release savepoint ${name}`);
+      return result;
+    } catch (error) {
+      await this.#lane.script(`rollback to savepoint ${name}`);
+      await this.#lane.script(`release savepoint ${name}`);
+      throw error;
+    }
+  }
+}
+
+function modeOf(options: TransactionOptions): string[] {
+  const isolation = options.isolation === undefined ? [] : [`isolation level ${options.isolation}`];
+  return options.readOnly === true ? [...isolation, "read only"] : isolation;
+}
+
+/** The statements that start a transaction. */
+function beginning(dialect: Dialect, options: TransactionOptions): string {
+  if (dialect === "sqlite") {
+    // Its transactions are always serializable. One that writes takes the lock first: later it could not wait for it.
+    return options.readOnly === true ? "begin" : "begin immediate";
+  }
+  const mode = modeOf(options).join(", ");
+  if (dialect === "postgres" || mode === "") {
+    return `start transaction ${mode}`.trimEnd();
+  }
+  return `set transaction ${mode}; start transaction`;
+}
+
+/** Undoes the transaction that `error` ended, and gives the error to throw. */
+async function undone(lane: Lane, error: unknown): Promise<unknown> {
+  try {
+    await lane.finish("rollback");
+    return error;
+  } catch (second) {
+    // The connection closes when its pool gets it. SQLite and a lost connection have no transaction by now.
+    return error instanceof Error ? error : second;
+  }
+}
+
+async function attempt<T>(
+  connections: Connections,
+  connection: i64,
+  f: (tx: Transaction) => Promise<T>,
+  options: TransactionOptions,
+): Promise<T> {
+  const lane = new Lane(connections.dialect, connection);
+  await lane.script(beginning(connections.dialect, options));
+  try {
+    const result = await f(new Transaction(lane));
+    await lane.finish("commit");
+    return result;
+  } catch (error) {
+    throw await undone(lane, error);
+  }
+}
+
+function canRetry(error: unknown): boolean {
+  return error instanceof SqlError && TRY_AGAIN.includes(error.sqlState ?? "");
+}
+
+export async function transact<T>(
+  connections: Connections,
+  f: (tx: Transaction) => Promise<T>,
+  options: TransactionOptions = {},
+): Promise<T> {
+  const retries = options.retries ?? RETRIES;
+  for (let made = 0;; made += 1) {
+    const connection = await connections.acquire();
+    try {
+      return await attempt(connections, connection, f, options);
+    } catch (error) {
+      if (made >= retries || !canRetry(error)) {
+        throw error;
+      }
+    } finally {
+      connections.release(connection);
+    }
+  }
+}

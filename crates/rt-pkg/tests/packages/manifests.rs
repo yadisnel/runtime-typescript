@@ -33,11 +33,12 @@ fn each_form_of_a_dependency_is_read_and_written() {
         ("{ git = \"https://x/p\", rev = \"abc1234\" }", git(Reference::Revision(text("abc1234"))), "*"),
         ("{ git = \"https://x/p\", branch = \"b\" }", git(Reference::Branch(text("b"))), "*"),
         ("{ workspace = true }", Origin::Workspace, "*"),
+        ("{ crate = \"0.5\" }", Origin::Crate, "0.5"),
+        ("{ crate = \">=1.2, <1.5\" }", Origin::Crate, ">=1.2, <1.5"),
     ] {
         let (found, asked, written) = one(value).expect(value);
         assert_eq!((found, asked.as_str(), written.as_str()), (origin.clone(), requirement, value), "{value}");
     }
-    assert_eq!(one("{ crate = \"0.5\" }").map(|(origin, ..)| origin), Ok(Origin::Crate));
 }
 
 #[test]
@@ -52,6 +53,9 @@ fn a_dependency_that_makes_no_sense_says_why() {
         ("{ git = \"b\", tag = \"v1\", rev = \"x\" }", "more than one of"),
         ("{ workspace = false }", "true or is not there"),
         ("{ path = \"\" }", "has `path`, which is a text"),
+        ("{ crate = 5 }", "has `crate`, which is a text"),
+        ("{ crate = \"new\" }", "asks for \"new\""),
+        ("{ crate = \"1\", version = \"1\" }", "has `version`"),
         ("{ path = \"a\", registry = \"b\" }", "has `registry` and another place"),
     ] {
         let found = one(value).expect_err(value);

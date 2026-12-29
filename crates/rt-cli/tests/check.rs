@@ -285,7 +285,7 @@ fn an_option_of_tsconfig_that_rt_needs_and_is_changed_is_a_warning() {
     assert_eq!(
         drift(&right.replace("\"types\"", "\"experimentalDecorators\": true,\n    \"types\"")),
         [format!(
-            "{warning}`compilerOptions.experimentalDecorators` is `true`, and rt compiles with `false` tsconfig.json:21:31"
+            "{warning}`compilerOptions.experimentalDecorators` is `true`, and rt compiles with `false` tsconfig.json:22:31"
         )]
     );
     assert_eq!(

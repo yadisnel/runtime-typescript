@@ -211,11 +211,10 @@ impl Checker {
         // The type arguments that the call writes say what each literal is.
         let asked = if given.type_args.is_empty() { signature.clone() } else { instantiate(self, &types) };
         for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| is_plain_literal(&a.expr)) {
-            let context = self.overload_parameter(&asked, i);
-            let context = context.and_then(|ty| self.open_context(ty, &signature.type_params));
-            types[i] = self.check_expr(&arg.expr, context);
+            types[i] = self.in_open_context(&arg.expr, (&asked, i), &signature.type_params);
         }
         let mut first = instantiate(self, &types);
+        self.convert_literals(given.args, &mut types, &first);
         if let Some(misfit) = self.type_misfit(&first, &types) {
             self.calls_in_context(given.args, &asked, &signature.type_params, &mut types);
             first = instantiate(self, &types);
@@ -238,6 +237,7 @@ impl Checker {
             types[i] = self.check_expr(&arg.expr, context);
         }
         let whole = instantiate(self, &types);
+        self.convert_literals(given.args, &mut types, &whole);
         let misfit = self.type_misfit(&whole, &types);
         match misfit.or_else(|| self.excess_misfit(given.args, &types, &whole)) {
             None => {
@@ -251,6 +251,18 @@ impl Checker {
         }
     }
 
+    /// The type of `argument` where the parameter `index` of `signature` is, before its `type_params` are known.
+    fn in_open_context(
+        &mut self,
+        argument: &Expr,
+        (signature, index): (&Signature, usize),
+        type_params: &[u32],
+    ) -> TypeId {
+        let context = self.overload_parameter(signature, index);
+        let context = context.and_then(|ty| self.open_context(ty, type_params));
+        self.check_expr(argument, context)
+    }
+
     /// Checks again each call among `args`, whose type alone does not fit `signature`, with what its parameter expects:
     /// `new Map(list.map((x) => [x.id, x]))` makes tuples and not arrays.
     fn calls_in_context(
@@ -261,10 +273,8 @@ impl Checker {
         types: &mut [TypeId],
     ) {
         for (i, arg) in args.iter().enumerate().filter(|(_, a)| is_call(&a.expr)) {
-            let context = self.overload_parameter(signature, i);
-            let context = context.and_then(|ty| self.open_context(ty, type_params));
             let reported = self.diagnostics.len();
-            types[i] = self.check_expr(&arg.expr, context);
+            types[i] = self.in_open_context(&arg.expr, (signature, i), type_params);
             // What was wrong in it alone is already said.
             let found = self.diagnostics.split_off(reported);
             let new = found.into_iter().filter(|d| !self.diagnostics.contains(d)).collect::<Vec<_>>();
@@ -276,6 +286,22 @@ impl Checker {
     fn calls_alone(&mut self, args: &[ExprOrSpread]) {
         for arg in args.iter().filter(|a| is_call(&a.expr)) {
             self.type_alone(&arg.expr);
+        }
+    }
+
+    /// Gives the literals of `args` the types of their parameters where the values in them become what is asked for with the
+    /// conversions of rt: `{ length: count }`, with an `i32`, where a `number` is.
+    fn convert_literals(&mut self, args: &[ExprOrSpread], types: &mut [TypeId], signature: &Signature) {
+        if !self.types.has_native() {
+            return;
+        }
+        for (i, arg) in args.iter().enumerate().filter(|(_, arg)| arg.spread.is_none() && is_literal(&arg.expr)) {
+            let Some(wanted) = self.overload_parameter(signature, i) else { continue };
+            let is_settled =
+                types[i] == well_known::ERROR || self.relations.assignable(&mut self.types, types[i], wanted);
+            if !is_settled && self.settle_literal(&arg.expr, wanted) {
+                types[i] = wanted;
+            }
         }
     }
 

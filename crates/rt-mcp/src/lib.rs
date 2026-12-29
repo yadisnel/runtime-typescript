@@ -3,7 +3,6 @@
 
 #![forbid(unsafe_code)]
 
-mod declared;
 pub mod docs;
 pub mod http;
 mod library;

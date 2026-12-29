@@ -146,6 +146,12 @@ const FORMS: &[(&str, &str)] = &[
     ("export function f(a: i32 | string): string { return typeof a === \"number\" ? \"n\" : a; }", ""),
     ("export function f(a: i32): i32 | string { return a || \"none\"; }", ""),
     ("export function f<T extends i32>(a: T): i32 { return a + 1; }", ""),
+    // A refinement leaves the native type as it is.
+    ("export const n: i32 & { readonly __min?: 1 } = 10;", ""),
+    ("export const n: { a?: i32 & { readonly __min?: 1 } } = { a: 10 };", ""),
+    ("export function f(a: i32): i32 & { readonly __min?: 1 } { return a; }", ""),
+    ("export const n: u8 & { readonly __min?: 1 } = 256;", "num::literal-range"),
+    ("export const n: i32 & { readonly __min?: 1 } = 1.5;", "num::literal-fraction"),
 ];
 
 #[test]

@@ -159,19 +159,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(22:35)
-    v1 = fneg v0 span(22:34)
-    v2 = fconst.f64 0.0 span(22:39)
-    v3 = fdiv v1, v2 span(22:34)
-    store_global 0, v3 span(22:8)
-    v4 = fconst.f64 0.0 span(23:20)
-    v5 = fconst.f64 0.0 span(23:24)
-    v6 = fdiv v4, v5 span(23:20)
-    store_global 1, v6 span(23:8)
-    v7 = fconst.f64 1.0 span(24:34)
-    v8 = fconst.f64 0.0 span(24:38)
-    v9 = fdiv v7, v8 span(24:34)
-    store_global 2, v9 span(24:8)
+    v0 = fconst.f64 1.0 span(23:35)
+    v1 = fneg v0 span(23:34)
+    v2 = fconst.f64 0.0 span(23:39)
+    v3 = fdiv v1, v2 span(23:34)
+    store_global 0, v3 span(23:8)
+    v4 = fconst.f64 0.0 span(24:20)
+    v5 = fconst.f64 0.0 span(24:24)
+    v6 = fdiv v4, v5 span(24:20)
+    store_global 1, v6 span(24:8)
+    v7 = fconst.f64 1.0 span(25:34)
+    v8 = fconst.f64 0.0 span(25:38)
+    v9 = fdiv v7, v8 span(25:34)
+    store_global 2, v9 span(25:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -291,51 +291,51 @@ block0:
 }
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = closure<(rawptr) -> void> | ptr
 union 1 = f64 | undefined
 runtime rt_value_is_array(ptr) -> i8 nothrow
 
-fn @"rt:lang/array.ts#position"(v0: f64, v1: f64) -> f64 span("rt:lang/array.ts":30:1) {
+fn @"rt:lang/array.ts#position"(v0: f64, v1: f64) -> f64 span("rt:lang/array.ts":31:1) {
     local index v0
     local length v1
     local whole v3
 block0:
-    v2 = ftosi.i64 v0 span(31:17)
+    v2 = ftosi.i64 v0 span(32:17)
     v3 = sitof.f64 v2
-    v4 = fconst.f64 0.0 span(32:15)
-    v5 = fcmp.lt v3, v4 span(32:7)
-    branch v5, block1, block2 span(32:3)
+    v4 = fconst.f64 0.0 span(33:15)
+    v5 = fcmp.lt v3, v4 span(33:7)
+    branch v5, block1, block2 span(33:3)
 block1:
-    v6 = fadd v1, v3 span(33:12)
-    v7 = fconst.f64 0.0 span(33:29)
-    v8 = fcmp.gt v6, v7 span(33:12)
+    v6 = fadd v1, v3 span(34:12)
+    v7 = fconst.f64 0.0 span(34:29)
+    v8 = fcmp.gt v6, v7 span(34:12)
     branch v8, block4, block5
 block2:
-    jump block3 span(32:3)
+    jump block3 span(33:3)
 block3:
-    v9 = fcmp.lt v3, v1 span(35:10)
+    v9 = fcmp.lt v3, v1 span(36:10)
     branch v9, block7, block8
 block4:
-    v10 = fadd v1, v3 span(33:33)
-    jump block6(v10) span(33:12)
+    v10 = fadd v1, v3 span(34:33)
+    jump block6(v10) span(34:12)
 block5:
-    v11 = fconst.f64 0.0 span(33:50)
-    jump block6(v11) span(33:12)
+    v11 = fconst.f64 0.0 span(34:50)
+    jump block6(v11) span(34:12)
 block6(v12: f64):
-    return v12 span(33:5)
+    return v12 span(34:5)
 block7:
-    jump block9(v3) span(35:10)
+    jump block9(v3) span(36:10)
 block8:
     jump block9(v1)
 block9(v13: f64):
-    return v13 span(35:3)
+    return v13 span(36:3)
 }
 
-fn @"rt:lang/array.ts#isArray<object>"(v0: union<0>) -> i1 span("rt:lang/array.ts":38:8) {
+fn @"rt:lang/array.ts#isArray<object>"(v0: union<0>) -> i1 span("rt:lang/array.ts":39:8) {
     local value v0
 block0:
-    v1 = union_tag v0 span(39:10)
+    v1 = union_tag v0 span(40:10)
     v2 = iconst.i32 1
     v3 = icmp.eq v1, v2
     branch v3, block1, block3
@@ -346,13 +346,13 @@ block1:
     v7 = icmp.ne v5, v6
     jump block2(v7)
 block2(v8: i1):
-    return v8 span(39:3)
+    return v8 span(40:3)
 block3:
-    v9 = iconst.i1 0 span(39:10)
+    v9 = iconst.i1 0 span(40:10)
     jump block2(v9)
 }
 
-fn @"rt:lang/array.ts#indexOf<object>"(v0: array<union<0>>, v1: union<0>, v2: union<1>) -> f64 span("rt:lang/array.ts":268:8) {
+fn @"rt:lang/array.ts#indexOf<object>"(v0: array<union<0>>, v1: union<0>, v2: union<1>) -> f64 span("rt:lang/array.ts":269:8) {
     local self v0
     local value v1
     local from v2
@@ -361,47 +361,47 @@ fn @"rt:lang/array.ts#indexOf<object>"(v0: array<union<0>>, v1: union<0>, v2: un
     local index v20
     local index v13
 block0:
-    v3 = array_len v0 span(269:18)
+    v3 = array_len v0 span(270:18)
     v4 = sitof.f64 v3
-    v5 = union_tag v2 span(270:20)
+    v5 = union_tag v2 span(271:20)
     v6 = iconst.i32 1
     v7 = icmp.eq v5, v6
     branch v7, block1, block2
 block1:
-    v8 = fconst.f64 0.0 span(270:41)
-    jump block3(v8) span(270:20)
+    v8 = fconst.f64 0.0 span(271:41)
+    jump block3(v8) span(271:20)
 block2:
-    v9 = union_payload v2, 0 span(270:54)
-    v10 = sitof.f64 v3 span(270:60)
-    v11 = call @"rt:lang/array.ts#position"(v9, v10) span(270:45)
-    jump block3(v11) span(270:20)
+    v9 = union_payload v2, 0 span(271:54)
+    v10 = sitof.f64 v3 span(271:60)
+    v11 = call @"rt:lang/array.ts#position"(v9, v10) span(271:45)
+    jump block3(v11) span(271:20)
 block3(v12: f64):
-    jump block4(v12) span(270:3)
+    jump block4(v12) span(271:3)
 block4(v13: f64):
-    v14 = sitof.f64 v3 span(270:77)
-    v15 = fcmp.lt v13, v14 span(270:69)
-    branch v15, block5, block7 span(270:3)
+    v14 = sitof.f64 v3 span(271:77)
+    v15 = fcmp.lt v13, v14 span(271:69)
+    branch v15, block5, block7 span(271:3)
 block5:
-    v16 = ftosi.i64 v13 span(271:9)
+    v16 = ftosi.i64 v13 span(272:9)
     v17 = load_elem v0, v16
     v18 = union_tag v17
     switch v18, block12 [0: block11]
 block6:
-    v19 = fconst.f64 1.0 span(270:94)
-    v20 = fadd v13, v19 span(270:85)
-    jump block4(v20) span(270:3)
+    v19 = fconst.f64 1.0 span(271:94)
+    v20 = fadd v13, v19 span(271:85)
+    jump block4(v20) span(271:3)
 block7:
-    v21 = fconst.f64 1.0 span(275:11)
-    v22 = fneg v21 span(275:10)
-    return v22 span(275:3)
+    v21 = fconst.f64 1.0 span(276:11)
+    v22 = fneg v21 span(276:10)
+    return v22 span(276:3)
 block8:
-    return v13 span(272:7)
+    return v13 span(273:7)
 block9:
-    jump block10 span(271:5)
+    jump block10 span(272:5)
 block10:
-    jump block6 span(270:3)
+    jump block6 span(271:3)
 block11:
-    v23 = union_payload v17, 0 span(271:9)
+    v23 = union_payload v17, 0 span(272:9)
     v24 = union_tag v1
     switch v24, block15 [0: block14]
 block12:
@@ -409,9 +409,9 @@ block12:
     v26 = union_tag v1
     switch v26, block18 [0: block17]
 block13(v27: i1):
-    branch v27, block8, block9 span(271:5)
+    branch v27, block8, block9 span(272:5)
 block14:
-    v28 = union_payload v1, 0 span(271:9)
+    v28 = union_payload v1, 0 span(272:9)
     v29 = call @"rt:lang/array.ts#@same_function"(v23, v28)
     jump block16(v29)
 block15:
@@ -432,7 +432,7 @@ block19(v37: i1):
     jump block13(v37)
 }
 
-fn @"rt:lang/array.ts#@same_function"(v0: closure<(rawptr) -> void>, v1: closure<(rawptr) -> void>) -> i1 span("rt:lang/array.ts":271:9) {
+fn @"rt:lang/array.ts#@same_function"(v0: closure<(rawptr) -> void>, v1: closure<(rawptr) -> void>) -> i1 span("rt:lang/array.ts":272:9) {
 block0:
     jump block1(v0)
 block1(v2: closure<(rawptr) -> void>):
@@ -483,7 +483,7 @@ shape 1 "@object.3" { length: f64 }
 shape 2 "@object.4" { length: f64, label: union<2> }
 shape 3 "@tuple.f64.str" { 0: f64, 1: str }
 shape 4 "@object.2" { a: f64 }
-shape 5 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 5 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = ptr | str
 union 1 = closure<(rawptr) -> void> | ptr
 union 2 = str | undefined

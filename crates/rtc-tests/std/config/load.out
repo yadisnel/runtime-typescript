@@ -1,0 +1,12 @@
+{"port":3000,"mode":"blue","origins":[],"debug":false,"database":{"url":"db://u:p","poolSize":10}}
+{"port":8080,"mode":"green","origins":["https://a.example"],"debug":false,"database":{"url":"db://from-the-file","poolSize":10}}
+{"port":80,"mode":"green","origins":["a","b"],"debug":false,"database":{"url":"db://u:p","poolSize":7}}
+{"port":9090,"mode":"green","origins":["x,y"],"ratio":0.5,"debug":true,"database":{"url":"db://from-the-file","poolSize":10},"mail":{"host":"mail.example","user":"ana"}}
+PORT: expected i32, got "abc"
+APP_MODE: expected "blue" | "green", got "red"
+DATABASE_URL: required, set it in the environment or rt.config.toml
+APP_ORIGINS: expected string, got "[1]"
+APP_DATABASE_POOL_SIZE: Must be 100 or less. It is "500".
+APP_MAIL_USER: required, set it in the environment or rt.config.toml
+none.toml: there is no such file
+wrong.toml: 1:8: string values must be quoted, expected literal string

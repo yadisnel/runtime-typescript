@@ -673,15 +673,17 @@ impl Checker {
                 && !self.types.members(ret).iter().any(|m| self.is_inferred_here(*m, &signature.type_params))
         });
         self.declared.result_literals = if widens { ResultLiterals::Widened } else { ResultLiterals::AsExpected };
-        let is_const = signature.params.get(index).or_else(|| signature.params.last().filter(|p| p.rest));
-        let is_const = is_const.is_some_and(|p| self.takes_const(p.ty));
-        let ty = if is_const { self.const_context(argument, context) } else { self.check_expr(argument, context) };
+        let declared = signature.params.get(index).or_else(|| signature.params.last().filter(|p| p.rest));
+        let ty = match declared {
+            Some(param) => self.check_const_parts(argument, param.ty, context),
+            None => self.check_expr(argument, context),
+        };
         self.declared.result_literals = ResultLiterals::AsExpected;
         ty
     }
 
     /// Whether what is given for `ty` is read as with `as const`: a `const` type parameter, or a union with one.
-    fn takes_const(&self, ty: TypeId) -> bool {
+    pub(crate) fn takes_const(&self, ty: TypeId) -> bool {
         self.types.members(ty).into_iter().any(|member| match self.types.get(member) {
             Type::Param(param) => self.type_param(*param).is_const,
             _ => false,
@@ -1088,6 +1090,7 @@ impl Checker {
             (Type::Object { .. }, Type::Instance { .. }) => self.types.has_members_of(shape, source),
             (Type::Array { .. } | Type::Tuple { .. }, Type::Array { .. } | Type::Tuple { .. }) => true,
             (Type::Instance { .. }, Type::Object { .. }) => self.types.has_members_of(source, shape),
+            (Type::Instance { .. }, Type::Instance { .. }) => self.types.has_each_member_of(source, shape),
             _ => false,
         }
     }

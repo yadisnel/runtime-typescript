@@ -1,0 +1,6 @@
+--- stderr
+error: <folder> is missing
+error: --port is "high", and it has to be an integer of 32 bits
+
+Usage: serve [options] <folder>
+With --help it shows its help.

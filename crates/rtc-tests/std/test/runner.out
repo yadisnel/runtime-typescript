@@ -1,0 +1,40 @@
+
+rt-test {"kind":"start","name":"passes","timeout":15000}
+
+rt-test {"kind":"end","name":"passes","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"start","name":"fails","timeout":15000}
+
+rt-test {"kind":"end","name":"fails","again":false,"ms":0,"problems":[{"text":"ExpectationError [ERR_EXPECTATION]: expected the value to be:\nexpected: 2\nreceived: 1","stack":"    at new ExpectationError (rt:test/errors.ts:8:5)\n    at <anonymous> (main.ts:29:23)\n    at async run (main.ts:54:3)"}]}
+
+rt-test {"kind":"start","name":"is skipped","timeout":15000}
+
+rt-test {"kind":"end","name":"is skipped","again":false,"ms":0,"problems":[{"text":"Error [ERR_TEST_SKIP]: No test is skipped; fix it or delete it: it is slow","stack":"    at skipped (rt:test/errors.ts:15:17)\n    at <anonymous> (main.ts:30:29)\n    at async run (main.ts:54:3)"}]}
+
+rt-test {"kind":"start","name":"passes later","timeout":15000}
+
+rt-test {"kind":"end","name":"passes later","again":true,"ms":0,"problems":[{"text":"ExpectationError [ERR_EXPECTATION]: expected the value to be:\nexpected: 2\nreceived: 1","stack":"    at new ExpectationError (rt:test/errors.ts:8:5)\n    at <anonymous> (main.ts:34:5)"}]}
+
+rt-test {"kind":"start","name":"passes later","timeout":15000}
+
+rt-test {"kind":"end","name":"passes later","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"start","name":"never ends","timeout":60}
+
+rt-test {"kind":"end","name":"never ends","again":false,"ms":20,"problems":[{"text":"the test did not end in 20 ms","stack":""}]}
+
+rt-test {"kind":"start","name":"sees the steps","timeout":15000}
+
+rt-test {"kind":"end","name":"sees the steps","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"start","name":"a suite > takes a picture","timeout":20000}
+
+rt-test {"kind":"snapshot","key":"a suite > takes a picture > 1","text":"{\n  a: 1,\n}"}
+
+rt-test {"kind":"snapshot","key":"a suite > takes a picture > named","text":"text"}
+
+rt-test {"kind":"end","name":"a suite > takes a picture","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"hook","name":"a suite > afterAll","problems":[{"text":"Error: the end is wrong","stack":"    at <anonymous> (main.ts:46:13)\n    at async run (main.ts:54:3)"}]}
+
+rt-test {"kind":"done","cover":""}

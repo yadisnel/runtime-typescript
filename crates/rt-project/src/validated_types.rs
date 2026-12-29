@@ -8,7 +8,7 @@ use rtc_swc::ast::{CallExpr, Callee, Expr, MemberExpr, MemberProp};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk::{Visit, walk_expr, walk_module};
 use rtc_types::Checked;
-use rtc_types::intern::{Type, TypeId};
+use rtc_types::intern::{Interner, Type, TypeId};
 use rtc_types::ir::Program;
 
 use crate::text_names::{Misfit, Names};
@@ -39,7 +39,7 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
         let mut report = |code: Code, message: String| out.push(Misfit { message, ..Misfit::at(code, file, span) });
         match reached(program, &mut types, ty) {
             // The code that calls the generic function gives the type.
-            Err(wrong) if matches!(types.get(wrong), Type::Param(_)) => {}
+            Err(wrong) if is_given(&types, wrong) => {}
             Err(wrong) => {
                 report(Code::ValidateType, format!("no value can be validated as a `{}`", types.display(wrong)));
             }
@@ -57,6 +57,11 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
         }
     }
     out
+}
+
+/// Whether the type arguments of a generic function decide what `ty` is: its parameter, or a type computed from it.
+fn is_given(types: &Interner, ty: TypeId) -> bool {
+    !matches!(types.get(ty), Type::Object { .. } | Type::Tuple { .. }) && types.mentions_param(ty)
 }
 
 fn asked(program: &Program) -> Vec<Asked> {

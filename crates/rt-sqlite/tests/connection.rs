@@ -92,14 +92,19 @@ fn the_rows_come_one_after_another() {
         .expect("a script");
     let mut statement =
         db.prepare("select id, name as other, id + 1 from t where id >= ? -- all").expect("a statement");
-    let column = |name: &str, kind: Option<&str>| Column {
+    let column = |name: &str, origin: Option<&str>, kind: Option<&str>| Column {
         name: name.into(),
         kind: kind.map(str::to_owned),
         table: kind.map(|_| "t".to_owned()),
+        origin: origin.map(str::to_owned),
     };
     assert_eq!(
         statement.columns(),
-        [column("id", Some("INTEGER")), column("other", Some("TEXT")), column("id + 1", None)]
+        [
+            column("id", Some("id"), Some("INTEGER")),
+            column("other", Some("name"), Some("TEXT")),
+            column("id + 1", None, None)
+        ]
     );
     assert_eq!(statement.parameters(), 1);
     for first in [1, 2, 1] {

@@ -1,0 +1,142 @@
+//! `cargo xtask toolchain`: the archive that a person installs (058 `contracts/api-distribution.md`, "toolchain
+//! archive"), with its manifest. The same commit gives the same bytes: the paths of the machine that builds are taken out,
+//! and the files go in order, without their owner nor their time.
+
+use std::path::{Path, PathBuf};
+
+use rt_names::{CLI, TARGETS, Target};
+use rt_pkg::archive::Files;
+use rt_pkg::release::{MANIFEST, Manifest, archive_name, pack};
+
+use crate::ctx;
+use crate::gates::{Shell, Step};
+
+/// Where the archives go, from the root of the repository.
+pub const FOLDER: &str = "dist/toolchain";
+/// The objects and the libraries of musl that the Rust toolchain has.
+const MUSL_FILES: [&str; 5] = ["rcrt1.o", "crti.o", "crtn.o", "libc.a", "libunwind.a"];
+/// The library that `rt-start` builds, and its name in the archive.
+const RUNTIME: (&str, &str) = ("librt_start.a", "librt_runtime.a");
+
+/// Where the parts of an archive are built and found.
+#[derive(Clone, Debug)]
+pub struct Place {
+    /// The root of the repository.
+    pub root: PathBuf,
+    /// The folder where cargo builds.
+    pub target: PathBuf,
+    /// What `rustc --print sysroot` says.
+    pub sysroot: PathBuf,
+    /// Where cargo keeps its own files.
+    pub cargo_home: PathBuf,
+}
+
+/// The two builds of the runtime for a target: the folder of the archive and the triple of Rust.
+fn runtimes(target: Target) -> [(String, &'static str); 2] {
+    [("musl", target.musl_triple), ("gnu", target.gnu_triple)]
+        .map(|(libc, triple)| (format!("lib/rt/{}-{libc}", target.name), triple))
+}
+
+/// The builds that an archive needs: `rt` for its host, which runs on any distribution, and the runtime for each target.
+#[must_use]
+pub fn steps(place: &Place, host: Target) -> Vec<Step> {
+    let map = |from: &Path, to: &str| format!("--remap-path-prefix={}={to}", from.display());
+    // The last one that matches a path is the one that counts, and the folder of cargo may be in the repository.
+    let flags = [map(&place.root, "/rt"), map(&place.cargo_home, "/cargo"), map(&place.sysroot, "/rust")].join("\x1f");
+    let step = |arguments: &[&str]| {
+        let mut step = Step::new("cargo", &["build", "--locked"], &place.root);
+        step.args.extend(arguments.iter().map(|argument| (*argument).to_owned()));
+        step.args.extend(["--target-dir".to_owned(), place.target.display().to_string()]);
+        let variables = [
+            ("CARGO_ENCODED_RUSTFLAGS", flags.as_str()),
+            ("CARGO_PROFILE_TOOLCHAIN_STRIP", "symbols"),
+            ("SOURCE_DATE_EPOCH", "0"),
+        ];
+        step.env.extend(variables.map(|(name, value)| (name.to_owned(), value.to_owned())));
+        step
+    };
+    let program = step(&["--profile", "toolchain", "--package", "rt-cli", "--target", host.musl_triple]);
+    let triples = TARGETS.iter().flat_map(|target| [target.musl_triple, target.gnu_triple]);
+    let runtimes = triples.map(|triple| step(&["--release", "--package", "rt-start", "--target", triple]));
+    [program].into_iter().chain(runtimes).collect()
+}
+
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    ctx(std::fs::read(path), path.display())
+}
+
+/// Adds the files of a folder of the repository.
+fn add_folder(files: &mut Files, from: &Path, to: &str) -> Result<(), String> {
+    for path in ctx(crate::check_deps::files(from), from.display())? {
+        let name = path.strip_prefix(from).map(|path| path.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+        // The notes for who changes the library, and what the system leaves in a folder.
+        if name.ends_with("CLAUDE.md") || name.split('/').any(|part| part.starts_with('.')) {
+            continue;
+        }
+        files.insert(format!("{to}/{name}"), read(&path)?);
+    }
+    Ok(())
+}
+
+/// The licenses of what the archive has: the one of rt, and those of each crate that brings its own.
+fn add_licenses(files: &mut Files, root: &Path) -> Result<(), String> {
+    files.insert("LICENSE".to_owned(), read(&root.join("LICENSE"))?);
+    let crates = root.join("crates");
+    for path in ctx(crate::check_deps::files(&crates), crates.display())? {
+        let name = path.strip_prefix(&crates).map(|path| path.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+        let Some((owner, file)) = name.split_once('/') else { continue };
+        if !file.contains('/') && (file.starts_with("LICENSE") || file.starts_with("NOTICE")) {
+            files.insert(format!("licenses/{owner}/{file}"), read(&path)?);
+        }
+    }
+    add_folder(files, &root.join("crates/rtc-link/licenses"), "licenses/rust")
+}
+
+/// The files of the archive for a host, once their parts are built.
+///
+/// # Errors
+///
+/// Which one cannot be read.
+pub fn collect(place: &Place, host: Target) -> Result<Files, String> {
+    let mut files = Files::new();
+    let program = place.target.join(host.musl_triple).join("toolchain").join(CLI);
+    files.insert(format!("bin/{CLI}"), read(&program)?);
+    for target in TARGETS {
+        for (folder, triple) in runtimes(*target) {
+            let built = place.target.join(triple).join("release").join(RUNTIME.0);
+            files.insert(format!("{folder}/{}", RUNTIME.1), read(&built)?);
+        }
+        let musl = place.sysroot.join("lib/rustlib").join(target.musl_triple).join("lib/self-contained");
+        for file in MUSL_FILES {
+            files.insert(format!("sysroot/musl-{}/lib/{file}", target.name), read(&musl.join(file))?);
+        }
+    }
+    add_folder(&mut files, &place.root.join("std"), "std")?;
+    add_folder(&mut files, &place.root.join("toolchain/debug"), "debug")?;
+    add_licenses(&mut files, &place.root)?;
+    Ok(files)
+}
+
+/// Builds the archive of a host and writes it with its manifest, which nobody has signed, in `folder`.
+///
+/// # Errors
+///
+/// When a part does not build, or a file cannot be read or written.
+pub fn build(
+    shell: &mut dyn Shell,
+    place: &Place,
+    folder: &Path,
+    (version, date): (&str, &str),
+    host: Target,
+) -> Result<PathBuf, String> {
+    crate::gates::run_all(shell, &steps(place, host))?;
+    let (bytes, archive) = pack(&archive_name(version, host.name), &collect(place, host)?)?;
+    ctx(std::fs::create_dir_all(folder), folder.display())?;
+    let path = folder.join(&archive.name);
+    ctx(std::fs::write(&path, bytes), path.display())?;
+    let manifest =
+        Manifest { version: version.to_owned(), date: date.to_owned(), key: String::new(), archives: vec![archive] };
+    let list = folder.join(MANIFEST);
+    ctx(std::fs::write(&list, manifest.text()), list.display())?;
+    Ok(path)
+}

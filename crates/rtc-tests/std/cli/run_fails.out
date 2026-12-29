@@ -1,0 +1,5 @@
+--- stderr
+error: CliError: there is no disk
+    at new CliError (rt:cli/errors.ts:10:5)
+    at <anonymous> (main.ts:12:13)
+    at async run (main.ts:15:3)

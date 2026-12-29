@@ -1,0 +1,210 @@
+1:0-7 source.java meta.package.java keyword.other.package.java
+1:7-8 source.java meta.package.java
+1:8-11 source.java meta.package.java storage.modifier.package.java
+1:11-12 source.java meta.package.java punctuation.terminator.java
+3:0-6 source.java meta.import.java keyword.other.import.java
+3:6-7 source.java meta.import.java
+3:7-10 source.java meta.import.java storage.modifier.import.java
+3:10-11 source.java meta.import.java storage.modifier.import.java punctuation.separator.java
+3:11-16 source.java meta.import.java storage.modifier.import.java
+3:16-17 source.java meta.import.java storage.modifier.import.java punctuation.separator.java
+3:17-21 source.java meta.import.java storage.modifier.import.java
+3:21-22 source.java meta.import.java punctuation.terminator.java
+4:0-6 source.java meta.import.java keyword.other.import.java
+4:6-7 source.java meta.import.java
+4:7-10 source.java meta.import.java storage.modifier.import.java
+4:10-11 source.java meta.import.java storage.modifier.import.java punctuation.separator.java
+4:11-16 source.java meta.import.java storage.modifier.import.java
+4:16-17 source.java meta.import.java storage.modifier.import.java punctuation.separator.java
+4:17-24 source.java meta.import.java storage.modifier.import.java
+4:24-25 source.java meta.import.java storage.modifier.import.java punctuation.separator.java
+4:25-26 source.java meta.import.java storage.modifier.import.java variable.language.wildcard.java
+4:26-27 source.java meta.import.java punctuation.terminator.java
+6:0-2 source.java comment.block.java punctuation.definition.comment.java
+7:0-21 source.java comment.block.java
+8:0-1 source.java comment.block.java
+8:1-3 source.java comment.block.java punctuation.definition.comment.java
+9:0-6 source.java meta.class.java storage.modifier.java
+9:6-7 source.java meta.class.java
+9:7-12 source.java meta.class.java meta.class.identifier.java storage.modifier.java
+9:12-13 source.java meta.class.java meta.class.identifier.java
+9:13-22 source.java meta.class.java meta.class.identifier.java entity.name.type.class.java
+9:22-23 source.java meta.class.java
+9:23-24 source.java meta.class.java punctuation.section.class.begin.bracket.curly.java
+11:0-1 source.java meta.class.java meta.class.body.java
+11:1-8 source.java meta.class.java meta.class.body.java storage.modifier.java
+11:8-9 source.java meta.class.java meta.class.body.java
+11:9-15 source.java meta.class.java meta.class.body.java meta.definition.variable.java storage.type.java
+11:15-16 source.java meta.class.java meta.class.body.java meta.definition.variable.java
+11:16-23 source.java meta.class.java meta.class.body.java meta.definition.variable.java variable.other.definition.java
+11:23-24 source.java meta.class.java meta.class.body.java punctuation.terminator.java
+13:0-1 source.java meta.class.java meta.class.body.java comment.block.javadoc.java
+13:1-4 source.java meta.class.java meta.class.body.java comment.block.javadoc.java punctuation.definition.comment.java
+14:0-22 source.java meta.class.java meta.class.body.java comment.block.javadoc.java
+15:0-4 source.java meta.class.java meta.class.body.java comment.block.javadoc.java
+15:4-10 source.java meta.class.java meta.class.body.java comment.block.javadoc.java keyword.other.documentation.javadoc.java
+15:10-11 source.java meta.class.java meta.class.body.java comment.block.javadoc.java
+15:11-15 source.java meta.class.java meta.class.body.java comment.block.javadoc.java variable.parameter.java
+16:0-2 source.java meta.class.java meta.class.body.java comment.block.javadoc.java
+16:2-4 source.java meta.class.java meta.class.body.java comment.block.javadoc.java punctuation.definition.comment.java
+17:0-1 source.java meta.class.java meta.class.body.java
+17:1-7 source.java meta.class.java meta.class.body.java meta.method.java storage.modifier.java
+17:7-8 source.java meta.class.java meta.class.body.java meta.method.java
+17:8-12 source.java meta.class.java meta.class.body.java meta.method.java meta.method.return-type.java storage.type.primitive.java
+17:12-13 source.java meta.class.java meta.class.body.java meta.method.java
+17:13-24 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java entity.name.function.java
+17:24-25 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java punctuation.definition.parameters.begin.bracket.round.java
+17:25-28 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java storage.type.primitive.java
+17:28-29 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java
+17:29-30 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java variable.parameter.java
+17:30-31 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java punctuation.definition.parameters.end.bracket.round.java
+17:31-32 source.java meta.class.java meta.class.body.java meta.method.java
+17:32-33 source.java meta.class.java meta.class.body.java meta.method.java punctuation.section.method.begin.bracket.curly.java
+18:0-2 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+18:2-8 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java storage.type.primitive.java
+18:8-9 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+18:9-10 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java variable.other.definition.java
+18:10-11 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+18:11-12 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.operator.assignment.java
+18:12-13 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+18:13-16 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java constant.numeric.decimal.java
+18:16-17 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+19:0-2 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+19:2-8 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java storage.type.primitive.java
+19:8-9 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+19:9-10 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java variable.other.definition.java
+19:10-11 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+19:11-12 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.operator.assignment.java
+19:12-13 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+19:13-17 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java constant.numeric.decimal.java
+19:17-18 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+20:0-2 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+20:2-6 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java storage.type.primitive.java
+20:6-7 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+20:7-8 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java variable.other.definition.java
+20:8-9 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+20:9-10 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.operator.assignment.java
+20:10-11 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+20:11-15 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java constant.numeric.decimal.java
+20:15-16 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+21:0-1 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+21:1-2 source.java meta.class.java meta.class.body.java meta.method.java punctuation.section.method.end.bracket.curly.java
+23:0-1 source.java meta.class.java meta.class.body.java
+23:1-3 source.java meta.class.java meta.class.body.java comment.block.java punctuation.definition.comment.java
+24:0-21 source.java meta.class.java meta.class.body.java comment.block.java
+25:0-2 source.java meta.class.java meta.class.body.java comment.block.java
+25:2-4 source.java meta.class.java meta.class.body.java comment.block.java punctuation.definition.comment.java
+26:0-1 source.java meta.class.java meta.class.body.java
+26:1-2 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java punctuation.definition.annotation.java
+26:2-18 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java storage.type.annotation.java
+26:18-19 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java punctuation.definition.annotation-arguments.begin.bracket.round.java
+26:19-24 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java constant.other.key.java
+26:24-25 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java
+26:25-26 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java keyword.operator.assignment.java
+26:26-27 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java
+26:27-28 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java string.quoted.double.java punctuation.definition.string.begin.java
+26:28-35 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java string.quoted.double.java
+26:35-36 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java string.quoted.double.java punctuation.definition.string.end.java
+26:36-37 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java punctuation.definition.annotation-arguments.end.bracket.round.java
+27:0-1 source.java meta.class.java meta.class.body.java
+27:1-8 source.java meta.class.java meta.class.body.java meta.method.java storage.modifier.java
+27:8-9 source.java meta.class.java meta.class.body.java meta.method.java
+27:9-13 source.java meta.class.java meta.class.body.java meta.method.java meta.method.return-type.java storage.type.primitive.java
+27:13-14 source.java meta.class.java meta.class.body.java meta.method.java
+27:14-27 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java entity.name.function.java
+27:27-28 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java punctuation.definition.parameters.begin.bracket.round.java
+27:28-32 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java storage.type.primitive.java
+27:32-33 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java
+27:33-34 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java variable.parameter.java
+27:34-35 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java punctuation.definition.parameters.end.bracket.round.java
+27:35-36 source.java meta.class.java meta.class.body.java meta.method.java punctuation.section.method.begin.bracket.curly.java
+28:0-2 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+28:2-5 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.control.java
+28:5-6 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+28:6-7 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.bracket.round.java
+28:7-10 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java storage.type.primitive.java
+28:10-11 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+28:11-12 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java variable.other.definition.java
+28:12-13 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+28:13-14 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.operator.assignment.java
+28:14-15 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+28:15-16 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java constant.numeric.decimal.java
+28:16-17 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+28:17-20 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+28:20-21 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.operator.comparison.java
+28:21-22 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+28:22-23 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java constant.numeric.decimal.java
+28:23-24 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+28:24-26 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+28:26-28 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.operator.increment-decrement.java
+28:28-29 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.bracket.round.java
+28:29-30 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+28:30-31 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.section.block.begin.bracket.curly.java
+29:0-3 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+29:3-9 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java variable.other.object.java
+29:9-10 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.separator.period.java
+29:10-13 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java variable.other.object.property.java
+29:13-14 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java punctuation.separator.period.java
+29:14-21 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java entity.name.function.java
+29:21-22 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java punctuation.definition.parameters.begin.bracket.round.java
+29:22-23 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java string.quoted.double.java punctuation.definition.string.begin.java
+29:23-28 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java string.quoted.double.java
+29:28-29 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java string.quoted.double.java punctuation.definition.string.end.java
+29:29-30 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java
+29:30-31 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java keyword.operator.arithmetic.java
+29:31-33 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java
+29:33-34 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.method-call.java punctuation.definition.parameters.end.bracket.round.java
+29:34-35 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+30:0-2 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+30:2-3 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.section.block.end.bracket.curly.java
+31:0-2 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+31:2-8 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.control.java
+31:8-9 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+31:9-11 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java constant.numeric.decimal.java
+31:11-12 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+32:0-1 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+32:1-2 source.java meta.class.java meta.class.body.java meta.method.java punctuation.section.method.end.bracket.curly.java
+34:0-1 source.java meta.class.java meta.class.body.java punctuation.whitespace.comment.leading.java
+34:1-3 source.java meta.class.java meta.class.body.java comment.line.double-slash.java punctuation.definition.comment.java
+34:3-22 source.java meta.class.java meta.class.body.java comment.line.double-slash.java
+35:0-1 source.java meta.class.java meta.class.body.java
+35:1-2 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java punctuation.definition.annotation.java
+35:2-6 source.java meta.class.java meta.class.body.java meta.declaration.annotation.java storage.type.annotation.java
+36:0-1 source.java meta.class.java meta.class.body.java
+36:1-7 source.java meta.class.java meta.class.body.java meta.method.java storage.modifier.java
+36:7-8 source.java meta.class.java meta.class.body.java meta.method.java
+36:8-12 source.java meta.class.java meta.class.body.java meta.method.java meta.method.return-type.java storage.type.primitive.java
+36:12-13 source.java meta.class.java meta.class.body.java meta.method.java
+36:13-22 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java entity.name.function.java
+36:22-23 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java punctuation.definition.parameters.begin.bracket.round.java
+36:23-24 source.java meta.class.java meta.class.body.java meta.method.java meta.method.identifier.java punctuation.definition.parameters.end.bracket.round.java
+36:24-25 source.java meta.class.java meta.class.body.java meta.method.java
+36:25-26 source.java meta.class.java meta.class.body.java meta.method.java punctuation.section.method.begin.bracket.curly.java
+37:0-2 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+37:2-5 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java storage.type.primitive.java
+37:5-6 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+37:6-9 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java variable.other.definition.java
+37:9-10 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+37:10-11 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.operator.assignment.java
+37:11-12 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+37:12-15 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java constant.numeric.hex.java
+37:15-16 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+38:0-2 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+38:2-8 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java storage.type.java
+38:8-9 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java punctuation.bracket.angle.java
+38:9-15 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java storage.type.generic.java
+38:15-16 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java punctuation.bracket.angle.java
+38:16-17 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+38:17-18 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java variable.other.definition.java
+38:18-19 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.definition.variable.java
+38:19-20 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.operator.assignment.java
+38:20-21 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+38:21-24 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java keyword.control.new.java
+38:24-25 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+38:25-31 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.function-call.java entity.name.function.java
+38:31-32 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.function-call.java punctuation.definition.parameters.begin.bracket.round.java
+38:32-33 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java meta.function-call.java punctuation.definition.parameters.end.bracket.round.java
+38:33-34 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java punctuation.terminator.java
+39:0-1 source.java meta.class.java meta.class.body.java meta.method.java meta.method.body.java
+39:1-2 source.java meta.class.java meta.class.body.java meta.method.java punctuation.section.method.end.bracket.curly.java
+42:0-1 source.java meta.class.java punctuation.section.class.end.bracket.curly.java

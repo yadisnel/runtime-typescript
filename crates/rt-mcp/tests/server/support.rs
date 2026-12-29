@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rt_json_core::{Value, parse, to_string};
 use rt_lsp::message::object;
-use rt_mcp::project::{Built, Host};
+use rt_mcp::project::{Asked, Built, Host};
 use rt_mcp::server::Server;
 
 const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
@@ -41,7 +41,20 @@ impl Project {
     /// A server whose builds give this.
     pub fn building(&self, built: Built) -> Server {
         let toolchain = self.0.join("toolchain");
-        Server::new(Host { folder: self.0.clone(), manifest: None, toolchain, build: Box::new(move || built.clone()) })
+        let test = Box::new(|_: &Asked| Ok(Value::Null));
+        Server::new(Host {
+            folder: self.0.clone(),
+            manifest: None,
+            toolchain,
+            build: Box::new(move || built.clone()),
+            test,
+        })
+    }
+
+    /// A server whose tests give what `test` does.
+    pub fn testing(&self, test: rt_mcp::project::Test) -> Server {
+        let build = Box::new(Built::default);
+        Server::new(Host { folder: self.0.clone(), manifest: None, toolchain: self.0.join("toolchain"), build, test })
     }
 
     pub fn server(&self) -> Server {

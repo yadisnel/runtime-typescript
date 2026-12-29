@@ -4,47 +4,82 @@
 //! the results, and once to run the program with them.
 
 mod compile;
+#[path = "../support/mod.rs"]
+mod support;
 
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use compile::{Compiled, compile};
+use rt_std_lang::intl::service::Data;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::Program as Loaded;
-use rtc_comptime::embed::embed;
-use rtc_comptime::worker::{Evaluation, Failure, HOST, run, with_results};
-use rtc_ir::Module;
-use rtc_ir::parser::parse;
+use rtc_comptime::embed::{place, remove};
+use rtc_comptime::wire::{Request, answer_of};
+use rtc_comptime::worker::{Evaluation, Failure, HOST, Reason, give, run, with_results};
+use rtc_comptime::world::{Denied, World};
 use rtc_ir::printer::print;
 use rtc_ir::verify::verify;
 
 const EVALUATE: &str = "--evaluate";
 const RUN: &str = "--run";
-/// What separates the modules of the results.
-const NEXT: char = '\u{1}';
+/// The error of a program whose heap has no room, as its first line has it.
+const MEMORY: &str = "out of memory";
+/// That of a program that asks for the time without a date, and the start of that of one that reads what is not declared.
+const CLOCK: &str = "no clock";
+const DENIED: &str = "denied ";
+/// The memory of the objects of an evaluation.
+const HEAP: u64 = 64 << 20;
+/// The line of a program whose build has a date, and that date.
+const DATED: &str = "// @dated";
+const TIME: i64 = 1_767_225_600_000;
 
-/// Writes the modules of the results of the program at `path`, or what it threw.
-fn evaluate(path: &Path) -> String {
-    let compiled = compile(path);
-    let program = with_results(compiled.trimmed.program, &compiled.evaluations);
-    for module in &program.modules {
-        assert_eq!(verify(module), Ok(()), "{}", print(module));
-    }
-    match run(&program, &compiled.evaluations, &Cranelift) {
-        Ok(results) => results.iter().map(print).collect::<Vec<_>>().join(&NEXT.to_string()),
-        Err(Failure::Threw { stack, .. }) => stack,
-        Err(failure) => panic!("{failure:?}"),
-    }
+/// Every locale that rt has.
+const LOCALES: Data<'static> = Data {
+    bundles: rt_cldr::BUNDLES,
+    collation_root: rt_cldr::COLLATION_ROOT,
+    collation_locales: rt_cldr::COLLATION_LOCALES,
+    usual: "en-US",
+};
+
+/// What the build asks for the program at `path`.
+fn request(path: &Path) -> Request {
+    let Compiled { trimmed, evaluations, .. } = compile(path);
+    let world = World {
+        root: path.with_file_name("files"),
+        patterns: ["data.txt", "names/*.csv", "absent.txt"].map(str::to_owned).to_vec(),
+        time: std::fs::read_to_string(path).expect("a program").contains(DATED).then_some(TIME),
+    };
+    Request { program: trimmed.program, evaluations, heap: HEAP, world, locales: LOCALES.to_section() }
 }
 
-/// Runs the program at `path` with `results`.
-fn with(path: &Path, results: &str) -> String {
+/// Writes the answer to the request that comes in the standard input.
+fn evaluate() {
+    let mut bytes = Vec::new();
+    std::io::stdin().read_to_end(&mut bytes).expect("a request");
+    let request = Request::decode(&bytes).expect("a request");
+    for module in &with_results(request.program.clone(), &request.evaluations).modules {
+        assert_eq!(verify(module), Ok(()), "{}", print(module));
+    }
+    give(&run(request, &Cranelift)).expect("a reader");
+}
+
+/// Gives this process the locales and the time zones that `rt build` puts in an executable.
+fn use_sections() {
+    let every: Vec<&str> = rt_tz::names().collect();
+    rt_abi::intl_entry::set_section(LOCALES.to_section().leak());
+    rt_abi::time_entry::set_zones(rt_tz::pack(&every).expect("the zones of rt").leak());
+}
+
+/// Runs the program at `path` with `results`, an answer.
+fn with(path: &Path, results: &[u8]) -> String {
     let Compiled { mut whole, trimmed, evaluations } = compile(path);
-    let results: Vec<Module> =
-        results.split(NEXT).map(|text| parse(text).unwrap_or_else(|error| panic!("{error:?}\n{text}"))).collect();
-    embed(&mut whole, &results, &trimmed.removable, &std::iter::once("main.ts#run".to_owned()).collect());
+    let (_, results) = answer_of(results).expect("an answer");
+    let results = results.expect("the results");
+    place(&mut whole, &results.modules);
+    remove(&mut whole, &trimmed.removable, &std::iter::once("main.ts#run".to_owned()).collect());
     let left: Vec<&str> = whole.modules.iter().flat_map(|m| &m.functions).map(|f| &*f.name).collect();
     for Evaluation { function, .. } in &evaluations {
         assert!(!left.contains(&&**function), "{function} stays");
@@ -61,45 +96,59 @@ fn with(path: &Path, results: &str) -> String {
     let objects = objects.unwrap_or_else(|error| panic!("{error}"));
     let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();
     let loaded = Loaded::load(&files);
+    use_sections();
     rt_abi::stack::use_thread_stack();
     loaded.call("test")
 }
 
 /// What this executable gives in `mode` for the program at `path`.
-fn itself(mode: &str, path: &Path, input: &str) -> Result<String, String> {
+fn itself(mode: &str, path: &Path, input: &[u8]) -> Result<Vec<u8>, String> {
     let this = std::env::current_exe().expect("this executable");
     let mut command = Command::new(this);
     command.arg(mode).arg(path).env("TZ", "UTC").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().expect("the test runs");
-    child.stdin.take().expect("an input").write_all(input.as_bytes()).expect("the results");
+    child.stdin.take().expect("an input").write_all(input).expect("the results");
     let output = child.wait_with_output().expect("the end of the test");
-    let (out, errors) = (String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
-    if output.status.success() { Ok(out.into_owned()) } else { Err(format!("{}\n{errors}", output.status)) }
+    let errors = String::from_utf8_lossy(&output.stderr);
+    if output.status.success() { Ok(output.stdout) } else { Err(format!("{}\n{errors}", output.status)) }
 }
 
 /// Checks the program at `path`; none when it says nothing about what it gives.
 fn check(path: &Path) -> Option<Result<(), String>> {
     let source = std::fs::read_to_string(path).expect("a program");
     if let Some(thrown) = source.lines().next().and_then(|line| line.strip_prefix("// @threw: ")) {
-        let given = itself(EVALUATE, path, "");
-        let is_right = given.as_ref().is_ok_and(|given| given.starts_with(thrown) && given.contains("main.ts:3:"));
-        return Some(if is_right { Ok(()) } else { Err(format!("{given:?}")) });
+        let given = itself(EVALUATE, path, &request(path).encode());
+        let answer = given.map(|given| answer_of(&given).map(|(_, answer)| answer));
+        let is_right = match &answer {
+            Ok(Some(Err(Failure { reason, .. }))) => match reason {
+                Reason::Threw(stack) => stack.starts_with(thrown) && stack.contains("main.ts:3:"),
+                Reason::Memory => thrown == MEMORY,
+                Reason::Denied(Denied::Clock) => thrown == CLOCK,
+                Reason::Denied(Denied::Read(path)) => thrown.strip_prefix(DENIED) == Some(path),
+                _ => false,
+            },
+            _ => false,
+        };
+        return Some(if is_right { Ok(()) } else { Err(format!("{answer:?}")) });
     }
     let expected = std::fs::read_to_string(path.with_extension("out")).ok()?;
-    let given = itself(EVALUATE, path, "").and_then(|results| itself(RUN, path, &results));
-    Some(given.and_then(|given| if given == expected { Ok(()) } else { Err(format!("{given:?}, not {expected:?}")) }))
+    let given = itself(EVALUATE, path, &request(path).encode()).and_then(|results| itself(RUN, path, &results));
+    Some(given.and_then(|given| {
+        let given = String::from_utf8_lossy(&given);
+        if given == expected { Ok(()) } else { Err(format!("{given:?}, not {expected:?}")) }
+    }))
 }
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if let [mode, path] = arguments.as_slice() {
         if mode == EVALUATE {
-            print!("{}", evaluate(Path::new(path)));
+            evaluate();
             return;
         }
         if mode == RUN {
-            let mut results = String::new();
-            std::io::stdin().read_to_string(&mut results).expect("the results");
+            let mut results = Vec::new();
+            std::io::stdin().read_to_end(&mut results).expect("the results");
             print!("{}", with(Path::new(path), &results));
             return;
         }

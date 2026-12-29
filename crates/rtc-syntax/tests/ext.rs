@@ -16,6 +16,7 @@ fn every_extension_has_its_kind() {
         ("a.png", ModuleKind::Asset),
         ("a.module.css", ModuleKind::Asset),
         ("fonts/a.woff2", ModuleKind::Asset),
+        ("fonts/a.woff", ModuleKind::Asset),
         ("a.md", ModuleKind::Asset),
         ("a.js", ModuleKind::Unsupported),
         ("a.jsx", ModuleKind::Unsupported),

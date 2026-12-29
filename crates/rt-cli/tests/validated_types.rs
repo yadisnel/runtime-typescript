@@ -75,3 +75,16 @@ fn a_type_without_a_decoder_is_reported_and_a_decimal_has_one() {
         assert!(shown.contains(&format!("src/main.ts:{place}\n")), "nothing at {place} in\n{shown}");
     }
 }
+
+#[test]
+fn a_type_that_the_callers_of_a_generic_function_decide_is_not_reported() {
+    let source = r#"import { validate } from "rt:validate";
+type Shown<T> = { [K in keyof T]: T[K] extends "text" ? string : number };
+interface Given<T> { readonly value: T; readonly shown: Shown<T> }
+export const read = <T>(text: string): Given<T> => validate<Given<T>>(JSON.parse(text));
+export const wrong = <T>(text: string): { get: () => T } => validate<{ get: () => T }>(JSON.parse(text));
+"#;
+    let (codes, shown) = checked(&[("src/main.ts".to_owned(), source.to_owned())]);
+    assert_eq!(codes, ["validate::type"], "{shown}");
+    assert!(shown.contains("no value can be validated as a `() => T`"), "{shown}");
+}

@@ -83,6 +83,16 @@ impl Manifest {
         matches!(self.get(path), Some(Value::Boolean(true)))
     }
 
+    /// The texts of a list; none when the manifest does not give it.
+    #[must_use]
+    pub fn texts(&self, path: &str) -> Vec<&str> {
+        let Some(Value::Array(items)) = self.get(path) else { return Vec::new() };
+        items
+            .iter()
+            .filter_map(|item| if let Value::String(text) = &item.value { Some(&**text) } else { None })
+            .collect()
+    }
+
     /// The names a table declares (`dependencies`, `crates`), in order.
     #[must_use]
     pub fn names(&self, path: &str) -> Vec<&str> {

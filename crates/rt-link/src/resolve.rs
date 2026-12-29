@@ -81,8 +81,16 @@ pub(crate) struct Global<'data> {
     pub(crate) sym: Sym,
     /// The object of its definition.
     object: usize,
+    scope: Scope,
     /// An object uses it and does not accept that nothing defines it.
     pub(crate) required: bool,
+}
+
+/// Who shares a name: every file, or the members of the archive at a position that keeps its symbols for itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Scope {
+    Program,
+    Archive(usize),
 }
 
 /// A symbol of the link: one of an object only, or a shared one.
@@ -109,7 +117,7 @@ pub(crate) struct Program<'data> {
     pub(crate) globals: Vec<Global<'data>>,
     /// For each object, the global that each of its symbols is.
     links: Vec<Vec<Option<usize>>>,
-    names: HashMap<&'data [u8], usize>,
+    names: HashMap<(Scope, &'data [u8]), usize>,
 }
 
 impl<'data> Program<'data> {
@@ -134,7 +142,9 @@ impl<'data> Program<'data> {
     }
 
     pub(crate) fn global(&self, name: &[u8]) -> Option<&Global<'data>> {
-        self.names.get(name).map(|&index| &self.globals[index])
+        self.names
+            .get(&(Scope::Program, name))
+            .map(|&index| &self.globals[index])
     }
 
     pub(crate) fn definition(&self, id: SymbolId) -> Result<Definition<'data>> {
@@ -243,11 +253,11 @@ struct Resolver<'data> {
     libraries: Vec<Library<'data>>,
     globals: Vec<Global<'data>>,
     links: Vec<Vec<Option<usize>>>,
-    names: HashMap<&'data [u8], usize>,
-    groups: HashSet<&'data [u8]>,
+    names: HashMap<(Scope, &'data [u8]), usize>,
+    groups: HashSet<(Scope, &'data [u8])>,
     /// The archives by the position of their input.
-    archives: HashMap<usize, (&'data str, ArchiveFile<'data>)>,
-    members: HashMap<&'data [u8], Member>,
+    archives: HashMap<usize, (&'data str, ArchiveFile<'data>, Scope)>,
+    members: HashMap<(Scope, &'data [u8]), Member>,
     extracted: HashSet<(usize, u64)>,
     /// The library of a symbol and the position of its input.
     shared: HashMap<&'data [u8], (usize, usize)>,
@@ -274,7 +284,7 @@ pub(crate) fn resolve<'data>(
         shared: HashMap::new(),
         pending: VecDeque::new(),
     };
-    let start = resolver.intern(b"_start");
+    let start = resolver.intern(Scope::Program, b"_start");
     resolver.require(start);
     for (position, input) in inputs.iter().enumerate() {
         resolver.add(position, input, options.interpreter.is_some())?;
@@ -295,13 +305,14 @@ pub(crate) fn resolve<'data>(
 }
 
 impl<'data> Resolver<'data> {
-    fn intern(&mut self, name: &'data [u8]) -> usize {
-        *self.names.entry(name).or_insert_with(|| {
+    fn intern(&mut self, scope: Scope, name: &'data [u8]) -> usize {
+        *self.names.entry((scope, name)).or_insert_with(|| {
             self.globals.push(Global {
                 name,
                 definition: Definition::Undefined,
                 sym: Sym::default(),
                 object: 0,
+                scope,
                 required: false,
             });
             self.globals.len() - 1
@@ -317,15 +328,19 @@ impl<'data> Resolver<'data> {
     }
 
     fn add(&mut self, position: usize, input: &Input<'data>, dynamic: bool) -> Result<()> {
-        let Input { name, data } = *input;
+        let Input {
+            name,
+            data,
+            exports,
+        } = *input;
         if data.starts_with(&rt_object::archive::MAGIC)
             || data.starts_with(&rt_object::archive::THIN_MAGIC)
         {
-            return self.add_archive(position, name, data);
+            return self.add_archive(position, name, data, exports);
         }
         let file = self.elf(name, data)?;
         match file.header().e_type.get(LE) {
-            elf::ET_REL => self.add_object(name.to_owned(), &file),
+            elf::ET_REL => self.add_object(name.to_owned(), &file, Scope::Program),
             elf::ET_DYN if dynamic => self.add_library(position, name, &file),
             elf::ET_DYN => Err(Error::of(
                 name,
@@ -349,7 +364,13 @@ impl<'data> Resolver<'data> {
         Ok(file)
     }
 
-    fn add_archive(&mut self, position: usize, name: &'data str, data: &'data [u8]) -> Result<()> {
+    fn add_archive(
+        &mut self,
+        position: usize,
+        name: &'data str,
+        data: &'data [u8],
+        exports: Option<&str>,
+    ) -> Result<()> {
         let error = |error| Error::of(name, error);
         let archive = ArchiveFile::parse(data).map_err(error)?;
         let symbols = archive.symbols();
@@ -362,9 +383,16 @@ impl<'data> Resolver<'data> {
                 archive: position,
                 offset: symbol.offset(),
             };
-            self.members.entry(symbol.name()).or_insert(member);
+            let is_seen = exports.is_none_or(|start| symbol.name().starts_with(start.as_bytes()));
+            let scope = if is_seen {
+                Scope::Program
+            } else {
+                Scope::Archive(position)
+            };
+            self.members.entry((scope, symbol.name())).or_insert(member);
         }
-        self.archives.insert(position, (name, archive));
+        let scope = exports.map_or(Scope::Program, |_| Scope::Archive(position));
+        self.archives.insert(position, (name, archive, scope));
         Ok(())
     }
 
@@ -384,10 +412,10 @@ impl<'data> Resolver<'data> {
         Ok(())
     }
 
-    fn add_object(&mut self, name: String, file: &ElfFile<'data>) -> Result<()> {
+    fn add_object(&mut self, name: String, file: &ElfFile<'data>, scope: Scope) -> Result<()> {
         let mut object = Object::parse(name, file)?;
         for (group, sections) in std::mem::take(&mut object.groups) {
-            if self.groups.insert(group) {
+            if self.groups.insert((scope, group)) {
                 continue;
             }
             for section in sections {
@@ -400,10 +428,10 @@ impl<'data> Resolver<'data> {
         input::check(&object)?;
         let index = self.objects.len();
         self.objects.push(object);
-        self.add_symbols(index)
+        self.add_symbols(index, scope)
     }
 
-    fn add_symbols(&mut self, object: usize) -> Result<()> {
+    fn add_symbols(&mut self, object: usize, scope: Scope) -> Result<()> {
         let symbols = self.objects[object].symbols;
         let mut links = vec![None; symbols.len()];
         for (index, sym) in symbols.enumerate().skip(1) {
@@ -416,7 +444,9 @@ impl<'data> Resolver<'data> {
             // The symbols of a repeated group are the ones of the first.
             let discarded = matches!(definition, Definition::Section { section, .. }
                 if file.sections[section].discarded);
-            let global = self.intern(name);
+            // What the archive does not define is of the program.
+            let is_own = self.members.contains_key(&(scope, name));
+            let global = self.intern(if is_own { scope } else { Scope::Program }, name);
             links[index.0] = Some(global);
             if discarded {
                 continue;
@@ -475,28 +505,31 @@ impl<'data> Resolver<'data> {
     fn extract(&mut self) -> Result<()> {
         while let Some(global) = self.pending.pop_front() {
             let Global {
-                name, definition, ..
+                name,
+                definition,
+                scope,
+                ..
             } = self.globals[global];
-            let (Definition::Undefined, Some(&member)) = (definition, self.members.get(name))
+            let (Definition::Undefined, Some(&member)) =
+                (definition, self.members.get(&(scope, name)))
             else {
                 continue;
             };
             // The first input that has the symbol gives it.
-            if self
-                .shared
-                .get(name)
-                .is_some_and(|(position, _)| *position < member.archive)
+            let shared = self.shared.get(name);
+            if shared
+                .is_some_and(|(position, _)| scope == Scope::Program && *position < member.archive)
                 || !self.extracted.insert((member.archive, member.offset.0))
             {
                 continue;
             }
-            let (archive, file) = self.archives[&member.archive];
+            let (archive, file, scope) = self.archives[&member.archive];
             let member = file
                 .member(member.offset)
                 .map_err(|error| Error::of(archive, error))?;
             let name = format!("{archive}({})", text(member.name()));
             let file = self.elf(&name, member.data())?;
-            self.add_object(name, &file)?;
+            self.add_object(name, &file, scope)?;
         }
         Ok(())
     }
@@ -504,7 +537,7 @@ impl<'data> Resolver<'data> {
     /// Gives the symbols that no object defines to the linker and to the shared libraries.
     fn finish(&mut self) {
         for global in &mut self.globals {
-            if global.definition != Definition::Undefined {
+            if global.definition != Definition::Undefined || global.scope != Scope::Program {
                 continue;
             }
             if let Some(boundary) = Boundary::of(global.name) {

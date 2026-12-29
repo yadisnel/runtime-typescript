@@ -18,7 +18,17 @@ fn names(value: &Value, list: &str, name: &str) -> Vec<String> {
 fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
     let project = Project::new(&[]);
     let answer = ask(&project.server(), "tools/list", "{}");
-    let known = ["rt_check", "rt_fix", "rt_explain", "rt_docs", "rt_equivalent", "rt_type_at", "rt_routes", "rt_build"];
+    let known = [
+        "rt_check",
+        "rt_fix",
+        "rt_explain",
+        "rt_docs",
+        "rt_equivalent",
+        "rt_type_at",
+        "rt_routes",
+        "rt_test",
+        "rt_build",
+    ];
     assert_eq!(names(&answer, "result/tools", "name"), known);
     for tool in at(&answer, "result/tools").as_array().expect("tools") {
         let name = text(tool, "name");
@@ -26,10 +36,14 @@ fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
         for schema in ["inputSchema", "outputSchema"] {
             assert_eq!(text(tool, &format!("{schema}/type")), "object", "{name}");
         }
-        let reads = !["rt_fix", "rt_build"].contains(&name);
+        let reads = !["rt_fix", "rt_test", "rt_build"].contains(&name);
         assert_eq!(at(tool, "annotations/readOnlyHint").as_bool(), Some(reads), "{name}");
-        assert_eq!(at(tool, "annotations/destructiveHint").as_bool(), Some(name == "rt_fix"), "{name}");
-        assert_eq!(at(tool, "annotations/openWorldHint").as_bool(), Some(false), "{name}");
+        assert_eq!(
+            at(tool, "annotations/destructiveHint").as_bool(),
+            Some(["rt_fix", "rt_test"].contains(&name)),
+            "{name}"
+        );
+        assert_eq!(at(tool, "annotations/openWorldHint").as_bool(), Some(name == "rt_test"), "{name}");
     }
 }
 
@@ -44,6 +58,7 @@ fn what_a_tool_gives_has_the_form_it_says() {
         ("rt_equivalent", r#"{"from":"useState"}"#),
         ("rt_type_at", r#"{"file":"src/main.ts","line":1,"column":5}"#),
         ("rt_routes", "{}"),
+        ("rt_test", "{}"),
         ("rt_build", "{}"),
         ("rt_fix", "{}"),
     ];
@@ -301,6 +316,33 @@ fn a_build_says_what_it_made_or_why_not() {
 }
 
 #[test]
+fn the_tests_that_fail_are_told_with_their_difference() {
+    let project = Project::new(&[]);
+    let report = r#"{"seed":"1","files":[{"path":"tests/a.ts","tests":[
+        {"name":"adds","problems":[]},
+        {"name":"halves","problems":[{"text":"expected the value to equal:\n- 2\n+ 3","stack":"at a"}]},
+        {"name":"both","problems":[{"text":"one"},{"text":"two"}]}],
+        "others":[{"name":"file","problems":[{"text":"it ended"}]}]}]}"#;
+    let server = project.testing(Box::new(move |asked| {
+        assert_eq!((asked.filter.as_deref(), asked.paths.as_slice()), (Some("a"), &["tests".to_owned()][..]));
+        Ok(json(report))
+    }));
+    let made = called(&server, "rt_test", r#"{"filter":"a","paths":["tests"]}"#);
+    let wanted = r#"{"passed":1,"failed":[
+        {"name":"halves","file":"tests/a.ts","message":"expected the value to equal:","diff":"- 2\n+ 3"},
+        {"name":"both","file":"tests/a.ts","message":"one\ntwo"},
+        {"name":"file","file":"tests/a.ts","message":"it ended"}]}"#;
+    assert_eq!(made, Ok(json(wanted)));
+}
+
+#[test]
+fn tests_that_do_not_compile_are_an_error() {
+    let project = Project::new(&[]);
+    let server = project.testing(Box::new(|_| Err("error[type::mismatch]".to_owned())));
+    assert_eq!(called(&server, "rt_test", "{}"), Err("error[type::mismatch]".to_owned()));
+}
+
+#[test]
 fn a_tool_that_panics_says_that_rt_has_a_defect() {
     let project = Project::new(&[]);
     let host = rt_mcp::project::Host {
@@ -308,6 +350,7 @@ fn a_tool_that_panics_says_that_rt_has_a_defect() {
         manifest: None,
         toolchain: project.0.clone(),
         build: Box::new(|| panic!("no tree")),
+        test: Box::new(|_| Err("no tests".to_owned())),
     };
     let server = rt_mcp::server::Server::new(host);
     let why = called(&server, "rt_build", "{}").expect_err("a panic");

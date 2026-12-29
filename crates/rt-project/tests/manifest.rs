@@ -1,7 +1,7 @@
 //! `rt.toml` (040 story 3, FR-006): what a right manifest gives, and the diagnostic of each thing wrong, at its place.
 
 use rt_project::manifest::{Manifest, read};
-use rt_project::schema::{DEFAULTS, SCHEMA, duration, size};
+use rt_project::schema::{DEFAULTS, SCHEMA, character_range, duration, size};
 use rtc_diag::{Report, Source, terminal};
 
 const PACKAGE: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
@@ -80,6 +80,9 @@ live = "/live"
 allow = ["10.0.0.0/8", "::1/128"]
 [tls]
 mode = "auto"
+[i18n]
+default = "es"
+locales = ["es", "en-GB"]
 [[redirects]]
 source = "/a"
 destination = "/b"
@@ -92,6 +95,9 @@ destination = "/b"
     assert!(!manifest.on("features.none"));
     assert_eq!(manifest.names("dependencies"), ["acme", "other"]);
     assert_eq!(manifest.names("crates"), Vec::<&str>::new());
+    assert_eq!(manifest.texts("i18n.locales"), ["es", "en-GB"]);
+    assert_eq!(manifest.texts("comptime.read"), Vec::<&str>::new());
+    assert_eq!(manifest.texts("i18n.default"), Vec::<&str>::new());
     assert_eq!((manifest.text("package.license"), manifest.text("server.port.x")), ("", ""));
     assert!(manifest.get("").is_none());
 }
@@ -158,6 +164,16 @@ fn a_value_of_another_kind_says_what_the_key_takes() {
             "observability",
             "allow = 1",
             "`observability.allow` is a list of address blocks such as \"10.0.0.0/8\", and this is an integer",
+        ),
+        (
+            "build.fonts",
+            "keep = \"U+41\"",
+            "`build.fonts.keep` is a list of ranges of characters such as \"U+0020-007E\", and this is a string",
+        ),
+        (
+            "build.fonts",
+            "keep = [\"U+41\", \"latin\"]",
+            "`build.fonts.keep` has \"latin\"; a range is a character such as \"U+20AC\", or two with a hyphen",
         ),
         ("i18n", "locales = [1]", "`i18n.locales` is a list of texts, and this is an array"),
         ("dependencies", "a = 1", "`dependencies.a` is a version or a table, and this is an integer"),
@@ -353,4 +369,13 @@ fn a_package_says_the_files_that_it_publishes() {
     let read = manifest(&PACKAGE.replace("version", "include = [\"src/**\", \"data/*.json\"]\nversion"));
     assert_eq!(read.packages.include.as_deref(), Some(&["src/**".to_owned(), "data/*.json".to_owned()][..]));
     assert_eq!(manifest(PACKAGE).packages.include, None);
+}
+
+#[test]
+fn a_range_of_characters_is_written_as_in_a_style_sheet() {
+    assert_eq!(character_range("U+20AC"), Some('€'..='€'));
+    assert_eq!(character_range("u+0400-04FF"), Some('\u{400}'..='\u{4FF}'));
+    for wrong in ["", "20AC", "U+", "U+-41", "U+41-", "U+42-41", "U+D800", "U+110000", "U+4?", "U++41", "U+0000041"] {
+        assert_eq!(character_range(wrong), None, "{wrong}");
+    }
 }
