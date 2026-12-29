@@ -1,0 +1,14 @@
+default
+a1
+nullish
+b2
+field
+c3
+d4
+d
+{"aud":"me"}
+{"sub":"7","aud":["you"]}
+{"sub":"7","aud":[1]}
+{"sub":"7","exp":5}
+{"sub":"7","exp":"soon"}
+{"sub":"7"}
