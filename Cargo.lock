@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "rt"
+version = "0.1.0"
+dependencies = [
+ "rt-export",
+]
+
+[[package]]
 name = "rt-abi"
 version = "0.1.0"
 dependencies = [
@@ -83,6 +90,7 @@ dependencies = [
  "rtc-codegen-cranelift",
  "rtc-diag",
  "rtc-driver",
+ "rtc-ffi",
  "rtc-hints",
  "rtc-ir",
  "rtc-link",
@@ -146,6 +154,14 @@ version = "0.1.0"
 [[package]]
 name = "rt-engine"
 version = "0.1.0"
+
+[[package]]
+name = "rt-export"
+version = "0.1.0"
+dependencies = [
+ "rt",
+ "rt-export-syn",
+]
 
 [[package]]
 name = "rt-export-syn"
@@ -559,6 +575,7 @@ name = "rtc-analysis"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-names",
  "rtc-diag",
  "rtc-swc",
  "rtc-syntax",
@@ -673,6 +690,13 @@ dependencies = [
  "rtc-ir",
  "rtc-lower",
  "rtc-types",
+]
+
+[[package]]
+name = "rtc-ffi"
+version = "0.1.0"
+dependencies = [
+ "rt-names",
 ]
 
 [[package]]

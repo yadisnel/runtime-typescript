@@ -41,6 +41,9 @@ pub struct Input<'data> {
     pub name: &'data str,
     /// The contents.
     pub data: &'data [u8],
+    /// The start of the names that the other files see of an archive. The other symbols that the archive defines are its
+    /// own: two archives can define the same one, and neither takes that of the other.
+    pub exports: Option<&'data str>,
 }
 
 /// How the executable is written.

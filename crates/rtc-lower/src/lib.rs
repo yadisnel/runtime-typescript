@@ -47,6 +47,7 @@ mod dynamic;
 mod enums;
 mod exceptions;
 mod exprs;
+mod ffi;
 mod function_identity;
 mod function_members;
 mod functions;

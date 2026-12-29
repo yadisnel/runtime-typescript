@@ -10,6 +10,7 @@ use crate::args::Invocation;
 use crate::cmd::check::without_project;
 use crate::cmd::project;
 use crate::commands::{Output, exit};
+use crate::crates::uses_rust;
 use crate::toolchain::missing;
 
 /// How a thing is.
@@ -106,7 +107,7 @@ fn ask(program: &str, arguments: &[&str]) -> Option<String> {
 /// Prints how each thing is.
 pub fn run(invocation: &Invocation) -> Output {
     let crates = match project(invocation) {
-        Ok(project) => !project.manifest.names("crates").is_empty(),
+        Ok(project) => uses_rust(&project),
         Err(ProjectError::Missing(_)) if invocation.value("--manifest-path").is_none() => false,
         Err(error) => return without_project(invocation, error),
     };

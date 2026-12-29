@@ -23,6 +23,7 @@ pub mod dynamic;
 pub mod entry;
 pub mod error;
 pub mod fail;
+pub mod ffi_entry;
 pub mod hash_entry;
 pub mod image;
 pub mod intl_entry;
@@ -84,6 +85,7 @@ pub fn start_core() {
     rt_gc::Heap::add_root_source(rejection::roots);
     rt_gc::Heap::add_root_source(timers::roots);
     rt_gc::Heap::add_root_source(jobs::roots);
+    rt_gc::Heap::add_root_source(ffi_entry::roots);
     unwind::start();
 }
 
@@ -94,4 +96,5 @@ pub fn stop_core() {
     timers::stop();
     calls::stop();
     jobs::stop();
+    ffi_entry::stop();
 }

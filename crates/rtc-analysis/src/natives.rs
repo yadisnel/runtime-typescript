@@ -231,10 +231,16 @@ fn core_function(name: &str) -> Native {
         | "callCancel" | "callFailed" | "callNumber" | "callEnd" => REPORTS,
         "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
         "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
-        "timerWait" | "callStart" | "callBytes" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
+        "timerWait" | "callStart" | "callBytes" | "ffiWait" => {
+            Native { pure: false, ..native(Arguments::Read, Returned::Fresh) }
+        }
         // Random numbers, and a hash that changes between two calls.
         "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
         "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
+        // The shim of a crate works on a copy when the crate keeps something.
+        _ if name == "ffiFinish" || name.starts_with(SHIMS) => {
+            Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) }
+        }
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
@@ -261,6 +267,9 @@ fn core_function(name: &str) -> Native {
         _ => reading_function(name),
     }
 }
+
+/// The start of the names of the shims of the crates of a program (060).
+pub const SHIMS: &str = rt_names::NATIVE_PREFIX;
 
 /// The functions of `std/num/native.ts` that are no function of the runtime.
 const NUMBER_OPERATIONS: &str = "\

@@ -1,3 +1,5 @@
+#![expect(unsafe_code)]
+
 use crate::proc_macro2::imp;
 use crate::proc_macro2::parse::{self, Cursor};
 use crate::proc_macro2::rcvec::{RcVec, RcVecBuilder, RcVecIntoIter, RcVecMut};
@@ -80,6 +82,7 @@ impl TokenStream {
 
     fn take_inner(self) -> RcVecBuilder<TokenTree> {
         let nodrop = ManuallyDrop::new(self);
+        // SAFETY: `nodrop` is not used again nor dropped, so the value has one owner.
         unsafe { ptr::read(&nodrop.inner) }.make_owned()
     }
 }

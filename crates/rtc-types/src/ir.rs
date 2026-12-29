@@ -391,6 +391,9 @@ impl Tables {
     }
 }
 
+/// Where the modules of the crates and of the C libraries of a project are (060).
+const CRATES: [&str; 2] = [".rt/types/crate/", ".rt/types/c/"];
+
 /// A checked program.
 #[derive(Debug)]
 pub struct Program {
@@ -731,10 +734,13 @@ impl Program {
     }
 
     /// Whether `file` is a module of the toolchain whose functions without a body are the runtime's: that of the error
-    /// classes (005), one of the language core (019) or the `native.ts` of a module of the standard library (006).
+    /// classes (005), one of the language core (019) or the `native.ts` of a module of the standard library (006) or of a
+    /// crate (060).
     #[must_use]
     pub fn declares_natives(&self, file: usize) -> bool {
-        let is_native = |m: &ModuleIr| m.name.starts_with("rt:") && m.name.ends_with("/native.ts");
+        let is_native = |m: &ModuleIr| {
+            ["rt:"].iter().chain(&CRATES).any(|root| m.name.starts_with(root)) && m.name.ends_with("/native.ts")
+        };
         self.declares_errors(file) || self.is_core(file) || self.module(file).is_some_and(is_native)
     }
 

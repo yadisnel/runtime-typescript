@@ -28,6 +28,7 @@ use rtc_link::manifest::{Backend, Manifest, Mode};
 use rtc_link::sbom::{self, Contents};
 use rtc_link::sections::Sections;
 
+use crate::crates::Native;
 use crate::record::{self, LinkRecord};
 
 /// What the command line and the manifest say of a build.
@@ -47,6 +48,8 @@ pub struct Settings {
     pub user_cache: Option<PathBuf>,
     /// The options of the code generator.
     pub code: CodegenOptions,
+    /// The Rust crates of the project.
+    pub native: Native,
 }
 
 /// Why a build has no executable.
@@ -164,23 +167,24 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
         timings.stages.push((Stage::Link, start.elapsed()));
         Ok(Done { executable, size, timings, warnings: warnings(&built), files })
     };
-    let described = format!("{manifest:?} {:?} {} {locales:?}", settings.debug, settings.out.display());
+    let Settings { debug, out, native, .. } = settings;
+    let described = format!("{manifest:?} {debug:?} {} {locales:?} {native:?}", out.display());
     let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
     if let Some(files) = record.unchanged() {
         return done(files);
     }
     let folder = store.link_folder(settings.target.name, settings.code.mode.name());
-    let program = Program { application: objects(&folder, &built)?, ..Program::default() };
+    let program = Program { application: objects(&folder, &built)?, ..native.program() };
     let inputs = inputs(&Toolchain::new(toolchain()), settings.target, settings.libc, &program, Path::new("/"))
         .map_err(Failure::Found)?;
     let mut files: Vec<PathBuf> = inputs.iter().map(|input| input.path.clone()).collect();
     files.retain(|path| !path.starts_with(&folder) && path.is_file());
     files.push(record::program());
-    let bill = bill(&manifest, &program, &packages(project)?);
+    let bill = bill(&manifest, &program, &packages(project)?, &native.crates);
     let licenses = licenses::text(&program.std_crates, settings.libc);
     let sections = Sections { sbom: &bill, licenses: &licenses, locales: &locales, ..Sections::default() };
     let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
-    let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
+    let linked = link.run(debug.option(&dist.debug_name())).map_err(Failure::Found)?;
     dist.write(&linked, &bill).map_err(|error| Failure::Other(error.to_string()))?;
     files.extend(dist.written());
     record.keep(&files);
@@ -215,14 +219,14 @@ fn packages(project: &Project) -> Result<Vec<sbom::Package>, Failure> {
 }
 
 /// The bill of materials of the executable.
-fn bill(manifest: &Manifest, program: &Program, packages: &[sbom::Package]) -> String {
+fn bill(manifest: &Manifest, program: &Program, packages: &[sbom::Package], crates: &[sbom::Crate]) -> String {
     sbom::json_of(&Contents {
         name: &manifest.name,
         version: &manifest.version,
         rt: &manifest.rt,
         source_date: manifest.source_date,
         packages,
-        crates: &[],
+        crates,
         std_crates: &program.std_crates,
         libc: manifest.libc,
     })

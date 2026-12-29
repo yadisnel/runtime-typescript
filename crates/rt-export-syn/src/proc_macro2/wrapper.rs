@@ -1,3 +1,5 @@
+#![expect(unsafe_code)]
+
 use crate::proc_macro2::detection::inside_proc_macro;
 use crate::proc_macro2::fallback::{self, FromStr2 as _};
 use crate::proc_macro2::{Delimiter, Punct, Spacing, TokenTree};
@@ -694,6 +696,7 @@ impl Literal {
         if inside_proc_macro() {
             Literal::Compiler(proc_macro::Literal::from_str_unchecked(repr))
         } else {
+            // SAFETY: the caller gives the text of a literal, as this function asks.
             Literal::Fallback(unsafe { fallback::Literal::from_str_unchecked(repr) })
         }
     }

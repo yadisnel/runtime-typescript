@@ -2,6 +2,7 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::natives::SHIMS;
 use rtc_analysis::natives::{self, TOLD};
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
@@ -65,7 +66,11 @@ impl FunctionCx<'_, '_> {
             let closure = self.generic_value(symbol, function, through.as_ref(), arguments.span)?;
             self.call_value(closure, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
-            self.call_of_runtime(&name, arguments)?
+            if name.starts_with(SHIMS) {
+                self.call_of_shim(&name, callee, arguments)?
+            } else {
+                self.call_of_runtime(&name, arguments)?
+            }
         } else if let Expr::SuperProp(prop) = callee {
             let through = self.cx.chosen(callee, arguments.span);
             self.call_super(prop, through.as_ref(), arguments)?
@@ -136,7 +141,10 @@ impl FunctionCx<'_, '_> {
         let value = match (name, args.as_slice()) {
             ("integer", [value]) => self.without_fraction(value)?,
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
-            ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, arguments.span)?,
+            ("timerWait" | "cryptoStart" | "callStart" | "ffiWait", args) => {
+                self.outside_work(name, args, arguments.span)?
+            }
+            ("ffiFinish", [job]) => self.job_finish(job, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,

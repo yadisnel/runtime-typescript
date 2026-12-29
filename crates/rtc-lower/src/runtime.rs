@@ -577,6 +577,8 @@ const ENTRIES: &[Entry] = &[
     of_numbers("rt_timer_is_live", &[Type::I64], Type::I8),
     of_numbers("rt_timer_clear", &[Type::I64], Type::Void),
     of_numbers("rt_timer_wait", &[Type::Ptr, Type::I64, Type::I64], Type::Void),
+    of_numbers("rt_ffi_wait", &[Type::Ptr, Type::I64], Type::Void),
+    Entry { name: "rt_ffi_finish", params: &[Type::I64, Type::I8], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry { name: "rt_error_stack", params: &[Type::Ptr], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_error_stack_limit", params: &[], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_error_set_stack_limit", params: &[Type::I32], ret: Type::Void, safepoint: false, nothrow: true },
@@ -672,7 +674,10 @@ const ENTRIES: &[Entry] = &[
 /// Whether `op` can throw.
 pub(crate) fn can_throw(op: &Op) -> bool {
     match op {
-        Op::CallRuntime { function, .. } => ENTRIES.iter().any(|e| e.name == function && !e.nothrow),
+        Op::CallRuntime { function, .. } => ENTRIES
+            .iter()
+            .find(|e| e.name == function)
+            .map_or_else(|| function.starts_with(rtc_analysis::natives::SHIMS), |e| !e.nothrow),
         op => op.may_throw(),
     }
 }
@@ -746,7 +751,7 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 15] = [
+        const CONTRACTS: [&str; 16] = [
             include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
@@ -762,6 +767,7 @@ mod tests {
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-time.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md"),
+            include_str!("../../../specs/060-ffi/contracts/ffi-calls.md"),
         ];
         for entry in ENTRIES {
             let mut lines = CONTRACTS.iter().flat_map(|contract| contract.lines());

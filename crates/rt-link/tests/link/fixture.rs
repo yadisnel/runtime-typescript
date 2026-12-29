@@ -313,7 +313,11 @@ pub fn library(machine: elf::Machine, soname: Option<&str>, exports: &[Export<'_
 pub fn try_link(options: &Options<'_>, inputs: &[(&str, &[u8])]) -> Result<Output, rt_link::Error> {
     let inputs: Vec<_> = inputs
         .iter()
-        .map(|&(name, data)| Input { name, data })
+        .map(|&(name, data)| Input {
+            name,
+            data,
+            exports: None,
+        })
         .collect();
     rt_link::link(options, &inputs)
 }

@@ -104,6 +104,7 @@ impl ResolveError {
 const RT: &str = "rt:";
 const RTX: &str = "rtx:";
 const CRATE: &str = "crate:";
+const C: &str = "c:";
 
 /// The file that a module is.
 const MODULE: &str = "mod.ts";
@@ -134,6 +135,11 @@ pub fn resolve(
     }
     if let Some(name) = specifier.strip_prefix(CRATE) {
         return crate_module(provider, context, name);
+    }
+    if let Some(name) = specifier.strip_prefix(C) {
+        let undeclared = format!("`c:{name}` is in no `.d.ts` file of `native/` that `rt check` has read");
+        return written(provider, context, format!(".rt/types/c/{name}.ts"))
+            .ok_or_else(|| ResolveError::new(codes::NOT_DECLARED, undeclared));
     }
     if specifier.starts_with("./") || specifier.starts_with("../") {
         return relative(provider, context, from, specifier, json);
@@ -202,21 +208,22 @@ fn list(provider: &dyn SourceProvider, folder: &str, keep: impl Fn(&crate::provi
     names
 }
 
-/// Rule 3: `crate:<name>`.
+/// Rule 3: `crate:<name>`; [`written`] has `c:<name>`.
 fn crate_module(provider: &dyn SourceProvider, context: &Context, name: &str) -> Result<Target, ResolveError> {
     if !context.crates.contains(name) {
         let mut error = ResolveError::new(codes::NOT_DECLARED, format!("`crate:{name}` is not a crate of rt.toml"));
         error.rewrite = Some(format!("rt add --crate {name}"));
         return Err(error);
     }
-    let path = format!(".rt/types/crate/{name}.d.ts");
-    match lookup(provider, &context.project, &path) {
-        Lookup::File(_) => Ok(Target { root: Root::Project, path, kind: TargetKind::Declaration }),
-        _ => Err(ResolveError::new(
-            codes::NOT_FOUND,
-            format!("`crate:{name}` has no declarations yet: `rt check` writes {path}"),
-        )),
-    }
+    let path = format!(".rt/types/crate/{name}.ts");
+    let missing = format!("`crate:{name}` is not built yet: `rt check` writes {path}");
+    written(provider, context, path).ok_or_else(|| ResolveError::new(codes::NOT_FOUND, missing))
+}
+
+/// A module that rt writes in the project from its native code (060).
+fn written(provider: &dyn SourceProvider, context: &Context, path: String) -> Option<Target> {
+    let is_there = matches!(lookup(provider, &context.project, &path), Lookup::File(_));
+    is_there.then_some(Target { root: Root::Project, path, kind: TargetKind::Source })
 }
 
 /// The package that a module names, which its own `rt.toml` has to name too (059 FR-012).

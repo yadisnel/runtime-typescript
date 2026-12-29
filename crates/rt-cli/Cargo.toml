@@ -36,6 +36,7 @@ rtc-codegen-common = { path = "../rtc-codegen-common" }
 rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-driver = { path = "../rtc-driver" }
+rtc-ffi = { path = "../rtc-ffi" }
 rtc-hints = { path = "../rtc-hints" }
 rtc-ir = { path = "../rtc-ir" }
 rtc-link = { path = "../rtc-link" }
