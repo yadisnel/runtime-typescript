@@ -2,8 +2,11 @@
 
 #![cfg(target_os = "linux")]
 
+use std::io::Write;
+use std::net::{Shutdown, TcpStream};
 use std::path::Path;
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use rt_e2e::client::Client;
 use rt_e2e::server::Server;
@@ -44,4 +47,23 @@ fn every_database_answers_alike() {
     check(&DATABASES, "migrations", migrations);
     check(&["postgres"], "copies", "in 5000\nout 5000 5000 null\nERR_SQL_QUERY 23505 items_pkey\nleft 5000");
     check(&["postgres"], "listens", "orders it's 1\norders end");
+}
+
+/// A client that leaves in the middle of a query: the program gets an error, the server of the database stops, and the
+/// connection has its place back.
+// covers 036/FR-004
+#[test]
+fn a_query_stops_when_its_client_leaves() {
+    let server = Server::start(&PROGRAM, &[("RT_CORES", "1")]);
+    for database in ["postgres", "mysql", "mariadb"] {
+        let mut leaves = TcpStream::connect(server.address).expect("the server");
+        let request = format!("GET /{database}/sleeps HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        leaves.write_all(request.as_bytes()).expect("the server");
+        // The query has to run before its client leaves.
+        std::thread::sleep(Duration::from_millis(1500));
+        leaves.shutdown(Shutdown::Both).expect("the connection");
+        let answer = Client::connect(server.address).get(&format!("/{database}/left"));
+        let expected = "AbortError: The client has left\n0 running\n0 in use";
+        assert_eq!((answer.status, answer.body.as_str()), (200, expected), "{database}");
+    }
 }

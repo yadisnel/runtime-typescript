@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module, Table};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Ended, Module, Table};
 
 use crate::error::Error;
 use crate::handle::{Handle, OpenHow};
@@ -12,7 +12,7 @@ use crate::temp::Temporaries;
 use crate::way::{self, blocking};
 
 /// The module that `rt_fs_module` gives.
-pub static MODULE: Module = Module { start: way::start, now, stop };
+pub static MODULE: Module = Module { start: way::start, now, stop, at_end: AtEnd::stops };
 
 /// An operation; its number is its place. The comments say what each one takes and what it gives. A mode or a position
 /// that the program did not give is -1.
