@@ -7,10 +7,9 @@ use rt_deflate::gzip::{GzipDecoder, GzipEncoder};
 use rt_deflate::zlib::{ZlibDecoder, ZlibEncoder};
 use rt_deflate::{Deflater, Inflater, Status};
 
-/// The level of the three formats of DEFLATE, that of zlib when nobody says one.
+/// The level when nobody says one: that of zlib. Brotli has two more than 9, which take many times longer for a few bytes
+/// less.
 const LEVEL: u8 = 6;
-/// The quality of brotli: from 10 on, it takes many times longer for a few bytes less.
-const QUALITY: u8 = 6;
 /// The window of brotli, 4 MiB, as a power of two.
 const WINDOW_BITS: u8 = 22;
 
@@ -61,11 +60,17 @@ impl Encoder {
     /// An encoder of `format` with no input yet.
     #[must_use]
     pub fn new(format: Format) -> Self {
+        Self::with_level(format, LEVEL)
+    }
+
+    /// The same with a level from 1, which is the fastest, to 9, which writes the fewest bytes.
+    #[must_use]
+    pub fn with_level(format: Format, level: u8) -> Self {
         match format {
-            Format::Brotli => Self::Brotli(Some(Box::new(Compressor::new(QUALITY, WINDOW_BITS)))),
-            Format::Zlib => Self::Zlib(ZlibEncoder::new(LEVEL)),
-            Format::Deflate => Self::Deflate(Deflater::new(LEVEL)),
-            Format::Gzip => Self::Gzip(GzipEncoder::new(LEVEL)),
+            Format::Brotli => Self::Brotli(Some(Box::new(Compressor::new(level, WINDOW_BITS)))),
+            Format::Zlib => Self::Zlib(ZlibEncoder::new(level)),
+            Format::Deflate => Self::Deflate(Deflater::new(level)),
+            Format::Gzip => Self::Gzip(GzipEncoder::new(level)),
         }
     }
 
@@ -80,6 +85,20 @@ impl Encoder {
             Self::Zlib(encoder) => encoder.feed(input, out),
             Self::Deflate(encoder) => encoder.feed(input, out),
             Self::Gzip(encoder) => encoder.feed(input, out),
+        }
+    }
+
+    /// Writes all that a decoder needs to give the input so far.
+    pub fn flush(&mut self, out: &mut Vec<u8>) {
+        match self {
+            Self::Brotli(encoder) => {
+                if let Some(encoder) = encoder {
+                    encoder.flush(out);
+                }
+            }
+            Self::Zlib(encoder) => encoder.flush(out),
+            Self::Deflate(encoder) => encoder.flush(out),
+            Self::Gzip(encoder) => encoder.flush(out),
         }
     }
 

@@ -13,7 +13,7 @@ const SAME_SIZE: u32 = 1_000;
 /// How many parts are on their way at the same time.
 const IN_FLIGHT: usize = 4;
 /// How many times a request goes.
-const ATTEMPTS: u32 = 4;
+pub(crate) const ATTEMPTS: u32 = 4;
 /// The wait before the second time. Each other one is twice as long.
 const FIRST_WAIT_MS: u32 = 200;
 
@@ -108,7 +108,8 @@ pub struct Upload {
     actions: Vec<Action>,
 }
 
-fn wait(attempts: u32) -> u32 {
+/// The milliseconds before a request goes for the time `attempts`.
+pub(crate) fn wait(attempts: u32) -> u32 {
     if attempts <= 1 { 0 } else { FIRST_WAIT_MS << (attempts - 2) }
 }
 

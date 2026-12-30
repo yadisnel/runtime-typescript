@@ -28,6 +28,7 @@ use crate::compression_entry::compression_entry_points;
 use crate::comptime_entry::comptime_entry_points;
 use crate::console_entry::console_entry_points;
 use crate::constant_entry::constant_entry_points;
+use crate::context_entry::context_entry_points;
 use crate::crypto_entry::crypto_entry_points;
 use crate::date_entry::date_entry_points;
 use crate::decimal_entry::decimal_entry_points;
@@ -38,12 +39,15 @@ use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::hash_entry::hash_entry_points;
 use crate::intl_entry::intl_entry_points;
 use crate::json_entry::json_entry_points;
+use crate::lifecycle::lifecycle_entry_points;
+use crate::log_entry::log_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
 use crate::process_entry::process_entry_points;
 pub use crate::process_entry::{
     rt_process_arguments, rt_process_exit, rt_process_folder, rt_process_variables, rt_reload_count, rt_reload_wait,
-    rt_settings_read, rt_terminal_columns, rt_terminal_is, rt_terminal_line, rt_terminal_wait, rt_terminal_write,
+    rt_settings_read, rt_settings_tell, rt_terminal_columns, rt_terminal_is, rt_terminal_line, rt_terminal_wait,
+    rt_terminal_write,
 };
 use crate::promise;
 use crate::regex_entry::regex_entry_points;
@@ -56,6 +60,7 @@ pub use crate::request_entry::{
     rt_request_answer, rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken,
 };
 use crate::shared_bytes::shared_bytes_entry_points;
+use crate::smp_entry::smp_entry_points;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_build,
@@ -670,6 +675,9 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(number_entry_points())
         .chain(math_entry_points())
         .chain(clone_entry_points())
+        .chain(context_entry_points())
+        .chain(log_entry_points())
+        .chain(smp_entry_points())
         .chain(comptime_entry_points())
         .chain(console_entry_points())
         .chain(constant_entry_points())
@@ -687,6 +695,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(compression_entry_points())
         .chain(request_entry_points())
         .chain(call_entry_points())
+        .chain(lifecycle_entry_points())
         .chain(process_entry_points())
         .chain(test_entry_points())
         .chain(hash_entry_points())

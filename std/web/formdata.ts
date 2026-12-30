@@ -5,6 +5,7 @@ import { elementAt } from "../lang/native.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
 import { Blob, type BlobPart, File } from "./blob.ts";
 import { TextDecoder } from "./encoding.ts";
+import { FormCount, type FormLimits } from "./form_limits.ts";
 import { formPairs, formParts } from "./native.ts";
 
 export type FormDataEntryValue = File | string;
@@ -191,14 +192,16 @@ export function malformed(): TypeError {
   return error;
 }
 
-/** Adds to `form` the part whose texts of `formParts` start at `place`, with its `value`. */
+/** Adds to `form` the part whose texts of `formParts` start at `place`, with its `value`, once `count` lets it. */
 export function appendPart(
   form: FormData,
   texts: readonly string[],
   place: number,
   value: Uint8Array,
+  count: FormCount,
 ): void {
   const name = elementAt(texts, place);
+  count.add(elementAt(texts, place + 1) !== "", value.length);
   if (elementAt(texts, place + 1) === "") {
     form.append(name, new TextDecoder("utf-8", { ignoreBOM: true }).decode(value));
     return;
@@ -208,7 +211,7 @@ export function appendPart(
 }
 
 /** The form that `bytes`, a body of the type `type`, has. */
-export function formOf(bytes: Uint8Array, type: string): FormData {
+export function formOf(bytes: Uint8Array, type: string, limits?: FormLimits): FormData {
   const form = new FormData();
   const [essence] = type.split(";", 1);
   if (
@@ -225,9 +228,10 @@ export function formOf(bytes: Uint8Array, type: string): FormData {
   if (texts.length % PART_TEXTS !== 0) {
     throw malformed();
   }
+  const count = new FormCount(limits);
   for (let place = 0; place < texts.length; place += PART_TEXTS) {
     const [from, to] = [elementAt(texts, place + 4), elementAt(texts, place + 5)];
-    appendPart(form, texts, place, bytes.subarray(Number(from), Number(to)));
+    appendPart(form, texts, place, bytes.subarray(Number(from), Number(to)), count);
   }
   return form;
 }

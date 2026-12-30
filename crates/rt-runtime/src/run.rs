@@ -105,6 +105,7 @@ fn install_panic_hook() {
                 previous(info);
                 return;
             }
+            crate::log::flush();
             let backtrace = std::backtrace::Backtrace::force_capture();
             eprintln!("core {} panicked: {}\nstack backtrace:\n{backtrace}", this_shard_id(), panic_message(info));
             let calls = rt_abi::backtrace::here();

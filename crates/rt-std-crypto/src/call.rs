@@ -1,6 +1,7 @@
 //! The functions of `rt:crypto` by their number, as `std/crypto/native.ts` asks for them: the data comes in parts, the
 //! lengths and the choices are numbers, and the answer is bytes.
 
+use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::random::Pool;
@@ -72,11 +73,13 @@ pub enum Operation {
     Scrypt,
     /// What `crypto.subtle` asks for; the number of an operation of [`subtle`], and its own numbers.
     Subtle,
+    /// The random key of the process: 32 bytes, the same on every core.
+    ProcessKey,
 }
 
 impl Operation {
     /// Every operation, in the order of its number.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::Hash,
         Self::Blake3,
         Self::HmacSign,
@@ -108,6 +111,7 @@ impl Operation {
         Self::Bcrypt,
         Self::Scrypt,
         Self::Subtle,
+        Self::ProcessKey,
     ];
 
     /// The place of the part that is a secret key or a password, if any.
@@ -155,6 +159,7 @@ impl Operation {
                 | Self::Bcrypt
                 | Self::Scrypt
                 | Self::Subtle
+                | Self::ProcessKey
         )
     }
 }
@@ -202,6 +207,8 @@ impl Arguments<'_> {
     }
 }
 
+/// The length of the key of the process.
+const KEY_LEN: usize = 32;
 const HASHES: [hash::Algorithm; 4] =
     [hash::Algorithm::Sha256, hash::Algorithm::Sha384, hash::Algorithm::Sha512, hash::Algorithm::Blake3];
 const MACS: [hmac::Algorithm; 3] = [hmac::Algorithm::Sha256, hmac::Algorithm::Sha384, hmac::Algorithm::Sha512];
@@ -239,6 +246,7 @@ pub fn run(operation: Operation, given: &Arguments<'_>, random: &mut Pool) -> Re
         Op::Hkdf | Op::Pbkdf2 | Op::Argon2id | Op::Bcrypt | Op::Scrypt => return derivation(operation, given),
         Op::X25519Public => x25519::public(given.part(0))?.to_vec(),
         Op::X25519Agree => return x25519::agree(given.part(0), given.part(1)),
+        Op::ProcessKey => process_key(random)?.to_vec(),
         Op::RandomBytes => random.bytes(given.length(0))?,
         Op::RandomInt => random.int(given.number(0), given.number(1))?.to_le_bytes().to_vec(),
         Op::RandomToken => random.token(given.length(0))?.into_bytes(),
@@ -250,6 +258,17 @@ pub fn run(operation: Operation, given: &Arguments<'_>, random: &mut Pool) -> Re
         _ => signature(operation, given, random)?,
     };
     Ok(bytes.into())
+}
+
+/// The key of [`Operation::ProcessKey`]. Of two cores that ask at once, both get the one that came first.
+fn process_key(random: &mut Pool) -> Result<&'static [u8; KEY_LEN], Error> {
+    static KEY: OnceLock<[u8; KEY_LEN]> = OnceLock::new();
+    if let Some(key) = KEY.get() {
+        return Ok(key);
+    }
+    let mut key = [0; KEY_LEN];
+    random.fill(&mut key)?;
+    Ok(KEY.get_or_init(|| key))
 }
 
 /// The operations of `aead`.

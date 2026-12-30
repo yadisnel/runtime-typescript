@@ -276,6 +276,37 @@ declare module \"c:checksums\" {
 }
 ";
 
+/// The error of a project whose `[security]` is `security`.
+fn denied(project: &Project, security: &str) -> String {
+    let crates = "[crates]\nimage-tools = { path = \"native/image\" }\n";
+    project.write("rt.toml", format!("{MANIFEST}\n{crates}[security]\n{security}\n").as_bytes());
+    let ran = project.rt("check --offline");
+    assert_eq!(ran.code != 0, ran.err.contains("ffi::native-denied"), "{}", ran.err);
+    ran.err
+}
+
+#[test]
+fn a_project_says_what_native_code_it_allows() {
+    let library = format!("{LIBRARY}\npub fn first(of: &[u8]) -> u8 {{\n    unsafe {{ *of.get_unchecked(0) }}\n}}\n");
+    let project = app(MAIN, &library);
+    project.write("native/checksums.d.ts", CHECKSUMS.as_bytes());
+
+    let err = denied(&project, "native = \"deny\"");
+    assert!(err.contains("does not allow native code, and it has the crate `image-tools`"), "{err}");
+    let err = denied(&project, "native = \"allow-list\"");
+    assert!(err.contains("`security.native_allow` does not have the crate `image-tools`"), "{err}");
+    let err = denied(&project, "native = \"allow-list\"\nnative_allow = [\"image-tools\"]");
+    assert!(err.contains("`security.native_allow` does not have the C library `checksums`"), "{err}");
+    let ran = project.rt("build --offline --target linux-arm64");
+    assert!(ran.code == 1 && ran.err.contains("ffi::native-denied"), "{}", ran.err);
+
+    let err = denied(&project, "native = \"allow-list\"\nnative_allow = [\"image-tools\", \"checksums\"]");
+    assert!(err.contains("no errors"), "{err}");
+    let ran = project.rt("check --security --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.ends_with("\ncrate image-tools 0.1.0 (unsafe: 1)\nlibrary checksums (C)\n"), "{}", ran.out);
+}
+
 #[test]
 fn a_program_calls_a_c_library() {
     let main = "import { adler32, named } from \"c:checksums\";\nimport { Bytes } from \"rt:bytes\";\n\n\

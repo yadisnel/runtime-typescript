@@ -61,7 +61,8 @@ mkdir -p "$cache"
 # need one that supports fallocate zero-range, which the host's shared folder does not) and the macOS builds in
 # the host's target/ are left alone. Each checkout (worktree) has its own volume, so two lanes never share one.
 checkout=$(printf '%s' "$root" | cksum | cut -d' ' -f1)
-options=(--rm --platform "$platform" -v "$root:/work" -v "rt-target-$target-$checkout:/work/target" -v "$cache:/sccache" -w /work
+# The profile of the cores needs perf_event_open (053 FR-013), which Docker keeps for those with CAP_PERFMON.
+options=(--rm --cap-add PERFMON --platform "$platform" -v "$root:/work" -v "rt-target-$target-$checkout:/work/target" -v "$cache:/sccache" -w /work
   -e RT_TARGET="$target")
 if [[ -n $seccomp ]]; then
   options+=(--security-opt "seccomp=$seccomp")

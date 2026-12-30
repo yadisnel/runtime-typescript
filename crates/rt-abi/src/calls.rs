@@ -168,6 +168,8 @@ enum State {
 struct Call {
     owner: Owner,
     state: State,
+    /// Whether the program goes on until it ends.
+    is_work: bool,
 }
 
 #[derive(Default)]
@@ -189,13 +191,14 @@ impl Calls {
         let State::Started(promise, waker) = std::mem::replace(&mut call.state, State::Ended(ended)) else {
             return None;
         };
-        self.stopped(waker);
+        let is_work = call.is_work;
+        self.stopped(is_work, waker);
         Some(promise)
     }
 
     /// Counts one started call less, and wakes its operation and who waits for the last one.
-    fn stopped(&mut self, waker: Option<Waker>) {
-        self.started -= 1;
+    fn stopped(&mut self, is_work: bool, waker: Option<Waker>) {
+        self.started -= usize::from(is_work);
         waker.into_iter().for_each(Waker::wake);
         if self.started == 0 {
             self.idle.drain(..).for_each(Waker::wake);
@@ -203,8 +206,8 @@ impl Calls {
     }
 
     fn remove(&mut self, id: i64) {
-        if let Some(Call { state: State::Started(_, waker), .. }) = self.all.remove(&id) {
-            self.stopped(waker);
+        if let Some(Call { state: State::Started(_, waker), is_work, .. }) = self.all.remove(&id) {
+            self.stopped(is_work, waker);
         }
     }
 }
@@ -230,6 +233,17 @@ pub fn finish(id: i64, ended: Ended) -> bool {
 pub fn finish_now(id: i64, operation: impl Future<Output = Ended>) {
     let ended = pin!(operation).poll(&mut Context::from_waker(Waker::noop()));
     finish(id, if let Poll::Ready(ended) = ended { ended } else { Err(Answer::default()) });
+}
+
+/// Makes the call `id`, which has started, of the core, and lets the program end while it waits.
+pub fn set_aside(id: i64) {
+    CALLS.with_borrow_mut(|calls| {
+        let call = calls.all.get_mut(&id).filter(|call| call.is_work && matches!(call.state, State::Started(..)));
+        if let Some(call) = call {
+            (call.owner, call.is_work) = (Owner::CORE, false);
+            calls.stopped(true, None);
+        }
+    });
 }
 
 /// Forgets the calls of `owner`, a request that has ended, and stops their operations.
@@ -346,7 +360,7 @@ pub unsafe extern "C" fn rt_call_new(module: i64, operation: i64) -> i64 {
         if !calls.modules.iter().any(|known| std::ptr::eq(*known, module)) {
             calls.modules.push(module);
         }
-        calls.all.insert(id, Call { owner: Owner::current(), state });
+        calls.all.insert(id, Call { owner: Owner::current(), state, is_work: true });
     });
     id
 }

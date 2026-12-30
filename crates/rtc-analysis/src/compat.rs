@@ -56,6 +56,18 @@ pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     Admits::Objects(objects.collect())
 }
 
+/// Whether every value of `ty` is a function, `undefined` or `null`: no instance of a class can be called.
+#[must_use]
+pub fn is_function(types: &Interner, ty: TypeId) -> bool {
+    parts(types, ty).is_some_and(|parts| {
+        parts.into_iter().all(|part| match types.get(part) {
+            Type::Object { properties, calls } => properties.is_empty() && !calls.is_empty(),
+            Type::Undefined | Type::Null => true,
+            _ => false,
+        })
+    })
+}
+
 /// The property `property` of the last step of an iterator: a generator that never returns has one when it is closed.
 fn may_be_none(property: &Property) -> Property {
     let ty = if property.ty == well_known::NEVER { well_known::UNDEFINED } else { property.ty };
@@ -216,6 +228,27 @@ fn number_fits(types: &Interner, given: TypeId, taken: TypeId) -> bool {
     }
 }
 
+/// Whether a number of type `one` and one of type `other` may be the same argument. No literal tells the type of a
+/// parameter, so a `number` and an `i64` are not: neither holds all the values of the other.
+fn may_be_one_number(types: &Interner, one: TypeId, other: TypeId) -> bool {
+    match (types.get(one), types.get(other)) {
+        (Type::Native(one), Type::Native(other)) => one.widens_to(*other) || other.widens_to(*one),
+        (Type::Native(native), Type::Number) | (Type::Number, Type::Native(native)) => native.widens_to_number(),
+        _ => true,
+    }
+}
+
+fn is_taken(types: &Interner, (given, taken): (TypeId, TypeId), depth: usize) -> bool {
+    parts_overlap(types, (given, taken), depth) && may_be_one_number(types, given, taken)
+}
+
+/// Whether some kind of value that `given` has may be the argument of a parameter of type `taken`.
+fn takes_some(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
+    let (Some(givens), Some(takens)) = (parts(types, given), parts(types, taken)) else { return true };
+    overlap(types, given, taken, depth)
+        && givens.iter().any(|a| takens.iter().any(|b| is_taken(types, (*a, *b), depth)))
+}
+
 fn overlap(types: &Interner, one: TypeId, other: TypeId, depth: usize) -> bool {
     if depth > 0
         && let (Some(one), Some(other)) = (types.promised(one), types.promised(other))
@@ -251,7 +284,7 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
 /// Whether each kind of value that `given` has may be one of the type `taken`.
 fn takes(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
     let (Some(given), Some(taken)) = (parts(types, given), parts(types, taken)) else { return true };
-    given.iter().all(|a| taken.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
+    given.iter().all(|a| taken.iter().any(|b| is_taken(types, (*a, *b), depth)))
 }
 
 /// Whether a function with the signature `has` may be used as one with `wanted`: it asks for no more arguments, and
@@ -272,7 +305,7 @@ fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), dept
     // An optional parameter also takes `undefined`, which its type may not say.
     let is_strict = !has.method && !wanted.method;
     let fits = |a: &Parameter, b: &Parameter| {
-        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { overlap(types, b.ty, a.ty, depth) }
+        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { takes_some(types, b.ty, a.ty, depth) }
     };
     params.all(|(a, b)| (a.optional && b.optional) || fits(a, b))
         && (is_unread(has) || is_unread(wanted) || overlap(types, has.ret, wanted.ret, depth))

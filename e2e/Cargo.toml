@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 autotests = false
+autoexamples = false
 
 [package.metadata.rt]
 io = true
@@ -16,6 +17,7 @@ io = true
 path = "src/lib.rs"
 
 [dependencies]
+rt-deflate = { path = "../crates/rt-deflate" }
 rt-names = { path = "../crates/rt-names" }
 
 [features]
@@ -46,6 +48,14 @@ name = "cores"
 path = "tests/cores.rs"
 
 [[test]]
+name = "configured"
+path = "tests/configured.rs"
+
+[[test]]
+name = "migrations"
+path = "tests/migrations.rs"
+
+[[test]]
 name = "settings"
 path = "tests/settings.rs"
 
@@ -67,9 +77,93 @@ name = "static_binary"
 path = "tests/static_binary.rs"
 
 [[test]]
+name = "dev_cycle"
+path = "tests/dev_cycle.rs"
+
+[[test]]
+name = "dev_overlay"
+path = "tests/dev_overlay.rs"
+
+[[test]]
+name = "startup"
+path = "tests/startup.rs"
+
+[[test]]
+name = "shutdown"
+path = "tests/shutdown.rs"
+
+[[test]]
+name = "handover"
+path = "tests/handover.rs"
+
+[[test]]
+name = "faults"
+path = "tests/faults.rs"
+
+[[test]]
 name = "assets"
 path = "tests/assets.rs"
 
 [[test]]
 name = "request_life"
 path = "tests/request_life.rs"
+
+[[test]]
+name = "testing"
+path = "tests/testing.rs"
+
+[[test]]
+name = "routes"
+path = "tests/routes.rs"
+
+[[test]]
+name = "new_project_tsc"
+path = "tests/new_project_tsc.rs"
+
+[[test]]
+name = "smp"
+path = "tests/smp.rs"
+
+[[test]]
+name = "language_cores"
+path = "tests/language_cores.rs"
+
+[[test]]
+name = "logs"
+path = "tests/logs.rs"
+
+[[test]]
+name = "metrics"
+path = "tests/metrics.rs"
+
+[[test]]
+name = "profile"
+path = "tests/profile.rs"
+
+[[test]]
+name = "traces"
+path = "tests/traces.rs"
+
+[[test]]
+name = "reports"
+path = "tests/reports.rs"
+
+[[test]]
+name = "commands"
+path = "cli/commands.rs"
+
+[[test]]
+name = "projects"
+path = "cli/projects.rs"
+
+[[test]]
+name = "every_example"
+path = "examples/every_example.rs"
+
+[[test]]
+name = "attacks"
+path = "security/attacks.rs"
+
+[[test]]
+name = "warnings"
+path = "security/warnings.rs"

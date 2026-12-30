@@ -112,17 +112,25 @@ pub fn caught(block: u32, word: &str, field: u32) -> String {
     )
 }
 
-/// The module that runs a lowered program: its initializers and then `@main.ts#run`, which gives a `ret`. When that is
-/// a promise, `@case.0` gives the promise and `@case.0.settled` the text of its value or of its error. The harness runs
-/// `initializers` that wait.
+/// The function of [`runner`] that initializes modules none of which waits: it gives the message of the error of one,
+/// and an empty text when there is none.
+pub const START: &str = "case.start";
+
+/// The module that runs a lowered program: `@case.0` calls `@main.ts#run`, which gives a `ret`. When that is a promise,
+/// `@case.0` gives the promise and `@case.0.settled` the text of its value or of its error. The harness runs
+/// `initializers` before, outside the arena of the call: those that wait by themselves, and the others in [`START`].
 pub fn runner(ret: &Type, initializers: &Initializers) -> Module {
     let start = match initializers {
-        Initializers::Each(_) => "    v9 = call_runtime rt_program_init() unwind block1\n",
-        Initializers::Waiting(_) => "",
+        Initializers::Each(_) => format!(
+            "fn @{START}() -> str span(cases:3:1) {{\nblock0:\n    v0 = call_runtime rt_program_init() unwind block1\n    \
+             v9 = strconst \"\"\n    return v9\n{}\n",
+            caught(1, "message", 2)
+        ),
+        Initializers::Waiting(_) => String::new(),
     };
     let head = format!(
         "{HEAD}declare @main.ts#run() -> {ret}\n{RUNTIME}runtime rt_program_init() -> ptr safepoint\n\n\
-         fn @case.0() -> {ret} span(cases:1:1) {{\nblock0:\n{start}    \
+         {start}fn @case.0() -> {ret} span(cases:1:1) {{\nblock0:\n    \
          v0 = call @main.ts#run() unwind block1\n    return v0\n"
     );
     let text = match ret {

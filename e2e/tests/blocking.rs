@@ -8,7 +8,7 @@ use rt_e2e::client::Client;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
-// covers 046/FR-004 051/FR-004
+// covers 046/FR-004, 051/FR-004
 #[test]
 fn a_core_answers_others_while_a_slow_operation_runs() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

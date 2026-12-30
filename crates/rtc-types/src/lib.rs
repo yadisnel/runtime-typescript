@@ -5,11 +5,12 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rtc_syntax::parse::{FileKind, parse_file};
 
 pub use application::{APPLICATION, HANDLE, Origin, Router};
+pub use functions::{ANSWERS, FUNCTIONS};
 pub use lang::text_of;
 use library::ERRORS;
 use links::Links;
@@ -52,6 +53,7 @@ mod constructor_fields;
 mod contexts;
 mod control_flow;
 pub mod declarations;
+pub mod decorated;
 mod decorators;
 mod default_cycles;
 mod default_specifiers;
@@ -76,6 +78,7 @@ mod flow;
 mod function_members;
 mod function_objects;
 mod function_properties;
+mod functions;
 mod generic_values;
 mod generics;
 mod given_parameters;
@@ -157,6 +160,8 @@ mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
+mod sendable;
+mod signature;
 mod spread_tuples;
 mod spreads;
 mod sql_check;
@@ -227,6 +232,8 @@ pub struct Checked {
     pub diagnostics: Vec<Diagnostic>,
     /// The typed IR of the program (`contracts/typed-ir.md`).
     pub program: ir::Program,
+    /// The same of the program without decorators, when it has them: what the passes of the compiler read.
+    plain: Option<Box<ir::Program>>,
 }
 
 impl Checked {
@@ -236,6 +243,9 @@ impl Checked {
     #[must_use]
     pub fn link(mut self) -> Self {
         if self.diagnostics.is_empty() {
+            if let Some(plain) = self.plain.take() {
+                self.program = plain.named_as(&self.program);
+            }
             lang::link(&mut self.program);
         }
         self
@@ -336,8 +346,8 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
     check_with_links(files, modules, links, (None, None))
 }
 
-/// Hoists and checks the modules; each comes after those it imports.
-fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>]) {
+/// Hoists and checks the modules, except those of `late`; each comes after those it imports.
+fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>], late: &[usize]) {
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
     // its signatures name what they import.
     checker.check_alias_cycles(modules);
@@ -348,12 +358,23 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
         groups.retain(|group| *group != [errors]);
         groups.insert(0, vec![errors]);
     }
-    for group in &groups {
-        checker.hoist_group(group, modules, &mut hoisted);
+    groups.retain(|group| !group.iter().any(|index| late.contains(index)));
+    check_groups(checker, modules, &groups, &mut hoisted);
+}
+
+fn check_groups(
+    checker: &mut binder::Checker,
+    modules: &[Option<rtc_swc::ast::Module>],
+    groups: &[Vec<usize>],
+    hoisted: &mut [bool],
+) {
+    for group in groups {
+        checker.hoist_group(group, modules, hoisted);
     }
     let order: Vec<usize> = groups.concat();
     // Every import is bound before the first module is checked, and each module comes after those it imports.
-    for pass in [binder::Checker::bind_other_imports, binder::Checker::check_module] {
+    for pass in [binder::Checker::bind_other_imports, binder::Checker::check_module, binder::Checker::check_sent_values]
+    {
         for index in order.iter().copied() {
             checker.enter_module(index);
             if let Some(module) = &modules[index] {
@@ -362,6 +383,27 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
             checker.leave_module();
         }
     }
+}
+
+/// Writes the module of the server functions, whose place is `late.functions`, and checks it and the application, which
+/// calls it: the types of what the other modules export say what is in it.
+fn check_functions<'t>(
+    checker: &mut binder::Checker,
+    files: &mut [File<'t>],
+    modules: &mut [Option<rtc_swc::ast::Module>],
+    late: [usize; 2],
+    text: &'t std::cell::OnceCell<String>,
+) -> ir::ServerFunctions {
+    let [functions, _] = late;
+    let all = functions::find(checker, files);
+    let text = text.get_or_init(|| functions::text(files, &all));
+    files[functions].text = text;
+    checker.modules[functions].text.clone_from(text);
+    modules[functions] = parse(&files[functions]);
+    // Every other module is hoisted by now.
+    let mut hoisted: Vec<bool> = (0..modules.len()).map(|index| !late.contains(&index)).collect();
+    check_groups(checker, modules, &late.map(|index| vec![index]), &mut hoisted);
+    ir::ServerFunctions { text: text.clone(), all }
 }
 
 /// The module of `file`, with nothing known of it yet.
@@ -376,7 +418,7 @@ fn join_toolchain<'r>(
     files: &mut Vec<File<'r>>,
     modules: &mut Vec<Option<rtc_swc::ast::Module>>,
     router: Option<&'r Router>,
-) -> Option<application::Application<'r>> {
+) -> (Option<application::Application<'r>>, Option<usize>) {
     let joining = lang::modules_for(files, router.is_some());
     let places = files.iter().chain(&joining).enumerate().map(|(at, file)| (file.name, at)).collect();
     for file in joining {
@@ -384,10 +426,20 @@ fn join_toolchain<'r>(
         modules.push(parse(&file));
         files.push(file);
     }
-    let application = application::find(files, modules, files.len(), router);
+    // Only the module graph knows where each import of the application leads.
+    let has_functions = functions::may_have(files) && !checker.links.reports_missing();
+    let functions = has_functions.then_some(files.len());
+    let place = files.len() + usize::from(has_functions);
+    let application = application::find(files, modules, place, router);
+    let functions = functions.filter(|_| application.is_some());
+    if functions.is_some() {
+        checker.links.push(FUNCTIONS, functions::imports(files));
+        modules.push(None);
+        files.push(File { name: FUNCTIONS, text: "" });
+    }
     if let Some(application) = application {
         let file = File { name: APPLICATION, text: application.text() };
-        checker.links.push(APPLICATION, application.imports(files));
+        checker.links.push(APPLICATION, application.imports(files, functions));
         modules.push(parse(&file));
         files.push(file);
     }
@@ -397,29 +449,77 @@ fn join_toolchain<'r>(
         files.push(File { name: library::ERRORS_NAME, text: ERRORS });
         modules.extend(files.last().map(parse));
     }
-    application
+    (application, functions)
 }
 
-/// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
-/// that may name one.
-fn check_with_links<'r>(
+/// Checks the modules of a program whose imports lead where `links` says, and again without its decorators when it has
+/// them.
+fn check_with_links(
+    files: &[File<'_>],
+    modules: Vec<Option<rtc_swc::ast::Module>>,
+    links: Links,
+    around: (Option<(&str, &QueryRows)>, Option<&Router>),
+) -> Checked {
+    let mut read = files.iter().zip(&modules).filter(|(file, _)| file.text.contains('@'));
+    if !read.any(|(_, module)| module.as_ref().is_some_and(decorated::has_decorators)) {
+        return check_texts(files, modules, links, around, true);
+    }
+    let mut checked = check_texts(files, modules, links.clone(), around, true);
+    if !checked.diagnostics.is_empty() {
+        return checked;
+    }
+    let texts: Vec<&str> = files.iter().map(|file| file.text).collect();
+    let rewritten = decorated::rewrite(&mut checked.program, &texts);
+    let mut plain = files.to_vec();
+    for (index, file) in plain.iter_mut().enumerate() {
+        file.text = rewritten.get(&index).map_or(file.text, |one| one.text.as_str());
+    }
+    let modules = plain.iter().map(parse).collect();
+    let rows = around.0.map_or_else(QueryRows::new, |(_, rows)| moved(rows, &rewritten));
+    let around = (around.0.map(|(environment, _)| (environment, &rows)), around.1);
+    let mut again = check_texts(&plain, modules, links, around, false);
+    if let Some(wrong) = again.diagnostics.first() {
+        // The lowering names the decorators of a program that still has them, with this.
+        checked.program.refused = Some(wrong.message.clone());
+        return checked;
+    }
+    again.program.rewritten = rewritten;
+    checked.plain = Some(Box::new(again.program));
+    checked
+}
+
+/// `rows` with the place of each query in the texts of `rewritten`.
+fn moved(rows: &QueryRows, rewritten: &BTreeMap<usize, decorated::Rewritten>) -> QueryRows {
+    let place = |(file, start): (usize, u32)| {
+        rewritten.get(&file).map_or(Some((file, start)), |text| text.after(start).map(|start| (file, start)))
+    };
+    rows.iter().filter_map(|(at, row)| Some((place(*at)?, row.clone()))).collect()
+}
+
+/// Checks the modules of a program, with the strict-mode rules if `is_strict`. The module of the error classes joins
+/// those that may name one.
+fn check_texts<'r>(
     files: &[File<'r>],
     mut modules: Vec<Option<rtc_swc::ast::Module>>,
     links: Links,
     (environment, router): (Option<(&str, &QueryRows)>, Option<&'r Router>),
+    is_strict: bool,
 ) -> Checked {
     let mut checker = binder::Checker::new(0);
     checker.links = links;
+    let text_of_functions = std::cell::OnceCell::new();
     let mut files = files.to_vec();
     let written = files.len();
-    let application = join_toolchain(&mut checker, &mut files, &mut modules, router);
+    let (application, functions) = join_toolchain(&mut checker, &mut files, &mut modules, router);
     checker.modules = files.iter().map(module_info).collect();
     if let Some((text, rows)) = environment {
         checker.declare_environment(text);
         checker.declare_query_rows(rows);
     }
     checker.record_value_types();
-    check_modules(&mut checker, &modules);
+    let late = application.zip(functions).map(|(application, functions)| [functions, application.file]);
+    check_modules(&mut checker, &modules, late.as_ref().map_or(&[], |late| late));
+    let functions = late.map(|late| check_functions(&mut checker, &mut files, &mut modules, late, &text_of_functions));
     checker.report_deferred_reads();
     let errors = checker.declared.errors;
     if errors.is_some_and(|errors| checker.modules.iter().all(|module| !module.imports.contains(&errors))) {
@@ -431,10 +531,14 @@ fn check_with_links<'r>(
         served.report(&mut diagnostics);
     } else if let Some(application) = application {
         modules[application.file] = None;
+        if let Some([functions, _]) = late {
+            modules[functions] = None;
+        }
     }
     let mut program = typed_ir(&mut checker, modules);
     program.application = served.and_then(|application| application.main());
     program.router = router.map(|router| router.text.clone());
+    program.functions = functions.filter(|_| served.is_some());
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
     // as the official compiler does; the order of the errors at one place stays that of the checks.
@@ -449,11 +553,13 @@ fn check_with_links<'r>(
     diagnostics.extend(unused);
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
-    let strict = strict_rules::check(&program, &texts, &diagnostics);
-    diagnostics.extend(strict);
+    if is_strict {
+        let strict = strict_rules::check(&program, &texts, &diagnostics);
+        diagnostics.extend(strict);
+    }
     diagnostics.retain(|d| d.file < written);
     close(&mut program, checker);
-    Checked { diagnostics, program }
+    Checked { diagnostics, program, plain: None }
 }
 
 /// Leaves `program` as the passes after `checker` read it.
@@ -504,13 +610,16 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     program.enums = checker.enums();
     program.function_properties = function_properties;
     program.elements = std::mem::take(&mut checker.declared.elements.calls);
-    program.library_generics = class_interfaces(checker);
+    program.library_generics = interfaces_of(checker, lang_classes::interfaces());
     program
 }
 
 /// The interner's index of the generic type of each interface of the library that `std/lang/` has a class for.
-fn class_interfaces(checker: &binder::Checker) -> HashMap<String, u32> {
-    let generics = lang_classes::interfaces().filter_map(|name| {
+pub(crate) fn interfaces_of<'n>(
+    checker: &binder::Checker,
+    names: impl Iterator<Item = &'n str>,
+) -> HashMap<String, u32> {
+    let generics = names.filter_map(|name| {
         let scope = checker.library_scope_of(name)?;
         let generic = scope.generic_of(name).map(|(_, generic)| generic).or_else(|| {
             // An interface without parameters is an instance of a generic of its own.

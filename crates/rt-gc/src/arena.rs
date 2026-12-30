@@ -100,6 +100,10 @@ pub struct Arena {
     has_secrets: Cell<bool>,
     /// What [`CoreContext::in_request`](core_ctx::CoreContext::in_request) reads for its code.
     request: u32,
+    /// The objects that its code allocated in the heap, with those of the arenas started inside it that ended.
+    heap_objects: Cell<u64>,
+    /// The bytes of the arenas started inside it that ended.
+    inner_bytes: Cell<usize>,
     /// The number of the size of the next shared block (FR-008).
     next: Cell<u8>,
 }
@@ -133,6 +137,8 @@ impl Arena {
             has_ended: Cell::new(false),
             has_secrets: Cell::new(false),
             request,
+            heap_objects: Cell::new(0),
+            inner_bytes: Cell::new(0),
             next: Cell::new(0),
         }
     }
@@ -225,6 +231,38 @@ impl Arena {
             let position = current.or_else(|| pool.arenas().position(holds));
             position.map_or(ArenaId::default(), |at| pool.name(at))
         })
+    }
+
+    /// Notes that the code of the current arena allocated an object in the heap.
+    pub(crate) fn count_heap_object() {
+        let current = core_ctx::with(|core| core.arena.get().cast::<Self>());
+        // SAFETY: as in `try_alloc`.
+        if let Some(arena) = unsafe { current.as_ref() } {
+            arena.heap_objects.set(arena.heap_objects.get() + 1);
+        }
+    }
+
+    /// Leaves the figures of an arena that ends to the one it started in. Those of a request, which starts in none, are
+    /// counted.
+    fn leave_figures(&self) {
+        // SAFETY: an arena ends before the one it started in, or `unlink` gave it another one in use.
+        let parent = unsafe { self.parent.get().as_ref() };
+        if parent.is_none() && self.request == 0 {
+            return;
+        }
+        self.sync();
+        let own: usize = blocks_from(self.blocks.get()).map(Block::filled).sum();
+        let (bytes, objects) = (own + self.inner_bytes.get(), self.heap_objects.get());
+        if let Some(parent) = parent {
+            parent.inner_bytes.set(parent.inner_bytes.get() + bytes);
+            parent.heap_objects.set(parent.heap_objects.get() + objects);
+            return;
+        }
+        with_cell(|cell| {
+            let requests = &mut cell.pool.borrow_mut().requests;
+            requests.0.add(bytes as u64);
+            requests.1.add(objects);
+        });
     }
 
     /// Notes that the object at `pointer` has a secret.
@@ -369,6 +407,8 @@ impl ArenaGuard {
 impl Drop for ArenaGuard {
     fn drop(&mut self) {
         self.unlink();
+        // SAFETY: the guard's arena is alive until `release`.
+        unsafe { self.arena.as_ref() }.leave_figures();
         // SAFETY: the guard's arena is alive until `release`.
         let pins = unsafe {
             self.arena.as_ref().has_ended.set(true);

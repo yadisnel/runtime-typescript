@@ -30,6 +30,8 @@ pub enum Kind {
     Size,
     /// A duration: `"30s"`.
     Duration,
+    /// A level of the log, `off`, or several parts with commas: `"info,rt:sql=debug"`.
+    Levels,
     /// One of these words.
     Word(&'static [&'static str]),
     /// A path that starts with `/`, or `false` to turn it off.
@@ -60,7 +62,9 @@ pub enum Kind {
 const BESIDES_A_PATH: [char; 3] = ['?', '#', '\n'];
 const EMBED: &[&str] = &["auto", "all", "none"];
 const TLS_MODES: &[&str] = &["auto", "files", "off"];
-const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "off"];
+const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "fatal", "off"];
+const PROTOCOLS: &[&str] = &["http/protobuf", "http/json"];
+const SAMPLERS: &[&str] = &["always", "never", "parent", "ratio"];
 const PORTS: Kind = Kind::Number(0, 65_535);
 const COUNT: Kind = Kind::Number(1, i32::MAX as i64);
 
@@ -102,6 +106,8 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("limits.multipart_files", COUNT),
     ("limits.multipart_part", Kind::Size),
     ("limits.regex_max_steps", COUNT),
+    ("shutdown.delay", Kind::Duration),
+    ("shutdown.drain", Kind::Duration),
     ("build.inline_max", Kind::Size),
     ("build.embed", Kind::Word(EMBED)),
     ("build.cpu", Kind::Text),
@@ -110,11 +116,13 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("build.fonts.keep", Kind::CharacterRanges),
     ("build.assets.cdn", Kind::Text),
     ("database.url", Kind::Text),
+    ("database.migrate", Kind::Switch),
     ("database.*.url", Kind::Text),
-    ("log.level", Kind::Word(LEVELS)),
+    ("log.level", Kind::Levels),
     ("log.format", Kind::Text),
     ("log.output", Kind::Text),
     ("log.redact", Kind::Texts),
+    ("log.requests", Kind::Switch),
     ("i18n.locales", Kind::Texts),
     ("i18n.default", Kind::Text),
     ("comptime.read", Kind::Texts),
@@ -123,11 +131,18 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("observability.health", Kind::PathOrOff),
     ("observability.live", Kind::PathOrOff),
     ("observability.metrics", Kind::PathOrOff),
+    ("observability.traces", Kind::Switch),
     ("observability.allow", Kind::Blocks),
     ("observability.rum", Kind::Any),
-    ("observability.errors", Kind::Any),
-    ("observability.profiling", Kind::Any),
-    ("telemetry.*", Kind::Any),
+    ("observability.errors.endpoint", Kind::Text),
+    ("observability.errors.format", Kind::Word(&["sentry", "otlp"])),
+    ("observability.profiling", Kind::Switch),
+    ("telemetry.service_name", Kind::Text),
+    ("telemetry.otlp_endpoint", Kind::Text),
+    ("telemetry.protocol", Kind::Word(PROTOCOLS)),
+    ("telemetry.sampler", Kind::Word(SAMPLERS)),
+    ("telemetry.ratio", Kind::Factor),
+    ("telemetry.export_interval", Kind::Duration),
     ("gc.heap_growth", Kind::Factor),
     ("gc.min_threshold", Kind::Size),
     ("gc.slice", Kind::Duration),
@@ -163,7 +178,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("jobs.leader", Kind::Word(&["local", "database", "redis", "nats"])),
     ("jobs.catch_up", Kind::Word(&["none", "latest", "all"])),
     ("jobs.storage", Kind::Text),
-    ("security.native", Kind::Text),
+    ("security.native", Kind::Word(&["allow", "deny", "allow-list"])),
     ("security.native_allow", Kind::Texts),
     ("security.headers", Kind::Switch),
     ("security.csp", Kind::PolicyOrOff),
@@ -200,6 +215,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("jobs.catch_up", "\"none\""),
     ("jobs.storage", "\".rt/jobs\""),
     ("security.native", "\"allow\""),
+    ("observability.traces", "true"),
     ("security.headers", "true"),
     ("security.hsts", "\"8760h\""),
     ("security.frame", "\"sameorigin\""),
@@ -237,7 +253,10 @@ pub fn rules_of(path: &[&str]) -> Vec<(&'static str, Kind)> {
 #[must_use]
 pub fn is_secret(path: &str) -> bool {
     let is_database = path.starts_with("database.") && path.ends_with("url");
-    is_database || matches!(path, "tls.storage_key" | "tls.ca_account_key") || path.starts_with("telemetry.")
+    is_database
+        || matches!(path, "tls.storage_key" | "tls.ca_account_key")
+        || path.starts_with("telemetry.")
+        || path.starts_with("observability.errors.")
 }
 
 impl Kind {
@@ -252,6 +271,7 @@ impl Kind {
             Self::Host => "an IP address, or \"localhost\"".to_owned(),
             Self::Size => "a size such as \"64KiB\", or a number of bytes".to_owned(),
             Self::Duration => "a duration such as \"30s\"".to_owned(),
+            Self::Levels => "a level such as \"info\", or several such as \"info,rt:sql=debug\"".to_owned(),
             Self::Word(words) => format!("one of {}", quoted(words)),
             Self::PathOrOff => "a path, or false to turn it off".to_owned(),
             Self::PolicyOrOff => "a policy, or false to turn it off".to_owned(),
@@ -329,6 +349,7 @@ impl Kind {
                 let is_path = text.starts_with('/') && !text.ends_with('/') && !text.contains(BESIDES_A_PATH);
                 (text.is_empty() || is_path, "it is a path such as \"/app\"".to_owned())
             }
+            Self::Levels => return levels(text),
             _ => return Err(None),
         };
         reason(is_right, || format!("is \"{text}\"; {rule}"))
@@ -347,6 +368,14 @@ impl Kind {
         let wrong = texts.find(|text| !is_right(text));
         wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; {what}"))))
     }
+}
+
+/// What is wrong with the levels of the log, as `RT_LOG` has them (038).
+fn levels(text: &str) -> Result<(), Option<String>> {
+    // The level of a part is after the name of its module, when it has one.
+    let level = |part: &str| part.rsplit_once('=').map_or(part, |(_, level)| level).trim().to_ascii_lowercase();
+    let wrong = text.split(',').map(level).find(|level| !LEVELS.contains(&level.as_str()));
+    wrong.map_or(Ok(()), |level| Err(Some(format!("has \"{level}\"; a level is one of {}", quoted(LEVELS)))))
 }
 
 fn reason(right: bool, why: impl FnOnce() -> String) -> Result<(), Option<String>> {

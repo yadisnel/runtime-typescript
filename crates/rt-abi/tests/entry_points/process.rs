@@ -2,17 +2,19 @@
 
 use std::cell::{Cell, RefCell};
 use std::pin::pin;
+use std::process::Command;
 use std::ptr::NonNull;
 use std::sync::Once;
 use std::task::{Context, Poll, Waker};
+use std::thread;
 
 use rt_abi::array::Array;
 use rt_abi::entry::{rt_await, rt_promise_new, rt_string_from_utf8};
 use rt_abi::microtasks;
 use rt_abi::process_entry::{
     Host, has_read, reloaded, rt_process_arguments, rt_process_folder, rt_process_variables, rt_reload_count,
-    rt_reload_wait, rt_settings_read, rt_terminal_columns, rt_terminal_is, rt_terminal_line, rt_terminal_wait,
-    set_host,
+    rt_reload_wait, rt_settings_read, rt_settings_tell, rt_terminal_columns, rt_terminal_is, rt_terminal_line,
+    rt_terminal_wait, set_host,
 };
 use rt_abi::string_object::bytes;
 use rt_abi::terminal;
@@ -125,6 +127,47 @@ fn the_host_reads_the_settings() {
     let _core = start_process();
     // SAFETY: a live string.
     assert_eq!(text_of(unsafe { rt_settings_read(string("a.toml"), 3, HEAP) }), "!a.toml 3");
+}
+
+/// The variable that makes a process of this test the one whose cores tell of their settings.
+const TELLS_VARIABLE: &str = "RT_TEST_TELLS";
+
+fn tell(text: &str, reloads: i64, code: i32) {
+    // SAFETY: a live string.
+    unsafe { rt_settings_tell(string(text), reloads, code) };
+}
+
+/// Tells of the settings of three loads, the last one wrong, on several cores.
+fn tell_on_every_core() -> ! {
+    let _core = start_process();
+    for (text, reloads) in [("first\n", 0), ("the same\n", 0), ("second\n", 1), ("late\n", 0)] {
+        tell(text, reloads, 0);
+    }
+    let cores = [0; 4].map(|_| {
+        thread::spawn(|| {
+            let _core = start_process();
+            tell("wrong\n", 2, 78);
+        })
+    });
+    for core in cores {
+        // The process ends before any of them does.
+        let _ = core.join();
+    }
+    panic!("the process goes on")
+}
+
+#[test]
+fn one_core_tells_of_the_settings_and_wrong_ones_end_the_process() {
+    if std::env::var_os(TELLS_VARIABLE).is_some() {
+        tell_on_every_core();
+    }
+    let name = "process::one_core_tells_of_the_settings_and_wrong_ones_end_the_process";
+    let program = std::env::current_exe().expect("a program");
+    let mut command = Command::new(program);
+    let output = command.args([name, "--exact", "--nocapture"]).env(TELLS_VARIABLE, "1").output();
+    let output = output.expect("the process runs");
+    let told = String::from_utf8_lossy(&output.stderr);
+    assert_eq!((output.status.code(), told.as_ref()), (Some(78), "first\nsecond\nwrong\n"));
 }
 
 #[test]

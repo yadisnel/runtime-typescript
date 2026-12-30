@@ -320,8 +320,8 @@ pub fn selection_tsv(rows: &[(String, Result<(), String>)]) -> String {
 /// The share of conformance cases whose positions may differ, in per mille (SC-002: agreement on 99 %).
 const CONFORMANCE_DIFFERENCES_PER_MILLE: usize = 10;
 
-/// The verdict on one corpus: no false acceptance anywhere (SC-001), no position difference on the rt corpus, and on
-/// the conformance corpus at most 1 % of differences besides those listed in `known` (SC-002).
+/// The verdict on one corpus: no false acceptance anywhere (SC-001) and, besides the differences listed in
+/// `known`, none of position on the rt corpus and at most 1 % on the conformance corpus (SC-002).
 ///
 /// # Errors
 ///

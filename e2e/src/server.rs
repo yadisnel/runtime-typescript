@@ -59,7 +59,17 @@ impl Server {
     /// When it does not start or does not listen.
     #[must_use]
     pub fn run(command: &mut Command, variables: &[(&str, &str)]) -> Self {
-        let port = free_port();
+        Self::run_on(command, variables, SocketAddr::from((Ipv4Addr::LOCALHOST, free_port())))
+    }
+
+    /// Does what [`Self::run`] does at `address`, where another server may listen.
+    ///
+    /// # Panics
+    ///
+    /// When it does not start or nothing listens.
+    #[must_use]
+    pub fn run_on(command: &mut Command, variables: &[(&str, &str)], address: SocketAddr) -> Self {
+        let port = address.port();
         command.env_clear().env("PORT", port.to_string()).envs(variables.iter().copied());
         let process = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn();
         let mut process = process.unwrap_or_else(|error| panic!("{command:?}: {error}"));
@@ -70,7 +80,7 @@ impl Server {
                 text
             })
         });
-        let mut server = Self { process, errors, address: SocketAddr::from((Ipv4Addr::LOCALHOST, port)) };
+        let mut server = Self { process, errors, address };
         let start = Instant::now();
         while TcpStream::connect(server.address).is_err() {
             let ended = server.process.try_wait().expect("the state of the server");
@@ -80,20 +90,39 @@ impl Server {
         server
     }
 
+    /// Sends a signal by its name, such as `TERM`.
+    ///
+    /// # Panics
+    ///
+    /// When the process is not there.
+    pub fn signal(&self, name: &str) {
+        super::toolchain::done(Command::new("kill").args([&format!("-{name}"), &self.process.id().to_string()]));
+    }
+
     /// Asks the server to stop, as an orchestrator does, and gives how it ended.
     ///
     /// # Panics
     ///
     /// When it goes on.
     #[must_use]
-    pub fn stop(mut self) -> Ended {
-        super::toolchain::done(Command::new("kill").args(["-TERM", &self.process.id().to_string()]));
+    pub fn stop(self) -> Ended {
+        self.signal("TERM");
+        self.ended()
+    }
+
+    /// Waits until the server ends.
+    ///
+    /// # Panics
+    ///
+    /// When it goes on.
+    #[must_use]
+    pub fn ended(mut self) -> Ended {
         let start = Instant::now();
         let status = loop {
             if let Some(status) = self.process.try_wait().expect("the state of the server") {
                 break status;
             }
-            assert!(start.elapsed() < PATIENCE, "the server goes on after SIGTERM");
+            assert!(start.elapsed() < PATIENCE, "the server goes on");
             thread::sleep(STEP);
         };
         Ended { code: status.code(), errors: self.errors() }

@@ -13,7 +13,9 @@ import sys
 # The first round of each series warms the caches up.
 WARM_UP = 1
 THROWS = 1_000_000
+VALIDATIONS = 1_000_000
 MICROSECONDS_OF_A_MILLISECOND = 1_000
+NANOSECONDS_OF_A_MILLISECOND = 1_000_000
 
 
 def median(times: dict, series: str) -> float:
@@ -42,6 +44,22 @@ def measures(name: str, rt: dict, node: dict | None) -> list[tuple[str, float, f
         if rt["length"] != node["length"]:
             sys.exit(f"micro: the texts have {rt['length']} and {node['length']} characters")
         return [("rt / node", median(rt, "stringify") / median(node, "stringify"), 1 / 3)]
+    if name == "typed-json":
+        work = [("read", "parse", 1.0), ("written", "stringify", 1.5)]
+        # A nanosecond for each byte is 1 GB/s.
+        speeds = [
+            (
+                f"nanoseconds of a byte {size}",
+                median(rt, series) * NANOSECONDS_OF_A_MILLISECOND / rt["times"] / rt[size],
+                1 / least,
+            )
+            for size, series, least in work
+        ]
+        message = median(rt, "message") * NANOSECONDS_OF_A_MILLISECOND / rt["messages"]
+        return [*speeds, ("nanoseconds of the message", message, 50.0)]
+    if name == "validate":
+        cost = median(rt, "validate") * NANOSECONDS_OF_A_MILLISECOND / VALIDATIONS
+        return [("nanoseconds of a validation", cost, 100.0)]
     sys.exit(f"micro: no limit for {name}")
 
 

@@ -2,7 +2,9 @@
 //! `URLPattern` (021 FR-004). The first line is a pattern, the second one a text and a base URL. A pattern gives eight
 //! parts or a reason, and the pattern that it writes again is the same one. The URL Standard removes the tabs and the
 //! line ends of a part after the pattern was read, so `:t`, a line end and `*` are written as `:t*`, which is another
-//! pattern: those texts are compiled and what they write is not compared.
+//! pattern: those texts are compiled and what they write is not compared. It removes the segments `.` and `..` of a path
+//! too, so neither is a path with one that a group kept apart, as in `/{}*.`. A host may be the text `\[`, and what it
+//! writes, `[`, starts an IPv6 address.
 
 use rt_std_web::url_pattern::{Component, Init, Input, compile, texts};
 
@@ -24,9 +26,15 @@ pub fn fuzz(data: &[u8]) {
     }
 }
 
+/// Whether a segment of `path` is `.` or `..`, which the URL Standard also reads written as `%2e`.
+fn has_dots(path: &str) -> bool {
+    let path = path.to_ascii_lowercase().replace("%2e", ".");
+    path.split('/').any(|segment| matches!(segment, "." | ".."))
+}
+
 fn check(input: Input<'_>, is_kept: bool) {
     let Ok(parts) = compile(input) else { return };
-    if !is_kept {
+    if !is_kept || parts.iter().any(|part| has_dots(&part.pattern) || part.pattern == "[") {
         return;
     }
     let mut again = Init::default();

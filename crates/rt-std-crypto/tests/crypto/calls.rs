@@ -113,6 +113,16 @@ fn the_random_values() {
 }
 
 #[test]
+fn every_core_has_the_key_of_the_process() {
+    let key = || std::thread::spawn(|| call(Operation::ProcessKey, &[], &[])).join().expect("a thread");
+    let first = key().expect("a key");
+    assert_eq!(first.len(), 32);
+    assert_ne!(first, [0; 32]);
+    assert_eq!(key(), Ok(first));
+    assert!(Operation::ProcessKey.gives_secret());
+}
+
+#[test]
 fn the_blocks_of_a_pem() {
     let text = b"note\n-----BEGIN A-----\nAQI=\n-----END A-----\n-----BEGIN B C-----\nAw==\n-----END B C-----\n";
     let blocks = call(Operation::ParsePem, &[text], &[]).expect("blocks");
@@ -127,10 +137,10 @@ fn every_operation_of_a_key_says_so() {
     let silent = Operation::ALL.into_iter().filter(|operation| operation.secret_part().is_none());
     let silent: Vec<String> = silent.map(constant).collect();
     let expected = "HASH ED25519_VERIFY ECDSA_VERIFY RSA_VERIFY RANDOM_BYTES RANDOM_INT RANDOM_TOKEN RANDOM_UUID \
-                    GENERATE_ECDSA GENERATE_RSA";
+                    GENERATE_ECDSA GENERATE_RSA PROCESS_KEY";
     assert_eq!(silent.join(" "), expected);
     let secret = Operation::ALL.into_iter().filter(|operation| operation.gives_secret()).count();
-    assert_eq!(secret, 11);
+    assert_eq!(secret, 12);
 }
 
 /// What `rt:auth` asks for: the first code of RFC 4226, a hash of `rust-bcrypt` and the vector of RFC 7914.

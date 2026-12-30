@@ -210,6 +210,34 @@ pub const RECORD_OF: &str = "recordOf";
 /// The function of `std/sync/native.ts` that makes the object of a union whose `key` is a name.
 pub const BRANCH_OF: &str = "branchOf";
 
+/// The operations of the native modules that change files, connections and the tables of the runtime, and keep nothing.
+const REPORTING: [&str; 24] = [
+    "consoleTime",
+    "consoleWrite",
+    "mathRandom",
+    "dateNow",
+    "timeNow",
+    "timeMonotonic",
+    "timerNew",
+    "timerIsLive",
+    "timerClear",
+    "callNew",
+    "callPutNumber",
+    "callPutText",
+    "callPutBytes",
+    "callNow",
+    "callCancel",
+    "callFailed",
+    "callNumber",
+    "callEnd",
+    "coreNext",
+    "coreAsked",
+    "logChange",
+    "logWrite",
+    "logFatal",
+    "logDropped",
+];
+
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
     match name {
@@ -224,15 +252,16 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        // The operations of the native modules change files, connections and the tables of the runtime.
-        "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew"
-        | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow"
-        | "callCancel" | "callFailed" | "callNumber" | "callEnd" => REPORTS,
-        "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
-        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
-        "timerWait" | "terminalWait" | "reloadWait" | "testWait" | "callStart" | "callBytes" | "ffiWait" => {
-            Native { pure: false, ..native(Arguments::Read, Returned::Fresh) }
+        _ if REPORTING.contains(&name) => REPORTS,
+        "taskContext" | "taskContextSet" => Native { pure: false, ..native(Arguments::Read, Returned::Scalar) },
+        "coreId" | "coreCount" | "coreKind" => native(Arguments::Read, Returned::Scalar),
+        "coreTake" => Native { pure: false, ..native(Arguments::FirstHolds, Returned::Made) },
+        "callText" | "logOpen" | "programSetting" => {
+            Native { pure: false, ..native(Arguments::Read, Returned::String) }
         }
+        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
+        "timerWait" | "coreWait" | "terminalWait" | "reloadWait" | "testWait" | "callStart" | "callBytes"
+        | "ffiWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // Random numbers, and a hash that changes between two calls.
         "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
         "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
@@ -245,7 +274,8 @@ fn core_function(name: &str) -> Native {
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
         "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => KEEPS,
         // The `then` of an object of the program runs later: such an object is in the heap from the start.
-        "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
+        // What goes to another core is a copy, and the list that comes back is the one that was given.
+        "promiseOf" | "coreSend" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
         // may be another value later. The core keeps where the work of another thread puts its answer until it ends.
@@ -260,6 +290,8 @@ fn core_function(name: &str) -> Native {
         "fromTexts" | "fromValues" | "madeOf" | "rowOf" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Argument) }
         }
+        // What a decoder makes is new, and a refinement of the program may keep it.
+        "decoded" | "decodedAs" => Native { pure: false, ..native(Arguments::Kept, Returned::Made) },
         // The parts go to a function of the library.
         "packed" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
         "fieldKeys" | "fieldValues" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
@@ -326,16 +358,28 @@ fn reading_function(name: &str) -> Native {
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
         "elementAt" | "listedAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" | TOLD => Returned::Argument,
+        _ if name.starts_with("jsonRead") || name == "fieldNames" => return json_function(name),
         _ => return web_function(name),
     };
     Native { calls_none: true, ..native(Arguments::Read, result) }
 }
 
+/// The same for a function of `std/json/native.ts` that reads a text. Each one moves the reader it is given.
+fn json_function(name: &str) -> Native {
+    let result = match name {
+        "fieldNames" | "jsonReadKey" | "jsonReadRaw" | "jsonReadText" | "jsonReadUnique" => Returned::String,
+        "jsonReadPaths" => Returned::Made,
+        _ => Returned::Scalar,
+    };
+    Native { calls_none: true, pure: name == "fieldNames", ..native(Arguments::Read, result) }
+}
+
 /// The same for a function of `std/web/native.ts`, `std/cli/native.ts` or `std/test/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "mailModule"
-        | "netModule" | "requestModule" | "sqlModule" | "storageModule" => Returned::Scalar,
+        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "lifecycleModule"
+        | "mailModule" | "natsModule" | "netModule" | "redisModule" | "requestModule" | "sqlModule"
+        | "storageModule" | "telemetryModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
         | "encodingName" | "encodingDecode" => Returned::String,
         "formPairs" | "formParts" | "urlPattern" | "urlPatternInput" | "requestHeaders" | "processArguments"
@@ -343,9 +387,9 @@ fn web_function(name: &str) -> Native {
         "urlPlaces" => Returned::Fresh,
         // They change with the server or the process between two calls, or change it. They copy the texts that they take.
         "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" | "processExit" | "reloadCount"
-        | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending" | "testClockStart"
-        | "testClockStep" | "testClockStop" | "testSeed" | "testTime" | "encodingPut" | "compressionOpen"
-        | "compressionFeed" | "compressionFinish" | "compressionTake" | "compressionClose" => {
+        | "settingsTell" | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending"
+        | "testClockStart" | "testClockStep" | "testClockStop" | "testSeed" | "testTime" | "encodingPut"
+        | "compressionOpen" | "compressionFeed" | "compressionFinish" | "compressionTake" | "compressionClose" => {
             return Native { calls_none: true, ..REPORTS };
         }
         "processFolder" | "settingsRead" | "terminalLine" | "testCovered" => {

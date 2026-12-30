@@ -253,6 +253,9 @@ impl Relations {
         {
             return true;
         }
+        if matches!(to, Type::Array { readonly: false, .. }) {
+            types.note_param_as_list(param);
+        }
         let constraint = types.constraint(param).unwrap_or(well_known::UNKNOWN);
         constraint != source && self.assignable(types, constraint, target)
     }

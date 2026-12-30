@@ -2,6 +2,7 @@
 import { ArrayBuffer } from "../lang/array_buffer.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { joined } from "./blob.ts";
+import { FormCount, type FormLimits } from "./form_limits.ts";
 import { appendPart, FormData, formOf, malformed, PART_TEXTS } from "./formdata.ts";
 import { formParts } from "./native.ts";
 
@@ -40,6 +41,7 @@ function find(bytes: Uint8Array, wanted: Uint8Array): number {
 export class FormReader {
   readonly #type: string;
   readonly #form: FormData = new FormData();
+  readonly #count: FormCount;
   #place: Place = "opening";
   /** The bytes that nobody read yet. */
   #rest: Uint8Array = new Uint8Array();
@@ -52,8 +54,9 @@ export class FormReader {
   #pieces: Uint8Array[] = [];
 
   /** `type` is the type of the body, with its boundary. */
-  constructor(type: string) {
+  constructor(type: string, limits?: FormLimits) {
     this.#type = type;
+    this.#count = new FormCount(limits);
   }
 
   push(chunk: Uint8Array): void {
@@ -150,7 +153,7 @@ export class FormReader {
       return false;
     }
     this.#pieces.push(this.#rest.subarray(0, end));
-    appendPart(this.#form, this.#texts, 0, joined(this.#pieces));
+    appendPart(this.#form, this.#texts, 0, joined(this.#pieces), this.#count);
     this.#pieces = [];
     this.#rest = this.#rest.subarray(end + this.#boundary.length);
     this.#place = "head";

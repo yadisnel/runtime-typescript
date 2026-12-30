@@ -1,0 +1,10 @@
+
+rt-test {"kind":"start","name":"catches the error","timeout":5000}
+
+rt-test {"kind":"end","name":"catches the error","again":false,"ms":0,"problems":[{"text":"mockFetch has no route for GET https://b.test/","stack":""}]}
+
+rt-test {"kind":"start","name":"has its own routes","timeout":5000}
+
+rt-test {"kind":"end","name":"has its own routes","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"done","cover":""}

@@ -2,7 +2,7 @@
 //! accesses to members that run an accessor.
 
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, TaggedTpl};
-use rtc_types::intern::{Predicate, Type, TypeId};
+use rtc_types::intern::{Predicate, Type, TypeId, well_known};
 use rtc_types::lang_kinds::PUSH;
 
 use crate::escape::facts::{is_core_value, may_be_text};
@@ -68,16 +68,30 @@ impl<'p> Lower<'_, 'p> {
         let of_kinds = this.map(|this| self.calls_of_kinds(this, &arguments, node)).unwrap_or_default();
         // A callee of several function types passes its arguments through one signature.
         let ty = self.model.program.union_signature(self.file, node.span()).or_else(|| self.type_of(callee));
+        self.keep_this(this, ty);
         let rest = if self.is_native_call(&callees, callee) { None } else { self.rest(&callees, ty) };
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
-        let thrown = self.thrown;
         let named = self.named_environment(callee);
-        self.push(Op::Call(CallOp { callees, this, named, arguments, rest, result, thrown, join }));
+        self.push(Op::Call(CallOp { callees, this, named, arguments, rest, result, thrown: self.thrown, join }));
         for given in text.into_iter().chain(of_kinds) {
             self.push(Op::Flow(given, result));
         }
         Some(result)
+    }
+
+    /// Moves to the heap `this`, the object that a function of type `ty` is called on, when the type says what its `this`
+    /// is: the object goes to the code of the function.
+    fn keep_this(&mut self, this: Option<Var>, ty: Option<TypeId>) {
+        let (Some(this), Some(ty)) = (this, ty) else { return };
+        let types = &self.model.program.types;
+        let declares = |member: &TypeId| match types.get(*member) {
+            Type::Object { calls, .. } => calls.iter().any(|call| call.this.is_some_and(|ty| ty != well_known::VOID)),
+            _ => false,
+        };
+        if types.members(ty).iter().any(declares) {
+            self.push(Op::Raise(this, Level::Core, Reason::UnknownCall, true));
+        }
     }
 
     /// Moves to the heap the argument that a type guard makes a value of its type of: the new one holds what is inside.
@@ -345,7 +359,7 @@ impl<'p> Lower<'_, 'p> {
         if is_core_value(self.model, ty) {
             return vec![CalleeOp::Native(native)];
         }
-        if let Some(served) = self.facts.served.filter(|s| s.caller == self.file && name == FETCH) {
+        if let Some(served) = self.facts.served.iter().find(|s| s.caller == self.file && name == FETCH) {
             return vec![CalleeOp::Functions(vec![served.function])];
         }
         let mut out = Vec::new();

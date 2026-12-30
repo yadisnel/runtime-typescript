@@ -48,6 +48,11 @@ pub(crate) fn close_rest(name: &str) -> usize {
     waiting.fds.into_iter().flatten().count()
 }
 
+/// Closes every descriptor that no core took, also those of the listeners that this process does not open.
+pub(crate) fn close_all() {
+    POOL.lock().unwrap_or_else(PoisonError::into_inner).take();
+}
+
 /// Registers a listener of this process for a successor, with a duplicate of its descriptor.
 ///
 /// # Errors
@@ -71,7 +76,7 @@ pub(crate) fn registered() -> std::io::Result<Vec<(Entry, OwnedFd)>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{close_rest, offer, register, registered, take};
+    use super::{close_all, close_rest, offer, register, registered, take};
     use crate::handover::Entry;
     use std::os::fd::{AsRawFd, OwnedFd};
 
@@ -94,6 +99,9 @@ mod tests {
         assert_eq!(close_rest("pool-http"), 1);
         assert_eq!(close_rest("pool-http"), 0);
         assert!(take("pool-http", 2).is_none());
+        offer(vec![(entry("pool-old"), fd())]);
+        close_all();
+        assert!(take("pool-old", 0).is_none(), "the listeners that nobody opens are closed");
     }
 
     #[test]

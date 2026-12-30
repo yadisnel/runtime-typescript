@@ -16,6 +16,8 @@ pub struct Context {
     pub project: String,
     /// The toolchain's folder, holding `std/`.
     pub toolchain: String,
+    /// The modules that an application imports without a word, for what its settings ask for (053).
+    pub of_application: Vec<&'static str>,
     /// `[features] rtx`.
     pub rtx: bool,
     /// The packages by name: the dependencies of `rt.toml` and what they need (059).

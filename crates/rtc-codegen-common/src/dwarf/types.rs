@@ -72,7 +72,9 @@ fn text(module: &Module, ty: &Type) -> String {
         Type::Closure(signature) => {
             let Signature { params, ret, .. } = &**signature;
             let (plain, rest) = params.split_at(signature.plain());
-            let plain = plain.iter().map(|ty| text(module, ty));
+            let (this, plain) = plain.split_at(usize::from(signature.receiver));
+            let this = this.iter().map(|ty| format!("this: {}", text(module, ty)));
+            let plain = this.chain(plain.iter().map(|ty| text(module, ty)));
             let params: Vec<String> = plain.chain(rest.iter().map(|ty| format!("...{}", text(module, ty)))).collect();
             format!("({}) => {}", params.join(", "), text(module, ret))
         }

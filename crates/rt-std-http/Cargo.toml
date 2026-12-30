@@ -14,12 +14,17 @@ io = true
 [dependencies]
 rt-x509 = { path = "../rt-x509" }
 rt-abi = { path = "../rt-abi" }
+rt-brotli = { path = "../rt-brotli" }
+rt-compress = { path = "../rt-compress" }
 rt-crypto = { path = "../rt-crypto" }
 rt-deflate = { path = "../rt-deflate" }
+rt-gc = { path = "../rt-gc" }
 rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }
 rt-std-assets = { path = "../rt-std-assets" }
 rt-std-encoding = { path = "../rt-std-encoding" }
+rt-std-fs = { path = "../rt-std-fs" }
+rt-std-log = { path = "../rt-std-log" }
 rt-std-net = { path = "../rt-std-net" }
 rt-std-web = { path = "../rt-std-web" }
 
@@ -32,7 +37,6 @@ workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rt-engine = { path = "../rt-engine" }
-rt-gc = { path = "../rt-gc" }
 rt-runtime = { path = "../rt-runtime" }
 
 # It starts its own engine (`harness = false`).

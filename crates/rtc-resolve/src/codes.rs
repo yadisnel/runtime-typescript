@@ -37,3 +37,5 @@ pub const ROUTE_EMPTY: &str = "route::empty";
 pub const ROUTE_MIDDLEWARE: &str = "route::middleware";
 /// A folder of a host that is out of its place, or whose host the project does not have.
 pub const ROUTE_HOST: &str = "route::host";
+/// A route whose address is of the runtime (054 FR-012).
+pub const ROUTE_RESERVED: &str = "route::reserved";

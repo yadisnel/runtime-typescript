@@ -79,7 +79,7 @@ impl<'m> Import<'m> {
 
     fn signature(&mut self, signature: &Signature) -> Signature {
         let params = signature.params.iter().map(|ty| self.ty(ty)).collect();
-        Signature::new(params, self.ty(&signature.ret)).with_rest(signature.rest)
+        Signature::new(params, self.ty(&signature.ret)).with_rest(signature.rest).with_receiver(signature.receiver)
     }
 
     /// The shape with the same name and the same fields; a new one when there is none.

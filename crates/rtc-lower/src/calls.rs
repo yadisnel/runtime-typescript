@@ -4,6 +4,7 @@ use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::natives::{SHIMS, TOLD};
 use rtc_analysis::rows;
+use rtc_analysis::validated::takes_type;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -13,6 +14,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::alloc::REGION_HEAP;
 use crate::assign::{Reference, written_name};
+use crate::awaits::OUTSIDE;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
@@ -114,7 +116,9 @@ impl FunctionCx<'_, '_> {
         let through = self.cx.chosen(callee, arguments.span);
         let (function, ty) = self.function_named(symbol, (&given, through.as_ref()), callee.span())?;
         let signature = self.cx.signature_of(ty, callee.span())?;
-        let args = self.args_after(first, arguments, self.cx.has_rest(ty), &signature.params)?;
+        let own = signature.without_receiver();
+        let args = self.args_after(first, arguments, self.cx.has_rest(ty), &own.params)?;
+        let args = self.after_receiver(None, &signature, args, arguments.span)?;
         Ok(self.call_op(Op::Call { function, args }, signature.ret))
     }
 
@@ -149,7 +153,7 @@ impl FunctionCx<'_, '_> {
         let value = match (name, args.as_slice()) {
             ("integer", [value]) => self.without_fraction(value)?,
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, span)?,
-            ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, span)?,
+            (name, args) if OUTSIDE.contains(&name) => self.outside_work(name, args, span)?,
             ("ffiWait" | "ffiFinish", [job]) => self.about_job(name, job, span)?,
             (name, [_]) if let Some(wait) = wait_named(name) => self.runtime_wait(wait, &args)?,
             ("textOf", [value]) => self.text_of_expr(value, span)?,
@@ -162,7 +166,7 @@ impl FunctionCx<'_, '_> {
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, span)?,
             ("packed", args) => self.about_packing(args, span)?,
             (name, args) if RECORDS.contains(&name) => self.about_record(name, args, span)?,
-            (name, args) if is_about_a_type(name) => self.about_validation(name, args, span)?,
+            (name, args) if takes_type(name) || is_about_a_type(name) => self.about_type(name, args, span)?,
             (name, args) if rows::NATIVES.contains(&name) => self.about_row(name, args, span)?,
             ("hashOf", [value, secret @ ..]) => self.hash_call(value, secret.first().copied(), span)?,
             ("keyOf" | "toNumber", [value]) => self.converted_value(name, value, span)?,
@@ -293,7 +297,7 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.call_on_class(member, arguments)? {
             return Ok(value);
         }
-        if let Some(class) = self.class_value(&member.obj)? {
+        if let Some(class) = self.class_with_statics(&member.obj)? {
             let through = self.cx.chosen(callee, arguments.span);
             return self.per_name(member, |f, name| {
                 if let Some(value) = f.known_duration(class, name, arguments)? {
@@ -305,7 +309,11 @@ impl FunctionCx<'_, '_> {
                 }
                 let closure = f.read_static(class, name, member.span)?;
                 let closure = f.present(closure, member.span)?;
-                f.call_value(closure, callee, arguments)
+                let this = match f.ty(closure) {
+                    Type::Closure(signature) if signature.receiver => Some(f.constructor_value(class, member.span)?),
+                    _ => None,
+                };
+                f.call_value_on(this, closure, callee, arguments)
             });
         }
         let object = self.receiver(&member.obj)?;
@@ -386,7 +394,9 @@ impl FunctionCx<'_, '_> {
         arguments: &Arguments<'_>,
         ready: &dyn Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
+        let mut this = None;
         if let Reference::Property { object, receivers, name } = place {
+            this = Some(*object);
             if *name == "toString" && arguments.args.is_empty() && self.property_type(receivers, name, span)?.is_none()
             {
                 // The one that every object has.
@@ -411,15 +421,27 @@ impl FunctionCx<'_, '_> {
         let value = self.load(place, span)?;
         let value = ready(self, value)?;
         let value = self.present(value, span)?;
-        self.call_value(value, callee, arguments)
+        self.call_value_on(this, value, callee, arguments)
     }
 
     /// The call of `closure`, the value of `callee`.
     pub fn call_value(&mut self, closure: Value, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
+        self.call_value_on(None, closure, callee, arguments)
+    }
+
+    /// The same, with `this` as its receiver if it declares one.
+    pub fn call_value_on(
+        &mut self,
+        this: Option<Value>,
+        closure: Value,
+        callee: &Expr,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
         let Type::Closure(signature) = self.ty(closure) else {
             return self.fail(callee.span(), "a call of this value");
         };
         let args = self.args_of_closure(arguments, &signature)?;
+        let args = self.after_receiver(this, &signature, args, arguments.span)?;
         Ok(self.call_op(Op::CallIndirect { closure, args }, signature.ret.clone()))
     }
 
@@ -481,6 +503,9 @@ impl FunctionCx<'_, '_> {
             && let Some(arg) = written.next()
         {
             let value = self.expr(&arg.expr)?;
+            if arg.spread.is_some() && written.as_slice().is_empty() && matches!(self.ty(value), Type::Array(_)) {
+                return self.args_among(&values, value, (params, plain), arguments);
+            }
             values.extend(if arg.spread.is_some() { self.positions(value, arg.expr.span())? } else { vec![value] });
         }
         let rest = written.as_slice();
@@ -495,6 +520,38 @@ impl FunctionCx<'_, '_> {
         }
         if let Some(Type::Array(element)) = params.get(plain) {
             out.push(self.rest_array(over, rest, element, arguments)?);
+        }
+        Ok(out)
+    }
+
+    /// The arguments of a call that passes `first` and then the elements of `list`, which are any number: each of the
+    /// `plain` parameters takes the one at its place, or `undefined`, and the array of a rest parameter the others.
+    fn args_among(
+        &mut self,
+        first: &[Value],
+        list: Value,
+        (params, plain): (&[Type], usize),
+        arguments: &Arguments<'_>,
+    ) -> Lower<Vec<Value>> {
+        let span = arguments.span;
+        let mut out = Vec::new();
+        for (place, ty) in params.iter().enumerate().take(plain) {
+            let value = match first.get(place) {
+                Some(value) => *value,
+                None => self.element_or_none(list, crate::ssa::index(place - first.len()), span)?,
+            };
+            let value = self.taken(value, ty, true);
+            out.push(self.convert(value, ty, span)?);
+        }
+        if let Some(Type::Array(element)) = params.get(plain) {
+            let rest = self.rest_array(Vec::new(), &[], element, arguments)?;
+            let passed = i64::from(crate::ssa::index(plain - first.len()));
+            let Type::Array(held) = self.ty(list) else { return self.fail(span, "this type of a rest parameter") };
+            self.each_index(list, passed, |f, at, _, _| {
+                let value = f.element(list, at, &held);
+                f.append_taken(rest, value, element, span)
+            })?;
+            out.push(rest);
         }
         Ok(out)
     }

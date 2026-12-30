@@ -926,3 +926,5 @@ export function run(): string {
     f39(xs),
   ].join("\n");
 }
+
+console.log(run());

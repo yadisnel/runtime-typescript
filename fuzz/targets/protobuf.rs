@@ -1,4 +1,4 @@
-//! crates: rt-abi, rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
+//! crates: rt-abi, rt-tz, rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
 //! `protobuf` of `rt:encoding` (027 FR-001, FR-005, T008): `fuzz/programs/protobuf.ts`, compiled once in the process,
 //! refuses the bytes that the model of this file refuses, and writes the message that the other ones are, with the
 //! unknown fields after the others.
@@ -300,6 +300,11 @@ fn hex(bytes: &[u8]) -> String {
 thread_local! {
     /// The process has one program, on the thread that fuzzes.
     static COMPILED: Program = compiled(include_str!("../programs/protobuf.ts"));
+}
+
+/// Compiles the program.
+pub fn prepare() {
+    COMPILED.with(|_| ());
 }
 
 /// Checks the input, which is the bytes of a message.

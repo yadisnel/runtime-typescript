@@ -3,15 +3,17 @@
 
 use rtc_analysis::escape::Region as Decision;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::model::Named;
 use rtc_ir::inst::{ConvertOp, Region, UnaryOp};
 use rtc_ir::{Op, Signature, Suspends, Type, Value};
-use rtc_swc::ast::Expr;
+use rtc_swc::ast::{CallExpr, Callee, Expr};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
 
 use crate::body::to;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::exceptions::Exit;
+use crate::exprs::bare;
 use crate::promise_reads::CONVERTS;
 use crate::thenables::Settling;
 
@@ -19,6 +21,9 @@ use crate::thenables::Settling;
 pub(crate) fn place(decision: Decision) -> Region {
     if decision == Decision::Heap { Region::Heap } else { Region::Arena }
 }
+
+/// The functions that wait for what happens out of the core.
+pub const OUTSIDE: [&str; 4] = ["coreWait", "timerWait", "cryptoStart", "callStart"];
 
 impl ModuleCx<'_> {
     /// The checker's type of the value of a promise of the type `id`; none for any other type.
@@ -43,6 +48,14 @@ impl ModuleCx<'_> {
         }
         let held: Vec<Type> = values.iter().map(|ty| if nothing(ty) { Type::Undefined } else { ty.clone() }).collect();
         self.union(&held)
+    }
+
+    /// Whether `expr` is a call of `Promise.all` or of `Promise.allSettled`, which make a tuple for the literal they take.
+    fn is_joined(&self, expr: &Expr) -> bool {
+        let Expr::Call(CallExpr { callee: Callee::Expr(callee), .. }) = bare(expr) else { return false };
+        let model = &self.shared.model;
+        let Some(Named::Function(function)) = model.named(self.file, callee) else { return false };
+        matches!(model.core_member(function), Some("all" | "allSettled"))
     }
 }
 
@@ -109,7 +122,12 @@ impl FunctionCx<'_, '_> {
     pub fn awaited(&mut self, expr: &Expr, arg: &Expr) -> Lower<Value> {
         let value = self.expr(arg)?;
         let ty = self.type_at(expr)?;
-        self.wait_for(value, &ty, expr.span())
+        let given = self.wait_for(value, &ty, expr.span())?;
+        if self.cx.tuple_size(&ty).is_some() && self.cx.is_joined(arg) {
+            // Nothing else has the promise, so the tuple may become an array as a literal does.
+            self.fresh.insert(given, Decision::Heap);
+        }
+        Ok(given)
     }
 
     /// Waits for `value` and gives what it is settled with, as a `target`. A value that is no promise also waits for
@@ -184,11 +202,12 @@ impl FunctionCx<'_, '_> {
         Ok(promise)
     }
 
-    /// The promise without a value of a timer, which has a number and a delay, of the work of another thread or of an
-    /// operation of a native module.
+    /// The promise without a value of what another core sends, of a timer, which has a number and a delay, of the work
+    /// of another thread or of an operation of a native module.
     pub fn outside_work(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         match (name, args) {
-            (_, [id, delay]) => self.runtime_wait("rt_timer_wait", &[id, delay]),
+            ("coreWait", _) => self.runtime_wait("rt_core_wait", &[]),
+            ("timerWait", _) => self.runtime_wait("rt_timer_wait", args),
             ("callStart", _) => self.slow_work("rt_call_start", args, span),
             _ => self.slow_work("rt_crypto_start", args, span),
         }

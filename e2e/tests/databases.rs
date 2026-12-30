@@ -26,7 +26,7 @@ fn check(databases: &[&str], name: &str, expected: &str) {
 }
 
 /// All in one test, because the tables of a check are those of the others.
-// covers 036/FR-001 036/FR-003 036/FR-004 036/FR-005 036/FR-006 036/FR-007 036/FR-008 036/FR-009
+// covers 036/FR-001, 036/FR-003, 036/FR-004, 036/FR-005, 036/FR-006, 036/FR-007, 036/FR-008, 036/FR-009
 #[test]
 fn every_database_answers_alike() {
     let queries = "inserted 1\ninserted 2\n1 Ana 1.5\n2 Eva'; -- null\n3 日本 🎉 null\npieces 日本 🎉\nupdated 1\n\

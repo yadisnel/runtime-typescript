@@ -598,7 +598,7 @@ impl<'a> Visit<'a> for Rules<'a> {
         if let TsType::TsTypeQuery(query) = ty
             && let rtc_swc::ast::TsTypeQueryExpr::TsEntityName(name) = &query.expr_name
             && let Some(this) = leftmost(name).filter(|root| &*root.sym == "this")
-            && *self.this.last().unwrap_or(&ThisContext::Module) != ThisContext::Class
+            && !self.has_this()
         {
             self.free_this(this.span);
         }
@@ -608,7 +608,7 @@ impl<'a> Visit<'a> for Rules<'a> {
     fn expr(&mut self, expr: &'a Expr) {
         if let Expr::Member(member) = expr
             && matches!(member.obj.as_ref(), Expr::This(_))
-            && *self.this.last().unwrap_or(&ThisContext::Module) != ThisContext::Class
+            && !self.has_this()
         {
             self.free_this(member.span);
             if self.this.last().is_none_or(|context| *context == ThisContext::Module)
@@ -623,7 +623,7 @@ impl<'a> Visit<'a> for Rules<'a> {
             return;
         }
         if let Expr::This(this) = expr
-            && *self.this.last().unwrap_or(&ThisContext::Module) != ThisContext::Class
+            && !self.has_this()
         {
             self.free_this(this.span);
         }
@@ -677,6 +677,11 @@ impl Rules<'_> {
                 _ => false,
             }
         })
+    }
+
+    /// Whether `this` has a type where the walk is.
+    fn has_this(&self) -> bool {
+        matches!(self.this.last(), Some(ThisContext::Class | ThisContext::TypedFunction))
     }
 
     /// `this` outside a class: the official compiler's TS2683 too in a function without a `this` parameter.

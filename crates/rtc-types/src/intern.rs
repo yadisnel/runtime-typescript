@@ -401,6 +401,10 @@ pub struct Interner {
     generics: Vec<GenericDef>,
     /// The tuples that fitted an array that can be written: the types of their elements, and that of the array's.
     written_as_lists: HashSet<(Vec<TypeId>, TypeId)>,
+    /// The tuples given to a type parameter whose constraint is such an array, with the parameter.
+    lists_of_params: HashSet<(u32, Vec<TypeId>, TypeId)>,
+    /// The type parameters whose values fitted such an array.
+    params_as_lists: HashSet<u32>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
     /// The library's `Array`, `ReadonlyArray` and `String`, whose members the values of the language have.
@@ -415,6 +419,8 @@ pub struct Interner {
     class_bases: HashMap<u32, u32>,
     /// The order in which each object type first declared its properties (`order.rs`).
     pub(crate) orders: HashMap<TypeId, Vec<String>>,
+    /// The order in which the program first writes the members of each union with names in it (`order.rs`).
+    pub(crate) name_orders: HashMap<TypeId, Vec<TypeId>>,
     /// What reads the types that wait where they are written, once the program is checked.
     pub(crate) reader: Option<crate::waiting_reader::Reader>,
 }
@@ -474,6 +480,8 @@ impl Default for Interner {
             opened: HashMap::new(),
             generics: Vec::new(),
             written_as_lists: HashSet::new(),
+            lists_of_params: HashSet::new(),
+            params_as_lists: HashSet::new(),
             iterable: None,
             values: ValueTypes::default(),
             promises: Vec::new(),
@@ -481,6 +489,7 @@ impl Default for Interner {
             class_shapes: HashMap::new(),
             class_bases: HashMap::new(),
             orders: HashMap::new(),
+            name_orders: HashMap::new(),
             reader: None,
         };
         for ty in [
@@ -567,11 +576,8 @@ impl Interner {
             })
             .collect();
         self.drop_texts_of_templates(&mut kept);
-        // `T & object` says nothing `T` does not.
         let whole = kept.clone();
-        kept.retain(
-            |id| !matches!(self.get(*id), Type::Intersection(parts) if parts.iter().any(|p| whole.contains(p))),
-        );
+        kept.retain(|id| !self.adds_nothing_to(*id, &whole));
         kept.sort_unstable();
         kept.dedup();
         match kept.len() {
@@ -586,6 +592,23 @@ impl Interner {
         let required = &signature.params[..signature.min_args()];
         let takes_void = |p: &&Parameter| self.members(p.ty).contains(&well_known::VOID);
         required.len() - required.iter().rev().take_while(takes_void).count()
+    }
+
+    /// Whether `id` is a `T & object` beside its `T` among `members`, which says nothing that `T` does not. A branded
+    /// primitive stays beside the type of its brand: `{ id: 1 } | ({ id: 1 } & number)` has numbers.
+    fn adds_nothing_to(&self, id: TypeId, members: &[TypeId]) -> bool {
+        let Type::Intersection(parts) = self.get(id) else { return false };
+        let is_primitive = |part: &TypeId| {
+            matches!(self.get(*part), Type::Number | Type::String | Type::BigInt | Type::Boolean | Type::Symbol)
+                || matches!(self.get(*part), Type::Native(_) | Type::Template { .. } | Type::EnumMember { .. })
+                || matches!(self.get(*part), Type::NumberLiteral(_) | Type::StringLiteral(_) | Type::BigIntLiteral(_))
+        };
+        let is_object = |part: &TypeId| {
+            matches!(self.get(*part), Type::Object { .. } | Type::Instance { .. } | Type::Class(_))
+                || matches!(self.get(*part), Type::Array { .. } | Type::Tuple { .. })
+        };
+        let is_branded = parts.iter().any(is_primitive);
+        parts.iter().any(|part| members.contains(part) && !(is_branded && is_object(part)))
     }
 
     /// Drops from the members of a union the literals that a template literal type of it has.
@@ -605,9 +628,23 @@ impl Interner {
         self.written_as_lists.insert((elements.to_vec(), element));
     }
 
+    /// Notes that `param`, whose constraint is an array of `element` that can be written, is a tuple of `elements`
+    /// somewhere: the code that has values of `param` writes in one only as such an array.
+    pub(crate) fn note_list_of_param(&mut self, param: u32, elements: Vec<TypeId>, element: TypeId) {
+        self.lists_of_params.insert((param, elements, element));
+    }
+
+    /// Notes that a value of `param` fits an array that can be written.
+    pub(crate) fn note_param_as_list(&mut self, param: u32) {
+        self.params_as_lists.insert(param);
+    }
+
     /// The elements of each tuple that was found to fit an array that can be written, with the element of the array.
     pub fn written_as_lists(&self) -> impl Iterator<Item = (&[TypeId], TypeId)> {
-        self.written_as_lists.iter().map(|(elements, element)| (elements.as_slice(), *element))
+        let given = self.lists_of_params.iter().filter(|(param, ..)| self.params_as_lists.contains(param));
+        let given = given.map(|(_, elements, element)| (elements, element));
+        let noted = self.written_as_lists.iter().map(|(elements, element)| (elements, element));
+        noted.chain(given).map(|(elements, element)| (elements.as_slice(), *element))
     }
 
     /// The members of `id`: its members when it is a union, itself otherwise.
@@ -671,7 +708,11 @@ impl Interner {
             Type::Object { properties, calls } => {
                 pending.extend(properties.iter().flat_map(Property::types));
                 let told = |c: &Signature| c.predicate.as_ref().and_then(|p| p.ty);
-                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]).chain(told(c))));
+                pending.extend(
+                    calls
+                        .iter()
+                        .flat_map(|c| c.params.iter().map(|p| p.ty).chain(c.this).chain([c.ret]).chain(told(c))),
+                );
             }
             Type::Instance { args, .. } | Type::Utility { args, .. } | Type::Template { parts: args, .. } => {
                 pending.extend(args);
@@ -766,7 +807,9 @@ impl Interner {
             | Type::Instance { args: types, .. } => types.iter().any(holds),
             Type::Object { properties, calls } => {
                 properties.iter().flat_map(Property::types).any(|ty| holds(&ty))
-                    || calls.iter().any(|call| holds(&call.ret) || call.params.iter().any(|p| holds(&p.ty)))
+                    || calls.iter().any(|call| {
+                        holds(&call.ret) || call.this.iter().any(holds) || call.params.iter().any(|p| holds(&p.ty))
+                    })
             }
             _ => false,
         }
@@ -816,6 +859,9 @@ impl Interner {
             let def = self.generics[generic as usize].clone();
             let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args.iter().copied()).collect();
             current = self.substitute(def.body, &map);
+            if self.is_unfinished(current, def.body, &map) {
+                continue;
+            }
             self.record_opened(current, generic, args);
             // The name of an interface, unless the program writes a type with its members as it is.
             let is_named = self.names.contains_key(&current) || self.written.contains(&current);
@@ -829,6 +875,14 @@ impl Interner {
             }
         }
         well_known::ERROR
+    }
+
+    /// Whether `ty` is `body` with its type parameters still there, which is what a type that meets itself while `map` is
+    /// put in it gives. It is no instance of the generic with those types.
+    fn is_unfinished(&self, ty: TypeId, body: TypeId, map: &[(u32, TypeId)]) -> bool {
+        let is_itself = |param: u32, given: TypeId| matches!(self.get(given), Type::Param(own) if *own == param);
+        let changes = |(param, given): &(u32, TypeId)| !is_itself(*param, *given) && self.mentions_any(body, &[*param]);
+        ty == body && map.iter().any(changes)
     }
 
     /// Keeps the instance the object `ty` comes from; two different ones leave it without any.
@@ -1222,10 +1276,7 @@ impl Interner {
                 let shape = shape.with_ending(|types| self.substitute(types, map));
                 self.intern(Type::Tuple { elements, readonly, shape })
             }
-            Type::Union(members) => {
-                let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
-                self.union(&members)
-            }
+            Type::Union(_) => self.substitute_union(id, map),
             Type::Intersection(members) => {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
                 self.intersect(&members)
@@ -1247,6 +1298,12 @@ impl Interner {
         self.instances.insert(key, result);
         self.carry_bounds(id, result, map);
         result
+    }
+
+    fn substitute_union(&mut self, id: TypeId, map: &[(u32, TypeId)]) -> TypeId {
+        let members = self.members_in_order(id);
+        let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
+        self.union_in_order(&members)
     }
 
     /// Names `result`, what the substitution of `map` made of `id`, after it: `Box<number>`.

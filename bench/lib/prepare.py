@@ -1,0 +1,109 @@
+"""Builds the applications of a scenario, and says how each one starts and which version it is."""
+
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import tarfile
+import zipfile
+
+ONLINE = {"CARGO_NET_OFFLINE": "false"}
+
+
+class NotReady(Exception):
+    """Something that a scenario needs and that cannot be made."""
+
+
+def output(command: list, folder: pathlib.Path, extra: dict[str, str] | None = None) -> str:
+    """What a command writes. Its errors go to the terminal."""
+    ran = subprocess.run(
+        [str(part) for part in command], cwd=folder, env=os.environ | (extra or {}), stdout=subprocess.PIPE, check=False
+    )
+    if ran.returncode != 0:
+        raise NotReady(f"{' '.join(str(part) for part in command)} ended with {ran.returncode}")
+    return ran.stdout.decode().strip()
+
+
+def pinned(root: pathlib.Path, name: str) -> pathlib.Path:
+    """A tool of `scripts/fetch-pinned.sh`, as it was downloaded."""
+    return pathlib.Path(output([root / "scripts/fetch-pinned.sh", name, root / "target/pinned" / name], root))
+
+
+def oha(root: pathlib.Path) -> dict:
+    file = pinned(root, "oha")
+    file.chmod(0o755)
+    return {"command": [str(file)], "version": output([file, "--version"], root)}
+
+
+def node(root: pathlib.Path) -> dict:
+    archive = pinned(root, "node")
+    folder = archive.parent / "bench"
+    if not folder.is_dir():
+        with tarfile.open(archive) as files:
+            files.extractall(folder, filter="data")
+    (home,) = folder.iterdir()
+    project = root / "target/bench/node"
+    shutil.copytree(root / "bench/apps/node", project, dirs_exist_ok=True)
+    npm = home / "lib/node_modules/npm/bin/npm-cli.js"
+    output([home / "bin/node", npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], project)
+    version = output([home / "bin/node", "--version"], root)
+    return {"command": [str(home / "bin/node"), str(project / "server.mjs")], "version": f"Node {version}"}
+
+
+def bun(root: pathlib.Path) -> dict:
+    archive = pinned(root, "bun")
+    with zipfile.ZipFile(archive) as files:
+        (name,) = (name for name in files.namelist() if name.endswith("/bun"))
+        file = pathlib.Path(files.extract(name, archive.parent))
+    file.chmod(0o755)
+    version = output([file, "--version"], root)
+    return {"command": [str(file), str(root / "bench/apps/bun/server.ts")], "version": f"Bun {version}"}
+
+
+def crate(root: pathlib.Path, folder: str) -> dict:
+    """A comparison program in Rust, with its own lock file and out of the workspace."""
+    target = root / "target/bench" / folder
+    manifest = root / "bench/apps" / folder / "Cargo.toml"
+    build = ["cargo", "build", "--release", "--locked", "--manifest-path", manifest, "--target-dir", target]
+    output(build, root, ONLINE)
+    listed = ["cargo", "tree", "--locked", "--depth", "1", "--prefix", "none", "--manifest-path", manifest]
+    tree = output(listed, root, ONLINE)
+    version = next(line for line in tree.splitlines() if line.startswith(f"{folder} "))
+    return {"command": [str(target / "release" / f"bench-{folder}")], "version": version}
+
+
+def project(root: pathlib.Path, folder: str) -> dict:
+    """A project of rt, built for release with the toolchain of the end-to-end tests."""
+    rt = root / "target/tmp/toolchain/bin/rt"
+    if not rt.is_file():
+        raise NotReady("run 'cargo test --release -p rt-e2e --test m0_hello' first, which installs the toolchain")
+    source = root / folder
+    if not source.is_dir():
+        raise NotReady(f"there is no {folder}")
+    copy = root / "target/bench" / source.name
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(source, copy)
+    output([rt, "build", "--release", "-C", copy], root)
+    return {"command": [str(copy / "dist" / source.name)], "version": output([rt, "--version"], root)}
+
+
+MAKERS = {
+    "oha": oha,
+    "rt": lambda root: project(root, "examples/techempower"),
+    "node": node,
+    "bun": bun,
+    "axum": lambda root: crate(root, "axum"),
+    "reqwest": lambda root: crate(root, "reqwest"),
+    "rt client": lambda root: project(root, "bench/apps/client"),
+    "fullstack": lambda root: project(root, "examples/fullstack"),
+}
+
+
+def make(root: pathlib.Path, names: list[str]) -> dict[str, dict]:
+    """The programs called `names`, each one with its command and its version."""
+    made = {name: MAKERS[name](root) for name in names}
+    file = root / "target/bench/targets.json"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(made, indent=2) + "\n", encoding="utf-8")
+    return made

@@ -12,7 +12,9 @@ mod frame;
 mod fse;
 mod huffman;
 mod sequences;
+mod stream;
 mod xxhash;
 
 pub use encode::compress;
 pub use frame::decompress;
+pub use stream::Encoder;

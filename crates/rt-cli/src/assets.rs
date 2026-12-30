@@ -69,6 +69,11 @@ impl Files {
         format!("{names:?} {:?} {:?}", self.embed, self.cdn)
     }
 
+    /// The name and the bytes of each file.
+    pub fn sizes(&self) -> impl Iterator<Item = (&str, u64)> {
+        self.outputs.iter().map(|output| (output.name.as_str(), output.plain.len() as u64))
+    }
+
     /// The bytes of `.rt_assets`, none for a program that serves no file.
     pub fn section(&self) -> Result<Vec<u8>, Failure> {
         if self.outputs.is_empty() {

@@ -50,8 +50,9 @@ const FOLDERS: [&str; 17] = [
 ];
 /// What the files of those folders use from the others.
 const SHARED: [&str; 2] = ["common", "resources/testharness.js"];
-/// The scripts that [`HARNESS`] stands for, by the end of their path.
-const PROVIDED: [&str; 8] = [
+/// The scripts that no program needs, by the end of their path: those that [`HARNESS`] stands for, and those of
+/// `idl_test`, which is one of [`ABSENT`].
+const PROVIDED: [&str; 10] = [
     "FileAPI/support/Blob.js",
     "common/sab.js",
     "streams/resources/recording-streams.js",
@@ -60,6 +61,8 @@ const PROVIDED: [&str; 8] = [
     "resources/readable-stream-to-array.js",
     "compression/third_party/pako/pako_inflate.min.js",
     "common/subset-tests.js",
+    "resources/WebIDLParser.js",
+    "resources/idlharness.js",
 ];
 /// The names of browsers and of `fetch` as a client, which the standard library of a server does not have or which ask
 /// for the server of the suite.
@@ -177,7 +180,7 @@ fn scripts_of(name: &str, text: &str) -> Vec<String> {
     scripts(text).into_iter().map(|script| script_path(folder, script)).collect()
 }
 
-/// The file `name` of `suite`, without the scripts that the harness stands for.
+/// The file `name` of `suite`, without the scripts of [`PROVIDED`].
 ///
 /// # Errors
 ///

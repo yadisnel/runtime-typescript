@@ -172,9 +172,16 @@ impl Checker {
     }
 
     /// What a function expression without an annotation gives where its context expects `expected`: that type when what it
-    /// returns becomes one of its values with the conversions that rt makes on its own, as it does with an annotation.
+    /// returns becomes one of its values with the conversions that rt makes on its own, as it does with an annotation. The
+    /// array that `() => []` gives is of the type expected too, since nothing else tells what it will have.
     pub(crate) fn returned_as(&mut self, returned: TypeId, expected: Option<TypeId>) -> TypeId {
         let Some(expected) = expected else { return returned };
+        let is_empty = matches!(self.types.get(returned), Type::Array { element: well_known::NEVER, .. });
+        let opened = self.types.expand(expected);
+        let is_list = matches!(self.types.get(opened), Type::Array { .. });
+        if is_empty && is_list && !self.types.mentions_param(opened) {
+            return expected;
+        }
         let fits = self.relations.assignable(&mut self.types, returned, expected);
         if !fits && self.converts(returned, expected) == Some(true) { expected } else { returned }
     }

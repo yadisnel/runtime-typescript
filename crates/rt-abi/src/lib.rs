@@ -16,6 +16,7 @@ pub mod compression_entry;
 pub mod comptime_entry;
 pub mod console_entry;
 pub mod constant_entry;
+pub mod context_entry;
 pub mod crypto_entry;
 pub mod date_entry;
 pub mod decimal;
@@ -28,19 +29,25 @@ pub mod entry;
 pub mod error;
 pub mod fail;
 pub mod ffi_entry;
+pub mod figures;
 pub mod hash_entry;
 pub mod image;
 pub mod intl_entry;
 pub mod jobs;
 pub mod json_entry;
+mod json_paths;
+pub mod json_read;
 pub mod json_write;
 pub mod layouts;
+pub mod lifecycle;
+pub mod log_entry;
 mod lsda;
 pub mod math_entry;
 pub mod microtasks;
 pub mod num_format;
 pub mod num_parse;
 pub mod number_entry;
+pub mod parcel;
 pub mod preempt;
 pub mod process_entry;
 pub mod promise;
@@ -50,7 +57,9 @@ pub mod request_entry;
 #[cfg(not(miri))]
 pub mod settled;
 pub mod shared_bytes;
+pub mod smp_entry;
 pub mod stack;
+pub mod stray;
 pub mod string;
 mod string_entry;
 mod string_methods;
@@ -65,6 +74,7 @@ pub mod text_entry;
 pub mod time_entry;
 pub mod timers;
 pub mod trace;
+pub mod trace_context;
 pub mod turns;
 pub mod unicode_entry;
 mod unwind;
@@ -79,7 +89,7 @@ pub use rt_gc::{core_ctx, header, object};
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
 /// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
-pub const ABI_VERSION: u32 = 24;
+pub const ABI_VERSION: u32 = 31;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, the unhandled rejections, and the roots they hold.
@@ -93,6 +103,7 @@ pub fn start_core() {
     rt_gc::Heap::add_root_source(rejection::roots);
     rt_gc::Heap::add_root_source(timers::roots);
     rt_gc::Heap::add_root_source(jobs::roots);
+    rt_gc::Heap::add_root_source(smp_entry::roots);
     rt_gc::Heap::add_root_source(ffi_entry::roots);
     rt_gc::Heap::add_root_source(process_entry::roots);
     unwind::start();
@@ -102,9 +113,11 @@ pub fn start_core() {
 pub fn stop_core() {
     microtasks::stop();
     rejection::stop();
+    stray::stop();
     timers::stop();
     calls::stop();
     jobs::stop();
+    smp_entry::stop();
     ffi_entry::stop();
     process_entry::stop();
 }

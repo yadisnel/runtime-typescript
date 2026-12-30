@@ -10,6 +10,8 @@ use std::sync::OnceLock;
 
 use rt_abi::settled::Settled;
 
+#[cfg(target_os = "linux")]
+use crate::app;
 use crate::settings::Settings;
 
 /// What the linker puts in every executable (`contracts/sections.md` of 013).
@@ -129,6 +131,10 @@ const OUTPUT_EXIT_CODE: i32 = 74;
 #[cfg(target_os = "linux")]
 const CONFIGURATION_EXIT_CODE: i32 = 78;
 
+/// The exit code of a process whose hooks of the end failed (054 FR-005).
+#[cfg(target_os = "linux")]
+const HOOK_EXIT_CODE: i32 = 1;
+
 /// The variable that asks for the figures of the heap of each core when it ends (011 FR-017).
 #[cfg(target_os = "linux")]
 const STATS_VARIABLE: &str = "RT_GC_STATS";
@@ -180,22 +186,27 @@ pub fn run(image: Image, program: Program) -> i32 {
             return CONFIGURATION_EXIT_CODE;
         }
     }
+    crate::log::set_settings(program.settings);
     crate::use_collector();
     crate::on_core_start(|_| {
         if let Some(&roots) = ROOTS.get() {
             rt_gc::Heap::add_root_source(roots);
         }
     });
-    match program.settings.runtime(crate::Runtime::builder()).build() {
+    crate::signals::set_delay(program.settings.time("shutdown.delay").unwrap_or_default());
+    app::follow_reloads();
+    let code = match program.settings.runtime(crate::Runtime::builder()).build() {
         Ok(runtime) => runtime.run(move |core| on_core(core, program)),
         Err(error) => {
             eprintln!("error: {error}");
             CONFIGURATION_EXIT_CODE
         }
-    }
+    };
+    crate::log::flush();
+    code
 }
 
-/// What each core does with the program, and its exit code.
+/// What each core does with the program, from the initialization of its modules to the hooks of its end, and its exit code.
 #[cfg(target_os = "linux")]
 async fn on_core(core: crate::CoreId, program: Program) -> i32 {
     match crate::turn(crate::Owner::CORE, program.initialize).await {
@@ -208,29 +219,34 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
         Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
     }
     let status = if let Some(serve) = program.serve {
+        app::configure(program.settings.migrations()).await;
         serve().await
     } else {
+        app::start_hooks().await;
         work_ends().await;
         0
     };
+    let went_well = app::stop_hooks(program.settings.drain()).await;
     if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
         write_stats(core);
     }
-    status
+    if status == 0 && !went_well { HOOK_EXIT_CODE } else { status }
 }
 
-/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation of a
-/// native module and no job of a crate.
+/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation
+/// of a native module, no job of a crate and no answer to come from another core.
 #[cfg(target_os = "linux")]
 async fn work_ends() {
-    use rt_abi::{calls, ffi_entry, jobs, timers};
-    let is_idle = || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle();
+    use rt_abi::{calls, ffi_entry, jobs, smp_entry, timers};
+    let is_idle =
+        || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle() && smp_entry::is_idle();
     // What goes on after any of them may start another one, and so may a callback that yielded.
     while !is_idle() || crate::Owner::CORE.is_parked() {
         timers::Idle.await;
         jobs::Idle.await;
         calls::Idle.await;
         ffi_entry::Idle.await;
+        smp_entry::Idle.await;
         crate::Owner::CORE.free().await;
     }
 }

@@ -11,9 +11,11 @@ function part(head: string, value: string): string {
   return `--x-y\r\nContent-Disposition: form-data; ${head}\r\n\r\n${value}\r\n`;
 }
 
-const FORM = part('name="a"', "one\r\n--x-\r\n\r") +
-  part('name="f"; filename="t.txt"\r\nContent-Type: text/plain', "\r\r\n--x\r\n-- ñ") +
-  part('name="e"; filename="none"', "") + part('name="z"', "last");
+const FORM =
+  part("name=\"a\"", "one\r\n--x-\r\n\r") +
+  part("name=\"f\"; filename=\"t.txt\"\r\nContent-Type: text/plain", "\r\r\n--x\r\n-- ñ") +
+  part("name=\"e\"; filename=\"none\"", "") +
+  part("name=\"z\"", "last");
 
 /** A body that gives `text` in chunks of `size` bytes. */
 function pieces(text: string, size: number): ReadableStream<Uint8Array> {
@@ -68,11 +70,23 @@ export async function run(): Promise<string> {
     out(await told("a=1&b=%C3%B1", size, "application/x-www-form-urlencoded"));
   }
   const large = "0123456789abcde\r".repeat(1 << 14);
-  const response = new Response(pieces(`${part('name="l"; filename="l"', large)}--x-y--`, 4096), {
-    headers: { "content-type": TYPE },
-  });
+  const response = new Response(
+    pieces(`${part("name=\"l\"; filename=\"l\"", large)}--x-y--`, 4096),
+    { headers: { "content-type": TYPE } },
+  );
   const file = (await response.formData()).get("l");
-  out(file instanceof File ? file.size : "no file", file instanceof File && await file.text() === large);
+  out(
+    file instanceof File ? file.size : "no file",
+    file instanceof File && await file.text() === large,
+  );
   out(response.bodyUsed);
+  // The other copy of the body has nobody who reads it, and the error comes.
+  const twice = new Response(pieces("no form", 3), { headers: { "content-type": TYPE } });
+  const copy = twice.clone();
+  try {
+    await copy.formData();
+  } catch (error) {
+    out(error instanceof TypeError, copy.bodyUsed, twice.bodyUsed);
+  }
   return lines.join("\n");
 }

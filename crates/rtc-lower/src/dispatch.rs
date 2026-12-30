@@ -18,7 +18,6 @@ use crate::instances::ClassKey;
 use crate::integers::is_number;
 use crate::iterators::ITERATOR;
 use crate::ssa::index;
-use crate::statics::uses_this;
 
 /// The classes whose instances have a member, without those that extend another of them, and whether the receiver may be
 /// something else.
@@ -220,6 +219,20 @@ impl FunctionCx<'_, '_> {
         Ok(takes || (*result != Type::Undefined && is_other(&method.signature.ret, result)))
     }
 
+    /// Whether the method of the class `key` takes one of `values`, an array, as one whose elements are held in another
+    /// way. The class is the only one that the object can be of, and the type that the program sees it with is another.
+    fn takes_other_list(&mut self, (key, member): (ClassKey, Member<'_>), values: &[Value], span: Span) -> Lower<bool> {
+        let owner = self.cx.owner(key, member).unwrap_or(key);
+        let method = self.cx.member(owner, member, span)?;
+        let is_other = |value: &Value, param: &Type| {
+            let given = self.ty(*value);
+            matches!(given, Type::Array(_)) && !self.cx.fits(&given, param)
+        };
+        Ok(!member.rest
+            && !method.rest
+            && values.iter().zip(method.own_params()).any(|(value, param)| is_other(value, param)))
+    }
+
     /// Whether a value of type `from` may be one of type `to`: false for a number and an object, or for an object and a
     /// tuple.
     fn meets(&self, from: &Type, to: &Type) -> bool {
@@ -354,23 +367,13 @@ impl FunctionCx<'_, '_> {
         let Some(ty) = self.cx.callable(ty) else { return self.fail(callee.span(), "a call of this value") };
         let given = self.cx.given(span);
         let ty = self.cx.called_with(ty, &given, span);
-        let signature = self.cx.signature_of(ty, span)?;
+        let whole = self.cx.signature_of(ty, span)?;
+        let signature = whole.without_receiver();
         let result = if signature.ret == Type::Void { Type::Undefined } else { signature.ret.clone() };
-        let closure = Type::Closure(Box::new(signature.clone()));
+        let closure = Type::Closure(Box::new(whole.clone()));
         // The function in the field is read before the arguments run.
         let held = if holders.others {
-            let maybe = self.cx.union(&[closure.clone(), Type::Undefined]);
-            let absent = |f: &mut Self, _| {
-                let undefined = f.undefined();
-                f.convert(undefined, &maybe, span)
-            };
-            Some(self.by_class(object, holders, (&maybe, span), absent, |f| {
-                let property = f.property_type(receivers, name, span)?.unwrap_or_else(|| closure.clone());
-                let value = f.read_field(object, receivers, name, (&property, span))?;
-                let value = ready(f, value)?;
-                let value = f.present(value, span)?;
-                f.convert(value, &maybe, span)
-            })?)
+            Some(self.held_function((object, receivers, name), holders, (&closure, span), ready)?)
         } else {
             None
         };
@@ -383,10 +386,12 @@ impl FunctionCx<'_, '_> {
             holders,
             (&result, span),
             |f, key| {
-                let is_other = f.cx.takes_other_keys(key, member);
-                if is_other
-                    || holders.classes.len() > 1 && f.moves_other_list((key, member), &values, (&result, span))?
-                {
+                let is_other = if holders.classes.len() > 1 {
+                    f.moves_other_list((key, member), &values, (&result, span))?
+                } else {
+                    f.takes_other_list((key, member), &values, span)?
+                };
+                if is_other || f.cx.takes_other_keys(key, member) {
                     return Ok(f.fail_cast(receivers[0], &result));
                 }
                 f.invoke(object, (key, member), &values, (&result, span))
@@ -394,9 +399,32 @@ impl FunctionCx<'_, '_> {
             |f| {
                 let Some(held) = held else { return Ok(f.never(result.clone())) };
                 let held = f.convert(held, &closure, span)?;
-                Ok(f.call_op(Op::CallIndirect { closure: held, args: values.clone() }, signature.ret.clone()))
+                let args = f.after_receiver(Some(object), &whole, values.clone(), span)?;
+                Ok(f.call_op(Op::CallIndirect { closure: held, args }, signature.ret.clone()))
             },
         )
+    }
+
+    /// The function, of the type `closure`, in the field `name` of `object`; `undefined` when its class has the method.
+    fn held_function(
+        &mut self,
+        (object, receivers, name): (Value, &[TypeId], &str),
+        holders: &Holders,
+        (closure, span): (&Type, Span),
+        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let maybe = self.cx.union(&[closure.clone(), Type::Undefined]);
+        let absent = |f: &mut Self, _| {
+            let undefined = f.undefined();
+            f.convert(undefined, &maybe, span)
+        };
+        self.by_class(object, holders, (&maybe, span), absent, |f| {
+            let property = f.property_type(receivers, name, span)?.unwrap_or_else(|| closure.clone());
+            let value = f.read_field(object, receivers, name, (&property, span))?;
+            let value = ready(f, value)?;
+            let value = f.present(value, span)?;
+            f.convert(value, &maybe, span)
+        })
     }
 
     /// The type of the member `name` of the types `receivers` in the call of `callee` at `span`: its own when it is one,
@@ -488,6 +516,13 @@ impl FunctionCx<'_, '_> {
                 let overriding = f.overriding(key, member);
                 f.by_override(object, &overriding, (key, member), (ty, span), |f, owner| {
                     let value = f.method_closure(object, owner, name, span)?;
+                    let method = f.ty(value);
+                    let is_function = |member: &Type| matches!(member, Type::Closure(_));
+                    if !f.cx.fits(&method, ty) && !f.cx.members(ty).iter().any(is_function) {
+                        // An object of another member of a union, which the test before this read leaves out.
+                        f.wrong_property(name);
+                        return Ok(f.never(ty.clone()));
+                    }
                     f.convert(value, ty, span)
                 })
             },
@@ -502,7 +537,7 @@ impl FunctionCx<'_, '_> {
         let method = self.cx.member(key, Member::method(name), span)?;
         let class = self.cx.instance(key).class;
         let info = self.cx.shared.model.method(class, name, rtc_analysis::model::FunctionKind::Method, false);
-        let throws = info.and_then(|m| m.function).is_some_and(|id| uses_this(self.cx.shared.model, id));
+        let throws = info.and_then(|m| m.function).is_some_and(|id| self.cx.shared.model.uses_this(id));
         let signature =
             Signature::new(method.own_params().to_vec(), method.signature.ret.clone()).with_rest(method.rest);
         if !method.is_live {

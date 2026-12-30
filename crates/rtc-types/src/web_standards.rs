@@ -18,6 +18,7 @@ const READABLE: &str = "rt:web/readable.ts";
 const READABLE_BYTES: &str = "rt:web/readable_bytes.ts";
 const REQUEST: &str = "rt:web/request.ts";
 const RESPONSE: &str = "rt:web/response.ts";
+const SCRAPE: &str = "rt:web/scrape.ts";
 const SERVE: &str = "rt:web/serve.ts";
 const SOCKET_EVENTS: &str = "rt:web/socket_events.ts";
 const STRATEGIES: &str = "rt:web/strategies.ts";
@@ -28,12 +29,14 @@ const WRITABLE: &str = "rt:web/writable.ts";
 const ITERATORS: &str = "rt:lang/iterator.ts";
 
 /// The name and the text of each module. A program gets those of the names that it writes, and what they import.
-pub(crate) const MODULES: [(&str, &str); 54] = [
+pub(crate) const MODULES: [(&str, &str); 63] = [
     ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
     ("rt:web/base64.ts", include_str!("../../../std/web/base64.ts")),
     ("rt:web/blob.ts", include_str!("../../../std/web/blob.ts")),
     ("rt:web/body.ts", include_str!("../../../std/web/body.ts")),
+    ("rt:web/call_bytes.ts", include_str!("../../../std/web/call_bytes.ts")),
     ("rt:web/clock.ts", include_str!("../../../std/web/clock.ts")),
+    ("rt:web/coding.ts", include_str!("../../../std/web/coding.ts")),
     ("rt:web/compression.ts", include_str!("../../../std/web/compression.ts")),
     ("rt:web/context.ts", include_str!("../../../std/web/context.ts")),
     ("rt:web/cookies.ts", include_str!("../../../std/web/cookies.ts")),
@@ -42,8 +45,10 @@ pub(crate) const MODULES: [(&str, &str); 54] = [
     ("rt:web/encoding.ts", include_str!("../../../std/web/encoding.ts")),
     ("rt:web/events.ts", include_str!("../../../std/web/events.ts")),
     ("rt:web/fetch.ts", include_str!("../../../std/web/fetch.ts")),
+    ("rt:web/form_limits.ts", include_str!("../../../std/web/form_limits.ts")),
     ("rt:web/form_reader.ts", include_str!("../../../std/web/form_reader.ts")),
     ("rt:web/formdata.ts", include_str!("../../../std/web/formdata.ts")),
+    ("rt:web/fs_error.ts", include_str!("../../../std/web/fs_error.ts")),
     ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
     ("rt:web/http_error.ts", include_str!("../../../std/web/http_error.ts")),
     ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
@@ -53,7 +58,9 @@ pub(crate) const MODULES: [(&str, &str); 54] = [
     ("rt:web/readable_bytes.ts", include_str!("../../../std/web/readable_bytes.ts")),
     ("rt:web/readable_controller.ts", include_str!("../../../std/web/readable_controller.ts")),
     ("rt:web/readable_default.ts", include_str!("../../../std/web/readable_default.ts")),
+    ("rt:web/received_body.ts", include_str!("../../../std/web/received_body.ts")),
     ("rt:web/request.ts", include_str!("../../../std/web/request.ts")),
+    ("rt:web/request_log.ts", include_str!("../../../std/web/request_log.ts")),
     ("rt:web/request_timeout.ts", include_str!("../../../std/web/request_timeout.ts")),
     ("rt:web/response.ts", include_str!("../../../std/web/response.ts")),
     ("rt:web/router.ts", include_str!("../../../std/web/router.ts")),
@@ -69,9 +76,12 @@ pub(crate) const MODULES: [(&str, &str); 54] = [
     ("rt:web/writable.ts", include_str!("../../../std/web/writable.ts")),
     ("rt:web/cors.ts", include_str!("../../../std/web/cors.ts")),
     ("rt:web/middleware.ts", include_str!("../../../std/web/middleware.ts")),
+    ("rt:web/insights.ts", include_str!("../../../std/web/insights.ts")),
     ("rt:web/problem.ts", include_str!("../../../std/web/problem.ts")),
+    (SCRAPE, include_str!("../../../std/web/scrape.ts")),
     ("rt:web/socket_events.ts", include_str!("../../../std/web/socket_events.ts")),
     ("rt:web/texts.ts", include_str!("../../../std/web/texts.ts")),
+    ("rt:web/traced.ts", include_str!("../../../std/web/traced.ts")),
     ("rt:web/validated.ts", include_str!("../../../std/web/validated.ts")),
     ("rt:web/validation_custom.ts", include_str!("../../../std/web/validation_custom.ts")),
     ("rt:web/validation_en.ts", include_str!("../../../std/web/validation_en.ts")),

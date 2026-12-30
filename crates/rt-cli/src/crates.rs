@@ -20,6 +20,7 @@ use needs::{NATIVE, Need, libraries, needs, shared, wrapper};
 mod cargo;
 mod lock;
 mod needs;
+pub mod unsafety;
 pub mod versions;
 
 /// How the commands of cargo may change what is on the machine.
@@ -238,6 +239,8 @@ fn sources(folder: &Path, out: &mut Vec<PathBuf>) {
 /// When the manifest of the project is wrong.
 pub fn warnings(project: &Project) -> Result<(Vec<Diagnostic>, Vec<Source>), ProjectError> {
     let (mut found, mut files) = (Vec::new(), Vec::new());
+    // A member of a workspace has its C libraries read here, and refused when it does not allow them.
+    libraries(project)?;
     for (name, need) in needs(project)? {
         let Need::Path(folder) = need else { continue };
         let mut paths = Vec::new();

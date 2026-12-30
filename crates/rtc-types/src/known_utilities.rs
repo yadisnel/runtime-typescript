@@ -47,9 +47,10 @@ impl Interner {
                 let args = self.work_out_all(args, done);
                 self.operator(&name, &args).unwrap_or_else(|| self.intern(Type::Utility { name, args }))
             }
-            Type::Union(members) => {
+            Type::Union(_) => {
+                let members = self.members_in_order(ty);
                 let members = self.work_out_all(members, done);
-                self.union(&members)
+                self.union_in_order(&members)
             }
             Type::Intersection(members) => {
                 let members = self.work_out_all(members, done);
@@ -107,10 +108,10 @@ impl Interner {
             (KEYOF, [object]) => Some(self.known_keys(*object)),
             ("Exclude" | "Extract", [ty, other]) => {
                 let mut relations = Relations::default();
-                let members = self.members(*ty).into_iter();
+                let members = self.members_in_order(*ty).into_iter();
                 let fits = |m: &TypeId| relations.assignable(self, *m, *other) == (name == "Extract");
                 let kept: Vec<TypeId> = members.filter(fits).collect();
-                Some(self.union(&kept))
+                Some(self.union_in_order(&kept))
             }
             ("Awaited", [ty]) => Some(self.settled(*ty)),
             _ => self.known_utility(name, &args),
@@ -120,12 +121,12 @@ impl Interner {
     /// The type of the properties of `object` that `index` names.
     fn known_indexed_type(&mut self, object: TypeId, index: TypeId) -> Option<TypeId> {
         let mut found = Vec::new();
-        for member in self.members(object) {
-            for key in self.members(index) {
+        for member in self.members_in_order(object) {
+            for key in self.members_in_order(index) {
                 found.push(self.known_property(member, key)?);
             }
         }
-        Some(self.union(&found))
+        Some(self.union_in_order(&found))
     }
 
     fn known_property(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
@@ -135,7 +136,7 @@ impl Interner {
             Type::Array { element, .. } if matches!(self.get(key), Type::Number | Type::NumberLiteral(_)) => {
                 Some(element)
             }
-            Type::Tuple { elements, .. } if key == well_known::NUMBER => Some(self.union(&elements)),
+            Type::Tuple { elements, .. } if key == well_known::NUMBER => Some(self.union_in_order(&elements)),
             Type::Tuple { elements, shape, .. } => {
                 let at = shape.position(elements.len(), name?.parse().ok()?)?;
                 Some(elements[at])
@@ -168,7 +169,7 @@ impl Interner {
                 _ => keys.push(self.intern(Type::StringLiteral(property.name))),
             }
         }
-        self.union(&keys)
+        self.union_in_order(&keys)
     }
 
     /// The utility type `name` of `args`, which are known, when their types alone say what it is.
@@ -188,9 +189,9 @@ impl Interner {
                 self.union(&kept)
             }
             (_, [ty]) => {
-                let members = self.members(*ty).into_iter();
+                let members = self.members_in_order(*ty).into_iter();
                 let results = members.map(|member| self.known_of_member(name, member)).collect::<Option<Vec<_>>>()?;
-                self.union(&results)
+                self.union_in_order(&results)
             }
             _ => return None,
         })
@@ -292,9 +293,10 @@ impl Interner {
         self.object(properties, Vec::new())
     }
 
-    /// The names a union of string or number literal types, or of members of an enum, holds.
+    /// The names a union of string or number literal types, or of members of an enum, holds, in the order the program
+    /// first writes them.
     pub(crate) fn literal_names(&self, keys: TypeId) -> Vec<String> {
-        self.members(keys).into_iter().filter_map(|m| self.literal_name(m)).collect()
+        self.members_in_order(keys).into_iter().filter_map(|m| self.literal_name(m)).collect()
     }
 
     /// The property a literal type names; a member of an enum names what its value does.

@@ -611,6 +611,7 @@ impl FunctionCx<'_, '_> {
                         f.wrong_property(name);
                         return Ok(Some(f.undefined()));
                     };
+                    let value = f.fresh_as(value, &slot.ty, span)?.unwrap_or(value);
                     // A literal has no room for a property that only the one beside it has, and an object may be here
                     // because it lacks an optional property that its shape has with another type.
                     // A list or a promise is held as the object was made with it.
@@ -657,6 +658,10 @@ impl FunctionCx<'_, '_> {
         let takes =
             |m: &Type| self.cx.fits(m, ty) || self.cx.is_match_as_texts(m, ty) || self.cx.is_group_as_text(&from, ty);
         if !self.cx.members(&from).iter().all(takes) {
+            // A literal that nothing else has yet, such as an `[]` beside a spread.
+            if let Some(made) = self.fresh_as(value, ty, span)? {
+                return self.convert(made, ty, span);
+            }
             let (from, ty) = (self.cx.identity(&from), self.cx.identity(ty));
             return self.fail(span, format!("a write of {from} where a {ty} is kept"));
         }
@@ -783,7 +788,9 @@ impl FunctionCx<'_, '_> {
         let Some(position) = building.fields.iter().position(|(n, ..)| n == name) else {
             return self.fail(span, format!("the field `{name}`"));
         };
-        let value = self.fitted(value, &building.fields[position].1, span)?;
+        let ty = &building.fields[position].1;
+        let value = self.fresh_as(value, ty, span)?.unwrap_or(value);
+        let value = self.fitted(value, ty, span)?;
         self.store_field(building.object, index(position), value);
         Ok(())
     }

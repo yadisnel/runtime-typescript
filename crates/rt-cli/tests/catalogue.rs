@@ -18,7 +18,7 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 52] = [
+const ELSEWHERE: [(Code, &str, &str); 53] = [
     (Code::AssetFont, "crates/rt-project/tests/assets.rs", "Code::AssetFont"),
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
@@ -46,6 +46,7 @@ const ELSEWHERE: [(Code, &str, &str); 52] = [
     (Code::FfiAbiMismatch, "crates/rt-cli/tests/crates.rs", "ffi::abi-mismatch"),
     (Code::FfiBuild, "crates/rt-cli/tests/crates.rs", "ffi::build"),
     (Code::FfiDeclaration, "crates/rt-cli/tests/crates.rs", "ffi::declaration"),
+    (Code::FfiNativeDenied, "crates/rt-cli/tests/crates.rs", "ffi::native-denied"),
     (Code::FfiStaticMut, "crates/rt-cli/tests/crates.rs", "ffi::static-mut"),
     (Code::FfiUnsupportedType, "crates/rt-cli/tests/crates.rs", "ffi::unsupported-type"),
     (Code::ModuleBoundary, "crates/rt-cli/tests/packages/workspaces.rs", "module::boundary"),

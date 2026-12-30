@@ -11,6 +11,10 @@ publish.workspace = true
 [package.metadata.rt]
 io = true
 
+[dependencies]
+rt-json-core = { path = "../rt-json-core" }
+rt-x509 = { path = "../rt-x509" }
+
 [[test]]
 name = "log"
 path = "tests/log/main.rs"

@@ -10,12 +10,17 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 9] = [
+const TABLES: [&str; 14] = [
     "server.",
     "limits.",
     "gc.",
     "blocking.",
+    "shutdown.",
+    "database.migrate",
     "jobs.",
+    "log.",
+    "observability.",
+    "telemetry.",
     "security.headers",
     "security.csp",
     "security.hsts",
@@ -33,6 +38,9 @@ fn text(kind: Kind, value: &Value) -> Option<String> {
         (_, Value::Integer(number)) => Some(number.to_string()),
         (_, Value::Float(number)) => Some(number.to_string()),
         (_, Value::Boolean(is_on)) => Some(is_on.to_string()),
+        (Kind::Texts, Value::Array(texts)) => {
+            Some(texts.iter().filter_map(|item| text(Kind::Text, &item.value)).collect::<Vec<_>>().join(","))
+        }
         _ => None,
     }
 }
@@ -70,8 +78,13 @@ mod tests {
     fn only_what_the_project_sets_for_the_runtime_is_there() {
         assert_eq!(settings("[build]\ncache_size = \"1GiB\""), "");
         assert_eq!(settings("[server]\nport = 8080"), "server.port=8080\n");
+        let paths = "[observability]\nhealth = \"/ready\"\nlive = false\nallow = [\"10.0.0.0/8\", \"::1/128\"]";
+        let expected =
+            "observability.health=/ready\nobservability.live=false\nobservability.allow=10.0.0.0/8,::1/128\n";
+        assert_eq!(settings(paths), expected);
         let jobs = "[jobs]\ncatch_up = \"latest\"\nstorage = \"/var/lib/app\"";
         assert_eq!(settings(jobs), "jobs.catch_up=latest\njobs.storage=/var/lib/app\n");
+        assert_eq!(settings("[database]\nurl = \"sqlite:a\"\nmigrate = true"), "database.migrate=true\n");
         let proxies = "[server]\ntrust_proxy = [\"10.0.0.0/8\", \"::1/128\"]";
         assert_eq!(settings(proxies), "server.trust_proxy=10.0.0.0/8,::1/128\n");
     }
@@ -84,6 +97,20 @@ mod tests {
         let expected = "server.hostname=127.0.0.1\nserver.pin=false\nserver.stall_threshold=25000\n\
                         limits.body=2097152\nlimits.headers=4096\nlimits.h2.hpack_table=0\ngc.heap_growth=1.5\n\
                         blocking.threads=3\n";
+        assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn the_names_of_a_list_are_separated_by_commas() {
+        let text = "[log]\nlevel = \"warn,rt:sql=debug\"\nredact = [\"pin\", \"iban\"]\nrequests = false";
+        let expected = "log.level=warn,rt:sql=debug\nlog.redact=pin,iban\nlog.requests=false\n";
+        assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn the_end_of_the_process_goes_to_the_runtime() {
+        let text = "[shutdown]\ndelay = \"5s\"\ndrain = \"1m\"";
+        let expected = "shutdown.delay=5000000\nshutdown.drain=60000000\n";
         assert_eq!(settings(text), expected);
     }
 

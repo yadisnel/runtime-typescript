@@ -8,8 +8,8 @@ use rt_http_proto::server1::reason_phrase;
 use crate::message::{document, problem};
 
 const HTML: &str = "text/html";
-/// The page has no script and asks for nothing.
-const POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'";
+/// The only script of the page is the client of `rt dev`, which reloads it once the program is right (041).
+const POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'";
 const STYLE: &str = ":root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;\
                      margin:3rem auto;padding:0 1.5rem}h1{font-size:1.25rem}p{margin:.25rem 0}\
                      pre{font:13px/1.6 ui-monospace,monospace;overflow-x:auto;padding:1rem;border:1px solid;border-radius:8px}";

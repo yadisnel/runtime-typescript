@@ -21,6 +21,9 @@ mod frames;
 mod hashes;
 mod intl;
 mod json;
+mod json_read;
+mod lifecycle;
+mod logs;
 mod numbers;
 #[cfg(not(miri))]
 mod process;
@@ -29,6 +32,7 @@ mod regexes;
 mod requests;
 mod settled;
 mod shared_bytes;
+mod strays;
 mod strings;
 mod symbol_values;
 mod timers;

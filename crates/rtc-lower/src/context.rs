@@ -222,9 +222,14 @@ impl<'a> ModuleCx<'a> {
         self.shared.program
     }
 
+    /// The offset in the text that was written of the byte at `offset` of the one that is compiled.
+    fn written_at(&self, offset: u32) -> u32 {
+        self.program().rewritten.get(&self.file).map_or(offset, |text| text.before(offset))
+    }
+
     /// The place of `span` in the source; the positions of the parser start at 1.
     pub fn span(&self, span: Span) -> rtc_ir::Span {
-        let position = self.index.position(span.lo.0.saturating_sub(1));
+        let position = self.index.position(self.written_at(span.lo.0.saturating_sub(1)));
         rtc_ir::Span { file: 0, line: position.line, column: position.column, call: 0 }
     }
 

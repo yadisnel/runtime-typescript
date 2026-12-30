@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_swc::ast::{ClassMember, Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
-use rtc_types::intern::{Interner, NUMBER_INDEX_KEY, Place, Property, STRING_INDEX_KEY, Type, TypeId, well_known};
+use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_key, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
@@ -18,10 +18,10 @@ use crate::natives::{BRANCH_OF, RECORD_OF, TOLD};
 use crate::repr::Repr;
 use crate::rows;
 use crate::subst::{Env, apply, open};
-use crate::text_forms::named_properties;
+use crate::text_forms::{asked_of_texts, named_properties};
 use crate::unset_fields::Fields;
 use crate::uses::CallSite;
-use crate::validated::{self, Kind};
+use crate::validated::{self, Asked, Kind};
 
 /// The index of a shape in [`Shapes::shapes`].
 pub type ShapeId = usize;
@@ -274,8 +274,12 @@ impl Shapes {
                 let types_of_row = given(model, types, (call.node.file, span), env);
                 return self.of_row(model, types, &types_of_row);
             }
-            Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
-                given(model, types, (call.node.file, span), env).first().copied()
+            Some(Named::Native(name)) if validated::takes_type(&name) => {
+                let told = given(model, types, (call.node.file, span), env).first().copied();
+                if name == validated::FROM_TEXTS {
+                    self.of_no_texts(model, types, told);
+                }
+                told
             }
             Some(Named::Native(name)) if name == TOLD => {
                 match given(model, types, (call.node.file, span), env).as_slice() {
@@ -313,6 +317,15 @@ impl Shapes {
             if let Some(id) = self.of_type(types, asked.ty) {
                 self.validated.insert(asked.ty, id);
             }
+        }
+    }
+
+    /// The shape of the object of type `ty` that is made of texts, when it has no properties.
+    fn of_no_texts(&mut self, model: &Model<'_>, types: &mut Interner, ty: Option<TypeId>) {
+        let Some(ty) = ty else { return };
+        let asked = asked_of_texts(model.program, types, ty);
+        if matches!(asked, Ok(Asked { kind: Kind::Object(properties), .. }) if properties.is_empty()) {
+            self.of_values(model, types, ty);
         }
     }
 
@@ -631,12 +644,11 @@ fn chosen_member(
     written: &[(String, FunctionKind)],
     units: &[(String, TypeId)],
 ) -> Vec<Property> {
-    let is_index = |name: &str| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&name);
     let members: Vec<TypeId> = types.members(ty).into_iter().map(|m| open(types, m)).collect();
     let objects: Vec<Vec<Property>> = members
         .into_iter()
         .filter(|m| matches!(types.get(*m), Type::Object { .. }))
-        .map(|m| types.declared_properties(m).into_iter().filter(|p| !is_index(&p.name)).collect())
+        .map(|m| types.declared_properties(m).into_iter().filter(|p| !is_signature_key(&p.name)).collect())
         .collect();
     let mut fits = |object: &Vec<Property>| {
         written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n))

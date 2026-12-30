@@ -217,6 +217,24 @@ fn the_program_object_has_the_settings_as_a_c_string() {
 }
 
 #[test]
+fn the_settings_have_the_names_of_the_types_when_the_program_shows_its_heap() {
+    let of = |settings: &str| {
+        let program = Program { modules: vec![module(MODULE)], settings: settings.to_owned(), ..Program::default() };
+        let options = CodegenOptions::new(TARGETS[0], BuildMode::Release);
+        let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
+        let object = Object::read(&objects[1].bytes);
+        let section = object.section_of("rt_program_settings").expect("its constant");
+        String::from_utf8(section.data.clone()).expect("a text")
+    };
+    let shown = of("observability.profiling=true\n");
+    for name in ["=Animal{i32}\n", "=Dog{i32,ptr}\n"] {
+        assert!(shown.contains(name), "no {name:?} in {shown:?}");
+    }
+    assert!(shown.starts_with("observability.profiling=true\ntype.") && shown.ends_with("\n\0"), "{shown:?}");
+    assert_eq!(of("observability.profiling=false\n"), "observability.profiling=false\n\0");
+}
+
+#[test]
 fn the_program_object_has_the_types() {
     let program = Program { modules: vec![module(MODULE)], ..Program::default() };
     for target in TARGETS {

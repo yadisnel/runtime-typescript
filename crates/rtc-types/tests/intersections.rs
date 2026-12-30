@@ -36,7 +36,21 @@ fn a_union_that_names_itself_meets_itself_and_its_members() {
     let marked = types.intersect(&[list, well_known::TRUE]);
     let flag = types.union(&[well_known::FALSE, marked]);
     assert_eq!(types.intersect(&[alias, well_known::BOOLEAN]), flag);
-    assert_eq!(types.intersect(&[alias, list]), list);
+    // And it stays beside the array, which does not have it: `string & Child[]` is a text.
+    let text = types.intersect(&[well_known::STRING, list]);
+    let no = types.intersect(&[well_known::FALSE, list]);
+    let marked = types.union(&[text, no, list]);
+    assert_eq!(types.intersect(&[alias, list]), marked);
+}
+
+#[test]
+fn a_branded_primitive_stays_in_a_union_with_its_brand() {
+    let mut types = Interner::default();
+    let list = types.intern(Type::Array { element: well_known::STRING, readonly: false });
+    let branded = types.intersect(&[list, well_known::NUMBER]);
+    let both = types.union(&[list, branded]);
+    assert_eq!(types.members(both).len(), 2);
+    assert_eq!(types.union(&[well_known::NUMBER, branded]), well_known::NUMBER);
 }
 
 #[test]
