@@ -114,6 +114,7 @@ mod spreads;
 mod ssa;
 pub mod stack_check;
 mod stack_places;
+mod stale_reads;
 mod statics;
 mod stmts;
 mod strings;

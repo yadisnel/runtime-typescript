@@ -336,6 +336,7 @@ impl<'p> Collector<'p> {
                     kind: MemberUseKind::Read,
                     on_super: false,
                     on_instance: false,
+                    on_this: false,
                     export: None,
                 };
                 self.uses().members.push(read);
@@ -359,7 +360,9 @@ impl<'p> Collector<'p> {
         }
         for name in names {
             let export = namespace.and_then(|module| self.model.export(module, &name));
-            self.uses().members.push(MemberUse { node, name, receiver, kind, on_super: false, on_instance, export });
+            let on_this = is_this;
+            let used = MemberUse { node, name, receiver, kind, on_super: false, on_instance, on_this, export };
+            self.uses().members.push(used);
         }
         match peel(&member.obj) {
             Expr::Ident(ident) => self.name(ident, NameUse::Object),
@@ -412,6 +415,7 @@ impl<'p> Collector<'p> {
                 kind,
                 on_super: true,
                 on_instance: true,
+                on_this: true,
                 export: None,
             });
         }

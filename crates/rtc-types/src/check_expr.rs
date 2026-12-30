@@ -159,7 +159,8 @@ impl Checker {
             Expr::MetaProp(meta) => self.meta_property(meta),
             Expr::SuperProp(prop) => {
                 let declared = self.super_member(prop);
-                self.narrowed_super(prop).unwrap_or(declared)
+                let narrowed = self.narrowed_super(prop);
+                self.read_as_narrowed(prop.span, declared, narrowed)
             }
             Expr::Class(class) => self.class_expr(class, expected),
             Expr::OptChain(chain) => self.on_chain(expr, chain, |c| c.optional_chain(chain, expected)),
@@ -224,7 +225,7 @@ impl Checker {
                 let there = self.link_facts(&member.obj, chain.optional);
                 let read = self.on_link(&member.obj, there, |c| c.member_of(member, defined));
                 let narrowed = self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol));
-                (object, narrowed.unwrap_or(read))
+                (object, self.read_as_narrowed(member.span, read, narrowed))
             }
             OptChainBase::Call(call) => {
                 let written = call.type_args.as_deref();
@@ -492,8 +493,11 @@ impl Checker {
         if let Some(target) = self.symbols[index].alias {
             let declared = self.declared_symbol(target);
             self.type_late(declared);
-            let ty = self.untyped_import(index, declared, ident).or_else(|| self.narrowed(index));
-            return ty.unwrap_or(self.symbols[declared].ty);
+            if let Some(ty) = self.untyped_import(index, declared, ident) {
+                return ty;
+            }
+            let (ty, narrowed) = (self.symbols[declared].ty, self.narrowed(index));
+            return self.read_as_narrowed(ident.span, ty, narrowed);
         }
         self.type_late(index);
         let symbol = &self.symbols[index];
@@ -525,7 +529,8 @@ impl Checker {
         {
             return here;
         }
-        self.narrowed(index).unwrap_or(ty)
+        let narrowed = self.narrowed(index);
+        self.read_as_narrowed(ident.span, ty, narrowed)
     }
 
     /// TS2454 at a read of a `let` not assigned on every path to it, unless a condition that leaves `undefined` out
@@ -534,7 +539,7 @@ impl Checker {
     fn unassigned_read(&mut self, index: usize, ident: &Ident, deferred: bool) -> Option<TypeId> {
         let here = self.narrowed(index);
         if here.is_some_and(|here| !self.types.members(here).contains(&well_known::UNDEFINED)) {
-            return here;
+            return Some(self.read_as_narrowed(ident.span, self.symbols[index].ty, here));
         }
         if deferred {
             self.declared.deferred_reads.push((index, self.file, ident.span));
@@ -562,7 +567,7 @@ impl Checker {
 
     /// The type that symbol `index` was declared with; an import has that of what it is of.
     pub(crate) fn declared_type(&self, index: usize) -> TypeId {
-        self.symbols[self.symbols[index].alias.unwrap_or(index)].ty
+        self.symbols[self.declared_symbol(index)].ty
     }
 
     /// The type symbol `index` holds here: narrowed, or declared, with `undefined` while it is not assigned.
@@ -698,7 +703,8 @@ impl Checker {
             self.report_endless(&[], member.span);
         }
         // A condition may have narrowed this very read (`if (a.b) { a.b }`).
-        self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol)).unwrap_or(ty)
+        let narrowed = self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol));
+        self.read_as_narrowed(member.span, ty, narrowed)
     }
 
     /// What `globalThis.name` reads: the global of that name, or TS7017 when the library declares none.
@@ -1424,6 +1430,7 @@ impl Checker {
                 self.check_against(&arg.expr, target, arg.expr.span(), true);
             }
             failed = self.diagnostics[before..].iter().any(|d| d.code == codes::NOT_ASSIGNABLE);
+            self.pass_declared(&arg.expr, target);
         }
     }
 
@@ -1527,6 +1534,7 @@ impl Checker {
                     // The type names none of the places that the literal gives a value: it has its own fields.
                     self.check_expr(expr, Some(context));
                 } else {
+                    self.pass_declared_parts(object, &properties);
                     self.ir.expression(self.file, expr, target);
                 }
                 return target;
@@ -2026,6 +2034,7 @@ impl Checker {
         let parts: Vec<TypeId> = template.exprs.iter().map(|part| self.check_expr(part, None)).collect();
         for (part, ty) in template.exprs.iter().zip(&parts) {
             self.check_template_part(part, *ty);
+            self.pass_declared_text(part);
         }
         if expected.is_some_and(|ty| self.expects_text_literal(ty)) {
             let cooked = template.quasis.iter().map(|q| Some(q.cooked.as_ref()?.to_string_lossy().into_owned()));
@@ -2321,6 +2330,7 @@ impl Checker {
         let target = self.compound_target(assign, target);
         let read = self.accessor_read(&assign.left);
         self.record_target(assign, read.unwrap_or(target));
+        self.note_narrowed_target(assign);
         let optional = self.writes_optional_property(&assign.left);
         let value = if assign.op == AssignOp::Assign && optional {
             self.assign_optional(&assign.right, target, assign.left.span())
@@ -2362,6 +2372,7 @@ impl Checker {
                 self.narrow_assigned(index, value);
             }
         }
+        self.note_midway();
         value
     }
 
@@ -2568,6 +2579,11 @@ impl Checker {
 
     /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
     pub(crate) fn narrow_assigned(&mut self, index: usize, value: TypeId) {
+        self.narrow_to_value(index, value);
+        self.note_midway();
+    }
+
+    fn narrow_to_value(&mut self, index: usize, value: TypeId) {
         // A `let` without a type holds what was last assigned, widened.
         if self.declared.auto_lets.typed.contains_key(&index) {
             let widened = self.types.widen(value);

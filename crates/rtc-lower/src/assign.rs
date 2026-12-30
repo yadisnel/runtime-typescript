@@ -418,6 +418,7 @@ impl FunctionCx<'_, '_> {
     /// a `!` asserts it is not.
     fn operand(&mut self, reference: &Reference, asserted: bool, span: Span) -> Lower<Value> {
         let value = self.load(reference, span)?;
+        self.only_as_read(value, span)?;
         if asserted { self.assert_present(value, span) } else { self.present(value, span) }
     }
 
@@ -484,6 +485,7 @@ impl FunctionCx<'_, '_> {
     fn assign_if(&mut self, expr: &Expr, target: &Reference, op: BinaryOp, assign: &AssignExpr) -> Lower<Value> {
         let span = assign.left.span();
         let left = self.load(target, span)?;
+        self.only_as_read(left, span)?;
         let ty = self.type_at(expr)?;
         let (go_on, stay) = (self.body.block(), self.body.block());
         let (join, out) = self.join(ty.clone());
@@ -510,7 +512,7 @@ impl FunctionCx<'_, '_> {
             arg => (arg, false),
         };
         let reference = self.reference(arg)?;
-        let old = self.operand(&reference, asserted, arg.span())?;
+        let old = self.operand(&reference, asserted, bare(arg).span())?;
         let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
         if self.may_be_big(old) {
             let new = self.stepped_either(op, old, update.span)?;
@@ -546,8 +548,8 @@ impl FunctionCx<'_, '_> {
         })
     }
 
-    /// Goes to `join` with `left` as a `ty`, or nowhere when the checker saw that the left side always goes on to the
-    /// right one.
+    /// Goes to `join` with `left` as a `ty`. When the checker saw that the left side always goes on to the right one, it
+    /// throws `ERR_BAD_CAST`: the place holds another value by now.
     pub fn keep(&mut self, left: Value, ty: &Type, join: rtc_ir::BlockId, span: Span) -> Lower<()> {
         let from = self.ty(left);
         // A function goes where one with other parameters is kept, through an adapter.
@@ -555,7 +557,7 @@ impl FunctionCx<'_, '_> {
             let value = self.convert(left, ty, span)?;
             self.body.jump_with(join, value);
         } else {
-            self.body.end(Op::Unreachable);
+            self.is_none_of(ty);
         }
         Ok(())
     }

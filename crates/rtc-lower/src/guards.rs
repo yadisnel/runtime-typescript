@@ -180,6 +180,17 @@ impl FunctionCx<'_, '_> {
         if is_known && self.cx.members(target).contains(&Type::Ptr) {
             return self.only_if_is(value, (from, told), span);
         }
+        self.only_of_kind(value, target, (from, told), span)
+    }
+
+    /// The same where how `value` is held tells whether it is a `told`, which is held as a `target`.
+    pub fn only_of_kind(
+        &mut self,
+        value: Value,
+        target: &Type,
+        (from, told): (TypeId, TypeId),
+        span: Span,
+    ) -> Lower<()> {
         let source = self.ty(value);
         let is_any = self.cx.takes_any_number(&source);
         if is_any && self.cx.members(target).iter().any(|member| native_of(member).is_some()) {
@@ -187,8 +198,11 @@ impl FunctionCx<'_, '_> {
             return self.only_if_is(value, (from, told), span);
         }
         let members = self.cx.members(&source);
-        let fits =
-            |member: &Type| self.cx.fits(member, target) || is_any && self.cx.number_for(member, target).is_some();
+        let fits = |member: &Type| {
+            self.cx.fits(member, target)
+                || self.cx.is_match_as_texts(member, target)
+                || is_any && self.cx.number_for(member, target).is_some()
+        };
         let others: Vec<&Type> = members.iter().filter(|member| !fits(member)).collect();
         if others.is_empty() || others.len() == members.len() {
             return Ok(());

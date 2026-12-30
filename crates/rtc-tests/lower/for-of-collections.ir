@@ -2323,6 +2323,7 @@ declare @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]"(
 declare @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@constructor"(struct<2>) -> void
 declare @"rt:errors.ts#Error.toString"(struct<4>) -> str
 declare @"rt:errors.ts#TypeError.@constructor"(struct<5>, union<2>, union<1>) -> void
+runtime rt_cast_fail(str) -> void safepoint
 
 fn @"rt:lang/generator.ts#yielded<number, void>"(v0: f64) -> ptr span("rt:lang/generator.ts":40:8) {
     local value v0

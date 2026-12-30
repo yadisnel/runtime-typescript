@@ -5,28 +5,28 @@
 use std::collections::{BTreeSet, HashMap};
 
 use rtc_swc::ast::{Expr, ForHead, ForInStmt, ForOfStmt, ForStmt, IfStmt, LabeledStmt, Lit, Pat, Stmt};
-use rtc_swc::ast::{SwitchCase, SwitchStmt, TryStmt};
+use rtc_swc::ast::{SwitchCase, SwitchStmt};
 use rtc_swc::common::{BytePos, Span, Spanned};
 
-use crate::binder::{Checker, SymbolKind};
+use crate::attempts::Attempt;
+use crate::binder::Checker;
 use crate::codes;
 use crate::flow::Fact;
 use crate::intern::{Type, TypeId, well_known};
 use crate::loop_types::Turn;
-use crate::patterns::Binding;
 use crate::truthiness::Guarded;
 
 /// What holds at a point of a function.
 #[derive(Clone, Debug)]
 pub(crate) struct FlowState {
     /// Whether each symbol is assigned.
-    assigned: Vec<bool>,
+    pub assigned: Vec<bool>,
     /// The types the symbols are narrowed to since the statement the state is of began.
     pub types: HashMap<usize, TypeId>,
     /// Whether no path gets here.
     pub dead: bool,
     /// Whether a derived constructor may get here without having called `super()`.
-    super_pending: bool,
+    pub super_pending: bool,
 }
 
 /// The statements being checked that a jump may leave, and whether the point being checked is past one.
@@ -34,6 +34,8 @@ pub(crate) struct FlowState {
 pub(crate) struct Exits {
     /// The statements a `break` or a `continue` may leave, innermost last.
     targets: Vec<Target>,
+    /// The blocks of the `try` statements that may stop here, innermost last.
+    pub attempts: Vec<Attempt>,
     /// Whether no path of the function gets to the point being checked.
     pub dead: bool,
 }
@@ -203,7 +205,7 @@ impl Checker {
     }
 
     /// [`Self::meet`] at the end of the statement that began with `frames` frames open.
-    fn leave(&mut self, frames: usize, states: &[FlowState]) {
+    pub(crate) fn leave(&mut self, frames: usize, states: &[FlowState]) {
         self.meet(frames, states);
         self.close_frame();
     }
@@ -216,7 +218,7 @@ impl Checker {
     }
 
     /// Opens a frame for what a statement narrows, and gives how many were open.
-    fn open_frame(&mut self) -> usize {
+    pub(crate) fn open_frame(&mut self) -> usize {
         let frames = self.narrowing.len();
         self.narrowing.push(HashMap::new());
         frames
@@ -709,76 +711,6 @@ impl Checker {
         ends.push(entry);
         ends.extend(breaks);
         self.leave(frames, &ends);
-    }
-
-    /// A `try`: the `catch` may start at any point of it, so it knows what holds before the `try` or after it; the
-    /// `finally` runs after any of the two.
-    pub(crate) fn check_try(&mut self, attempt: &TryStmt) {
-        let frames = self.open_frame();
-        let start = self.state_since(frames);
-        self.check_block(&attempt.block.stmts);
-        let mut ends = vec![self.state_since(frames)];
-        let interrupted = |end: &FlowState| FlowState {
-            assigned: start.assigned.clone(),
-            dead: false,
-            super_pending: start.super_pending,
-            ..end.clone()
-        };
-        if let Some(handler) = &attempt.handler {
-            self.meet(frames, &[start.clone(), interrupted(&ends[0])]);
-            self.check_handler(handler);
-            ends.push(self.state_since(frames));
-        }
-        let Some(finalizer) = &attempt.finalizer else { return self.leave(frames, &ends) };
-        self.meet(frames, &ends);
-        let normal = self.state_since(frames);
-        let mut anywhere: Vec<FlowState> = ends.iter().map(interrupted).collect();
-        anywhere.push(start.clone());
-        self.meet(frames, &anywhere);
-        self.check_block(&finalizer.stmts);
-        let end = self.state_since(frames);
-        // What the `finally` assigns holds over what the paths before it left.
-        let mut names = Vec::new();
-        finalizer.stmts.iter().for_each(|stmt| crate::flow::assigned_in(stmt, &mut names));
-        let assigned = self.assigned_symbols(&names);
-        let own = end.types.iter().filter(|(symbol, _)| assigned.contains(symbol));
-        let after = FlowState {
-            assigned: normal.assigned.iter().zip(&end.assigned).map(|(a, b)| *a || *b).collect(),
-            types: normal.types.iter().chain(own).map(|(symbol, ty)| (*symbol, *ty)).collect(),
-            dead: normal.dead || end.dead,
-            super_pending: normal.super_pending && end.super_pending,
-        };
-        self.leave(frames, &[after]);
-    }
-
-    /// The `catch` of a `try`, with its binding typed `unknown` (`useUnknownInCatchVariables`).
-    fn check_handler(&mut self, handler: &rtc_swc::ast::CatchClause) {
-        self.push_scope();
-        if let Some(Pat::Ident(binding)) = &handler.param {
-            let ty = binding.type_ann.as_ref().map_or(well_known::UNKNOWN, |t| self.resolve(&t.type_ann));
-            self.check_catch_annotation(binding);
-            let index = self.declare(&binding.id.sym, ty, SymbolKind::Let, binding.id.span);
-            self.symbols[index].reached = true;
-            self.mark_assigned(index);
-        } else if let Some(pattern) = &handler.param {
-            // A destructured binding reads what is thrown, of unknown type.
-            self.bind_pattern(pattern, well_known::UNKNOWN, Binding::New(SymbolKind::Let));
-        }
-        self.check_catch_redeclarations(handler);
-        self.check_block(&handler.body.stmts);
-        self.pop_scope();
-    }
-
-    /// What is thrown has no known type: an annotation may only say so (TS1196).
-    fn check_catch_annotation(&mut self, binding: &rtc_swc::ast::BindingIdent) {
-        use rtc_swc::ast::{TsKeywordTypeKind, TsType};
-        let Some(annotation) = &binding.type_ann else { return };
-        let open = matches!(annotation.type_ann.as_ref(), TsType::TsKeywordType(k)
-            if matches!(k.kind, TsKeywordTypeKind::TsAnyKeyword | TsKeywordTypeKind::TsUnknownKeyword));
-        if !open {
-            let message = "Catch clause variable type annotation must be 'any' or 'unknown' if specified.";
-            self.report_official(1196, annotation.type_ann.span(), message.to_owned());
-        }
     }
 }
 

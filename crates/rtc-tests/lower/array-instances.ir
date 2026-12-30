@@ -417,8 +417,8 @@ union 0 = f64 | undefined
 union 1 = str | undefined
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<1>) -> str
 declare @"rt:lang/array.ts#join<number>"(array<f64>, union<1>) -> str
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_cast_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#attempt(v0: closure<() -> str>) -> str span(main.ts:9:1) {
     local f v0

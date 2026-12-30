@@ -364,6 +364,7 @@ declare @"rt:errors.ts#Error.toString"(struct<1>) -> str
 declare @"rt:errors.ts#Error.@constructor"(struct<1>, union<2>, union<1>) -> void
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<2>) -> str
 runtime rt_error_suppress(ptr, ptr) -> ptr safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#left(v0: i1) -> str span(main.ts:14:1) {

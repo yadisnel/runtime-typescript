@@ -119,6 +119,8 @@ pub struct MemberUse {
     pub on_super: bool,
     /// Whether the object is the `this` of a member of a class.
     pub on_instance: bool,
+    /// Whether the object is written `this`, or it is read from `super`.
+    pub on_this: bool,
     /// The export it is, when the object is a module's (`import * as ns`).
     pub export: Option<SymbolId>,
 }

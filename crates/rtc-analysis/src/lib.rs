@@ -32,6 +32,9 @@ pub mod repr;
 pub mod rows;
 pub mod served;
 pub mod shapes;
+pub mod stale;
+mod stale_stmts;
+mod stale_walk;
 pub mod subst;
 pub mod templates;
 pub mod text_forms;
@@ -77,6 +80,8 @@ pub struct Analysis<'p> {
     pub shapes: Shapes,
     /// Which calls are inlined.
     pub inlining: inline::Inlining,
+    /// How each narrowed place is read.
+    pub stale: stale::Stale,
     /// The `number` variables held as `i64`.
     pub integers: int_infer::Integers,
     /// Where each allocation lives.
@@ -112,12 +117,14 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
     let exports: BTreeSet<FunctionId> =
         handlers.iter().filter_map(|(file, name)| model.function_of(model.export(*file, name)?)).collect();
     let inlining = inline::decide(&model, &live_reach, &targets, &exports);
-    let integers = int_infer::infer(&model, workers);
     let escape = escape::analyze(&model, &live_reach, handlers, options.nocapture.clone(), workers);
     let (purity, writers) = purity::purity_and_writers(&model, &live_reach, &targets);
+    let stale =
+        stale::Stale::of(&model, &live_reach, &stale::Calls { targets: &targets, purity: &purity, writers: &writers });
+    let integers = int_infer::infer(&model, &stale, workers);
     let chains = fusion::chains(&model, &live_reach, (&targets, &inlining), (&purity, &writers));
     let buffers = concat::buffers(&model, &live_reach);
-    Analysis { model, reach, targets, live, mono, shapes, inlining, integers, escape, purity, chains, buffers }
+    Analysis { model, reach, targets, live, mono, shapes, inlining, stale, integers, escape, purity, chains, buffers }
 }
 
 /// The shapes of the classes and the object literals of every instantiation, with a place for each optional field

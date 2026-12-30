@@ -15,6 +15,7 @@ use rtc_types::walk::{Visit, walk_expr, walk_stmt};
 
 use crate::model::{Body, FunctionId, Model, Named, member_name, peel};
 use crate::parallel::{Workers, in_parallel};
+use crate::stale::Stale;
 use crate::uses::NameUse;
 
 /// The largest integer a `number` holds with every smaller one.
@@ -40,7 +41,7 @@ pub type Integers = BTreeMap<SymbolId, Proof>;
 
 /// The integer variables of the program; `workers` reads the functions.
 #[must_use]
-pub fn infer(model: &Model<'_>, workers: &dyn Workers) -> Integers {
+pub fn infer(model: &Model<'_>, stale: &Stale, workers: &dyn Workers) -> Integers {
     let captured = assigned_by_closures(model);
     let found = in_parallel(workers, model.functions.len(), |id| definitions(model, id, &captured));
     let mut definitions = Definitions::default();
@@ -49,7 +50,7 @@ pub fn infer(model: &Model<'_>, workers: &dyn Workers) -> Integers {
         definitions.unknown.extend(one.unknown);
         definitions.depths.extend(one.depths);
     }
-    solve(model, &definitions)
+    solve(model, stale, &definitions)
 }
 
 /// The variables a function other than their own assigns: their definitions do not run in the order of one body.
@@ -362,7 +363,7 @@ impl<'p> Visit<'p> for Collector<'_, 'p> {
 
 /// The intervals of the variables, computed together until they are stable; one that keeps growing has none, and
 /// neither has what is made of it.
-fn solve(model: &Model<'_>, definitions: &Definitions<'_>) -> Integers {
+fn solve(model: &Model<'_>, stale: &Stale, definitions: &Definitions<'_>) -> Integers {
     let mut order: Vec<SymbolId> = definitions.by_symbol.keys().copied().collect();
     order.sort_unstable();
     let is_number = |symbol: &SymbolId| {
@@ -373,7 +374,7 @@ fn solve(model: &Model<'_>, definitions: &Definitions<'_>) -> Integers {
     refused.extend(order.iter().filter(|s| !definitions.depths.contains_key(s)));
     refused.extend(order.iter().filter(|s| !is_number(s) || (model.is_global(**s) && model.assigned.contains(s))));
     loop {
-        let mut solver = Solver { model, definitions, refused: &refused, intervals: HashMap::new() };
+        let mut solver = Solver { model, stale, definitions, refused: &refused, intervals: HashMap::new() };
         let mut open: BTreeSet<SymbolId> = BTreeSet::new();
         for _ in 0..MAX_ROUNDS {
             open.clear();
@@ -448,6 +449,7 @@ impl Value {
 
 struct Solver<'m, 'p> {
     model: &'m Model<'p>,
+    stale: &'m Stale,
     definitions: &'m Definitions<'p>,
     refused: &'m BTreeSet<SymbolId>,
     intervals: HashMap<SymbolId, Interval>,
@@ -558,6 +560,8 @@ impl Solver<'_, '_> {
 
     fn typed_member(&self, member: TypeId) -> Value {
         match self.model.program.types.get(member) {
+            // What held it may hold another number since.
+            Type::NumberLiteral(bits) if self.stale.loses_number(*bits) => Value::Other,
             // A test `n === 0` gives `n` the type `0` when it is `-0` too.
             Type::NumberLiteral(bits) => {
                 integer(f64::from_bits(*bits)).filter(|n| *n != 0).map_or(Value::Other, |n| Value::between(n, n))

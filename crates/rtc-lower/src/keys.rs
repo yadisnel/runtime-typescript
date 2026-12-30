@@ -17,6 +17,14 @@ pub(crate) enum Key {
 }
 
 impl Key {
+    /// The literal, as an error shows it.
+    pub fn shown(&self) -> String {
+        match self {
+            Key::Text(text) => format!("\"{text}\""),
+            Key::Number(number) => number.to_string(),
+        }
+    }
+
     /// The name of the member it reads.
     pub fn name(&self) -> String {
         match self {
@@ -103,11 +111,13 @@ impl FunctionCx<'_, '_> {
         if keys.len() == 1 {
             let is_symbol = self.cx.shared.model.symbol_key(self.cx.file, key).is_some();
             if !matches!(bare(key), Expr::Lit(Lit::Str(_) | Lit::Num(_))) && !is_symbol {
-                self.expr(key)?;
+                let value = self.expr(key)?;
+                self.only_keys(value, &keys, key.span())?;
             }
             return Ok(Some(Named::One(keys.remove(0).name())));
         }
         let value = self.expr(key)?;
+        self.only_keys(value, &keys, key.span())?;
         Ok(Some(Named::OneOf(value, keys)))
     }
 
@@ -167,7 +177,7 @@ impl FunctionCx<'_, '_> {
         Ok(out)
     }
 
-    fn is_key(&mut self, value: Value, key: &Key, span: Span) -> Lower<Value> {
+    pub fn is_key(&mut self, value: Value, key: &Key, span: Span) -> Lower<Value> {
         let key = match key {
             Key::Number(number) => self.number(*number),
             Key::Text(text) => self.string(text),

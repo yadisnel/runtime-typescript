@@ -946,54 +946,63 @@ block24:
     v49 = fcmp.eq v48, v45
     branch v49, block26, block28
 block25(v50: union<11>):
-    v51 = union_payload v50, 0
-    v52 = fconst.f64 0.0 span(27:22)
-    v53 = array_len v51 span(27:21)
-    v54 = iconst.i64 0
-    v55 = sitof.f64 v54
-    v56 = fcmp.eq v55, v52
-    branch v56, block30, block32
+    v51 = union_tag v50
+    v52 = iconst.i32 1
+    v53 = icmp.eq v51, v52
+    branch v53, block29, block30
 block26:
-    v57 = icmp.ult v47, v46 span(27:17)
-    branch v57, block27, block28
+    v54 = icmp.ult v47, v46
+    branch v54, block27, block28
 block27:
-    v58 = load_elem v0, v47
-    v59 = make_union 11, 0, v58
-    jump block25(v59)
+    v55 = load_elem v0, v47
+    v56 = make_union 11, 0, v55
+    jump block25(v56)
 block28:
-    v60 = undefined
-    v61 = make_union 11, 1, v60
-    jump block25(v61)
-block29(v62: union<4>):
-    v63 = union_tag v62 span(27:10)
-    switch v63, block35 [0: block33, 1: block34]
+    v57 = undefined
+    v58 = make_union 11, 1, v57
+    jump block25(v58)
+block29:
+    v59 = strconst "(string | number | undefined)[]"
+    call_runtime rt_cast_fail(v59)
+    unreachable
 block30:
-    v64 = icmp.ult v54, v53 span(27:21)
-    branch v64, block31, block32
-block31:
-    v65 = load_elem v51, v54
-    jump block29(v65)
+    v60 = union_payload v50, 0
+    v61 = fconst.f64 0.0 span(27:22)
+    v62 = array_len v60 span(27:21)
+    v63 = iconst.i64 0
+    v64 = sitof.f64 v63
+    v65 = fcmp.eq v64, v61
+    branch v65, block32, block34
+block31(v66: union<4>):
+    v67 = union_tag v66 span(27:10)
+    switch v67, block37 [0: block35, 1: block36]
 block32:
-    v66 = undefined
-    v67 = make_union 4, 2, v66
-    jump block29(v67)
+    v68 = icmp.ult v63, v62 span(27:21)
+    branch v68, block33, block34
 block33:
-    v68 = union_payload v62, 0 span(27:10)
-    v69 = iconst.i32 10
-    v70 = iconst.i8 1
-    v71 = call_runtime rt_number_to_string(v68, v69, v70)
-    jump block36(v71)
+    v69 = load_elem v60, v63
+    jump block31(v69)
 block34:
-    v72 = union_payload v62, 1
-    jump block36(v72)
+    v70 = undefined
+    v71 = make_union 4, 2, v70
+    jump block31(v71)
 block35:
-    v73 = strconst "undefined"
-    jump block36(v73)
-block36(v74: str):
-    v75 = strconst ""
-    v76 = iconst.i8 1
-    v77 = call_runtime rt_string_concat(v74, v75, v76)
-    return v77 span(27:3)
+    v72 = union_payload v66, 0 span(27:10)
+    v73 = iconst.i32 10
+    v74 = iconst.i8 1
+    v75 = call_runtime rt_number_to_string(v72, v73, v74)
+    jump block38(v75)
+block36:
+    v76 = union_payload v66, 1
+    jump block38(v76)
+block37:
+    v77 = strconst "undefined"
+    jump block38(v77)
+block38(v78: str):
+    v79 = strconst ""
+    v80 = iconst.i8 1
+    v81 = call_runtime rt_string_concat(v78, v79, v80)
+    return v81 span(27:3)
 }
 
 fn @main.ts#rowsOf(v0: array<array<union<0>>>) -> str span(main.ts:30:1) {

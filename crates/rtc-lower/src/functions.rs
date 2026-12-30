@@ -295,8 +295,8 @@ impl FunctionCx<'_, '_> {
         if ret == Type::Void || self.cx.members(&ret).contains(&Type::Undefined) {
             return self.return_nothing(span);
         }
-        // The checker saw that no path gets here.
-        self.body.end(Op::Unreachable);
+        // The checker saw that no path gets here, unless what a `switch` asks about is none of the values of its type.
+        self.is_none_of(&ret);
         Ok(())
     }
 

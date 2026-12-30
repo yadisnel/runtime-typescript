@@ -2,6 +2,7 @@ module "main.ts"
 file "main.ts"
 union 0 = str | null
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#name(v0: f64) -> str span(main.ts:1:1) {
@@ -64,43 +65,45 @@ block0:
     v2 = union_tag v0 span(22:3)
     switch v2, block6 [0: block5]
 block1:
-    unreachable span(21:1)
+    v3 = strconst "number" span(21:1)
+    call_runtime rt_cast_fail(v3)
+    unreachable
 block2:
-    v3 = fconst.f64 1.0 span(24:14)
-    return v3 span(24:7)
+    v4 = fconst.f64 1.0 span(24:14)
+    return v4 span(24:7)
 block3:
-    v4 = fconst.f64 2.0 span(26:14)
-    return v4 span(26:7)
+    v5 = fconst.f64 2.0 span(26:14)
+    return v5 span(26:7)
 block4:
-    v5 = fconst.f64 3.0 span(28:14)
-    return v5 span(28:7)
+    v6 = fconst.f64 3.0 span(28:14)
+    return v6 span(28:7)
 block5:
-    v6 = union_payload v0, 0 span(22:3)
-    v7 = streq v6, v1
-    jump block7(v7)
-block6:
-    v8 = iconst.i1 0
+    v7 = union_payload v0, 0 span(22:3)
+    v8 = streq v7, v1
     jump block7(v8)
-block7(v9: i1):
-    branch v9, block2, block8
+block6:
+    v9 = iconst.i1 0
+    jump block7(v9)
+block7(v10: i1):
+    branch v10, block2, block8
 block8:
-    v10 = strconst "b" span(25:10)
-    v11 = union_tag v0 span(22:3)
-    switch v11, block10 [0: block9]
+    v11 = strconst "b" span(25:10)
+    v12 = union_tag v0 span(22:3)
+    switch v12, block10 [0: block9]
 block9:
-    v12 = union_payload v0, 0
-    v13 = streq v12, v10
-    jump block11(v13)
-block10:
-    v14 = iconst.i1 0
+    v13 = union_payload v0, 0
+    v14 = streq v13, v11
     jump block11(v14)
-block11(v15: i1):
-    branch v15, block3, block12
+block10:
+    v15 = iconst.i1 0
+    jump block11(v15)
+block11(v16: i1):
+    branch v16, block3, block12
 block12:
-    v16 = union_tag v0
-    v17 = iconst.i32 1
-    v18 = icmp.eq v16, v17
-    branch v18, block4, block13
+    v17 = union_tag v0
+    v18 = iconst.i32 1
+    v19 = icmp.eq v17, v18
+    branch v19, block4, block13
 block13:
     jump block1
 }

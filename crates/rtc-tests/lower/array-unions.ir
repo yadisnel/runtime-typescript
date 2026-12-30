@@ -1261,21 +1261,35 @@ block105:
     v182 = union_tag v176
     switch v182, block108 [0: block107]
 block106(v183: union<1>):
-    v184 = union_payload v183, 0
-    v185 = iconst.i32 10 span(46:10)
-    v186 = iconst.i8 1
-    v187 = call_runtime rt_number_to_string(v184, v185, v186)
-    return v187 span(46:3)
+    v184 = union_tag v183 span(46:10)
+    switch v184, block112 [0: block110, 1: block111]
 block107:
-    v188 = union_payload v176, 0 span(46:18)
-    v189 = make_union 1, 0, v188
-    jump block109(v189)
+    v185 = union_payload v176, 0 span(46:18)
+    v186 = make_union 1, 0, v185
+    jump block109(v186)
 block108:
-    v190 = undefined
-    v191 = make_union 1, 2, v190
-    jump block109(v191)
-block109(v192: union<1>):
-    jump block106(v192)
+    v187 = undefined
+    v188 = make_union 1, 2, v187
+    jump block109(v188)
+block109(v189: union<1>):
+    jump block106(v189)
+block110:
+    v190 = union_payload v183, 0 span(46:10)
+    v191 = iconst.i32 10
+    v192 = iconst.i8 1
+    v193 = call_runtime rt_number_to_string(v190, v191, v192)
+    jump block113(v193)
+block111:
+    v194 = union_payload v183, 1
+    jump block113(v194)
+block112:
+    v195 = strconst "undefined"
+    jump block113(v195)
+block113(v196: str):
+    v197 = strconst ""
+    v198 = iconst.i8 1
+    v199 = call_runtime rt_string_concat(v196, v197, v198)
+    return v199 span(46:3)
 }
 
 fn @main.ts#held(v0: union<13>) -> f64 span(main.ts:49:1) {

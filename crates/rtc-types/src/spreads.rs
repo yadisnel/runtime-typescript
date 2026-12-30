@@ -400,6 +400,7 @@ impl Checker {
             Passed::Value(expr) => {
                 let target = self.param_target(param);
                 self.check_against(expr, target, expr.span(), true);
+                self.pass_declared(expr, target);
             }
             Passed::Element(ty, at) => {
                 let target = self.param_target(param);

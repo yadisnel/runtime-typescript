@@ -141,6 +141,7 @@ declare @"rt:errors.ts#RangeError.@constructor"(struct<6>, union<3>, union<2>) -
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_bigint_compare(bigint, bigint) -> i32 nothrow
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
 

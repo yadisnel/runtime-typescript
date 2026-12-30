@@ -176,11 +176,24 @@ pub enum AnyTaken {
     Parameters(Vec<(usize, TypeId)>),
 }
 
+/// The types of a read of a place that the code before it left with other types than its declaration gives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Narrowed {
+    /// The one of the declaration.
+    pub declared: TypeId,
+    /// The one that the read has.
+    pub narrowed: TypeId,
+    /// Whether what takes the value takes any that the declaration lets the place have.
+    pub passes: bool,
+}
+
 /// What the checker records while it checks.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Tables {
     expr_types: HashMap<NodeKey, TypeId>,
     any_taken: HashMap<NodeKey, AnyTaken>,
+    /// The reads of narrowed places, by their span: a chain and its last member have the same one.
+    narrowed_reads: HashMap<(usize, Span), Narrowed>,
     /// Where a value with an `any` inside goes to a type that has another one there: the two types.
     lost_any: HashMap<(usize, Span), (TypeId, TypeId)>,
     references: HashMap<(usize, Span), SymbolId>,
@@ -222,6 +235,7 @@ pub(crate) struct Tables {
 enum Replaced {
     Expression(NodeKey, TypeId),
     AnyTaken(NodeKey, AnyTaken),
+    NarrowedRead((usize, Span), Narrowed),
     LostAny((usize, Span), (TypeId, TypeId)),
     Reference((usize, Span), SymbolId),
     Call((usize, Span), Callee),
@@ -262,6 +276,21 @@ impl Tables {
             None => self.any_taken.remove(&key),
         };
         self.keep(before.map(|taken| Replaced::AnyTaken(key, taken)));
+    }
+
+    /// Records the types of the read at `span` in `file` when its place is narrowed there, or that it is not.
+    pub(crate) fn narrowed_read(&mut self, file: usize, span: Span, read: Option<Narrowed>) {
+        let key = (file, span);
+        let before = match read {
+            Some(read) => self.narrowed_reads.insert(key, read),
+            None => self.narrowed_reads.remove(&key),
+        };
+        self.keep(before.map(|read| Replaced::NarrowedRead(key, read)));
+    }
+
+    /// The types of the read at `span` in `file`, when its place is narrowed there.
+    pub(crate) fn narrowed_at(&self, file: usize, span: Span) -> Option<Narrowed> {
+        self.narrowed_reads.get(&(file, span)).copied()
     }
 
     /// Records the types that lose an `any` at `span` in `file`, or that nothing loses one there.
@@ -391,6 +420,9 @@ impl Tables {
                 Replaced::AnyTaken(key, taken) => {
                     self.any_taken.insert(key, taken);
                 }
+                Replaced::NarrowedRead(key, read) => {
+                    self.narrowed_reads.insert(key, read);
+                }
                 Replaced::LostAny(key, lost) => {
                     self.lost_any.insert(key, lost);
                 }
@@ -430,6 +462,9 @@ impl Tables {
                 AnyTaken::Value(ty) => *ty = f(*ty),
                 AnyTaken::Parameters(asked) => asked.iter_mut().for_each(|(_, ty)| *ty = f(*ty)),
             }
+        }
+        for read in self.narrowed_reads.values_mut() {
+            *read = Narrowed { declared: f(read.declared), narrowed: f(read.narrowed), ..*read };
         }
         for of in self.delegations.values_mut() {
             of.arguments.iter_mut().chain(&mut of.iterator).for_each(|ty| *ty = f(*ty));
@@ -777,6 +812,17 @@ impl Program {
     pub fn any_taken_at(&self, file: usize, expr: &Expr) -> Option<&AnyTaken> {
         let key = NodeKey { file, span: expr.span(), kind: std::mem::discriminant(expr) };
         self.tables.any_taken.get(&key)
+    }
+
+    /// The types of the read at `span` in the module of `file`, when what is before it narrowed the place it reads.
+    #[must_use]
+    pub fn narrowed_at(&self, file: usize, span: Span) -> Option<Narrowed> {
+        self.tables.narrowed_at(file, span)
+    }
+
+    /// Every read of a narrowed place: its file, its span and its types.
+    pub fn narrowed_reads(&self) -> impl Iterator<Item = (usize, Span, Narrowed)> + '_ {
+        self.tables.narrowed_reads.iter().map(|((file, span), read)| (*file, *span, *read))
     }
 
     /// Whether the function expression at `span` in the module of `file` takes the type of its `this` from the function

@@ -146,9 +146,9 @@ declare @"rt:errors.ts#Error.@constructor"(struct<0>, union<1>, union<0>) -> voi
 declare @"rt:errors.ts#TypeError.@constructor"(struct<3>, union<1>, union<0>) -> void
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
-runtime rt_cast_fail(str) -> void safepoint
 
 fn @main.ts#risky(v0: f64) -> f64 span(main.ts:16:1) {
     local value v0

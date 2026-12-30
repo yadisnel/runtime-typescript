@@ -62,10 +62,12 @@ impl FunctionCx<'_, '_> {
         };
         let Pat::Expr(target) = target else {
             let (value, types) = read(self)?;
+            self.only_as_read(value, pat.span())?;
             return self.bind(pat, value, &types, mode);
         };
         let reference: Reference = self.reference(target)?;
         let (mut value, _) = read(self)?;
+        self.only_as_read(value, pat.span())?;
         if let Some(default) = default {
             value = self.or_default(value, default)?;
         }
@@ -114,6 +116,7 @@ impl FunctionCx<'_, '_> {
                 }
                 ObjectPatProp::Assign(assign) => {
                     let (mut piece, _) = self.property_part(value, types, &assign.key.id.sym, assign.span)?;
+                    self.only_as_read(piece, assign.key.id.span)?;
                     if let Some(default) = &assign.value {
                         piece = self.or_default(piece, default)?;
                     }

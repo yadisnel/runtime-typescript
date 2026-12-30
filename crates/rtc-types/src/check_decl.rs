@@ -1396,6 +1396,7 @@ impl Checker {
         if let Some(target) = declared {
             let target = self.return_target(kind, target);
             self.check_given(expr, target, expr.span(), kind.is_async.then_some(Awaiting::Returned));
+            self.pass_declared(expr, target);
             return target;
         }
         self.undeclared_result(expr, kind, true)
@@ -1506,6 +1507,7 @@ impl Checker {
         let ty = if let Some(target) = declared {
             let target = self.return_target(kind, target);
             self.check_given(arg, target, keyword, kind.is_async.then_some(Awaiting::Returned));
+            self.pass_declared(arg, target);
             target
         } else {
             self.undeclared_result(arg, kind, is_only)

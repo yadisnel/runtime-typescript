@@ -1,0 +1,38 @@
+property: TypeError undefined
+alias: TypeError undefined
+class of a union: TypeError undefined
+nested: TypeError undefined
+optional: TypeError undefined
+assigned: TypeError undefined
+callback: TypeError undefined
+compound: NaN
+update: NaN
+pattern: TypeError undefined
+chain: TypeError undefined
+variable: TypeError undefined
+captured: TypeError undefined
+number: text1
+union: TypeError undefined
+unknown: TypeError undefined
+element: TypeError undefined
+record: TypeError undefined
+loop: TypeError undefined
+assigned number: text1
+assigned text: undefined
+argument number: text1
+argument text: undefined
+part of primitives: 7.5
+part of unknown: 7.5
+part of an object: [object Object]
+inner try: text1
+inner catch: undefined
+called there: undefined
+key: object
+literal: on
+every case: undefined
+only tested: changed
+read only: fixed
+inside: nothing
+same value: item
+asked again: gone
+wait: TypeError

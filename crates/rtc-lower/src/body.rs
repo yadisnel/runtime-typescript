@@ -136,6 +136,11 @@ impl Body {
         self.blocks[self.current].is_dead
     }
 
+    /// Whether some path leads here.
+    pub fn is_reached(&self) -> bool {
+        !self.is_dead() && (self.current == 0 || self.blocks[self.current].is_entered)
+    }
+
     /// The next instructions go to the end of `block`.
     pub fn go_to(&mut self, block: BlockId) {
         self.current = block.0 as usize;

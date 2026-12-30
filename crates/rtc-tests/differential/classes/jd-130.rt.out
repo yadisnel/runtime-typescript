@@ -1,0 +1,38 @@
+property: TypeError ERR_BAD_CAST
+alias: TypeError ERR_BAD_CAST
+class of a union: TypeError ERR_BAD_CAST
+nested: TypeError ERR_BAD_CAST
+optional: TypeError ERR_BAD_CAST
+assigned: TypeError ERR_BAD_CAST
+callback: TypeError ERR_BAD_CAST
+compound: TypeError ERR_BAD_CAST
+update: TypeError ERR_BAD_CAST
+pattern: TypeError ERR_BAD_CAST
+chain: TypeError ERR_BAD_CAST
+variable: TypeError ERR_BAD_CAST
+captured: TypeError ERR_BAD_CAST
+number: TypeError ERR_BAD_CAST
+union: TypeError ERR_BAD_CAST
+unknown: TypeError ERR_BAD_CAST
+element: TypeError ERR_BAD_CAST
+record: TypeError ERR_BAD_CAST
+loop: TypeError ERR_BAD_CAST
+assigned number: TypeError ERR_BAD_CAST
+assigned text: TypeError ERR_BAD_CAST
+argument number: TypeError ERR_BAD_CAST
+argument text: TypeError ERR_BAD_CAST
+part of primitives: 7.5
+part of unknown: TypeError ERR_BAD_CAST
+part of an object: TypeError ERR_BAD_CAST
+inner try: TypeError ERR_BAD_CAST
+inner catch: TypeError ERR_BAD_CAST
+called there: TypeError ERR_BAD_CAST
+key: TypeError ERR_BAD_CAST
+literal: on
+every case: TypeError ERR_BAD_CAST
+only tested: changed
+read only: fixed
+inside: nothing
+same value: item
+asked again: gone
+wait: TypeError

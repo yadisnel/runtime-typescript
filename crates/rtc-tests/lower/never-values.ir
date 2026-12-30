@@ -379,6 +379,7 @@ declare @"rt:errors.ts#RangeError.@constructor"(struct<1>, union<1>, union<0>) -
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<1>) -> str
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
 
 fn @main.ts#fail(v0: str) -> void span(main.ts:2:1) {
     local message v0

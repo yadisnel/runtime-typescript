@@ -4,6 +4,7 @@
 use rtc_analysis::int_infer::{Integers, Proof, infer};
 use rtc_analysis::model::Model;
 use rtc_analysis::parallel::Here;
+use rtc_analysis::stale::Stale;
 
 mod support;
 
@@ -13,7 +14,7 @@ use support::program;
 fn proof(text: &str, name: &str) -> Option<Proof> {
     let program = program(&[("main.ts", text)]);
     let model = Model::new(&program);
-    let integers: Integers = infer(&model, &Here);
+    let integers: Integers = infer(&model, &Stale::default(), &Here);
     let symbol = program.symbols.iter().rposition(|s| s.name == name).expect("the variable");
     integers.get(&symbol).copied()
 }

@@ -46,7 +46,9 @@ impl FunctionCx<'_, '_> {
                 let object = self.link(&member.obj, exit)?;
                 let object = self.go_on(object, chain.optional, exit, member.obj.span())?;
                 let reference = self.member_reference(member, object)?;
-                self.load(&reference, member.span)
+                let value = self.load(&reference, member.span)?;
+                self.only_as_read(value, member.span)?;
+                Ok(value)
             }
             OptChainBase::Call(call) => {
                 let arguments = Arguments { args: &call.args, span: call.span, by_native: false, texts: None };

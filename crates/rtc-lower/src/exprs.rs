@@ -63,13 +63,7 @@ impl FunctionCx<'_, '_> {
             Expr::Assign(assign) => self.assign(expr, assign),
             Expr::Update(update) => self.update(update),
             Expr::Seq(seq) if self.cx.program().is_function_object(self.cx.file, seq.span) => self.function_object(seq),
-            Expr::Seq(seq) => {
-                let mut value = self.undefined();
-                for expr in &seq.exprs {
-                    value = self.expr(expr)?;
-                }
-                Ok(value)
-            }
+            Expr::Seq(seq) => self.sequence(&seq.exprs),
             Expr::TaggedTpl(tagged) => self.tagged_template(expr, tagged),
             Expr::Tpl(template) => self.template(template),
             Expr::Call(call) => self.call(expr, call),
@@ -81,7 +75,10 @@ impl FunctionCx<'_, '_> {
             Expr::New(new) => self.new_object(new),
             Expr::Class(class) => self.class_expr(class, None),
             Expr::This(this) => self.this_value(expr, this.span),
-            Expr::SuperProp(prop) => self.super_member(prop),
+            Expr::SuperProp(prop) => {
+                let value = self.super_member(prop)?;
+                self.narrowed(expr, value)
+            }
             Expr::OptChain(_) => self.chain(expr),
             Expr::Object(object) => self.object_literal(expr, object),
             Expr::Array(array) => self.array_literal(expr, array),
@@ -95,6 +92,15 @@ impl FunctionCx<'_, '_> {
             Expr::TsNonNull(inner) => self.non_null(&inner.expr),
             _ => self.fail(expr.span(), "this kind of expression"),
         }
+    }
+
+    /// The value of the last of `exprs`, which run in their order.
+    fn sequence(&mut self, exprs: &[Box<Expr>]) -> Lower<Value> {
+        let mut value = self.undefined();
+        for expr in exprs {
+            value = self.expr(expr)?;
+        }
+        Ok(value)
     }
 
     /// The closure of an arrow function of type `ty`. One that the compiler writes for a decorator has a name that the
@@ -175,6 +181,9 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         let checked = self.checked(expr)?;
+        if self.cx.is_only_tested(expr.span(), &self.ty(value)) {
+            return Ok(self.as_literals(value, checked));
+        }
         // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`. The
         // types may be wrong there: a text is an `Iterable<T>`, and `typeof` leaves nothing of one.
         if checked == well_known::NEVER {
@@ -189,6 +198,7 @@ impl FunctionCx<'_, '_> {
         if self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr) {
             self.read_told(expr, value, &ty)?;
         }
+        self.only_as_read(value, expr.span())?;
         self.convert_narrowed(value, &ty, expr.span())
     }
 

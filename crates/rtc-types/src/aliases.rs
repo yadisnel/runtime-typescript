@@ -119,8 +119,8 @@ impl Checker {
 
     /// Whether the variable `name` still holds what it held. One the program does not declare (`undefined`) is not
     /// assigned by it either.
-    fn is_steady(&self, name: &str) -> bool {
-        self.lookup(name).is_none_or(|root| match self.symbols[root].kind {
+    pub(crate) fn is_steady(&self, name: &str) -> bool {
+        self.lookup(name).map(|index| self.declared_symbol(index)).is_none_or(|root| match self.symbols[root].kind {
             SymbolKind::Const | SymbolKind::Function | SymbolKind::Class | SymbolKind::Enum => true,
             SymbolKind::Parameter | SymbolKind::Let => self.last_assigned(root).is_none(),
             SymbolKind::TypeImport | SymbolKind::TypeExport => false,

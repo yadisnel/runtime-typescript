@@ -466,6 +466,7 @@ declare @"rt:lang/array.ts#map<string, string>"(array<str>, closure<(str, f64, a
 declare @"rt:lang/array.ts#join<number>"(array<f64>, union<2>) -> str
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_property_type_fail(str) -> void safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#grown(v0: union<0>) -> array<f64> span(main.ts:6:1) {
@@ -634,34 +635,43 @@ block18:
     v40 = make_union 0, 1, v39
     jump block14(v40)
 block19(v41: union<0>):
-    v42 = union_payload v41, 0 span(20:15)
-    v43 = iconst.i1 0 span(20:11)
-    branch v43, block24, block25
+    v42 = union_tag v41 span(20:15)
+    v43 = iconst.i32 1
+    v44 = icmp.eq v42, v43
+    branch v44, block24, block25
 block20:
-    v44 = cast.struct<1> v0 span(20:15)
-    v45 = load_field v44, 0
-    jump block19(v45)
+    v45 = cast.struct<1> v0
+    v46 = load_field v45, 0
+    jump block19(v46)
 block21:
-    v46 = instance_of v0, struct<2>
-    branch v46, block22, block23
+    v47 = instance_of v0, struct<2>
+    branch v47, block22, block23
 block22:
-    v47 = cast.struct<2> v0
-    v48 = load_field v47, 2
-    jump block19(v48)
+    v48 = cast.struct<2> v0
+    v49 = load_field v48, 2
+    jump block19(v49)
 block23:
-    v49 = undefined
-    v50 = make_union 0, 1, v49
-    jump block19(v50)
+    v50 = undefined
+    v51 = make_union 0, 1, v50
+    jump block19(v51)
 block24:
-    v51 = iconst.i64 0 span(20:24)
-    v52 = alloc_arena array<f64>, v51
+    v52 = strconst "number[]"
+    call_runtime rt_cast_fail(v52)
     unreachable
 block25:
-    jump block26(v42) span(20:11)
-block26(v53: array<f64>):
-    v54 = array_len v53 span(20:28)
-    v55 = sitof.f64 v54
-    return v55 span(20:3)
+    v53 = union_payload v41, 0
+    v54 = iconst.i1 0 span(20:11)
+    branch v54, block26, block27
+block26:
+    v55 = iconst.i64 0 span(20:24)
+    v56 = alloc_arena array<f64>, v55
+    unreachable
+block27:
+    jump block28(v53) span(20:11)
+block28(v57: array<f64>):
+    v58 = array_len v57 span(20:28)
+    v59 = sitof.f64 v58
+    return v59 span(20:3)
 }
 
 fn @main.ts#total(v0: array<array<f64>>) -> f64 span(main.ts:23:1) {

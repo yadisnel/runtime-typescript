@@ -430,33 +430,41 @@ block0:
     v44 = load_global 0 span(66:3)
     v45 = cast.struct<3> v40 span(66:24)
     v46 = call @main.ts#Tagged.@get.name(v45)
-    v47 = union_payload v46, 0
-    v48 = strconst " " span(66:14)
-    v49 = iconst.i8 0
-    v50 = call_runtime rt_string_concat(v47, v48, v49)
-    v51 = load_global 1 span(66:40)
-    v52 = iconst.i32 10 span(66:14)
-    v53 = iconst.i8 0
-    v54 = call_runtime rt_number_to_string(v51, v52, v53)
-    v55 = iconst.i8 0
-    v56 = call_runtime rt_string_concat(v50, v54, v55)
-    v57 = strconst " "
+    v47 = union_tag v46 span(66:14)
+    switch v47, block2 [0: block1]
+block1:
+    v48 = union_payload v46, 0
+    jump block3(v48)
+block2:
+    v49 = strconst "undefined"
+    jump block3(v49)
+block3(v50: str):
+    v51 = strconst " "
+    v52 = iconst.i8 0
+    v53 = call_runtime rt_string_concat(v50, v51, v52)
+    v54 = load_global 1 span(66:40)
+    v55 = iconst.i32 10 span(66:14)
+    v56 = iconst.i8 0
+    v57 = call_runtime rt_number_to_string(v54, v55, v56)
     v58 = iconst.i8 0
-    v59 = call_runtime rt_string_concat(v56, v57, v58)
-    v60 = load_global 2 span(66:58)
-    v61 = iconst.i32 10 span(66:14)
-    v62 = iconst.i8 0
-    v63 = call_runtime rt_number_to_string(v60, v61, v62)
-    v64 = iconst.i8 0
-    v65 = call_runtime rt_string_concat(v59, v63, v64)
-    array_push.barrier v44, v65 span(66:9)
-    v66 = array_len v44
-    v67 = sitof.f64 v66
-    v68 = load_global 0 span(67:10)
-    v69 = strconst "\n" span(67:21)
-    v70 = make_union 0, 0, v69 span(67:16)
-    v71 = call @"rt:lang/array.ts#join<string>"(v68, v70)
-    return v71 span(67:3)
+    v59 = call_runtime rt_string_concat(v53, v57, v58)
+    v60 = strconst " "
+    v61 = iconst.i8 0
+    v62 = call_runtime rt_string_concat(v59, v60, v61)
+    v63 = load_global 2 span(66:58)
+    v64 = iconst.i32 10 span(66:14)
+    v65 = iconst.i8 0
+    v66 = call_runtime rt_number_to_string(v63, v64, v65)
+    v67 = iconst.i8 0
+    v68 = call_runtime rt_string_concat(v62, v66, v67)
+    array_push.barrier v44, v68 span(66:9)
+    v69 = array_len v44
+    v70 = sitof.f64 v69
+    v71 = load_global 0 span(67:10)
+    v72 = strconst "\n" span(67:21)
+    v73 = make_union 0, 0, v72 span(67:16)
+    v74 = call @"rt:lang/array.ts#join<string>"(v71, v73)
+    return v74 span(67:3)
 }
 
 fn @main.ts#Account.@constructor(v0: struct<0>) -> void span(main.ts:5:1) {

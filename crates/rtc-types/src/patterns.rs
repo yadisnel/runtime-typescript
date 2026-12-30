@@ -302,8 +302,9 @@ impl Checker {
         let known = std::mem::take(&mut self.declared.narrowed_parts);
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };
-            let piece = if let Some(ty) = known.get(&format!("[{i}]")).filter(|_| !matches!(element, Pat::Rest(_))) {
-                *ty
+            let narrowed = known.get(&format!("[{i}]")).copied().filter(|_| !matches!(element, Pat::Rest(_)));
+            let piece = if let Some(narrowed) = narrowed {
+                narrowed
             } else if let Pat::Rest(_) = element {
                 self.rest_of(ty, i)
             } else {
@@ -314,6 +315,8 @@ impl Checker {
             };
             self.check_part_default(element, binding == Binding::Assigned);
             self.bind_pattern_in(element, piece, binding, origin);
+            let declared = if narrowed.is_some() { self.element_at(ty, i) } else { piece };
+            self.read_as_narrowed(element.span(), declared, narrowed);
         }
     }
 
@@ -327,15 +330,19 @@ impl Checker {
                     let (piece, name) = self.destructured_key(ty, &kv.key);
                     let has_default = matches!(kv.value.as_ref(), Pat::Assign(_));
                     let known = place.as_ref().filter(|_| !has_default);
+                    let declared = piece;
                     let (inner, piece) = self.piece_at(known, name.as_deref(), piece);
                     self.declared.pattern_place = inner.filter(|_| matches!(kv.value.as_ref(), Pat::Object(_)));
                     self.check_part_default(&kv.value, binding == Binding::Assigned);
                     self.bind_pattern_in(&kv.value, piece, binding, origin);
+                    // Binding it may have noted what the place that it assigns to had.
+                    self.read_as_narrowed(kv.value.span(), declared, Some(piece));
                     taken.extend(name);
                 }
                 ObjectPatProp::Assign(assign) => {
                     let piece = self.destructured(ty, &assign.key.id.sym, assign.key.id.span);
                     let known = place.as_ref().filter(|_| assign.value.is_none());
+                    let declared = piece;
                     let (_, piece) = self.piece_at(known, Some(&assign.key.id.sym), piece);
                     let name = Pat::Ident(assign.key.clone());
                     match &assign.value {
@@ -345,6 +352,7 @@ impl Checker {
                         }
                         None => self.bind_pattern_in(&name, piece, binding, origin),
                     }
+                    self.read_as_narrowed(assign.key.id.span, declared, Some(piece));
                     taken.push(assign.key.id.sym.to_string());
                 }
                 // `unknown` is no object type to copy the rest of (TS2700).

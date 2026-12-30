@@ -311,6 +311,7 @@ impl FunctionCx<'_, '_> {
                     return Ok(value);
                 }
                 let closure = f.read_static(class, name, member.span)?;
+                f.only_as_read(closure, member.span)?;
                 let closure = f.present(closure, member.span)?;
                 let this = match f.ty(closure) {
                     Type::Closure(signature) if signature.receiver => Some(f.constructor_value(class, member.span)?),
@@ -333,6 +334,10 @@ impl FunctionCx<'_, '_> {
         arguments: &Arguments<'_>,
         ready: impl Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
+        let ready = |f: &mut Self, value| {
+            f.only_as_read(value, member.span)?;
+            ready(f, value)
+        };
         let name = written_name(&member.prop);
         if let Some(name) = &name
             && let Some(value) = self.call_by_kind((member, name), object, callee, arguments, &ready)?

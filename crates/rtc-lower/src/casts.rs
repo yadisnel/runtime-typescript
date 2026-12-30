@@ -116,6 +116,15 @@ impl FunctionCx<'_, '_> {
         self.never(result.clone())
     }
 
+    /// Throws the `ERR_BAD_CAST` of a value that is held in none of the ways of `ty`, if some path leads here.
+    pub fn is_none_of(&mut self, ty: &Type) {
+        if self.body.is_reached() {
+            self.is_no(&kinds_of(&self.cx.members(ty)));
+        } else {
+            self.body.end(Op::Unreachable);
+        }
+    }
+
     pub fn is_no(&mut self, shown: &str) {
         let shown = self.string(shown);
         self.call_runtime("rt_cast_fail", vec![shown]);
