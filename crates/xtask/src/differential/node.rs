@@ -1,4 +1,4 @@
-//! The reference engine: a program that the official compiler emits to JavaScript, run by Node.js (020 FR-002, FR-003).
+//! The reference engine: a program that the official compiler emits to JavaScript, run by Node.js.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

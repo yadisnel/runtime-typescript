@@ -1,4 +1,4 @@
-// What `rt:auth` does with a request (047 T005): the session and the user in the state of the context, and the 401 of who
+// What `rt:auth` does with a request: the session and the user in the state of the context, and the 401 of who
 // has not signed in.
 import { auth, session } from "rt:auth";
 import { Ctx, HttpError } from "rt:http";

@@ -1,4 +1,4 @@
-//! The arena memory of a core (FR-008): the chunks its shared blocks are cut from, the free blocks, the blocks of one
+//! The arena memory of a core: the chunks its shared blocks are cut from, the free blocks, the blocks of one
 //! object and the arenas in use.
 
 use std::alloc::Layout;
@@ -206,7 +206,7 @@ fn dedicated_layout(size: usize) -> Option<Layout> {
     Layout::from_size_align(size.checked_add(BLOCK_START)?, OBJECT_ALIGN).ok()
 }
 
-/// Extends the range of addresses the write barrier compares with (FR-016) to `len` bytes from `start`.
+/// Extends the range of addresses the write barrier compares with to `len` bytes from `start`.
 fn widen_range(start: NonNull<u8>, len: usize) {
     let start = start.addr().get();
     core_ctx::with(|core| {

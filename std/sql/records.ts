@@ -1,4 +1,4 @@
-// The sessions and the magic links that wait in a database (047 FR-002, FR-009).
+// The sessions and the magic links that wait in a database.
 import type { RecordStore } from "../auth/records.ts";
 import { i64 } from "../num/convert.ts";
 import type { Duration } from "../time/duration.ts";

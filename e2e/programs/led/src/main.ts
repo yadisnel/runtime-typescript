@@ -1,4 +1,4 @@
-// A job of every minute, whose processes meet where `jobs.leader` says (044 FR-020). `/seen` has the runs that this process
+// A job of every minute, whose processes meet where `jobs.leader` says. `/seen` has the runs that this process
 // began, each with its time and its attempt. With `STUCK` no run ends, until somebody asks for `/free`.
 import { env } from "rt:config";
 import { type JobContext, schedule } from "rt:http";

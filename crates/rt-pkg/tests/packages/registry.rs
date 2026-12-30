@@ -92,7 +92,6 @@ fn a_registry_gives_its_advisories() {
 const CODE: Compiled<'_> =
     Compiled { name: "@acme/dates", version: "1.0.0", source: "sha256:00", target: "linux-arm64", toolchain: "1.0.0" };
 
-// covers 018/FR-007
 #[test]
 fn a_registry_gives_the_compiled_code_of_a_version() {
     let (folder, registry) = (Folder::new(&[]), Registry::new());
@@ -107,7 +106,6 @@ fn a_registry_gives_the_compiled_code_of_a_version() {
     assert_eq!(registries(&folder, true).compiled(&registry.address, &CODE).expect("nothing"), None);
 }
 
-// covers 018/FR-007
 #[test]
 fn compiled_code_that_the_registry_did_not_sign_is_refused() {
     let (folder, registry) = (Folder::new(&[]), Registry::new());

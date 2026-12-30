@@ -4,7 +4,7 @@ export { madeOfTexts, requiredNames, ValidationError } from "../web/texts.ts";
 import { custom, type Custom, type Max, type MaxLength, type Min, type MinLength, type Pattern, type Trim } from "rt:validate";
 import { madeOfTexts, requiredNames, ValidationError } from "rt:router";
 
-// The values that a path, a query and a form give (048 FR-008, contracts/texts.md).
+// The values that a path, a query and a form give (contracts/texts.md).
 
 enum Colour {
   Red = "red",

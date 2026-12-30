@@ -1,4 +1,4 @@
-//! From the places of the machine code to the tables of 017 (052 FR-006): which function of the source each one is of, the
+//! From the places of the machine code to the tables: which function of the source each one is of, the
 //! calls that brought its code, and an object for each module with its DWARF.
 
 use std::collections::HashMap;

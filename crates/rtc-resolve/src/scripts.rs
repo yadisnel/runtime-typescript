@@ -1,4 +1,4 @@
-//! The scripts that go before everything else in a page (068 FR-007): only the first layout of a page can have one, since
+//! The scripts that go before everything else in a page: only the first layout of a page can have one, since
 //! any other part of it may be sent when the browser is already running scripts.
 
 use rtc_swc::ast::{

@@ -1,4 +1,4 @@
-//! The copy of a constant that a program may write (015 FR-006): each core that evaluates one of these results gets its
+//! The copy of a constant that a program may write: each core that evaluates one of these results gets its
 //! own objects.
 
 use std::ptr::NonNull;

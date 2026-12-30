@@ -1,4 +1,4 @@
-// What the language core asks of the compiler and of the runtime (019 FR-017). No program imports this module.
+// What the language core asks of the compiler and of the runtime. No program imports this module.
 
 /** The element at `index`, a whole number from 0 up to the length. It is not checked. */
 export declare function elementAt<T>(values: readonly T[], place: number): T;
@@ -46,7 +46,7 @@ export declare function propertyOf(object: object, name: string): unknown;
 /** The number of a value, as `+value` gives it. */
 export declare function toNumber<T>(value: T): number;
 
-// The functions of the runtime over strings: `stringSlice` is `rt_string_slice` of 010 `contracts/api-rt-abi.md`. They
+// The functions of the runtime over strings: `stringSlice` is `rt_string_slice` `contracts/api-rt-abi.md`. They
 // take whole numbers: `integer` of what they are given.
 
 export declare function stringCharAt(text: string, place: number): string;
@@ -370,7 +370,7 @@ export declare function listedAt<T>(source: Iterable<T>, place: number): T;
 /** The array or the tuple `Made` with these values, which the caller has proved that they fit. */
 export declare function listOf<T, Made>(values: readonly T[]): Made;
 
-// The calls to the crates of the native modules: `callNew` is `rt_call_new` of 010 `contracts/api-rt-abi-calls.md`. The
+// The calls to the crates of the native modules: `callNew` is `rt_call_new` `contracts/api-rt-abi-calls.md`. The
 // class `Call` of `std/lang/calls.ts` is the only one that uses them.
 
 /** A new call of an operation of the module at an address. */

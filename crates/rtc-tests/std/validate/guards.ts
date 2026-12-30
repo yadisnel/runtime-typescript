@@ -1,5 +1,5 @@
 // A type guard of the program over values that `JSON.parse` made: the value it accepts is one of its type from then on
-// (048 FR-007, JD-058).
+// (JD-058).
 
 interface User {
   name: string;

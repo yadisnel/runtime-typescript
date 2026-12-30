@@ -1,4 +1,4 @@
-//! What the catalog of PostgreSQL says that a database has, for `rt sql diff` (FR-015).
+//! What the catalog of PostgreSQL says that a database has, for `rt sql diff`.
 
 use super::Connection;
 use crate::diff::Definition;

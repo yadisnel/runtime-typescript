@@ -1,6 +1,6 @@
 [package]
 name = "rtc-resolve"
-description = "Module resolution and the module graph of rt programs (006): the rules of contracts/resolution.md over files the driver reads."
+description = "Module resolution and the module graph of rt programs: the rules of contracts/resolution.md over files the driver reads."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

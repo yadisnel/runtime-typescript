@@ -1,4 +1,4 @@
-//! What a socket and a file give goes to a `Bytes` with no copy, and its memory is free when nothing has it (024 FR-003).
+//! What a socket and a file give goes to a `Bytes` with no copy, and its memory is free when nothing has it.
 
 #![expect(unsafe_code, reason = "the tests look at the memory of an array")]
 

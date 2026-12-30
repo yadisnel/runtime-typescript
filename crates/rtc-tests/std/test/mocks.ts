@@ -1,4 +1,4 @@
-// A function that notes its calls (055 FR-001).
+// A function that notes its calls.
 
 import { expect, mockFn } from "rt:test";
 

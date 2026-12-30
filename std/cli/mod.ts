@@ -1,4 +1,4 @@
-// `rt:cli` (039): commands with typed arguments, questions to a person, progress and styles.
+// `rt:cli`: commands with typed arguments, questions to a person, progress and styles.
 
 export * as cli from "./commands.ts";
 export type { CommandDefinition } from "./command.ts";

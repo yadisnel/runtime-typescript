@@ -1,4 +1,4 @@
-//! The server side of a `WebSocket` (035 FR-002, FR-003, FR-007): what the program asks for, against a client of the crate.
+//! The server side of a `WebSocket`: what the program asks for, against a client of the crate.
 
 use std::pin::pin;
 use std::rc::Rc;

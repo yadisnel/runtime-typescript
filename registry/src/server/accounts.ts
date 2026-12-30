@@ -1,4 +1,4 @@
-// Who is signed in on the web (061 FR-009, FR-012). What changes a scope, a token or an advisory needs a second factor.
+// Who is signed in on the web. What changes a scope, a token or an advisory needs a second factor.
 import {
   oauth,
   OAuthClient,

@@ -1,10 +1,10 @@
-//! The native part of `rt:json` (026), which the codecs that the compiler generates for each type call.
+//! The native part of `rt:json`, which the codecs that the compiler generates for each type call.
 //!
 //! Reading has two steps, as in Langdale and Lemire, "Parsing gigabytes of JSON per second" (VLDB Journal 2019).
 //! [`Index::new`] finds where every token starts with the vector instructions of the processor. [`Reader`] walks those
 //! positions and gives the values that the caller asks for. [`Writer`] writes the text that `JSON.stringify` gives.
 //!
-//! Strings are WTF-8, as every string of rt (D-018).
+//! Strings are WTF-8, as every string of rt.
 
 #![deny(unsafe_code)]
 

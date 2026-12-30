@@ -1,4 +1,4 @@
-// `oauth.client` with a real issuer of OpenID Connect (047 FR-005): the program is its client and also the browser of who
+// `oauth.client` with a real issuer of OpenID Connect: the program is its client and also the browser of who
 // signs in, which follows the pages of the issuer until they come back.
 import { type CookieJar, oauth, OAuthClient, type OAuthContext, OAuthError } from "rt:auth";
 import { httpClient } from "rt:http";

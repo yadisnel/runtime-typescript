@@ -1,4 +1,4 @@
-//! The assets that a program imports (045): the module that each import gives, and the files that the program serves.
+//! The assets that a program imports: the module that each import gives, and the files that the program serves.
 
 pub(crate) mod classes;
 mod styles;

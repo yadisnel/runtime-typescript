@@ -1,4 +1,4 @@
-//! One connection of the server (014 FR-002, 033 FR-003, FR-004): one task reads its requests, runs them and writes their
+//! One connection of the server: one task reads its requests, runs them and writes their
 //! answers, all at the same time.
 
 use std::cell::{Cell, OnceCell, RefCell};
@@ -302,7 +302,7 @@ impl Connection {
         }
     }
 
-    /// Passes a WebSocket on to the program, or that of a page to `rt dev` (041), once the connection is one.
+    /// Passes a WebSocket on to the program, or that of a page to `rt dev`, once the connection is one.
     async fn link(&self) {
         let is_linked = self.when(|| {
             let is_linked = self.protocol.borrow().is_switched();

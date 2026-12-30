@@ -1,4 +1,4 @@
-//! FR-023 and SC-005 with the real tools: libFuzzer, built from the pinned LLVM sources, finds a crash planted in a
+//! With the real tools, libFuzzer, built from the pinned LLVM sources, finds a crash planted in a
 //! fixture parser within 60 s; the minimized input is saved as a regression and the replay fails on it until the
 //! parser is fixed. An input that runs past the time limit is a failure too, saved and replayed the same way.
 

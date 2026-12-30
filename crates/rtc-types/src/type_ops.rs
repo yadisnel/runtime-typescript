@@ -1,4 +1,4 @@
-//! Type operators (007 T016, FR-001): `keyof`, `typeof`, indexed access `T[K]`, mapped types, conditional types,
+//! Type operators: `keyof`, `typeof`, indexed access `T[K]`, mapped types, conditional types,
 //! template literal types and the utility types of the library that read objects and unions (`Partial`, `Required`,
 //! `Readonly`, `Pick`, `Omit`, `Record`, `NonNullable`, `Exclude`, `Extract`; the others in `utility_types.rs`). Over concrete types
 //! they are evaluated as the official compiler evaluates them; over a type parameter still open they read as the

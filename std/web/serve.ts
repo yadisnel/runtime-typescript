@@ -1,5 +1,5 @@
 // What the server calls for each request of an application: a program whose `src/main.ts` exports by default an object
-// with a `fetch` (014 FR-001).
+// with a `fetch`.
 import { elementAt, retyped } from "../lang/native.ts";
 import { Ctx } from "./context.ts";
 import { drafts } from "./drafts.ts";
@@ -158,7 +158,7 @@ async function answerOwn(
 
 /**
  * Answers the request that the server has just given. What `app` throws goes to the log, and the client gets a 500, or a 503
- * when the core has no memory (011 FR-012). An `HttpError` is an answer with its status (033 FR-011), and one of the client goes to no log.
+ * when the core has no memory. An `HttpError` is an answer with its status, and one of the client goes to no log.
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();

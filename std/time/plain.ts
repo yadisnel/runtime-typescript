@@ -1,4 +1,4 @@
-// `PlainDate`, `PlainTime` and `PlainDateTime` (028): a date and a time of day without a place, with the arithmetic of
+// `PlainDate`, `PlainTime` and `PlainDateTime`: a date and a time of day without a place, with the arithmetic of
 // Temporal for the ISO 8601 calendar.
 
 import { readAsText } from "../json/classes.ts";

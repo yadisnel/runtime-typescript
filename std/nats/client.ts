@@ -1,4 +1,4 @@
-// `nats.connect` and its client (037 FR-001, FR-005).
+// `nats.connect` and its client.
 import type { Bytes } from "../bytes/bytes.ts";
 import type { TaskStore } from "../http/task_store.ts";
 import type { Call } from "../lang/calls.ts";

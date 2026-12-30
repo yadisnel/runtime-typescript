@@ -1,4 +1,4 @@
-//! The server functions of a program, called from outside as a page calls them (044 FR-002, FR-004, FR-005, FR-006, FR-010).
+//! The server functions of a program, called from outside as a page calls them.
 
 #![cfg(target_os = "linux")]
 
@@ -21,7 +21,6 @@ fn post(client: &mut Client, path: &str, headers: &str, body: &str) -> Answer {
     client.answer()
 }
 
-// covers 044/FR-002, 044/FR-004, 044/FR-005, 044/FR-006, 044/FR-010
 #[test]
 fn a_page_calls_the_functions_of_its_program() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

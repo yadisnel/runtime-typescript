@@ -1,4 +1,4 @@
-//! FR-012 with the real tool: Miri, on the pinned nightly, reports an out-of-bounds read in a fixture crate, and
+//! With the real tool, Miri, on the pinned nightly, reports an out-of-bounds read in a fixture crate, and
 //! passes the fixed version.
 
 use std::fs;

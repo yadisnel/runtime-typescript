@@ -1,4 +1,4 @@
-//! The operations of a program about the request that it answers (033 FR-001).
+//! The operations of a program about the request that it answers.
 
 use std::any::Any;
 use std::pin::pin;

@@ -8,11 +8,11 @@ Exports of `rt:sse`.
 function sse<T>(ctx: Ctx, source: AsyncIterable<SseEvent<T> | T>, options?: { retry?: Duration; heartbeat?: Duration; serialize?: (v: T) => string }): Response;
 ```
 
-`text/event-stream` with `id`, `event`, `data` (JSON by the generated encoder unless a string) and `retry` fields; heartbeat comments every 15 s; `Last-Event-ID` available as `ctx.headers`; what each event allocates goes to the heap of the core, so the arena of the request does not grow with the events (008).
+`text/event-stream` with `id`, `event`, `data` (JSON by the generated encoder unless a string) and `retry` fields; heartbeat comments every 15 s; `Last-Event-ID` available as `ctx.headers`; what each event allocates goes to the heap of the core, so the arena of the request does not grow with the events.
 
 A value is an `SseEvent` when it is an object with `data` and no other name than `event`, `id` and `retry`. Any other value is the data of an event of the type `message`; to send an object with those names, put it in the `data` of an event. A text goes in one `data` field for each of its lines, and the breaks and the zeros of `id` and `event` go away. `serialize` writes the data in place of JSON, `retry` goes before the first event, and `heartbeat` changes the 15 seconds.
 
-The answer has `Cache-Control: no-store` and `X-Accel-Buffering: no`. It ends when `source` does, and then an `EventSource` connects again. A `source` that fails ends it with an event of the type `error`: its data is the message of an `HttpError` that the client may read, and otherwise it is empty and the error goes to the log. When the client leaves, `source` ends with `return()`. When the server ends (054), the last event is of the type `shutdown`, without data, and `source` ends in the same way.
+The answer has `Cache-Control: no-store` and `X-Accel-Buffering: no`. It ends when `source` does, and then an `EventSource` connects again. A `source` that fails ends it with an event of the type `error`: its data is the message of an `HttpError` that the client may read, and otherwise it is empty and the error goes to the log. When the client leaves, `source` ends with `return()`. When the server ends, the last event is of the type `shutdown`, without data, and `source` ends in the same way.
 
 ### `SseEvent`
 

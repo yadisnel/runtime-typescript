@@ -1,4 +1,4 @@
-//! What `rt:storage` does with images (051 FR-004), over the codecs of `rt-image`.
+//! What `rt:storage` does with images, over the codecs of `rt-image`.
 
 use rt_image::{CHANNELS, Image, avif, gif, jpeg, png, resized, webp};
 
@@ -136,7 +136,7 @@ pub fn probe(file: &[u8]) -> Option<(Format, u32, u32)> {
 fn read(file: &[u8], most: usize) -> Result<(Format, Image), Error> {
     let format = Format::of(file).ok_or(Error::Input)?;
     let image = match format {
-        // Its colours are not read (D-085).
+        // Its colours are not read.
         Format::Avif => return Err(Error::Input),
         Format::Webp => webp::decode(file, most),
         Format::Jpeg => jpeg::decode(file, most),

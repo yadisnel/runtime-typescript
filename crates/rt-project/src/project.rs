@@ -119,7 +119,7 @@ impl Project {
         self.folder.join("src/main.ts").is_file() || self.folder.join("src/routes").is_dir()
     }
 
-    /// The boundaries that the imports of the project and of the members of its workspace keep (059 FR-013).
+    /// The boundaries that the imports of the project and of the members of its workspace keep.
     ///
     /// # Errors
     ///
@@ -166,9 +166,9 @@ impl Project {
         })
     }
 
-    /// The modules that an application of the project imports without a word: the metrics that the server gives (053
-    /// FR-007), the span of each request (FR-008), the reports of errors (FR-009), and who else hears of the tags of the
-    /// cache that change (066 FR-004, FR-008), and the server that says which process does a job (044 FR-020).
+    /// The modules that an application of the project imports without a word: the metrics that the server gives,
+    /// the span of each request, the reports of errors, and who else hears of the tags of the
+    /// cache that change, and the server that says which process does a job.
     fn of_application(&self) -> Vec<&'static str> {
         if self.is_library() {
             return Vec::new();

@@ -1,5 +1,5 @@
 //! `examples/rest-api` built with `rt build` and asked from outside: the routes, their parameters, the queries, the bodies
-//! and the middleware (033).
+//! and the middleware.
 
 #![cfg(target_os = "linux")]
 
@@ -70,7 +70,6 @@ fn middleware(client: &mut Client) {
     assert_eq!(known.body, format!(r#"{{"reader":"Ana","books":[{KINDRED}]}}"#));
 }
 
-// covers 033/FR-005, 033/FR-006, 033/FR-007, 033/FR-008
 #[test]
 fn the_example_answers_by_its_route_files() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

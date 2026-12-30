@@ -1,4 +1,4 @@
-// `rt:mail` (050): messages and the servers that carry them.
+// `rt:mail`: messages and the servers that carry them.
 
 export type { EmailStyle } from "./components.ts";
 export { MailError } from "./errors.ts";

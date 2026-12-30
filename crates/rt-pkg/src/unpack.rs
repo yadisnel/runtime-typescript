@@ -1,4 +1,4 @@
-//! What a registry reads of the archive that somebody uploads (061 FR-002): its files, when they are those that
+//! What a registry reads of the archive that somebody uploads: its files, when they are those that
 //! `rt publish` packs, and what its manifest says.
 
 use std::path::Path;

@@ -1,4 +1,4 @@
-// The metrics and the spans of `rt:sql` (036 FR-010), with the names of OpenTelemetry for databases.
+// The metrics and the spans of `rt:sql`, with the names of OpenTelemetry for databases.
 
 import { HashMap } from "../collections/mod.ts";
 import { metrics } from "../metrics/metrics.ts";

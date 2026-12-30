@@ -1,6 +1,6 @@
 [package]
 name = "rt-migrate"
-description = "The conversion of projects of other frameworks into projects of rt (070)."
+description = "The conversion of projects of other frameworks into projects of rt."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

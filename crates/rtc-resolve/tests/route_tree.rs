@@ -1,4 +1,4 @@
-//! The route of each path (033 FR-005).
+//! The route of each path.
 
 use rtc_resolve::route_tree::Tree;
 

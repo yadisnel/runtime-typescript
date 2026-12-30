@@ -1,4 +1,4 @@
-//! A connection of a core: the commands of a tick go out in one write, and a task reads the replies (037 FR-002).
+//! A connection of a core: the commands of a tick go out in one write, and a task reads the replies.
 
 use std::cell::{Cell, RefCell};
 use std::future::poll_fn;

@@ -1,4 +1,4 @@
-//! Imported names and the module's own declarations (007 T016, FR-001): a name a module imports and declares itself
+//! Imported names and the module's own declarations: a name a module imports and declares itself
 //! with the same meaning, value or type, is TS2440 at the import; with different meanings the two merge, as an
 //! imported interface and a local `const` of the same name do.
 

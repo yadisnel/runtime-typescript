@@ -1,4 +1,4 @@
-//! The assets of a project (045): what the compiler makes of its style sheets, images and fonts.
+//! The assets of a project: what the compiler makes of its style sheets, images and fonts.
 
 #![forbid(unsafe_code)]
 

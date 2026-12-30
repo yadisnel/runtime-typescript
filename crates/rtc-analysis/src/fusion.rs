@@ -1,4 +1,4 @@
-//! The chains of `map` and `filter` over an array that run as one loop (019 FR-012, `contracts/inlining.md`): `xs.map(f)
+//! The chains of `map` and `filter` over an array that run as one loop (`contracts/inlining.md`): `xs.map(f)
 //! .filter(g)` makes no array between the two. Every function of the chain runs for one element before the next, so a
 //! chain is one loop only when nothing can tell the difference.
 

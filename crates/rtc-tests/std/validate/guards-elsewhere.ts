@@ -1,6 +1,6 @@
 import { type Custom, custom, is, tryValidate } from "rt:validate";
 
-// Type guards given to other functions, over optional chains and over unions (048 FR-007).
+// Type guards given to other functions, over optional chains and over unions.
 
 interface User {
   name: string;

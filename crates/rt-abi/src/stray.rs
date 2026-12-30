@@ -1,5 +1,5 @@
-//! The errors of the promises that nobody awaits (005 FR-015), for a program that asks for them, as one with
-//! `onRequestError` (053 FR-009). It waits with a call that nothing counts as work, and asks again after each one.
+//! The errors of the promises that nobody awaits, for a program that asks for them, as one with
+//! `onRequestError`. It waits with a call that nothing counts as work, and asks again after each one.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;

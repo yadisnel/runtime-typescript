@@ -1,4 +1,4 @@
-//! The islands of a project (043): what is wrong with them, and the modules of the browser that a build serves.
+//! The islands of a project: what is wrong with them, and the modules of the browser that a build serves.
 
 use rtc_assets::manifest::address;
 use rtc_assets::output::{Output, hashed};

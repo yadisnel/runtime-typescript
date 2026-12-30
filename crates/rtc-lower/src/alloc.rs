@@ -1,4 +1,4 @@
-//! Where each allocation goes (009 FR-014): the frame, the arena or the heap, as the escape analysis of 008 says. The
+//! Where each allocation goes: the frame, the arena or the heap, as the escape analysis says. The
 //! analysis reads the source, so it does not see the objects the lowering adds. One of them that holds a value goes
 //! where the value is, and a value that one of them may hold leaves the frame.
 

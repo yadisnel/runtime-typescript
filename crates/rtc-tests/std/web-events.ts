@@ -1,4 +1,4 @@
-// `Event`, `CustomEvent`, `EventTarget`, `AbortController` and `AbortSignal` (021 FR-007), where Node follows the DOM.
+// `Event`, `CustomEvent`, `EventTarget`, `AbortController` and `AbortSignal`, where Node follows the DOM.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

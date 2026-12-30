@@ -1,4 +1,4 @@
-// `rt:test/browser` (055): the pages of an application in a real browser.
+// `rt:test/browser`: the pages of an application in a real browser.
 
 import { i32 } from "rt:num";
 

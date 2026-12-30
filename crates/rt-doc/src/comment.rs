@@ -1,4 +1,4 @@
-//! A comment of the documentation (062, `doc comments`): its text in Markdown and what each tag of `TSDoc` says.
+//! A comment of the documentation (`doc comments`): its text in Markdown and what each tag of `TSDoc` says.
 
 /// What a comment says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -26,7 +26,7 @@ pub struct Comment {
 }
 
 /// The text of a module of the standard library for those who use it: without the specifications that it cites, as
-/// `(033 FR-001)`, and without its own name at the start.
+/// ``, and without its own name at the start.
 #[must_use]
 pub fn for_readers(text: &str, name: &str) -> String {
     let (mut out, mut rest) = (String::new(), text);

@@ -1,4 +1,4 @@
-//! The bytes of a string of 004: UTF-8 where a lone surrogate is its three bytes. The strings of `rt-abi` read and write
+//! The bytes of a string: UTF-8 where a lone surrogate is its three bytes. The strings of `rt-abi` read and write
 //! them with these functions too.
 
 /// The first surrogate.

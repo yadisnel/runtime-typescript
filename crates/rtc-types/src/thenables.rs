@@ -1,4 +1,4 @@
-//! What awaiting a value gives (007 FR-001): the value of a promise, what an object with a `then` method hands to its
+//! What awaiting a value gives: the value of a promise, what an object with a `then` method hands to its
 //! first callback, and any other value itself.
 
 use rtc_swc::common::Span;

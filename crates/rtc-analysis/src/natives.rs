@@ -309,7 +309,7 @@ fn core_function(name: &str) -> Native {
     }
 }
 
-/// The start of the names of the shims of the crates of a program (060).
+/// The start of the names of the shims of the crates of a program.
 pub const SHIMS: &str = rt_names::NATIVE_PREFIX;
 
 /// The functions of `std/num/native.ts` that are no function of the runtime.

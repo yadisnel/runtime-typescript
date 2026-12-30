@@ -1,4 +1,4 @@
-// `atob` and `btoa` (021 FR-006), whose binary text has a byte in each character.
+// `atob` and `btoa`, whose binary text has a byte in each character.
 import { DOMException } from "./dom_exception.ts";
 import { base64Read, base64Write } from "./native.ts";
 

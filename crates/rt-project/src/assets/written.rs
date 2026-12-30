@@ -1,4 +1,4 @@
-//! What the code of a module can write in a page, by its texts and its JSX (045 FR-005).
+//! What the code of a module can write in a page, by its texts and its JSX.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 

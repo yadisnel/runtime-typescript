@@ -1,4 +1,4 @@
-//! A function whose frame has several pages overflows on the guard page of its stack (005 FR-018), and does not jump over
+//! A function whose frame has several pages overflows on the guard page of its stack, and does not jump over
 //! it into the memory below. The program runs itself again: the child calls the function on a stack that has a guard page
 //! and, under it, the pages of a file. The function only uses the two ends of its frame before it calls itself, so
 //! without the probes of the prologue the calls go on in the file.

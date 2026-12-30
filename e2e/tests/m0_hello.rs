@@ -1,4 +1,4 @@
-//! `examples/hello` built with `rt build` and asked from outside (014).
+//! `examples/hello` built with `rt build` and asked from outside.
 
 #![cfg(target_os = "linux")]
 
@@ -9,7 +9,7 @@ use rt_e2e::client::Client;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
-/// The first size of a body that the server refuses: over 1 MiB (D-035).
+/// The first size of a body that the server refuses: over 1 MiB.
 const TOO_LARGE: usize = 1024 * 1024 + 1;
 
 static HELLO: LazyLock<PathBuf> = LazyLock::new(|| {
@@ -21,7 +21,6 @@ fn hello() -> Server {
     Server::start(&HELLO, &[("RT_CORES", "2")])
 }
 
-// covers 014/FR-001, 014/FR-003, 014/FR-004, 014/FR-006, 014/SC-001
 #[test]
 fn the_example_answers_a_text_a_json_and_a_404() {
     let server = hello();
@@ -34,7 +33,6 @@ fn the_example_answers_a_text_a_json_and_a_404() {
     assert_eq!(server.stop().code, Some(0));
 }
 
-// covers 014/FR-002
 #[test]
 fn requests_sent_together_are_answered_in_order() {
     let server = hello();
@@ -46,7 +44,6 @@ fn requests_sent_together_are_answered_in_order() {
     assert_eq!(client.get("/").body, "Hello, world!");
 }
 
-// covers 014/FR-002
 #[test]
 fn a_body_over_the_limit_is_a_413() {
     let server = hello();
@@ -71,7 +68,6 @@ fn heap_bytes(path: &str, count: usize) -> u64 {
     value.and_then(|value| value.parse().ok()).unwrap_or_else(|| panic!("no bytes in {line:?}"))
 }
 
-// covers 014/FR-005, 014/SC-003
 #[test]
 fn a_request_takes_nothing_from_the_heap() {
     for path in ["/", "/json"] {

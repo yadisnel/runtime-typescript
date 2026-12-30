@@ -1,4 +1,4 @@
-// The messages of `rt:nats` (037 FR-001, FR-005).
+// The messages of `rt:nats`.
 import type { Bytes } from "../bytes/bytes.ts";
 import type { Duration } from "../time/duration.ts";
 import { validate } from "../web/validated.ts";

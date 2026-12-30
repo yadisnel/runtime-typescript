@@ -1,4 +1,4 @@
-//! The functions of a class (009 FR-009): its constructor, its methods and accessors, and the bridges of its vtable.
+//! The functions of a class: its constructor, its methods and accessors, and the bridges of its vtable.
 
 use rtc_analysis::collect::constructor_param;
 use rtc_analysis::model::{ClassId, FunctionId, Param};

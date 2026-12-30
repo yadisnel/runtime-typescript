@@ -1,4 +1,4 @@
-//! Monomorphization (008 FR-007): one instantiation of each generic function per list of concrete type arguments the
+//! Monomorphization: one instantiation of each generic function per list of concrete type arguments the
 //! program reaches, and the merging of those whose code is the same. The bodies are not copied: an [`Instance`] is a
 //! function with the type arguments in force in it.
 
@@ -19,7 +19,7 @@ use crate::repr::Repr;
 use crate::subst::{Env, apply, open, parts};
 use crate::uses::{CallSite, NameUse};
 
-/// How deep a type argument may nest (003, `strict::generic-depth`).
+/// How deep a type argument may nest (`strict::generic-depth`).
 pub const MAX_DEPTH: usize = 64;
 
 /// The index of an instantiation in [`Mono::instances`].

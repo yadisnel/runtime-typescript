@@ -1,4 +1,4 @@
-// The settings that nobody sees (039 FR-003): what `rt:log` and `/_rt/config` write goes through here.
+// The settings that nobody sees: what `rt:log` and `/_rt/config` write goes through here.
 
 import type { Group } from "./spec.ts";
 import { fieldsOf } from "./tree.ts";

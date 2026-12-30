@@ -1,4 +1,4 @@
-//! Every change of offset between 1970 and 2037, as the reference program `zdump` gives it (028 SC-001).
+//! Every change of offset between 1970 and 2037, as the reference program `zdump` gives it.
 
 use std::fmt::Write as _;
 

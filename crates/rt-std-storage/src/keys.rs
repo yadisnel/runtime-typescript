@@ -1,4 +1,4 @@
-//! Who gives the keys of an account (FR-002): the program, the environment, the container or the machine of AWS.
+//! Who gives the keys of an account: the program, the environment, the container or the machine of AWS.
 
 use std::cell::RefCell;
 use std::net::IpAddr;

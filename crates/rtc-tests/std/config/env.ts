@@ -1,4 +1,4 @@
-// The environment of the process (039 FR-001).
+// The environment of the process.
 // @env: RT_TEST_NAME=a=b
 // @env: RT_TEST_EMPTY=
 

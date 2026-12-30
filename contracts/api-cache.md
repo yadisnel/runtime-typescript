@@ -8,7 +8,7 @@ Exports of `rt:cache` added by this specification, route exports and configurati
 function cached<A extends Sendable[], R extends Serializable>(f: (...args: A) => Promise<R> | R, options?: { life?: CacheLife; tags?: string[] | ((...args: A) => string[]); key?: (...args: A) => string }): (...args: A) => Promise<R>;
 ```
 
-The equivalent of Next.js `"use cache"` on a function (D-040): the result is stored per core under a key of the function and its arguments, with the life and tags given; a cached call inside a request whose result is fresh adds no I/O.
+The equivalent of Next.js `"use cache"` on a function: the result is stored per core under a key of the function and its arguments, with the life and tags given; a cached call inside a request whose result is fresh adds no I/O.
 
 ### `cachedComponent`
 
@@ -16,7 +16,7 @@ The equivalent of Next.js `"use cache"` on a function (D-040): the result is sto
 function cachedComponent<P extends Serializable>(component: Component<P>, options?: { life?: CacheLife; tags?: string[] | ((props: P) => string[]) }): Component<P>;
 ```
 
-Caches the rendered HTML bytes of a server component by its props, with what it puts in the head. The component does not see the contexts around it, which are not part of the key. Besides, a cached component whose inputs are known at build time is part of the static shell (FR-006).
+Caches the rendered HTML bytes of a server component by its props, with what it puts in the head. The component does not see the contexts around it, which are not part of the key. Besides, a cached component whose inputs are known at build time is part of the static shell.
 
 ### `CacheLife`
 

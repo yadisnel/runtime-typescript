@@ -1,5 +1,5 @@
-//! The server functions of a program: which exports of its `*.server.ts` files have a URL (044 FR-002), and their names in
-//! it (D-013).
+//! The server functions of a program: which exports of its `*.server.ts` files have a URL, and their names in
+//! it.
 
 use std::collections::HashMap;
 

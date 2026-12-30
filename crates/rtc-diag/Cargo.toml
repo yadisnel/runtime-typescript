@@ -1,6 +1,6 @@
 [package]
 name = "rtc-diag"
-description = "The diagnostics of the compiler: their form, their terminal, JSON and SARIF renderers and the catalogue of codes (016)."
+description = "The diagnostics of the compiler: their form, their terminal, JSON and SARIF renderers and the catalogue of codes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

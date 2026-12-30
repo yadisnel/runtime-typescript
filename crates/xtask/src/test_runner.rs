@@ -1,4 +1,4 @@
-//! `cargo xtask test` (001 FR-009): builds every test executable with `cargo test --no-run`, then runs each one in its
+//! `cargo xtask test`: builds every test executable with `cargo test --no-run`, then runs each one in its
 //! crate's folder. A test program with its own `main` that a script drives (a server the script queries) is run
 //! through that script, declared in the crate's `Cargo.toml`:
 //!
@@ -7,13 +7,13 @@
 //! metrics_tester = ["python3", "tests/data/prometheus_test.py", "--exporter", "{bin}"]
 //! ```
 //!
-//! Drivers apply on Linux, the only platform (D-002). Elsewhere a driven program is empty, like every
+//! Drivers apply on Linux, the only platform. Elsewhere a driven program is empty, like every
 //! Linux-only test, and runs by itself.
 //!
 //! After the executables, each shell test `scripts/tests/*.sh` runs with `bash` from the repository's root (plan of
 //! 001: the tests of `scripts/` are Bash without dependencies).
 //!
-//! `--target linux-x64|linux-arm64` and `--musl` choose the target (002 FR-005), and `--reactor-backend <name>` runs
+//! `--target linux-x64|linux-arm64` and `--musl` choose the target, and `--reactor-backend <name>` runs
 //! every executable with a `HOME` whose `.config/engine/engine.conf` selects that reactor backend, the file the
 //! engine's application template reads.
 

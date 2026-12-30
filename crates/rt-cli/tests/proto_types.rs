@@ -1,4 +1,4 @@
-//! The schemas of Protocol Buffers that `rt check` refuses (027 FR-005).
+//! The schemas of Protocol Buffers that `rt check` refuses.
 
 #[path = "support/library.rs"]
 mod library;

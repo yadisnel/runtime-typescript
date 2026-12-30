@@ -1,4 +1,4 @@
-// The links that an island writes (067 FR-001): `links.ts` follows them.
+// The links that an island writes: `links.ts` follows them.
 import type { StyleProperties } from "../style.ts";
 import type { DomElement } from "./dom.ts";
 import {

@@ -1,4 +1,4 @@
-// A function whose type lets it give a promise or a value may be `async` (009 FR-004).
+// A function whose type lets it give a promise or a value may be `async`.
 interface Source {
   read(name: string): Promise<string> | string;
   sum(...parts: number[]): Promise<number | undefined> | number;

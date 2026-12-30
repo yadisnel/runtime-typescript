@@ -1,4 +1,4 @@
-//! `textDocument/formatting`: the style of `rt fmt` (063).
+//! `textDocument/formatting`: the style of `rt fmt`.
 
 use rt_fmt::{Failure, format};
 use rt_json_core::Value;

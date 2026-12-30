@@ -1,4 +1,4 @@
-//! An executable without symbols still knows its lines (005 T015, story 4): `.rt_lines` of a stripped release executable
+//! An executable without symbols still knows its lines (story 4): `.rt_lines` of a stripped release executable
 //! gives the place of each function of the program, on both architectures.
 
 use rt_abi::symbolize::Table;

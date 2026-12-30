@@ -1,4 +1,4 @@
-// `compress` of `rt:http` (033 FR-010): the bodies of the answers in the coding that each client takes.
+// `compress` of `rt:http`: the bodies of the answers in the coding that each client takes.
 import { retyped } from "../lang/native.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { Body } from "./body.ts";

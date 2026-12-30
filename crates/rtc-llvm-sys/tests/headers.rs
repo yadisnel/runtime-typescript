@@ -1,4 +1,4 @@
-//! Every declaration of the crate is the one of the headers of the pinned LLVM (052 FR-008), which are in `headers/`.
+//! Every declaration of the crate is the one of the headers of the pinned LLVM, which are in `headers/`.
 
 use std::fs;
 use std::path::{Path, PathBuf};

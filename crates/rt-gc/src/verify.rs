@@ -1,4 +1,4 @@
-//! The check of the heap (FR-014): after a mark, every pointer field of a live object must hold `null`, `undefined`,
+//! The check of the heap: after a mark, every pointer field of a live object must hold `null`, `undefined`,
 //! an inline `bigint`, a read-only object or the start of a live object of this heap.
 
 use std::fmt;

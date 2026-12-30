@@ -1,4 +1,4 @@
-// CSV by streams (027 FR-003): the rows are the same wherever the chunks are cut, and no row is read before it is asked for.
+// CSV by streams: the rows are the same wherever the chunks are cut, and no row is read before it is asked for.
 
 import { csv } from "rt:encoding";
 import { ValidationError } from "rt:validate";

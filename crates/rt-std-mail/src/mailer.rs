@@ -1,4 +1,4 @@
-//! The connections of a mailer in a core (050 FR-002): each one carries a message at a time, and waits for the next one.
+//! The connections of a mailer in a core: each one carries a message at a time, and waits for the next one.
 
 use std::cell::{Cell, RefCell};
 use std::fmt;

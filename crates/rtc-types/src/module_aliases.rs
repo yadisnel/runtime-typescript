@@ -1,4 +1,4 @@
-//! Aliases between modules and names (007 FR-001): an import or an export list whose names come back to themselves
+//! Aliases between modules and names: an import or an export list whose names come back to themselves
 //! (TS2303), `import A = B.C` over an enum or a namespace (TS2503, TS2694, TS2702, TS1392) with its conflicts
 //! (TS2440, TS2395), and `export *` from a module that exports with `export =` (TS2498).
 

@@ -1,4 +1,4 @@
-//! What the names of a type stand for where it is read (007 T013, FR-001): the types given to the parameters of a
+//! What the names of a type stand for where it is read: the types given to the parameters of a
 //! generic alias, with the place each was written in, and the parts of the tree that say what a type names.
 
 use std::sync::Arc;

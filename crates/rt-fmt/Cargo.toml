@@ -1,6 +1,6 @@
 [package]
 name = "rt-fmt"
-description = "The formatter of rt source files (063): one style, the same program and the same comments."
+description = "The formatter of rt source files: one style, the same program and the same comments."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

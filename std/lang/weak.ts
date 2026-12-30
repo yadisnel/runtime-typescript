@@ -1,5 +1,5 @@
-// `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` (019 FR-005) over the weak cells of the collector (011
-// FR-011). The value of a cell can hold the target of the cell and does not keep it alive.
+// `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` over the weak cells of the collector.
+// The value of a cell can hold the target of the cell and does not keep it alive.
 import { Uncloneable } from "./collections.ts";
 import {
   elementAt,

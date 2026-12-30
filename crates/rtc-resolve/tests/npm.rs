@@ -1,4 +1,4 @@
-//! The npm notes of `module::not-declared` (006 FR-007, T010) and the check that every `rt:` module the table suggests
+//! The npm notes of `module::not-declared` and the check that every `rt:` module the table suggests
 //! is a module of the toolchain: while `std/` is being written, a module that has a contract.
 
 use std::fs;

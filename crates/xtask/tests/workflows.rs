@@ -1,4 +1,4 @@
-//! FR-016: an action pinned by tag fails `check-workflows`; SHA-pinned workflows reach `actionlint`.
+//! An action pinned by tag fails `check-workflows`; SHA-pinned workflows reach `actionlint`.
 
 use std::fs;
 use std::path::Path;

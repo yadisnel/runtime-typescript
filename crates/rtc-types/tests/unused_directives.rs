@@ -1,4 +1,4 @@
-//! What a comment that expects an error does (007 T023): nothing to the error (063, no comment turns the checker off),
+//! What a comment that expects an error does: nothing to the error (no comment turns the checker off),
 //! and TS2578 where there is none, except in a file that asks not to be checked.
 
 use rtc_types::{File, check};

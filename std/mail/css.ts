@@ -1,5 +1,5 @@
-// The rules of a style sheet for the elements of a message (050 FR-004). A program that sends mail reads its `style` elements
-// here: the style sheets of a project go through `rtc-css` when it is built (045).
+// The rules of a style sheet for the elements of a message. A program that sends mail reads its `style` elements
+// here: the style sheets of a project go through `rtc-css` when it is built.
 
 /** A property with its value. */
 export interface Declaration {

@@ -1,4 +1,4 @@
-//! `cache::request-data` (066 FR-005): a function given to `cached` or to `cachedComponent` of `rt:cache` that reads the
+//! `cache::request-data`: a function given to `cached` or to `cachedComponent` of `rt:cache` that reads the
 //! request or calls `connection`, itself or through a function that it calls. Its result would be of one request and
 //! would go to others.
 

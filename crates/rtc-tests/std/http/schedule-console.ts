@@ -1,4 +1,4 @@
-// What `rt jobs` asks the process (044 FR-022), through its socket.
+// What `rt jobs` asks the process, through its socket.
 // @setting: jobs.storage=/tmp/rt-program/jobs
 import { readDir, remove } from "rt:fs";
 import { schedule } from "rt:http";

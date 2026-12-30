@@ -1,4 +1,4 @@
-//! The turns of compiled code and their parking (009 FR-012, D-080). The function that yields runs here what a test asks
+//! The turns of compiled code and their parking. The function that yields runs here what a test asks
 //! for, in the place of the reactor, on the same stack.
 
 use std::cell::{Cell, RefCell};

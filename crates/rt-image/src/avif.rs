@@ -1,4 +1,4 @@
-//! AVIF: its size, and the files that it writes. Nothing here reads its pixels (D-085).
+//! AVIF: its size, and the files that it writes. Nothing here reads its pixels.
 
 use rt_avif::{FASTEST, Options};
 

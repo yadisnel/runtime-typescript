@@ -31,7 +31,7 @@ const fn movable(piece: Piece<'_>) -> Option<&ImportDecl> {
     }
 }
 
-/// The group of D-032 of a module: rt's, the project's, packages and relative paths.
+/// The group of a module: rt's, the project's, packages and relative paths.
 fn import_group(module: &str) -> usize {
     match module {
         m if m.starts_with("rt:") => 0,

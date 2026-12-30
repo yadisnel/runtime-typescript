@@ -1,4 +1,4 @@
-//! The registry of the codes of runtime errors (005 FR-011): every code the runtime and the standard library throw is in
+//! The registry of the codes of runtime errors: every code the runtime and the standard library throw is in
 //! the table of `contracts/runtime-error-codes.md`, with its class, and none is there twice.
 
 use std::collections::BTreeMap;

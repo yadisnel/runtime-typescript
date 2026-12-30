@@ -1,4 +1,4 @@
-//! Where the server listens (014 FR-002).
+//! Where the server listens.
 
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};

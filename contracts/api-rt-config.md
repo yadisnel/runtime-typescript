@@ -11,11 +11,11 @@ function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T>;
 In `src/config.ts` (section 7.2): `T` is an object with a field for each setting, or for an object of settings. A field has
 `env` (its variable, by default the path of the field in upper snake case after `APP_`: `database.poolSize` is
 `APP_DATABASE_POOL_SIZE`), `default`, `secret` (masked in logs, in errors and in `/_rt/config`) and `description`. The type of
-each field validates its value (048).
+each field validates its value.
 
 A server reads its settings when its modules are initialized and before it listens, so wrong ones end it with the code 78
 before any request. A program that does not serve reads them at the first `config`. With `--check-config` as its first
-argument the process reads them here and ends (054).
+argument the process reads them here and ends.
 
 ### `config`
 

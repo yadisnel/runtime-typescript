@@ -1,4 +1,4 @@
-// A value as the lines of a message (055 FR-003), and what two of them differ in.
+// A value as the lines of a message, and what two of them differ in.
 
 import { entriesOf, fieldsOf } from "./equal.ts";
 

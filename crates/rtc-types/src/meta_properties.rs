@@ -1,4 +1,4 @@
-//! `import.meta`, whose members are constants of the build (003 FR-024), and `new.target`, the class that a constructor
+//! `import.meta`, whose members are constants of the build, and `new.target`, the class that a constructor
 //! makes an object of.
 
 use rtc_swc::ast::{MetaPropExpr, MetaPropKind};

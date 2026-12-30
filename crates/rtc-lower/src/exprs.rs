@@ -1,4 +1,4 @@
-//! Expressions (009 FR-010): literals, names, assignments, calls, and the ones that choose what they evaluate.
+//! Expressions: literals, names, assignments, calls, and the ones that choose what they evaluate.
 
 use rtc_ir::text::Wtf8;
 use rtc_ir::{BlockId, Op, Type, Value};

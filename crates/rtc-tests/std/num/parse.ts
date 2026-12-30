@@ -1,4 +1,4 @@
-// `parse` and `tryParse` of each type of integer (022 FR-002).
+// `parse` and `tryParse` of each type of integer.
 
 import { type IntType, type NumError, i32, i64, u32, u64, u8 } from "rt:num";
 import type { Result } from "rt:result";

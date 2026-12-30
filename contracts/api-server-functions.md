@@ -1,6 +1,6 @@
 # Contract: server functions
 
-Exports of `rt:http` for server functions; the island hooks `useAction`, `useQuery` and `useStream` are in 043. What goes
+Exports of `rt:http` for server functions; the island hooks `useAction`, `useQuery` and `useStream` are. What goes
 through the network is in [wire.md](./wire.md). `AnyQuery` and `AnyAction` are the classes that every `Query` and every
 `Action` extends, whatever its types are.
 
@@ -19,10 +19,10 @@ the same (`private, no-cache`).
 function action<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { invalidates?: AnyQuery[] | "page"; csrf?: boolean; bodyLimit?: i64; rateLimit?: { limit: i32; window: Duration } }): Action<I, O>;
 ```
 
-Exposed as `POST /_rt/fn/<hash>`; from a `<form>` without JavaScript it accepts `application/x-www-form-urlencoded` or multipart, decodes the fields into `I` and answers with a 303 redirect to the referring page (or to a returned `redirect`); with JavaScript it answers JSON. CSRF protection on by default (FR-006). A form that fails gets the
+Exposed as `POST /_rt/fn/<hash>`; from a `<form>` without JavaScript it accepts `application/x-www-form-urlencoded` or multipart, decodes the fields into `I` and answers with a 303 redirect to the referring page (or to a returned `redirect`); with JavaScript it answers JSON. CSRF protection on by default. A form that fails gets the
 page of its error. `"page"` in `invalidates` is every query of the page.
 
-`bodyLimit` replaces `limits.body` (D-035) for this action, and a longer body gets a 413. With `rateLimit`, a client that
+`bodyLimit` replaces `limits.body` for this action, and a longer body gets a 413. With `rateLimit`, a client that
 makes more than `limit` requests in `window` gets a 429 with `Retry-After`, counted for this action alone, as `rateLimit`
 of 033 does. A limit that is not above zero throws a `RangeError` when the program starts.
 
@@ -51,12 +51,12 @@ A background job with no HTTP endpoint: `Task.prototype.enqueue` puts it on the 
 | `queue` | `"core"` | Where the runs wait: the core, or the server of a client of `rt:redis` or `rt:nats`, which is what a `RedisBackend` and a `NatsBackend` are. |
 | `name` | | What the task is called in that server, the same in every process: letters, digits, `_` and `-`. A shared queue needs it. |
 
-The runs of the core end before the process does, within `shutdown.drain` (054): those with a `delay` start then. A shared
+The runs of the core end before the process does, within `shutdown.drain`: those with a `delay` start then. A shared
 queue keeps them for another process.
 
-In a shared queue every process that has the task takes its runs, and the input goes as MessagePack (027), so it has to be
+In a shared queue every process that has the task takes its runs, and the input goes as MessagePack, so it has to be
 a type that `msgpack.decode` takes. A process that does a run says so every 10 seconds. After 30 seconds without a word
-another one does it, and that is one more attempt. Each run is done at least once (D-093): one whose process ends before
+another one does it, and that is one more attempt. Each run is done at least once: one whose process ends before
 it says that the run ended is done again, so write the function so that a second time with the same input does no harm.
 
 `task` throws a `RangeError` when a shared queue has no `name`, a name with other characters or that of another task of the

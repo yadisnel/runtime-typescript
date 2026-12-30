@@ -1,4 +1,4 @@
-// The addresses of a site in its metadata, its sitemap and its `robots.txt` (068 FR-002, FR-004).
+// The addresses of a site in its metadata, its sitemap and its `robots.txt`.
 
 import type { HashMap } from "../collections/structures/hashmap.ts";
 

@@ -1,4 +1,4 @@
-//! The control of the stack (005 T016, FR-018): the functions of a recursion look at it first, and the others do not.
+//! The control of the stack: the functions of a recursion look at it first, and the others do not.
 
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;

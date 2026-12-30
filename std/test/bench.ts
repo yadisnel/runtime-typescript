@@ -1,4 +1,4 @@
-// Benchmarks (055 FR-009): how long a function takes, measured many times. `rt bench` makes the statistics of the times.
+// Benchmarks: how long a function takes, measured many times. `rt bench` makes the statistics of the times.
 
 import type { Duration } from "rt:time";
 

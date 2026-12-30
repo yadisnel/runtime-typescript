@@ -1,6 +1,6 @@
 [package]
 name = "rt-project"
-description = "A project of rt (040): its manifest, its files, what the compiler and the rules find in it, and the files of a new one (003)."
+description = "A project of rt: its manifest, its files, what the compiler and the rules find in it, and the files of a new one."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

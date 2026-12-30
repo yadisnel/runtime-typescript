@@ -1,4 +1,4 @@
-//! The time zones that an executable carries (028 FR-003): those that its program can name.
+//! The time zones that an executable carries: those that its program can name.
 
 use std::collections::BTreeSet;
 

@@ -1,4 +1,4 @@
-//! The types that `rt check` finds without a validator (048 FR-002).
+//! The types that `rt check` finds without a validator.
 
 #[path = "support/library.rs"]
 mod library;

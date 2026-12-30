@@ -1,4 +1,4 @@
-// The options of a codec (026 FR-006).
+// The options of a codec.
 import { json } from "rt:json";
 import { ValidationError } from "rt:validate";
 

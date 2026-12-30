@@ -117,7 +117,7 @@ wrong. `RT_LOG` wins over `level`, and the options win over the table `[log]` of
 - `includeSource` adds `source`, the file and the line of the call.
 
 `format`, `level`, `redact` and `sample` also change the entries that the runtime writes itself, as the line of each
-request (033), on the core that calls. The modules of a program start on every core, so a call there changes all of them.
+request, on the core that calls. The modules of a program start on every core, so a call there changes all of them.
 
 ### `LogLevel`
 

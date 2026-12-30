@@ -1,4 +1,4 @@
-//! The module `rt:ui/routes` of one program (067 FR-005): the patterns of its routes, the parameters of each one and the
+//! The module `rt:ui/routes` of one program: the patterns of its routes, the parameters of each one and the
 //! texts that are an address of theirs. It takes the place of the file of the library, which has any address as right.
 
 use std::collections::BTreeSet;

@@ -1,4 +1,4 @@
-//! The natural order of `rt:collections` (023 FR-003, FR-005): the one that the declared type of two values gives. Two
+//! The natural order of `rt:collections`: the one that the declared type of two values gives. Two
 //! tuples, or two objects of a type without a class, have the order of their first parts that differ. An object with the
 //! method of `Comparable` says it itself, through a function of the module. For two values without an order the code
 //! calls another function of the module, which throws.

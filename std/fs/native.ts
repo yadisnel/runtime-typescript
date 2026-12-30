@@ -1,4 +1,4 @@
-// What `rt:fs` asks of the runtime (031). No program imports this file.
+// What `rt:fs` asks of the runtime. No program imports this file.
 
 /** The address of the operations of `crates/rt-std-fs`. */
 export declare function fsModule(): i64;

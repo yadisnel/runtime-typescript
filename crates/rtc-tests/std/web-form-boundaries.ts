@@ -1,4 +1,4 @@
-// The boundary of every form has the same length, so two forms with the same parts take the same bytes (021 FR-008).
+// The boundary of every form has the same length, so two forms with the same parts take the same bytes.
 export function run(): string {
   const lengths = new Set<number>();
   for (let i = 0; i < 200; i += 1) {

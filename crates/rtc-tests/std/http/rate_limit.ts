@@ -1,4 +1,4 @@
-// How many requests a client may make in a time (033 FR-010). These requests are of no server, whose cores count as one.
+// How many requests a client may make in a time. These requests are of no server, whose cores count as one.
 import { Ctx, HttpError, type RateLimitOptions, rateLimit } from "rt:http";
 import { Duration } from "rt:time";
 import { replaceClock } from "rt:time/clock";

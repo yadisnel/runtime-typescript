@@ -1,4 +1,4 @@
-//! The messages between cores (030 FR-002): the program sends a list of functions as a [`Parcel`], and the core that it
+//! The messages between cores: the program sends a list of functions as a [`Parcel`], and the core that it
 //! goes to makes it again in its heap. The runtime gives the queues; each core takes what came in the order it came.
 //!
 //! # Safety

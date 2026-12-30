@@ -1,4 +1,4 @@
-// `oauth.client` (047 FR-005).
+// `oauth.client`.
 
 import { OAuthClient, type OAuthOptions } from "./oauth.ts";
 import { sendToProvider } from "./providers.ts";

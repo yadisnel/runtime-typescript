@@ -1,4 +1,4 @@
-//! The arithmetic of `decimal` (022 FR-004). `data/decimal.tsv` has random operations with the results that the
+//! The arithmetic of `decimal`. `data/decimal.tsv` has random operations with the results that the
 //! integers of Python give, which `data/decimal.py` writes.
 
 use rt_abi::decimal::Decimal;

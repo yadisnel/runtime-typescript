@@ -1,4 +1,4 @@
-//! The functions on `decimal` values that compiled code calls (FR-011, FR-013). A value travels as its two words, the
+//! The functions on `decimal` values that compiled code calls. A value travels as its two words, the
 //! low one first.
 //!
 //! # Safety

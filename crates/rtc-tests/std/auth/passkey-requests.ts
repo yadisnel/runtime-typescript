@@ -1,4 +1,4 @@
-// `passkey` over the requests of a program (047 T010): the options of each ceremony, the cookie that waits for its answer, and
+// `passkey` over the requests of a program: the options of each ceremony, the cookie that waits for its answer, and
 // an authenticator of the test that signs with Ed25519.
 import { passkey, PasskeyError } from "rt:auth";
 import { Bytes } from "rt:bytes";

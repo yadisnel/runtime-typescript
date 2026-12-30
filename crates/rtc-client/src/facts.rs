@@ -1,5 +1,5 @@
 //! What the types say of the code of a module that JavaScript needs to know: the numbers that each operator works on, and
-//! the places where a number becomes an integer of 64 bits, which is a `bigint` in the browser (009 FR-017).
+//! the places where a number becomes an integer of 64 bits, which is a `bigint` in the browser.
 //!
 //! The nodes are read before any of them changes, since the typed tree finds the type of a node by its place.
 
@@ -68,7 +68,7 @@ pub(crate) struct Facts {
     pub spreads: HashMap<Span, Vec<String>>,
     /// The value of each literal that is written in another way in the browser.
     pub literals: HashMap<Node, Constant>,
-    /// What the calls that ask for the address of the page get, by their places: the fields of their type (067 FR-006).
+    /// What the calls that ask for the address of the page get, by their places: the fields of their type.
     pub addresses: HashMap<Span, Vec<Expr>>,
 }
 

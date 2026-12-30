@@ -1,4 +1,4 @@
-// Where a version was built (061 FR-010): the statement of in-toto with the predicate of SLSA, and what the identity token of
+// Where a version was built: the statement of in-toto with the predicate of SLSA, and what the identity token of
 // a workflow of GitHub says.
 import { digestOf } from "./seal.ts";
 

@@ -1,4 +1,4 @@
-//! The web standards (021) that `std/web/` has in TypeScript, and the names with which a program uses them.
+//! The web standards that `std/web/` has in TypeScript, and the names with which a program uses them.
 
 use std::collections::BTreeSet;
 
@@ -175,7 +175,7 @@ pub(crate) fn written(is_written: impl Fn(&str) -> bool, has_router: bool) -> BT
     let functions = FUNCTIONS.into_iter().filter(|module| exported_names(text_of(module)).any(&is_written));
     let objects = OBJECTS.iter().filter(|(name, _)| is_written(name)).map(|(_, module)| *module);
     let mut waiting: Vec<&str> = classes.chain(functions).chain(objects).collect();
-    // A program that answers requests is an application (014).
+    // A program that answers requests is an application.
     if has_router || waiting.contains(&RESPONSE) {
         waiting.extend(APPLICATION);
     }

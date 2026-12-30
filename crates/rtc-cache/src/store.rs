@@ -1,4 +1,4 @@
-//! The files of the cache (018 FR-001, FR-004, FR-005, FR-009). Several builds may use one cache at once: an entry
+//! The files of the cache. Several builds may use one cache at once: an entry
 //! appears whole, by a rename, and each one ends with the checksum of its content, which every read checks.
 
 use std::fs::{self, File};
@@ -21,7 +21,7 @@ static WRITTEN: AtomicU64 = AtomicU64::new(0);
 /// What an entry is, which gives its folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind<'a> {
-    /// The record of the last build with a manifest and its options (018 FR-010).
+    /// The record of the last build with a manifest and its options.
     Build,
     /// The summary of what the parser gives.
     Parse,
@@ -29,9 +29,9 @@ pub enum Kind<'a> {
     Check,
     /// The typed IR, the facts of the module and the lowered IR.
     Ir,
-    /// The results of the calls of `comptime` of a package (015 FR-009).
+    /// The results of the calls of `comptime` of a package.
     Comptime,
-    /// An image that a build made from one of the project (045 FR-003).
+    /// An image that a build made from one of the project.
     Asset,
     /// The object code.
     Object {

@@ -1,4 +1,4 @@
-//! What the patterns of `[comptime] read` declare (015 FR-004, `contracts/comptime-config.md`). A path has `/` between its
+//! What the patterns of `[comptime] read` declare (`contracts/comptime-config.md`). A path has `/` between its
 //! names and starts at the folder of the `rt.toml` of the patterns.
 
 /// The name of a pattern that stands for any number of folders.

@@ -1,4 +1,4 @@
-//! The log of the program (038): the lines of `rt:log` and those of `console` go to the buffer of their core, and one
+//! The log of the program: the lines of `rt:log` and those of `console` go to the buffer of their core, and one
 //! thread outside the cores writes them.
 
 use std::cell::RefCell;

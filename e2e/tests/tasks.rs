@@ -1,4 +1,4 @@
-//! The runs of a task that the processes share in Redis, Valkey or NATS (044 FR-010), against the servers of
+//! The runs of a task that the processes share in Redis, Valkey or NATS, against the servers of
 //! `compose.yaml`.
 
 #![cfg(target_os = "linux")]
@@ -55,7 +55,6 @@ fn done(text: &str) -> String {
     format!("{text} 9007199254740993 7")
 }
 
-// covers 044/FR-010
 #[test]
 fn a_run_waits_for_its_time_its_key_and_its_next_attempt() {
     // Without a server, the core has the runs.
@@ -71,7 +70,6 @@ fn a_run_waits_for_its_time_its_key_and_its_next_attempt() {
     }
 }
 
-// covers 044/FR-010
 #[test]
 fn another_process_does_the_run_of_one_that_was_killed() {
     for url in SERVERS {
@@ -85,7 +83,6 @@ fn another_process_does_the_run_of_one_that_was_killed() {
     }
 }
 
-// covers 044/FR-010, 054/FR-005
 #[test]
 fn the_runs_that_wait_are_there_for_the_next_process() {
     for url in SERVERS {

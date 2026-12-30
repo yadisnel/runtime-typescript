@@ -1,4 +1,4 @@
-// Sockets of datagrams (032 FR-002).
+// Sockets of datagrams.
 
 import { type Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";

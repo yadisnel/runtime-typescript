@@ -1,4 +1,4 @@
-//! The kinds of module a file's extension names (006 FR-001, FR-002 and FR-009).
+//! The kinds of module a file's extension names.
 
 use crate::parse::FileKind;
 
@@ -9,7 +9,7 @@ pub enum ModuleKind {
     Source(FileKind),
     /// A JSON file, a module only when imported `with { type: "json" }`.
     Json,
-    /// An asset of 045.
+    /// An asset.
     Asset,
     /// JavaScript or an extension rt does not import: `module::unsupported-extension`.
     Unsupported,
@@ -23,7 +23,7 @@ const SOURCE: [&str; 2] = [".ts", ".mts"];
 const TSX: [&str; 1] = [".tsx"];
 /// The extension of JSON modules.
 const JSON: [&str; 1] = [".json"];
-/// The extensions of asset modules (FR-009); `.module.css` ends in `.css`.
+/// The extensions of asset modules; `.module.css` ends in `.css`.
 const ASSETS: [&str; 14] = [
     ".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg", ".css", ".woff2", ".woff", ".ttf", ".otf", ".txt", ".md",
 ];
@@ -48,7 +48,7 @@ pub fn classify(path: &str) -> ModuleKind {
     }
 }
 
-/// The code of an import rt does not take (006 FR-002).
+/// The code of an import rt does not take.
 pub const UNSUPPORTED_EXTENSION: &str = "module::unsupported-extension";
 
 /// Why an import is refused.

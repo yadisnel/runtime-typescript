@@ -1,4 +1,4 @@
-// The error of `rt:sql` (036).
+// The error of `rt:sql`.
 
 interface SqlErrorDetails {
   sqlState?: string | undefined;

@@ -1,4 +1,4 @@
-//! The objects that nothing keeps, in the frame (009 FR-021). 008 decides where an object goes from the source, before
+//! The objects that nothing keeps, in the frame. 008 decides where an object goes from the source, before
 //! the calls are inlined and without the objects that the lowering adds. This pass reads the code that is left.
 //!
 //! An object of a few fields goes in the frame of its function when nothing has it after the function ends. When a

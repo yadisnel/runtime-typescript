@@ -1,4 +1,4 @@
-//! `lists.concat(list)` where `list` is an element of `lists` (003): the call adds the elements of `list`, which are no
+//! `lists.concat(list)` where `list` is an element of `lists`: the call adds the elements of `list`, which are no
 //! elements of `lists`, and the library types take it all the same.
 
 use rtc_swc::ast::{CallExpr, Expr, ExprOrSpread, MemberProp};

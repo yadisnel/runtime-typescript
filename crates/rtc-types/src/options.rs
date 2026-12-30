@@ -1,4 +1,4 @@
-//! `type::option-undefined` (029): an `Option` of `rt:result` whose value could only be `undefined` says the same with
+//! `type::option-undefined`: an `Option` of `rt:result` whose value could only be `undefined` says the same with
 //! a value as without one, so no program has that type, written or as the result of a call.
 
 use rtc_swc::common::Span;

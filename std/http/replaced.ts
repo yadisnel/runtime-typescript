@@ -1,4 +1,4 @@
-// What answers the requests of a test in place of the servers (055 FR-004).
+// What answers the requests of a test in place of the servers.
 import { Bytes } from "../bytes/bytes.ts";
 import { retyped } from "../lang/native.ts";
 import { NetError } from "../net/errors.ts";

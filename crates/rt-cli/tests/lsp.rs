@@ -1,4 +1,4 @@
-//! `rt lsp` as an editor starts it (064 FR-001).
+//! `rt lsp` as an editor starts it.
 
 use std::io::Write as _;
 use std::process::{Command, Stdio};

@@ -1,4 +1,4 @@
-// The collections of content (069 FR-001): the files of a folder, read and checked when the program is built.
+// The collections of content: the files of a folder, read and checked when the program is built.
 import type { Duration } from "../time/mod.ts";
 import type { Component } from "../ui/mod.ts";
 import type { Validator } from "../validate/mod.ts";

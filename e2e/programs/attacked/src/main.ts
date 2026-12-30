@@ -1,4 +1,4 @@
-// A program that puts what a request gives where an attack would go, with the usual settings of rt (056 FR-002).
+// A program that puts what a request gives where an attack would go, with the usual settings of rt.
 import type { Ctx } from "rt:http";
 import { escapeHtml } from "rt:text";
 

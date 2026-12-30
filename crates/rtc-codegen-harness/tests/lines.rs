@@ -1,4 +1,4 @@
-//! `.rt_lines` round trip (017 T006): the places that the back end gives to the code of a program are the ones that the
+//! `.rt_lines` round trip: the places that the back end gives to the code of a program are the ones that the
 //! runtime finds at its addresses.
 
 use rt_abi::backtrace::note;

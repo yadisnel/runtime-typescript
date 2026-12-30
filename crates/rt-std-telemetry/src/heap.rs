@@ -1,4 +1,4 @@
-//! What the heaps of the cores hold, in JSON (FR-013).
+//! What the heaps of the cores hold, in JSON.
 
 use rt_gc::census::Census;
 use rt_json_core::go::write_string;

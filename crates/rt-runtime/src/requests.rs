@@ -1,4 +1,4 @@
-//! The requests that each core is answering (017 FR-007). The server says when each one starts and ends, and the report
+//! The requests that each core is answering. The server says when each one starts and ends, and the report
 //! of `SIGQUIT` lists them with their age.
 
 use std::cell::RefCell;

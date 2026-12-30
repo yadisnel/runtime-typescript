@@ -1,4 +1,4 @@
-//! The generator of `Math.random` (019 FR-006, JD-013): xoshiro256**, whose state is four words of splitmix64. The
+//! The generator of `Math.random` (JD-013): xoshiro256**, whose state is four words of splitmix64. The
 //! numbers come from another implementation, checked with the published outputs of both algorithms.
 
 use rt_abi::math_entry::{rt_math_random, set_random_seed};

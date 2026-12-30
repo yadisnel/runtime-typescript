@@ -1,4 +1,4 @@
-//! The instantiations of the program (008 FR-007): each class and each function with its type arguments, and the name
+//! The instantiations of the program: each class and each function with its type arguments, and the name
 //! its code has in the IR.
 
 use std::collections::{BTreeMap, HashMap, HashSet};

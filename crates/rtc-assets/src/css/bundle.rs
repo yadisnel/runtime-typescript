@@ -1,4 +1,4 @@
-//! A sheet with those that it imports in their place (045 FR-004), so that a page asks for one file, and with its
+//! A sheet with those that it imports in their place, so that a page asks for one file, and with its
 //! addresses changed for those that the program serves.
 
 use std::borrow::Cow;

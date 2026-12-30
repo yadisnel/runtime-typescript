@@ -1,4 +1,4 @@
-// `action` (044): a function of the server that a page calls to change something, also from a form without JavaScript.
+// `action`: a function of the server that a page calls to change something, also from a form without JavaScript.
 import type { Duration } from "../../time/duration.ts";
 import { checkedLimit } from "../../web/body_limit.ts";
 import type { Ctx } from "../../web/context.ts";

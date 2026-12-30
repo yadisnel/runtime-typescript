@@ -1,4 +1,4 @@
-//! What a build asked about the files and what it was told (018 FR-010). Asked again, the same answers mean that the
+//! What a build asked about the files and what it was told. Asked again, the same answers mean that the
 //! build would do the same: a file that appears where an import looked for it changes one of them.
 
 use std::collections::BTreeMap;

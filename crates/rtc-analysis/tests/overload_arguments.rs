@@ -1,4 +1,4 @@
-//! The type arguments of an implementation with type parameters that its overloads do not have (009 FR-018): the ones
+//! The type arguments of an implementation with type parameters that its overloads do not have: the ones
 //! that make its signature the overload that each call goes through.
 
 use rtc_analysis::model::Model;

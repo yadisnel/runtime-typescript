@@ -1,9 +1,9 @@
-//! What the engine receives, without a copy (024 FR-003, D-082): it reads into the elements of an array of the heap, and
+//! What the engine receives, without a copy: it reads into the elements of an array of the heap, and
 //! that array is the one of the `Bytes`. The collector frees it when the last `Bytes` that has it dies, in the heap or
 //! with the arena it was in.
 #![expect(
     unsafe_code,
-    reason = "the memory of the collector as a buffer of the engine, in the module that D-082 allows"
+    reason = "the memory of the collector as a buffer of the engine, in the only module that may have it"
 )]
 
 use std::ptr::NonNull;

@@ -1,4 +1,4 @@
-// A value of type `{}` where an `object` is asked for (009 FR-001): in a list, in a tuple and in a property.
+// A value of type `{}` where an `object` is asked for: in a list, in a tuple and in a property.
 
 export function run(): string {
   const empty = {};

@@ -39,7 +39,6 @@ fn is_writable(file: &[u8], at: usize) -> bool {
     small(segment + 4) & WRITE != 0
 }
 
-// covers 019/FR-015, 003/FR-016
 #[test]
 fn the_cores_do_not_mix_their_lines_their_timers_nor_their_random_numbers() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

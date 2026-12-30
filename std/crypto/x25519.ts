@@ -1,4 +1,4 @@
-// `x25519` (046): a secret that two pairs of keys share.
+// `x25519`: a secret that two pairs of keys share.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { run } from "./call.ts";

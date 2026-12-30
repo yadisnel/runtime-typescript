@@ -1,4 +1,4 @@
-//! Who may read and write a member of a class (007 FR-005): a private one in its class (TS2341), a protected one in its
+//! Who may read and write a member of a class: a private one in its class (TS2341), a protected one in its
 //! class and its subclasses, through an instance of the subclass (TS2445, TS2446). A function whose `this` parameter is
 //! of a class reaches what the class does with its protected members.
 

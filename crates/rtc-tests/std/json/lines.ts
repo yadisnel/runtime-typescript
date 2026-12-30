@@ -1,4 +1,4 @@
-// The values of a text with one in each line, read and written as they are asked for (026 FR-007).
+// The values of a text with one in each line, read and written as they are asked for.
 import { json } from "rt:json";
 import { ValidationError } from "rt:validate";
 

@@ -1,4 +1,4 @@
-// 032 FR-002, FR-003, FR-006: connections over TCP and in the Unix domain, datagrams, and their errors.
+// Connections over TCP and in the Unix domain, datagrams, and their errors.
 import { Bytes } from "rt:bytes";
 import { path, tempDir } from "rt:fs";
 import { dns, NetError, tcp, type TcpListener, type TcpStream, udp, unix } from "rt:net";

@@ -1,4 +1,4 @@
-//! The bodies of the requests that come in a coding of HTTP (033 FR-016), whose bytes never pass a limit.
+//! The bodies of the requests that come in a coding of HTTP, whose bytes never pass a limit.
 
 use rt_brotli::BrotliError;
 use rt_compress::{Error, zstd};

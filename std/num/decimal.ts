@@ -1,4 +1,4 @@
-// `decimal` (022 FR-004): a value of 28 digits with up to 28 of them after the point. Its arithmetic is in
+// `decimal`: a value of 28 digits with up to 28 of them after the point. Its arithmetic is in
 // `crates/rt-abi/src/decimal_math.rs`.
 
 import { err, ok, type Result } from "rt:result";

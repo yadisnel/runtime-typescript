@@ -1,4 +1,4 @@
-//! JSX (007 T018, FR-001, FR-012): elements and fragments are checked against the `JSX` namespace that
+//! JSX: elements and fragments are checked against the `JSX` namespace that
 //! `rt:ui/jsx-runtime` exports (`jsxImportSource: "rt:ui"`): an intrinsic element's props are its property of
 //! `JSX.IntrinsicElements` (TS2339 for an unknown tag), a component's props are its first parameter and its result
 //! must be a `JSX.Element` (TS2786); each attribute fits its prop (TS2322 at its name, also for one the props do not

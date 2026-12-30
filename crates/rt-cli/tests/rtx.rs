@@ -1,5 +1,5 @@
 //! The life of an experimental module: off, on with its warning, stabilizing, stable under its new name and on its way
-//! out (040 FR-012, FR-013, SC-005, SC-006).
+//! out.
 
 mod support;
 

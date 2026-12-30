@@ -1,4 +1,4 @@
-//! Images (045 FR-003, 051): what is in a file, its pixels, and the same pixels at another size.
+//! Images: what is in a file, its pixels, and the same pixels at another size.
 
 #![forbid(unsafe_code)]
 

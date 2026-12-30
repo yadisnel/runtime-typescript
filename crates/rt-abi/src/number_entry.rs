@@ -1,4 +1,4 @@
-//! The operators on numbers that no machine instruction computes (FR-011): `%`, `**` and the `ToInt32` of a number
+//! The operators on numbers that no machine instruction computes: `%`, `**` and the `ToInt32` of a number
 //! outside the range of an `i64`.
 
 use std::ptr::NonNull;

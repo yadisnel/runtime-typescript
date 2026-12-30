@@ -1,4 +1,4 @@
-//! `Date` (019 FR-010): the texts that `Date.parse` reads, and the time zone of the program. Instants and local times are
+//! `Date`: the texts that `Date.parse` reads, and the time zone of the program. Instants and local times are
 //! in milliseconds; a local time is the instant at which a clock in UTC shows the same.
 
 use rt_tz::Zone;

@@ -1,4 +1,4 @@
-//! The conversions, defaults and spans of the syntax tree's enums that rt's printing of built trees (043) uses and that
+//! The conversions, defaults and spans of the syntax tree's enums that rt's printing of built trees uses and that
 //! the parser reaches rarely: each conversion gives its variant, each default is the invalid or empty node, and each
 //! enum's span is its variant's.
 

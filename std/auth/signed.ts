@@ -1,4 +1,4 @@
-// `signedCookie` (047): values that a browser keeps and cannot change.
+// `signedCookie`: values that a browser keeps and cannot change.
 
 import { Bytes } from "../bytes/bytes.ts";
 import { CryptoError } from "../crypto/errors.ts";

@@ -1,4 +1,4 @@
-//! The types that wait where they are written, for the passes after the checker (007 FR-001). A generic body with one
+//! The types that wait where they are written, for the passes after the checker. A generic body with one
 //! gives it type arguments only when it is instantiated, and what it stands for then is read again in the text of the
 //! program, so the types keep the checker that can read it.
 

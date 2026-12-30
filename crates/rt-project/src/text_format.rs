@@ -1,4 +1,4 @@
-//! `text::format-args` (025 FR-002): a template of `format` or `formatTo` of `rt:text` that is known when the program
+//! `text::format-args`: a template of `format` or `formatTo` of `rt:text` that is known when the program
 //! is checked, against the arguments of its call.
 
 use rt_std_text::format::{Argument, Invalid, NUMBER_KINDS, Part, Placeholder, parts};

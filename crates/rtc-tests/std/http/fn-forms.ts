@@ -1,4 +1,4 @@
-// The actions of forms (044 FR-013, FR-014, FR-017): the result with the errors of the fields and their values, without
+// The actions of forms: the result with the errors of the fields and their values, without
 // the passwords, for the client runtime and for a browser without JavaScript, which gets it in a cookie that one page reads.
 // @filename: a.server.ts
 import { type Ctx, FnError, formAction, query, redirect } from "rt:http";

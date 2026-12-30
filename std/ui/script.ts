@@ -1,4 +1,4 @@
-// The scripts of a page that are not of its islands (068 FR-006, FR-007): the data for search engines and what comes from
+// The scripts of a page that are not of its islands: the data for search engines and what comes from
 // other sites.
 import { jsonLdText } from "../web/json_ld.ts";
 import type { SchemaOrgThing } from "../web/schema_org.ts";

@@ -1,4 +1,4 @@
-//! An alarm that a task sets again and again, for the time limits of a connection (002 FR-012).
+//! An alarm that a task sets again and again, for the time limits of a connection.
 
 use std::cell::RefCell;
 use std::fmt;

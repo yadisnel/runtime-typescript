@@ -1,7 +1,7 @@
 import { locale } from "rt:i18n";
 import { followLocale, type Min, tryValidate } from "rt:validate";
 
-// The messages of the validation are in the locale of the project once a program has `rt:i18n` (049 FR-007).
+// The messages of the validation are in the locale of the project once a program has `rt:i18n`.
 
 function shown(): string {
   const result = tryValidate<{ age: i32 & Min<18> }>(JSON.parse('{"age":12}'));

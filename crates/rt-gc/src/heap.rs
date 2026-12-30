@@ -1,4 +1,4 @@
-//! The heap of the current core (FR-001): allocation, and the public functions of the collector, whose steps are in
+//! The heap of the current core: allocation, and the public functions of the collector, whose steps are in
 //! `collect.rs`.
 
 use std::cell::{Cell, RefCell};

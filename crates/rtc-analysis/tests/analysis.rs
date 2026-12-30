@@ -1,4 +1,4 @@
-//! The whole analysis: the same tables however it runs (008 T017, FR-013), the text of `--explain` (T018, FR-014),
+//! The whole analysis: the same tables however it runs, the text of `--explain`,
 //! and the shapes and integers of a program.
 
 use std::path::Path;

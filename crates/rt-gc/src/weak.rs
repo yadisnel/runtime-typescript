@@ -1,7 +1,7 @@
-//! Weak cells (FR-011): objects with a key, which they do not keep alive, and a value, which lives while the key and the
+//! Weak cells: objects with a key, which they do not keep alive, and a value, which lives while the key and the
 //! cell do. A mark that reaches a cell marks its value once it reaches its key; the cells whose key it does not reach are
 //! emptied when it ends, before the finalizers bring any object back. `WeakMap`, `WeakSet`, `WeakRef` and
-//! `FinalizationRegistry` (019 FR-005) are made of them.
+//! `FinalizationRegistry` are made of them.
 
 use std::collections::{BTreeSet, HashMap};
 use std::ptr::NonNull;

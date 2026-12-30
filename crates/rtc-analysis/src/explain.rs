@@ -1,4 +1,4 @@
-//! The text of `rt build --explain` (008 FR-014): the decision taken for each allocation and each call of a line, or
+//! The text of `rt build --explain`: the decision taken for each allocation and each call of a line, or
 //! of a whole file, with its reason.
 
 use rtc_diag::source_map::LineIndex;

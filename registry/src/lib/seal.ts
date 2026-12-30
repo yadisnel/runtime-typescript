@@ -1,4 +1,4 @@
-// What the registry signs (061 FR-010): the lines of a version and those of its IR, which
+// What the registry signs: the lines of a version and those of its IR, which
 // `crates/rt-pkg/src/verify.rs` makes too, and the statements of its provenance.
 import { Bytes } from "rt:bytes";
 import { hash, sign } from "rt:crypto";

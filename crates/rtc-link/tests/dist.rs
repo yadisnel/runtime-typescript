@@ -1,4 +1,4 @@
-//! The files of `dist/` (FR-007).
+//! The files of `dist/`.
 
 mod common;
 #[path = "common/image.rs"]

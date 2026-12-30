@@ -1,4 +1,4 @@
-//! A profile in the format of `pprof` (FR-013): the messages of `profile.proto`, in gzip.
+//! A profile in the format of `pprof`: the messages of `profile.proto`, in gzip.
 
 use std::collections::HashMap;
 use std::hash::Hash;

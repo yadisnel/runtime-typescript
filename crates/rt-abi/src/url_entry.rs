@@ -1,4 +1,4 @@
-//! The functions of `URL` and `URLSearchParams` (021 FR-004), which `rt-std-web` computes. An object of the program holds
+//! The functions of `URL` and `URLSearchParams`, which `rt-std-web` computes. An object of the program holds
 //! the text of its URL: each function reads it again, and nothing of the runtime stays behind.
 //!
 //! # Safety

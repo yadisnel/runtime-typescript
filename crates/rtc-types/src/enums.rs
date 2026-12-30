@@ -1,4 +1,4 @@
-//! Enums (007 T017, FR-001): an enum is a type, the union of its members, and a value, an object of its members.
+//! Enums: an enum is a type, the union of its members, and a value, an object of its members.
 //! A member's type is nominal: it fits its value's primitive, and a numeric enum takes numbers, but a string literal
 //! does not fit a string enum. A numeric enum's object reads a member's name by its value.
 

@@ -1,4 +1,4 @@
-//! Sessions of the server over projects on disk, as an editor has them (064 SC-001).
+//! Sessions of the server over projects on disk, as an editor has them.
 
 mod calls;
 mod completion;

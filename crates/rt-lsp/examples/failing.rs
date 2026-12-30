@@ -1,4 +1,4 @@
-//! A server whose every request panics, for the test of the profile of `rt` (D-079).
+//! A server whose every request panics, for the test of the profile of `rt`.
 
 use std::io;
 use std::path::PathBuf;

@@ -1,4 +1,4 @@
-//! What the back ends of 012 and 052 share: the trait both implement, how the values and the objects of the IR are held
+//! What the back ends share: the trait both implement, how the values and the objects of the IR are held
 //! (010 `contracts/layouts.md`), and the tables the runtime reads.
 #![forbid(unsafe_code)]
 

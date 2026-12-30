@@ -1,4 +1,4 @@
-// `rt:auth` (047): sessions, passwords, signed values, tokens, sign-ins and codes.
+// `rt:auth`: sessions, passwords, signed values, tokens, sign-ins and codes.
 
 export { type Auth, auth, type AuthOptions } from "./auth.ts";
 export * as jwks from "./jwks_remote.ts";

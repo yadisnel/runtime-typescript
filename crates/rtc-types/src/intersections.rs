@@ -1,4 +1,4 @@
-//! Intersections (007 FR-001): `A & B` is the type whose members put together when that gives one type, and a type of
+//! Intersections: `A & B` is the type whose members put together when that gives one type, and a type of
 //! its own when a part is not known yet (`T & object`) or is a primitive with members (`string & { tag: 1 }`).
 
 use crate::binder::Checker;

@@ -1,4 +1,4 @@
-// The queries and the actions that a page calls (044 FR-004, FR-005, FR-006, FR-008), as a client that somebody made calls
+// The queries and the actions that a page calls, as a client that somebody made calls
 // them: the method, the token, the input and the output of each request, and what each answer says.
 // @filename: a.server.ts
 import { HashMap } from "rt:collections";

@@ -1,4 +1,4 @@
-// MessagePack (027 FR-004), as its specification of version 2.0 says, with the extension for instants.
+// MessagePack, as its specification of version 2.0 says, with the extension for instants.
 
 import { Bytes } from "../bytes/bytes.ts";
 import { validate } from "../web/validated.ts";

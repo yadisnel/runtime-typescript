@@ -1,6 +1,6 @@
 [package]
 name = "rt"
-description = "The crate `rt` of the Rust crates that programs of rt import: the attribute `rt::export`, the bytes, the codes of the errors and what the shims call (060)."
+description = "The crate `rt` of the Rust crates that programs of rt import: the attribute `rt::export`, the bytes, the codes of the errors and what the shims call."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

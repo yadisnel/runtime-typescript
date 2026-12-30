@@ -1,4 +1,4 @@
-//! What the router says of the texts of Markdown (069 FR-005), the icons and the social images (068 FR-002, FR-005) of
+//! What the router says of the texts of Markdown, the icons and the social images of
 //! `src/routes/`.
 
 use rtc_resolve::entries::entries;

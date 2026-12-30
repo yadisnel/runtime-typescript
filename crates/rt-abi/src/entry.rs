@@ -1,4 +1,4 @@
-//! The functions compiled code calls (FR-011, `contracts/api-rt-abi.md`), with the C calling convention. The ones that
+//! The functions compiled code calls (`contracts/api-rt-abi.md`), with the C calling convention. The ones that
 //! may throw are written with [`throwing!`]: a Rust function does the work and returns 0 when it left an exception.
 //!
 //! # Safety
@@ -661,7 +661,7 @@ fn core_entry_points() -> [EntryPoint; 35] {
     ]
 }
 
-/// Every entry point this crate defines. `rt_need_preempt` is the engine's (D-057).
+/// Every entry point this crate defines. `rt_need_preempt` is the engine's.
 #[must_use]
 pub fn entry_points() -> Vec<EntryPoint> {
     core_entry_points()

@@ -1,4 +1,4 @@
-//! `cargo xtask wpt` (021 FR-001): how a file of the Web Platform Tests is split, rewritten, chosen and run. The
+//! `cargo xtask wpt`: how a file of the Web Platform Tests is split, rewritten, chosen and run. The
 //! official compiler, the reference engine and `rt` are scripts that behave as the real ones do with these texts.
 
 use std::collections::BTreeSet;

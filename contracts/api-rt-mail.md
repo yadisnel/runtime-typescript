@@ -8,7 +8,7 @@ Exports of `rt:mail`.
 function smtp(options: { host: string; port?: i32; secure?: "tls" | "starttls" | "none"; auth?: { user: string; pass: string } | { user: string; oauth2Token: () => Promise<string> }; pool?: i32; timeout?: Duration; dkim?: { domain: string; selector: string; privateKeyPem: string }; tls?: { ca?: string | Bytes } }): Mailer;
 ```
 
-SMTP client (D-027) with STARTTLS required by default, AUTH PLAIN, LOGIN and XOAUTH2, pipelining (RFC 2920), a per-core connection pool and DKIM signing (RFC 6376, `rsa-sha256` and `ed25519-sha256`).
+SMTP client with STARTTLS required by default, AUTH PLAIN, LOGIN and XOAUTH2, pipelining (RFC 2920), a per-core connection pool and DKIM signing (RFC 6376, `rsa-sha256` and `ed25519-sha256`).
 
 With `"starttls"` a server without TLS, or one that sends bytes before it, ends the connection before the
 password goes. The signature covers one more `From`, `Subject` and `Date` than the message has, so nobody adds another
@@ -177,14 +177,14 @@ What the list of messages shows after the subject. The message does not show it,
 function queue(mailer: Mailer, options?: { retries?: i32; backend?: "core" | RedisBackend | NatsBackend; name?: string }): MailQueue;
 ```
 
-Sends through a server `task` (044) with retries and backoff; a 4xx SMTP answer is retried, a 5xx is not. `retries` is 3
+Sends through a server `task` with retries and backoff; a 4xx SMTP answer is retried, a 5xx is not. `retries` is 3
 by default, the first wait 1 second and each one after it twice as long. An error of the network is retried too, and one
 of the options of the mailer is not. The message that does not go is an error in the log, and so is the number of the
 recipients that the server refuses.
 
 With a client of `rt:redis` or `rt:nats` as the `backend`, the messages wait in that server, and the end of the process
 loses none. `name` is what the queue is called there, `mail` by default; two queues of a program have two names.
-Each message is sent at least once (D-093): one whose process ends before it says that it was sent goes out again.
+Each message is sent at least once: one whose process ends before it says that it was sent goes out again.
 
 ### `MailQueue.prototype.enqueue`
 
@@ -201,7 +201,7 @@ with a wrong address, throws the `MailError` of `Mailer.prototype.send` here.
 function test(): Mailer & { readonly sent: MailMessage[] };
 ```
 
-An in-memory mailer for tests (055).
+An in-memory mailer for tests.
 
 ### `MailMessage`
 
@@ -209,5 +209,5 @@ An in-memory mailer for tests (055).
 interface MailMessage { from: string; to: string | string[]; cc?: string | string[]; bcc?: string | string[]; replyTo?: string; subject: string; text?: string; html?: string; attachments?: { filename: string; content: Bytes; contentType?: string; cid?: string }[]; headers?: HashMap<string, string> }
 ```
 
-An address is `a@b.example` or `Name <a@b.example>`, validated with the `Email` format of 048. A domain with other
+An address is `a@b.example` or `Name <a@b.example>`, validated with the `Email` format. A domain with other
 letters than those of ASCII goes in its `xn--` form.

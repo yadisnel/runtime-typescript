@@ -1,4 +1,4 @@
-//! What runs a test or a route from the editor (064 FR-001).
+//! What runs a test or a route from the editor.
 
 use rt_json_core::Value;
 use rt_lsp::message::object;

@@ -1,4 +1,4 @@
-//! FR-010 with the real tools: a fixture crate whose tests skip one branch fails the coverage gate, naming the crate
+//! With the real tools, a fixture crate whose tests skip one branch fails the coverage gate, naming the crate
 //! and the metric; the summary file is written.
 
 use std::fs;

@@ -89,7 +89,7 @@ impl Matches {
     }
 }
 
-/// The runtime as bitcode, which goes into the program (FR-004).
+/// The runtime as bitcode, which goes into the program.
 #[derive(Clone, Default)]
 pub struct Runtime {
     /// Its module.
@@ -113,7 +113,7 @@ pub struct LlvmBackend {
     pub profile: Profile,
     /// The runtime, when it goes into the program.
     pub runtime: Option<Runtime>,
-    /// Whether the objects run in the memory of a process that is there already, as those of the tests of 012 do, and not
+    /// Whether the objects run in the memory of a process that is there already, as those of the tests do, and not
     /// in an executable: the bindings are then wherever the process puts them.
     pub is_loaded: bool,
     /// What the builds of this back end found in the profile. The copies of the back end share it.

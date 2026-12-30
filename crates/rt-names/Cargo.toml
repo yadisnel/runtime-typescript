@@ -1,6 +1,6 @@
 [package]
 name = "rt-names"
-description = "Every user-visible name of rt as a constant (D-001)."
+description = "Every user-visible name of rt as a constant."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

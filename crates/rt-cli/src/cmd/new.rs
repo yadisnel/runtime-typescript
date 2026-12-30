@@ -1,4 +1,4 @@
-//! `rt new` and `rt init`: the files of a new project (040 FR-005, FR-017).
+//! `rt new` and `rt init`: the files of a new project.
 
 use std::fs;
 use std::io;

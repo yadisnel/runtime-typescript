@@ -1,4 +1,4 @@
-//! `bigint` values in their words and limbs (010 FR-012), against the 5,500 results of the reference engine that
+//! `bigint` values in their words and limbs, against the 5,500 results of the reference engine that
 //! `rt-jsnum` carries and against 128-bit arithmetic around the edge between inline values and limbs.
 
 use std::alloc::{Layout, alloc_zeroed, dealloc};

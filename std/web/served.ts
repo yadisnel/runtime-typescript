@@ -1,4 +1,4 @@
-// A request that the server has received (033): what the program asks the server about it. Its operations are those of
+// A request that the server has received: what the program asks the server about it. Its operations are those of
 // `crates/rt-std-http`, whose `request.rs` has the same numbers and says what each one takes.
 import { Call } from "../lang/calls.ts";
 import { error as report } from "../lang/console.ts";

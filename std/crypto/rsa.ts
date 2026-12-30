@@ -1,4 +1,4 @@
-// `sign.rsa` (046), with SHA-256.
+// `sign.rsa`, with SHA-256.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { check, numberIn, run } from "./call.ts";

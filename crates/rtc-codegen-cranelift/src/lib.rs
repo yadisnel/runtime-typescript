@@ -1,4 +1,4 @@
-//! The back end of development builds (012): each module of the IR of 009 becomes one ELF object through Cranelift, and
+//! The back end of development builds: each module of the IR becomes one ELF object through Cranelift, and
 //! the modules of a program compile in parallel.
 #![forbid(unsafe_code)]
 

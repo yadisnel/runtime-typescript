@@ -1,4 +1,4 @@
-//! The fonts of a project (045 FR-006).
+//! The fonts of a project.
 
 use std::ops::RangeInclusive;
 

@@ -1,4 +1,4 @@
-//! The properties of functions as the rest of the compiler reads them (009 T006): in a program without errors, the
+//! The properties of functions as the rest of the compiler reads them: in a program without errors, the
 //! statement `f.name = value` of the scope that declares `f` becomes the declaration of a variable, and every other use
 //! of `f.name` one of that variable. A property that only ever holds a declared function is that function. Where the
 //! function is a value, the variables go with it (`function_objects.rs`).

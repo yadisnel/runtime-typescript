@@ -1,4 +1,4 @@
-//! The native part of `rt:mail` (050): messages, their signature, the protocol of the servers and their connections (D-027).
+//! The native part of `rt:mail`: messages, their signature, the protocol of the servers and their connections.
 #![forbid(unsafe_code)]
 
 pub mod address;

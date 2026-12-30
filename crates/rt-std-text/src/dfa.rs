@@ -1,4 +1,4 @@
-//! The automata of `re` (025 FR-003): the compiler makes their tables, which are bytes of read-only memory, and a search
+//! The automata of `re`: the compiler makes their tables, which are bytes of read-only memory, and a search
 //! reads each character of the text at most twice.
 //!
 //! A first automaton reads the text forwards until it knows the end of the match that `RegExp` would give; a second one

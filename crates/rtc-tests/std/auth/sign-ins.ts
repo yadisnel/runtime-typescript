@@ -1,4 +1,4 @@
-// `oauth` (047 T003): sign-ins with a provider that this program plays, which checks PKCE as the real ones do, and the
+// `oauth`: sign-ins with a provider that this program plays, which checks PKCE as the real ones do, and the
 // answers that a client refuses. The endpoints of the four named providers are those that they publish.
 import {
   type CookieJar,

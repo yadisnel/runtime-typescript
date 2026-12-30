@@ -1,4 +1,4 @@
-//! Members of a value whose type is a union held in several ways, such as `number[] | string[]` (009 FR-010): the code
+//! Members of a value whose type is a union held in several ways, such as `number[] | string[]`: the code
 //! asks which one the value is, and each has its own place for the member.
 
 use rtc_ir::inst::IntCond;

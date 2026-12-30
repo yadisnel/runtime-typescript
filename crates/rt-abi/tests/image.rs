@@ -1,4 +1,4 @@
-//! The images of constants are objects the runtime reads (012 FR-004).
+//! The images of constants are objects the runtime reads.
 
 use std::ptr::NonNull;
 

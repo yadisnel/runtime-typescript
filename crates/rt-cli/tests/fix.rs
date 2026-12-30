@@ -1,4 +1,4 @@
-//! `rt fix` over projects on disk (016 FR-009).
+//! `rt fix` over projects on disk.
 
 mod support;
 

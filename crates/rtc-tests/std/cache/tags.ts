@@ -1,4 +1,4 @@
-// The tags of the results of `cached` (066 FR-003, FR-004) and the profiles of `rt.toml`.
+// The tags of the results of `cached` and the profiles of `rt.toml`.
 // @setting: cache.profiles.news.revalidate=2000000
 // @setting: cache.profiles.news.expire=5000000
 // @std: cache/tags

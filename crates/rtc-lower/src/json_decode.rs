@@ -1,8 +1,8 @@
-//! The decoders of `rt:json` (026 FR-002): for each type, a function that reads its value from an indexed text, in one
+//! The decoders of `rt:json`: for each type, a function that reads its value from an indexed text, in one
 //! pass, and notes every problem. A value that is wrong is gone over and leaves an empty one, which nobody sees: the
 //! caller throws the problems.
 //!
-//! What a type asks is the same as for its validator (048). An issue is noted with how many marks of the index are
+//! What a type asks is the same as for its validator. An issue is noted with how many marks of the index are
 //! before its value, and the library asks for the paths once the text ends.
 
 use rtc_analysis::escape::Region as Decision;

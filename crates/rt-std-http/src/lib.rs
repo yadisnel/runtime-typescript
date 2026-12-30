@@ -1,4 +1,4 @@
-//! The native part of `rt:http` (033): the server that gives each request to the `fetch` of a program (014).
+//! The native part of `rt:http`: the server that gives each request to the `fetch` of a program.
 
 #![forbid(unsafe_code)]
 

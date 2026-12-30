@@ -1,4 +1,4 @@
-//! Socket activation (002 FR-014): the variables `LISTEN_PID`, `LISTEN_FDS` and `LISTEN_FDNAMES` decide how many
+//! Socket activation: the variables `LISTEN_PID`, `LISTEN_FDS` and `LISTEN_FDNAMES` decide how many
 //! descriptors from 3 on belong to this process and their listener names. Read without I/O, on any host;
 //! `tests/socket_activation.rs` starts a real activated program on Linux.
 

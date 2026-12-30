@@ -1,4 +1,4 @@
-// The commands of a program (039 FR-005).
+// The commands of a program.
 
 import { Err, Ok, type Result } from "rt:result";
 import { validate } from "rt:validate";

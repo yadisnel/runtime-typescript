@@ -1,4 +1,4 @@
-// The values of `i64` and `u64` as sources, and the conversions to floats (022 FR-001).
+// The values of `i64` and `u64` as sources, and the conversions to floats.
 
 import { f32, f64, i32, i64, u32, u64, u8 } from "rt:num";
 

@@ -1,4 +1,4 @@
-//! The codes of 006 FR-003: every kind of SWC's `SyntaxError` has a family (`SyntaxError::family`, an exhaustive
+//! The codes: every kind of SWC's `SyntaxError` has a family (`SyntaxError::family`, an exhaustive
 //! `match` beside the kind's message), and every family one code of `contracts/syntax-codes.md`.
 
 use rtc_swc::parser::error::{ErrorFamily, SyntaxError};

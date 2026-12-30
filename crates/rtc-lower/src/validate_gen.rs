@@ -1,4 +1,4 @@
-//! The validators of `rt:validate` (048 FR-002): for each type, a function that says whether a value of type `unknown`
+//! The validators of `rt:validate`: for each type, a function that says whether a value of type `unknown`
 //! is one, and another that notes every problem. The first stops at the first problem and allocates nothing. The second
 //! runs only when the first said no.
 

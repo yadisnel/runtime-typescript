@@ -1,4 +1,4 @@
-//! What a call of `comptime` may take and give (015 FR-001, FR-002, `contracts/serializable.md`): its closure uses only
+//! What a call of `comptime` may take and give (`contracts/serializable.md`): its closure uses only
 //! what the build has too, and its result can be written in the executable.
 
 use std::collections::{BTreeSet, HashSet};

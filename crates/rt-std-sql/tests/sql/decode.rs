@@ -1,4 +1,4 @@
-//! Rows in their row type (FR-003).
+//! Rows in their row type.
 
 use std::rc::Rc;
 

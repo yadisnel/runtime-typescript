@@ -18,6 +18,6 @@ rt-hash = { path = "../rt-hash" }
 unsafe_code = "forbid"
 missing_docs = "warn"
 
-# The import keeps the style of its source (D-056).
+# The import keeps the style of its source.
 [lints.clippy]
 all = { level = "warn", priority = -1 }

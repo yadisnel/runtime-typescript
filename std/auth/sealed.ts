@@ -1,4 +1,4 @@
-// Records that a browser keeps and cannot read: the sessions and the sign-ins on their way (047).
+// Records that a browser keeps and cannot read: the sessions and the sign-ins on their way.
 
 import { Bytes } from "../bytes/bytes.ts";
 import { open, seal } from "../crypto/aead.ts";

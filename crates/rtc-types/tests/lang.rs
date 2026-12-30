@@ -1,4 +1,4 @@
-//! The modules of `std/lang/` (019 FR-017): they have no errors, join the programs that use a member of theirs, and take
+//! The modules of `std/lang/`: they have no errors, join the programs that use a member of theirs, and take
 //! the place of each call of it.
 
 use std::collections::HashMap;

@@ -1,4 +1,4 @@
-//! The examples of the comments as programs (062 FR-003): each one is a module with a test that runs its code.
+//! The examples of the comments as programs: each one is a module with a test that runs its code.
 
 use std::collections::HashSet;
 use std::fmt::Write as _;

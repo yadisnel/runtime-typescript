@@ -1,4 +1,4 @@
-//! URLs against the Web Platform Tests (021 SC-001), and what they do not have.
+//! URLs against the Web Platform Tests, and what they do not have.
 
 mod support;
 

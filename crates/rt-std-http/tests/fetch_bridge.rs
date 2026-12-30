@@ -1,6 +1,6 @@
-//! The server over real sockets (014 FR-001, FR-002, FR-005) with a program written in Rust: the answers of a
+//! The server over real sockets with a program written in Rust: the answers of a
 //! connection that stays open, those of requests that come together, the ones that no program sees, a program that fails,
-//! the arena of each request, HTTP/2 (033 FR-004, FR-015) and the clients that are late. The program runs itself again as the server (`harness = false`).
+//! the arena of each request, HTTP/2 and the clients that are late. The program runs itself again as the server (`harness = false`).
 
 #![cfg(target_os = "linux")]
 
@@ -52,7 +52,7 @@ const REQUEST: Duration = Duration::from_millis(2_500);
 const LATE: Duration = Duration::from_millis(3_500);
 /// The body of `/large`, which no socket keeps whole.
 const LARGE: usize = 64 << 20;
-/// The limit of the body of a request (D-035).
+/// The limit of the body of a request.
 const BODY_LIMIT: usize = 1 << 20;
 
 /// The operations of `std/web/served.ts`.
@@ -388,7 +388,7 @@ fn the_client_of_a_request(server: &Server) {
     assert!(headers.contains(&"strict-transport-security: max-age=31536000".to_owned()), "{headers:?}");
 }
 
-/// Also the answers that no program sees are protected (033 FR-010).
+/// Also the answers that no program sees are protected.
 fn the_headers_that_protect(server: &Server) {
     let mut connection = connect(server);
     for target in ["/client", "/fail"] {

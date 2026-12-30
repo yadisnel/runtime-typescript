@@ -1,4 +1,4 @@
-// `BytesMut` (024): bytes that grow. What `freeze` and `splitTo` give shares the array, so nothing before `#start` is
+// `BytesMut`: bytes that grow. What `freeze` and `splitTo` give shares the array, so nothing before `#start` is
 // written again.
 
 import { type Bytes, bytesOver, grownRoom, MAX_BYTES, partOfAny, zeros } from "./bytes.ts";

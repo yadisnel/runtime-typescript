@@ -1,4 +1,4 @@
-//! What a client of HTTP/2 may make the server do for nothing (033 FR-015): a budget for each second of the frames that
+//! What a client of HTTP/2 may make the server do for nothing: a budget for each second of the frames that
 //! cost the server more than the client, and the time that an answer waits for a client that does not read it.
 
 use super::{Connection, Event, code};

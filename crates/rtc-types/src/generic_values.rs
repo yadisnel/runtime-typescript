@@ -1,4 +1,4 @@
-//! Generic functions given where a function is expected (007 FR-002): `values.map(same)` takes the type arguments of
+//! Generic functions given where a function is expected: `values.map(same)` takes the type arguments of
 //! `same` from the parameters expected of it, and `pipe(listed, same)`, which settles none, makes a generic function.
 
 use rtc_swc::ast::Expr;

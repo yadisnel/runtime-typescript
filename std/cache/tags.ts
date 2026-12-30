@@ -1,4 +1,4 @@
-// The tags of the cached results (066 FR-003, FR-004): each core has its results by their tags, and a tag that changes goes
+// The tags of the cached results: each core has its results by their tags, and a tag that changes goes
 // to every core.
 import { mapCores } from "../core/smp.ts";
 import { TaskLocal } from "../core/task_local.ts";

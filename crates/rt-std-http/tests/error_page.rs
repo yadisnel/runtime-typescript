@@ -1,4 +1,4 @@
-//! The answers of a development build to the requests that fail (005 FR-016).
+//! The answers of a development build to the requests that fail.
 
 use rt_abi::request_entry::Failure;
 use rt_http_proto::server::Response;

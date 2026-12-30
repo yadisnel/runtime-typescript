@@ -1,4 +1,4 @@
-// The errors that a page of their own is rendered for (067 FR-007).
+// The errors that a page of their own is rendered for.
 import { HttpError } from "../web/http_error.ts";
 
 const UNAUTHORIZED: i32 = 401;

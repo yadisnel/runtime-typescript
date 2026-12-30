@@ -1,4 +1,4 @@
-//! A body that a program gives in chunks (033 FR-009): the program leaves one, and the connection takes it when it has
+//! A body that a program gives in chunks: the program leaves one, and the connection takes it when it has
 //! written the one before, so that a slow client stops the program and does not fill the memory.
 
 use std::cell::RefCell;

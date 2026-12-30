@@ -1,4 +1,4 @@
-//! A promise as a future of Rust: the runtime waits this way for the initialization of the modules (009 FR-015).
+//! A promise as a future of Rust: the runtime waits this way for the initialization of the modules.
 
 use std::pin::Pin;
 use std::sync::Arc;

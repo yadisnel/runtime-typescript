@@ -1,4 +1,4 @@
-//! What `rt check` says of the messages of `rt:i18n` (049 FR-002).
+//! What `rt check` says of the messages of `rt:i18n`.
 
 #[path = "support/library.rs"]
 mod library;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# compiler-front (006 SC-002, SC-003): the parsing speed of one core over SWC's TypeScript fixtures and the build of the
+# compiler-front: the parsing speed of one core over SWC's TypeScript fixtures and the build of the
 # module graph of examples/modules-200 with 8 threads, measured by the front_bench example of rtc-resolve on 8 pinned
 # cores, one warm-up and seven rounds. Runs inside Linux on an idle machine. Writes
 # bench/results/<date>-compiler-front.json and fails when the median parsing speed is under 50 MB/s or the median

@@ -1,4 +1,4 @@
-//! The copy of `structuredClone` (010 T043), called as compiled code calls it.
+//! The copy of `structuredClone`, called as compiled code calls it.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;

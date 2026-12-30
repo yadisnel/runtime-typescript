@@ -1,4 +1,4 @@
-// `imageRoute`: the images of a bucket in the size and the format of who asks (051 FR-005).
+// `imageRoute`: the images of a bucket in the size and the format of who asks.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { sha256 } from "../crypto/hash.ts";

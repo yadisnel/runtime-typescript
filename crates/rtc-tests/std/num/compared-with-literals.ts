@@ -1,4 +1,4 @@
-// An integer that a comparison leaves with the literals of a `number` (009).
+// An integer that a comparison leaves with the literals of a `number`.
 import { i32, i64, u8 } from "rt:num";
 
 const NONE = 0;

@@ -1,4 +1,4 @@
-// The client of `rt dev` in the browser (041): it shows the errors of a build over the page, and changes or reloads the
+// The client of `rt dev` in the browser: it shows the errors of a build over the page, and changes or reloads the
 // page after one that succeeds.
 "use strict";
 (() => {

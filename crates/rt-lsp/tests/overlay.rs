@@ -1,4 +1,4 @@
-//! The open documents and the positions of the protocol (FR-002, FR-006).
+//! The open documents and the positions of the protocol.
 
 use rt_json_core::{Value, parse};
 use rt_lsp::overlay::{Document, Overlay, bytes, offset, position, range};

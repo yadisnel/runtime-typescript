@@ -1,4 +1,4 @@
-//! Publishing from a workflow of GitHub (061 FR-012): the workflow has no token of the registry. GitHub says who it is
+//! Publishing from a workflow of GitHub: the workflow has no token of the registry. GitHub says who it is
 //! with a signed text, and the registry changes that text for a token of one package that lasts some minutes.
 
 use rt_http_proto::http1::Request;

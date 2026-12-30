@@ -1,5 +1,5 @@
-//! The exported symbols are those of the contract (010 SC-002): the entry points of `contracts/api-rt-abi.md`
-//! and the contracts beside it, with those of the process (039) and of the tests (055), all of them and no other. The engine defines `rt_need_preempt` (D-057).
+//! The exported symbols are those of the contract: the entry points of `contracts/api-rt-abi.md`
+//! and the contracts beside it, with those of the process and of the tests, all of them and no other. The engine defines `rt_need_preempt`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! The cases of `JSONTestSuite` (026 SC-001): what JSON has to accept, what it has to refuse, and what each parser
+//! The cases of `JSONTestSuite`: what JSON has to accept, what it has to refuse, and what each parser
 //! decides, where rt does what `JSON.parse` does but for the depth (JD-022) and the bytes that are not UTF-8.
 
 use crate::tree::{Tree, read, skip, write};

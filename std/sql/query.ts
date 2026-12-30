@@ -1,4 +1,4 @@
-// The queries of `rt:sql` (036 FR-001): nothing runs until somebody waits for them.
+// The queries of `rt:sql`: nothing runs until somebody waits for them.
 
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";

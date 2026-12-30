@@ -1,4 +1,4 @@
-//! The time zones of an executable (028 FR-003): those that the program names.
+//! The time zones of an executable: those that the program names.
 
 use std::collections::{BTreeSet, HashMap};
 use std::num::NonZeroUsize;

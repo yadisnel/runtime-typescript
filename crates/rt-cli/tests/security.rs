@@ -1,4 +1,4 @@
-//! `rt check --security` over projects on disk (056 FR-004).
+//! `rt check --security` over projects on disk.
 
 mod support;
 

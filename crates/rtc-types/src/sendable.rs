@@ -1,4 +1,4 @@
-//! `core::not-sendable` (030 FR-003, FR-006): what goes to another core is copied, so the function that `submitTo` and
+//! `core::not-sendable`: what goes to another core is copied, so the function that `submitTo` and
 //! `mapCores` of `rt:core` run there captures only values with a copy, and so are its result and the messages of a
 //! `channel`. A function, a promise, a symbol, a weak reference and what belongs to one core have none.
 //!

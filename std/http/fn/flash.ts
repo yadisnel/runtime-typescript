@@ -1,4 +1,4 @@
-// The result of a form that a browser without JavaScript sends (044 FR-014): a sealed cookie that the next page reads once.
+// The result of a form that a browser without JavaScript sends: a sealed cookie that the next page reads once.
 import { programSealer } from "../../auth/program_sealer.ts";
 import type { Ctx } from "../../web/context.ts";
 import { validate } from "../../web/validated.ts";

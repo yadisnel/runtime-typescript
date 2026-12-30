@@ -1,4 +1,4 @@
-//! The documentation as JSON (062 FR-001), for the registry and for other tools.
+//! The documentation as JSON, for the registry and for other tools.
 
 use rt_json_core::{Object, Value, to_string};
 

@@ -1,4 +1,4 @@
-//! Requests and answers between the protocol and the program (014 FR-001).
+//! Requests and answers between the protocol and the program.
 
 use std::net::{IpAddr, Ipv4Addr};
 

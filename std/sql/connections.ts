@@ -1,4 +1,4 @@
-// The connections of a core to a database (036 FR-004): the pool is that of `crates/rt-std-sql`, and who waits for a
+// The connections of a core to a database: the pool is that of `crates/rt-std-sql`, and who waits for a
 // connection waits here.
 
 import type { Call } from "../lang/calls.ts";

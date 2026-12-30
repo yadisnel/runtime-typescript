@@ -1,4 +1,4 @@
-//! The heap against a reference model (011 T007, FR-004): random sequences of allocations, stores, changes of the roots,
+//! The heap against a reference model: random sequences of allocations, stores, changes of the roots,
 //! whole collections and slices of incremental ones, with
 //! weak cells among the objects. After each step that collects, every object the model reaches is
 //! still there with its fields, and after a full collection nothing else is.

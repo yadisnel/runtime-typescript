@@ -1,4 +1,4 @@
-//! Relations between types (007 T008, FR-004): assignability, structural for object types, with a cache keyed by the
+//! Relations between types: assignability, structural for object types, with a cache keyed by the
 //! pair of interned types.
 
 use std::collections::HashMap;

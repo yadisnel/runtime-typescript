@@ -1,5 +1,5 @@
 //! The pages of `src/routes/`, asked from outside as a browser and a robot do: layouts, loaders, error pages, metadata, what
-//! comes late, and the files of the site (042 FR-006, FR-010; 067 FR-006 to FR-008; 068 FR-002, FR-004).
+//! comes late, and the files of the site.
 
 #![cfg(target_os = "linux")]
 
@@ -110,7 +110,6 @@ fn files_of_the_site(client: &mut Client) {
     assert_eq!(client.get("/sitemap-1.xml").status, 404);
 }
 
-// covers 045/FR-002, 045/FR-003, 045/FR-005, 045/FR-006, 042/FR-006, 042/FR-010, 067/FR-006, 067/FR-007, 067/FR-008, 068/FR-002, 068/FR-004
 #[test]
 fn a_site_answers_with_its_pages_and_its_files() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

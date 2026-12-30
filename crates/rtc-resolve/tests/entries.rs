@@ -1,4 +1,4 @@
-//! Entry points and routes (006 FR-010, FR-011, T012): every kind of entry, the patterns of `contracts/routes.md`,
+//! Entry points and routes: every kind of entry, the patterns of `contracts/routes.md`,
 //! their order, and two files with one pattern.
 
 use rtc_resolve::codes::{ROUTE_HOST, ROUTE_RESERVED};

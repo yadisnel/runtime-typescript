@@ -1,4 +1,4 @@
-// Two export lists that each give the module a default (TS2528, 007 T006).
+// Two export lists that each give the module a default (TS2528).
 
 const first = 1;
 const second = 2;

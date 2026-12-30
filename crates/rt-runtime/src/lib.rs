@@ -1,4 +1,4 @@
-//! The runtime of rt programs (002): it starts one engine thread per core and gives the standard library its cores,
+//! The runtime of rt programs: it starts one engine thread per core and gives the standard library its cores,
 //! listeners, handover, signals, blocking pool and hooks.
 //!
 //! [`Runtime::builder`] collects the settings, [`Builder::build`] reads the machine and plans the cores
@@ -77,8 +77,8 @@ pub use hooks::{on_core_start, on_core_stop, on_idle, on_task_end, spawn};
 pub use listen::{Listener, Reader, Stopper, TcpStream, Writer, connect_unix, listen};
 #[cfg(target_os = "linux")]
 pub use memory::use_collector;
-/// Whether the current task has used its quota and should yield (002 FR-019); compiled code reads the same flag through
-/// the C symbol `rt_need_preempt` (D-057).
+/// Whether the current task has used its quota and should yield; compiled code reads the same flag through
+/// the C symbol `rt_need_preempt`.
 #[cfg(target_os = "linux")]
 pub use rt_engine::engine::core::preempt::need_preempt;
 #[cfg(target_os = "linux")]
@@ -92,7 +92,7 @@ pub use submit::submit_to;
 #[cfg(target_os = "linux")]
 pub use turns::{Owner, run_microtasks, turn};
 
-/// Installs the engine's per-core allocator as the global allocator of an executable (002 FR-006).
+/// Installs the engine's per-core allocator as the global allocator of an executable.
 /// Only the executables built by `rt build` invoke it; the compiler and the CLI keep the system
 /// allocator.
 pub use rt_engine::use_engine_allocator;
@@ -100,12 +100,12 @@ pub use rt_engine::use_engine_allocator;
 use backend::{BackendError, Choice, Probe};
 use cores::{CoresError, Machine, Plan, Request};
 
-/// The default time after which a task should yield (data model of 002).
+/// The default time after which a task should yield (data model).
 const DEFAULT_TASK_QUOTA: Duration = Duration::from_micros(500);
-/// The default backlog of a listening socket (data model of 002).
+/// The default backlog of a listening socket (data model).
 const DEFAULT_BACKLOG: u32 = 4096;
 
-/// How the connections of a reuseport group reach the cores (002 FR-011).
+/// How the connections of a reuseport group reach the cores.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Steer {
     /// To the core whose CPU received the connection, with a classic BPF program on the group.
@@ -126,7 +126,7 @@ impl Steer {
     }
 }
 
-/// The options of [`listen`](crate::listen) (data model of 002).
+/// The options of [`listen`](crate::listen) (data model).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListenOptions {
     /// The `listen` backlog.
@@ -143,7 +143,7 @@ impl Default for ListenOptions {
     }
 }
 
-/// The default time a task may hold its core before the stall detector reports it (data model of 002).
+/// The default time a task may hold its core before the stall detector reports it (data model).
 const DEFAULT_STALL_THRESHOLD: Duration = Duration::from_millis(50);
 /// The default length of each core's queue of blocking calls.
 const DEFAULT_BLOCKING_QUEUE: u32 = 1024;
@@ -287,7 +287,7 @@ impl Builder {
         self
     }
 
-    /// Sets the time a task may hold its core before the stall detector logs its stack (002 FR-023).
+    /// Sets the time a task may hold its core before the stall detector logs its stack.
     #[must_use]
     pub fn stall_threshold(mut self, threshold: Duration) -> Self {
         self.stall_threshold = Some(threshold);
@@ -295,7 +295,7 @@ impl Builder {
     }
 
     /// Logs only warnings and errors of the runtime: a program that checks its configuration has nothing else to say
-    /// (054 FR-001).
+    ///.
     #[must_use]
     pub fn quiet(mut self, on: bool) -> Self {
         self.is_quiet = on;
@@ -350,7 +350,7 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    /// A builder with the defaults of the data model of 002.
+    /// A builder with the defaults of the data model.
     #[must_use]
     pub fn builder() -> Builder {
         Builder::default()

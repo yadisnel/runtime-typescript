@@ -1,4 +1,4 @@
-//! What a development build answers on its own for `rt dev` (041): the client of the browser, which goes in every page,
+//! What a development build answers on its own for `rt dev`: the client of the browser, which goes in every page,
 //! and the WebSocket that tells it what `rt dev` does. The program only passes the bytes of the WebSocket on.
 
 use std::net::IpAddr;
@@ -25,7 +25,7 @@ pub const CONTROL_LINE: &str = "control\n";
 /// The first line of a connection to `rt dev` that carries a WebSocket of the browser.
 pub const SOCKET_LINE: &str = "socket\n";
 
-/// The milliseconds that the connections of the program have to finish when the next build serves (041 FR-004).
+/// The milliseconds that the connections of the program have to finish when the next build serves.
 pub const DRAIN_MS: u64 = 5_000;
 
 const CLIENT: &str = include_str!("client.js");

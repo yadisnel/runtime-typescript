@@ -1,4 +1,4 @@
-//! libFuzzer built from `compiler-rt/lib/fuzzer` of the pinned LLVM sources (001 FR-023), so fuzzing needs no nightly
+//! libFuzzer built from `compiler-rt/lib/fuzzer` of the pinned LLVM sources, so fuzzing needs no nightly
 //! flag and no third-party crate.
 
 use std::path::{Path, PathBuf};

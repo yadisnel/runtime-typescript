@@ -1,7 +1,7 @@
-//! Every code of the catalogue has a program that produces it, with what `rt check` prints for it (016 SC-001): the
+//! Every code of the catalogue has a program that produces it, with what `rt check` prints for it: the
 //! wrong example of its page, whose output is in `crates/rtc-tests/catalogue/`, or the program of another suite. The
 //! right example gives nothing, and every code the compiler crates name has its page. The same goes for the rejected
-//! programs of the strict suite and their rewrites (003 FR-004), whose executables only Linux runs.
+//! programs of the strict suite and their rewrites, whose executables only Linux runs.
 //! `RT_CATALOGUE_BLESS=1` writes the outputs again.
 
 use std::collections::BTreeSet;
@@ -140,7 +140,6 @@ fn rejected_problem(path: &Path, bless: bool) -> Option<String> {
     (expected != output).then(|| format!("{name}:\n{output}"))
 }
 
-// covers 003/FR-004
 #[test]
 fn the_rejected_programs_of_the_strict_suite_print_what_it_expects() {
     let bless = std::env::var_os("RT_CATALOGUE_BLESS").is_some();

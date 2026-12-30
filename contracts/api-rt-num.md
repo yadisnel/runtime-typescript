@@ -2,7 +2,7 @@
 
 Exports of `rt:num`. `IntType` is `i32 | i64 | u8 | u32 | u64`, and `NumType` adds `f32` and `f64`. `NumSource` is
 `number | i64 | u64 | bigint | string`, and `IntSource` is the same without `string`: an `i64` and a `u64` do not
-widen to `number` (004). `RoundingMode` is `"half-even" | "half-up" | "half-down" | "up" | "down" | "ceil" | "floor"`.
+widen to `number`. `RoundingMode` is `"half-even" | "half-up" | "half-down" | "up" | "down" | "ceil" | "floor"`.
 `NumError` is `SyntaxError | RangeError`, with its `code` and its `message`.
 
 ### `i32`
@@ -119,7 +119,7 @@ outside 2 to 36.
 function tryParse(s: string, radix?: i32): Result<i32, NumError>;
 ```
 
-What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
+What `parse` gives, or the error it throws as the error of the `Result`. A wrong radix throws.
 
 ### `i64.wrapping`
 
@@ -169,7 +169,7 @@ outside 2 to 36.
 function tryParse(s: string, radix?: i32): Result<i64, NumError>;
 ```
 
-What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
+What `parse` gives, or the error it throws as the error of the `Result`. A wrong radix throws.
 
 ### `u8.wrapping`
 
@@ -219,7 +219,7 @@ outside 2 to 36.
 function tryParse(s: string, radix?: i32): Result<u8, NumError>;
 ```
 
-What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
+What `parse` gives, or the error it throws as the error of the `Result`. A wrong radix throws.
 
 ### `u32.wrapping`
 
@@ -269,7 +269,7 @@ outside 2 to 36.
 function tryParse(s: string, radix?: i32): Result<u32, NumError>;
 ```
 
-What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
+What `parse` gives, or the error it throws as the error of the `Result`. A wrong radix throws.
 
 ### `u64.wrapping`
 
@@ -319,7 +319,7 @@ outside 2 to 36.
 function tryParse(s: string, radix?: i32): Result<u64, NumError>;
 ```
 
-What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
+What `parse` gives, or the error it throws as the error of the `Result`. A wrong radix throws.
 
 ### `idiv`
 
@@ -327,7 +327,7 @@ What `parse` gives, or the error it throws as the error of the `Result` (D-011).
 function idiv<T extends IntType>(a: T, b: T): T;
 ```
 
-Integer division truncating toward zero; `ERR_DIV_ZERO`; overflow (`MIN / -1`) per 004 FR-006.
+Integer division truncating toward zero; `ERR_DIV_ZERO`; overflow (`MIN / -1`).
 
 ### `irem`
 
@@ -481,7 +481,7 @@ Whether `a` is 1, 2, 4 and so on; `false` for 0 and for a negative one.
 function abs<T extends IntType>(a: T): T;
 ```
 
-Overflow on `MIN` per 004 FR-006.
+Overflow on `MIN`.
 
 ### `clamp`
 
@@ -549,7 +549,7 @@ bytes are 0.
 class decimal { private constructor(); }
 ```
 
-128-bit decimal of 010 FR-013: 28 significant digits, scale 0 to 28. Never `f64` for money (section 3.2).
+128-bit decimal: 28 significant digits, scale 0 to 28. Never `f64` for money (section 3.2).
 
 ### `decimal.from`
 
@@ -586,7 +586,7 @@ Throws `SyntaxError` `ERR_NUM_PARSE` or `RangeError` `ERR_DECIMAL_RANGE`.
 static tryParse(s: string): Result<decimal, NumError>;
 ```
 
-What `decimal.parse` gives, or the error it throws as the error of the `Result` (D-011).
+What `decimal.parse` gives, or the error it throws as the error of the `Result`.
 
 ### `decimal.ZERO`
 

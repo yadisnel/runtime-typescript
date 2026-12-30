@@ -3,7 +3,7 @@
 // @std: auth/process_links
 // @std: auth/sealed
 // @std: auth/session
-// The magic links (047 T011): one works once, in the browser that asked for it, and what looks at it does not use it up.
+// The magic links: one works once, in the browser that asked for it, and what looks at it does not use it up.
 import { Duration } from "rt:time";
 
 import type { LinkStore } from "rt:auth/link_store";

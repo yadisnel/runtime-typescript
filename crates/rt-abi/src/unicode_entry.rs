@@ -1,4 +1,4 @@
-//! The members of `String` that need the tables of Unicode (019 FR-004), which `rt-std-lang` computes.
+//! The members of `String` that need the tables of Unicode, which `rt-std-lang` computes.
 //!
 //! # Safety
 //!

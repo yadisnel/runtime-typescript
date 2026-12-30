@@ -1,4 +1,4 @@
-// `CryptoKey` and the parameters of the algorithms (021 FR-009).
+// `CryptoKey` and the parameters of the algorithms.
 import type { Uint8Array } from "../lang/typed_arrays.ts";
 import type { BufferSource, Part } from "./crypto_call.ts";
 import { DOMException } from "./dom_exception.ts";

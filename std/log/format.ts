@@ -1,4 +1,4 @@
-// The three forms of an entry (038 FR-003).
+// The three forms of an entry.
 
 import type { SpanContext } from "../trace/context.ts";
 import { ValueWriter } from "./json.ts";
@@ -14,7 +14,7 @@ export interface Entry {
   readonly message: string;
   readonly module: string;
   readonly core: i32;
-  /** The span of the code that wrote it (053). */
+  /** The span of the code that wrote it. */
   readonly span: SpanContext | undefined;
   /** The file and the line of the call, when they were asked for. */
   readonly source: string | undefined;

@@ -1,4 +1,4 @@
-// `Set` keeps each value once, in the order in which they were added (019 FR-005).
+// `Set` keeps each value once, in the order in which they were added.
 const lines: string[] = [];
 
 function note(...values: (string | number | boolean | undefined)[]): void {

@@ -1,4 +1,4 @@
-//! The fields that may be read before they have a value (008 T021, FR-015).
+//! The fields that may be read before they have a value.
 
 use rtc_analysis::model::Model;
 use rtc_analysis::unset_fields::unset_fields;

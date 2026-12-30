@@ -1,4 +1,4 @@
-// The streams with chunks of any type (021 FR-005).
+// The streams with chunks of any type.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

@@ -1,4 +1,4 @@
-//! `type::not-hashable` (023 FR-003): the type of a key of `HashMap` or of a value of `HashSet` says when two are the
+//! `type::not-hashable`: the type of a key of `HashMap` or of a value of `HashSet` says when two are the
 //! same.
 
 use std::collections::HashMap;

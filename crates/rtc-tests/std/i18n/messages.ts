@@ -1,7 +1,7 @@
 import { defineMessages, type Messages } from "rt:i18n";
 import { Timestamp } from "rt:time";
 
-// The messages of an application in three locales (049 FR-001, FR-003, SC-001).
+// The messages of an application in three locales.
 
 const en = {
   hello: "Hello, {name}!",

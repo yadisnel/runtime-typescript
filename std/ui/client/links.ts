@@ -1,4 +1,4 @@
-// What the links of a page do in the browser (067 FR-003, FR-004).
+// What the links of a page do in the browser.
 import { prefetch } from "./answers.ts";
 import { document, type DomElement, IntersectionObserver, location } from "./dom.ts";
 

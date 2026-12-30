@@ -1,4 +1,4 @@
-// The parts of a `multipart/form-data` as its bytes arrive (021 FR-008): only the part that is being read is in pieces.
+// The parts of a `multipart/form-data` as its bytes arrive: only the part that is being read is in pieces.
 import { ArrayBuffer } from "../lang/array_buffer.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { joined } from "./blob.ts";

@@ -1,4 +1,4 @@
-// Files, folders, links and temporaries of `rt:fs` (031 FR-001, FR-003, FR-004, FR-006), in a temporary folder.
+// Files, folders, links and temporaries of `rt:fs`, in a temporary folder.
 import {
   appendFile,
   chmod,

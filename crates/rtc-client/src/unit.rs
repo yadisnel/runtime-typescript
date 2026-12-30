@@ -24,7 +24,7 @@ pub(crate) const RUNTIME: &str = "ui/client/";
 const EMITTED: &str = "ui/client/emitted.ts";
 /// What the program gets from `rt:ui`.
 const UI: &str = "ui/client/mod.ts";
-/// The calls of the server functions (044).
+/// The calls of the server functions.
 const SERVER_FUNCTIONS: &str = "ui/client/fn.ts";
 /// The name, in what the emitter makes, of a variable whose number is known.
 const OTHER: &str = "@other";

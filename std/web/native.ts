@@ -1,5 +1,5 @@
-// What the web standards ask of the runtime (021), and what the validators that the router and `rt:validate` share ask of the
-// compiler (048). No program imports this file.
+// What the web standards ask of the runtime, and what the validators that the router and `rt:validate` share ask of the
+// compiler. No program imports this file.
 
 import type { Handle } from "../lang/native.ts";
 

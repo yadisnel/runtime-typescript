@@ -1,4 +1,4 @@
-//! `RT_CORE`, the context of the current core (010 FR-010): one thread-local value that generated code reads at fixed
+//! `RT_CORE`, the context of the current core: one thread-local value that generated code reads at fixed
 //! offsets. On Linux it is an ELF thread-local of the initial-exec model, the technique of the engine
 //! (`util/initial_exec_tls.rs`): its address is the thread pointer plus a constant the linker writes. Elsewhere, and
 //! under Miri, which runs no assembly, it is a `thread_local!` with the same fields.

@@ -1,4 +1,4 @@
-//! Temporary files and folders, which are removed when the program disposes of them or ends (FR-006).
+//! Temporary files and folders, which are removed when the program disposes of them or ends.
 
 use std::collections::BTreeSet;
 use std::fs::{self, DirBuilder, OpenOptions};

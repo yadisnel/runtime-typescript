@@ -1,7 +1,7 @@
-//! The plaintext server of the `TechEmpower` tests, built directly on `rt-runtime` (002 SC-003): every core listens on
+//! The plaintext server of the `TechEmpower` tests, built directly on `rt-runtime`: every core listens on
 //! the port of `RT_PLAINTEXT_PORT` (8080 by default) and answers each request of a keep-alive connection, pipelined
 //! ones included, with `Hello, World!`. With `RT_PLAINTEXT_BLOCKING_CALLS=n` each core also keeps `n` blocking calls of 10 ms of CPU work in flight, on a pool of
-//! `RT_CORES × n` threads, the load of `bench/scenarios/blocking-interference` (SC-005).
+//! `RT_CORES × n` threads, the load of `bench/scenarios/blocking-interference`.
 
 #[cfg(target_os = "linux")]
 rt_runtime::use_engine_allocator!();
@@ -20,7 +20,7 @@ Date: Thu, 01 Jan 2026 00:00:00 GMT\r\n\r\nHello, World!";
     /// The end of a request's head; the plaintext requests have no body.
     const END_OF_HEAD: &[u8] = b"\r\n\r\n";
     const DEFAULT_PORT: u16 = 8080;
-    /// The CPU work of one blocking call (SC-005).
+    /// The CPU work of one blocking call.
     const BLOCKING_CALL: Duration = Duration::from_millis(10);
 
     /// Spins on the CPU for `BLOCKING_CALL`.

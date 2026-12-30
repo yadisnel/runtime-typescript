@@ -1,4 +1,4 @@
-//! The root of the repository is that of the folder where `xtask` runs (001 FR-001).
+//! The root of the repository is that of the folder where `xtask` runs.
 
 use std::path::Path;
 

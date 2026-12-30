@@ -1,4 +1,4 @@
-//! Tagged templates (007 FR-001): the tag is called with the texts of the template, then with the value of each of its
+//! Tagged templates: the tag is called with the texts of the template, then with the value of each of its
 //! parts. A tag that is no function is TS2349, a wrong number of parts TS2554 and a part that does not fit TS2345.
 
 use rtc_swc::ast::{Expr, ExprOrSpread, Invalid, TaggedTpl};

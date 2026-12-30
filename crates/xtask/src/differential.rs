@@ -1,4 +1,4 @@
-//! `cargo xtask differential` (020): the programs of `crates/rtc-tests/differential`, and generated ones, run by rt and
+//! `cargo xtask differential`: the programs of `crates/rtc-tests/differential`, and generated ones, run by rt and
 //! by the reference engine, which must print the same.
 
 use std::fmt::Write as _;
@@ -17,7 +17,7 @@ use runner::{Failure, Program, Report, Runner, Verdict};
 pub const FOLDER: &str = "crates/rtc-tests/differential";
 /// The declarations of the native types that a new project has.
 const ENVIRONMENT: &str = "crates/rt-project/templates/new/rt-env.d.ts";
-/// The areas of the corpora (020 FR-001), and `found`, the programs that differed once.
+/// The areas of the corpora, and `found`, the programs that differed once.
 pub const AREAS: [&str; 19] = [
     "numbers",
     "strings",

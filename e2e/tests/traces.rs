@@ -1,4 +1,4 @@
-//! The trace of a request, in a server that does as an OpenTelemetry collector (053 FR-004, FR-005, FR-008, SC-003).
+//! The trace of a request, in a server that does as an OpenTelemetry collector.
 
 #![cfg(target_os = "linux")]
 
@@ -22,7 +22,6 @@ fn start(name: &str, settings: &str, collector: &Collector) -> Server {
     Server::start(&program, &[("RT_CORES", "1"), ("OTEL_EXPORTER_OTLP_ENDPOINT", &endpoint)])
 }
 
-// covers 053/FR-004, 053/FR-005, 053/FR-008, 053/SC-003
 #[test]
 fn a_request_is_one_trace_with_its_queries_and_its_calls() {
     let collector = Collector::start();
@@ -46,7 +45,6 @@ fn a_request_is_one_trace_with_its_queries_and_its_calls() {
     assert_eq!(server.stop().code, Some(0));
 }
 
-// covers 053/FR-004, 053/FR-008
 #[test]
 fn a_request_that_fails_has_its_error_in_its_span() {
     let collector = Collector::start();
@@ -62,7 +60,6 @@ fn a_request_that_fails_has_its_error_in_its_span() {
     assert_eq!(server.stop().code, Some(0));
 }
 
-// covers 053/FR-008
 #[test]
 fn a_program_may_leave_out_the_spans_of_its_requests() {
     let collector = Collector::start();

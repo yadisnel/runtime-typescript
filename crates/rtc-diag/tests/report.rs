@@ -1,4 +1,4 @@
-//! What a run shows (016 FR-007, FR-008): the order, the repeated ones, the limit and the verdict.
+//! What a run shows: the order, the repeated ones, the limit and the verdict.
 
 use rtc_diag::{Diagnostic, Report, Severity, Span};
 

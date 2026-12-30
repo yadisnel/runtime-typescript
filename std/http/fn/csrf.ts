@@ -1,4 +1,4 @@
-// What keeps other sites from calling an action with the cookies of a person (044 FR-006): a token in a cookie that the
+// What keeps other sites from calling an action with the cookies of a person: a token in a cookie that the
 // request has to repeat, which another site cannot read, and the site that the browser says it comes from.
 import { constantTimeEquals } from "../../bytes/bytes.ts";
 import { token as randomToken } from "../../crypto/random.ts";

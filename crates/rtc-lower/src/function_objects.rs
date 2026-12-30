@@ -1,4 +1,4 @@
-//! The properties of a function that is a value (009 FR-008). The object that goes with the function is in the
+//! The properties of a function that is a value. The object that goes with the function is in the
 //! environment of the closure that adapts it, so a change of its type keeps it and it is the same function.
 
 use rtc_ir::inst::IntCond;

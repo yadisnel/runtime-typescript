@@ -1,4 +1,4 @@
-//! The patterns of `[comptime] read` (015 FR-004).
+//! The patterns of `[comptime] read`.
 
 use rtc_comptime::declared::{is_declared, is_listed, names};
 

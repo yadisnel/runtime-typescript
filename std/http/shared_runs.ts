@@ -1,4 +1,4 @@
-// The runs of a task that several processes share (044 FR-010). The server keeps a run until some process says that it
+// The runs of a task that several processes share. The server keeps a run until some process says that it
 // ended, so that the end of a process loses none. A run may be done twice when its process ends before it says so.
 import { decode, encode } from "../encoding/msgpack.ts";
 import { error as report } from "../lang/console.ts";

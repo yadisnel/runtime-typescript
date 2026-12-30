@@ -1,4 +1,4 @@
-// The extension of VS Code (064 FR-005): it starts `rt lsp` for the folders with an `rt.toml`, gives it the open
+// The extension of VS Code: it starts `rt lsp` for the folders with an `rt.toml`, gives it the open
 // documents and shows what it answers.
 "use strict";
 

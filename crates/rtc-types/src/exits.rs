@@ -1,4 +1,4 @@
-//! The calls control never goes past (007 FR-003): those of a function whose written type says that it returns `never`.
+//! The calls control never goes past: those of a function whose written type says that it returns `never`.
 
 use rtc_swc::ast::{Callee, Expr, MemberProp};
 

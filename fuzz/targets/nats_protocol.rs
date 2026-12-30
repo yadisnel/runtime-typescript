@@ -1,5 +1,5 @@
 //! crates: rt-std-nats
-//! The bytes of a server of NATS (037 FR-005): any of them give events or an error without a panic, and the same ones in
+//! The bytes of a server of NATS: any of them give events or an error without a panic, and the same ones in
 //! pieces of any length. The first byte is the length of the pieces.
 
 use rt_std_nats::client::{Client, Event, Login};

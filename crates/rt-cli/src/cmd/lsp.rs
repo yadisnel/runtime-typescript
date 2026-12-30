@@ -1,4 +1,4 @@
-//! `rt lsp`: the server of the editors, over standard input and output (064).
+//! `rt lsp`: the server of the editors, over standard input and output.
 
 use std::io;
 

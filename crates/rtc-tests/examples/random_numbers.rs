@@ -1,4 +1,4 @@
-//! Writes a program of the corpus `differential/numbers` (004 T009): functions with loops over random operations on
+//! Writes a program of the corpus `differential/numbers`: functions with loops over random operations on
 //! `number` variables, the same ones for the same seed.
 //!
 //! ```text

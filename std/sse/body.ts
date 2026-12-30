@@ -1,5 +1,5 @@
-// An answer with the events of a source (035 FR-005): the values one by one, the comments that keep the connection, and
-// what goes last. `sse` and the `stream` of the server functions (044) use it.
+// An answer with the events of a source: the values one by one, the comments that keep the connection, and
+// what goes last. `sse` and the `stream` of the server functions use it.
 import type { Ctx } from "../web/context.ts";
 import { unattended } from "../web/unattended.ts";
 

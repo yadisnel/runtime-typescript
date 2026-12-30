@@ -1,4 +1,4 @@
-// The error of `rt:mail` (050 FR-002).
+// The error of `rt:mail`.
 
 /**
  * A message that did not go.

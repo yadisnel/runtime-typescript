@@ -1,4 +1,4 @@
-//! The coverage of a program whose text has the line `// @covers` (055 FR-007): what it gives ends with a line for each
+//! The coverage of a program whose text has the line `// @covers`: what it gives ends with a line for each
 //! statement, function and way of a branch, with its place and how many times it ran.
 
 use rtc_lower::coverage::{Coverage, Place};

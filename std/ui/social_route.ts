@@ -1,4 +1,4 @@
-// What answers with the image of an `opengraph-image.tsx` of `src/routes/` (068 FR-005). Only the router uses it.
+// What answers with the image of an `opengraph-image.tsx` of `src/routes/`. Only the router uses it.
 // @internal
 
 import { cached } from "../cache/data.ts";

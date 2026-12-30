@@ -1,4 +1,4 @@
-// `aead.seal` and `aead.open` (046 T003): a token opens with its key and its data, and no changed one opens.
+// `aead.seal` and `aead.open`: a token opens with its key and its data, and no changed one opens.
 import { Bytes } from "rt:bytes";
 import { aead, CryptoError, random } from "rt:crypto";
 

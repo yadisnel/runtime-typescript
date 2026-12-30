@@ -1,4 +1,4 @@
-// The generic functions of the global scope as values (019 FR-017): where a parameter may be left out or `null`, and
+// The generic functions of the global scope as values: where a parameter may be left out or `null`, and
 // where no call gives them their type arguments.
 
 const shown: (value: number) => string = String;

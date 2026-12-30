@@ -1,4 +1,4 @@
-//! The processes of `rt test` and `rt bench` (055 FR-002): one for each file, several at once, each ended when it is
+//! The processes of `rt test` and `rt bench`: one for each file, several at once, each ended when it is
 //! silent for longer than its test may take.
 
 use std::io::{self, BufRead as _, BufReader};

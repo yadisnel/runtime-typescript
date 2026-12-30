@@ -1,4 +1,4 @@
-//! The strict-mode rules over expressions (007 T011): calls, `new`, members, assignments, operators and `await`.
+//! The strict-mode rules over expressions: calls, `new`, members, assignments, operators and `await`.
 
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, Lit, MemberExpr, MemberProp, NewExpr, UnaryOp};
 use rtc_swc::common::{Span, Spanned};

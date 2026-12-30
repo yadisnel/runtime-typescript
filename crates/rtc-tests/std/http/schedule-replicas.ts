@@ -1,4 +1,4 @@
-// The runs of a job among three processes (044 FR-020, SC-007), which are here three jobs that share a server.
+// The runs of a job among three processes, which are here three jobs that share a server.
 // @std: jobs/cron
 // @std: jobs/job
 // @std: jobs/leader

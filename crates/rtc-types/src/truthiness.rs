@@ -1,4 +1,4 @@
-//! Conditions that always hold because of what they test (007 FR-001): a promise nobody awaited is TS2801, and a
+//! Conditions that always hold because of what they test: a promise nobody awaited is TS2801, and a
 //! function nobody called TS2774, unless the code the condition guards uses the same value, which shows that the test
 //! asks whether it is there.
 

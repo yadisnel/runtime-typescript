@@ -1,4 +1,4 @@
-//! The numbers of a core that `std/metrics/core.ts` reads (053 FR-003).
+//! The numbers of a core that `std/metrics/core.ts` reads.
 
 use rt_abi::figures::Engine;
 use rt_gc::stats::{HeapStats, Histogram};

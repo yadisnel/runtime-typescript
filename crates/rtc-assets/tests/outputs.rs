@@ -1,4 +1,4 @@
-//! The files that a program serves (045 T004, T010): their names, their variants, where they go and how they are read.
+//! The files that a program serves: their names, their variants, where they go and how they are read.
 
 use rt_std_assets::embedded::{Asset, Assets, Content, HEADER};
 use rtc_assets::manifest::{address, manifest};

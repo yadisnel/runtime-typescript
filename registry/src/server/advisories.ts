@@ -1,4 +1,4 @@
-// The advisories of the feed that `rt audit` reads (061 FR-006).
+// The advisories of the feed that `rt audit` reads.
 import { sql, type Transaction, transaction } from "rt:sql";
 import { Timestamp } from "rt:time";
 import type { MaxLength, MinLength } from "rt:validate";

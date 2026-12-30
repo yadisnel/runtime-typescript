@@ -1,4 +1,4 @@
-// Writes the edge cases of 004 FR-010 with the reference engine's results, one per line:
+// Writes the edge cases with the reference engine's results, one per line:
 // operation <tab> radix <tab> input as JSON <tab> bits of the result in hex.
 // Run with the pinned Node.js: node tests/data/num_parse.mjs > tests/data/num_parse.tsv
 const view = new DataView(new ArrayBuffer(8));

@@ -1,4 +1,4 @@
-// What `rt:num` asks of the compiler (022 FR-003). No program imports this file. `T` is always the type of an integer
+// What `rt:num` asks of the compiler. No program imports this file. `T` is always the type of an integer
 // here, unless a declaration says otherwise, and each call is compiled for the types it is given.
 
 /** `value` without its fraction as a `T`; `null` when `T` does not hold it, and for a `NaN`. */

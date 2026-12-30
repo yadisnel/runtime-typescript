@@ -1,4 +1,4 @@
-// The tags of `rt:cache` between the processes that share a server of NATS (066 FR-004): `[cache] backend = "nats"`.
+// The tags of `rt:cache` between the processes that share a server of NATS: `[cache] backend = "nats"`.
 // @internal
 
 import { channels } from "../nats/channels.ts";

@@ -1,5 +1,5 @@
 // @http
-// `jwks.remote` and `oauth.client` over the client of HTTP (047 T006), against the server of the test, which is no provider.
+// `jwks.remote` and `oauth.client` over the client of HTTP, against the server of the test, which is no provider.
 import { type JwksError, jwks, jwt, JwtError, oauth, OAuthError } from "rt:auth";
 import { Ctx } from "rt:http";
 

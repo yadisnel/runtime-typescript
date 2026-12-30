@@ -110,7 +110,7 @@ Forbidden by the common rules: calling it fails the test with `ERR_TEST_SKIP` (n
 function mockClock(start?: Timestamp): MockClock;
 ```
 
-Stops the clock of the test, at `start` or at the time that it is: `Date`, the clocks of 028 and the timers set from now on.
+Stops the clock of the test, at `start` or at the time that it is: `Date`, the clocks and the timers set from now on.
 They go on when the test ends. A second call in one test throws.
 
 - `advance(d: Duration): Promise<void>` moves it forward, and ends each timer on the way at its time.
@@ -125,7 +125,7 @@ They give a promise because what waits for a timer runs before the next one ends
 function mockFetch(routes: HashMap<string, (req: Request) => Response | Promise<Response>>): MockFetch;
 ```
 
-Answers the requests of `fetch` and of the clients of 034 in place of their servers, until the test ends. No connection
+Answers the requests of `fetch` and of the clients in place of their servers, until the test ends. No connection
 is opened. Redirects, cookies, attempts, times and signals go on as with a server, but not the outbound policy, which is
 for connections. A second call in one test throws, unless `restore()` came before.
 

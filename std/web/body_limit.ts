@@ -1,4 +1,4 @@
-// How long the bodies of the requests are (033 FR-009, D-035).
+// How long the bodies of the requests are.
 import { type Middleware, middleware } from "./middleware.ts";
 
 /** `bytes`, which is a right limit for a body. */

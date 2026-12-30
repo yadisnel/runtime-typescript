@@ -1,4 +1,4 @@
-//! The signatures of the versions (061 FR-011): what a registry did not sign does not arrive.
+//! The signatures of the versions: what a registry did not sign does not arrive.
 
 use rt_pkg::resolve::Update;
 use rt_pkg_test::{Folder, Registry, VERIFIED, manifest, told};

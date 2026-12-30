@@ -1,4 +1,4 @@
-// `kdf` (046): keys from other keys and from passwords.
+// `kdf`: keys from other keys and from passwords.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { numberIn, run, runApart } from "./call.ts";

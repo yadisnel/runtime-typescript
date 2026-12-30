@@ -1,5 +1,5 @@
 // The body of a generator is a function that goes on up to its next `yield`; a `return` of the caller runs its `finally`,
-// and `for await` waits for what an async one gives (009 FR-006).
+// and `for await` waits for what an async one gives.
 const steps: string[] = [];
 
 function* count(to: number): Generator<number, string, number> {

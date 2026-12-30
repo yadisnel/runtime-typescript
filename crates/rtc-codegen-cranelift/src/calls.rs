@@ -1,4 +1,4 @@
-//! Calls (012 FR-002): of functions, closures, methods and the runtime, with the C calling convention of each target.
+//! Calls: of functions, closures, methods and the runtime, with the C calling convention of each target.
 
 use rtc_codegen_common::layout::{BuiltInLayout, ValueLayout};
 use rtc_codegen_common::objects::{FIRST_SLOT, SLOT_SIZE, VTABLE, region_argument};

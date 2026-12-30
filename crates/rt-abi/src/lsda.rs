@@ -1,4 +1,4 @@
-//! The language-specific data of a compiled function (005 FR-005), in the format GCC and LLVM write: a table of call
+//! The language-specific data of a compiled function, in the format GCC and LLVM write: a table of call
 //! sites with their landing pads, and the actions of each one. Cranelift builds write the same tables.
 //!
 //! A `catch` of TypeScript catches every error, so the types of the actions do not matter: an action with a type is a

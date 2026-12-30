@@ -1,5 +1,5 @@
-// The value of a type from names with texts (048 FR-008): the parameters of a path, a query or a form. No program imports
-// this file: the router of `rt:http` (033) does.
+// The value of a type from names with texts: the parameters of a path, a query or a form. No program imports
+// this file: the router of `rt:http` does.
 
 export { ValidationError } from "./validation_errors.ts";
 

@@ -1,4 +1,4 @@
-//! The objects of a program with a `then` (009 FR-019): the functions of `std/lang/promise.ts` that make promises of
+//! The objects of a program with a `then`: the functions of `std/lang/promise.ts` that make promises of
 //! them join a program that has one, and what awaiting one gives.
 
 use rtc_swc::ast::{AssignTarget, Expr, MemberProp, Prop, PropName, PropOrSpread, SimpleAssignTarget};

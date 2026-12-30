@@ -1,4 +1,4 @@
-//! The startup of the runtime (002 SC-002): every core opens its listener on the port of `RT_STARTUP_PORT`, and the
+//! The startup of the runtime: every core opens its listener on the port of `RT_STARTUP_PORT`, and the
 //! last core to have it prints `ready <microseconds>`, the time since `RT_STARTUP_EPOCH_NS` (nanoseconds since the
 //! Unix epoch, taken by the launcher just before it starts this program); then every core returns and the program
 //! ends. `bench/scenarios/startup-size` runs it as a static musl executable.

@@ -1,4 +1,4 @@
-// The databases of PostgreSQL (036 FR-007).
+// The databases of PostgreSQL.
 
 import { type Database, database } from "../sql/database.ts";
 import { openServer, type ServerOptions } from "../sql/server.ts";

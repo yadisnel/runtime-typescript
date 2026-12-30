@@ -1,4 +1,4 @@
-//! How the process ends (010 T016, 011 FR-012, FR-016): each case runs in a process of its own, this same executable
+//! How the process ends: each case runs in a process of its own, this same executable
 //! with the name of the case, and the test looks at its exit code and at what it wrote. The arena check is on in every
 //! build, so the same cases run in release builds.
 

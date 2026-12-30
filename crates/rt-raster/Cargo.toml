@@ -20,7 +20,7 @@ rt-image = { path = "../rt-image" }
 [lints.rust]
 missing_docs = "warn"
 
-# The import keeps the style of its source (D-056), with the exceptions that `tiny-skia` has.
+# The import keeps the style of its source, with the exceptions that `tiny-skia` has.
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 approx_constant = "allow"

@@ -1,4 +1,4 @@
-// The requests of an editor who sees what is not published (066 FR-009). `rt:cache` puts its function here when the
+// The requests of an editor who sees what is not published. `rt:cache` puts its function here when the
 // program uses it.
 import type { Ctx } from "./context.ts";
 

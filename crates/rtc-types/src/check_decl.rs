@@ -1,4 +1,4 @@
-//! Checking of declarations and statements (007 T005): hoisting, variables with their annotations, functions with
+//! Checking of declarations and statements: hoisting, variables with their annotations, functions with
 //! their parameters and returns, and the control flow of definite assignment.
 
 use rtc_swc::ast::{
@@ -1909,7 +1909,7 @@ pub(crate) enum Hoisted<'a> {
 }
 
 impl<'a> Hoisted<'a> {
-    /// The type name it declares: a class's instance type (its members come with classes, T013), an interface or an
+    /// The type name it declares: a class's instance type (its members come with classes), an interface or an
     /// alias.
     /// The type parameters and the span of the name of a generic type declaration.
     fn generic(&self) -> Option<(Option<&'a rtc_swc::ast::TsTypeParamDecl>, Span)> {

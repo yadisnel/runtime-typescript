@@ -1,4 +1,4 @@
-// `rt:mail` against a server of mail, without TLS, with STARTTLS and with TLS from the start (050 FR-002, FR-003, FR-005).
+// `rt:mail` against a server of mail, without TLS, with STARTTLS and with TLS from the start.
 import { Bytes } from "rt:bytes";
 import { env } from "rt:config";
 import { log } from "rt:log";
@@ -82,7 +82,7 @@ export async function plain(host: string): Promise<string[]> {
   ];
 }
 
-/** Many messages at once through the four connections of a mailer, and whether they took less than what 050 SC-003 says. */
+/** Many messages at once through the four connections of a mailer, and whether they took less than they should. */
 export async function many(host: string): Promise<string[]> {
   const mailer = mail.smtp({ host, port: PORT, secure: "none" });
   const message = { from: "ops@a.example", to: "ana@b.example", text: "Hello." };

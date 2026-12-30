@@ -1,4 +1,4 @@
-// The HTML of each form of JSX (042 FR-002, FR-009).
+// The HTML of each form of JSX.
 // @filename: main.ts
 import { renderToString } from "rt:ui";
 import { pages } from "./page.tsx";

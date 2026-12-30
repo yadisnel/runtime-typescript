@@ -1,6 +1,6 @@
 // What answers at the paths that the server asks the program about. `rt:metrics`, which an application has unless
-// `observability.metrics` is off, puts its function here (053 FR-007), and so do the scheduled jobs (044 FR-022) and the
-// settings (039 FR-003).
+// `observability.metrics` is off, puts its function here, and so do the scheduled jobs and the
+// settings.
 
 interface Scrape {
   /** The metrics, in the text format of Prometheus. */

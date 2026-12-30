@@ -1,4 +1,4 @@
-//! `async` functions and `await` (009 FR-004, FR-005): the points where a function waits, which `async_sm` turns into a
+//! `async` functions and `await`: the points where a function waits, which `async_sm` turns into a
 //! state machine once the function is complete.
 
 use rtc_analysis::escape::Region as Decision;

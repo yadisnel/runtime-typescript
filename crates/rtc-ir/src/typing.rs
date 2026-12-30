@@ -1,4 +1,4 @@
-//! The types of the instructions (009 FR-001, FR-003): what each one takes and what it gives.
+//! The types of the instructions: what each one takes and what it gives.
 
 use crate::func::{Function, Module, Param, Shape, Suspends};
 use crate::inst::{BinaryOp, ConvertOp, Edge, Inst, IntCond, IntOp, Op, Region, UnaryOp, Value};

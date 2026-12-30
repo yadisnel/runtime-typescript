@@ -1,4 +1,4 @@
-//! The native part of `rt:sql` (036): the protocols of the databases, which know nothing of sockets (D-026), SQLite, and
+//! The native part of `rt:sql`: the protocols of the databases, which know nothing of sockets, SQLite, and
 //! the operations of `std/sql/`.
 #![forbid(unsafe_code)]
 

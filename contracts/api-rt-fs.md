@@ -3,7 +3,7 @@
 Exports of `rt:fs` and its `path` namespace.
 
 Every function that takes a path throws a `TypeError` with `ERR_INVALID_PATH` when it is empty or has a NUL byte. An
-operation gives `EAGAIN` when its core already has all the calls that it may have in the blocking pool (002 FR-017).
+operation gives `EAGAIN` when its core already has all the calls that it may have in the blocking pool.
 
 ### `readFile`
 
@@ -28,7 +28,7 @@ that is not UTF-8 becomes U+FFFD.
 function readJson<T>(path: string | URL): Promise<T>;
 ```
 
-Through `json.parse<T>` (026).
+Through `json.parse<T>`.
 
 ### `writeFile`
 
@@ -212,7 +212,7 @@ function open(path: string | URL, flags?: "r" | "r+" | "w" | "w+" | "a" | "a+" |
 `mode` has the permissions of a new file, before the mask of the process. `direct` opens the file with `O_DIRECT`: its
 reads and writes do not go through the cache of the system. The lengths and the positions are then multiples of the block
 of the disk, 4,096 bytes in most, and others are an `FsError` with `EINVAL`; the memory may be anywhere. A file system
-without direct I/O gives the error of the system, `EINVAL` (D-087).
+without direct I/O gives the error of the system, `EINVAL`.
 
 ### `FileHandle`
 

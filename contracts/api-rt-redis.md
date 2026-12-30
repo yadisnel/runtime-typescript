@@ -8,7 +8,7 @@ Exports of `rt:redis`.
 function channels<T>(client: Redis): ChannelBackend<T>;
 ```
 
-The backend with which a `channel` of `rt:core` (030) reaches the processes that use the same server.
+The backend with which a `channel` of `rt:core` reaches the processes that use the same server.
 
 ### `redis.connect`
 
@@ -16,7 +16,7 @@ The backend with which a `channel` of `rt:core` (030) reaches the processes that
 function connect(url?: string, options?: { tls?: TlsClientOptions; poolSize?: i32; database?: i32; username?: string; password?: string; sentinel?: { master: string; nodes: string[] }; cluster?: boolean }): Redis;
 ```
 
-RESP3 client (D-027) with a per-core pool (default 2 connections per core) for commands and one connection per core for subscriptions; `redis://`, `rediss://` and `unix://` URLs; Redis 7 and later, Valkey 8 and later; Sentinel and Cluster with slot routing and `MOVED`/`ASK` handling.
+RESP3 client with a per-core pool (default 2 connections per core) for commands and one connection per core for subscriptions; `redis://`, `rediss://` and `unix://` URLs; Redis 7 and later, Valkey 8 and later; Sentinel and Cluster with slot routing and `MOVED`/`ASK` handling.
 
 When a connection is lost, the commands that did not leave go to another one, and those that the server may have run fail.
 In a cluster the first key of a command decides its node. A command is sent again at most 16 times: at once after `MOVED`

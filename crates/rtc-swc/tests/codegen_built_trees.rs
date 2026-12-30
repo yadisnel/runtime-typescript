@@ -1,4 +1,4 @@
-//! Trees the parser never makes, which rt's own passes build (043): non-finite numbers, printed as `2e308` or a
+//! Trees the parser never makes, which rt's own passes build: non-finite numbers, printed as `2e308` or a
 //! division, and negative literals next to a minus. Each prints as code with the same meaning, and the printed code
 //! parses again with no error.
 

@@ -1,4 +1,4 @@
-//! The entry points of allocation, strings, numbers, `bigint`, promises and microtasks (010 T014, T015, T017), called as
+//! The entry points of allocation, strings, numbers, `bigint`, promises and microtasks, called as
 //! compiled code calls them.
 
 use std::cell::RefCell;

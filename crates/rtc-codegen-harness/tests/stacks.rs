@@ -1,4 +1,4 @@
-//! `error.stack` in compiled code (005 T014): the frames, the causes and what a full stack adds.
+//! `error.stack` in compiled code: the frames, the causes and what a full stack adds.
 
 use std::ptr::NonNull;
 

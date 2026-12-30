@@ -1,4 +1,4 @@
-//! What the process tells whoever started it (054 FR-010).
+//! What the process tells whoever started it.
 
 use std::os::unix::net::UnixDatagram;
 use std::time::Duration;

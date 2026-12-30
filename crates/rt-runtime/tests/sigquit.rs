@@ -1,4 +1,4 @@
-//! `SIGQUIT` (017 T008, FR-007): each core writes its stack, also one that does not end its turn, and then the requests
+//! `SIGQUIT`: each core writes its stack, also one that does not end its turn, and then the requests
 //! that it is answering with their age; the process goes on, and says the same the next time. One engine per process:
 //! the program runs the case in a child with `RT_SIGQUIT_CASE` set (`harness = false`); the signals come from `kill(1)`.
 

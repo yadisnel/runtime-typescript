@@ -64,7 +64,7 @@ pub enum ErrorFamily {
     Other,
 }
 
-/// Not `non_exhaustive` as in SWC: `rtc-syntax` maps every kind to an rt code with an exhaustive `match` (006 FR-003).
+/// Not `non_exhaustive` as in SWC: `rtc-syntax` maps every kind to an rt code with an exhaustive `match`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SyntaxError {
     Eof,
@@ -204,7 +204,7 @@ pub enum SyntaxError {
     JSXExpectedClosingTagForLtGt,
     /// `<a:b.c>`: a JSX member expression whose object is a namespaced name (TypeScript's TS2633).
     JSXNamespacedNameInMemberExpr,
-    /// Code nested deeper than `MAX_DEPTH` levels (006 FR-003).
+    /// Code nested deeper than `MAX_DEPTH` levels.
     TooDeep,
     JSXExpectedClosingTag {
         tag: Atom,
@@ -335,7 +335,7 @@ pub enum SyntaxError {
 impl SyntaxError {
     #[cold]
     #[inline(never)]
-    /// The family of this kind (006 FR-003). The `match` lists every kind, beside [`SyntaxError::msg`], so a kind
+    /// The family of this kind. The `match` lists every kind, beside [`SyntaxError::msg`], so a kind
     /// added to the enum does not compile until it has a family.
     pub fn family(&self) -> ErrorFamily {
         match self {

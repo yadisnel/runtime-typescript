@@ -1,4 +1,4 @@
-//! What the shims of the crates of a program call (060), with jobs that the test runs.
+//! What the shims of the crates of a program call, with jobs that the test runs.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;

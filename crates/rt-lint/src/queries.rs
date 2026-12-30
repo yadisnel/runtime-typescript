@@ -1,4 +1,4 @@
-//! The queries of a module, in the pieces that their text is made of (036 FR-013). `rt sql prepare` asks the database
+//! The queries of a module, in the pieces that their text is made of. `rt sql prepare` asks the database
 //! about each one, and a query with a piece that is known only while the program runs has no text to ask about.
 
 use rtc_diag::Span;

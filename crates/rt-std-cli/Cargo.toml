@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-cli"
-description = "The native part of rt:cli and rt:config: the settings file and the lines of the standard input (039)."
+description = "The native part of rt:cli and rt:config: the settings file and the lines of the standard input."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

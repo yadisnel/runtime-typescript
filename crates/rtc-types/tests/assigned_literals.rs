@@ -1,4 +1,4 @@
-//! A variable of a union holds the member that an object literal is after it is assigned one (007 FR-003), as in the
+//! A variable of a union holds the member that an object literal is after it is assigned one, as in the
 //! official compiler.
 
 use rtc_types::{File, check};

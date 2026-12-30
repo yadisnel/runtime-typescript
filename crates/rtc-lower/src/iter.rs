@@ -1,4 +1,4 @@
-//! `for…of` and spreads (009 FR-007): over an array it is an index loop that reads the length again at each step, as the
+//! `for…of` and spreads: over an array it is an index loop that reads the length again at each step, as the
 //! iterator of an array does, over a string a loop over its code points, over a collection of `std` a loop with its cursor,
 //! and over any other object the iterator protocol.
 

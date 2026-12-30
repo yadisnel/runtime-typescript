@@ -1,4 +1,4 @@
-//! Steering on Linux (002 FR-011): with `steer = cpu` a connection goes to the core whose CPU received it, which on
+//! Steering on Linux: with `steer = cpu` a connection goes to the core whose CPU received it, which on
 //! loopback is the client's CPU; with `steer = hash` the kernel's hash spreads 10,000 connections over the cores. One
 //! engine per process: each case runs this program again with `RT_STEER_CASE` naming it (`harness = false`).
 

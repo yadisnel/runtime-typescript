@@ -1,4 +1,4 @@
-// The stand-in of the functions of the runtime for `rt:json` (020 FR-003). The types are gone from the program that runs
+// The stand-in of the functions of the runtime for `rt:json`. The types are gone from the program that runs
 // here, so `decoded` takes any value: a program that gives a text of another type is not one for this suite.
 
 interface State {

@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Repository gates of rt: cargo xtask ci, check-deps, coverage, fuzz and the rest (001)."
+description = "Repository gates of rt: cargo xtask ci, check-deps, coverage, fuzz and the rest."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

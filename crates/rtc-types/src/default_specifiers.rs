@@ -1,4 +1,4 @@
-//! Export lists that give a module its default (`export { a as default }`) beside another default (007 FR-001): TS2323 at
+//! Export lists that give a module its default (`export { a as default }`) beside another default: TS2323 at
 //! the declaration and the first of them, and TS2528 at each default when there are more.
 
 use rtc_swc::ast::{ExportNamedSpecifier, ExportSpecifier, Module, ModuleDecl, ModuleExportName, ModuleItem};

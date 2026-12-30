@@ -1,4 +1,4 @@
-// What a readable stream and its two kinds of controller ask of each other (021 FR-005).
+// What a readable stream and its two kinds of controller ask of each other.
 import { detached } from "../lang/native.ts";
 
 /** Where a reader waits for one chunk. */

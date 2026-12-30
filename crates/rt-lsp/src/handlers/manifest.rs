@@ -1,4 +1,4 @@
-//! `textDocument/completion` in `rt.toml`: the keys, the tables and the values that its schema has (040).
+//! `textDocument/completion` in `rt.toml`: the keys, the tables and the values that its schema has.
 //!
 //! A manifest being written does not parse yet, so the server reads its tokens, line by line.
 

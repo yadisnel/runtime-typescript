@@ -1,4 +1,4 @@
-// What a question that fails says (055 FR-003).
+// What a question that fails says.
 
 import { expect, ExpectationError } from "rt:test";
 

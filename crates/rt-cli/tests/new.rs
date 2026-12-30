@@ -1,5 +1,4 @@
-//! `rt new`, `rt init` and `rt agents update`: the files they write and what they leave alone (040 FR-005, FR-017,
-//! SC-007).
+//! `rt new`, `rt init` and `rt agents update`: the files they write and what they leave alone.
 
 #[path = "new/migrate.rs"]
 mod migrate;

@@ -1,4 +1,4 @@
-//! Namespaces of declarations (007 T018, FR-001): a `namespace` block of a declaration file, such as the `JSX`
+//! Namespaces of declarations: a `namespace` block of a declaration file, such as the `JSX`
 //! namespace of `rt:ui/jsx-runtime`, holds types that qualified names reach (`JSX.Element`). A program's own
 //! namespaces are `strict::namespace`; their values are not modelled.
 

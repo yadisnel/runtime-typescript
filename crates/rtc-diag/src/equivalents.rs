@@ -1,4 +1,4 @@
-//! What an API of another framework is in rt (016 FR-012), from the rows of `catalogue/equivalents.toml`.
+//! What an API of another framework is in rt, from the rows of `catalogue/equivalents.toml`.
 
 use crate::explain;
 

@@ -1,4 +1,4 @@
-// A function whose `return` or `yield` calls the function itself has no type to give without an annotation (007 T006).
+// A function whose `return` or `yield` calls the function itself has no type to give without an annotation.
 
 function listed() {
   return [listed][0]();

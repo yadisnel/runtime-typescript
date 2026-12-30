@@ -1,5 +1,5 @@
 //! The paths where a balancer asks how the process is, and those of its metrics, its profile, its jobs and its settings
-//! (D-037, 039 FR-003, 044 FR-022, 053 FR-007, FR-013, 054 FR-012).
+//!.
 
 use std::net::IpAddr;
 use std::ops::RangeInclusive;
@@ -21,7 +21,7 @@ pub const METRICS_PATH: &str = "/_rt/metrics";
 pub const PROFILE_PATH: &str = "/_rt/debug/profile";
 /// That of what the heaps of the cores hold, in the same programs.
 pub const HEAP_PATH: &str = "/_rt/debug/heap";
-/// The path of the list of the server functions, which the program answers to the clients that may ask (044 FR-004).
+/// The path of the list of the server functions, which the program answers to the clients that may ask.
 pub const FUNCTIONS_PATH: &str = "/_rt/fn";
 /// The path of the scheduled jobs of the program.
 pub const JOBS_PATH: &str = "/_rt/jobs";

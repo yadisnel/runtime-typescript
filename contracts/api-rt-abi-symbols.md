@@ -1,6 +1,6 @@
 # Contract: symbols of the C ABI of `rt-abi`
 
-The entry points of [`rt-abi`](api-rt-abi.md) for values of type `symbol` (019).
+The entry points of [`rt-abi`](api-rt-abi.md) for values of type `symbol`.
 
 ### `rt_symbol_new`
 

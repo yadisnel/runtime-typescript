@@ -1,4 +1,4 @@
-//! Sending a file range on a socket (002 FR-015). With the epoll and linux-aio backends the range goes with
+//! Sending a file range on a socket. With the epoll and linux-aio backends the range goes with
 //! `sendfile(2)`, at most [`SENDFILE_MAX_CHUNK`] bytes per call, and a full socket waits for the reactor to report it
 //! writable. With io_uring it goes through a pipe of the core with two `IORING_OP_SPLICE` requests, file to pipe and
 //! pipe to socket, so a read that misses the page cache waits in the kernel's workers and not on the core.

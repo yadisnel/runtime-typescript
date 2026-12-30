@@ -1,4 +1,4 @@
-//! The calls of `comptime` in a program (015 FR-001).
+//! The calls of `comptime` in a program.
 
 use rtc_analysis::model::{FunctionId, Model, Named, Node, peel};
 use rtc_analysis::uses::CallSite;

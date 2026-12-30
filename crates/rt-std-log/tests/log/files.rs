@@ -1,4 +1,4 @@
-//! The files and their rotation (FR-006).
+//! The files and their rotation.
 
 use std::fs;
 use std::io::ErrorKind;

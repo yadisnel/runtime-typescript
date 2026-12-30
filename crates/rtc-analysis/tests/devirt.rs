@@ -1,4 +1,4 @@
-//! Devirtualization (008 T011, FR-008): which calls are direct, and what the others call.
+//! Devirtualization: which calls are direct, and what the others call.
 
 use std::collections::HashMap;
 

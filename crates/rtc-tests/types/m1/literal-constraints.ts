@@ -1,5 +1,5 @@
 // A type parameter keeps the literal given for it when its constraint has a primitive or a `keyof` anywhere in a union or
-// an intersection (007 T006).
+// an intersection.
 
 interface Values {
   one: number;

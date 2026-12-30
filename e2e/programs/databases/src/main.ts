@@ -1,4 +1,4 @@
-// The same checks on each database of `rt:sql`: `/<database>/<check>` answers what the check saw (036 T003).
+// The same checks on each database of `rt:sql`: `/<database>/<check>` answers what the check saw.
 import { mysql } from "rt:mysql";
 import { postgres } from "rt:postgres";
 import { type Database, SqlError, useDatabase } from "rt:sql";

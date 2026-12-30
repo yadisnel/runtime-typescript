@@ -1,4 +1,4 @@
-//! The assets of a program (045 FR-007, FR-009): the server answers their requests without the program, with the bytes of
+//! The assets of a program: the server answers their requests without the program, with the bytes of
 //! the executable or with the files of the folder beside it, which each core opens once.
 
 use std::cell::RefCell;

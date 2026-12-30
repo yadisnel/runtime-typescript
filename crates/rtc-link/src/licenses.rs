@@ -1,4 +1,4 @@
-//! The licenses that `<app> --rt-licenses` prints (D-015): the ones of what the program links from rt, from the Rust
+//! The licenses that `<app> --rt-licenses` prints: the ones of what the program links from rt, from the Rust
 //! toolchain and from musl.
 
 use crate::inputs::Libc;

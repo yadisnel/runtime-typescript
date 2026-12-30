@@ -1,4 +1,4 @@
-// `rt:num` (022): conversions between the types of numbers, operations on integers and `decimal`.
+// `rt:num`: conversions between the types of numbers, operations on integers and `decimal`.
 
 export {
   bigintBitLength,

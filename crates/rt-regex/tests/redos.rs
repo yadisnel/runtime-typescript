@@ -1,11 +1,11 @@
-//! The ReDoS corpus of 056 (FR-009, SC-005): the analysis of a pattern says what the engine does with the text that
+//! The ReDoS corpus: the analysis of a pattern says what the engine does with the text that
 //! attacks it.
 
 use std::path::Path;
 
 use rt_regex::{BudgetedMatch, Flags, Regex, backtracks_exponentially, shape};
 
-/// `regex.max_steps` of 056.
+/// `regex.max_steps`.
 const MAX_STEPS: u64 = 1_000_000;
 /// The pumps of an attack that goes past the limit.
 const PUMPS: usize = 40;

@@ -1,4 +1,4 @@
-//! `rt fmt`: the source files in the one style of rt (063 FR-002).
+//! `rt fmt`: the source files in the one style of rt.
 
 use std::collections::BTreeSet;
 use std::io::Read as _;

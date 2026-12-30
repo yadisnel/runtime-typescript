@@ -1,4 +1,4 @@
-// `Bytes` (024 T001): what makes one, its parts and its searches.
+// `Bytes`: what makes one, its parts and its searches.
 import { Bytes, constantTimeEquals } from "rt:bytes";
 import { i64, u8 } from "rt:num";
 

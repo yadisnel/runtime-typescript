@@ -1,4 +1,4 @@
-//! A function: its blocks, its values and the walk over its instructions (012 FR-001).
+//! A function: its blocks, its values and the walk over its instructions.
 
 use std::collections::{HashMap, HashSet};
 

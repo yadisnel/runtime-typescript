@@ -1,4 +1,4 @@
-// The metrics of the data cache (066 FR-011).
+// The metrics of the data cache.
 import { HashMap } from "../collections/mod.ts";
 import { type Counter, metrics } from "../metrics/metrics.ts";
 

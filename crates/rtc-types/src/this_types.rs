@@ -1,4 +1,4 @@
-//! The `this` type (007 FR-001): in the members of a class or of an interface it is the type of the object they are
+//! The `this` type: in the members of a class or of an interface it is the type of the object they are
 //! read from. It is a type parameter of the declaration, which the members keep in place in the type's open form: a
 //! class or an interface that extends it puts its own there, and the type as the program reads it, itself.
 

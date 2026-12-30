@@ -1,4 +1,4 @@
-//! The modules of a program (007 T005, FR-009): each module's scope, its exports, and its imports resolved among
+//! The modules of a program: each module's scope, its exports, and its imports resolved among
 //! the program's files, as the official compiler links them with `moduleResolution: "bundler"`.
 
 use std::collections::HashMap;

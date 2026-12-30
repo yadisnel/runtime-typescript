@@ -1,5 +1,4 @@
-//! `rt sql`: what the database says of the queries, the types of its tables and the files of its migrations (036
-//! FR-012, FR-015, FR-016).
+//! `rt sql`: what the database says of the queries, the types of its tables and the files of its migrations.
 
 use std::fs;
 use std::path::Path;

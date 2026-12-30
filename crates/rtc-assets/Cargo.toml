@@ -1,6 +1,6 @@
 [package]
 name = "rtc-assets"
-description = "The assets of a project: style sheets, images and fonts, with the names that the program serves them by (045)."
+description = "The assets of a project: style sheets, images and fonts, with the names that the program serves them by."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

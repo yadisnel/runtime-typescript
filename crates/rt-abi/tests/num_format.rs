@@ -1,4 +1,4 @@
-//! The number formatting of 004 FR-009 against the reference engine: `tests/data/num_format.tsv`, written by
+//! The number formatting against the reference engine: `tests/data/num_format.tsv`, written by
 //! `tests/data/num_format.mjs` with the pinned Node.js, has the result of every operation on the edge values (zeros,
 //! NaN, the infinities, the extremes of `f64`, subnormals, ties, powers of ten), and each must be the same here.
 

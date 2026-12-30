@@ -1,4 +1,4 @@
-//! What fits a mapped type that waits for a type parameter (007 FR-001): the type it goes through when it keeps its
+//! What fits a mapped type that waits for a type parameter: the type it goes through when it keeps its
 //! properties, another mapped type over the same keys, and an empty object when it asks for no property.
 
 use crate::intern::{Interner, Type, TypeId, is_signature_key, well_known};

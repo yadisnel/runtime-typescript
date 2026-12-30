@@ -1,5 +1,5 @@
 //! Workspaces and the boundaries of their packages over folders on disk (059 stories 4 and 5): each diagnostic with a
-//! workspace that has it and the same one corrected (SC-004).
+//! workspace that has it and the same one corrected.
 
 use crate::support::{Project, Ran};
 

@@ -1,4 +1,4 @@
-// `manifest.ts`: the manifest of a web application (068 FR-004), with the names of the W3C.
+// `manifest.ts`: the manifest of a web application, with the names of the W3C.
 
 /** How much of the browser an installed application shows. */
 export type DisplayMode = "fullscreen" | "standalone" | "minimal-ui" | "browser";

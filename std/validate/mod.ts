@@ -1,4 +1,4 @@
-// `rt:validate` (048): checks a value that the program knows nothing of against a type.
+// `rt:validate`: checks a value that the program knows nothing of against a type.
 
 import { err, ok, type Result } from "rt:result";
 

@@ -1,11 +1,11 @@
-// `HttpError` of `rt:http` (033 FR-011): an error that is the answer to its request.
+// `HttpError` of `rt:http`: an error that is the answer to its request.
 import type { Fields } from "./native.ts";
 
 const FIRST = 400;
 const FIRST_OF_SERVER = 500;
 const INTERNAL_ERROR = 500;
 const UNAVAILABLE = 503;
-/** The code of the error of a core without memory (011 FR-012). */
+/** The code of the error of a core without memory. */
 const WITHOUT_MEMORY = "ERR_OUT_OF_MEMORY";
 const LAST = 599;
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the tests of `rt:sql` against PostgreSQL, MySQL, MariaDB and SQLite (036 T003).
+# Runs the tests of `rt:sql` against PostgreSQL, MySQL, MariaDB and SQLite.
 #
 #   scripts/test-databases.sh [arguments of scripts/test-linux.sh before its --]
 #

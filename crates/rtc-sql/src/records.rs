@@ -68,7 +68,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// The name of the record of a query, from its text and its database (FR-013).
+/// The name of the record of a query, from its text and its database.
 #[must_use]
 pub fn name_of(dialect: Dialect, text: &str) -> String {
     let hash = rt_blake3::hash(format!("{}\0{text}", dialect.name()).as_bytes());

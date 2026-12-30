@@ -1,4 +1,4 @@
-//! The messages of `rt:i18n` as the compiler reads them (049 FR-002, FR-003).
+//! The messages of `rt:i18n` as the compiler reads them.
 
 use rt_std_text::message::{Takes, placeholders};
 

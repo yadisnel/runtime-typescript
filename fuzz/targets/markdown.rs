@@ -1,5 +1,5 @@
 //! crates: rtc-content
-//! Markdown (069 FR-002): any text has events, each thing that opens closes in its order, and with the usual options its
+//! Markdown: any text has events, each thing that opens closes in its order, and with the usual options its
 //! HTML has no tag that the text wrote.
 
 use rtc_content::{Event, Options, Tags, parse, to_html};

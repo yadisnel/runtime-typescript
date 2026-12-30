@@ -1,4 +1,4 @@
-// Calls a route of the application of the project for `rt_run_route` of `rt mcp` (064 FR-007): the program that
+// Calls a route of the application of the project for `rt_run_route` of `rt mcp`: the program that
 // `crates/rt-cli/src/cmd/test/route.rs` writes has this module and that of the application.
 // @internal
 

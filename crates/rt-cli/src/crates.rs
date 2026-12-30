@@ -1,4 +1,4 @@
-//! The Rust crates of a project (060): one build of all of them with the Rust toolchain of the machine, the modules that
+//! The Rust crates of a project: one build of all of them with the Rust toolchain of the machine, the modules that
 //! the program imports as `crate:<name>`, and the archive that the linker takes.
 
 use std::collections::BTreeSet;
@@ -232,7 +232,7 @@ fn sources(folder: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// The state that the cores would share, in the crates of this machine that export a function which runs on a core
-/// (060 FR-008).
+///.
 ///
 /// # Errors
 ///

@@ -1,6 +1,6 @@
 # Contract: `Intl`
 
-ECMA-402 with rt's CLDR data (D-050) and the locales of D-034.
+ECMA-402 with rt's CLDR data and the locales.
 
 ### `Intl.getCanonicalLocales`
 
@@ -24,7 +24,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 constructor(locales?: string | string[], options?: Intl.NumberFormatOptions);
 ```
 
-Locales limited to those embedded by `[i18n] locales` (D-034); an unknown locale falls back by ECMA-402 lookup to an embedded one.
+Locales limited to those embedded by `[i18n] locales`; an unknown locale falls back by ECMA-402 lookup to an embedded one.
 
 ### `Intl.NumberFormat.supportedLocalesOf`
 
@@ -80,7 +80,7 @@ ECMA-402 semantics with rt's CLDR data; argument and result types as in the Type
 constructor(locales?: string | string[], options?: Intl.DateTimeFormatOptions);
 ```
 
-Locales limited to those embedded by `[i18n] locales` (D-034); an unknown locale falls back by ECMA-402 lookup to an embedded one.
+Locales limited to those embedded by `[i18n] locales`; an unknown locale falls back by ECMA-402 lookup to an embedded one.
 
 ### `Intl.DateTimeFormat.supportedLocalesOf`
 
@@ -136,7 +136,7 @@ ECMA-402 semantics with rt's CLDR data; argument and result types as in the Type
 constructor(locales?: string | string[], options?: Intl.PluralRulesOptions);
 ```
 
-Locales limited to those embedded by `[i18n] locales` (D-034); an unknown locale falls back by ECMA-402 lookup to an embedded one.
+Locales limited to those embedded by `[i18n] locales`; an unknown locale falls back by ECMA-402 lookup to an embedded one.
 
 ### `Intl.PluralRules.supportedLocalesOf`
 
@@ -176,7 +176,7 @@ ECMA-402 semantics with rt's CLDR data; argument and result types as in the Type
 constructor(locales?: string | string[], options?: Intl.CollatorOptions);
 ```
 
-Locales limited to those embedded by `[i18n] locales` (D-034); an unknown locale falls back by ECMA-402 lookup to an embedded one.
+Locales limited to those embedded by `[i18n] locales`; an unknown locale falls back by ECMA-402 lookup to an embedded one.
 
 ### `Intl.Collator.supportedLocalesOf`
 
@@ -208,7 +208,7 @@ ECMA-402 semantics with rt's CLDR data; argument and result types as in the Type
 constructor(locales?: string | string[], options?: Intl.RelativeTimeFormatOptions);
 ```
 
-Locales limited to those embedded by `[i18n] locales` (D-034); an unknown locale falls back by ECMA-402 lookup to an embedded one.
+Locales limited to those embedded by `[i18n] locales`; an unknown locale falls back by ECMA-402 lookup to an embedded one.
 
 ### `Intl.RelativeTimeFormat.supportedLocalesOf`
 
@@ -248,7 +248,7 @@ ECMA-402 semantics with rt's CLDR data; argument and result types as in the Type
 constructor(locales?: string | string[], options?: Intl.ListFormatOptions);
 ```
 
-Locales limited to those embedded by `[i18n] locales` (D-034); an unknown locale falls back by ECMA-402 lookup to an embedded one.
+Locales limited to those embedded by `[i18n] locales`; an unknown locale falls back by ECMA-402 lookup to an embedded one.
 
 ### `Intl.ListFormat.supportedLocalesOf`
 
@@ -288,7 +288,7 @@ ECMA-402 semantics with rt's CLDR data; argument and result types as in the Type
 constructor(locales?: string | string[], options?: Intl.DisplayNamesOptions);
 ```
 
-Locales limited to those embedded by `[i18n] locales` (D-034); an unknown locale falls back by ECMA-402 lookup to an embedded one.
+Locales limited to those embedded by `[i18n] locales`; an unknown locale falls back by ECMA-402 lookup to an embedded one.
 
 ### `Intl.DisplayNames.supportedLocalesOf`
 
@@ -320,7 +320,7 @@ ECMA-402 semantics with rt's CLDR data; argument and result types as in the Type
 constructor(locales?: string | string[], options?: Intl.SegmenterOptions);
 ```
 
-Locales limited to those embedded by `[i18n] locales` (D-034); an unknown locale falls back by ECMA-402 lookup to an embedded one.
+Locales limited to those embedded by `[i18n] locales`; an unknown locale falls back by ECMA-402 lookup to an embedded one.
 
 ### `Intl.Segmenter.supportedLocalesOf`
 

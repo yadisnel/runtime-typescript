@@ -202,7 +202,7 @@ struct Divergence {
 
 /// The rows of `tests/data/divergences.tsv`: the path, the original's SHA-256, the copy's SHA-256 and length, and the
 /// name of the change: a fix, which its row in `third-party/changes.md` quotes, or `nesting-limit`, the limit
-/// of 006 FR-003 that rt adds (research R4).
+/// that rt adds.
 fn divergences(root: &Path) -> BTreeMap<String, Divergence> {
     let table =
         fs::read_to_string(root.join("tests/data/divergences.tsv")).expect("the divergences");

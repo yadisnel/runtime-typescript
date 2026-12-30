@@ -1,4 +1,4 @@
-// What the queries, the actions and the streams have in common (044).
+// What the queries, the actions and the streams have in common.
 import type { HashMap } from "../../collections/structures/hashmap.ts";
 import type { Ctx } from "../../web/context.ts";
 import { HttpError } from "../../web/http_error.ts";

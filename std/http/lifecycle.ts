@@ -1,4 +1,4 @@
-// What a program does when its process starts, reloads its configuration and ends (054). The numbers are those of
+// What a program does when its process starts, reloads its configuration and ends. The numbers are those of
 // `crates/rt-abi/src/lifecycle.rs`, which says when each step comes.
 import { Call } from "../lang/calls.ts";
 import type { CoreId } from "../lang/cores.ts";

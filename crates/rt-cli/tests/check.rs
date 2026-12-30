@@ -1,5 +1,4 @@
-//! `rt check` over projects on disk: what it finds, where it prints it and its exit code (040 FR-001 to FR-004,
-//! FR-006).
+//! `rt check` over projects on disk: what it finds, where it prints it and its exit code.
 
 mod support;
 

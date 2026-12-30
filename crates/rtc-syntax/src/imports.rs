@@ -1,6 +1,6 @@
 //! The imports of a module (006 data model, `imports`): its static imports, the re-exports with a source and the types
-//! `import("…")`, in the order of the file. Calls to `import()`, which only island code may hold (003 FR-021), join the
-//! list with 043 T005, which brings SWC's visitors (D-059).
+//! `import("…")`, in the order of the file. Calls to `import()`, which only island code may hold, join the
+//! list with SWC's visitors.
 
 use rtc_swc::ast::{
     Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleItem, ObjectLit, Prop, PropName, PropOrSpread, Str,

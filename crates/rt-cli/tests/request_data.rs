@@ -1,4 +1,4 @@
-//! The cached functions that read the request (066 FR-005): what `rt check` says of them.
+//! The cached functions that read the request: what `rt check` says of them.
 
 #[path = "support/library.rs"]
 mod library;

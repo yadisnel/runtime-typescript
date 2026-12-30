@@ -1,4 +1,4 @@
-//! Escape analysis (008 T006, FR-003 to FR-005, SC-003): each program of
+//! Escape analysis: each program of
 //! `crates/rtc-tests/analysis/escape-soundness` breaks into its allocations, one line `<line> <what> <region>` each
 //! in its `.expected` file, with one program per row of `contracts/escape-rules.md` at least.
 

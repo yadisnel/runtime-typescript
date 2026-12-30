@@ -1,4 +1,4 @@
-// The context of a generator expression says what its caller sends, which is the value of its `yield` (007 T006).
+// The context of a generator expression says what its caller sends, which is the value of its `yield`.
 
 type Steps = () => Generator<string, string, string[]> | string;
 const lacking: Steps = function* () {

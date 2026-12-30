@@ -1,4 +1,4 @@
-// Numbers, dates and lists in a locale (049 FR-005), over `Intl`. Making a formatter costs more than using it, so each one
+// Numbers, dates and lists in a locale, over `Intl`. Making a formatter costs more than using it, so each one
 // is kept by its locale and its options.
 
 import { decimal } from "rt:num";

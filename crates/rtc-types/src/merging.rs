@@ -1,4 +1,4 @@
-//! Declaration merging of interfaces (007 T013, FR-001): the declarations of one interface name in one list make one
+//! Declaration merging of interfaces: the declarations of one interface name in one list make one
 //! type with the members of all of them. A property declared again must keep its type (TS2717), and a member the
 //! bases of all of them give twice must be the same (TS2320, at the first declaration).
 

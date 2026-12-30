@@ -1,4 +1,4 @@
-// The values that go with the text of a query (036), which never become a part of it.
+// The values that go with the text of a query, which never become a part of it.
 
 import { Bytes } from "../bytes/bytes.ts";
 import { decimal } from "../num/decimal.ts";

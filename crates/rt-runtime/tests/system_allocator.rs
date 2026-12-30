@@ -1,4 +1,4 @@
-//! A program that does not invoke `use_engine_allocator!` keeps the system allocator (002 FR-006): its allocations are
+//! A program that does not invoke `use_engine_allocator!` keeps the system allocator: its allocations are
 //! not engine memory, and `Runtime::run` refuses to start the cores with code 70 and a message, instead of failing later
 //! when memory of one allocator reaches the other. The program is the test (`harness = false`).
 

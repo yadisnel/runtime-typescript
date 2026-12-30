@@ -1,5 +1,5 @@
 //! What an object literal with functions that take their types from the context tells of the type parameters of a call
-//! before those functions are read (007 T006), as in the official compiler: `define({ args: { name: … }, run: ({ args }) =>
+//! before those functions are read, as in the official compiler: `define({ args: { name: … }, run: ({ args }) =>
 //! … })` infers from `args` first, and `run` is read with what that gave.
 
 use rtc_swc::ast::{Expr, ObjectLit, Prop, PropOrSpread};

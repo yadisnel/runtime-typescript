@@ -1,4 +1,4 @@
-//! What an executable does before its cores start (013 FR-005, FR-011): the options that print a text of the manifest
+//! What an executable does before its cores start: the options that print a text of the manifest
 //! and the arguments.
 
 use std::ffi::OsString;
@@ -9,7 +9,7 @@ fn words(words: &[&str]) -> Vec<OsString> {
     words.iter().map(OsString::from).collect()
 }
 
-/// The section as `contracts/sections.md` of 013 describes it.
+/// The section as `contracts/sections.md` describes it.
 fn manifest(texts: [&[u8]; 3]) -> Vec<u8> {
     let mut out = b"RTMF\x01\0\0\0".to_vec();
     let mut at = 56;

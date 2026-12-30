@@ -1,4 +1,4 @@
-//! What the checks of the templates of `rt:text` (025) share: the names that a call has, the fields of a type, and
+//! What the checks of the templates of `rt:text` share: the names that a call has, the fields of a type, and
 //! what they report.
 
 use std::ops::Range;

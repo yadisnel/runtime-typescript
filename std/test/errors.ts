@@ -1,4 +1,4 @@
-// The errors of `rt:test` (055 FR-003, FR-008).
+// The errors of `rt:test`.
 
 /**
  * A value that is not what a test expects.

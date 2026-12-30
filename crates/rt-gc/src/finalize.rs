@@ -1,4 +1,4 @@
-//! Finalizers (FR-011): functions that release the native resource of an object when a collection finds the object
+//! Finalizers: functions that release the native resource of an object when a collection finds the object
 //! dead. The object and what it points to stay in memory until its finalizer ran; the next collection frees them.
 
 use std::ptr::NonNull;

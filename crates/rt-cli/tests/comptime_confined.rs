@@ -1,4 +1,4 @@
-//! What the calls of `comptime` can do in a build (015 FR-004, FR-005, FR-009, SC-001): each program asks for something
+//! What the calls of `comptime` can do in a build: each program asks for something
 //! that it does not have, and the build stops with the code of that.
 #![cfg(target_os = "linux")]
 

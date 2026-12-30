@@ -1,4 +1,4 @@
-// `rt:nats` against a server with JetStream (037 FR-005).
+// `rt:nats` against a server with JetStream.
 import { Bytes } from "rt:bytes";
 import { nats, type NatsClient, NatsError, type NatsMessage } from "rt:nats";
 import { Duration } from "rt:time";

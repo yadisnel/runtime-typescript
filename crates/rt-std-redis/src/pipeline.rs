@@ -1,6 +1,6 @@
 //! The commands of a connection in their order, and who waits for each reply.
 //!
-//! The commands of a tick of a core are added one after another and go out in one write (037 FR-002).
+//! The commands of a tick of a core are added one after another and go out in one write.
 
 use std::collections::VecDeque;
 

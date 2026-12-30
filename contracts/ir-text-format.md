@@ -46,7 +46,7 @@ block4(v12: ptr):
 - The body of a generator has the attribute `generator.R` there, with the region of its state. Its result is the type of
   the function that goes on with it.
 - `local name v3` between the line of the function and `block0` says that the value holds the variable `name` of the
-  source, for the debugger (017 FR-002). `local name v3, 0, 1` says that the variable is in the field 1 of the object
+  source, for the debugger. `local name v3, 0, 1` says that the variable is in the field 1 of the object
   that the field 0 of the value holds. A variable that takes several values has a line for each one.
 - `inlined @f span(src/f.ts:1:1) at(src/main.ts:4:5)` before the variables says that the function has the code of `f`,
   whose call was at the second place. The calls count from 1. `in 2` at the end of a span or of a `local` says that the

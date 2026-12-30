@@ -1,4 +1,4 @@
-// The elements of a page as somebody finds them, and what a test does with them and expects of them (055 FR-012).
+// The elements of a page as somebody finds them, and what a test does with them and expects of them.
 
 import { type JsonValue, pointed } from "../../json/value.ts";
 import { browserError, ExpectationError } from "../errors.ts";

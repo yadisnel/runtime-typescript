@@ -140,7 +140,7 @@ for a zone without a name in CLDR.
 extern "C-unwind" fn rt_intl_resolve(kind: i32, locales: *mut u8, options: *mut u8, region: u8) -> *mut u8;
 ```
 
-The options of a formatter of `Intl`, completed as ECMA-402 says (019 FR-014). `kind` is the number of its constructor
+The options of a formatter of `Intl`, completed as ECMA-402 says. `kind` is the number of its constructor
 and a space ends each tag of `locales`. What it does not take throws `RangeError` or `TypeError` `ERR_INTL_VALUE`.
 
 ### `rt_intl_values`

@@ -1,4 +1,4 @@
-//! A process that takes the place of another one without closing connections (054 FR-007).
+//! A process that takes the place of another one without closing connections.
 
 #![cfg(target_os = "linux")]
 
@@ -17,7 +17,6 @@ const CLIENTS: usize = 10;
 const PERIOD: Duration = Duration::from_millis(10);
 const HANDOVERS: usize = 3;
 
-// covers 054/FR-007, 054/SC-002
 #[test]
 fn no_request_fails_while_a_process_takes_the_place_of_another() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

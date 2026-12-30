@@ -1,4 +1,4 @@
-//! `rt rtx list`: the experimental modules of the toolchain (040 SC-006).
+//! `rt rtx list`: the experimental modules of the toolchain.
 
 use rt_names::EXPERIMENTAL_MODULE_PREFIX;
 use rt_project::project::toolchain;

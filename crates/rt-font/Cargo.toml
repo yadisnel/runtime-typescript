@@ -1,6 +1,6 @@
 [package]
 name = "rt-font"
-description = "Fonts: their containers, and a font with only the characters that a project shows (045)."
+description = "Fonts: their containers, and a font with only the characters that a project shows."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

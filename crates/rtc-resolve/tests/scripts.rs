@@ -1,4 +1,4 @@
-//! Where a `Script` with `beforeInteractive` can be (068 FR-007).
+//! Where a `Script` with `beforeInteractive` can be.
 
 use rtc_resolve::codes;
 use rtc_resolve::entries::entries;

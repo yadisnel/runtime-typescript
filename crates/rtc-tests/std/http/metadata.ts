@@ -1,4 +1,4 @@
-// The metadata of a route, from its layouts to its page, and the head that they make (068 FR-002, FR-006).
+// The metadata of a route, from its layouts to its page, and the head that they make.
 import { HashMap } from "rt:collections";
 import { jsonLdText } from "rt:web/json_ld";
 import { mergedMetadata, type Metadata, type ResolvedMetadata } from "rt:web/metadata";

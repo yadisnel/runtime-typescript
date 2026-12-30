@@ -1,4 +1,4 @@
-//! The strict-mode rules of 003 over the typed IR (007 T011, FR-006): each construct of the "Rejected" table, and
+//! The strict-mode rules over the typed IR: each construct of the "Rejected" table, and
 //! each construct of the "Accepted with limits" table past its limit, is a diagnostic with its `strict::` code, at
 //! the span and with the message and label the strict suite expects. A part of a program with a type error gets no
 //! strict-mode diagnostic.

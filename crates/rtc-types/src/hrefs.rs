@@ -1,4 +1,4 @@
-//! `route::unknown-href` (067 FR-005): what goes to a `TypedHref` or to a pattern of a route of `rt:ui` and is none of the
+//! `route::unknown-href`: what goes to a `TypedHref` or to a pattern of a route of `rt:ui` and is none of the
 //! routes of the program.
 
 use rtc_swc::common::Span;

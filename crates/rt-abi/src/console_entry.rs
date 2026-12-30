@@ -1,4 +1,4 @@
-//! What `console` asks of the runtime (019 FR-015): to write its lines, and the time of its timers.
+//! What `console` asks of the runtime: to write its lines, and the time of its timers.
 //!
 //! # Safety
 //!
@@ -20,7 +20,7 @@ const MILLISECONDS: f64 = 1_000.0;
 
 static WRITER: OnceLock<Writer> = OnceLock::new();
 
-/// Sets what writes the lines of `console`, before the cores start: the log of the program (038). Without it each text
+/// Sets what writes the lines of `console`, before the cores start: the log of the program. Without it each text
 /// goes to its stream in one write.
 ///
 /// # Panics

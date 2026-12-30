@@ -1,4 +1,4 @@
-//! The signatures of a registry (061 FR-010, FR-011). The registry signs each version with an Ed25519 key, and `rt.lock`
+//! The signatures of a registry. The registry signs each version with an Ed25519 key, and `rt.lock`
 //! has the identifier of that key, which is a hash of it: another key cannot take its place.
 
 use rt_crypto::curve25519::ed25519_verify;

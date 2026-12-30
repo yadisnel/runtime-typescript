@@ -1,4 +1,4 @@
-// `Logger` (038): a level that is off costs the comparison of two numbers.
+// `Logger`: a level that is off costs the comparison of two numbers.
 
 import { current } from "../trace/span.ts";
 import { state } from "./config.ts";

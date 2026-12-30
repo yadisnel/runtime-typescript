@@ -1,4 +1,4 @@
-// `configureTelemetry` (053). A variable of the environment goes before an option, and an option before the table
+// `configureTelemetry`. A variable of the environment goes before an option, and an option before the table
 // `telemetry` of `rt.toml`, as in `rt:log`.
 
 import type { HashMap } from "../collections/mod.ts";

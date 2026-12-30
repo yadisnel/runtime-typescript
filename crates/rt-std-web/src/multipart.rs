@@ -1,4 +1,4 @@
-//! The bodies of `multipart/form-data` (021 FR-008, 033 FR-016; RFC 7578 and RFC 2046, section 5.1): their parts, which
+//! The bodies of `multipart/form-data` (RFC 7578 and RFC 2046, section 5.1): their parts, which
 //! are slices of the body, under the limits of the server.
 
 /// The longest boundary (RFC 2046, section 5.1.1).

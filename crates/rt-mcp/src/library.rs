@@ -9,7 +9,7 @@ use rt_lsp::outline::What;
 use rtc_swc::ast::{Decl, Expr, Module, ModuleItem, Pat, Stmt, TsEntityName, TsInterfaceDecl, TsType, TsTypeElement};
 use rtc_syntax::parse::{FileKind, parse_file};
 
-/// The declarations of the checker (007 FR-008).
+/// The declarations of the checker.
 const TEXTS: [&str; 3] = [
     include_str!("../../rtc-types/data/lib.d.ts"),
     include_str!("../../rtc-types/data/globals.d.ts"),

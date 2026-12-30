@@ -1,7 +1,7 @@
-//! Exceptions (009 FR-011): `throw`, and `try` with its `catch` and its `finally`.
+//! Exceptions: `throw`, and `try` with its `catch` and its `finally`.
 //!
 //! A `finally` is lowered once for each way out of its `try`: the end of the code, an error, a `return` and each jump.
-//! So the path that throws nothing goes from the `try` to its `finally` without a test of how it got there (005 FR-006).
+//! So the path that throws nothing goes from the `try` to its `finally` without a test of how it got there.
 
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::ast::{BlockStmt, CatchClause, Expr, TryStmt};

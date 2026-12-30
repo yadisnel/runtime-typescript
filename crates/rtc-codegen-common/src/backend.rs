@@ -1,4 +1,4 @@
-//! The back-end trait (012 FR-008, `contracts/api-backend.md`).
+//! The back-end trait (`contracts/api-backend.md`).
 
 use std::fmt;
 use std::num::NonZeroUsize;
@@ -8,7 +8,7 @@ use rtc_ir::{Module, Program};
 use crate::rt_lines::LineFragment;
 use crate::type_tables::TypeFragment;
 
-/// The architecture of the executable, always on Linux (D-002).
+/// The architecture of the executable, always on Linux.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Target {
     /// `linux-x64`.

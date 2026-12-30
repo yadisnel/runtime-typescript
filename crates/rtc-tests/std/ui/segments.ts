@@ -1,5 +1,5 @@
 // What goes to a browser that has a part of the page on the screen: the content of the last layout that stays, and the slots that
-// change (067 FR-003). The pages are called as the router calls them.
+// change. The pages are called as the router calls them.
 // @std: ui/page, web/context
 // @filename: main.ts
 import { Ctx } from "rt:http";

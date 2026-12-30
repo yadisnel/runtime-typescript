@@ -1,4 +1,4 @@
-//! `yield*` and `for await` (009 FR-006, FR-007). Linking makes what they go over a function of
+//! `yield*` and `for await`. Linking makes what they go over a function of
 //! `std/lang/generator.ts`, which takes how the code goes on and gives the next step of the iterator.
 
 use rtc_ir::{Op, Type, Value};

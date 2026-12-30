@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-json"
-description = "The native part of rt:json (026): the structural index, the typed reader and the writer that generated codecs call."
+description = "The native part of rt:json: the structural index, the typed reader and the writer that generated codecs call."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-// The reference builds, and the IR that a project gets of them (061 T002).
+// The reference builds, and the IR that a project gets of them.
 import { Bytes } from "rt:bytes";
 import { sign } from "rt:crypto";
 import { base64, hex } from "rt:encoding";

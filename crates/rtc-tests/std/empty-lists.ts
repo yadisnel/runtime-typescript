@@ -1,5 +1,5 @@
 // The literal `[]` in a place without a type, whose elements are of type `never`, where an array of another type is asked
-// for (009 FR-001, JD-035).
+// for (JD-035).
 
 interface Styles {
   readonly css: readonly string[];

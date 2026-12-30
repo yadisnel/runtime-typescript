@@ -1,4 +1,4 @@
-//! Secret bytes (046 FR-003).
+//! Secret bytes.
 
 use std::fmt;
 use std::ops::Deref;

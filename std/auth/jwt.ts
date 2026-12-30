@@ -1,4 +1,4 @@
-// `jwt` (047): JSON Web Tokens (RFC 7519) in their compact form.
+// `jwt`: JSON Web Tokens (RFC 7519) in their compact form.
 
 import { Bytes } from "../bytes/bytes.ts";
 import type { Duration } from "../time/duration.ts";

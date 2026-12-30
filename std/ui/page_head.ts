@@ -1,4 +1,4 @@
-// The head that the metadata of a page and of its layouts make (068 FR-002, FR-003). What `generateMetadata` gives late goes
+// The head that the metadata of a page and of its layouts make. What `generateMetadata` gives late goes
 // after the page has begun, which does not wait for it.
 import { i32 } from "../num/convert.ts";
 import type { Ctx } from "../web/context.ts";

@@ -1,4 +1,4 @@
-//! The calls of `comptime` of a build (015 FR-003, FR-009): which ones run together, with what, and which ones the cache
+//! The calls of `comptime` of a build: which ones run together, with what, and which ones the cache
 //! has. A function of the test takes the place of the worker.
 
 use std::cell::RefCell;

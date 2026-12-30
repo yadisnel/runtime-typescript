@@ -1,4 +1,4 @@
-// The verdicts of a reference validator of JSON Schema for the corpus of 048 SC-003.
+// The verdicts of a reference validator of JSON Schema for the corpus.
 //
 //   node scripts/schema-verdicts.mjs <ajv-dist> <ajv-formats> <printed> [--write]
 //

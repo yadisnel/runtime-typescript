@@ -1,5 +1,5 @@
 //! `for…of` over what `values`, `keys` and `entries` of an array give: the loop over the array that their iterators do, with
-//! none of their objects (029). Each step reads the length again, as they do.
+//! none of their objects. Each step reads the length again, as they do.
 
 use rtc_ir::{Type, Value};
 use rtc_swc::ast::{Callee, Expr, ForHead, ForOfStmt, Pat};

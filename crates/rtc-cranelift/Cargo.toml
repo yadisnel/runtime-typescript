@@ -1,6 +1,6 @@
 [package]
 name = "rtc-cranelift"
-description = "Cranelift at Wasmtime v52.0.0 (78604e5c) with regalloc2 and target-lexicon, for x86_64 and aarch64, without third-party dependencies (012, D-051, D-063)."
+description = "Cranelift at Wasmtime v52.0.0 (78604e5c) with regalloc2 and target-lexicon, for x86_64 and aarch64, without third-party dependencies."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 [package.metadata.rt]
 io = false
 
-# The import keeps the lint configuration of its source, the workspace table of Wasmtime at 78604e5c (D-056, D-063).
+# The import keeps the lint configuration of its source, the workspace table of Wasmtime at 78604e5c.
 # `non_snake_case` is off for the generated builders, named after the operands of each instruction,
 # `non_camel_case_types` for the generated x86-64 instructions, and `dead_code` because the original allows it when it
 # is built without all of its back ends. The generated instruction selection binds every operand of a rule and ends each

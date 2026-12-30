@@ -1,4 +1,4 @@
-// `URLPattern` (021 FR-004). The runtime reads the pattern into the regular expression of each part of a URL.
+// `URLPattern`. The runtime reads the pattern into the regular expression of each part of a URL.
 import { elementAt } from "../lang/native.ts";
 import { named } from "../lang/regexp.ts";
 import { urlPattern, urlPatternInput } from "./native.ts";

@@ -1,4 +1,4 @@
-//! What the decoders of `rt:json` ask of a text that they read and found wrong (026 FR-003): where each problem is, and
+//! What the decoders of `rt:json` ask of a text that they read and found wrong: where each problem is, and
 //! the text without the values that a repeated key takes the place of.
 
 use std::borrow::Cow;

@@ -1,4 +1,4 @@
-//! The connections to servers of PostgreSQL and MySQL over the network (036 FR-007, FR-008).
+//! The connections to servers of PostgreSQL and MySQL over the network.
 
 use std::io;
 use std::rc::Rc;

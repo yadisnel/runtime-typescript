@@ -1,4 +1,4 @@
-//! `call`, `apply` and `bind` of a function (019 FR-007). A function that declares the type of `this` takes the receiver
+//! `call`, `apply` and `bind` of a function. A function that declares the type of `this` takes the receiver
 //! as its first parameter (see [`crate::receivers`]). Of the others, only a method read as a value uses it: it goes in
 //! the environment of its closure, which has none.
 

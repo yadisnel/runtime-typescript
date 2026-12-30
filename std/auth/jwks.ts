@@ -1,4 +1,4 @@
-// `jwks` (047): the keys of an issuer (RFC 7517), brought when they are needed and kept for a while.
+// `jwks`: the keys of an issuer (RFC 7517), brought when they are needed and kept for a while.
 
 import { keysOf } from "./jwk_set.ts";
 import type { JwksSource } from "./jwt.ts";

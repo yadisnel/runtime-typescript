@@ -1,4 +1,4 @@
-//! What a diagnostic holds (016 FR-001).
+//! What a diagnostic holds.
 
 /// How serious a diagnostic is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

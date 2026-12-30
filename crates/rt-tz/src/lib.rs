@@ -1,4 +1,4 @@
-//! IANA time zones without I/O: the database of the pinned release (028), generated into [`tzdata`] by
+//! IANA time zones without I/O: the database of the pinned release, generated into [`tzdata`] by
 //! `rt-tzgen`. Names are case-sensitive.
 //!
 //! A zone gives the local type (offset, daylight saving and abbreviation) of any instant, and how

@@ -1,4 +1,4 @@
-// What a page shows before somebody has signed in and shown their second factor (061 FR-012).
+// What a page shows before somebody has signed in and shown their second factor.
 import type { SessionContext } from "rt:auth";
 import { Field, Form, type JSX } from "rt:ui";
 

@@ -1,4 +1,4 @@
-//! The calls of `format` whose template is known (025 FR-002): their code has the parts of the template, and calls only
+//! The calls of `format` whose template is known: their code has the parts of the template, and calls only
 //! the functions that write a value.
 
 use rtc_analysis::analyze;

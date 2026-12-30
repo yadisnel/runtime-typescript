@@ -1,6 +1,6 @@
 # Contract: runtime functions of `rt:time`
 
-The entry points that `rt:time` (028) calls. The conventions, the `region` parameter and the errors of memory are those of
+The entry points that `rt:time` calls. The conventions, the `region` parameter and the errors of memory are those of
 [the other runtime functions](api-rt-abi.md).
 
 ### `rt_time_now`
@@ -101,5 +101,5 @@ The second of the first change of the clocks of a zone after another second, or 
 unsafe extern "C" fn rt_zone_cron(place: i32, text: *mut u8, second: i64) -> i64;
 ```
 
-The second of the first run after another second of the cron schedule `text` on the clocks of a zone (044 FR-019), the
+The second of the first run after another second of the cron schedule `text` on the clocks of a zone, the
 greatest `i64` when it does not run again, or the least one when `text` is not a schedule.

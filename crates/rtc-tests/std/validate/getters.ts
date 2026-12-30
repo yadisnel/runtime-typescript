@@ -1,4 +1,4 @@
-// A validator reads the getters of the objects of a class (048), and their lists of integers in a program that calls the
+// A validator reads the getters of the objects of a class, and their lists of integers in a program that calls the
 // members of a list through an interface.
 import { is } from "rt:validate";
 

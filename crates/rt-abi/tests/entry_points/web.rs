@@ -1,4 +1,4 @@
-//! The encodings, the compressed streams and the forms of `std/web/` (010 T055).
+//! The encodings, the compressed streams and the forms of `std/web/`.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;

@@ -1,4 +1,4 @@
-//! The entry points of `rt:crypto` (046): the answers, the secrets that are erased, the hashes in progress and the slow
+//! The entry points of `rt:crypto`: the answers, the secrets that are erased, the hashes in progress and the slow
 //! work of another thread.
 
 use std::cell::{Cell, RefCell};

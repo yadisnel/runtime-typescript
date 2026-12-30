@@ -1,4 +1,4 @@
-//! Inputs the `ts_parser` fuzz target found. A slash followed by a character of several bytes (found by the `ts_parser` fuzz target, 006 T017): the lexer
+//! Inputs the `ts_parser` fuzz target found. A slash followed by a character of several bytes (found by the `ts_parser` fuzz target): the lexer
 //! moved its input one byte into that character, which SWC did through an unchecked slice and the copy's checked
 //! slice refused with a panic. Each syntax parses the text to an error instead.
 

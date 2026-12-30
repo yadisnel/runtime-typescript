@@ -1,4 +1,4 @@
-//! The handover over a Unix socket (002 FR-013). [`handover_listen`] serves this process's listening descriptors to a
+//! The handover over a Unix socket. [`handover_listen`] serves this process's listening descriptors to a
 //! successor at a path; [`handover_take`] connects to a predecessor's path, receives its descriptors with their names
 //! and addresses, keeps them for [`listen`](crate::listen) and answers, at once or when it is ready
 //! ([`handover_receive`]). When the successor answers `ok`, this process stops accepting on every core.

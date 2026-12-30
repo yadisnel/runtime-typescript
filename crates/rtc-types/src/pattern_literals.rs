@@ -1,4 +1,4 @@
-//! An object literal that a pattern takes apart where it is written (007 T005): `const { a } = { a: 1, b: 2 }`. The pattern
+//! An object literal that a pattern takes apart where it is written: `const { a } = { a: 1, b: 2 }`. The pattern
 //! says which properties the literal may have, as an annotation would, so `b` is TS2353.
 
 use rtc_swc::ast::{BinaryOp, Expr, ObjectLit, ObjectPat, ObjectPatProp, Pat, Prop, PropName, PropOrSpread};

@@ -1,6 +1,6 @@
 [package]
 name = "rt-runtime"
-description = "The runtime of rt programs on the engine: cores, listeners, handover, signals, the blocking pool and hooks (002)."
+description = "The runtime of rt programs on the engine: cores, listeners, handover, signals, the blocking pool and hooks."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

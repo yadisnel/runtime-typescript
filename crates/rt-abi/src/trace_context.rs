@@ -1,4 +1,4 @@
-//! The trace that a request belongs to (053 FR-004, W3C Trace Context).
+//! The trace that a request belongs to (W3C Trace Context).
 
 use crate::crypto_entry::random_hex;
 

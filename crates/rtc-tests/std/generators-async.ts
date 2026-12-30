@@ -1,4 +1,4 @@
-// Async generators (009 FR-006): each call of `next`, `return` and `throw` waits its turn, and gives a promise. The
+// Async generators: each call of `next`, `return` and `throw` waits its turn, and gives a promise. The
 // order of the lines is the one in which the microtasks run.
 const lines: string[] = [];
 

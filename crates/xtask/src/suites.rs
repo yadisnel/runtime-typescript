@@ -1,4 +1,4 @@
-//! `strict-suite` and `bench-reference` (001 FR-020): each passes with "no suite yet" until the
+//! `strict-suite` and `bench-reference`: each passes with "no suite yet" until the
 //! specification that owns it creates its folder, then runs it.
 
 use std::path::Path;

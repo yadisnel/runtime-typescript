@@ -1,4 +1,4 @@
-// The keys of `jwt` (047): what each one is, and the signature of each algorithm with it.
+// The keys of `jwt`: what each one is, and the signature of each algorithm with it.
 
 import { Bytes } from "../bytes/bytes.ts";
 import * as ecdsa from "../crypto/ecdsa.ts";

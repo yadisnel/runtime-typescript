@@ -1,4 +1,4 @@
-//! The seed of the hashes (023 FR-002, SC-003). It is of the process, so these tests are apart from the ones that need
+//! The seed of the hashes. It is of the process, so these tests are apart from the ones that need
 //! the secret that a process picks.
 
 use rt_abi::hash_entry::{OWN_SECRET, Secret, rt_hash_join, rt_integer_hash, set_hash_seed};

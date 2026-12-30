@@ -1,4 +1,4 @@
-//! The social images of 068 (FR-005, D-043): a tree of boxes, text and pictures with the styles of its contract, drawn
+//! The social images: a tree of boxes, text and pictures with the styles of its contract, drawn
 //! as a PNG.
 //!
 //! ```

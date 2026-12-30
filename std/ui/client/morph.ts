@@ -1,4 +1,4 @@
-// Makes a part of the page say what the server says of it now, without touching what is the same (067, `refresh`).
+// Makes a part of the page say what the server says of it now, without touching what is the same (`refresh`).
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
 import { release } from "./hydrate.ts";
 import type { Part } from "./marks.ts";

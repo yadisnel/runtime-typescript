@@ -1,4 +1,4 @@
-// A program without the backend that `jobs.leader` names (044 FR-020).
+// A program without the backend that `jobs.leader` names.
 // @setting: jobs.leader=redis
 import { schedule } from "rt:http";
 

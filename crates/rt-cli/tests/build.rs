@@ -1,4 +1,4 @@
-//! `rt build` (040 FR-008, 018 FR-008, 012 FR-007): its options, its errors, and an executable linked with a runtime of
+//! `rt build`: its options, its errors, and an executable linked with a runtime of
 //! the test, which only has the names that the program needs.
 
 mod program;

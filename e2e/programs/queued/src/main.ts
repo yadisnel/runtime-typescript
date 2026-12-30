@@ -1,4 +1,4 @@
-// A task whose runs wait in the server of `QUEUE_URL`, or in the core without it (044 FR-010). `/add/<text>` leaves a run, with `?key=` and `?delay=` in
+// A task whose runs wait in the server of `QUEUE_URL`, or in the core without it. `/add/<text>` leaves a run, with `?key=` and `?delay=` in
 // milliseconds, and `/seen` has what this process did. With `STUCK`, no run of the process ends.
 import { env } from "rt:config";
 import { task } from "rt:http";

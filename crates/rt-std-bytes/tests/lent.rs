@@ -1,4 +1,4 @@
-//! The buffer of an [`Incoming`] in the hands of the engine, which exists on Linux only (024 FR-003).
+//! The buffer of an [`Incoming`] in the hands of the engine, which exists on Linux only.
 
 #![cfg(target_os = "linux")]
 

@@ -1,4 +1,4 @@
-//! The grammar of regular expression literals (007 FR-001), read as the official compiler reads it: with the syntax of
+//! The grammar of regular expression literals, read as the official compiler reads it: with the syntax of
 //! Annex B unless the `u` or the `v` flag asks for the strict one. Its errors are TS1005, TS1125, TS1487, TS1488 and
 //! those from TS1499 to TS1538.
 //!

@@ -1,4 +1,4 @@
-//! A walk over the syntax tree of a module (007 T011): a [`Visit`] implementation overrides the hooks it needs and
+//! A walk over the syntax tree of a module: a [`Visit`] implementation overrides the hooks it needs and
 //! calls the `walk_*` function of a hook to go on into its children. The strict-mode rules and the tests of the
 //! typed IR walk modules with it.
 

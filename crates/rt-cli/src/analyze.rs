@@ -1,4 +1,4 @@
-//! The report of `rt build --analyze` (053 FR-014): what takes the room of an executable, and what changed since the build
+//! The report of `rt build --analyze`: what takes the room of an executable, and what changed since the build
 //! before it.
 
 use std::collections::{BTreeMap, BTreeSet};

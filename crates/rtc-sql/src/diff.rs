@@ -1,5 +1,4 @@
-//! The statements that take a database from what its migrations make to what a file of the project says (`rt sql diff`,
-//! FR-015). A person reads them before anything runs them. Those of SQLite are here.
+//! The statements that take a database from what its migrations make to what a file of the project says (`rt sql diff`). A person reads them before anything runs them. Those of SQLite are here.
 
 pub mod mysql;
 pub mod postgres;

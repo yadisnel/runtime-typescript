@@ -1,4 +1,4 @@
-// `pipeTo` and `pipeThrough` (021 FR-005): each chunk of a stream goes to another, which says when it has room.
+// `pipeTo` and `pipeThrough`: each chunk of a stream goes to another, which says when it has room.
 import { detached, fulfilPromise, pendingPromise, rejectPromise } from "../lang/native.ts";
 import type { AbortSignal } from "./abort.ts";
 import {

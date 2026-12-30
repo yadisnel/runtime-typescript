@@ -1,4 +1,4 @@
-// The queries of `rt:sql` on a database of SQLite in memory (036 FR-001, FR-002, FR-003, FR-009).
+// The queries of `rt:sql` on a database of SQLite in memory.
 import { Bytes } from "rt:bytes";
 import { decimal } from "rt:num";
 import { sql, SqlError, useDatabase } from "rt:sql";

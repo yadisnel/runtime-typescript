@@ -1,4 +1,4 @@
-//! Tuples shown as others (009 FR-001): a `[string, number]` goes where a `[unknown, unknown]` is asked for and is still
+//! Tuples shown as others: a `[string, number]` goes where a `[unknown, unknown]` is asked for and is still
 //! the same object, whose elements stay as they were made. `tuple_reads` makes the reads and the writes of such a type go
 //! through the functions that this module adds. A value the tuple has no room for throws `ERR_BAD_CAST` (JD-081).
 

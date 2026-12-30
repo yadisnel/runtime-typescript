@@ -1,4 +1,4 @@
-// What makes the span of each request (053 FR-004, FR-008). `rt:trace`, which an application has unless
+// What makes the span of each request. `rt:trace`, which an application has unless
 // `observability.traces` is off, puts its function here.
 import type { Ctx } from "./context.ts";
 import type { Served } from "./served.ts";

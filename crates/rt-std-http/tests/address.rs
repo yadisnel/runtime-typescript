@@ -1,4 +1,4 @@
-//! The address of the server and the variable `PORT` (014 FR-002).
+//! The address of the server and the variable `PORT`.
 
 use rt_std_http::address::{DEFAULT, choose};
 

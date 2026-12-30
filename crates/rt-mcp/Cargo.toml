@@ -1,6 +1,6 @@
 [package]
 name = "rt-mcp"
-description = "The server for coding agents (064): the protocol, the tools, the resources and the prompts."
+description = "The server for coding agents: the protocol, the tools, the resources and the prompts."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

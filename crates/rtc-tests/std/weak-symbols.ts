@@ -1,4 +1,4 @@
-// Symbols as the keys of weak collections (019 FR-005), and `new WeakSet()` with no types.
+// Symbols as the keys of weak collections, and `new WeakSet()` with no types.
 
 const ONE: unique symbol = Symbol("one");
 const OTHER: unique symbol = Symbol("one");

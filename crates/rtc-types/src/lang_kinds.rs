@@ -1,5 +1,5 @@
 //! The calls of a member of an array, a string or another value of the library whose receiver may also be some other
-//! object (019 FR-017): `(string | string[] | Box).includes(x)`. The call stays as it is written, and the program keeps
+//! object: `(string | string[] | Box).includes(x)`. The call stays as it is written, and the program keeps
 //! the function that it runs for each kind of receiver.
 
 use rtc_swc::ast::{Expr, ExprOrSpread};

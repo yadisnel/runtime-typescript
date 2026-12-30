@@ -1,4 +1,4 @@
-//! Socket activation on Linux (002 FR-014): a launcher opens a listening socket on descriptor 3 and executes this
+//! Socket activation on Linux: a launcher opens a listening socket on descriptor 3 and executes this
 //! program with `LISTEN_PID` set to its own process id (which the program keeps), `LISTEN_FDS=1` and
 //! `LISTEN_FDNAMES=http`, as systemd does; the program serves on that socket through `listen` with the name `http`,
 //! without binding a socket of its own. The launcher is a short Python

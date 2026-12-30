@@ -1,4 +1,4 @@
-//! `rt lint` over projects on disk (063 FR-001, FR-003, FR-004).
+//! `rt lint` over projects on disk.
 
 mod support;
 

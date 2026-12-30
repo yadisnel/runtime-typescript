@@ -1,4 +1,4 @@
-//! Types reached through a module's name (007 T016, FR-001): `import("./m").Name` with its type arguments, and the
+//! Types reached through a module's name: `import("./m").Name` with its type arguments, and the
 //! generic types a module imports, which keep their type parameters.
 
 use rtc_swc::ast::{Ident, TsEntityName, TsImportType, TsType};

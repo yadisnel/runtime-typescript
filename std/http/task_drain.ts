@@ -1,4 +1,4 @@
-// The end of the process with runs of tasks that have not ended (044 FR-010, 054).
+// The end of the process with runs of tasks that have not ended.
 import { timeForRuns } from "../jobs/drain.ts";
 import { pause } from "../timer/pause.ts";
 import { beforeStops } from "./lifecycle.ts";

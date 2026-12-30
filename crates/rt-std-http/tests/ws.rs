@@ -1,4 +1,4 @@
-//! WebSocket (035 FR-002, FR-003), with the examples of RFC 6455 and RFC 7692.
+//! WebSocket, with the examples of RFC 6455 and RFC 7692.
 
 use rt_std_http::ws::handshake::{Agreed, Refused, Request, accept};
 use rt_std_http::ws::{Conn, Event, SendError, Settings, Side, close};

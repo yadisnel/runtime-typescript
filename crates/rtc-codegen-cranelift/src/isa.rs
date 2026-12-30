@@ -1,4 +1,4 @@
-//! The settings of the code generation for each target (012 FR-003, FR-006).
+//! The settings of the code generation for each target.
 
 use rtc_codegen_common::backend::{CodegenError, CodegenOptions, Target};
 use rtc_cranelift::isa::{Builder, OwnedTargetIsa, lookup_by_name};
@@ -10,7 +10,7 @@ const SETTINGS: [(&str, &str); 8] = [
     ("preserve_frame_pointers", "true"),
     ("unwind_info", "true"),
     // A function with more than a page of locals touches each page of them, so an overflow cannot jump over the guard
-    // page of the stack (005 FR-018).
+    // page of the stack.
     ("enable_probestack", "true"),
     ("probestack_strategy", "inline"),
     // Every name is in the executable, at a known distance, so the code works at any address without the table of

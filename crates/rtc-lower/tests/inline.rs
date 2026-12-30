@@ -1,4 +1,4 @@
-//! The inlined calls (009 T024, FR-010): which go, which stay, and what each function keeps of them. `corpus.rs` runs
+//! The inlined calls: which go, which stay, and what each function keeps of them. `corpus.rs` runs
 //! every program with and without them.
 
 use std::fmt::Write as _;
@@ -90,7 +90,6 @@ fn a_small_call_leaves_the_code_of_its_function() {
     assert_eq!(variables, [("a", 1), ("b", 1), ("a", 2), ("b", 2)]);
 }
 
-// covers 017/FR-002
 #[test]
 fn a_development_build_keeps_the_objects_that_the_program_names() {
     let text = "interface User { id: number; name: string }\n\
@@ -106,7 +105,6 @@ fn a_development_build_keeps_the_objects_that_the_program_names() {
     assert_eq!(run(true), (0, vec![]));
 }
 
-// covers 017/FR-002
 #[test]
 fn a_closure_in_an_object_that_the_program_names_is_inlined_in_a_development_build() {
     let text = "interface Options { change: (n: number) => number; first: number }\n\

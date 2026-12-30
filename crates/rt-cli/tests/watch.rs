@@ -1,4 +1,4 @@
-//! `rt check --watch`: a check at the start and one after each change, until the project is gone (040 FR-001).
+//! `rt check --watch`: a check at the start and one after each change, until the project is gone.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader};

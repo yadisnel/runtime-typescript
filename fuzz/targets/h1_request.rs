@@ -1,5 +1,5 @@
 //! crates: rt-http-proto
-//! The requests of HTTP/1.1 (033 FR-003): any bytes give the same requests and the same refusal whole or one at a time,
+//! The requests of HTTP/1.1: any bytes give the same requests and the same refusal whole or one at a time,
 //! and every answer of a connection can be read as one.
 
 use rt_http_proto::http1::{Limits, ResponseReader};

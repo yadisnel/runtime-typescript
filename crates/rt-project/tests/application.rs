@@ -1,4 +1,4 @@
-//! The modules that an application imports for its settings (030 FR-008, 044 FR-020, 053 FR-007 to FR-009, 066 FR-004):
+//! The modules that an application imports for its settings:
 //! each of them is in the library.
 
 use std::path::Path;

@@ -1,4 +1,4 @@
-//! `cargo xtask wpt` (021 FR-001): the Web Platform Tests of the interfaces of 021, those that no browser page needs.
+//! `cargo xtask wpt`: the Web Platform Tests of the interfaces, those that no browser page needs.
 //!
 //! With `--select` it reads the pinned suite and splits each `.any.js` file of [`FOLDERS`] in its tests ([`File`]). It
 //! keeps the tests whose module of rt the official compiler accepts, that use no construct outside the subset and that
@@ -28,7 +28,7 @@ pub use crate::test262::{Options, Tools};
 pub const FOLDER: &str = "crates/rt-std-web/wpt";
 /// The harness with types, in [`FOLDER`].
 const HARNESS: &str = "harness.ts";
-/// The folders of the suite with tests of the contracts of 021.
+/// The folders of the suite with tests of the contracts.
 const FOLDERS: [&str; 17] = [
     "FileAPI",
     "WebCryptoAPI",

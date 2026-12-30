@@ -1,4 +1,4 @@
-//! Arrays shown as others (009 FR-001): a `number[]` goes where a `(string | number)[]` is asked for and is still the same
+//! Arrays shown as others: a `number[]` goes where a `(string | number)[]` is asked for and is still the same
 //! array, whose elements stay as they were made. `array_reads` makes the reads and the writes of such a type go through the
 //! functions that this module adds. A value the array has no room for throws `ERR_BAD_CAST` (JD-035).
 

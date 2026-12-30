@@ -1,4 +1,4 @@
-// The state of a module is of each core, and a read-only table is in the executable once (003 FR-016).
+// The state of a module is of each core, and a read-only table is in the executable once.
 
 const PLACES = [
   { name: "the-table-that-every-core-reads", tries: 3 },

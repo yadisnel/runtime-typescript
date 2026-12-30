@@ -1,4 +1,4 @@
-// The images that a program draws from its elements (068 FR-005). `crates/rt-std-og` tests their pixels.
+// The images that a program draws from its elements. `crates/rt-std-og` tests their pixels.
 // @filename: main.ts
 import type { Element } from "./page.tsx";
 import { ImageResponse } from "rt:ui";

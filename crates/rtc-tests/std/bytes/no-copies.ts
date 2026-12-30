@@ -1,4 +1,4 @@
-// What shares its bytes (024 FR-002). The test has 256 MiB of memory, which an arena keeps until the program ends, and a
+// What shares its bytes. The test has 256 MiB of memory, which an arena keeps until the program ends, and a
 // copy in each round would need 8 GiB.
 import { Bytes, BytesMut, Reader } from "rt:bytes";
 import type { i64 } from "rt:num";

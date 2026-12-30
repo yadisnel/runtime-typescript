@@ -1,4 +1,4 @@
-// The tags that change in another process (066 FR-004), with a channel that the test holds.
+// The tags that change in another process, with a channel that the test holds.
 // @std: cache/peers, web/drafts
 import { cached, revalidatePath, revalidateTag } from "rt:cache";
 import { type Change, join } from "rt:cache/peers";

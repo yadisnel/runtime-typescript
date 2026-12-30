@@ -1,4 +1,4 @@
-//! The calls of `comptime` (015 FR-001, FR-003): each one calls a function without parameters, which evaluates the
+//! The calls of `comptime`: each one calls a function without parameters, which evaluates the
 //! closure. The build runs that function and puts its result in the place of its code.
 //!
 //! The build does not run the top level of the modules of the program. A function for each of their declarations gives
@@ -45,7 +45,7 @@ pub struct Evaluated {
     /// Whether the program gets a copy of the result that it may write, and not the constant.
     pub is_copied: bool,
     /// Whether the result is the text of a call of `protobuf.schema`, the one at `node`. The program gets the fields of the
-    /// message in its place (027 FR-005).
+    /// message in its place.
     pub is_schema: bool,
 }
 

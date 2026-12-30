@@ -1,4 +1,4 @@
-//! The program that has the tests or the benchmarks of a project (055 FR-002): `rt test` writes a module that says
+//! The program that has the tests or the benchmarks of a project: `rt test` writes a module that says
 //! which file begins before each of theirs, and compiles them all to one executable, as it does with a script.
 
 use std::fmt::Write as _;
@@ -44,7 +44,7 @@ pub enum Kind {
     Tests,
     /// The benchmarks: the `*.bench.ts` of the project.
     Benches,
-    /// The examples of the documentation (062 FR-003), by the modules that have them.
+    /// The examples of the documentation, by the modules that have them.
     Examples,
 }
 

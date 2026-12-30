@@ -1,4 +1,4 @@
-//! The start of an executable of rt (013 FR-005). The C library calls `main` of the crate `rt-start`, which finds the
+//! The start of an executable of rt. The C library calls `main` of the crate `rt-start`, which finds the
 //! sections of the executable and calls `run`: it answers the options `--rt-*` that only print, or registers the types
 //! of the program, starts the cores and initializes the modules on each one.
 
@@ -14,7 +14,7 @@ use rt_abi::settled::Settled;
 use crate::app;
 use crate::settings::Settings;
 
-/// What the linker puts in every executable (`contracts/sections.md` of 013).
+/// What the linker puts in every executable (`contracts/sections.md`).
 #[derive(Clone, Copy, Debug)]
 pub struct Image {
     /// `.rt_manifest`.
@@ -27,19 +27,19 @@ pub struct Image {
     pub zones: &'static [u8],
 }
 
-/// What the program object defines (`contracts/program-object.md` of 012).
+/// What the program object defines (`contracts/program-object.md`).
 #[derive(Clone, Copy, Debug)]
 pub struct Program {
     /// Runs the initializers of the modules, in order, and gives what waits for those that wait, if any does.
     pub initialize: fn() -> Option<Settled>,
     /// Reports the module bindings of the core to the collector.
     pub roots: rt_gc::roots::RootSource,
-    /// Serves the requests of each core once its modules are initialized, in a program that serves (014). The process
+    /// Serves the requests of each core once its modules are initialized, in a program that serves. The process
     /// ends with the code that it gives.
     pub serve: Option<fn() -> Serving>,
     /// What the project sets.
     pub settings: Settings,
-    /// Whether the program only checks its configuration, which it says without the notes of the runtime (054 FR-001).
+    /// Whether the program only checks its configuration, which it says without the notes of the runtime.
     pub is_check: bool,
 }
 
@@ -67,7 +67,7 @@ pub enum Text {
     Info,
     /// The bill of materials, in `CycloneDX` JSON: `--rt-sbom`.
     Sbom,
-    /// The licenses: `--rt-licenses` (D-015).
+    /// The licenses: `--rt-licenses`.
     Licenses,
 }
 
@@ -133,11 +133,11 @@ const OUTPUT_EXIT_CODE: i32 = 74;
 #[cfg(target_os = "linux")]
 const CONFIGURATION_EXIT_CODE: i32 = 78;
 
-/// The exit code of a process whose hooks of the end failed (054 FR-005).
+/// The exit code of a process whose hooks of the end failed.
 #[cfg(target_os = "linux")]
 const HOOK_EXIT_CODE: i32 = 1;
 
-/// The variable that asks for the figures of the heap of each core when it ends (011 FR-017).
+/// The variable that asks for the figures of the heap of each core when it ends.
 #[cfg(target_os = "linux")]
 const STATS_VARIABLE: &str = "RT_GC_STATS";
 

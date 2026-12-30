@@ -1,5 +1,5 @@
 // A `for…of` over a collection sees what the iterator of ECMAScript sees: the entries that are added and removed on the
-// way, and the iterator that a subclass writes (009 FR-007).
+// way, and the iterator that a subclass writes.
 const lines: string[] = [];
 
 const ages = new Map([["ann", 1], ["bob", 2], ["cid", 3]]);

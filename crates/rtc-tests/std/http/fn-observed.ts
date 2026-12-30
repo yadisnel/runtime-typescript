@@ -1,4 +1,4 @@
-// The metrics and the spans of the requests to the server functions (044 FR-011).
+// The metrics and the spans of the requests to the server functions.
 // @filename: a.server.ts
 import { action, type Ctx, FnError, query } from "rt:http";
 

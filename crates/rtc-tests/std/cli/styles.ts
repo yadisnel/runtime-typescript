@@ -1,4 +1,4 @@
-// The styles in a terminal (039 FR-006).
+// The styles in a terminal.
 // @terminal: 80
 // @env: TERM=xterm
 

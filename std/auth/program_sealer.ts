@@ -1,4 +1,4 @@
-// What seals the cookies that the library itself leaves in a browser: the page of a form (044) and the draft mode (066).
+// What seals the cookies that the library itself leaves in a browser: the page of a form and the draft mode.
 import type { Bytes } from "../bytes/bytes.ts";
 import { get as variable } from "../config/env.ts";
 import { run } from "../crypto/call.ts";

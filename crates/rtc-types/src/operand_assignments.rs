@@ -1,4 +1,4 @@
-//! What an operand that may not run assigns (007 FR-005): after `c && (x = 1)` the variable `x` may have nothing, and
+//! What an operand that may not run assigns: after `c && (x = 1)` the variable `x` may have nothing, and
 //! where the whole is true it has its value. Each operand is checked apart, what it assigns is kept with it, and the
 //! branch that a test leads to takes it back.
 

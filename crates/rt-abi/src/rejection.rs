@@ -1,4 +1,4 @@
-//! Rejected promises that nothing handles (005 FR-015). A promise may get its handler after it is rejected, in the same
+//! Rejected promises that nothing handles. A promise may get its handler after it is rejected, in the same
 //! task or in a microtask, so the core keeps those without one and looks at them when its microtasks are done.
 
 use std::cell::RefCell;

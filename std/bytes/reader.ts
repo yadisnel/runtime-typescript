@@ -1,4 +1,4 @@
-// `Reader` (024): the values of a binary format, one after another. A read past the end leaves the position as it was.
+// `Reader`: the values of a binary format, one after another. A read past the end leaves the position as it was.
 
 import { type Bytes, bytesOver, partOfAny } from "./bytes.ts";
 import { checkCount, pastEnd, tooLarge } from "./errors.ts";

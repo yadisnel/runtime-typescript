@@ -1,4 +1,4 @@
-//! Weak cells (011 FR-011): a cell does not keep its key alive, and its value lives while the key does.
+//! Weak cells: a cell does not keep its key alive, and its value lives while the key does.
 
 #[path = "common/barrier.rs"]
 mod barrier;

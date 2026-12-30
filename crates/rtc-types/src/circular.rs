@@ -1,4 +1,4 @@
-//! Circular base types (007 T013, FR-001): an interface whose base type needs the interface itself is TS2310 at its
+//! Circular base types: an interface whose base type needs the interface itself is TS2310 at its
 //! name. The base needs it when the interface's heritage names it again, directly or through other interfaces, or
 //! through a type alias that reads the interface's members (`keyof I`, `I[K]`); a type argument alone does not
 //! (`interface Tree extends Array<Tree>` is fine). `alias_cycles.rs` has the cycles of aliases; here, a mapped type of an

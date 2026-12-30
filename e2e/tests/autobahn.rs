@@ -1,4 +1,4 @@
-//! The test suite of Autobahn, which says whether both sides of a WebSocket follow RFC 6455 and RFC 7692 (035 FR-002). Its
+//! The test suite of Autobahn, which says whether both sides of a WebSocket follow RFC 6455 and RFC 7692. Its
 //! two halves are services of `compose.yaml`, which find this machine as `site.test`.
 
 #![cfg(target_os = "linux")]
@@ -63,14 +63,12 @@ fn report() -> String {
     }
 }
 
-// covers 035/FR-002, 035/SC-001
 #[test]
 fn a_server_passes_every_case() {
     let _server = started(SERVED_PORT);
     check(&report());
 }
 
-// covers 035/FR-002, 035/SC-001
 #[test]
 fn a_client_passes_every_case() {
     let server = started(free_port());

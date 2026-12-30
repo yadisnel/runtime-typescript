@@ -1,4 +1,4 @@
-// `auth` (047 FR-006): the user of the session of a request.
+// `auth`: the user of the session of a request.
 
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";

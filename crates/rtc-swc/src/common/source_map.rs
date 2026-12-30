@@ -1,5 +1,5 @@
 //! The parts of `swc_common::source_map` at `da79677` that the code generator uses: the files of a compilation at
-//! their positions, and the text of a span. rt keeps its own source map for diagnostics (006 FR-004).
+//! their positions, and the text of a span. rt keeps its own source map for diagnostics.
 
 use std::cell::RefCell;
 

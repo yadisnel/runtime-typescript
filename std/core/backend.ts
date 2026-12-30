@@ -1,4 +1,4 @@
-// The channels between the processes that share a server (030 FR-005). `rt:redis` and `rt:nats` make them.
+// The channels between the processes that share a server. `rt:redis` and `rt:nats` make them.
 import { error as report } from "../lang/console.ts";
 import { Duration } from "../time/duration.ts";
 import { sleep } from "../timer/mod.ts";

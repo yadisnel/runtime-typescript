@@ -1,4 +1,4 @@
-// What a container says of an archive that somebody uploads (061 FR-002): `rt unpack` and `rt check` run there.
+// What a container says of an archive that somebody uploads: `rt unpack` and `rt check` run there.
 import { Bytes } from "rt:bytes";
 import { Duration } from "rt:time";
 import { validate } from "rt:validate";

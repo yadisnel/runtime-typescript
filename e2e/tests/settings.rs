@@ -1,4 +1,4 @@
-//! What `rt.toml` sets for the program when it runs (012 `contracts/program-object.md`, D-035).
+//! What `rt.toml` sets for the program when it runs (012 `contracts/program-object.md`).
 
 #![cfg(target_os = "linux")]
 
@@ -19,7 +19,6 @@ fn post(client: &mut Client, body: &str) -> u16 {
     client.answer().status
 }
 
-// covers 033/FR-003, 033/FR-013, 033/FR-015, 002/FR-008, 056/FR-009
 #[test]
 fn the_program_runs_with_what_its_project_sets() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

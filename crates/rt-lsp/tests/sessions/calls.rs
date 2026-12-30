@@ -1,4 +1,4 @@
-//! The help of a call and the hints between the text (064 FR-001).
+//! The help of a call and the hints between the text.
 
 use crate::support::{Project, at, over, string};
 use rt_json_core::Value;

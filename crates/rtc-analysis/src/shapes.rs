@@ -1,4 +1,4 @@
-//! Shapes (008 FR-001): the fixed layout of every object literal, class and tuple of the program, and how a member
+//! Shapes: the fixed layout of every object literal, class and tuple of the program, and how a member
 //! is read through a type. Two object types with the same fields in the same order share a shape. Object types are
 //! structural, so a value of a type may have a wider shape than the type's own: [`Shapes::access`] tells whether one
 //! offset serves every value a type admits or the read goes by the shape id of the object.

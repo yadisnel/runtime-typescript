@@ -1,4 +1,4 @@
-//! Constant enum expressions (007 T017, FR-001), as the official compiler evaluates them: literals, templates,
+//! Constant enum expressions, as the official compiler evaluates them: literals, templates,
 //! unary and binary arithmetic, members declared before, members of other enums, and `const` names whose value is
 //! one. A member whose initializer is not one is computed: a `const enum` may not have one (TS2474), its value must
 //! be a number (TS18033), and the member after it needs an initializer (TS1061).

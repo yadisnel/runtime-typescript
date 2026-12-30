@@ -1,4 +1,4 @@
-// Several literals given for one type parameter: it is any of them, while two typed values have to agree (007 T006).
+// Several literals given for one type parameter: it is any of them, while two typed values have to agree.
 
 function same<T>(first: T, second: T): T {
   void second;

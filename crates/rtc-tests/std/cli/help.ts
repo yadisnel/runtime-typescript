@@ -1,4 +1,4 @@
-// The help of a command, and the help of a command inside of it (039 FR-005).
+// The help of a command, and the help of a command inside of it.
 
 import { cli, CliError } from "rt:cli";
 

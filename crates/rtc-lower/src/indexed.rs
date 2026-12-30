@@ -1,4 +1,4 @@
-//! Reads by index of a value whose type has an index signature by number, such as `ArrayLike<T>` (009 FR-001). The value
+//! Reads by index of a value whose type has an index signature by number, such as `ArrayLike<T>`. The value
 //! may be a list, an object with a property for each of its places, one that `JSON.parse` made, or a typed array, so the
 //! code asks which one it is.
 

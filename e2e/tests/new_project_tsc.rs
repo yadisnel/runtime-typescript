@@ -1,5 +1,5 @@
 //! The official compiler accepts a project of `rt new` that imports every module of the standard library, with the
-//! declarations that `rt check` writes for editors (003 T014).
+//! declarations that `rt check` writes for editors.
 
 #![cfg(target_os = "linux")]
 
@@ -28,7 +28,6 @@ fn official_compiler(folder: &Path) -> PathBuf {
     folder.join("package/lib/tsc")
 }
 
-// covers 003/FR-001, 003/FR-025
 #[test]
 fn the_official_compiler_accepts_a_new_project_with_every_module() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

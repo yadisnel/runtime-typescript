@@ -1,4 +1,4 @@
-// The rules of `accessibility` (055 FR-014): those of WCAG 2.2 A and AA that a program can check. Each one has the
+// The rules of `accessibility`: those of WCAG 2.2 A and AA that a program can check. Each one has the
 // elements that it looks at and what is wrong with one of them; none when nothing is. The names are those of axe-core.
 
 const FOCUSABLE = "a[href], area[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]";

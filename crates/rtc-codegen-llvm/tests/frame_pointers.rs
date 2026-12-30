@@ -1,4 +1,4 @@
-//! Every function that LLVM compiles keeps its frame pointer (052 FR-003): `perf record --call-graph fp` and the stacks of
+//! Every function that LLVM compiles keeps its frame pointer: `perf record --call-graph fp` and the stacks of
 //! the errors follow them. LLVM may put the start of the frame after a way out that needs none, so the test looks for it in
 //! the whole function.
 
@@ -22,7 +22,7 @@ const NUMBER: u32 = 0xfff << 10;
 /// How many modules the test compiles, one of each so many: LLVM takes a second for the largest.
 const STEP: usize = 7;
 
-/// The modules of the corpus of 009 as the code generators take them. Many programs have the same module of the library,
+/// The modules of the corpus as the code generators take them. Many programs have the same module of the library,
 /// which is here once.
 fn modules() -> Vec<Module> {
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtc-tests/lower");

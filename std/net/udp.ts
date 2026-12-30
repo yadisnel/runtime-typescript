@@ -1,4 +1,4 @@
-// `udp` of `rt:net` (032 FR-002).
+// `udp` of `rt:net`.
 
 import { BIND, netCall, whole } from "./calls.ts";
 import { socketFrom, type UdpSocket } from "./datagrams.ts";

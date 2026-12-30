@@ -1,4 +1,4 @@
-//! `using` and `await using` declarations (007 FR-001): they bind as `const`, an `await using` outside an async
+//! `using` and `await using` declarations: they bind as `const`, an `await using` outside an async
 //! function and the top level is TS2852, one written straight in a `case` clause is TS1547 or TS1548, and the
 //! initializer must have a `[Symbol.dispose]()` method (or `[Symbol.asyncDispose]()` for `await using`) or be `null`
 //! or `undefined`.

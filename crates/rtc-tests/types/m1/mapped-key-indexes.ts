@@ -1,4 +1,4 @@
-// An index of a mapped type whose keys wait for a type parameter must be one of those keys (007 T006).
+// An index of a mapped type whose keys wait for a type parameter must be one of those keys.
 
 type Codes = { first: "x"; second: "y" };
 type Same<K extends "x" | "y"> = { [P in K]: P }[K];

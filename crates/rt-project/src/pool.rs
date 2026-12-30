@@ -1,4 +1,4 @@
-//! The threads that load the modules of a program (006 FR-015).
+//! The threads that load the modules of a program.
 
 use std::sync::Mutex;
 

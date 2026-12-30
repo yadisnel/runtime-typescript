@@ -1,5 +1,5 @@
 // @http
-// `sseClient` (035 FR-006), against the server of the test, whose `/events` ends each stream.
+// `sseClient`, against the server of the test, whose `/events` ends each stream.
 import { HttpClientError } from "rt:http";
 import { sseClient, type SseClientOptions } from "rt:sse";
 import { ValidationError } from "rt:validate";

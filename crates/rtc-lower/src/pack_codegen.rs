@@ -1,4 +1,4 @@
-//! `packed` of `std/encoding/native.ts` (027 FR-004): for each type of value, a function that tells the parts of the value
+//! `packed` of `std/encoding/native.ts`: for each type of value, a function that tells the parts of the value
 //! to a function of the library, which writes them. The kinds of the parts are the constants of `std/encoding/parts.ts`.
 //!
 //! A property that holds `undefined` is no part, as in JSON, so a map says first how many it has.

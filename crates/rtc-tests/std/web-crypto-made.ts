@@ -1,6 +1,6 @@
 // @environment
 // Keys, signatures and messages that rt made with `crypto.subtle`, which Node 24 reads: the `.out` is the one of Node
-// (021 SC-003). `web-crypto-interop.ts` has those that Node made. A signature of another message is refused.
+//. `web-crypto-interop.ts` has those that Node made. A signature of another message is refused.
 interface Made {
   name: string;
   hash: string;

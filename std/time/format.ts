@@ -1,4 +1,4 @@
-// The patterns of `format` (028 FR-005): the letters of the contract, and texts between single quotes.
+// The patterns of `format`: the letters of the contract, and texts between single quotes.
 
 import { digits, offsetText } from "./calendar.ts";
 import { badPattern } from "./errors.ts";

@@ -1,4 +1,4 @@
-//! What the cores of a server share about its domains: the certificate and the proofs for the authority (032 FR-009).
+//! What the cores of a server share about its domains: the certificate and the proofs for the authority.
 
 use std::future::ready;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};

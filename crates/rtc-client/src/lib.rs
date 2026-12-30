@@ -1,4 +1,4 @@
-//! The JavaScript of the islands of a program, written from its typed tree (043, D-091).
+//! The JavaScript of the islands of a program, written from its typed tree.
 
 #![forbid(unsafe_code)]
 
@@ -32,7 +32,7 @@ use unit::{Key, Loader, RUNTIME};
 
 /// What runs on each page with an island.
 const START: &str = "start.ts";
-/// What runs on the pages of a program with links, whether they have islands or not (067).
+/// What runs on the pages of a program with links, whether they have islands or not.
 const PAGES: &str = "pages.ts";
 /// The name of the module with the runtime.
 const RUNTIME_NAME: &str = "rt";
@@ -101,7 +101,7 @@ pub fn write(program: &Program, wanted: &[Wanted], settings: &Settings<'_>) -> C
     Client { problems, live, ..written(program, found, settings) }
 }
 
-/// The uses, in the files `files` of `program`, of what only the browser runs where no island has them (042 FR-008).
+/// The uses, in the files `files` of `program`, of what only the browser runs where no island has them.
 /// `live` is what the browser gets.
 #[must_use]
 pub fn misplaced(program: &Program, files: impl Iterator<Item = usize>, live: &Live) -> Vec<Problem> {

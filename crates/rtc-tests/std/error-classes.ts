@@ -1,4 +1,4 @@
-// Every class of errors of the contract of 005, with each of its members.
+// Every class of errors of the contract, with each of its members.
 
 class NotFound extends RangeError {
   constructor(readonly path: string, options?: { cause?: Error }) {

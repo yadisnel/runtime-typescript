@@ -1,5 +1,5 @@
 // @std: ui/render
-// A page is sent before what it waits for, and each block when it is ready, in any order (042 FR-004, FR-005).
+// A page is sent before what it waits for, and each block when it is ready, in any order.
 // @filename: main.ts
 import { chunksOf } from "rt:ui/render";
 import { renderToString } from "rt:ui";

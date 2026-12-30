@@ -1,7 +1,7 @@
-// The declarations of the standard library that rt's checker reads (007 FR-008): the signatures of the lib.*.d.ts files of
+// The declarations of the standard library that rt's checker reads: the signatures of the lib.*.d.ts files of
 // TypeScript 7.0.2 for the lib option of an rt project, under the Apache-2.0 license in typescript-lib.LICENSE, for the
 // names listed here. globals.d.ts has the other names of the language and web.d.ts those of the web standards; a name of
-// lib-names.txt that no file declares is an error (003, `strict::missing-library`). What the checker models itself
+// lib-names.txt that no file declares is an error (`strict::missing-library`). What the checker models itself
 // (numbers, the elements and the indexes of arrays, `Symbol`, `console`, the utility types and `FlatArray`) is not here. A
 // method of an array that returns `this` is declared to return `T[]`. A type of the namespace `Intl` is declared here as
 // `Intl$Name`, which a program reaches as `Intl.Name` and in no other way.

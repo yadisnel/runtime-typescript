@@ -1,5 +1,5 @@
-//! The entry points of a project (006 FR-010, FR-011): `src/main.ts`, the files under `src/routes/`, the middleware,
-//! `src/config.ts`, the `*.server.ts` files of server functions (044), the tests and the exports of a package (059).
+//! The entry points of a project: `src/main.ts`, the files under `src/routes/`, the middleware,
+//! `src/config.ts`, the `*.server.ts` files of server functions, the tests and the exports of a package.
 
 use std::path::Path;
 
@@ -21,21 +21,21 @@ pub enum EntryKind {
     Page,
     /// A `.ts` file under `src/routes/`.
     Endpoint,
-    /// `sitemap.ts`, `robots.ts` or `manifest.ts` in `src/routes/` (068).
+    /// `sitemap.ts`, `robots.ts` or `manifest.ts` in `src/routes/`.
     SiteFile,
-    /// An `opengraph-image.tsx` under `src/routes/` (068).
+    /// An `opengraph-image.tsx` under `src/routes/`.
     SocialImage,
-    /// An icon of the site in `src/routes/`: `icon.png`, `icon.svg`, `apple-icon.png` or `favicon.ico` (068).
+    /// An icon of the site in `src/routes/`: `icon.png`, `icon.svg`, `apple-icon.png` or `favicon.ico`.
     Icon,
     /// `src/middleware.ts` or a `middleware.ts` under `src/routes/`.
     Middleware,
-    /// `_layout.tsx`, `_error.tsx` or another file under `src/routes/` that goes around the pages (042, 067).
+    /// `_layout.tsx`, `_error.tsx` or another file under `src/routes/` that goes around the pages.
     Layout,
     /// `src/config.ts`.
     Config,
     /// A file under `tests/`, or a `*.test.ts` or `*.test.tsx` under `src/`.
     Test,
-    /// A `*.server.ts` file under `src/` (044).
+    /// A `*.server.ts` file under `src/`.
     ServerFunctions,
     /// The file that `rt run` compiles.
     Script,
@@ -113,7 +113,7 @@ pub(crate) fn site_file(path: &str) -> Option<(&'static str, &'static [&'static 
     (folder_pattern(folder) == "/").then_some(found)
 }
 
-/// What the name of the module of a text of Markdown or MDX has after that of the text (069).
+/// What the name of the module of a text of Markdown or MDX has after that of the text.
 const MADE: &str = ".tsx";
 /// The components that write the elements of the texts of a folder, which are no page.
 const COMPONENTS: &str = "mdx-components.tsx";

@@ -1,4 +1,4 @@
-//! The data of Unicode 17 and CLDR 48 that `rt-cldrgen` generates (D-050), and the algorithms of the Unicode Character
+//! The data of Unicode 17 and CLDR 48 that `rt-cldrgen` generates, and the algorithms of the Unicode Character
 //! Database: normalization, the boundaries of graphemes, words and sentences, and case. They work on code points, so
 //! that a string with lone surrogates needs nothing special. [`Bundles`] reads what CLDR has for each locale.
 //!

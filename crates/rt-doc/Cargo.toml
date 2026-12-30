@@ -1,6 +1,6 @@
 [package]
 name = "rt-doc"
-description = "`rt doc` (062): the public API of a project from its types and its comments, as HTML, JSON and text for coding agents."
+description = "`rt doc`: the public API of a project from its types and its comments, as HTML, JSON and text for coding agents."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

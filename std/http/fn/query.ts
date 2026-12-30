@@ -1,4 +1,4 @@
-// `query` (044): a function of the server that a page calls to read something.
+// `query`: a function of the server that a page calls to read something.
 import { blake3 } from "../../crypto/hash.ts";
 import type { Duration } from "../../time/duration.ts";
 import type { Ctx } from "../../web/context.ts";

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a command in the pinned Linux image of the gates (001 FR-013, contract test-linux.md).
+# Runs a command in the pinned Linux image of the gates (contract test-linux.md).
 #
 #   scripts/test-linux.sh [--target linux-x64|linux-arm64] [--no-io-uring] [--network <name>] -- <command> [args...]
 #
@@ -61,7 +61,7 @@ mkdir -p "$cache"
 # need one that supports fallocate zero-range, which the host's shared folder does not) and the macOS builds in
 # the host's target/ are left alone. Each checkout (worktree) has its own volume, so two lanes never share one.
 checkout=$(printf '%s' "$root" | cksum | cut -d' ' -f1)
-# The profile of the cores needs perf_event_open (053 FR-013), which Docker keeps for those with CAP_PERFMON.
+# The profile of the cores needs perf_event_open, which Docker keeps for those with CAP_PERFMON.
 options=(--rm --cap-add PERFMON --platform "$platform" -v "$root:/work" -v "rt-target-$target-$checkout:/work/target" -v "$cache:/sccache" -w /work
   -e RT_TARGET="$target")
 if [[ -n $seccomp ]]; then

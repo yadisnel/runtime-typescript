@@ -1,4 +1,4 @@
-// The routes of the program, for `Link`, `Form` and `href` (067 FR-005). This is what a program without `src/routes/`
+// The routes of the program, for `Link`, `Form` and `href`. This is what a program without `src/routes/`
 // has, where any address may be right. The compiler puts another text in its place for one with routes.
 
 /** What a parameter of a route may be: its text is what goes in the address. */

@@ -1,4 +1,4 @@
-//! The operators on the native numbers (004) as JavaScript that gives the same (009 FR-017). An integer of up to 32 bits is
+//! The operators on the native numbers as JavaScript that gives the same. An integer of up to 32 bits is
 //! a `number` and one of 64 bits a `bigint`. What does not fit throws in a development build and keeps its low bits in a
 //! release one, as on the server.
 

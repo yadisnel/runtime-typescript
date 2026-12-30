@@ -1,6 +1,6 @@
 [package]
 name = "rtc-cranelift-gen"
-description = "The code generators of Cranelift at Wasmtime v52.0.0 (78604e5c): ISLE and the descriptions of instructions and settings (012, D-063)."
+description = "The code generators of Cranelift at Wasmtime v52.0.0 (78604e5c): ISLE and the descriptions of instructions and settings."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 [package.metadata.rt]
 io = true
 
-# The import keeps the lint configuration of its source, the workspace table of Wasmtime at 78604e5c (D-056, D-063).
+# The import keeps the lint configuration of its source, the workspace table of Wasmtime at 78604e5c.
 # `non_camel_case_types` and `non_snake_case` are off because the instruction descriptions use the names of the
 # manuals, which the original says with attributes on each item.
 [lints.rust]

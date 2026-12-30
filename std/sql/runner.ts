@@ -1,4 +1,4 @@
-// What runs the queries of `rt:sql` (036): a database, whose queries take any connection, or a transaction, which has its
+// What runs the queries of `rt:sql`: a database, whose queries take any connection, or a transaction, which has its
 // own.
 
 import { SqlError } from "./errors.ts";

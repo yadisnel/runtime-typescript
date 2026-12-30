@@ -1,4 +1,4 @@
-// The web pages in a browser, at every width and in light and dark colours (061 T003, SC-003).
+// The web pages in a browser, at every width and in light and dark colours.
 import { Bytes, Reader } from "rt:bytes";
 import { expect, test } from "rt:test";
 import { browser } from "rt:test/browser";

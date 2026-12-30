@@ -1,4 +1,4 @@
-//! `cargo xtask coverage --min <n> [--unit <crate>]` (001 FR-010): line, function and branch coverage per crate with
+//! `cargo xtask coverage --min <n> [--unit <crate>]`: line, function and branch coverage per crate with
 //! the pinned nightly, `target/coverage/summary.json` and an HTML report.
 
 use std::collections::BTreeMap;

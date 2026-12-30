@@ -1,4 +1,4 @@
-//! `for…of` over the collections of `std` makes no iterator (009 FR-007, `contracts/cursors.md`).
+//! `for…of` over the collections of `std` makes no iterator (`contracts/cursors.md`).
 
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::Here;

@@ -1,5 +1,5 @@
 //! What every command that reads the packages does first: the lock is right, and its packages are on this machine with
-//! the content that it says (059 FR-004, FR-009).
+//! the content that it says.
 
 use std::path::{Path, PathBuf};
 use std::{fs, io};
@@ -257,7 +257,7 @@ impl Session {
     }
 }
 
-/// Refuses the packages of others that nobody knows where they were built (061 FR-011).
+/// Refuses the packages of others that nobody knows where they were built.
 fn proven(lock: &Lock) -> Result<(), Trouble> {
     let is_wrong = |package: &&Package| !package.is_proven && !package.source.starts_with("path+");
     let wrong: Vec<&Package> = lock.packages.iter().filter(is_wrong).collect();

@@ -1,4 +1,4 @@
-//! The packages on this machine: brought once, checked each time, with and without the network (SC-002).
+//! The packages on this machine: brought once, checked each time, with and without the network.
 
 use std::fs;
 

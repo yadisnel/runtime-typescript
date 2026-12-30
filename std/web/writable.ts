@@ -1,4 +1,4 @@
-// `WritableStream`, its writer and its controller (021 FR-005). The names of the steps are those of the Streams
+// `WritableStream`, its writer and its controller. The names of the steps are those of the Streams
 // standard; the stream holds what the standard gives to its controller, which only has what a sink may use.
 import { detached, fulfilPromise, pendingPromise, rejectPromise } from "../lang/native.ts";
 import { AbortController, type AbortSignal } from "./abort.ts";

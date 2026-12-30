@@ -1,4 +1,4 @@
-//! The schedules that a program writes (044 FR-019): what `rt check` says of them and of their zones, and the zones that
+//! The schedules that a program writes: what `rt check` says of them and of their zones, and the zones that
 //! the executable keeps for them.
 
 #[path = "support/library.rs"]

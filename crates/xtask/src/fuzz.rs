@@ -1,4 +1,4 @@
-//! `cargo xtask fuzz` (001 FR-023): coverage-guided fuzzing of the targets in `fuzz/targets/`, with seed corpora in
+//! `cargo xtask fuzz`: coverage-guided fuzzing of the targets in `fuzz/targets/`, with seed corpora in
 //! `fuzz/corpus/<target>/` and minimized crashes kept in `fuzz/regressions/<target>/`.
 //!
 //! A target is a file with `pub fn fuzz(data: &[u8])` and a first line `//! crates: <crate>, …` naming the

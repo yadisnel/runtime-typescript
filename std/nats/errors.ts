@@ -1,4 +1,4 @@
-// The error of `rt:nats` (037 FR-001).
+// The error of `rt:nats`.
 
 /**
  * Something that the client or the server could not do.

@@ -1,4 +1,4 @@
-//! Reachability (008 T002, FR-010): what the entry points name, call and make instances of, and nothing else.
+//! Reachability: what the entry points name, call and make instances of, and nothing else.
 
 use std::collections::BTreeSet;
 

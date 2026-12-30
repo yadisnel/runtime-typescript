@@ -1,5 +1,5 @@
 //! crates: rt-std-json
-//! The reader and the writer of `rt:json` (026 FR-003, FR-005): any bytes are read or refused without a panic, going
+//! The reader and the writer of `rt:json`: any bytes are read or refused without a panic, going
 //! over a text finds the same error as reading it, and a text written from what was read gives the same text again.
 
 use rt_std_json::{Index, Kind, Reader, SyntaxError, Writer};

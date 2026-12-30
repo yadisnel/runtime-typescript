@@ -1,4 +1,4 @@
-//! The base64 of `atob` (021 FR-006).
+//! The base64 of `atob`.
 
 use rt_std_web::forgiving::decode;
 

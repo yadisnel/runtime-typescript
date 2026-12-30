@@ -469,7 +469,7 @@ fn typed(host: &Host, arguments: &Object) -> Result<Value, String> {
     Ok(object([("type", shown)].into_iter().chain(symbol.map(|symbol| ("symbol", symbol.into())))))
 }
 
-/// The methods that a route file exports (033 FR-006).
+/// The methods that a route file exports.
 const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
 /// `rt_routes`.

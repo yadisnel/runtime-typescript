@@ -1,4 +1,4 @@
-// A server whose database is ready before its first request (054 FR-002). `/` has the names of the migrations that ran.
+// A server whose database is ready before its first request. `/` has the names of the migrations that ran.
 import { env } from "rt:config";
 import { migrationStatus, useDatabase } from "rt:sql";
 import { sqlite } from "rt:sqlite";

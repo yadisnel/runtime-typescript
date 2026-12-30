@@ -1,4 +1,4 @@
-//! Runs the objects of a back end in the process of a test or of the worker of `comptime` (D-064): it copies their sections to executable memory,
+//! Runs the objects of a back end in the process of a test or of the worker of `comptime`: it copies their sections to executable memory,
 //! applies their relocations, tells the unwinder about their frames and gives them the runtime functions of `rt-abi`.
 //!
 //! A process runs one program, because the types of the collector are of the whole process.
@@ -348,7 +348,7 @@ impl Program {
             while is_pending(promise.object()) && WORLD.get().is_some_and(|happen| happen()) {
                 while goes_on() {}
             }
-            // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
+            // What an idle core does: it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
                 if !collect() {
                     break;

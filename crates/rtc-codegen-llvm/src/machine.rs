@@ -1,4 +1,4 @@
-//! The machine that a build is for (052 FR-002): its architecture and the level of its instructions.
+//! The machine that a build is for: its architecture and the level of its instructions.
 
 use rtc_codegen_common::backend::{CodegenError, CodegenOptions, Target};
 use rtc_llvm_sys::{Llvm, Machine, MachineOptions};

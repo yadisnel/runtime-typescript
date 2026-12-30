@@ -1,4 +1,4 @@
-// `URL` and `URLSearchParams` (021 FR-004).
+// `URL` and `URLSearchParams`.
 
 function fails(run: () => unknown): string {
   try {

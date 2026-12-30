@@ -1,4 +1,4 @@
-//! A browser that runs for a test (055 FR-011): which program it is, how it starts and what it writes.
+//! A browser that runs for a test: which program it is, how it starts and what it writes.
 
 use std::ffi::OsString;
 use std::io::{BufRead as _, BufReader};

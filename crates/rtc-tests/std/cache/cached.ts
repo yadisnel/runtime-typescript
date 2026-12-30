@@ -1,4 +1,4 @@
-// `cached` (066 FR-002, FR-003): the keys, the life of a result and those who ask for it at once.
+// `cached`: the keys, the life of a result and those who ask for it at once.
 import { cached } from "rt:cache";
 import { HashMap } from "rt:collections";
 import { Duration } from "rt:time";

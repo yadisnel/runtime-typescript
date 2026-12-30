@@ -1,4 +1,4 @@
-//! The colours of the code (069 FR-004): the `TextMate` grammars of Visual Studio Code say what each part of a text is,
+//! The colours of the code: the `TextMate` grammars of Visual Studio Code say what each part of a text is,
 //! and each part gets a class.
 
 mod classes;

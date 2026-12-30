@@ -1,4 +1,4 @@
-// What the system says of a file (031 FR-001).
+// What the system says of a file.
 
 import type { Call } from "../lang/calls.ts";
 import { nanosOf, Timestamp, timestampOf } from "../time/timestamp.ts";

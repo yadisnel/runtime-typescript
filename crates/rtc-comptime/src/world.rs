@@ -1,4 +1,4 @@
-//! What the closures of `comptime` find while the build runs them (015 FR-005): a clock that stands still, the same random
+//! What the closures of `comptime` find while the build runs them: a clock that stands still, the same random
 //! numbers in every build, and the files that `[comptime] read` declares.
 
 use std::collections::BTreeMap;

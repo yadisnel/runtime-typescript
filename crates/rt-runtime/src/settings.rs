@@ -45,7 +45,7 @@ impl Settings {
         self.time("shutdown.drain").unwrap_or(DRAIN)
     }
 
-    /// Whether a server runs the migrations of its database before it listens (054 FR-002, 041 FR-009).
+    /// Whether a server runs the migrations of its database before it listens.
     #[must_use]
     pub fn migrations(self) -> Migrations {
         match self.value("database.migrate") {

@@ -1,4 +1,4 @@
-// The accessible tree of a page (055 FR-012): the role, the name and the state of each element, as HTML-AAM and the
+// The accessible tree of a page: the role, the name and the state of each element, as HTML-AAM and the
 // computation of accessible names 1.2 give them. `rt:test/browser` runs these files in a world of its own, which shares
 // the document with the scripts of the page and nothing else. They are the body of one function.
 

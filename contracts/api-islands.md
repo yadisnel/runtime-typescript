@@ -40,7 +40,7 @@ The function that calls an action, and the state of its calls.
 function useAction<I, O>(action: Action<I, O>): ActionCall<I, O>;
 ```
 
-Calls a server action from an island (044) and re-runs the loaders and queries it invalidates. The result is a pair, as the
+Calls a server action from an island and re-runs the loaders and queries it invalidates. The result is a pair, as the
 one of `resource`: strict mode has no function with properties.
 
 ### `useQuery`

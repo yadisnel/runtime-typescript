@@ -1,4 +1,4 @@
-//! Making the changes of a rewrite (016 FR-009).
+//! Making the changes of a rewrite.
 
 use rtc_diag::fix::apply;
 use rtc_diag::{Edit, Span};

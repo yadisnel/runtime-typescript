@@ -1,6 +1,6 @@
 import { BinaryHeap, BitSet, Deque, HashMap, HashSet, Vec } from "rt:collections";
 
-// A `for…of` sees the same values as the iterator of the class, also when the body changes the collection (009 FR-007).
+// A `for…of` sees the same values as the iterator of the class, also when the body changes the collection.
 
 const LIMIT = 40;
 

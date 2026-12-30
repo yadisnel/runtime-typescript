@@ -1,4 +1,4 @@
-// The compressed bodies and the forms of the requests (033 FR-016).
+// The compressed bodies and the forms of the requests.
 import {
   bodyLimit,
   compress,

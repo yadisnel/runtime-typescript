@@ -1,4 +1,4 @@
-# The `crates/Cargo.toml` of an installed toolchain (060): what `rt-native`, `rt-export` and `rt-export-syn` take from the
+# The `crates/Cargo.toml` of an installed toolchain: what `rt-native`, `rt-export` and `rt-export-syn` take from the
 # workspace of the repository, for the crates of the projects that use them.
 [workspace]
 resolver = "3"

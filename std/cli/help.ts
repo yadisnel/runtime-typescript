@@ -1,4 +1,4 @@
-// The help of a command (039 FR-005), made from its fields.
+// The help of a command, made from its fields.
 
 import { i64 } from "rt:num";
 import { displayWidth, wrap } from "rt:text";

@@ -1,4 +1,4 @@
-//! The choice of the versions (059 FR-002): `PubGrub`, by Natalie Weizenbaum, as the documentation of Dart's pub
+//! The choice of the versions: `PubGrub`, by Natalie Weizenbaum, as the documentation of Dart's pub
 //! describes it. It gives a version of each package that fits every requirement, or why there is none.
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -1,4 +1,4 @@
-//! Optional chains (009 FR-010): `a?.b.c(d)` gives `undefined` at the first `?.` whose left side is `null` or
+//! Optional chains: `a?.b.c(d)` gives `undefined` at the first `?.` whose left side is `null` or
 //! `undefined`, without evaluating the rest.
 
 use rtc_ir::{BlockId, Type, Value};
@@ -81,7 +81,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The function of the language core that `callee` names. In a chain it is a member, whose receiver is its first
-    /// argument (019 FR-017).
+    /// argument.
     pub fn core_member(&self, callee: &Expr) -> Option<SymbolId> {
         let symbol = self.cx.named(callee).filter(|symbol| self.cx.is_function(*symbol))?;
         let program = self.cx.program();

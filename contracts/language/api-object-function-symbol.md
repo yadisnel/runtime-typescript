@@ -1,6 +1,6 @@
 # Contract: `Object`, `Function` and `Symbol`
 
-Only the members compatible with fixed shapes; the rest are rejected by 003.
+Only the members compatible with fixed shapes; the rest are rejected.
 
 ### `Object.keys`
 
@@ -8,7 +8,7 @@ Only the members compatible with fixed shapes; the rest are rejected by 003.
 static keys(o: object): string[];
 ```
 
-A new array with the names of the properties the object holds, in declaration order (003 FR-023). An optional property
+A new array with the names of the properties the object holds, in declaration order. An optional property
 that is absent is not in it. The elements are `string`, as in TypeScript: the object may be of a type with more
 properties than the one the program sees.
 

@@ -1,4 +1,4 @@
-//! The iterator protocol (009 FR-007): the values of an object with `[Symbol.iterator]`, for a `for…of`, a spread or an
+//! The iterator protocol: the values of an object with `[Symbol.iterator]`, for a `for…of`, a spread or an
 //! array pattern. Whatever stops before the end, or throws, closes the iterator with its `return`.
 
 use rtc_ir::{BlockId, Op, Type, Value};

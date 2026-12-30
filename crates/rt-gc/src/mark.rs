@@ -1,4 +1,4 @@
-//! Marking (FR-004, FR-005): a stack of objects whose pointers are still to be read. A mark can stop between two of
+//! Marking: a stack of objects whose pointers are still to be read. A mark can stop between two of
 //! them and go on later; the write barrier marks what the program stores in the meantime, and the roots are read again
 //! at the end.
 

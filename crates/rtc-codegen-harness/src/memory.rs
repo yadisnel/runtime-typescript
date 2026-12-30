@@ -1,4 +1,4 @@
-//! The objects that a loaded program made, read by what their headers say (015 FR-006).
+//! The objects that a loaded program made, read by what their headers say.
 
 use std::ptr::NonNull;
 

@@ -1,4 +1,4 @@
-//! Unions and intersections (007 T015, FR-001, FR-003): narrowing by a discriminant property (`x.kind === "a"`, and
+//! Unions and intersections: narrowing by a discriminant property (`x.kind === "a"`, and
 //! the clauses of a `switch` on it), exhaustive `switch`es that leave every path, intersections of object types, and
 //! object literals checked against a discriminated union by the member their discriminant selects.
 

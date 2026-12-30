@@ -1,4 +1,4 @@
-//! The release waits for the external audit (056 FR-011).
+//! The release waits for the external audit.
 
 use std::fs;
 

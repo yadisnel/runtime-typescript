@@ -1,4 +1,4 @@
-// The error of an answer that is not a good one (034 FR-001).
+// The error of an answer that is not a good one.
 
 /**
  * An answer without a status of success, for what gives the value of its body and not the answer.

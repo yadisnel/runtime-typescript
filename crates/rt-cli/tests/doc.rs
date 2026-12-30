@@ -1,4 +1,4 @@
-//! `rt doc` as a program (062 FR-001).
+//! `rt doc` as a program.
 
 mod support;
 

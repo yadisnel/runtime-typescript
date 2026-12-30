@@ -1,5 +1,5 @@
-//! The representation of `decimal` (FR-013): 128 bits with a coefficient of 96 bits, a sign and a scale of 0 to 28.
-//! The arithmetic is in 022.
+//! The representation of `decimal`: 128 bits with a coefficient of 96 bits, a sign and a scale of 0 to 28.
+//! The arithmetic is.
 
 /// The largest scale.
 pub const MAX_SCALE: u32 = 28;

@@ -1,4 +1,4 @@
-//! Module summaries (007 T020, FR-009): what a module shows the modules that import it, its exported names with
+//! Module summaries: what a module shows the modules that import it, its exported names with
 //! their types as the official compiler writes them, the members of the named types among them, and a hash of that. A change that keeps a module's summary,
 //! inside a function body for one, leaves its importers as they were checked; a change of the summary sends them to
 //! be checked again, and theirs on in turn.

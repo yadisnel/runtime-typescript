@@ -1,4 +1,4 @@
-//! The profile of the cores of a server that works (053 FR-013).
+//! The profile of the cores of a server that works.
 
 #![cfg(target_os = "linux")]
 
@@ -28,7 +28,6 @@ fn has(bytes: &[u8], text: &str) -> bool {
     bytes.windows(text.len()).any(|part| part == text.as_bytes())
 }
 
-// covers 053/FR-013
 #[test]
 fn a_profile_names_the_function_that_takes_the_cpu() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

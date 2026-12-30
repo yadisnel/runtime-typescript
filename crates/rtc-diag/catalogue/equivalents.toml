@@ -1,4 +1,4 @@
-# What to write in rt for an API of another framework (016 FR-012): the names of the API, the framework it is from, the
+# What to write in rt for an API of another framework: the names of the API, the framework it is from, the
 # construct of rt, what to know about it and an example. `rt explain --from <api>` prints a row, and
 # `crates/rt-cli/tests/equivalents.rs` compiles every example. One with several files has the path of each one in a comment.
 

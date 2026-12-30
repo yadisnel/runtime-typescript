@@ -17,7 +17,7 @@ pub const FOLDER: &str = "dist/toolchain";
 const MUSL_FILES: [&str; 5] = ["rcrt1.o", "crti.o", "crtn.o", "libc.a", "libunwind.a"];
 /// The library that `rt-start` builds, and its name in the archive.
 const RUNTIME: (&str, &str) = ("librt_start.a", "librt_runtime.a");
-/// The same code as bitcode, which a release build optimizes with the program (052 FR-004).
+/// The same code as bitcode, which a release build optimizes with the program.
 const BITCODE: &str = "librt_runtime.bc";
 /// How the name starts of the library of `rustc` that writes the profile of a program, and its name in the archive.
 const PROFILE: (&str, &str) = ("libprofiler_builtins-", "librt_profile.a");
@@ -84,7 +84,7 @@ pub fn steps(place: &Place, host: Target) -> Vec<Step> {
         .env
         .extend([(LLVM.to_owned(), place.llvm.display().to_string()), ("RT_LLVM_CXX".to_owned(), "c++".to_owned())]);
     // The toolchains of a commit, one for each machine, compile the same: the code of a package that the registry
-    // compiled with one is for all (018 FR-007).
+    // compiled with one is for all.
     program.env.extend(place.commit.iter().map(|commit| (COMMIT.to_owned(), commit.clone())));
     let triples = TARGETS.iter().flat_map(|target| [target.musl_triple, target.gnu_triple]);
     let runtimes = triples.map(|triple| {

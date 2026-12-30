@@ -1,4 +1,4 @@
-//! The structure of the types a value or a type leads to (007 FR-009). A type is written by its name, so the text of
+//! The structure of the types a value or a type leads to. A type is written by its name, so the text of
 //! `(options: Options) => void` stays the same when a property of `Options` changes; here is each named type it leads
 //! to with its members.
 

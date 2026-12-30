@@ -1,4 +1,4 @@
-//! The `fetch` that the server calls (014 FR-001, FR-005): the one of the object that `src/main.ts` exports by default.
+//! The `fetch` that the server calls: the one of the object that `src/main.ts` exports by default.
 //! When only the server has that object, nothing else calls the function, so all it does is of a request.
 
 use std::collections::BTreeSet;
@@ -28,7 +28,7 @@ pub struct Served {
     pub caller: usize,
 }
 
-/// The `fetch` that the server calls and, in a program with server functions (044), the one of the application that this
+/// The `fetch` that the server calls and, in a program with server functions, the one of the application that this
 /// one calls. Each is there when nothing else reaches it.
 #[must_use]
 pub fn find(model: &Model<'_>) -> Vec<Served> {

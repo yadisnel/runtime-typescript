@@ -1,4 +1,4 @@
-//! The forgiving base64 of the Infra Standard, which `atob` reads (021 FR-006): with blanks anywhere, with or without
+//! The forgiving base64 of the Infra Standard, which `atob` reads: with blanks anywhere, with or without
 //! padding, and with any value in the bits that are left over.
 
 /// The characters of a group.

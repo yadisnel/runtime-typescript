@@ -1,4 +1,4 @@
-// The locale of a visitor (049 FR-004): RFC 4647 lookup over `Accept-Language`.
+// The locale of a visitor: RFC 4647 lookup over `Accept-Language`.
 
 const ANY = "*";
 const WEIGHT = /^q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/i;

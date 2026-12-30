@@ -1,4 +1,4 @@
-//! Type parameters whose constraint needs the parameter itself (007 T013, FR-001): TS2313 at the constraint. The base
+//! Type parameters whose constraint needs the parameter itself: TS2313 at the constraint. The base
 //! of a constraint is reached through other parameters, unions, aliases, indexed accesses and the keys of a mapped
 //! type; an object, an array or a `keyof` ends the search.
 

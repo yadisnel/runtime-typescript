@@ -1,4 +1,4 @@
-// The databases of SQLite (036 FR-009): one connection per core, whose queries wait for each other.
+// The databases of SQLite: one connection per core, whose queries wait for each other.
 
 import type { HashMap } from "../collections/mod.ts";
 import { i64 } from "../num/convert.ts";

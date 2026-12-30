@@ -8,7 +8,7 @@ use rtc_link::inputs::{Libc, Toolchain};
 
 /// The runtime every program is linked with.
 const RUNTIME: &str = "librt_runtime.a";
-/// The runtime that `rt build --release` optimizes with the program (052 FR-004).
+/// The runtime that `rt build --release` optimizes with the program.
 pub(crate) const BITCODE: &str = "librt_runtime.bc";
 /// What writes the counts of a program of `rt build --pgo-generate`.
 const PROFILE: &str = "librt_profile.a";

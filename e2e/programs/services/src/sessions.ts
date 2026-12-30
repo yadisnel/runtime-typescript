@@ -1,4 +1,4 @@
-// The sessions of `rt:auth` in a server that the processes share, and the records that only one may take (047 FR-002, FR-009).
+// The sessions of `rt:auth` in a server that the processes share, and the records that only one may take.
 import { type CookieJar, type RecordServer, session } from "rt:auth";
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";

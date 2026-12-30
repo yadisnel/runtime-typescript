@@ -1,4 +1,4 @@
-//! The messages of `rt:i18n` (049 FR-002): `i18n::syntax` for a text that is no message, `i18n::missing-key` for a text that
+//! The messages of `rt:i18n`: `i18n::syntax` for a text that is no message, `i18n::missing-key` for a text that
 //! a translation lacks, and `i18n::placeholder` for a placeholder that the base locale or a call does not have.
 
 use std::borrow::Cow;

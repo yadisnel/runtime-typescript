@@ -1,4 +1,4 @@
-// Which pages of other origins may read an answer, and the answers to the preflight requests (033 FR-010).
+// Which pages of other origins may read an answer, and the answers to the preflight requests.
 import { cors, type CorsOptions, Ctx } from "rt:http";
 import { Duration } from "rt:time";
 import { through } from "rt:web/middleware";

@@ -1,4 +1,4 @@
-//! The entry points of the string methods (FR-011, `contracts/api-rt-abi.md`).
+//! The entry points of the string methods (`contracts/api-rt-abi.md`).
 //!
 //! # Safety
 //!

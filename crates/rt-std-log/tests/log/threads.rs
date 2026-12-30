@@ -1,4 +1,4 @@
-//! The thread that writes the entries of several cores (FR-002, FR-007).
+//! The thread that writes the entries of several cores.
 
 use std::fs;
 use std::path::Path;

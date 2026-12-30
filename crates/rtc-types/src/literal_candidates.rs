@@ -1,4 +1,4 @@
-//! The object and array literals that the arguments of a call give for one type parameter (007 T006): the parameter is
+//! The object and array literals that the arguments of a call give for one type parameter: the parameter is
 //! any of them, as in the official compiler. `same({ x: [null] }, { x: [1] })` infers `{ x: null[] } | { x: number[] }`,
 //! where two values of those types that are no literals would have to agree.
 

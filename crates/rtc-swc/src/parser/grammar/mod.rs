@@ -132,14 +132,14 @@ pub struct Parser<I: self::input::Tokens> {
     /// Whether module-only syntax at the current position can classify an
     /// unambiguous Program as a Module.
     program_parse_mode: ProgramParseMode,
-    /// How many guarded levels of nesting the parser is in (006 FR-003).
+    /// How many guarded levels of nesting the parser is in.
     depth: u32,
     /// Where the nesting first went past [`MAX_DEPTH`]; kept through speculative rewinds, which drop errors.
     too_deep: Option<Span>,
 }
 
 /// Code nested deeper than this, in expressions, statements, types, JSX elements or prefix operators, is
-/// `SyntaxError::TooDeep` instead of a deeper recursion (006 FR-003).
+/// `SyntaxError::TooDeep` instead of a deeper recursion.
 pub const MAX_DEPTH: u32 = 1000;
 
 impl<I: Tokens> Parser<I> {
@@ -159,7 +159,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     /// Where the code first nested deeper than [`MAX_DEPTH`], if it did: the parse then failed there, whatever errors a
-    /// speculative parse may have left instead (006 FR-003).
+    /// speculative parse may have left instead.
     pub fn too_deep(&self) -> Option<Span> {
         self.too_deep
     }

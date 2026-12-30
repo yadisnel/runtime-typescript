@@ -1,4 +1,4 @@
-//! `cargo xtask check-rtx` (040 FR-013 to FR-015): the page of each experimental module, and the release notes that announce a removal one minor release before it.
+//! `cargo xtask check-rtx`: the page of each experimental module, and the release notes that announce a removal one minor release before it.
 
 use std::collections::BTreeMap;
 use std::path::Path;

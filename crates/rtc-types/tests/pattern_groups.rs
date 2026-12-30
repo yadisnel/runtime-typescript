@@ -1,4 +1,4 @@
-//! The named groups of the patterns of `re` (025 FR-003): each is a property of the type argument that the tag gets,
+//! The named groups of the patterns of `re`: each is a property of the type argument that the tag gets,
 //! and a pattern that is no pattern is an error of the program.
 
 use std::collections::HashMap;

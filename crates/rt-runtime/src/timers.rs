@@ -1,4 +1,4 @@
-//! The clock and the alarm of the timers of compiled code (019 FR-015): each core has one timer of the engine, armed for
+//! The clock and the alarm of the timers of compiled code: each core has one timer of the engine, armed for
 //! the first of them.
 
 use std::cell::RefCell;

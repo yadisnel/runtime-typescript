@@ -1,6 +1,6 @@
 [package]
 name = "rt-abi"
-description = "The values of compiled programs and the entry points the code generator calls (010), with the number conversions of 004."
+description = "The values of compiled programs and the entry points the code generator calls, with the number conversions."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

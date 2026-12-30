@@ -23,7 +23,7 @@ const ADD_MODULE: &str = include_str!("../templates/skills/rt-add-module.md");
 const ADD_ROUTE: &str = include_str!("../templates/skills/rt-add-route.md");
 const ADD_SERVER_FUNCTION: &str = include_str!("../templates/skills/rt-add-server-function.md");
 const FIX_DIAGNOSTICS: &str = include_str!("../templates/skills/rt-fix-diagnostics.md");
-/// The skills for coding agents (070 FR-003), in the folders where they look for them. rt owns these files.
+/// The skills for coding agents, in the folders where they look for them. rt owns these files.
 pub const SKILLS: [(&str, &str); 10] = [
     (".agents/skills/rt-add-migration/SKILL.md", ADD_MIGRATION),
     (".agents/skills/rt-add-module/SKILL.md", ADD_MODULE),
@@ -114,7 +114,7 @@ const FULLSTACK: Template = Template {
 /// The template of `rt module new` that asks for none.
 pub const HEXAGONAL: &str = "hexagonal";
 
-/// The templates of `rt module new` (059 FR-018): each with its files, by their paths in the new module.
+/// The templates of `rt module new`: each with its files, by their paths in the new module.
 pub const MODULES: [(&str, &[(&str, &str)]); 2] = [
     (
         HEXAGONAL,

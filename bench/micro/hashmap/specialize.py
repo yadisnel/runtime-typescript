@@ -1,5 +1,5 @@
 """Adds to `rt:collections` of a toolchain a `StringMap`: the text of `HashMap` and of its table with `string` and `i64`
-written in place of their type parameters (008 SC-002). Writes the module of the program that makes one.
+written in place of their type parameters. Writes the module of the program that makes one.
 
 Usage: specialize.py <toolchain>/std/collections <project>/src/by_hand.ts
 """

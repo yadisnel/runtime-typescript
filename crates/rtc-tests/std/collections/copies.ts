@@ -1,4 +1,4 @@
-// The structures as JSON and copied by `structuredClone` (023 FR-007).
+// The structures as JSON and copied by `structuredClone`.
 import { json } from "rt:json";
 import { BinaryHeap, BitSet, BTreeMap, Deque, HashMap, HashSet, Vec } from "rt:collections";
 

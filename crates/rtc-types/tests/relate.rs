@@ -1,4 +1,4 @@
-//! Assignability (007 T008, FR-004), relation by relation, on types built directly: what the official compiler
+//! Assignability, relation by relation, on types built directly: what the official compiler
 //! accepts where a value of one type meets another.
 
 use rtc_types::intern::{Access, Interner, Parameter, Property, Signature, Type, TypeId, well_known};

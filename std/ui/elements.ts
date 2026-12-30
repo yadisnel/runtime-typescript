@@ -1,4 +1,4 @@
-// What the calls that take the place of JSX call (042 FR-002): `crates/rtc-types/src/jsx_calls.rs` writes them.
+// What the calls that take the place of JSX call: `crates/rtc-types/src/jsx_calls.rs` writes them.
 // @internal
 
 import { writeComponent } from "./component.ts";

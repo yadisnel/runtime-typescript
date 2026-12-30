@@ -1,4 +1,4 @@
-//! The arguments of `rt` (040 FR-002): the options every command takes, and those of each command, read against the
+//! The arguments of `rt`: the options every command takes, and those of each command, read against the
 //! table of [`crate::commands`].
 
 use std::path::Path;

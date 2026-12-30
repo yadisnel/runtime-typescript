@@ -1,4 +1,4 @@
-// The forms of the server actions (042, 044 FR-006, FR-014, FR-016). They work without JavaScript: the form has the token
+// The forms of the server actions. They work without JavaScript: the form has the token
 // that its action asks for, and shows what was wrong with what the person sent before.
 import { CSRF_FIELD, formToken } from "../http/fn/csrf.ts";
 import { type AnyAction, FORM_FIELD, type FormFailure, SECRET_FIELD } from "../http/fn/function.ts";

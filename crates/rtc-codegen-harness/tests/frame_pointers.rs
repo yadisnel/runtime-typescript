@@ -1,4 +1,4 @@
-//! Every compiled function keeps its frame pointer (017 T009, FR-006): `perf record --call-graph fp` and the stacks of
+//! Every compiled function keeps its frame pointer: `perf record --call-graph fp` and the stacks of
 //! the errors follow them. The functions of the programs of `crates/rtc-tests/lower` start by linking their frame to the
 //! one of their caller, on both architectures.
 

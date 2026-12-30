@@ -1,4 +1,4 @@
-//! What the system tests share (065): the toolchain of this repository installed in a folder, the servers it builds and
+//! What the system tests share: the toolchain of this repository installed in a folder, the servers it builds and
 //! an HTTP client that shows the bytes of each answer.
 
 #![cfg(target_os = "linux")]

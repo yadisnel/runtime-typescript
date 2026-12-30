@@ -1,4 +1,4 @@
-// What a component knows of the page that it is in, and what takes an island to another one (067 FR-006), on the server:
+// What a component knows of the page that it is in, and what takes an island to another one, on the server:
 // `std/ui/client/router.ts` has the ones of the browser.
 import type { Ctx } from "../web/context.ts";
 import { parametersOf } from "../web/router.ts";

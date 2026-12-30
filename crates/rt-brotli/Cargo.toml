@@ -11,7 +11,7 @@ publish.workspace = true
 [package.metadata.rt]
 io = false
 
-# The import keeps the names of the C code it comes from, which its own crates allowed too (D-056).
+# The import keeps the names of the C code it comes from, which its own crates allowed too.
 [lints.rust]
 unsafe_code = "forbid"
 non_snake_case = "allow"

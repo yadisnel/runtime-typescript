@@ -1,6 +1,6 @@
 [package]
 name = "rtc-codegen-cranelift"
-description = "The back end of development builds (012): the IR of 009 to machine code with Cranelift, one ELF object per module."
+description = "The back end of development builds: the IR to machine code with Cranelift, one ELF object per module."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

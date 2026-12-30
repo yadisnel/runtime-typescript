@@ -1,4 +1,4 @@
-//! `cargo xtask differential` (020 T001): the verdict on a program that is the same on both sides, on one that is not
+//! `cargo xtask differential`: the verdict on a program that is the same on both sides, on one that is not
 //! and on a divergence, the options, the generated programs and how one is made smaller.
 
 use std::collections::HashMap;

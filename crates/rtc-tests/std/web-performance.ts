@@ -1,4 +1,4 @@
-// `performance` (021 FR-010).
+// `performance`.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

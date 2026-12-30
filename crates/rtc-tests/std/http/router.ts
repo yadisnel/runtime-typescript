@@ -1,5 +1,5 @@
-// The router of `src/routes/`: the route of a path in a tree, and the answers of a route without a handler (033 FR-005,
-// FR-006). The routes and most of the paths are those of `crates/rtc-resolve/tests/route_tree.rs`.
+// The router of `src/routes/`: the route of a path in a tree, and the answers of a route without a handler.
+// The routes and most of the paths are those of `crates/rtc-resolve/tests/route_tree.rs`.
 import { Ctx, HttpError } from "rt:http";
 import {
   find,

@@ -1,4 +1,4 @@
-//! The imports of a module (006 FR-002, data model `imports`): static imports and re-exports with their specifier, its
+//! The imports of a module (data model `imports`): static imports and re-exports with their specifier, its
 //! span, the kind `value` or `type`, and whether they carry `with { type: "json" }`.
 
 use rtc_syntax::imports::ImportKind::{Type, Value};

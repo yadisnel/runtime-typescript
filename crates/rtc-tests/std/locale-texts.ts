@@ -1,5 +1,5 @@
 // @tz: Europe/Madrid
-// `toLocaleString` and `localeCompare`, which are those of `Intl` (019 FR-006, FR-010, FR-014).
+// `toLocaleString` and `localeCompare`, which are those of `Intl`.
 class Money {
   constructor(readonly cents: number) {}
   toLocaleString(): string {

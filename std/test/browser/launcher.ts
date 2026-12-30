@@ -1,4 +1,4 @@
-// The browsers that `rt test` starts for a process of tests (055 FR-011, `contracts/api-test-process.md`). One runs while
+// The browsers that `rt test` starts for a process of tests (`contracts/api-test-process.md`). One runs while
 // its connection is open, so it ends with the process whatever happens to it.
 
 import { browserError } from "../errors.ts";

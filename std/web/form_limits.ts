@@ -1,4 +1,4 @@
-// How much a `multipart/form-data` that the server receives has (033 FR-016, `limits.multipart_*`).
+// How much a `multipart/form-data` that the server receives has (`limits.multipart_*`).
 import { HttpError } from "./http_error.ts";
 
 const CONTENT_TOO_LARGE = 413;

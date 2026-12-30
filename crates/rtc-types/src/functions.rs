@@ -1,4 +1,4 @@
-//! The server functions of a program (044 FR-001, FR-002): what its `*.server.ts` files export that `query`, `action`,
+//! The server functions of a program: what its `*.server.ts` files export that `query`, `action`,
 //! `formAction` or `stream` of `rt:http` made. A module that no one writes gives them to the server, between it and the
 //! application.
 
@@ -97,7 +97,7 @@ fn kind_of(checker: &Checker, ty: crate::intern::TypeId) -> Option<(FunctionKind
     checker.modules[class.file].name.starts_with(CLASSES).then_some((kind, place))
 }
 
-/// The name of a function in its URL (D-013): the BLAKE3 of its file, its export and its signature, cut to 64 bits.
+/// The name of a function in its URL: the BLAKE3 of its file, its export and its signature, cut to 64 bits.
 fn name_of(path: &str, export: &str, signature: &str) -> String {
     let hash = rt_blake3::hash(format!("{path}\n{export}\n{signature}").as_bytes());
     let bits = |at: usize| hash[at / 8] >> (7 - at % 8) & 1;

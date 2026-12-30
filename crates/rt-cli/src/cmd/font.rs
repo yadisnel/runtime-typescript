@@ -1,4 +1,4 @@
-//! `rt font add`: a font of Google Fonts in the folder of the project, with its license (068 FR-009).
+//! `rt font add`: a font of Google Fonts in the folder of the project, with its license.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

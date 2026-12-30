@@ -1,4 +1,4 @@
-// `ws.publish` (035 FR-004): the topics of a core, and the channel that takes a message to all of them.
+// `ws.publish`: the topics of a core, and the channel that takes a message to all of them.
 import type { Bytes } from "../bytes/bytes.ts";
 import { type BroadcastChannel, channel } from "../core/channel.ts";
 

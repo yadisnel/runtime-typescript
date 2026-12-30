@@ -1,4 +1,4 @@
-// The operations on the integers of each type (022 FR-003). Each is compiled for the type it is called with.
+// The operations on the integers of each type. Each is compiled for the type it is called with.
 
 import {
   addOrNull,

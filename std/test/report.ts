@@ -1,4 +1,4 @@
-// What a process that runs tests tells `rt test` (055 FR-002): one line of JSON for each thing that happens, after a mark
+// What a process that runs tests tells `rt test`: one line of JSON for each thing that happens, after a mark
 // that tells it from the lines that the tests write themselves.
 
 import { terminalWrite } from "../cli/native.ts";

@@ -1,4 +1,4 @@
-//! The number parsing of 004 FR-010 against the reference engine: `tests/data/num_parse.tsv`, written by
+//! The number parsing against the reference engine: `tests/data/num_parse.tsv`, written by
 //! `tests/data/num_parse.mjs` with the pinned Node.js, has the result of `Number(s)`, `parseFloat(s)` and
 //! `parseInt(s, radix)` on edge inputs (white space of every kind, prefixes, incomplete exponents, overflow,
 //! integers past 2^53, other scripts' digits), and each must be the same double here, NaN included.

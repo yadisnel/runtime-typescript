@@ -1,4 +1,4 @@
-//! The files that a worker can open, and whether what was read is the same (015 FR-004, FR-009).
+//! The files that a worker can open, and whether what was read is the same.
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-// The WebSockets and the events of a server (035). `/notes` gives what the sockets noted on the core of the connection.
+// The WebSockets and the events of a server. `/notes` gives what the sockets noted on the core of the connection.
 import type { Ctx } from "rt:http";
 import { sse } from "rt:sse";
 import { Duration } from "rt:time";

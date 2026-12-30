@@ -1,5 +1,5 @@
-//! SHA-256 (FIPS 180-4), used by the origin inventory. The workspace has no third-party crates (D-046), and the
-//! cryptography crates arrive later with 032, so `xtask` carries this small version with the NIST test vectors.
+//! SHA-256 (FIPS 180-4), used by the origin inventory. The workspace has no third-party crates, and the
+//! cryptography crates arrive later, so `xtask` carries this small version with the NIST test vectors.
 
 use std::fmt::Write as _;
 

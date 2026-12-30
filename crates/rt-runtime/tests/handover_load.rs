@@ -1,4 +1,4 @@
-//! A handover under load (002 SC-004): twenty client threads send 1,000 requests per second in all, at a fixed pace,
+//! A handover under load: twenty client threads send 1,000 requests per second in all, at a fixed pace,
 //! while the old process hands its listeners to the new one; not one request fails, the pace holds at 900 requests per
 //! second or more, and both processes answer some of them. One engine per process: the old and new servers run in
 //! children (`harness = false`), with the server of `common/handover_server.rs`.

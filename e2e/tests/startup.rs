@@ -1,4 +1,4 @@
-//! The start of a server (054 FR-002, FR-003): when it says that it is ready, and what stops it before.
+//! The start of a server: when it says that it is ready, and what stops it before.
 
 #![cfg(target_os = "linux")]
 
@@ -35,7 +35,6 @@ fn wait_until_ready(server: &Server) {
     }
 }
 
-// covers 054/FR-001, 054/FR-002, 054/FR-012
 #[test]
 fn the_process_is_ready_after_its_hooks() {
     let begin = Instant::now();
@@ -54,7 +53,6 @@ fn the_process_is_ready_after_its_hooks() {
     assert!(["core 0", "core 1"].contains(&answer.body.as_str()), "{}", answer.body);
 }
 
-// covers 054/FR-001
 #[test]
 fn a_reload_runs_its_hooks_and_the_process_goes_on() {
     let server = Server::start(&program("lifecycle"), &[("RT_CORES", "1")]);
@@ -67,7 +65,6 @@ fn a_reload_runs_its_hooks_and_the_process_goes_on() {
     assert_eq!((ended.code, ended.errors.matches("reloaded").count()), (Some(0), 2), "{}", ended.errors);
 }
 
-// covers 054/FR-001, 054/FR-002
 #[test]
 fn a_wrong_configuration_starts_nothing() {
     let program = program("lifecycle");
@@ -84,7 +81,6 @@ fn a_wrong_configuration_starts_nothing() {
     }
 }
 
-// covers 054/FR-003, 054/SC-001
 #[test]
 fn a_server_is_soon_ready() {
     let program = program("dev");

@@ -1,6 +1,6 @@
 # Contract: `Map`, `Set` and weak references
 
-Per-core objects; they cross cores only as copies (030). `Map` and `Set` are in `std/lang/collections.ts`; `WeakMap`,
+Per-core objects; they cross cores only as copies. `Map` and `Set` are in `std/lang/collections.ts`; `WeakMap`,
 `WeakSet`, `WeakRef` and `FinalizationRegistry`, in `std/lang/weak.ts`. A symbol can be a key of those four, except one
 of `Symbol.for`, which throws `TypeError` where a key, a target or a token is kept.
 
@@ -242,7 +242,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 get(key: K): V | undefined;
 ```
 
-Keys are objects and functions; an entry dies with its key (011 FR-011). An entry whose key is a function dies
+Keys are objects and functions; an entry dies with its key. An entry whose key is a function dies
 with the variables that the function captured, and it stays when there are none.
 
 ### `WeakMap.prototype.set`
@@ -307,7 +307,7 @@ Per-core; a `WeakRef` cannot cross cores. The target stays alive until the task 
 register(target: object, held: T, token?: object): void;
 ```
 
-Callbacks run in microtasks of the core after the mark, never inside an allocation (011 FR-011). What a callback throws
+Callbacks run in microtasks of the core after the mark, never inside an allocation. What a callback throws
 is an unhandled rejection. A registry that nothing reaches calls nothing. `target` and `token` may be
 functions; a `held` that is the target throws `TypeError`.
 

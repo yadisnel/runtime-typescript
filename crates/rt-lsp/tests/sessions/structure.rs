@@ -1,4 +1,4 @@
-//! What a module declares and how its text folds and is selected (064 FR-001).
+//! What a module declares and how its text folds and is selected.
 
 use crate::support::{Project, at, string, under};
 use rt_json_core::Value;

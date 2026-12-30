@@ -1,4 +1,4 @@
-//! The line of the log that each request leaves (033 FR-010).
+//! The line of the log that each request leaves.
 
 use rt_abi::request_entry::Logged;
 use rt_std_http::request_log::{Finished, RequestLog, path_of};

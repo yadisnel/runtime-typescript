@@ -1,4 +1,4 @@
-//! The names of the environment (003 FR-025): every module sees them, unless it declares them.
+//! The names of the environment: every module sees them, unless it declares them.
 
 use std::collections::HashMap;
 

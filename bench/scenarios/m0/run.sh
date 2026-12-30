@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# m0 (014 SC-002): examples/hello built with rt against the same handler on the HTTP server of Node 24, one process for
+# m0: examples/hello built with rt against the same handler on the HTTP server of Node 24, one process for
 # each core, loaded with wrk over 256 keep-alive connections. Runs inside Linux, after `cargo test --release -p rt-e2e
 # --test m0_hello` built the example. The first half of the CPUs serves and the second half runs wrk; each round measures
 # both servers in turn after a discarded warm-up. Writes bench/results/<date>-m0.json and fails when the median of rt is

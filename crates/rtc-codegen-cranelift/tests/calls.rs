@@ -1,5 +1,5 @@
-//! What calls cost, read in the code of both architectures: a call to the runtime is a C call (010 SC-003), and a `try`
-//! adds nothing to the path that does not throw (005 FR-006).
+//! What calls cost, read in the code of both architectures: a call to the runtime is a C call, and a `try`
+//! adds nothing to the path that does not throw.
 
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
 use rtc_codegen_cranelift::Cranelift;

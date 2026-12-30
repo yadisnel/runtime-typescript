@@ -1,4 +1,4 @@
-// Where `imageRoute` takes its images from (051 FR-005).
+// Where `imageRoute` takes its images from.
 
 import { Bytes } from "../bytes/bytes.ts";
 import { type HttpClient, httpClient, wholeFrom } from "../http/client/client.ts";

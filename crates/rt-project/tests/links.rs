@@ -1,4 +1,4 @@
-//! The module with the routes of a program (067 FR-005), as the declarations for the editor have it.
+//! The module with the routes of a program, as the declarations for the editor have it.
 
 use std::fs;
 use std::path::PathBuf;
@@ -25,7 +25,6 @@ fn module(name: &str, manifest: &str, routes: &[&str]) -> Option<String> {
     text
 }
 
-// covers 067/FR-005
 #[test]
 fn each_pattern_has_its_parameters_and_its_addresses() {
     let routes = [

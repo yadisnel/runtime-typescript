@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-storage"
-description = "The native part of rt:storage (051): the requests of S3, their signature and the uploads in parts, the bucket of a folder and the images."
+description = "The native part of rt:storage: the requests of S3, their signature and the uploads in parts, the bucket of a folder and the images."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-// `config` without settings (039 FR-001).
+// `config` without settings.
 
 import { config } from "rt:config";
 

@@ -1,4 +1,4 @@
-// A map whose functions take fewer arguments, where one of functions with more is asked for (008).
+// A map whose functions take fewer arguments, where one of functions with more is asked for.
 import { HashMap } from "rt:collections";
 
 type Answer = (text: string) => string | Promise<string>;

@@ -1,5 +1,5 @@
 //! The dominators of a graph: the last node that is in every way from the start to another one. What an object keeps
-//! alive is what it dominates (053 FR-013).
+//! alive is what it dominates.
 //!
 //! The algorithm is Semi-NCA (Georgiadis, "Linear-Time Algorithms for Dominators and Related Problems", 2005), with the
 //! paths of Lengauer and Tarjan. Nothing here is recursive, because a list of objects can be as long as the heap.

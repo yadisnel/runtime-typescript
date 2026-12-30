@@ -136,7 +136,7 @@ extern "C" fn rt_task_context() -> i64;
 ```
 
 The number of the running code: the one that `rt_task_context_set` gave it, or 0. A microtask has that of the code that
-queued it, and what goes on after an `await` that of the code that waited (053 FR-004).
+queued it, and what goes on after an `await` that of the code that waited.
 
 ### `rt_task_context_set`
 
@@ -151,5 +151,5 @@ Gives the running code the number `context`, and gives the one it had. The code 
 extern "C" fn rt_lifecycle_module() -> i64;
 ```
 
-The steps of the life of the process that `rt:http` waits for (054), in `rt-abi`: the runtime makes them come. A program
+The steps of the life of the process that `rt:http` waits for, in `rt-abi`: the runtime makes them come. A program
 that waits for one may end.

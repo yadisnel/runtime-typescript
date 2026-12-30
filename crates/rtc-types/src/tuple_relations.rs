@@ -1,4 +1,4 @@
-//! Which tuples fit those with elements after their rest element, `[...string[], number]` (007 FR-002), also as the type
+//! Which tuples fit those with elements after their rest element, `[...string[], number]`, also as the type
 //! of a rest parameter.
 
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};

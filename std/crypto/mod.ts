@@ -1,4 +1,4 @@
-// `rt:crypto` (046): cryptography for servers.
+// `rt:crypto`: cryptography for servers.
 
 import { Bytes, constantTimeEquals } from "../bytes/bytes.ts";
 

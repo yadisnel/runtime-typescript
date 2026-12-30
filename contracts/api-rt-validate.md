@@ -12,7 +12,7 @@ Exports of `rt:validate`.
 | `minLength`, `maxLength` | the string or the list is too short or too long |
 | `pattern` | the string does not match the regular expression |
 | `format` | the string is not of the format |
-| `unknownField` | a decoder that refuses unknown fields found one (026, `unknownFields: "error"`); `validate` never gives it |
+| `unknownField` | a decoder that refuses unknown fields found one (`unknownFields: "error"`); `validate` never gives it |
 | `depth` | the value has more than 64 levels |
 | `custom` | the check of a `custom` refinement gave a message |
 
@@ -46,7 +46,7 @@ The same without a throw: `Ok` with the `T`, or `Err` with the error.
 function is<T>(value: unknown): value is T;
 ```
 
-A type guard with the validator of `T`; it narrows an `unknown` (003). It stops at the first problem and makes no value
+A type guard with the validator of `T`; it narrows an `unknown`. It stops at the first problem and makes no value
 when the answer is `false`. Where the answer is `true` the name it narrows holds the typed value that `validate` gives.
 
 ### `validator`
@@ -251,7 +251,7 @@ the parameters of the issue. A locale without a message for a code uses the one 
 function followLocale(active: () => string): void;
 ```
 
-Says how to know the locale of the messages, asked once for each error. `rt:i18n` calls it (049); until then the locale
+Says how to know the locale of the messages, asked once for each error. `rt:i18n` calls it; until then the locale
 is `en`.
 
 ### `jsonSchema`
@@ -260,5 +260,5 @@ is `en`.
 function jsonSchema<T>(): unknown;
 ```
 
-The JSON Schema 2020-12 of `T` as `JSON.parse` gives it, from a text made at compile time, for OpenAPI documents (062).
+The JSON Schema 2020-12 of `T` as `JSON.parse` gives it, from a text made at compile time, for OpenAPI documents.
 The lengths of a string count code points in JSON Schema. `Trim` and `Custom` have no keyword and are left out.

@@ -1,4 +1,4 @@
-// The messages in the components of a page (049 FR-001).
+// The messages in the components of a page.
 import { requestOfComponent } from "../ui/component.ts";
 import type { KeyOf, Messages } from "./messages.ts";
 import { locale } from "./request.ts";

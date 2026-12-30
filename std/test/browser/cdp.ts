@@ -1,4 +1,4 @@
-// Chromium through the Chrome DevTools Protocol (055 FR-011).
+// Chromium through the Chrome DevTools Protocol.
 
 import { JsonObject, type JsonValue, pointed } from "../../json/value.ts";
 import { browserError } from "../errors.ts";

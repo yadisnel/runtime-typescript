@@ -1,4 +1,4 @@
-// The client router (067): it goes from a page to another one without loading what both have.
+// The client router: it goes from a page to another one without loading what both have.
 import { type Answer, answerOf, prefetch } from "./answers.ts";
 import {
   document,

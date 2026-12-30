@@ -1,4 +1,4 @@
-// How a WebSocket that this program starts opens (035 FR-002).
+// How a WebSocket that this program starts opens.
 import { CONNECT_SOCKET, clientCall } from "../http/client/calls.ts";
 import { portOf } from "../http/client/exchange.ts";
 import { answered, NONE, nanosOf } from "../net/calls.ts";

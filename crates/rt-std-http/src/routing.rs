@@ -1,4 +1,4 @@
-//! What a request finds before the program (033 FR-013): the redirects and the rewrites of `rt.toml`, the form of the end
+//! What a request finds before the program: the redirects and the rewrites of `rt.toml`, the form of the end
 //! of a path and the path that the application is under.
 
 use rt_http_proto::http1::Request;

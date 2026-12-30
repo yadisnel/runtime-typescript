@@ -1,5 +1,5 @@
 //! A small JSON reader (RFC 8259) for the reports of `llvm-cov` and `cargo --message-format=json`; the workspace has
-//! no third-party crates (D-046).
+//! no third-party crates.
 
 use std::collections::BTreeMap;
 

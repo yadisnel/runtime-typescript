@@ -1,4 +1,4 @@
-//! The types of the program for a debugger (017 FR-002): how the values and the objects of 010 `contracts/layouts.md`
+//! The types of the program for a debugger: how the values and the objects `contracts/layouts.md`
 //! are in memory, with the names of TypeScript. The scripts of `toolchain/debug` print them.
 
 use std::collections::HashMap;

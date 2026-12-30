@@ -1,4 +1,4 @@
-//! The tree of a pattern without its groups, for a matcher that is an automaton (025 FR-003).
+//! The tree of a pattern without its groups, for a matcher that is an automaton.
 
 use core::ops::RangeInclusive;
 

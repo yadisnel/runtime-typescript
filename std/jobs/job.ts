@@ -1,4 +1,4 @@
-// A job and its policies (044 FR-021): the runs that overlap, those that fail, and those that were missed.
+// A job and its policies: the runs that overlap, those that fail, and those that were missed.
 
 import { json, type JsonValue } from "../json/mod.ts";
 import { type Logger, logger } from "../log/mod.ts";

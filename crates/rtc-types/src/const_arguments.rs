@@ -1,4 +1,4 @@
-//! The parts of an argument that a `const` type parameter takes (007 T006): `define({ options: { mode: ["a", "b"] } })`
+//! The parts of an argument that a `const` type parameter takes: `define({ options: { mode: ["a", "b"] } })`
 //! for `define<const O>(given: { options: O })` reads what `options` has as with `as const`, and the rest of the object as
 //! any other argument.
 

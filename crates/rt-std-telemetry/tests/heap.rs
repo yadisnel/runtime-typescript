@@ -1,4 +1,4 @@
-//! The statistics of the heaps in JSON (053 FR-013).
+//! The statistics of the heaps in JSON.
 
 use rt_gc::census::{Census, Retainer, TypeCount};
 use rt_std_telemetry::heap::{CoreHeap, json};

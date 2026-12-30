@@ -1,4 +1,4 @@
-// 019 SC-004: `JSON.stringify` of a graph of typed objects whose text has about 1 MB. The same program runs on Node. It
+// `JSON.stringify` of a graph of typed objects whose text has about 1 MB. The same program runs on Node. It
 // prints the milliseconds of each round.
 
 const ORDERS = 5_000;

@@ -1,4 +1,4 @@
-//! The objects that nothing keeps (009 T035, FR-021): which go in a frame, which stay where 008 put them, and what the
+//! The objects that nothing keeps: which go in a frame, which stay where 008 put them, and what the
 //! program gives with them there. The interpreter empties the object of a place when another one takes it.
 
 mod support;

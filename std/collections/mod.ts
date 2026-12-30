@@ -1,4 +1,4 @@
-// `rt:collections` (023): growable structures whose elements are stored by their own type.
+// `rt:collections`: growable structures whose elements are stored by their own type.
 
 export { BinaryHeap } from "./structures/heap.ts";
 export { BitSet } from "./structures/bitset.ts";

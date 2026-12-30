@@ -1,4 +1,4 @@
-//! The examples of the specification of `CommonMark` 0.31.2 and of the extensions of GitHub (069 SC-001).
+//! The examples of the specification of `CommonMark` 0.31.2 and of the extensions of GitHub.
 
 use rt_json_core::Value;
 use rtc_content::{Options, Tags, parse, to_html};

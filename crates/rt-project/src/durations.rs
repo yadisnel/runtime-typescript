@@ -1,4 +1,4 @@
-//! `time::bad-duration` (028 FR-006): a text given to `Duration.parse` of `rt:time` that is known when the program is
+//! `time::bad-duration`: a text given to `Duration.parse` of `rt:time` that is known when the program is
 //! checked and is no duration.
 
 use rt_std_time::duration::{DurationError, parse};

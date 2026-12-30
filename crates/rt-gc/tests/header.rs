@@ -1,4 +1,4 @@
-//! The bits of the object header (010 FR-001): 32 of type id, 8 of flags, 8 of region and 16 of the collector.
+//! The bits of the object header: 32 of type id, 8 of flags, 8 of region and 16 of the collector.
 
 use rt_gc::header::{Flags, Header, Region};
 

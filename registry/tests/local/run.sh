@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The registry as it is deployed, in the Docker of this machine: its executable, PostgreSQL, the image of `builder/` and
-# containers that open real packages (061 T001, T002).
+# containers that open real packages.
 #
 #   registry/tests/local/run.sh <rt of this machine> <folder of an rt toolchain for Linux of the same architecture>
 #

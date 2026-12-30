@@ -1,4 +1,4 @@
-// A job runs also when its records cannot be read or written, and the log says so (044 FR-022).
+// A job runs also when its records cannot be read or written, and the log says so.
 // @setting: jobs.storage=/dev/null/jobs
 import { schedule } from "rt:http";
 import { Duration } from "rt:time";

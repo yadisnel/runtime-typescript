@@ -1,4 +1,4 @@
-// The settings of an application (039 FR-002): the type says which there are, and the specification where each one comes
+// The settings of an application: the type says which there are, and the specification where each one comes
 // from.
 
 import { snakeCase } from "rt:text";

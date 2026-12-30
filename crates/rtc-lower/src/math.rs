@@ -1,4 +1,4 @@
-//! The functions of `std/lang/native.ts` over numbers that are operations of the IR (019 FR-006).
+//! The functions of `std/lang/native.ts` over numbers that are operations of the IR.
 
 use rtc_ir::inst::{BinaryOp, ConvertOp, IntOp, Overflow, UnaryOp};
 use rtc_ir::{Op, Type, Value};

@@ -1,6 +1,6 @@
 # Contract: `decimal`
 
-The entry points of `rt-abi` for the arithmetic of `decimal` (FR-013, 022 FR-004), under the rules of `api-rt-abi.md`. A
+The entry points of `rt-abi` for the arithmetic of `decimal`, under the rules of `api-rt-abi.md`. A
 value travels as its two words of 64 bits, the low one first, and a result of two words is in the two registers of a C
 structure of that size, which is `Words` here. A mode is its place in `half-even`, `half-up`, `half-down`, `up`, `down`,
 `ceil` and `floor`. A result that needs more than 28 digits and a `scale` that is not one of 0 to 28 throw `RangeError`

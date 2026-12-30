@@ -1,4 +1,4 @@
-// What `rt:net` asks of the runtime (032). No program imports this file.
+// What `rt:net` asks of the runtime. No program imports this file.
 
 /** The address of the operations of `crates/rt-std-net`. */
 export declare function netModule(): i64;

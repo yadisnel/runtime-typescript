@@ -1,4 +1,4 @@
-// `jwks.remote` (047 FR-004).
+// `jwks.remote`.
 
 import { Duration } from "../time/duration.ts";
 import { KeyCache } from "./jwks.ts";

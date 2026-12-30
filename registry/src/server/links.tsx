@@ -1,4 +1,4 @@
-// The sign-in with a link that comes in an email (061 FR-009).
+// The sign-in with a link that comes in an email.
 import { magicLink, type SessionContext } from "rt:auth";
 import { mail, type Mailer } from "rt:mail";
 import { database } from "rt:sql";

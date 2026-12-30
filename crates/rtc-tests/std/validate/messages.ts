@@ -1,6 +1,6 @@
 import { followLocale, type Max, type MaxLength, messages, type Min, tryValidate } from "rt:validate";
 
-// The messages in the language of the locale, and those that a program changes (048 FR-005).
+// The messages in the language of the locale, and those that a program changes.
 
 interface Form {
   name: string & MaxLength<3>;

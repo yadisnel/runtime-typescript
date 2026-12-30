@@ -1,4 +1,4 @@
-// The page that an element is: whole, or in the chunks in which it is sent (042 FR-004, FR-005).
+// The page that an element is: whole, or in the chunks in which it is sent.
 // @internal
 
 import type { Ctx } from "../web/context.ts";
@@ -33,9 +33,9 @@ interface Opened {
   readonly segment: string;
 }
 
-/** The style sheets of a page of a route (045 FR-005). The compiler writes it. */
+/** The style sheets of a page of a route. The compiler writes it. */
 export interface Styles {
-  /** What the client is told of each sheet before the page: the values of its `Link` (068 FR-008). */
+  /** What the client is told of each sheet before the page: the values of its `Link`. */
   readonly hints: readonly string[];
   /** The rules that the page may need for what it draws first, of each sheet. */
   readonly css: readonly string[];

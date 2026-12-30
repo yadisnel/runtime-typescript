@@ -1,4 +1,4 @@
-//! `rt explain` (016 FR-006, FR-012).
+//! `rt explain`.
 
 use rtc_diag::{Code, equivalents, explain};
 

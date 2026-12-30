@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of scripts/build-llvm.sh (052 FR-008) with a fake `fetch-pinned.sh`, `rustc`, `cmake` and `ninja`, so nothing is
+# Tests of scripts/build-llvm.sh with a fake `fetch-pinned.sh`, `rustc`, `cmake` and `ninja`, so nothing is
 # downloaded or compiled. Prints one line per failed check and exits 1 if any failed.
 set -uo pipefail
 

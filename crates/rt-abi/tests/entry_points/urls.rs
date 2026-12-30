@@ -1,4 +1,4 @@
-//! The functions of `URL` and `URLSearchParams` (010 T041).
+//! The functions of `URL` and `URLSearchParams`.
 
 use std::ptr::NonNull;
 

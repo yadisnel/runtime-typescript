@@ -1,4 +1,4 @@
-//! `cargo xtask tsc-agree` (007 FR-010, FR-011): runs rt's type checker and the pinned official compiler on the rt
+//! `cargo xtask tsc-agree`: runs rt's type checker and the pinned official compiler on the rt
 //! corpus and on the selected conformance tests of the official repository, and fails when rt accepts a program the
 //! official compiler rejects or when the error positions differ.
 //!
@@ -44,9 +44,9 @@ pub struct Finding {
 pub enum Outcome {
     /// Both accept, or both reject at the same positions.
     Agree,
-    /// The official compiler rejects the program and rt accepts it (SC-001).
+    /// The official compiler rejects the program and rt accepts it.
     FalseAcceptance,
-    /// Both reject, or rt rejects alone, at other positions (SC-002).
+    /// Both reject, or rt rejects alone, at other positions.
     Positions,
 }
 
@@ -206,7 +206,7 @@ const REJECTED_WORDS: &[&str] = &[
     "defineProperty",
 ];
 
-/// Whether `case` is inside the subset (FR-011): `Ok` to keep it, or the reason to leave it out. Both checkers run
+/// Whether `case` is inside the subset: `Ok` to keep it, or the reason to leave it out. Both checkers run
 /// with rt's `tsconfig.json`, so the harness options change neither and are not judged. The checks are conservative:
 /// a case is left out when a word or a shape of a rejected construct appears outside strings and comments.
 ///
@@ -215,7 +215,7 @@ const REJECTED_WORDS: &[&str] = &[
 /// The first reason, in the order: a file kind, a syntax error, a construct.
 pub fn select(case: &Case) -> Result<(), String> {
     for (name, text) in &case.files {
-        // `.tsx` tests use React's JSX; rt's JSX is rt:ui's (003 FR-026).
+        // `.tsx` tests use React's JSX; rt's JSX is rt:ui's.
         let is_ts = name.rsplit('.').next().is_some_and(|e| e == "ts" || e == "mts") && !name.ends_with(".d.ts");
         if !is_ts {
             return Err(format!("file {name}"));
@@ -317,11 +317,11 @@ pub fn selection_tsv(rows: &[(String, Result<(), String>)]) -> String {
     out
 }
 
-/// The share of conformance cases whose positions may differ, in per mille (SC-002: agreement on 99 %).
+/// The share of conformance cases whose positions may differ, in per mille (agreement on 99 %).
 const CONFORMANCE_DIFFERENCES_PER_MILLE: usize = 10;
 
-/// The verdict on one corpus: no false acceptance anywhere (SC-001) and, besides the differences listed in
-/// `known`, none of position on the rt corpus and at most 1 % on the conformance corpus (SC-002).
+/// The verdict on one corpus: no false acceptance anywhere and, besides the differences listed in
+/// `known`, none of position on the rt corpus and at most 1 % on the conformance corpus.
 ///
 /// # Errors
 ///
@@ -403,7 +403,7 @@ impl Tsc {
     }
 }
 
-/// The folders of the official repository whose tests make the conformance corpus (research R2).
+/// The folders of the official repository whose tests make the conformance corpus.
 const CONFORMANCE_FOLDERS: [&str; 2] = ["tests/cases/conformance", "tests/cases/compiler"];
 
 /// The cases of the conformance corpus in `repo`, an extraction of the official repository: every `.ts` and `.tsx`

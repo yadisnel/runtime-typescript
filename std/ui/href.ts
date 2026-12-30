@@ -1,4 +1,4 @@
-// The addresses of the routes of the program, with their types (067 FR-005).
+// The addresses of the routes of the program, with their types.
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import { retyped } from "../lang/native.ts";
 import type { ParamsOf, RoutePath, RoutePattern, RouteValue } from "./routes.ts";

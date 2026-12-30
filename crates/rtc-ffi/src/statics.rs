@@ -1,5 +1,5 @@
-//! The state of a crate that several cores would share (060 FR-008): `static mut`, and a `static` with a lock. Also how
-//! many times its code says `unsafe` (056 FR-010).
+//! The state of a crate that several cores would share: `static mut`, and a `static` with a lock. Also how
+//! many times its code says `unsafe`.
 
 /// The types whose value in a `static` makes a core wait for another one.
 const LOCKS: [&str; 3] = ["Mutex", "RwLock", "Condvar"];

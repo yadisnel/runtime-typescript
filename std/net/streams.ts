@@ -1,4 +1,4 @@
-// The streams of a connection (032 FR-002).
+// The streams of a connection.
 
 import { retyped } from "../lang/native.ts";
 import type { Wire } from "./wire.ts";

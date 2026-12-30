@@ -1,4 +1,4 @@
-// 009 FR-001: a function given where the one of the default has fewer parameters, and what a spread takes from an object
+// A function given where the one of the default has fewer parameters, and what a spread takes from an object
 // whose property has a type that others of the same name do not have.
 type Turn = (text: string, count: number) => void;
 

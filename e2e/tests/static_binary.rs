@@ -1,5 +1,5 @@
-//! The executable of `examples/hello` needs nothing else (013 SC-001): no interpreter, no library and no file. It is the
-//! same one wherever it is built (013 SC-003).
+//! The executable of `examples/hello` needs nothing else: no interpreter, no library and no file. It is the
+//! same one wherever it is built.
 
 #![cfg(target_os = "linux")]
 
@@ -59,7 +59,6 @@ fn segments(file: &[u8]) -> Vec<(u64, &[u8])> {
     headers.map(segment).collect()
 }
 
-// covers 013/FR-003, 013/FR-006
 #[test]
 fn the_executable_of_each_target_needs_no_other_file() {
     for (target, machine) in [(LINUX_X64, X86_64), (LINUX_ARM64, AARCH64)] {
@@ -74,7 +73,6 @@ fn the_executable_of_each_target_needs_no_other_file() {
     }
 }
 
-// covers 013/FR-010, 013/SC-003
 #[test]
 fn another_place_gives_the_same_bytes() {
     let elsewhere = folder().join("a folder with another name");
@@ -88,7 +86,6 @@ fn another_place_gives_the_same_bytes() {
     assert_eq!((built[0].len(), differs), (built[1].len(), None));
 }
 
-// covers 013/SC-001, 054/FR-011
 #[test]
 fn the_executable_serves_from_an_empty_root() {
     let root = folder().join("root");

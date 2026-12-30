@@ -1,4 +1,4 @@
-//! The members every function has (019 FR-007): `length` and `name`, and `call`, `apply` and `bind`, whose types come
+//! The members every function has: `length` and `name`, and `call`, `apply` and `bind`, whose types come
 //! from the parameters and the result of the function.
 
 use rtc_swc::ast::MemberExpr;

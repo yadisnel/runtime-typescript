@@ -1,4 +1,4 @@
-//! The whole program in LLVM (052 FR-005): each module is optimized by itself, they are joined and optimized as one, and
+//! The whole program in LLVM: each module is optimized by itself, they are joined and optimized as one, and
 //! the machine code comes out in units, each one in a thread. How many units there are depends on the program only, so the
 //! output is the same with any number of threads.
 

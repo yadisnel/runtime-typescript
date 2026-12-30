@@ -1,4 +1,4 @@
-//! The TypeScript side of the native code that a program imports (060): what a crate exports, read from the records that
+//! The TypeScript side of the native code that a program imports: what a crate exports, read from the records that
 //! `rt::export` writes, and the module that a program imports as `crate:<name>`.
 #![forbid(unsafe_code)]
 

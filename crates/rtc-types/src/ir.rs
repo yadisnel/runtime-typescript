@@ -1,4 +1,4 @@
-//! The typed IR handed to the analysis (007 T010, FR-007, `contracts/typed-ir.md`): the modules with their syntax
+//! The typed IR handed to the analysis (`contracts/typed-ir.md`): the modules with their syntax
 //! trees, in initialization order, the entry points, the symbols, the types, and side tables that give each
 //! expression its type after narrowing, each name reference its symbol and each call its resolved callee. The nodes
 //! keep their spans, which key the tables.
@@ -451,7 +451,7 @@ impl Tables {
     }
 }
 
-/// Where the modules of the crates and of the C libraries of a project are (060).
+/// Where the modules of the crates and of the C libraries of a project are.
 const CRATES: [&str; 2] = [".rt/types/crate/", ".rt/types/c/"];
 
 /// A checked program.
@@ -490,13 +490,13 @@ pub struct Program {
     /// The file of `src/main.ts`, in a program whose default export the server calls. Its module may have another name
     /// by then: the one that people read.
     pub application: Option<usize>,
-    /// The text of the router, in a program with route files (033).
+    /// The text of the router, in a program with route files.
     pub router: Option<String>,
     /// The modules that were written with decorators, by their file: the rest of the program is of these texts.
     pub rewritten: std::collections::BTreeMap<usize, crate::decorated::Rewritten>,
     /// Why the program still has its decorators, when it has.
     pub refused: Option<String>,
-    /// The server functions (044), in a program that serves some or may serve them.
+    /// The server functions, in a program that serves some or may serve them.
     pub functions: Option<ServerFunctions>,
     tables: Tables,
 }
@@ -517,7 +517,7 @@ pub struct ServerFunction {
     pub file: usize,
     /// The name of the export.
     pub export: String,
-    /// Its name in the URL (D-013).
+    /// Its name in the URL.
     pub name: String,
     /// What made it.
     pub kind: FunctionKind,
@@ -920,8 +920,8 @@ impl Program {
     }
 
     /// Whether `file` is a module of the toolchain whose functions without a body are the runtime's: that of the error
-    /// classes (005), one of the language core (019) or the `native.ts` of a module of the standard library (006) or of a
-    /// crate (060).
+    /// classes, one of the language core or the `native.ts` of a module of the standard library or of a
+    /// crate.
     #[must_use]
     pub fn declares_natives(&self, file: usize) -> bool {
         let is_native = |m: &ModuleIr| {
@@ -930,13 +930,13 @@ impl Program {
         self.declares_errors(file) || self.is_core(file) || self.module(file).is_some_and(is_native)
     }
 
-    /// Whether `file` is a module of the language core (019).
+    /// Whether `file` is a module of the language core.
     #[must_use]
     pub fn is_core(&self, file: usize) -> bool {
         self.module(file).is_some_and(|m| crate::lang::is_core(&m.name))
     }
 
-    /// Whether `file` is the module of the error classes (005).
+    /// Whether `file` is the module of the error classes.
     #[must_use]
     pub fn declares_errors(&self, file: usize) -> bool {
         self.module(file).is_some_and(|m| m.name == ERRORS_NAME)

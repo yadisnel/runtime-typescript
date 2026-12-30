@@ -1,8 +1,8 @@
-//! The functions of the runtime (010) that the generated code calls without the IR naming them.
+//! The functions of the runtime that the generated code calls without the IR naming them.
 
 use crate::layout::Scalar;
 
-/// Declares the runtime functions (010) the back ends call by themselves.
+/// Declares the runtime functions the back ends call by themselves.
 macro_rules! runtime {
     ($($variant:ident = $name:literal($($param:ident),*) $(-> $ret:ident)?,)*) => {
         /// A runtime function.
@@ -81,10 +81,10 @@ mod tests {
     #[test]
     fn the_signatures_are_those_of_the_contract() {
         let contracts = [
-            include_str!("../../contracts/api-rt-abi.md"),
-            include_str!("../../contracts/api-rt-abi-numbers.md"),
-            include_str!("../../contracts/api-rt-abi-strings.md"),
-            include_str!("../../contracts/api-rt-abi-turns.md"),
+            include_str!("../../../contracts/api-rt-abi.md"),
+            include_str!("../../../contracts/api-rt-abi-numbers.md"),
+            include_str!("../../../contracts/api-rt-abi-strings.md"),
+            include_str!("../../../contracts/api-rt-abi-turns.md"),
         ];
         for function in Runtime::ALL {
             let start = format!("fn {}(", function.name());

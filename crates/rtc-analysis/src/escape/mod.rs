@@ -1,4 +1,4 @@
-//! Escape analysis (008 FR-003 to FR-005, `contracts/escape-rules.md`): where each allocation of the program lives.
+//! Escape analysis (`contracts/escape-rules.md`): where each allocation of the program lives.
 //! The first phase summarizes every function bottom up: how the values its callers see reach each other and what
 //! must outlive a request. The second goes from the entry points down and gives each function the longest life any
 //! caller asks of what it returns or stores, and whether it runs inside a request, outside, or both.

@@ -1,4 +1,4 @@
-// The errors of `rt:fs` (031 FR-004), which `ctx.file` gives too (033 FR-009).
+// The errors of `rt:fs`, which `ctx.file` gives too.
 import type { Call } from "../lang/calls.ts";
 import { wrapped } from "./native.ts";
 

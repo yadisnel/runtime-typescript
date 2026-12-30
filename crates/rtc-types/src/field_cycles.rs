@@ -1,4 +1,4 @@
-//! Fields whose type depends on itself (007 FR-001): a field without an annotation takes the type of its
+//! Fields whose type depends on itself: a field without an annotation takes the type of its
 //! initializer, and when that initializer reads, through `this`, a field that reads it back, neither type can be
 //! known. The official compiler reports TS7022 at each field of such a cycle.
 

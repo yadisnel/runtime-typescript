@@ -1,4 +1,4 @@
-//! Each project of `examples/` has nothing wrong and builds for both targets (065 FR-002).
+//! Each project of `examples/` has nothing wrong and builds for both targets.
 
 #![cfg(target_os = "linux")]
 
@@ -41,7 +41,6 @@ fn has_tests(folder: &Path) -> bool {
         .any(|path| if path.is_dir() { has_tests(&path) } else { path.to_string_lossy().ends_with(".test.ts") })
 }
 
-// covers 065/FR-002
 #[test]
 fn each_example_has_nothing_wrong_and_builds_for_both_targets() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("examples");

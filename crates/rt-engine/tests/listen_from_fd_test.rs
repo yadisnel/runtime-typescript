@@ -1,4 +1,4 @@
-//! A listening socket inherited from another process becomes a listener of the shard (002 FR-013, FR-014): a blocking
+//! A listening socket inherited from another process becomes a listener of the shard: a blocking
 //! `std` listener given as an `OwnedFd` accepts connections through the engine, on the main shard and on the others,
 //! and a listener of the shard gives its descriptor to hand over.
 

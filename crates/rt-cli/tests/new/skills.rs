@@ -1,4 +1,4 @@
-//! The steps of each skill for coding agents, followed in a project of `rt new` (070 FR-003, SC-003): a block with a path
+//! The steps of each skill for coding agents, followed in a project of `rt new`: a block with a path
 //! is a file to write, and each line of a block `sh` is a command that must end well.
 
 use std::collections::BTreeSet;

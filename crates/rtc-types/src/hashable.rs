@@ -1,4 +1,4 @@
-//! `type::not-hashable` (023 FR-003): the keys of a `HashMap` and the values of a `HashSet` of `rt:collections` are
+//! `type::not-hashable`: the keys of a `HashMap` and the values of a `HashSet` of `rt:collections` are
 //! told apart by what they have, so their type has to say it. That is a primitive, a tuple or an object type of types
 //! that do, or an object with the methods of `Hashable`.
 

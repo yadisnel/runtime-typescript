@@ -1,5 +1,5 @@
 import { retyped } from "../lang/native.ts";
-// The functions of `cache` (037 FR-003).
+// The functions of `cache`.
 import type { Duration } from "../time/duration.ts";
 import { LruCache, type LruOptions, type LruStats } from "./lru.ts";
 

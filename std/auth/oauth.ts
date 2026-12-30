@@ -1,4 +1,4 @@
-// `oauth` (047): the sign-in with Google, GitHub, Microsoft, Apple or any OpenID Connect issuer.
+// `oauth`: the sign-in with Google, GitHub, Microsoft, Apple or any OpenID Connect issuer.
 
 import { is } from "../validate/mod.ts";
 import { KeyCache } from "./jwks.ts";

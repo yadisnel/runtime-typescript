@@ -1,4 +1,4 @@
-// The elements of the head that components give (042 FR-005).
+// The elements of the head that components give.
 import { type AttributeValue, attribute } from "./elements.ts";
 import { type Element, Html } from "./html.ts";
 import type { JSX } from "./jsx-runtime.ts";

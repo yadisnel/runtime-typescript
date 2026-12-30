@@ -1,4 +1,4 @@
-// The codings of the answers (033 FR-010). `DecompressionStream` reads what `compress` writes.
+// The codings of the answers. `DecompressionStream` reads what `compress` writes.
 import { type CompressOptions, compress, Ctx } from "rt:http";
 import { through } from "rt:web/middleware";
 

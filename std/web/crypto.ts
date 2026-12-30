@@ -1,4 +1,4 @@
-// `crypto` (021 FR-009): random values, and `crypto.subtle` in `subtle.ts`.
+// `crypto`: random values, and `crypto.subtle` in `subtle.ts`.
 import type { View } from "../lang/array_buffer.ts";
 import { DataView } from "../lang/data_view.ts";
 import { Float16Array, Float32Array, Float64Array, Uint8Array } from "../lang/typed_arrays.ts";

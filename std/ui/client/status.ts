@@ -1,4 +1,4 @@
-// The state of the form around a component (044 FR-015).
+// The state of the form around a component.
 import { watchCalls } from "./called.ts";
 import { type DomElement, type DomNode, self } from "./dom.ts";
 import { host } from "./elements.ts";

@@ -1,4 +1,4 @@
-//! SVG images (045 FR-003): their size, and the file without what only an editor reads.
+//! SVG images: their size, and the file without what only an editor reads.
 
 /// The size of an image that says none, which is the one of CSS for a replaced element.
 const DEFAULT: (u32, u32) = (300, 150);

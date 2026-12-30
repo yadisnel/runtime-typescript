@@ -1,6 +1,6 @@
 [package]
 name = "rt-pkg"
-description = "The dependencies of a project (059): versions, their resolution, `rt.lock`, the archives, the registry and git."
+description = "The dependencies of a project: versions, their resolution, `rt.lock`, the archives, the registry and git."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-//! The native part of `rt:crypto` (046), over `rt-crypto`, `rt-blake3` and `rt-argon2`.
+//! The native part of `rt:crypto`, over `rt-crypto`, `rt-blake3` and `rt-argon2`.
 //!
 //! Argon2id, PBKDF2 and the keys of RSA take milliseconds or seconds: their caller runs them on the blocking pool. Each
 //! core has its own [`random::Pool`].

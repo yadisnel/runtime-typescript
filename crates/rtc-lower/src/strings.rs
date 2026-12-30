@@ -1,4 +1,4 @@
-//! Strings (009 FR-010): concatenation, template literals, units and code points.
+//! Strings: concatenation, template literals, units and code points.
 
 use rtc_ir::inst::IntCond;
 use rtc_ir::{BlockId, Op, Type, Value};
@@ -66,7 +66,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// The string of `left` and then `right`: a constant when both are (004 FR-015).
+    /// The string of `left` and then `right`: a constant when both are.
     pub fn join_text(&mut self, left: Value, right: Value, region: i64) -> Value {
         if let (Some(left), Some(right)) = (self.body.text_at(left), self.body.text_at(right)) {
             let joined = left.code_points().into_iter().chain(right.code_points()).collect();
@@ -112,7 +112,7 @@ impl FunctionCx<'_, '_> {
     }
 }
 
-/// The code points of a concatenation of literals (004 FR-015), read in one pass however many it joins.
+/// The code points of a concatenation of literals, read in one pass however many it joins.
 pub(crate) fn joined_literals(expr: &Expr) -> Option<Vec<u32>> {
     let mut pieces = Vec::new();
     let mut rest = bare(expr);

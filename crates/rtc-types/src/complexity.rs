@@ -1,4 +1,4 @@
-//! Where the official compiler gives up because there is too much to compare (007 FR-004): the types of an array literal
+//! Where the official compiler gives up because there is too much to compare: the types of an array literal
 //! with a great many shapes (TS2590), and two unions whose members are compared one by one (TS2859).
 
 use crate::binder::Checker;

@@ -1,4 +1,4 @@
-//! The row of a query that does not say its type (FR-014).
+//! The row of a query that does not say its type.
 
 use crate::kinds::{Kind, kinds_of};
 use crate::records::Record;

@@ -1,4 +1,4 @@
-//! The pinned official compiler on a case (007 FR-010). The pinned `tsc` is a Linux program: this file runs where it
+//! The pinned official compiler on a case. The pinned `tsc` is a Linux program: this file runs where it
 //! runs, under `scripts/test-linux.sh`.
 #![cfg(target_os = "linux")]
 

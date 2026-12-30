@@ -1,4 +1,4 @@
-// What `rt:log` asks of the compiler and of the runtime (038). No program imports this file.
+// What `rt:log` asks of the compiler and of the runtime. No program imports this file.
 
 /** Gives an entry, a whole line, to the thread that writes. A full buffer drops it and counts it. */
 export declare function logWrite(line: string): void;

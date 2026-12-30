@@ -1,6 +1,6 @@
 import { formatHttpDate, parseHttpDate, parseRfc2822, Timestamp } from "rt:time";
 
-// The dates of HTTP and of mail, with the examples of RFC 9110 and of the appendix A of RFC 5322 (028 FR-001).
+// The dates of HTTP and of mail, with the examples of RFC 9110 and of the appendix A of RFC 5322.
 
 function failure(run: () => Timestamp): string {
   try {

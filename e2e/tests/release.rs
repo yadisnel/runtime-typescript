@@ -1,4 +1,4 @@
-//! The executables that `rt build --release` makes with LLVM (052): they answer as those of a development build, with
+//! The executables that `rt build --release` makes with LLVM: they answer as those of a development build, with
 //! either way to optimize the whole program and with a profile, and the same sources give the same bytes.
 
 #![cfg(target_os = "linux")]
@@ -38,7 +38,6 @@ fn check(program: &Path, name: &str) {
     assert_eq!(server.stop().code, Some(0), "{name}");
 }
 
-// covers 052/FR-001, 052/FR-004, 052/FR-005
 #[test]
 fn a_release_answers_as_a_development_build() {
     for (name, options) in [("full", &["--release"][..]), ("thin", &["--release", "--lto", "thin"])] {
@@ -46,7 +45,6 @@ fn a_release_answers_as_a_development_build() {
     }
 }
 
-// covers 052/FR-005
 #[test]
 fn two_releases_have_the_same_bytes() {
     let [first, second] = ["first", "second"].map(|name| {
@@ -57,7 +55,6 @@ fn two_releases_have_the_same_bytes() {
     assert!(first == second, "two builds of the same sources differ");
 }
 
-// covers 052/FR-003, 052/FR-006
 #[test]
 fn a_stack_of_a_release_has_the_lines_of_the_program() {
     for (name, options) in [("lines-full", &["--release"][..]), ("lines-thin", &["--release", "--lto", "thin"])] {
@@ -77,7 +74,6 @@ fn a_stack_of_a_release_has_the_lines_of_the_program() {
     }
 }
 
-// covers 052/FR-007
 #[test]
 fn the_profile_of_a_run_guides_the_next_build() {
     let measured = hello("measured", &["--release", "--pgo-generate"]);

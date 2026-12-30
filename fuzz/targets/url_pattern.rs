@@ -1,5 +1,5 @@
 //! crates: rt-std-web
-//! `URLPattern` (021 FR-004). The first line is a pattern, the second one a text and a base URL. A pattern gives eight
+//! `URLPattern`. The first line is a pattern, the second one a text and a base URL. A pattern gives eight
 //! parts or a reason, and the pattern that it writes again is the same one. The URL Standard removes the tabs and the
 //! line ends of a part after the pattern was read, so `:t`, a line end and `*` are written as `:t*`, which is another
 //! pattern: those texts are compiled and what they write is not compared. It removes the segments `.` and `..` of a path

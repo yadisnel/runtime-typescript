@@ -1,6 +1,6 @@
 //! crates: rt-std-http, rt-http-proto
 //!
-//! The rules of the paths before the program (033 FR-013): whatever the target is, no rule whose destination is a path
+//! The rules of the paths before the program: whatever the target is, no rule whose destination is a path
 //! sends to another host, and the target that the program gets is a path.
 
 use rt_http_proto::http1::Request;

@@ -1,4 +1,4 @@
-//! The addresses in a style sheet (045 FR-004): those of files of the project become the ones that the program serves.
+//! The addresses in a style sheet: those of files of the project become the ones that the program serves.
 
 use std::borrow::Cow;
 use std::fmt::Write as _;

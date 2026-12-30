@@ -1,4 +1,4 @@
-//! The times of a connection of a server (D-035), and how many of its requests wait for their answer.
+//! The times of a connection of a server, and how many of its requests wait for their answer.
 
 /// A connection that has not sent the fields of a request whole after this long is closed.
 pub const HEADER_TIMEOUT_MS: u64 = 5_000;

@@ -1,4 +1,4 @@
-// `ip` of `rt:net` (032 FR-001): the texts of addresses, without a lookup. An address is a list of groups of 16 bits: two
+// `ip` of `rt:net`: the texts of addresses, without a lookup. An address is a list of groups of 16 bits: two
 // for IPv4 and eight for IPv6.
 
 const COLON = ":";

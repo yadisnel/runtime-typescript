@@ -1,4 +1,4 @@
-// `task` (044 FR-010): work that a request leaves for later, on the core that asks for it or on any process that shares a
+// `task`: work that a request leaves for later, on the core that asks for it or on any process that shares a
 // server of Redis or NATS.
 import type { NatsClient } from "../../nats/client.ts";
 import type { Redis } from "../../redis/client.ts";

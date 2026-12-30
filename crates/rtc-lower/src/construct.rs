@@ -1,4 +1,4 @@
-//! The objects of a class (009 FR-009): `new`, `super(…)`, the initializers of the fields and `instanceof`.
+//! The objects of a class: `new`, `super(…)`, the initializers of the fields and `instanceof`.
 
 use rtc_analysis::collect::{constructor_param, field_name, instance_initializer};
 use rtc_analysis::escape::Region;

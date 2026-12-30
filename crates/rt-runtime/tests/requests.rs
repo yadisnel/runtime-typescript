@@ -1,4 +1,4 @@
-//! The requests that a core is answering (017 FR-007).
+//! The requests that a core is answering.
 
 use std::time::{Duration, Instant};
 

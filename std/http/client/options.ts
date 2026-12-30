@@ -1,4 +1,4 @@
-// The options of a client (034 FR-006, FR-009).
+// The options of a client.
 import { answeredNow, NONE, nanosOf, whole } from "../../net/calls.ts";
 import { wholeOf } from "../../net/native.ts";
 import { pemOf, type TlsClientOptions } from "../../net/tls.ts";

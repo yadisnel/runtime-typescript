@@ -1,4 +1,4 @@
-// Each numeric type, read with no rounding (026 FR-004).
+// Each numeric type, read with no rounding.
 import { json } from "rt:json";
 import type { decimal } from "rt:num";
 

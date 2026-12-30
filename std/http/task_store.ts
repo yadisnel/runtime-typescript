@@ -1,4 +1,4 @@
-// What a server that several processes share does for the runs of a task (044 FR-010).
+// What a server that several processes share does for the runs of a task.
 import { Duration } from "../time/duration.ts";
 
 /** How long the server waits for a word of the process that does a run before it gives the run to another one. */

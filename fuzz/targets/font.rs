@@ -1,5 +1,5 @@
 //! crates: rt-font
-//! The fonts of a project (045 FR-006): any file gives a font or a problem, and a cut font is read again.
+//! The fonts of a project: any file gives a font or a problem, and a cut font is read again.
 
 use rt_font::Font;
 

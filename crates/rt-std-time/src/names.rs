@@ -1,4 +1,4 @@
-//! The names of the months and of the days of the week by locale (028 FR-005).
+//! The names of the months and of the days of the week by locale.
 
 include!(concat!(env!("OUT_DIR"), "/names.rs"));
 

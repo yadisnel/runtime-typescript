@@ -1,4 +1,4 @@
-//! The memory of the requests that wait (009 SC-002): 50,000 calls of a compiled `async` handler, each in an arena of
+//! The memory of the requests that wait: 50,000 calls of a compiled `async` handler, each in an arena of
 //! its own as in the server, wait for a promise that something else settles. The count is of the whole process, so it
 //! has the arenas, the heap and the lists of the runtime. The handler reads who asks, looks for rows and writes a text
 //! with them.

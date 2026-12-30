@@ -1,4 +1,4 @@
-//! The slow work of compiled code (046 FR-004), on the blocking pool.
+//! The slow work of compiled code, on the blocking pool.
 
 use rt_abi::jobs::{Host, Work, end, set_host};
 

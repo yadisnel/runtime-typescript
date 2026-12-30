@@ -1,4 +1,4 @@
-//! Style sheets (045 T007): the tokens, the rules, the names of a module and the shortest text.
+//! Style sheets: the tokens, the rules, the names of a module and the shortest text.
 
 use rtc_assets::css::{
     Address, Kind, Used, addressed, class_names, critical, name_of, parse, print, printed, remote_imports, scoped,

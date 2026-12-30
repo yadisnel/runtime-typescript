@@ -1,4 +1,4 @@
-//! The named groups of a pattern of `re` (025 FR-003): the tag of `rt:text` has a type parameter, `Groups`, that no
+//! The named groups of a pattern of `re`: the tag of `rt:text` has a type parameter, `Groups`, that no
 //! argument gives. Its type argument is an object with a property for each name of the pattern: a `string` when the
 //! group takes part in every match, or else a `string | undefined`.
 

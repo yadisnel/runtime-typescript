@@ -1,4 +1,4 @@
-//! Tuples that spread a type parameter (007 FR-001): `[...T, 1]` waits for the type of `T`, with the kind of each of
+//! Tuples that spread a type parameter: `[...T, 1]` waits for the type of `T`, with the kind of each of
 //! its elements in the name it waits under.
 
 use rtc_swc::ast::ArrayLit;

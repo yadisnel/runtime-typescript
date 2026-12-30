@@ -1,4 +1,4 @@
-// `TransformStream` and its controller (021 FR-005): what goes into its writable end comes out of its readable one.
+// `TransformStream` and its controller: what goes into its writable end comes out of its readable one.
 import { fulfilPromise, pendingPromise, retyped } from "../lang/native.ts";
 import { ReadableStream } from "./readable.ts";
 import type { ReadableStreamDefaultController } from "./readable_default.ts";

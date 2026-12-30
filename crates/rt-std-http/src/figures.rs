@@ -1,4 +1,4 @@
-//! The numbers of a core that are not of its requests: its heap, its arenas and its engine (053 FR-003).
+//! The numbers of a core that are not of its requests: its heap, its arenas and its engine.
 //! `std/metrics/core.ts` reads them when the metrics are exported.
 
 use rt_abi::calls::Answer;

@@ -1,4 +1,4 @@
-// `ip` of `rt:net` (032 FR-001), whose results are those of `node:net` and of the texts of `URL`.
+// `ip` of `rt:net`, whose results are those of `node:net` and of the texts of `URL`.
 import { ip } from "rt:net";
 
 const lines: string[] = [];

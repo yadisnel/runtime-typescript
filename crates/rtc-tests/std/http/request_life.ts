@@ -1,4 +1,4 @@
-// The work after the answer, the signal and the time of a request (033 FR-001, FR-009). These requests are of no server, so
+// The work after the answer, the signal and the time of a request. These requests are of no server, so
 // nobody leaves them and no time ends them.
 import { Ctx, requestTimeout } from "rt:http";
 import { Duration } from "rt:time";

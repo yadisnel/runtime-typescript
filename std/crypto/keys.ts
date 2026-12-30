@@ -1,4 +1,4 @@
-// `keys` (046): PEM files and new keys of ECDSA and RSA.
+// `keys`: PEM files and new keys of ECDSA and RSA.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { wholeOf } from "../bytes/native.ts";

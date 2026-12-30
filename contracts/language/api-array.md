@@ -1,6 +1,6 @@
 # Contract: `Array`
 
-Arrays of rt have no holes (003); indexes and lengths are `i64`.
+Arrays of rt have no holes; indexes and lengths are `i64`.
 
 ### `Array.isArray`
 
@@ -40,7 +40,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 length: i64;
 ```
 
-UTF-free element count; writing a larger value throws `ERR_INDEX_GAP` (003 FR-018); a smaller value truncates.
+UTF-free element count; writing a larger value throws `ERR_INDEX_GAP`; a smaller value truncates.
 
 ### `Array.prototype.at`
 
@@ -97,7 +97,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 filter(pred: (v: T, i: i64, a: T[]) => boolean): T[];
 ```
 
-Inlined with its callback when the callback is a literal (008).
+Inlined with its callback when the callback is a literal.
 
 ### `Array.prototype.find`
 
@@ -201,7 +201,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 map<U>(f: (v: T, i: i64, a: T[]) => U): U[];
 ```
 
-Inlined with its callback when the callback is a literal (008).
+Inlined with its callback when the callback is a literal.
 
 ### `Array.prototype.pop`
 
@@ -273,7 +273,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 sort(compare?: (a: T, b: T) => f64): this;
 ```
 
-Stable; without a comparator, UTF-16 order of the string conversions (004 FR-013).
+Stable; without a comparator, UTF-16 order of the string conversions.
 
 ### `Array.prototype.splice`
 
@@ -289,7 +289,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 toLocaleString(locales?: string | string[], options?: Intl.NumberFormatOptions): string;
 ```
 
-Uses the embedded locales (D-034).
+Uses the embedded locales.
 
 ### `Array.prototype.toReversed`
 

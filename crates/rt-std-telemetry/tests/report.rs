@@ -1,4 +1,4 @@
-//! The reports of the errors against a tracker of this program (053 FR-009, FR-010, SC-006).
+//! The reports of the errors against a tracker of this program.
 
 use std::time::Duration;
 

@@ -1,4 +1,4 @@
-//! The program that evaluates the calls of `comptime` (015 FR-003): what they need of the program, compiled for the
+//! The program that evaluates the calls of `comptime`: what they need of the program, compiled for the
 //! machine of the build and run in this process, which has to be a new one.
 
 use std::io::{self, Write as _};

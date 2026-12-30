@@ -1,5 +1,5 @@
 //! crates: rt-std-lang, rt-std-text
-//! The regular expressions of 019 FR-001 and 025 FR-003. The first byte chooses the flags, and a zero byte ends the
+//! The regular expressions. The first byte chooses the flags, and a zero byte ends the
 //! pattern and begins the text. The two engines find the same matches, which go forward inside the text, and an escaped
 //! text matches itself.
 

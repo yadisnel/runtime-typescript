@@ -1,4 +1,4 @@
-//! `[routing]`, `[[redirects]]` and `[[rewrites]]` of `rt.toml` (033 FR-013): what is wrong with a rule, and the rules as
+//! `[routing]`, `[[redirects]]` and `[[rewrites]]` of `rt.toml`: what is wrong with a rule, and the rules as
 //! the server reads them (012 `contracts/program-object.md`).
 
 use std::fmt::Write as _;

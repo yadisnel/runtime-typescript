@@ -1,4 +1,4 @@
-//! The literals that widen in what is inferred from a value with several branches (007 FR-002), as in the official
+//! The literals that widen in what is inferred from a value with several branches, as in the official
 //! compiler: one that a branch has by its declared type stays, also when another branch writes it.
 
 use rtc_types::{File, check};

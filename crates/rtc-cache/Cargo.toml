@@ -1,6 +1,6 @@
 [package]
 name = "rtc-cache"
-description = "The cache of the compiler (018): what each stage gives for a module, by the hash of what it depends on."
+description = "The cache of the compiler: what each stage gives for a module, by the hash of what it depends on."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

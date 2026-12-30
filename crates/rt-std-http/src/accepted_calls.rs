@@ -1,4 +1,4 @@
-//! The operations that `std/ws/server.ts` asks for about the `WebSockets` that the server accepts (035). They go on with
+//! The operations that `std/ws/server.ts` asks for about the `WebSockets` that the server accepts. They go on with
 //! the numbers of [`crate::request::Operation`], and each one takes the number of its request and the place of the
 //! WebSocket in it. Those of a request that the server has forgotten do nothing.
 

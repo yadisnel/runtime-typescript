@@ -1,4 +1,4 @@
-// The names of the language that lib.d.ts leaves out and the checker does not model itself (007 FR-008): the signatures
+// The names of the language that lib.d.ts leaves out and the checker does not model itself: the signatures
 // of the lib.*.d.ts files of TypeScript 7.0.2 under the Apache-2.0 license in typescript-lib.LICENSE, without the
 // members that name `Intl`.
 

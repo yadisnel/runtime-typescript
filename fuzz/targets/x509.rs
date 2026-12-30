@@ -1,5 +1,5 @@
 //! crates: rt-x509
-//! The certificates, the lists of revoked ones, the requests and the keys of others (032 FR-001): any bytes are read or
+//! The certificates, the lists of revoked ones, the requests and the keys of others: any bytes are read or
 //! refused without a panic, and what is read keeps its bytes. The first byte chooses what they are.
 
 use rt_x509::csr::CertificateRequest;

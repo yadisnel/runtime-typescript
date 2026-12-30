@@ -1,4 +1,4 @@
-// `Writer` (024): the values of a binary format, one after another in a buffer that grows.
+// `Writer`: the values of a binary format, one after another in a buffer that grows.
 
 import { type Bytes, bytesOver, grownRoom, MAX_BYTES, partOfAny, zeros } from "./bytes.ts";
 import { checkCount, checkInteger } from "./errors.ts";

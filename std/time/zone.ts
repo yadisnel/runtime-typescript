@@ -1,4 +1,4 @@
-// `TimeZone` (028) over the database of `rt-tz`.
+// `TimeZone` over the database of `rt-tz`.
 
 import { inGap, unknownZone } from "./errors.ts";
 import {

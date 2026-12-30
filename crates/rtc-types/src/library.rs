@@ -1,4 +1,4 @@
-//! The declarations of the standard library (007 T021, FR-008): each of its files is hoisted in a scope of its own the
+//! The declarations of the standard library: each of its files is hoisted in a scope of its own the
 //! first time a program names something it declares. Their types and values are what a name no scope of the program
 //! binds stands for.
 

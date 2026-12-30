@@ -1,4 +1,4 @@
-//! Generators in the escape analysis (009 FR-006). The object of a generator keeps the function that goes on with its
+//! Generators in the escape analysis. The object of a generator keeps the function that goes on with its
 //! body, and whoever has it may call that function at any time, so what the body gives and what its state holds live as
 //! long as the core.
 

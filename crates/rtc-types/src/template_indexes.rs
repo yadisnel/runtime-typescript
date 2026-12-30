@@ -1,4 +1,4 @@
-//! Index signatures and the keys they take (007 FR-001): `string`, `number`, or a template literal type, which takes the
+//! Index signatures and the keys they take: `string`, `number`, or a template literal type, which takes the
 //! names that are among its texts.
 
 use rtc_swc::ast::{TsFnParam, TsIndexSignature};

@@ -1,4 +1,4 @@
-//! `core::not-sendable` (030 FR-003, FR-006): what a function of another core captures and returns has a copy.
+//! `core::not-sendable`: what a function of another core captures and returns has a copy.
 
 use std::collections::HashMap;
 

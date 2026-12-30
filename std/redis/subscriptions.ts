@@ -1,4 +1,4 @@
-// `subscribe` and `psubscribe` (037 FR-001).
+// `subscribe` and `psubscribe`.
 import { Bytes, bytesOver } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";
 import { answered, answeredNow, NEXT, redisCall, SUBSCRIBE, UNSUBSCRIBE } from "./calls.ts";

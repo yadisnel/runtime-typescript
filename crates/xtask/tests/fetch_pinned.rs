@@ -1,4 +1,4 @@
-//! FR-014: `scripts/fetch-pinned.sh` gives a whole file to each of the processes that ask for it at once. A `curl` of
+//! `scripts/fetch-pinned.sh` gives a whole file to each of the processes that ask for it at once. A `curl` of
 //! the test writes half of the file, waits and writes the rest, so that the others find it half written.
 
 use std::fs;

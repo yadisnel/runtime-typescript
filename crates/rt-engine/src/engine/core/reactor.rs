@@ -7578,7 +7578,7 @@ use crate::engine::util::program_options as po;
 
 fn create_network_stacks_option() -> Result<po::SelectionValue<NetworkStackFactory>, ExceptionPtr> {
     // The POSIX stack is the only network stack: the native stack, DPDK and virtio were removed
-    // (002 FR-003). The option stays so the command line keeps its shape.
+    //. The option stays so the command line keeps its shape.
     let s = crate::engine::net::posix_stack::register_posix_stack();
     let name = s.name.as_str().to_string();
     let opts: std::pin::Pin<Box<dyn po::AsOptionGroup>> = Box::into_pin(s.opts);

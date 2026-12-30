@@ -1,4 +1,4 @@
-//! Inlining decisions (008 FR-009, `contracts/inlining.md`), taken on the direct calls of [`crate::devirt`]: small
+//! Inlining decisions (`contracts/inlining.md`), taken on the direct calls of [`crate::devirt`]: small
 //! functions within a growth limit, functions called once, and the closures written as the argument of a function of
 //! the library that calls them for each element.
 

@@ -1,4 +1,4 @@
-// Temporary files and folders, which the end of their block or of the process removes (031 FR-006).
+// Temporary files and folders, which the end of their block or of the process removes.
 
 import {
   done,

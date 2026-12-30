@@ -1,4 +1,4 @@
-//! The Rust crates of a project (060): the modules that `rt check` writes, the errors at their places and an executable
+//! The Rust crates of a project: the modules that `rt check` writes, the errors at their places and an executable
 //! with a crate inside. The Rust of the machine compiles them, without the network.
 
 mod program;

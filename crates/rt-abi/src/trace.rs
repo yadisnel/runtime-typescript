@@ -1,4 +1,4 @@
-//! The stack of an error (005 FR-007): the return addresses of the calls that made it, found by walking the frame
+//! The stack of an error: the return addresses of the calls that made it, found by walking the frame
 //! pointers, with which every rt executable is built.
 
 use std::cell::Cell;

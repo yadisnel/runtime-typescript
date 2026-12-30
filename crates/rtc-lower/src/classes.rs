@@ -1,4 +1,4 @@
-//! Classes (009 FR-009): the struct and the vtable of their objects, and the signatures of their constructors, methods
+//! Classes: the struct and the vtable of their objects, and the signatures of their constructors, methods
 //! and accessors, functions whose first parameter is `this`.
 
 use rtc_analysis::called::{chosen, is_of_another, method_arguments};
@@ -269,7 +269,7 @@ impl<'a> ModuleCx<'a> {
         let id = index(self.out.shapes.len());
         let declared = &self.program().classes[*class];
         let name = if self.program().declares_errors(declared.file) {
-            // The runtime makes objects of these classes, with a type id of its own for each (010).
+            // The runtime makes objects of these classes, with a type id of its own for each.
             format!("@error.{}", declared.name)
         } else {
             format!("@object.{shape}")

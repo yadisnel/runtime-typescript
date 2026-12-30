@@ -1,4 +1,4 @@
-//! The SHA-1 and base64 of the WebSocket handshake, written in Rust when gnutls left the engine (002 FR-003): the
+//! The SHA-1 and base64 of the WebSocket handshake, written in Rust when gnutls left the engine: the
 //! FIPS 180 vectors of SHA-1, the RFC 4648 vectors of base64 and the accept key of the RFC 6455 example.
 
 #![cfg(target_os = "linux")]

@@ -1,4 +1,4 @@
-// The headers that protect who reads the answers of a folder, over the ones that the server adds (033 FR-010).
+// The headers that protect who reads the answers of a folder, over the ones that the server adds.
 import { Ctx, type SecurityHeaderOptions, securityHeaders } from "rt:http";
 import { Duration } from "rt:time";
 import { through } from "rt:web/middleware";

@@ -1,4 +1,4 @@
-//! The steps of the life of the process as the program waits for them (054 FR-002, FR-005).
+//! The steps of the life of the process as the program waits for them.
 
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};

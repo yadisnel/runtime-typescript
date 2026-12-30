@@ -1,4 +1,4 @@
-// `revalidatePath` (066 FR-004): the requests of a path that begin after it take no result from before.
+// `revalidatePath`: the requests of a path that begin after it take no result from before.
 // @std: web/drafts, cache/tags
 // @filename: main.ts
 import { cached, revalidatePath } from "rt:cache";

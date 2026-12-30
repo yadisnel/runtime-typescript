@@ -1,4 +1,4 @@
-// The helpers for `bigint` (022 FR-006).
+// The helpers for `bigint`.
 
 import { divisionByZero, outOfBigint } from "./errors.ts";
 import { wrapped } from "./native.ts";

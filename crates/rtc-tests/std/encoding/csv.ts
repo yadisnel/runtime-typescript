@@ -1,4 +1,4 @@
-// CSV with typed rows (027 FR-003): the rules of RFC 4180, section 2, and the options.
+// CSV with typed rows: the rules of RFC 4180, section 2, and the options.
 
 import { csv } from "rt:encoding";
 import { ValidationError } from "rt:validate";

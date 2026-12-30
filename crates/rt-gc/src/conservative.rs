@@ -1,4 +1,4 @@
-//! The conservative scan (FR-004): every aligned word of a range of memory that points into an object of the heap
+//! The conservative scan: every aligned word of a range of memory that points into an object of the heap
 //! keeps that object alive. The stack of the running code is read with the registers a call preserves, which may hold
 //! the only pointer to an object.
 

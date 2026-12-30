@@ -1,4 +1,4 @@
-//! The order that the modules of a program are hoisted in (007 FR-009), and the hoisting of those that import each
+//! The order that the modules of a program are hoisted in, and the hoisting of those that import each
 //! other. No order gives each of them the types of the others, so they are hoisted in rounds: each round reads what the
 //! one before it left, until a round changes nothing.
 

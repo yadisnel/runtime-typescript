@@ -1,4 +1,4 @@
-// `path` of `rt:fs` (031 FR-007): paths of POSIX, as the texts they are. Nothing here reads the file system.
+// `path` of `rt:fs`: paths of POSIX, as the texts they are. Nothing here reads the file system.
 
 import { workingFolder } from "./calls.ts";
 

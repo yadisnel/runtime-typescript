@@ -1,4 +1,4 @@
-//! `lint::blocking-call`: a function of a C library that stops the thread, declared without `@blocking` (060).
+//! `lint::blocking-call`: a function of a C library that stops the thread, declared without `@blocking`.
 
 use rtc_diag::{Code, Diagnostic};
 use rtc_swc::ast::{Decl, ModuleDecl, ModuleItem, TsModuleName, TsNamespaceBody};

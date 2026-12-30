@@ -1,4 +1,4 @@
-//! The dispatch of the commands that need Linux programs (003 FR-027): `strict-suite`
+//! The dispatch of the commands that need Linux programs: `strict-suite`
 //! and `test262` read their arguments, find the suite, and on another host run themselves inside Linux through
 //! `scripts/test-linux.sh`, here a script that records its arguments and ends with the code in the file `code`.
 

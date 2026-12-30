@@ -1,4 +1,4 @@
-//! What the jobs of the native code of a program need (060 FR-003): the blocking pool and the tasks of the core.
+//! What the jobs of the native code of a program need: the blocking pool and the tasks of the core.
 
 use rt_abi::ffi_entry::{Host, Ran, set_host};
 

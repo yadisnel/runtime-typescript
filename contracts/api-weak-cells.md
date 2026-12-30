@@ -1,7 +1,7 @@
 # Contract: weak cells
 
-The entry points of `rt-abi` for `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` (019 FR-005), under the rules
-of `api-rt-abi.md`. A cell has the layout of `layouts.md`; the collector keeps it as 011 FR-011 says.
+The entry points of `rt-abi` for `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry`, under the rules
+of `api-rt-abi.md`. A cell has the layout of `layouts.md`; the collector keeps it while its target lives.
 
 ### `rt_weak_new`
 

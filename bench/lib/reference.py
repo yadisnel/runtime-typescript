@@ -1,4 +1,4 @@
-"""The gate of the hot path (057 FR-005): the numbers of this build next to those of the stored baseline."""
+"""The gate of the hot path: the numbers of this build next to those of the stored baseline."""
 
 # How much worse than the baseline a metric may be.
 MOST = 0.10

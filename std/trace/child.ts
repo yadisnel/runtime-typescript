@@ -1,4 +1,4 @@
-// The spans that the clients of the library make (053 FR-008).
+// The spans that the clients of the library make.
 
 import { HashMap } from "../collections/mod.ts";
 import { type AttributeValue, current, span, type SpanKind } from "./span.ts";

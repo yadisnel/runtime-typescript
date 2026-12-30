@@ -1,4 +1,4 @@
-// The runs of a task that the processes share (044 FR-010), with a server of the test. `e2e/tests/tasks.rs` has Redis and
+// The runs of a task that the processes share, with a server of the test. `e2e/tests/tasks.rs` has Redis and
 // NATS.
 // @std: http/lifecycle
 // @std: http/shared_runs

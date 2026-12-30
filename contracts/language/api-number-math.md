@@ -1,6 +1,6 @@
 # Contract: `Number`, `Math`, `Boolean` and `BigInt`
 
-Numeric semantics of 004.
+Numeric semantics.
 
 ### `Number`
 
@@ -8,7 +8,7 @@ Numeric semantics of 004.
 function Number(value: unknown): f64;
 ```
 
-ECMAScript `ToNumber` for primitives (004 FR-010).
+ECMAScript `ToNumber` for primitives.
 
 ### `Number.isFinite`
 
@@ -128,7 +128,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 toString(radix?: i32): string;
 ```
 
-004 FR-009.
+The digits of the number in that base, from 2 to 36.
 
 ### `Number.prototype.toFixed`
 

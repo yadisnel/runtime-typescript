@@ -1,4 +1,4 @@
-//! The seccomp filter of the worker of `comptime` (015 FR-004), run by a small machine of classic BPF.
+//! The seccomp filter of the worker of `comptime`, run by a small machine of classic BPF.
 
 use rtc_codegen_harness::confine::filter::{
     ALLOW, ARCHITECTURE, Denied, ENOSYS, EPERM, FAIL, FIRST_ARGUMENT, HAS_BITS, IS_AT_LEAST, IS_EQUAL, Instruction,

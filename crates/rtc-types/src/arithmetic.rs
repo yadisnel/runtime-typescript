@@ -1,4 +1,4 @@
-//! The operands of arithmetic (007 FR-001): each must be a number, a bigint or a member of a numeric enum (TS2362 on
+//! The operands of arithmetic: each must be a number, a bigint or a member of a numeric enum (TS2362 on
 //! the left, TS2363 on the right, TS2356 for `++` and `--`), both of one kind, and `+` joins two of them or makes a
 //! string (TS2365). `&`, `|` and `^` between booleans are TS2447, at the operator.
 

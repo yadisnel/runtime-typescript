@@ -1,4 +1,4 @@
-// Which traces are kept (053 FR-006).
+// Which traces are kept.
 
 import type { SpanContext } from "./context.ts";
 import { badRatio } from "./errors.ts";

@@ -1,4 +1,4 @@
-// The notifications of PostgreSQL (036 FR-007): a connection of its own for each loop, which opens again when it breaks.
+// The notifications of PostgreSQL: a connection of its own for each loop, which opens again when it breaks.
 
 import { answered, LEAVE, NOTIFIED, SCRIPT, sqlCall } from "../sql/calls.ts";
 import type { Connections } from "../sql/connections.ts";

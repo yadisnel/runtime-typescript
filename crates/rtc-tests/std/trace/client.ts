@@ -1,6 +1,6 @@
 // @http
 // @std: trace/span
-// The span and the headers of the requests of `httpClient` (034 FR-008, 053 FR-004, FR-008). The server gives back what
+// The span and the headers of the requests of `httpClient`. The server gives back what
 // it got.
 import { httpClient } from "rt:http";
 import { trace } from "rt:trace";

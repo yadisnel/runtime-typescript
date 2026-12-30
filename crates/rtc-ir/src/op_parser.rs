@@ -1,4 +1,4 @@
-//! The part of the parser that reads instructions (009 FR-002).
+//! The part of the parser that reads instructions.
 
 use crate::constant::{Constant, ConstantObject, Item};
 use crate::inst::{BIG, BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, OR_NULL, Op, Overflow, Region, UnaryOp, Value};

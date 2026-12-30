@@ -1,4 +1,4 @@
-//! Executables linked with the runtime, run on Linux (FR-003, FR-005, FR-010, FR-011). The test makes a toolchain with
+//! Executables linked with the runtime, run on Linux. The test makes a toolchain with
 //! the crate `rt-start` and the C library of the pinned Rust, and a program that writes a line when its modules start.
 
 #![cfg(target_os = "linux")]
@@ -20,7 +20,7 @@ use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::link::Link;
 use rtc_link::sections::Sections;
 
-/// The objects of 012 and 017: a type for the collector, the initializers, no module binding and the table of lines.
+/// The objects: a type for the collector, the initializers, no module binding and the table of lines.
 const PROGRAM: &str = r#"
 #![no_std]
 #[used]

@@ -1,4 +1,4 @@
-// What the log says of the requests of a folder (033 FR-010). The server writes the line when the answer has ended, with
+// What the log says of the requests of a folder. The server writes the line when the answer has ended, with
 // its status and the bytes that went to the client.
 import type { Ctx } from "./context.ts";
 import { type Middleware, middleware } from "./middleware.ts";

@@ -1,4 +1,4 @@
-//! The calls of `comptime` in a build (015 FR-003, FR-004, FR-009): those of each package run apart, with what its own
+//! The calls of `comptime` in a build: those of each package run apart, with what its own
 //! `rt.toml` declares, and their results take the place of their code.
 
 use std::collections::BTreeSet;

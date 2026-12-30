@@ -1,4 +1,4 @@
-//! The templates of `rt:text` that `rt check` reads (025 FR-002, FR-006).
+//! The templates of `rt:text` that `rt check` reads.
 
 #[path = "support/library.rs"]
 mod library;

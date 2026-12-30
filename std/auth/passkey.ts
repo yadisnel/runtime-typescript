@@ -1,4 +1,4 @@
-// `passkey` (047 FR-008): the two ceremonies of WebAuthn over the request of a `Ctx`. What the server asked for waits in a
+// `passkey`: the two ceremonies of WebAuthn over the request of a `Ctx`. What the server asked for waits in a
 // sealed cookie, so any replica may check the answer.
 
 import { Bytes } from "../bytes/bytes.ts";

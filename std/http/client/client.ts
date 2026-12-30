@@ -1,4 +1,4 @@
-// `httpClient` (034 FR-001, FR-004, FR-005, FR-007).
+// `httpClient`.
 import { i32 } from "rt:num";
 
 import { Bytes } from "../../bytes/bytes.ts";

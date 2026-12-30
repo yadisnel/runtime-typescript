@@ -1,4 +1,4 @@
-//! The functions of `CompressionStream` and `DecompressionStream` (021 FR-011), which `rt-std-web` computes. What a
+//! The functions of `CompressionStream` and `DecompressionStream`, which `rt-std-web` computes. What a
 //! stream keeps between two chunks is in the core, under a number.
 //!
 //! # Safety

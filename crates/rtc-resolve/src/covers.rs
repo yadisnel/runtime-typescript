@@ -1,5 +1,5 @@
 //! What goes around the pages of a folder and of those below it: layouts, error pages and what a page shows while it
-//! waits (042 FR-006, 067 FR-006).
+//! waits.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
@@ -33,7 +33,7 @@ pub(crate) enum Kind {
     /// The page of the errors with one status.
     Status(u16),
     Loading,
-    /// The icons or the social image of the folder, which only have a part in the head (068).
+    /// The icons or the social image of the folder, which only have a part in the head.
     Pictures,
 }
 

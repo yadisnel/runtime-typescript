@@ -1,4 +1,4 @@
-// `rt:text` (025): Unicode, names, slugs, the layout of a text and its distance to another.
+// `rt:text`: Unicode, names, slugs, the layout of a text and its distance to another.
 
 export { type Formattable, StringBuilder } from "./builder.ts";
 export { camelCase, kebabCase, pascalCase, snakeCase, titleCase } from "./case.ts";

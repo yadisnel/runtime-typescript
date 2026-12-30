@@ -1,6 +1,6 @@
 import { validate } from "rt:validate";
 
-// What `validate` gives for a value that is right (048 FR-001, FR-002).
+// What `validate` gives for a value that is right.
 
 enum Color {
   Red = "red",

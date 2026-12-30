@@ -1,4 +1,4 @@
-//! The life of the process of an application (054): it starts, answers requests once every core listens, and finishes
+//! The life of the process of an application: it starts, answers requests once every core listens, and finishes
 //! those that it has when it is told to end or another process takes its place.
 
 use std::ffi::OsString;

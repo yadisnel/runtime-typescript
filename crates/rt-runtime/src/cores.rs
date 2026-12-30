@@ -1,4 +1,4 @@
-//! How many cores the runtime starts, where each one runs and how much memory it gets (002 FR-008, FR-009, FR-024).
+//! How many cores the runtime starts, where each one runs and how much memory it gets.
 //!
 //! [`Machine::read`] gathers what the kernel says under a root folder (`/` in production, a fixture in the tests): the
 //! cgroup v2 `cpu.max` and `memory.max` of the process's cgroup, or the cgroup v1 quota and memory limit when v2 is

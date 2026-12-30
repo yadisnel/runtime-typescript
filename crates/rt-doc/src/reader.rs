@@ -175,7 +175,7 @@ fn imported<'m>(module: &'m Module, name: &str) -> Option<(&'m str, Option<&'m s
     })
 }
 
-/// The file of a relative import, as the compiler finds it (006); none for a module of another package.
+/// The file of a relative import, as the compiler finds it; none for a module of another package.
 fn inside(file: &Path, from: &str) -> Option<PathBuf> {
     if !from.starts_with("./") && !from.starts_with("../") {
         return None;

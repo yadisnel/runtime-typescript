@@ -1,4 +1,4 @@
-// `structuredClone` (019 T038): the copy shares nothing that can change with the original.
+// `structuredClone`: the copy shares nothing that can change with the original.
 const KEY: unique symbol = Symbol("s");
 
 interface Node {

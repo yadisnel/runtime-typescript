@@ -1,4 +1,4 @@
-//! The documentation of a project: its modules with what each one exports (062 FR-002).
+//! The documentation of a project: its modules with what each one exports.
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};

@@ -1,4 +1,4 @@
-// The commands as their parts (037 FR-001), for a client, a pipeline and a transaction.
+// The commands as their parts, for a client, a pipeline and a transaction.
 import type { Bytes } from "../bytes/bytes.ts";
 import type { Duration } from "../time/duration.ts";
 import type { Arg } from "./calls.ts";

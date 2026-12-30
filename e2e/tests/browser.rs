@@ -1,4 +1,4 @@
-//! `rt:test/browser` with Chromium and Firefox (055): the tests of `e2e/programs/browser` drive both.
+//! `rt:test/browser` with Chromium and Firefox: the tests of `e2e/programs/browser` drive both.
 
 #![cfg(target_os = "linux")]
 
@@ -25,7 +25,6 @@ fn rt(project: &Path, line: &str) -> (Option<i32>, String) {
     (output.status.code(), text(&output.stdout) + &text(&output.stderr))
 }
 
-// covers 055/FR-010, 055/FR-011, 055/FR-012, 055/FR-013
 #[test]
 fn the_pages_of_an_application_are_tested_in_both_browsers() {
     let project = project("pages");
@@ -51,14 +50,12 @@ fn the_pages_of_an_application_are_tested_in_both_browsers() {
     assert!(out.contains("2 snapshots changed"), "{out}");
 }
 
-// covers 055/FR-014, 055/SC-006
 #[test]
 fn each_rule_of_accessibility_tells_its_page_and_not_the_mended_one() {
     let (code, out) = rt(&project("rules"), "test tests/a11y.test.ts");
     assert_eq!(code, Some(0), "{out}");
 }
 
-// covers 055/FR-015
 #[test]
 fn a_test_that_fails_leaves_its_page() {
     let project = project("failing");

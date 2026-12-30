@@ -1,4 +1,4 @@
-// The `fetch` of the global scope (021 FR-002).
+// The `fetch` of the global scope.
 import { fetchOver } from "./fetch.ts";
 import { network } from "./network.ts";
 import { replaced } from "./replaced.ts";

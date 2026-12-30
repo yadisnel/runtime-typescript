@@ -1,4 +1,4 @@
-//! `type::option-undefined` (029): the value of an `Option` has a type with something else than `undefined`.
+//! `type::option-undefined`: the value of an `Option` has a type with something else than `undefined`.
 
 use std::collections::HashMap;
 

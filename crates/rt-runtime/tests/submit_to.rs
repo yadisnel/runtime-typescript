@@ -1,4 +1,4 @@
-//! `submit_to` (002 FR-007) across 16 cores, or every CPU this process may use when it has fewer (the engine starts no
+//! `submit_to` across 16 cores, or every CPU this process may use when it has fewer (the engine starts no
 //! more cores than CPUs): every core sends a call to each core at once, each call runs on its target core, and its
 //! result comes back to the core that sent it. A call to a core the runtime does not have ends
 //! the process with the panic's message. One engine per process: each case runs in a child (`harness = false`).

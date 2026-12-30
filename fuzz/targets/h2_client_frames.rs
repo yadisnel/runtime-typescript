@@ -1,5 +1,5 @@
 //! crates: rt-http-proto
-//! The frames of a server of HTTP/2 (034 FR-001) to a client with three requests: they give the same events and the same
+//! The frames of a server of HTTP/2 to a client with three requests: they give the same events and the same
 //! output whole or one byte at a time, a request ends once, and its server sends no more than the client lets it.
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -1,6 +1,6 @@
 [package]
 name = "rtc-driver"
-description = "The stages of a build (018): from a checked program to its objects, asking the cache before compiling a module."
+description = "The stages of a build: from a checked program to its objects, asking the cache before compiling a module."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

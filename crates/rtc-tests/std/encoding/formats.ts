@@ -1,4 +1,4 @@
-// The formats of RFC 4648, URLs, forms and UTF-16 (027 FR-002, FR-006).
+// The formats of RFC 4648, URLs, forms and UTF-16.
 
 import { Bytes } from "rt:bytes";
 import { base32, base64, hex, url, utf16 } from "rt:encoding";

@@ -1,4 +1,4 @@
-//! The time zones that a program can name (028 FR-003): the executable has those alone when every zone is a text that is
+//! The time zones that a program can name: the executable has those alone when every zone is a text that is
 //! known when the program is checked. `time::unknown-zone` is one of those texts that the database does not have.
 
 use std::collections::BTreeSet;

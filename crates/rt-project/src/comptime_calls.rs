@@ -1,4 +1,4 @@
-//! `comptime::capture` and `comptime::not-serializable` (015 FR-001, FR-002): the calls of `comptime` whose closure uses
+//! `comptime::capture` and `comptime::not-serializable`: the calls of `comptime` whose closure uses
 //! what the build does not have, or whose result cannot be written in the executable.
 
 use rtc_analysis::model::{Model, Node};

@@ -1,4 +1,4 @@
-//! Objects with secrets (011 FR-018): their memory is overwritten with zeros when it is freed, so that no key stays in
+//! Objects with secrets: their memory is overwritten with zeros when it is freed, so that no key stays in
 //! memory that something else will read.
 
 use std::ptr::NonNull;

@@ -1,4 +1,4 @@
-// What a program does with the errors that nobody catches, as sending them to a tracker (053 FR-009). The server calls it
+// What a program does with the errors that nobody catches, as sending them to a tracker. The server calls it
 // once the error has gone to the log and the client has its answer.
 import { Call } from "../lang/calls.ts";
 import { error as report } from "../lang/console.ts";

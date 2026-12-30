@@ -1,4 +1,4 @@
-//! The functions on `decimal` values (022 FR-004) as compiled code calls them: by their words, with the errors thrown.
+//! The functions on `decimal` values as compiled code calls them: by their words, with the errors thrown.
 
 use rt_abi::decimal::Decimal;
 use rt_abi::decimal_entry::{

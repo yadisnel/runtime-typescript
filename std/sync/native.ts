@@ -1,4 +1,4 @@
-// What `rt:sync` asks of the compiler (030). No program imports this file.
+// What `rt:sync` asks of the compiler. No program imports this file.
 
 /** The same value, of a type that the caller has proved. */
 export declare function retyped<T, U>(value: T): U;

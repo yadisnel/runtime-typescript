@@ -1,4 +1,4 @@
-// `Blob`, `File` and `FormData` (021 FR-008).
+// `Blob`, `File` and `FormData`.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

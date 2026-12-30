@@ -1,4 +1,4 @@
-//! Parallel loading (006 FR-015, T016): a pool of threads with the parser's stack builds the same graph as the
+//! Parallel loading: a pool of threads with the parser's stack builds the same graph as the
 //! caller's thread alone.
 
 use std::fmt::Write as _;

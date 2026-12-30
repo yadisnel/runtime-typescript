@@ -1,4 +1,4 @@
-//! `cargo xtask check-rtx` over small repositories (040 FR-013 to FR-015).
+//! `cargo xtask check-rtx` over small repositories.
 
 use std::path::PathBuf;
 

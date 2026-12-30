@@ -1,4 +1,4 @@
-//! The turns of compiled code (009 FR-012, D-080). A turn is a piece of synchronous code and the microtasks after it. It
+//! The turns of compiled code. A turn is a piece of synchronous code and the microtasks after it. It
 //! has a stack of its own, and it belongs to a request or to the core. When the reactor asks for the core, the turn is
 //! parked, and until it goes on no other code of its owner runs: its microtasks wait here.
 
@@ -95,7 +95,7 @@ thread_local! {
     static OWNER: Cell<Owner> = const { Cell::new(Owner::CORE) };
     /// The state struct of the `async` function that goes on in the running microtask, or null.
     static RUNNING: Cell<*mut u8> = const { Cell::new(std::ptr::null_mut()) };
-    /// The number that the program gave the running code, as the span that it belongs to (053 FR-004); 0 at first.
+    /// The number that the program gave the running code, as the span that it belongs to; 0 at first.
     static CONTEXT: Cell<i64> = const { Cell::new(0) };
     static OUTSIDE: RefCell<Option<Outside>> = const { RefCell::new(None) };
     static PARKED: RefCell<Vec<Parked>> = const { RefCell::new(Vec::new()) };

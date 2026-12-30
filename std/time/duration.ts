@@ -1,4 +1,4 @@
-// `Duration` (028): a whole number of nanoseconds, up to 292 years.
+// `Duration`: a whole number of nanoseconds, up to 292 years.
 
 import { readAsText } from "../json/classes.ts";
 import { fractionText, NANOS_PER_SECOND, order, SECONDS_PER_DAY } from "./calendar.ts";

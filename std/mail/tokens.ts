@@ -1,4 +1,4 @@
-// The parts of the HTML of a message (050 FR-004): its tags with their attributes, and the texts between them.
+// The parts of the HTML of a message: its tags with their attributes, and the texts between them.
 
 import { unescapeHtml } from "../text/html.ts";
 

@@ -1,4 +1,4 @@
-//! The two functions of `std/sql/native.ts` that know a row type (036 FR-003): `rowFields<Row, Classes>()` gives the
+//! The two functions of `std/sql/native.ts` that know a row type: `rowFields<Row, Classes>()` gives the
 //! type and the name of each field, for the driver, and `rowOf<Row, Classes>(cells, lists, refuse)` makes a row from the
 //! values of its fields in that order.
 //!

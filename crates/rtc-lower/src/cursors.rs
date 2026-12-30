@@ -1,4 +1,4 @@
-//! `for…of` and spreads over the collections of `std` (009 FR-007, `contracts/cursors.md`): the class gives the number of
+//! `for…of` and spreads over the collections of `std` (`contracts/cursors.md`): the class gives the number of
 //! its first entry, that of the entry after another one and the value of an entry, so the loop makes no iterator.
 
 use rtc_ir::inst::{FloatCond, IntCond};

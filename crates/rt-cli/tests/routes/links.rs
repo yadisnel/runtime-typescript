@@ -1,4 +1,4 @@
-//! What `Link` and `href` take in a program with routes (067 FR-005).
+//! What `Link` and `href` take in a program with routes.
 
 use super::found;
 
@@ -22,7 +22,6 @@ fn wrong(body: &str) -> Vec<String> {
     found(&pages.chain([("src/routes/links.tsx", links.as_str())]).collect::<Vec<_>>())
 }
 
-// covers 067/FR-005
 #[test]
 fn the_addresses_of_the_routes_are_right() {
     let body = r#"<Link href="/">a</Link><Link href="/blog?x=1">b</Link><Link href={`/users/${id}/orders#x`}>c</Link>
@@ -31,7 +30,6 @@ fn the_addresses_of_the_routes_are_right() {
     assert_eq!(wrong(body), [""; 0]);
 }
 
-// covers 067/FR-005
 #[test]
 fn an_address_without_a_route_is_an_error() {
     for (body, message) in [

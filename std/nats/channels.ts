@@ -1,4 +1,4 @@
-// The channels of `rt:core` over the subjects of NATS (030 FR-005).
+// The channels of `rt:core` over the subjects of NATS.
 import { type ChannelBackend, subject } from "../core/backend.ts";
 import { decode, encode } from "../encoding/msgpack.ts";
 import type { NatsClient } from "./client.ts";

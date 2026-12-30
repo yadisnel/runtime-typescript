@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-text"
-description = "The native part of rt:text, which std/text calls (025)."
+description = "The native part of rt:text, which std/text calls."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

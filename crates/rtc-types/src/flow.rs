@@ -1,4 +1,4 @@
-//! Control-flow narrowing (007 T007, FR-003): a condition narrows the names it tests in the code it guards, as the
+//! Control-flow narrowing: a condition narrows the names it tests in the code it guards, as the
 //! official compiler narrows them: truthiness, `!`, `&&`, `||`, `typeof x === "…"`, and equality with `undefined`,
 //! `null` or a literal. An assignment narrows a name to the type assigned.
 

@@ -1,4 +1,4 @@
-//! What the objects of LLVM have, for both architectures (052 FR-003, FR-005, FR-006): the same bytes with any number of
+//! What the objects of LLVM have, for both architectures: the same bytes with any number of
 //! threads, a frame pointer in each function, and the places of the source, with the calls that LLVM inlined.
 
 use std::num::NonZeroUsize;

@@ -1,4 +1,4 @@
-//! The control of the stack (005 FR-018): each call of a recursion looks at the stack that is left before it does
+//! The control of the stack: each call of a recursion looks at the stack that is left before it does
 //! anything else, and the last one that fits throws. The stack of the other functions has a bound.
 
 use rtc_ir::{Inst, Op, Program};

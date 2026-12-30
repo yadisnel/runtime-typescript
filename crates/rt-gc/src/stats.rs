@@ -1,4 +1,4 @@
-//! What the collector publishes for the metrics of 053 (FR-013).
+//! What the collector publishes for the metrics.
 
 use std::time::Duration;
 

@@ -1,4 +1,4 @@
-//! The commands of the packages and of the workspaces, over projects on disk and registries of this machine (059, 061).
+//! The commands of the packages and of the workspaces, over projects on disk and registries of this machine.
 
 mod compiled;
 mod deps;

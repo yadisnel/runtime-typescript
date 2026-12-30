@@ -1,5 +1,5 @@
 //! What the files of the routes say in an editor: the paths of a redirect, and the parameter of a path that changes its
-//! name (064 FR-003). The server is that of a toolchain with the standard library.
+//! name. The server is that of a toolchain with the standard library.
 
 use std::fs;
 use std::io::{Cursor, Write as _};

@@ -1,4 +1,4 @@
-//! `rt debug` (017 T005, FR-008) with a debugger that prints its arguments: what it is asked to load, and what it says
+//! `rt debug` with a debugger that prints its arguments: what it is asked to load, and what it says
 //! when something is missing.
 
 mod support;

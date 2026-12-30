@@ -1,4 +1,4 @@
-//! The router that the compiler writes for the files of `src/routes/` (033 FR-005, FR-006).
+//! The router that the compiler writes for the files of `src/routes/`.
 
 mod marked;
 

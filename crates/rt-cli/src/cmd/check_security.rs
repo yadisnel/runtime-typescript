@@ -1,4 +1,4 @@
-//! `rt check --security` (056 FR-004): the settings of a project that protect its program, the ones that are off, its
+//! `rt check --security`: the settings of a project that protect its program, the ones that are off, its
 //! native code and what the rules about security find in it.
 
 use std::fmt::Write as _;

@@ -1,4 +1,4 @@
-// 008 SC-002: `HashMap<string, i64>` against the map that `specialize.py` writes for those types alone. It prints the
+// `HashMap<string, i64>` against the map that `specialize.py` writes for those types alone. It prints the
 // milliseconds of each round.
 import { HashMap } from "rt:collections";
 import { stringMap } from "./by_hand.ts";

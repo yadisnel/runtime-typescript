@@ -1,4 +1,4 @@
-//! Which example shows a type that has none of its own: that of what takes it or gives it (062 FR-007).
+//! Which example shows a type that has none of its own: that of what takes it or gives it.
 
 use std::collections::{HashMap, HashSet};
 

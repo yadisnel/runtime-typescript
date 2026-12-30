@@ -1,4 +1,4 @@
-//! Formatting and linting when a file is saved (063 FR-006).
+//! Formatting and linting when a file is saved.
 
 use std::time::Instant;
 

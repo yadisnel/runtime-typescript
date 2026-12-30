@@ -1,4 +1,4 @@
-//! `cargo xtask tsc-agree` (007 FR-010, FR-011): the harness cases, the findings of the official compiler, the
+//! `cargo xtask tsc-agree`: the harness cases, the findings of the official compiler, the
 //! comparison with rt's checker, the selection of the conformance tests and the verdict on each corpus.
 
 use std::collections::BTreeSet;
@@ -65,7 +65,7 @@ fn the_selection_keeps_a_case_inside_the_subset_and_names_why_it_drops_another()
     let reason = |files: &[(&str, &str)], options: &[(&str, &str)]| select(&case(files, options)).unwrap_err();
     // Both checkers run with rt's tsconfig.json, so a harness option changes neither.
     assert_eq!(select(&case(&[("a.ts", "let n = 1;\n")], &[("target", "es5")])), Ok(()));
-    // The JSX of the official tests is React's; rt's is rt:ui (003 FR-026).
+    // The JSX of the official tests is React's; rt's is rt:ui.
     assert_eq!(reason(&[("a.tsx", "const e = <div />;\n")], &[]), "file a.tsx");
     assert_eq!(reason(&[("a.ts", "let n: any = 1;\n")], &[]), "construct any");
     assert_eq!(reason(&[("a.ts", "var n = 1;\n")], &[]), "construct var");

@@ -1,6 +1,6 @@
 import { Duration, PlainDate, PlainDateTime, PlainTime, Timestamp, TimeZone, ZonedDateTime } from "rt:time";
 
-// Dates with a zone (028 FR-002, FR-003): the first lines are what Python's `zoneinfo` gives, and the rest is of Temporal.
+// Dates with a zone: the first lines are what Python's `zoneinfo` gives, and the rest is of Temporal.
 
 const CASES: readonly (readonly [string, i64])[] = [
   ["America/New_York", 328406205],

@@ -1,5 +1,5 @@
 //! crates: rt-std-sql
-//! The packets of a server of MySQL (036 FR-008): any bytes give events or an error without a panic, a password never goes as
+//! The packets of a server of MySQL: any bytes give events or an error without a panic, a password never goes as
 //! it is without TLS, and each query ends once and in order. The first byte says what the client asked for, and the second one
 //! is the length of the pieces.
 

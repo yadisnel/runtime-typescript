@@ -1,4 +1,4 @@
-//! From the manifests to `rt.lock` (059 FR-002 to FR-004): the packages with a place, the versions of the others and
+//! From the manifests to `rt.lock`: the packages with a place, the versions of the others and
 //! what stays of the lock that was there.
 
 use std::collections::{BTreeMap, BTreeSet};

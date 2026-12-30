@@ -1,4 +1,4 @@
-// `Intl.Segmenter` (019 FR-014): where a text breaks, and what each segment says of itself.
+// `Intl.Segmenter`: where a text breaks, and what each segment says of itself.
 export function run(): string {
   const out: string[] = [];
   const show = (data: Intl.SegmentData | undefined): string =>

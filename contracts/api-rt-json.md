@@ -8,7 +8,7 @@ Exports of `rt:json` under the namespace object `json` and the types `JsonValue`
 function parse<T>(text: string | Bytes): T;
 ```
 
-Parses and validates against `T` with a decoder generated from the type: unknown fields are ignored, missing required fields and wrong types throw `ValidationError` (048) with the JSON path of each problem; numbers parse directly into `i32`, `i64` (exact beyond 2^53), `decimal` and `f64`. A `Timestamp`, `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime` or `Duration` of `rt:time` is read from the string that its `toJSON` writes, and another string is a problem with the code `format`. A type that no text has, as a function or another class, is the error `validate::type` (048) of the compiler.
+Parses and validates against `T` with a decoder generated from the type: unknown fields are ignored, missing required fields and wrong types throw `ValidationError` with the JSON path of each problem; numbers parse directly into `i32`, `i64` (exact beyond 2^53), `decimal` and `f64`. A `Timestamp`, `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime` or `Duration` of `rt:time` is read from the string that its `toJSON` writes, and another string is a problem with the code `format`. A type that no text has, as a function or another class, is the error `validate::type` of the compiler.
 
 ### `json.tryParse`
 
@@ -16,7 +16,7 @@ Parses and validates against `T` with a decoder generated from the type: unknown
 function tryParse<T>(text: string | Bytes): Result<T, ValidationError | SyntaxError>;
 ```
 
-D-011 variant.
+the string of its `toJSON`.
 
 ### `json.stringify`
 
@@ -90,7 +90,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 type JsonValue = null | boolean | f64 | string | JsonValue[] | JsonObject;
 ```
 
-The dynamic JSON tree; the run-time representation behind `JSON.parse` (003 FR-015).
+The dynamic JSON tree; the run-time representation behind `JSON.parse`.
 
 ### `JsonObject`
 

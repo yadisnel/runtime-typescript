@@ -1,4 +1,4 @@
-// What the exporters of the traces and of the errors read from the environment and from `rt.toml` (053).
+// What the exporters of the traces and of the errors read from the environment and from `rt.toml`.
 
 import type { HashMap } from "../collections/mod.ts";
 import type { Encoding } from "./calls.ts";

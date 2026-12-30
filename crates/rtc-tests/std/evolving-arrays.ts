@@ -1,4 +1,4 @@
-// Arrays that begin as a `[]` without a type, which have the one of what the program puts in them (007 FR-002).
+// Arrays that begin as a `[]` without a type, which have the one of what the program puts in them.
 function known(list: string[]): string {
   return list.join("+");
 }

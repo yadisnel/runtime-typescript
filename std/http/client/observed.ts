@@ -1,4 +1,4 @@
-// The span of each request that `httpClient` sends (053 FR-004, FR-008), with the names of OpenTelemetry for HTTP.
+// The span of each request that `httpClient` sends, with the names of OpenTelemetry for HTTP.
 import { inChild } from "../../trace/child.ts";
 import { carried, current } from "../../trace/span.ts";
 import { type Opened, type Outgoing, portOf } from "./exchange.ts";

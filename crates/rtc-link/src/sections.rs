@@ -1,4 +1,4 @@
-//! The sections that rt adds to an executable (FR-004, `contracts/sections.md`).
+//! The sections that rt adds to an executable (`contracts/sections.md`).
 
 use rt_names::Target;
 use rt_object::write::{Object, SectionKind};
@@ -17,20 +17,20 @@ pub const MANIFEST_VERSION: u32 = 1;
 const ALIGN: u64 = 16;
 
 /// What the sections hold, besides the manifest. An empty one is not in the executable. The program object brings
-/// `.rt_types` (012), and 017 makes `.rt_lines` from the fragments of the modules.
+/// `.rt_types`, and 017 makes `.rt_lines` from the fragments of the modules.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Sections<'a> {
-    /// `.rt_assets` (045), of at most [`MAX_ASSETS`] ([`check_assets`]).
+    /// `.rt_assets`, of at most [`MAX_ASSETS`] ([`check_assets`]).
     pub assets: &'a [u8],
-    /// `.rt_pages` (043).
+    /// `.rt_pages`.
     pub pages: &'a [u8],
-    /// `.rt_routes` (033).
+    /// `.rt_routes`.
     pub routes: &'a [u8],
-    /// `.rt_fn` (044).
+    /// `.rt_fn`.
     pub functions: &'a [u8],
-    /// `.rt_locales`, the data of the locales (019).
+    /// `.rt_locales`, the data of the locales.
     pub locales: &'a [u8],
-    /// `.rt_zones`, the time zones (028).
+    /// `.rt_zones`, the time zones.
     pub zones: &'a [u8],
     /// The bill of materials ([`crate::sbom`]).
     pub sbom: &'a str,

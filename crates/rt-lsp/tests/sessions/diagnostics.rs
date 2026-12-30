@@ -1,4 +1,4 @@
-//! What a session publishes, and the code actions over it (064 FR-002, FR-004).
+//! What a session publishes, and the code actions over it.
 
 use crate::support::{Project, edited, edits, over, string};
 use rt_json_core::Value;

@@ -1,4 +1,4 @@
-// The provenance of the versions (061 FR-010): the statement that the registry made with each upload, and the one that the
+// The provenance of the versions: the statement that the registry made with each upload, and the one that the
 // workflow adds.
 import { sql, transaction } from "rt:sql";
 import { Timestamp } from "rt:time";

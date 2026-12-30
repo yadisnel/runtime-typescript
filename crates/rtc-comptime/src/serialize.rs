@@ -1,4 +1,4 @@
-//! The result of a call of `comptime` as code of the program (015 FR-006): a function that gives it, with its objects in
+//! The result of a call of `comptime` as code of the program: a function that gives it, with its objects in
 //! a constant. The objects are read from the memory of the program that made them.
 
 use std::collections::HashMap;

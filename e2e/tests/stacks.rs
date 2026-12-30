@@ -14,7 +14,6 @@ fn frames(stack: &str) -> Vec<&str> {
     lines.filter(|line| line.contains("src/main.ts:")).collect()
 }
 
-// covers 005/FR-008, 005/FR-009
 #[test]
 fn a_stack_has_the_lines_of_the_program_with_and_without_debugging_information() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

@@ -1,6 +1,6 @@
 [package]
 name = "rt-gc"
-description = "The memory of one core: request arenas and the non-moving collector of the heap (011), with the object header and the core context every layer above reads (010)."
+description = "The memory of one core: request arenas and the non-moving collector of the heap, with the object header and the core context every layer above reads."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

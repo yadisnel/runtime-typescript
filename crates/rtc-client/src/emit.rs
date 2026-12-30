@@ -1,5 +1,5 @@
 //! A module of the program as JavaScript: without its types, with its elements as calls, its enums as objects and its
-//! operators on native numbers as `numbers` writes them (043 FR-002).
+//! operators on native numbers as `numbers` writes them.
 
 use rtc_swc::ast::{
     AssignExpr, AssignTarget, BindingIdent, CallExpr, Callee, Class, ClassMember, Constructor, Decl, Expr, Function,

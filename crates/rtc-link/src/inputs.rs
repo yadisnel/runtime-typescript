@@ -1,4 +1,4 @@
-//! The files a link reads, in the order of `contracts/link-command.md` (FR-002, FR-006).
+//! The files a link reads, in the order of `contracts/link-command.md`.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -59,7 +59,7 @@ pub enum Reason {
     FfiLibrary,
     /// The runtime.
     Runtime,
-    /// What writes the profile of the program (052 FR-007).
+    /// What writes the profile of the program.
     Profile,
     /// The unwinder.
     Unwinder,
@@ -105,7 +105,7 @@ impl fmt::Display for Input {
     }
 }
 
-/// An installed toolchain (058).
+/// An installed toolchain.
 #[derive(Clone, Debug)]
 pub struct Toolchain {
     root: PathBuf,
@@ -140,7 +140,7 @@ pub struct Program {
     pub std_modules: Vec<String>,
     /// The crates `rt-std-*` those modules use: `rt-std-http`.
     pub std_crates: Vec<String>,
-    /// The static archives of the crates it imports (060).
+    /// The static archives of the crates it imports.
     pub ffi: Vec<PathBuf>,
     /// The C libraries those crates ask for: `pq`.
     pub ffi_libraries: Vec<String>,

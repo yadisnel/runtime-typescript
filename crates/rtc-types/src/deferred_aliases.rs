@@ -1,4 +1,4 @@
-//! The aliases that are read again at each use, since they name themselves (007 FR-001).
+//! The aliases that are read again at each use, since they name themselves.
 
 use rtc_swc::ast::{TsType, TsTypeParamDecl};
 use rtc_swc::common::{Span, Spanned};

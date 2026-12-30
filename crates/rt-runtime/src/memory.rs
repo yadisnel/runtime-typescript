@@ -1,4 +1,4 @@
-//! The memory of compiled code on each core (011 FR-002, FR-006, FR-012): [`use_collector`] ties the heap and the arenas
+//! The memory of compiled code on each core: [`use_collector`] ties the heap and the arenas
 //! of `rt-gc` and the state of `rt-abi` to the hooks of the runtime.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,7 +63,7 @@ fn idle() -> bool {
     tell_the_dead() || has_more
 }
 
-/// Calls the functions that wait for the death of an object the collections found dead (019 FR-005), and gives whether
+/// Calls the functions that wait for the death of an object the collections found dead, and gives whether
 /// there was any.
 fn tell_the_dead() -> bool {
     let is_any = rt_abi::weak_entry::notify() > 0;
@@ -109,7 +109,7 @@ fn monotonic() -> i64 {
 }
 
 /// Ends the request that a rejection that nothing handled belongs to, whose server logs it, or logs it when there is
-/// none that waits for its reply (005 FR-015). The core goes on.
+/// none that waits for its reply. The core goes on.
 fn unhandled(rejection: &Rejection) {
     let text = rejection.text();
     rt_abi::stray::tell(rejection.owner(), &text);

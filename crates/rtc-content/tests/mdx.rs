@@ -1,4 +1,4 @@
-//! The texts of MDX (069 FR-002). What each one means was compared with `@mdx-js/mdx` 3.1.1 and `remark-gfm` 4.
+//! The texts of MDX. What each one means was compared with `@mdx-js/mdx` 3.1.1 and `remark-gfm` 4.
 
 use rtc_content::mdx::{Components, Mdx, Problem, markdown, module};
 use rtc_content::{Options, Tags, parse};

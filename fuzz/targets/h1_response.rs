@@ -1,5 +1,5 @@
 //! crates: rt-http-proto
-//! The responses of a server of HTTP/1.1 (034 FR-001): any bytes give the same response or the same kind of failure whole
+//! The responses of a server of HTTP/1.1: any bytes give the same response or the same kind of failure whole
 //! or one byte at a time, and no limit is passed. The first byte says whether the request was `HEAD`.
 
 use rt_http_proto::http1::{Limits, Response, ResponseReader};

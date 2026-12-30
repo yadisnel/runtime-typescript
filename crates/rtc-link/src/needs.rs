@@ -1,4 +1,4 @@
-//! What the files of a link look for in the others (052 FR-004). A release build makes the runtime part of the program, and
+//! What the files of a link look for in the others. A release build makes the runtime part of the program, and
 //! only these names of it have to be seen from outside.
 
 use std::collections::BTreeSet;

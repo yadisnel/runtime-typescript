@@ -1,5 +1,5 @@
 //! The calls of a member of a value that may be an array, a string or another value of the library, or any other object
-//! (019 FR-017): the code asks what the value is, and each kind runs its own function.
+//!: the code asks what the value is, and each kind runs its own function.
 
 use rtc_analysis::mono::kinds;
 use rtc_ir::inst::IntCond;

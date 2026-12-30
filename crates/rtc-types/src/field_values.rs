@@ -1,4 +1,4 @@
-//! The types of fields without an annotation (007 FR-004): a field has the type of its initializer.
+//! The types of fields without an annotation: a field has the type of its initializer.
 
 use rtc_swc::ast::{ClassProp, Expr};
 

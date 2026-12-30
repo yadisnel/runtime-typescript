@@ -1,5 +1,5 @@
 //! crates: rt-image
-//! The PNG files of a project (045 FR-003): any file gives an image of the size that it says or a problem, and an image is
+//! The PNG files of a project: any file gives an image of the size that it says or a problem, and an image is
 //! the same after it is written.
 
 use rt_image::png;

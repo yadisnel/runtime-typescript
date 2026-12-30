@@ -1,4 +1,4 @@
-//! The functions over the segments, the width and the case of a text, which is WTF-8 as the strings of 004.
+//! The functions over the segments, the width and the case of a text, which is WTF-8 as the strings.
 
 pub use rt_cldr::Granularity;
 use rt_cldr::case::{self, Language};

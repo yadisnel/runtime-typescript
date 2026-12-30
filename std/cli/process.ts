@@ -1,4 +1,4 @@
-// The process as a program sees it (039 FR-001): its arguments, its environment and its end.
+// The process as a program sees it: its arguments, its environment and its end.
 
 import { processArguments, processExit, processVariables } from "./native.ts";
 
@@ -17,7 +17,7 @@ export function environment(): ReadonlyMap<string, string> {
   return variables;
 }
 
-/** Makes `given` the variables that the program reads from now on, as a test does (055 FR-005). */
+/** Makes `given` the variables that the program reads from now on, as a test does. */
 export function replaceEnvironment(given: ReadonlyMap<string, string>): void {
   variables = given;
 }

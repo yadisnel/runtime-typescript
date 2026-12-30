@@ -1,4 +1,4 @@
-//! Whether a pattern can take an exponential time (056 FR-009): a loop that reads some text in two ways, before a place
+//! Whether a pattern can take an exponential time: a loop that reads some text in two ways, before a place
 //! where the match can still fail, makes the engine try every mix of both.
 //!
 //! The pattern becomes an automaton with a state for each character it reads, and each edge counts the ways of the

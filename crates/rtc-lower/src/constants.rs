@@ -1,4 +1,4 @@
-//! The constants of the top level of a module that nothing changes (003 FR-016): `… as const` and `Object.freeze({ … })` of
+//! The constants of the top level of a module that nothing changes: `… as const` and `Object.freeze({ … })` of
 //! literals. They are made before the program runs, once for every core, in read-only memory.
 //!
 //! The types let a value with `readonly` properties be seen as one whose properties can be written, as in TypeScript. So

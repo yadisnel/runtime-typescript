@@ -1,13 +1,13 @@
 # Contract: the strict-mode rules
 
-Each row is a construct of TypeScript. Codes are those of the diagnostics catalogue (016). The suite has one accepted
+Each row is a construct of TypeScript. Codes are those of the diagnostics catalogue. The suite has one accepted
 program per accepted row and one rejected program per code.
 
 ## Accepted
 
 | Construct | How rt compiles it |
 | --- | --- |
-| Primitive types `boolean`, `number`, `string`, `bigint`, `null`, `undefined`, `void`, `never` | Native values (010) |
+| Primitive types `boolean`, `number`, `string`, `bigint`, `null`, `undefined`, `void`, `never` | Native values |
 | Literal types and unions of literals | Constants; unions of literals as small integers |
 | Interfaces and type aliases | Shapes known at compile time |
 | Generics with constraints and defaults | Monomorphization |
@@ -26,7 +26,7 @@ program per accepted row and one rejected program per code.
 | Destructuring, array spread, template literals, tagged templates | Simple operations |
 | Optional chaining, `??`, `??=`, `\|\|=`, `&&=`, `**`, bitwise operators, comma, `void` | Direct operations |
 | `for`, `for…of`, `while`, `do…while`, `switch`, labels, `break` and `continue` with labels | Direct control flow |
-| `try`, `catch`, `finally` | Zero-cost unwinding (005) |
+| `try`, `catch`, `finally` | Zero-cost unwinding |
 | Enums: numeric, string, `const`; reverse mapping of numeric enums | Constants and static tables |
 | Index reads with a key of a literal or literal-union type | Field access or a switch |
 | `as const`, `satisfies`, upcasts with `as` | Type-only |
@@ -36,7 +36,7 @@ program per accepted row and one rejected program per code.
 | `Object.keys`, `Object.values`, `Object.entries`, `Object.freeze` on fixed shapes | Static arrays; freeze is type-only |
 | `import.meta.url`, `import.meta.filename`, `import.meta.dirname` | Compile-time constants |
 | Standard decorators applied by module-level functions | Applied once per core at module initialization |
-| Static imports and exports, `export *`, re-exports, type-only imports, circular imports | Module graph (006); temporal dead zone checked (`ReferenceError` `ERR_TDZ`) |
+| Static imports and exports, `export *`, re-exports, type-only imports, circular imports | Module graph; temporal dead zone checked (`ReferenceError` `ERR_TDZ`) |
 | `debugger` | Breakpoint trap in development builds, nothing in release builds |
 | `new.target` in constructors | Compile-time class id |
 | JSX with `jsxImportSource: "rt:ui"` | 042 |
@@ -48,7 +48,7 @@ program per accepted row and one rejected program per code.
 | Object spread `{ ...a, b }` | Resulting type known | `strict::object-spread` |
 | `unknown` | Narrowed by a guard before any use other than passing it on | `strict::unknown-use` |
 | `unknown` inside a generic instantiation | Never reaches a value position | `strict::unknown-escape` |
-| `JSON.parse` result | Narrowed with `typeof`, `Array.isArray`, `in` then field reads (FR-015) | `strict::unknown-use` |
+| `JSON.parse` result | Narrowed with `typeof`, `Array.isArray`, `in` then field reads | `strict::unknown-use` |
 | Top-level `await` | `src/main.ts`, `rt run` scripts, tests | `strict::top-level-await` |
 | `import()` with a literal | Client code only | `strict::dynamic-import` |
 | `as` downcast to a subclass or a union member | The compiler inserts a checked cast (`TypeError` `ERR_BAD_CAST`) | `strict::unchecked-cast` for any other cast |
@@ -94,5 +94,5 @@ program per accepted row and one rejected program per code.
 | Symbols other than the well-known ones and `unique symbol` constants | `strict::symbol` | A string literal key or a class field |
 | Writes to `globalThis` | `strict::global-write` | A module-level binding |
 | `label:` on a non-loop statement used with `continue` | `strict::label` | Restructure the loop |
-| Getters and setters with side effects on module-level shared data | `strict::shared-mutation` | Keep mutable state per core (FR-016) |
+| Getters and setters with side effects on module-level shared data | `strict::shared-mutation` | Keep mutable state per core |
 | Throwing a value that is not an `Error` | `strict::throw-non-error` | `throw new Error(…)` or a subclass |

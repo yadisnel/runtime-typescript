@@ -1,5 +1,5 @@
 //! crates: rt-std-web
-//! The parts of a form (021 FR-008): any body gives parts or a problem, and a form written with the parts that it gave
+//! The parts of a form: any body gives parts or a problem, and a form written with the parts that it gave
 //! gives them again.
 
 use rt_std_web::multipart::{Limits, Part, parse};

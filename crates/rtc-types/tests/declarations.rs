@@ -1,4 +1,4 @@
-//! Cached declarations (007 T021, FR-008): the declaration files of the standard library and of crates are parsed
+//! Cached declarations: the declaration files of the standard library and of crates are parsed
 //! and checked once per toolchain version; a program checked with the cache reads them from it, its own errors are
 //! the same, and the declarations' own errors come once, from the cache.
 

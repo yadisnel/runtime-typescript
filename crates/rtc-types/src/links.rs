@@ -6,7 +6,7 @@ use std::collections::HashMap;
 const EXTENSIONS: [&str; 4] = ["", ".ts", ".tsx", "/index.ts"];
 
 /// The modules the imports of a program lead to: found by the names of the files, or already resolved by the module
-/// graph (006), which has reported the imports that lead nowhere.
+/// graph, which has reported the imports that lead nowhere.
 #[derive(Clone, Debug)]
 pub(crate) enum Links {
     /// The paths of the files, and the index of each one without the `/` it may start with.

@@ -1,5 +1,4 @@
-// The pages of the errors 401, 403 and 404, `_global-error.tsx` and `_loading.tsx`, called as the router calls them (067 FR-006,
-// FR-007).
+// The pages of the errors 401, 403 and 404, `_global-error.tsx` and `_loading.tsx`, called as the router calls them.
 // @std: ui/page, web/context, web/router
 // @filename: main.ts
 import { Ctx } from "rt:http";

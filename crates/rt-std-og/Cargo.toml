@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-og"
-description = "Social images: boxes, text and pictures drawn as a PNG (068 FR-005, D-043)."
+description = "Social images: boxes, text and pictures drawn as a PNG."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

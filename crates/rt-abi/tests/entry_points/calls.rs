@@ -1,4 +1,4 @@
-//! The operations of a native module, with a module that answers when the test says (010, `api-rt-abi-calls.md`).
+//! The operations of a native module, with a module that answers when the test says (`api-rt-abi-calls.md`).
 
 use std::cell::{Cell, RefCell};
 use std::future::poll_fn;

@@ -1,6 +1,6 @@
 [package]
 name = "rtc-hints"
-description = "What a diagnostic adds to the error: the rewrites a machine can apply (016)."
+description = "What a diagnostic adds to the error: the rewrites a machine can apply."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-//! What `module::not-declared` adds for an npm package (006 FR-007): that npm packages are not supported, and the rt
+//! What `module::not-declared` adds for an npm package: that npm packages are not supported, and the rt
 //! modules that cover the package, from `data/npm-top.txt` and `data/npm-alternatives.toml`.
 
 /// The 500 most downloaded npm packages, one per line after the comment lines.

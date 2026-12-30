@@ -1,4 +1,4 @@
-// The elements of the head that the metadata of a page make (068 FR-002).
+// The elements of the head that the metadata of a page make.
 
 import { escapeHtml } from "../text/html.ts";
 import type {

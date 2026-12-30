@@ -1,4 +1,4 @@
-//! What conditions tell of optional chains (007 FR-001): `a?.b` is the same place as `a.b`, and one with a value did not
+//! What conditions tell of optional chains: `a?.b` is the same place as `a.b`, and one with a value did not
 //! stop on the way.
 
 use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, MemberExpr, MemberProp, OptChainBase};

@@ -1,4 +1,4 @@
-//! A database of nobody, with the tables of the migrations of a project, that says what each query is (FR-012).
+//! A database of nobody, with the tables of the migrations of a project, that says what each query is.
 
 use std::fmt;
 

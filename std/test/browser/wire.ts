@@ -1,4 +1,4 @@
-// The messages of the two protocols of the browsers (055 FR-011): JSON over a WebSocket, a command with a number and its
+// The messages of the two protocols of the browsers: JSON over a WebSocket, a command with a number and its
 // answer with the same one, and the events between them.
 
 import { type JsonValue, pointed, valueOf } from "../../json/value.ts";

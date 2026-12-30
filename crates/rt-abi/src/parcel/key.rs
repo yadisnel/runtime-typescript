@@ -1,4 +1,4 @@
-//! The text that a value has as a key of a cache (066 FR-002). Two values have the same one when their types and all that
+//! The text that a value has as a key of a cache. Two values have the same one when their types and all that
 //! they reach are the same: what one of them has and the other does not is always in it, so no value takes the entry of
 //! another. Texts and bigints go by what they say, wherever they are; the other objects go by their place, so an object
 //! that is reached twice is not the same as two equal ones.

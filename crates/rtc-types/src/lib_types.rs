@@ -1,4 +1,4 @@
-//! The generic types of the library that `await`, `async` functions, generators and `for…of` read (007 T017, FR-001):
+//! The generic types of the library that `await`, `async` functions, generators and `for…of` read:
 //! `Promise`, `PromiseLike`, `Generator`, `Iterator`, `Iterable`, `IterableIterator` and their async forms, which
 //! `library.rs` declares. Each stays an instance of its generic, so its type arguments can be read.
 

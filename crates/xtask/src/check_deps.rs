@@ -1,12 +1,12 @@
-//! `cargo xtask check-deps` (001 FR-008): the workspace has no third-party packages, code of others is
-//! inventoried and licensed as D-046 allows, pure crates do no I/O, and no product path refers to npm.
+//! `cargo xtask check-deps`: the workspace has no third-party packages, code of others is
+//! inventoried and licensed as `third-party/` says, pure crates do no I/O, and no product path refers to npm.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::{manifest, origin_doc, sha256};
 
-/// License identifiers that D-046 allows for imported crates.
+/// License identifiers allowed for imported crates.
 pub const ALLOWED_LICENSES: &[&str] = &[
     "MIT",
     "Apache-2.0",
@@ -27,8 +27,8 @@ pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thr
 /// Crates allowed to use `unsafe` (CONTRIBUTING.md); every other crate forbids it at its root.
 pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
-/// Crates that may use `unsafe` in some folders or files of their sources only (D-067, D-070, D-076 to D-078, D-082, D-083,
-/// D-092), with a row for each path.
+/// Crates that may use `unsafe` in some folders or files of their sources only,
+/// with a row for each path.
 pub const UNSAFE_MODULES: &[(&str, &str)] = &[
     ("rt-avif", "src/rav1e"),
     ("rt-blake3", "src/arch"),
@@ -52,20 +52,20 @@ pub const UNSAFE_MODULES: &[(&str, &str)] = &[
     ("rtc-llvm-sys", "src/ffi"),
 ];
 
-/// Packages that take part only in the build of a native crate (D-083), with the only ones that may depend on them.
+/// Packages that take part only in the build of a native crate, with the only ones that may depend on them.
 pub const NATIVE_ONLY: &[(&str, &[&str])] =
     &[("rt", &["rt-export"]), ("rt-export", &["rt"]), ("rt-export-syn", &["rt-export"])];
 
-/// The crate whose code runs in the Rust compiler and is linked into no program (D-083).
+/// The crate whose code runs in the Rust compiler and is linked into no program.
 const MACRO: &str = "rt-export";
 
-/// The package of the system tests (065).
+/// The package of the system tests.
 const SYSTEM_TESTS: &str = "e2e";
 
 /// Directories that hold the product, where npm must not appear.
 pub const PRODUCT_DIRS: &[&str] = &["crates", "std", "registry", "examples", "editors", "e2e"];
 
-/// The extension of VS Code, which the editor reads as a package of npm (D-033).
+/// The extension of VS Code, which the editor reads as a package of npm.
 pub const EXTENSION_DIR: &str = "editors/vscode";
 
 const NPM_FILES: &[&str] = &["package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb"];
@@ -82,7 +82,7 @@ pub enum Finding {
     MissingOriginRow(String),
     /// A file recorded as `kept` changed.
     ChangedKeptFile(String),
-    /// A crate's license has an identifier outside D-046.
+    /// A crate's license has an identifier outside [`ALLOWED_LICENSES`].
     LicenseNotAllowed(String, String),
     /// An imported crate has no `LICENSE*` file.
     MissingLicenseFile(String),
@@ -128,13 +128,13 @@ impl Finding {
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ForeignPackage(name) => write!(f, "Cargo.lock: `{name}` is not a workspace package (D-046)"),
+            Self::ForeignPackage(name) => write!(f, "Cargo.lock: `{name}` is not a workspace package"),
             Self::EngineDependency => {
-                write!(f, "crates/rt-engine/Cargo.toml: the engine has no dependencies (002 FR-004)")
+                write!(f, "crates/rt-engine/Cargo.toml: the engine has no dependencies")
             }
             Self::MissingOriginRow(path) => write!(f, "{path}: no row in the inventory of third-party/files.md"),
             Self::ChangedKeptFile(path) => write!(f, "{path}: recorded as kept but its SHA-256 changed"),
-            Self::LicenseNotAllowed(krate, id) => write!(f, "crates/{krate}: license `{id}` is outside D-046"),
+            Self::LicenseNotAllowed(krate, id) => write!(f, "crates/{krate}: license `{id}` is not an allowed one"),
             Self::MissingLicenseFile(krate) => write!(f, "crates/{krate}: imported crate without a LICENSE file"),
             Self::MissingNotice(krate) => write!(f, "crates/{krate}: Apache-2.0 import without its NOTICE"),
             Self::IoInPureCrate(path, module) => write!(f, "{path}: uses `{module}` in a crate declared `io = false`"),
@@ -143,9 +143,9 @@ impl fmt::Display for Finding {
                 write!(f, "{path}: lacks #![forbid(unsafe_code)] or lifts it where no decision allows `unsafe`")
             }
             Self::NativeOnlyDependency(name, needed) => {
-                write!(f, "Cargo.lock: `{name}` depends on `{needed}`, which is only for native crates (D-083)")
+                write!(f, "Cargo.lock: `{name}` depends on `{needed}`, which is only for native crates")
             }
-            Self::MacroIsLinked => write!(f, "crates/{MACRO}/Cargo.toml: lacks `proc-macro = true` (D-083)"),
+            Self::MacroIsLinked => write!(f, "crates/{MACRO}/Cargo.toml: lacks `proc-macro = true`"),
             Self::UndeclaredTest(path) => {
                 write!(f, "{path}: its tests never run, because no `[[test]]` of its `Cargo.toml` has it")
             }

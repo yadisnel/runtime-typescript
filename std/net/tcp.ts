@@ -1,4 +1,4 @@
-// `tcp` of `rt:net` (032 FR-002).
+// `tcp` of `rt:net`.
 
 import type { Duration } from "../time/duration.ts";
 import { CONNECT, LISTEN, nanosOf, netCall, NONE, whole } from "./calls.ts";

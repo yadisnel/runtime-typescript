@@ -1,4 +1,4 @@
-//! The catalogue of codes (016 FR-004 to FR-006).
+//! The catalogue of codes.
 
 use rtc_diag::explain::{explain, list, similar};
 use rtc_diag::{Code, Severity};

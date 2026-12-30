@@ -8,7 +8,7 @@ Exports of `rt:net` as namespace objects `tcp`, `udp`, `tls`, `dns`, `unix`, `ip
 function connect(host: string, port: i32, options?: { timeout?: Duration; noDelay?: boolean; keepAlive?: Duration; signal?: AbortSignal; localAddress?: string }): Promise<TcpStream>;
 ```
 
-Resolves through the own DNS resolver (D-007) and tries the addresses with Happy Eyeballs (RFC 8305). `host` may be an
+Resolves through the own DNS resolver and tries the addresses with Happy Eyeballs (RFC 8305). `host` may be an
 address, and one of IPv6 may have a zone. `timeout` covers the name and the connection, and gives `ETIMEDOUT`. `noDelay` is
 on unless it is `false`. `keepAlive` is as in `setKeepAlive`. With `localAddress`, only the addresses of its family count.
 
@@ -20,9 +20,9 @@ A port outside 0 to 65535 throws a `RangeError` with `ERR_SOCKET_BAD_PORT`, here
 function listen(address: string, port: i32, options?: { backlog?: i32; steer?: "cpu" | "hash" }): TcpListener;
 ```
 
-One socket per core with `SO_REUSEPORT` (002); `accept` runs on each core. `address` is an IP address: `0.0.0.0` for every
+One socket per core with `SO_REUSEPORT`; `accept` runs on each core. `address` is an IP address: `0.0.0.0` for every
 one of IPv4 and `::` for every one of both families. With port 0 the system chooses one, which `localAddr` has. `backlog` is
-how many connections wait for `accept`, 4096 unless it is given. `steer` is that of 002 FR-011.
+how many connections wait for `accept`, 4096 unless it is given. `steer` is that.
 
 ### `TcpListener`
 
@@ -267,15 +267,15 @@ interface TlsClientOptions {
 }
 ```
 
-`ca`, `cert`, `key` and `crl` are PEM. The certificate of the server is checked against the roots of `rt-roots` (D-049), or
+`ca`, `cert`, `key` and `crl` are PEM. The certificate of the server is checked against the roots of `rt-roots`, or
 against `ca` alone when it is given. `cert`, with its chain, and `key` are for a server that asks for them. `servername` is
 the name that the server is asked for and that its certificate has to have. `minVersion` is `"1.2"` by default. After
 `timeout` the operation fails with `ETIMEDOUT`.
 
 `insecureSkipVerify` accepts any certificate. A development build does it when the program asks. Any other refuses it
-with `ERR_TLS_CONFIG` unless the environment has `RT_ALLOW_INSECURE_TLS=1` (056 FR-005).
+with `ERR_TLS_CONFIG` unless the environment has `RT_ALLOW_INSECURE_TLS=1`.
 
-`ocsp` says what to do with the OCSP response of the server (FR-013). The client never asks the CA itself.
+`ocsp` says what to do with the OCSP response of the server. The client never asks the CA itself.
 
 | `ocsp` | Asks for the response | No response, or one that says unknown | Response that says revoked or does not check |
 | --- | --- | --- | --- |
@@ -532,4 +532,4 @@ class NetError extends Error { code: string; syscall: string }
 ```
 
 `code` is the POSIX name (`ECONNREFUSED`, `ETIMEDOUT`, `EHOSTUNREACH`…) or one of `ERR_DNS_NOTFOUND`, `ERR_DNS_NO_SERVER`,
-`ERR_TLS_CONFIG`, `ERR_TLS_HANDSHAKE`, `ERR_TLS_CERT` and `ERR_TLS_KEY_LIMIT` (FR-014). `syscall` is the operation that failed, as `connect`.
+`ERR_TLS_CONFIG`, `ERR_TLS_HANDSHAKE`, `ERR_TLS_CERT` and `ERR_TLS_KEY_LIMIT`. `syscall` is the operation that failed, as `connect`.

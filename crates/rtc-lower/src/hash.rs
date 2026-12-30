@@ -1,4 +1,4 @@
-//! The keys of `Map` and `Set` (019 FR-005): the hash of a value of any type, and the value a map keeps for it.
+//! The keys of `Map` and `Set`: the hash of a value of any type, and the value a map keeps for it.
 
 use rtc_ir::inst::BinaryOp;
 use rtc_ir::{Type, Value};

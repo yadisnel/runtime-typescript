@@ -1,4 +1,4 @@
-// `draftMode` (066 FR-009): who has its cookie goes around the cache, and nobody else sees what it gets.
+// `draftMode`: who has its cookie goes around the cache, and nobody else sees what it gets.
 // @std: web/drafts
 // @filename: main.ts
 import { cached, draftMode } from "rt:cache";

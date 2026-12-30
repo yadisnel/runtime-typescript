@@ -1,4 +1,4 @@
-// Wrong arguments are told with the usage, and the code is 2 (039 FR-005).
+// Wrong arguments are told with the usage, and the code is 2.
 // @arg: --port
 // @arg: high
 // @exits: 2

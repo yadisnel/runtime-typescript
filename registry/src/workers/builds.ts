@@ -1,4 +1,4 @@
-// The reference builds (061 FR-003, FR-004): each version is built on each architecture, with its IR, its tests and its
+// The reference builds: each version is built on each architecture, with its IR, its tests and its
 // documentation. The queue is the table `builds`, so any replica takes the next one.
 import { Bytes } from "rt:bytes";
 import { sql, type Transaction, transaction } from "rt:sql";

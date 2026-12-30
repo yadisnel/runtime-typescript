@@ -1,4 +1,4 @@
-// The `data:` URLs of the Fetch standard (021 FR-002).
+// The `data:` URLs of the Fetch standard.
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { atob } from "./base64.ts";
 import { isToken } from "./headers.ts";

@@ -1,8 +1,8 @@
-// The declarations of the web standards that rt has (007 FR-008, 021), and of what an island takes from the browser:
+// The declarations of the web standards that rt has, and of what an island takes from the browser:
 // the signatures of the lib.*.d.ts files of TypeScript 7.0.2 under the Apache-2.0 license in typescript-lib.LICENSE,
 // without the members it marks as deprecated and those that name a type rt does not have.
 
-// Events and abort signals (021).
+// Events and abort signals.
 
 interface AbortController {
   readonly signal: AbortSignal;
@@ -101,7 +101,7 @@ declare var DOMException: {
 };
 type DOMHighResTimeStamp = number;
 
-// Requests and responses (021).
+// Requests and responses.
 
 interface Body {
   readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null;
@@ -213,7 +213,7 @@ interface HeadersIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, un
 }
 declare function fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
 
-// Binary objects and forms (021).
+// Binary objects and forms.
 
 interface Blob {
   readonly size: number;
@@ -271,7 +271,7 @@ interface FormDataIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, u
   [Symbol.iterator](): FormDataIterator<T>;
 }
 
-// URLs (021).
+// URLs.
 
 interface URL {
   hash: string;
@@ -367,7 +367,7 @@ interface URLPatternComponentResult {
   input: string;
 }
 
-// Encoding (021).
+// Encoding.
 
 interface TextEncoderCommon {
   readonly encoding: string;
@@ -422,7 +422,7 @@ declare var TextDecoderStream: {
 declare function atob(data: string): string;
 declare function btoa(data: string): string;
 
-// Streams (021).
+// Streams.
 
 interface ReadableStream<R = any> {
   readonly locked: boolean;
@@ -689,7 +689,7 @@ declare var DecompressionStream: {
 };
 type CompressionFormat = "brotli" | "deflate" | "deflate-raw" | "gzip";
 
-// Web Crypto (021).
+// Web Crypto.
 
 interface Crypto {
   readonly subtle: SubtleCrypto;
@@ -864,7 +864,7 @@ interface RsaPssParams extends Algorithm {
   saltLength: number;
 }
 
-// High resolution time (021).
+// High resolution time.
 
 interface Performance extends EventTarget {
   readonly timeOrigin: DOMHighResTimeStamp;
@@ -920,7 +920,7 @@ interface PerformanceMeasureOptions {
   start?: string | DOMHighResTimeStamp;
 }
 
-// What the handlers and the helpers of an island take from the browser (042, 043, 044).
+// What the handlers and the helpers of an island take from the browser.
 
 interface Node extends EventTarget {
   readonly baseURI: string;
@@ -1217,7 +1217,7 @@ interface SubmitEventInit extends EventInit {
   submitter?: HTMLElement | null;
 }
 
-// Events of sockets (035).
+// Events of sockets.
 
 interface MessageEvent<T = any> extends Event {
   readonly data: T;
@@ -1248,7 +1248,7 @@ interface CloseEventInit extends EventInit {
   wasClean?: boolean;
 }
 
-// Passkeys as JSON (047).
+// Passkeys as JSON.
 
 interface PublicKeyCredentialCreationOptionsJSON {
   attestation?: string;

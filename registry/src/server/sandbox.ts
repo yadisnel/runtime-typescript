@@ -1,4 +1,4 @@
-// The containers where the registry opens the packages of others (061 FR-002, FR-003), through the API of the Docker Engine.
+// The containers where the registry opens the packages of others, through the API of the Docker Engine.
 // Nothing of a package runs or is read in the process of the registry.
 import { Bytes } from "rt:bytes";
 import { random } from "rt:crypto";

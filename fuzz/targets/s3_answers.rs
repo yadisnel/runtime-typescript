@@ -1,5 +1,5 @@
 //! crates: rt-std-storage
-//! The answers of a storage server (051 FR-002): any bytes give an answer or an error without a panic. The first byte
+//! The answers of a storage server: any bytes give an answer or an error without a panic. The first byte
 //! chooses the kind of answer.
 
 use rt_std_storage::answer::{Info, Listing, Refusal, read_completed, read_copied, read_deleted, read_upload};

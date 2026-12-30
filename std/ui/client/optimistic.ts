@@ -1,4 +1,4 @@
-// A change that is shown before the server has made it (044 FR-015).
+// A change that is shown before the server has made it.
 import { watchCalls } from "./called.ts";
 import { computed, signal } from "./signals.ts";
 

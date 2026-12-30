@@ -1,4 +1,4 @@
-// What the forms of the web pages do (061 FR-009, FR-012). Each one needs the second factor, except those that sign in.
+// What the forms of the web pages do. Each one needs the second factor, except those that sign in.
 import { type Ctx, FnError, formAction, HttpError, redirect } from "rt:http";
 import { locale } from "rt:i18n";
 import type { Email, Max, MaxLength, Min, MinLength } from "rt:validate";

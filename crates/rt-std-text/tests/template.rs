@@ -1,4 +1,4 @@
-//! The templates of `Template` as the compiler reads them (025 FR-006).
+//! The templates of `Template` as the compiler reads them.
 
 use rt_std_text::template::{Kind, Part, Variable, parts};
 

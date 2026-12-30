@@ -1,4 +1,4 @@
-// The errors that no code of a request catches (005 FR-012, FR-015; 033 FR-011), and who is told of them (053 FR-009).
+// The errors that no code of a request catches, and who is told of them.
 import { type Ctx, HttpError, onRequestError } from "rt:http";
 
 onRequestError((error, { method, path, traceId }, { kind }) => {

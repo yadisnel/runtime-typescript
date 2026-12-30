@@ -1,4 +1,4 @@
-//! Patterns (009 FR-010): each name or place of a pattern takes its part of a value, from left to right.
+//! Patterns: each name or place of a pattern takes its part of a value, from left to right.
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;

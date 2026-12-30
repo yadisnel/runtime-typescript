@@ -1,4 +1,4 @@
-//! The literal types of `bigint` (004 FR-017, 007 FR-001).
+//! The literal types of `bigint`.
 
 use rtc_swc::ast::BigInt;
 

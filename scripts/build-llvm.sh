@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the pinned LLVM as static libraries for the release builds of rt (052 FR-008, D-052).
+# Builds the pinned LLVM as static libraries for the release builds of rt.
 #
 #   scripts/build-llvm.sh --check     says whether the pinned LLVM and the one of `rustc` have the same major version
 #   scripts/build-llvm.sh <dir> [<triple>]
@@ -32,7 +32,7 @@ need() {
   done
 }
 
-# The bitcode of the runtime comes from `rustc`, so an LLVM of another major version could not read it (052 FR-004).
+# The bitcode of the runtime comes from `rustc`, so an LLVM of another major version could not read it.
 check_versions() {
   local pinned rust
   # It reads the whole list: with `pipefail`, a list that is cut fails.

@@ -1,4 +1,4 @@
-// `TextEncoder`, `TextDecoder` and their streams (021 FR-006). The runtime decodes, and what a decoder keeps from one
+// `TextEncoder`, `TextDecoder` and their streams. The runtime decodes, and what a decoder keeps from one
 // chunk to the next is in a few bytes that it reads and writes.
 import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
 import { bytesNew, bytesResize, type Handle, stringLength } from "../lang/native.ts";

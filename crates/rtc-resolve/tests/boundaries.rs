@@ -1,4 +1,4 @@
-//! The boundaries of the packages on the module graph (059 FR-012 to FR-014): `module::boundary`,
+//! The boundaries of the packages on the module graph: `module::boundary`,
 //! `module::package-cycle` and `module::internal`.
 
 use std::collections::{BTreeMap, BTreeSet};

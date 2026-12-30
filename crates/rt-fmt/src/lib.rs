@@ -1,4 +1,4 @@
-//! The formatter of rt source files (063 FR-002): one style, D-032, with no configuration. The new text is parsed
+//! The formatter of rt source files: one style, with no configuration. The new text is parsed
 //! again, and it is given only when it has the same program and the same comments.
 
 #![forbid(unsafe_code)]

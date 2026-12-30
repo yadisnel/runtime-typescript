@@ -1,4 +1,4 @@
-//! Preemption points (009 FR-012): a loop polls the flag of the reactor on each turn, and so does each call of a
+//! Preemption points: a loop polls the flag of the reactor on each turn, and so does each call of a
 //! recursion, so no code runs for long without a poll. A function without loops that does not call itself ends by
 //! itself and has no poll.
 

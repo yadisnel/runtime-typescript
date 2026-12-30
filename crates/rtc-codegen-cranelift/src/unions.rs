@@ -1,4 +1,4 @@
-//! The values of a union (012 FR-001), as 010 holds them: a pointer whose object tells the member, an optional value
+//! The values of a union, as 010 holds them: a pointer whose object tells the member, an optional value
 //! with its tag, or a tag with the words of a payload.
 
 use rtc_analysis::repr::Repr;

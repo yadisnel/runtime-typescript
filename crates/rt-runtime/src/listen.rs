@@ -1,8 +1,8 @@
-//! Listeners (002 FR-010, FR-012): every core that calls [`listen`] gets its own socket on the address, with
+//! Listeners: every core that calls [`listen`] gets its own socket on the address, with
 //! `SO_REUSEADDR` and `SO_REUSEPORT`, so the kernel spreads connections over the cores and a connection stays on the
 //! core that accepted it. An accepted socket has `TCP_NODELAY`, and a listener on `[::]` also takes IPv4 clients.
 //!
-//! With [`Steer::Cpu`] the last core to listen attaches the program of [`crate::steer`] to the group (FR-011). The
+//! With [`Steer::Cpu`] the last core to listen attaches the program of [`crate::steer`] to the group. The
 //! program returns a position in the group, and the kernel numbers sockets in the order they join it, so the cores join
 //! in order: core `k` waits until cores `0` to `k - 1` have. When that order cannot be kept (a core does not listen
 //! within a second), pinning is off, or the kernel refuses the program, the kernel's hash spreads the connections and
@@ -330,7 +330,7 @@ impl TcpStream {
         self.socket.borrow().get_nodelay().map_err(|e| io_error(&e))
     }
 
-    /// Sends `len` bytes of `file` from `offset` after the bytes already written (002 FR-015); see
+    /// Sends `len` bytes of `file` from `offset` after the bytes already written; see
     /// [`sendfile`](crate::sendfile).
     pub(crate) async fn send_file(&mut self, file: &std::fs::File, offset: u64, len: u64) -> io::Result<u64> {
         Writer(&mut self.output, &self.socket).send_file(file, offset, len).await

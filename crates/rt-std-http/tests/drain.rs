@@ -1,4 +1,4 @@
-//! The end of the server of a core (054 FR-004, FR-005).
+//! The end of the server of a core.
 
 use std::future::Future;
 use std::pin::pin;

@@ -125,7 +125,7 @@ that no code is listed twice.
 | `ERR_NATIVE_PANIC` | `Error` | 060 | A Rust panic inside an exported native function |
 | `ERR_NOT_CLONEABLE` | `TypeError` | 019 | `structuredClone` of a value that is not serializable |
 | `ERR_NOT_COMPTIME` | `Error` | 015 | A function of `rt:comptime` called outside a build |
-| `ERR_NOT_SENDABLE` | `TypeError` | 030 | Something for another core has no copy and its type did not say so, as the `cause` of an error; so does an argument or a result of a cached function (066) |
+| `ERR_NOT_SENDABLE` | `TypeError` | 030 | Something for another core has no copy and its type did not say so, as the `cause` of an error; so does an argument or a result of a cached function |
 | `ERR_NOT_INTERACTIVE` | `Error` | 039 | Prompt without a terminal |
 | `ERR_NATS_CLOSED` | `NatsError` | 037 | The client is closed |
 | `ERR_NATS_CONFIG` | `NatsError` | 037 | A server, a name, a key of a bucket or an option that the client cannot use |
@@ -210,5 +210,5 @@ that no code is listed twice.
 | `ERR_PROTOBUF` | `SyntaxError` | 027 | Bytes that are not a message of Protocol Buffers |
 | `ERR_PROTOBUF_VALUE` | `TypeError` | 027 | A value that its field of Protocol Buffers does not hold |
 | `ERR_UTF16` | `SyntaxError` | 027 | Bytes that are not of whole UTF-16 units |
-| `ERR_VALIDATION` | `Error` | 048 | A value is not of the type that `validate` was asked for. The `FnError` for the input of a server function (044) has this code too |
+| `ERR_VALIDATION` | `Error` | 048 | A value is not of the type that `validate` was asked for. The `FnError` for the input of a server function has this code too |
 | `ERR_VIEW_MUTATED` | `TypeError` | 024 | A buffer was written after `Bytes.view` (development builds), or resized or transferred (every build) |

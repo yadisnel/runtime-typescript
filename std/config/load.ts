@@ -1,4 +1,4 @@
-// The settings read from their sources (039 FR-002): the defaults, then the files, then the environment.
+// The settings read from their sources: the defaults, then the files, then the environment.
 
 import type { HashMap } from "rt:collections";
 import { err, ok, type Result } from "rt:result";

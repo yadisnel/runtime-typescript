@@ -1,4 +1,4 @@
-//! The entry points of `encodeURI` and its relatives (FR-011, 019 FR-015).
+//! The entry points of `encodeURI` and its relatives.
 
 use std::ptr::NonNull;
 

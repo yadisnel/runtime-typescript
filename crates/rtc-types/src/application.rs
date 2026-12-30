@@ -1,5 +1,5 @@
-//! The application of a program: the files of `src/routes/` (033 FR-005), or the object with a `fetch` that `src/main.ts`
-//! exports by default (014 FR-001). A module that no one writes gives it to the server.
+//! The application of a program: the files of `src/routes/`, or the object with a `fetch` that `src/main.ts`
+//! exports by default. A module that no one writes gives it to the server.
 
 use std::collections::HashMap;
 

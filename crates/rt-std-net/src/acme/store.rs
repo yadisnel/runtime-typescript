@@ -1,4 +1,4 @@
-//! The keys of the accounts and of the certificates, sealed with AES-256-GCM (032 FR-010).
+//! The keys of the accounts and of the certificates, sealed with AES-256-GCM.
 
 use std::fmt;
 use std::fs::{File, TryLockError};

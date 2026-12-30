@@ -1,4 +1,4 @@
-// The failures of a process (054 FR-009). `SIGHUP` uses all the memory of the core outside a request, and `/fills` in one.
+// The failures of a process. `SIGHUP` uses all the memory of the core outside a request, and `/fills` in one.
 import { onReload } from "rt:http";
 
 const STALL_MS = 400;

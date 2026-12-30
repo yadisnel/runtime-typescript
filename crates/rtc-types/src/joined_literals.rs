@@ -1,4 +1,4 @@
-//! Object literals that end up in one type (007 FR-002): the branches of a conditional, the operands of `||` and `??`,
+//! Object literals that end up in one type: the branches of a conditional, the operands of `||` and `??`,
 //! the elements of an array. Each literal takes the properties the others have as optional ones of type `undefined`, so
 //! that `(c ? { a: 1 } : { b: 2 }).a` reads a `number` or `undefined`; one that fits the type of a value beside it has
 //! that type, so that `options || {}` has the type of `options`. An `[]` has the type of an array beside it: `never[]`

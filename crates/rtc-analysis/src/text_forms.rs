@@ -1,4 +1,4 @@
-//! What a type is made from when its values come as texts (048 FR-008): the parameters of a path, a query or a form.
+//! What a type is made from when its values come as texts: the parameters of a path, a query or a form.
 
 use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};
 use rtc_types::ir::Program;

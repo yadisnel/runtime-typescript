@@ -12,7 +12,7 @@ import {
   type Url,
 } from "rt:validate";
 
-// The JSON Schema 2020-12 of a type (048 FR-006).
+// The JSON Schema 2020-12 of a type.
 
 interface Tree {
   value: string;

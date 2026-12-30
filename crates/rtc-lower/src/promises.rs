@@ -1,4 +1,4 @@
-//! The functions of `std/lang/native.ts` over promises (019 T022): what `std/lang/promise.ts` makes the members of
+//! The functions of `std/lang/native.ts` over promises: what `std/lang/promise.ts` makes the members of
 //! `Promise` with.
 
 use rtc_ir::{Op, Type, Value};

@@ -1,4 +1,4 @@
-//! Finalizers (011 FR-011): each one runs once, on its core, after its object is dead, with the object still readable.
+//! Finalizers: each one runs once, on its core, after its object is dead, with the object still readable.
 
 mod common;
 

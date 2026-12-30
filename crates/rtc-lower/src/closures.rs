@@ -1,4 +1,4 @@
-//! Closures (009 FR-008): a struct with what they capture and a pointer to their code, or the pointer alone when they
+//! Closures: a struct with what they capture and a pointer to their code, or the pointer alone when they
 //! capture nothing.
 
 use rtc_analysis::escape::ops::AllocationKind;

@@ -1,4 +1,4 @@
-//! One buffer (FR-002).
+//! One buffer.
 
 use std::thread;
 

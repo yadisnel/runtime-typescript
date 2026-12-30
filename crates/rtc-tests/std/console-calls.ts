@@ -1,4 +1,4 @@
-// `console` (019 T038, T039): what each method writes, those of the standard error after a `!`, is what Node writes.
+// `console`: what each method writes, those of the standard error after a `!`, is what Node writes.
 const KEY: unique symbol = Symbol("s");
 
 interface Link {

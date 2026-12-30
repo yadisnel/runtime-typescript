@@ -1,4 +1,4 @@
-//! The functions of LLVM-C that rt calls (052 FR-008, D-052), with a safe layer over them: read a module, join it with
+//! The functions of LLVM-C that rt calls, with a safe layer over them: read a module, join it with
 //! others, optimize it and give its machine code. rt writes its modules as the text of LLVM IR, so LLVM itself checks
 //! them when it reads them, and few functions are enough.
 #![deny(unsafe_code)]

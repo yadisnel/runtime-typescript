@@ -1,4 +1,4 @@
-// The databases of a server (036 FR-007, FR-008): what `rt:postgres` and `rt:mysql` share.
+// The databases of a server: what `rt:postgres` and `rt:mysql` share.
 
 import type { TlsClientOptions } from "../net/mod.ts";
 import { withOptions } from "../net/tls.ts";

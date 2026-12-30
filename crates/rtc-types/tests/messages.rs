@@ -1,4 +1,4 @@
-//! The text of `type::not-assignable` (007 FR-005): a literal shows as its primitive when the target cannot hold a
+//! The text of `type::not-assignable`: a literal shows as its primitive when the target cannot hold a
 //! literal, as the official compiler writes it.
 
 fn messages(text: &str) -> Vec<String> {

@@ -1,5 +1,5 @@
-//! The open documents, whose text is that of the editor and not that of the disk (FR-002), and the positions of the
-//! protocol: lines and UTF-16 units, both from 0 (FR-006).
+//! The open documents, whose text is that of the editor and not that of the disk, and the positions of the
+//! protocol: lines and UTF-16 units, both from 0.
 
 use std::collections::BTreeMap;
 

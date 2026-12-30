@@ -1,4 +1,4 @@
-//! The native code that a program links, with how much of it is `unsafe` (056 FR-010).
+//! The native code that a program links, with how much of it is `unsafe`.
 
 use std::fs;
 use std::path::Path;

@@ -1,4 +1,4 @@
-//! Makes a program that differs smaller by delta debugging (020 FR-006): first its statements, then its expressions.
+//! Makes a program that differs smaller by delta debugging: first its statements, then its expressions.
 
 /// The smallest program that this finds from `text` for which `differs` still holds. `text` is one of them.
 #[must_use]

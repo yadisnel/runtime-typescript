@@ -1,4 +1,4 @@
-// The last of the runs that were missed, and then those of the schedule (044 FR-021).
+// The last of the runs that were missed, and then those of the schedule.
 // @setting: jobs.storage=/tmp/rt-program/jobs
 // @setting: jobs.catch_up=latest
 import { mkdir, readText, remove, writeText } from "rt:fs";

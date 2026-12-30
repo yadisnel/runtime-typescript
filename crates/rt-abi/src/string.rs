@@ -1,6 +1,6 @@
-//! Strings as 004 defines them (FR-011 to FR-014, `contracts/string-representation.md`): immutable WTF-8 bytes with
+//! Strings as 004 defines them (`contracts/string-representation.md`): immutable WTF-8 bytes with
 //! the byte length, the UTF-16 length, the flags, a hash computed on first use and, for non-ASCII strings, an index
-//! built on the first indexed read. The functions `rt_string_*` of 010 wrap these on the collector's heap.
+//! built on the first indexed read. The functions `rt_string_*` wrap these on the collector's heap.
 //!
 //! WTF-8 is UTF-8 that also holds a lone surrogate, as the 3-byte sequence `ED A0..BF xx` UTF-8 forbids; a surrogate
 //! pair is always its 4-byte code point, so equal strings have equal bytes.
@@ -27,9 +27,9 @@ pub const FLAG_INDEX_BUILT: u32 = 1 << 3;
 pub const INDEX_STRIDE: u32 = 64;
 /// The longest string, in bytes: lengths are 32-bit.
 pub const MAX_BYTE_LENGTH: u64 = (1 << 32) - 1;
-/// The `code` of the `RangeError` for a string over [`MAX_BYTE_LENGTH`] bytes (005).
+/// The `code` of the `RangeError` for a string over [`MAX_BYTE_LENGTH`] bytes.
 pub const ERR_STRING_TOO_LONG: &str = "ERR_STRING_TOO_LONG";
-/// The `code` of the `TypeError` for bytes that are not UTF-8 (005).
+/// The `code` of the `TypeError` for bytes that are not UTF-8.
 pub const ERR_ENCODING_INVALID_DATA: &str = "ERR_ENCODING_INVALID_DATA";
 
 const REPLACEMENT: char = '\u{FFFD}';
@@ -53,7 +53,7 @@ pub enum StringError {
 }
 
 impl StringError {
-    /// The error's `code` (005).
+    /// The error's `code`.
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
@@ -296,7 +296,7 @@ impl JsString {
         compare_bytes(&self.bytes, &other.bytes)
     }
 
-    /// The string as UTF-8 for leaving the process: each lone surrogate becomes U+FFFD (FR-014).
+    /// The string as UTF-8 for leaving the process: each lone surrogate becomes U+FFFD.
     #[must_use]
     pub fn to_utf8(&self) -> Cow<'_, str> {
         utf8_of(&self.bytes)
@@ -327,7 +327,7 @@ impl FromStr for JsString {
     }
 }
 
-/// Equality compares bytes (FR-013).
+/// Equality compares bytes.
 impl PartialEq for JsString {
     fn eq(&self, other: &Self) -> bool {
         self.bytes == other.bytes

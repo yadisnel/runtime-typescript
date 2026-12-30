@@ -1,4 +1,4 @@
-//! A program run by both sides, and the verdict on what they printed (020 FR-002, FR-004).
+//! A program run by both sides, and the verdict on what they printed.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

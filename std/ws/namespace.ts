@@ -1,4 +1,4 @@
-// What `ws` has (035).
+// What `ws` has.
 
 export { connect } from "./client.ts";
 export { upgrade } from "./server.ts";

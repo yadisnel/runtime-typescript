@@ -1,4 +1,4 @@
-//! The numbers that a core has of its requests (033 FR-012), as `std/metrics/server.ts` reads them.
+//! The numbers that a core has of its requests, as `std/metrics/server.ts` reads them.
 
 use rt_http_proto::http2::Abuse;
 use rt_std_http::traffic::{Kind, LIMITS_MICROS, Open, Traffic, current};

@@ -71,7 +71,7 @@ With a backend, a message reaches each core that has opened the channel with it,
 interface ChannelBackend<T> { publish(channel: string, message: T): Promise<void>; messages(channel: string): AsyncIterable<T> }
 ```
 
-What takes the messages of a channel to other processes. `redis.channels<T>(client)` and `nats.channels<T>(client)` make one (037), and so can a program.
+What takes the messages of a channel to other processes. `redis.channels<T>(client)` and `nats.channels<T>(client)` make one, and so can a program.
 
 ### `BroadcastChannel`
 
@@ -130,4 +130,4 @@ The handler gets no more messages. A second call does nothing.
 type Sendable = primitive | string | Bytes | readonly Sendable[] | object | Map<Sendable, Sendable> | Set<Sendable> | Vec<Sendable> | HashMap<Sendable, Sendable> | Date | decimal;
 ```
 
-Values that can be copied between cores: no closures, promises, sockets or handles. An object type is sendable when its fields are, which the compiler checks (FR-003).
+Values that can be copied between cores: no closures, promises, sockets or handles. An object type is sendable when its fields are, which the compiler checks.

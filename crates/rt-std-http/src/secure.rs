@@ -1,4 +1,4 @@
-//! TLS between the socket of a connection and its protocol (032 FR-004): bytes in and bytes out, without any I/O.
+//! TLS between the socket of a connection and its protocol: bytes in and bytes out, without any I/O.
 
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -87,7 +87,7 @@ impl Secure {
         self.state.take_output()
     }
 
-    /// Whether the key is near its last record, so the connection ends after the answers under way (032 FR-014).
+    /// Whether the key is near its last record, so the connection ends after the answers under way.
     #[must_use]
     pub fn is_spent(&self) -> bool {
         self.state.should_reconnect()

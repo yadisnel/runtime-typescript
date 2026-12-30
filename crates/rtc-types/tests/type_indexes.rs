@@ -1,4 +1,4 @@
-//! Indexed access types over index signatures and symbols (007 FR-001), which the strict rules do not take: what the
+//! Indexed access types over index signatures and symbols, which the strict rules do not take: what the
 //! type checker says of them is compared here with the errors of the official compiler (7.0.2), by line and column.
 
 use rtc_syntax::source_map::LineIndex;

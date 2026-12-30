@@ -99,7 +99,7 @@ The rows of RFC 4180, whose lines may end in CR LF, LF or CR. A line with nothin
 - `columns`: the properties of the columns, in place of the names of the header.
 - `trim`: whether the fields without quotes lose the white space at their ends.
 
-Each row is validated against `T` (048), whose properties are read from their texts. A field with nothing and without
+Each row is validated against `T`, whose properties are read from their texts. A field with nothing and without
 quotes is no value for a property that may have none. The `ValidationError` has the issues of every row, and their path
 starts with the place of the row, from 0. A text that is not CSV and a row with more or fewer fields than there are
 columns are a `SyntaxError` `ERR_CSV`, with the position.
@@ -158,7 +158,7 @@ A function, a symbol, a promise, a `bigint` of more than 64 bits, a `Date` that 
 function decode<T>(data: Bytes | Uint8Array): T;
 ```
 
-The `T` that `data` is, checked with the validator of `T` (048), which throws a `ValidationError`. Besides the types of
+The `T` that `data` is, checked with the validator of `T`, which throws a `ValidationError`. Besides the types of
 `rt:validate`, `T` can have `Bytes` for data, which are a view of `data`, and `Date` for a timestamp, whose fractions of a
 millisecond are dropped. An `i64` or a `u64` takes any integer of its range. In an `unknown`, an integer that a `number`
 does not hold is a `bigint`.
@@ -204,7 +204,7 @@ levels and an integer out of the range of its field are a `TypeError` `ERR_PROTO
 function decode<M>(schema: ProtoSchema<M>, data: Bytes | Uint8Array): M;
 ```
 
-The message that `data` is, checked with the validator of `M` (048), which throws a `ValidationError`. A field that is not
+The message that `data` is, checked with the validator of `M`, which throws a `ValidationError`. A field that is not
 in the bytes has the value of its type by default, or no value when it is optional. The last value of a field stays, and
 the pieces of a message are joined. The unknown fields of a message, and those with the bytes of another type, stay with
 its object, and `encode` writes them again; a copy of the object does not have them.

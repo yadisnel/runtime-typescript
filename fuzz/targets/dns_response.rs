@@ -1,5 +1,5 @@
 //! crates: rt-std-net
-//! The responses of a DNS server (032 FR-005): any bytes are read or refused without a panic, and what is read answers
+//! The responses of a DNS server: any bytes are read or refused without a panic, and what is read answers
 //! the query. The first byte chooses the type and the rest is the message after its number.
 
 use rt_std_net::dns::message::{Type, answers, query, response};

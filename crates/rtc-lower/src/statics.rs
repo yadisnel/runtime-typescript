@@ -1,4 +1,4 @@
-//! The statics of a class (009 FR-009): its fields are globals of the module, or fields of the environment of a class
+//! The statics of a class: its fields are globals of the module, or fields of the environment of a class
 //! declared in a function; its methods and accessors are functions. A subclass reads those of its ancestors until the
 //! program writes one through it, which gives it a field of its own.
 

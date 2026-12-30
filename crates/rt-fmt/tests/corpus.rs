@@ -1,4 +1,4 @@
-//! SC-001 of 063: in every file of the repository that parses, formatting gives the same program with the same
+//! In every file of the repository that parses, formatting gives the same program with the same
 //! comments, and formatting again changes nothing. `format` checks the program and the comments itself.
 
 use std::fs;

@@ -1,4 +1,4 @@
-//! Standard decorators (007 T019, FR-001, FR-012): a decorator is called with what it decorates and a context, whose
+//! Standard decorators: a decorator is called with what it decorates and a context, whose
 //! types come with the library's declarations. The checker holds what it decorates against the decorator's first
 //! parameter (TS1238 for a class, TS1241 for a method, a getter or a setter, TS1240 for a field or an accessor) and,
 //! for a field, what the initializer it returns produces against the field's type (TS1270).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# startup-size (002 SC-002): the size of a static musl executable that starts the runtime, stripped, and the time it
+# startup-size: the size of a static musl executable that starts the runtime, stripped, and the time it
 # takes to start 16 cores and open their listeners. Runs inside Linux. Builds the example `startup` of rt-runtime for
 # the musl target of this machine without symbols, then starts it ten times with RT_CORES=16 after a discarded run.
 # Writes bench/results/<date>-startup-size.json and fails at 3 MB or more, or at a median start of 10 ms or more.

@@ -1,4 +1,4 @@
-// The magic links of `magicLink` (047 FR-009), without the email: a token that works once, for some minutes, and only in
+// The magic links of `magicLink`, without the email: a token that works once, for some minutes, and only in
 // the browser that asked for it.
 
 import { sha256 } from "../crypto/hash.ts";

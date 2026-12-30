@@ -1,4 +1,4 @@
-//! The results of the calls of `comptime` in the program (015 FR-006, FR-007): each one takes the place of the code that
+//! The results of the calls of `comptime` in the program: each one takes the place of the code that
 //! gave it, and the functions that nothing else needs go.
 
 use std::collections::{BTreeSet, HashMap, HashSet};

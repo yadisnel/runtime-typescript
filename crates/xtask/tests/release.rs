@@ -1,4 +1,4 @@
-//! The archives of the toolchain and their publication (058), with programs of the test in place of cargo, Vault and GitHub.
+//! The archives of the toolchain and their publication, with programs of the test in place of cargo, Vault and GitHub.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;

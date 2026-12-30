@@ -1,5 +1,5 @@
 // @http
-// The client of `rt:http` (034 FR-001, FR-004, FR-005, FR-009), against the server of the test.
+// The client of `rt:http`, against the server of the test.
 import { type ClientOptions, CookieJar, type HttpClient, httpClient, HttpClientError, strictPolicy } from "rt:http";
 import { NetError } from "rt:net";
 import { HashMap } from "rt:collections";

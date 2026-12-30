@@ -1,4 +1,4 @@
-// `Map` and `Set` (019 FR-005): the entries in the order they were added, with an index of their places by hash. A
+// `Map` and `Set`: the entries in the order they were added, with an index of their places by hash. A
 // removed entry stays marked in its place until the removed ones are more than half of all. A `for…of` goes over them
 // with `first$`, `after$` and `value$` (009 `contracts/cursors.md`).
 import { Iterator } from "./iterator.ts";

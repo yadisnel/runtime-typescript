@@ -1,4 +1,4 @@
-//! `cargo xtask origin --write` and `--check` (001 FR-017): the generated file inventory at the end of
+//! `cargo xtask origin --write` and `--check`: the generated file inventory at the end of
 //! `third-party/files.md`, one block per copied or imported crate.
 
 use std::collections::BTreeMap;

@@ -1,6 +1,6 @@
 [package]
 name = "rt-json-core"
-description = "JSON (RFC 8259) with no dependencies: values with insertion-ordered objects, a parser with limits and positioned errors, and a serializer, copied from upstream-json at a89358192 (D-046)."
+description = "JSON (RFC 8259) with no dependencies: values with insertion-ordered objects, a parser with limits and positioned errors, and a serializer."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,8 +12,8 @@ publish.workspace = true
 io = false
 
 [lints.rust]
-# The copy keeps the lint configuration of its source, Upstream at a89358192 (D-056): its generic crates (Upstream's
-# D-169) add `clippy::pedantic` and `clippy::unwrap_used`, and the code carries the `#[expect]` attributes they ask for.
+# The copy has a lint configuration of its own: its generic crates
+# add `clippy::pedantic` and `clippy::unwrap_used`, and the code carries the `#[expect]` attributes they ask for.
 unsafe_code = "deny"
 missing_docs = "warn"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }

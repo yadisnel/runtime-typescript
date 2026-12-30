@@ -18,7 +18,7 @@ import sys
 import time
 
 ROUNDS = 10
-# The host cores of 018 SC-001.
+# The host cores.
 JOBS = "8"
 # The modules whose function changes: one that seven modules import, the most in the example, and one that only
 # `main.ts` does.
@@ -31,11 +31,11 @@ COMPILED = re.compile(r"^(\d+) of (\d+) objects compiled")
 
 # The most that the median of a stage may take, in milliseconds, with the criterion that says so.
 LIMITS = {
-    ("shared", "build"): (300, "018 SC-001, without the start of the program"),
-    ("leaf", "build"): (300, "018 SC-001, without the start of the program"),
-    ("shared", "analysis"): (200, "008 SC-004"),
+    ("shared", "build"): (300, "The build, without the start of the program"),
+    ("leaf", "build"): (300, "The build, without the start of the program"),
+    ("shared", "analysis"): (200, "The analysis"),
     ("shared", "lowering"): (100, "009 plan"),
-    ("shared", "link"): (80, "013 SC-004"),
+    ("shared", "link"): (80, "The link"),
 }
 
 

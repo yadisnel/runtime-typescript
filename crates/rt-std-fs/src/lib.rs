@@ -1,4 +1,4 @@
-//! The native part of `rt:fs` (031).
+//! The native part of `rt:fs`.
 //!
 //! [`calls`] has the operations that `std/fs/` asks for. The functions of [`ops`] and [`temp`] block. `disk` gives them to a
 //! core as futures, through the engine or its blocking pool, and `watching` watches a path; both are of Linux. [`watch`] is

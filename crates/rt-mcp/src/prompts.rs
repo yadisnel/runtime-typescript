@@ -1,4 +1,4 @@
-//! The steps of common tasks, with the files that the conventions of rt give them (FR-008).
+//! The steps of common tasks, with the files that the conventions of rt give them.
 
 use rt_json_core::{Object, Value};
 use rt_lsp::message::object;

@@ -1,4 +1,4 @@
-//! The page of a code in the catalogue (016 FR-004): `catalogue/<family>/<name>.md`, a block of fields between lines
+//! The page of a code in the catalogue: `catalogue/<family>/<name>.md`, a block of fields between lines
 //! `+++` and the explanation in Markdown with its examples. The build script reads the pages with this same module.
 
 /// A page, read.

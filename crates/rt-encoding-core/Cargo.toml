@@ -1,6 +1,6 @@
 [package]
 name = "rt-encoding-core"
-description = "Base64, base64url and base32 of RFC 4648 and lower-case hexadecimal, copied from common-encoding at 80a8d6f (D-046)."
+description = "Base64, base64url and base32 of RFC 4648 and lower-case hexadecimal."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

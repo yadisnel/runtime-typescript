@@ -1,4 +1,4 @@
-//! What `rt doctor` finds in machines that lack each thing (040 FR-010).
+//! What `rt doctor` finds in machines that lack each thing.
 
 use std::fs;
 use std::path::{Path, PathBuf};

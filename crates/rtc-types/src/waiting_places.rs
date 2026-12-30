@@ -1,4 +1,4 @@
-//! The types that wait for a type parameter where they are written (007 FR-001): a conditional type and a mapped type.
+//! The types that wait for a type parameter where they are written: a conditional type and a mapped type.
 //! Each is kept as the place it is written at with the types of the names it reads, and read again there when an
 //! instantiation gives those types. Its parts are not worked out before, since a type that names itself in one has no
 //! end.

@@ -1,4 +1,4 @@
-//! What the heap holds by type and the objects that keep the most alive (053 FR-013).
+//! What the heap holds by type and the objects that keep the most alive.
 
 #[path = "common/barrier.rs"]
 mod barrier;

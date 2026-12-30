@@ -1,4 +1,4 @@
-// The migrations that a server runs before it listens (054 FR-002), here with the files of the folder `migrations`.
+// The migrations that a server runs before it listens, here with the files of the folder `migrations`.
 // @std: sql/migrate
 // @exits: 0
 import { exit } from "rt:cli";

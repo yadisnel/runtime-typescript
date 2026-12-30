@@ -1,4 +1,4 @@
-// `rt:sync` (030): what the tasks of one core wait for each other with.
+// `rt:sync`: what the tasks of one core wait for each other with.
 
 export { Channel } from "./channel.ts";
 export { AsyncLock, type LockGuard } from "./lock.ts";

@@ -1,4 +1,4 @@
-//! A recursion without end in compiled code (005 T016, FR-018): it throws a `RangeError` that the program catches, and
+//! A recursion without end in compiled code: it throws a `RangeError` that the program catches, and
 //! the thread goes on.
 
 use std::ptr::NonNull;

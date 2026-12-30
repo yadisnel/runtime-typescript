@@ -1,4 +1,4 @@
-//! Functions, methods and constructors with overloads (009 FR-018). Whoever calls one passes the arguments as the
+//! Functions, methods and constructors with overloads. Whoever calls one passes the arguments as the
 //! signature that answers for all of its overloads, and that is the function its name stands for: it gives the
 //! implementation, a function apart, what its parameters take, and checks what it returns, since TypeScript does not.
 //! The call then asks the result whether it is one of the overload that the checker chose. What is none throws

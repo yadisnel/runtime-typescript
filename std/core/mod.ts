@@ -1,4 +1,4 @@
-// `rt:core` (030): the cores of the process, and how one sends work and messages to the others.
+// `rt:core`: the cores of the process, and how one sends work and messages to the others.
 
 export type { ChannelBackend } from "./backend.ts";
 export { BroadcastChannel, channel, Subscription } from "./channel.ts";

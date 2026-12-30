@@ -1,5 +1,5 @@
-//! The text of the stack of an error (005 FR-008, FR-009, `contracts/stack-format.md`), and of the calls under way for the
-//! messages of the runtime (017 FR-005).
+//! The text of the stack of an error (`contracts/stack-format.md`), and of the calls under way for the
+//! messages of the runtime.
 
 use std::fmt::Write as _;
 use std::ptr::NonNull;

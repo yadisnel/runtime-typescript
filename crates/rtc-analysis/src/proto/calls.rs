@@ -1,4 +1,4 @@
-//! The calls of `protobuf.schema` of `rt:encoding` (027 FR-005), whose text the compiler reads.
+//! The calls of `protobuf.schema` of `rt:encoding`, whose text the compiler reads.
 
 use rtc_types::ir::{Program, SymbolInfo};
 

@@ -1,4 +1,4 @@
-// The components of `rt:ui` in the browser: those that choose, repeat, wait and handle errors (043 FR-005).
+// The components of `rt:ui` in the browser: those that choose, repeat, wait and handle errors.
 import { type DomNode, document } from "./dom.ts";
 import { child, clear, type Element, Live, Place, put, View } from "./elements.ts";
 import {

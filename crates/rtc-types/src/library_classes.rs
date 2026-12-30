@@ -1,4 +1,4 @@
-//! Classes that extend a global of the library (007 FR-001, FR-008): `class Cache<K, V> extends Map<K, V>`. The library
+//! Classes that extend a global of the library: `class Cache<K, V> extends Map<K, V>`. The library
 //! declares such a global as a variable whose type has construct signatures; as the base of a class it is a class of its
 //! own: its instances are what those signatures give, its statics the other members of the variable's type, and its
 //! constructor all the signatures that take the type arguments of the `extends` clause.

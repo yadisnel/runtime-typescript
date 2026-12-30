@@ -1,3 +1,3 @@
-// The names of `nats` (037 FR-001).
+// The names of `nats`.
 export { channels } from "./channels.ts";
 export { connect } from "./client.ts";

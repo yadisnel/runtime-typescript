@@ -1,4 +1,4 @@
-//! The engine's modules that the standard library uses stay public in `rt-engine` (002 FR-025): this crate, outside
+//! The engine's modules that the standard library uses stay public in `rt-engine`: this crate, outside
 //! the engine, names one public item of each, so a module made private stops this test from compiling.
 
 #![cfg(target_os = "linux")]

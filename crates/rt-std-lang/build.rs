@@ -1,4 +1,4 @@
-//! Generates the names of the time zones that `Date.prototype.toString` writes (019 FR-010), from the English names of
+//! Generates the names of the time zones that `Date.prototype.toString` writes, from the English names of
 //! CLDR: those of a zone, or those of the group of zones that it is in today, its metazone.
 
 use std::fmt::Write as _;

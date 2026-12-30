@@ -1,4 +1,4 @@
-// The calls of `crypto` to the runtime (021 FR-009). `crates/rt-std-crypto/src/subtle/mod.rs` says what each operation
+// The calls of `crypto` to the runtime. `crates/rt-std-crypto/src/subtle/mod.rs` says what each operation
 // takes and gives.
 import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
 import {

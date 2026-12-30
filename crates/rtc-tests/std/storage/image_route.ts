@@ -1,4 +1,4 @@
-// `imageRoute` (051 FR-005): the formats, the folder of the images, what changes and what is refused.
+// `imageRoute`: the formats, the folder of the images, what changes and what is refused.
 import { Bytes } from "rt:bytes";
 import { HashMap } from "rt:collections";
 import { path, readDir, tempDir } from "rt:fs";

@@ -1,4 +1,4 @@
-// `session` (047): who uses the program, in a sealed cookie or in a store with a random id in the cookie.
+// `session`: who uses the program, in a sealed cookie or in a store with a random id in the cookie.
 
 import * as hash from "../crypto/hash.ts";
 import { token as randomToken } from "../crypto/random.ts";

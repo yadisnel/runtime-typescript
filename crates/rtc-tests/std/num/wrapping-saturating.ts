@@ -1,4 +1,4 @@
-// `wrapping` and `saturating` of each type of integer (022 FR-002).
+// `wrapping` and `saturating` of each type of integer.
 
 import { i32, i64, u32, u64, u8 } from "rt:num";
 

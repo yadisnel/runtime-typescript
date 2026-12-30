@@ -1,4 +1,4 @@
-// The structured data of a page cannot end its script (068 FR-006).
+// The structured data of a page cannot end its script.
 // @filename: main.ts
 import { renderToString } from "rt:ui";
 import { ArticlePage, Shop } from "./page.tsx";

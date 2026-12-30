@@ -14,7 +14,7 @@ use rtc_resolve::routes::Route;
 pub struct Built {
     /// Whether there is an executable.
     pub ok: bool,
-    /// The diagnostics, in the form of `contracts/json-format.md` of 016.
+    /// The diagnostics, in the form of `contracts/json-format.md`.
     pub diagnostics: Vec<Value>,
     /// What else the build says: the path of the executable, or why there is none.
     pub said: String,
@@ -49,7 +49,7 @@ pub struct RouteCall {
     pub headers: Vec<(String, String)>,
 }
 
-/// Sends a request to the application in the test server of 055 and gives its status, its headers and its body; else, why
+/// Sends a request to the application in the test server and gives its status, its headers and its body; else, why
 /// it cannot.
 pub type CallRoute = Box<dyn Fn(&RouteCall) -> Result<Value, String> + Send + Sync>;
 

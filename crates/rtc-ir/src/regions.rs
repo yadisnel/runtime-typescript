@@ -1,5 +1,5 @@
-//! The rules of regions (009 FR-003, FR-014): an object of the frame does not leave the function, and a store that
-//! could put a pointer to an arena in the heap runs the barrier that checks it (008 FR-006).
+//! The rules of regions: an object of the frame does not leave the function, and a store that
+//! could put a pointer to an arena in the heap runs the barrier that checks it.
 
 use std::collections::HashSet;
 

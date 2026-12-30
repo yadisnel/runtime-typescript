@@ -1,4 +1,4 @@
-// The stand-in of the functions of the compiler and of the runtime that `rt:json` takes from `std/lang/` (020 FR-003).
+// The stand-in of the functions of the compiler and of the runtime that `rt:json` takes from `std/lang/`.
 
 export function elementAt<T>(values: readonly T[], place: number): T {
   return values[place] as T;

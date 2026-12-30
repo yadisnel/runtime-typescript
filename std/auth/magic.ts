@@ -1,4 +1,4 @@
-// `magicLink` (047 FR-009): a sign-in with a link that comes in an email.
+// `magicLink`: a sign-in with a link that comes in an email.
 
 import type { Mailer } from "../mail/mailer.ts";
 import { render } from "../mail/render.ts";

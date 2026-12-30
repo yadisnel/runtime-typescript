@@ -1,4 +1,4 @@
-// Publishing a version (061 FR-002, FR-005, FR-010): it is checked, signed and written once, and nothing of it changes later.
+// Publishing a version: it is checked, signed and written once, and nothing of it changes later.
 import type { Bytes } from "rt:bytes";
 import { sql, type Transaction, transaction } from "rt:sql";
 import { Timestamp } from "rt:time";

@@ -1,4 +1,4 @@
-//! The edge cases of each gate that the story tests do not reach: every finding's message, the variants of FR-008,
+//! The edge cases of each gate that the story tests do not reach: every finding's message, the variants,
 //! malformed inventory sections, the remaining argument shapes, the `xtask` binary itself and a passing coverage run.
 
 use std::fs;

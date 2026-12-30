@@ -1,4 +1,4 @@
-// The type arguments of a call after `?.` are those of any other call (007).
+// The type arguments of a call after `?.` are those of any other call.
 class Message {
   read<T>(): T | null {
     return null;

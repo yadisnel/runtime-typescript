@@ -1,4 +1,4 @@
-//! Tuples (007 FR-001, FR-002): their optional elements and their rest element, and how the elements of one stand for
+//! Tuples: their optional elements and their rest element, and how the elements of one stand for
 //! the parameters of a function whose rest parameter has a tuple type.
 
 use rtc_swc::ast::{ArrayLit, Expr, Pat, TsTupleElement, TsTupleType, TsType};

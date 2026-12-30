@@ -81,7 +81,7 @@ Sets `ctx.state.user`: the one that `load` gives for the session, and `null` wit
 function hash(password: string): Promise<string>;
 ```
 
-Argon2id PHC string with the defaults of 046.
+Argon2id PHC string with the defaults.
 
 ### `password.verify`
 
@@ -155,7 +155,7 @@ narrows the ones accepted. The checks are made in this order, and the first that
 - `ERR_JWT_CLAIM`: `exp`, `nbf` or `iat` that is not a number, `aud` that is neither a text nor texts, no `aud` equal to
   `audience`, or an `iss` that is not `issuer`.
 
-Then the claims are validated against `C` (048), which throws its `ValidationError`. A token without `exp` does not expire:
+Then the claims are validated against `C`, which throws its `ValidationError`. A token without `exp` does not expire:
 `C` says whether it is asked for.
 
 ### `jwt.decode`
@@ -318,7 +318,7 @@ writes it because the host of a request is what its client says: a link made fro
 `redirectTo` is a path of that site for after the sign-in, and `verify` gives it back. One of another site is a `TypeError`,
 and so is one that starts with `//` once its dots are resolved, as `/.//evil.example`, which a redirect takes for a host.
 
-An `email` that is not one address alone is a `ValidationError` (048). `send` does not know which addresses have an
+An `email` that is not one address alone is a `ValidationError`. `send` does not know which addresses have an
 account, so it does the same for all of them. A program that looks for the account does it after `verify`, because an
 answer that changes before the email says who has one. Nothing is sent when `send` throws one of these two errors.
 

@@ -1,4 +1,4 @@
-// Calls and messages between the cores of a program (030 FR-002, FR-005). Every core runs this module, and the core 0
+// Calls and messages between the cores of a program. Every core runs this module, and the core 0
 // writes what it learns from the others.
 import { channel, coreCount, coreId, cores, mapCores, submitTo } from "rt:core";
 

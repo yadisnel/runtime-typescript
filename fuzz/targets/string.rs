@@ -1,5 +1,5 @@
 //! crates: rt-abi
-//! The string representation of 004 (FR-011 to FR-014) against its model: the input, read as UTF-16 units and split
+//! The string representation against its model: the input, read as UTF-16 units and split
 //! in two at its first byte, goes through `from_utf16`, `concat`, `code_unit_at`, `compare` and `to_utf8`, and each
 //! result must be what the plain units give.
 

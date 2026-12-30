@@ -1,4 +1,4 @@
-// The operations that an `AbortSignal` stops: calls to the crates and waits (031, 034 FR-007, 035).
+// The operations that an `AbortSignal` stops: calls to the crates and waits.
 import type { Call } from "../lang/calls.ts";
 import { retyped } from "../lang/native.ts";
 import type { AbortSignal as Watched } from "../web/abort.ts";

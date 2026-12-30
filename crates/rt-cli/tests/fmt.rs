@@ -1,4 +1,4 @@
-//! `rt fmt` over files on disk and over its standard input (063 FR-001, FR-002).
+//! `rt fmt` over files on disk and over its standard input.
 
 mod support;
 

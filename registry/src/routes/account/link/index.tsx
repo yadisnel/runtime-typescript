@@ -1,4 +1,4 @@
-// What somebody reads after they ask for a link, or when the one that they open is not good (061 FR-009).
+// What somebody reads after they ask for a link, or when the one that they open is not good.
 import type { Ctx } from "rt:http";
 import { locale } from "rt:i18n";
 import { type JSX, Title } from "rt:ui";

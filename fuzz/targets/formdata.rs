@@ -1,5 +1,5 @@
 //! crates: rt-std-web
-//! What `formData()` reads of a body (021 FR-008). The first line is the `Content-Type` and the rest the body. Every part
+//! What `formData()` reads of a body. The first line is the `Content-Type` and the rest the body. Every part
 //! is inside the body and in its order, and a form of names and values is the same once it is written.
 
 use rt_std_web::multipart::{Limits, boundary, parse};

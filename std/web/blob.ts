@@ -1,4 +1,4 @@
-// `Blob` and `File` (021 FR-008): bytes in memory that nobody writes, so a slice sees those of its blob.
+// `Blob` and `File`: bytes in memory that nobody writes, so a slice sees those of its blob.
 import { ArrayBuffer, position, type View } from "../lang/array_buffer.ts";
 import { retyped } from "../lang/native.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";

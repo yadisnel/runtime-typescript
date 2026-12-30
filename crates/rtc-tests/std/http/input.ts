@@ -1,4 +1,4 @@
-// `ctx.query` and `ctx.body`: the values of their types, and what the client reads of what is not (033 FR-008).
+// `ctx.query` and `ctx.body`: the values of their types, and what the client reads of what is not.
 import { Ctx, HttpError } from "rt:http";
 import { InputError } from "rt:web/problem";
 

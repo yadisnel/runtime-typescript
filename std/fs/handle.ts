@@ -1,4 +1,4 @@
-// Open files (031 FR-001).
+// Open files.
 
 import { type Bytes, partOfAny } from "../bytes/bytes.ts";
 import { bytesCopy } from "../bytes/native.ts";

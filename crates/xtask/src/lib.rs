@@ -152,7 +152,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
     }
 }
 
-/// `toolchain --version <v> --host <target>` (058): the archive of a version for a host, built inside the pinned image.
+/// `toolchain --version <v> --host <target>`: the archive of a version for a host, built inside the pinned image.
 fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
     let usage = || Error::Usage("toolchain takes --version <v> and --host linux-x64 or linux-arm64".to_owned());
     let (version, host) = match args {
@@ -220,7 +220,7 @@ fn vault() -> Result<sign::Vault, Error> {
     Ok(sign::Vault { program: "vault".to_owned(), path: path.map_err(missing)? })
 }
 
-/// `release --version <v>` (058 FR-006): the archives of the two hosts, signed and published if the owner says so.
+/// `release --version <v>`: the archives of the two hosts, signed and published if the owner says so.
 fn run_release(root: &Path, args: &[String]) -> Result<(), Error> {
     let [option, version] = args else { return Err(Error::Usage("release takes --version <v>".to_owned())) };
     if option != "--version" {
@@ -248,7 +248,7 @@ fn run_release(root: &Path, args: &[String]) -> Result<(), Error> {
     release::publish(&plan, &files, &mut publisher).map_err(Error::Failed)
 }
 
-/// `advisory <file.json>` (056 FR-008): a problem of rt itself, for everybody.
+/// `advisory <file.json>`: a problem of rt itself, for everybody.
 fn run_advisory(args: &[String]) -> Result<(), Error> {
     let [file] = args else { return Err(Error::Usage("advisory takes the file of an advisory".to_owned())) };
     let text = ctx(std::fs::read_to_string(file), file).map_err(Error::Failed)?;
@@ -271,7 +271,7 @@ fn ask(question: &str) -> Result<String, String> {
     Ok(line)
 }
 
-/// `release-key <name> <first day> <last day>` (058 FR-004): a new key, whose seed goes to Vault.
+/// `release-key <name> <first day> <last day>`: a new key, whose seed goes to Vault.
 fn run_release_key(args: &[String]) -> Result<(), Error> {
     let [name, from, until] = args else {
         return Err(Error::Usage("release-key takes a name, a first day and a last day".to_owned()));
@@ -296,8 +296,8 @@ fn in_linux(root: &Path, command: &[String]) -> Result<(), Error> {
     }
 }
 
-/// `strict-suite [--suite strict|lang] [--release] [--row <row>] [--code <code>]` (003 FR-027): "no suite yet" until 003 creates the suite
-/// folder (001 FR-020), then the runner with the compiler of `RT_COMPILER` (`target/debug/rt` by default) and the
+/// `strict-suite [--suite strict|lang] [--release] [--row <row>] [--code <code>]`: "no suite yet" until 003 creates the suite
+/// folder, then the runner with the compiler of `RT_COMPILER` (`target/debug/rt` by default) and the
 /// official compiler of `RT_TSC` (the pinned TypeScript by default); `--record` writes the expected outputs with that
 /// compiler and the Node.js of `RT_NODE` (the pinned one by default).
 fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
@@ -347,7 +347,7 @@ fn compiler(root: &Path, is_run: bool) -> Result<PathBuf, Error> {
     Ok(root.join("target/debug/rt"))
 }
 
-/// `differential` (020): runs the corpora, or the programs it generates, with the compiler of `RT_COMPILER`
+/// `differential`: runs the corpora, or the programs it generates, with the compiler of `RT_COMPILER`
 /// (`target/debug/rt` by default), the official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned
 /// ones by default. What `rt` builds runs in Linux only, so another host runs the command there.
 fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
@@ -375,7 +375,7 @@ fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// `test262 [--release] [--filter <text>]` (019 FR-002): builds the selected tests with the compiler of `RT_COMPILER`
+/// `test262 [--release] [--filter <text>]`: builds the selected tests with the compiler of `RT_COMPILER`
 /// (`target/debug/rt` by default) and runs them, inside Linux on another host. `--select` chooses them again with the
 /// official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned ones by default, which are programs
 /// of Linux.
@@ -388,7 +388,7 @@ fn run_test262(root: &Path, args: &[String]) -> Result<(), Error> {
     run_conformance(root, args, "test262", test262::pinned, test262::write_selection, test262::command)
 }
 
-/// `wpt [--release] [--filter <text>]` (021 FR-001): the same with the Web Platform Tests.
+/// `wpt [--release] [--filter <text>]`: the same with the Web Platform Tests.
 fn run_wpt(root: &Path, args: &[String]) -> Result<(), Error> {
     run_conformance(root, args, "wpt", wpt::pinned, wpt::write_selection, wpt::command)
 }
@@ -430,7 +430,7 @@ fn run_conformance(
     Ok(())
 }
 
-/// `tsc-agree [--select | --case <name> | --match <text>… | --record <program>]` (007 FR-010, FR-011): with `--select`, selects the conformance tests of the
+/// `tsc-agree [--select | --case <name> | --match <text>… | --record <program>]`: with `--select`, selects the conformance tests of the
 /// pinned official repository and writes `crates/rtc-types/conformance/selection.tsv`; otherwise runs rt's type
 /// checker and the official compiler of `RT_TSC` (the pinned TypeScript by default) on the rt corpus and on the
 /// selected conformance tests, or on the one case `--case` names or those whose name has one of the texts of

@@ -1,4 +1,4 @@
-//! The dependencies of a project (059): the choice of the versions, `rt.lock`, the archives, and the packages of a
+//! The dependencies of a project: the choice of the versions, `rt.lock`, the archives, and the packages of a
 //! registry, of git and of the folders of this machine. `rt-project` finds the packages through [`place`], and the
 //! commands of `rt` change them through [`prepare`].
 

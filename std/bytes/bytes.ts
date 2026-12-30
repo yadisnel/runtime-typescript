@@ -1,4 +1,4 @@
-// `Bytes` (024): bytes that do not change, a part of an array that other values share.
+// `Bytes`: bytes that do not change, a part of an array that other values share.
 
 import { checkCount, checkPlace } from "./errors.ts";
 import {

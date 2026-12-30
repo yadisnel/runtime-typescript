@@ -1,4 +1,4 @@
-//! The JSON form (016 FR-003): the object of the contract, field by field.
+//! The JSON form: the object of the contract, field by field.
 
 use rtc_diag::json::render;
 use rtc_diag::{Diagnostic, Report, Source, Span};

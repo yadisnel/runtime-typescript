@@ -1,4 +1,4 @@
-// What `rt:crypto` asks of the runtime (046). No program imports this file. The answer of an operation goes to `out`, an
+// What `rt:crypto` asks of the runtime. No program imports this file. The answer of an operation goes to `out`, an
 // array of bytes: the number of the error, 0 for none, and then the bytes of the result or the text of the error.
 import type { Handle } from "../bytes/native.ts";
 

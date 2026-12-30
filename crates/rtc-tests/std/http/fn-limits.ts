@@ -1,4 +1,4 @@
-// The limits of an action (044 FR-007): how long its body is, and how many requests a client may make. These requests are of
+// The limits of an action: how long its body is, and how many requests a client may make. These requests are of
 // no server, whose cores count as one.
 // @filename: a.server.ts
 import { action, type Ctx } from "rt:http";

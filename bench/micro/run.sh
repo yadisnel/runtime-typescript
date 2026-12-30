@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The micro-benchmarks of the language and of its modules (005 SC-002 and SC-003, 008 SC-002, 019 SC-003 and SC-004, 026
-# SC-002 and SC-003, 048 SC-002): builds each program of this folder with rt and runs it alone on one CPU. Runs inside Linux, after `cargo test --release -p rt-e2e --test
+# The micro-benchmarks of the language and of its modules:
+# builds each program of this folder with rt and runs it alone on one CPU. Runs inside Linux, after `cargo test --release -p rt-e2e --test
 # m0_hello` installed the toolchain. `run.sh <name>…` runs those only. `json` also runs on Node 24. `judge.py` writes
 # bench/results/<date>-micro-<name>.json and fails when a limit is not met.
 set -euo pipefail

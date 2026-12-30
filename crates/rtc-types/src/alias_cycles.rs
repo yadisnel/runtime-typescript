@@ -1,4 +1,4 @@
-//! Type aliases that need themselves (007 T013, FR-001): resolving an alias reads some parts of its type at once and
+//! Type aliases that need themselves: resolving an alias reads some parts of its type at once and
 //! leaves others for when they are used, and one whose resolution comes back to it is TS2456. The walk here follows
 //! the official compiler's order: it keeps the aliases, properties, annotated variables, mapped keys and type arguments
 //! being resolved, and everything between the two ends of a cycle has a circular type.

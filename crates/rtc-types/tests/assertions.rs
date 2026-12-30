@@ -1,4 +1,4 @@
-//! The assertions between types that overlap without fitting either way (007 FR-002): the official compiler takes them,
+//! The assertions between types that overlap without fitting either way: the official compiler takes them,
 //! so what is left of them is the strict rule on casts that nothing checks at run time.
 
 use rtc_types::{File, check};

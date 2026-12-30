@@ -1,4 +1,4 @@
-//! The calls of the program without the engine (032 FR-002, FR-005, FR-006), as the programs of the compiler make them.
+//! The calls of the program without the engine, as the programs of the compiler make them.
 
 #[path = "calls/mod.rs"]
 mod checks;

@@ -1,9 +1,9 @@
-//! JSX as calls (042 FR-002, R2). An element becomes the call of a function with the values of its attributes and its
+//! JSX as calls (R2). An element becomes the call of a function with the values of its attributes and its
 //! children, in their order, that gives an element with the function that writes it: the fixed HTML between two values is
 //! one text, and each value has the function that escapes it where it is. What is written inside a tag is part of the
 //! function of that tag, and the component of an element is called while that element is written. What is made here is
 //! checked as any other code, in the place of the element, so no other pass knows of JSX. The promise of an element goes
-//! through `@waiting`, so a page without one has no code that waits (FR-011).
+//! through `@waiting`, so a page without one has no code that waits.
 //!
 //! `<li class={kind}>Total: {total}<Star of={one} /></li>` becomes, with `@` before the names that no program writes:
 //!

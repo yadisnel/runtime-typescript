@@ -1,4 +1,4 @@
-# The gates on both architectures (001 FR-015). Runs on pull requests and on version tags only, inside
+# The gates on both architectures. Runs on pull requests and on version tags only, inside
 # the pinned image of docker/dev.Dockerfile through scripts/test-linux.sh, as the gates run locally.
 name: ci
 
@@ -45,7 +45,7 @@ jobs:
           path: coverage-summary.json
           if-no-files-found: ignore
 
-  # The system tests with their services (065 FR-004). Each run of e2e/run.sh starts those of a suite.
+  # The system tests with their services. Each run of e2e/run.sh starts those of a suite.
   suites:
     strategy:
       fail-fast: false

@@ -1,4 +1,4 @@
-//! The examples of the comments of `std/` that say what they write (062 SC-004): each one is a program that has to write
+//! The examples of the comments of `std/` that say what they write: each one is a program that has to write
 //! it. Those that say nothing need a server, and `rt check` compiles them.
 
 use std::path::{Path, PathBuf};

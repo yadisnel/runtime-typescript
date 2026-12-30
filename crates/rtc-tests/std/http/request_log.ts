@@ -1,4 +1,4 @@
-// The middleware of the line of each request in the log (033 FR-010). These requests are of no server, so none has a line.
+// The middleware of the line of each request in the log. These requests are of no server, so none has a line.
 import { Ctx, type Middleware, requestLog } from "rt:http";
 import { through } from "rt:web/middleware";
 

@@ -1,4 +1,4 @@
-// The integers written in a text (022 FR-002).
+// The integers written in a text.
 
 import { badRadix, notNumber, outOfRange } from "./errors.ts";
 import { addOrNull, mulOrNull, subOrNull, wrapped } from "./native.ts";

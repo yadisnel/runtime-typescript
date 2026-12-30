@@ -1,4 +1,4 @@
-// The bytes that the results of all the cached functions of a core share (066 FR-002).
+// The bytes that the results of all the cached functions of a core share.
 
 import { evictions } from "./figures.ts";
 

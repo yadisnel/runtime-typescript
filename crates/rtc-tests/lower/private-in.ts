@@ -1,4 +1,4 @@
-// `#name in value` (007 FR-001): whether the value is an object of the class that declares the name.
+// `#name in value`: whether the value is an object of the class that declares the name.
 
 class Account {
   #balance: number;

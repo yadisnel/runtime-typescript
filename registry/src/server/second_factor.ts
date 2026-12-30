@@ -1,4 +1,4 @@
-// The codes of an authenticator app (061 FR-012, RFC 6238).
+// The codes of an authenticator app (RFC 6238).
 import { totp } from "rt:auth";
 import { Bytes } from "rt:bytes";
 import { aead, CryptoError, hash, kdf, random } from "rt:crypto";

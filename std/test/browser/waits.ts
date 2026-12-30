@@ -1,4 +1,4 @@
-// How a test waits for a page (055 FR-012): it asks again and again on a clock that `mockClock` does not stop.
+// How a test waits for a page: it asks again and again on a clock that `mockClock` does not stop.
 
 import { i64 } from "rt:num";
 

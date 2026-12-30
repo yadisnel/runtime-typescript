@@ -1,2 +1,2 @@
-// The errors of `rt:fs` (031 FR-004).
+// The errors of `rt:fs`.
 export { errorOf, FsError, invalidPath } from "../web/fs_error.ts";

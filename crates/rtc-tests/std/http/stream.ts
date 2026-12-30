@@ -1,4 +1,4 @@
-// `ctx.stream` (033 FR-009): the sources that it takes. How the bytes go to a client, `crates/rt-std-http` proves.
+// `ctx.stream`: the sources that it takes. How the bytes go to a client, `crates/rt-std-http` proves.
 import { Bytes } from "rt:bytes";
 import { Ctx } from "rt:http";
 

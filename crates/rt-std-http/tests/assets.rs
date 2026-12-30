@@ -1,4 +1,4 @@
-//! The answers of the server to the requests for assets (045 FR-007, FR-009), without sockets.
+//! The answers of the server to the requests for assets, without sockets.
 
 use std::path::PathBuf;
 

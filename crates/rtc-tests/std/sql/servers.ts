@@ -1,4 +1,4 @@
-// What `rt:postgres` and `rt:mysql` do before there is a connection (036 FR-007, FR-008).
+// What `rt:postgres` and `rt:mysql` do before there is a connection.
 
 import { mysql } from "rt:mysql";
 import { postgres } from "rt:postgres";

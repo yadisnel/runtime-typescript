@@ -1,5 +1,5 @@
 //! crates: rt-std-redis
-//! The replies of a server of Redis (037 FR-002): any bytes give values or an error without a panic, and the same ones
+//! The replies of a server of Redis: any bytes give values or an error without a panic, and the same ones
 //! in pieces of any length. The first byte is the length of the pieces.
 
 use rt_std_redis::resp3::{Decoder, Error, Value};

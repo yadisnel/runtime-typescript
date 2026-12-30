@@ -1,4 +1,4 @@
-//! The calls of `asset` (045): each one names a file of the folder `assets/` of the project. What an import of that file
+//! The calls of `asset`: each one names a file of the folder `assets/` of the project. What an import of that file
 //! gives takes the place of the path in the tree of the module, whose text stays as it is.
 
 use rtc_swc::ast::{

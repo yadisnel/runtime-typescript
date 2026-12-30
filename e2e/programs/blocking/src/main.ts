@@ -1,5 +1,5 @@
-// What takes long goes to the threads of the blocking pool, and the core answers others while it runs (046 FR-004,
-// 051 FR-004). `/seen` says how many of them run and how many ended.
+// What takes long goes to the threads of the blocking pool, and the core answers others while it runs.
+// `/seen` says how many of them run and how many ended.
 import { password } from "rt:auth";
 import { Bytes } from "rt:bytes";
 import { kdf, keys } from "rt:crypto";

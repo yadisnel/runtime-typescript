@@ -1,4 +1,4 @@
-//! The chains of `map` and `filter` that run as one loop (019 T040, `contracts/inlining.md`).
+//! The chains of `map` and `filter` that run as one loop (`contracts/inlining.md`).
 
 use rtc_analysis::parallel::Here;
 use rtc_analysis::{Options, analyze};

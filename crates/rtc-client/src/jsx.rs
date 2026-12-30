@@ -1,4 +1,4 @@
-//! The JSX of an island as calls of `std/ui/client/elements.ts` (043 FR-005). An element becomes a function that puts it in
+//! The JSX of an island as calls of `std/ui/client/elements.ts`. An element becomes a function that puts it in
 //! the page: the first time it takes the nodes that the server wrote, in the order in which this writes them.
 
 use std::collections::HashMap;

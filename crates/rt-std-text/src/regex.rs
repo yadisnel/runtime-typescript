@@ -1,4 +1,4 @@
-//! The regular expressions of `rt:text` (025 FR-003): the automaton of a pattern finds its matches, and the engine of
+//! The regular expressions of `rt:text`: the automaton of a pattern finds its matches, and the engine of
 //! `RegExp` reads their groups. That engine does everything for a pattern without an automaton.
 //!
 //! ```

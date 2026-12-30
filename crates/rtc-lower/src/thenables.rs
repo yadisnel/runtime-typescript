@@ -1,4 +1,4 @@
-//! Objects of the program with a `then` where a promise is asked for (009 FR-019). `std/lang/promise.ts` makes a promise
+//! Objects of the program with a `then` where a promise is asked for. `std/lang/promise.ts` makes a promise
 //! that stands for the object, whose `then` it calls in a microtask. Here are the functions that say whether an object
 //! has a `then` and call it, and the test of a value whose type leaves open whether it is a promise.
 

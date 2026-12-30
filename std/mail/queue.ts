@@ -1,4 +1,4 @@
-// `mail.queue` (050 FR-005): the messages that a request leaves for a task (044 FR-010).
+// `mail.queue`: the messages that a request leaves for a task.
 import { HashMap } from "../collections/structures/hashmap.ts";
 import { type NatsBackend, type RedisBackend, type Task, task } from "../http/fn/task.ts";
 import { error as report } from "../lang/console.ts";

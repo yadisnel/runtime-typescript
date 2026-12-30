@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the toolchain archive of the last commit in two containers, in folders of other names and with nothing built
-# before, and compares the two (058 FR-003, SC-002).
+# before, and compares the two.
 #
 #   scripts/test-reproducible.sh [linux-x64|linux-arm64]
 #

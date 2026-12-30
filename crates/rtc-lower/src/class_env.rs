@@ -1,4 +1,4 @@
-//! The environment of a class declared in a function (009 FR-009). Such a class is another one each time its
+//! The environment of a class declared in a function. Such a class is another one each time its
 //! declaration runs: its environment holds what its code captures and its static fields, each of its objects points to
 //! it, and its constructor and its static members take it.
 

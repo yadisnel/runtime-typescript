@@ -1,6 +1,6 @@
 # Contract: hashes of keys of the C ABI of `rt-abi`
 
-The entry points of [`rt-abi`](api-rt-abi.md) for the keys of `Map`, `Set` (019) and `HashMap` (023).
+The entry points of [`rt-abi`](api-rt-abi.md) for the keys of `Map`, `Set` and `HashMap`.
 
 ### `rt_hash_secret`
 
@@ -9,7 +9,7 @@ extern "C" fn rt_hash_secret() -> i32;
 ```
 
 The secret that a new table makes its hashes with: 0, the one that each process picks. In a program that a build runs
-(015) it is 1, a secret that every process knows, because the tables it makes go into the executable. A table of a build
+ it is 1, a secret that every process knows, because the tables it makes go into the executable. A table of a build
 that gets a key later makes its hashes again with 0.
 
 ### `rt_string_hash`
@@ -35,7 +35,7 @@ The same for a number: 0 and -0 have one hash, and so does every `NaN`.
 extern "C" fn rt_integer_hash(number: i64, secret: i32) -> i32;
 ```
 
-The hash of a whole number of 64 bits. `HashMap` calls it and `rt_hash_join` (023).
+The hash of a whole number of 64 bits. `HashMap` calls it and `rt_hash_join`.
 
 ### `rt_hash_join`
 

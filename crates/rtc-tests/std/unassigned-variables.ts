@@ -26,7 +26,7 @@ export function text(n: number): string {
 // @filename: main.ts
 import { boxOf, text } from "./ring.ts";
 
-// Variables without a value where they are declared, read and written by functions (009 FR-008, JD-059).
+// Variables without a value where they are declared, read and written by functions (JD-059).
 
 export function shown(n: number): string {
   return `<${n}>`;

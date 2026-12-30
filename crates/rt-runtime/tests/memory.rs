@@ -1,4 +1,4 @@
-//! The collector on the cores (011 FR-001, FR-006, FR-008, FR-011, FR-012): each core has its own heap; objects that
+//! The collector on the cores: each core has its own heap; objects that
 //! only the native stack holds survive; tasks that run by turns keep their arenas, also when they are cancelled; the
 //! idle core collects and finalizers run; without memory the process ends with code 137. One engine per process: the
 //! program runs each case in a child with `RT_MEMORY_CASE` set (`harness = false`).

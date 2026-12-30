@@ -1,4 +1,4 @@
-//! The migrations of a server when it starts (054 FR-002), and in `rt dev` when a file is added (041 FR-009).
+//! The migrations of a server when it starts, and in `rt dev` when a file is added.
 
 #![cfg(target_os = "linux")]
 
@@ -33,7 +33,6 @@ fn answer(server: &Server) -> String {
     Client::connect(server.address).get("/").body
 }
 
-// covers 054/FR-002
 #[test]
 fn the_migrations_run_once_before_the_first_request() {
     let place = project("start");
@@ -57,7 +56,6 @@ fn the_migrations_run_once_before_the_first_request() {
     assert_eq!(output.status.code(), Some(1), "{}", String::from_utf8_lossy(&output.stderr));
 }
 
-// covers 041/FR-009
 #[test]
 fn a_new_migration_runs_in_development() {
     let place = project("dev");

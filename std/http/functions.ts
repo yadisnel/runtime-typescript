@@ -1,4 +1,4 @@
-// The URLs of the server functions of a program (044 FR-002, FR-004). The compiler writes the list of them.
+// The URLs of the server functions of a program. The compiler writes the list of them.
 // @internal
 
 import { inAction } from "../cache/tags.ts";
@@ -53,7 +53,7 @@ const CONFLICT = 409;
 
 /** A function that a `*.server.ts` file exports. */
 export interface Exported {
-  /** Its name in the URL (D-013). */
+  /** Its name in the URL. */
   readonly name: string;
   /** Its file and its export, as `src/people.server.ts#list`, for whoever reads the metrics. */
   readonly label: string;
@@ -68,7 +68,7 @@ function isOfPage(ctx: Ctx): boolean {
 /** The answer of `of`, or the error that its client may read, which is no failure of the function. */
 async function attempted(of: ServerFunction, ctx: Ctx): Promise<Response | HttpError> {
   try {
-    // What an action changes, its client sees in the next answer (066 FR-004).
+    // What an action changes, its client sees in the next answer.
     return of.kind === "action"
       ? await inAction.run(true, () => of.answer$(ctx))
       : await of.answer$(ctx);

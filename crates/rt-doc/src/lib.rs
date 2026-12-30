@@ -1,4 +1,4 @@
-//! `rt doc` (062): the public API of a project, from its types and its comments, as pages, as JSON and as text for
+//! `rt doc`: the public API of a project, from its types and its comments, as pages, as JSON and as text for
 //! coding agents, and the examples of its comments as programs.
 
 #![forbid(unsafe_code)]

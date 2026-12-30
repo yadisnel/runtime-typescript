@@ -1,4 +1,4 @@
-//! The runner of `cargo xtask strict-suite` (003 FR-027, SC-003) on a fixture suite, with a compiler that stands in for
+//! The runner of `cargo xtask strict-suite` on a fixture suite, with a compiler that stands in for
 //! `rt`: a source with a `// diagnostic: <text>` line fails with that text, any other builds a program that prints the
 //! text of its `// prints: <text>` lines. The fixture has one passing and one failing program of each kind, and a
 //! program of a milestone the compiler has not reached.

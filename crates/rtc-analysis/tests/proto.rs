@@ -1,4 +1,4 @@
-//! The reader of `.proto` files (027 T006): the language of proto3 and what it refuses, each at its place.
+//! The reader of `.proto` files: the language of proto3 and what it refuses, each at its place.
 
 use rtc_analysis::proto::{Kind, Label, Schema, parse};
 

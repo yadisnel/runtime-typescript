@@ -1,4 +1,4 @@
-// `BytesMut` (024 T001): what grows, what is cut and what the frozen parts keep.
+// `BytesMut`: what grows, what is cut and what the frozen parts keep.
 import { Bytes, BytesMut } from "rt:bytes";
 import { u8 } from "rt:num";
 

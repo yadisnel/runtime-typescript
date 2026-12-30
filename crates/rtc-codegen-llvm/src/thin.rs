@@ -1,4 +1,4 @@
-//! `--lto thin` (052 FR-005): each module is optimized by itself with the small functions of the modules it names, so all of
+//! `--lto thin`: each module is optimized by itself with the small functions of the modules it names, so all of
 //! them go in parallel and none waits for the whole program.
 
 use std::collections::{HashMap, HashSet};

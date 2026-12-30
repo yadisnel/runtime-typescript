@@ -1,4 +1,4 @@
-//! The `number` variables that 008 holds as `i64` (004 FR-008, 009 T024). The place of one has the integer, and a read
+//! The `number` variables that 008 holds as `i64`. The place of one has the integer, and a read
 //! gives the `number` it is. What needs an integer (an index, the test of a loop, a step) takes the one of the place, so
 //! a loop over an array has no conversion, and any other operation sees a `number`.
 

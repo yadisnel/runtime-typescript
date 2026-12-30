@@ -1,4 +1,4 @@
-// Work that belongs to the core although a request asks for it. The operations of the code of a request end with it (010),
+// Work that belongs to the core although a request asks for it. The operations of the code of a request end with it,
 // and so do those of the promises and the timers that the code makes. What this loop calls is code of the core.
 import { unattended } from "../web/unattended.ts";
 

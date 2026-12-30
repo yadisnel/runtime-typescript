@@ -1,4 +1,4 @@
-//! The scheduled jobs with each `jobs.leader` (044 SC-008): alone, and between the processes that share PostgreSQL, Redis or
+//! The scheduled jobs with each `jobs.leader`: alone, and between the processes that share PostgreSQL, Redis or
 //! NATS of `compose.yaml`. The job runs every minute, so each test takes some of them.
 
 #![cfg(target_os = "linux")]
@@ -127,7 +127,6 @@ fn between_two(led: &Led) {
     a_missed_run_is_done(led, name, waiting);
 }
 
-// covers 044/FR-020, 044/FR-021, 044/FR-022, 044/SC-008
 #[test]
 fn a_process_alone_does_the_runs_of_its_jobs() {
     let led = Led::new("local", &[]);
@@ -137,19 +136,16 @@ fn a_process_alone_does_the_runs_of_its_jobs() {
     a_missed_run_is_done(&led, "one", server);
 }
 
-// covers 044/FR-020, 044/FR-021, 044/FR-022, 044/FR-023, 044/SC-008
 #[test]
 fn the_processes_of_a_database_share_the_runs() {
     between_two(&Led::new("database", &[("DATABASE_URL", "postgres://postgres:test@postgres:5432/postgres")]));
 }
 
-// covers 044/FR-020, 044/FR-021, 044/FR-022, 044/FR-023, 044/SC-008
 #[test]
 fn the_processes_of_redis_share_the_runs() {
     between_two(&Led::new("redis", &[("REDIS_URL", "redis://redis:6379")]));
 }
 
-// covers 044/FR-020, 044/FR-021, 044/FR-022, 044/FR-023, 044/SC-008
 #[test]
 fn the_processes_of_nats_share_the_runs() {
     between_two(&Led::new("nats", &[("NATS_URL", "nats://nats:4222")]));

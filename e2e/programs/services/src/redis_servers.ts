@@ -1,4 +1,4 @@
-// `rt:redis` with a cluster and with a Sentinel, while a slot moves and while the master changes (037 FR-002).
+// `rt:redis` with a cluster and with a Sentinel, while a slot moves and while the master changes.
 import { type Redis, redis, type RespValue } from "rt:redis";
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";

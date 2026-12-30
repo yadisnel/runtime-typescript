@@ -1,4 +1,4 @@
-// `cached` (066 FR-002, FR-003): the results of a function by its arguments, in the heap of the core.
+// `cached`: the results of a function by its arguments, in the heap of the core.
 import type { Sendable } from "../core/sendable.ts";
 import { error as report } from "../lang/console.ts";
 import { i64 } from "../num/convert.ts";

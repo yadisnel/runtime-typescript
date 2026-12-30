@@ -1,4 +1,4 @@
-// The jobs of the process: their list, for `/_rt/jobs` and `rt jobs`, and the run of one now (044 FR-022).
+// The jobs of the process: their list, for `/_rt/jobs` and `rt jobs`, and the run of one now.
 
 import { submitTo } from "../core/smp.ts";
 import { onStop } from "../http/lifecycle.ts";

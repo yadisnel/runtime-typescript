@@ -1,5 +1,5 @@
 //! Fonts whose glyphs are boxes, made with `fonts/make.py`: what is read from each file, and what is left of them when
-//! they are cut (045 FR-006).
+//! they are cut.
 
 use std::collections::{BTreeMap, BTreeSet};
 

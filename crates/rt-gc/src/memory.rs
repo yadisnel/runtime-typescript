@@ -1,5 +1,5 @@
-//! The memory a core may use (FR-002). It comes from the global allocator, which in an rt executable is the engine's
-//! per-core allocator (002 FR-006): it serves the core from memory of its own NUMA node.
+//! The memory a core may use. It comes from the global allocator, which in an rt executable is the engine's
+//! per-core allocator: it serves the core from memory of its own NUMA node.
 
 use std::alloc::Layout;
 use std::cell::Cell;

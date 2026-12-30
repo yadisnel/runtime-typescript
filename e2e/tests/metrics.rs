@@ -1,5 +1,4 @@
-//! The metrics of the server by route, from its two cores, for a program that says nothing of them (033 FR-012, 053 FR-003,
-//! FR-007).
+//! The metrics of the server by route, from its two cores, for a program that says nothing of them.
 
 #![cfg(target_os = "linux")]
 
@@ -41,7 +40,6 @@ fn promised() -> Vec<String> {
     names.map(str::to_owned).collect()
 }
 
-// covers 033/FR-012, 053/FR-002, 053/FR-003, 053/FR-007
 #[test]
 fn each_route_has_its_requests_times_and_bytes() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

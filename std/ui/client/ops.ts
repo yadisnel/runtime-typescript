@@ -1,4 +1,4 @@
-// What the JavaScript of an island calls where an operation of rt is not one of JavaScript (009 FR-017). An integer of 64
+// What the JavaScript of an island calls where an operation of rt is not one of JavaScript. An integer of 64
 // bits is a `bigint` there, so it is one here.
 
 function failed(error: Error, code: string): Error {

@@ -1,4 +1,4 @@
-// `MessageEvent` and `CloseEvent` (035 FR-006): what `WebSocket` and `EventSource` give to their listeners.
+// `MessageEvent` and `CloseEvent`: what `WebSocket` and `EventSource` give to their listeners.
 import { Event, type EventInit } from "./events.ts";
 
 interface MessageEventInit<T> extends EventInit {

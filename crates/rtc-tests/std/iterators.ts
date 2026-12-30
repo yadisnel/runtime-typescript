@@ -1,4 +1,4 @@
-// `Iterator` and its helpers over the iterators of the library (019 FR-012).
+// `Iterator` and its helpers over the iterators of the library.
 const lines: string[] = [];
 
 function note(...values: (string | number | boolean | undefined)[]): void {

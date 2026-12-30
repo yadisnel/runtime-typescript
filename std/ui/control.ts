@@ -1,4 +1,4 @@
-// The components that choose, repeat, wait and handle errors, on the server (042 FR-004, FR-007, FR-010).
+// The components that choose, repeat, wait and handle errors, on the server.
 import { depth } from "./around.ts";
 import { Block, type Child, Choice, type Element, errorOf, Handler, Html } from "./html.ts";
 

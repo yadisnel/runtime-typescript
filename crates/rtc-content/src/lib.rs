@@ -1,6 +1,6 @@
-//! Markdown (069 FR-002): `CommonMark` 0.31 with the tables, the task lists, the footnotes, the strikethrough and the
+//! Markdown: `CommonMark` 0.31 with the tables, the task lists, the footnotes, the strikethrough and the
 //! bare links of GitHub, as events and as HTML; MDX as code with
-//! JSX, the colours of the code (FR-004), and the head of a file of content (FR-003).
+//! JSX, the colours of the code, and the head of a file of content.
 
 #![forbid(unsafe_code)]
 

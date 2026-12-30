@@ -1,4 +1,4 @@
-//! The blocking pool (002 FR-017, FR-018): `spawn_blocking` runs the call on a pool thread named `rt-blocking-N`, with
+//! The blocking pool: `spawn_blocking` runs the call on a pool thread named `rt-blocking-N`, with
 //! nice 5 and the CPUs of the process rather than a core's, and its future completes on the calling core; a panic comes
 //! back as `BlockingError::Panicked`; a core with `queue_per_core` calls pending gets `BlockingError::QueueFull`; the
 //! default pool has `max(4, 2 × cores)` threads, and the core threads other than core 0 are named `rt-core-N`. One

@@ -1,4 +1,4 @@
-//! The members of a workspace that a command takes (059 FR-017), and what it finds in all of them as one report.
+//! The members of a workspace that a command takes, and what it finds in all of them as one report.
 
 use std::collections::HashSet;
 use std::path::PathBuf;

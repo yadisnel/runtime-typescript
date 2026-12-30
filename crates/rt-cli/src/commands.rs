@@ -1,11 +1,11 @@
-//! The commands of `rt` (040 FR-001): their names, options and help, and the one that runs.
+//! The commands of `rt`: their names, options and help, and the one that runs.
 
 use std::io::{self, Write as _};
 
 use crate::args::{self, GLOBAL, Invocation, UsageError};
 use crate::cmd;
 
-/// The exit codes of every command (040 FR-003).
+/// The exit codes of every command.
 pub mod exit {
     /// It did what was asked.
     pub const SUCCESS: u8 = 0;
@@ -102,7 +102,7 @@ const TEMPLATE: OptionSpec = OptionSpec {
     help: "what the project starts with: minimal, api, fullstack",
 };
 
-/// The options of the commands that work on the members of a workspace (059 FR-017).
+/// The options of the commands that work on the members of a workspace.
 const MEMBER: OptionSpec = OptionSpec { name: "-p", value: Some("member"), help: "the member of the workspace to use" };
 const WORKSPACE: OptionSpec =
     OptionSpec { name: "--workspace", value: None, help: "use every member of the workspace" };

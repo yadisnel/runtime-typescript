@@ -1,4 +1,4 @@
-//! `Object.keys` and `Object.values`: what the shapes of a program say of the properties of a value (019 FR-007).
+//! `Object.keys` and `Object.values`: what the shapes of a program say of the properties of a value.
 
 use rtc_analysis::compat::may_be_library;
 use rtc_analysis::escape::Region as Decision;

@@ -1,4 +1,4 @@
-// A command that throws ends the process with the code 1 (039 FR-005).
+// A command that throws ends the process with the code 1.
 // @exits: 1
 
 import { cli, CliError } from "rt:cli";

@@ -1,4 +1,4 @@
-//! The functions of `Regex` of `rt:text` (010 T032).
+//! The functions of `Regex` of `rt:text`.
 
 use std::ptr::NonNull;
 

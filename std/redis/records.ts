@@ -1,4 +1,4 @@
-// The sessions and the magic links that wait in Redis or Valkey (047 FR-002, FR-009).
+// The sessions and the magic links that wait in Redis or Valkey.
 import type { RecordStore } from "../auth/records.ts";
 import type { Duration } from "../time/duration.ts";
 import type { Redis, RedisScript } from "./client.ts";

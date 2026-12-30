@@ -1,4 +1,4 @@
-// `rt:cache`: the values that a core keeps in its memory (037), and the results of the cached functions (066).
+// `rt:cache`: the values that a core keeps in its memory, and the results of the cached functions.
 
 export { cachedComponent, type CachedComponentOptions } from "./component.ts";
 export { cached, type CachedOptions, connection, type Serializable } from "./data.ts";

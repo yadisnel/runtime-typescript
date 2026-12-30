@@ -1,4 +1,4 @@
-//! The type of what `comptime` gives (015 T004, JD-082): read-only in every part, or its own type when a part of it is an
+//! The type of what `comptime` gives (JD-082): read-only in every part, or its own type when a part of it is an
 //! object that its methods may write.
 
 use std::collections::HashMap;

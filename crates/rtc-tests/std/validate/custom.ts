@@ -1,6 +1,6 @@
 import { type Custom, custom, tryValidate, type Trim, validate } from "rt:validate";
 
-// The refinements that a program declares (048 FR-001).
+// The refinements that a program declares.
 
 interface Range {
   from: number;

@@ -1,4 +1,4 @@
-//! The character classes of regular expression literals (007 FR-001): the ranges of a class, the set operations the
+//! The character classes of regular expression literals: the ranges of a class, the set operations the
 //! `v` flag adds, and the Unicode properties `\p{…}` names (`data/unicode-properties.txt`).
 
 use std::collections::BTreeSet;

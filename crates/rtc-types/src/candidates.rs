@@ -1,4 +1,4 @@
-//! What the arguments of a call tell of one type parameter (007 FR-002): the types of the values given for it, and those
+//! What the arguments of a call tell of one type parameter: the types of the values given for it, and those
 //! that a function given takes. The values decide when what they are together fits what is taken; otherwise what is
 //! taken does, as in the official compiler.
 

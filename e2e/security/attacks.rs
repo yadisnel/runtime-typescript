@@ -1,4 +1,4 @@
-//! The attacks that a server of rt stops with its usual settings, sent from outside (056 FR-002).
+//! The attacks that a server of rt stops with its usual settings, sent from outside.
 
 #![cfg(target_os = "linux")]
 
@@ -43,7 +43,6 @@ fn answered(bytes: &str) -> (u16, bool) {
     (status, !client.is_closed())
 }
 
-// covers 056/FR-002
 #[test]
 fn a_page_shows_as_text_what_a_request_gives() {
     let answer = get("/page?given=%22%3E%3Cscript%3Ealert(1)%3C/script%3E%27%26");
@@ -56,7 +55,6 @@ fn a_page_shows_as_text_what_a_request_gives() {
     assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
 }
 
-// covers 056/FR-002
 #[test]
 fn another_site_cannot_put_an_answer_in_a_frame() {
     for path in ["/page", "/none"] {
@@ -67,7 +65,6 @@ fn another_site_cannot_put_an_answer_in_a_frame() {
     }
 }
 
-// covers 056/FR-002
 #[test]
 fn a_redirect_does_not_leave_the_site() {
     let inside = get("/go?given=/page");
@@ -81,7 +78,6 @@ fn a_redirect_does_not_leave_the_site() {
     }
 }
 
-// covers 056/FR-002
 #[test]
 fn what_a_request_gives_adds_no_header() {
     assert_eq!(get("/header?given=one").header("x-given"), Some("one"));
@@ -95,7 +91,6 @@ fn what_a_request_gives_adds_no_header() {
     }
 }
 
-// covers 056/FR-002
 #[test]
 fn a_script_cannot_read_the_cookie_of_a_session() {
     let answer = get("/session?given=a;%20Domain=evil.example");
@@ -103,7 +98,6 @@ fn a_script_cannot_read_the_cookie_of_a_session() {
     assert_eq!(answer.header("set-cookie"), Some(expected));
 }
 
-// covers 056/FR-002
 #[test]
 fn a_message_with_two_readings_ends_its_connection() {
     let hidden = "GET /page HTTP/1.1\r\nhost: localhost\r\n\r\n";
@@ -123,7 +117,6 @@ fn a_message_with_two_readings_ends_its_connection() {
     }
 }
 
-// covers 056/FR-002
 #[test]
 fn a_message_over_the_limits_is_refused() {
     let length = USUAL_BODY + 1;
@@ -134,7 +127,6 @@ fn a_message_over_the_limits_is_refused() {
     assert_eq!(answered(&head), (431, false), "before its headers end");
 }
 
-// covers 056/FR-002
 #[test]
 fn a_client_that_sends_its_headers_slowly_loses_its_connection() {
     let mut slow = client();

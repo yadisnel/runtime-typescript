@@ -1,4 +1,4 @@
-//! The bill of materials of an executable, in `CycloneDX` 1.6 JSON (FR-011).
+//! The bill of materials of an executable, in `CycloneDX` 1.6 JSON.
 
 use std::collections::BTreeSet;
 
@@ -20,7 +20,7 @@ pub(crate) struct RuntimeCrate {
 
 include!(concat!(env!("OUT_DIR"), "/runtime.rs"));
 
-/// The version of Rust, whose standard library and musl objects every program links (D-048).
+/// The version of Rust, whose standard library and musl objects every program links.
 const RUST_VERSION: &str = "1.98.0";
 /// The version of the musl that this Rust brings.
 const MUSL_VERSION: &str = "1.2.5";
@@ -28,7 +28,7 @@ const MUSL_VERSION: &str = "1.2.5";
 /// The crate every program links.
 const RUNTIME_ROOT: &str = "rt-start";
 
-/// An rt package of the lock file (059).
+/// An rt package of the lock file.
 #[derive(Clone, Debug)]
 pub struct Package {
     /// Its name.
@@ -44,7 +44,7 @@ pub struct Package {
     pub license: Option<String>,
 }
 
-/// A Rust crate of the lock file (060).
+/// A Rust crate of the lock file.
 #[derive(Clone, Debug)]
 pub struct Crate {
     /// Its name.

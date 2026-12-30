@@ -1,4 +1,4 @@
-//! The symbols as values (010 T033).
+//! The symbols as values.
 
 use crate::common::Core;
 use crate::frames::caught;

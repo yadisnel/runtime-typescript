@@ -1,4 +1,4 @@
-// The key that signs, and those that signed before (061 FR-010). The registry signs with the key of its settings. The table
+// The key that signs, and those that signed before. The registry signs with the key of its settings. The table
 // has the public ones, with the dates between which each one signs.
 import { sign } from "rt:crypto";
 import { base64 } from "rt:encoding";

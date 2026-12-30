@@ -1,5 +1,5 @@
-//! TLS (032 FR-004). The configurations are in `options` and `shared`, and the connections in `crate::socket`. Here is the
-//! OCSP response that the server staples (FR-011): when to ask for it, and which one to keep.
+//! TLS. The configurations are in `options` and `shared`, and the connections in `crate::socket`. Here is the
+//! OCSP response that the server staples: when to ask for it, and which one to keep.
 //!
 //! Every time is in seconds since 1970.
 

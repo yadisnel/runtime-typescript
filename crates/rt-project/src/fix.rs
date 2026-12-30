@@ -1,5 +1,5 @@
-//! The rewrites of the diagnostics made in the files of a project (016 FR-009, `contracts/rewrites.md`), for `rt fix`,
-//! `rt lint --fix` and the tool `rt_fix` of 064.
+//! The rewrites of the diagnostics made in the files of a project (`contracts/rewrites.md`), for `rt fix`,
+//! `rt lint --fix` and the tool `rt_fix`.
 
 use std::collections::BTreeMap;
 use std::fs;

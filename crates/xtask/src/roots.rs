@@ -1,5 +1,5 @@
 //! `cargo xtask roots`: turns the report of the Common CA Database with the certificates of Mozilla's root store into
-//! the table of `rt-roots` (032 FR-004, D-049).
+//! the table of `rt-roots`.
 //!
 //! The published report changes when Mozilla changes its store, so the repository keeps the copy whose SHA-256 is in
 //! `scripts/fetch-pinned.sh`. A value the generator does not know stops it: a limit that went unnoticed would trust a

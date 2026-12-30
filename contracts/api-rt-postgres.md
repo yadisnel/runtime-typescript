@@ -8,7 +8,7 @@ Exports of `rt:postgres`.
 function connect(url: string, options?: PgOptions): Database;
 ```
 
-A per-core pool for a PostgreSQL 13+ server: wire protocol 3.0 written in Rust without I/O (D-026), SCRAM-SHA-256 and TLS, extended query protocol with a prepared statement cache per connection, pipelining, binary format for numeric, date and array types.
+A per-core pool for a PostgreSQL 13+ server: wire protocol 3.0 written in Rust without I/O, SCRAM-SHA-256 and TLS, extended query protocol with a prepared statement cache per connection, pipelining, binary format for numeric, date and array types.
 
 ```ts
 interface PgOptions {

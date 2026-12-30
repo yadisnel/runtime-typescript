@@ -1,4 +1,4 @@
-// An encoder of a content coding of HTTP (033 FR-010), which `crates/rt-std-http/src/compress.rs` runs.
+// An encoder of a content coding of HTTP, which `crates/rt-std-http/src/compress.rs` runs.
 import { Call } from "../lang/calls.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
 import { FinalizationRegistry } from "../lang/weak.ts";

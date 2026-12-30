@@ -1,4 +1,4 @@
-//! `text::template-var` (025 FR-006): a template of `Template.compile` of `rt:text` that is known when the program is
+//! `text::template-var`: a template of `Template.compile` of `rt:text` that is known when the program is
 //! checked, against the type of the variables that it is rendered with.
 
 use std::ops::Range;

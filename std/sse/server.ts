@@ -1,4 +1,4 @@
-// `sse` (035 FR-001, FR-005, FR-007): the events that a handler sends.
+// `sse`: the events that a handler sends.
 import { error as report } from "../lang/console.ts";
 import type { Duration } from "../time/duration.ts";
 import type { Ctx } from "../web/context.ts";

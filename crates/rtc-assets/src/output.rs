@@ -1,4 +1,4 @@
-//! A file that the program serves (045 FR-007, FR-008): its name, which changes with its bytes, its type and its
+//! A file that the program serves: its name, which changes with its bytes, its type and its
 //! compressed variants.
 
 use rt_std_assets::media::media_type;

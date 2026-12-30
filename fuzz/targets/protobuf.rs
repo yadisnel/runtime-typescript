@@ -1,5 +1,5 @@
 //! crates: rt-abi, rt-tz, rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
-//! `protobuf` of `rt:encoding` (027 FR-001, FR-005, T008): `fuzz/programs/protobuf.ts`, compiled once in the process,
+//! `protobuf` of `rt:encoding`: `fuzz/programs/protobuf.ts`, compiled once in the process,
 //! refuses the bytes that the model of this file refuses, and writes the message that the other ones are, with the
 //! unknown fields after the others.
 

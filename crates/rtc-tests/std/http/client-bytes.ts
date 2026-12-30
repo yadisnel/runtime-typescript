@@ -1,4 +1,4 @@
-// The body of an answer to `httpClient` is its bytes, also those that are no text (034 FR-001).
+// The body of an answer to `httpClient` is its bytes, also those that are no text.
 import { HashMap } from "rt:collections";
 import { httpClient } from "rt:http";
 import { mockFetch } from "rt:test";

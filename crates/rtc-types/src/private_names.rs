@@ -1,4 +1,4 @@
-//! The private names of a line of classes (007 FR-001, 019 FR-005). `#count` of a class and `#count` of one that it
+//! The private names of a line of classes. `#count` of a class and `#count` of one that it
 //! extends are two members, and what comes after the checker knows a member by its name: the one of the class that
 //! extends gets a name of its own, which no program can write.
 

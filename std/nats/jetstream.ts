@@ -1,4 +1,4 @@
-// `JetStream`, its streams and its consumers (037 FR-001, FR-005).
+// `JetStream`, its streams and its consumers.
 import type { Bytes } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";
 import { nanosOf, whole } from "../net/calls.ts";

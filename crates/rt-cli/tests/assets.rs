@@ -1,4 +1,4 @@
-//! The assets of a program in `rt build` (045 FR-003, FR-008, FR-010): in the executable, next to it or for a CDN.
+//! The assets of a program in `rt build`: in the executable, next to it or for a CDN.
 
 mod support;
 mod toolchain;

@@ -1,4 +1,4 @@
-//! What a call of `comptime` may take and give (015 T001, FR-001, FR-002): the programs of `crates/rtc-tests/comptime`.
+//! What a call of `comptime` may take and give: the programs of `crates/rtc-tests/comptime`.
 //! A line with `// @error: capture <name>` or `// @error: not-serializable <path> <type>` has that problem, and every
 //! other line has none.
 

@@ -13,9 +13,9 @@ use crate::fields::{
 use crate::http1::{CHUNKED, CRLF, HEAD_END, HttpError, Limits, MAX_FIELDS, Request};
 use crate::input::Input;
 
-/// Most bytes of a request's line and fields, by default (D-035).
+/// Most bytes of a request's line and fields, by default.
 pub const MAX_REQUEST_HEAD: usize = 64 << 10;
-/// Most bytes of a request's body, by default (D-035).
+/// Most bytes of a request's body, by default.
 pub const MAX_REQUEST_BODY: usize = 1 << 20;
 
 /// The option of a connection of HTTP/1.0 that stays open.

@@ -1,4 +1,4 @@
-//! The diagnostics of a run as they are shown (016 FR-007, FR-008): in order, once each, with a limit per file.
+//! The diagnostics of a run as they are shown: in order, once each, with a limit per file.
 
 use std::collections::{BTreeMap, HashSet};
 

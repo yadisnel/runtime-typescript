@@ -1,4 +1,4 @@
-// The environment as the program reads it (039 FR-001).
+// The environment as the program reads it.
 
 import { HashMap } from "rt:collections";
 

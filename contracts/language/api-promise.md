@@ -1,6 +1,6 @@
 # Contract: `Promise`
 
-Microtask semantics of 009.
+Microtask semantics.
 
 ### `Promise`
 
@@ -8,7 +8,7 @@ Microtask semantics of 009.
 constructor(executor: (resolve: (v: T | PromiseLike<T>) => void, reject: (e: Error) => void) => void);
 ```
 
-Rejection reasons are `Error` values (005). The types take any reason, as the official ones do; a promise rejected with
+Rejection reasons are `Error` values. The types take any reason, as the official ones do; a promise rejected with
 another value is rejected with a `TypeError` whose code is `ERR_BAD_CAST`, as `throw` does with it (JD-004).
 
 ### `Promise.prototype.then`
@@ -17,7 +17,7 @@ another value is rejected with a `TypeError` whose code is `ERR_BAD_CAST`, as `t
 then<U = T, E = never>(ok?: (v: T) => U | PromiseLike<U>, err?: (e: Error) => E | PromiseLike<E>): Promise<U | E>;
 ```
 
-Continuations run as microtasks in registration order (009 FR-005).
+Continuations run as microtasks in registration order.
 
 ### `Promise.prototype.catch`
 

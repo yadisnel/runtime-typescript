@@ -1,4 +1,4 @@
-//! Declaration merging of enums (007 T017, FR-001): the declarations of one enum name in one list make one enum with
+//! Declaration merging of enums: the declarations of one enum name in one list make one enum with
 //! the members of all of them. Only the first may leave its first member without a value (TS2432), and a `const` enum
 //! merges with `const` ones alone (TS2567).
 

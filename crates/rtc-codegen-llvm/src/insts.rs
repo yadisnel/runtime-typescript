@@ -1,4 +1,4 @@
-//! The instructions on numbers, strings and constants (052 FR-002, 012 `contracts/lowering.md`).
+//! The instructions on numbers, strings and constants (012 `contracts/lowering.md`).
 
 use rtc_codegen_common::constants::constant_symbol;
 use rtc_codegen_common::data::{self, BigIntImage};

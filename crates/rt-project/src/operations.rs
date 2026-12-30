@@ -1,4 +1,4 @@
-//! What the HTTP routes of a project read and answer, from their types (062 FR-005): the calls of the context of the
+//! What the HTTP routes of a project read and answer, from their types: the calls of the context of the
 //! request in a handler, in its middleware and in the functions of the project that they call.
 
 use std::path::Path;

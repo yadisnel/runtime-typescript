@@ -8,11 +8,11 @@ Exports of `rt:cache`.
 constructor(options: { maxEntries?: i64; maxBytes?: i64; ttl?: Duration; sizeOf?: (v: V) => i64 });
 ```
 
-A cache is of one core, in the heap of the core, and its values are heap objects (008 FR-004). It takes out the values that
+A cache is of one core, in the heap of the core, and its values are heap objects. It takes out the values that
 nobody has used for longest when it has more than `maxEntries`, or when they have more than `maxBytes` together, which
 `sizeOf` counts. Without either limit it keeps 10,000 entries. A value is good for `ttl`, and for ever without it.
 
-Keys with the same value are the same key, and a type that cannot be a key of a `HashMap` cannot be one here (023).
+Keys with the same value are the same key, and a type that cannot be a key of a `HashMap` cannot be one here.
 
 A limit under 1, a `ttl` that is not positive and `maxBytes` without `sizeOf` are a `RangeError` with the code
 `ERR_OUT_OF_RANGE`.
@@ -98,7 +98,7 @@ What `get` and `getOrLoad` found, and the values that went out for a limit or fo
 function local<K, V>(name: string, options: LruOptions<V>): () => LruCache<K, V>;
 ```
 
-One `LruCache` per core, which the core makes the first time that it calls the function, with metrics named after `name` (053).
+One `LruCache` per core, which the core makes the first time that it calls the function, with metrics named after `name`.
 Two caches with one name are an `Error`.
 
 ### `cache.memo`
@@ -117,7 +117,7 @@ compile until `key` gives another one.
 function redis<V>(client: Redis, options: { prefix: string; ttl: Duration }): RemoteCache<V>;
 ```
 
-A shared cache in Redis with values serialized by the generated MessagePack codec (027). The key in the server is `prefix` followed by the key. A value of another type, which another version of the program wrote, counts as one that is not there.
+A shared cache in Redis with values serialized by the generated MessagePack codec. The key in the server is `prefix` followed by the key. A value of another type, which another version of the program wrote, counts as one that is not there.
 
 ### `RemoteCache.prototype.get`
 

@@ -1,6 +1,6 @@
 # Contract: promises and turns of the C ABI of `rt-abi`
 
-The entry points of [`rt-abi`](api-rt-abi.md) that settle promises, queue microtasks and park a turn (009).
+The entry points of [`rt-abi`](api-rt-abi.md) that settle promises, queue microtasks and park a turn.
 
 ### `rt_need_preempt`
 
@@ -8,8 +8,8 @@ The entry points of [`rt-abi`](api-rt-abi.md) that settle promises, queue microt
 extern "C" fn rt_need_preempt() -> bool;
 ```
 
-The engine's preemption flag (002 FR-019). `rt-engine` defines the symbol and every rt program links it; `rt-abi` lists
-it in the ABI without defining it again (D-057).
+The engine's preemption flag. `rt-engine` defines the symbol and every rt program links it; `rt-abi` lists
+it in the ABI without defining it again.
 
 ### `rt_preempt_yield`
 
@@ -17,7 +17,7 @@ it in the ABI without defining it again (D-057).
 extern "C-unwind" fn rt_preempt_yield();
 ```
 
-Parks the running turn: gives the core to the reactor, and returns when the turn goes on (009 FR-012). The turn keeps its
+Parks the running turn: gives the core to the reactor, and returns when the turn goes on. The turn keeps its
 stack, its arena, its trace context and its microtasks. It returns at once when the core has 32 turns parked, or when no
 turn runs.
 
@@ -27,7 +27,7 @@ turn runs.
 extern "C-unwind" fn rt_promise_new(type_id: u32, region: u8) -> *mut u8;
 ```
 
-Creates a pending promise of a registered type, in the region the escape analysis chose (008).
+Creates a pending promise of a registered type, in the region the escape analysis chose.
 
 ### `rt_promise_resolve`
 
@@ -45,7 +45,7 @@ extern "C" fn rt_promise_reject(promise: *mut u8, error: *mut u8);
 ```
 
 Rejects the promise and queues its continuations in the same way. When the microtasks of the core are done, a rejection
-without a handler goes once to the function that the runtime gives to `rejection::set_report` (005 FR-015).
+without a handler goes once to the function that the runtime gives to `rejection::set_report`.
 
 ### `rt_promise_adopt`
 
@@ -53,7 +53,7 @@ without a handler goes once to the function that the runtime gives to `rejection
 extern "C" fn rt_promise_adopt(promise: *mut u8, followers: *mut u8);
 ```
 
-Makes a pending promise stand for an object of the program with a `then` (009 FR-019). `followers` lists what follows
+Makes a pending promise stand for an object of the program with a `then`. `followers` lists what follows
 it; `std/lang/promise.ts` settles them at the same time as the promise.
 
 ### `rt_promise_followers`

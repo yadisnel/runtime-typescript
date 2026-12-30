@@ -1,4 +1,4 @@
-//! How the certificate of a server is, as `rt tls status` tells it (032 FR-012). The server leaves it in a file, without any
+//! How the certificate of a server is, as `rt tls status` tells it. The server leaves it in a file, without any
 //! key.
 
 use std::path::Path;

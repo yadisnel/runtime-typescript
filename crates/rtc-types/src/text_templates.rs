@@ -1,4 +1,4 @@
-//! Template literal types with parts that are not known texts (007 FR-001): `` `id-${string}` `` takes the texts that
+//! Template literal types with parts that are not known texts: `` `id-${string}` `` takes the texts that
 //! begin with `id-`, and `` `${infer A}:${infer B}` `` takes one apart.
 
 use crate::binder::Checker;

@@ -1,5 +1,5 @@
 //! crates: rt-std-lang, rt-tz
-//! `Date.parse` of 019 FR-010: any text gives a NaN or a whole number of milliseconds that a `Date` can have, in every
+//! `Date.parse`: any text gives a NaN or a whole number of milliseconds that a `Date` can have, in every
 //! zone, and the first eight bytes read as an instant have offsets of less than a day.
 
 use rt_std_lang::date::{offset, offset_of_local, parse, zone, zone_name};

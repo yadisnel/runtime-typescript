@@ -1,7 +1,7 @@
-//! The objects that a module of `std/` makes from a type argument, as the groups of a match of `rt:text` (025 FR-003):
+//! The objects that a module of `std/` makes from a type argument, as the groups of a match of `rt:text`:
 //! `fieldsOf<Made>()` gives the names of the properties of `Made`, and `recordOf<Made>(values)` an object with a value
 //! for each one in that order. `branchOf<Made>(key, value)` gives the object of the union `Made` whose `key` is that name,
-//! as the result of a `select` of `rt:sync` (030 FR-006).
+//! as the result of a `select` of `rt:sync`.
 
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::model::Node;

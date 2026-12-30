@@ -1,5 +1,5 @@
-//! The syntax corpus of 006 T002 (`crates/rtc-tests/syntax`): each erroneous file parses to the diagnostics its
-//! `.expected` file lists, one `code line:column` per line, the column in UTF-16 units from 1 (FR-003, FR-004). The
+//! The syntax corpus (`crates/rtc-tests/syntax`): each erroneous file parses to the diagnostics its
+//! `.expected` file lists, one `code line:column` per line, the column in UTF-16 units from 1. The
 //! files put each error after LF, CRLF and CR line breaks, a byte order mark, characters of several bytes and tabs.
 
 use std::fmt::Write as _;

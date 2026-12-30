@@ -1,4 +1,4 @@
-//! What `rt dev` tells the pages of the browser (041 FR-005, `contracts/api-rt-dev.md`).
+//! What `rt dev` tells the pages of the browser (`contracts/api-rt-dev.md`).
 
 use std::fs;
 use std::io::{Read as _, Write as _};

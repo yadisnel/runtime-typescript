@@ -1,6 +1,6 @@
 //! The `ID_Start` and `ID_Continue` properties of Unicode 16.0.0, for identifiers outside ASCII, in place of the
-//! `unicode-id-start` crate that SWC uses (006 research R4). The ranges are those of the tables of Upstream's regular
-//! expression engine (`upstream-mql/src/regex/unicode_data.rs` at `a89358192`), each an inclusive pair.
+//! `unicode-id-start` crate that SWC uses. Each range is
+//! an inclusive pair.
 
 use std::cmp::Ordering;
 

@@ -1,4 +1,4 @@
-// What `rt:encoding` asks of the runtime (027). No program imports this file.
+// What `rt:encoding` asks of the runtime. No program imports this file.
 
 import type { Handle } from "../bytes/native.ts";
 

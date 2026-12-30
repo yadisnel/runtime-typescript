@@ -1,4 +1,4 @@
-// The text of a message from its HTML (050 FR-004), for who reads mail without HTML.
+// The text of a message from its HTML, for who reads mail without HTML.
 
 import { unescapeHtml } from "../text/html.ts";
 import { declarationsOf } from "./css.ts";

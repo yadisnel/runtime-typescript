@@ -1,5 +1,5 @@
 #!/bin/sh
-# A master at 7101, its replica at 7102 and the Sentinel at 26379 that looks after them, in one container (037 FR-002).
+# A master at 7101, its replica at 7102 and the Sentinel at 26379 that looks after them, in one container.
 # `HOST` is the name that the Sentinel gives to the clients. The password is only that of these servers.
 set -eu
 

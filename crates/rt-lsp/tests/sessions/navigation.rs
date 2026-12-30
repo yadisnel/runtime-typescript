@@ -1,4 +1,4 @@
-//! Definitions, references and renames across the modules of a project (064 FR-003).
+//! Definitions, references and renames across the modules of a project.
 
 use crate::support::{Project, Session, at, edited, edits, string, under};
 use rt_json_core::Value;

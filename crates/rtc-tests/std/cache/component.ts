@@ -1,4 +1,4 @@
-// `cachedComponent` (066): the HTML of a component is made once for the same props.
+// `cachedComponent`: the HTML of a component is made once for the same props.
 // @filename: main.ts
 import { revalidateTag } from "rt:cache";
 import { Duration } from "rt:time";

@@ -1,4 +1,4 @@
-//! What goes from one core to another (030 FR-002): the copy of a value and of everything it reaches, out of any heap, and
+//! What goes from one core to another: the copy of a value and of everything it reaches, out of any heap, and
 //! the value that another core makes of it. An object that is reached twice is one object there too, so a cycle stays a
 //! cycle. The compiler has checked that every value has a copy: of a function, its code and what it captured.
 //!

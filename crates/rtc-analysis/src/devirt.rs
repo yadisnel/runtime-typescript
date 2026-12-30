@@ -1,4 +1,4 @@
-//! Devirtualization (008 FR-008): what each call calls. A method call is direct when the class of its receiver is
+//! Devirtualization: what each call calls. A method call is direct when the class of its receiver is
 //! known, by the type or by the flow, or when every class the receiver may be has the same implementation.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};

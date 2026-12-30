@@ -1,4 +1,4 @@
-// What the metrics of a client count while something runs (037 FR-006).
+// What the metrics of a client count while something runs.
 import { metrics } from "rt:metrics";
 
 async function valuesOf(series: string[]): Promise<number[]> {

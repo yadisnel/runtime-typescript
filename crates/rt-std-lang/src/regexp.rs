@@ -1,5 +1,5 @@
-//! `RegExp` and the members of `String` that take one (019 FR-011), over the engine `rt-regex`. A text is WTF-8, as the
-//! strings of 004, and each place in it is a count of UTF-16 units, as in JavaScript.
+//! `RegExp` and the members of `String` that take one, over the engine `rt-regex`. A text is WTF-8, as the
+//! strings, and each place in it is a count of UTF-16 units, as in JavaScript.
 //!
 //! ```
 //! use rt_std_lang::regexp::{Pattern, Text};
@@ -21,7 +21,7 @@ use rt_regex::{BudgetedMatch, Regex};
 
 use crate::wtf8::{code_points, from_units, units};
 
-/// The steps every search has when the project sets nothing (056 FR-009).
+/// The steps every search has when the project sets nothing.
 const DEFAULT_STEPS: u64 = 1_000_000;
 /// Those that a search has besides for each unit of the text it may read.
 const STEPS_PER_UNIT: u64 = 16;
@@ -33,7 +33,7 @@ pub fn limit_steps(steps: u64) {
     MAX_STEPS.store(steps, Ordering::Relaxed);
 }
 
-/// The longest string (004).
+/// The longest string.
 const MAX_LENGTH: usize = u32::MAX as usize;
 
 /// The flags of a regular expression.

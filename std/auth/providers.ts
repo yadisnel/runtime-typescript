@@ -1,4 +1,4 @@
-// The requests of `jwks` and of `oauth` to the providers (047), over the client of `rt:http`.
+// The requests of `jwks` and of `oauth` to the providers, over the client of `rt:http`.
 
 import { type HttpClient, httpClient } from "../http/client/client.ts";
 import type { ProviderAnswer, ProviderRequest } from "./oauth.ts";

@@ -1,4 +1,4 @@
-//! Route patterns of `contracts/routes.md` (006 FR-011): a file under `src/routes/` gives its pattern, routes are
+//! Route patterns of `contracts/routes.md`: a file under `src/routes/` gives its pattern, routes are
 //! ordered static segment first, parameter next and catch-all last, and two files with one pattern are
 //! `route::duplicate`.
 

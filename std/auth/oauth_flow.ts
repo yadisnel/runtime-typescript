@@ -1,4 +1,4 @@
-// The sign-in with a provider (047 FR-005), without the requests: what goes to the browser and to the provider, and the
+// The sign-in with a provider, without the requests: what goes to the browser and to the provider, and the
 // checks of what comes back. OAuth 2.1 with PKCE, and OpenID Connect Core 1.0.
 
 import { Bytes, constantTimeEquals } from "../bytes/bytes.ts";

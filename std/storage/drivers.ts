@@ -1,4 +1,4 @@
-// Where the buckets of `rt:storage` are (051 FR-002, FR-006).
+// Where the buckets of `rt:storage` are.
 
 import { Bucket } from "./bucket.ts";
 import { answeredNow, NONE, OPEN_LOCAL, OPEN_REMOTE, storageCall } from "./calls.ts";

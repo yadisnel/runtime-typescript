@@ -1,5 +1,5 @@
 //! The packages of a project from where they come from to its folders: archives, a registry of this machine, git, the
-//! lock and the workspaces (059).
+//! lock and the workspaces.
 
 mod archives;
 mod git;

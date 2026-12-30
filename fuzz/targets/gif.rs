@@ -1,5 +1,5 @@
 //! crates: rt-image
-//! The GIF files of a project (045 FR-003): any file gives an image of the size that it says or a problem.
+//! The GIF files of a project: any file gives an image of the size that it says or a problem.
 
 use rt_image::gif;
 

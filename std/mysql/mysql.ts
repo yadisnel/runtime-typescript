@@ -1,4 +1,4 @@
-// The databases of MySQL and MariaDB (036 FR-008).
+// The databases of MySQL and MariaDB.
 
 import type { Database } from "../sql/database.ts";
 import { openServer, type ServerOptions } from "../sql/server.ts";

@@ -1,4 +1,4 @@
-//! The visual comparison of two screenshots (055 FR-013): how many pixels a person sees as different.
+//! The visual comparison of two screenshots: how many pixels a person sees as different.
 //!
 //! The distance between two colours is that of the YIQ space, which weighs what the eye tells apart (Kotsarenko and Ramos,
 //! "Measuring perceived color difference using YIQ NTSC transmission color space in mobile applications", 2010). A pixel

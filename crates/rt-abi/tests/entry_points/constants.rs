@@ -1,4 +1,4 @@
-//! The copy of a constant (015 FR-006).
+//! The copy of a constant.
 
 use std::ptr::null_mut;
 

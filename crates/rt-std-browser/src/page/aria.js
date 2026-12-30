@@ -1,4 +1,4 @@
-// What WAI-ARIA 1.2 says of its roles and its attributes, for the rules of `accessibility` (055 FR-014).
+// What WAI-ARIA 1.2 says of its roles and its attributes, for the rules of `accessibility`.
 
 const words = (text) => text.trim().split(SPACES);
 

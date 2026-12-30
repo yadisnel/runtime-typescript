@@ -1,4 +1,4 @@
-// `rt:nats` (037): the client of NATS, with JetStream and its buckets.
+// `rt:nats`: the client of NATS, with JetStream and its buckets.
 
 export type { NatsClient } from "./client.ts";
 export * as nats from "./connect.ts";

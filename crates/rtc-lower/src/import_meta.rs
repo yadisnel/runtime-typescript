@@ -1,4 +1,4 @@
-//! The members of `import.meta` (003 FR-024): constants with the place of the module in its project, which are the same
+//! The members of `import.meta`: constants with the place of the module in its project, which are the same
 //! on every machine (JD-102).
 
 use rtc_ir::Value;

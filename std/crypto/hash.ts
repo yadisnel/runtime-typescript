@@ -1,4 +1,4 @@
-// `hash` (046): SHA-2 and BLAKE3.
+// `hash`: SHA-2 and BLAKE3.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { bytesNew, type Handle } from "../bytes/native.ts";

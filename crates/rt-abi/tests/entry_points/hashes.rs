@@ -1,4 +1,4 @@
-//! The hashes of the keys of `Map` and `Set` (010 T027).
+//! The hashes of the keys of `Map` and `Set`.
 
 use std::collections::BTreeSet;
 

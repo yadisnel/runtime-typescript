@@ -1,4 +1,4 @@
-// Members of two enums with one value name one property of a mapped type, whose template reads both (007 T006).
+// Members of two enums with one value name one property of a mapped type, whose template reads both.
 
 enum Land {
   Cat = "cat",

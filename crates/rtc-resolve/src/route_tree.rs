@@ -1,4 +1,4 @@
-//! The decision tree of the routes (033 FR-005): one step for each segment of a path, where a static segment goes before
+//! The decision tree of the routes: one step for each segment of a path, where a static segment goes before
 //! a parameter and a parameter before a catch-all. A path that a branch does not serve goes back to the one after it, so
 //! `/users/new/edit` finds `/users/:id/edit` beside `/users/new`.
 

@@ -1,4 +1,4 @@
-//! The process that evaluates the calls of `comptime` (015 FR-003, FR-004): this program again, which confines itself
+//! The process that evaluates the calls of `comptime`: this program again, which confines itself
 //! before it runs any code of the project.
 
 use std::io::{self, Read, Write as _};

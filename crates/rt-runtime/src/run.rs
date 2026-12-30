@@ -1,4 +1,4 @@
-//! Starting the engine on the planned cores and running the program's `main` on each one (002 FR-007, FR-009).
+//! Starting the engine on the planned cores and running the program's `main` on each one.
 
 use std::fmt;
 use std::future::Future as StdFuture;
@@ -94,7 +94,7 @@ fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> String {
     }
 }
 
-/// Installs, once per process, the hook that turns a panic on a core into the end of the process (002 FR-022): it
+/// Installs, once per process, the hook that turns a panic on a core into the end of the process: it
 /// prints `core N panicked: <message>`, the stack and the calls of compiled code in it, then exits with code 101 at once, so the process never goes on
 /// with fewer cores serving. A panic on another thread goes to the hook installed before.
 fn install_panic_hook() {
@@ -119,7 +119,7 @@ fn install_panic_hook() {
 }
 
 /// Takes the listening sockets of socket activation, if the variables name this process, and keeps them by name for
-/// `listen` (002 FR-014).
+/// `listen`.
 fn take_activated_sockets() -> Result<(), StartError> {
     let var = |name: &str| std::env::var(name).ok();
     let names = activation::names(
@@ -175,7 +175,7 @@ pub fn probe() -> Probe {
     Probe { kernel: parse_kernel_release(&release), io_uring }
 }
 
-/// Names a core thread `rt-core-N` (FR-018). Core 0 is the process's main thread and keeps the program's name, which
+/// Names a core thread `rt-core-N`. Core 0 is the process's main thread and keeps the program's name, which
 /// `ps` and `pidof` show.
 fn name_core_thread(core: CoreId) {
     if core.0 != 0
@@ -246,14 +246,14 @@ impl Runtime {
         let pinned: Arc<Vec<bool>> = Arc::new((0..self.plan.cores).map(|core| self.plan.pinned(core)).collect());
         let main = Arc::new(main);
         let exit_code = Arc::new(AtomicI32::new(0));
-        // The runtime's own handlers replace the engine's, which stop the reactor at once (FR-016).
+        // The runtime's own handlers replace the engine's, which stop the reactor at once.
         let mut app = AppTemplate::new(Config { auto_handle_sigint_sigterm: false, ..Config::default() });
         // The runtime's settings come from the builder and the environment, never from the engine's files.
         app.set_configuration_reader(Box::new(|_| Ok(())));
         let first_code = Arc::clone(&exit_code);
         let backend_line = self.backend.line();
         let engine_code = app.run(args, move || {
-            // Once, on core 0, before the program runs (D-004).
+            // Once, on core 0, before the program runs.
             log_info!(LOG, "{}", backend_line);
             if let Err(e) = crate::signals::install() {
                 log_info!(LOG, "the signal handlers could not be installed: {:?}", e);
@@ -272,7 +272,7 @@ impl Runtime {
                 make_coroutine(async move {
                     registered?;
                     // `main` starts in a run of tasks of its own, which the stall detector watches: polled here,
-                    // inside the start of the engine, a long first step would go unreported (FR-023).
+                    // inside the start of the engine, a long first step would go unreported.
                     later().await?;
                     let result = running.await;
                     crate::hooks::core_stopped(core);

@@ -1,4 +1,4 @@
-//! The terminal form (016 FR-002): the block of the contract and the layouts around it, compared as whole texts.
+//! The terminal form: the block of the contract and the layouts around it, compared as whole texts.
 
 use rtc_diag::terminal::{colours, render};
 use rtc_diag::{Diagnostic, Origin, Report, Severity, Source, Span};

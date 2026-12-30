@@ -1,4 +1,4 @@
-// `sitemap.ts`: the sitemap of a site in the format of sitemaps.org (068 FR-004).
+// `sitemap.ts`: the sitemap of a site in the format of sitemaps.org.
 
 import { bytesInText } from "../bytes/native.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";

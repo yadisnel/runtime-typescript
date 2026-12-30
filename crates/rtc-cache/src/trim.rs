@@ -1,4 +1,4 @@
-//! Keeping a cache under a size (018 FR-006): the entries used least recently go first, whatever their version.
+//! Keeping a cache under a size: the entries used least recently go first, whatever their version.
 
 use std::fs;
 use std::path::{Path, PathBuf};

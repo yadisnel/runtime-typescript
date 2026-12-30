@@ -1,4 +1,4 @@
-// `session` (047 T005): in a sealed cookie and in a store, their rotation, their end and what they refuse.
+// `session`: in a sealed cookie and in a store, their rotation, their end and what they refuse.
 import { type CookieJar, session, type SessionContext, SessionError, type SessionStore } from "rt:auth";
 import type { Duration } from "rt:time";
 import { Duration as Time } from "rt:time";

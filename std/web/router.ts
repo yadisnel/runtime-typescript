@@ -75,7 +75,7 @@ function decoded(segment: string): string {
 const SITEMAP_PART = "sitemap-*.xml";
 const [BEFORE_PART = "", AFTER_PART = ""] = SITEMAP_PART.split("*");
 
-/** Whether `segment` is that of a part of a sitemap, such as `sitemap-2.xml` (068). */
+/** Whether `segment` is that of a part of a sitemap, such as `sitemap-2.xml`. */
 function isSitemapPart(segment: string): boolean {
   if (!segment.startsWith(BEFORE_PART) || !segment.endsWith(AFTER_PART)) {
     return false;
@@ -196,7 +196,7 @@ type Answer = (ctx: Ctx, route: number, method: string, values: readonly string[
   Response
 >;
 
-/** The pages of the errors 401, 403 and 404 that no page throws (067 FR-007). A number is -1 where there is none. */
+/** The pages of the errors 401, 403 and 404 that no page throws. A number is -1 where there is none. */
 export interface Refusals {
   /** Those around the paths that end in each place of the tree without a route. */
   readonly places: readonly number[];

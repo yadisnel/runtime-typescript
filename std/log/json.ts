@@ -1,4 +1,4 @@
-// The values of an entry as JSON (038 FR-003, FR-005). An entry is written whatever its fields have: what JSON has no
+// The values of an entry as JSON. An entry is written whatever its fields have: what JSON has no
 // text for gets one that says what it was.
 
 const REDACTED = "\"[redacted]\"";

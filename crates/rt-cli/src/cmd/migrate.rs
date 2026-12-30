@@ -1,4 +1,4 @@
-//! `rt migrate`: the project of another framework as a new project of rt (070 FR-002).
+//! `rt migrate`: the project of another framework as a new project of rt.
 
 use std::fs;
 use std::io;

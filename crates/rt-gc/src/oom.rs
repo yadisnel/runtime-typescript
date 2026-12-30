@@ -1,4 +1,4 @@
-//! What an allocation without memory gives (FR-012). `rt-abi` turns it into a `RangeError` of the request, or into the
+//! What an allocation without memory gives. `rt-abi` turns it into a `RangeError` of the request, or into the
 //! end of the process outside one.
 
 use std::fmt;
@@ -11,7 +11,7 @@ pub struct OutOfMemory {
 }
 
 impl OutOfMemory {
-    /// The `code` of its `RangeError` (005).
+    /// The `code` of its `RangeError`.
     pub const CODE: &'static str = "ERR_OUT_OF_MEMORY";
 }
 

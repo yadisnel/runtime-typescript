@@ -1,4 +1,4 @@
-//! Where the entries go: a standard output, or a file that is replaced when it is large (FR-006).
+//! Where the entries go: a standard output, or a file that is replaced when it is large.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};

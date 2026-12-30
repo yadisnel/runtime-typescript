@@ -1,4 +1,4 @@
-//! The stages of a build (018): from a checked program to the objects that the linker takes. The cache is asked before a
+//! The stages of a build: from a checked program to the objects that the linker takes. The cache is asked before a
 //! module is compiled.
 
 #![forbid(unsafe_code)]

@@ -1,4 +1,4 @@
-//! What a build asked about the files, asked again (018 FR-010).
+//! What a build asked about the files, asked again.
 
 use rt_project::trace::{Trace, Traced};
 use rtc_resolve::provider::{MemoryProvider, SourceProvider as _};

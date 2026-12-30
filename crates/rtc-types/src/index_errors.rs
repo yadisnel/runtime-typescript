@@ -1,4 +1,4 @@
-//! Values that are no keys (007 FR-001): an index of an access (TS2538, TS2536), a computed name (TS2464), a `bigint`
+//! Values that are no keys: an index of an access (TS2538, TS2536), a computed name (TS2464), a `bigint`
 //! literal as a name (TS1539) and the left operand of `in` (TS2322).
 
 use rtc_swc::ast::{Expr, Lit, Prop, PropName};

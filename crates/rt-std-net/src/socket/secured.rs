@@ -1,4 +1,4 @@
-//! A connection with TLS over another connection (032 FR-004).
+//! A connection with TLS over another connection.
 
 use std::cell::{Cell, RefCell};
 use std::io;

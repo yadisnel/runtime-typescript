@@ -1,4 +1,4 @@
-// What `object[key]` names in a function, a class, a list and a text, and which computed names a class takes (007 T006).
+// What `object[key]` names in a function, a class, a list and a text, and which computed names a class takes.
 
 const names = { "short name": "a", inner: { long: "b" } } as const;
 function tagged(): number {

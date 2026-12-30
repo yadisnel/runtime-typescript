@@ -1,4 +1,4 @@
-//! The limit of steps that a project sets, which is of the whole process: this test has one of its own (056 FR-009).
+//! The limit of steps that a project sets, which is of the whole process: this test has one of its own.
 
 use rt_std_lang::regexp::{Failure, Pattern, Text, limit_steps};
 

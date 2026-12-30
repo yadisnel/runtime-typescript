@@ -1,4 +1,4 @@
-//! The object that a program makes from names with texts (048 FR-008): the parameters of a path, a query or a form. Each
+//! The object that a program makes from names with texts: the parameters of a path, a query or a form. Each
 //! property reads its texts as an `unknown`, which the validators of its type check, and is made after.
 
 use rtc_analysis::escape::Region as Decision;

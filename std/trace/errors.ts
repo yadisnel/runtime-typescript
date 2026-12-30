@@ -1,4 +1,4 @@
-// The errors of `rt:trace` (053).
+// The errors of `rt:trace`.
 
 /** The error of a part of the traces that is not one. */
 export function badRatio(): Error {

@@ -1,4 +1,4 @@
-// The symbols that `Symbol.for` gives (019 FR-001): one for each key, which a core keeps for ever. They are apart from
+// The symbols that `Symbol.for` gives: one for each key, which a core keeps for ever. They are apart from
 // `symbol.ts` so that only the programs that use them have the table.
 
 import { Map } from "./collections.ts";

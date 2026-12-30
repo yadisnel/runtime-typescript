@@ -104,8 +104,8 @@ pub fn analyse_with(
     Ok(analysis)
 }
 
-/// Checks the script `path`, from the folder of the project, and what it reaches. It may wait at its top level (003
-/// FR-017), and the `tsconfig.json` that is next to it is of no interest.
+/// Checks the script `path`, from the folder of the project, and what it reaches. It may wait at its top level,
+/// and the `tsconfig.json` that is next to it is of no interest.
 ///
 /// # Errors
 ///
@@ -129,7 +129,7 @@ pub fn analyse_script(
 pub(crate) enum Imported {
     /// With their bodies.
     Whole,
-    /// By their interface (006 FR-014), which is all that the entry points see of them (007 FR-009).
+    /// By their interface, which is all that the entry points see of them.
     Interface,
 }
 
@@ -228,7 +228,7 @@ pub struct Packages {
     pub boundaries: Boundaries,
 }
 
-/// Checks only the imports of the project (`rt check --boundaries`, 059 FR-013).
+/// Checks only the imports of the project (`rt check --boundaries`).
 ///
 /// # Errors
 ///

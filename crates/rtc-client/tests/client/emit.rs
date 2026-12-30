@@ -1,4 +1,4 @@
-//! What the browser gets for a program (043 FR-002): its text, with the types taken out, the integers of 009 FR-017 and
+//! What the browser gets for a program: its text, with the types taken out, the integers and
 //! the elements of JSX.
 
 use crate::support::{client, text};

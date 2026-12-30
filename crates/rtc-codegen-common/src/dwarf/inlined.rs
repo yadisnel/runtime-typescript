@@ -1,4 +1,4 @@
-//! The calls whose functions run where the call was (017 T013): an entry in the function that has the code for each one,
+//! The calls whose functions run where the call was: an entry in the function that has the code for each one,
 //! inside that of the call around it, with the code it takes and its variables.
 
 use rt_dwarf::constants as dw;

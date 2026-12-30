@@ -1,5 +1,5 @@
 //! crates: rtc-resolve, rtc-syntax
-//! Module resolution and entry points (006 FR-005 to FR-011, T017): any input, read as a tree of files and links and a
+//! Module resolution and entry points: any input, read as a tree of files and links and a
 //! list of specifiers, resolves each specifier from each file, finds the entry points and routes and builds the graph
 //! without a panic. The first line holds the specifiers, separated by spaces; each later line is a file path, or
 //! `<path> -> <target>` for a symbolic link, and a file's text is its own path.

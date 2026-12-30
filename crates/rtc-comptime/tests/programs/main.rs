@@ -1,4 +1,4 @@
-//! Programs with calls of `comptime` (015 FR-003, FR-006 to FR-008): those of `crates/rtc-tests/comptime` with an
+//! Programs with calls of `comptime`: those of `crates/rtc-tests/comptime` with an
 //! output, which give it with the results in their place, and those with a first line `// @threw: `, whose build ends
 //! with that error. A process runs one program, so this executable runs itself: once to evaluate the calls, which writes
 //! the results, and once to run the program with them.

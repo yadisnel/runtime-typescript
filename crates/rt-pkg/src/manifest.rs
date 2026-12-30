@@ -57,7 +57,7 @@ pub struct Manifest {
     pub registries: BTreeMap<String, String>,
     /// The folder of the packages of `rt vendor`.
     pub vendor: Option<String>,
-    /// Whether every package has to have a verified provenance (061 FR-011).
+    /// Whether every package has to have a verified provenance.
     pub requires_provenance: bool,
     /// The layers of the package, with their rules.
     pub boundaries: Boundaries,

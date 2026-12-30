@@ -1,4 +1,4 @@
-//! The symbols (019 FR-001): each is an object that is equal to itself only, with the text that describes it. The
+//! The symbols: each is an object that is equal to itself only, with the text that describes it. The
 //! well-known ones, such as `Symbol.iterator`, are in read-only memory, so every core has the same.
 //!
 //! # Safety

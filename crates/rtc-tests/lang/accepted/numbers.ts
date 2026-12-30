@@ -1,5 +1,5 @@
 // milestone: M1
-// The conversions of 004, the limits of the types, and results that every engine rounds the same.
+// The conversions, the limits of the types, and results that every engine rounds the same.
 console.log(Number(""), Number(" 12 "), Number("0x1f"), Number("1_0"), Number(null), Number(undefined), Number(true), Number(12n));
 console.log((255).toString(16), (0.1 + 0.2).toString(), (1e21).toString(), (0.5).toString(2), (-7).toString(2));
 console.log((1.005).toFixed(2), (25).toExponential(), (123.456).toPrecision(4), (1e-7).toString());

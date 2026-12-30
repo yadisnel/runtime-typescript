@@ -1,5 +1,5 @@
 //! The packages on this machine: those of the cache of the user, one folder for each checksum, and those that
-//! `rt vendor` leaves in a project (059 FR-004, FR-009).
+//! `rt vendor` leaves in a project.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};

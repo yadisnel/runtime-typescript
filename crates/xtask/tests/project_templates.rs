@@ -1,4 +1,4 @@
-//! The `rt new` templates against their contracts (003 T003, T004, FR-001, FR-025): every option of the table of
+//! The `rt new` templates against their contracts: every option of the table of
 //! `contracts/project-config.md` has its required value in `tsconfig.json`, and every
 //! declaration of `contracts/api-rt-env.md` is in `rt-env.d.ts`. The tests read the contracts, so a change of either
 //! side alone fails.

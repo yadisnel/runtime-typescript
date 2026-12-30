@@ -1,4 +1,4 @@
-//! The pages of the errors 401, 403 and 404 that no page throws (067 FR-006, FR-007): those of the paths without a route,
+//! The pages of the errors 401, 403 and 404 that no page throws: those of the paths without a route,
 //! of the handlers and of the middleware.
 
 use crate::covers::{Cover, Kind, wrapped, write_layouts};

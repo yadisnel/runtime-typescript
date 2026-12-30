@@ -12,9 +12,9 @@ RFC 6455 handshake on the engine's WebSocket server; the connection stays on the
 
 A request that asks for no WebSocket throws an `HttpError` with the status 426, as one of another version than 13 does, and a wrong handshake one with 400. A page of another site may not connect, because the browser sends the cookies of the person with the request: its `Origin` gives a 403 unless `origins` has it or has `*`.
 
-`protocols` goes in the order that the program prefers. `maxMessage` is 1 MiB by default (D-035), and a longer message ends the WebSocket with 1009. `idleTimeout` ends with 1000 the WebSocket of a client that sends no message for that time; without it, there is no limit. `data` is the first value of `ServerSocket.prototype.data`.
+`protocols` goes in the order that the program prefers. `maxMessage` is 1 MiB by default, and a longer message ends the WebSocket with 1009. `idleTimeout` ends with 1000 the WebSocket of a client that sends no message for that time; without it, there is no limit. `data` is the first value of `ServerSocket.prototype.data`.
 
-The handlers run one after another: the message that follows waits for the promise of `message`, and with 64 messages or 1 MiB waiting the server reads no more from the client. `close` runs once, after the last message, with 1006 when the connection ended without a word. A handler that throws ends the WebSocket with 1011, and the ones for the messages do not run again; the error goes to `error`, or to the log when there is none. When the server ends (054), each WebSocket ends with 1001.
+The handlers run one after another: the message that follows waits for the promise of `message`, and with 64 messages or 1 MiB waiting the server reads no more from the client. `close` runs once, after the last message, with 1006 when the connection ended without a word. A handler that throws ends the WebSocket with 1011, and the ones for the messages do not run again; the error goes to `error`, or to the log when there is none. When the server ends, each WebSocket ends with 1001.
 
 ### `ws.connect`
 

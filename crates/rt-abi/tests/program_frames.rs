@@ -1,5 +1,5 @@
-//! What the runtime says of the calls of a program when a core panics, holds a task too long (017 T007) or
-//! overflows its stack in native code (005 T016). A function of
+//! What the runtime says of the calls of a program when a core panics, holds a task too long or
+//! overflows its stack in native code. A function of
 //! this file plays the compiled one, with a table of lines that describes it. One engine per process: the program runs
 //! each case in a child with `RT_FRAMES_CASE` set (`harness = false`).
 

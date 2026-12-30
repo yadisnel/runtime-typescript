@@ -1,4 +1,4 @@
-// What `console`, `setTimeout` and `Math.random` do when every core of a program uses them at once (019 FR-015). Each core
+// What `console`, `setTimeout` and `Math.random` do when every core of a program uses them at once. Each core
 // writes its lines, and the core 0 writes after them what the timers and the generators of all of them gave.
 import { coreId, mapCores } from "rt:core";
 

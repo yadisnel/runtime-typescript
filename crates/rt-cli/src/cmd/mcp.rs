@@ -1,4 +1,4 @@
-//! `rt mcp`: the server of the coding agents, over standard input and output or over HTTP (064 FR-007).
+//! `rt mcp`: the server of the coding agents, over standard input and output or over HTTP.
 
 use std::io::{self, Write as _};
 use std::net::{SocketAddr, TcpListener};

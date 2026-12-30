@@ -1,4 +1,4 @@
-//! `rt doctor`: what this machine needs to build and run programs of rt, each thing with what fixes it (040 FR-010).
+//! `rt doctor`: what this machine needs to build and run programs of rt, each thing with what fixes it.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

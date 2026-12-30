@@ -521,7 +521,7 @@ impl BigInt {
     }
 }
 
-// The order of the values, as the source's inherent `cmp` gave it (D-058).
+// The order of the values, as the source's inherent `cmp` gave it.
 impl Ord for BigInt {
     fn cmp(&self, o: &BigInt) -> Ordering {
         match (self.neg, o.neg) {

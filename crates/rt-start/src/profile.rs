@@ -1,4 +1,4 @@
-//! The profile of the cores that the server gives (053 FR-013).
+//! The profile of the cores that the server gives.
 
 use std::io::{self, ErrorKind};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

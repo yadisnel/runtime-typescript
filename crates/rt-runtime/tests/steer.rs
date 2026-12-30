@@ -1,5 +1,5 @@
-//! The classic BPF program that steers each connection of a reuseport group to the core whose CPU received it (002
-//! FR-011). A small interpreter of the instructions the program uses runs it with a simulated `SKF_AD_CPU`, on any
+//! The classic BPF program that steers each connection of a reuseport group to the core whose CPU received it.
+//! A small interpreter of the instructions the program uses runs it with a simulated `SKF_AD_CPU`, on any
 //! host; `tests/listen.rs` checks the steering on Linux.
 
 use rt_runtime::steer::{BPF_MAXINSNS, SKF_AD_CPU, SKF_AD_OFF, SockFilter, cpu_program};

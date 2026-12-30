@@ -1,4 +1,4 @@
-//! `rt run`: a script compiled once and run with its arguments (040 FR-009).
+//! `rt run`: a script compiled once and run with its arguments.
 
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
@@ -34,7 +34,7 @@ const EXECUTABLES: &str = "run";
 const SCRIPTS: &str = "scripts";
 /// The name of a script whose file cannot name a package.
 const UNNAMED: &str = "script";
-/// The extensions of the files that are programs (006 FR-001).
+/// The extensions of the files that are programs.
 const EXTENSIONS: [&str; 3] = ["ts", "tsx", "mts"];
 
 /// Compiles the script when it has changed, and leaves the process to it.

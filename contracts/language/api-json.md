@@ -1,6 +1,6 @@
 # Contract: `JSON`
 
-The language-core JSON; `rt:json` (026) adds typed parsing.
+The language-core JSON; `rt:json` adds typed parsing.
 
 ### `JSON.parse`
 
@@ -8,7 +8,7 @@ The language-core JSON; `rt:json` (026) adds typed parsing.
 static parse(text: string, reviver?: (key: string, value: unknown) => unknown): unknown;
 ```
 
-Returns a tagged JSON value (003 FR-015); `SyntaxError` with the position on malformed input; for typed parsing use `json.parse<T>` of `rt:json` (026).
+Returns a tagged JSON value; `SyntaxError` with the position on malformed input; for typed parsing use `json.parse<T>` of `rt:json`.
 
 ### `JSON.stringify`
 

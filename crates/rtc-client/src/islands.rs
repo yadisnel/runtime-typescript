@@ -1,4 +1,4 @@
-//! The islands of a program: the exports that `island` of `rt:ui` makes (043 FR-001). [`mark`] gives each call a last
+//! The islands of a program: the exports that `island` of `rt:ui` makes. [`mark`] gives each call a last
 //! argument, before the types are checked; [`found`] reads them after; and [`place`] writes there where the browser finds
 //! the code of each one.
 
@@ -55,7 +55,7 @@ pub fn mark(module: &mut Module) {
     });
 }
 
-/// Whether a module of `program` that is not of the library imports a link, or what goes to another page (067).
+/// Whether a module of `program` that is not of the library imports a link, or what goes to another page.
 #[must_use]
 pub fn has_links(program: &Program) -> bool {
     let is_own = |name: &str| !name.starts_with("rt:");

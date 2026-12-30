@@ -1,4 +1,4 @@
-//! The declarations of a module of the standard library (003 FR-025): what the official TypeScript compiler and the
+//! The declarations of a module of the standard library: what the official TypeScript compiler and the
 //! editors read in `.rt/types/`. The library writes the type of all it exports, so they come from its text alone, with
 //! the comments that the editors show.
 

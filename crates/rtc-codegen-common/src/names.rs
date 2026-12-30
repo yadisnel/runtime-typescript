@@ -1,4 +1,4 @@
-//! The names of the functions for a person (017 FR-003). The IR names a function `path#Class.@get.label` or
+//! The names of the functions for a person. The IR names a function `path#Class.@get.label` or
 //! `path#outer.@arrow@2`, where what starts with `@` is not in the source.
 
 /// How a function appears in the stack of an error (005 `contracts/stack-format.md`).

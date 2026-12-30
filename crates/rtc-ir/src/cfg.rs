@@ -1,4 +1,4 @@
-//! The control flow graph of a function, for the verifier and the passes (009 FR-003).
+//! The control flow graph of a function, for the verifier and the passes.
 //!
 //! An instruction with an unwind edge leaves its block in the middle, and its value does not exist in the block that
 //! receives the error. The graph therefore splits each block after every such instruction: its nodes are these

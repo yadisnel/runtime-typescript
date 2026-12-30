@@ -1,4 +1,4 @@
-// `ws.upgrade` (035 FR-001, FR-002): the answers to the handshakes. The messages need a server: `e2e/programs/sockets`.
+// `ws.upgrade`: the answers to the handshakes. The messages need a server: `e2e/programs/sockets`.
 import { Ctx, HttpError } from "rt:http";
 import { Duration } from "rt:time";
 import { type ServerSocket, ws } from "rt:ws";

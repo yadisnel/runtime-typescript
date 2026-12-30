@@ -1,4 +1,4 @@
-//! The descriptor by which `rt dev` knows that a file changed (041 FR-002).
+//! The descriptor by which `rt dev` knows that a file changed.
 
 #![cfg(target_os = "linux")]
 

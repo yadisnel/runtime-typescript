@@ -1,4 +1,4 @@
-// The contexts (042 FR-001).
+// The contexts.
 import { retyped } from "../lang/native.ts";
 import { Around, around, within } from "./around.ts";
 import { given } from "./component.ts";

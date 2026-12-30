@@ -1,4 +1,4 @@
-//! The sockets that a program starts (035 FR-002, FR-006), against a server of this program and without the engine.
+//! The sockets that a program starts, against a server of this program and without the engine.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

@@ -1,4 +1,4 @@
-//! The entries that the runtime itself writes (038 FR-003, FR-004), in the forms that `std/log/format.ts` gives to those of
+//! The entries that the runtime itself writes, in the forms that `std/log/format.ts` gives to those of
 //! the program.
 
 use std::fmt::Write as _;

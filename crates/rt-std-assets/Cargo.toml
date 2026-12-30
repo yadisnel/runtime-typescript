@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-assets"
-description = "The assets that a program serves: those of its executable and those of the folder beside it (045)."
+description = "The assets that a program serves: those of its executable and those of the folder beside it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

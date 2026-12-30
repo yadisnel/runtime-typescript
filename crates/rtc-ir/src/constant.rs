@@ -1,4 +1,4 @@
-//! The objects that are made before the program runs (015 FR-006): a graph of objects of the types of the module, which
+//! The objects that are made before the program runs: a graph of objects of the types of the module, which
 //! a back end lays out in read-only memory.
 
 use crate::func::Module;

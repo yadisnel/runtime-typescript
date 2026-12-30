@@ -1,4 +1,4 @@
-//! The memory of the heap (011 FR-002, FR-003): size classes, the map of chunks, pages, large objects and segments
+//! The memory of the heap: size classes, the map of chunks, pages, large objects and segments
 //! that go back to the core.
 
 mod common;

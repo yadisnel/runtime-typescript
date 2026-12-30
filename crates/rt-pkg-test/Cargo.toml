@@ -1,6 +1,6 @@
 [package]
 name = "rt-pkg-test"
-description = "What the tests of the dependencies (059) share: a folder for each test and a registry of this machine."
+description = "What the tests of the dependencies share: a folder for each test and a registry of this machine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

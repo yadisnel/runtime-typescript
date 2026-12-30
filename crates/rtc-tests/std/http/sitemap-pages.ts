@@ -1,4 +1,4 @@
-// The pages of Markdown and MDX that `/sitemap.xml` has besides what the function of `sitemap.ts` gives (069 FR-005).
+// The pages of Markdown and MDX that `/sitemap.xml` has besides what the function of `sitemap.ts` gives.
 // @std: web/context, http/site_files
 import { Ctx } from "rt:http";
 import { sitemap, type TextPage } from "rt:http/site_files";

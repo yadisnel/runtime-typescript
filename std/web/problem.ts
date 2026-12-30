@@ -1,4 +1,4 @@
-// What a client reads of a query or a body that is not of its type (033 FR-008): a problem of RFC 9457 with a list.
+// What a client reads of a query or a body that is not of its type: a problem of RFC 9457 with a list.
 import { HttpError } from "./http_error.ts";
 import type { ValidationError } from "./texts.ts";
 

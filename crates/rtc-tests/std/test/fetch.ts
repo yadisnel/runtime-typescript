@@ -1,4 +1,4 @@
-// The answers of a test in place of the servers (055 FR-004).
+// The answers of a test in place of the servers.
 
 import { HashMap } from "rt:collections";
 import { CookieJar, httpClient } from "rt:http";

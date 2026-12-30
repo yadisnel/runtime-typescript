@@ -1,4 +1,4 @@
-//! A build after another one (018 FR-010): when nothing it reads or writes has changed, it does nothing.
+//! A build after another one: when nothing it reads or writes has changed, it does nothing.
 
 mod support;
 mod toolchain;

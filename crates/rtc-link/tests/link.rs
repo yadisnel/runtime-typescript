@@ -1,4 +1,4 @@
-//! The options of the link, the build id and the link itself (FR-001, FR-003, FR-010).
+//! The options of the link, the build id and the link itself.
 
 mod common;
 #[path = "common/image.rs"]
@@ -36,7 +36,7 @@ fn id(inputs: &[Input], manifest: &Manifest, sections: Sections<'_>) -> BuildId 
 
 #[test]
 fn the_command_of_the_contract() {
-    let contract = include_str!("../../contracts/link-command.md");
+    let contract = include_str!("../../../contracts/link-command.md");
     let blocks: Vec<&str> = contract.split("```text\n").skip(1).filter_map(|rest| rest.split("\n```").next()).collect();
     for (block, libc) in blocks[..2].iter().zip([Libc::Musl, Libc::Gnu]) {
         let manifest = manifest(LINUX_ARM64, libc);

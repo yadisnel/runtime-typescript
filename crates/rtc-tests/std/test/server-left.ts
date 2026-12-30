@@ -1,7 +1,7 @@
 // @arg: a.test.ts
 // @arg: 0
 // @exits: 1
-// A test that fails before it closes its server leaves nothing open for the next one (055 FR-005).
+// A test that fails before it closes its server leaves nothing open for the next one.
 
 import { onStop } from "rt:http";
 import { expect, test, testServer } from "rt:test";

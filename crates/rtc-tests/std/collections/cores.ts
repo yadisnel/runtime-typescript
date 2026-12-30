@@ -1,4 +1,4 @@
-// The structures that go to another core and come back (023 FR-006): each trip gives a copy.
+// The structures that go to another core and come back: each trip gives a copy.
 import { BinaryHeap, BitSet, BTreeMap, Deque, HashMap, HashSet, Vec } from "rt:collections";
 import { submitTo } from "rt:core";
 

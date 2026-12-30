@@ -1,4 +1,4 @@
-//! Assignments to what is no plain name or member (007 T005): the names and the members of a pattern, a target with a
+//! Assignments to what is no plain name or member: the names and the members of a pattern, a target with a
 //! `!`, the head of a `for…of`, and the operand of `++` and `--`.
 
 use rtc_swc::ast::{Expr, ForHead, Pat, UpdateExpr};

@@ -1,4 +1,4 @@
-//! The numbers of the requests of a core (033 FR-012). `std/metrics/server.ts` reads them for the metrics of 053 when they
+//! The numbers of the requests of a core. `std/metrics/server.ts` reads them for the metrics when they
 //! are exported, so a request costs only its own additions.
 
 use std::cell::RefCell;
@@ -74,7 +74,7 @@ impl Traffic {
         numbers.in_bucket[LIMITS_MICROS.partition_point(|limit| *limit < u64::from(micros))] += 1;
     }
 
-    /// Counts `count` abuses of a client of HTTP/2 (033 FR-015).
+    /// Counts `count` abuses of a client of HTTP/2.
     pub fn abuse(&mut self, abuse: Abuse, count: usize) {
         self.abuses[abuse as usize] += count as u64;
     }

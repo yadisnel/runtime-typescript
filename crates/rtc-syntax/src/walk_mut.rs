@@ -1,4 +1,4 @@
-//! A walk that changes the expressions of a module (019 FR-017): each expression that runs is given to a function, its
+//! A walk that changes the expressions of a module: each expression that runs is given to a function, its
 //! parts before it. Types hold nothing that runs, so the walk leaves them out.
 
 use rtc_swc::ast::{

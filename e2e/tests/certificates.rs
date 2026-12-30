@@ -1,4 +1,4 @@
-//! The certificate that a server gets from an authority of ACME by itself (032 FR-008, FR-009), against the Pebble of
+//! The certificate that a server gets from an authority of ACME by itself, against the Pebble of
 //! `compose.yaml`, which finds this machine as `site.test`.
 
 #![cfg(target_os = "linux")]
@@ -27,10 +27,10 @@ const STORAGE_KEY: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 /// More than a certificate takes, and than one of `pebble.json` lasts.
 const PATIENCE: Duration = Duration::from_secs(120);
 const STEP: Duration = Duration::from_millis(100);
-/// The requests of SC-005: these clients, each with a request in each of these times.
+/// The requests: these clients, each with a request in each of these times.
 const CLIENTS: u32 = 20;
 const PAUSE: Duration = Duration::from_millis(20);
-/// The least requests in a second that count as those of SC-005, since the clients also open connections.
+/// The least requests in a second that count as those, since the clients also open connections.
 const RATE: f64 = 900.0;
 /// How many requests go in a connection: the next one has the certificate of its time.
 const IN_A_CONNECTION: usize = 50;
@@ -103,7 +103,6 @@ fn renewed_under_load(port: u16, anchors: &[Certificate], issued: &Certificate) 
     f64::from(count.into_inner()) / start.elapsed().as_secs_f64()
 }
 
-// covers 032/FR-008, 032/FR-009, 032/FR-012, 032/SC-004, 032/SC-005, 032/SC-006
 #[test]
 fn two_processes_get_a_certificate_and_renew_it_while_they_answer() {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("certificates");

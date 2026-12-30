@@ -1,5 +1,5 @@
 //! crates: rt-image
-//! The WebP files of a project (045 FR-003): any file gives an image of the size that it says or a problem, and an image is
+//! The WebP files of a project: any file gives an image of the size that it says or a problem, and an image is
 //! the same after it is written without loss.
 
 use rt_image::webp;

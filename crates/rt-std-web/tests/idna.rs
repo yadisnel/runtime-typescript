@@ -1,4 +1,4 @@
-//! Domain names against the Web Platform Tests (021 SC-001). `rt-cldrgen` runs the file of UTS #46 whole.
+//! Domain names against the Web Platform Tests. `rt-cldrgen` runs the file of UTS #46 whole.
 
 mod support;
 

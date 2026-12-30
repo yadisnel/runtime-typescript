@@ -1,6 +1,6 @@
 # Contract: functions of the global scope in the C ABI of `rt-abi`
 
-The entry points of [`rt-abi`](api-rt-abi.md) that `std/lang/globals.ts` and `console.ts` call (019 FR-015).
+The entry points of [`rt-abi`](api-rt-abi.md) that `std/lang/globals.ts` and `console.ts` call.
 
 ### `rt_timer_new`
 
@@ -42,8 +42,8 @@ Clears the timer `id`. Any other number does nothing.
 extern "C-unwind" fn rt_clone_list(made: *mut u8, list: *mut u8) -> *mut u8;
 ```
 
-A copy of the array `list` and of everything it reaches, in the heap, for `structuredClone` (019). It reads the fields and
-the elements of each object with the places of `.rt_types` (012). An object that is reached twice has one copy. The
+A copy of the array `list` and of everything it reaches, in the heap, for `structuredClone`. It reads the fields and
+the elements of each object with the places of `.rt_types`. An object that is reached twice has one copy. The
 copies of the objects with fields are added to `made`, an empty array of objects, so that the caller makes again what
 depends on the address of an object. A function, a promise, a generator, a symbol or a weak reference throws a
 `TypeError` with code `ERR_NOT_CLONEABLE`.
@@ -54,9 +54,9 @@ depends on the address of an object. A function, a promise, a generator, a symbo
 extern "C" fn rt_console_write(text: *mut u8, to_error: u8);
 ```
 
-Writes `text`, whole lines of `console` (019), to the standard error when `to_error` is not 0 and to the standard output
+Writes `text`, whole lines of `console`, to the standard error when `to_error` is not 0 and to the standard output
 otherwise, with U+FFFD for each lone surrogate. `console_entry::set_writer` gives the process another writer before the
-cores start: the log (038 FR-008). Without one, each text goes to its stream in one write, and an error of the stream
+cores start: the log. Without one, each text goes to its stream in one write, and an error of the stream
 loses the text.
 
 ### `rt_console_time`

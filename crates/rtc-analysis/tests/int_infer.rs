@@ -1,4 +1,4 @@
-//! Integer inference (004 T007, FR-008; 008 FR-002): which `number` variables are held as `i64`, with the proof, and
+//! Integer inference: which `number` variables are held as `i64`, with the proof, and
 //! which stay `f64`.
 
 use rtc_analysis::int_infer::{Integers, Proof, infer};

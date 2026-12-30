@@ -1,4 +1,4 @@
-// 005 SC-002 and SC-003: a loop of 10^8 calls inside `try` against the same loop without it, and what it costs to throw
+// A loop of 10^8 calls inside `try` against the same loop without it, and what it costs to throw
 // an error and catch it one level up. It prints the milliseconds of each round.
 
 const CALLS: i32 = 100_000_000;

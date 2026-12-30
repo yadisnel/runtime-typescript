@@ -1,4 +1,4 @@
-//! The head of a file of content (069 FR-003): the YAML between two lines `---` at its start.
+//! The head of a file of content: the YAML between two lines `---` at its start.
 
 use rt_json_core::{Value, YamlError, parse_yaml};
 

@@ -1,4 +1,4 @@
-//! Values whose type only the running program knows (003 FR-015): a value as an `unknown` is held, an array of them, and
+//! Values whose type only the running program knows: a value as an `unknown` is held, an array of them, and
 //! an object with any keys, which is what `JSON.parse` makes.
 //!
 //! The object has its keys in an array of strings and its values in an array of `unknown`, both in the order of
@@ -30,7 +30,7 @@ const EMPTY: u32 = 0;
 const TABLE_COUNT: usize = 8;
 const TABLE_SLOTS: usize = 16;
 
-/// The tags of the ways to hold a value whose type is not known, in the order of 010 `contracts/layouts.md`.
+/// The tags of the ways to hold a value whose type is not known, in the order `contracts/layouts.md`.
 mod tag {
     pub const BOOLEAN: u64 = 0;
     pub const I64: u64 = 1;

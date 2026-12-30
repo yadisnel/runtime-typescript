@@ -416,7 +416,7 @@ impl Hash for Transport {
     }
 }
 
-// Moved from net/net.rs, the device layer of the native stack, which was removed (002 FR-003):
+// Moved from net/net.rs, the device layer of the native stack, which was removed:
 // the POSIX stack uses these constructors.
 
 /// Parses a dotted-quad IPv4 address into its host-order integer.

@@ -1,4 +1,4 @@
-//! What `[tls]` says of a server, the certificate of two files, the port of plain HTTP and the status (032 FR-007, FR-012).
+//! What `[tls]` says of a server, the certificate of two files, the port of plain HTTP and the status.
 
 use std::fs;
 use std::path::PathBuf;

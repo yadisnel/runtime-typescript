@@ -1,4 +1,4 @@
-//! The exports marked `@internal` (059 FR-012), which only the modules of their package use: `module::internal`. The
+//! The exports marked `@internal`, which only the modules of their package use: `module::internal`. The
 //! mark goes with the export through the modules that export it again.
 
 use std::collections::{BTreeMap, HashSet};

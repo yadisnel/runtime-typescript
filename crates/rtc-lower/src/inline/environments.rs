@@ -1,7 +1,7 @@
 //! The objects that only their own function reads once its calls are inlined, as the environment of a closure whose code
 //! runs where it is made and a literal given to an inlined function: the reads of a field take what was stored in it,
 //! and then the object and the closure go. In a development build an object that a variable of the program names stays,
-//! for the debugger (017 FR-002).
+//! for the debugger.
 
 use std::collections::{HashMap, HashSet};
 

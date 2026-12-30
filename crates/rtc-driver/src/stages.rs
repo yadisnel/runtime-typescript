@@ -1,4 +1,4 @@
-//! From a checked program to its objects (018 FR-001 to FR-003, FR-009).
+//! From a checked program to its objects.
 //!
 //! The analysis and the lowering run in every build: they need the whole program. The IR they give for a module already
 //! holds what the rest of the program decides about it, such as the calls that are inlined or resolved, so that IR and the
@@ -47,7 +47,7 @@ pub struct Driver<'a> {
     pub options: &'a CodegenOptions,
     /// The version of the toolchain.
     pub toolchain: &'a str,
-    /// Whether the program counts the places that it goes through (055 FR-007).
+    /// Whether the program counts the places that it goes through.
     pub coverage: bool,
 }
 
@@ -79,7 +79,7 @@ pub struct Lowered {
     pub timings: Timings,
 }
 
-/// `.rt_fn` (044): a line for each server function with its name in the URL, its kind, its file and its export, with tabs
+/// `.rt_fn`: a line for each server function with its name in the URL, its kind, its file and its export, with tabs
 /// between them. Empty without any.
 #[must_use]
 pub fn functions(program: &Program) -> String {

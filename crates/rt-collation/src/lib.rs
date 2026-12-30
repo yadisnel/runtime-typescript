@@ -1,5 +1,5 @@
 //! Collation: the Unicode Collation Algorithm (UTS #10) with the CLDR root and the tailorings of the locales as ICU has
-//! them (D-050). It has NFD, collation elements with contractions, contexts and implicit weights, and sort keys whose
+//! them. It has NFD, collation elements with contractions, contexts and implicit weights, and sort keys whose
 //! bytes compare as the strings do. The tables come from `rt-cldr`, and an executable holds those of its locales.
 //!
 //! ```

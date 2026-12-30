@@ -1,4 +1,4 @@
-//! Where Cranelift put the variables of a function (017 FR-002).
+//! Where Cranelift put the variables of a function.
 
 use rtc_codegen_common::dwarf::{Holder, Place, Register, Variable, Whereabouts};
 use rtc_codegen_common::layout::ValueLayout;

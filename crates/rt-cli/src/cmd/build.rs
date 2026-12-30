@@ -1,4 +1,4 @@
-//! `rt build`: the executable of a project (040 FR-008).
+//! `rt build`: the executable of a project.
 
 use std::fmt::Write as _;
 use std::fs;

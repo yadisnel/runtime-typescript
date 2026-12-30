@@ -1,4 +1,4 @@
-// The islands as the server writes them (043 FR-001, FR-004, FR-006). The compiler gives `island` its last argument.
+// The islands as the server writes them. The compiler gives `island` its last argument.
 // @filename: main.ts
 import { renderToString } from "rt:ui";
 import { pages } from "./page.tsx";

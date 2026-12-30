@@ -1,4 +1,4 @@
-//! Which addresses a request may reach (034 FR-009). The address that a connection uses is the one that is checked, so a name
+//! Which addresses a request may reach. The address that a connection uses is the one that is checked, so a name
 //! that gives another address after a check reaches nothing. The rules are those of `common-safeurl`, with the blocks that the
 //! registries of IANA for special addresses have today.
 

@@ -1,4 +1,4 @@
-//! What `rt:time` asks of the runtime (028): the two clocks to the nanosecond, the time zones, the texts of durations and
+//! What `rt:time` asks of the runtime: the two clocks to the nanosecond, the time zones, the texts of durations and
 //! the names of months and days, over `rt-std-time`.
 //!
 //! # Safety

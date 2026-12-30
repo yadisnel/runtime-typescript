@@ -1,5 +1,5 @@
-//! The call to the kernel, the only `unsafe` of the crate (D-070).
-#![expect(unsafe_code, reason = "getrandom(2), in the module that D-070 allows")]
+//! The call to the kernel, the only `unsafe` of the crate.
+#![expect(unsafe_code, reason = "getrandom(2), in the only module that may have it")]
 
 use std::io;
 

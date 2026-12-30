@@ -1,4 +1,4 @@
-//! The entries that the runtime itself writes (038 FR-003, FR-004).
+//! The entries that the runtime itself writes.
 
 use rt_std_log::entry::{Entry, Format, INFO, Levels, OFF, Value};
 

@@ -1,4 +1,4 @@
-//! Where a comparison has too many parts, the official compiler gives up with an error (007 T023, FR-004): TS2590 for
+//! Where a comparison has too many parts, the official compiler gives up with an error: TS2590 for
 //! the literal of an array with a great many shapes and TS2859 for two unions. The programs are made here because of
 //! their length; the limits are those of the official compiler 7.0.2 on the same programs.
 

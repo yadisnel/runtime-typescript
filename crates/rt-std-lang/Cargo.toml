@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-lang"
-description = "The native part of the standard built-ins, which std/lang calls (019)."
+description = "The native part of the standard built-ins, which std/lang calls."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

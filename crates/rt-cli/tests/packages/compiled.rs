@@ -1,4 +1,4 @@
-//! The compiled code of a package, which a project takes from the registry (018 FR-007, 061 story 2).
+//! The compiled code of a package, which a project takes from the registry (061 story 2).
 
 use std::fs;
 use std::path::Path;
@@ -56,7 +56,6 @@ fn asked(registry: &Registry) -> Vec<String> {
     registry.asked().into_iter().filter(|path| path.contains("/ir/")).collect()
 }
 
-// covers 018/FR-007
 #[test]
 fn a_project_takes_the_compiled_code_of_its_packages() {
     let registry = Registry::new();
@@ -85,7 +84,6 @@ fn a_project_takes_the_compiled_code_of_its_packages() {
     assert_eq!(asked(&registry), Vec::<String>::new());
 }
 
-// covers 018/FR-007
 #[test]
 fn a_package_whose_code_is_of_another_source_is_compiled_here() {
     let registry = Registry::new();

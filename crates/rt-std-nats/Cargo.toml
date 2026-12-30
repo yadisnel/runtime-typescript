@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-nats"
-description = "The native part of rt:nats (037): the protocol of NATS, JetStream and its key-value buckets."
+description = "The native part of rt:nats: the protocol of NATS, JetStream and its key-value buckets."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

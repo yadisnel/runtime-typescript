@@ -1,4 +1,4 @@
-// How long the bodies of the requests are (033 FR-009). These requests are of no server, so their bodies are here; one on
+// How long the bodies of the requests are. These requests are of no server, so their bodies are here; one on
 // its way is in the tests of `crates/rt-std-http`.
 import { bodyLimit, Ctx, HttpError, type Middleware } from "rt:http";
 import { through } from "rt:web/middleware";

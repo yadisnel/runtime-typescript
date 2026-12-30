@@ -1,4 +1,4 @@
-//! The spans that ended, and the buffer where each core leaves them (FR-005).
+//! The spans that ended, and the buffer where each core leaves them.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};

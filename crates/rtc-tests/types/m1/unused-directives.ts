@@ -1,4 +1,4 @@
-// A comment that expects an error on the line below, which has none (TS2578, 007 T023).
+// A comment that expects an error on the line below, which has none (TS2578).
 
 // @ts-expect-error
 const first = 1;

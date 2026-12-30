@@ -1,4 +1,4 @@
-//! The line of the log of each request (033 FR-010), which the server writes to its standard output.
+//! The line of the log of each request, which the server writes to its standard output.
 
 use std::io::{BufRead as _, BufReader};
 use std::process::ChildStdout;

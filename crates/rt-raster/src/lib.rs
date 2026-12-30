@@ -1,4 +1,4 @@
-//! Drawing for the social images (068 FR-005): paths, colours and images over a grid of pixels from `tiny-skia`, the
+//! Drawing for the social images: paths, colours and images over a grid of pixels from `tiny-skia`, the
 //! outlines of fonts from `ttf-parser`, the places of the letters from `rustybuzz`, and SVG from `resvg`.
 
 #![forbid(unsafe_code)]

@@ -1,4 +1,4 @@
-//! The buffer of a core (FR-002): one thread puts entries in and another one takes them out, without a lock.
+//! The buffer of a core: one thread puts entries in and another one takes them out, without a lock.
 //!
 //! The memory is a ring of words. An entry is a word with its length and then its bytes, in whole words. `written` and
 //! `read` count the words from the start of the program, so the ring is empty when they are the same.

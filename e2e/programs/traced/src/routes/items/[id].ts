@@ -1,4 +1,4 @@
-// A request with two queries, and another one to this same server (053 SC-003).
+// A request with two queries, and another one to this same server.
 import { type Ctx, httpClient } from "rt:http";
 import { sqlite } from "rt:sqlite";
 

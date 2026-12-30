@@ -1,6 +1,5 @@
 //! The dispatcher of `cargo xtask` with a recording shell: every command builds the steps of its requirement, usage
-//! errors are reported, and `ci` runs the gates in order and stops at the first failure (001 FR-006 to FR-012,
-//! FR-020, FR-021).
+//! errors are reported, and `ci` runs the gates in order and stops at the first failure.
 
 use std::path::{Path, PathBuf};
 

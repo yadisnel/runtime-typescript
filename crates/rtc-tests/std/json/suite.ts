@@ -1,5 +1,5 @@
 // @data: suite crates/rt-std-json/tests/data/jsontestsuite.tsv
-// JSONTestSuite (026 SC-001) read as a tree and as an `unknown`: the cases that start with `y` are JSON, those with `n`
+// JSONTestSuite read as a tree and as an `unknown`: the cases that start with `y` are JSON, those with `n`
 // are not, and each parser decides those with `i` and `t`.
 import { Bytes } from "rt:bytes";
 import { json } from "rt:json";

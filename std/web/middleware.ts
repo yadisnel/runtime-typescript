@@ -1,4 +1,4 @@
-// The steps around the handlers of a folder (033 FR-007).
+// The steps around the handlers of a folder.
 import type { Ctx } from "./context.ts";
 import { requiredNames } from "./texts.ts";
 

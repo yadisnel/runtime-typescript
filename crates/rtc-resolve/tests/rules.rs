@@ -1,4 +1,4 @@
-//! The messages, rewrites and edge cases of the rules of `contracts/resolution.md` (006 FR-005 to FR-009).
+//! The messages, rewrites and edge cases of the rules of `contracts/resolution.md`.
 
 use std::collections::BTreeMap;
 

@@ -121,7 +121,7 @@ interface RegexMatch<Groups> {
 
 `text` is what the pattern matched, `index` is the UTF-16 unit where it starts and `groups` has a property for each name, in the order of the pattern. A property is `undefined` when its group took no part.
 
-A search that takes more steps than the limit of 056 throws `RangeError` `ERR_REGEX_STEPS` in any of the methods.
+A search that takes more steps than the limit throws `RangeError` `ERR_REGEX_STEPS` in any of the methods.
 
 ### `Regex.compile`
 

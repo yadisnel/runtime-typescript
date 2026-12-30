@@ -1,4 +1,4 @@
-//! What a program says as it starts of each protection that its project turns off (056 FR-004, SC-002).
+//! What a program says as it starts of each protection that its project turns off.
 
 #![cfg(target_os = "linux")]
 
@@ -14,13 +14,12 @@ const WARNING: &str = "in `rt.toml` turns off a protection of the answers";
 const PROTECTIONS: [(&str, &str); 3] =
     [("headers", "x-content-type-options"), ("csp", "content-security-policy"), ("frame", "x-frame-options")];
 
-/// What the program has told besides the backend of its cores, which it always does (002 FR-021).
+/// What the program has told besides the backend of its cores, which it always does.
 fn warnings(server: Server) -> String {
     let errors = server.stop().errors;
     errors.split_inclusive('\n').filter(|line| !line.contains(" reactor backend ")).collect()
 }
 
-// covers 056/FR-004, 056/SC-002
 #[test]
 fn a_protection_that_is_off_is_told_as_the_program_starts() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

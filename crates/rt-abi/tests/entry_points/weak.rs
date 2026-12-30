@@ -1,4 +1,4 @@
-//! The entry points of weak cells (019 FR-005).
+//! The entry points of weak cells.
 
 use std::ptr::{NonNull, null_mut};
 use std::sync::atomic::{AtomicUsize, Ordering};

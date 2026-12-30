@@ -1,4 +1,4 @@
-//! The module graph (006 FR-012, FR-013, T014): reachability from the entry points, ECMAScript post-order, cycles,
+//! The module graph: reachability from the entry points, ECMAScript post-order, cycles,
 //! server-only modules, `module::server-in-client` and `module::tdz-certain`.
 
 use rtc_resolve::codes;

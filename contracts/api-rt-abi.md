@@ -1,11 +1,11 @@
 # Contract: runtime functions called by generated code
 
 All are C symbols of `crates/rt-abi`, called with the C convention of the platform. The ones declared
-`extern "C-unwind"` can throw: an exception leaves them as it leaves a compiled function (005). The others never do.
+`extern "C-unwind"` can throw: an exception leaves them as it leaves a compiled function. The others never do.
 
 A `region` is 0 for the heap and 1 for the current arena; without an arena, 1 is the heap too. A pointer parameter is a
 live object of the kind the text names. When a function that allocates finds no memory after a full collection, it throws
-`RangeError` `ERR_OUT_OF_MEMORY` in a request and ends the process with code 137 outside one (011 FR-012).
+`RangeError` `ERR_OUT_OF_MEMORY` in a request and ends the process with code 137 outside one.
 
 An index or a count is a number turned into an integer as ECMAScript does (`ToIntegerOrInfinity`) and held in an `i64`: an
 infinity is the greatest or the least `i64`, and so is the end of a call that gives none. The functions that make a string
@@ -74,7 +74,7 @@ use. An array that has the room stays as it is.
 extern "C-unwind" fn rt_constant_copy(constant: *mut u8, map: *mut u8) -> *mut u8;
 ```
 
-Makes the objects of a constant again in the heap and gives the first one (015 FR-006). `map` is an array of 32-bit words:
+Makes the objects of a constant again in the heap and gives the first one. `map` is an array of 32-bit words:
 the number of objects; for each object, where it starts in the constant and its bytes; and for each pointer from one of them
 to another, the number of the object that holds it, its place there, the number of the object it points to and the
 distance from the start of that object. The strings and the large `bigint`s stay in the constant, because nothing writes them.
@@ -85,7 +85,7 @@ distance from the start of that object. The strings and the large `bigint`s stay
 extern "C-unwind" fn rt_comptime_read(path: *mut u8, form: i32, region: u8) -> *mut u8;
 ```
 
-What `rt:comptime` reads while a build runs a call of `comptime` (015 FR-005): the text of the file at `path` when `form` is
+What `rt:comptime` reads while a build runs a call of `comptime`: the text of the file at `path` when `form` is
 0, the names in the folder there with a `/` between them when it is 1, and the bytes of the file in base64 when it is 2. In
 any other program it throws an `Error` with the code `ERR_NOT_COMPTIME`.
 
@@ -106,7 +106,7 @@ extern "C" fn rt_write_barrier(object: *mut u8, field: *mut *mut u8, value: *mut
 
 Runs before `value` is stored at `field` of `object`, in every build; it does not store it. For an element, `object` is the
 array and `field` the slot in its buffer. It marks the card of an old object that gets a young one, tells an incremental
-mark what was stored, and ends the process when an arena pointer would enter the heap (011 FR-016). The stores that fill a
+mark what was stored, and ends the process when an arena pointer would enter the heap. The stores that fill a
 new object need no barrier until the next call of this contract that can allocate.
 
 ### `rt_json_parse`
@@ -117,7 +117,7 @@ extern "C-unwind" fn rt_json_parse(text: *mut u8, made: *mut u8);
 
 `JSON.parse(text)`: adds the value to `made`, an empty array of `unknown` in the heap. Its objects are dynamic objects
 (`contracts/layouts.md`) and its arrays, arrays of `unknown`. A text that is not JSON throws `SyntaxError` with the line
-and the column in its message, and the codes of 026: `ERR_JSON_SYNTAX`, `ERR_JSON_DEPTH`.
+and the column in its message, and the codes: `ERR_JSON_SYNTAX`, `ERR_JSON_DEPTH`.
 
 ### `rt_json_element`
 
@@ -494,7 +494,7 @@ flight and gives the error. A `finally` that goes on unwinding calls `_Unwind_Re
 extern "C" fn rt_personality(version: i32, actions: i32, class: u64, exception: *mut u8, context: *mut u8) -> i32;
 ```
 
-The personality routine (005). It reads the tables of the function in the format of GCC and LLVM, with landing pads
+The personality routine. It reads the tables of the function in the format of GCC and LLVM, with landing pads
 relative to the start of the function. An action with a type is a `catch`, which takes every rt exception and no foreign
 one; an action without a type, or no action, is a `finally`. The landing pad gets the exception in the first register and 1
 for a `catch` or 0 for a `finally` in the second.
@@ -506,7 +506,7 @@ extern "C" fn rt_error_capture(error: *mut u8);
 ```
 
 Records the return addresses of the calls of compiled code under way in a new error, up to `rt_error_stack_limit`, by
-walking the frame pointers (005 FR-007). The errors the runtime makes have theirs already.
+walking the frame pointers. The errors the runtime makes have theirs already.
 
 ### `rt_error_suppress`
 
@@ -522,7 +522,7 @@ The `SuppressedError` of `error`, which the end of a `using` threw while `suppre
 extern "C-unwind" fn rt_error_stack(error: *mut u8) -> *mut u8;
 ```
 
-`error.stack`: the string of 005 `contracts/stack-format.md`. The error keeps it from the first call on (005 FR-008).
+`error.stack`: the string `contracts/stack-format.md`. The error keeps it from the first call on.
 
 ### `rt_error_stack_limit`
 
@@ -570,7 +570,7 @@ Throws `RangeError` `ERR_INT_OVERFLOW`.
 extern "C-unwind" fn rt_stack_check();
 ```
 
-Throws `RangeError` `ERR_STACK_OVERFLOW` when less than 64 KiB of the stack of the core remain (005 FR-018).
+Throws `RangeError` `ERR_STACK_OVERFLOW` when less than 64 KiB of the stack of the core remain.
 
 ### `rt_div_zero_fail`
 
@@ -628,4 +628,4 @@ admit. It is empty when nothing is known of the object.
 extern "C" fn rt_arena_violation(object_type: u32, value_type: u32) -> !;
 ```
 
-Ends the process with code 134 and the types of the heap object and of the arena object (008 FR-006, 011 FR-016).
+Ends the process with code 134 and the types of the heap object and of the arena object.

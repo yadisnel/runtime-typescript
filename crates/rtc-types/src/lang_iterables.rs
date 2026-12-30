@@ -1,5 +1,5 @@
-//! What the calls of a program do with an iterable (019 FR-017): the members with a function for one that is no list, and
-//! `[Symbol.iterator]()` of a list or of an `Iterable` that may be one (009 FR-007).
+//! What the calls of a program do with an iterable: the members with a function for one that is no list, and
+//! `[Symbol.iterator]()` of a list or of an `Iterable` that may be one.
 
 use std::collections::HashMap;
 

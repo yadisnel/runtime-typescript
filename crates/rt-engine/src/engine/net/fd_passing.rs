@@ -1,9 +1,9 @@
 //! Descriptors sent and received over a Unix socket with `SCM_RIGHTS`, for the handover of listeners between two
-//! processes (002 FR-013). A message is one `sendmsg(2)` with a body and up to [`MAX_FDS`] descriptors; the receiver
+//! processes. A message is one `sendmsg(2)` with a body and up to [`MAX_FDS`] descriptors; the receiver
 //! gets the descriptors with `MSG_CMSG_CLOEXEC`. The calls block: the handover runs at startup and shutdown, on a
 //! thread of its own.
 //!
-//! [`take_activated_fds`] takes the descriptors that systemd's socket activation passes (FR-014).
+//! [`take_activated_fds`] takes the descriptors that systemd's socket activation passes.
 //!
 //! `struct msghdr` and `struct cmsghdr` are declared here with the layout of 64-bit Linux, which glibc and musl share
 //! (musl's padding fields sit where glibc keeps the high half of the same 64-bit lengths, which stay below 2^32 here).
@@ -12,7 +12,7 @@ use std::ffi::{c_int, c_void};
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 
-/// The most descriptors one message carries (the data model of 002).
+/// The most descriptors one message carries (the data model).
 pub const MAX_FDS: usize = 64;
 
 const SOL_SOCKET: c_int = 1;

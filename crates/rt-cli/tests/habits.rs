@@ -1,4 +1,4 @@
-//! The habits of other frameworks (016 FR-011, SC-004). Each folder of `crates/rtc-tests/habits/` has a program written
+//! The habits of other frameworks. Each folder of `crates/rtc-tests/habits/` has a program written
 //! as in the other framework, what `rt check` prints for it and the same program written in rt, which has no error.
 //! `RT_HABITS_BLESS=1` writes the outputs again.
 

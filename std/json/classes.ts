@@ -1,4 +1,4 @@
-// The classes whose objects a text of JSON has as a string (028 FR-007). The module of each class says how it is read, so a
+// The classes whose objects a text of JSON has as a string. The module of each class says how it is read, so a
 // program that uses none does not have them.
 
 const readers = new Map<string, (text: string) => object>();

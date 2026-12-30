@@ -1,4 +1,4 @@
-//! The types that the calls of `rt:validate` (048), of `rt:json` (026) and of `msgpack.decode` (027) are given:
+//! The types that the calls of `rt:validate`, of `rt:json` and of `msgpack.decode` are given:
 //! `validate::type` for one that no value can be checked against, and `validate::pattern` for one with a `Pattern`
 //! that is no regular expression.
 
@@ -23,7 +23,7 @@ const JSON: (&str, &str) = ("rt:json/mod.ts", "json");
 const READERS: [&str; 4] = ["parse", "tryParse", "parseLines", "codec"];
 /// The module and the function that read `MessagePack`.
 const MSGPACK: (&str, &str) = ("rt:encoding/msgpack.ts", "decode");
-/// The module and the classes whose objects a text of JSON writes (028 FR-007).
+/// The module and the classes whose objects a text of JSON writes.
 const TIME: &str = "rt:time/";
 const TIMES: [&str; 6] = ["Duration", "PlainDate", "PlainDateTime", "PlainTime", "Timestamp", ZONED];
 /// The one whose text names a time zone.

@@ -1,4 +1,4 @@
-// The tests of a file, as `test`, `describe` and the hooks register them (055 FR-001).
+// The tests of a file, as `test`, `describe` and the hooks register them.
 
 import { Duration } from "rt:time";
 

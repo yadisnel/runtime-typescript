@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-sql"
-description = "The native part of rt:sql (036): the protocols of PostgreSQL and MySQL, SQLite, and the operations of std/sql/."
+description = "The native part of rt:sql: the protocols of PostgreSQL and MySQL, SQLite, and the operations of std/sql/."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

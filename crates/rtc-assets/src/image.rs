@@ -1,4 +1,4 @@
-//! The image of an import (045 FR-003): its size, its blurred placeholder, and the smaller files that a page offers.
+//! The image of an import: its size, its blurred placeholder, and the smaller files that a page offers.
 
 use std::sync::OnceLock;
 

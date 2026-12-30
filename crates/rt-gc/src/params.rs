@@ -26,11 +26,11 @@ pub struct GcParams {
     pub slice: Duration,
     /// `gc.arena_block`: the size of a shared arena block after the first ones, a power of two from 32 KiB to 1 MiB.
     pub arena_block: usize,
-    /// Whether minor collections run between the major ones (FR-007).
+    /// Whether minor collections run between the major ones.
     pub generational: bool,
-    /// `RT_GC_VERIFY=1`: every collection checks the heap (FR-014).
+    /// `RT_GC_VERIFY=1`: every collection checks the heap.
     pub verify: bool,
-    /// `RT_GC_STRESS=1`: every allocation collects (FR-015).
+    /// `RT_GC_STRESS=1`: every allocation collects.
     pub stress: bool,
 }
 

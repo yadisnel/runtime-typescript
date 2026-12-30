@@ -1,4 +1,4 @@
-//! The verifier (009 FR-003, `contracts/ir-types.md`): every pass runs it in development builds of the compiler, so
+//! The verifier (`contracts/ir-types.md`): every pass runs it in development builds of the compiler, so
 //! a defect of a pass is found where it is made.
 
 use std::collections::HashSet;
@@ -44,7 +44,7 @@ pub fn verify(module: &Module) -> Result<(), Vec<VerifyError>> {
 }
 
 /// Checks `module` after the preemption pass: what [`verify`] checks, and that every loop polls the reactor on every
-/// way around it (FR-012), which is where the collector can stop it too (FR-013).
+/// way around it, which is where the collector can stop it too.
 ///
 /// # Errors
 ///

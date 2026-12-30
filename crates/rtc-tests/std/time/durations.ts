@@ -1,6 +1,6 @@
 import { Duration } from "rt:time";
 
-// The grammar table of durations and their arithmetic (028 FR-006).
+// The grammar table of durations and their arithmetic.
 
 function failure(run: () => Duration): string {
   try {

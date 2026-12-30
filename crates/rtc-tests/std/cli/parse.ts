@@ -1,4 +1,4 @@
-// The arguments of a command as values of the types of its fields (039 FR-005).
+// The arguments of a command as values of the types of its fields.
 // @env: RT_TEST_REGION=eu
 // @env: RT_TEST_RETRIES=many
 

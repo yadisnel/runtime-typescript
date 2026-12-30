@@ -1,4 +1,4 @@
-// `mail.render` (050 FR-004): the two bodies of a message from its template.
+// `mail.render`: the two bodies of a message from its template.
 
 import type { Component } from "../ui/control.ts";
 import { waiting } from "../ui/html.ts";

@@ -1,4 +1,4 @@
-// The database of a container of `testServer` (055 FR-005): an empty one in the server that `rt test` starts. `rt test`
+// The database of a container of `testServer`: an empty one in the server that `rt test` starts. `rt test`
 // adds this module to the program when a test names it.
 // @internal
 

@@ -1,4 +1,4 @@
-//! What the engine of a core says of itself for the metrics of 053. The runtime gives it, and native code reads it here.
+//! What the engine of a core says of itself for the metrics. The runtime gives it, and native code reads it here.
 
 use std::sync::OnceLock;
 

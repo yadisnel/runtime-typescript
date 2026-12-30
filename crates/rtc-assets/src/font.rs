@@ -1,4 +1,4 @@
-//! The font of an import (045 FR-006): cut to the characters of the project, and packed as WOFF2.
+//! The font of an import: cut to the characters of the project, and packed as WOFF2.
 
 use std::collections::BTreeSet;
 use std::ops::RangeInclusive;

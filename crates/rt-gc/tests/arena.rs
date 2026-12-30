@@ -1,4 +1,4 @@
-//! Arenas (011 FR-008, FR-009): bump allocation, blocks of one object, release when the task ends, is cancelled or
+//! Arenas: bump allocation, blocks of one object, release when the task ends, is cancelled or
 //! panics, and tasks that run by turns, each with its own arena.
 
 #[path = "common/barrier.rs"]

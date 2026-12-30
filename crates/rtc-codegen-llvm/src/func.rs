@@ -1,4 +1,4 @@
-//! A function: its blocks, its values and the walk over its instructions (052 FR-002).
+//! A function: its blocks, its values and the walk over its instructions.
 
 use std::collections::HashMap;
 use std::fmt::{self, Write as _};

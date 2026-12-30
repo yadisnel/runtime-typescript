@@ -1,4 +1,4 @@
-// The version of a program is that of its first command (039 FR-005).
+// The version of a program is that of its first command.
 // @exits: 0
 
 import { cli } from "rt:cli";

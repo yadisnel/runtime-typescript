@@ -130,7 +130,7 @@ function isComparisonList(text: string): boolean {
   return true;
 }
 
-/** Whether a text is a requirement that `rt` reads (059, "dependency spec"). */
+/** Whether a text is a requirement that `rt` reads ("dependency spec"). */
 export function isRequirement(text: string): boolean {
   return text.length <= LONGEST_REQUIREMENT && text.split("||").every(isComparisonList);
 }

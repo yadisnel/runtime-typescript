@@ -1,6 +1,6 @@
 [package]
 name = "rtc-content"
-description = "Markdown, MDX and the head of its files for the content of an application (069) and the documentation of `rt doc` (062)."
+description = "Markdown, MDX and the head of its files for the content of an application and the documentation of `rt doc`."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

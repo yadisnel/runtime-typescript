@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-crypto"
-description = "The native part of rt:crypto (046): hashes, authenticated encryption, signatures, key derivation and random values."
+description = "The native part of rt:crypto: hashes, authenticated encryption, signatures, key derivation and random values."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-// The images of `rt:storage` (051 FR-004).
+// The images of `rt:storage`.
 
 import { type Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { i32, i64 } from "../num/convert.ts";

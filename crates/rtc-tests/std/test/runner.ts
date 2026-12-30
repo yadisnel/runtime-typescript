@@ -1,7 +1,7 @@
 // @arg: a.test.ts
 // @arg: 0
 // @exits: 1
-// The tests of a file with their suites, their hooks and what goes wrong (055 FR-002).
+// The tests of a file with their suites, their hooks and what goes wrong.
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "rt:test";
 import { file, main } from "rt:test/runner";

@@ -1,6 +1,6 @@
-//! What `rt test` does for `rt:test/browser` (055 FR-011 to FR-015): it starts the browsers that the processes of the tests
+//! What `rt test` does for `rt:test/browser`: it starts the browsers that the processes of the tests
 //! ask for, compares their screenshots with the ones that are kept, and writes the traces of the tests that fail. It
-//! starts the container of `testServer` too (055 FR-005).
+//! starts the container of `testServer` too.
 //!
 //! The tests drive a browser themselves, through its own protocol (`std/test/browser/`).
 

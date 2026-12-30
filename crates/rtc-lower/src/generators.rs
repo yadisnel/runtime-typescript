@@ -1,4 +1,4 @@
-//! Generators (009 FR-006). The body of one becomes a function that runs its parameters and gives another function, which
+//! Generators. The body of one becomes a function that runs its parameters and gives another function, which
 //! goes on with the body up to its next `yield` each time it is called; `async_sm` splits the body there. The classes
 //! of `std/lang/generator.ts` keep that function and have the methods the program calls.
 

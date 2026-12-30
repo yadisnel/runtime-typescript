@@ -1,4 +1,4 @@
-//! What the heap of a core holds, by type, and the objects that keep the most alive (053 FR-013).
+//! What the heap of a core holds, by type, and the objects that keep the most alive.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;

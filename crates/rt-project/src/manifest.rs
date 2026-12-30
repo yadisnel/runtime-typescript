@@ -1,4 +1,4 @@
-//! `rt.toml` (040 FR-006, `contracts/manifest-schema.md`): the manifest read once, each key checked against the
+//! `rt.toml` (`contracts/manifest-schema.md`): the manifest read once, each key checked against the
 //! schema, and a `project::manifest` diagnostic for every key it does not have and every value of another kind.
 
 use std::ops::Range;
@@ -13,7 +13,7 @@ use crate::schema::{Kind, SCHEMA, after, rules_of};
 #[derive(Clone, Debug, Default)]
 pub struct Manifest {
     root: Table,
-    /// What it says of the packages: those it needs, its workspace and its boundaries (059).
+    /// What it says of the packages: those it needs, its workspace and its boundaries.
     pub packages: Packages,
 }
 

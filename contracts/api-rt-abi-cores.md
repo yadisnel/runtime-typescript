@@ -1,6 +1,6 @@
 # Contract: runtime functions of `rt:core`
 
-The entry points that `std/core/` calls (030 FR-002). The conventions and the errors of memory are those of
+The entry points that `std/core/` calls. The conventions and the errors of memory are those of
 [the other runtime functions](api-rt-abi.md).
 
 A core sends a list of functions, which goes as a copy of the list and of everything it reaches: of a function, its code and
@@ -79,7 +79,7 @@ number is 0 on every core.
 
 ## The values of a cache
 
-`std/cache/` calls them for the results that it keeps (066 FR-002). A value goes with all that it reaches, as in
+`std/cache/` calls them for the results that it keeps. A value goes with all that it reaches, as in
 `rt_core_send`.
 
 ### `rt_value_key`

@@ -1,4 +1,4 @@
-//! The names of the library of TypeScript that rt does not have (003 FR-004): a program that names one gets
+//! The names of the library of TypeScript that rt does not have: a program that names one gets
 //! `strict::missing-library`, with what takes its place when there is something.
 
 use rtc_swc::ast::Ident;

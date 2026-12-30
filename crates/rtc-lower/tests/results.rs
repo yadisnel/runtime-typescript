@@ -1,4 +1,4 @@
-//! The code of `rt:result` (029 T005, FR-002 and FR-003): its methods leave no call, a `match` with its arms written
+//! The code of `rt:result`: its methods leave no call, a `match` with its arms written
 //! there is a branch, and a result that its caller reads is in the frame.
 
 use std::collections::HashMap;

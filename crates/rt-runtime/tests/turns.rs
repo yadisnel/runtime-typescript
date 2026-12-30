@@ -1,6 +1,6 @@
-//! The turns of compiled code on the engine (009 FR-012, SC-003, D-080): short requests are served while a long loop
+//! The turns of compiled code on the engine: short requests are served while a long loop
 //! runs; no other code of the request of that loop runs before it ends; a core parks 32 turns and no more; the
-//! collector reads the stacks that are parked; microtasks run before the next task of the reactor (005 FR-014). One
+//! collector reads the stacks that are parked; microtasks run before the next task of the reactor. One
 //! engine per process: the program runs each case in a child with `RT_TURNS_CASE` set (`harness = false`).
 
 #![cfg(target_os = "linux")]
@@ -23,9 +23,9 @@ use rt_runtime::{Owner, Runtime, spawn, turn, use_collector};
 
 const CASE_VAR: &str = "RT_TURNS_CASE";
 const CASES: [&str; 5] = ["loop", "order", "limit", "collector", "microtasks"];
-/// The turns of the loop of SC-003.
+/// The turns of the loop.
 const LONG: u64 = 1_000_000_000;
-/// The longest a short request may take at p99 (SC-003).
+/// The longest a short request may take at p99.
 const SHORT_P99: Duration = Duration::from_millis(2);
 const TURNS: usize = MAX_PARKED + 8;
 

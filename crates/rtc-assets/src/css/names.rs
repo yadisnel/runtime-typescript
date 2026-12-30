@@ -1,4 +1,4 @@
-//! The names of a CSS module (045, `css modules`): its classes and its `@keyframes` get a suffix of their own, so two
+//! The names of a CSS module (`css modules`): its classes and its `@keyframes` get a suffix of their own, so two
 //! modules may have the same ones.
 
 use std::borrow::Cow;

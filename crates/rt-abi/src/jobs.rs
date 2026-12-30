@@ -1,4 +1,4 @@
-//! The slow work of a core that runs elsewhere, as the key of a password (046 FR-004): the runtime gives it to its
+//! The slow work of a core that runs elsewhere, as the key of a password: the runtime gives it to its
 //! blocking pool, and the core settles a promise when it ends.
 //!
 //! # Safety

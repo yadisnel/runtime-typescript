@@ -1,4 +1,4 @@
-//! A project with files in `src/routes/`, checked with `rt:http` as it is in `std/` (033 FR-005, FR-008).
+//! A project with files in `src/routes/`, checked with `rt:http` as it is in `std/`.
 
 #[path = "routes/editor.rs"]
 mod editor;

@@ -1,4 +1,4 @@
-//! The configurations of the servers, which every core has and one call changes on all of them (032 FR-004).
+//! The configurations of the servers, which every core has and one call changes on all of them.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, Weak};

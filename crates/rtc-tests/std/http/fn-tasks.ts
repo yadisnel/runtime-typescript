@@ -1,4 +1,4 @@
-// The work that a request leaves for later (044 FR-010): its attempts, its order, its keys and how much of it runs at once.
+// The work that a request leaves for later: its attempts, its order, its keys and how much of it runs at once.
 import { task } from "rt:http";
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";

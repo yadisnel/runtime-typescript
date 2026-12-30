@@ -1,4 +1,4 @@
-// Who is told of an error that nobody catches, and what they know of its request (053 FR-009).
+// Who is told of an error that nobody catches, and what they know of its request.
 import { Ctx, HttpError, onRequestError } from "rt:http";
 import { tell } from "rt:web/insights";
 import { called, type Place, routed } from "rt:web/router";

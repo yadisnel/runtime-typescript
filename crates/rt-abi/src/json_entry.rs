@@ -1,4 +1,4 @@
-//! `JSON.parse` (019 FR-009), over the reader of `rt-std-json`, and what compiled code asks of the objects it makes.
+//! `JSON.parse`, over the reader of `rt-std-json`, and what compiled code asks of the objects it makes.
 //!
 //! # Safety
 //!

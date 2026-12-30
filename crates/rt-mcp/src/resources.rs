@@ -1,4 +1,4 @@
-//! The project as resources with the scheme `rt://` (FR-008).
+//! The project as resources with the scheme `rt://`.
 
 use rt_json_core::{Object, Value, to_string};
 use rt_lsp::message::object;

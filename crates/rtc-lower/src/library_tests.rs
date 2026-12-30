@@ -1,4 +1,4 @@
-//! `value instanceof C` for the constructors of the library that are no class of `std/` (007 FR-003): `Array`, `Promise`,
+//! `value instanceof C` for the constructors of the library that are no class of `std/`: `Array`, `Promise`,
 //! `Object` and the ones of the primitives. The language has no `Function` (`strict::function-constructor`).
 
 use rtc_ir::{Op, Type, Value};

@@ -1,5 +1,5 @@
 // The answers of the pages of `src/routes/`, called as the router calls them: with a loader, inside layouts and error pages,
-// and with metadata that come in time or late (042 FR-006, FR-010; 068 FR-002, FR-003).
+// and with metadata that come in time or late.
 // @std: ui/page, web/context, web/insights
 // @filename: main.ts
 import { Ctx, HttpError } from "rt:http";
@@ -158,7 +158,7 @@ function Dash(props: { children: JSX.Element; team: JSX.Element; notes: JSX.Elem
   return <main>{props.children}<aside>{props.team}</aside><footer>{props.notes}</footer></main>;
 }
 
-/** A layout with two slots: one whose page has a loader, and one without a page for the address (067 FR-008). */
+/** A layout with two slots: one whose page has a loader, and one without a page for the address. */
 export function dash(ctx: Ctx, values: readonly string[]): Promise<Response> {
   return drawn(ctx, (answer) => {
     const team = (

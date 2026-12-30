@@ -1,6 +1,6 @@
 [package]
 name = "rtc-client"
-description = "The JavaScript of the islands, written from the typed tree of a program (043)."
+description = "The JavaScript of the islands, written from the typed tree of a program."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

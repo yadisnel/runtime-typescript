@@ -1,4 +1,4 @@
-//! What a client gets of a body that the server has stored (033 FR-009): all of it, a part, or nothing because it has it
+//! What a client gets of a body that the server has stored: all of it, a part, or nothing because it has it
 //! already (RFC 9110, sections 13 and 14).
 
 use crate::date;

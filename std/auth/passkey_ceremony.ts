@@ -1,4 +1,4 @@
-// The two ceremonies of `passkey` (047 FR-008; WebAuthn Level 3, sections 7.1 and 7.2), without the request: what the
+// The two ceremonies of `passkey` (WebAuthn Level 3, sections 7.1 and 7.2), without the request: what the
 // browser is asked for, and the checks of its answer.
 
 import { Bytes, constantTimeEquals } from "../bytes/bytes.ts";

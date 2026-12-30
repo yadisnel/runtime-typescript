@@ -1,4 +1,4 @@
-//! The reads of `module::tdz-certain` (006 FR-013): names that a module's top level reads for sure when it runs,
+//! The reads of `module::tdz-certain`: names that a module's top level reads for sure when it runs,
 //! outside function bodies and outside branches that may not run, and the bindings a module exports with their kind.
 //! The walk is conservative: what it cannot tell for sure it leaves out, so a report is always a real read.
 

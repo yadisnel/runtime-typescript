@@ -1,4 +1,4 @@
-//! The bucket of a folder, for development and tests (FR-006). An object is a file of `data/` with its bytes, whose name
+//! The bucket of a folder, for development and tests. An object is a file of `data/` with its bytes, whose name
 //! no other one has, and a file of `objects/` that says what the object is and is put in its place at once. So whoever
 //! reads an object while another one takes its key has a whole one.
 

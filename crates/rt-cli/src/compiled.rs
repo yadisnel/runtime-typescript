@@ -1,4 +1,4 @@
-//! The compiled code of the packages of a project, which their registry has built (018 FR-007). It goes to the cache of the
+//! The compiled code of the packages of a project, which their registry has built. It goes to the cache of the
 //! user, where the build finds the objects of the modules that this program compiles to the same.
 
 use std::path::Path;

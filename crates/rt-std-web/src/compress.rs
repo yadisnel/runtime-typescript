@@ -1,4 +1,4 @@
-//! The formats of `CompressionStream` and `DecompressionStream` (021 FR-011), a chunk at a time.
+//! The formats of `CompressionStream` and `DecompressionStream`, a chunk at a time.
 
 use std::fmt;
 

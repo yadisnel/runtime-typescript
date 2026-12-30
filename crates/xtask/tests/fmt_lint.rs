@@ -1,5 +1,5 @@
-//! Story 2 of 001 with the real tools: an unformatted file, a Clippy warning and a shell script with a `shellcheck`
-//! finding each make their gate fail; the fixed versions pass (FR-006, FR-007).
+//! Story 2 with the real tools: an unformatted file, a Clippy warning and a shell script with a `shellcheck`
+//! finding each make their gate fail; the fixed versions pass.
 
 use std::fs;
 use std::path::{Path, PathBuf};

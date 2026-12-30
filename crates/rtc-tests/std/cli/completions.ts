@@ -1,4 +1,4 @@
-// The scripts that complete a command (039 FR-001).
+// The scripts that complete a command.
 
 import { cli } from "rt:cli";
 

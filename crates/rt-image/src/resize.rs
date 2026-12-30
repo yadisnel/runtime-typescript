@@ -1,4 +1,4 @@
-//! The same image at another size, with the filter of Lanczos of three lobes (045 FR-003). The arithmetic is of integers
+//! The same image at another size, with the filter of Lanczos of three lobes. The arithmetic is of integers
 //! and the sines are those of `rt-libm`, so every machine gives the same bytes and the cache of a build may be shared.
 
 use std::f64::consts::PI;

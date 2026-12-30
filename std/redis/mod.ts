@@ -1,4 +1,4 @@
-// `rt:redis` (037): the client of Redis and Valkey.
+// `rt:redis`: the client of Redis and Valkey.
 
 export type { RedisPipeline, RedisTransaction } from "./batch.ts";
 export type { RespValue } from "./calls.ts";

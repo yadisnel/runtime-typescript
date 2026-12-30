@@ -1,4 +1,4 @@
-//! The client of `rt:http` (034): the connections of a core, where they may go and through which proxy. The redirects, the
+//! The client of `rt:http`: the connections of a core, where they may go and through which proxy. The redirects, the
 //! retries of the program and the cookies are in `std/http/client/`.
 
 pub mod calls;

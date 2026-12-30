@@ -1,4 +1,4 @@
-// `signedCookie` and `totp` (047 T004, T008): what is signed, the rotation of secrets and the codes of RFC 4226 and RFC
+// `signedCookie` and `totp`: what is signed, the rotation of secrets and the codes of RFC 4226 and RFC
 // 6238. A period so long that few of them have gone by since 1970 gives the first codes of the RFC.
 import { signedCookie, totp } from "rt:auth";
 import { Bytes } from "rt:bytes";

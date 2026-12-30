@@ -1,4 +1,4 @@
-//! `JSON.stringify` (019 FR-009): the compiler makes a function for each type of value, which writes its text in an
+//! `JSON.stringify`: the compiler makes a function for each type of value, which writes its text in an
 //! append buffer. An object of a type that says nothing of it, an `unknown`, is written as its shape says.
 //!
 //! What a value gives after its `toJSON` is asked before its key is written, since `undefined` and a function leave the

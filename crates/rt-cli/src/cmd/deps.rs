@@ -357,7 +357,7 @@ fn affecting(session: &mut Session, lock: &Lock) -> Result<Vec<(String, Advisory
             by_registry.entry(registry).or_default().push((&package.name, version));
         }
     }
-    // What a registry says of rt counts when it is the one that the project uses by default (056 FR-008).
+    // What a registry says of rt counts when it is the one that the project uses by default.
     let default = session.place.registries().registry(None).unwrap_or(DEFAULT_REGISTRY).to_owned();
     if let Some(version) = Version::parse(env!("CARGO_PKG_VERSION")) {
         by_registry.entry(&default).or_default().push((PRODUCT, version));
@@ -420,7 +420,7 @@ fn audited(invocation: &Invocation) -> Done {
     Ok(output)
 }
 
-/// `rt audit --provenance`: whether it is known where each package was built (061 FR-011).
+/// `rt audit --provenance`: whether it is known where each package was built.
 fn origins(invocation: &Invocation, lock: &Lock) -> Output {
     // The packages of this machine are of the project.
     let packages = lock.packages.iter().filter(|package| !package.source.starts_with("path+"));
@@ -447,7 +447,7 @@ fn origins(invocation: &Invocation, lock: &Lock) -> Output {
     Output::text(text)
 }
 
-/// The crates and the C libraries of the packages of this machine, a line for each one (056 FR-010).
+/// The crates and the C libraries of the packages of this machine, a line for each one.
 fn native(invocation: &Invocation, session: &Session) -> Result<String, ProjectError> {
     let mut found = BTreeSet::new();
     for local in &session.place.roots {

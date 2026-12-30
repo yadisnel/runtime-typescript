@@ -1,4 +1,4 @@
-// Firefox through WebDriver BiDi (055 FR-011). The language, the colours and the scripts of its pages are preferences of
+// Firefox through WebDriver BiDi. The language, the colours and the scripts of its pages are preferences of
 // the browser, with which `rt test` starts it.
 
 import { type JsonValue, pointed } from "../../json/value.ts";

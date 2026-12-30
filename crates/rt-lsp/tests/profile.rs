@@ -1,4 +1,4 @@
-//! The profile that builds `rt` lets the server survive a panic (D-079). A test always unwinds, whatever its profile
+//! The profile that builds `rt` lets the server survive a panic. A test always unwinds, whatever its profile
 //! says, so what is run here is a program.
 
 use std::io::Write as _;

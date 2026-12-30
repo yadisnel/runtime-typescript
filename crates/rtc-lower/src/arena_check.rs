@@ -1,4 +1,4 @@
-//! The check that no pointer to an arena enters the heap (008 FR-006, 009 FR-014): the write barrier makes it, so every
+//! The check that no pointer to an arena enters the heap: the write barrier makes it, so every
 //! store of a value the collector follows has one, in every build. A store into an object that this function has just
 //! made in its frame or in the arena needs none, since it is not in the heap.
 

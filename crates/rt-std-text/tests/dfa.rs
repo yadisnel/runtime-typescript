@@ -1,4 +1,4 @@
-//! The automata of `re` (025 FR-003), compared with the engine of `RegExp`, which goes back.
+//! The automata of `re`, compared with the engine of `RegExp`, which goes back.
 
 use std::ops::Range;
 

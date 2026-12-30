@@ -1,4 +1,4 @@
-// The replies of the commands as the types of their methods (037 FR-001).
+// The replies of the commands as the types of their methods.
 import { Bytes } from "../bytes/bytes.ts";
 import { HashMap } from "../collections/structures/hashmap.ts";
 import { Duration } from "../time/duration.ts";

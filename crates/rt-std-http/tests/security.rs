@@ -1,4 +1,4 @@
-//! The headers that the server adds to protect who reads an answer (033, 056 FR-003).
+//! The headers that the server adds to protect who reads an answer.
 
 use rt_http_proto::server::Response;
 use rt_std_http::security::Security;

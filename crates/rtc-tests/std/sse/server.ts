@@ -1,4 +1,4 @@
-// `sse` (035 FR-001, FR-005, FR-007): the fields of the events, the comments, the errors and a client that leaves.
+// `sse`: the fields of the events, the comments, the errors and a client that leaves.
 import { Ctx, HttpError } from "rt:http";
 import { sse, type SseEvent } from "rt:sse";
 import { Duration } from "rt:time";

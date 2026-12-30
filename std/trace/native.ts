@@ -1,4 +1,4 @@
-// What `rt:trace` asks of the runtime (053). No program imports this file.
+// What `rt:trace` asks of the runtime. No program imports this file.
 
 /** The nanoseconds since the epoch. */
 export declare function timeNow(): i64;

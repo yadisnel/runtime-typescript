@@ -1,4 +1,4 @@
-//! Finds LLVM (052 FR-008). With `RT_LLVM_DIR`, the folder that `scripts/build-llvm.sh` fills, its static libraries go in the
+//! Finds LLVM. With `RT_LLVM_DIR`, the folder that `scripts/build-llvm.sh` fills, its static libraries go in the
 //! executable. Without it, the crate loads the library of the pinned `rustc` when a build asks for it, so nobody has to
 //! build LLVM to work on rt.
 

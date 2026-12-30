@@ -1,4 +1,4 @@
-// The transactions of `rt:sql` and the pool of a core, on SQLite (036 FR-004, FR-005).
+// The transactions of `rt:sql` and the pool of a core, on SQLite.
 import { type SqlQuery, SqlError, type Transaction } from "rt:sql";
 import { sqlite } from "rt:sqlite";
 

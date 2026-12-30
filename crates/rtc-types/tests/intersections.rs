@@ -1,4 +1,4 @@
-//! Intersections with a reference to a union (007 FR-001): the reference is opened, and an alias that names itself, or
+//! Intersections with a reference to a union: the reference is opened, and an alias that names itself, or
 //! that grows each time it is opened, ends.
 
 use rtc_types::intern::{Interner, Type, TypeId, well_known};

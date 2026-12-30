@@ -10,7 +10,7 @@ so a program links only the crates of the modules that it imports.
 extern "C" fn rt_fs_module() -> i64;
 ```
 
-The operations of `rt:fs` (031), in `rt-std-fs`.
+The operations of `rt:fs`, in `rt-std-fs`.
 
 ### `rt_sql_module`
 
@@ -18,7 +18,7 @@ The operations of `rt:fs` (031), in `rt-std-fs`.
 extern "C" fn rt_sql_module() -> i64;
 ```
 
-The operations of `rt:sql` (036), in `rt-std-sql`.
+The operations of `rt:sql`, in `rt-std-sql`.
 
 ### `rt_storage_module`
 
@@ -26,7 +26,7 @@ The operations of `rt:sql` (036), in `rt-std-sql`.
 extern "C" fn rt_storage_module() -> i64;
 ```
 
-The operations of `rt:storage` (051), in `rt-std-storage`.
+The operations of `rt:storage`, in `rt-std-storage`.
 
 ### `rt_http_client_module`
 
@@ -34,7 +34,7 @@ The operations of `rt:storage` (051), in `rt-std-storage`.
 extern "C" fn rt_http_client_module() -> i64;
 ```
 
-The operations of the client of `rt:http` (034), in `rt-std-http`.
+The operations of the client of `rt:http`, in `rt-std-http`.
 
 ### `rt_mail_module`
 
@@ -42,7 +42,7 @@ The operations of the client of `rt:http` (034), in `rt-std-http`.
 extern "C" fn rt_mail_module() -> i64;
 ```
 
-The operations of `rt:mail` (050), in `rt-std-mail`.
+The operations of `rt:mail`, in `rt-std-mail`.
 
 ### `rt_nats_module`
 
@@ -50,7 +50,7 @@ The operations of `rt:mail` (050), in `rt-std-mail`.
 extern "C" fn rt_nats_module() -> i64;
 ```
 
-The operations of `rt:nats` (037), in `rt-std-nats`.
+The operations of `rt:nats`, in `rt-std-nats`.
 
 ### `rt_social_module`
 
@@ -58,7 +58,7 @@ The operations of `rt:nats` (037), in `rt-std-nats`.
 extern "C" fn rt_social_module() -> i64;
 ```
 
-The operation of `ImageResponse` (068), in `rt-std-og`. It reads the pictures and the fonts of the image among the files of
+The operation of `ImageResponse`, in `rt-std-og`. It reads the pictures and the fonts of the image among the files of
 the program.
 
 ### `rt_telemetry_module`
@@ -67,7 +67,7 @@ the program.
 extern "C" fn rt_telemetry_module() -> i64;
 ```
 
-The operations of `rt:trace` (053), in `rt-std-telemetry`.
+The operations of `rt:trace`, in `rt-std-telemetry`.
 
 ### `rt_net_module`
 
@@ -75,7 +75,7 @@ The operations of `rt:trace` (053), in `rt-std-telemetry`.
 extern "C" fn rt_net_module() -> i64;
 ```
 
-The operations of `rt:net` (032), in `rt-std-net`.
+The operations of `rt:net`, in `rt-std-net`.
 
 ### `rt_request_module`
 
@@ -83,8 +83,8 @@ The operations of `rt:net` (032), in `rt-std-net`.
 extern "C" fn rt_request_module() -> i64;
 ```
 
-The operations of a request that the server has given (033): its time limit, its work after the answer and its end, and the
-numbers of the requests of a core for the metrics (053), in `rt-std-http`.
+The operations of a request that the server has given: its time limit, its work after the answer and its end, and the
+numbers of the requests of a core for the metrics, in `rt-std-http`.
 
 ### `rt_redis_module`
 
@@ -92,7 +92,7 @@ numbers of the requests of a core for the metrics (053), in `rt-std-http`.
 extern "C" fn rt_redis_module() -> i64;
 ```
 
-The operations of `rt:redis` (037), in `rt-std-redis`.
+The operations of `rt:redis`, in `rt-std-redis`.
 
 ## Adding an operation
 

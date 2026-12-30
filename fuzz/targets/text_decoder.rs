@@ -1,5 +1,5 @@
 //! crates: rt-std-web
-//! The encodings of `TextDecoder` (021 FR-006). The first byte chooses the encoding and the second one how long the
+//! The encodings of `TextDecoder`. The first byte chooses the encoding and the second one how long the
 //! chunks are. Any bytes give a text, the same one in chunks as at once; UTF-8 gives what the standard library reads;
 //! and what `fatal` takes is what gives no character for wrong bytes.
 

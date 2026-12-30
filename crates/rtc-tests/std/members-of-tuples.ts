@@ -1,5 +1,5 @@
 // @filename: main.ts
-// The members of an array, called on a tuple (019 FR-017): they work on its elements.
+// The members of an array, called on a tuple: they work on its elements.
 
 const WAYS = ["earlier", "later"] as const;
 

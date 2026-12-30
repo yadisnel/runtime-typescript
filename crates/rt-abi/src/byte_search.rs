@@ -1,4 +1,4 @@
-//! The search of bytes in others and the comparison that takes the same time whatever they are (024 FR-001 and FR-005).
+//! The search of bytes in others and the comparison that takes the same time whatever they are.
 
 use std::hint::black_box;
 

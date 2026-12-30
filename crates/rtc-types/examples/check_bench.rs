@@ -1,6 +1,6 @@
-//! The checker measured on `examples/modules-200` (007 T022, SC-003): a full check of its 200 modules, and the work
-//! after a change inside a function body: the program checked again and the summaries of 007 T020 compared, which
-//! leave every importer as it was. Until the driver rechecks only the affected modules (018), that is an upper
+//! The checker measured on `examples/modules-200`: a full check of its 200 modules, and the work
+//! after a change inside a function body: the program checked again and the summaries compared, which
+//! leave every importer as it was. Until the driver rechecks only the affected modules, that is an upper
 //! bound of the incremental check. Each measure runs once to warm up, then `--rounds` times; the output is one JSON
 //! object with the median, the spread and every round in milliseconds, which `bench/scenarios/type-check/run.sh`
 //! records.

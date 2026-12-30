@@ -1,4 +1,4 @@
-//! `rt test --coverage` (055 FR-007): how many times each line, function and way of a branch of the project ran. The build
+//! `rt test --coverage`: how many times each line, function and way of a branch of the project ran. The build
 //! leaves a list with the number of the first place of each module, and each process says how many times it went through
 //! each number.
 

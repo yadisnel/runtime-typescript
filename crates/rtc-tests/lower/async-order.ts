@@ -1,4 +1,4 @@
-// `await` always goes on in a later microtask, and the microtasks run in the order they were queued (009 FR-005).
+// `await` always goes on in a later microtask, and the microtasks run in the order they were queued.
 const steps: string[] = [];
 
 async function plain(name: string, turns: number): Promise<number> {

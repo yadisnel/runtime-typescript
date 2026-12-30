@@ -1,4 +1,4 @@
-// `instanceof` of the constructors of the library that are no class of `std/` (007 FR-003).
+// `instanceof` of the constructors of the library that are no class of `std/`.
 type Any = string | number | number[] | [number, string] | (() => number) | { x: number } | Promise<number> | null;
 
 function kinds(value: unknown): string {

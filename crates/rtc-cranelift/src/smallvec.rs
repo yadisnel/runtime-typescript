@@ -1,5 +1,5 @@
 //! The interface of the `smallvec` crate that Cranelift uses, over [`Vec`]: the inline capacity of the array type only
-//! says how many elements a list usually has. Storing them inline needs `unsafe`, which this crate forbids (D-063).
+//! says how many elements a list usually has. Storing them inline needs `unsafe`, which this crate forbids.
 
 use std::borrow::Borrow;
 use std::fmt;

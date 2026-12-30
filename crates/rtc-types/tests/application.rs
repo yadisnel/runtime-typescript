@@ -1,5 +1,5 @@
-//! The application of a program: the default export of `src/main.ts` with a `fetch` (014 FR-001), or the router of its
-//! files of `src/routes/` (033 FR-005).
+//! The application of a program: the default export of `src/main.ts` with a `fetch`, or the router of its
+//! files of `src/routes/`.
 
 use std::collections::HashMap;
 

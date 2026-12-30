@@ -1,4 +1,4 @@
-// Every function of `rt:crypto` (046 T004 to T006). The values are those that `node:crypto` gives, and those of BLAKE3 and
+// Every function of `rt:crypto`. The values are those that `node:crypto` gives, and those of BLAKE3 and
 // Ed25519 are of their official vectors.
 import { Bytes } from "rt:bytes";
 import {

@@ -1,4 +1,4 @@
-//! The limits that the project sets for its server (033 FR-003, FR-015).
+//! The limits that the project sets for its server.
 
 use rt_std_http::limits::{BodyLimits, Limits};
 

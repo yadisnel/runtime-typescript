@@ -1,5 +1,5 @@
 //! The parts of the ELF64 objects of LLVM that rt reads back: their functions, and the sections that say which code comes
-//! from which place, with their relocations applied (052 FR-006).
+//! from which place, with their relocations applied.
 
 use std::collections::HashMap;
 

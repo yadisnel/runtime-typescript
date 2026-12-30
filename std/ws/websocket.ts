@@ -1,4 +1,4 @@
-// `WebSocket` of the WebSockets standard (035 FR-006), over the calls of `ws.connect`.
+// `WebSocket` of the WebSockets standard, over the calls of `ws.connect`.
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { bytesInText } from "../bytes/native.ts";
 import {

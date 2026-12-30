@@ -1,5 +1,5 @@
 //! crates: rt-std-encoding
-//! The base64 of `rt:encoding` (027 FR-002): any bytes are read or refused without a panic with every option, what a
+//! The base64 of `rt:encoding`: any bytes are read or refused without a panic with every option, what a
 //! strict decoder reads is written again as it was, and any data comes back.
 
 use rt_std_encoding::{Base64, base64};

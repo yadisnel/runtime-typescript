@@ -1,5 +1,5 @@
 //! crates: rt-crypto, rt-std-net, rt-x509
-//! The responses of a certificate authority (032 FR-008): any conversation ends in a result without a panic, and every
+//! The responses of a certificate authority: any conversation ends in a result without a panic, and every
 //! request goes over TLS. Each response is a byte with its status and its headers, a byte with a sixteenth of the length
 //! of its body, and its body. After the last one the authority is out of reach.
 

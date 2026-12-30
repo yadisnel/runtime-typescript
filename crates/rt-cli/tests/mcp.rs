@@ -1,4 +1,4 @@
-//! `rt mcp` as an agent starts it (064 FR-007).
+//! `rt mcp` as an agent starts it.
 
 mod support;
 
@@ -65,7 +65,7 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// The session of SC-004 up to the tests, which only run in Linux: `e2e/examples/agent_session.rs` has them.
+/// The session up to the tests, which only run in Linux: `e2e/examples/agent_session.rs` has them.
 #[test]
 fn a_session_mends_a_file_of_the_whole_example() {
     let project = Project::new(&[("toolchain/bin/keep", "")]);

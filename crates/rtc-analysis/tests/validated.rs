@@ -1,4 +1,4 @@
-//! What a type asks of a value that the program knows nothing of (048 FR-002, FR-003): the kinds, the refinements and the
+//! What a type asks of a value that the program knows nothing of: the kinds, the refinements and the
 //! types that no value can be validated against.
 
 use std::collections::HashMap;

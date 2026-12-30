@@ -1,4 +1,4 @@
-//! How island code computes 64-bit integers (009 FR-017). JavaScript has no such integers: a `number` is exact up to
+//! How island code computes 64-bit integers. JavaScript has no such integers: a `number` is exact up to
 //! ±2^53, and a `bigint` always but slower. This pass marks each instruction with 64-bit integers with the one the
 //! emitter uses: `number` where the ranges of [`ranges`] prove that no value leaves ±2^53, and `bigint` elsewhere.
 //!

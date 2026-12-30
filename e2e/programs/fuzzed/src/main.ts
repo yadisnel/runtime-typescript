@@ -1,4 +1,4 @@
-// Both sides of a WebSocket for the test suite of Autobahn (035 FR-002): `/echo` gives back each message, and
+// Both sides of a WebSocket for the test suite of Autobahn: `/echo` gives back each message, and
 // `/cases?server=` answers what the suite at an address says of each of its cases with the client.
 import type { Ctx } from "rt:http";
 import { json } from "rt:json";

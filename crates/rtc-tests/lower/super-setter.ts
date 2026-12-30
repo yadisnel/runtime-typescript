@@ -1,4 +1,4 @@
-// `super.name = value` (007 FR-001): the setter of the superclass runs on the object, and a static member is written.
+// `super.name = value`: the setter of the superclass runs on the object, and a static member is written.
 
 const lines: string[] = [];
 

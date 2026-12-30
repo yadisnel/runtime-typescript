@@ -1,4 +1,4 @@
-// The types of `rt:time` in JSON: each one is written as its ISO text and is read from it (028 FR-007).
+// The types of `rt:time` in JSON: each one is written as its ISO text and is read from it.
 // @filename: main.ts
 import { json } from "rt:json";
 import { Duration, PlainDate, PlainDateTime, PlainTime, Timestamp, ZonedDateTime } from "rt:time";

@@ -1,4 +1,4 @@
-//! The size classes of small objects (FR-003): 16-byte steps up to 128 bytes, then eight steps per power of two, each
+//! The size classes of small objects: 16-byte steps up to 128 bytes, then eight steps per power of two, each
 //! 12.5 % of the power below it, up to 8 KiB.
 
 use crate::params::SMALL_MAX;

@@ -1,4 +1,4 @@
-//! The search of the pages (062 FR-004): its index, which the generator makes, and the script that reads it. Both are in
+//! The search of the pages: its index, which the generator makes, and the script that reads it. Both are in
 //! one file that the pages load, since a page opened from a disk cannot fetch another file.
 
 use rt_json_core::{Value, to_string};

@@ -1,4 +1,4 @@
-//! What the closures of a module capture, and how (009 FR-008): by value when nothing writes the variable after the
+//! What the closures of a module capture, and how: by value when nothing writes the variable after the
 //! closure is created, and by a cell that both share otherwise.
 
 use std::collections::{HashMap, HashSet};

@@ -140,7 +140,7 @@ impl SyntaxContext {
         SyntaxContext(0)
     }
 
-    /// The context of the binding of this number: rt's own passes tell two bindings of one name with it (043).
+    /// The context of the binding of this number: rt's own passes tell two bindings of one name with it.
     pub const fn of_binding(number: u32) -> Self {
         SyntaxContext(number)
     }

@@ -18,7 +18,7 @@ interface Device {
 
 type Data = Device | Missing;
 
-/** How many days a token may last, the shortest first (061 FR-012). */
+/** How many days a token may last, the shortest first. */
 const DAYS: readonly number[] = [7, 30, 90];
 const USUAL_DAYS = "30";
 

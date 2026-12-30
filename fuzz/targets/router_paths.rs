@@ -1,5 +1,5 @@
 //! crates: rtc-resolve
-//! The route of a path (033 FR-005): for any patterns and any path, the tree gives the same route and the same values as
+//! The route of a path: for any patterns and any path, the tree gives the same route and the same values as
 //! trying every pattern, each segment static first, then parameter, then catch-all.
 
 use rtc_resolve::route_tree::Tree;

@@ -1,4 +1,4 @@
-// A bucket in a folder (051 FR-001, FR-003, FR-006): what goes in comes out, the lists and the errors.
+// A bucket in a folder: what goes in comes out, the lists and the errors.
 import { Bytes } from "rt:bytes";
 import { HashMap } from "rt:collections";
 import { path, readDir, tempDir } from "rt:fs";

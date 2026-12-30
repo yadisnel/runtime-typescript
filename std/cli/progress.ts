@@ -1,4 +1,4 @@
-// The progress of a long task (039 FR-006), in the standard error: a line that is written again in a terminal, and plain
+// The progress of a long task, in the standard error: a line that is written again in a terminal, and plain
 // lines anywhere else.
 
 import { terminalIs, terminalWrite } from "./native.ts";

@@ -1,4 +1,4 @@
-//! `using` and `await using` (005 FR-003): the end of their block disposes of what they hold, the last one first, by
+//! `using` and `await using`: the end of their block disposes of what they hold, the last one first, by
 //! every way out, with the method it had when it was declared. What the disposal throws while another error leaves the block is a `SuppressedError` with both.
 
 use rtc_ir::{BlockId, Op, Type, Value};

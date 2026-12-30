@@ -1,5 +1,5 @@
-//! The islands that a program has (043 FR-001), the values that go to them (FR-004) and the server functions that they
-//! call (FR-007).
+//! The islands that a program has, the values that go to them and the server functions that they
+//! call.
 
 use crate::support::{checked, text};
 use rtc_client::islands::{found, mark, place};

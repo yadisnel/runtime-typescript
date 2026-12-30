@@ -1,6 +1,6 @@
-//! Cached declarations (007 T021, FR-008): the declaration files of the standard library (`std/**/*.d.ts`) and of
-//! crates (060) are parsed and checked once per toolchain version. The checker has no I/O: the cache is a value the
-//! driver keeps (018) and gives back with the version and the declarations it was built from.
+//! Cached declarations: the declaration files of the standard library (`std/**/*.d.ts`) and of
+//! crates are parsed and checked once per toolchain version. The checker has no I/O: the cache is a value the
+//! driver keeps and gives back with the version and the declarations it was built from.
 
 use crate::{Checked, Diagnostic, File, check_parsed, parse};
 

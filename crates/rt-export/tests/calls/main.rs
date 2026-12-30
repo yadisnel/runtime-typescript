@@ -1,4 +1,4 @@
-//! The shims of `rt::export`, called as compiled code calls them (060 FR-002 to FR-005), over a runtime of the test with
+//! The shims of `rt::export`, called as compiled code calls them, over a runtime of the test with
 //! the functions of `contracts/ffi-calls.md`.
 
 mod exported;

@@ -1,4 +1,4 @@
-//! Objects with secrets (011 FR-018): their memory is zero from the moment it is freed, and that of the others is not
+//! Objects with secrets: their memory is zero from the moment it is freed, and that of the others is not
 //! touched.
 
 mod common;

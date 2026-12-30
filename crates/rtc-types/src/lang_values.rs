@@ -1,4 +1,4 @@
-//! The generic functions of the global scope read as values where nothing gives their type arguments (019 FR-017), as in
+//! The generic functions of the global scope read as values where nothing gives their type arguments, as in
 //! `const show: (value: number) => string = String`.
 
 use std::collections::HashSet;

@@ -1,4 +1,4 @@
-//! The process of a program of the tests (039): what the lines after its first comment say it has.
+//! The process of a program of the tests: what the lines after its first comment say it has.
 //!
 //! - `// @arg: <text>`: an argument.
 //! - `// @env: <NAME>=<value>`: a variable of the environment.

@@ -1,4 +1,4 @@
-// `dns` of `rt:net` (032 FR-005).
+// `dns` of `rt:net`.
 
 import type { Call } from "../lang/calls.ts";
 import { answered, LOOKUP, netCall, RESOLVE, REVERSE, textsFrom, whole } from "./calls.ts";

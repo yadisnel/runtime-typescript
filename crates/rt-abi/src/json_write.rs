@@ -1,4 +1,4 @@
-//! What the code that the compiler makes for `JSON.stringify` calls (019 FR-009), over the writer of `rt-std-json`. The
+//! What the code that the compiler makes for `JSON.stringify` calls, over the writer of `rt-std-json`. The
 //! text goes in an append buffer (`rt_string_buffer_new`).
 //!
 //! # Safety

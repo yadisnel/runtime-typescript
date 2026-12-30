@@ -1,4 +1,4 @@
-//! Where the requests of a client go: the policy of the destinations (034 FR-009, SC-004) and the proxies (FR-006).
+//! Where the requests of a client go: the policy of the destinations and the proxies.
 
 use std::net::IpAddr;
 

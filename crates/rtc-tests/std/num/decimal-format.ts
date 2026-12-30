@@ -1,4 +1,4 @@
-// `decimal.prototype.format` (022 FR-004): the text that `Intl.NumberFormat` gives to the digits of the value.
+// `decimal.prototype.format`: the text that `Intl.NumberFormat` gives to the digits of the value.
 
 import { decimal } from "rt:num";
 

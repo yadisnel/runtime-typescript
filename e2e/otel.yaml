@@ -1,4 +1,4 @@
-# The OpenTelemetry Collector of the tests (053): what a program sends, it sends to the test in JSON.
+# The OpenTelemetry Collector of the tests: what a program sends, it sends to the test in JSON.
 receivers:
   otlp:
     protocols:

@@ -1,4 +1,4 @@
-//! The table of types (FR-004): the size of each type and where its objects hold pointers. The compiler emits one
+//! The table of types: the size of each type and where its objects hold pointers. The compiler emits one
 //! static entry per type and the program registers them before the cores start; each heap reads its own copy.
 
 use std::collections::BTreeMap;

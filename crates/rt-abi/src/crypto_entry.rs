@@ -1,4 +1,4 @@
-//! The functions of `rt:crypto` (046), which `rt-std-crypto` computes. The answer of each one goes to an array of `u8`
+//! The functions of `rt:crypto`, which `rt-std-crypto` computes. The answer of each one goes to an array of `u8`
 //! of the program: a byte with the number of the error, 0 for none, and then the bytes of the result or the text of the
 //! error.
 //!

@@ -1,4 +1,4 @@
-//! Positions of 006 FR-004: a byte offset into a file becomes a line and a column counted in UTF-16 code units from 1,
+//! Positions: a byte offset into a file becomes a line and a column counted in UTF-16 code units from 1,
 //! with LF, CRLF and CR each one line break, as LSP positions are. Offsets count from the first byte after a leading
 //! byte order mark.
 

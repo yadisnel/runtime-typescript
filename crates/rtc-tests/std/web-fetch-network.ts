@@ -1,6 +1,6 @@
 // @http
-// `fetch` over the network (021 FR-002), against the server of the test: its client may connect to this machine, and that
-// of the global function may not (034 FR-009).
+// `fetch` over the network, against the server of the test: its client may connect to this machine, and that
+// of the global function may not.
 import { CookieJar } from "rt:http";
 import { AbortSignal } from "rt:web/abort";
 import { fetchOver } from "rt:web/fetch";

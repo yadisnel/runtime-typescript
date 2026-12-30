@@ -1,4 +1,4 @@
-// `URL` and `URLSearchParams` (021 FR-004). A URL is its own text, whose parts are pieces of it, and the search
+// `URL` and `URLSearchParams`. A URL is its own text, whose parts are pieces of it, and the search
 // parameters are a list with each name and its value. The runtime reads and changes the texts.
 import { Iterator } from "../lang/iterator.ts";
 import { elementAt, stringSlice, stringToWellFormed } from "../lang/native.ts";

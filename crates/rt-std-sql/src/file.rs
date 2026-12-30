@@ -1,4 +1,4 @@
-//! The queries of a connection to SQLite (FR-009). Each one works in one call that may block, and its rows are decoded
+//! The queries of a connection to SQLite. Each one works in one call that may block, and its rows are decoded
 //! after it, so that the thread of the pool goes back at once.
 
 use std::collections::BTreeMap;

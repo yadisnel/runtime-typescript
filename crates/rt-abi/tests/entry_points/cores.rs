@@ -1,4 +1,4 @@
-//! What comes from the other cores (010, `api-rt-abi-cores.md`).
+//! What comes from the other cores (`api-rt-abi-cores.md`).
 
 use std::cell::Cell;
 

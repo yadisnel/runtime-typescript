@@ -1,4 +1,4 @@
-// `EventSource` of the HTML standard (035 FR-005, FR-006), over the client of `rt:http`.
+// `EventSource` of the HTML standard, over the client of `rt:http`.
 import { leave } from "../http/client/exchange.ts";
 import { waitUnless } from "../net/aborts.ts";
 import { NetError } from "../net/errors.ts";

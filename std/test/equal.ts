@@ -1,4 +1,4 @@
-// Whether two values are the same by what they have inside (055 FR-003).
+// Whether two values are the same by what they have inside.
 
 import { BTreeMap, HashMap, HashSet } from "rt:collections";
 

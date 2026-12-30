@@ -1,4 +1,4 @@
-//! A run of pages with cells of one size (FR-003): the cells of a size class, or the one cell of a large object. A cell
+//! A run of pages with cells of one size: the cells of a size class, or the one cell of a large object. A cell
 //! is free when its header has the type id 0; the cells past the bump index were never used and are not initialized.
 
 use std::ptr::NonNull;

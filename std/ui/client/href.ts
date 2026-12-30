@@ -1,4 +1,4 @@
-// The addresses of the routes in an island (067 FR-005): `std/ui/href.ts` has the types and says why one is refused.
+// The addresses of the routes in an island: `std/ui/href.ts` has the types and says why one is refused.
 
 type Value = string | number | bigint;
 

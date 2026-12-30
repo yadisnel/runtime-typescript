@@ -1,4 +1,4 @@
-//! `cargo xtask vsix` over a small extension (064 FR-005).
+//! `cargo xtask vsix` over a small extension.
 
 use std::path::PathBuf;
 

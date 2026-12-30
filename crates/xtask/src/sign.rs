@@ -1,4 +1,4 @@
-//! The key that signs the releases (058 FR-005). Its seed lives in Vault and comes and goes through a pipe with the
+//! The key that signs the releases. Its seed lives in Vault and comes and goes through a pipe with the
 //! program `vault`: it is in no file, no argument, no variable and no message.
 
 use std::io::Write as _;

@@ -1,5 +1,5 @@
-//! The errors that nobody catches, as an error tracker takes them (FR-009): the envelopes of Sentry, and the lines of a log
-//! of OTLP. A report has no cookie, no header and no body, and only the beginning of the address of the client (FR-010).
+//! The errors that nobody catches, as an error tracker takes them: the envelopes of Sentry, and the lines of a log
+//! of OTLP. A report has no cookie, no header and no body, and only the beginning of the address of the client.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -85,7 +85,7 @@ impl Item for Report {
     }
 }
 
-/// The address `text` with only its first 24 bits, or 48 when it is of IPv6 (FR-010).
+/// The address `text` with only its first 24 bits, or 48 when it is of IPv6.
 #[must_use]
 pub fn network(text: &str) -> Option<IpAddr> {
     let (of_v4, of_v6) = NETWORKS;

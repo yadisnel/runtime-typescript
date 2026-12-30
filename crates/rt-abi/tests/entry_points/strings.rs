@@ -1,4 +1,4 @@
-//! The entry points of the string methods (010 T021): their results are those of the reference engine, in the table
+//! The entry points of the string methods: their results are those of the reference engine, in the table
 //! that `tests/data/strings.mjs` writes, in the heap and in an arena, and their strings have the fields 004 asks for.
 
 use std::ptr::NonNull;
@@ -286,7 +286,7 @@ fn texts_that_cannot_be_made_are_errors() {
     assert!(request.as_mut().poll(&mut context).is_ready());
 }
 
-/// 004 FR-016: what a loop builds is a string up to 127 bytes and an append buffer from 128 on.
+/// What a loop builds is a string up to 127 bytes and an append buffer from 128 on.
 #[test]
 fn what_a_loop_builds_goes_to_a_buffer_when_it_is_long() {
     let _core = Core::start();
@@ -317,7 +317,7 @@ fn what_a_loop_builds_goes_to_a_buffer_when_it_is_long() {
     }
 }
 
-/// 019 FR-004: the tables of Unicode are behind the entry points, which throw what the members throw.
+/// The tables of Unicode are behind the entry points, which throw what the members throw.
 #[test]
 fn the_members_with_tables_give_their_text_or_throw() {
     let _core = Core::start();

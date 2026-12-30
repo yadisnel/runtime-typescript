@@ -1,4 +1,4 @@
-//! The code of a text of MDX: its tags, its expressions between braces, and its imports and exports (069 FR-002).
+//! The code of a text of MDX: its tags, its expressions between braces, and its imports and exports.
 
 use rtc_swc::ast::{Expr, Module, ModuleItem, PropOrSpread, Stmt};
 use rtc_syntax::parse::{FileKind, parse_whole};

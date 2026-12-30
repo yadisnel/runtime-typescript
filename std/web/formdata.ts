@@ -1,4 +1,4 @@
-// `FormData` (021 FR-008), with the two ways in which a body has it: `multipart/form-data` and that of a URL.
+// `FormData`, with the two ways in which a body has it: `multipart/form-data` and that of a URL.
 import { ArrayBuffer } from "../lang/array_buffer.ts";
 import { Iterator } from "../lang/iterator.ts";
 import { elementAt } from "../lang/native.ts";

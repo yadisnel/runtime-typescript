@@ -1,4 +1,4 @@
-// The answer of an application to a request of a test, as `rt:web/serve` gives it to the server (055 FR-005).
+// The answer of an application to a request of a test, as `rt:web/serve` gives it to the server.
 
 import { error as report } from "../lang/console.ts";
 import { retyped } from "../lang/native.ts";

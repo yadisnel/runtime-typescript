@@ -1,6 +1,6 @@
 [package]
 name = "rtc-types"
-description = "rt's type checker (007): binder, types, checking of declarations and expressions, narrowing, relations and the typed IR, for the subset of 003."
+description = "rt's type checker: binder, types, checking of declarations and expressions, narrowing, relations and the typed IR, for the subset."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

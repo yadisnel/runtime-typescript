@@ -1,7 +1,7 @@
 // @http
 // @setting: http.client.allow=10.0.0.0/8,127.0.0.0/8
 // @setting: http.client.deny=127.0.0.2/32
-// What `[http.client]` of `rt.toml` says is for `fetch` and for the clients without a policy (034 FR-009).
+// What `[http.client]` of `rt.toml` says is for `fetch` and for the clients without a policy.
 import { type ClientOptions, httpClient, strictPolicy } from "rt:http";
 
 const SERVER = "http://127.0.0.1:8080";

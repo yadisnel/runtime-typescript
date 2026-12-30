@@ -1,4 +1,4 @@
-// The tokens of `rt` (061 FR-009, FR-012). The table has the SHA-256 of each one, so who reads it cannot use them.
+// The tokens of `rt`. The table has the SHA-256 of each one, so who reads it cannot use them.
 import { hash, random } from "rt:crypto";
 import type { Ctx } from "rt:http";
 import { sql, type Transaction } from "rt:sql";

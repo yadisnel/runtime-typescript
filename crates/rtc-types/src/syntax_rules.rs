@@ -1,4 +1,4 @@
-//! Errors the shape of the tree alone decides (007 FR-001), found in one walk of a module: a mapped type without the
+//! Errors the shape of the tree alone decides, found in one walk of a module: a mapped type without the
 //! type of its properties (TS7039), a type declared as the whole body of an `if` or a loop (TS1156), a decorator on a
 //! static block (TS1206), a modifier `static` written twice (TS1434), a module named with a string outside a
 //! declaration file (TS1035), a property read of `f<T>` (TS1477), a type parameter named `in` (TS1359) or as a type of

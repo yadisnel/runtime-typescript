@@ -1,4 +1,4 @@
-// What an operand that may not run assigns is assigned only where it ran (TS2454, 007 T006).
+// What an operand that may not run assigns is assigned only where it ran (TS2454).
 
 declare function chance(): boolean;
 declare function given(value: number): boolean;

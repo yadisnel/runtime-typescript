@@ -1,4 +1,4 @@
-//! The keys of `HashMap` and `HashSet` (023 FR-003): the hash and the equality that the declared type of a key gives.
+//! The keys of `HashMap` and `HashSet`: the hash and the equality that the declared type of a key gives.
 //! Two tuples, or two objects of a type without a class, are the same key when their elements or properties are. An
 //! object with the methods of `Hashable` says it itself, through a function of the module. Any other value is a key as
 //! in a `Map`. A type that contains itself is no key (`type::not-hashable`), so reading the parts always ends.

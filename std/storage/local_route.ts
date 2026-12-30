@@ -1,4 +1,4 @@
-// `localRoute`: the signed addresses of a bucket in a folder (051 FR-006).
+// `localRoute`: the signed addresses of a bucket in a folder.
 
 import { i64 } from "../num/convert.ts";
 import type { Ctx } from "../web/context.ts";
@@ -44,7 +44,7 @@ async function* exactly(body: ReadableStream<Uint8Array>, size: i64): AsyncGener
   }
 }
 
-/** Whether a browser shows an object of a type in place of saving it (056 FR-012). */
+/** Whether a browser shows an object of a type in place of saving it. */
 function isInline(contentType: string): boolean {
   const types = (programSetting("storage.inline_types") || INLINE_TYPES).split(",");
   const type = contentType.replace(/;.*$/s, "").trim().toLowerCase();

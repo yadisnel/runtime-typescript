@@ -1,4 +1,4 @@
-//! Promises shown as others (009 FR-005): a `Promise<A>` goes where a `Promise<A | B>` is asked for and is still the same
+//! Promises shown as others: a `Promise<A>` goes where a `Promise<A | B>` is asked for and is still the same
 //! object, so its value stays as it was made. A read of a type of promise that others are shown as becomes a call of a
 //! function that looks at the header and converts the value.
 

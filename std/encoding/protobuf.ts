@@ -1,4 +1,4 @@
-// Protocol Buffers (027 FR-005): the messages of a schema of proto3 as values of a type.
+// Protocol Buffers: the messages of a schema of proto3 as values of a type.
 
 import { Bytes } from "../bytes/bytes.ts";
 import { validate } from "../web/validated.ts";

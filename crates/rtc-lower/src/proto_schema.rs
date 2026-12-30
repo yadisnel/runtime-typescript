@@ -1,4 +1,4 @@
-//! The calls of `protobuf.schema` of `rt:encoding` (027 FR-005). The program has the fields of the messages in place of
+//! The calls of `protobuf.schema` of `rt:encoding`. The program has the fields of the messages in place of
 //! the text of the `.proto` file, which it does not read.
 
 use rtc_analysis::proto::{calls::is_schema, parse};

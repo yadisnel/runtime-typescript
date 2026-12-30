@@ -1,4 +1,4 @@
-//! The external audit that a release waits for (056 FR-011): every area of `external-scope.md` has the
+//! The external audit that a release waits for: every area of `external-scope.md` has the
 //! report of an independent auditor, and every finding of those reports is fixed or answered.
 
 use std::collections::BTreeSet;

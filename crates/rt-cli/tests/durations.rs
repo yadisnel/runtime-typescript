@@ -1,4 +1,4 @@
-//! The texts of `Duration.parse` that `rt check` refuses (028 FR-006).
+//! The texts of `Duration.parse` that `rt check` refuses.
 
 #[path = "support/library.rs"]
 mod library;

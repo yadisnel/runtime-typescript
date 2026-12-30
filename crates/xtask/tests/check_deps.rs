@@ -1,4 +1,4 @@
-//! Story 2 of 001: each fault of FR-008 makes `check-deps` fail with its own message, and a clean tree passes.
+//! Story 2: each fault makes `check-deps` fail with its own message, and a clean tree passes.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -85,7 +85,7 @@ fn a_system_test_that_no_manifest_declares_fails() {
     assert!(findings[0].to_string().starts_with("e2e/tests/b.rs: "), "{}", findings[0]);
 }
 
-/// The applications that rt is compared with (057 FR-002) have packages of the registry, in lock files of their own.
+/// The applications that rt is compared with have packages of the registry, in lock files of their own.
 #[test]
 fn the_applications_of_the_benchmarks_are_out_of_the_workspace() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

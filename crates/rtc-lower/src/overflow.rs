@@ -1,4 +1,4 @@
-//! The arithmetic of the native integers (004 FR-006): a result that does not fit throws `ERR_INT_OVERFLOW` in a
+//! The arithmetic of the native integers: a result that does not fit throws `ERR_INT_OVERFLOW` in a
 //! development build and keeps its low bits in a release build.
 
 use rtc_ir::inst::{IntOp, Overflow};

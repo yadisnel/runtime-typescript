@@ -1,4 +1,4 @@
-//! The binder and the state of a check (007 T004): the types, the relation cache, the scopes and symbols of the binder, the
+//! The binder and the state of a check: the types, the relation cache, the scopes and symbols of the binder, the
 //! diagnostics, and the resolution of type annotations.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -30,7 +30,7 @@ pub(crate) enum SymbolKind {
     Function,
     /// A parameter.
     Parameter,
-    /// A class declaration, whose members come with classes (T013).
+    /// A class declaration, whose members come with classes.
     Class,
     /// A name imported with `import type`: a type only, never read as a value (TS1361).
     TypeImport,

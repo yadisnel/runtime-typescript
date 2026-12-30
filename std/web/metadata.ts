@@ -1,4 +1,4 @@
-// The metadata of a page (068 FR-002): what a layout or a page exports, and how those of a route become one.
+// The metadata of a page: what a layout or a page exports, and how those of a route become one.
 
 import type { HashMap } from "../collections/structures/hashmap.ts";
 

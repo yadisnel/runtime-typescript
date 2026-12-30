@@ -1,4 +1,4 @@
-// A key of a type parameter may name more than what its constraint has (TS2322, TS2339, TS2344, 007 T006).
+// A key of a type parameter may name more than what its constraint has (TS2322, TS2339, TS2344).
 
 interface Named {
   name: "one";

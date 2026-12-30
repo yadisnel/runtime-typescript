@@ -1,6 +1,6 @@
 # Benchmarks
 
-Each scenario of [057](../contracts/api-bench.md) runs the same application with rt, Node, Bun and
+Each [scenario](../contracts/api-bench.md) runs the same application with rt, Node, Bun and
 Rust with axum, on the same machine. The one of rt is [`examples/techempower`](../examples/techempower), and the others are
 in `apps/`.
 

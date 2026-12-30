@@ -3,7 +3,7 @@ export { madeOfValues, requiredNames } from "../web/texts.ts";
 // @filename: main.ts
 import { madeOfValues, requiredNames } from "rt:router";
 
-// An object of values of any type, by the names of its properties (048 FR-008, contracts/texts.md).
+// An object of values of any type, by the names of its properties (contracts/texts.md).
 
 interface User {
   name: string;

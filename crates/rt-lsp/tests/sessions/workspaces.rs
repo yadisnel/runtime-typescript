@@ -1,5 +1,5 @@
 //! What an editor shows of the rules of a workspace: each one broken in the text of the editor, over files that keep it
-//! (059 SC-004).
+//!.
 
 use crate::support::Project;
 

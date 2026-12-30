@@ -1,4 +1,4 @@
-//! The slots of the layouts: the pages of the folders `@name` (067 FR-008).
+//! The slots of the layouts: the pages of the folders `@name`.
 
 mod marked;
 

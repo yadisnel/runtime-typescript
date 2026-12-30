@@ -1,4 +1,4 @@
-//! Signals (002 FR-016): the first `SIGTERM` or `SIGINT` starts a graceful shutdown on every core (the shutdown hooks
+//! Signals: the first `SIGTERM` or `SIGINT` starts a graceful shutdown on every core (the shutdown hooks
 //! run and the listeners stop, so the program's accept loops end), a second one ends the process with code 130,
 //! `SIGHUP` runs the reload hooks, and `SIGPIPE` is ignored. One engine per process: each case runs this program again
 //! with `RT_SIGNALS_CASE` naming it (`harness = false`); the signals come from `kill(1)`.

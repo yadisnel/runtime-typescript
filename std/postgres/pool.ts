@@ -1,4 +1,4 @@
-// The pool of a database of PostgreSQL (036 FR-007).
+// The pool of a database of PostgreSQL.
 
 import { Connections } from "../sql/connections.ts";
 import type { Database } from "../sql/database.ts";

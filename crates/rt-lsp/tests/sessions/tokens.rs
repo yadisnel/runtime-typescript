@@ -1,4 +1,4 @@
-//! The colour of each name (064 FR-001).
+//! The colour of each name.
 
 use crate::support::Project;
 use rt_json_core::Value;

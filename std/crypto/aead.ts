@@ -1,4 +1,4 @@
-// `aead` (046): encryption that detects changes.
+// `aead`: encryption that detects changes.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { type Data, numberIn, run } from "./call.ts";

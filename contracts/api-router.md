@@ -69,7 +69,7 @@ Signal of the current path, without `routing.base_path`.
 function useSearchParams<Q>(): () => Q;
 ```
 
-Signal of the query decoded into `Q`. The server decodes it with the validator of 048, and one that is no `Q` is a 400. The
+Signal of the query decoded into `Q`. The server decodes it with the validator, and one that is no `Q` is a 400. The
 browser reads each field as the text, the number or the boolean that its type says, or a list of them; the page of that
 address has been checked by the server.
 
@@ -156,7 +156,7 @@ even one that is nearer. Without a page of the status, `_error.tsx` takes the er
 
 What a handler or a middleware throws, and a path without a route, only have a page when the client takes HTML: its
 `Accept` has `text/html` or `*/*`, or there is none. The folder of a path without a route is the one whose pattern has most
-of its segments, as for a middleware (033). The layouts of the folder of the page are around it. The
+of its segments, as for a middleware. The layouts of the folder of the page are around it. The
 `generateMetadata` of a layout is not called there when it needs a parameter of the path.
 
 ### `_forbidden.tsx`

@@ -1,4 +1,4 @@
-//! The calls of `format` and `formatTo` of `rt:text` whose template is known (025 FR-002). The code writes the parts of
+//! The calls of `format` and `formatTo` of `rt:text` whose template is known. The code writes the parts of
 //! the template one after another, so the program does not read it.
 
 use rt_std_text::format::{Argument, Part, Placeholder, Spec, parts};

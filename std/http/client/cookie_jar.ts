@@ -1,4 +1,4 @@
-// The cookies that a client keeps from the answers and sends in its requests (034 FR-005; RFC 6265, section 5).
+// The cookies that a client keeps from the answers and sends in its requests (RFC 6265, section 5).
 import { isIP } from "../../net/ip.ts";
 import { cookieDate } from "./cookie_date.ts";
 

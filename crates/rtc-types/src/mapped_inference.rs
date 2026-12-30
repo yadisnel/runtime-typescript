@@ -1,4 +1,4 @@
-//! Inference through the mapped types of the library (007 T006): `Record<K, V>` learns `K` from the names of the
+//! Inference through the mapped types of the library: `Record<K, V>` learns `K` from the names of the
 //! properties of a value and `V` from their types, and `Partial<T>`, `Readonly<T>` and `Required<T>` learn `T` from the
 //! value itself. `Pick<T, K>` learns `K` from the names of the properties.
 

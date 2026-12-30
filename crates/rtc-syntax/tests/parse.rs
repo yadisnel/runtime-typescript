@@ -1,4 +1,4 @@
-//! Parsing of 006 FR-001 and FR-003: TypeScript modules, JSX in `.tsx`, standard decorators, diagnostics with rt's
+//! Parsing: TypeScript modules, JSX in `.tsx`, standard decorators, diagnostics with rt's
 //! codes, at most 100 of them, invalid UTF-8 at its first byte and the nesting limit.
 
 use rtc_syntax::codes::{INVALID_UTF8, TOO_DEEP};

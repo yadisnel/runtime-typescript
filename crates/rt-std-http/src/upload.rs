@@ -1,4 +1,4 @@
-//! The body of a request that passes `limits.body` (033 FR-009): its client waits until the program says how many bytes it
+//! The body of a request that passes `limits.body`: its client waits until the program says how many bytes it
 //! takes, and then the program waits for them.
 
 use std::cell::RefCell;

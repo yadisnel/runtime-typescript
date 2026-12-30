@@ -1,4 +1,4 @@
-//! The files that a program serves (045): made while its code is compiled, then put in the executable or next to it.
+//! The files that a program serves: made while its code is compiled, then put in the executable or next to it.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ pub enum Placing {
     /// Where the manifest says.
     #[default]
     Manifest,
-    /// All of them in the folder beside it, and no others (041 FR-008).
+    /// All of them in the folder beside it, and no others.
     Beside,
     /// The same, with those of the builds before, which the process that serves meanwhile still needs.
     BesideOthers,

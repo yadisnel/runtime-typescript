@@ -1,5 +1,5 @@
-//! Throwing (005 FR-005): the exception that carries an error through the frames, on the unwinder of the platform (the
-//! toolchain's `libunwind.a` on musl, D-048), and the personality routine of compiled functions.
+//! Throwing: the exception that carries an error through the frames, on the unwinder of the platform (the
+//! toolchain's `libunwind.a` on musl), and the personality routine of compiled functions.
 //!
 //! Release builds of the runtime abort on a panic, and there a Rust frame ends the process when an exception crosses it.
 //! So the entry points that throw are not Rust frames: [`throwing!`] writes each one in assembly around a Rust function

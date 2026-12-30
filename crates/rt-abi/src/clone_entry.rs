@@ -1,4 +1,4 @@
-//! `structuredClone` (019 FR-015): the copy of a value and of everything it reaches, by what the table of types says of
+//! `structuredClone`: the copy of a value and of everything it reaches, by what the table of types says of
 //! each place. An object that is reached twice has one copy, so a cycle stays a cycle.
 //!
 //! The copies are in the heap, whatever the region of the originals. A string and a `bigint` never change: those of the

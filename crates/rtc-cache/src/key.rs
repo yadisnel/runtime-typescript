@@ -1,4 +1,4 @@
-//! The keys of the cache (018 FR-002). They come from contents only: a timestamp changes between checkouts and clocks.
+//! The keys of the cache. They come from contents only: a timestamp changes between checkouts and clocks.
 
 use std::fmt;
 
@@ -11,7 +11,7 @@ pub struct Key(pub [u8; 32]);
 pub struct Inputs<'a> {
     /// The version of the toolchain.
     pub toolchain: &'a str,
-    /// The version of the ABI between compiled code and the runtime (010 FR-014).
+    /// The version of the ABI between compiled code and the runtime.
     pub abi: u32,
     /// The bytes of the module.
     pub module: &'a [u8],
@@ -19,7 +19,7 @@ pub struct Inputs<'a> {
     pub interfaces: &'a [(&'a str, [u8; 32])],
     /// The options that affect the stage (mode, target, CPU level, features), by name, in a fixed order.
     pub options: &'a [(&'a str, &'a str)],
-    /// The hash of what the whole program decides about the module (018 FR-003); empty for the stages before it.
+    /// The hash of what the whole program decides about the module; empty for the stages before it.
     pub facts: &'a [u8],
 }
 

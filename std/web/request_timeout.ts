@@ -1,4 +1,4 @@
-// The time that a request has (033 FR-009, D-035).
+// The time that a request has.
 import type { Duration } from "../time/duration.ts";
 import { type Middleware, middleware } from "./middleware.ts";
 import { wholeOf } from "./native.ts";

@@ -1,4 +1,4 @@
-//! The documentation as static pages (062 FR-004): one for each module, and the first one with all of them.
+//! The documentation as static pages: one for each module, and the first one with all of them.
 
 use rtc_content::{Options, escaped, parse, to_html};
 use std::fmt::Write as _;

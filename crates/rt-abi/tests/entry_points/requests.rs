@@ -1,4 +1,4 @@
-//! The requests that the server gives to the program (010 T044).
+//! The requests that the server gives to the program.
 
 use std::pin::pin;
 use std::ptr::NonNull;
@@ -205,7 +205,6 @@ fn a_late_answer_is_of_no_other_request() {
     assert_eq!((rt_request_has_body(late), part(late, URL).as_str()), (0, ""));
 }
 
-// covers 005/FR-015
 #[test]
 fn an_error_that_nothing_waits_for_ends_the_request_of_its_code() {
     let _core = Core::start();

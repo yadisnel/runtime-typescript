@@ -1,4 +1,4 @@
-//! The screenshots that a test expects (055 FR-013): each one is a PNG in `__snapshots__/`, which `rt test -u` writes again.
+//! The screenshots that a test expects: each one is a PNG in `__snapshots__/`, which `rt test -u` writes again.
 
 use std::path::Path;
 use std::{fs, io};

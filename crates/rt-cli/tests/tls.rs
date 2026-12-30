@@ -1,4 +1,4 @@
-//! `rt tls status`: the certificate of two files, and what a server left of the one of an authority (032 FR-012).
+//! `rt tls status`: the certificate of two files, and what a server left of the one of an authority.
 
 mod support;
 

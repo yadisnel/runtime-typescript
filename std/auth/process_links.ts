@@ -1,4 +1,4 @@
-// The magic links of a program that gives them no store (047 FR-009): they wait in the memory of the first core, whatever core
+// The magic links of a program that gives them no store: they wait in the memory of the first core, whatever core
 // answers each request.
 import { submitTo } from "../core/smp.ts";
 import type { Duration } from "../time/duration.ts";

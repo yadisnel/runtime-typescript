@@ -1,4 +1,4 @@
-//! `rt mcp` in `examples/fullstack`, as a coding agent uses it (064 SC-004): it checks a broken file, applies the fix
+//! `rt mcp` in `examples/fullstack`, as a coding agent uses it: it checks a broken file, applies the fix
 //! and runs the tests.
 
 #![cfg(target_os = "linux")]
@@ -21,7 +21,6 @@ fn call(tool: &str, arguments: &str) -> String {
     format!(r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{params}}}"#)
 }
 
-// covers 064/FR-007, 064/SC-004
 #[test]
 fn an_agent_mends_a_file_and_runs_the_tests() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("agent-session");

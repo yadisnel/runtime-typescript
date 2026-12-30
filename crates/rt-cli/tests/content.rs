@@ -1,4 +1,4 @@
-//! The content of a project (069): the collections with their types, the texts of MDX as modules, and what is wrong with
+//! The content of a project: the collections with their types, the texts of MDX as modules, and what is wrong with
 //! either, in the file that somebody wrote.
 
 use std::fs;
@@ -68,7 +68,6 @@ fn source(files: &[(&str, &str)], path: &str) -> String {
     module.text().to_owned()
 }
 
-// covers 069/FR-001
 #[test]
 fn a_collection_has_the_files_of_its_folder_with_their_types() {
     let second = "---\ntitle: Two\ndate: 2026-02-03\n---\n";
@@ -96,7 +95,6 @@ fn the_types_of_the_data_are_those_of_the_collection() {
     assert!(printed.contains("src/main.ts:9:14"), "{printed}");
 }
 
-// covers 069/FR-003
 #[test]
 fn a_head_that_is_not_right_is_told_in_its_file() {
     let broken = "---\ntitle: One\ndate: [2026\n---\nText\n";
@@ -120,7 +118,6 @@ fn a_call_that_the_build_cannot_read_is_an_error() {
     }
 }
 
-// covers 069/FR-002
 #[test]
 fn a_text_of_mdx_is_a_component() {
     let main = POSTS.replace("\"md\"", "\"mdx\"");
@@ -178,7 +175,6 @@ fn the_tags_of_a_text_are_text_unless_the_manifest_allows_them() {
     assert!(shown.contains("<b>bold</b>"), "{shown}");
 }
 
-// covers 069/FR-005
 #[test]
 fn a_text_of_the_routes_is_a_page_with_its_metadata() {
     let sitemap = "import type { SitemapEntry } from \"rt:http\";\n\n\

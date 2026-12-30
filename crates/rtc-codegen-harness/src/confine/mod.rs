@@ -1,4 +1,4 @@
-//! What the kernel lets the worker of `comptime` do (015 FR-004): read the files that the project declares, and no more.
+//! What the kernel lets the worker of `comptime` do: read the files that the project declares, and no more.
 //! Landlock closes the file system, a seccomp filter the network and the processes, and a limit of the process its
 //! memory. None of them can be lifted afterwards, and the threads that the process makes have them too.
 

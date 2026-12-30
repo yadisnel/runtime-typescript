@@ -1,4 +1,4 @@
-//! The preemption points (009 T018, T019, FR-012): what polls, what does not, and where.
+//! The preemption points: what polls, what does not, and where.
 
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;

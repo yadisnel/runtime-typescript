@@ -1,6 +1,6 @@
 [package]
 name = "rt-e2e"
-description = "The system tests (065): the real rt and the executables it builds, driven from outside the process."
+description = "The system tests: the real rt and the executables it builds, driven from outside the process."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

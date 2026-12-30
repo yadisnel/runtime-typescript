@@ -1,4 +1,4 @@
-// The runs of the jobs between the processes that share a server of NATS (044 FR-020): `[jobs] leader = "nats"`.
+// The runs of the jobs between the processes that share a server of NATS: `[jobs] leader = "nats"`.
 // @internal
 
 import { lead } from "../jobs/leader.ts";

@@ -1,4 +1,4 @@
-// `policy` (047 FR-010): what each user may do with a resource, in one place.
+// `policy`: what each user may do with a resource, in one place.
 
 import { forbidden, unauthorized } from "../ui/refusals.ts";
 

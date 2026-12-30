@@ -1,5 +1,5 @@
-//! What happens to the errors that no program catches, on the cores of the runtime (005 T008): a rejection that nothing
-//! handles is logged once at the end of its task, and the core goes on (FR-015). One engine per process: the program
+//! What happens to the errors that no program catches, on the cores of the runtime: a rejection that nothing
+//! handles is logged once at the end of its task, and the core goes on. One engine per process: the program
 //! runs each case in a child with `RT_UNCAUGHT_CASE` set (`harness = false`).
 
 #[cfg(target_os = "linux")]

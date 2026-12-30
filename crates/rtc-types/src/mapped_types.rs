@@ -1,4 +1,4 @@
-//! Mapped types (007 FR-001): `{ [P in K]: X }` is an object with a property for each key of `K`. One over `keyof T`
+//! Mapped types: `{ [P in K]: X }` is an object with a property for each key of `K`. One over `keyof T`
 //! keeps the modifiers of the properties of `T`, which `?`, `-?`, `readonly` and `-readonly` change; when `T` is a type
 //! parameter it gives a list for a list, each member of a union apart, and a primitive as it is. While its keys are
 //! those of a type parameter it waits (`waiting_places.rs`).

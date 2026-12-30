@@ -1,12 +1,12 @@
 //! Run-time selection between the portable code and the CPU's AES and carry-less multiplication
 //! instructions (`ARMv8` `aes` with PMULL, x86-64 AES-NI with PCLMULQDQ).
 //!
-//! It is the only module of the crate with `unsafe` (D-067): the
+//! It is the only module of the crate with `unsafe`: the
 //! accelerated functions use `#[target_feature]` and are only called after checking that the CPU
 //! has those extensions.
 #![expect(
     unsafe_code,
-    reason = "the instructions of `core::arch`, in the module that D-067 allows"
+    reason = "the instructions of `core::arch`, in the only module that may have it"
 )]
 
 use std::sync::OnceLock;

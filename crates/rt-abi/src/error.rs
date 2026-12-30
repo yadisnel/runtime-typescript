@@ -1,4 +1,4 @@
-//! The error objects the runtime makes (005): the classes of `contracts/api-errors.md` and the layout they share. They
+//! The error objects the runtime makes: the classes of `contracts/api-errors.md` and the layout they share. They
 //! are always in the heap: a `catch` may keep the error, and no analysis saw its allocation.
 
 use std::ptr::NonNull;

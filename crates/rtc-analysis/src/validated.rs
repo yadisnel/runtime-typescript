@@ -1,4 +1,4 @@
-//! What a type asks of a value that the program knows nothing of (048 FR-002): its kind, the refinements of its brands
+//! What a type asks of a value that the program knows nothing of: its kind, the refinements of its brands
 //! and, level by level, the types inside. The validators of `rt:validate` and the calls of a type guard are made from
 //! it, and the objects they make have a shape for each object type found here.
 

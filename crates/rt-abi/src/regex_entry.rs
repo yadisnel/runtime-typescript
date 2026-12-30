@@ -1,4 +1,4 @@
-//! The functions of `Regex` of `rt:text` (025 FR-003), which `rt-std-text` computes. They take the pattern as its
+//! The functions of `Regex` of `rt:text`, which `rt-std-text` computes. They take the pattern as its
 //! source and its flags: each core keeps the last ones that it compiled, so an object of the program holds two strings
 //! and nothing of the runtime that somebody has to free.
 //!

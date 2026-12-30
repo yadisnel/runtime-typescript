@@ -1,4 +1,4 @@
-//! The state machines of the `async` functions and of the generators (009 FR-004, FR-006). It runs after every other
+//! The state machines of the `async` functions and of the generators. It runs after every other
 //! lowering and sees plain control flow: a function with `suspend` points becomes one that allocates its state and starts
 //! it, and another that goes on from the point the state says. The state holds the promise and the values that are live
 //! across a suspension. The body of a generator becomes one that runs up to its `begin` and gives a function with the
@@ -23,7 +23,7 @@ const STATE: u32 = 0;
 const PROMISE: u32 = 1;
 /// The first argument of the last call that goes on with a generator that waits.
 const FIRST_ARGUMENT: u32 = 2;
-/// The state of a promise that was rejected (010).
+/// The state of a promise that was rejected.
 const REJECTED: i64 = 2;
 
 /// Replaces every `async` function of `program`, and the reads of arrays and of promises shown as others.

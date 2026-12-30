@@ -1,4 +1,4 @@
-// A generic signature given where another is expected keeps the constraints of its type parameters (007 T006).
+// A generic signature given where another is expected keeps the constraints of its type parameters.
 
 declare let anyText: <T extends string>(value: T) => T;
 declare let oneText: <T extends "a">(value: T) => T;

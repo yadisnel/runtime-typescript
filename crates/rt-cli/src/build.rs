@@ -1,5 +1,5 @@
-//! From a checked project to its executable (040 FR-008): its objects, which the cache keeps (018), the link and the
-//! files of `dist/` (013).
+//! From a checked project to its executable: its objects, which the cache keeps, the link and the
+//! files of `dist/`.
 
 use std::ffi::OsStr;
 use std::fmt::Write as _;
@@ -67,7 +67,7 @@ pub struct Settings {
     pub native: Native,
     /// The settings of the runtime that go before those of the manifest, `key=value` in each line.
     pub runtime: &'static str,
-    /// Where the list of the places that the program counts goes, for a program that counts them (055 FR-007).
+    /// Where the list of the places that the program counts goes, for a program that counts them.
     pub places: Option<PathBuf>,
 }
 
@@ -203,7 +203,7 @@ fn settings_of(project: &Project, lowered: &Lowered, settings: &Settings) -> Str
     let mode = if settings.code.mode == BuildMode::Development { "build.mode=development\n" } else { "" };
     let version = project.manifest.text("package.version");
     let (rt, target) = (env!("CARGO_PKG_VERSION"), settings.target.name);
-    // For the metric `rt_build_info` (053).
+    // For the metric `rt_build_info`.
     let build = format!("package.version={version}\nbuild.rt={rt}\nbuild.target={target}\n");
     // The runtime takes the first line of each key.
     let config = if defines_settings(lowered) { "config.defined=true\n" } else { "" };
@@ -218,7 +218,7 @@ fn origin(address: &str) -> &str {
     address[host..].find('/').map_or(address, |place| &address[..host + place])
 }
 
-/// Whether a program has settings of its own, those of `defineConfig` (039), which its executable reads to check its
+/// Whether a program has settings of its own, those of `defineConfig`, which its executable reads to check its
 /// configuration.
 fn defines_settings(lowered: &Lowered) -> bool {
     /// The function of the runtime that reads their file.
@@ -353,7 +353,7 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
     Ok(files)
 }
 
-/// What takes the room of the executable (053 FR-014).
+/// What takes the room of the executable.
 fn sizes(made: &Made<'_>, linked: &Linked, folder: &Path) -> Sizes {
     let is_release = made.manifest.mode == Mode::Release;
     let mut sizes = Sizes::default();

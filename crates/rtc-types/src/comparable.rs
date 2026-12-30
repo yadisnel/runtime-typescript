@@ -1,4 +1,4 @@
-//! The comparable relation of a type assertion (007 FR-002): what assignability asks, except that a property may be
+//! The comparable relation of a type assertion: what assignability asks, except that a property may be
 //! optional where the other type needs it, one member of a union is enough, and a text or a number is one of the members
 //! of an enum with its value.
 

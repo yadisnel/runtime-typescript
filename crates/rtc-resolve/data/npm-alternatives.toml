@@ -1,4 +1,4 @@
-# The rt modules that cover npm packages (006 FR-007, contracts/npm-alternatives.md): one line per package, its
+# The rt modules that cover npm packages (contracts/npm-alternatives.md): one line per package, its
 # suggestions in order. A suggestion that starts with `rt:` must name a module of the toolchain.
 
 "express" = ["rt:http"]

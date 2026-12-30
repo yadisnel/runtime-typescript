@@ -1,6 +1,6 @@
 # The 500 most downloaded npm packages, in order: the first 500 names of lib/top-download.js of
 # wooorm/npm-high-impact at commit caacc114e0b10c566f458bd34812f8a45da8d5db (SHA-256 of the file
-# 81e6a8737ab2b7c5fe36eaa0282bc5bc2198a8fb239c8d91e062da4b008159e0), MIT, see npm-top.LICENSE (006 FR-007).
+# 81e6a8737ab2b7c5fe36eaa0282bc5bc2198a8fb239c8d91e062da4b008159e0), MIT, see npm-top.LICENSE.
 semver
 minimatch
 ansi-styles

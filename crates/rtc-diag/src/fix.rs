@@ -1,4 +1,4 @@
-//! Applying the changes of a rewrite to a text (016 FR-009).
+//! Applying the changes of a rewrite to a text.
 
 use std::ops::Range;
 

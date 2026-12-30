@@ -1,4 +1,4 @@
-//! The requests that the server gives to the `fetch` of a program (014 FR-001). The server begins an [`Exchange`] and
+//! The requests that the server gives to the `fetch` of a program. The server begins an [`Exchange`] and
 //! calls the program, whose `std/web/serve.ts` reads the request by its number and leaves the reply here.
 //!
 //! # Safety
@@ -222,19 +222,19 @@ impl Exchange {
         NEXT.set(self.0);
     }
 
-    /// The nonce of the scripts of the answer (056 FR-003), when the program has asked for it.
+    /// The nonce of the scripts of the answer, when the program has asked for it.
     #[must_use]
     pub fn nonce(&self) -> Option<String> {
         with_request(self.0, |open| open.nonce.clone())
     }
 
-    /// The id of the trace that the request belongs to (053 FR-004).
+    /// The id of the trace that the request belongs to.
     #[must_use]
     pub fn trace(&self) -> String {
         with_request(self.0, Open::trace)
     }
 
-    /// Takes the links of the page that the program has told since the last time (068 FR-008).
+    /// Takes the links of the page that the program has told since the last time.
     #[must_use]
     pub fn take_hints(&self) -> Vec<String> {
         with_request(self.0, |open| std::mem::take(&mut open.hints))
@@ -504,7 +504,7 @@ impl Drop for Watch {
     }
 }
 
-/// Ends the request of `owner` with an error that its code threw where nothing waits for it (005 FR-015). `false` when
+/// Ends the request of `owner` with an error that its code threw where nothing waits for it. `false` when
 /// there is none, as for the code of the core, or when it had its reply.
 pub fn end_of(owner: Owner, failure: Failure) -> bool {
     OPEN.with_borrow_mut(|all| {

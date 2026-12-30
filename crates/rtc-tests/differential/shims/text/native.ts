@@ -1,4 +1,4 @@
-// The stand-in of the functions of the compiler and of the runtime for `rt:text` (020 FR-003). The groups of a `Regex` come
+// The stand-in of the functions of the compiler and of the runtime for `rt:text`. The groups of a `Regex` come
 // from a type, which is gone from the program that runs here, and the width in cells and the references of HTML come from
 // tables that Node does not have: those functions have none.
 

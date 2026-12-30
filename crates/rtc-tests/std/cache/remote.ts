@@ -1,4 +1,4 @@
-// The values that the processes share in Redis (037 FR-004, T008), with a server of the program that keeps texts.
+// The values that the processes share in Redis, with a server of the program that keeps texts.
 import { cache } from "rt:cache";
 import { tcp, type TcpStream } from "rt:net";
 import { redis } from "rt:redis";

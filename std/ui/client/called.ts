@@ -1,4 +1,4 @@
-// The calls of the actions, for what waits for their end (044 FR-015): a change that is shown before it is made, and the
+// The calls of the actions, for what waits for their end: a change that is shown before it is made, and the
 // state of a form. A page without either of them does not have what waits.
 
 /** Gets the end of each call when it starts. The end comes after the queries that the action makes old, and never fails. */

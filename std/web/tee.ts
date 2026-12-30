@@ -1,4 +1,4 @@
-// `tee` of `ReadableStream` (021 FR-005): two streams with the chunks of one, which is read as the one that asks first
+// `tee` of `ReadableStream`: two streams with the chunks of one, which is read as the one that asks first
 // needs.
 import type { View } from "../lang/array_buffer.ts";
 import {

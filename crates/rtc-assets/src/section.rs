@@ -1,4 +1,4 @@
-//! Where each file goes (045 FR-008) and the bytes of `.rt_assets`, which `rt_std_assets::embedded` reads.
+//! Where each file goes and the bytes of `.rt_assets`, which `rt_std_assets::embedded` reads.
 
 use rt_std_assets::embedded::{ENTRY, HAS_BROTLI, HAS_GZIP, HEADER, MAGIC, ON_DISK, VERSION};
 

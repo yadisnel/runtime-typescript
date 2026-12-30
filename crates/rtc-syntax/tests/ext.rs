@@ -1,4 +1,4 @@
-//! The extensions of 006 FR-001, FR-002 and FR-009.
+//! The extensions.
 
 use rtc_syntax::ext::{ModuleKind, UNSUPPORTED_EXTENSION, check_import, classify};
 use rtc_syntax::parse::FileKind;

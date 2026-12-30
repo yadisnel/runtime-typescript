@@ -1,4 +1,4 @@
-// Puts in the page what the server sent of another one (067 FR-003).
+// Puts in the page what the server sent of another one.
 import type { Answer } from "./answers.ts";
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
 import { add, Head } from "./head.ts";

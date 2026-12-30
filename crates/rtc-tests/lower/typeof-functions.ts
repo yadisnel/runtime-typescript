@@ -1,4 +1,4 @@
-// `typeof` of a function that nothing calls (007 FR-003): a generic one has no type arguments there.
+// `typeof` of a function that nothing calls: a generic one has no type arguments there.
 
 function same<T>(value: T): T {
   return value;

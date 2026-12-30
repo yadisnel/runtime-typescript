@@ -1,4 +1,4 @@
-//! A request after its answer, without its client and out of time, asked from outside (033 FR-001, FR-009).
+//! A request after its answer, without its client and out of time, asked from outside.
 
 #![cfg(target_os = "linux")]
 
@@ -13,7 +13,6 @@ use rt_e2e::toolchain::Toolchain;
 /// More than the time that `requestTimeout` gives and than the work of `/work`.
 const WAIT: Duration = Duration::from_millis(600);
 
-// covers 033/FR-001, 033/FR-009
 #[test]
 fn a_request_works_after_its_answer_and_knows_when_nobody_waits() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

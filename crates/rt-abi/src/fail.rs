@@ -1,4 +1,4 @@
-//! The failures of compiled code and of the runtime under it: the errors they throw (003, 004, 005) and what ends the
+//! The failures of compiled code and of the runtime under it: the errors they throw and what ends the
 //! process, which the runtime decides.
 
 use std::ptr::NonNull;
@@ -12,9 +12,9 @@ use crate::string::{ERR_STRING_TOO_LONG, StringError};
 use crate::string_object::MakeError;
 use crate::trace;
 
-/// The exit code of a process whose core has no memory (011 FR-012): that of one the kernel kills for its memory.
+/// The exit code of a process whose core has no memory: that of one the kernel kills for its memory.
 pub const EXIT_OUT_OF_MEMORY: i32 = 137;
-/// The exit code of an uncaught error (005 FR-014).
+/// The exit code of an uncaught error.
 pub const EXIT_UNCAUGHT: i32 = 1;
 /// The exit code of a process that stops on a defect of the compiler: that of `abort`.
 pub const EXIT_ABORT: i32 = 134;
@@ -41,7 +41,7 @@ pub(crate) fn end(message: &str, code: i32) -> ! {
     }
 }
 
-/// Ends the process because nothing handles an error whose stack is `text` (005 FR-014).
+/// Ends the process because nothing handles an error whose stack is `text`.
 pub fn end_uncaught(text: &str) -> ! {
     end(&format!("rt: uncaught error: {text}"), EXIT_UNCAUGHT)
 }

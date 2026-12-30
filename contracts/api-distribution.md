@@ -66,9 +66,9 @@ Switches back to the version that was in use before.
 rt-<version>-linux-<arch>.tar.zst: LICENSE, bin/{rt,llvm-profdata}, lib/rt/<target>-<libc>/{librt_runtime.a,librt_runtime.bc,librt_profile.a}, sysroot/musl-<target>/lib/, std/, debug/, licenses/
 ```
 
-The layout of an installed toolchain (D-030). `bin/rt` is a static executable, so it runs on every distribution.
+The layout of an installed toolchain. `bin/rt` is a static executable, so it runs on every distribution.
 `librt_runtime.a` has the runtime and the crates of the library, `librt_runtime.bc` has them as bitcode for the release builds
-(052 FR-004), and `librt_profile.a` writes the profile of a program, which `bin/llvm-profdata` reads (052 FR-007). `sysroot/` has the objects and libraries of musl that the
+, and `librt_profile.a` writes the profile of a program, which `bin/llvm-profdata` reads. `sysroot/` has the objects and libraries of musl that the
 pinned Rust toolchain brings. `licenses/` has the license and the notices of each copied crate and of what the Rust
 toolchain links.
 
@@ -120,5 +120,5 @@ rt-<version>.cdx.json and rt-<version>.intoto.jsonl
 ```
 
 A CycloneDX 1.6 document with every crate of the workspace, its license and the commit it was copied from, and LLVM with its
-pinned source once a crate links it (052). An in-toto statement with a SLSA v1 predicate in a DSSE envelope signed with the key
+pinned source once a crate links it. An in-toto statement with a SLSA v1 predicate in a DSSE envelope signed with the key
 of the release. `install.sh` verifies both when `--verify-provenance` is given.

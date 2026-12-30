@@ -1,4 +1,4 @@
-// A function that notes its calls (055 FR-001).
+// A function that notes its calls.
 
 /**
  * What a mock keeps of the calls of its function.

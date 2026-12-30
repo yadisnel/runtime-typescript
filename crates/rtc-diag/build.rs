@@ -1,5 +1,5 @@
-//! Generates the enum of the codes from the pages of `catalogue/` (016 FR-004): a code without a page has no variant,
-//! so a crate that names it does not compile. It generates the rows of `equivalents.toml` too (FR-012). A page or a row
+//! Generates the enum of the codes from the pages of `catalogue/`: a code without a page has no variant,
+//! so a crate that names it does not compile. It generates the rows of `equivalents.toml` too. A page or a row
 //! with something wrong fails the build with its place.
 
 use std::fmt::Write as _;

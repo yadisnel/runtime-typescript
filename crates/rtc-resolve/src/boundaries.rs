@@ -1,4 +1,4 @@
-//! The boundaries of the packages (059 FR-013, FR-014): the layers of each one with what they may import, the rules
+//! The boundaries of the packages: the layers of each one with what they may import, the rules
 //! between the packages of a workspace, and the packages that import each other. They are checked on the module graph.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

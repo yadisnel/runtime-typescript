@@ -1,4 +1,4 @@
-//! The native integers in a running program (004 T005, FR-004 to FR-007, FR-009): each program of
+//! The native integers in a running program: each program of
 //! `crates/rtc-tests/overflow` gives its `.out` in every build. One that starts with `// @throws: <code>` throws that
 //! code in a development build, and gives its `.release.out` in a release one.
 

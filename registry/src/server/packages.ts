@@ -1,4 +1,4 @@
-// What the registry says of its packages (061, `GET /api/v1/packages/…` and `GET /api/v1/search`).
+// What the registry says of its packages (`GET /api/v1/packages/…` and `GET /api/v1/search`).
 import { base64, hex } from "rt:encoding";
 import { sql } from "rt:sql";
 import type { Timestamp } from "rt:time";

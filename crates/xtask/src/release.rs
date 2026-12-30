@@ -1,5 +1,5 @@
 //! `cargo xtask release`: signs the archives of a version with their bill of materials and the statement of how they were
-//! built, and publishes them as a release of GitHub once the owner says so (058 FR-005, FR-006 and FR-009).
+//! built, and publishes them as a release of GitHub once the owner says so.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -22,7 +22,7 @@ const KEYS_MARK: &str = "@KEYS@";
 const DER: [u8; 12] = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
 /// The release whose manifest is that of the last version of the channel.
 const CHANNEL: &str = "nightly";
-/// The crate that links LLVM (052).
+/// The crate that links LLVM.
 const LLVM_CRATE: &str = "crates/rtc-codegen-llvm";
 
 /// What a release is made from.

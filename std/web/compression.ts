@@ -1,4 +1,4 @@
-// `CompressionStream` and `DecompressionStream` (021 FR-011) over the formats that the runtime has.
+// `CompressionStream` and `DecompressionStream` over the formats that the runtime has.
 import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { FinalizationRegistry } from "../lang/weak.ts";

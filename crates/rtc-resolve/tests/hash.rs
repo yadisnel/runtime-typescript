@@ -1,4 +1,4 @@
-//! Module hashes (006 FR-014, T015): a module's hash covers its bytes, the interface of the modules it imports and the
+//! Module hashes: a module's hash covers its bytes, the interface of the modules it imports and the
 //! compiler options, so a change inside a function body changes the module and leaves its importers alone.
 
 use rtc_resolve::entries::entries;

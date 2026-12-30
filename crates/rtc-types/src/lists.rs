@@ -1,4 +1,4 @@
-//! Which object types take a value that is no object of the program (009 FR-001, 019 FR-017): an array or a tuple, or a
+//! Which object types take a value that is no object of the program: an array or a tuple, or a
 //! primitive. `{ length: number }` takes a string and any list, and an interface with some method that arrays have takes
 //! one when its results may be those of an array.
 

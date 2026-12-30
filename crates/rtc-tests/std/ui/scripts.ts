@@ -1,4 +1,4 @@
-// The scripts of other sites and the data for search engines (068 FR-006, FR-007).
+// The scripts of other sites and the data for search engines.
 // @filename: main.ts
 import { renderToString } from "rt:ui";
 import { pages, wrong } from "./page.tsx";

@@ -1,4 +1,4 @@
-//! The instructions on objects, arrays and module bindings (012 FR-001), with the layouts of 010.
+//! The instructions on objects, arrays and module bindings, with the layouts.
 
 use rtc_analysis::repr::Repr;
 use rtc_codegen_common::data::frame_header;

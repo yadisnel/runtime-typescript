@@ -1,4 +1,4 @@
-// The metrics of the queries of `rt:sql`, on SQLite (036 FR-010).
+// The metrics of the queries of `rt:sql`, on SQLite.
 import { metrics } from "rt:metrics";
 import { sql, useDatabase } from "rt:sql";
 import { sqlite } from "rt:sqlite";

@@ -1,5 +1,4 @@
-//! What the router writes around the pages of a folder for the errors with a page of their own and for what waits (067
-//! FR-006, FR-007).
+//! What the router writes around the pages of a folder for the errors with a page of their own and for what waits.
 
 mod marked;
 

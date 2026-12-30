@@ -1,4 +1,4 @@
-//! The number functions of the copy against the reference engine, on the tables of `rt-abi` (004 FR-009, FR-010):
+//! The number functions of the copy against the reference engine, on the tables of `rt-abi`:
 //! `toString`, `toFixed`, `ToInt32` and `ToUint32` on the edge values of `num_format.tsv`, and StringToNumber and
 //! `parseFloat` on the edge inputs of `num_parse.tsv`.
 

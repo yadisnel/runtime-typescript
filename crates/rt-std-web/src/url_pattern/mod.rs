@@ -1,4 +1,4 @@
-//! `URLPattern` (URL Pattern Standard; 021 FR-004). A pattern is read into the regular expression of each part of a URL,
+//! `URLPattern` (URL Pattern Standard). A pattern is read into the regular expression of each part of a URL,
 //! which the program then runs.
 
 mod constructor;

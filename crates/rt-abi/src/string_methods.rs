@@ -1,5 +1,5 @@
-//! The methods of `String` that compiled code calls (010 FR-011), over the strings of the heap: every index counts
-//! UTF-16 units (004 FR-012). Normalization, collation and regular expressions are in 019.
+//! The methods of `String` that compiled code calls, over the strings of the heap: every index counts
+//! UTF-16 units. Normalization, collation and regular expressions are.
 
 use std::borrow::Cow;
 use std::ops::Range;

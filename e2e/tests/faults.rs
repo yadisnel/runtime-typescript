@@ -1,4 +1,4 @@
-//! The failures of a process (054 FR-009): each one has its exit code, and its line in the log says the core. A panic of
+//! The failures of a process: each one has its exit code, and its line in the log says the core. A panic of
 //! the runtime, which no program can cause, is in `crates/rt-runtime/tests/panic.rs`.
 
 #![cfg(target_os = "linux")]
@@ -18,7 +18,6 @@ fn program() -> &'static Path {
     })
 }
 
-// covers 054/FR-009, 054/SC-003
 #[test]
 fn a_core_without_memory_outside_a_request_ends_the_process() {
     let server = Server::start(program(), &[("RT_CORES", "2")]);
@@ -29,7 +28,6 @@ fn a_core_without_memory_outside_a_request_ends_the_process() {
     assert!(ended.errors.contains("rt: core ") && ended.errors.contains("ERR_OUT_OF_MEMORY"), "{}", ended.errors);
 }
 
-// covers 011/FR-012
 #[test]
 fn a_request_that_takes_all_the_memory_fails_alone() {
     let server = Server::start(program(), &[("RT_CORES", "1")]);
@@ -44,7 +42,6 @@ fn a_request_that_takes_all_the_memory_fails_alone() {
     assert_eq!(ended.errors.matches(line).count(), 3, "{}", ended.errors);
 }
 
-// covers 054/SC-003
 #[test]
 fn a_long_computation_does_not_end_the_process() {
     let server = Server::start(program(), &[("RT_CORES", "1")]);

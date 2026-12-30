@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-validate"
-description = "The formats that rt:validate checks: email, URL, UUID and date with time (048)."
+description = "The formats that rt:validate checks: email, URL, UUID and date with time."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-// The forms of FR-010 of 009: patterns, spread, optional chains, logical assignment, tagged templates and objects where
+// The forms: patterns, spread, optional chains, logical assignment, tagged templates and objects where
 // a primitive is asked for.
 const log: string[] = [];
 function note<T>(name: string, value: T): T {

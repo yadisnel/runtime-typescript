@@ -1,4 +1,4 @@
-//! Reads and writes `object[key]` of an object with declared fields (003 FR-004, 007 FR-001): a key of literal types
+//! Reads and writes `object[key]` of an object with declared fields: a key of literal types
 //! names fields, and one the object lacks is TS7053; a key known only when the program runs is `strict::dynamic-key`,
 //! the official TS7053 too.
 

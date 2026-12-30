@@ -1,4 +1,4 @@
-// `rt:storage` against a server that speaks S3 (051 FR-002, FR-003).
+// `rt:storage` against a server that speaks S3.
 import { HashMap } from "rt:collections";
 import { hash } from "rt:crypto";
 import { type Bucket, type ObjectInfo, storage, StorageError } from "rt:storage";

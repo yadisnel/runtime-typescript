@@ -1,4 +1,4 @@
-//! The module graph (006 FR-012, FR-013): the modules reachable from the entry points, parsed, their imports
+//! The module graph: the modules reachable from the entry points, parsed, their imports
 //! resolved, the order in which they initialize (ECMAScript's post-order over value imports), the import cycles, the
 //! server-only modules and the reads of `module::tdz-certain`.
 
@@ -115,7 +115,7 @@ pub struct Loaded {
 /// One module to load.
 pub type Job<'a> = Box<dyn FnOnce() -> Loaded + Send + 'a>;
 
-/// Runs the loading of a frontier of modules and gives the results in the order of the jobs (FR-015). The driver runs
+/// Runs the loading of a frontier of modules and gives the results in the order of the jobs. The driver runs
 /// them on threads with the parser's stack, one per host core; [`Serial`] runs them in order on the caller's thread,
 /// whose stack must then be the parser's.
 pub trait Pool<'a> {
@@ -450,7 +450,7 @@ pub(crate) fn local_imports(program: &Module) -> LocalImports {
     locals
 }
 
-/// The certain reads of a binding before the module that declares it has run (FR-013).
+/// The certain reads of a binding before the module that declares it has run.
 fn tdz_reads(graph: &Graph) -> Vec<GraphDiagnostic> {
     let mut position = vec![usize::MAX; graph.modules.len()];
     for (i, &id) in graph.order.iter().enumerate() {
@@ -488,7 +488,7 @@ fn tdz_reads(graph: &Graph) -> Vec<GraphDiagnostic> {
     found
 }
 
-/// The imports of server-only modules that client code reaches (FR-012): from the island modules through value
+/// The imports of server-only modules that client code reaches: from the island modules through value
 /// imports, every import of a `*.server.ts` module that `allowed` does not accept (044 accepts its queries, actions and
 /// streams) is `module::server-in-client`.
 pub fn server_in_client(

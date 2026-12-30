@@ -1,4 +1,4 @@
-// The migrations of `rt:sql` on SQLite, in a temporary folder (036 FR-006).
+// The migrations of `rt:sql` on SQLite, in a temporary folder.
 // @std: sql/migrations
 import { remove, tempDir, writeText } from "rt:fs";
 import { migrate, migrationStatus, SqlError } from "rt:sql";

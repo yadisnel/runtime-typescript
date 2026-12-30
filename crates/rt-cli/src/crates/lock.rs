@@ -1,4 +1,4 @@
-//! The crates of the registry of Rust in `rt.lock` (059 FR-004): `Cargo.lock` is in a folder that nobody commits, so
+//! The crates of the registry of Rust in `rt.lock`: `Cargo.lock` is in a folder that nobody commits, so
 //! their versions and checksums go from one to the other.
 
 use std::collections::BTreeSet;

@@ -1,4 +1,4 @@
-//! `cargo xtask api-diff` over small standard libraries (040 FR-016): what each change asks of the version.
+//! `cargo xtask api-diff` over small standard libraries: what each change asks of the version.
 
 use std::path::Path;
 use std::process::Command;

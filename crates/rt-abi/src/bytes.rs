@@ -1,4 +1,4 @@
-//! The bytes behind an `ArrayBuffer` (019 FR-013): an array of `u8` whose length is the `byteLength` of the buffer. The
+//! The bytes behind an `ArrayBuffer`: an array of `u8` whose length is the `byteLength` of the buffer. The
 //! typed arrays and `DataView` read and write numbers of other widths in them (`contracts/layouts.md`).
 
 use std::ptr::NonNull;

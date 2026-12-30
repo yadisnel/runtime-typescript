@@ -1,4 +1,4 @@
-//! The lowering rules (009 T005, SC-001): each program of `crates/rtc-tests/lower` gives the IR of its `.ir` file, which
+//! The lowering rules: each program of `crates/rtc-tests/lower` gives the IR of its `.ir` file, which
 //! the verifier accepts and which round-trips, and running it gives the text of its `.out` file, the one Node gives.
 //! `RT_LOWER_BLESS=1` rewrites the `.ir` files.
 

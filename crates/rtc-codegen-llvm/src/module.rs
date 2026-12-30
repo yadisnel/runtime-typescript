@@ -1,4 +1,4 @@
-//! The text of a module (052 FR-002): what it declares, its constants, its bindings and the metadata of its code.
+//! The text of a module: what it declares, its constants, its bindings and the metadata of its code.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
@@ -81,7 +81,7 @@ pub(crate) enum Memory {
 }
 
 /// The attributes of every function: what `perf` and the traces read, and the pages of a large frame touched one by one, so
-/// that an overflow cannot jump over the guard page of the stack (005 FR-018). A call in the last place stays a call, or its
+/// that an overflow cannot jump over the guard page of the stack. A call in the last place stays a call, or its
 /// function would not be in the traces.
 const ATTRIBUTES: &str =
     "uwtable(sync) \"frame-pointer\"=\"all\" \"probe-stack\"=\"inline-asm\" \"disable-tail-calls\"=\"true\"";

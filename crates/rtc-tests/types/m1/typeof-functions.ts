@@ -1,4 +1,4 @@
-// What `typeof` says of a value nothing is known of, and what is known of it after the test (TS2339, 007 T007).
+// What `typeof` says of a value nothing is known of, and what is known of it after the test (TS2339).
 
 function called(value: unknown): void {
   if (typeof value === "function") {

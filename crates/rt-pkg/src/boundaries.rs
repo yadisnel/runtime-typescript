@@ -1,4 +1,4 @@
-//! `[boundaries]` and `[workspace.boundaries]` of a manifest (059 FR-013), and the names of the layers in their rules.
+//! `[boundaries]` and `[workspace.boundaries]` of a manifest, and the names of the layers in their rules.
 
 use std::ops::Range;
 

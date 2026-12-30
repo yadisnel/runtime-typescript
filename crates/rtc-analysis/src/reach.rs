@@ -1,4 +1,4 @@
-//! Reachability (008 FR-010): the functions, classes and module bindings a program uses from its entry points. The
+//! Reachability: the functions, classes and module bindings a program uses from its entry points. The
 //! modules the entries import run their initialization; a function is reached when it is named or when the code that
 //! writes it as a value runs; a method, when its class has instances and something uses a member it may be.
 
@@ -43,7 +43,7 @@ const PROPERTY_OF: (&str, &str) = ("rt:lang/native.ts", "propertyOf");
 /// The one that calls the member [`LOCAL_TEXT`] of any object.
 const LOCAL_TEXT_OF: (&str, &str) = (PROPERTY_OF.0, "localTextOf");
 const LOCAL_TEXT: &str = "toLocaleString";
-/// The ones that read the properties of a value of any type to validate it (048).
+/// The ones that read the properties of a value of any type to validate it.
 const VALIDATORS: [(&str, &str); 3] =
     [("rt:web/native.ts", "isValid"), ("rt:web/native.ts", "issuesOf"), ("rt:web/native.ts", "madeOf")];
 

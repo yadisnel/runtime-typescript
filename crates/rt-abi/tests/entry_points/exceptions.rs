@@ -1,4 +1,4 @@
-//! Exceptions and failures (010 T016): the entry points that throw, through frames as compiled code has them.
+//! Exceptions and failures: the entry points that throw, through frames as compiled code has them.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::NonNull;

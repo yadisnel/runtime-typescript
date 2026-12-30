@@ -1,4 +1,4 @@
-//! What the passes after the checker read of a module with decorators (003 FR-020): the same module with each decorated
+//! What the passes after the checker read of a module with decorators: the same module with each decorated
 //! class written without them, as the official compiler emits it. The checker has said everything it has to say of the
 //! module as it was written; the second text is checked again only for its types.
 //!

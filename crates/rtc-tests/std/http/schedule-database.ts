@@ -1,4 +1,4 @@
-// The runs of the jobs in a database (044 FR-020), here one of SQLite in memory.
+// The runs of the jobs in a database, here one of SQLite in memory.
 // @std: jobs/leader
 import "rt:http/jobs_database";
 import { Leader, sharedBoard } from "rt:jobs/leader";

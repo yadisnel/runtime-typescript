@@ -1,4 +1,4 @@
-//! The names of the library of TypeScript (007 FR-008): each one of `data/lib-names.txt` has a type in rt, or a program
+//! The names of the library of TypeScript: each one of `data/lib-names.txt` has a type in rt, or a program
 //! that names it gets an error. None reads as the error type in silence, which any use would fit.
 
 use std::collections::BTreeSet;

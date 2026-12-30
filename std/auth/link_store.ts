@@ -1,4 +1,4 @@
-// What a server keeps of the magic links (047 FR-009).
+// What a server keeps of the magic links.
 import type { Duration } from "../time/duration.ts";
 
 /** Where the server keeps the links that wait for their click. */

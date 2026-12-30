@@ -1,5 +1,5 @@
-// The locale of a request (049 FR-004): its cookie, then `Accept-Language`, then the one of the project; and the messages in
-// the components of its page (FR-001).
+// The locale of a request: its cookie, then `Accept-Language`, then the one of the project; and the messages in
+// the components of its page.
 // @std: ui/page, web/context
 // @filename: main.ts
 import { Ctx } from "rt:http";

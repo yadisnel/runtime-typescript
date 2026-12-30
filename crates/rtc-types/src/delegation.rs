@@ -1,4 +1,4 @@
-//! What the code of a generator needs of the types (009 FR-006): those of its values, of its result and of what its
+//! What the code of a generator needs of the types: those of its values, of its result and of what its
 //! `next` takes, and those of the iterator that a `yield*` or a `for await` goes over.
 
 use rtc_swc::ast::Function;

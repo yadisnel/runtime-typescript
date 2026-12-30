@@ -1,4 +1,4 @@
-// `formAction` (044 FR-013): an action of a form, which gives back what is wrong with its fields together with their values.
+// `formAction`: an action of a form, which gives back what is wrong with its fields together with their values.
 import { HashMap } from "../../collections/structures/hashmap.ts";
 import type { Ctx } from "../../web/context.ts";
 import { answerOf, isOfPage, received } from "./action.ts";

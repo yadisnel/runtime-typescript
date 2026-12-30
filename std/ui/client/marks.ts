@@ -1,4 +1,4 @@
-// The parts of the page that the client router changes (067 FR-003): two comments are around each one.
+// The parts of the page that the client router changes: two comments are around each one.
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
 
 const COMMENT = 8;

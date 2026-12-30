@@ -1,4 +1,4 @@
-//! A project checked whole, with what the rules of `rt lint` find in it (063 FR-003).
+//! A project checked whole, with what the rules of `rt lint` find in it.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

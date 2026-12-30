@@ -20,7 +20,6 @@ the core 1 refuses (1)
 /// How many times the program runs: the order between the cores changes from one to another.
 const RUNS: usize = 20;
 
-// covers 030/FR-002, 030/FR-005
 #[test]
 fn four_cores_answer_the_calls_and_hear_the_messages() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

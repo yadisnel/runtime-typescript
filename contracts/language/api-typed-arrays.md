@@ -1,6 +1,6 @@
 # Contract: `ArrayBuffer`, typed arrays and `DataView`
 
-Binary data; `rt:bytes` (024) adds zero-copy views.
+Binary data; `rt:bytes` adds zero-copy views.
 
 `std/lang/array_buffer.ts` has `ArrayBuffer`, `std/lang/data_view.ts` has `DataView`, `std/lang/typed_array.ts` has what
 the twelve typed arrays share, and `std/lang/typed_arrays.ts` has the twelve classes. A view whose buffer was transferred,

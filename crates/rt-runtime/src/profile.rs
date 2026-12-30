@@ -1,4 +1,4 @@
-//! What the cores do with their CPU: the stacks that the kernel samples (053 FR-013).
+//! What the cores do with their CPU: the stacks that the kernel samples.
 
 use std::collections::HashMap;
 use std::io;

@@ -1,4 +1,4 @@
-//! The numbers of a text, read into each numeric type without rounding (026 FR-004).
+//! The numbers of a text, read into each numeric type without rounding.
 
 /// Why a number does not fit in the type asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

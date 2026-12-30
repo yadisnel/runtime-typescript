@@ -1,4 +1,4 @@
-//! Strings as objects of the heap, of an arena or of read-only memory (004, `contracts/string-representation.md`): the
+//! Strings as objects of the heap, of an arena or of read-only memory (`contracts/string-representation.md`): the
 //! fields of the contract and the bytes after them. The rules of the text are those of [`string`](crate::string).
 
 use std::cmp::Ordering;

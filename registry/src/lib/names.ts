@@ -1,4 +1,4 @@
-// The names of the scopes and of the packages (061, "Edge cases").
+// The names of the scopes and of the packages ("Edge cases").
 
 /** The scope that the paths have for a package without one, which this registry does not take. */
 export const NO_SCOPE = "_";

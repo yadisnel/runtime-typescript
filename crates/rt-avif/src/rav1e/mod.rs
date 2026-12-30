@@ -1,5 +1,5 @@
 //! `rav1e` 0.8.0: the encoder of AV1, with its code in Rust alone and one thread.
-#![expect(unsafe_code, reason = "the regions of a frame that the tiles share, in the module that D-085 allows")]
+#![expect(unsafe_code, reason = "the regions of a frame that the tiles share, in the only module that may have it")]
 
 mod transform;
 #[macro_use]

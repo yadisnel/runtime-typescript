@@ -1,5 +1,5 @@
 // @environment
-// `crypto` and `crypto.subtle` (021 FR-009). The `.out` is what Node 24 writes.
+// `crypto` and `crypto.subtle`. The `.out` is what Node 24 writes.
 const lines: string[] = [];
 
 function out(...values: unknown[]): void {

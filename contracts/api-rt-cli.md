@@ -161,4 +161,4 @@ The process arguments after the program name.
 function exit(code?: i32): never;
 ```
 
-Runs the shutdown hooks (054) then exits.
+Runs the shutdown hooks then exits.

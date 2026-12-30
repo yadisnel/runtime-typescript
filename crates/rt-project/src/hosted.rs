@@ -1,4 +1,4 @@
-//! The module that gives the application of a project to its tests (055 FR-005).
+//! The module that gives the application of a project to its tests.
 
 use rtc_resolve::entries::EntryKind;
 use rtc_resolve::graph::build_with;

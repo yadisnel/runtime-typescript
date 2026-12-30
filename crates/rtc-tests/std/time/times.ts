@@ -1,6 +1,6 @@
 import { Duration, PlainDate, PlainDateTime, PlainTime } from "rt:time";
 
-// Times of day, and dates with one (028 FR-002).
+// Times of day, and dates with one.
 
 function failure(run: () => PlainTime | PlainDateTime): string {
   try {

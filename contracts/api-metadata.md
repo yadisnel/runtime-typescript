@@ -14,7 +14,7 @@ Static metadata of a page or layout: `title` (string or `{ default, template: "%
 - `title.template` is for the titles of the layouts and pages below. The title of its own layout is
   `title.default`. A template below replaces it. A `%s` is the place of the title.
 - A path in `canonical`, `languages`, `images` or `url` becomes a whole URL with the address of the site.
-- `alternates.languages` and `other` are of type `HashMap<string, string>`, since their keys are data (D-075).
+- `alternates.languages` and `other` are of type `HashMap<string, string>`, since their keys are data.
   Their elements go in the order of the names, and so do the languages of a sitemap: a page gives the same text each
   time.
 - `openGraph.title` and `openGraph.description` are those of the page when nobody gives them, and only if there is an
@@ -78,7 +78,7 @@ Served at `/manifest.webmanifest` as `application/manifest+json`. `WebAppManifes
 their names (`short_name`, `start_url`).
 
 The three functions have no parameters, so what they give is the same for every request. The server keeps it with the
-default life of `cached` (066): it is made again in the background after 15 minutes, or when a tag of `cacheTag` changes. The answer has
+default life of `cached`: it is made again in the background after 15 minutes, or when a tag of `cacheTag` changes. The answer has
 `Cache-Control: public, max-age=300`. A function of another type does not compile (`route::site-file`).
 
 ### `icon files`
@@ -99,7 +99,7 @@ files take the place of the `icons` of a layout of the same folder.
 export default function Image(props: { params: P }): JSX.Element; export const size = { width: 1200, height: 630 };
 ```
 
-Rendered to PNG with the renderer of D-043 at build time, or per request and cached when it reads params; linked as `og:image` and `twitter:image`.
+Rendered to PNG with the renderer at build time, or per request and cached when it reads params; linked as `og:image` and `twitter:image`.
 
 - The image of a folder is for its pages and those of the folders inside it, until one has its own. It is at
   `opengraph-image.png` of the address of the folder. The file may be `async`.
@@ -107,7 +107,7 @@ Rendered to PNG with the renderer of D-043 at build time, or per request and cac
   `openGraph.images` or `twitter.images` has those.
 - Without `size`, the image has 1200 by 630 pixels. `export const fonts = [inter]` gives the fonts of its text.
 - The server makes an image the first time that somebody asks for it, one for each value of `params`, and keeps it with
-  the default life of `cached` (066). The answer has `Cache-Control: public, max-age=300`.
+  the default life of `cached`. The answer has `Cache-Control: public, max-age=300`.
 - `twitter.card` is `summary_large_image` when a page has images for it and says no card.
 
 ### `ImageResponse`
@@ -119,7 +119,7 @@ function ImageResponse(element: JSX.Element, options: { width: i32; height: i32;
 The same renderer from a route handler. A failure is a `TypeError`.
 
 - `FontAsset` is what the import of a font gives. A font that a program imports only has the characters of the texts of the
-  project (045), so `[build.fonts] keep` has to name those of the texts that come from elsewhere.
+  project, so `[build.fonts] keep` has to name those of the texts that come from elsewhere.
 - The pictures are files that the program imports, or `data:` addresses. The server asks no address for a picture.
 - `style`, `width` and `height` of `img` are the only attributes that count.
 
@@ -158,7 +158,7 @@ Lengths are in `px`, `em`, `rem` (16 px) or `%`, and a number without a unit is 
 function Script(props: { src?: string; strategy?: "beforeInteractive" | "afterInteractive" | "lazyOnload" | "idle"; integrity?: string; children?: string }): JSX.Element;
 ```
 
-Third-party scripts with a loading strategy, the CSP nonce of 056 and Subresource Integrity.
+Third-party scripts with a loading strategy, the CSP nonce and Subresource Integrity.
 
 A `Script` has either `src` or its code inside. The strategy says when it runs:
 

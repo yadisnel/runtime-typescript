@@ -21,7 +21,7 @@ rt-hash = { path = "../rt-hash" }
 missing_docs = "warn"
 unsafe_op_in_unsafe_fn = "allow"
 
-# The import keeps the style of its source (D-056).
+# The import keeps the style of its source.
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 # Its functions of a transform take one argument for each number, and its code goes over several tables with one index.

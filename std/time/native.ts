@@ -1,4 +1,4 @@
-// What `rt:time` asks of the compiler and of the runtime (028). No program imports this file. A zone is its place among
+// What `rt:time` asks of the compiler and of the runtime. No program imports this file. A zone is its place among
 // the names of the database, and an instant is in seconds since the epoch unless its name says another unit.
 
 /** `value` without its fraction as a `T`; `null` when `T` does not hold it, and for a `NaN`. */

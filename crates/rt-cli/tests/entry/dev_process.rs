@@ -1,4 +1,4 @@
-//! The processes of `rt dev` (041 FR-004, FR-005). The program that they run is this test (`harness = false`): with the
+//! The processes of `rt dev`. The program that they run is this test (`harness = false`): with the
 //! variables of `rt dev` it does what its arguments say, and without them it runs the cases.
 
 use std::os::unix::net::UnixDatagram;

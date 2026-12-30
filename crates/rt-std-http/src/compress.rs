@@ -1,4 +1,4 @@
-//! What `compress` of `rt:http` (033 FR-010) asks to encode the body of an answer a piece at a time. The encoders that have
+//! What `compress` of `rt:http` asks to encode the body of an answer a piece at a time. The encoders that have
 //! not ended are in their core, under a number.
 
 use std::cell::{Cell, RefCell};

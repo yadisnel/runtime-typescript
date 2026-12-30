@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-log"
-description = "The native part of rt:log (038): a buffer per core, and the thread that writes them out."
+description = "The native part of rt:log: a buffer per core, and the thread that writes them out."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

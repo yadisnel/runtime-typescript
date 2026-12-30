@@ -1,5 +1,5 @@
-//! The functions of `rt:text` (025) that need the tables of Unicode or of HTML, which `rt-std-text` computes, and the
-//! formats of `rt:validate` (048).
+//! The functions of `rt:text` that need the tables of Unicode or of HTML, which `rt-std-text` computes, and the
+//! formats of `rt:validate`.
 //!
 //! # Safety
 //!

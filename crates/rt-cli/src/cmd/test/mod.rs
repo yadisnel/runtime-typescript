@@ -1,4 +1,4 @@
-//! `rt test`: the tests of the project, each file in a process of its own (055 FR-002).
+//! `rt test`: the tests of the project, each file in a process of its own.
 
 use std::path::Path;
 use std::time::Instant;

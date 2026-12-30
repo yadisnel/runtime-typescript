@@ -1,4 +1,4 @@
-// What `fetch` does with redirects, `data:` URLs and signals (021 FR-002). The transport is a table of answers.
+// What `fetch` does with redirects, `data:` URLs and signals. The transport is a table of answers.
 import { AbortController, AbortSignal } from "rt:web/abort";
 import { fetchOver, type Incoming, type Outgoing } from "rt:web/fetch";
 import { Request, type RequestParts } from "rt:web/request";

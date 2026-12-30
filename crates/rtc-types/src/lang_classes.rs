@@ -1,4 +1,4 @@
-//! The classes that `std/lang/` has for objects of the global scope (019 FR-005, FR-010, FR-012). A program is checked
+//! The classes that `std/lang/` has for objects of the global scope. A program is checked
 //! with the interfaces of the library, whose errors are the official ones. Linking makes each interface another name of
 //! its class, and each use of the global a use of the class, so what comes after finds only classes of a module.
 

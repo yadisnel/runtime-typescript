@@ -25,7 +25,7 @@
 //! `exception` logger.
 //!
 //! Both overrides find the function they replace with `dlsym(RTLD_NEXT)`, so they exist only with
-//! glibc, in a dynamically linked process. A static musl executable (002 FR-004) has one loaded
+//! glibc, in a dynamically linked process. A static musl executable has one loaded
 //! object, and musl's static `dl_iterate_phdr` takes no lock; its unwinder is linked into the
 //! executable, so `_Unwind_RaiseException` cannot be replaced. There the engine counts and logs each
 //! unwind from a panic hook instead ([`install_unwind_counter`]): with no C library linked, every

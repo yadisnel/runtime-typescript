@@ -1,4 +1,4 @@
-// `serveDir` of `rt:http` (033 FR-009): the files of a folder.
+// `serveDir` of `rt:http`: the files of a folder.
 import { readDir } from "../fs/dir.ts";
 import { escapeHtml } from "../text/html.ts";
 import type { Ctx } from "./context.ts";

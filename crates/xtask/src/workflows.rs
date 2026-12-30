@@ -1,4 +1,4 @@
-//! `cargo xtask check-workflows` (001 FR-016): every action of `.github/workflows/` is pinned by a 40-character
+//! `cargo xtask check-workflows`: every action of `.github/workflows/` is pinned by a 40-character
 //! commit SHA, and `actionlint` accepts the files.
 
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! Monomorphization (008 T003, FR-007): the instantiations a program reaches, the limit of their depth, and the
+//! Monomorphization: the instantiations a program reaches, the limit of their depth, and the
 //! merging of those with the same code.
 
 use rtc_analysis::model::{FunctionKind, Model};

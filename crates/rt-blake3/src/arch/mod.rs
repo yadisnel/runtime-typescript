@@ -1,8 +1,8 @@
 //! The choice at run time between the portable code and the instructions of the processor.
 //!
-//! It is the only module of the crate with `unsafe` (D-070): the functions with `#[target_feature]` are called after
+//! It is the only module of the crate with `unsafe`: the functions with `#[target_feature]` are called after
 //! checking that the processor has those instructions, and vectors are read and written through pointers to arrays.
-#![expect(unsafe_code, reason = "the instructions of `core::arch`, in the module that D-070 allows")]
+#![expect(unsafe_code, reason = "the instructions of `core::arch`, in the only module that may have it")]
 
 use crate::{Batch, Block, CvWords, portable};
 

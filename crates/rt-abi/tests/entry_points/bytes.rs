@@ -1,4 +1,4 @@
-//! The entry points over the bytes of an `ArrayBuffer` (019 T029 to T032).
+//! The entry points over the bytes of an `ArrayBuffer`.
 
 use std::ptr::NonNull;
 

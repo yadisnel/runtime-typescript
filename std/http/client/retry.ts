@@ -1,4 +1,4 @@
-// When a request goes again, and after how long (034 FR-004).
+// When a request goes again, and after how long.
 import { NetError } from "../../net/errors.ts";
 import { Duration } from "../../time/duration.ts";
 import { parseHttpDate } from "../../time/http.ts";

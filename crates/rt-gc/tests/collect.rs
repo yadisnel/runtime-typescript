@@ -1,4 +1,4 @@
-//! Collections (011 FR-004 to FR-006, FR-012 to FR-015): roots, triggers, slices, the end of the memory, the check of
+//! Collections: roots, triggers, slices, the end of the memory, the check of
 //! the heap, and the figures.
 
 mod common;

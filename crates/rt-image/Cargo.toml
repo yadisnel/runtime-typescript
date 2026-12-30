@@ -1,6 +1,6 @@
 [package]
 name = "rt-image"
-description = "Images: PNG, JPEG, WebP, GIF and their scaling (045, 051)."
+description = "Images: PNG, JPEG, WebP, GIF and their scaling."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

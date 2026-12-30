@@ -1,4 +1,4 @@
-//! The text of a value (009 FR-010), as the `ToString` of ECMAScript gives it, and the elements of a list of lists. Both
+//! The text of a value, as the `ToString` of ECMAScript gives it, and the elements of a list of lists. Both
 //! follow the type of the value, so each array type has a function of its own for them, made the first time that
 //! something asks for it.
 

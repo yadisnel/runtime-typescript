@@ -1,4 +1,4 @@
-//! The statistics of a benchmark (055 FR-009): what describes its samples, and Welch's t-test, which says whether those
+//! The statistics of a benchmark: what describes its samples, and Welch's t-test, which says whether those
 //! of two runs are of the same time.
 
 /// How likely it is, at most, that equal times differ as much as a change that is told: a confidence of 95 %.

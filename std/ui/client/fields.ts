@@ -1,4 +1,4 @@
-// The query and the parameters of a path as a type of the program (067 FR-006): `crates/rtc-client/src/props.rs` writes
+// The query and the parameters of a path as a type of the program: `crates/rtc-client/src/props.rs` writes
 // what each field is.
 
 /** What each field is: `t` for a text, `n` for a number and `b` for a boolean, with a `*` behind for a list. */

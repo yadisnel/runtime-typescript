@@ -1,4 +1,4 @@
-//! The members of `String` that need the tables of Unicode. A text is WTF-8, as the strings of 004: a lone surrogate
+//! The members of `String` that need the tables of Unicode. A text is WTF-8, as the strings: a lone surrogate
 //! passes as it is.
 
 pub use rt_cldr::Form;

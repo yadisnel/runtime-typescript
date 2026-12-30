@@ -1,4 +1,4 @@
-// `rt:time` (028): clocks, durations, and dates with time zones as in Temporal.
+// `rt:time`: clocks, durations, and dates with time zones as in Temporal.
 
 export { clock } from "./clock.ts";
 export { Duration } from "./duration.ts";

@@ -1,4 +1,4 @@
-//! The requests of a server while others throw (005 SC-004). The threshold needs an idle machine and a release build of
+//! The requests of a server while others throw. The threshold needs an idle machine and a release build of
 //! the runtime, which `Toolchain::install` makes.
 
 #![cfg(target_os = "linux")]
@@ -45,7 +45,6 @@ fn median(mut values: Vec<f64>) -> f64 {
     values[values.len() / 2]
 }
 
-// covers 005/SC-004
 #[test]
 fn the_requests_that_do_not_throw_keep_their_throughput() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

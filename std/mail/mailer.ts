@@ -1,4 +1,4 @@
-// `mail.smtp` and `mail.test` (050 FR-002, FR-003, FR-006).
+// `mail.smtp` and `mail.test`.
 import type { Bytes } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";
 import { nanosOf, whole } from "../net/calls.ts";

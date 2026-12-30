@@ -1,4 +1,4 @@
-// The messages of ICU MessageFormat 1 (049 FR-003). The compiler reads those it knows with `rt-std-text::message`, which
+// The messages of ICU MessageFormat 1. The compiler reads those it knows with `rt-std-text::message`, which
 // gives the same errors.
 
 import { patternError } from "./errors.ts";

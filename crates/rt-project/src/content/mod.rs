@@ -1,4 +1,4 @@
-//! The content of a project (069): the files of its collections as code that the rest of the compiler reads like any
+//! The content of a project: the files of its collections as code that the rest of the compiler reads like any
 //! other. A module that calls `defineCollection` has at its end a function with the entries of each call, and a text of
 //! MDX is the module of its component, called as the text with `.tsx` after it.
 

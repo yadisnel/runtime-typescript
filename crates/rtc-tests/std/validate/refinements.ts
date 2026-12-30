@@ -14,7 +14,7 @@ import {
   validate,
 } from "rt:validate";
 
-// Every refinement at its limit and past it (048 FR-003).
+// Every refinement at its limit and past it.
 
 interface Signup {
   email: Email;

@@ -1,4 +1,4 @@
-//! The server of the handover tests (002 FR-013, SC-004), shared by `handover.rs` and `handover_load.rs`: the `old`
+//! The server of the handover tests, shared by `handover.rs` and `handover_load.rs`: the `old`
 //! and `new` cases each program runs in a child, and the helpers that start, call and stop them.
 
 use std::io::{Read, Write};

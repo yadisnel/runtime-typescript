@@ -1,4 +1,4 @@
-//! What a connection to PostgreSQL does besides its queries: `COPY` in both directions and `LISTEN` (FR-007).
+//! What a connection to PostgreSQL does besides its queries: `COPY` in both directions and `LISTEN`.
 
 use crate::decode::Plan;
 use crate::failure::{Failure, code};

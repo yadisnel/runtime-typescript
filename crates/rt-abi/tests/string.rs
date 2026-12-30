@@ -1,4 +1,4 @@
-//! The string representation of 004 (FR-011 to FR-014, SC-004): WTF-8 bytes with the byte length, the UTF-16 length,
+//! The string representation: WTF-8 bytes with the byte length, the UTF-16 length,
 //! the flags and a lazy hash; UTF-16 indexes through a lazy index; UTF-16 code-unit order; lone surrogates kept in
 //! WTF-8 and replaced by U+FFFD on the way out; and `ERR_STRING_TOO_LONG` past 2^32 − 1 bytes.
 

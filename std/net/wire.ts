@@ -1,4 +1,4 @@
-// What the program does with an open connection, with TLS and without it (032 FR-002).
+// What the program does with an open connection, with TLS and without it.
 
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { bytesCopy } from "../bytes/native.ts";

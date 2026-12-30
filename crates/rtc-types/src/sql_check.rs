@@ -1,4 +1,4 @@
-//! The rules of `sql` (036 FR-002): the text of a query is what the program writes in a template literal, and each part
+//! The rules of `sql`: the text of a query is what the program writes in a template literal, and each part
 //! of the template is a parameter. `sql::concatenation` is any other use of a tag of `rt:sql`, and
 //! `sql::quoted-parameter` a part between quotes, which the server would read as text.
 

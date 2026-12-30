@@ -1,4 +1,4 @@
-//! The calls of `format` and `formatTo` of `rt:text` (025 FR-002), whose template the compiler reads when it is known.
+//! The calls of `format` and `formatTo` of `rt:text`, whose template the compiler reads when it is known.
 
 use rtc_swc::ast::{Expr, Lit};
 use rtc_types::intern::Type;

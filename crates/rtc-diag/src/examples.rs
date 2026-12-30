@@ -1,4 +1,4 @@
-//! The examples of a page (016 FR-004): the fenced blocks marked `wrong` and `right`, each a small project. A line
+//! The examples of a page: the fenced blocks marked `wrong` and `right`, each a small project. A line
 //! `// src/a.ts` starts a file, as `// native/a.d.ts` does; an example without one is `src/main.ts`.
 
 /// An example.

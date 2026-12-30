@@ -1,5 +1,5 @@
-//! The values that go through the network: the props of an island (043 FR-004), and the inputs and the outputs of the
-//! server functions (044). `contracts/client-runtime.md` says what each type is in JSON.
+//! The values that go through the network: the props of an island, and the inputs and the outputs of the
+//! server functions. `contracts/client-runtime.md` says what each type is in JSON.
 
 use std::collections::HashMap;
 

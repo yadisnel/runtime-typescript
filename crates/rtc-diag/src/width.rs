@@ -1,4 +1,4 @@
-//! The columns a character takes in a terminal, to place the carets (016 FR-002): two for the wide characters of East
+//! The columns a character takes in a terminal, to place the carets: two for the wide characters of East
 //! Asia and the pictographs, none for combining marks and joiners, one for any other. The ranges are those of Unicode's
 //! `EastAsianWidth.txt` (`W` and `F`) and of the marks (`Mn`, `Me`) of the scripts source files carry, joined where
 //! only unassigned characters separate them.

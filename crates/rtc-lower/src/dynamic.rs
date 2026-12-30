@@ -1,6 +1,6 @@
 //! What is only known when the program runs: the objects that `JSON.parse` makes, whose keys no shape has, the arrays of
 //! an `unknown`, and the operator `in`. An object of any keys gets to a type through the narrowing of an `unknown`, so
-//! only a type whose properties are `unknown` can have one (003 FR-015).
+//! only a type whose properties are `unknown` can have one.
 
 use rtc_analysis::compat::admits;
 use rtc_analysis::layout::Absence;
@@ -167,7 +167,7 @@ impl FunctionCx<'_, '_> {
         Ok(out)
     }
 
-    /// The type of what `receivers` have by any name, which are the groups of a match (019 FR-011): one may be missing.
+    /// The type of what `receivers` have by any name, which are the groups of a match: one may be missing.
     pub fn named_type(&mut self, receivers: &[TypeId], span: Span) -> Lower<Option<Type>> {
         let named = self.cx.properties(receivers, STRING_INDEX_KEY);
         let held = named.iter().map(|p| self.cx.value_type(p.ty, span)).collect::<Lower<Vec<_>>>()?;

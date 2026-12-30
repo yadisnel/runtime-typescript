@@ -1,4 +1,4 @@
-//! Every command of `rt` as a person uses it in a new project: its options, its output and its exit code (040).
+//! Every command of `rt` as a person uses it in a new project: its options, its output and its exit code.
 
 #![cfg(target_os = "linux")]
 
@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 
 use rt_e2e::toolchain::{Toolchain, copy_folder, root};
 
-/// The exit codes of 040 FR-003 that a person sees here.
+/// The exit codes that a person sees here.
 const DONE: i32 = 0;
 const FAILED: i32 = 1;
 const USAGE: i32 = 2;
@@ -142,7 +142,6 @@ fn project(name: &str) -> PathBuf {
     folder.join("site")
 }
 
-// covers 040/SC-001, 040/FR-003
 #[test]
 fn the_commands_work_with_no_project() {
     let folder = folder("anywhere");
@@ -151,13 +150,11 @@ fn the_commands_work_with_no_project() {
     follow(&folder, ANYWHERE);
 }
 
-// covers 040/SC-001
 #[test]
 fn a_project_goes_through_every_command() {
     follow(&project("project"), PROJECT);
 }
 
-// covers 040/SC-001
 #[test]
 fn a_project_with_errors_fails_and_says_where() {
     let project = project("broken");
@@ -167,7 +164,6 @@ fn a_project_with_errors_fails_and_says_where() {
     follow(&project, BROKEN);
 }
 
-// covers 040/SC-001
 #[test]
 fn a_project_of_another_framework_is_converted() {
     let folder = folder("converted");
@@ -175,7 +171,6 @@ fn a_project_of_another_framework_is_converted() {
     follow(&folder, CONVERTED);
 }
 
-// covers 040/SC-001
 #[test]
 fn every_command_of_the_help_has_a_test() {
     let help = String::from_utf8(rt(&folder("help"), "help").stdout).expect("a text");
@@ -188,7 +183,6 @@ fn every_command_of_the_help_has_a_test() {
     assert!(!listed.is_empty() && missing.is_empty(), "no test runs {missing:?}");
 }
 
-// covers 040/FR-001
 #[test]
 fn a_toolchain_without_the_target_says_what_is_missing() {
     let project = project("target");

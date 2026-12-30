@@ -1,4 +1,4 @@
-//! The primitive value of an object (009 FR-010), as the `ToPrimitive` of ECMAScript gives it: what the object's
+//! The primitive value of an object, as the `ToPrimitive` of ECMAScript gives it: what the object's
 //! `[Symbol.toPrimitive]` returns, or else its `valueOf` or its `toString`, in the order that the use asks for.
 
 use rtc_ir::{Op, Type, Value};

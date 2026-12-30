@@ -1,4 +1,4 @@
-// `ws.upgrade` (035 FR-001, FR-002, FR-003, FR-007): the WebSockets that the program accepts. The numbers of the calls are
+// `ws.upgrade`: the WebSockets that the program accepts. The numbers of the calls are
 // those of `crates/rt-std-http/src/accepted_calls.rs`, which says what each one takes.
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";
@@ -31,7 +31,7 @@ const FINISH: i64 = 32;
 const TEXT = 0;
 const BYTES = 1;
 
-/** The most bytes of a message, as those of the body of a request (D-035). */
+/** The most bytes of a message, as those of the body of a request. */
 const MAX_MESSAGE: i64 = 1_048_576;
 const MAX_BUFFERED: i64 = 4_194_304;
 const SWITCHING = 101;

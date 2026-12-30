@@ -1,4 +1,4 @@
-//! The rules of `contracts/resolution.md`, in their order (006 FR-005, FR-008): `rt:`, `rtx:`, `crate:`, relative
+//! The rules of `contracts/resolution.md`, in their order: `rt:`, `rtx:`, `crate:`, relative
 //! assets, other relative specifiers, packages of `rt.toml`, and every other scheme.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,13 +18,13 @@ pub struct Context {
     pub toolchain: String,
     /// Whether the project is the `std/` of the toolchain, whose modules are then those of the project.
     pub is_std: bool,
-    /// The modules that an application imports without a word, for what its settings ask for (053).
+    /// The modules that an application imports without a word, for what its settings ask for.
     pub of_application: Vec<&'static str>,
     /// `[features] rtx`.
     pub rtx: bool,
-    /// The packages by name: the dependencies of `rt.toml` and what they need (059).
+    /// The packages by name: the dependencies of `rt.toml` and what they need.
     pub dependencies: BTreeMap<String, Dependency>,
-    /// The packages that only a dependency names in its `rt.toml`, which the project does not import (059 FR-012).
+    /// The packages that only a dependency names in its `rt.toml`, which the project does not import.
     pub hidden: BTreeSet<String>,
     /// The packages that a manifest names and that nobody has downloaded.
     pub missing: BTreeSet<String>,
@@ -68,7 +68,7 @@ pub struct ModuleRef {
 pub enum TargetKind {
     /// TypeScript source.
     Source,
-    /// An asset of 045.
+    /// An asset.
     Asset,
     /// A JSON module.
     Json,
@@ -231,13 +231,13 @@ fn crate_module(provider: &dyn SourceProvider, context: &Context, name: &str) ->
     written(provider, context, path).ok_or_else(|| ResolveError::new(codes::NOT_FOUND, missing))
 }
 
-/// A module that rt writes in the project from its native code (060).
+/// A module that rt writes in the project from its native code.
 fn written(provider: &dyn SourceProvider, context: &Context, path: String) -> Option<Target> {
     let is_there = matches!(lookup(provider, &context.project, &path), Lookup::File(_));
     is_there.then_some(Target { root: Root::Project, path, kind: TargetKind::Source })
 }
 
-/// The package that a module names, which its own `rt.toml` has to name too (059 FR-012).
+/// The package that a module names, which its own `rt.toml` has to name too.
 fn declared<'c>(context: &'c Context, from: &Root, name: &str) -> Result<&'c Dependency, ResolveError> {
     let (is_named, whose) = match from {
         Root::Project | Root::Std => (!context.hidden.contains(name), "rt.toml".to_owned()),

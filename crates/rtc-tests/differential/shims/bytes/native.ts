@@ -1,4 +1,4 @@
-// The stand-in of the functions of the runtime for `rt:bytes` (020 FR-003). `bytesRead` and `bytesWrite` have none: the
+// The stand-in of the functions of the runtime for `rt:bytes`. `bytesRead` and `bytesWrite` have none: the
 // kind of the element is a type, which is gone from the program that runs here.
 
 /** The bytes of a buffer up to `length`. */

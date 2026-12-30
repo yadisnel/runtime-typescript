@@ -1,4 +1,4 @@
-//! URLs as the URL Standard of WHATWG reads, changes and writes them (021 FR-002).
+//! URLs as the URL Standard of WHATWG reads, changes and writes them.
 
 pub(crate) mod component;
 pub(crate) mod encode;

@@ -1,4 +1,4 @@
-//! The blocking pool (002 FR-017, FR-018). [`spawn_blocking`] hands a call to one of the pool's threads, named
+//! The blocking pool. [`spawn_blocking`] hands a call to one of the pool's threads, named
 //! `rt-blocking-N`, which run with nice 5 on the CPUs the process started with, so a blocking call never takes a core's
 //! CPU from it. The result goes back to the calling core through the engine's queue for foreign threads, and the future
 //! completes there. Each core may have `queue_per_core` calls queued or running; one more is refused at once with
@@ -18,7 +18,7 @@ use rt_engine::engine::core::posix::set_this_thread_nice;
 use rt_engine::engine::core::reactor::engine_is_ready;
 use rt_engine::engine::core::shard_id::this_shard_id;
 
-/// The nice value of the pool's threads (FR-018).
+/// The nice value of the pool's threads.
 const BLOCKING_NICE: i32 = 5;
 
 /// Why a blocking call has no result.

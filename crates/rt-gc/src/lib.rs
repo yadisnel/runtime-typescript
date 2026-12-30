@@ -1,9 +1,9 @@
-//! The memory of one core (011): the arenas of requests and tasks, freed at once when they end, and the heap of the
+//! The memory of one core: the arenas of requests and tasks, freed at once when they end, and the heap of the
 //! values that outlive them, with its non-moving collector. Every type here belongs to one thread; nothing is shared
 //! between cores but the table of types, which is written before the cores start.
 //!
-//! `rt-abi` stands on this crate, so what both read is defined here and re-exported there (D-061): the object header
-//! (010 FR-001), the core context (010 FR-010) and the ids of the built-in kinds.
+//! `rt-abi` stands on this crate, so what both read is defined here and re-exported there: the object header
+//!, the core context and the ids of the built-in kinds.
 
 pub mod arena;
 mod cards;

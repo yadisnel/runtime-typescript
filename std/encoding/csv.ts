@@ -1,4 +1,4 @@
-// CSV (027 FR-003): the rows of RFC 4180 as values of a type, which each row is checked against.
+// CSV: the rows of RFC 4180 as values of a type, which each row is checked against.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { madeOfTexts, requiredNames, ValidationError } from "../web/texts.ts";

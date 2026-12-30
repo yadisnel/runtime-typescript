@@ -1,4 +1,4 @@
-// The runs of the jobs between the processes that share a Redis or a Valkey (044 FR-020): `[jobs] leader = "redis"`.
+// The runs of the jobs between the processes that share a Redis or a Valkey: `[jobs] leader = "redis"`.
 // @internal
 
 import { get as variable } from "../config/env.ts";

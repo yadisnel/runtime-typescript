@@ -1,4 +1,4 @@
-//! The symbols as values (019 FR-001): the ones that `Symbol(…)` makes, the well-known ones and what describes them.
+//! The symbols as values: the ones that `Symbol(…)` makes, the well-known ones and what describes them.
 
 use rtc_ir::{Field, Type, Value};
 use rtc_swc::ast::{Expr, MemberExpr, MemberProp};

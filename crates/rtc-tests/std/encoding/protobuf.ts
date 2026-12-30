@@ -1,4 +1,4 @@
-// Protocol Buffers (027 FR-005): the bytes of its encoding guide, the defaults of proto3 and the unknown fields.
+// Protocol Buffers: the bytes of its encoding guide, the defaults of proto3 and the unknown fields.
 
 import { Bytes } from "rt:bytes";
 import { hex, protobuf } from "rt:encoding";

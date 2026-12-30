@@ -1,4 +1,4 @@
-// The conversions to each type of number (022 FR-001, FR-002).
+// The conversions to each type of number.
 
 import { type Result, err, ok } from "rt:result";
 

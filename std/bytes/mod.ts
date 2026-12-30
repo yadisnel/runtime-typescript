@@ -1,4 +1,4 @@
-// `rt:bytes` (024): bytes that are shared and not copied, and the reader and the writer of binary formats.
+// `rt:bytes`: bytes that are shared and not copied, and the reader and the writer of binary formats.
 
 export { Bytes, constantTimeEquals } from "./bytes.ts";
 export { BytesMut } from "./bytes_mut.ts";

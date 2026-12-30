@@ -1,4 +1,4 @@
-//! The server functions of the project (044) and the calls of its routes, for the tools `rt_server_functions` and
+//! The server functions of the project and the calls of its routes, for the tools `rt_server_functions` and
 //! `rt_run_route`.
 
 use rt_json_core::{Object, Value};

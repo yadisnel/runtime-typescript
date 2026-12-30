@@ -1,4 +1,4 @@
-//! The requests to a certificate authority (032 FR-008, FR-011): those of ACME, over TLS, and those of OCSP.
+//! The requests to a certificate authority: those of ACME, over TLS, and those of OCSP.
 
 use std::time::Duration;
 

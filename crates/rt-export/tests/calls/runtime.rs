@@ -1,4 +1,4 @@
-//! The part of the runtime that the shims call, with values that have the layouts of 010.
+//! The part of the runtime that the shims call, with values that have the layouts.
 
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};

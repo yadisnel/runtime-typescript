@@ -1,4 +1,4 @@
-//! What a process that runs tests or benchmarks says (055): the lines that `std/test/report.ts` writes among those of the
+//! What a process that runs tests or benchmarks says: the lines that `std/test/report.ts` writes among those of the
 //! program.
 
 use rt_json_core::{Value, parse};

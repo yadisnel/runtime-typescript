@@ -1,4 +1,4 @@
-//! The errors of the promises that nobody awaits, for a program that asks for them (053 FR-009).
+//! The errors of the promises that nobody awaits, for a program that asks for them.
 
 use std::ptr::NonNull;
 

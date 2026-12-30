@@ -1,4 +1,4 @@
-// The errors of `rt:i18n` (049).
+// The errors of `rt:i18n`.
 
 export function patternError(message: string): SyntaxError {
   const error = new SyntaxError(message);

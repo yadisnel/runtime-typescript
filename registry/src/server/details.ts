@@ -1,5 +1,4 @@
-// What the page of a package shows besides what `rt` asks for: where a version was built and its documentation (061 FR-003,
-// FR-010).
+// What the page of a package shows besides what `rt` asks for: where a version was built and its documentation.
 import { base64 } from "rt:encoding";
 import { sql } from "rt:sql";
 import { Timestamp } from "rt:time";
@@ -44,7 +43,7 @@ export interface Details {
   readonly hasDocs: boolean;
 }
 
-/** An item of the `doc.json` that `rt doc` writes (062). */
+/** An item of the `doc.json` that `rt doc` writes. */
 export interface DocItem {
   readonly name: string;
   readonly kind: string | null;

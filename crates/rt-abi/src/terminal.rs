@@ -1,4 +1,4 @@
-//! The terminal of the process (039 FR-006): whether a stream is one, how wide it is and whether it shows what a person
+//! The terminal of the process: whether a stream is one, how wide it is and whether it shows what a person
 //! writes. The calls are those of the C library, whose types are written here for the systems of rt and for the Mac
 //! where it is built.
 

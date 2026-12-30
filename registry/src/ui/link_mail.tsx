@@ -1,4 +1,4 @@
-// The email with the link of a sign-in (061 FR-009).
+// The email with the link of a sign-in.
 import { mail } from "rt:mail";
 import type { JSX } from "rt:ui";
 

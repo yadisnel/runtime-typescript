@@ -1,6 +1,6 @@
-//! Numbers written as ECMAScript writes them (004 FR-009): `Number::toString`, `toString(radix)`, `toFixed`,
-//! `toExponential` and `toPrecision`, and the conversions `ToInt32` and `ToUint32` of the bitwise operators (FR-007).
-//! The first three and the conversions come from `rt-jsnum` (D-058); `toExponential` and `toPrecision` are written
+//! Numbers written as ECMAScript writes them: `Number::toString`, `toString(radix)`, `toFixed`,
+//! `toExponential` and `toPrecision`, and the conversions `ToInt32` and `ToUint32` of the bitwise operators.
+//! The first three and the conversions come from `rt-jsnum`; `toExponential` and `toPrecision` are written
 //! here from ECMA-262 §21.1.3.2 and §21.1.3.5, on the exact decimal digits of the double.
 
 use std::fmt;
@@ -147,13 +147,13 @@ pub fn to_fixed(x: f64, digits: u32) -> Result<String, RangeError> {
     Ok(rt_jsnum::number::to_fixed(x, digits as usize))
 }
 
-/// The exact decimal value of a signed integer type (`i8` to `i64` widen to it), as rt prints them (FR-009).
+/// The exact decimal value of a signed integer type (`i8` to `i64` widen to it), as rt prints them.
 #[must_use]
 pub fn integer_to_string(v: i64) -> String {
     v.to_string()
 }
 
-/// The exact decimal value of an unsigned integer type (`u8` to `u64` widen to it), as rt prints them (FR-009).
+/// The exact decimal value of an unsigned integer type (`u8` to `u64` widen to it), as rt prints them.
 #[must_use]
 pub fn unsigned_to_string(v: u64) -> String {
     v.to_string()

@@ -1,5 +1,5 @@
 //! The libraries that speak to a service, against the servers of `compose.yaml`: Redis, Valkey, a cluster, a Sentinel and
-//! NATS (037), storage that speaks S3 (051), a server of mail (050), and an issuer of `OpenID` Connect (047).
+//! NATS, storage that speaks S3, a server of mail, and an issuer of `OpenID` Connect.
 
 #![cfg(target_os = "linux")]
 
@@ -60,7 +60,6 @@ const FIGURES: &str = "rt_redis_commands_total{command=\"INCR\"} 3\n\
 const SESSIONS: &str = "nobody\nñ '\\\nnobody ñ '\\\nnobody\nfirst\nnull null";
 const USERS: &str = "yes ERR_REDIS_REPLY NOPERM\nERR_REDIS_REPLY NOPERM\nERR_REDIS_REPLY WRONGPASS\n1 null";
 
-// covers 037/FR-001, 037/FR-002, 037/FR-006, 047/FR-002
 #[test]
 fn redis_and_valkey_answer_alike() {
     for service in ["redis", "valkey"] {
@@ -79,19 +78,16 @@ fn redis_and_valkey_answer_alike() {
     }
 }
 
-// covers 037/FR-002
 #[test]
 fn a_cluster_is_followed_while_a_slot_moves() {
     check("redis-cluster", &[("all", "true\ntrue\nundefined 12\n1 OK 2\n1 2,2\n2 2\n3\nOK back")]);
 }
 
-// covers 037/FR-002
 #[test]
 fn the_new_master_gets_the_writes_after_a_failover() {
     check("redis-sentinel", &[("all", "OK 0\nOK\ntrue OK after 0")]);
 }
 
-// covers 037/FR-001, 037/FR-005, 037/FR-006
 #[test]
 fn nats_and_its_streams_and_buckets() {
     let doubled: Vec<String> = (0..20).map(|number| (number * 2).to_string()).collect();
@@ -114,7 +110,6 @@ fn nats_and_its_streams_and_buckets() {
     check("nats", &checks);
 }
 
-// covers 051/FR-002, 051/FR-003
 #[test]
 fn storage_that_speaks_s3() {
     let objects = "o/one.txt | 5 | text/plain | no-store | owner=ana | true | false\ntrue\nhello\nell\nodd\nodd\n\
@@ -165,7 +160,6 @@ fn a_signed_message_arrives(host: &str, check: &str, key: &str, expected: &str) 
     assert!(!own.contains("hidden@b.example"), "{own}");
 }
 
-// covers 050/FR-001, 050/FR-002, 050/FR-003, 050/SC-001
 #[test]
 fn a_message_goes_with_starttls_and_its_signature_verifies() {
     let expected = "[ana@b.example eva@b.example hidden@b.example] [nobody@c.example]\nin\n\
@@ -174,7 +168,6 @@ fn a_message_goes_with_starttls_and_its_signature_verifies() {
     a_signed_message_arrives("mailpit-starttls", "starttls", key, expected);
 }
 
-// covers 050/FR-002, 050/FR-003
 #[test]
 fn a_message_goes_with_tls_from_the_start_and_its_signature_verifies() {
     // This server takes any password and any recipient.
@@ -183,7 +176,6 @@ fn a_message_goes_with_tls_from_the_start_and_its_signature_verifies() {
     a_signed_message_arrives("mailpit-tls", "tls", key, expected);
 }
 
-// covers 050/FR-002, 050/FR-005, 050/SC-003
 #[test]
 fn without_tls_only_when_asked_and_a_thousand_messages_at_once() {
     let host = "mailpit";
@@ -220,7 +212,6 @@ fn forward(port: u16, host: &'static str) {
     });
 }
 
-// covers 047/FR-005, 047/SC-001
 #[test]
 fn somebody_signs_in_with_an_issuer_of_openid_connect() {
     forward(5556, "dex");

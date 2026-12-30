@@ -1,4 +1,4 @@
-//! What `rt:encoding` asks of the runtime (027): bytes as base64, base32 or hexadecimal, and back, over `rt-std-encoding`.
+//! What `rt:encoding` asks of the runtime: bytes as base64, base32 or hexadecimal, and back, over `rt-std-encoding`.
 //!
 //! # Safety
 //!

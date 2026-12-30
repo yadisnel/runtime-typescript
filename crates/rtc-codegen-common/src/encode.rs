@@ -1,4 +1,4 @@
-//! An object as the bytes that the cache of the compiler keeps (018 FR-001). The key of an entry has the version of the
+//! An object as the bytes that the cache of the compiler keeps. The key of an entry has the version of the
 //! toolchain, so the form changes freely between versions.
 
 use rtc_ir::{InlinedCall, Span};

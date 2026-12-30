@@ -1,4 +1,4 @@
-//! The `OpenAPI` 3.1 document of a project (062 FR-005): its routes and its server functions, with the schemas of their
+//! The `OpenAPI` 3.1 document of a project: its routes and its server functions, with the schemas of their
 //! types and what their comments say.
 
 mod functions;

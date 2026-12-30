@@ -1,4 +1,4 @@
-//! Sending and receiving descriptors over a Unix socket with `SCM_RIGHTS` (002 FR-013, the handover of listeners):
+//! Sending and receiving descriptors over a Unix socket with `SCM_RIGHTS` (the handover of listeners):
 //! the descriptors arrive open, distinct and on the same files, with the body; more than the limit is refused; a
 //! receiver with room for fewer descriptors than were sent gets an error and keeps none.
 

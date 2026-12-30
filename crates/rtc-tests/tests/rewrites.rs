@@ -1,5 +1,5 @@
-//! Each rewrite of a diagnostic, made in the program that has it, leaves a program without that diagnostic (016
-//! SC-002): over the wrong examples of the catalogue and the rejected programs of the strict suite. A program whose
+//! Each rewrite of a diagnostic, made in the program that has it, leaves a program without that diagnostic:
+//! over the wrong examples of the catalogue and the rejected programs of the strict suite. A program whose
 //! rewrite only moves the error, such as an `any` that is read, leaves the errors of the new text.
 
 use std::collections::BTreeSet;

@@ -45,7 +45,7 @@ The files of glibc come from the system: `usr/lib/<architecture>-linux-gnu`, `us
 
 ## Release builds
 
-`librt_runtime.bc` is not an input of the link: with `--lto full` its code is in the `<app objects>` (052 FR-004), and
+`librt_runtime.bc` is not an input of the link: with `--lto full` its code is in the `<app objects>`, and
 `librt_runtime.a` gives only what `rustc` keeps outside the bitcode, as the functions of `compiler_builtins`. With
 `--pgo-generate`, `librt_profile.a` goes after `librt_runtime.a`.
 
@@ -60,9 +60,9 @@ that compiled it, and the runtime has its own.
 Each problem is a `build::link`. The message names the file and, for a relocation, the section, the place and the symbol. All the symbols without
 definition are reported together. The linker refuses an indirect function (`STT_GNU_IFUNC`) defined in the program, code
 that is not position-independent, compressed debugging information, relocations without addends, `.ctors` and `.dtors`,
-thin archives and archives without a table of symbols (D-065).
+thin archives and archives without a table of symbols.
 
 ## Identical code
 
 Identical code folding is not used: `wild` does not list it among its features, and the merging of identical
-instantiations of 008 FR-007 removes the duplicates that generic code produces.
+instantiations removes the duplicates that generic code produces.

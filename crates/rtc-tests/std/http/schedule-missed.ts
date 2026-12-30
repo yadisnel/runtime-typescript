@@ -1,4 +1,4 @@
-// The runs that were missed, all of them, also those of the days on which the clock changes (044 FR-019, FR-021, SC-009).
+// The runs that were missed, all of them, also those of the days on which the clock changes.
 // @setting: jobs.storage=/tmp/rt-program/jobs
 // @setting: jobs.catch_up=all
 import { mkdir, readText, remove, writeText } from "rt:fs";

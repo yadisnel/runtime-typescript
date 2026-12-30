@@ -1,4 +1,4 @@
-//! The handover of listeners between two processes (002 FR-013): the old process serves its listening descriptors at a
+//! The handover of listeners between two processes: the old process serves its listening descriptors at a
 //! path, the new one takes them by name and serves on the same port, the old one stops accepting on every core and
 //! ends, and no connection fails during the switch. A stale socket file is reused, a path another process serves is
 //! refused, and a malformed message is answered with an error. One engine per process: each case runs this program

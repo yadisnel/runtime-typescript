@@ -1,4 +1,4 @@
-//! What the process tells whoever started it, as `sd_notify(3)` says (054 FR-010): systemd, or `rt dev` (041).
+//! What the process tells whoever started it, as `sd_notify(3)` says: systemd, or `rt dev`.
 
 use std::io;
 use std::os::unix::net::{SocketAddr, UnixDatagram};

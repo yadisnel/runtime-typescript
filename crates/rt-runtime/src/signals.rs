@@ -1,4 +1,4 @@
-//! Signals (002 FR-016). The first `SIGTERM` or `SIGINT` starts a graceful shutdown on every core: after the delay that
+//! Signals. The first `SIGTERM` or `SIGINT` starts a graceful shutdown on every core: after the delay that
 //! the project sets, the listeners stop accepting, so the program's accept loops end, and the hooks of [`on_shutdown`]
 //! run. A second one ends the process at once with code 130. `SIGHUP` runs the hooks of [`on_reload`] on every core. `SIGPIPE` is ignored, as the standard
 //! library already sets for Rust programs: a write to a closed peer fails with `EPIPE`.
@@ -82,7 +82,7 @@ fn stop_serving() {
     run_on_every_core(&SHUTDOWN_HOOKS);
 }
 
-/// Sets how long a process that is ready goes on taking connections after the signal (054 FR-004).
+/// Sets how long a process that is ready goes on taking connections after the signal.
 pub(crate) fn set_delay(delay: Duration) {
     let _ = DELAY.set(delay);
 }

@@ -1,4 +1,4 @@
-//! The native numeric types in a program (004 FR-002 to FR-007): the literals written where one is expected, the
+//! The native numeric types in a program: the literals written where one is expected, the
 //! conversions rt makes on its own, and the operators.
 
 use rtc_swc::ast::{BinExpr, BinaryOp, Expr, UnaryOp};

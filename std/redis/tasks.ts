@@ -1,4 +1,4 @@
-// The runs of a task in Redis or Valkey (044 FR-010). `:due` has the time at which each run may be taken. Who takes one
+// The runs of a task in Redis or Valkey. `:due` has the time at which each run may be taken. Who takes one
 // moves its time a lease ahead, so that the run comes back if nobody says that it ended.
 import { LEASE, type TakenRun, type TaskStore } from "../http/task_store.ts";
 import { i32 as toI32 } from "../num/convert.ts";

@@ -1,4 +1,4 @@
-//! The native numeric types (004 FR-004, FR-005, FR-007, FR-009): their constants, the conversions between them and
+//! The native numeric types: their constants, the conversions between them and
 //! their operators.
 
 use rtc_ir::inst::{BinaryOp as Bin, ConvertOp, FloatCond, IntCond, IntOp, UnaryOp as Un};

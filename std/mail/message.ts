@@ -1,4 +1,4 @@
-// The messages of `rt:mail` (050 FR-003).
+// The messages of `rt:mail`.
 import { type Bytes, partOfAny } from "../bytes/bytes.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { Call } from "../lang/calls.ts";

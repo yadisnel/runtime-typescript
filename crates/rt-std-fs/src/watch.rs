@@ -1,4 +1,4 @@
-//! What the events of inotify mean for the program (FR-005), without system calls.
+//! What the events of inotify mean for the program, without system calls.
 //!
 //! The caller owns the descriptor. It gives [`Watcher::batch`] the events of each read and does the [`Action`]s of the
 //! answer. A folder that appears in a recursive watch is watched too. What it already had when its watch started has no

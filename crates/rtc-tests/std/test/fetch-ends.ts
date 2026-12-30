@@ -1,7 +1,7 @@
 // @arg: a.test.ts
 // @arg: 7
 // @exits: 1
-// A request without an answer fails its test though the program catches the error, and the routes end with the test (055 FR-004).
+// A request without an answer fails its test though the program catches the error, and the routes end with the test.
 
 import { HashMap } from "rt:collections";
 import { httpClient } from "rt:http";

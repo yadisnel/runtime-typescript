@@ -1,4 +1,4 @@
-//! The typed IR (007 T010, FR-007, SC-004, `contracts/typed-ir.md`): every expression of the rt corpus has a type,
+//! The typed IR (`contracts/typed-ir.md`): every expression of the rt corpus has a type,
 //! a program the official compiler accepts has no expression of the error type, names resolve to their symbols,
 //! calls to their callees, and modules come in initialization order.
 

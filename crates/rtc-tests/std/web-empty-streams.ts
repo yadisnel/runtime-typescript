@@ -1,4 +1,4 @@
-// Streams of what has no values: an empty list and a generator of `never` (021 FR-005).
+// Streams of what has no values: an empty list and a generator of `never`.
 function* none<T>(): Generator<T> {}
 
 async function* noneLater<T>(): AsyncGenerator<T> {}

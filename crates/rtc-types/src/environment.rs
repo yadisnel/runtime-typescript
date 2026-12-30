@@ -1,4 +1,4 @@
-//! The declarations of the environment (003 FR-025): the global names every rt project has without an import, such as
+//! The declarations of the environment: the global names every rt project has without an import, such as
 //! `i64` and `Ctx`. They are a module of their own that belongs to no file of the program, whose names every module
 //! sees unless it declares them.
 

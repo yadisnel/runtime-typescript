@@ -1,4 +1,4 @@
-//! The core context (010 FR-010): one per thread, zero until set, with the offsets generated code uses.
+//! The core context: one per thread, zero until set, with the offsets generated code uses.
 
 use rt_gc::core_ctx::{self, CoreContext, offset};
 

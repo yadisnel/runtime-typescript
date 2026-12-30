@@ -80,8 +80,8 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 function queueMicrotask(f: () => void): void;
 ```
 
-Runs `f` after the running code, in the order of the microtasks of the core (009 FR-005). An error that `f` throws is
-logged as a rejection that nothing handles (005 FR-015), and the core goes on.
+Runs `f` after the running code, in the order of the microtasks of the core. An error that `f` throws is
+logged as a rejection that nothing handles, and the core goes on.
 
 ### `structuredClone`
 
@@ -96,7 +96,7 @@ objects of a class keep their class (JD-061).
 A function, a promise, a generator, a symbol or a weak reference anywhere in the value throws a `TypeError` with code
 `ERR_NOT_CLONEABLE`.
 
-`rt_clone_list` (010) makes the copies. A `Map` and a `Set` place an object by its address, so `std/lang/globals.ts` makes
+`rt_clone_list` makes the copies. A `Map` and a `Set` place an object by its address, so `std/lang/globals.ts` makes
 the hashes of their copies again.
 
 ### `setTimeout`
@@ -108,15 +108,15 @@ function setTimeout(handler: (value: void) => void, timeout?: number): number;
 
 Timer on the current core; the callback runs on that core, as code of the request that set it. The result is the number
 that names the timer. The second signature takes the `resolve` of a promise, whose value may be left out. A text to run
-is not a callback: rt has no code evaluation (003). A call gives the handler four arguments at most, written one by
+is not a callback: rt has no code evaluation. A call gives the handler four arguments at most, written one by
 one: with more, or with `...`, it does not compile, and a closure takes their place.
 
 The delay is in milliseconds, without its fraction. One below 1 or above 2147483647, a `NaN` and one left out are of
 1 ms. The timers of a core end in the order of their times, and those of one time in the order they were set. The
-microtasks run after each callback. An error of a callback is logged as a rejection that nothing handles (005 FR-015),
+microtasks run after each callback. An error of a callback is logged as a rejection that nothing handles,
 and the core goes on. An executable ends when the modules are initialized and no timer is left.
 
-`std/lang/globals.ts` waits for a promise that `rt_timer_wait` settles (010). `rt-abi` keeps the timers of the core. The
+`std/lang/globals.ts` waits for a promise that `rt_timer_wait` settles. `rt-abi` keeps the timers of the core. The
 runtime gives it, with `timers::set_host` before the cores start, the clock and the function that arms the timer of the
 engine for the first one. 030 uses the same boundary.
 
@@ -146,7 +146,7 @@ function clearInterval(id: number | undefined): void;
 The same function as `clearTimeout`, as in the engines: each one takes the timers of both.
 
 Each call of a method of `console` gives its lines to the runtime in one piece (`rt_console_write`, 010), so the lines of
-two cores never mix inside a line. The log (038 FR-008) takes the place of the direct write to the stream.
+two cores never mix inside a line. The log takes the place of the direct write to the stream.
 
 ### `console.log`
 

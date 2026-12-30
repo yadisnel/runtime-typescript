@@ -1,4 +1,4 @@
-//! The linker of rt (D-048, D-065).
+//! The linker of rt.
 //!
 //! [`link()`] turns objects, archives and shared libraries into a position-independent executable for Linux, on x86-64 or
 //! AArch64: a static one, or one that a dynamic loader starts when [`Options::interpreter`] is set. The phases follow

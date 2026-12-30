@@ -1,5 +1,5 @@
 //! The names and the properties that the program gives to its type guards. The checker narrows them after a call that
-//! returns `true` and after one that returns `false`, and only the guard knows whether it is right (048 FR-007).
+//! returns `true` and after one that returns `false`, and only the guard knows whether it is right.
 
 use std::collections::HashSet;
 

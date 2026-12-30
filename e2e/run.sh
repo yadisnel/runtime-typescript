@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the system suites in the pinned Linux image, with the services they need (065 FR-004, contract api-e2e.md).
+# Runs the system suites in the pinned Linux image, with the services they need (contract api-e2e.md).
 #
 #   e2e/run.sh [--target linux-x64|linux-arm64] [--suite cli|examples|lifecycle|security|editors]
 #

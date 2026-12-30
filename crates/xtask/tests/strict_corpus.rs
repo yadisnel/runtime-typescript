@@ -1,4 +1,4 @@
-//! The rejected programs of the strict suite (003 FR-004, SC-003) against the terminal format of 016: every
+//! The rejected programs of the strict suite against the terminal format: every
 //! `rejected/<name>.expected` starts with its code, `error[strict::<name>]: ` or the `num::` one of `num-<name>`, its `-->` line points into `src/main.ts`, the source
 //! line it shows is that line of the program, its carets start at the column the `-->` line gives and stay within the
 //! line, and a `= help:` line follows. The runner compares the compiler's text with these files byte for byte, so a

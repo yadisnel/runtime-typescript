@@ -1,4 +1,4 @@
-// Cases of the conformance suite of Protocol Buffers for proto3 (027 SC-001), with the names that they have there:
+// Cases of the conformance suite of Protocol Buffers for proto3, with the names that they have there:
 // `conformance/binary_json_conformance_suite.cc` of protocolbuffers/protobuf at
 // a79f2d2e9fadd75e94f3fe40a0399bf0a5d90551, under its licence.
 

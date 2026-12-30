@@ -1,4 +1,4 @@
-// The paths whose pages have to be made again (066 FR-004): a core keeps when each one changed, and a request of it takes no
+// The paths whose pages have to be made again: a core keeps when each one changed, and a request of it takes no
 // result from before. The results do not know in which pages they are, as one of them may be in all.
 import { TaskLocal } from "../core/task_local.ts";
 import type { Ctx } from "../web/context.ts";

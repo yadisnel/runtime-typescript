@@ -1,4 +1,4 @@
-//! The releases of the toolchain: their manifest and its signature, and the versions that a person has (058).
+//! The releases of the toolchain: their manifest and its signature, and the versions that a person has.
 
 use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};

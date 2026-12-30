@@ -1,4 +1,4 @@
-//! Writes the table of the runtime's crates for the bill of materials (FR-011): their licenses, notices and
+//! Writes the table of the runtime's crates for the bill of materials: their licenses, notices and
 //! dependencies from their folder, and the original of each copied or imported one from `third-party/files.md`.
 
 use std::fmt::Write as _;

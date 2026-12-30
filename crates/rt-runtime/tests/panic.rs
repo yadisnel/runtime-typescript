@@ -1,5 +1,5 @@
 //! A panic on a core thread prints its message and the stack and ends the process with exit code 101 at once, so the
-//! process never keeps running with fewer cores (002 FR-022). A panic before the runtime starts keeps Rust's own
+//! process never keeps running with fewer cores. A panic before the runtime starts keeps Rust's own
 //! behaviour. One engine per process: each case runs this program again with `RT_PANIC_CASE` naming it
 //! (`harness = false`).
 

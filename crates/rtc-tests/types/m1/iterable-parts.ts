@@ -1,4 +1,4 @@
-// What an intersection with an iterable gives: inference reads its last member, and a loop all of them (007 T006).
+// What an intersection with an iterable gives: inference reads its last member, and a loop all of them.
 
 interface Mark {
   mark: 1;

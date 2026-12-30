@@ -1,4 +1,4 @@
-// Without a terminal nobody answers, and styles and progress are plain text (039 FR-006).
+// Without a terminal nobody answers, and styles and progress are plain text.
 // @input: Ana
 // @exits: 0
 

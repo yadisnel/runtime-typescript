@@ -1,4 +1,4 @@
-// What `mail` has (050).
+// What `mail` has.
 
 export {
   Button,

@@ -1,4 +1,4 @@
-// The types of Schema.org that `jsonLd` takes (068): those of articles, products, organizations, breadcrumbs, questions and
+// The types of Schema.org that `jsonLd` takes: those of articles, products, organizations, breadcrumbs, questions and
 // events, with the ones that they refer to.
 
 /** A date, or a date and a time, in ISO 8601. */

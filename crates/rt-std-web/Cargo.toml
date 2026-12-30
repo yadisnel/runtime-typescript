@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-web"
-description = "The native part of the web standards, which std/web calls (014, 021)."
+description = "The native part of the web standards, which std/web calls."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

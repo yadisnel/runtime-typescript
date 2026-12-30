@@ -1,4 +1,4 @@
-//! How a check reads the disk (006 FR-015).
+//! How a check reads the disk.
 
 use std::collections::BTreeMap;
 use std::fs;

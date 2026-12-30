@@ -1,5 +1,5 @@
-//! The front of the compiler measured (006 T018): parsing speed on one core over SWC's TypeScript fixtures (SC-002) and
-//! the build of the module graph of `examples/modules-200` with a pool of threads (SC-003). Each measure runs once to
+//! The front of the compiler measured: parsing speed on one core over SWC's TypeScript fixtures and
+//! the build of the module graph of `examples/modules-200` with a pool of threads. Each measure runs once to
 //! warm up, then `--rounds` times; the output is one JSON object with every round, which
 //! `bench/scenarios/compiler-front/run.sh` turns into medians and spreads.
 //!

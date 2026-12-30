@@ -1,4 +1,4 @@
-//! Generations (011 FR-007) and the arena check (FR-016): minor collections keep old objects and find young ones through
+//! Generations and the arena check: minor collections keep old objects and find young ones through
 //! the dirty cards, and no arena pointer enters the heap.
 
 #[path = "common/barrier.rs"]

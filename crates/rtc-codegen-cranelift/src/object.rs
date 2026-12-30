@@ -1,4 +1,4 @@
-//! The object of a module (012 FR-004): its symbols, its read-only data and the tables of its functions.
+//! The object of a module: its symbols, its read-only data and the tables of its functions.
 
 use std::collections::HashMap;
 

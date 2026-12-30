@@ -1,5 +1,5 @@
 #!/bin/sh
-# Three masters of a cluster in one container, at 7001, 7002 and 7003 (037 FR-002). They do not say their addresses: a
+# Three masters of a cluster in one container, at 7001, 7002 and 7003. They do not say their addresses: a
 # client goes to the host that it knows.
 set -eu
 

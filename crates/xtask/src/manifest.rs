@@ -1,4 +1,4 @@
-//! Reading the few fields of `Cargo.toml` and `Cargo.lock` that the gates need, without a TOML crate (D-046). The
+//! Reading the few fields of `Cargo.toml` and `Cargo.lock` that the gates need, without a TOML crate. The
 //! files are written by cargo or by this repository, so a line reader that knows sections and `key = "value"` pairs
 //! is enough; anything it cannot read is reported, never guessed.
 

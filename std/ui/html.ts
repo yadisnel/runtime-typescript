@@ -152,7 +152,7 @@ export function errorOf(thrown: unknown): Error {
 
 /**
  * The parts of an output that are not known yet. Only a page with a component that waits has one. What a promise holds is
- * on the heap (008), so all the code that makes a promise is here: the methods of a class without objects never run, and
+ * on the heap, so all the code that makes a promise is here: the methods of a class without objects never run, and
  * a page that waits for nothing is in the arena of its request.
  */
 class Waiting {
@@ -237,7 +237,7 @@ export class Output {
   readonly scope: Scope;
   /** What is not known yet; none when every part is. */
   waiting: Waiting | null = null;
-  /** Whether the browser finds here the nodes of an island (043): each value is between two comments. */
+  /** Whether the browser finds here the nodes of an island: each value is between two comments. */
   isIsland = false;
   readonly #parts: (Block | Gap | Output | string)[] = [];
 

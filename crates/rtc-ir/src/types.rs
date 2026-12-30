@@ -1,4 +1,4 @@
-//! The types of the IR (009 FR-001, `contracts/ir-types.md`).
+//! The types of the IR (`contracts/ir-types.md`).
 
 /// The type of a value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

@@ -72,7 +72,6 @@ fn has_all(session: &str, expected: &[&str]) {
     }
 }
 
-// covers 017/FR-001, 017/FR-002, 017/FR-003, 017/FR-008, 017/SC-001
 #[test]
 fn gdb_prints_the_variables_of_a_line_of_typescript() {
     let commands = "set pagination off\nset confirm off\nbreak src/main.ts:12\nrun\nbt 2\np user.name\np user.id\np total\n\
@@ -94,7 +93,6 @@ fn gdb_prints_the_variables_of_a_line_of_typescript() {
     );
 }
 
-// covers 017/FR-001, 017/FR-002, 017/FR-003, 017/FR-008, 017/SC-001
 #[test]
 fn lldb_prints_the_variables_of_a_line_of_typescript() {
     // A container forbids what lldb does to give the program the same addresses each time.

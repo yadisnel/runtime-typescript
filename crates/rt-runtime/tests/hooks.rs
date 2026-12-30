@@ -1,4 +1,4 @@
-//! Per-core hooks (002 FR-020): `on_core_start` runs on each core before `main`, `on_core_stop` after it returns,
+//! Per-core hooks: `on_core_start` runs on each core before `main`, `on_core_stop` after it returns,
 //! `on_task_end` after each task started with `spawn` ends, and `on_idle` while the core has no ready task, again
 //! without sleeping in between as long as one hook says it has more idle work. One engine per process: the program runs
 //! the case in a child with `RT_HOOKS_CASE` set (`harness = false`), and the child prints the events it saw.

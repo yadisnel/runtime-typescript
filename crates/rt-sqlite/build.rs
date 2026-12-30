@@ -1,4 +1,4 @@
-//! Compiles the amalgamation of SQLite with the C compiler of the build image (D-051), without a build crate.
+//! Compiles the amalgamation of SQLite with the C compiler of the build image, without a build crate.
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ const FLAGS: &[&str] = &[
     // A database of someone else runs no function of the program from its schema, and loads no library.
     "-DSQLITE_TRUSTED_SCHEMA=0",
     "-DSQLITE_OMIT_LOAD_EXTENSION",
-    // `rt sql prepare` reads the table and the column that a result comes from (FR-012).
+    // `rt sql prepare` reads the table and the column that a result comes from.
     "-DSQLITE_ENABLE_COLUMN_METADATA",
     "-DSQLITE_ENABLE_FTS5",
     "-DSQLITE_ENABLE_RTREE",

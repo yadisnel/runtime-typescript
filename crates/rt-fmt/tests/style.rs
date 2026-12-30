@@ -1,4 +1,4 @@
-//! The style of D-032, by example: each file on the left becomes the one on the right, which stays as it is.
+//! The style, by example: each file on the left becomes the one on the right, which stays as it is.
 
 use rt_fmt::{Failure, FileKind, format};
 

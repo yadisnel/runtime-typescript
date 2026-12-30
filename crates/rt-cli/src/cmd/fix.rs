@@ -1,4 +1,4 @@
-//! `rt fix`: the rewrites of the diagnostics made in the files (016 FR-009, `contracts/rewrites.md`).
+//! `rt fix`: the rewrites of the diagnostics made in the files (`contracts/rewrites.md`).
 
 use rt_project::fix::{Check, Fixed};
 use rt_project::pool::{Threads, deep};

@@ -1,4 +1,4 @@
-// Trusted publishing (061 FR-012): GitHub says with a signed token which workflow runs, and that workflow gets a token which
+// Trusted publishing: GitHub says with a signed token which workflow runs, and that workflow gets a token which
 // publishes one package for some minutes.
 import { jwks, jwt, JwtError } from "rt:auth";
 import { transaction } from "rt:sql";

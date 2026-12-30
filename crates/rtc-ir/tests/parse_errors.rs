@@ -1,4 +1,4 @@
-//! What the parser says about a text that is not IR (009 T003, FR-002): the line and the reason.
+//! What the parser says about a text that is not IR: the line and the reason.
 
 use rtc_ir::parser::parse;
 

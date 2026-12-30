@@ -1,4 +1,4 @@
-//! What is known of a utility type of the library that waits for a type parameter (007 FR-001): the bounds of a
+//! What is known of a utility type of the library that waits for a type parameter: the bounds of a
 //! conditional one, and what a mapped one gives for each key, as those of the types a program writes the same way.
 
 use crate::binder::Checker;

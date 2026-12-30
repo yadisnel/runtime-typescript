@@ -1,4 +1,4 @@
-// The error of `rt:redis` (037 FR-001).
+// The error of `rt:redis`.
 
 /**
  * A command that failed.

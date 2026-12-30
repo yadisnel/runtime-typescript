@@ -1,4 +1,4 @@
-//! What a program that `rt` built does with the errors that nothing catches (005).
+//! What a program that `rt` built does with the errors that nothing catches.
 
 #![cfg(target_os = "linux")]
 
@@ -16,7 +16,6 @@ fn program(name: &str) -> std::path::PathBuf {
     TOOLCHAIN.program(name, &Path::new(env!("CARGO_TARGET_TMPDIR")).join("uncaught"))
 }
 
-// covers 005/FR-012, 005/FR-015
 #[test]
 fn an_error_of_a_request_is_a_500_and_a_line_of_the_log() {
     let server = Server::start(&program("uncaught"), &[("RT_CORES", "1")]);
@@ -38,7 +37,6 @@ fn an_error_of_a_request_is_a_500_and_a_line_of_the_log() {
     );
 }
 
-// covers 033/FR-011
 #[test]
 fn an_http_error_is_the_answer() {
     let server = Server::start(&program("uncaught"), &[("RT_CORES", "1")]);
@@ -62,7 +60,6 @@ fn an_http_error_is_the_answer() {
     assert!(errors.contains("GET http://localhost/closed failed: HttpError: The store is closed\n"), "{errors}");
 }
 
-// covers 053/FR-009
 #[test]
 fn a_program_is_told_of_the_errors_that_nobody_catches() {
     let server = Server::start(&program("uncaught"), &[("RT_CORES", "1")]);
@@ -93,7 +90,6 @@ fn a_program_is_told_of_the_errors_that_nobody_catches() {
     assert_eq!(ended.errors.matches("the observer fails").count(), 1, "{}", ended.errors);
 }
 
-// covers 005/FR-014
 #[test]
 fn a_module_that_fails_at_the_start_ends_the_process() {
     let mut command = Command::new(program("failed-start"));

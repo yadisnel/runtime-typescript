@@ -1,4 +1,4 @@
-//! The limits of the server that the project sets (033 FR-003, FR-015; D-035).
+//! The limits of the server that the project sets.
 
 use std::cell::Cell;
 
@@ -15,7 +15,7 @@ const REQUEST_MS: u64 = 30_000;
 const PARTS: u64 = 100;
 const FILES: u64 = 10;
 
-/// The limits of the bodies that the program reads (033 FR-016), with the sizes in bytes.
+/// The limits of the bodies that the program reads, with the sizes in bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BodyLimits {
     /// All of a body.

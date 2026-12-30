@@ -1,4 +1,4 @@
-//! Running a function on another core (002 FR-007): [`submit_to`] sends it through the engine's `smp` queues, and its
+//! Running a function on another core: [`submit_to`] sends it through the engine's `smp` queues, and its
 //! result comes back to the calling core.
 
 use std::future::Future as StdFuture;

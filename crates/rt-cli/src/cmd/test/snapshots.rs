@@ -1,4 +1,4 @@
-//! The snapshots of a file of tests (055 FR-003): `__snapshots__/<file>.snap` next to it has the text of each one, under
+//! The snapshots of a file of tests: `__snapshots__/<file>.snap` next to it has the text of each one, under
 //! its name, with a mark before each line so that a review sees where it ends.
 
 use std::collections::BTreeMap;

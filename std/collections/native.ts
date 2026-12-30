@@ -1,4 +1,4 @@
-// What `rt:collections` asks of the compiler (023). No program imports this file. A place is a whole number from 0 up to
+// What `rt:collections` asks of the compiler. No program imports this file. A place is a whole number from 0 up to
 // the length, and none is checked.
 
 import type { Hashable } from "./structures/hashing.ts";

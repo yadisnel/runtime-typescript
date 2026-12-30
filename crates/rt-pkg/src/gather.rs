@@ -1,5 +1,5 @@
 //! The packages whose place is known before the versions are chosen: the members of the workspace, the folders and the
-//! git repositories, read from the project down (059 FR-006, FR-011).
+//! git repositories, read from the project down.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::Path;

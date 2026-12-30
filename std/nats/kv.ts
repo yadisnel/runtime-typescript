@@ -1,4 +1,4 @@
-// The buckets of keys and values of `JetStream` (037 FR-001, FR-005).
+// The buckets of keys and values of `JetStream`.
 import type { Bytes } from "../bytes/bytes.ts";
 import {
   answered,

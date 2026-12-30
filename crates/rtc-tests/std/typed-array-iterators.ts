@@ -1,4 +1,4 @@
-// The iterators of the typed arrays, and the typed arrays made from what an iterator gives (019 FR-013).
+// The iterators of the typed arrays, and the typed arrays made from what an iterator gives.
 function nameOf(run: () => void): string {
   try {
     run();

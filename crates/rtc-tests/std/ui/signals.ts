@@ -1,4 +1,4 @@
-// The signals of the browser: what runs, when, and until when (043 FR-005).
+// The signals of the browser: what runs, when, and until when.
 // @filename: rt:client/mod.ts
 export * from "../ui/client/signals.ts";
 // @filename: main.ts

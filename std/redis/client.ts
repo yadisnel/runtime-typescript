@@ -1,4 +1,4 @@
-// The client of `rt:redis` (037 FR-001, FR-002).
+// The client of `rt:redis`.
 import type { RecordStore } from "../auth/records.ts";
 import type { Bytes } from "../bytes/bytes.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";

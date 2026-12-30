@@ -1,4 +1,4 @@
-// What `rt:text` asks of the compiler and of the runtime (025). No program imports this file.
+// What `rt:text` asks of the compiler and of the runtime. No program imports this file.
 
 /** `tag`, when it is the tag of a locale. */
 export declare function localeChecked(tag: string): string;

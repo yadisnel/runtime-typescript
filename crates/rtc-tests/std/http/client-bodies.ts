@@ -1,5 +1,5 @@
 // @http
-// The bodies that a client of `rt:http` takes besides a text: those of a `RequestInit` (034 FR-001).
+// The bodies that a client of `rt:http` takes besides a text: those of a `RequestInit`.
 import { httpClient } from "rt:http";
 import { NetError } from "rt:net";
 import { Duration } from "rt:time";

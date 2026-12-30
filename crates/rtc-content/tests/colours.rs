@@ -1,4 +1,4 @@
-//! The colours of the code (069 FR-004). The texts of `fixtures/highlight` are those of the tests of Visual Studio Code
+//! The colours of the code. The texts of `fixtures/highlight` are those of the tests of Visual Studio Code
 //! 1.151.1, and each `.tokens` is what `vscode-textmate` 9.4.1 with `vscode-oniguruma` 2.0.1 gives for one with the same
 //! grammars.
 

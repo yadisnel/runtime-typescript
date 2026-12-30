@@ -1,4 +1,4 @@
-//! The type of what `comptime` gives (015 FR-006, JD-082). The result is in read-only memory, so no part of it can be
+//! The type of what `comptime` gives (JD-082). The result is in read-only memory, so no part of it can be
 //! written: its arrays, tuples, objects and collections are the read-only ones. A result with objects of a class, whose
 //! methods may write them, or with a `Date` or a `Uint8Array`, keeps its type: each core has a copy of its own.
 

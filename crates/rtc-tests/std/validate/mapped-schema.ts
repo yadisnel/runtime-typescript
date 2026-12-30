@@ -1,6 +1,6 @@
 import { jsonSchema, tryValidate } from "rt:validate";
 
-// The schema and the issues of a mapped type follow the order of its keys (048 FR-006, JD-011).
+// The schema and the issues of a mapped type follow the order of its keys (JD-011).
 
 type Sizes = Record<"width" | "height" | "depth", number>;
 

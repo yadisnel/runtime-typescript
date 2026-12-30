@@ -1,4 +1,4 @@
-//! What the coverage of a program counts (055 FR-007): its statements, its functions and the ways of its branches. Each
+//! What the coverage of a program counts: its statements, its functions and the ways of its branches. Each
 //! place has a number, which the code tells the runtime when it goes through it.
 
 use std::collections::HashMap;

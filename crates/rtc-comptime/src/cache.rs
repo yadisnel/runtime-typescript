@@ -1,4 +1,4 @@
-//! The results that the cache of the project keeps (015 FR-009, `data-model.md`): the key has everything that the
+//! The results that the cache of the project keeps (`data-model.md`): the key has everything that the
 //! functions of a request depend on but the files, which each entry lists with their hashes.
 
 use rt_abi::ABI_VERSION;

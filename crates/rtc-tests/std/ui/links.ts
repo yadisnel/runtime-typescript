@@ -1,4 +1,4 @@
-// The addresses of a program without routes and its links (067 FR-005).
+// The addresses of a program without routes and its links.
 // @filename: main.ts
 import { HashMap } from "rt:collections";
 import { href, renderToString } from "rt:ui";

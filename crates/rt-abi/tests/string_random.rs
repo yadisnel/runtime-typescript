@@ -1,7 +1,7 @@
 //! The string representation against its model, a `Vec<u16>` of UTF-16 units: 20,000 random pairs of unit
 //! sequences, half of them surrogates so that pairs, lone leads and lone trails meet at every boundary, go through
 //! `from_utf16`, `concat`, `repeat`, `code_unit_at`, `byte_offset`, `compare`, equality and `to_utf8`, and each result
-//! must be the model's (004 FR-011 to FR-014).
+//! must be the model's.
 
 use rt_abi::string::JsString;
 

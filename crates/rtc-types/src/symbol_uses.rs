@@ -1,4 +1,4 @@
-//! Uses of symbols (007 FR-001): a symbol turned into a string or a number (TS2731 in a template, TS2469 by an
+//! Uses of symbols: a symbol turned into a string or a number (TS2731 in a template, TS2469 by an
 //! operator), and the computed keys that read `Symbol`, which must name one of its symbols (TS2339, TS2464).
 
 use rtc_swc::ast::{BinExpr, BinaryOp, Expr, MemberProp};

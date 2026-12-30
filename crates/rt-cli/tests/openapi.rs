@@ -1,4 +1,4 @@
-//! `rt doc --openapi` as a program (062 FR-005), against the official schema of the documents of `OpenAPI` 3.1.
+//! `rt doc --openapi` as a program, against the official schema of the documents of `OpenAPI` 3.1.
 
 #[path = "openapi/schema.rs"]
 mod schema;

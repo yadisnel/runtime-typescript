@@ -1,4 +1,4 @@
-//! `URLPattern` against the Web Platform Tests (021 SC-001).
+//! `URLPattern` against the Web Platform Tests.
 
 mod support;
 

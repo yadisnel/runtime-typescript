@@ -1,4 +1,4 @@
-// A type guard tells that an `unknown` has a `decimal`, which is an object of its class (048 FR-002).
+// A type guard tells that an `unknown` has a `decimal`, which is an object of its class.
 import { decimal } from "rt:num";
 
 interface Priced {

@@ -1,5 +1,5 @@
 // What the module of the application calls, which `rt test` writes for a project whose tests use `testServer`
-// (055 FR-005). `crates/rtc-resolve/src/hosted.rs` has the text of that module.
+//. `crates/rtc-resolve/src/hosted.rs` has the text of that module.
 // @internal
 
 import { ServerFunction } from "../http/fn/function.ts";

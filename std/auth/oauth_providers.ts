@@ -1,4 +1,4 @@
-// The providers of `oauth` (047), as each one publishes them in its discovery document or its documentation.
+// The providers of `oauth`, as each one publishes them in its discovery document or its documentation.
 
 import { is } from "../validate/mod.ts";
 

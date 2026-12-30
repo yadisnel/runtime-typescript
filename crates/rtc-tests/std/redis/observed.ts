@@ -1,5 +1,5 @@
 // @std: trace/span
-// The metrics and the spans of the commands of `rt:redis` (037 FR-006). Nobody listens on the port 1, so all of them fail.
+// The metrics and the spans of the commands of `rt:redis`. Nobody listens on the port 1, so all of them fail.
 // The tests run on one core that says it is two, so `collect` finds the numbers of the core twice.
 import { metrics } from "rt:metrics";
 import { redis } from "rt:redis";

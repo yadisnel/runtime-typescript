@@ -1,4 +1,4 @@
-//! The members of an array called on a tuple (019 FR-017): the function of the library takes an array with the elements,
+//! The members of an array called on a tuple: the function of the library takes an array with the elements,
 //! and those that it changes go back to the tuple.
 
 use rtc_ir::{Op, Type, Value};

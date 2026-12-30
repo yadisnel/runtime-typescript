@@ -1,4 +1,4 @@
-//! Generator of the data of `rt-cldr` (D-050): reads the Unicode Character Database and the data of ICU that
+//! Generator of the data of `rt-cldr`: reads the Unicode Character Database and the data of ICU that
 //! `scripts/fetch-pinned.sh` downloads, and writes the tables in `crates/rt-cldr`.
 #![forbid(unsafe_code)]
 

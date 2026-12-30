@@ -1,4 +1,4 @@
-//! The back end of release builds (052): each module of the IR of 009 becomes the text of LLVM IR, and LLVM joins them with
+//! The back end of release builds: each module of the IR becomes the text of LLVM IR, and LLVM joins them with
 //! the bitcode of the runtime, optimizes them as one program and gives the machine code.
 #![forbid(unsafe_code)]
 

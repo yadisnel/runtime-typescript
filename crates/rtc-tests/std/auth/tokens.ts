@@ -1,5 +1,5 @@
 // @data: vectors crates/rtc-tests/std/auth/jwt.json
-// `jwt` (047 T004): the vectors of RFC 7515, tokens that `node:crypto` made with the keys of RFC 7515, RFC 8037 and RFC
+// `jwt`: the vectors of RFC 7515, tokens that `node:crypto` made with the keys of RFC 7515, RFC 8037 and RFC
 // 6979, and the attacks, which are all refused.
 import { jwt, type JwtAlgorithm, type JwtKey } from "rt:auth";
 import { Bytes } from "rt:bytes";

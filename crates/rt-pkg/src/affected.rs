@@ -1,4 +1,4 @@
-//! The members of a workspace that a change affects (059 FR-017): those whose files are other since a commit, and those
+//! The members of a workspace that a change affects: those whose files are other since a commit, and those
 //! that depend on them.
 
 use std::collections::BTreeSet;

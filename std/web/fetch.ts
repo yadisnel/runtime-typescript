@@ -1,5 +1,5 @@
-// What `fetch` does with a request before and after the network (021 FR-002): the Fetch standard for a client that is
-// no browser. The client of `rt:http` (034) is the transport.
+// What `fetch` does with a request before and after the network: the Fetch standard for a client that is
+// no browser. The client of `rt:http` is the transport.
 import type { AbortSignal } from "./abort.ts";
 import { Body, bodyOf, type BodySource } from "./body.ts";
 import { dataContent } from "./data_url.ts";

@@ -1,7 +1,7 @@
 //! crates: rtc-swc
-//! TypeScript, TSX and JavaScript parsing (006 FR-001, T017): any input, read as text, parses with each syntax without
+//! TypeScript, TSX and JavaScript parsing: any input, read as text, parses with each syntax without
 //! a panic, and what parses prints back as code, plain and minified, without one either. Each parse runs on a thread
-//! with the 256 MiB stack of 006 FR-003, as `rtc-syntax` runs it.
+//! with the 256 MiB stack, as `rtc-syntax` runs it.
 
 use rtc_swc::ast::EsVersion;
 use rtc_swc::codegen::text_writer::JsWriter;

@@ -1,4 +1,4 @@
-// The components that write the elements of a text (069 FR-001).
+// The components that write the elements of a text.
 import type { JSX } from "../ui/jsx-runtime.ts";
 import type { Component } from "../ui/mod.ts";
 

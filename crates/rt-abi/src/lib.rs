@@ -1,6 +1,6 @@
-//! The values of compiled programs and the entry points the code generator calls (010): the layout of every kind of
-//! value (`contracts/layouts.md`), the strings and number conversions of 004, `bigint` and the bits of `decimal`.
-//! The object header and the core context are those of `rt-gc`, which stands below this crate (D-061).
+//! The values of compiled programs and the entry points the code generator calls: the layout of every kind of
+//! value (`contracts/layouts.md`), the strings and number conversions, `bigint` and the bits of `decimal`.
+//! The object header and the core context are those of `rt-gc`, which stands below this crate.
 
 pub mod alloc;
 pub mod array;
@@ -88,7 +88,7 @@ pub use rt_gc::type_info::{AMBIGUOUS, HELD_OPTIONAL, HELD_UNION, LIST, UNKNOWN_L
 pub use rt_gc::{core_ctx, header, object};
 
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
-/// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
+/// calling convention. It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
 pub const ABI_VERSION: u32 = 33;
 

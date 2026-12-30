@@ -1,4 +1,4 @@
-//! What the compiler decides about the variables of a project (008), for whoever looks at one.
+//! What the compiler decides about the variables of a project, for whoever looks at one.
 
 use std::collections::HashMap;
 

@@ -1,4 +1,4 @@
-// A new list that several places get from one assignment is one list (009 FR-001).
+// A new list that several places get from one assignment is one list.
 
 interface Cache {
   names?: string[];

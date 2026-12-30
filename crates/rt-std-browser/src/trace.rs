@@ -1,4 +1,4 @@
-//! The trace of a page of a test that failed (055 FR-015): what the test did, what the page asked the network and wrote in
+//! The trace of a page of a test that failed: what the test did, what the page asked the network and wrote in
 //! its console, and its screenshots, in one page of HTML that needs no program to open.
 
 use std::fmt::Write as _;

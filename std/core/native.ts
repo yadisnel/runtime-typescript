@@ -1,4 +1,4 @@
-// What `rt:core` asks of the runtime (030). No program imports this file.
+// What `rt:core` asks of the runtime. No program imports this file.
 
 /** The number of the current core. */
 export declare function coreId(): i32;

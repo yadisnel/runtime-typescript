@@ -1,4 +1,4 @@
-//! Checking classes (007 T013, FR-001, FR-004): a class body with `this` its instance (or its value, in a static
+//! Checking classes: a class body with `this` its instance (or its value, in a static
 //! member), field initializers against their types, `super()` in derived constructors, definite initialization of
 //! fields (TS2564), `override` (TS4114, TS4113), abstract members (TS2515); and the uses: `new` (TS2511 for an
 //! abstract class), statics, private and protected members (TS2341, TS2445), `this` before `super()` (TS17009).

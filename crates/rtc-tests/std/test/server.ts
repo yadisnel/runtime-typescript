@@ -1,4 +1,4 @@
-// The application of a project in the process of its tests (055 FR-005), as the module that `rt test` writes gives it.
+// The application of a project in the process of its tests, as the module that `rt test` writes gives it.
 
 import { HashMap } from "rt:collections";
 import { env } from "rt:config";

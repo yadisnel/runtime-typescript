@@ -1,4 +1,4 @@
-//! Classes (007 T013, FR-001, FR-004): each class declaration has an entry in the checker's table, with its instance
+//! Classes: each class declaration has an entry in the checker's table, with its instance
 //! type (structural, named after the class, nominal through its private and protected members), its statics, its
 //! construct signature, whether it is abstract, its abstract members and its base class. Hoisting builds the entry;
 //! `class_check.rs` checks the body and the uses.

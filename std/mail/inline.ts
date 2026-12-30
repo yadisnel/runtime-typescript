@@ -1,4 +1,4 @@
-// The styles of a message in its elements (050 FR-004): many clients leave out the `style` elements of the HTML.
+// The styles of a message in its elements: many clients leave out the `style` elements of the HTML.
 
 import { escapedValue } from "../ui/escape.ts";
 import {

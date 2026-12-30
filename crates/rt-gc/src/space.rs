@@ -1,5 +1,5 @@
 //! The memory of a heap: segments of 1 MiB cut into pages of 16 KiB, runs of pages with the cells of one size class
-//! (`run.rs`), and the runs of large objects (`large.rs`) (FR-002, FR-003).
+//! (`run.rs`), and the runs of large objects (`large.rs`).
 
 use std::alloc::Layout;
 use std::ptr::NonNull;

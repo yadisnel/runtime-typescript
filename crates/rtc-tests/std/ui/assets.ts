@@ -1,4 +1,4 @@
-// The images and the fonts of a page (045 FR-003, FR-006).
+// The images and the fonts of a page.
 // @filename: main.ts
 import { renderToString } from "rt:ui";
 import { pages } from "./page.tsx";

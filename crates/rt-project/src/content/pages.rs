@@ -39,7 +39,7 @@ impl Page {
     }
 }
 
-/// The code that gives the head of the page at `path` as its metadata (068).
+/// The code that gives the head of the page at `path` as its metadata.
 fn metadata(path: &str, data: Value) -> String {
     let files = Value::Array(vec![Value::Array(vec![Value::String(path.to_owned()), data])]);
     format!(

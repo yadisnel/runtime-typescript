@@ -1,5 +1,5 @@
 // @environment
-// Keys, signatures and messages that Node 24 made, read by `crypto.subtle` (021 SC-003). What the program writes
+// Keys, signatures and messages that Node 24 made, read by `crypto.subtle`. What the program writes
 // itself has no random part, so the `.out` of Node says that both make the same.
 interface Signed {
   name: string;

@@ -1,4 +1,4 @@
-// The texts of `sitemap.ts`, `robots.ts` and `manifest.ts` (068 FR-004).
+// The texts of `sitemap.ts`, `robots.ts` and `manifest.ts`.
 import { HashMap } from "rt:collections";
 import { Timestamp } from "rt:time";
 import { MANIFEST_TYPE, manifestText } from "rt:web/manifest";

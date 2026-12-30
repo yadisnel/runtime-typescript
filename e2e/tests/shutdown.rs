@@ -1,4 +1,4 @@
-//! The end of a server (054 FR-004, FR-005, FR-006): the requests that it has accepted end, and its hooks run.
+//! The end of a server: the requests that it has accepted end, and its hooks run.
 
 #![cfg(target_os = "linux")]
 
@@ -40,7 +40,6 @@ fn ended_after(path: &str) -> (Ended, Duration) {
     (server.stop(), begin.elapsed())
 }
 
-// covers 054/FR-004, 054/FR-005, 054/SC-002
 #[test]
 fn the_accepted_requests_end_before_the_process() {
     let server = started("2");
@@ -76,7 +75,6 @@ fn the_accepted_requests_end_before_the_process() {
     }
 }
 
-// covers 054/FR-005
 #[test]
 fn what_does_not_end_in_its_time_is_cancelled() {
     let (ended, took) = ended_after("/never");
@@ -85,7 +83,6 @@ fn what_does_not_end_in_its_time_is_cancelled() {
     assert!(took >= DRAIN && took < DRAIN * 2, "{took:?}");
 }
 
-// covers 054/FR-005
 #[test]
 fn a_hook_that_fails_ends_the_process_with_1() {
     let (ended, _) = ended_after("/fails-at-the-end");
@@ -96,7 +93,6 @@ fn a_hook_that_fails_ends_the_process_with_1() {
     assert!(ended.errors.contains("did not end in 2s") && took >= DRAIN, "{took:?} {}", ended.errors);
 }
 
-// covers 054/FR-006
 #[test]
 fn a_second_signal_ends_the_process_at_once() {
     let server = started("2");

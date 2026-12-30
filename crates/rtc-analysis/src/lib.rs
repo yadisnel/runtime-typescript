@@ -1,4 +1,4 @@
-//! rt's whole-program analysis (008): on the typed IR of 007 it computes what makes the code fast. Each pass reads the
+//! rt's whole-program analysis: on the typed IR it computes what makes the code fast. Each pass reads the
 //! IR and gives tables keyed by the nodes of the IR; none changes it. A pass that cannot prove a fact takes the safe
 //! choice.
 
@@ -53,7 +53,7 @@ use crate::uses::MemberUseKind;
 /// What the driver tells the analysis besides the program.
 #[derive(Clone, Debug, Default)]
 pub struct Options {
-    /// The exports the server calls with a request (040), each a file and a name, besides the `fetch` of the default
+    /// The exports the server calls with a request, each a file and a name, besides the `fetch` of the default
     /// export of an entry module.
     pub handlers: Vec<(usize, String)>,
     /// The native functions whose declarations have the `nocapture` annotation.

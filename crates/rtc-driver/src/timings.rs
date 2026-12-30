@@ -1,4 +1,4 @@
-//! How long a build takes, by stage and by module (018 FR-008).
+//! How long a build takes, by stage and by module.
 
 use std::fmt;
 use std::time::{Duration, Instant};
@@ -6,17 +6,17 @@ use std::time::{Duration, Instant};
 /// A part of a build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Stage {
-    /// The entry points, and the modules that they reach, read and parsed (006).
+    /// The entry points, and the modules that they reach, read and parsed.
     Parsing,
-    /// The types of the modules, and what the compiler has against them (007).
+    /// The types of the modules, and what the compiler has against them.
     Types,
-    /// The facts of the whole program (008).
+    /// The facts of the whole program.
     Analysis,
-    /// The IR of each module (009).
+    /// The IR of each module.
     Lowering,
     /// The objects, from the cache or compiled.
     Code,
-    /// The executable, or finding that it is already made (013).
+    /// The executable, or finding that it is already made.
     Link,
 }
 

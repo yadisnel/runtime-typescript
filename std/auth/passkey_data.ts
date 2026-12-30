@@ -1,4 +1,4 @@
-// What an authenticator signs (047 FR-008; WebAuthn Level 3, sections 6.1 and 6.5): its data, the public key of a
+// What an authenticator signs (WebAuthn Level 3, sections 6.1 and 6.5): its data, the public key of a
 // credential, and the certificate of an attestation.
 
 import { Bytes } from "../bytes/bytes.ts";

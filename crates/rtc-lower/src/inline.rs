@@ -1,4 +1,4 @@
-//! The calls that 008 marks, inlined where they are (009 T024, `contracts/inlining.md` of 008). It runs on the lowered
+//! The calls that 008 marks, inlined where they are (`contracts/inlining.md`). It runs on the lowered
 //! program, before the `async` functions are split and the preemption points are added.
 //!
 //! A function gets the code of the ones it calls after they got theirs, so a function that calls itself through
@@ -178,7 +178,7 @@ impl Pass<'_> {
         calls.get(&(module.to_owned(), span, function.to_owned())).copied()
     }
 
-    /// Whether the code of the function at `place` goes where it is called: the sizes of 008 do not count the code that
+    /// Whether the code of the function at `place` goes where it is called: the sizes do not count the code that
     /// a small function, or a closure with several calls, takes of others, which grows at each level.
     fn fits(&self, (module, at): Place, why: Why) -> bool {
         why != Why::Small || insts(&self.program.modules[module].functions[at]).nth(MAX_WITH_CALLS).is_none()

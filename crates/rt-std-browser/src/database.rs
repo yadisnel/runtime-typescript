@@ -1,4 +1,4 @@
-//! The server of databases of the tests (055 FR-005): a container of the image that the project names, which starts when
+//! The server of databases of the tests: a container of the image that the project names, which starts when
 //! the first test asks for a database and ends with `rt test`.
 
 use std::fs::{self, File};

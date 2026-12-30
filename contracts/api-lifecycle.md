@@ -34,7 +34,7 @@ the time of `shutdown.drain`, counted from the end of the last request, and what
 function onReload(f: () => void | Promise<void>): void;
 ```
 
-Runs `f` on every core on `SIGHUP`, after the configuration reload (039). What it throws goes to the log, and the process
+Runs `f` on every core on `SIGHUP`, after the configuration reload. What it throws goes to the log, and the process
 goes on. A `SIGHUP` that comes while the hooks run is not repeated.
 
 ### `<app> --rt-info`
@@ -43,7 +43,7 @@ goes on. A `SIGHUP` that comes while the hooks run is not repeated.
 <app> --rt-info
 ```
 
-Prints the build manifest (013) as JSON and exits.
+Prints the build manifest as JSON and exits.
 
 ### `<app> --rt-licenses`
 
@@ -51,7 +51,7 @@ Prints the build manifest (013) as JSON and exits.
 <app> --rt-licenses
 ```
 
-Prints the license notices of the runtime (D-015) and exits.
+Prints the license notices of the runtime and exits.
 
 ### `<app> --handover`
 
@@ -59,7 +59,7 @@ Prints the license notices of the runtime (D-015) and exits.
 <app> --handover <socket-path>
 ```
 
-Starts by taking the listeners of the process serving at `<socket-path>` (D-022) for an update without closing
+Starts by taking the listeners of the process serving at `<socket-path>` for an update without closing
 connections. It is the first argument; the program sees the ones after it. The process before goes on until this one is
 ready, and also when this one ends before that. Then it drains as on `SIGTERM`, and this one waits at the same path for
 the next. This one says `READY=1` when no core of the other accepts connections, or a second later if one is in a long
@@ -73,7 +73,7 @@ of its arguments.
 migrate = true
 ```
 
-A server that imports `rt:sql` applies the files of the folder `migrations/` that its database does not have (036), before
+A server that imports `rt:sql` applies the files of the folder `migrations/` that its database does not have, before
 it listens. Core 0 does it, the others wait for it, and each file is a line in the log. The folder is in the current one, and
 the database is the one that `useDatabase` gave without a name. When a migration fails the process ends with 1; one that
 takes the listeners of another leaves it as it was. Several processes that start at once run each file once.
@@ -84,7 +84,7 @@ takes the listeners of another leaves it as it was. Several processes that start
 <app> --check-config
 ```
 
-Loads and validates the configuration (039), prints the result and exits 0 or 78. It is the first argument. Every problem
+Loads and validates the configuration, prints the result and exits 0 or 78. It is the first argument. Every problem
 that it finds goes to the standard error, one in each line, and nothing starts. In a program that defines settings, the
 modules run on one core up to its first `defineConfig`, which reads them and ends the process.
 

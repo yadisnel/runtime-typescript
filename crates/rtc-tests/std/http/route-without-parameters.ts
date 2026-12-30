@@ -1,4 +1,4 @@
-// The context that a route without parameters gets from the router (033 FR-005): its parameters and its values are empty.
+// The context that a route without parameters gets from the router: its parameters and its values are empty.
 import { Ctx } from "rt:http";
 import { called } from "rt:web/router";
 

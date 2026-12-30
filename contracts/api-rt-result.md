@@ -9,7 +9,7 @@ type Result<T, E = Error> = Ok<T> | Err<E>;
 ```
 
 A discriminated union (`ok: true | false`). A result that the caller of a function only reads is in the frame of the
-caller, with no allocation (009 FR-021). One that is kept in a field or in a list is an object.
+caller, with no allocation. One that is kept in a field or in a list is an object.
 
 ### `ok`
 
@@ -156,7 +156,7 @@ type of any of their errors.
 type Option<T> = Some<T> | None;
 ```
 
-`Option<undefined>`, written or as the result of a call, is the error `type::option-undefined` (007). `T` may be a union
+`Option<undefined>`, written or as the result of a call, is the error `type::option-undefined`. `T` may be a union
 with `undefined`, and `void`: `isSome()` tells such a value from `none`, and `toNullable()` does not.
 
 ### `some`

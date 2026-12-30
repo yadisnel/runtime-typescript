@@ -1,6 +1,6 @@
 [package]
 name = "rt-cli"
-description = "The command-line tool `rt` (040) and the files `rt new` writes (003)."
+description = "The command-line tool `rt` and the files `rt new` writes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

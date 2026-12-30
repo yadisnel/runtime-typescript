@@ -26,7 +26,7 @@ gives the other one when that one lives long enough for `region`.
 extern "C" fn rt_string_compare(a: *mut u8, b: *mut u8) -> i32;
 ```
 
-UTF-16 code-unit order (004): −1, 0 or 1.
+UTF-16 code-unit order: −1, 0 or 1.
 
 ### `rt_string_utf16_index`
 
@@ -291,7 +291,7 @@ extern "C-unwind" fn rt_locale_checked(tag: *mut u8) -> *mut u8;
 extern "C-unwind" fn rt_string_buffer_new(region: u8) -> *mut u8;
 ```
 
-An empty append buffer, for the concatenations of a loop (004 FR-016): an array of bytes, which only the two functions
+An empty append buffer, for the concatenations of a loop: an array of bytes, which only the two functions
 below read and write.
 
 ### `rt_string_buffer_append`
@@ -316,7 +316,7 @@ The string with what the buffer holds. The buffer stays as it is.
 extern "C-unwind" fn rt_string_build(held: *mut u8, s: *mut u8, region: u8) -> *mut u8;
 ```
 
-Adds `s` to `held`, what a loop has built (004 FR-016), and gives what holds both: a new string while it has less than
+Adds `s` to `held`, what a loop has built, and gives what holds both: a new string while it has less than
 128 bytes, and from there on an append buffer, which later calls write and give back. Only this function and
 `rt_string_built` read the result. Past the longest string it throws `RangeError` `ERR_STRING_TOO_LONG`.
 

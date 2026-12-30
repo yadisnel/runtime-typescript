@@ -1,4 +1,4 @@
-//! What the build and the program that evaluates its calls of `comptime` say to each other (015 FR-003): the build writes
+//! What the build and the program that evaluates its calls of `comptime` say to each other: the build writes
 //! a request in the standard input of that program, which writes an answer at the end of its standard output, after what
 //! the functions printed.
 
@@ -23,7 +23,7 @@ pub struct Request {
     pub heap: u64,
     /// What the functions can ask for.
     pub world: World,
-    /// The section `.rt_locales` that `Intl` reads (019 FR-014); empty when the functions do not use it.
+    /// The section `.rt_locales` that `Intl` reads; empty when the functions do not use it.
     pub locales: Vec<u8>,
 }
 

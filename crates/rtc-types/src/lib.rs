@@ -1,4 +1,4 @@
-//! rt's type checker (007): it checks the programs of the subset of 003 as the official TypeScript compiler does and
+//! rt's type checker: it checks the programs of the subset as the official TypeScript compiler does and
 //! reports each type error with a code of [`codes`], at the span the official compiler reports.
 //!
 //! The checker is a library without I/O: the driver hands it the text of each module.
@@ -272,7 +272,7 @@ pub fn check(files: &[File<'_>]) -> Checked {
     check_parsed(files, modules)
 }
 
-/// A module the module graph (006) has parsed, with the modules its imports lead to.
+/// A module the module graph has parsed, with the modules its imports lead to.
 #[derive(Debug)]
 pub struct Linked<'a> {
     /// Its name and its text.
@@ -305,7 +305,7 @@ pub fn check_routed(program: Vec<Linked<'_>>, environment: &str, router: Option<
 }
 
 /// The types of the rows that a database gives to the queries that write none, by the file and the first byte of each
-/// one (036 FR-014). A type of a module is `import("…").Name`, with a specifier of the imports of the file.
+/// one. A type of a module is `import("…").Name`, with a specifier of the imports of the file.
 pub type QueryRows = HashMap<(usize, u32), String>;
 
 /// The same as [`check_routed`] with the types of the rows of the queries.
@@ -571,7 +571,7 @@ fn check_texts<'r>(
     tidy(&mut diagnostics, &std::mem::take(&mut checker.declared.parse_errors));
     let unused = unused_directives(&files[..written], &diagnostics);
     diagnostics.extend(unused);
-    // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
+    // The strict-mode rules come after the type errors, for the parts that type-check.
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     if is_strict {
         let mut strict = strict_rules::check(&program, &texts, &diagnostics);

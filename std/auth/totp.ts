@@ -1,4 +1,4 @@
-// `totp` (047): one-time passwords of authenticator apps (RFC 6238), with HMAC-SHA1 as they all have it.
+// `totp`: one-time passwords of authenticator apps (RFC 6238), with HMAC-SHA1 as they all have it.
 
 import { Bytes, constantTimeEquals } from "../bytes/bytes.ts";
 import { wholeOf, wrapped } from "../bytes/native.ts";

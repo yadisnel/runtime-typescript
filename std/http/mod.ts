@@ -1,4 +1,4 @@
-// `rt:http` (033): the requests that a server answers and those that a program makes, the server functions and the tasks.
+// `rt:http`: the requests that a server answers and those that a program makes, the server functions and the tasks.
 
 // What answers the server functions, if the program has any.
 import "./functions.ts";

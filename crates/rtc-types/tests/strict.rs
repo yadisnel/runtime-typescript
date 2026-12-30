@@ -1,4 +1,4 @@
-//! The strict-mode rules (007 T011, FR-006) on the strict suite of 003: each rejected program gets its
+//! The strict-mode rules on the strict suite: each rejected program gets its
 //! `strict::<name>` diagnostic where its `.expected` puts it, with its message and the label under the carets, and no
 //! type error; its `.fixed` program and every accepted program get no strict-mode diagnostic.
 

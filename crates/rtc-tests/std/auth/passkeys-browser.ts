@@ -1,6 +1,6 @@
 // @data: recorded crates/rtc-tests/std/auth/chromium.json
 // @std: auth/passkey_ceremony
-// The ceremonies of the passkeys (047 T009) with what Chromium 159 answered for its virtual authenticators, as `toJSON` of
+// The ceremonies of the passkeys with what Chromium 159 answered for its virtual authenticators, as `toJSON` of
 // each credential gives it to the server: one of the device, one with RSA, one whose key is in other devices too, and one of
 // USB that does not verify the person.
 import { Bytes } from "rt:bytes";

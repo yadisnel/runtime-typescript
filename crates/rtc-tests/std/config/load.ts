@@ -1,4 +1,4 @@
-// The settings of an application from their three sources (039 FR-002, FR-003).
+// The settings of an application from their three sources.
 
 import { HashMap } from "rt:collections";
 import { type ConfigDef, defineConfig, loadConfig } from "rt:config";

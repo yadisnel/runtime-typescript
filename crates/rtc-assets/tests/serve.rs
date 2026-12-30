@@ -1,4 +1,4 @@
-//! What a program answers to the requests for its assets, from the section that the compiler writes (045 FR-007).
+//! What a program answers to the requests for its assets, from the section that the compiler writes.
 
 use rt_std_assets::embedded::Assets;
 use rt_std_assets::serve::{Answer, Body, answer};

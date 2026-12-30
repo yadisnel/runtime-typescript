@@ -1,4 +1,4 @@
-//! A server that speaks TLS by itself with the certificate of two files (032 FR-004), against curl and OpenSSL.
+//! A server that speaks TLS by itself with the certificate of two files, against curl and OpenSSL.
 
 #![cfg(target_os = "linux")]
 
@@ -54,7 +54,6 @@ fn started(program: &Path, folder: &Path) -> Server {
     Server::run_on(Command::new(program).current_dir(folder), &[("RT_CORES", "2")], address)
 }
 
-// covers 032/FR-004, 032/SC-002
 #[test]
 fn curl_reads_and_writes_with_each_protocol_and_follows_the_way_to_https() {
     let plain = free_port();
@@ -98,7 +97,6 @@ fn h2spec() -> Command {
     command
 }
 
-// covers 033/FR-004, 033/SC-001
 #[test]
 fn http2_passes_every_case_of_h2spec() {
     let program = program("https-h2spec", 0);
@@ -113,7 +111,6 @@ fn http2_passes_every_case_of_h2spec() {
     assert!(output.status.success() && told.contains(" 0 skipped, 0 failed"), "{told}");
 }
 
-// covers 032/FR-004
 #[test]
 fn a_certificate_that_changes_leaves_the_open_connections() {
     let program = program("https-reload", 0);

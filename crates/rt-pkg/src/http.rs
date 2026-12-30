@@ -1,4 +1,4 @@
-//! A client of HTTP/1.1 for the command line, one request at a time: it talks to the registry (061) over TLS, or
+//! A client of HTTP/1.1 for the command line, one request at a time: it talks to the registry over TLS, or
 //! without it to one of this machine or of a private network.
 
 use std::io::{self, Read, Write};

@@ -1,4 +1,4 @@
-// The vectors of Wycheproof and of NIST CAVP through `rt:crypto` (046 T002). Each line has how many cases of a file end in
+// The vectors of Wycheproof and of NIST CAVP through `rt:crypto`. Each line has how many cases of a file end in
 // each way, and the cases whose end is not the one that the file says.
 // @data: aes_gcm crates/rt-crypto/tests/data/wycheproof/aes_gcm_test.json
 // @data: chacha crates/rt-crypto/tests/data/wycheproof/chacha20_poly1305_test.json

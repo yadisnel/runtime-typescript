@@ -1,4 +1,4 @@
-//! The objects of a constant laid out in read-only memory (015 FR-006): one block of bytes for all of them, with the
+//! The objects of a constant laid out in read-only memory: one block of bytes for all of them, with the
 //! places where the program object writes what is known only when the modules join.
 
 use std::collections::HashMap;

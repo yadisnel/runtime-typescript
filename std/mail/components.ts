@@ -1,4 +1,4 @@
-// The components of a message (050 FR-004). Its HTML has tables and `style` attributes, which every mail client shows. Those
+// The components of a message. Its HTML has tables and `style` attributes, which every mail client shows. Those
 // of Outlook for Windows also need attributes that HTML no longer has, so the tags are written here and not in JSX.
 
 import { declaration, escapedValue, safeUrl } from "../ui/escape.ts";

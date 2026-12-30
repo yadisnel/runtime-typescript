@@ -1,5 +1,5 @@
-//! Promises (FR-009): the state, the continuations in the order they were registered, the reason of a rejection and
-//! the value, unboxed. What waits on a promise runs in later microtasks, in the order it was registered (009 FR-005).
+//! Promises: the state, the continuations in the order they were registered, the reason of a rejection and
+//! the value, unboxed. What waits on a promise runs in later microtasks, in the order it was registered.
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -79,7 +79,7 @@ pub struct Continuation {
     pub place: usize,
 }
 
-/// The start of the state struct of an `async` function (009 FR-004).
+/// The start of the state struct of an `async` function.
 #[derive(Debug)]
 #[repr(C)]
 pub struct Waiting {

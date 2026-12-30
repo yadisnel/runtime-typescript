@@ -1,4 +1,4 @@
-//! The packages of a command (059): they are on this machine before it reads the project.
+//! The packages of a command: they are on this machine before it reads the project.
 
 use rt_pkg::place::Place;
 use rt_pkg::prepare::{Change, Options, Session};

@@ -1,4 +1,4 @@
-//! `rt module new`: a member of the workspace in the shape that a template gives (059 FR-018).
+//! `rt module new`: a member of the workspace in the shape that a template gives.
 
 use std::path::{Component, Path, PathBuf};
 use std::{fs, io};

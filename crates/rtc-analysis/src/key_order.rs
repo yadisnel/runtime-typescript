@@ -1,4 +1,4 @@
-//! The order of the properties of an object literal (008 FR-001). Two object types that differ only in the order of their
+//! The order of the properties of an object literal. Two object types that differ only in the order of their
 //! properties are one type, whose order is that of the first declaration, so the order of a literal is the one it
 //! writes its keys in, not the one of its type.
 

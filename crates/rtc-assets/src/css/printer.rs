@@ -1,4 +1,4 @@
-//! The shortest text of a sheet that means the same (045 FR-004).
+//! The shortest text of a sheet that means the same.
 
 use std::borrow::Cow;
 

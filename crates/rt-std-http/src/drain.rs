@@ -1,4 +1,4 @@
-//! The end of the server of a core (054 FR-004, FR-005): its connections finish what they have, and the core waits for
+//! The end of the server of a core: its connections finish what they have, and the core waits for
 //! them.
 
 use std::cell::{Cell, RefCell};

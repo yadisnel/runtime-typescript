@@ -1,4 +1,4 @@
-//! The integers of 64 bits in an `unknown` (048 FR-002): a number of the program, which has all its digits, or a
+//! The integers of 64 bits in an `unknown`: a number of the program, which has all its digits, or a
 //! `bigint`, which is what the formats with integers of 64 bits give.
 
 use rtc_analysis::json_schema::shown;

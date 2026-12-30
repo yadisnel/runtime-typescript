@@ -1,4 +1,4 @@
-//! How island code computes 64-bit integers (009 T022, FR-017): each program of `crates/rtc-tests/lower/js` gives the
+//! How island code computes 64-bit integers: each program of `crates/rtc-tests/lower/js` gives the
 //! marks of its `.ir` file and the text of its `.out` file, and the interpreter checks that a `number` has every value
 //! marked so. `RT_LOWER_BLESS=1` rewrites the `.ir` files. The other tests have a function per rule.
 

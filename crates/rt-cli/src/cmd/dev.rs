@@ -1,4 +1,4 @@
-//! `rt dev` (041): the program runs, and each change of the project builds it again and starts it in the place of the one
+//! `rt dev`: the program runs, and each change of the project builds it again and starts it in the place of the one
 //! that serves.
 
 use std::collections::BTreeMap;

@@ -1,4 +1,4 @@
-//! The pool of a core (FR-004).
+//! The pool of a core.
 
 use std::time::Duration;
 

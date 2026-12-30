@@ -1,5 +1,5 @@
-//! Story 1 of 001: `cargo xtask import` brings a crate with its tests and license files, strips its third-party
-//! dependencies, and records every file; `origin --write` and `--check` keep the inventory current (FR-017, FR-022).
+//! Story 1: `cargo xtask import` brings a crate with its tests and license files, strips its third-party
+//! dependencies, and records every file; `origin --write` and `--check` keep the inventory current.
 
 use std::fs;
 use std::path::{Path, PathBuf};

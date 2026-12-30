@@ -1,4 +1,4 @@
-// The web pages, as a browser without JavaScript gets them (061 T003).
+// The web pages, as a browser without JavaScript gets them.
 import { totp } from "rt:auth";
 import { Bytes } from "rt:bytes";
 import { base32 } from "rt:encoding";

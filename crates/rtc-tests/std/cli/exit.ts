@@ -1,4 +1,4 @@
-// `exit` ends the process at once with its code (039 FR-001).
+// `exit` ends the process at once with its code.
 // @exits: 7
 
 import { exit } from "rt:cli";

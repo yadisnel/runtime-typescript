@@ -1,4 +1,4 @@
-//! The templates of `format` (025 FR-002): their texts and their placeholders, `{argument:specifiers}`.
+//! The templates of `format`: their texts and their placeholders, `{argument:specifiers}`.
 //! `std/text/spec.ts` reads those of a template that is known only when the program runs.
 
 use std::ops::Range;

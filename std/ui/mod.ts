@@ -1,4 +1,4 @@
-// `rt:ui`: components and their rendering on the server (042).
+// `rt:ui`: components and their rendering on the server.
 export {
   asset,
   type AssetRef,

@@ -1,4 +1,4 @@
-//! Inlining decisions (008 T012, FR-009, `contracts/inlining.md`).
+//! Inlining decisions (`contracts/inlining.md`).
 
 use std::collections::BTreeSet;
 use std::fmt::Write;

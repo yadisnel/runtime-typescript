@@ -1,4 +1,4 @@
-//! The data of the locales of an executable (019 FR-014, D-034): what the program and `rt.toml` ask for.
+//! The data of the locales of an executable: what the program and `rt.toml` ask for.
 
 use std::num::NonZeroUsize;
 

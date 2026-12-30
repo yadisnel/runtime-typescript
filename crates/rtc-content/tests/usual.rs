@@ -1,4 +1,4 @@
-//! What the usual options do, and the head of a file (069 FR-002, FR-003).
+//! What the usual options do, and the head of a file.
 
 use rtc_content::frontmatter::{Problem, split};
 use rtc_content::{Options, parse, slug, to_html};

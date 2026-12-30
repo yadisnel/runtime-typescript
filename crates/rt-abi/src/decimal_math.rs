@@ -1,4 +1,4 @@
-//! The arithmetic of `decimal` (022 FR-004). A sum, a difference, a product and a remainder are exact or fail; a
+//! The arithmetic of `decimal`. A sum, a difference, a product and a remainder are exact or fail; a
 //! quotient, a conversion and a change of scale round as they are told.
 
 use std::cmp::Ordering;

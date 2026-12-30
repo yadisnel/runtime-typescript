@@ -1,4 +1,4 @@
-// `typeof` of a member that is not there, and an index that names no member of a primitive or a list (007 T005).
+// `typeof` of a member that is not there, and an index that names no member of a primitive or a list.
 
 class Meter {
   known = 1;

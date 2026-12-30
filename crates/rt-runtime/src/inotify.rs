@@ -1,5 +1,5 @@
 //! The descriptor by which the kernel tells what happens in some folders, for a program without cores: `rt dev` waits for
-//! the changes of a project with it (041 FR-002).
+//! the changes of a project with it.
 
 use std::ffi::CString;
 use std::io;

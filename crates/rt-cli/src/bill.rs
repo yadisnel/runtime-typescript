@@ -1,4 +1,4 @@
-//! What the bill of materials of an executable takes from its project (013 FR-011): the packages that its code reaches,
+//! What the bill of materials of an executable takes from its project: the packages that its code reaches,
 //! with the license that each one declares. Its Rust crates come from [`crate::crates`].
 
 use std::fs;

@@ -1,5 +1,5 @@
-//! Numbers read as ECMAScript reads them (004 FR-010): `StringToNumber` (`Number(s)` and unary `+`), `parseFloat` and
-//! `parseInt`, from `rt-jsnum` (D-058).
+//! Numbers read as ECMAScript reads them: `StringToNumber` (`Number(s)` and unary `+`), `parseFloat` and
+//! `parseInt`, from `rt-jsnum`.
 
 /// `ToNumber` of a string: `Number(s)` and `+s`.
 #[must_use]

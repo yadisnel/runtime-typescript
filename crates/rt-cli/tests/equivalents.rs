@@ -1,4 +1,4 @@
-//! Every example of the table of equivalents compiles (016 FR-012, SC-004). They are checked together, each one as a
+//! Every example of the table of equivalents compiles. They are checked together, each one as a
 //! module of one project, `src/example_<row>.tsx`. One of several files is a project.
 
 use rt_project::pool::deep;

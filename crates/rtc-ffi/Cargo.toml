@@ -1,6 +1,6 @@
 [package]
 name = "rtc-ffi"
-description = "The TypeScript that imports a Rust crate or a C library: the records of `rt::export`, the declarations of `native/` and the modules made of them (060)."
+description = "The TypeScript that imports a Rust crate or a C library: the records of `rt::export`, the declarations of `native/` and the modules made of them."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

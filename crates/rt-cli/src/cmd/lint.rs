@@ -1,4 +1,4 @@
-//! `rt lint`: what the compiler finds and what the rules find (063 FR-003, FR-004).
+//! `rt lint`: what the compiler finds and what the rules find.
 
 use rt_project::disk::Disk;
 use rt_project::linted::linted;

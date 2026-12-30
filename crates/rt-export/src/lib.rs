@@ -1,4 +1,4 @@
-//! The attribute `rt::export` (060 FR-002): it writes the shim that a compiled program calls, and a record of the item
+//! The attribute `rt::export`: it writes the shim that a compiled program calls, and a record of the item
 //! from which rt makes the TypeScript that imports it. Authors use it through the crate `rt`, which has what the shims
 //! call.
 #![forbid(unsafe_code)]

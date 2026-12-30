@@ -1,6 +1,6 @@
 [package]
 name = "rt-lint"
-description = "The lint rules of rt (063), over the typed IR of the compiler, with the diagnostics of 016."
+description = "The lint rules of rt, over the typed IR of the compiler, with the diagnostics."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

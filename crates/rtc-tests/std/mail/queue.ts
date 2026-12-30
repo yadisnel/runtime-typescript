@@ -1,4 +1,4 @@
-// 050 FR-005: `mail.queue` with mailers that fail.
+// `mail.queue` with mailers that fail.
 import { Bytes } from "rt:bytes";
 import { HashMap } from "rt:collections";
 import { mail, MailError, type Mailer, type MailMessage } from "rt:mail";

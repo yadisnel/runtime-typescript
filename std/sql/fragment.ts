@@ -1,4 +1,4 @@
-// The pieces of a query (036 FR-002): the text of the program, and its values, which never become text.
+// The pieces of a query: the text of the program, and its values, which never become text.
 
 import { SqlError } from "./errors.ts";
 import { ListValue, type Parameter, parameterOf, type SqlScalar } from "./parameter.ts";

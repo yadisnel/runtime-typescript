@@ -1,4 +1,4 @@
-//! Arrays and tuples: literals, elements, `length` and `push`. An array has no holes (003), so an element is read only
+//! Arrays and tuples: literals, elements, `length` and `push`. An array has no holes, so an element is read only
 //! below the length and written up to it.
 
 use rtc_analysis::escape::ops::AllocationKind;

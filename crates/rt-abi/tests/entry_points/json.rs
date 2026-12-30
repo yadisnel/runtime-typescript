@@ -1,4 +1,4 @@
-//! `JSON.parse` and the objects it makes (019 T023), called as compiled code calls them.
+//! `JSON.parse` and the objects it makes, called as compiled code calls them.
 
 use std::ptr::NonNull;
 

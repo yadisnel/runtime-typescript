@@ -1,4 +1,4 @@
-//! The parts of `rt dev` (041): what it tells the browser, the processes of the program and how it knows that a file
+//! The parts of `rt dev`: what it tells the browser, the processes of the program and how it knows that a file
 //! changed.
 
 pub mod changes;

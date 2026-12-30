@@ -1,4 +1,4 @@
-// `stream` (044): a function of the server that gives a page one value after another, in the events of a `text/event-stream`.
+// `stream`: a function of the server that gives a page one value after another, in the events of a `text/event-stream`.
 import { error as report } from "../../lang/console.ts";
 import { answerOf, eventOf, PAUSE } from "../../sse/body.ts";
 import type { Ctx } from "../../web/context.ts";

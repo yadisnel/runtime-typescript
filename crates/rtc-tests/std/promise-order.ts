@@ -1,4 +1,4 @@
-// The order of the microtasks of `then`, `await` and what settles a promise (009 FR-004, FR-005).
+// The order of the microtasks of `then`, `await` and what settles a promise.
 const log: string[] = [];
 
 function note(text: string): void {

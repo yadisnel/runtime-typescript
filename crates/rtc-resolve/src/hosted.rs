@@ -1,4 +1,4 @@
-//! The application of a project for its tests (055 FR-005): the text of a module that gives `testServer` the router of
+//! The application of a project for its tests: the text of a module that gives `testServer` the router of
 //! `src/routes/`, or the default export of `src/main.ts`, and the exports of the `*.server.ts` files that may be server
 //! functions. `rt test` writes it beside the program that it compiles.
 

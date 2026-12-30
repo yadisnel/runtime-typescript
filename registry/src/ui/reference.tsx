@@ -1,4 +1,4 @@
-// The documentation of a module, as `rt doc` gives it in `doc.json` (062).
+// The documentation of a module, as `rt doc` gives it in `doc.json`.
 import type { JSX } from "rt:ui";
 
 import { texts } from "../messages.ts";

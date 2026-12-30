@@ -1,4 +1,4 @@
-//! What is wrong in an indexed access type `T["key"]` whose parts are known (007 FR-001): a key that names nothing there
+//! What is wrong in an indexed access type `T["key"]` whose parts are known: a key that names nothing there
 //! (TS2339), one past the end of a tuple (TS2493), a `string` or a `number` where there is no index signature (TS2537)
 //! and a type that is no key (TS2538). `indexed_types.rs` holds those that wait for a type parameter (TS2536).
 

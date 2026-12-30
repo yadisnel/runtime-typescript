@@ -1,4 +1,4 @@
-//! A WebSocket that the server accepted (035 FR-002, FR-003), between the program, which asks for its messages and leaves
+//! A WebSocket that the server accepted, between the program, which asks for its messages and leaves
 //! others, and the connection, which reads and writes the bytes and says what time it is.
 
 use std::cell::RefCell;

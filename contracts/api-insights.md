@@ -8,7 +8,7 @@ Hooks, configuration, endpoints and the analyze report.
 function onRequestError(f: (error: Error, request: { method: string; path: string; route: string; traceId: string }, ctx: { kind: "page" | "endpoint" | "function" | "middleware" }) => void | Promise<void>): void;
 ```
 
-Calls `f` for each error that nobody catches, once the error has gone to the log (005) and the client has its answer. Every
+Calls `f` for each error that nobody catches, once the error has gone to the log and the client has its answer. Every
 call of `onRequestError` adds an `f`, and what one throws goes to the log.
 
 - The errors are those that a handler or a middleware throws, those of `ctx.waitUntil` and of the body of an answer, and those
@@ -51,7 +51,7 @@ Collects LCP, INP, CLS, FCP and TTFB of real visitors with the browser's Perform
 POST /_rt/vitals
 ```
 
-Receives the beacons, aggregates per route into the histograms `rt_web_vitals_*` of 053, and limits payload size and rate.
+Receives the beacons, aggregates per route into the histograms `rt_web_vitals_*`, and limits payload size and rate.
 
 ### `client errors`
 
@@ -93,7 +93,7 @@ What the heap of each core holds, in JSON, for the same programs and the same ad
 most memory alive: `retained` is what the collector would free if nothing held the object. A type without a name is one of
 the runtime.
 
-Each core runs a major collection (011) and counts its objects, and answers no request meanwhile. The search of the
+Each core runs a major collection and counts its objects, and answers no request meanwhile. The search of the
 retainers takes memory in proportion to the objects. `retainers` is `null` when it needs more than half of what is left
 to the core.
 

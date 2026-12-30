@@ -1,4 +1,4 @@
-//! The commands behind the gates (001 FR-006, FR-007, FR-009, FR-012, FR-021): each gate is a list of steps, and a
+//! The commands behind the gates: each gate is a list of steps, and a
 //! [`Shell`] runs them, so tests can check the steps without starting processes.
 
 use std::collections::BTreeSet;
@@ -6,14 +6,14 @@ use std::path::{Path, PathBuf};
 
 use crate::check_deps::files;
 
-/// Nightly toolchain used only by Miri and coverage (FR-010, FR-012).
+/// Nightly toolchain used only by Miri and coverage.
 pub const NIGHTLY: &str = "nightly-2026-08-26";
 
 /// Variables of an outer build (such as the coverage build) that must not reach the steps of a gate.
 pub const INHERITED_BUILD_ENV: &[&str] =
     &["RUSTFLAGS", "LLVM_PROFILE_FILE", "CARGO_TARGET_DIR", "RUSTC_WRAPPER", "RUSTUP_TOOLCHAIN", "CARGO_INCREMENTAL"];
 
-/// Crates that Miri checks when they exist (FR-012).
+/// Crates that Miri checks when they exist.
 pub const MIRI_CRATES: &[&str] = &["rt-engine", "rt-gc", "rt-abi"];
 
 /// One process to run.
@@ -125,7 +125,7 @@ pub fn run_all(shell: &mut dyn Shell, steps: &[Step]) -> Result<(), String> {
     Ok(())
 }
 
-/// The folders with programs of the repository (001 FR-006, FR-007).
+/// The folders with programs of the repository.
 const PROGRAMS: [&str; 3] = ["std", "registry", "examples"];
 
 /// A step that runs `rt`, built from this tree, on programs of `root`. Cargo looks for its configuration from the folder
@@ -145,7 +145,7 @@ fn programs(root: &Path, dir: &str) -> std::io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-/// `cargo xtask fmt` (FR-006): the Rust code, then the programs of the repository.
+/// `cargo xtask fmt`: the Rust code, then the programs of the repository.
 ///
 /// # Errors
 ///
@@ -177,7 +177,7 @@ fn projects(root: &Path) -> std::io::Result<BTreeSet<PathBuf>> {
     Ok(found)
 }
 
-/// `cargo xtask lint` (FR-007): Clippy with warnings as errors, `shellcheck` on every shell script, and
+/// `cargo xtask lint`: Clippy with warnings as errors, `shellcheck` on every shell script, and
 /// `rt lint` on every program of the repository.
 ///
 /// # Errors
@@ -215,7 +215,7 @@ fn miri_targets(name: &str) -> &'static [&'static str] {
     }
 }
 
-/// `cargo xtask miri` (FR-012): Miri on each crate of [`MIRI_CRATES`] that exists.
+/// `cargo xtask miri`: Miri on each crate of [`MIRI_CRATES`] that exists.
 #[must_use]
 pub fn miri(root: &Path) -> Vec<Step> {
     let toolchain = format!("+{NIGHTLY}");

@@ -1,6 +1,6 @@
 [package]
 name = "rt-export"
-description = "The attribute `rt::export`, which makes a function, a struct or an enum of a Rust crate visible to a program of rt (060)."
+description = "The attribute `rt::export`, which makes a function, a struct or an enum of a Rust crate visible to a program of rt."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

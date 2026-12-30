@@ -1,4 +1,4 @@
-// `Response` (021 FR-003).
+// `Response`.
 import { Body, type BodySource, bodyOf, Message } from "./body.ts";
 import { Headers } from "./headers.ts";
 import type { Fields } from "./native.ts";

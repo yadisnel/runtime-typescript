@@ -1,4 +1,4 @@
-# The image of the containers where the registry checks, builds and tests packages (061 FR-002, FR-003).
+# The image of the containers where the registry checks, builds and tests packages.
 #
 #   docker build --build-context toolchain=<folder of an rt toolchain for the architecture> -t rt-registry-builder registry/builder
 #

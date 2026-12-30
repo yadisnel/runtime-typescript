@@ -1,4 +1,4 @@
-// `hmac` (046): message authentication with SHA-2.
+// `hmac`: message authentication with SHA-2.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { check, type Data, numberIn, run } from "./call.ts";

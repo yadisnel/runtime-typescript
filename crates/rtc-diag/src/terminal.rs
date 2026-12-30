@@ -1,4 +1,4 @@
-//! The terminal form of a diagnostic (016 FR-002, `contracts/terminal-format.md`).
+//! The terminal form of a diagnostic (`contracts/terminal-format.md`).
 
 use std::fmt::Write as _;
 

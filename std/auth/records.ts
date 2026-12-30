@@ -1,4 +1,4 @@
-// Where the sessions and the magic links wait in a server that the processes of a program share (047 FR-002, FR-009).
+// Where the sessions and the magic links wait in a server that the processes of a program share.
 import type { LinkStore } from "./link_store.ts";
 import type { SessionStore } from "./session.ts";
 

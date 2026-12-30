@@ -1,4 +1,4 @@
-// The body of a request that the server has received (033 FR-009). One that passes `limits.body` is not here: its client
+// The body of a request that the server has received. One that passes `limits.body` is not here: its client
 // waits until `bodyLimit` says how much of it the program takes.
 import { Call } from "../lang/calls.ts";
 import { retyped } from "../lang/native.ts";

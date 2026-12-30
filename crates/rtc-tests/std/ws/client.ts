@@ -1,5 +1,5 @@
 // @http
-// 035 FR-002, FR-006: `ws.connect` against the server of the test, which gives back each message.
+// `ws.connect` against the server of the test, which gives back each message.
 import { Bytes } from "rt:bytes";
 import { NetError } from "rt:net";
 import { type ClientSocket, ws } from "rt:ws";

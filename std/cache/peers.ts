@@ -1,4 +1,4 @@
-// The tags that change in another process (066 FR-004). `rt:cache/redis` or `rt:cache/nats`, which an application whose
+// The tags that change in another process. `rt:cache/redis` or `rt:cache/nats`, which an application whose
 // `rt.toml` has `cache.backend` imports without a word, says how they come and go.
 import { Bytes } from "../bytes/bytes.ts";
 import { type ChannelBackend, listen } from "../core/backend.ts";

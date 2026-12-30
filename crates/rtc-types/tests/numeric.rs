@@ -1,4 +1,4 @@
-//! The native numeric types in the checker (004 FR-001 to FR-005, FR-007): the literals each takes, the conversions rt
+//! The native numeric types in the checker: the literals each takes, the conversions rt
 //! makes on its own and what the operators give, with the declarations of the environment every project has.
 
 use std::collections::HashMap;

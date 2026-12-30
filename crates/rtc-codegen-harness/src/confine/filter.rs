@@ -1,4 +1,4 @@
-//! The system calls that the worker of `comptime` cannot make (015 FR-004), as the program of a seccomp filter: classic
+//! The system calls that the worker of `comptime` cannot make, as the program of a seccomp filter: classic
 //! BPF that reads a `struct seccomp_data`. Making it needs no kernel, so its tests run it on any machine.
 
 /// One instruction, as `struct sock_filter` has it.

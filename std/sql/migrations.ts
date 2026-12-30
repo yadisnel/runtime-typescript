@@ -1,4 +1,4 @@
-// Which migrations to run (036 FR-006): the files of the folder against the rows of `rt_migrations`. Nothing here reads a
+// Which migrations to run: the files of the folder against the rows of `rt_migrations`. Nothing here reads a
 // file or asks the database.
 
 import { sha256 } from "../crypto/hash.ts";

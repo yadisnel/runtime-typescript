@@ -1,4 +1,4 @@
-// `NO_COLOR` asks for plain text in a terminal too (039 FR-006).
+// `NO_COLOR` asks for plain text in a terminal too.
 // @terminal: 80
 // @env: TERM=xterm
 // @env: NO_COLOR=1

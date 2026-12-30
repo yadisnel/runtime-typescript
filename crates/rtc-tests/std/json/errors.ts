@@ -1,4 +1,4 @@
-// The problems of a text that is no value of the type, each with its path (026 FR-003, FR-004).
+// The problems of a text that is no value of the type, each with its path.
 import { json } from "rt:json";
 import type { decimal } from "rt:num";
 import { type Max, type MaxLength, type MinLength, ValidationError } from "rt:validate";

@@ -1,4 +1,4 @@
-//! The files of a link, in their order, and the errors when one is missing (FR-002, FR-006).
+//! The files of a link, in their order, and the errors when one is missing.
 
 mod common;
 

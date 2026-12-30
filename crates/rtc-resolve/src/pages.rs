@@ -1,5 +1,5 @@
-//! The pages of a project (042 FR-006): what the router calls for a `.tsx` route, with the layouts and the error pages of
-//! its folders around it and the metadata of all of them (068 FR-002).
+//! The pages of a project: what the router calls for a `.tsx` route, with the layouts and the error pages of
+//! its folders around it and the metadata of all of them.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;

@@ -1,4 +1,4 @@
-// A channel whose messages go through a server (030 FR-005), here a list that the test holds.
+// A channel whose messages go through a server, here a list that the test holds.
 import { channel, type ChannelBackend } from "rt:core";
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";

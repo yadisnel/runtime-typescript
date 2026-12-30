@@ -1,4 +1,4 @@
-//! What `rt explain` prints (016 FR-006).
+//! What `rt explain` prints.
 
 use crate::catalogue::Code;
 

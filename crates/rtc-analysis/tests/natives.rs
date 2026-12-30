@@ -1,4 +1,4 @@
-//! The native functions of `std/`: each one has its rule (008), and only a `native.ts` declares them (019 FR-017).
+//! The native functions of `std/`: each one has its rule, and only a `native.ts` declares them.
 
 use std::path::PathBuf;
 

@@ -1,4 +1,4 @@
-// The locale of a request in a project whose paths start with it (049 FR-004).
+// The locale of a request in a project whose paths start with it.
 // @setting: i18n.routing=prefix
 // @std: web/context
 import { Ctx } from "rt:http";

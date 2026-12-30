@@ -1,4 +1,4 @@
-//! The modules and the functions of the IR (009 FR-001, `contracts/ir-types.md`).
+//! The modules and the functions of the IR (`contracts/ir-types.md`).
 
 use crate::constant::Constant;
 use crate::inst::{BlockId, Inst, Op, Region, Value};
@@ -22,9 +22,9 @@ pub struct Span {
 pub struct Program {
     /// Its modules.
     pub modules: Vec<Module>,
-    /// What initializes the modules, once on each core (FR-015).
+    /// What initializes the modules, once on each core.
     pub initializers: Initializers,
-    /// The function that answers a request, which the server calls, in a program that serves (014 FR-001): it takes
+    /// The function that answers a request, which the server calls, in a program that serves: it takes
     /// nothing and gives a promise.
     pub handler: Option<String>,
     /// What the project sets for the program when it runs, as `012/contracts/program-object.md` writes it.
@@ -135,14 +135,14 @@ pub struct Declaration {
     pub signature: Signature,
 }
 
-/// The signature of a runtime function (010).
+/// The signature of a runtime function.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuntimeFunction {
     /// Its symbol.
     pub name: String,
     /// Its signature.
     pub signature: Signature,
-    /// Whether it may allocate, which makes a call to it a safepoint (FR-013).
+    /// Whether it may allocate, which makes a call to it a safepoint.
     pub safepoint: bool,
     /// Whether it never throws.
     pub nothrow: bool,
@@ -210,7 +210,7 @@ pub struct Function {
     pub params: Vec<Param>,
     /// The type of its result; for an `async` function, the promise it returns.
     pub ret: Type,
-    /// For an `async` function that still has its `suspend` points, where its promise and its state go (FR-004).
+    /// For an `async` function that still has its `suspend` points, where its promise and its state go.
     pub suspends: Option<Suspends>,
     /// Where it is declared.
     pub span: Span,
@@ -300,7 +300,7 @@ impl Module {
         }
     }
 
-    /// Whether the collector may run at `inst` (FR-013): a preemption point, an allocation, or a call that can reach
+    /// Whether the collector may run at `inst`: a preemption point, an allocation, or a call that can reach
     /// one.
     #[must_use]
     pub fn is_safepoint(&self, inst: &Inst) -> bool {

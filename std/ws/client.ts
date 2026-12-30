@@ -1,4 +1,4 @@
-// `ws.connect` (035 FR-001, FR-002, FR-006).
+// `ws.connect`.
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import {
   CLOSE_SOCKET,

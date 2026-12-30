@@ -1,4 +1,4 @@
-//! The part of a program that its calls of `comptime` need (015 FR-003): the functions they reach, with the declarations
+//! The part of a program that its calls of `comptime` need: the functions they reach, with the declarations
 //! that give their bindings a value. Its text is what the results are cached by, so a change in the rest of the program
 //! runs nothing again.
 

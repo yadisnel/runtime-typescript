@@ -1,4 +1,4 @@
-//! The checker gives the compiler each decorated class written without decorators (003 T008, `rtc_types::decorated`). A
+//! The checker gives the compiler each decorated class written without decorators (`rtc_types::decorated`). A
 //! program that still has them is one whose classes cannot be written so: it is refused, since without its decorators it
 //! would be another.
 

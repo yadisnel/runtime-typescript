@@ -1,4 +1,4 @@
-// The buckets of `rt:storage` (051 FR-001).
+// The buckets of `rt:storage`.
 
 import { HashMap } from "../collections/structures/hashmap.ts";
 import type { Call } from "../lang/calls.ts";

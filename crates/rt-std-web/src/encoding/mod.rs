@@ -1,4 +1,4 @@
-//! The decoders of the Encoding Standard (021 FR-006), with what a stream keeps between two of its chunks.
+//! The decoders of the Encoding Standard, with what a stream keeps between two of its chunks.
 
 mod indexes;
 mod japanese;

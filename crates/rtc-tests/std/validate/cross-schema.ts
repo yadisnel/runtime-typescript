@@ -13,7 +13,7 @@ import {
   type Uuid,
 } from "rt:validate";
 
-// The verdicts of `is<T>` beside those of a reference validator that reads the schema `jsonSchema<T>` gives (048 SC-003).
+// The verdicts of `is<T>` beside those of a reference validator that reads the schema `jsonSchema<T>` gives.
 // Each type prints its schema and one mark for each value it tries: `y` when it takes it and `n` when not. The marks of
 // `cross-schema.out` are written by `scripts/schema-verdicts.mjs`, which runs Ajv over those schemas and the values below.
 

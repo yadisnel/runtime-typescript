@@ -1,5 +1,5 @@
 //! crates: rt-http-proto
-//! The frames of a client of HTTP/2 (033 FR-004, FR-015) after its preface and its SETTINGS: they give the same requests
+//! The frames of a client of HTTP/2 after its preface and its SETTINGS: they give the same requests
 //! and the same output whole or one byte at a time, and the server never keeps more streams than it announces.
 
 use rt_http_proto::http2::{Connection, Event, FRAME_HEADER, PREFACE, Settings};

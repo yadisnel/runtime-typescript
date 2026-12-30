@@ -91,7 +91,7 @@ Under 300 ms.
 The client of `rt:http` and `reqwest`, 256 requests at a time against the axum application
 ```
 
-At least 90 % of the requests per second of `reqwest` (034 SC-002).
+At least 90 % of the requests per second of `reqwest`.
 
 ### `scenario reference`
 

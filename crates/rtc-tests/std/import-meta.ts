@@ -1,4 +1,4 @@
-// `import.meta` has the place of each module in its project (003 FR-024, JD-102).
+// `import.meta` has the place of each module in its project (JD-102).
 // @filename: main.ts
 import { place } from "./parts/my place.ts";
 import { style } from "rt:cli";

@@ -1,4 +1,4 @@
-// The runs of a task on the core that asks for them (044 FR-010). They are code of the core, so that they go on when the
+// The runs of a task on the core that asks for them. They are code of the core, so that they go on when the
 // request that asked for them has ended.
 import { Deque } from "../collections/structures/deque.ts";
 import { error as report } from "../lang/console.ts";

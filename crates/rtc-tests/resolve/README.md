@@ -1,4 +1,4 @@
-# Resolution corpus of 006
+# Resolution corpus
 
 Each folder is one case: `project/` is the project, `deps/` holds dependency folders, and `case.txt` gives the
 context (`rtx`, `dependency <name> <folder> [export <key>=<file>]…`, `crate <name>`), the importing module

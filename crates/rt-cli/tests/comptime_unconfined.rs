@@ -1,4 +1,4 @@
-//! A build with calls of `comptime` on a system that cannot confine them (015 FR-004): it stops, and runs nothing.
+//! A build with calls of `comptime` on a system that cannot confine them: it stops, and runs nothing.
 #![cfg(not(target_os = "linux"))]
 
 mod support;

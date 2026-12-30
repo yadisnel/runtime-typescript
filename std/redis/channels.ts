@@ -1,4 +1,4 @@
-// The channels of `rt:core` over the publications of Redis and Valkey (030 FR-005).
+// The channels of `rt:core` over the publications of Redis and Valkey.
 import { type ChannelBackend, subject } from "../core/backend.ts";
 import { decode, encode } from "../encoding/msgpack.ts";
 import type { Redis } from "./client.ts";

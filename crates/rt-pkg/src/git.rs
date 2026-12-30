@@ -1,4 +1,4 @@
-//! The packages of git repositories (059 FR-006): `git` fetches them to the cache of the user, and rt reads the files of
+//! The packages of git repositories: `git` fetches them to the cache of the user, and rt reads the files of
 //! a commit. No hook or filter of the repository runs.
 
 use std::path::{Path, PathBuf};

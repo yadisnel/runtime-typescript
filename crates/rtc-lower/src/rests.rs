@@ -1,5 +1,5 @@
 //! The arguments of a function that is called through a type whose rest parameter is not at the same place as its own, or
-//! where only one of the two has it (009 FR-020).
+//! where only one of the two has it.
 
 use rtc_analysis::escape::Region;
 use rtc_ir::inst::{BinaryOp, IntCond};

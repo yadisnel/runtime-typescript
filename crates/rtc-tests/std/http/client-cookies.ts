@@ -1,4 +1,4 @@
-// `CookieJar` (034 FR-005), with the rules of RFC 6265, section 5.
+// `CookieJar`, with the rules of RFC 6265, section 5.
 import { type Cookie, CookieJar } from "rt:http";
 
 const lines: string[] = [];

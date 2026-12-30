@@ -1,4 +1,4 @@
-// What `rt:cache` asks of the runtime (066). No program imports this file.
+// What `rt:cache` asks of the runtime. No program imports this file.
 
 /**
  * A text that says what a list has, with all that it reaches: two lists have the same one only when they are equal. A

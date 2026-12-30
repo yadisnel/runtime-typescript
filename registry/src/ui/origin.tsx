@@ -1,4 +1,4 @@
-// Where a version was built, and how its reference builds ended (061 FR-003, FR-010).
+// Where a version was built, and how its reference builds ended.
 import type { JSX } from "rt:ui";
 
 import { texts } from "../messages.ts";

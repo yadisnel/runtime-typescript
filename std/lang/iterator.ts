@@ -1,4 +1,4 @@
-// `Iterator` and its helpers (019 FR-012). The iterators of the library extend the class, and `IteratorObject`, the
+// `Iterator` and its helpers. The iterators of the library extend the class, and `IteratorObject`, the
 // type of what they give, is this class.
 import {
   type AnyIterator,

@@ -1,4 +1,4 @@
-//! The state machines of the `async` functions and of the generators (009 FR-004, FR-006): which functions each one becomes and what its state keeps.
+//! The state machines of the `async` functions and of the generators: which functions each one becomes and what its state keeps.
 
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;

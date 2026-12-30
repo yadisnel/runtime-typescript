@@ -1,4 +1,4 @@
-// Trees of JSON (026): order, pointers, equality and merge patches with the examples of RFC 6901 and RFC 7396.
+// Trees of JSON: order, pointers, equality and merge patches with the examples of RFC 6901 and RFC 7396.
 import { json, JsonObject, type JsonValue } from "rt:json";
 
 const lines: string[] = [];

@@ -1,4 +1,4 @@
-//! The members of the language core that `std/lang/` has in TypeScript (019 FR-017). Their modules join a program that
+//! The members of the language core that `std/lang/` has in TypeScript. Their modules join a program that
 //! may use one of them, and when it has no errors each call of a member becomes a call of the member's function, with
 //! the receiver as its first argument: what reads the program after the checker finds nothing but declared functions.
 

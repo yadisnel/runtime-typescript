@@ -1,4 +1,4 @@
-//! rt's typed intermediate representation (009, `contracts/ir-types.md`): the point where the server and the client
+//! rt's typed intermediate representation (`contracts/ir-types.md`): the point where the server and the client
 //! meet. The lowering produces it, and Cranelift, LLVM and the island emitter read it. The crate has the types and the
 //! instructions, the text format with its printer and its parser, and the verifier every pass runs.
 

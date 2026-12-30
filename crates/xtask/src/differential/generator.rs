@@ -1,4 +1,4 @@
-//! Random programs inside the strict subset (020 FR-005, FR-007, `contracts/generator.md`). The same seed gives the same
+//! Random programs inside the strict subset (`contracts/generator.md`). The same seed gives the same
 //! program in every machine.
 //!
 //! Every expression is made for a type, from the variables that are there, so a program is well typed as it is written.

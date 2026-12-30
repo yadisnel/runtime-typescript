@@ -1,4 +1,4 @@
-//! Integer inference (004 FR-008, 008 FR-002): a `number` variable is held as `i64` when every value it takes is an
+//! Integer inference: a `number` variable is held as `i64` when every value it takes is an
 //! integer within ±(2^53 − 1), never `-0` nor `NaN`. The proof is an interval for each variable, the join of all its
 //! definitions; a counter that a loop bounds takes its interval from the bound. An operation on the variable that
 //! can give anything else converts it first, so the choice is never observed.

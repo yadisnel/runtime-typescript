@@ -1,4 +1,4 @@
-//! The style sheets that the router gives to the page of each route (045 FR-005), with the standard library of the
+//! The style sheets that the router gives to the page of each route, with the standard library of the
 //! repository.
 
 use std::fs;

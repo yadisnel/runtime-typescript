@@ -1,4 +1,4 @@
-// The signed addresses of a bucket in a folder (051 FR-003, FR-006), asked without a server.
+// The signed addresses of a bucket in a folder, asked without a server.
 import { tempDir } from "rt:fs";
 import { type Ctx, HttpError } from "rt:http";
 import { localRoute, storage } from "rt:storage";

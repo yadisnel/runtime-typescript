@@ -1,4 +1,4 @@
-// `rt:json` (026): JSON with the code of each type made by the compiler, and trees for the texts of no known type.
+// `rt:json`: JSON with the code of each type made by the compiler, and trees for the texts of no known type.
 
 import { Bytes } from "rt:bytes";
 import { err, ok, type Result } from "rt:result";

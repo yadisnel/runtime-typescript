@@ -1,4 +1,4 @@
-//! The entry points of `rt:bytes` (024 T001 to T007).
+//! The entry points of `rt:bytes`.
 
 use std::ptr::NonNull;
 

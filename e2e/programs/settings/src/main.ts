@@ -1,4 +1,4 @@
-// What rt.toml sets for the server reaches the program that runs (040).
+// What rt.toml sets for the server reaches the program that runs.
 
 let requests = 0;
 

@@ -1,5 +1,5 @@
 //! crates: rtc-content
-//! The head of a file of content (069 FR-003): any text gives its parts or a problem with a place in the text.
+//! The head of a file of content: any text gives its parts or a problem with a place in the text.
 
 use rtc_content::frontmatter::split;
 

@@ -1,4 +1,4 @@
-//! The handover message (002 FR-013, data model): a body of lines `name\taddress\n`, one per descriptor in order, and the
+//! The handover message (data model): a body of lines `name\taddress\n`, one per descriptor in order, and the
 //! reply `ok\n` or `error <reason>\n`. Encoded and decoded without I/O, on any host.
 
 use rt_runtime::handover::{Entry, Reply, decode_body, decode_reply, encode_body, encode_reply};

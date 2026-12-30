@@ -1,4 +1,4 @@
-//! What a row type of `rt:sql` asks of the columns of a result (036 FR-003): the type of the database that each field
+//! What a row type of `rt:sql` asks of the columns of a result: the type of the database that each field
 //! takes, by its name in `contracts/type-mapping.md`.
 //!
 //! The classes that a column can be (`decimal`, `Timestamp`) are the properties of a type that `std/sql/native.ts` gives

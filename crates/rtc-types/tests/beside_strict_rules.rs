@@ -1,5 +1,5 @@
-//! The errors of the official compiler in programs that use what the strict language leaves out (003): the checker still
-//! types those parts, and reports what is wrong in them (007 T023).
+//! The errors of the official compiler in programs that use what the strict language leaves out: the checker still
+//! types those parts, and reports what is wrong in them.
 
 use rtc_types::{File, check};
 

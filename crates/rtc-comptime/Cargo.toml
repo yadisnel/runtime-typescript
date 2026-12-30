@@ -1,6 +1,6 @@
 [package]
 name = "rtc-comptime"
-description = "Compile-time evaluation (015): the calls of `comptime` in a program, and what they may take and give."
+description = "Compile-time evaluation: the calls of `comptime` in a program, and what they may take and give."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

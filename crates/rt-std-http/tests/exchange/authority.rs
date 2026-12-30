@@ -1,4 +1,4 @@
-//! The requests to a certificate authority against servers of this program (032 FR-008, FR-011).
+//! The requests to a certificate authority against servers of this program.
 
 use rt_std_http::authority::Authority;
 use rt_std_net::acme::{Host, Method, Request};

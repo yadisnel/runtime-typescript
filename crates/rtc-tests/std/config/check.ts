@@ -1,4 +1,4 @@
-// `--check-config` says what is wrong with the settings and runs nothing else (054 FR-001).
+// `--check-config` says what is wrong with the settings and runs nothing else.
 // @arg: --check-config
 // @env: APP_KEY=hunter2
 // @exits: 78

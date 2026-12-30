@@ -1,4 +1,4 @@
-//! JSON modules (006 FR-002): a `.json` file imported with `with { type: "json" }` becomes a module whose default
+//! JSON modules: a `.json` file imported with `with { type: "json" }` becomes a module whose default
 //! export is its value, as `JSON.parse` reads it, so its type is inferred from the content.
 
 use rtc_syntax::codes::INVALID_JSON;

@@ -1,4 +1,4 @@
-//! The queries of a project against what its database said of them (036 FR-014).
+//! The queries of a project against what its database said of them.
 
 use rtc_diag::{Code, Diagnostic, Span};
 use rtc_sql::check::{Problem, parameters, row};

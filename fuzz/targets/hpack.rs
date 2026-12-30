@@ -1,5 +1,5 @@
 //! crates: rt-http-proto
-//! The compression of the fields of HTTP/2 (RFC 7541, 033 FR-004): any blocks are read or refused without a panic, the
+//! The compression of the fields of HTTP/2 (RFC 7541): any blocks are read or refused without a panic, the
 //! list and the table stay under their limits, and the fields come back when they are written again.
 
 use rt_http_proto::hpack::{Decoder, Encoder};

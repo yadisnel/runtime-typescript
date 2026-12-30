@@ -1,4 +1,4 @@
-// `ByteLengthQueuingStrategy` and `CountQueuingStrategy` (021 FR-005).
+// `ByteLengthQueuingStrategy` and `CountQueuingStrategy`.
 import type { View } from "../lang/array_buffer.ts";
 
 /** How much a stream keeps before it asks for no more. */

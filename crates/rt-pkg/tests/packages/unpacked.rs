@@ -1,4 +1,4 @@
-//! What a registry reads of the archive that somebody uploads (061 FR-002, `rt unpack`).
+//! What a registry reads of the archive that somebody uploads (`rt unpack`).
 
 use rt_json_core::to_string;
 use rt_pkg::archive::pack;

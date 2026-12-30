@@ -1,4 +1,4 @@
-//! Arenas (FR-008, FR-009): the memory of a request or task, a chain of blocks where allocation moves a pointer, given
+//! Arenas: the memory of a request or task, a chain of blocks where allocation moves a pointer, given
 //! back whole when the task ends. The blocks are cut from 1 MiB chunks and kept in the core's pool.
 //!
 //! An arena belongs to its task. [`ArenaTask`] makes it the current one each time the task runs and puts the previous
@@ -104,7 +104,7 @@ pub struct Arena {
     heap_objects: Cell<u64>,
     /// The bytes of the arenas started inside it that ended.
     inner_bytes: Cell<usize>,
-    /// The number of the size of the next shared block (FR-008).
+    /// The number of the size of the next shared block.
     next: Cell<u8>,
 }
 
@@ -114,7 +114,7 @@ pub struct Arena {
 #[repr(transparent)]
 pub struct ArenaId(pub(crate) u64);
 
-/// Whether a task serves a request, which decides what happens when memory runs out (FR-012).
+/// Whether a task serves a request, which decides what happens when memory runs out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskKind {
     /// Anything else the server does.

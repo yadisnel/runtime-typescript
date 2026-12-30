@@ -1,4 +1,4 @@
-//! The settings file of a program that `rt` starts (039 FR-002). An executable looks for it in its own folder, and those of
+//! The settings file of a program that `rt` starts. An executable looks for it in its own folder, and those of
 //! `rt run` and `rt dev` are in the cache.
 
 use std::ffi::{OsStr, OsString};

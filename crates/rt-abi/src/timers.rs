@@ -1,4 +1,4 @@
-//! The timers of a core (019 FR-015): each one settles a promise when its time comes. The core keeps them in the order
+//! The timers of a core: each one settles a promise when its time comes. The core keeps them in the order
 //! of their times, and those of one time in the order they were set. The runtime gives the clock and calls [`run_due`]
 //! at the time that it was told.
 //!

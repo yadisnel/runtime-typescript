@@ -1,4 +1,4 @@
-//! What the tests of a file leave of the pages that they open in a browser (055 FR-013, FR-015): the screenshots that they
+//! What the tests of a file leave of the pages that they open in a browser: the screenshots that they
 //! expect, compared with the ones that are kept, and the traces of the tests that fail.
 
 use std::collections::BTreeMap;

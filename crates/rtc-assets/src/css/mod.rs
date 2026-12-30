@@ -1,4 +1,4 @@
-//! Style sheets (045 FR-004, D-029): the tokens and the rules of CSS Syntax Level 3, the names of a CSS module and the
+//! Style sheets: the tokens and the rules of CSS Syntax Level 3, the names of a CSS module and the
 //! shortest text of a sheet.
 
 mod bundle;

@@ -1,4 +1,4 @@
-//! `rt bench`: the benchmarks of the project, one after another, and what changes from another run (055 FR-009).
+//! `rt bench`: the benchmarks of the project, one after another, and what changes from another run.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

@@ -1,5 +1,5 @@
 //! crates: rt-abi, rt-tz, rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
-//! `msgpack` of `rt:encoding` (027 FR-001, FR-004, T008): `fuzz/programs/msgpack.ts`, compiled once in the process,
+//! `msgpack` of `rt:encoding`: `fuzz/programs/msgpack.ts`, compiled once in the process,
 //! refuses the bytes that the model of this file refuses, and writes the shortest form of what the other ones are.
 
 #[path = "../programs/compiled.rs"]

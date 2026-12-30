@@ -1,4 +1,4 @@
-//! `rt migrate` (070 FR-002, `contracts/migration.md`): the project of another framework as a project of rt. What cannot
+//! `rt migrate` (`contracts/migration.md`): the project of another framework as a project of rt. What cannot
 //! be converted stays as it was, where `rt check` gives a `habit::` diagnostic, and the report says why.
 
 #![forbid(unsafe_code)]

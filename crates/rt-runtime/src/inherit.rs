@@ -1,5 +1,5 @@
 //! The listening descriptors a process inherits (from a predecessor's handover or from socket activation) and the ones
-//! it would hand over (002 FR-013, FR-014). Inherited descriptors wait here, by listener name and in the order they
+//! it would hand over. Inherited descriptors wait here, by listener name and in the order they
 //! arrived, until [`listen`](crate::listen) on core `k` takes the `k`-th one; the last core closes the ones no core
 //! took. Each listener a core opens is registered here with a duplicate of its descriptor, for a successor.
 

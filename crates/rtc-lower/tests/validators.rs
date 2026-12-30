@@ -1,4 +1,4 @@
-//! The functions that check a value against a type (048 FR-002): the one that only says whether it is right makes no
+//! The functions that check a value against a type: the one that only says whether it is right makes no
 //! object.
 
 use std::collections::{BTreeSet, HashMap};

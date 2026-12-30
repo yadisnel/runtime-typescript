@@ -1,4 +1,4 @@
-//! The scheduled jobs of a process, from its path and from the command line (044 FR-022).
+//! The scheduled jobs of a process, from its path and from the command line.
 
 #![cfg(target_os = "linux")]
 
@@ -10,7 +10,6 @@ use rt_e2e::client::Client;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
-// covers 044/FR-022
 #[test]
 fn a_job_is_listed_and_runs_when_it_is_asked_for() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("jobs");

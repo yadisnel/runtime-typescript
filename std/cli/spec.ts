@@ -1,4 +1,4 @@
-// What a command takes (039 FR-005): its fields, the types that they give, and the command itself.
+// What a command takes: its fields, the types that they give, and the command itself.
 
 /** The type of a value: one of the names, or the texts that it may be. */
 export type FieldType =

@@ -1,4 +1,4 @@
-//! The templates of `Template` (025 FR-006), as the compiler reads them to check their variables.
+//! The templates of `Template`, as the compiler reads them to check their variables.
 //! `std/text/template.ts` reads those that run, and gives the same errors.
 
 use std::ops::Range;

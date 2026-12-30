@@ -1,5 +1,5 @@
 //! crates: rt-std-mail
-//! The answers of a mail server (050 FR-002): any bytes give events or an error without a panic, a password never goes
+//! The answers of a mail server: any bytes give events or an error without a panic, a password never goes
 //! without TLS when it is asked for, and each message ends once. The first byte chooses the login, and the second one is
 //! the length of the pieces.
 

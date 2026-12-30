@@ -1,4 +1,4 @@
-//! The watch of a path with the inotify of the engine (FR-005). [`crate::watch`] decides what each event means.
+//! The watch of a path with the inotify of the engine. [`crate::watch`] decides what each event means.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, VecDeque};

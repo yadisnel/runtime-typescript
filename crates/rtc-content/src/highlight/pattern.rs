@@ -1,4 +1,4 @@
-//! The expressions of the grammars, which are of Oniguruma, as those of `rt-regex` (069 FR-004).
+//! The expressions of the grammars, which are of Oniguruma, as those of `rt-regex`.
 
 use std::fmt::Write as _;
 use std::ops::Range;

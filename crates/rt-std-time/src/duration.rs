@@ -1,4 +1,4 @@
-//! The texts of a duration (028 FR-006): `1h30m`, `250ms`, `1.5h`, and those of ISO 8601, `PT1H30M`. The compiler reads
+//! The texts of a duration: `1h30m`, `250ms`, `1.5h`, and those of ISO 8601, `PT1H30M`. The compiler reads
 //! the literals with the same function.
 
 /// Why a text is no duration.

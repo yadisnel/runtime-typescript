@@ -1,5 +1,5 @@
 //! crates: rt-std-web
-//! The compressed streams (021 FR-011). The first byte chooses the format and the second one how long the chunks are. Any
+//! The compressed streams. The first byte chooses the format and the second one how long the chunks are. Any
 //! bytes are read or refused, and the same ones compressed in chunks are read back.
 
 use rt_std_web::compress::{Decoder, Encoder, Format};

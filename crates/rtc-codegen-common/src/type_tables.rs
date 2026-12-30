@@ -1,4 +1,4 @@
-//! The types of a program (012 FR-004, `contracts/program-object.md`): each module gives a fragment, and joining the
+//! The types of a program (`contracts/program-object.md`): each module gives a fragment, and joining the
 //! fragments numbers the types.
 
 use std::collections::BTreeMap;

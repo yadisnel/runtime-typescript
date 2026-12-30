@@ -1,4 +1,4 @@
-//! A workspace (059 FR-011): the packages of one repository that share a lock, a cache and their versions.
+//! A workspace: the packages of one repository that share a lock, a cache and their versions.
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};

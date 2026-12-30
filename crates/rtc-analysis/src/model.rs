@@ -209,7 +209,7 @@ impl<'p> Model<'p> {
         crate::collect::collect(program)
     }
 
-    /// Whether the top level of the module of `file` waits (009 FR-015).
+    /// Whether the top level of the module of `file` waits.
     #[must_use]
     pub fn waits_at_top(&self, file: usize) -> bool {
         self.modules.get(&file).is_some_and(|&id| self.functions[id].is_async)
@@ -348,7 +348,7 @@ impl<'p> Model<'p> {
         }
     }
 
-    /// The member of arrays or strings that `function` is, when it is one of the language core (019).
+    /// The member of arrays or strings that `function` is, when it is one of the language core.
     #[must_use]
     pub fn core_member(&self, function: FunctionId) -> Option<&str> {
         let info = &self.functions[function];

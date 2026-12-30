@@ -1,4 +1,4 @@
-//! The instructions of the IR (009 FR-001, `contracts/ir-types.md`).
+//! The instructions of the IR (`contracts/ir-types.md`).
 
 use crate::func::Span;
 use crate::text::Wtf8;
@@ -220,7 +220,7 @@ named! {
 }
 
 named! {
-    /// Where an allocation goes (008).
+    /// Where an allocation goes.
     Region {
         /// The frame of the function.
         Stack = "alloc_stack",
@@ -236,7 +236,7 @@ named! {
 }
 
 named! {
-    /// How the island emitter computes an instruction with 64-bit integers (FR-017).
+    /// How the island emitter computes an instruction with 64-bit integers.
     JsNumber {
         /// As a `number`: its values are shown to stay within ±(2^53 − 1).
         Number = "number",

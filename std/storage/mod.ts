@@ -1,4 +1,4 @@
-// `rt:storage` (051): the files of the users and their images.
+// `rt:storage`: the files of the users and their images.
 
 export type { Bucket, ListOptions, PresignedForm, PutOptions } from "./bucket.ts";
 export * as storage from "./drivers.ts";

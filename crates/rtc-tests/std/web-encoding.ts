@@ -1,4 +1,4 @@
-// `TextEncoder`, `TextDecoder`, `atob` and `btoa` (021 FR-006).
+// `TextEncoder`, `TextDecoder`, `atob` and `btoa`.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

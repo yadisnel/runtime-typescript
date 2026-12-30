@@ -1,5 +1,5 @@
 // What `rt:test/browser` asks of a page: which elements a locator finds, what they are like now, and whether one of them
-// can take a click or a text (055 FR-012). Nothing here waits: Firefox runs no timer and settles no promise in a page whose
+// can take a click or a text. Nothing here waits: Firefox runs no timer and settles no promise in a page whose
 // scripts are off. A function that has to wait says for what, and the test asks again.
 
 /** Whether `text` is what a locator asks for: the whole of a text, or a match of a pattern. */

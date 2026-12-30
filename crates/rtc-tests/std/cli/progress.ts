@@ -1,4 +1,4 @@
-// The progress in a terminal is one line that is written again, at most 20 times a second (039 FR-006).
+// The progress in a terminal is one line that is written again, at most 20 times a second.
 // @terminal: 80
 // @exits: 0
 

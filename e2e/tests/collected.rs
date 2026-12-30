@@ -1,4 +1,4 @@
-//! The spans of a program in the OpenTelemetry Collector (053 SC-003), which sends to the test what it has understood.
+//! The spans of a program in the OpenTelemetry Collector, which sends to the test what it has understood.
 
 #![cfg(target_os = "linux")]
 
@@ -16,7 +16,6 @@ const COLLECTOR: &str = "http://otel-collector:4318";
 const TRACE: &str = "0af7651916cd43dd8448eb211c80319c";
 const PARENT: &str = "b7ad6b7169203331";
 
-// covers 053/FR-004, 053/FR-005, 053/FR-008, 053/SC-003
 #[test]
 fn the_collector_has_each_span_with_its_parent() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

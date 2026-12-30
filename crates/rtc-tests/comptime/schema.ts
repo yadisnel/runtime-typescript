@@ -1,4 +1,4 @@
-// The build reads a `.proto` file, and the program has the fields of its message (027 FR-005).
+// The build reads a `.proto` file, and the program has the fields of its message.
 import { readText } from "rt:comptime";
 import { hex, protobuf } from "rt:encoding";
 import { i64 } from "rt:num";

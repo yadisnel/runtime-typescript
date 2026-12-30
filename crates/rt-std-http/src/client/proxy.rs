@@ -1,4 +1,4 @@
-//! The proxy of each request (034 FR-006), from `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`.
+//! The proxy of each request, from `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`.
 
 use std::fmt;
 use std::net::IpAddr;

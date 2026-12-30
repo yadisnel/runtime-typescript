@@ -1,4 +1,4 @@
-//! The processes of the program that `rt dev` runs (041 FR-004, FR-005): the one that serves, the one that starts and
+//! The processes of the program that `rt dev` runs: the one that serves, the one that starts and
 //! those that finish their requests.
 
 use std::io::{self, ErrorKind};

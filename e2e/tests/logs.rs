@@ -37,7 +37,6 @@ fn entries(lines: &[String], core: usize) -> Vec<String> {
     found.cloned().collect()
 }
 
-// covers 038/FR-002, 038/FR-004, 038/FR-008
 #[test]
 fn the_program_ends_after_the_last_line_of_every_core() {
     let output = done(&mut run("quiet=error"));
@@ -57,7 +56,6 @@ fn the_program_ends_after_the_last_line_of_every_core() {
     }
 }
 
-// covers 038/FR-007
 #[test]
 fn a_fatal_entry_is_the_last_one_and_the_code_is_1() {
     let output = run("quiet=error,fatal=debug").output().expect("the program runs");
@@ -68,7 +66,6 @@ fn a_fatal_entry_is_the_last_one_and_the_code_is_1() {
     assert!(last.contains(r#""level":"fatal","msg":"the end""#) && last.contains(r#""message":"no disk""#), "{last}");
 }
 
-// covers 038/FR-006
 #[test]
 fn a_file_is_replaced_before_it_is_too_long_and_two_old_ones_stay() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("logs-files");

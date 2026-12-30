@@ -1,4 +1,4 @@
-//! What the server gives of the heaps of the cores (053 FR-013).
+//! What the server gives of the heaps of the cores.
 
 use rt_abi::error::ErrorClass;
 use rt_gc::Heap;

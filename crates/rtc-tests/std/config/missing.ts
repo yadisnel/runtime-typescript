@@ -1,4 +1,4 @@
-// An application whose settings are wrong ends before it does anything, with everything that is wrong (039 FR-002).
+// An application whose settings are wrong ends before it does anything, with everything that is wrong.
 // @env: PORT=abc
 // @env: APP_KEY=hunter2
 // @exits: 78

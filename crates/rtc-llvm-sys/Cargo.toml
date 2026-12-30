@@ -1,6 +1,6 @@
 [package]
 name = "rtc-llvm-sys"
-description = "The functions of LLVM-C that rt calls, and a safe layer over them (052)."
+description = "The functions of LLVM-C that rt calls, and a safe layer over them."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

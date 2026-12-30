@@ -1,4 +1,4 @@
-//! Where a value that does not fit its target is wrong (007 T005): the official compiler puts the error on the part of
+//! Where a value that does not fit its target is wrong: the official compiler puts the error on the part of
 //! a literal or on the value an arrow returns when that part alone explains it.
 
 use rtc_swc::ast::{ArrayLit, ArrowFunctionBody, Expr, ExprOrSpread, ObjectLit, Prop, PropOrSpread};

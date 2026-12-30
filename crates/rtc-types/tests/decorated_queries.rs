@@ -1,5 +1,4 @@
-//! The types of the rows of the queries in a class with decorators, whose text the checker writes again (003 FR-020,
-//! 036 FR-014).
+//! The types of the rows of the queries in a class with decorators, whose text the checker writes again.
 
 use std::collections::HashMap;
 

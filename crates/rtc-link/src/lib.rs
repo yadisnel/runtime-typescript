@@ -1,8 +1,8 @@
-//! The last phase of a build (013): from the objects of the program to the files of `dist/`.
+//! The last phase of a build: from the objects of the program to the files of `dist/`.
 //!
 //! [`inputs`] lists what the link reads, in its order; [`manifest`] and [`sbom`] describe the build; [`sections`]
 //! puts them in an object with the rest of what rt adds; [`link`] makes the executable and [`dist`] writes the files. Everything here is a function of its inputs, with no date and no path of the machine, so that the same build
-//! gives the same bytes anywhere (FR-010).
+//! gives the same bytes anywhere.
 
 #![forbid(unsafe_code)]
 

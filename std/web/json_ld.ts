@@ -1,4 +1,4 @@
-// The text of a `<script type="application/ld+json">` (068 FR-006).
+// The text of a `<script type="application/ld+json">`.
 
 /** What could end the script or start a comment in it, and the ends of line that only JSON has in a text. */
 const SENSITIVE = /[<>&\u2028\u2029]/g;

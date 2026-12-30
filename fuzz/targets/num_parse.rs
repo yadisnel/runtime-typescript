@@ -1,5 +1,5 @@
 //! crates: rt-abi, rt-jsnum
-//! The number parsing and formatting of 004 (FR-009, FR-010, SC-003): any bytes read as text never make a parser
+//! The number parsing and formatting: any bytes read as text never make a parser
 //! panic, with every radix; a text of hexadecimal digits is the double of its whole number; and the first eight bytes read as a double print with `toString` and `toExponential()`
 //! to text that reads back as the same double.
 

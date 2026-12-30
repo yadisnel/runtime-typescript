@@ -1,4 +1,4 @@
-//! What a build compiles after a change (018 FR-001, FR-002, FR-003, FR-008, FR-009): only the modules whose code changes,
+//! What a build compiles after a change: only the modules whose code changes,
 //! and always the same bytes as a build without a cache.
 
 use std::num::NonZeroUsize;

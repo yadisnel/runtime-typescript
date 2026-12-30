@@ -1,4 +1,4 @@
-//! The profiles in the format of `pprof` (053 FR-013), read with the numbers of the fields of `profile.proto`.
+//! The profiles in the format of `pprof`, read with the numbers of the fields of `profile.proto`.
 
 use std::collections::HashMap;
 

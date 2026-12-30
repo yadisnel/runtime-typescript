@@ -1,4 +1,4 @@
-//! The dates of HTTP, and what a client gets of a stored body by its conditions and its range (033 FR-009).
+//! The dates of HTTP, and what a client gets of a stored body by its conditions and its range.
 
 use rt_std_http::date;
 use rt_std_http::stored::{Selection, Stored, selection};

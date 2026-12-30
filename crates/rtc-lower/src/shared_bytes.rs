@@ -1,4 +1,4 @@
-//! The operations of `std/bytes/native.ts` over an array of `u8` (024 FR-004): the numbers that start at any byte, read
+//! The operations of `std/bytes/native.ts` over an array of `u8`: the numbers that start at any byte, read
 //! and written without a call, and the array that a typed array or a list has. None of the places is checked.
 
 use rtc_ir::inst::ConvertOp;
@@ -100,8 +100,7 @@ impl FunctionCx<'_, '_> {
         )
     }
 
-    /// In a development build, throws when a `Bytes` shares the array `bytes`, which the program is about to write (024
-    /// FR-002).
+    /// In a development build, throws when a `Bytes` shares the array `bytes`, which the program is about to write.
     pub fn check_writable(&mut self, bytes: Value) {
         if !self.cx.shared.options.release {
             let bytes = self.cast(bytes, &Type::Ptr);

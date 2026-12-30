@@ -8,7 +8,7 @@ Exports of `rt:ui` and `rt:http` for forms.
 function useActionState<I, O, S>(action: Action<I, O>, initial: S, reduce?: (state: S, result: O) => S): [state: () => S, submit: (input: I | FormData) => Promise<void>, pending: () => boolean];
 ```
 
-Island hook with the semantics of React's `useActionState`: the state after each submission, pending flag, and the same state returned when the form was posted without JavaScript (FR-014).
+Island hook with the semantics of React's `useActionState`: the state after each submission, pending flag, and the same state returned when the form was posted without JavaScript.
 
 Without `reduce` the state is the last result. Submissions go one after another, in the order of the calls, and each `reduce`
 gets the state that the one before left. When one fails, its promise and those of the submissions that wait behind it are
@@ -53,7 +53,7 @@ function formAction<I, O>(f: (ctx: Ctx, input: I) => Promise<O>, options?: FormA
 interface FormActionOptions { invalidates?: AnyQuery[] | "page"; secrets?: string[] }
 ```
 
-An action that validates its input from form fields (048) and returns `ActionResult` instead of throwing on validation errors.
+An action that validates its input from form fields and returns `ActionResult` instead of throwing on validation errors.
 An `FnError` under 500 that `f` throws becomes a result too: its fields go to `fieldErrors`, and the message of one without
 fields to `formError`. Any other error is thrown. It always asks for the CSRF token.
 

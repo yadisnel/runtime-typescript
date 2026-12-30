@@ -1,4 +1,4 @@
-// The streams that a page listens to (044 FR-009): the events of the values, the end, the errors, a client that connects
+// The streams that a page listens to: the events of the values, the end, the errors, a client that connects
 // again with the id of the last value that it got, and one that leaves.
 // @filename: a.server.ts
 import { HashMap } from "rt:collections";

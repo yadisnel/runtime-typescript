@@ -1,4 +1,4 @@
-// `performance` (021 FR-010): the clock, and the marks and measures of User Timing, which each core has apart.
+// `performance`: the clock, and the marks and measures of User Timing, which each core has apart.
 import { performanceNow } from "./clock.ts";
 import { DOMException } from "./dom_exception.ts";
 import { EventTarget } from "./events.ts";

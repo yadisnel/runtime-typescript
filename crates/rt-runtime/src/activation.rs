@@ -1,4 +1,4 @@
-//! Socket activation by systemd (002 FR-014): when `LISTEN_PID` is this process and `LISTEN_FDS` is set, the
+//! Socket activation by systemd: when `LISTEN_PID` is this process and `LISTEN_FDS` is set, the
 //! descriptors from 3 on are listening sockets the service manager opened for it, named by `LISTEN_FDNAMES` (separated
 //! by `:`). [`names`] reads the variables without I/O; `Builder::build` then takes the descriptors and keeps them, by
 //! name, for [`listen`](crate::listen), which takes them as a handover's.

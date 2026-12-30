@@ -1,4 +1,4 @@
-//! The functions with properties that are values (009 FR-008). A property of a function is a variable, so what holds the
+//! The functions with properties that are values. A property of a function is a variable, so what holds the
 //! function has no way to reach it: where the name of the function is a value, an object with a getter and a setter of
 //! each variable goes with it. `f` becomes `({ get total() { return f.total; }, set total(value) { … } }, f)`, a
 //! sequence that the program marks and whose value is the function that has the object.

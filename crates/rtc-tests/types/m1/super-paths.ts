@@ -1,4 +1,4 @@
-// A derived constructor reads `this` only where every path before has called `super()` (TS17009, TS17011, 007 T006).
+// A derived constructor reads `this` only where every path before has called `super()` (TS17009, TS17011).
 
 class Base {
   size = 1;

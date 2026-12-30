@@ -1,4 +1,4 @@
-//! The files of `dist/` (FR-007).
+//! The files of `dist/`.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -13,7 +13,7 @@ use crate::link::Linked;
 /// The mode of the executable: anyone runs it, its owner changes it.
 const EXECUTABLE_MODE: u32 = 0o755;
 
-/// What a build does with the symbols and the debugging information (FR-008). The tables of `.rt_lines` always stay.
+/// What a build does with the symbols and the debugging information. The tables of `.rt_lines` always stay.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DebugInfo {
     /// They stay in the executable.
@@ -71,7 +71,7 @@ impl Dist {
         self.file("")
     }
 
-    /// The folder of the assets that are not inside the executable (D-012).
+    /// The folder of the assets that are not inside the executable.
     #[must_use]
     pub fn assets(&self) -> PathBuf {
         self.file(".assets")

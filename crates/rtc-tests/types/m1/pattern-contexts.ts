@@ -1,4 +1,4 @@
-// A pattern says which properties the literal it takes apart may have, and a default allows one to be missing (007 T005).
+// A pattern says which properties the literal it takes apart may have, and a default allows one to be missing.
 
 const { a1 } = { a1: 1, b1: 2 };
 const { a2 = 1 } = { b2: 2 };

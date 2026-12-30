@@ -1,4 +1,4 @@
-//! The bill of materials of a real program (013 FR-011, SC-005).
+//! The bill of materials of a real program.
 
 use std::collections::BTreeSet;
 use std::fs;

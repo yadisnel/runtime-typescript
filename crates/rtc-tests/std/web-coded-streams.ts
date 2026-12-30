@@ -1,4 +1,4 @@
-// The streams of texts and the compressed ones (021 FR-006, FR-011).
+// The streams of texts and the compressed ones.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-mail"
-description = "The native part of rt:mail (050): messages in MIME, their DKIM signature and the client of SMTP."
+description = "The native part of rt:mail: messages in MIME, their DKIM signature and the client of SMTP."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

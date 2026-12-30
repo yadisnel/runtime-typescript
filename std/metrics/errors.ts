@@ -1,4 +1,4 @@
-// The errors of `rt:metrics` (053).
+// The errors of `rt:metrics`.
 
 /** The error of a metric that is declared or used wrongly. */
 export function badMetric(message: string): Error {

@@ -1,4 +1,4 @@
-//! Property tests of the text format (009 T001, FR-002): printing a module and parsing the text gives the module back,
+//! Property tests of the text format: printing a module and parsing the text gives the module back,
 //! and printing that gives the same text.
 
 mod support;

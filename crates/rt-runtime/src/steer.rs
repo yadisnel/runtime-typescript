@@ -1,5 +1,5 @@
 //! The classic BPF program of `SO_ATTACH_REUSEPORT_CBPF` that steers a connection to the socket of the core whose CPU
-//! received it (002 FR-011). The program loads the CPU (`SKF_AD_CPU`), returns the index of the core pinned to it, and
+//! received it. The program loads the CPU (`SKF_AD_CPU`), returns the index of the core pinned to it, and
 //! for a CPU of no core returns the CPU modulo the core count. Socket `k` of the group is core `k`'s, because each core
 //! opens its socket in order. Building it needs no I/O; attaching it is the listener's.
 

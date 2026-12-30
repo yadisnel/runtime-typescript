@@ -1,4 +1,4 @@
-// `Headers` (021 FR-003).
+// `Headers`.
 
 function fails(run: () => unknown): string {
   try {

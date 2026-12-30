@@ -1,4 +1,4 @@
-// `decimal` (022 FR-004): how a value is made, shown and compared, and the errors.
+// `decimal`: how a value is made, shown and compared, and the errors.
 
 import { decimal, i64, type RoundingMode } from "rt:num";
 

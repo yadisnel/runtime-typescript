@@ -1,4 +1,4 @@
-//! The decoders of `Uint8Array` (019), which write into bytes that exist and say how far they went: the algorithms
+//! The decoders of `Uint8Array`, which write into bytes that exist and say how far they went: the algorithms
 //! `FromBase64` and `FromHex` of ECMAScript.
 
 use crate::arch::Platform;

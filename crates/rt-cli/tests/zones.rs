@@ -1,4 +1,4 @@
-//! The time zones that a program names (028 FR-003): what `rt check` says of them.
+//! The time zones that a program names: what `rt check` says of them.
 
 #[path = "support/library.rs"]
 mod library;

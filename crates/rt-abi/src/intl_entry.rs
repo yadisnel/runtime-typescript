@@ -1,4 +1,4 @@
-//! What `Intl` asks of the runtime (019 FR-014), over the service of `rt-std-lang` that each core has.
+//! What `Intl` asks of the runtime, over the service of `rt-std-lang` that each core has.
 //!
 //! # Safety
 //!

@@ -35,7 +35,7 @@ unsafe extern "C-unwind" {
     fn rt_ffi_bytes(start: *const u8, length: usize, region: u8) -> *mut u8;
 }
 
-/// The text of a string, with U+FFFD in the place of each lone surrogate (D-018).
+/// The text of a string, with U+FFFD in the place of each lone surrogate.
 ///
 /// # Safety
 ///

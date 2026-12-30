@@ -1,4 +1,4 @@
-// The components that choose, repeat, give a value and handle an error (042 FR-007, FR-010).
+// The components that choose, repeat, give a value and handle an error.
 // @filename: main.ts
 import { renderToString } from "rt:ui";
 import { pages } from "./page.tsx";

@@ -1,4 +1,4 @@
-//! `lint::doc-prose`: the comments of the documentation with the signs of machine-written prose (062 FR-006).
+//! `lint::doc-prose`: the comments of the documentation with the signs of machine-written prose.
 
 use rtc_diag::{Code, Diagnostic};
 

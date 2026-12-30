@@ -1,4 +1,4 @@
-//! What a program says of a query against what its record says (FR-014).
+//! What a program says of a query against what its record says.
 
 use std::fmt;
 

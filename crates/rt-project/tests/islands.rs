@@ -1,4 +1,4 @@
-//! The modules that the browser gets for the islands of a project (043 FR-002, FR-003, FR-004), with the standard library
+//! The modules that the browser gets for the islands of a project, with the standard library
 //! of the repository.
 
 use std::fs;
@@ -13,9 +13,9 @@ use rtc_assets::image::Kept;
 use rtc_diag::Code;
 use rtc_resolve::provider::MemoryProvider;
 
-/// What the runtime of the browser may weigh with brotli (D-028).
+/// What the runtime of the browser may weigh with brotli.
 const RUNTIME_LIMIT: usize = 6 * 1024;
-/// What the client router may add to it (067 FR-002).
+/// What the client router may add to it.
 const ROUTER_LIMIT: usize = 4 * 1024;
 const MANIFEST: &str = "[package]\nname = \"p\"\nversion = \"0.1.0\"\n";
 const ISLAND: &str = "import { island, signal } from \"rt:ui\";\n";

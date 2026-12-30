@@ -1,4 +1,4 @@
-// The pages of `src/routes/` (042 FR-006): what the module of the application, which the compiler writes, calls for each
+// The pages of `src/routes/`: what the module of the application, which the compiler writes, calls for each
 // `.tsx` route, with the layouts and the error pages around it.
 // @internal
 

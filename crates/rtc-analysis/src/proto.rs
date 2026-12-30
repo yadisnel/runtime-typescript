@@ -1,4 +1,4 @@
-//! The schemas of Protocol Buffers for `rt:encoding` (027 FR-005): the messages and the enums of the text of a `.proto`
+//! The schemas of Protocol Buffers for `rt:encoding`: the messages and the enums of the text of a `.proto`
 //! file in the language of proto3, with each type found and each number checked.
 //!
 //! A schema is one file. Options are read and only `packed`, `json_name` and `allow_alias` change something, and a

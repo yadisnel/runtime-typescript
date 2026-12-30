@@ -1,6 +1,6 @@
 [package]
 name = "rt-export-syn"
-description = "syn 3.0.12, quote 1.0.47, proc-macro2 1.0.113 and unicode-ident 1.0.27 for the attribute rt::export, without third-party dependencies (060, D-051)."
+description = "syn 3.0.12, quote 1.0.47, proc-macro2 1.0.113 and unicode-ident 1.0.27 for the attribute rt::export, without third-party dependencies."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,7 @@ publish.workspace = true
 io = true
 
 # The import keeps the lints of its sources, which are those of Clippy by default without the ones that they turn off
-# (D-056). The names of types in lower case and of functions in upper case are of their public interface, and an elided
+#. The names of types in lower case and of functions in upper case are of their public interface, and an elided
 # lifetime is not repeated in it.
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

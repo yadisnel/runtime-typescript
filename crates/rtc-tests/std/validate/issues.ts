@@ -1,6 +1,6 @@
 import { tryValidate, ValidationError, validate } from "rt:validate";
 
-// Every problem of a value with its path, its code and its parameters (048 FR-004).
+// Every problem of a value with its path, its code and its parameters.
 
 interface Item {
   id: i32;

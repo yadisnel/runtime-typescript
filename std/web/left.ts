@@ -1,4 +1,4 @@
-// Why nobody waits for a request any more (033 FR-008). The numbers are those of `Left` in `crates/rt-abi`.
+// Why nobody waits for a request any more. The numbers are those of `Left` in `crates/rt-abi`.
 import type { Call } from "../lang/calls.ts";
 import { DOMException } from "./dom_exception.ts";
 

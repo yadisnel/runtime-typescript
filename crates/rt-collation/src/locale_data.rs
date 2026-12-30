@@ -213,7 +213,7 @@ impl LocaleTables {
         Ok(LocaleTables { bundles, tailorings })
     }
 
-    /// The tables that `locales` need, and what any of them falls back to: what an executable carries (D-034).
+    /// The tables that `locales` need, and what any of them falls back to: what an executable carries.
     #[must_use]
     pub fn select(&self, locales: &[&str]) -> LocaleTables {
         let mut names = BTreeSet::from(["root".to_owned()]);

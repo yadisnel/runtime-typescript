@@ -1,6 +1,6 @@
 // @environment
 // A native number where the context expects another that holds it: what a function expression returns, and a field of an
-// object given to a function with overloads (004 FR-003).
+// object given to a function with overloads.
 
 interface Range {
   readonly from: i32;

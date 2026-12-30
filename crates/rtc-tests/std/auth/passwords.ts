@@ -1,4 +1,4 @@
-// `password` (047 T007): new hashes, and those of other systems with argon2, bcrypt and scrypt.
+// `password`: new hashes, and those of other systems with argon2, bcrypt and scrypt.
 import { password } from "rt:auth";
 import { CryptoError } from "rt:crypto";
 

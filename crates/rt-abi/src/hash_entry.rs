@@ -1,4 +1,4 @@
-//! The hashes of the keys of `Map` and `Set` (FR-011, 019 FR-005). A program takes keys from whoever calls it, so the
+//! The hashes of the keys of `Map` and `Set`. A program takes keys from whoever calls it, so the
 //! hash has a secret that each process picks: nobody can prepare many keys that share one.
 
 use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
@@ -15,7 +15,7 @@ static IS_BUILD: AtomicBool = AtomicBool::new(false);
 
 /// The secret of the process, as compiled code names it.
 pub const OWN_SECRET: i32 = 0;
-/// The secret that every process knows: that of the tables a build writes in the executable (015 FR-006). Only the keys
+/// The secret that every process knows: that of the tables a build writes in the executable. Only the keys
 /// of the program are in one of them, so nobody can fill it.
 pub const KNOWN_SECRET: i32 = 1;
 const KNOWN_SEED: u64 = 0x7274;

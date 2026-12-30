@@ -1,4 +1,4 @@
-// The error of a promise lives as long as the promise, also when only the promise is kept (008 FR-003).
+// The error of a promise lives as long as the promise, also when only the promise is kept.
 class Refused extends Error {}
 
 class Pair {

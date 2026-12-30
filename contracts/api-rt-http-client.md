@@ -8,7 +8,7 @@ Exports of `rt:http` for outgoing requests.
 function httpClient(options?: ClientOptions): HttpClient;
 ```
 
-A client with its own per-core connection pools: `baseUrl`, `headers`, `timeout` (default 30 s), `connectTimeout` (10 s), `maxConnectionsPerHost` (64 per core), `idleTimeout` (90 s), `http2` (`"auto"` by ALPN), `retry` (the options of `rt:timer` `retry`, applied only to idempotent methods), `proxy` (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` by default), `tls` options of 032, `jar` (a `CookieJar`), `followRedirects` (20), `allowPrivate` and `policy` (an `OutboundPolicy`).
+A client with its own per-core connection pools: `baseUrl`, `headers`, `timeout` (default 30 s), `connectTimeout` (10 s), `maxConnectionsPerHost` (64 per core), `idleTimeout` (90 s), `http2` (`"auto"` by ALPN), `retry` (the options of `rt:timer` `retry`, applied only to idempotent methods), `proxy` (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` by default), `tls` options, `jar` (a `CookieJar`), `followRedirects` (20), `allowPrivate` and `policy` (an `OutboundPolicy`).
 
 `timeout` is for the whole request, with its redirects, its retries and its body. `retry` has 3 attempts by default. A `Retry-After` in seconds or with a date replaces the wait of `retry`, and an answer whose wait passes `timeout` goes to the program as it is. With `followRedirects` 0 the program gets the redirect; one more redirect than the limit, or one to a URL that is not of HTTP, gives a `NetError` with the code `ERR_HTTP_REDIRECT`. `proxy: null` is for no proxy, also when the environment has one.
 

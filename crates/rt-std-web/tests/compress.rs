@@ -1,4 +1,4 @@
-//! The formats of the compression streams (021 FR-011), against themselves and against streams of other tools.
+//! The formats of the compression streams, against themselves and against streams of other tools.
 
 use rt_std_web::compress::{Decoder, Encoder, Format, Malformed};
 

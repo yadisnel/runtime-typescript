@@ -1,4 +1,4 @@
-// The type arguments of a call after `?.` reach the code that runs (007).
+// The type arguments of a call after `?.` reach the code that runs.
 import { validate } from "rt:validate";
 
 class Message {

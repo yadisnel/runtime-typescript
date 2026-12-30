@@ -1,4 +1,4 @@
-//! The names the types of a module use (007 FR-001): a type name nothing declares (TS2304, or TS2749 for a value), the
+//! The names the types of a module use: a type name nothing declares (TS2304, or TS2749 for a value), the
 //! value of a `typeof` or of a computed key nothing declares (TS2304) or that is only a type (TS2693, TS2690), and the
 //! declarations of one `infer` that do not agree (TS2838). The walk keeps its own scopes, so what it finds does not
 //! depend on the order types are built in, and it reads the parts of a type that are never worked out.

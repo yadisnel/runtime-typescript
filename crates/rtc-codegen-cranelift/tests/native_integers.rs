@@ -1,5 +1,5 @@
-//! The code of native integers: a loop adds them with no float in the function (004 T003, FR-001), and a checked sum
-//! is an add and a branch on its overflow flag (022 SC-003).
+//! The code of native integers: a loop adds them with no float in the function, and a checked sum
+//! is an add and a branch on its overflow flag.
 
 use std::collections::HashMap;
 

@@ -1,4 +1,4 @@
-//! The accessibility rules (063 FR-007): what the HTML of the JSX of a module will lack. An attribute that arrives with
+//! The accessibility rules: what the HTML of the JSX of a module will lack. An attribute that arrives with
 //! a spread (`{...props}`) is not known, and what depends on it gives no finding.
 
 mod aria;

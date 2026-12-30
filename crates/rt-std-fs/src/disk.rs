@@ -1,4 +1,4 @@
-//! The operations as futures of a core (FR-002), on Linux. The bytes of whole files go through the engine when its backend is
+//! The operations as futures of a core, on Linux. The bytes of whole files go through the engine when its backend is
 //! `io_uring`; with the others, and for the calls that `io_uring` does not have, a thread of the blocking pool works.
 
 use std::cell::RefCell;

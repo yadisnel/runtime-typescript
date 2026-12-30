@@ -19,7 +19,7 @@ use crate::input::Input;
 pub const MAX_HEAD: usize = 64 << 10;
 /// Most bytes of a body, by default.
 pub const MAX_BODY: usize = 16 << 20;
-/// Most fields of a message, by default (D-035).
+/// Most fields of a message, by default.
 pub const MAX_FIELDS: usize = 100;
 
 pub(crate) const CRLF: &[u8] = b"\r\n";

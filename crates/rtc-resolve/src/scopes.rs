@@ -1,4 +1,4 @@
-//! The middleware around each route (033 FR-007): a `middleware.ts` covers the files of its folder and of those below.
+//! The middleware around each route: a `middleware.ts` covers the files of its folder and of those below.
 
 use crate::route_tree::{Node, Tree};
 use crate::routes::{folder_pattern, host, is_group};

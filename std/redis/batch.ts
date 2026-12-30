@@ -1,4 +1,4 @@
-// `pipeline` and `multi` (037 FR-001): commands that go together.
+// `pipeline` and `multi`: commands that go together.
 import type { Bytes } from "../bytes/bytes.ts";
 import type { Duration } from "../time/duration.ts";
 import type { Arg, RespValue } from "./calls.ts";

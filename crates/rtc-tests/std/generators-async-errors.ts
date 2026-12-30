@@ -1,4 +1,4 @@
-// The errors of an `async` generator that waits after its caller left it (009 FR-006, 010 FR-004): the stack of each one
+// The errors of an `async` generator that waits after its caller left it: the stack of each one
 // looks for who waits for the code that runs, and the generator has no promise.
 
 const lines: string[] = [];

@@ -1,4 +1,4 @@
-// The division, the remainders and the checked, wrapping and saturating operations (022 FR-003).
+// The division, the remainders and the checked, wrapping and saturating operations.
 
 import { checkedAdd, checkedMul, checkedSub, i32, i64, idiv, imod, irem, saturatingAdd, saturatingMul, saturatingSub, u32, u64, u8, wrappingAdd, wrappingMul, wrappingSub } from "rt:num";
 

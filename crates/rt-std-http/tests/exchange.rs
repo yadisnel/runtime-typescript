@@ -1,4 +1,4 @@
-//! The client of `rt:http` against servers of this program (034 FR-002, FR-003, FR-006, FR-009, SC-001), without the engine:
+//! The client of `rt:http` against servers of this program, without the engine:
 //! every operation waits for the system, and the servers are threads.
 
 #[path = "exchange/authority.rs"]

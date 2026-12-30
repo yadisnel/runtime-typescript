@@ -1,4 +1,4 @@
-//! Heritage clauses (007 T013, FR-001): an interface has the members of the interfaces it extends, and its own
+//! Heritage clauses: an interface has the members of the interfaces it extends, and its own
 //! members must fit theirs (TS2430); a class must fit the interfaces it implements (TS2420), and its members those
 //! of its base class (TS2416).
 

@@ -93,7 +93,7 @@ impl Writer<'_> {
     }
 }
 
-/// The result of an action of a form (044 FR-013): its value, or what is wrong with its fields.
+/// The result of an action of a form: its value, or what is wrong with its fields.
 fn result_of(value: Value, is_nothing: bool) -> Value {
     let is_ok = |ok: bool| object([("const", Value::Bool(ok))]);
     let string = || object([("type", text("string"))]);

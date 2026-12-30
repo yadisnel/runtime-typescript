@@ -1,4 +1,4 @@
-//! The JSON reader of the decoders (026 T011), called as compiled code calls it.
+//! The JSON reader of the decoders, called as compiled code calls it.
 
 use std::ptr::NonNull;
 

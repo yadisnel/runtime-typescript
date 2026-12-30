@@ -1,4 +1,4 @@
-// `rt:net` (032): connections, names and addresses of the network.
+// `rt:net`: connections, names and addresses of the network.
 
 export type { SocketAddr } from "./calls.ts";
 export { UdpSocket } from "./datagrams.ts";

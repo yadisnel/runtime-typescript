@@ -1,4 +1,4 @@
-//! What a process says when it gets `SIGQUIT` (017 FR-007, `contracts/sigquit.md`): the stack of each core, which the
+//! What a process says when it gets `SIGQUIT` (`contracts/sigquit.md`): the stack of each core, which the
 //! signal interrupts wherever it is, and then the requests that the core is answering. The process goes on.
 
 use std::time::Instant;

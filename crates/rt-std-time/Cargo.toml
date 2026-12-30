@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-time"
-description = "The native part of rt:time: the texts of durations, the time zones and the names of months and days (028)."
+description = "The native part of rt:time: the texts of durations, the time zones and the names of months and days."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

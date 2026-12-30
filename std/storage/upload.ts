@@ -1,4 +1,4 @@
-// The bytes that go to an object, one piece after another (051 FR-002).
+// The bytes that go to an object, one piece after another.
 
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { answered, answeredNow, CANCEL, FINISH, storageCall, WRITE } from "./calls.ts";

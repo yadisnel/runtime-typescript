@@ -7,7 +7,7 @@ use crate::number::Number;
 use crate::scan::Index;
 use crate::string::{first_escape, push_wtf8, unescape};
 
-/// How many arrays and objects a value may have one inside another (026 FR-003).
+/// How many arrays and objects a value may have one inside another.
 pub const MAX_DEPTH: usize = 512;
 
 const WORD: usize = 64;

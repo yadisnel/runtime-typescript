@@ -1,4 +1,4 @@
-// The scripts that complete a command in a shell (039 FR-001).
+// The scripts that complete a command in a shell.
 
 import type { AnyCommand } from "./spec.ts";
 

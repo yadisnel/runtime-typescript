@@ -1,4 +1,4 @@
-// The migrations of a database (036 FR-006).
+// The migrations of a database.
 
 import { terminalWrite } from "../cli/native.ts";
 import { readDir } from "../fs/dir.ts";
@@ -203,7 +203,7 @@ export async function migrationStatus(
 
 /**
  * Runs the migrations of the default database when a server starts: with `migrate = true` in `[database]`, and in a
- * development build when there are some (054 FR-002, 041 FR-009).
+ * development build when there are some.
  */
 export async function migrateAtStart(asked: i64): Promise<void> {
   const runs = asked === ALWAYS || (asked === IF_ANY && hasDatabase() && await exists(FOLDER));

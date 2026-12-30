@@ -1,4 +1,4 @@
-//! The type a test for another type leaves (007 T007, FR-003): `x instanceof C` and a call of `isText(x)`, as the
+//! The type a test for another type leaves: `x instanceof C` and a call of `isText(x)`, as the
 //! official compiler narrows them.
 
 use rtc_swc::ast::{Expr, Lit, MemberProp};

@@ -1,4 +1,4 @@
-// The bytes that `Bytes.view` and `asUint8Array` share (024 FR-002): a development build throws at a write, and every
+// The bytes that `Bytes.view` and `asUint8Array` share: a development build throws at a write, and every
 // build at what would leave the `Bytes` without its bytes.
 import { Bytes, BytesMut } from "rt:bytes";
 

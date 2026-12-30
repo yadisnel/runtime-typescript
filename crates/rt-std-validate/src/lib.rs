@@ -1,4 +1,4 @@
-//! The formats of `rt:validate` (048): whether a text is an email address, a URL, a UUID or a date with its time. Nothing
+//! The formats of `rt:validate`: whether a text is an email address, a URL, a UUID or a date with its time. Nothing
 //! here allocates.
 
 #![forbid(unsafe_code)]

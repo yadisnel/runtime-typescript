@@ -1,4 +1,4 @@
-// The helpers for `bigint` (022 FR-006).
+// The helpers for `bigint`.
 
 import { bigintBitLength, bigintFromBytes, bigintGcd, bigintModPow, bigintSqrt, bigintToBytes } from "rt:num";
 

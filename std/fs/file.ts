@@ -1,4 +1,4 @@
-// Whole files and their names (031 FR-001 to FR-003).
+// Whole files and their names.
 
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { json } from "../json/mod.ts";

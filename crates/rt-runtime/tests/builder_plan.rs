@@ -1,5 +1,5 @@
-//! The builder's defaults, overrides and errors, and the engine options a runtime starts with (002 FR-007, FR-008,
-//! FR-024, contract api-rt-runtime.md). The machine is a fixture, so these run on any host; `tests/builder.rs` starts
+//! The builder's defaults, overrides and errors, and the engine options a runtime starts with (contract
+//! api-rt-runtime.md). The machine is a fixture, so these run on any host; `tests/builder.rs` starts
 //! real runtimes on Linux.
 
 use std::time::Duration;

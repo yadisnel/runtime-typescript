@@ -1,5 +1,5 @@
-// The values that the contexts give to what is being written (042 FR-001). They are apart from the output, because what a
-// variable of a module holds is on the heap (008): no variable reaches the page.
+// The values that the contexts give to what is being written. They are apart from the output, because what a
+// variable of a module holds is on the heap: no variable reaches the page.
 
 /** A value that a context gives to those inside it. */
 export class Around {

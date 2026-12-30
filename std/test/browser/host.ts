@@ -1,4 +1,4 @@
-// The server of the tests for a browser (055 FR-010): the application that `testServer` has open, behind a port of this
+// The server of the tests for a browser: the application that `testServer` has open, behind a port of this
 // machine. Each connection has one request, as HTTP/1.1 allows (RFC 9112, section 9.6).
 
 import { i64 } from "rt:num";

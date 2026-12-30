@@ -1,4 +1,4 @@
-// The methods of a class of promises, called through the same class of `unknown` (010 FR-013).
+// The methods of a class of promises, called through the same class of `unknown`.
 
 interface Answer {
   readonly ok: boolean;

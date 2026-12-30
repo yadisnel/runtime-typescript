@@ -1,4 +1,4 @@
-// Every function of `rt:num` in the build gives what it gives when the program runs (022 FR-008).
+// Every function of `rt:num` in the build gives what it gives when the program runs.
 import {
   abs, bigintBitLength, bigintFromBytes, bigintGcd, bigintModPow, bigintSqrt, bigintToBytes, byteSwap, checkedAdd,
   checkedMul, checkedSub, clamp, decimal, f32, f64, i32, i64, idiv, imod, irem, isPowerOfTwo, leadingZeros, popcount,

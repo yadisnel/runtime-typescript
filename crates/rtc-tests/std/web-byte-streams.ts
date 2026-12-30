@@ -1,4 +1,4 @@
-// The streams of bytes and their readers with a buffer of their own (021 FR-005).
+// The streams of bytes and their readers with a buffer of their own.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

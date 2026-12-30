@@ -1,4 +1,4 @@
-// The options of `redis.connect` (037 FR-002).
+// The options of `redis.connect`.
 import type { Call } from "../lang/calls.ts";
 import { whole } from "../net/calls.ts";
 import { wholeOf } from "../net/native.ts";

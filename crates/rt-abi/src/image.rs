@@ -1,5 +1,5 @@
 //! The constants a compiler writes in read-only memory: the bytes of a string and of a `bigint` as the runtime reads
-//! them, with immortal headers (011 FR-010). An image starts at a multiple of 16.
+//! them, with immortal headers. An image starts at a multiple of 16.
 
 use std::ptr::NonNull;
 

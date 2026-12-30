@@ -1,4 +1,4 @@
-// `formData()` of a body that arrives in pieces (021 FR-008): the same form as from the whole body, wherever it is cut.
+// `formData()` of a body that arrives in pieces: the same form as from the whole body, wherever it is cut.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

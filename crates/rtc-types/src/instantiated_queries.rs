@@ -1,4 +1,4 @@
-//! `typeof f<A, B>` (007 FR-001): the type of a generic function with its type arguments in place.
+//! `typeof f<A, B>`: the type of a generic function with its type arguments in place.
 
 use rtc_swc::ast::TsTypeParamInstantiation;
 use rtc_swc::common::{Span, Spanned};

@@ -1,5 +1,4 @@
-//! The store of the cache: entries and their keys, damage, several builds at once and trimming (018 FR-002, FR-004 to
-//! FR-006, FR-009, SC-003).
+//! The store of the cache: entries and their keys, damage, several builds at once and trimming.
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};

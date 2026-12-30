@@ -1,4 +1,4 @@
-//! The rt corpus of type errors (007 T003, FR-012): each program of `crates/rtc-tests/types/m0` is checked, and the
+//! The rt corpus of type errors: each program of `crates/rtc-tests/types/m0` is checked, and the
 //! errors must sit where the official compiler at the pinned version reports them (`<name>.expected`, written by
 //! that compiler), with a code whose official numbers hold the official one.
 

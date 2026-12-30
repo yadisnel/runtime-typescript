@@ -1,4 +1,4 @@
-//! Names that a program reads from a constant object (007 FR-001): in `const o = { a: { b: "c" } } as const`, the key
+//! Names that a program reads from a constant object: in `const o = { a: { b: "c" } } as const`, the key
 //! `[o.a.b]` is the name `c`, known before any type is.
 
 use rtc_swc::ast::{Expr, Lit, MemberExpr, MemberProp, ObjectLit, Pat, Prop, PropOrSpread, VarDeclarator};

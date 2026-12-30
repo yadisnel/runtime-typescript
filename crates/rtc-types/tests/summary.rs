@@ -1,4 +1,4 @@
-//! Module summaries (007 T020, FR-009): a module's summary is its exported interface and its hash; a change inside
+//! Module summaries: a module's summary is its exported interface and its hash; a change inside
 //! a function body keeps the summary, so the modules that import it are not checked again, and a change of an
 //! exported signature changes it, so they are.
 

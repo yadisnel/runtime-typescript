@@ -1,4 +1,4 @@
-// `LruCache` (037 FR-003): a table and a list of its entries, whose first one is the last that somebody read.
+// `LruCache`: a table and a list of its entries, whose first one is the last that somebody read.
 import { HashMap } from "../collections/structures/hashmap.ts";
 import { monotonicNanos } from "../time/clock.ts";
 import type { Duration } from "../time/duration.ts";

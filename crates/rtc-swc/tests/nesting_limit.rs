@@ -1,4 +1,4 @@
-//! The nesting limit of 006 FR-003: code nested up to `MAX_DEPTH` levels parses, and one level more is
+//! The nesting limit: code nested up to `MAX_DEPTH` levels parses, and one level more is
 //! `SyntaxError::TooDeep` instead of a recursion that would overflow the parser's 256 MiB stack, for expressions,
 //! statements, types, JSX elements and prefix operators.
 

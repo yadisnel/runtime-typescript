@@ -1,4 +1,4 @@
-//! The IR does not depend on the threads that lower the modules, nor on the module that is lowered first (018 T003).
+//! The IR does not depend on the threads that lower the modules, nor on the module that is lowered first.
 
 use std::path::{Path, PathBuf};
 use std::thread;

@@ -1,5 +1,4 @@
-//! The boundaries of a package are for the compiler alone: the executable is the same with them and without them (059
-//! FR-015).
+//! The boundaries of a package are for the compiler alone: the executable is the same with them and without them.
 
 #![cfg(target_os = "linux")]
 
@@ -14,7 +13,6 @@ layers = [{ name = "all", path = "src/**" }]
 rules = [{ from = "all", deny = ["rt:sql"] }]
 "#;
 
-// covers 059/FR-015
 #[test]
 fn an_executable_has_nothing_of_the_boundaries() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

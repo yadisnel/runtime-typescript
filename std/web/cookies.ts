@@ -1,4 +1,4 @@
-// The cookies of a request and of an answer (033 FR-010; RFC 6265).
+// The cookies of a request and of an answer (RFC 6265).
 
 const ERROR_CODE = "ERR_COOKIE";
 const HOST_PREFIX = "__host-";

@@ -1,4 +1,4 @@
-// A class with a member named by a property that holds some text has something under any name, or nothing (007 T006).
+// A class with a member named by a property that holds some text has something under any name, or nothing.
 
 class Holder {
   readonly kind = "k".trim();

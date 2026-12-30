@@ -1,4 +1,4 @@
-// The cases of msgpack-test-suite (027 SC-001), by Yusuke Kawasaki, under the MIT licence: commit
+// The cases of msgpack-test-suite, by Yusuke Kawasaki, under the MIT licence: commit
 // e04f6edeaae589c768d6b70fcce80aa786b7800e of kawanet/msgpack-test-suite.
 
 import { Bytes } from "rt:bytes";

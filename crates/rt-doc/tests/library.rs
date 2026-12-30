@@ -1,4 +1,4 @@
-//! The documentation of the standard library: what a program can name, and nothing else (062 FR-002, FR-007).
+//! The documentation of the standard library: what a program can name, and nothing else.
 
 use std::path::Path;
 

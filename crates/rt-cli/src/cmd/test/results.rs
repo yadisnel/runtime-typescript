@@ -1,4 +1,4 @@
-//! What the tests of a file gave (055 FR-002): the records of its process, with what the program wrote among them, and
+//! What the tests of a file gave: the records of its process, with what the program wrote among them, and
 //! how the process ended.
 
 use std::collections::BTreeMap;

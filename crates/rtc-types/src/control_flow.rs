@@ -1,4 +1,4 @@
-//! The statements that divide the paths of a function and what holds where they meet (007 T007, FR-003): which names
+//! The statements that divide the paths of a function and what holds where they meet: which names
 //! are assigned, and the type each one is narrowed to. A path that returns, throws or jumps takes no part in what
 //! holds after the statement it leaves.
 

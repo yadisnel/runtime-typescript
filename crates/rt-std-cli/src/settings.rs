@@ -1,4 +1,4 @@
-//! The settings file of an application, `rt.config.toml` (039 FR-002), as the JSON that `std/config` merges and
+//! The settings file of an application, `rt.config.toml`, as the JSON that `std/config` merges and
 //! validates.
 
 use std::collections::HashMap;

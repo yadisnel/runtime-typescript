@@ -1,4 +1,4 @@
-//! The memory of many arenas at once (011 SC-006), counted in the allocator of the process: the blocks and the records.
+//! The memory of many arenas at once, counted in the allocator of the process: the blocks and the records.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};

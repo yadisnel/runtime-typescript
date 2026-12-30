@@ -28,7 +28,7 @@ its row has only its help.
 rt fix [paths…]
 ```
 
-- It checks the project as `rt lint` does (063), makes the rewrites of its files in memory, and checks the result. A rewrite
+- It checks the project as `rt lint` does, makes the rewrites of its files in memory, and checks the result. A rewrite
   that gives an error the program did not have is not made. One that takes an error away may give a warning: without its
   last import, an export is unused. It goes on until no rewrite is left to make, and only then writes the files.
 - With paths, the rewrites are those of the files they name, and the rest of the project is checked with them.

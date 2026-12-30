@@ -1,4 +1,4 @@
-// A server that speaks TLS and gives back what it gets (032 FR-004).
+// A server that speaks TLS and gives back what it gets.
 export default {
   async fetch(request: Request): Promise<Response> {
     if (request.method === "POST") {

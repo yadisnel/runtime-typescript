@@ -1,4 +1,4 @@
-// `Request` (021 FR-003).
+// `Request`.
 import { AbortSignal } from "./abort.ts";
 import { type BodySource, bodyOf, Message } from "./body.ts";
 import { Headers, isToken } from "./headers.ts";

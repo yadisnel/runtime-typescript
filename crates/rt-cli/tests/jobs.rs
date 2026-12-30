@@ -1,4 +1,4 @@
-//! `rt jobs` (044 FR-022): the runs that a program recorded, and what the process that runs answers.
+//! `rt jobs`: the runs that a program recorded, and what the process that runs answers.
 
 mod support;
 

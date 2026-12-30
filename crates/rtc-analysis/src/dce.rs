@@ -1,4 +1,4 @@
-//! Dead code (008 FR-010): what is left of the program once every call is resolved. A method only a call of another
+//! Dead code: what is left of the program once every call is resolved. A method only a call of another
 //! class's method named the same way kept is gone, and so are the functions, classes, bindings and string literals
 //! only it used.
 

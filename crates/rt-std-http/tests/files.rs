@@ -1,4 +1,4 @@
-//! The files that a program answers with (033 FR-009): how one opens, and what each request gets of it.
+//! The files that a program answers with: how one opens, and what each request gets of it.
 
 use std::cell::RefCell;
 use std::fs::{self, File};

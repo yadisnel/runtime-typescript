@@ -1,4 +1,4 @@
-//! Which function a closure is, for `===` and the keys of `Map` and `Set` (003, 019 FR-005). A closure is the address
+//! Which function a closure is, for `===` and the keys of `Map` and `Set`. A closure is the address
 //! of its code and its environment. One that adapts another to a wider type has code and an environment of its own, and
 //! it is the same function, so what counts is the closure it holds.
 

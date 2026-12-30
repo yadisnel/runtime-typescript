@@ -1,4 +1,4 @@
-// The clock that every function of the module reads (028 FR-008).
+// The clock that every function of the module reads.
 // @internal
 
 import { type Instant, instantOf } from "./instant.ts";
@@ -13,7 +13,7 @@ export interface ClockSource {
 
 let source: ClockSource | null = null;
 
-/** Puts a clock in place of those of the system, or these back with `null`: for `rt:test` (055). */
+/** Puts a clock in place of those of the system, or these back with `null`: for `rt:test`. */
 export function replaceClock(replacement: ClockSource | null): void {
   source = replacement;
 }

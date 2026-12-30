@@ -1,4 +1,4 @@
-//! The calls of `comptime` in `rt build` (015): the packages that have them with what each one declares, their limits, and
+//! The calls of `comptime` in `rt build`: the packages that have them with what each one declares, their limits, and
 //! what stops the build at its place.
 
 use std::collections::BTreeSet;

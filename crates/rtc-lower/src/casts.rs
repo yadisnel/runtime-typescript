@@ -1,5 +1,5 @@
 //! `value as T` and `<T>value`: nothing runs when every value of the type before fits in `T`; a cast to a subclass or
-//! to some members of a union asks the value and throws `ERR_BAD_CAST` when it is of none of them (003).
+//! to some members of a union asks the value and throws `ERR_BAD_CAST` when it is of none of them.
 
 use rtc_ir::inst::BinaryOp;
 use rtc_ir::{Op, Type, Value};

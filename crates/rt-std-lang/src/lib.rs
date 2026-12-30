@@ -1,4 +1,4 @@
-//! The part of the standard built-ins of 019 that is native: what needs the tables of Unicode, CLDR, the regular
+//! The part of the standard built-ins that is native: what needs the tables of Unicode, CLDR, the regular
 //! expression engine or the time zones. `std/lang` declares the members and calls these functions. The conformance
 //! tests that both have to pass are in `test262/`: `selection.tsv` names them and `harness.ts` is what they import.
 

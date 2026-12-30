@@ -1,4 +1,4 @@
-// What a component knows of the address of its page while the server writes it (067 FR-006).
+// What a component knows of the address of its page while the server writes it.
 // @std: ui/page, web/context
 // @filename: main.ts
 import { Ctx, HttpError } from "rt:http";

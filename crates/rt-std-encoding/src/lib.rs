@@ -1,4 +1,4 @@
-//! The native part of `rt:encoding` (027): base64, base32 and hexadecimal (RFC 4648), and the base32 of Crockford.
+//! The native part of `rt:encoding`: base64, base32 and hexadecimal (RFC 4648), and the base32 of Crockford.
 //!
 //! The encoders and decoders work on blocks with the vector instructions of the processor, and the code without them does
 //! the rest: the last bytes, the padding, the characters that are skipped and the place of an error.

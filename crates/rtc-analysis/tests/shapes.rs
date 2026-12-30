@@ -1,4 +1,4 @@
-//! Shapes (008 T001, FR-001; 010 `contracts/layouts.md`): the order of the fields, inheritance, presence bits, the
+//! Shapes (010 `contracts/layouts.md`): the order of the fields, inheritance, presence bits, the
 //! ids structurally identical types share, and how a member is reached through a type.
 
 use std::collections::{BTreeSet, HashMap};

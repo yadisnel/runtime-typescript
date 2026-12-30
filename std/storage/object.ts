@@ -1,4 +1,4 @@
-// What a bucket says of an object, and the bytes of one (051 FR-001).
+// What a bucket says of an object, and the bytes of one.
 
 import { bytesOver } from "../bytes/bytes.ts";
 import { HashMap } from "../collections/structures/hashmap.ts";

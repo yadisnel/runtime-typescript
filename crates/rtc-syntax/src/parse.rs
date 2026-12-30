@@ -1,4 +1,4 @@
-//! Parsing of one file (006 FR-001, FR-003): SWC in TypeScript mode with JSX for `.tsx` and standard decorators on, its
+//! Parsing of one file: SWC in TypeScript mode with JSX for `.tsx` and standard decorators on, its
 //! errors turned into diagnostics with rt's codes, at most [`MAX_ERRORS`] a file.
 
 use rtc_swc::ast::{EsVersion, Module};
@@ -14,7 +14,7 @@ use crate::codes;
 pub const MAX_ERRORS: usize = 100;
 /// The stack of the parser thread: deep enough for [`rtc_swc::parser::MAX_DEPTH`] levels of nesting in a debug build.
 pub const PARSER_STACK: usize = 256 << 20;
-/// The ECMAScript version of 003: the `ES2024` target of a project's `tsconfig.json`.
+/// The ECMAScript version: the `ES2024` target of a project's `tsconfig.json`.
 pub const ES_VERSION: EsVersion = EsVersion::Es2024;
 /// The largest file SWC's 32-bit positions hold, counting from [`FIRST`].
 pub const MAX_SOURCE: usize = (u32::MAX - FIRST - 1) as usize;
@@ -73,7 +73,7 @@ pub struct Parsed {
 }
 
 /// Parses a file on the current thread, whose stack must be [`PARSER_STACK`] for code nested near the limit: the
-/// module graph parses on threads with that stack (006 FR-003, FR-015).
+/// module graph parses on threads with that stack.
 ///
 /// SWC stops at some errors. Parsing then goes on: the line of that error is blanked, keeping every byte offset, and
 /// the file is parsed again for the errors after it, up to [`MAX_ERRORS`]. A file with such an error has no module.
@@ -164,7 +164,7 @@ fn parse_text(text: &str, kind: FileKind) -> Pass {
 fn recover(bytes: &[u8], kind: FileKind, mut fatal: Diagnostic, diagnostics: &mut Vec<Diagnostic>) {
     let mut blanked = bytes.to_vec();
     loop {
-        // Positions are below `MAX_SOURCE`, so they fit a `usize` on the 64-bit targets of D-002.
+        // Positions are below `MAX_SOURCE`, so they fit a `usize` on the 64-bit targets.
         let at = (fatal.start as usize).min(blanked.len());
         add(diagnostics, fatal);
         if diagnostics.len() >= MAX_ERRORS || !blank_line(&mut blanked, at) {

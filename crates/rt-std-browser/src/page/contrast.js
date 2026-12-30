@@ -1,4 +1,4 @@
-// The contrast of the texts of a page (WCAG 2.2, 1.4.3), for the rules of `accessibility` (055 FR-014).
+// The contrast of the texts of a page (WCAG 2.2, 1.4.3), for the rules of `accessibility`.
 
 const LEAST = 4.5;
 const LEAST_LARGE = 3;

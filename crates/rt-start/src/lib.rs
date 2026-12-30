@@ -1,7 +1,7 @@
-//! The startup object of the executables of rt (013 FR-005): `librt_runtime.a` of the toolchain is this crate with
+//! The startup object of the executables of rt: `librt_runtime.a` of the toolchain is this crate with
 //! everything it uses. It installs the allocator of the engine, and its `main` gives `rt-runtime` the arguments, the
 //! sections that the linker joined and the function that initializes the modules. It holds `unsafe` because it takes
-//! from C and from the linker what Rust cannot check (D-066); what to do with it is in `rt_runtime::start`.
+//! from C and from the linker what Rust cannot check; what to do with it is in `rt_runtime::start`.
 
 #![cfg(target_os = "linux")]
 
@@ -39,9 +39,9 @@ rt_runtime::use_engine_allocator!();
 
 /// The exit code when the server cannot listen (`EX_CONFIG` of `sysexits.h`).
 const CONFIGURATION_EXIT_CODE: i32 = 78;
-/// The variable with the levels of the log (038 FR-005).
+/// The variable with the levels of the log.
 const LEVELS_VARIABLE: &str = "RT_LOG";
-/// The option that checks the configuration and starts nothing (054 FR-001).
+/// The option that checks the configuration and starts nothing.
 const CHECK: &str = "--check-config";
 /// `SIGPIPE` of `<signal.h>`.
 const SIGPIPE: c_int = 13;
@@ -69,7 +69,7 @@ unsafe extern "C" {
     static ZONES_START: u8;
     #[link_name = "__stop_.rt_zones"]
     static ZONES_STOP: u8;
-    /// The table of lines (017), which every program has.
+    /// The table of lines, which every program has.
     static rt_program_lines: u8;
     /// Defined by the program object: the function that answers a request, in a program that serves.
     static rt_program_handler: Option<extern "C-unwind" fn() -> *mut u8>;
@@ -295,8 +295,8 @@ fn is_right() -> Serving {
     Box::pin(async { 0 })
 }
 
-/// Keeps the arguments of the process. One that serves takes with `--handover` the listeners of the process before (054
-/// FR-007), and one of `rt dev` those that its variable says (041); for another program the option is one more of its
+/// Keeps the arguments of the process. One that serves takes with `--handover` the listeners of the process before,
+/// and one of `rt dev` those that its variable says; for another program the option is one more of its
 /// arguments.
 fn place(given: Vec<OsString>, serves: bool) -> Result<(), String> {
     if !serves {

@@ -1,4 +1,4 @@
-//! `rt migrate` on the sample application of `rt-migrate` (070 FR-002, SC-002).
+//! `rt migrate` on the sample application of `rt-migrate`.
 
 use std::fs;
 use std::path::{Path, PathBuf};

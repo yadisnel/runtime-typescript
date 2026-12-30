@@ -1,4 +1,4 @@
-//! Inference of expression types beyond the plain rules (007 T006, FR-002): `const` contexts, type assertions,
+//! Inference of expression types beyond the plain rules: `const` contexts, type assertions,
 //! `satisfies`, non-null assertions, the types of `&&`, `||` and `??`, and the result of compound assignments.
 
 use rtc_swc::ast::{ArrayLit, BinaryOp, Expr, ObjectLit, Prop, PropOrSpread, TsAsExpr, TsSatisfiesExpr};

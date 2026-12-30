@@ -1,4 +1,4 @@
-// `draftMode` (066 FR-009): a sealed cookie with which the requests of an editor go around every cache.
+// `draftMode`: a sealed cookie with which the requests of an editor go around every cache.
 import { programSealer } from "../auth/program_sealer.ts";
 import { TaskLocal } from "../core/task_local.ts";
 import type { Ctx } from "../web/context.ts";

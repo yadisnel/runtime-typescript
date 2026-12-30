@@ -1,4 +1,4 @@
-//! Conditional types (007 FR-001): `A extends B ? X : Y` is worked out once what it compares is known, member by member
+//! Conditional types: `A extends B ? X : Y` is worked out once what it compares is known, member by member
 //! when `A` is a type parameter that stands for a union. Until then it waits (`waiting_places.rs`).
 
 use rtc_swc::ast::{TsConditionalType, TsLit, TsType, TsTypeParam};

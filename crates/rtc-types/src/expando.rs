@@ -1,4 +1,4 @@
-//! Properties a function takes by assignment (007 T013, FR-001): `f.name = value` where `f` is a function declaration
+//! Properties a function takes by assignment: `f.name = value` where `f` is a function declaration
 //! or a `const` that holds a function, in the scope that declares it, declares property `name` of `f`, as the
 //! official compiler reads it.
 

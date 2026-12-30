@@ -1,4 +1,4 @@
-// What a test asks of a browser, which each protocol does in its own way (055 FR-011).
+// What a test asks of a browser, which each protocol does in its own way.
 
 /** Something that the page wrote in its console, or an error that nobody caught. */
 interface Line {

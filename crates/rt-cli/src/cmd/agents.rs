@@ -1,4 +1,4 @@
-//! `rt agents update`: the instructions for coding agents, written again where rt owns them (040 FR-017, SC-007).
+//! `rt agents update`: the instructions for coding agents, written again where rt owns them.
 
 use std::fs;
 use std::io;

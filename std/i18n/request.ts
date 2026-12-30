@@ -1,4 +1,4 @@
-// The locale of a request (049): that of its path, its cookie, `Accept-Language` or the one of the project.
+// The locale of a request: that of its path, its cookie, `Accept-Language` or the one of the project.
 
 import { programSetting } from "../log/native.ts";
 import type { Ctx } from "../web/context.ts";
@@ -84,5 +84,5 @@ export function setLocale(ctx: Ctx, tag: string): void {
   });
 }
 
-// The messages of the validation are in the active locale (FR-007).
+// The messages of the validation are in the active locale.
 followLocale(currentLocale);

@@ -1,4 +1,4 @@
-//! What a program sends through a `WebSocket` and as events (035), also when its process ends (054 FR-004).
+//! What a program sends through a `WebSocket` and as events, also when its process ends.
 
 #![cfg(target_os = "linux")]
 
@@ -117,7 +117,6 @@ impl Socket {
     }
 }
 
-// covers 035/FR-002, 035/FR-003, 035/FR-007
 #[test]
 fn a_program_answers_the_messages_of_a_web_socket() {
     let server = started("1");
@@ -158,7 +157,6 @@ fn a_program_answers_the_messages_of_a_web_socket() {
     }
 }
 
-// covers 035/FR-006
 #[test]
 fn a_loop_reads_the_messages_until_the_end() {
     let server = started("1");
@@ -174,7 +172,6 @@ fn a_loop_reads_the_messages_until_the_end() {
     assert!(errors.contains("the loop ended"), "{errors}");
 }
 
-// covers 035/FR-003
 #[test]
 fn a_client_that_reads_nothing_does_not_fill_the_memory() {
     let server = started("1");
@@ -197,7 +194,6 @@ fn a_client_that_reads_nothing_does_not_fill_the_memory() {
     assert!(errors.contains("flooded true") && errors.contains("flood 1009"), "{errors}");
 }
 
-// covers 035/FR-004
 #[test]
 fn a_topic_reaches_the_web_sockets_of_every_core() {
     let server = started("4");
@@ -218,7 +214,6 @@ fn a_topic_reaches_the_web_sockets_of_every_core() {
     assert_eq!(sockets[0].next_in(MOMENT), None, "it has left the topic");
 }
 
-// covers 054/FR-004, 035/FR-005
 #[test]
 fn a_server_that_ends_says_so_to_its_web_sockets_and_streams() {
     let server = started("2");

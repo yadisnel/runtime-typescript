@@ -1,4 +1,4 @@
-//! The entry points of `rt:bytes` (024): arrays of `u8` whose places compiled code has checked.
+//! The entry points of `rt:bytes`: arrays of `u8` whose places compiled code has checked.
 //!
 //! # Safety
 //!

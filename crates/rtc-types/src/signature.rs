@@ -1,5 +1,5 @@
 //! The text of a type that says what its values are, whatever its names are and in whatever order they were declared: two
-//! builds of a function that did not change give the same one (D-013).
+//! builds of a function that did not change give the same one.
 
 use std::collections::HashMap;
 

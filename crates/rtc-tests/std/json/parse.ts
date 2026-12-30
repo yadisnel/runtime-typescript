@@ -1,4 +1,4 @@
-// Values read as their types, and written again as `JSON.stringify` writes them (026 FR-002, FR-005).
+// Values read as their types, and written again as `JSON.stringify` writes them.
 import { Bytes } from "rt:bytes";
 import { json } from "rt:json";
 import type { decimal } from "rt:num";

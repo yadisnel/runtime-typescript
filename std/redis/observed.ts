@@ -1,4 +1,4 @@
-// The metrics and the spans of `rt:redis` (037 FR-006), with the names of OpenTelemetry for databases.
+// The metrics and the spans of `rt:redis`, with the names of OpenTelemetry for databases.
 import { HashMap } from "../collections/mod.ts";
 import { metrics } from "../metrics/metrics.ts";
 import { inChild } from "../trace/child.ts";

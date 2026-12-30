@@ -1,4 +1,4 @@
-// The values of a page cannot end the place where they are (042 FR-003, SC-001).
+// The values of a page cannot end the place where they are.
 // @filename: main.ts
 import { renderToString } from "rt:ui";
 import { Attributes, Scripts, Styles, Texts, Urls } from "./page.tsx";

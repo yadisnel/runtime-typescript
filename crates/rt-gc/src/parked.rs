@@ -1,4 +1,4 @@
-//! The stacks that wait (FR-004). The code of a core runs on several stacks by turns. The collector reads the one in use
+//! The stacks that wait. The code of a core runs on several stacks by turns. The collector reads the one in use
 //! from its stack pointer; those that wait are in a list of the heap from the moment their code leaves them.
 
 use crate::arena::{Arena, ArenaPins};

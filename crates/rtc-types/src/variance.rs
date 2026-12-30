@@ -1,4 +1,4 @@
-//! Variance of the parameters of a generic type (007 T008, FR-004): two instances of one generic relate by their
+//! Variance of the parameters of a generic type: two instances of one generic relate by their
 //! arguments, each in the direction its parameter is used in, so `Promise<string>` does not fit `Promise<number>`
 //! however loosely the methods of one compare with those of the other.
 

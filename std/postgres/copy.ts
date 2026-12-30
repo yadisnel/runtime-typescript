@@ -1,4 +1,4 @@
-// `COPY` of PostgreSQL in both directions (036 FR-007).
+// `COPY` of PostgreSQL in both directions.
 
 import { partOfAny } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";

@@ -1,4 +1,4 @@
-// What the formats of RFC 4648 share (027 FR-002).
+// What the formats of RFC 4648 share.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { bytesOver, partOfAny } from "../bytes/bytes.ts";

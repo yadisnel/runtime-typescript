@@ -1,4 +1,4 @@
-//! The functions of `std/num/native.ts` (022 FR-003): the conversions between numbers and the operations on integers,
+//! The functions of `std/num/native.ts`: the conversions between numbers and the operations on integers,
 //! each compiled for the types that its call gives it.
 
 use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
@@ -121,7 +121,7 @@ impl FunctionCx<'_, '_> {
             let Type::Union(union) = result else { return self.fail(span, "a result with no `null`") };
             return Ok(self.body.emit(Op::IntOrNull { union, op, unsigned, args }, result));
         }
-        // The least integer divided by -1 is the only quotient that does not fit (004 FR-006).
+        // The least integer divided by -1 is the only quotient that does not fit.
         let checked = op == IntOp::Div && !self.cx.shared.options.release;
         let overflow = if checked { Overflow::Checked } else { Overflow::Wrapping };
         Ok(self.body.emit(Op::Int { op, overflow, unsigned, args }, ty.clone()))

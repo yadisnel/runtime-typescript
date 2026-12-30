@@ -1,4 +1,4 @@
-//! The regular expressions of `rt:text` (025 FR-003): with an automaton and without one, they give what `RegExp` gives.
+//! The regular expressions of `rt:text`: with an automaton and without one, they give what `RegExp` gives.
 
 use std::ops::Range;
 

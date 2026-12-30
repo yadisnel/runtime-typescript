@@ -1,4 +1,4 @@
-//! The records of the last build and of the last link, which tell that another one would do the same (018 FR-010).
+//! The records of the last build and of the last link, which tell that another one would do the same.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -77,7 +77,7 @@ fn told_apart(commit: Option<&str>) -> String {
     commit.map(|commit| format!(" {commit}")).or_else(built_by_hand).unwrap_or_default()
 }
 
-/// The record of a link: the same objects with the same descriptions give the same executable (013 FR-009).
+/// The record of a link: the same objects with the same descriptions give the same executable.
 #[derive(Debug)]
 pub struct LinkRecord<'a> {
     store: &'a Store,

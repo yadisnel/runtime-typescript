@@ -1,5 +1,5 @@
 //! crates: rtc-content rtc-syntax
-//! MDX (069 FR-002): any text gives a module without errors of syntax, or a problem with a line of the text.
+//! MDX: any text gives a module without errors of syntax, or a problem with a line of the text.
 
 use rtc_content::Options;
 use rtc_content::mdx::module;

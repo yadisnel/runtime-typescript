@@ -1,4 +1,4 @@
-//! What `Date` asks of the runtime (019 FR-010): the clock of the core, the time zone of the process and the texts that
+//! What `Date` asks of the runtime: the clock of the core, the time zone of the process and the texts that
 //! `Date.parse` reads, over `rt-std-lang`.
 //!
 //! # Safety

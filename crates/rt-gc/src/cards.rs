@@ -1,4 +1,4 @@
-//! The cards (FR-007): 512 bytes of the heap each, dirty when an old object in them got a pointer to a young one. A run
+//! The cards: 512 bytes of the heap each, dirty when an old object in them got a pointer to a young one. A run
 //! has one byte per card, and a list has the dirty ones, so that a minor collection does not look at the clean ones.
 
 use crate::params::CARD_SIZE;

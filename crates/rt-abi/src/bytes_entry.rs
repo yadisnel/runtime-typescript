@@ -1,4 +1,4 @@
-//! The entry points over the bytes of an `ArrayBuffer` (019 FR-013): an array of `u8` that the caller keeps alive and
+//! The entry points over the bytes of an `ArrayBuffer`: an array of `u8` that the caller keeps alive and
 //! whose places it checks.
 //!
 //! # Safety

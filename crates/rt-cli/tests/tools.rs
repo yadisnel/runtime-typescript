@@ -1,4 +1,4 @@
-//! `rt clean`, `rt completions`, `rt info` and `rt doctor` (040 FR-001, FR-010, 018 FR-006).
+//! `rt clean`, `rt completions`, `rt info` and `rt doctor`.
 
 mod support;
 

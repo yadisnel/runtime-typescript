@@ -1,4 +1,4 @@
-// The regular expressions of `rt:text` (025 FR-003). The runtime finds the matches, and gives the two ends of each one
+// The regular expressions of `rt:text`. The runtime finds the matches, and gives the two ends of each one
 // and of its groups, -1 for a group that took no part.
 
 import { Items } from "./items.ts";

@@ -1,4 +1,4 @@
-//! Type predicates (007 T007, FR-003): a function that returns `x is T` narrows the argument given for `x` where its
+//! Type predicates: a function that returns `x is T` narrows the argument given for `x` where its
 //! call is tested, to `T` when it returns `true` and to the rest when it returns `false`; `asserts x is T` (and
 //! `asserts x`) narrows it after a call that returns at all; `this is T` narrows the receiver of a method.
 

@@ -1,5 +1,5 @@
 //! Where the dependencies of a command are: the project or its workspace, with their lock, and the folder of each
-//! package (059 FR-004, FR-011).
+//! package.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};

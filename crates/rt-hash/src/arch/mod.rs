@@ -4,7 +4,7 @@
 //! `#[target_feature]` and are only called after checking that the CPU has those extensions.
 #![expect(
     unsafe_code,
-    reason = "the instructions of `core::arch`, in the module that D-067 allows"
+    reason = "the instructions of `core::arch`, in the only module that may have it"
 )]
 
 use std::sync::OnceLock;

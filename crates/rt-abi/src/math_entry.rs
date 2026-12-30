@@ -1,4 +1,4 @@
-//! The entry points of `Math` that no machine instruction computes (FR-011, 019 FR-006), over `rt-libm`.
+//! The entry points of `Math` that no machine instruction computes, over `rt-libm`.
 
 use std::cell::RefCell;
 use std::hash::{BuildHasher, RandomState};

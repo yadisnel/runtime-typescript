@@ -1,4 +1,4 @@
-// The stand-in of the runtime for the `decimal` of `rt:num` (020 FR-003). The operations on integers have none: the type
+// The stand-in of the runtime for the `decimal` of `rt:num`. The operations on integers have none: the type
 // of their numbers is gone from the program that runs here.
 
 /** `coefficient × 10^−scale`. */

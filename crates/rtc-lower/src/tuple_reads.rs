@@ -1,4 +1,4 @@
-//! The reads and the writes of tuples shown as others (009 FR-001). Those of a type of tuple that others are shown as
+//! The reads and the writes of tuples shown as others. Those of a type of tuple that others are shown as
 //! become calls of a function that looks at the header, and the elements go through the functions of `tuple_views`. The
 //! accesses of any other tuple stay as they are.
 

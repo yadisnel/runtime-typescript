@@ -1,4 +1,4 @@
-//! The strings of the IR: WTF-8, as the strings of rt (D-018), so a literal can hold a lone surrogate.
+//! The strings of the IR: WTF-8, as the strings of rt, so a literal can hold a lone surrogate.
 
 use std::fmt::Write as _;
 

@@ -1,4 +1,4 @@
-// The runs of the jobs between the processes that share a database (044 FR-020): `[jobs] leader = "database"`.
+// The runs of the jobs between the processes that share a database: `[jobs] leader = "database"`.
 // @internal
 
 import { lead, type Stored } from "../jobs/leader.ts";

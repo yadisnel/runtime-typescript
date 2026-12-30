@@ -1,4 +1,4 @@
-//! Interned types (007 T004): each distinct type is stored once and named by a [`TypeId`], so equal types compare by
+//! Interned types: each distinct type is stored once and named by a [`TypeId`], so equal types compare by
 //! their ids and the relation cache can key on them.
 
 use crate::tuples::TupleShape;

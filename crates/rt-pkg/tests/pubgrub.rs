@@ -1,4 +1,4 @@
-//! The choice of the versions: that it fits, that it is the highest, and what it says when there is none (059 FR-002).
+//! The choice of the versions: that it fits, that it is the highest, and what it says when there is none.
 
 use std::collections::BTreeMap;
 
@@ -97,7 +97,6 @@ fn a_linear_error() {
     assert_eq!(chains(&found), [" → baz ^1.0.0", "foo → bar → baz ^3.0.0"]);
 }
 
-// covers 059/FR-002, 059/FR-003
 #[test]
 fn two_majors_of_a_package_name_both_chains() {
     let shelf = "a 1.0.0: x ^1\nb 1.0.0: x ^2\nx 1.0.0:\nx 2.0.0:";

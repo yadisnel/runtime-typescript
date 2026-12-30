@@ -1,4 +1,4 @@
-//! `encoding::proto` (027 FR-005): a text of `protobuf.schema` of `rt:encoding` that is no schema of proto3 or that is
+//! `encoding::proto`: a text of `protobuf.schema` of `rt:encoding` that is no schema of proto3 or that is
 //! not known when the program is checked, and a type of a message that has not its fields. The build reads the text that
 //! `comptime` gives, so `rt check` says nothing of it.
 

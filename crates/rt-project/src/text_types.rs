@@ -1,4 +1,4 @@
-//! The types that a program asks of a path and of a query, which come as texts (033 FR-008): `route::parameter` for one
+//! The types that a program asks of a path and of a query, which come as texts: `route::parameter` for one
 //! with a property that no text gives.
 
 use rtc_analysis::text_forms::{NoText, text_fields};

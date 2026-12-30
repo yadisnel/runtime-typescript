@@ -1,4 +1,4 @@
-//! What the collector and the runtime must agree on about objects beyond the header (010, `contracts/layouts.md`): the
+//! What the collector and the runtime must agree on about objects beyond the header (`contracts/layouts.md`): the
 //! two addresses that are no object, the ids of the built-in kinds and the preamble of an array's element buffer.
 
 use std::ptr::NonNull;
@@ -18,16 +18,16 @@ pub mod kind {
     pub const FREE: u32 = 0;
     /// Bytes without pointers; as an element type, elements without pointers.
     pub const RAW: u32 = 1;
-    /// A string (004).
+    /// A string.
     pub const STRING: u32 = 2;
-    /// An array that the runtime makes (FR-005): one of strings, or an append buffer. Every other type of array has an id
+    /// An array that the runtime makes: one of strings, or an append buffer. Every other type of array has an id
     /// of the program.
     pub const ARRAY: u32 = 3;
     /// The element buffer of an array.
     pub const ELEMENTS: u32 = 4;
-    /// The limbs of a `bigint` (FR-012).
+    /// The limbs of a `bigint`.
     pub const BIGINT: u32 = 5;
-    /// A continuation waiting on a promise (FR-009).
+    /// A continuation waiting on a promise.
     pub const CONTINUATION: u32 = 6;
     /// Element type: one pointer or `bigint`.
     pub const POINTER: u32 = 7;
@@ -39,12 +39,12 @@ pub mod kind {
     pub const UNION_24: u32 = 10;
     /// An object whose keys only the running program knows: one that `JSON.parse` makes.
     pub const DYNAMIC: u32 = 11;
-    /// A symbol, with its description (019 FR-001).
+    /// A symbol, with its description.
     pub const SYMBOL: u32 = 12;
     /// A weak cell, [`WeakCell`](crate::weak::WeakCell).
     pub const WEAK_CELL: u32 = 13;
     /// An array of strings, or of pairs of places, with a pointer behind to the object that has its other properties: what
-    /// `RegExp.prototype.exec` gives (019 FR-011).
+    /// `RegExp.prototype.exec` gives.
     pub const MATCH: u32 = 14;
     /// `Error`; its built-in subclasses follow in the order of `rt_abi::error::ErrorClass`.
     pub const ERROR: u32 = 16;

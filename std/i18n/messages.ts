@@ -1,4 +1,4 @@
-// The messages of an application (049 FR-001 to FR-003): a tree of texts in the base locale, and its translations.
+// The messages of an application: a tree of texts in the base locale, and its translations.
 
 import { PlainDate, Timestamp, ZonedDateTime } from "rt:time";
 

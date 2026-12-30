@@ -1,4 +1,4 @@
-//! Operators on values (009 FR-010): arithmetic, bitwise operators, comparisons and `typeof`.
+//! Operators on values: arithmetic, bitwise operators, comparisons and `typeof`.
 
 use rtc_ir::inst::{BinaryOp as Bin, ConvertOp, FloatCond, IntCond, UnaryOp as Un};
 use rtc_ir::{Op, Type, Value};
@@ -416,7 +416,7 @@ impl FunctionCx<'_, '_> {
         self.compare(IntCond::Eq, order, zero)
     }
 
-    /// `left == right`, where one side is `null` or `undefined` (003).
+    /// `left == right`, where one side is `null` or `undefined`.
     fn loose_equal(&mut self, left: Value, right: Value, span: Span) -> Lower<Value> {
         if is_unit(self.body.type_of(right)) {
             return Ok(self.holds(left, is_unit));

@@ -1,4 +1,4 @@
-// `rt:sse` (035): the events that a server sends.
+// `rt:sse`: the events that a server sends.
 
 export { sseClient, type SseClientOptions } from "./client.ts";
 export { EventSource } from "./event_source.ts";

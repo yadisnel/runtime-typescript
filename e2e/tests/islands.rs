@@ -1,4 +1,4 @@
-//! The islands of a page in a browser (043): they keep the nodes of the server, follow what a person does, and load their
+//! The islands of a page in a browser: they keep the nodes of the server, follow what a person does, and load their
 //! code when their strategy says.
 
 #![cfg(target_os = "linux")]
@@ -9,7 +9,6 @@ use rt_e2e::browser::{Browser, shown};
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
-// covers 043/FR-001, 043/FR-005, 043/FR-006
 #[test]
 fn the_islands_of_a_page_work_in_a_browser() {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("islands");

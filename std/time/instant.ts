@@ -1,4 +1,4 @@
-// `Instant` (028): a point of a clock that never goes back, to measure how long something takes.
+// `Instant`: a point of a clock that never goes back, to measure how long something takes.
 
 import { order } from "./calendar.ts";
 import { monotonicNanos } from "./clock.ts";

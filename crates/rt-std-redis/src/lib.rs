@@ -1,4 +1,4 @@
-//! The native part of `rt:redis` (037): the client of Redis and Valkey (D-027). [`calls`] has the operations
+//! The native part of `rt:redis`: the client of Redis and Valkey. [`calls`] has the operations
 //! that `std/redis/` asks for.
 //!
 //! A connection gives the bytes that it reads to a [`pipeline::Pipeline`] and writes the bytes that this gives.

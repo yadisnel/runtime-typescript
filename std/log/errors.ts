@@ -1,4 +1,4 @@
-// The errors of `configureLog` (038).
+// The errors of `configureLog`.
 
 /** The error of a text that is no level, nor a module with its level. */
 export function badLevel(text: string): Error {

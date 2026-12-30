@@ -1,4 +1,4 @@
-// The components that run in the browser too, on the server (043 FR-001, FR-006).
+// The components that run in the browser too, on the server.
 import { writeComponent } from "./component.ts";
 import { escapedValue } from "./escape.ts";
 import { type Element, Html } from "./html.ts";

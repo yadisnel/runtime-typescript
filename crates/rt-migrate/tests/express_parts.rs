@@ -1,4 +1,4 @@
-//! What each construct of Express becomes, and why some are left (070 FR-002).
+//! What each construct of Express becomes, and why some are left.
 
 use rt_migrate::{File, Migrated, express::migrate};
 

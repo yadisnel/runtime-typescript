@@ -1,5 +1,5 @@
 // @http
-// `EventSource` (035 FR-005, FR-006), against the server of the test, which ends each stream.
+// `EventSource`, against the server of the test, which ends each stream.
 import { EventSource } from "rt:sse";
 
 const SERVER = "http://127.0.0.1:8080";

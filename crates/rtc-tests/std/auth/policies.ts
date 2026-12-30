@@ -1,4 +1,4 @@
-// The policies of `rt:auth` (047 T012): who may do what, and the errors of who may not.
+// The policies of `rt:auth`: who may do what, and the errors of who may not.
 import { authorize, can, policy } from "rt:auth";
 import { HttpError } from "rt:http";
 

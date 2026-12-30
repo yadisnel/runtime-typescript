@@ -1,4 +1,4 @@
-//! The SARIF 2.1.0 form (016 FR-003): the log GitHub code scanning reads.
+//! The SARIF 2.1.0 form: the log GitHub code scanning reads.
 
 use rtc_diag::sarif::render;
 use rtc_diag::{Diagnostic, Report, Severity, Source, Span};

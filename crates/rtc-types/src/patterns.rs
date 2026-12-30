@@ -1,4 +1,4 @@
-//! Destructuring (007 T005): the names a pattern binds and the type each takes from the value destructured.
+//! Destructuring: the names a pattern binds and the type each takes from the value destructured.
 
 use rtc_swc::ast::{ArrayLit, ArrayPat, Expr, ObjectLit, ObjectPat, ObjectPatProp, Pat, PropName};
 use rtc_swc::common::Span;

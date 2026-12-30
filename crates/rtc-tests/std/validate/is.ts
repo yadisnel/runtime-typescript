@@ -1,6 +1,6 @@
 import { is, type MinLength, type Trim, validator } from "rt:validate";
 
-// `is` narrows a value that the program knows nothing of, and `validator` gives the validator of a type (048 FR-007).
+// `is` narrows a value that the program knows nothing of, and `validator` gives the validator of a type.
 
 interface User {
   name: string & MinLength<1>;

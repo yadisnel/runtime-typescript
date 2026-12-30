@@ -1,4 +1,4 @@
-//! Interfaces that only give a name to an array type: `interface Row extends Array<string> {}` (009 FR-001). The checker
+//! Interfaces that only give a name to an array type: `interface Row extends Array<string> {}`. The checker
 //! sees each one as an object with the members of an array, as its messages show it. What reads the program sees the
 //! array that its values are.
 

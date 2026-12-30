@@ -1,4 +1,4 @@
-// The life cycle of a process (054): a start that takes a while, requests that take longer than others, and hooks that
+// The life cycle of a process: a start that takes a while, requests that take longer than others, and hooks that
 // say what they do to the log.
 import { onReload, onStart, onStop } from "rt:http";
 

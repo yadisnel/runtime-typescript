@@ -1,5 +1,5 @@
 //! The layouts of `contracts/layouts.md`: the size and alignment of each kind of value and the rule that places the
-//! fields of an object (FR-002 to FR-004, FR-007, FR-008). The compiler applies the same rule in
+//! fields of an object. The compiler applies the same rule in
 //! `rtc-analysis/src/layout.rs`; the types here are what the runtime reads and writes.
 
 use std::mem::MaybeUninit;
@@ -242,7 +242,7 @@ impl<const WORDS: usize> Union<WORDS> {
     }
 }
 
-/// A closure value (FR-007).
+/// A closure value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Closure {
@@ -252,7 +252,7 @@ pub struct Closure {
     pub env: *mut u8,
 }
 
-/// The start of a vtable in read-only memory (FR-008); the code pointers of its slots follow, in declaration order.
+/// The start of a vtable in read-only memory; the code pointers of its slots follow, in declaration order.
 #[derive(Debug)]
 #[repr(C)]
 pub struct Vtable {

@@ -1,6 +1,6 @@
 # Contract: `rt-env.d.ts`
 
-The global declarations of an rt project (D-016, D-017). `rt new` writes the file; `rt check` regenerates it when the
+The global declarations of an rt project. `rt new` writes the file; `rt check` regenerates it when the
 toolchain version changes. For the official compiler the numeric types are aliases of `number`; for rt they are native.
 These entries only declare the names: the behaviour of the numeric types belongs to 022 and that of `Ctx` to 033.
 
@@ -74,7 +74,7 @@ The request context, generic in the route parameters.
 declare function comptime<T>(f: () => T): T;
 ```
 
-Evaluates `f` during the build (015).
+Evaluates `f` during the build.
 
 ### `RtEnv`
 

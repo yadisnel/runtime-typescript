@@ -1,4 +1,4 @@
-//! Real runtimes on Linux (002 FR-007, FR-009, contract api-rt-runtime.md): `Builder::build` reads the machine,
+//! Real runtimes on Linux (contract api-rt-runtime.md): `Builder::build` reads the machine,
 //! `Runtime::run` runs `main` on every core with its `core_id` and `core_count` and returns the first non-zero exit
 //! code, the metric `rt_core_pinned` says whether each core is pinned, `RT_REACTOR` picks the backend, and `core_id`
 //! panics outside a core. One engine per process: each case runs this program again with `RT_BUILDER_CASE` naming it
@@ -109,7 +109,7 @@ fn run_all() -> i32 {
     if out.status.code() != Some(0) || said != 1 {
         failures.push(format!("RT_REACTOR=epoll: {text}"));
     }
-    // The stall detector reports a core held for 300 ms with the stall threshold at 50 ms (FR-023).
+    // The stall detector reports a core held for 300 ms with the stall threshold at 50 ms.
     let out = Command::new(&exe).env(CASE_VAR, "stall").output().expect("runs");
     let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     if out.status.code() != Some(0) || !text.contains("Reactor stalled for") || !text.contains("Backtrace") {

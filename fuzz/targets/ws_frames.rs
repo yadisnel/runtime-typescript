@@ -1,5 +1,5 @@
 //! crates: rt-std-http
-//! The frames of a WebSocket (035 FR-001): both sides give the same events and the same answers whole or one byte at a
+//! The frames of a WebSocket: both sides give the same events and the same answers whole or one byte at a
 //! time, no message passes the limit, nothing comes after the end, and what one side sends the other reads. The first
 //! byte chooses the side and whether the messages are compressed.
 

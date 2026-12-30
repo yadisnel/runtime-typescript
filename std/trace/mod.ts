@@ -1,4 +1,4 @@
-// `rt:trace` (053): the spans of what an application does, for OpenTelemetry.
+// `rt:trace`: the spans of what an application does, for OpenTelemetry.
 
 import type { SpanContext } from "./context.ts";
 import { current, extract, inject, type Span, span, type SpanOptions } from "./span.ts";

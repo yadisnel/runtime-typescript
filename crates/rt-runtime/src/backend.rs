@@ -1,4 +1,4 @@
-//! The choice of the reactor backend (002 FR-021, D-004): the program's choice, then `RT_REACTOR`, then `io_uring` when
+//! The choice of the reactor backend: the program's choice, then `RT_REACTOR`, then `io_uring` when
 //! `io_uring_setup` works and the kernel is 5.15 or later, else epoll. The probe of the machine is an input, so the
 //! choice is made without I/O; `Builder::build` probes on Linux.
 
@@ -6,7 +6,7 @@ use std::fmt;
 
 use crate::Backend;
 
-/// The first kernel release with complete `io_uring` networking (D-004).
+/// The first kernel release with complete `io_uring` networking.
 const MIN_IO_URING_KERNEL: (u32, u32) = (5, 15);
 
 /// What the runtime knows of the kernel.

@@ -1,4 +1,4 @@
-//! `subtle`: what `crypto.subtle` of the web standards (021 FR-009) asks for, over the same primitives as `rt:crypto`.
+//! `subtle`: what `crypto.subtle` of the web standards asks for, over the same primitives as `rt:crypto`.
 //! `std/web/crypto.ts` checks the parameters and the uses of a key; here a key is only its material:
 //!
 //! - of a secret key, its bytes;

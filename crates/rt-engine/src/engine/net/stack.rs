@@ -400,7 +400,7 @@ impl ConnectedSocket {
     }
 
     /// Sends `len` bytes of the file `file` from `offset` and resolves to the bytes sent, fewer when the file ends
-    /// first (002 FR-015). Bytes written to the socket's output stream and not flushed go after them, so flush first.
+    /// first. Bytes written to the socket's output stream and not flushed go after them, so flush first.
     /// `file` stays open until the future resolves.
     pub fn sendfile(
         &mut self,

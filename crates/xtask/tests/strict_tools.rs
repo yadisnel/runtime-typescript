@@ -1,4 +1,4 @@
-//! The external programs of `cargo xtask strict-suite` (003 FR-027, SC-002): `rt build`, the official compiler, the
+//! The external programs of `cargo xtask strict-suite`: `rt build`, the official compiler, the
 //! reference engine and the pinned downloads, each replaced by a small script that behaves as the real one does.
 
 use std::path::{Path, PathBuf};

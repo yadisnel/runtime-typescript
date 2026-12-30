@@ -33,7 +33,7 @@ pub struct Manifest {
     pub version: String,
     /// The version of the toolchain.
     pub rt: String,
-    /// The version of the ABI (010).
+    /// The version of the ABI.
     pub abi: u32,
     /// The target.
     pub target: Target,
@@ -49,7 +49,7 @@ pub struct Manifest {
     pub lock: Option<Vec<u8>>,
     /// The build features that are on.
     pub features: Vec<String>,
-    /// The hashes of the server functions (044).
+    /// The hashes of the server functions.
     pub functions: Vec<String>,
 }
 

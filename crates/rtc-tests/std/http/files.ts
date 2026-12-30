@@ -1,4 +1,4 @@
-// The files that a program answers with (033 FR-009). These requests are of no server, which is who reads their conditions.
+// The files that a program answers with. These requests are of no server, which is who reads their conditions.
 import { FsError, mkdir, tempDir, utimes, writeText } from "rt:fs";
 import { Ctx, HttpError, serveDir, type ServeDirOptions } from "rt:http";
 import { Timestamp } from "rt:time";

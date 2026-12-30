@@ -1,4 +1,4 @@
-// The databases of `rt:sql` (036 FR-004).
+// The databases of `rt:sql`.
 
 import type { RecordStore } from "../auth/records.ts";
 import { Connections, type PoolStats } from "./connections.ts";

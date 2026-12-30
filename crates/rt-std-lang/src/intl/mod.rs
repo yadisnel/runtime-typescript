@@ -1,4 +1,4 @@
-//! `Intl` of ECMA-402 over the data of CLDR that `rt-cldr` keeps (019 FR-014, D-050).
+//! `Intl` of ECMA-402 over the data of CLDR that `rt-cldr` keeps.
 
 pub mod dates;
 pub mod decimal;

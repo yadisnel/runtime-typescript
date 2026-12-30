@@ -1,4 +1,4 @@
-//! `sendfile` (002 FR-015) with each backend: a sparse file of 2.5 GiB goes whole, past the 2 GiB a single
+//! `sendfile` with each backend: a sparse file of 2.5 GiB goes whole, past the 2 GiB a single
 //! `sendfile(2)` call moves; a range that starts past 2 GiB arrives with its own bytes; a range longer than a short file
 //! returns the bytes the file had; and bytes written before and after arrive in order. The peer is a thread of this
 //! program reading over loopback. One engine per process: each backend runs in a child (`harness = false`).

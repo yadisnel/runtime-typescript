@@ -1,6 +1,6 @@
 [package]
 name = "rtc-syntax"
-description = "Parsing of rt source files with SWC: diagnostics with rt's syntax codes, UTF-16 positions and the nesting limit (006)."
+description = "Parsing of rt source files with SWC: diagnostics with rt's syntax codes, UTF-16 positions and the nesting limit."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

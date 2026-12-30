@@ -1,7 +1,7 @@
-//! The corpus of the rules (063 SC-002): each rule has a folder with a program where it finds something, marked on each
+//! The corpus of the rules: each rule has a folder with a program where it finds something, marked on each
 //! line with `// finds lint::<name>`, and one where no rule does. `fixed` is the first file of the wrong program with
 //! its rewrites made. The examples of the pages of the catalogue run the same way, and what the terminal prints for the
-//! wrong one is in `crates/rtc-tests/catalogue/lint` (016 SC-001); `RT_CATALOGUE_BLESS=1` writes it again.
+//! wrong one is in `crates/rtc-tests/catalogue/lint`; `RT_CATALOGUE_BLESS=1` writes it again.
 
 use std::collections::HashMap;
 use std::fs;
@@ -71,7 +71,7 @@ fn check(files: &Files) -> Checked {
     let program = files.iter().enumerate().map(|(at, (path, text))| {
         let parsed = parse_file(text.as_bytes(), kind(path));
         assert!(parsed.diagnostics.is_empty(), "{path}: {:?}\n{text}", parsed.diagnostics);
-        // The declarations of a C library are its module (060): the checker finds them by the name.
+        // The declarations of a C library are its module: the checker finds them by the name.
         let own = links(files, at).into_iter().filter(|(name, _)| !name.starts_with("c:"));
         let imports = own.map(|(name, target)| (name.to_owned(), target)).collect();
         Linked { file: File { name: path.strip_prefix("src/").unwrap_or(path), text }, module: parsed.program, imports }
@@ -276,7 +276,7 @@ fn a_function_called_by_many_paths_is_followed_once() {
     });
 }
 
-/// The patterns of the corpus of 056 (`rt-regex/tests/redos`), as literals of a module, one on each line.
+/// The patterns of the corpus (`rt-regex/tests/redos`), as literals of a module, one on each line.
 fn literals(corpus: &str) -> Files {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rt-regex/tests/redos").join(format!("{corpus}.txt"));
     let corpus = text(&path);

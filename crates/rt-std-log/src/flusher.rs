@@ -1,4 +1,4 @@
-//! The thread that writes the entries of every core (FR-002). It sleeps while there are none, and it writes at most once
+//! The thread that writes the entries of every core. It sleeps while there are none, and it writes at most once
 //! in each [`PAUSE`], so many entries go in one write.
 
 use std::io;

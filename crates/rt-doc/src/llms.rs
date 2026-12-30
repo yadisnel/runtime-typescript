@@ -1,4 +1,4 @@
-//! The documentation for coding agents (062 FR-007): `llms.txt`, the index of <https://llmstxt.org>, and
+//! The documentation for coding agents: `llms.txt`, the index of <https://llmstxt.org>, and
 //! `llms-full.txt`, with every symbol.
 
 use crate::comment::Comment;

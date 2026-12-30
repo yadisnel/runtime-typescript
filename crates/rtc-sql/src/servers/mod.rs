@@ -1,4 +1,4 @@
-//! The scratch databases of the servers, over a connection that somebody else opens (FR-012).
+//! The scratch databases of the servers, over a connection that somebody else opens.
 
 mod mysql;
 mod postgres;

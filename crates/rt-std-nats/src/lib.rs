@@ -1,4 +1,4 @@
-//! The native part of `rt:nats` (037): the client of NATS (D-027). [`calls`] has the operations that
+//! The native part of `rt:nats`: the client of NATS. [`calls`] has the operations that
 //! `std/nats/` asks for.
 //!
 //! A [`session::Session`] gives the bytes that it reads to a [`client::Client`] and writes the bytes that this gives.

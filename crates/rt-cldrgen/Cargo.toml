@@ -1,6 +1,6 @@
 [package]
 name = "rt-cldrgen"
-description = "Generator of the data of rt-cldr from Unicode and ICU, copied from upstream-unicodegen at a89358192 (D-050)."
+description = "Generator of the data of rt-cldr from Unicode and ICU."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 [package.metadata.rt]
 io = true
 
-# The copy keeps the lint configuration of its source, Upstream at a89358192 (D-056).
+# The copy has a lint configuration of its own
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

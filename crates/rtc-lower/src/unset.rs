@@ -1,7 +1,7 @@
 //! The variables declared without a value, as `let text: string;`. The checker refuses a read before the first
 //! assignment in the code around the declaration, and it cannot tell when a function runs. So those that a function may
 //! read, and all the ones of a module, record whether they have a value, and a read without one throws `ERR_TDZ`
-//! (009 FR-008, FR-015, JD-059).
+//! (JD-059).
 
 use std::collections::HashMap;
 

@@ -1,4 +1,4 @@
-//! What a confined process can and cannot do on Linux (015 FR-004, SC-001). Each case runs in a process of its own: this
+//! What a confined process can and cannot do on Linux. Each case runs in a process of its own: this
 //! executable again, with the name of the case.
 
 /// The cases need the kernel of Linux. `confine_filter` tests the filter on any machine.

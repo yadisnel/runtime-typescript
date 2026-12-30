@@ -1,4 +1,4 @@
-// The runs of a job (044 FR-022): a line of JSON for each attempt in `<jobs.storage>/<job>.jsonl`.
+// The runs of a job: a line of JSON for each attempt in `<jobs.storage>/<job>.jsonl`.
 
 import { appendFile, exists, mkdir, readText, writeText } from "../fs/file.ts";
 import { Timestamp } from "../time/timestamp.ts";

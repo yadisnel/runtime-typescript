@@ -1,10 +1,10 @@
-//! `cargo xtask`: the gates as commands of the repository (001).
+//! `cargo xtask`: the gates as commands of the repository.
 
 #![forbid(unsafe_code)]
 
 use std::process::ExitCode;
 
-/// Exit code for a usage error (040 FR-003).
+/// Exit code for a usage error.
 const EXIT_USAGE: u8 = 2;
 
 fn main() -> ExitCode {

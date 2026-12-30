@@ -1,5 +1,5 @@
 //! crates: rt-http-proto
-//! The stream of events of a server (035 FR-001): any bytes give the same events whole or one byte at a time, and an event
+//! The stream of events of a server: any bytes give the same events whole or one byte at a time, and an event
 //! that is written again gives itself.
 
 use rt_http_proto::sse::{Event, Reader};

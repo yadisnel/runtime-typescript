@@ -1,4 +1,4 @@
-// The body of a request or of a response (021 FR-003): what the program gave, which is read once, or a stream of it.
+// The body of a request or of a response: what the program gave, which is read once, or a stream of it.
 import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { Blob, streamOfBytes, viewed } from "./blob.ts";

@@ -1,4 +1,4 @@
-//! The texts that an argument of a call may be: the keys of the messages of `rt:i18n` (049), and the literals of any other
+//! The texts that an argument of a call may be: the keys of the messages of `rt:i18n`, and the literals of any other
 //! parameter.
 
 use rtc_swc::ast::{Expr, MemberProp};

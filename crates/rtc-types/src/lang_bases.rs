@@ -1,4 +1,4 @@
-//! The classes of a program that extend a global of the library which is a class of `std/lang/` (019 FR-005): linking
+//! The classes of a program that extend a global of the library which is a class of `std/lang/`: linking
 //! makes `class Cache extends Map<string, number>` extend that class. What it inherits comes from the class then, with
 //! the fields its objects need, and what it declares itself stays.
 

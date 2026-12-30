@@ -1,4 +1,4 @@
-// The head of the page when the client router changes it (067 FR-003).
+// The head of the page when the client router changes it.
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
 
 const COMMENT = 8;

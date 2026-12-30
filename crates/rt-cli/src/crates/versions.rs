@@ -1,5 +1,5 @@
 //! The versions of the crates of the registry of Rust: `rt add`, `rt remove` and `rt update` change them in `rt.lock`
-//! (059 FR-004).
+//!.
 
 use std::collections::BTreeSet;
 

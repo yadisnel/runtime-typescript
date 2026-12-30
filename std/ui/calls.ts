@@ -1,4 +1,4 @@
-// What the components of an island call to reach the server functions (043 FR-001, 044 FR-015), on the server: there a query
+// What the components of an island call to reach the server functions, on the server: there a query
 // is called with the request of the page, and nobody calls an action, sends a form or follows a stream while the page is
 // written. `std/ui/client/` has the ones of the browser: `fn.ts`, `optimistic.ts` and `status.ts`.
 import type { Ctx } from "../web/context.ts";

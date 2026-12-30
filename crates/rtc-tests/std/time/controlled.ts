@@ -1,5 +1,5 @@
 // @filename: rt:test/mod.ts
-// What `rt:test` does with the clock of `rt:time` (028 FR-008).
+// What `rt:test` does with the clock of `rt:time`.
 import { replaceClock } from "../time/clock.ts";
 import type { Duration, Timestamp } from "../time/mod.ts";
 

@@ -1,4 +1,4 @@
-// A module that fails when it is initialized (005 FR-014).
+// A module that fails when it is initialized.
 
 function limit(text: string): number {
   const value = Number(text);

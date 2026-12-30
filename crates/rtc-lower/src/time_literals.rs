@@ -1,4 +1,4 @@
-//! The calls of `Duration.parse` of `rt:time` whose text is known (028 FR-006): the code has the nanoseconds.
+//! The calls of `Duration.parse` of `rt:time` whose text is known: the code has the nanoseconds.
 
 use rt_std_time::duration::parse;
 use rtc_analysis::templates::known_text;

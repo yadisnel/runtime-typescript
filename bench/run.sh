@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Measures a scenario of 057 (contract api-bench.md) and writes its result in bench/results. Runs inside Linux, on an
+# Measures a scenario (contract api-bench.md) and writes its result in bench/results. Runs inside Linux, on an
 # idle machine, after `cargo test --release -p rt-e2e --test m0_hello` installed the toolchain.
 #
 #   bench/run.sh <scenario> [--rounds 3] [--cores <server cores>] [--targets rt,node,bun,axum] [--out bench/results/]

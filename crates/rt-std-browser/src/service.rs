@@ -1,4 +1,4 @@
-//! Where the processes of the tests ask `rt test` for a browser (055 FR-011, `contracts/api-test-process.md`), which runs
+//! Where the processes of the tests ask `rt test` for a browser (`contracts/api-test-process.md`), which runs
 //! while its connection is open, and for the server of databases, which is one for all.
 
 use std::hash::{BuildHasher as _, RandomState};

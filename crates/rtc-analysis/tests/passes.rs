@@ -1,4 +1,4 @@
-//! Purity (008 T014, FR-011), concatenation loops (T015, FR-012) and dead code (T016, FR-010).
+//! Purity, concatenation loops and dead code.
 
 use std::collections::BTreeSet;
 

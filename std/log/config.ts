@@ -1,4 +1,4 @@
-// How the log of a core writes (038 FR-004, FR-005, FR-006). Each core has its own state, and all of them write to one
+// How the log of a core writes. Each core has its own state, and all of them write to one
 // output. `RT_LOG` goes before `configureLog`, and `configureLog` before the table `log` of `rt.toml`.
 
 import { badNumber, badOutput } from "./errors.ts";

@@ -1,5 +1,4 @@
-//! `cargo xtask import <source> --commit <sha> --into <crate>` (001 FR-022): brings a crate of `Upstream`, of the
-//! common crates or of a reference implementation into `crates/`, with its tests and license files, and records it.
+//! `cargo xtask import <source> --commit <sha> --into <crate>`: brings a crate of another project into `crates/`, with its tests and license files, and records it.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

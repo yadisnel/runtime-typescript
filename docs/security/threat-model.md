@@ -4,7 +4,7 @@ Each section is one component of rt: what an attacker wants from it, where data 
 threats of each STRIDE class (spoofing, tampering, repudiation, information disclosure, denial of service, elevation of
 privilege) with the requirement that answers each one. A requirement is written as `NNN FR-NNN`: its text is in the
 specification `specs/NNN-…/spec.md`. A change of a requirement that moves a boundary changes this document in the same
-commit (056 FR-007). A class without a row has no threat in that component.
+commit. A class without a row has no threat in that component.
 
 The machine where a program runs, its kernel and whoever may write its `rt.toml` or its environment are trusted. So is
 the code of the application, which this document defends from its inputs and not from its author.

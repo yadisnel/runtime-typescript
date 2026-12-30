@@ -1,4 +1,4 @@
-// `yield*` (009 FR-006): the caller talks to the inner iterator until it ends, and its last value is the one of the
+// `yield*`: the caller talks to the inner iterator until it ends, and its last value is the one of the
 // expression.
 const lines: string[] = [];
 const log: string[] = [];

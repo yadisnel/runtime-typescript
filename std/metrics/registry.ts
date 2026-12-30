@@ -1,4 +1,4 @@
-// The metrics of a core (053 FR-002): each core adds to its own numbers, and nothing is shared until they are exported.
+// The metrics of a core: each core adds to its own numbers, and nothing is shared until they are exported.
 
 import type { HashMap } from "../collections/mod.ts";
 import { badMetric } from "./errors.ts";

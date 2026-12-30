@@ -1,4 +1,4 @@
-//! Every project of `examples/` is accepted as it is, with no `strict::` diagnostic nor any other (003 SC-004).
+//! Every project of `examples/` is accepted as it is, with no `strict::` diagnostic nor any other.
 
 mod support;
 

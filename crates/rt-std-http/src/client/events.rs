@@ -1,4 +1,4 @@
-//! The events of an answer (035 FR-005, FR-006).
+//! The events of an answer.
 
 use std::collections::VecDeque;
 

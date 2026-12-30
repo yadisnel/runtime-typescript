@@ -1,4 +1,4 @@
-//! Index signatures by a template literal type (007 FR-001). The strict rules do not take them, so what the type checker
+//! Index signatures by a template literal type. The strict rules do not take them, so what the type checker
 //! says of them is compared here with the errors of the official compiler (7.0.2), by line and column.
 
 use rtc_syntax::source_map::LineIndex;

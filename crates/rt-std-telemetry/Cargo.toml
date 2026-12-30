@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-telemetry"
-description = "The native part of rt:trace (053): the spans of each core and the thread that exports them over OTLP."
+description = "The native part of rt:trace: the spans of each core and the thread that exports them over OTLP."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

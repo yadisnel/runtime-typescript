@@ -1,4 +1,4 @@
-//! The diagnostics of the compiler (016): the form every message has, their order, and the terminal, JSON and SARIF
+//! The diagnostics of the compiler: the form every message has, their order, and the terminal, JSON and SARIF
 //! renderers. The compiler crates make diagnostics; the command line prints them.
 
 #![forbid(unsafe_code)]

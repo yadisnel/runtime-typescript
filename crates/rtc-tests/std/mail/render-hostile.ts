@@ -1,4 +1,4 @@
-// 050 FR-004: what `mail.render` does with texts, addresses and styles that try to leave their place. The expected output is
+// What `mail.render` does with texts, addresses and styles that try to leave their place. The expected output is
 // written by hand from the contract.
 // @filename: main.ts
 import { mail } from "rt:mail";

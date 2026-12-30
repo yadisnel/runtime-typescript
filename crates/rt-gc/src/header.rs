@@ -1,4 +1,4 @@
-//! The 8 bytes every collected object starts with (010 FR-001): a 32-bit type id, 8 flags, 8 bits of region and 16
+//! The 8 bytes every collected object starts with: a 32-bit type id, 8 flags, 8 bits of region and 16
 //! bits of the collector, from the least significant bit up.
 
 use std::fmt;

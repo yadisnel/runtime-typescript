@@ -1,4 +1,4 @@
-//! The native part of `rt:net` (032). [`calls`] has the operations that `std/net/` asks for.
+//! The native part of `rt:net`. [`calls`] has the operations that `std/net/` asks for.
 #![forbid(unsafe_code)]
 
 pub mod acme;

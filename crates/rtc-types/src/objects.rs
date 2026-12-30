@@ -1,4 +1,4 @@
-//! Object and array literals (007 T005, T006): their types with the context's help, spreads, methods and getters
+//! Object and array literals: their types with the context's help, spreads, methods and getters
 //! whose `this` is the literal, and calls that spread an array into a rest parameter.
 
 use rtc_swc::ast::{ArrayLit, Expr, ObjectLit, Prop, PropOrSpread};

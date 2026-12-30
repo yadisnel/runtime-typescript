@@ -1,6 +1,6 @@
 [package]
 name = "rtc-sql"
-description = "The records of the queries of a program (036): what the database says of each one, and what the compiler checks with it."
+description = "The records of the queries of a program: what the database says of each one, and what the compiler checks with it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

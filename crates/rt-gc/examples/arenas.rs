@@ -1,4 +1,4 @@
-//! The cost of the arenas (011 SC-004): an allocation in arenas of several sizes, with the start and the release of the
+//! The cost of the arenas: an allocation in arenas of several sizes, with the start and the release of the
 //! arena in it. `cargo run --release -p rt-gc --example arenas` prints the median of the rounds and their range.
 
 use std::time::Instant;

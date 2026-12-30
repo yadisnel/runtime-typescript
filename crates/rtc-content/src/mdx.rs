@@ -1,5 +1,5 @@
-//! A text of MDX 3 as a module of TypeScript with JSX, whose default export is the component of its content (069
-//! FR-002): its imports and exports, and what `to_html` writes with the tags and the expressions of the text.
+//! A text of MDX 3 as a module of TypeScript with JSX, whose default export is the component of its content:
+//! its imports and exports, and what `to_html` writes with the tags and the expressions of the text.
 
 use std::ops::Range;
 

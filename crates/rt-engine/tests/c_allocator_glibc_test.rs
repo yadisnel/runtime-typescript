@@ -1,5 +1,5 @@
 //! With glibc the engine replaces the C `malloc` family in the process, so C callers allocate from
-//! the shard's pools (002 FR-004). A static musl executable has no loader to hide musl's
+//! the shard's pools. A static musl executable has no loader to hide musl's
 //! functions, so there the C names stay musl's; this file runs with glibc only.
 #![cfg(all(target_os = "linux", target_env = "gnu", not(engine_default_allocator)))]
 // This file calls unsafe engine interfaces directly; every `unsafe` block states why it is

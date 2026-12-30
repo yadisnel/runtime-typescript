@@ -1,4 +1,4 @@
-// The clock that a test moves (055 FR-004): that of `Date`, of `rt:time` and of the timers.
+// The clock that a test moves: that of `Date`, of `rt:time` and of the timers.
 
 import { i64 } from "rt:num";
 

@@ -1,5 +1,5 @@
 //! crates: rt-tls, rt-x509
-//! What a server of TLS reads (032 FR-001): a real handshake with the changes of the input, or any bytes, gives the same
+//! What a server of TLS reads: a real handshake with the changes of the input, or any bytes, gives the same
 //! output whole or in small pieces, and no panic. The first byte chooses the version and whether the bytes are changes.
 
 #[path = "../programs/tls_talk.rs"]

@@ -1,4 +1,4 @@
-// `unix` of `rt:net` (032 FR-002).
+// `unix` of `rt:net`.
 
 import { CONNECT_UNIX, LISTEN_UNIX, netCall } from "./calls.ts";
 import { listenerFrom, streamFrom, type TcpListener, type TcpStream } from "./stream.ts";

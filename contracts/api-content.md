@@ -48,7 +48,7 @@ each character as a word in the scripts that write no spaces between them.
 src/routes/**/*.md, *.mdx
 ```
 
-Markdown and MDX files are pages: frontmatter becomes metadata (068), the body is rendered at build time as static HTML; MDX may import and use components and islands.
+Markdown and MDX files are pages: frontmatter becomes metadata, the body is rendered at build time as static HTML; MDX may import and use components and islands.
 
 - `src/routes/docs/start.md` is `/docs/start`, and an `index.mdx` is the page of its folder. The layouts and the error
   pages of its folders go around it, as around any other page. An `mdx-components.tsx` is no page.

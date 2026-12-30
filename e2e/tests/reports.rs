@@ -1,4 +1,4 @@
-//! The errors that nobody catches, in a server that does as Sentry (053 FR-009, FR-010, SC-006).
+//! The errors that nobody catches, in a server that does as Sentry.
 
 #![cfg(target_os = "linux")]
 
@@ -12,7 +12,6 @@ use rt_e2e::toolchain::Toolchain;
 
 const PATIENCE: Duration = Duration::from_secs(10);
 
-// covers 053/FR-009, 053/FR-010, 053/SC-006
 #[test]
 fn an_error_goes_to_the_tracker_without_what_says_who_the_client_is() {
     let tracker = Collector::start();

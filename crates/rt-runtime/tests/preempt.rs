@@ -1,4 +1,4 @@
-//! Preemption for compiled code (002 FR-019, D-057): the program exports the C symbol `rt_need_preempt`, which stays
+//! Preemption for compiled code: the program exports the C symbol `rt_need_preempt`, which stays
 //! false while a task is within its quota, becomes true once the task quota has run out, and is false again after the
 //! task yields. `rt_runtime::need_preempt` is the same flag for Rust. One engine per process (`harness = false`).
 

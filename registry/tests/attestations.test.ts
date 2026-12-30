@@ -1,4 +1,4 @@
-// The provenance, the signature and trusted publishing (061 T012). GitHub is a key pair of the test.
+// The provenance, the signature and trusted publishing. GitHub is a key pair of the test.
 import { Bytes } from "rt:bytes";
 import { sign } from "rt:crypto";
 import { base64 } from "rt:encoding";

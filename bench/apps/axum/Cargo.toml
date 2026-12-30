@@ -1,4 +1,4 @@
-# An application of the comparison of 057, which no part of rt uses: it is out of the workspace, with its own lock file.
+# An application of the comparison, which no part of rt uses: it is out of the workspace, with its own lock file.
 [package]
 name = "bench-axum"
 version = "0.1.0"

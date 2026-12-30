@@ -1,4 +1,4 @@
-//! The projects of the open documents, each checked with the text the editor has (FR-002).
+//! The projects of the open documents, each checked with the text the editor has.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! `cargo xtask test262` (019 FR-002): how a test is read, rewritten, chosen and run. The official compiler, the
+//! `cargo xtask test262`: how a test is read, rewritten, chosen and run. The official compiler, the
 //! reference engine and `rt` are scripts that behave as the real ones do with the texts of these tests.
 
 use std::collections::BTreeSet;

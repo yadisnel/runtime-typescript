@@ -1,4 +1,4 @@
-// `Map` keeps the order in which its keys were added, and compares them with SameValueZero (019 FR-005).
+// `Map` keeps the order in which its keys were added, and compares them with SameValueZero.
 const lines: string[] = [];
 
 function note(...values: (string | number | boolean | undefined)[]): void {

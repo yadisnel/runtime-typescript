@@ -1,4 +1,4 @@
-//! The search of bytes (024 FR-003), checked against the search that compares every place.
+//! The search of bytes, checked against the search that compares every place.
 
 use rt_abi::byte_search::{index_of, index_of_byte, same};
 

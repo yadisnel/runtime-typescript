@@ -1,4 +1,4 @@
-//! Arrays that begin empty and without a type (007 FR-002): `const r = []` holds what `r.push(v)`, `r.unshift(v)` and
+//! Arrays that begin empty and without a type: `const r = []` holds what `r.push(v)`, `r.unshift(v)` and
 //! `r[i] = v` put in it before a read. A read that comes before any of them, or from a nested function, where that
 //! cannot be followed, is TS7005 at the read and TS7034 once at the declaration.
 

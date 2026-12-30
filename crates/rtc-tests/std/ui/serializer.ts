@@ -1,4 +1,4 @@
-// The cases of the serializer of html5lib that JSX can write (042 FR-009): `serializer/core.test` of html5lib-tests, commit
+// The cases of the serializer of html5lib that JSX can write: `serializer/core.test` of html5lib-tests, commit
 // c5495c539ca8a79c3c5107f5f14010bcff9a35d5, with the attributes always in double quotes.
 // @filename: main.ts
 import { renderToString } from "rt:ui";

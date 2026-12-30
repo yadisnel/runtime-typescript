@@ -1,4 +1,4 @@
-//! The microtasks of a core (009 FR-005): functions with their environment, run in the order they were queued. The
+//! The microtasks of a core: functions with their environment, run in the order they were queued. The
 //! runtime runs them after each task, before the next one. Each one runs in the arena of its environment, without one
 //! when the environment is in the heap, and not at all when that arena has ended.
 

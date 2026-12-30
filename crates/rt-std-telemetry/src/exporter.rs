@@ -1,5 +1,5 @@
-//! The threads that send what the cores leave to a collector, so that no core waits for it: one for the spans (FR-005) and
-//! another one for the reports of errors (FR-009).
+//! The threads that send what the cores leave to a collector, so that no core waits for it: one for the spans and
+//! another one for the reports of errors.
 
 use std::fmt::Debug;
 use std::io;

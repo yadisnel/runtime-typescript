@@ -1,4 +1,4 @@
-//! The number formatting of 004 FR-009 on 10^7 random doubles against the reference engine (SC-003): any bit pattern,
+//! The number formatting on 10^7 random doubles against the reference engine: any bit pattern,
 //! so every exponent, the subnormals and NaN, with `Number::toString`, and 10^6 of them with each of `toFixed`,
 //! `toExponential`, `toPrecision` and `toString(radix)` with varied arguments. The pinned Node.js runs on Linux only.
 

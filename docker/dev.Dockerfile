@@ -1,4 +1,4 @@
-# Linux image of the gates of rt (001 FR-014). Every download is pinned in scripts/fetch-pinned.sh with its SHA-256;
+# Linux image of the gates of rt. Every download is pinned in scripts/fetch-pinned.sh with its SHA-256;
 # Debian packages come from one snapshot.debian.org date, so a rebuild gets the same versions.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 

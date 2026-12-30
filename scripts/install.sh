@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs rt for the user who runs it, in ~/.rt/<version>/, with a link to the program in ~/.rt/bin/rt (058).
+# Installs rt for the user who runs it, in ~/.rt/<version>/, with a link to the program in ~/.rt/bin/rt.
 #
 #   curl -fsSL https://github.com/yadisnel/runtime-typescript/releases/latest/download/install.sh | sh
 #

@@ -1,4 +1,4 @@
-//! Modules (009 FR-015): one function per module that runs its top level, in post-order of the imports, and the flags
+//! Modules: one function per module that runs its top level, in post-order of the imports, and the flags
 //! of the bindings that something may read before their declaration runs.
 
 use std::collections::{HashMap, HashSet};

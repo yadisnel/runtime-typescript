@@ -1,5 +1,5 @@
-//! The resolution corpus of 006 T007 (`crates/rtc-tests/resolve`): one project per row of `contracts/resolution.md`
-//! and per error code, each import with its expected target or code (FR-005 to FR-009, SC-001). The folders are read
+//! The resolution corpus (`crates/rtc-tests/resolve`): one project per row of `contracts/resolution.md`
+//! and per error code, each import with its expected target or code. The folders are read
 //! into a `MemoryProvider`, symbolic links included, so the case rules of the disk play no part.
 
 use std::fs;

@@ -1,4 +1,4 @@
-// 019 SC-003: a chain of `map` and `filter` with the callbacks written in place, against the loop that a person writes for
+// A chain of `map` and `filter` with the callbacks written in place, against the loop that a person writes for
 // the same list. It prints the milliseconds of each round.
 
 const LENGTH = 1_000;

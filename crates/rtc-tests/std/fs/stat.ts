@@ -1,4 +1,4 @@
-// 031 FR-001: what `stat`, `lstat` and a handle say of a file, and the times that `utimes` gives.
+// What `stat`, `lstat` and a handle say of a file, and the times that `utimes` gives.
 import { lstat, mkdir, open, path, remove, stat, symlink, tempDir, utimes, writeFile } from "rt:fs";
 import { Timestamp } from "rt:time";
 

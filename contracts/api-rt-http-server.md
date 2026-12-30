@@ -1,6 +1,6 @@
 # Contract: `rt:http` server
 
-Exports of `rt:http` for serving. `query`, `action`, `stream` and `task` are in 044.
+Exports of `rt:http` for serving. `query`, `action`, `stream` and `task` are.
 
 ### `serve`
 
@@ -8,7 +8,7 @@ Exports of `rt:http` for serving. `query`, `action`, `stream` and `task` are in 
 function serve(app: FetchApp | Router, options?: ServeOptions): Server;
 ```
 
-Starts the HTTP server on every core: `port`, `hostname`, `tls` (a `TlsServerConfig`), `http2` (`true` by default with TLS; `"h2c"` for prior knowledge), the limits of D-035, `trustProxy` (CIDRs whose `X-Forwarded-*` and `Forwarded` headers are trusted). `src/main.ts` with a default export is served this way without calling `serve`.
+Starts the HTTP server on every core: `port`, `hostname`, `tls` (a `TlsServerConfig`), `http2` (`true` by default with TLS; `"h2c"` for prior knowledge), the limits, `trustProxy` (CIDRs whose `X-Forwarded-*` and `Forwarded` headers are trusted). `src/main.ts` with a default export is served this way without calling `serve`.
 
 ### `Server.prototype.port`
 
@@ -24,7 +24,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 stop(options?: { drain?: Duration }): Promise<void>;
 ```
 
-Graceful: stops accepting and drains (054).
+Graceful: stops accepting and drains.
 
 ### `FetchApp`
 
@@ -40,7 +40,7 @@ The handler of section 6.3.
 function route<P extends object>(pattern: string, handlers: MethodHandlers<P>): RouteDef<P>;
 ```
 
-Programmatic routes for applications that do not use `src/routes/`; the pattern syntax is that of the route mapping of 006 (`/users/:id`, `/files/*path`).
+Programmatic routes for applications that do not use `src/routes/`; the pattern syntax is that of the route mapping (`/users/:id`, `/files/*path`).
 
 ### `router`
 
@@ -115,7 +115,7 @@ Route parameters converted to the declared types (`i64`, `string`, unions of lit
 query<Q>(): Q;
 ```
 
-The query string decoded into `Q` with the validator of 048; invalid input answers 400 with the problem list.
+The query string decoded into `Q` with the validator; invalid input answers 400 with the problem list.
 
 ### `Ctx.prototype.body`
 
@@ -160,7 +160,7 @@ write these headers itself. A context of `Ctx.of` has an empty text.
 readonly traceId: string;
 ```
 
-The id of the trace that the request belongs to (053), 32 hexadecimal digits. It is the one of the header `traceparent`, or a
+The id of the trace that the request belongs to, 32 hexadecimal digits. It is the one of the header `traceparent`, or a
 new one when the header is not there or is malformed. The line of the request in the log has the same one. A context of
 `Ctx.of` has an empty text.
 
@@ -238,7 +238,7 @@ redirect(
 Sends the client to `url`, which is relative to that of the request; `status` is 302 by default. The host of `url` is
 that of the request or one of `hosts`. Any other host, and any scheme besides `http` and `https`, throws a `TypeError`
 with the code `ERR_REDIRECT_HOST`: an address that comes from the request, such as the page to go back to after signing
-in, does not take the user to another site (056 FR-002).
+in, does not take the user to another site.
 
 ### `Ctx.prototype.notFound`
 
@@ -280,7 +280,7 @@ the only stream that is a body (JD-104).
 file(path: string, options?: { contentType?: string; download?: string }): Promise<Response>;
 ```
 
-The file at `path`, which `sendfile` (002) sends. The answer has its `ETag`, its `Last-Modified` and its `Content-Type`,
+The file at `path`, which `sendfile` sends. The answer has its `ETag`, its `Last-Modified` and its `Content-Type`,
 which is that of its extension unless `contentType` gives another. With `download` the browser saves the file with that
 name instead of showing it.
 
@@ -289,7 +289,7 @@ answer is 200: the client gets a 304 when it has the file already, a 206 with th
 A request for several ranges gets the whole file. The tag of a file that changed less than two seconds ago is a weak one,
 since other bytes may still come with the same date.
 
-The promise is rejected with the `FsError` of `rt:fs` (031) when the file does not open: `ENOENT` when there is none,
+The promise is rejected with the `FsError` of `rt:fs` when the file does not open: `ENOENT` when there is none,
 `EISDIR` for a folder and `EINVAL` for a pipe or a device. `path` is not checked: a handler that takes it from the request
 uses `serveDir`.
 
@@ -434,7 +434,7 @@ function compress(options?: { encodings?: ("br" | "gzip" | "zstd")[]; minSize?: 
 ```
 
 Encodes the body of the answers whose `Content-Type` is of text, JSON, XML, SVG, WebAssembly or a font that is not
-compressed. An asset of the build is already compressed and is served as it is (045).
+compressed. An asset of the build is already compressed and is served as it is.
 
 - The client gets the coding that its `Accept-Encoding` wants most, and between two that it wants the same, the first one
   of `encodings`: brotli, gzip and zstd by default. Without any that it takes, the body goes as it is. Every answer that
@@ -461,9 +461,9 @@ Every answer of the server has these headers, also a redirect of `rt.toml`, an e
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `X-Frame-Options` | `SAMEORIGIN` |
 | `Strict-Transport-Security` | `max-age=31536000`, only to a client that came through TLS |
-| `Content-Security-Policy` | the one of 056 FR-003 |
+| `Content-Security-Policy` | the one |
 
-`[security]` in `rt.toml` changes them for the project (056), and `securityHeaders` for the answers of a folder. A header that a
+`[security]` in `rt.toml` changes them for the project, and `securityHeaders` for the answers of a folder. A header that a
 handler writes itself comes before both. One without a value does not go to the client, so a handler that answers with an
 empty `X-Frame-Options` has none.
 
@@ -494,7 +494,7 @@ function rateLimit(options: { limit: i32; window: Duration; key?: (ctx: Ctx) => 
 Token bucket per key. A client begins with `limit` requests and gets them back at `limit` in each `window`; one without any
 gets a 429 with `Retry-After`. Without `key`, a client is its address, and for IPv6 the network of 64 bits of the address, all of
 which a person has. `core` counts on each core, which lets through its part, `limit` divided by the number of cores, and never
-less than one request; it remembers the last 100 000 clients. A Redis backend counts for all the cores and processes (037). A
+less than one request; it remembers the last 100 000 clients. A Redis backend counts for all the cores and processes. A
 `limit` or a `window` that is not more than zero throws a `RangeError`.
 
 ### `bodyLimit`
@@ -545,7 +545,7 @@ that last parameter, and in any other handler it is the path of the URL. `dir` s
 function requestLog(options?: { level?: LogLevel; skip?: (ctx: Ctx) => boolean }): Middleware;
 ```
 
-Every request leaves a line in the log (038) when its answer has ended, also one that the program does not see, as that of an
+Every request leaves a line in the log when its answer has ended, also one that the program does not see, as that of an
 asset or of a redirect. It is an entry of the module `rt:http` at the level `info`, with the message `request` and these
 fields:
 
@@ -596,7 +596,7 @@ source = "/docs/:path*"
 destination = "https://docs.example.com/:path*"
 ```
 
-Internal rewrites change the matched route; external ones proxy with the HTTP client of 034 and stream the response.
+Internal rewrites change the matched route; external ones proxy with the HTTP client and stream the response.
 
 ### `[routing]`
 
@@ -628,7 +628,7 @@ else does not compile (`route::host`).
 [limits] body = "1MiB"; headers = "64KiB"; header_count = 100; h2_streams = 100; header_timeout = "5s"; idle_timeout = "75s"; request_timeout = "30s"
 ```
 
-The limits of D-035 with their defaults. A request whose program does not answer in `request_timeout`, counted from when
+The limits with their defaults. A request whose program does not answer in `request_timeout`, counted from when
 the request is whole, gets the status 504; what the program answers later goes to nobody.
 
 ### `[limits.h2]`

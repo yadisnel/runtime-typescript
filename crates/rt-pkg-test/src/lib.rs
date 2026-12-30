@@ -1,4 +1,4 @@
-//! What the tests of the dependencies (059) share: a folder for each test, and a registry that answers from the memory
+//! What the tests of the dependencies share: a folder for each test, and a registry that answers from the memory
 //! of the test. Everything here panics when the machine does not do what the test needs.
 
 #![forbid(unsafe_code)]

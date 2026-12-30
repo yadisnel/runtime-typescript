@@ -1,4 +1,4 @@
-// The sessions of `rt:auth` in a database (047 T005): SQLite in a file, with its records and their end.
+// The sessions of `rt:auth` in a database: SQLite in a file, with its records and their end.
 // @std: auth/session
 import { type CookieJar, session, type SessionContext } from "rt:auth/session";
 import { remove, tempDir } from "rt:fs";

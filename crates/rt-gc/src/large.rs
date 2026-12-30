@@ -1,4 +1,4 @@
-//! Objects over 8 KiB (FR-003): each one has a run of pages of its own, in a shared segment while it fits in 1 MiB and
+//! Objects over 8 KiB: each one has a run of pages of its own, in a shared segment while it fits in 1 MiB and
 //! in a segment of its own size past that.
 
 use std::ptr::NonNull;

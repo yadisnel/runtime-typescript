@@ -1,4 +1,4 @@
-//! The declarations that a project gets for the official compiler (003 FR-025): one for each module of the library, all of
+//! The declarations that a project gets for the official compiler: one for each module of the library, all of
 //! them files of declarations that parse.
 
 use std::fs;
@@ -25,7 +25,6 @@ fn files(folder: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-// covers 003/FR-025
 #[test]
 fn each_module_of_the_library_has_its_declarations() {
     let project = folder("library");
@@ -98,7 +97,6 @@ fn only_what_changes_is_written_and_what_is_gone_is_taken_away() {
     assert!(!expected[4].exists() && !expected[5].exists());
 }
 
-// covers 067/FR-005
 #[test]
 fn the_routes_of_the_program_take_the_place_of_those_of_the_library() {
     let (project, library) = (folder("routed"), folder("routes"));

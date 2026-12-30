@@ -1,4 +1,4 @@
-//! The compiler and the runtime lay objects out by the same rule (010 T003): the layouts of this crate are equal to
+//! The compiler and the runtime lay objects out by the same rule: the layouts of this crate are equal to
 //! those of `rt-abi` for every order of up to four fields.
 
 use rt_abi::layouts as runtime;

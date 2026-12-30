@@ -1,5 +1,5 @@
-//! The bounds of the stack of the current thread. The conservative scan (011 FR-004) and the stacks of errors (005
-//! FR-007) need where it starts, and the recursions how much of it is left (005 FR-018). The C library knows them.
+//! The bounds of the stack of the current thread. The conservative scan and the stacks of errors
+//! need where it starts, and the recursions how much of it is left. The C library knows them.
 
 use std::cell::Cell;
 use std::ffi::c_void;

@@ -1,4 +1,4 @@
-//! The elements of the typed arrays (019 FR-013): numbers of a native width in the bytes of an `ArrayBuffer`, which are
+//! The elements of the typed arrays: numbers of a native width in the bytes of an `ArrayBuffer`, which are
 //! an array of `u8` (010 `contracts/layouts.md`). `xs[i]` compares `i` with the bounds and reads the element here,
 //! without a call, except the elements that no instruction reads.
 
@@ -47,7 +47,7 @@ pub(crate) struct Element {
     held: Held,
 }
 
-/// Those of each class, in the order of 010 `contracts/layouts.md`.
+/// Those of each class, in the order `contracts/layouts.md`.
 const ELEMENTS: [Element; 12] = [
     Element { class: "Int8Array", ty: Type::I8, held: Held::Signed },
     Element { class: "Uint8Array", ty: Type::I8, held: Held::Unsigned },

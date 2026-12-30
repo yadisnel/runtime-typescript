@@ -1,4 +1,4 @@
-// What the hooks of an island give while the server writes it (043 FR-001, 044 FR-015).
+// What the hooks of an island give while the server writes it.
 // @std: ui/page, web/context
 // @filename: main.ts
 import { Ctx } from "rt:http";

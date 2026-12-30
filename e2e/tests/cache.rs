@@ -1,4 +1,4 @@
-//! What changes in the cache of a program, on all its cores and in the processes that share a server (066 FR-004, SC-003),
+//! What changes in the cache of a program, on all its cores and in the processes that share a server,
 //! against the servers of `compose.yaml`.
 
 #![cfg(target_os = "linux")]
@@ -88,7 +88,6 @@ fn made(name: &str, settings: &str) -> (PathBuf, PathBuf) {
     (program, source)
 }
 
-// covers 066/FR-004, 066/SC-003
 #[test]
 fn after_an_action_every_core_gives_the_new_text() {
     let (program, source) = made("cached-cores", "");
@@ -124,7 +123,6 @@ fn after_an_action_every_core_gives_the_new_text() {
     assert_eq!(process.server.stop().code, Some(0));
 }
 
-// covers 066/FR-004
 #[test]
 fn what_changes_in_a_process_changes_in_the_others() {
     for (backend, name, url) in [

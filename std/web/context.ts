@@ -1,4 +1,4 @@
-// `Ctx` (033): a request with what its route, its middleware and its answer add to it.
+// `Ctx`: a request with what its route, its middleware and its answer add to it.
 import { retyped } from "../lang/native.ts";
 import { used } from "./body.ts";
 import type { ContentEncoding } from "./coding.ts";
@@ -269,7 +269,7 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     return this.#address().url;
   }
 
-  /** The parts of the page that the browser has, which the client router says in the address (067). */
+  /** The parts of the page that the browser has, which the client router says in the address. */
   get segments$(): readonly string[] {
     return this.#address().segments;
   }

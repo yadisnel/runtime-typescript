@@ -1,5 +1,5 @@
 // @http
-// The destinations that the client refuses (034 FR-009, SC-004): no request reaches an address that is not public, however
+// The destinations that the client refuses: no request reaches an address that is not public, however
 // its URL writes it, also after a redirect.
 import { httpClient, type OutboundPolicy } from "rt:http";
 import { NetError } from "rt:net";

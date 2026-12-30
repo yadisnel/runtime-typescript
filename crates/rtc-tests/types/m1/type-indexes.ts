@@ -1,4 +1,4 @@
-// An indexed access type names something its object has (007 FR-001).
+// An indexed access type names something its object has.
 
 type Row = { id: 1; note?: string };
 interface Shape {

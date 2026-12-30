@@ -1,4 +1,4 @@
-//! What a Rust crate needs to be imported from a program of rt (060).
+//! What a Rust crate needs to be imported from a program of rt.
 //!
 //! Put `#[rt::export]` on a function, a struct or an enum. The program imports it from `crate:<name>`, with the types of
 //! `contracts/ffi-types.md`.

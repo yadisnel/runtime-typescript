@@ -1,4 +1,4 @@
-//! `value instanceof Class` (007 FR-003): what its operands may be, and the `[Symbol.hasInstance]` method that decides it
+//! `value instanceof Class`: what its operands may be, and the `[Symbol.hasInstance]` method that decides it
 //! when `Class` has one. The linked program calls that method.
 
 use rtc_swc::ast::{

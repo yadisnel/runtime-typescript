@@ -1,6 +1,6 @@
 [package]
 name = "rt-start"
-description = "The startup object of rt executables: the `main` that the C library calls, over `rt-runtime` (013)."
+description = "The startup object of rt executables: the `main` that the C library calls, over `rt-runtime`."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-// The process that does each run of a job (044 FR-020). The processes share a state for each job in a server, and one
+// The process that does each run of a job. The processes share a state for each job in a server, and one
 // that changes it says which one it has read, so of two changes at once only the first is made.
 
 import { json } from "../json/mod.ts";

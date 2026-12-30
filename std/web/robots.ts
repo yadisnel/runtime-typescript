@@ -1,4 +1,4 @@
-// `robots.ts`: the text of `/robots.txt` (068 FR-004, RFC 9309).
+// `robots.ts`: the text of `/robots.txt` (RFC 9309).
 
 import { siteUrl } from "./site_url.ts";
 

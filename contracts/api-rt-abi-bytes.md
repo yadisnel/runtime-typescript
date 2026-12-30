@@ -1,6 +1,6 @@
 # Contract: bytes of the C ABI of `rt-abi`
 
-The entry points of `rt-abi` for `rt:bytes` (024), under the rules of `api-rt-abi.md`. `bytes` and `other` are arrays of
+The entry points of `rt-abi` for `rt:bytes`, under the rules of `api-rt-abi.md`. `bytes` and `other` are arrays of
 `u8`, a place is in bytes and inside the length of its array, and a range goes from its first place to before its last.
 
 ### `rt_bytes_check`
@@ -68,7 +68,7 @@ The string of the UTF-8 of the range. Each wrong sequence is U+FFFD when `fatal`
 extern "C" fn rt_bytes_from_encoded(format: i32, bytes: *mut u8, text: *mut u8) -> i64;
 ```
 
-Fills `bytes`, which has none in use and room for one for each character of `text`, with those of a text of 027. It gives how
+Fills `bytes`, which has none in use and room for one for each character of `text`, with those of a text. It gives how
 many they are, or `!` of the place of the first character that does not belong. The two low bits of `format` are 0 for
 base64, 1 for base32 and 2 for hexadecimal. The next one asks for the alphabet for URLs in base64 and for that of Crockford
 in base32, and the next one for the `strict` rules of base64.

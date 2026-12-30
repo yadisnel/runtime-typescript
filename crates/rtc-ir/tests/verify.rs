@@ -1,4 +1,4 @@
-//! The verifier on its corpus (009 T004, FR-003, SC-004): each `.ir` file of `verify_corpus/rejected` gives exactly the
+//! The verifier on its corpus: each `.ir` file of `verify_corpus/rejected` gives exactly the
 //! errors of its `.expected` file, and each one of `verify_corpus/accepted` gives none.
 
 use std::path::{Path, PathBuf};
@@ -70,7 +70,7 @@ fn a_module_without_functions_is_checked() {
     assert_eq!(verify(&module).expect_err("an error").len(), 1);
 }
 
-/// Before the preemption pass a loop needs no poll; after it, every way around each loop has one (T020).
+/// Before the preemption pass a loop needs no poll; after it, every way around each loop has one.
 #[test]
 fn every_loop_polls_after_the_preemption_pass() {
     for path in files("unscheduled") {
@@ -83,7 +83,7 @@ fn every_loop_polls_after_the_preemption_pass() {
     assert_eq!(errors_of(path, verify_scheduled), errors(path));
 }
 
-/// Where the collector may run (FR-013).
+/// Where the collector may run.
 #[test]
 fn safepoints_are_the_calls_the_allocations_and_the_polls() {
     let text = std::fs::read_to_string(&files("accepted")[0]).expect("a file of the corpus");

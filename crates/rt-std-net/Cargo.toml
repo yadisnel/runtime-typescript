@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-net"
-description = "The native part of rt:net (032): the DNS resolver, the order of the attempts to connect and the client of ACME."
+description = "The native part of rt:net: the DNS resolver, the order of the attempts to connect and the client of ACME."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

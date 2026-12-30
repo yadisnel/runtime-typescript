@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the tests of `rt:storage`, `rt:redis`, `rt:nats` and `rt:mail` against MinIO, Redis, Valkey, NATS and Mailpit
-# (037 T002, 050 T001, 051 T001), those of `oauth` against Dex (047 T003), the jobs that several processes share (044
-# T026), those of the certificates against Pebble (032 T012), those of the WebSockets against the suite of Autobahn (035
-# T001) and those of the traces against the OpenTelemetry Collector (053 T002).
+#, those of `oauth` against Dex, the jobs that several processes share,
+# those of the certificates against Pebble, those of the WebSockets against the suite of Autobahn
+# and those of the traces against the OpenTelemetry Collector.
 #
 #   scripts/test-services.sh [arguments of scripts/test-linux.sh before its --]
 #

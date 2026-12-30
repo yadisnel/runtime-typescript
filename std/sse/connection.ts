@@ -1,4 +1,4 @@
-// How a program opens the events of a server (035 FR-006).
+// How a program opens the events of a server.
 import {
   clientCall,
   LAST_EVENT,

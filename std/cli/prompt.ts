@@ -1,4 +1,4 @@
-// Questions to a person (039 FR-006). They are written to the standard error, so that the output of the program can go to
+// Questions to a person. They are written to the standard error, so that the output of the program can go to
 // a file.
 
 import { notInteractive } from "./errors.ts";

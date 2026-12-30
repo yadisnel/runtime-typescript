@@ -1,4 +1,4 @@
-//! The redirects, the rewrites and the form of the paths (033 FR-013, SC-004).
+//! The redirects, the rewrites and the form of the paths.
 
 use rt_http_proto::http1::Request;
 use rt_std_http::routing::Routing;

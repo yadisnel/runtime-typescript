@@ -1,4 +1,4 @@
-// The spans of `rt:storage` (053 FR-008).
+// The spans of `rt:storage`.
 
 import { inChild } from "../trace/child.ts";
 import type { AttributeValue } from "../trace/span.ts";

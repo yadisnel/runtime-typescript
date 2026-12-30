@@ -1,4 +1,4 @@
-// What a query does when the client of its request leaves (036 FR-004).
+// What a query does when the client of its request leaves.
 import type { Database } from "rt:sql";
 import { sleep } from "rt:timer";
 

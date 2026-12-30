@@ -1,5 +1,5 @@
 //! crates: rt-abi, rt-tz, rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
-//! `Reader` of `rt:bytes` (024 FR-001, FR-004, T010): `fuzz/programs/reader.ts`, compiled once in the process, reads any
+//! `Reader` of `rt:bytes`: `fuzz/programs/reader.ts`, compiled once in the process, reads any
 //! bytes with any sequence of its methods, and gives the values, the errors and the positions of the model of this file.
 
 #[path = "../programs/compiled.rs"]

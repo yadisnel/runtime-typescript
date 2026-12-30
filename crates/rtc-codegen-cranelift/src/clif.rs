@@ -1,4 +1,4 @@
-//! The Cranelift IR of a module as text, for `rt build --emit clif` (012 FR-007).
+//! The Cranelift IR of a module as text, for `rt build --emit clif`.
 
 use std::path::{Path, PathBuf};
 use std::{fs, io};

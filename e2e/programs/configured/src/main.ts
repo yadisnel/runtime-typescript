@@ -1,4 +1,4 @@
-// An application with settings (039, 054), which its requests read.
+// An application with settings, which its requests read.
 import { config, defineConfig } from "rt:config";
 
 interface Settings {

@@ -1,5 +1,5 @@
-//! `rt lint` (063): the rules, over the typed IR (007), with the diagnostics of the compiler (016). A rule has its page
-//! in the catalogue, a severity that nothing changes, and no comment turns it off (FR-004).
+//! `rt lint`: the rules, over the typed IR, with the diagnostics of the compiler. A rule has its page
+//! in the catalogue, a severity that nothing changes, and no comment turns it off.
 
 #![forbid(unsafe_code)]
 

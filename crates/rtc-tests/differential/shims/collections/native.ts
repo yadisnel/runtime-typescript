@@ -1,4 +1,4 @@
-// The stand-in of the functions of the compiler for `rt:collections` (020 FR-003). The hashes are others than those of rt:
+// The stand-in of the functions of the compiler for `rt:collections`. The hashes are others than those of rt:
 // no program can tell, since the order of the elements does not come from them.
 
 interface Hashable {

@@ -1,4 +1,4 @@
-//! Who keeps the certificate of a site (032 FR-009, FR-010, FR-011): it reads the stored one, renews it before its end and
+//! Who keeps the certificate of a site: it reads the stored one, renews it before its end and
 //! asks for its OCSP response. The processes with the same folder ask for one certificate between them, and any of them
 //! shows the proofs, because the authority may reach any. Every time is in seconds since 1970.
 

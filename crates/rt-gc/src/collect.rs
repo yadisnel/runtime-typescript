@@ -1,4 +1,4 @@
-//! A collection (FR-004 to FR-007): the mark, whole or in slices while the core is idle, and what follows it: the
+//! A collection: the mark, whole or in slices while the core is idle, and what follows it: the
 //! finalizers, the check of the heap and the runs that wait to be swept.
 
 use std::time::{Duration, Instant};

@@ -1,4 +1,4 @@
-// The numbers of every core together, in the text format of Prometheus 0.0.4 (053 FR-002).
+// The numbers of every core together, in the text format of Prometheus 0.0.4.
 
 import type { Aggregate, Family, Series } from "./registry.ts";
 

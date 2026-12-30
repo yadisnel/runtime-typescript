@@ -1,4 +1,4 @@
-// What a page may have in each place of its HTML (042 FR-003).
+// What a page may have in each place of its HTML.
 
 const AMPERSAND = /&/g;
 const LESS = /</g;

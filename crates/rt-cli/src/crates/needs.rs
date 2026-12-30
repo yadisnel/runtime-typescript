@@ -29,7 +29,7 @@ pub(super) const NATIVE: &str = "native";
 /// The folder of the crates that call the C libraries, from that of the project.
 pub(super) const CALLERS: &str = ".rt/c";
 
-/// Refuses the native code that `[security]` does not allow (056 FR-010).
+/// Refuses the native code that `[security]` does not allow.
 fn allowed<'n>(project: &Project, what: &str, names: impl Iterator<Item = &'n String>) -> Result<(), ProjectError> {
     let (manifest, mut found) = (&project.manifest, Vec::new());
     let list = manifest.texts("security.native_allow");

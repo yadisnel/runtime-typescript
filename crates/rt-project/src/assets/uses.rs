@@ -1,5 +1,5 @@
 //! What a program says of its assets where it uses them: the widths that its `Image` components ask for, and the
-//! characters of its texts, which its fonts keep (045 FR-003, FR-006).
+//! characters of its texts, which its fonts keep.
 
 use std::collections::{BTreeSet, HashMap};
 

@@ -1,4 +1,4 @@
-// A reload gives the new settings to the program, and one with wrong settings changes nothing (039 FR-003, FR-004).
+// A reload gives the new settings to the program, and one with wrong settings changes nothing.
 // @env: RT_CONFIG=reload.toml
 // @env: APP_TOKEN=s3cret
 // @reloads: 3

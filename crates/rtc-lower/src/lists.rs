@@ -1,4 +1,4 @@
-//! The operations over the elements of an array that a `native.ts` of `std/` asks for (023): none of
+//! The operations over the elements of an array that a `native.ts` of `std/` asks for: none of
 //! their places is checked. What calls them keeps each place inside the array.
 
 use rtc_analysis::escape::ops::AllocationKind;

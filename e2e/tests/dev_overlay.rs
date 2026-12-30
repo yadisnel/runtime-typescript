@@ -1,4 +1,4 @@
-//! What a browser shows of `rt dev` (041 FR-005): the errors of a build over the page, and the page again after a build
+//! What a browser shows of `rt dev`: the errors of a build over the page, and the page again after a build
 //! that ends well. The program has a page that tells what it shows.
 
 #![cfg(target_os = "linux")]
@@ -10,7 +10,6 @@ use rt_e2e::browser::{Browser, shown};
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::{Toolchain, copy_folder, root};
 
-// covers 041/FR-005
 #[test]
 fn the_page_shows_the_errors_of_a_build_until_they_are_fixed() {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dev-overlay");
@@ -45,8 +44,6 @@ fn sheets(folder: &Path) -> Vec<String> {
     sheets.map(|path| format!("/_a/{}", path.file_name().expect("a name").to_string_lossy())).collect()
 }
 
-// covers 041/FR-007
-// covers 041/FR-008
 #[test]
 fn a_style_sheet_changes_without_loading_the_page_again() {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dev-styles");

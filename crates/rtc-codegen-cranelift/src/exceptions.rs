@@ -1,4 +1,4 @@
-//! Calls that may throw to a block of the function (012 FR-002): each one has a landing pad of its own, which takes the
+//! Calls that may throw to a block of the function: each one has a landing pad of its own, which takes the
 //! error out of the exception and goes to the block of the unwind edge.
 
 use rtc_codegen_common::runtime::Runtime;

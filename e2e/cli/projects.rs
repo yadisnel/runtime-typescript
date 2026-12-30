@@ -1,4 +1,4 @@
-//! A project of each template is right from the first moment, on both targets (040).
+//! A project of each template is right from the first moment, on both targets.
 
 #![cfg(target_os = "linux")]
 
@@ -37,7 +37,6 @@ fn rt(project: &Path, line: &str) {
     done(TOOLCHAIN.rt().args(line.split_whitespace()).current_dir(project));
 }
 
-// covers 040/SC-002
 #[test]
 fn a_project_of_each_template_has_nothing_wrong() {
     for template in TEMPLATES {
@@ -52,7 +51,6 @@ fn a_project_of_each_template_has_nothing_wrong() {
     }
 }
 
-// covers 040/SC-002
 #[test]
 fn the_help_names_every_template() {
     let help = done(TOOLCHAIN.rt().args(["help", "new"])).stdout;

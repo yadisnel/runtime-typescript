@@ -1,4 +1,4 @@
-//! `rt doc`: the documentation of the public API of the project (062 FR-001).
+//! `rt doc`: the documentation of the public API of the project.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

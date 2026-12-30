@@ -1,4 +1,4 @@
-// `crypto.subtle` (021 FR-009), as the W3C Web Cryptography API says. An operation reads its data before its first
+// `crypto.subtle`, as the W3C Web Cryptography API says. An operation reads its data before its first
 // `await`, so the program may write in it after the call.
 import { ArrayBuffer } from "../lang/array_buffer.ts";
 import { DataView } from "../lang/data_view.ts";

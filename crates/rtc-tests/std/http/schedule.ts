@@ -1,4 +1,4 @@
-// The policies of `schedule` (044 FR-019, FR-021, FR-022). The clock starts at 17:45:06 and goes on when all wait.
+// The policies of `schedule`. The clock starts at 17:45:06 and goes on when all wait.
 // @setting: jobs.storage=/tmp/rt-program/jobs
 import { readText, remove } from "rt:fs";
 import { type JobContext, schedule } from "rt:http";

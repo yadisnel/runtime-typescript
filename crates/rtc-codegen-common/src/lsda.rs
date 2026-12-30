@@ -1,4 +1,4 @@
-//! The language-specific data of a function (005 FR-005), which `rt_personality` reads: the calls with a landing pad, in
+//! The language-specific data of a function, which `rt_personality` reads: the calls with a landing pad, in
 //! the format of GCC and LLVM. Every landing pad is the one of a `catch`: a `finally` of the IR gets the error, runs and
 //! throws it again.
 

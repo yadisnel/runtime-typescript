@@ -1,6 +1,6 @@
 [package]
 name = "rtc-link"
-description = "The last phase of a build: the inputs of the link, the sections rt adds, the bill of materials and `dist/` (013)."
+description = "The last phase of a build: the inputs of the link, the sections rt adds, the bill of materials and `dist/`."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

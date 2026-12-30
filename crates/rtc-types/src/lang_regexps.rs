@@ -1,4 +1,4 @@
-//! The regular expressions of a program (019 FR-011): a literal is `new` of the class of `std/lang/`, and the members of
+//! The regular expressions of a program: a literal is `new` of the class of `std/lang/`, and the members of
 //! `String` have another function for a pattern.
 
 use std::collections::HashMap;

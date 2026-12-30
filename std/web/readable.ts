@@ -1,4 +1,4 @@
-// `ReadableStream` and its readers (021 FR-005), as the Streams standard says. A stream of bytes is one whose source says
+// `ReadableStream` and its readers, as the Streams standard says. A stream of bytes is one whose source says
 // `type: "bytes"`: its controller is in `readable_bytes.ts`, and that of the others in `readable_default.ts`.
 import { stepsOf } from "../lang/array_async.ts";
 import type { View } from "../lang/array_buffer.ts";

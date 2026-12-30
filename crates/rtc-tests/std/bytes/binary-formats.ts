@@ -1,4 +1,4 @@
-// `Reader` and `Writer` (024 T001): each width in both orders, LEB128, and what does not fit.
+// `Reader` and `Writer`: each width in both orders, LEB128, and what does not fit.
 import { Bytes, Reader, Writer } from "rt:bytes";
 import { f32, f64, i32, i64, u8, u32, u64 } from "rt:num";
 

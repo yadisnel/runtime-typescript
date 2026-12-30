@@ -1,5 +1,5 @@
 //! The database of a program that names its zones: only those zones, as bytes that the compiler puts in the executable in
-//! place of the whole table (028 FR-003).
+//! place of the whole table.
 //!
 //! Every number is little endian. The bytes have, in this order: [`MAGIC`]; the length of the version in a byte, and the
 //! version; the count of names in two bytes; for each name, in order, its length in a byte, the name and the place of its

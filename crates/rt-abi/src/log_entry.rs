@@ -1,4 +1,4 @@
-//! What `rt:log` asks of the runtime (038): to write its entries, to say where they go and what the program was set to.
+//! What `rt:log` asks of the runtime: to write its entries, to say where they go and what the program was set to.
 //!
 //! # Safety
 //!

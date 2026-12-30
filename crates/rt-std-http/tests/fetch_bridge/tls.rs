@@ -1,4 +1,4 @@
-//! The same server with TLS (032 FR-004, FR-007), whose client is `rt-tls`.
+//! The same server with TLS, whose client is `rt-tls`.
 
 use std::io::{self, BufRead as _, BufReader, Read, Write};
 use std::net::TcpStream;

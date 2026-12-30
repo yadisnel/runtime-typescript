@@ -1,5 +1,5 @@
 // @std: ui/render
-// A block that an `ErrorBoundary` leaves out with its content is not sent (042 FR-004, FR-010).
+// A block that an `ErrorBoundary` leaves out with its content is not sent.
 // @filename: main.ts
 import { chunksOf } from "rt:ui/render";
 import type { JSX } from "rt:ui";

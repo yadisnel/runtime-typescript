@@ -1,4 +1,4 @@
-//! An atomic write whose process is killed leaves the old content or the new one (031 FR-003, story 2). This program
+//! An atomic write whose process is killed leaves the old content or the new one (story 2). This program
 //! runs itself again as the process to kill (`harness = false`).
 
 #[path = "../common/mod.rs"]

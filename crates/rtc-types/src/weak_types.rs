@@ -1,4 +1,4 @@
-//! Types whose properties are all optional (007 FR-001): almost every value would fit one, so the official compiler
+//! Types whose properties are all optional: almost every value would fit one, so the official compiler
 //! asks the value for at least one of the properties (TS2559).
 
 use crate::binder::Checker;

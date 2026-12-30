@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-redis"
-description = "The native part of rt:redis (037): RESP3 and the client with its pipelines, Cluster and Sentinel."
+description = "The native part of rt:redis: RESP3 and the client with its pipelines, Cluster and Sentinel."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

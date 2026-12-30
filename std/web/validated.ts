@@ -1,4 +1,4 @@
-// `validate` of `rt:validate` (048), which the context of a request (033) uses too.
+// `validate` of `rt:validate`, which the context of a request uses too.
 import { isValid, issuesOf, madeOf } from "./native.ts";
 import { refine } from "./validation_custom.ts";
 import { errorOf, type ValidationError } from "./validation_errors.ts";

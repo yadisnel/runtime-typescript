@@ -1,4 +1,4 @@
-// A request to one server and its answer, with no redirect and no other attempt (034 FR-002, FR-003).
+// A request to one server and its answer, with no redirect and no other attempt.
 import { Bytes, bytesOver, MAX_BYTES, partOfAny } from "../../bytes/bytes.ts";
 import type { Call } from "../../lang/calls.ts";
 import { answered } from "../../net/calls.ts";

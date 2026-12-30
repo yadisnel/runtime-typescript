@@ -1,4 +1,4 @@
-//! Arrays, tuples and strings seen as an `Iterable<T>` (009 FR-007). They have no `[Symbol.iterator]` to call, and the
+//! Arrays, tuples and strings seen as an `Iterable<T>`. They have no `[Symbol.iterator]` to call, and the
 //! code that goes over the `Iterable` does not know what it got. The IR type of an `Iterable<T>` is a shape of its own,
 //! named after the type of the values. A list becomes an object of that shape, with the functions that give its length
 //! and its elements. Any other object stays as it is, and the code that reads the values asks which of the two it has.

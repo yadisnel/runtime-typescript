@@ -1,4 +1,4 @@
-//! Purity (008 FR-011), for `comptime` (015) and static pages (043): which functions change nothing outside their
+//! Purity, for `comptime` and static pages: which functions change nothing outside their
 //! arguments and their result, and which of those give a result that depends only on their arguments and on
 //! constants.
 

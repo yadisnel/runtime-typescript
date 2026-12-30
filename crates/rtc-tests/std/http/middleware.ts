@@ -1,4 +1,4 @@
-// The middleware of a folder: what each step adds to the state, and the order in which they run (033 FR-007).
+// The middleware of a folder: what each step adds to the state, and the order in which they run.
 import { Ctx, type Middleware, middleware } from "rt:http";
 import { through } from "rt:web/middleware";
 

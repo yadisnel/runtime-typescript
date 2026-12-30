@@ -1,4 +1,4 @@
-//! A project with server functions, checked and lowered with `rt:http` as it is in `std/` (044 FR-001, FR-002).
+//! A project with server functions, checked and lowered with `rt:http` as it is in `std/`.
 
 mod support;
 
@@ -123,7 +123,6 @@ fn what_a_request_of_the_application_makes_is_in_its_arena() {
     assert!(array.contains(" in the arena: "), "{}{}", ran.out, ran.err);
 }
 
-// covers 064/FR-007
 #[test]
 fn an_agent_reads_the_server_functions() {
     let project = on_disk(&[("src/main.ts", MAIN), ("src/people.server.ts", SERVER)]);

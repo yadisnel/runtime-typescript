@@ -1,4 +1,4 @@
-//! `random`: bytes of `getrandom(2)` through a buffer (046 FR-005).
+//! `random`: bytes of `getrandom(2)` through a buffer.
 
 use std::fmt;
 use std::time::Duration;

@@ -1,6 +1,6 @@
 [package]
 name = "rtc-ir"
-description = "rt's typed intermediate representation (009): types, instructions, text format and verifier."
+description = "rt's typed intermediate representation: types, instructions, text format and verifier."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

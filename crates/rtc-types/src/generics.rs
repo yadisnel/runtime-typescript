@@ -1,4 +1,4 @@
-//! Generics (007 T014, FR-001, FR-002): type parameters with their constraints, defaults and `const` marks; generic
+//! Generics: type parameters with their constraints, defaults and `const` marks; generic
 //! aliases, interfaces and classes instantiated by their type arguments (TS2314, TS2315, TS2344); generic signatures
 //! whose type arguments are given or inferred from the arguments at each call.
 

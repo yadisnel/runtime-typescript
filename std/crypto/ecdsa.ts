@@ -1,4 +1,4 @@
-// `sign.ecdsa` (046), with the hash of the curve.
+// `sign.ecdsa`, with the hash of the curve.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { check, numberIn, run } from "./call.ts";

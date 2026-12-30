@@ -1,4 +1,4 @@
-//! The requests and the answers of the protocol as the program has them (014 FR-001).
+//! The requests and the answers of the protocol as the program has them.
 
 use std::fmt::Write as _;
 

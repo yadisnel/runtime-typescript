@@ -1,4 +1,4 @@
-// Connections with TLS (032 FR-004).
+// Connections with TLS.
 
 import { type Bytes, bytesOver } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";

@@ -1,4 +1,4 @@
-//! The JSON form (016 FR-003, `contracts/json-format.md`): one object per line.
+//! The JSON form (`contracts/json-format.md`): one object per line.
 
 use rt_json_core::{Object, Value, to_string};
 

@@ -1,4 +1,4 @@
-// The transactions of `rt:sql` (036 FR-005).
+// The transactions of `rt:sql`.
 
 import type { Call } from "../lang/calls.ts";
 import { answered, SCRIPT, sqlCall } from "./calls.ts";

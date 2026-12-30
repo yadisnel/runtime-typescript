@@ -1,4 +1,4 @@
-// An export list that repeats the module's default export (TS2323, TS2484, TS2528, 007 T006).
+// An export list that repeats the module's default export (TS2323, TS2484, TS2528).
 
 const first = 1;
 const second = 2;

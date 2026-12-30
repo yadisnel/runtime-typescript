@@ -1,5 +1,5 @@
 // A field that may hold an object, or else a function or a primitive, takes more room than one that only holds an
-// object: a type with only some of the fields reads each object where it has them (008 FR-001).
+// object: a type with only some of the fields reads each object where it has them.
 const lines: string[] = [];
 
 class Kept {

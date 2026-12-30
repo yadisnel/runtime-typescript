@@ -1,4 +1,4 @@
-//! Arrays (FR-005): a header object with the length, the capacity and a pointer to the first element, and a separate
+//! Arrays: a header object with the length, the capacity and a pointer to the first element, and a separate
 //! buffer that holds the elements unboxed. `alloc.rs` allocates both.
 
 use std::ptr::NonNull;

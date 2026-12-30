@@ -1,4 +1,4 @@
-// The links between the pages of the program (067 FR-001, FR-003, FR-005).
+// The links between the pages of the program.
 import type { TypedHref } from "./href.ts";
 import { type Element, Html } from "./html.ts";
 import type { JSX } from "./jsx-runtime.ts";

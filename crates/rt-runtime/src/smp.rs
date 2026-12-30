@@ -1,4 +1,4 @@
-//! The messages between the cores of compiled code (030 FR-002), on the queues of the engine.
+//! The messages between the cores of compiled code, on the queues of the engine.
 
 use rt_abi::parcel::Parcel;
 use rt_abi::smp_entry::{Host, lost, receive, set_host};

@@ -41,7 +41,7 @@ const NO_REQUEST: i64 = 0;
 pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 
 /// The operation that takes the links of the page of the request, which its client gets before the answer when the program
-/// has to wait (068 FR-008). Its number is after those of [`accepted_calls`].
+/// has to wait. Its number is after those of [`accepted_calls`].
 const HINT: i64 = 33;
 
 /// An operation; its number is its place. After them come those of [`accepted_calls`].

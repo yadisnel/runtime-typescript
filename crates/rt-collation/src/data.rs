@@ -1,5 +1,5 @@
 //! The Unicode and CLDR tables collation needs, and their binary form. `rt-cldrgen` builds them from
-//! the pinned files (D-050) and `rt-cldr` holds the result.
+//! the pinned files and `rt-cldr` holds the result.
 //!
 //! The weights are ICU's, from CLDR's `FractionalUCA.txt`: a primary of up to four bytes, a
 //! secondary and a tertiary of up to two, left-aligned, with the common weight `05`. The two top

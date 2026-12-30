@@ -1,4 +1,4 @@
-//! The data of the locales that an executable carries (019 FR-014, D-034): only what its program can ask for.
+//! The data of the locales that an executable carries: only what its program can ask for.
 
 use rt_cldr::{BUNDLES, Bundles, COLLATION_LOCALES, COLLATION_ROOT};
 use rt_collation::LocaleTables;

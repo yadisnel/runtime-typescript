@@ -1,4 +1,4 @@
-//! The roots of the heap (FR-004): the stack in use, the handles of native code, and what the sources registered for
+//! The roots of the heap: the stack in use, the handles of native code, and what the sources registered for
 //! the core report: the stacks of parked tasks, the module bindings, and the microtask and timer queues. The state
 //! structs of suspended functions are heap or arena objects that those queues and the promises point to.
 

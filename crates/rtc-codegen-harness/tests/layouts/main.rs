@@ -1,4 +1,4 @@
-//! The rows of `contracts/layouts.md` of 010 (T001): each function of `rows.ts` and `rows.ir` gives a value, written by
+//! The rows of `contracts/layouts.md`: each function of `rows.ts` and `rows.ir` gives a value, written by
 //! compiled code, and its bytes are read here at the offsets of the contract and through the types of the runtime.
 
 use std::ptr::NonNull;
@@ -123,7 +123,7 @@ fn objects_and_optionals(rows: &Rows) {
     // { id: number; name: string; active: boolean }, the struct of story 1.
     let user = rows.row("object");
     let header = user.header();
-    // Each row is a handler, and what a handler makes for its result lives in the arena of the request (008).
+    // Each row is a handler, and what a handler makes for its result lives in the arena of the request.
     assert!(header.type_id() >= kind::FIRST_PROGRAM && header.region() == Region::Arena);
     assert_eq!((user.at::<f64>(8), user.object(16).text(), user.at::<u8>(24)), (7.5, "Ada".to_owned(), 1));
     assert_eq!(user.size(), 32);

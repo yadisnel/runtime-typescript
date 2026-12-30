@@ -1,4 +1,4 @@
-// The end of the process with runs that have not ended (044 FR-023): none begins, and those left are told to stop.
+// The end of the process with runs that have not ended: none begins, and those left are told to stop.
 // @std: jobs/cron
 // @std: jobs/job
 

@@ -1,4 +1,4 @@
-//! The reads and the writes of arrays and tuples shown as others (009 FR-001). Those of a type of array that others are shown as
+//! The reads and the writes of arrays and tuples shown as others. Those of a type of array that others are shown as
 //! become calls of a function that looks at the header, and the elements go through the functions of `array_views`. A
 //! union tells its members by their headers, so the question of which one it holds changes too.
 

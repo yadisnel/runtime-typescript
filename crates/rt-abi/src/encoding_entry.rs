@@ -1,4 +1,4 @@
-//! The functions of `TextEncoder`, `TextDecoder`, `atob` and `btoa` (021 FR-006), which `rt-std-web` computes. What a
+//! The functions of `TextEncoder`, `TextDecoder`, `atob` and `btoa`, which `rt-std-web` computes. What a
 //! decoder keeps is in an array of bytes of the program.
 //!
 //! # Safety

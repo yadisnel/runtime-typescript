@@ -33,7 +33,7 @@
 `rt_gc_pause_seconds` has one pause for each collection and for each slice of a mark that goes on while the core is idle.
 `rt_arena_bytes_per_request` and `rt_heap_allocations_per_request` count a request when its code ends; the first one has the
 bytes of all its arenas. Their limits are one less than the powers of two. `rt_reactor_stalls_total` counts what the stall
-detector of 002 reports. `rt_blocking_queue_length` is of the whole program. A program that `rt build` did not make has no
+detector reports. `rt_blocking_queue_length` is of the whole program. A program that `rt build` did not make has no
 `rt_build_info`.
 
 The metrics `rt_http_*` count a request when its answer ends. `route` is the pattern of the route, as `/users/:id`, and is empty
@@ -42,7 +42,7 @@ The status of a request whose client left before the answer is 499. `rt_http_res
 bodies. `protocol` is `http/1.1` or `h2`, and a connection counts from the bytes that say it. A stream is open from its
 request to the end of its answer. A program without a server has none of them.
 
-`rt_http2_abuse_total` counts the connections of HTTP/2 that the server ended for one of the abuses of 033 FR-015. `fields` is
+`rt_http2_abuse_total` counts the connections of HTTP/2 that the server ended for one of the abuses. `fields` is
 a list that HPACK cannot decode, and `others` the frames that change nothing. `stalls` counts streams: those whose client
 opened no window for the answer in `limits.idle_timeout`.
 
@@ -51,5 +51,5 @@ it. `statement` is the text of the query with `?` in the place of each parameter
 statements at most, and the rest go together as `other`. The time of a query does not have the wait for its connection, and
 that of a query with `stream()` ends when its cursor is open. The statements of a migration are not counted.
 
-The metrics `rt_cache_*` are of the data cache (066). `stale` is an old result that is given while the new one is made. An
+The metrics `rt_cache_*` are of the data cache. `stale` is an old result that is given while the new one is made. An
 eviction is a result that went out for the limit of bytes, and an invalidation one that a tag made old.

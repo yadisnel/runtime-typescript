@@ -2,7 +2,7 @@
 // @std: auth/cbor
 // @std: auth/passkey_ceremony
 // @std: auth/public_keys
-// The ceremonies of the passkeys (047 T009) with the test vectors of WebAuthn Level 3, section 16, and with what each check
+// The ceremonies of the passkeys with the test vectors of WebAuthn Level 3, section 16, and with what each check
 // refuses. The formats and the algorithms that `passkey` does not have are refused, and so is a page in a frame.
 import { Bytes, Reader } from "rt:bytes";
 import { hash, sign } from "rt:crypto";

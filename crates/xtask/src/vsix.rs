@@ -1,4 +1,4 @@
-//! `cargo xtask vsix`: packs the extension of `editors/vscode` as the archive VS Code installs (064 FR-005). A `.vsix`
+//! `cargo xtask vsix`: packs the extension of `editors/vscode` as the archive VS Code installs. A `.vsix`
 //! is a ZIP with the files of the extension, a manifest of the package and the types of its files.
 
 use std::fmt::Write as _;
@@ -32,7 +32,7 @@ pub fn pack(root: &Path, version: &str) -> Result<PathBuf, String> {
         }
         let bytes = read(&path)?;
         if needs_npm(&name, &String::from_utf8_lossy(&bytes)) {
-            return Err(format!("{EXTENSION_DIR}/{name} needs a package of npm (D-033)"));
+            return Err(format!("{EXTENSION_DIR}/{name} needs a package of npm"));
         }
         packed.push((format!("extension/{name}"), bytes));
     }

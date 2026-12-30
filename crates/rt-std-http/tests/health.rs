@@ -1,4 +1,4 @@
-//! The paths where a balancer asks how the process is (D-037, 054 FR-012).
+//! The paths where a balancer asks how the process is.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
@@ -150,7 +150,7 @@ fn what_the_program_answers_is_asked_with_a_method_of_the_server() {
 
 /// The rows of the contract: a path, its default and who may ask.
 fn reserved() -> Vec<[&'static str; 3]> {
-    let contract = include_str!("../../contracts/reserved-paths.md");
+    let contract = include_str!("../../../contracts/reserved-paths.md");
     let cells = |line: &'static str| {
         let mut cells = line.trim_matches('|').split('|').map(|cell| cell.trim().trim_matches('`'));
         Some([cells.next()?, cells.nth(1)?, cells.next()?])

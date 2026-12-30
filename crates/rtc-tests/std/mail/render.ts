@@ -1,4 +1,4 @@
-// 050 FR-004: `mail.render`, with its components, the rules of the `style` elements in each element, and the text.
+// `mail.render`, with its components, the rules of the `style` elements in each element, and the text.
 // @filename: main.ts
 import { mail } from "rt:mail";
 import { Order, Plain, Reset, Sheet, Texts } from "./templates.tsx";

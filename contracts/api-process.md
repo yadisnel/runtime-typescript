@@ -1,6 +1,6 @@
 # Contract: the process
 
-The entry points of `rt-abi` for `rt:cli` and `rt:config` (FR-001 to FR-006), under the rules of the contract `api-rt-abi.md`
+The entry points of `rt-abi` for `rt:cli` and `rt:config`, under the rules of the contract `api-rt-abi.md`
 of 010. A `stream` is 0, 1 or 2: the standard input, output and error. What touches files or threads, or ends the process,
 is done by the host that the runtime gives before the cores start (`rt_abi::process_entry::Host`).
 
@@ -88,7 +88,7 @@ extern "C-unwind" fn rt_settings_read(path: *mut u8, reloads: i64, region: u8) -
 
 The settings file at a path: an empty text when there is no such file; `=` and its tables as JSON; or `!` and what is
 wrong with it, a line `<line>:<column>: <problem>` for each problem. All the cores that ask with the same `reloads` get the
-same answer (FR-004).
+same answer.
 
 ### `rt_settings_tell`
 

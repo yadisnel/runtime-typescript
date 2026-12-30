@@ -1,5 +1,5 @@
 // What the router answers with for `sitemap.ts`, `robots.ts` and `manifest.ts`: the types, the parts of a long sitemap and
-// how many times each function is called (068 FR-004).
+// how many times each function is called.
 // @std: web/context, web/router, http/site_files
 import { Ctx, HttpError, type SitemapEntry } from "rt:http";
 import { find, type Place } from "rt:web/router";

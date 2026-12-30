@@ -1,4 +1,4 @@
-//! Base64, base32 and hexadecimal for `rt:encoding` (027 T003), with the vectors of RFC 4648, section 10.
+//! Base64, base32 and hexadecimal for `rt:encoding`, with the vectors of RFC 4648, section 10.
 
 use rt_abi::encoded_entry::{rt_bytes_from_encoded, rt_bytes_to_encoded};
 

@@ -1,5 +1,5 @@
 //! crates: rt-std-web
-//! URLs read, from the other half of the input when it is a URL itself, and changed (021 T026). What a URL writes is
+//! URLs read, from the other half of the input when it is a URL itself, and changed. What a URL writes is
 //! read again as the same one, whatever was changed in it, and a domain in ASCII stays as it is.
 
 use rt_std_web::url::{Part, Url, form_pairs, form_text, places};

@@ -1,4 +1,4 @@
-//! The command-line tool `rt` (040): its commands and what they print.
+//! The command-line tool `rt`: its commands and what they print.
 
 #![forbid(unsafe_code)]
 

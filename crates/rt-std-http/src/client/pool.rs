@@ -1,4 +1,4 @@
-//! The connections of a client in a core (034 FR-002, FR-003): some of HTTP/1.1 for each server, each one for a request at a
+//! The connections of a client in a core: some of HTTP/1.1 for each server, each one for a request at a
 //! time, or one of HTTP/2 for all.
 
 use std::cell::{Cell, RefCell};

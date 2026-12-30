@@ -1,5 +1,5 @@
 //! A program that invokes `use_engine_allocator!` allocates from the engine's per-core memory on its
-//! cores (002 FR-006). One engine per process: the program is the test (`harness = false`).
+//! cores. One engine per process: the program is the test (`harness = false`).
 
 #![cfg(target_os = "linux")]
 

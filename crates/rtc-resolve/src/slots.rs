@@ -1,4 +1,4 @@
-//! The slots of the layouts (067 FR-008): each folder `@name` beside a `_layout.tsx` gives the layout a prop with that name,
+//! The slots of the layouts: each folder `@name` beside a `_layout.tsx` gives the layout a prop with that name,
 //! which is the page of the folder that has the address of the request.
 
 use std::collections::BTreeMap;

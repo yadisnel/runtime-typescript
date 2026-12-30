@@ -1,4 +1,4 @@
-//! Yielding from synchronous code (009 FR-012). The engine says when, through `rt_need_preempt` (D-057), and the runtime
+//! Yielding from synchronous code. The engine says when, through `rt_need_preempt`, and the runtime
 //! says how: it switches from the stack of the turn to the one of the reactor and back.
 
 use std::sync::OnceLock;

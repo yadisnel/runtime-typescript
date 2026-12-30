@@ -1,4 +1,4 @@
-// What the JSX of an island calls (043 FR-005): `crates/rtc-client/src/jsx.rs` writes the calls. The first time, each one
+// What the JSX of an island calls: `crates/rtc-client/src/jsx.rs` writes the calls. The first time, each one
 // takes the node that the server wrote; after that, and on a page without it, it makes the node.
 import { declaration, isAttribute, safeUrls, safeValue } from "../escape.ts";
 import type { StyleProperties } from "../style.ts";

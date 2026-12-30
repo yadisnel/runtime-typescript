@@ -1,4 +1,4 @@
-// MessagePack (027 FR-004): the forms of its specification 2.0, and what is read from them.
+// MessagePack: the forms of its specification 2.0, and what is read from them.
 
 import { Bytes } from "rt:bytes";
 import { hex, msgpack } from "rt:encoding";

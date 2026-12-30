@@ -1,4 +1,4 @@
-// `rt:config` (039): the settings of an application, typed, with everything that is wrong with them told at once.
+// `rt:config`: the settings of an application, typed, with everything that is wrong with them told at once.
 
 import type { Result } from "rt:result";
 import type { ValidationError } from "rt:validate";
@@ -19,7 +19,7 @@ export type { ConfigField, ConfigSpec } from "./spec.ts";
 
 const STDOUT: i64 = 1;
 const STDERR: i64 = 2;
-/** The argument that asks for the settings to be read and for nothing else (054). */
+/** The argument that asks for the settings to be read and for nothing else. */
 const CHECK = "--check-config";
 /** `EX_CONFIG` of `sysexits.h`. */
 const CONFIGURATION_EXIT_CODE = 78;

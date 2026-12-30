@@ -1,4 +1,4 @@
-// The conversions to each type of integer and their limits (022 FR-001, FR-007).
+// The conversions to each type of integer and their limits.
 
 import { i32, i64, u32, u64, u8 } from "rt:num";
 

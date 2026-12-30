@@ -11,7 +11,7 @@ import {
 import { decimal } from "rt:num";
 import { Duration, PlainDate, Timestamp, ZonedDateTime } from "rt:time";
 
-// Numbers, dates, lists and names in three locales (049 FR-004, FR-005, SC-001).
+// Numbers, dates, lists and names in three locales.
 
 const LOCALES = ["en", "es", "ar"];
 

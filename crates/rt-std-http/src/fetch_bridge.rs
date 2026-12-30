@@ -1,4 +1,4 @@
-//! The server of a program (014 FR-001, FR-002, FR-005): HTTP on every core, whose requests go to the `fetch` of the
+//! The server of a program: HTTP on every core, whose requests go to the `fetch` of the
 //! program, each in an arena of its own.
 
 use std::cell::{Cell, RefCell};
@@ -80,7 +80,7 @@ pub struct Options {
     pub redirects: Option<(&'static Served, u16)>,
     /// The limits of the server.
     pub limits: Limits,
-    /// Whether a client reads the errors of the program, as in a development build (005 FR-016).
+    /// Whether a client reads the errors of the program, as in a development build.
     pub shows_errors: bool,
     /// The files that the program serves.
     pub assets: ServedAssets,
@@ -92,7 +92,7 @@ pub struct Options {
     pub health: Health,
     /// What looks into the cores.
     pub inspectors: Inspectors,
-    /// The `rt dev` that started the program, in a development build (041).
+    /// The `rt dev` that started the program, in a development build.
     pub dev: Option<Dev>,
     /// The headers that protect who reads the answers.
     pub security: Security,

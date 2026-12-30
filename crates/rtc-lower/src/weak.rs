@@ -1,4 +1,4 @@
-//! Weak cells in compiled code (019 FR-005): the functions of `std/lang/native.ts` over them. A cell is an object of the
+//! Weak cells in compiled code: the functions of `std/lang/native.ts` over them. A cell is an object of the
 //! runtime (010 `contracts/layouts.md`), an `object` for the library.
 
 use rtc_analysis::escape::Region as Decision;

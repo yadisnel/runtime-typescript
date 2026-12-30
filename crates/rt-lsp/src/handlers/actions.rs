@@ -1,4 +1,4 @@
-//! `textDocument/codeAction`: the rewrites of the diagnostics of a place, and the order of the imports (FR-004).
+//! `textDocument/codeAction`: the rewrites of the diagnostics of a place, and the order of the imports.
 
 use rt_json_core::Value;
 use rtc_diag::source_map::LineIndex;

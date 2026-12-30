@@ -1,4 +1,4 @@
-//! The link (`contracts/link-command.md`): its options, its build id and the call of `rt-link` (FR-001, FR-003, FR-010).
+//! The link (`contracts/link-command.md`): its options, its build id and the call of `rt-link`.
 
 use std::ffi::OsString;
 use std::io;

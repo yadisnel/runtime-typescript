@@ -8,7 +8,7 @@ Exports of `rt:nats`.
 function channels<T>(client: NatsClient): ChannelBackend<T>;
 ```
 
-The backend with which a `channel` of `rt:core` (030) reaches the processes that use the same server.
+The backend with which a `channel` of `rt:core` reaches the processes that use the same server.
 
 ### `nats.connect`
 
@@ -16,7 +16,7 @@ The backend with which a `channel` of `rt:core` (030) reaches the processes that
 function connect(servers: string | string[], options?: { name?: string; token?: string; user?: string; password?: string; nkey?: string; creds?: string; tls?: TlsClientOptions; reconnect?: boolean }): Promise<NatsClient>;
 ```
 
-NATS client (D-027): one connection per core, reconnection with jittered backoff, server discovery from `INFO`.
+NATS client: one connection per core, reconnection with jittered backoff, server discovery from `INFO`.
 
 Every server is tried once without a wait. After that the wait of each round doubles from 100 ms to 10 seconds, and each
 client takes between half of it and all of it. The subscriptions and the requests go on in the next connection. What is

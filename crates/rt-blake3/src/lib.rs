@@ -1,4 +1,4 @@
-//! BLAKE3 for rt (D-060, D-070): the tree of the `blake3` crate at 1.8.9 with its portable, SSE4.1 and AVX2 code and
+//! BLAKE3 for rt: the tree of the `blake3` crate at 1.8.9 with its portable, SSE4.1 and AVX2 code and
 //! its C code for NEON translated to Rust. It hashes, hashes with a key, derives keys and gives output of any length.
 //! The reference implementation of the BLAKE3 team is in `tests/reference`, and the tests compare every path with it.
 

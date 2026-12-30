@@ -1,4 +1,4 @@
-//! Calls of a function with several signatures (007 T006, FR-002): the first one that takes as many arguments and whose
+//! Calls of a function with several signatures: the first one that takes as many arguments and whose
 //! parameters they fit. A function without parameter types among the arguments is typed by each signature tried.
 
 use rtc_swc::ast::{Expr, ExprOrSpread, Prop, PropOrSpread};

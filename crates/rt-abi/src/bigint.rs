@@ -1,7 +1,7 @@
-//! `bigint` values (FR-012): one 64-bit word. A value of up to 62 bits is stored in the word, tagged with a low bit of
+//! `bigint` values: one 64-bit word. A value of up to 62 bits is stored in the word, tagged with a low bit of
 //! 1; a larger one is the address of a [`Limbs`] object, whose low bits are 0. Every value has one representation:
 //! what fits in the word is in the word, and the limbs have no high zero limb. The arithmetic on large values is
-//! `rt-jsnum`'s (D-058).
+//! `rt-jsnum`'s.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -53,7 +53,7 @@ pub enum BigIntError {
 }
 
 impl BigIntError {
-    /// The error's `code` (005).
+    /// The error's `code`.
     #[must_use]
     pub const fn code(self) -> &'static str {
         match self {

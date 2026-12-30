@@ -1,6 +1,6 @@
 # Contract: `rt:ui`
 
-Exports of `rt:ui` for server and shared code. Island functions are in 043.
+Exports of `rt:ui` for server and shared code. Island functions are.
 
 ### `JSX.Element`
 
@@ -213,7 +213,7 @@ A `meta` element of the head. A later one with the same `name`, `property` or `c
 function Form(props: { action: AnyAction } & Omit<JSX.FormHTMLAttributes, "action" | "method">): JSX.Element;
 ```
 
-A form bound to a server action (044) that works without JavaScript and becomes a `fetch` call when an island includes it.
+A form bound to a server action that works without JavaScript and becomes a `fetch` call when an island includes it.
 The action is one of `action` or `formAction`. The form has the CSRF token of the browser in a hidden field, unless the
 action has `csrf: false`. In a part of the page that goes after the headers of the answer, a script with the nonce of the
 page keeps the token of a browser that had none. Outside the page of a route there is no request to take the token from, and
@@ -242,11 +242,11 @@ interface ErrorPageProps { readonly error: Error; readonly status: i32; readonly
 ```
 
 The props of the default export of an `_error.tsx`, which takes the place of the page when the page, its `loader` or a
-layout below throws. The pages for a status, such as `_not-found.tsx`, and `_global-error.tsx` get them too (067). It is inside the layout of its own folder, and an error of that layout goes to the error page of the
+layout below throws. The pages for a status, such as `_not-found.tsx`, and `_global-error.tsx` get them too. It is inside the layout of its own folder, and an error of that layout goes to the error page of the
 folder around it. `status` is the one of an `HttpError`, and 500 for any other error. The answer has that status and the headers of
 the `HttpError`, unless a part of the page has already gone. An error with a status from 500 on goes to the log and to `onRequestError`. An
 error page does not wait: its component gives a `JSX.Element`. Without an error page, the error goes to the middleware
-and then to the server (033).
+and then to the server.
 
 ### `Page`
 
@@ -284,7 +284,7 @@ Renders a component tree to an HTML response outside route files. What waits goe
 function renderToString(element: JSX.Element): Promise<string>;
 ```
 
-Waits for every `Suspense`; for emails (050) and tests.
+Waits for every `Suspense`; for emails and tests.
 
 ### `JSX.IntrinsicElements`
 

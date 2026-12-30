@@ -1,4 +1,4 @@
-// The questions to a person in a terminal (039 FR-006).
+// The questions to a person in a terminal.
 // @terminal: 80
 // @env: TERM=dumb
 // @input: Ana

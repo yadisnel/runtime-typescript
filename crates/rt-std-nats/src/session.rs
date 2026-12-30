@@ -1,4 +1,4 @@
-//! The connection of a core to a cluster, and the next one when it is lost (037 FR-005).
+//! The connection of a core to a cluster, and the next one when it is lost.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};

@@ -1,4 +1,4 @@
-// `cors` of `rt:http` (033 FR-010): which pages of other origins may read the answers of a folder.
+// `cors` of `rt:http`: which pages of other origins may read the answers of a folder.
 import type { Duration } from "../time/duration.ts";
 import type { Ctx } from "./context.ts";
 import { type Middleware, middleware } from "./middleware.ts";

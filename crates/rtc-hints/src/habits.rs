@@ -1,4 +1,4 @@
-//! The constructs of other frameworks that `contracts/habits.md` names (016 FR-011).
+//! The constructs of other frameworks that `contracts/habits.md` names.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;

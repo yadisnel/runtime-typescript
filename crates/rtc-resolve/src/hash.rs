@@ -1,5 +1,5 @@
-//! Module hashes (006 FR-014): a module's hash is BLAKE3 over its bytes, the interface hashes of the modules it
-//! imports, in import order, and the compiler options that affect it (018). The interface of a module is what an
+//! Module hashes: a module's hash is BLAKE3 over its bytes, the interface hashes of the modules it
+//! imports, in import order, and the compiler options that affect it. The interface of a module is what an
 //! importer's types can see: its text printed back without comments, with the body of every function or method whose
 //! return type is written emptied, the initializer of every variable whose type is written left out, constructor bodies
 //! emptied and loose top-level statements dropped. What a type is inferred from stays, so a change that may change a

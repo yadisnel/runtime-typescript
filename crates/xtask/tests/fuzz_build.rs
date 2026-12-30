@@ -1,4 +1,4 @@
-//! The build paths of FR-023: libFuzzer built into a fresh cache from the pinned sources, the errors of a failing
+//! The build paths: libFuzzer built into a fresh cache from the pinned sources, the errors of a failing
 //! fetch or extraction, a target that does not compile, a target without a corpus, and the replay under Miri.
 
 use std::fs;

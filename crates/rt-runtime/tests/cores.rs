@@ -1,4 +1,4 @@
-//! Core count, pinning and memory per core (002 FR-008, FR-009, FR-024), from fixtures of the files the runtime reads:
+//! Core count, pinning and memory per core, from fixtures of the files the runtime reads:
 //! the affinity mask, cgroup v2 `cpu.max` and `memory.max`, the cgroup v1 quota, `/proc/meminfo` and the NUMA nodes.
 
 use std::path::{Path, PathBuf};

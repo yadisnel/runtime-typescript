@@ -1,4 +1,4 @@
-// What a test replaced and what it opened, to put it back and close it when it ends (055 FR-004, FR-015).
+// What a test replaced and what it opened, to put it back and close it when it ends.
 
 /** Puts something back, and gives what the test did wrong with it. */
 type Restore = () => string[];

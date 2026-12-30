@@ -1,4 +1,4 @@
-// `password` (047): passwords as they are stored, new ones with Argon2id and those of other systems with bcrypt or scrypt.
+// `password`: passwords as they are stored, new ones with Argon2id and those of other systems with bcrypt or scrypt.
 
 import { Bytes, constantTimeEquals } from "../bytes/bytes.ts";
 import { runApart } from "../crypto/call.ts";

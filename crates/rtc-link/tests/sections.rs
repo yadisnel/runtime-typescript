@@ -1,4 +1,4 @@
-//! The sections that rt adds (FR-004).
+//! The sections that rt adds.
 
 use rtc_diag::Code;
 use rtc_link::sections::{MAX_ASSETS, check_assets};

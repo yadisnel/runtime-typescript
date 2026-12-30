@@ -1,6 +1,6 @@
 # Contract: runtime functions of `rt:log`
 
-The entry points that `std/log/` calls (038). The conventions, the `region` parameter and the errors of memory are those of
+The entry points that `std/log/` calls. The conventions, the `region` parameter and the errors of memory are those of
 [the other runtime functions](api-rt-abi.md).
 
 ### `rt_log_write`
@@ -17,7 +17,7 @@ Puts `line`, an entry with the end of its line, in the buffer of the core. Witho
 extern "C" fn rt_log_change(options: *mut u8);
 ```
 
-Changes on this core the entries that the runtime writes itself, such as the ones of the requests (033). `options` has lines
+Changes on this core the entries that the runtime writes itself, such as the ones of the requests. `options` has lines
 `name=value` with what `configureLog` was given: `format`, `level`, `redact` with all the names that are hidden, and
 `sample` with the part of each level, from `trace` to `fatal`. The lists are separated by commas.
 

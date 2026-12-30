@@ -1,4 +1,4 @@
-// `random` (046): what the kernel gives, through a buffer of the core.
+// `random`: what the kernel gives, through a buffer of the core.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { Reader } from "../bytes/reader.ts";

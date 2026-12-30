@@ -1,4 +1,4 @@
-// `cache.redis` (037 FR-004): values that the processes share in Redis or Valkey.
+// `cache.redis`: values that the processes share in Redis or Valkey.
 import type { Bytes } from "../bytes/bytes.ts";
 import { decode, encode } from "../encoding/msgpack.ts";
 import type { Redis } from "../redis/client.ts";

@@ -1,4 +1,4 @@
-//! The figures of the engine of a core for the metrics of the program (053 FR-003).
+//! The figures of the engine of a core for the metrics of the program.
 
 use rt_abi::figures::{Engine, set_source};
 use rt_engine::engine::core::metrics::impl_fns::get_values;

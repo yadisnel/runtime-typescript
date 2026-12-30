@@ -1,4 +1,4 @@
-//! The places that the machine code of an object comes from (052 FR-006), read from the DWARF 4 that LLVM writes with line
+//! The places that the machine code of an object comes from, read from the DWARF 4 that LLVM writes with line
 //! tables only: the rows of `.debug_line`, and the calls whose functions it put where the call was, from `.debug_info`.
 
 use std::collections::HashMap;

@@ -1,4 +1,4 @@
-//! The write barrier (FR-007, FR-016): what every store of a pointer into a heap object runs. It finds the old objects
+//! The write barrier: what every store of a pointer into a heap object runs. It finds the old objects
 //! that point to young ones, tells a mark under way what the program stored, and stops an arena pointer from entering
 //! the heap.
 

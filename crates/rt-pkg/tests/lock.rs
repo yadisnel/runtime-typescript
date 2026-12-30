@@ -1,4 +1,4 @@
-//! `rt.lock`: what it holds, how it is written and what is wrong with one that somebody edited (040 FR-007, 059 FR-004).
+//! `rt.lock`: what it holds, how it is written and what is wrong with one that somebody edited.
 
 use std::path::PathBuf;
 

@@ -1,6 +1,6 @@
 # Contract: encodings, compressed streams and forms
 
-The entry points of `rt-abi` for `std/web/` (FR-011, 021 FR-006, FR-008 and FR-011), under the rules of `api-rt-abi.md`.
+The entry points of `rt-abi` for `std/web/`, under the rules of `api-rt-abi.md`.
 Those that take a string read a lone surrogate as U+FFFD.
 
 ### `rt_encoding_number`

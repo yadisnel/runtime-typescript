@@ -1,4 +1,4 @@
-// `using` disposes of its resource on every way out of the block, the last one first (FR-011).
+// `using` disposes of its resource on every way out of the block, the last one first.
 const log: string[] = [];
 
 class Resource {

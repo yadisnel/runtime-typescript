@@ -1,4 +1,4 @@
-//! The bytes of a WebSocket between its connection and the program (035 FR-002).
+//! The bytes of a WebSocket between its connection and the program.
 
 use std::future::poll_fn;
 use std::task::Poll;

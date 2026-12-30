@@ -1,4 +1,4 @@
-// Generators (009 FR-006): the body runs one step for each call of `next`, and `return` and `throw` go on from the
+// Generators: the body runs one step for each call of `next`, and `return` and `throw` go on from the
 // `yield` where it stopped.
 const lines: string[] = [];
 const log: string[] = [];

@@ -1,4 +1,4 @@
-//! The reader of `rt-std-json` for the decoders that the compiler makes for each type (026 FR-002) and for `std/json`.
+//! The reader of `rt-std-json` for the decoders that the compiler makes for each type and for `std/json`.
 //!
 //! A reader is a text and an array of `i64` that the program holds: the state, the last value read, and the marks of
 //! the index. Each function takes both. One that reads a scalar leaves it in the array and says how it went, since the

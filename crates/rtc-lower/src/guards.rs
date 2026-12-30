@@ -1,4 +1,4 @@
-//! The calls of a type guard, `value is T` or `asserts value is T` (048 FR-007). TypeScript believes the guard, and
+//! The calls of a type guard, `value is T` or `asserts value is T`. TypeScript believes the guard, and
 //! compiled code reads the value as a `T` from then on, so the call makes it true: a value that is a `T` stays, one
 //! that only has its form, as an object of `JSON.parse`, becomes one, and any other throws `ERR_BAD_CAST` (JD-058).
 

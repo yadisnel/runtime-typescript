@@ -1,4 +1,4 @@
-//! The messages of ICU `MessageFormat` 1 (049 FR-002, FR-003), as the compiler reads them to check their placeholders.
+//! The messages of ICU `MessageFormat` 1, as the compiler reads them to check their placeholders.
 //! `std/i18n/pattern.ts` reads those that run, and refuses the same ones.
 
 use std::iter::Peekable;

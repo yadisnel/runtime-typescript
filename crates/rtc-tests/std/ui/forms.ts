@@ -1,4 +1,4 @@
-// `Form` (042) with the token of its action (044 FR-006): in a page that goes whole, and in a part that goes when the
+// `Form` with the token of its action: in a page that goes whole, and in a part that goes when the
 // headers of the answer have gone.
 // @std: http/functions, ui/page, web/context
 // @filename: main.ts

@@ -1,4 +1,4 @@
-//! The catalogue of codes (016 FR-004, FR-005): a variant of [`Code`] per page of `catalogue/`, with what the page
+//! The catalogue of codes: a variant of [`Code`] per page of `catalogue/`, with what the page
 //! says. The build script writes both the enum and the entries, in the order of their names.
 
 use crate::diagnostic::{Diagnostic, Severity};

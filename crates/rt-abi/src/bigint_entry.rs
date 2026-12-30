@@ -1,4 +1,4 @@
-//! The functions on `bigint` values that compiled code calls (FR-011).
+//! The functions on `bigint` values that compiled code calls.
 //!
 //! # Safety
 //!

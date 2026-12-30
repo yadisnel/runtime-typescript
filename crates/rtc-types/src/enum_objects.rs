@@ -1,4 +1,4 @@
-//! Enums as the rest of the compiler reads them (009 T006). When a program has no errors, the declaration of an enum
+//! Enums as the rest of the compiler reads them. When a program has no errors, the declaration of an enum
 //! becomes a constant with the object of its members, each read of a member with a constant value becomes the value, and
 //! a `const` enum leaves nothing. A computed member gets its value in a statement after the object.
 

@@ -1,4 +1,4 @@
-// The images, the fonts and the files of a page (045 FR-003, FR-006).
+// The images, the fonts and the files of a page.
 import { attribute, declarations, url, urls } from "./elements.ts";
 import { type Element, Html } from "./html.ts";
 import type { JSX } from "./jsx-runtime.ts";

@@ -1,4 +1,4 @@
-//! What the cores of a program share and what they do not (003 FR-016).
+//! What the cores of a program share and what they do not.
 
 #![cfg(target_os = "linux")]
 
@@ -35,7 +35,6 @@ fn numbers(server: &Server) -> Vec<usize> {
     told
 }
 
-// covers 003/FR-016
 #[test]
 fn each_core_has_the_state_of_the_modules_and_all_of_them_the_same_table() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
@@ -44,7 +43,7 @@ fn each_core_has_the_state_of_the_modules_and_all_of_them_the_same_table() {
     assert_eq!(bytes.windows(TABLE.len()).filter(|part| *part == TABLE).count(), 1, "the table is there once");
 
     let server = Server::start(&program, &[("RT_CORES", "4")]);
-    // The kernel gives a connection to the core of the CPU where it arrives (002 FR-011), so the clients run at once.
+    // The kernel gives a connection to the core of the CPU where it arrives, so the clients run at once.
     let answers = thread::scope(|scope| {
         let clients: Vec<_> = (0..CLIENTS).map(|_| scope.spawn(|| numbers(&server))).collect();
         clients.into_iter().flat_map(|client| client.join().expect("a client")).collect::<Vec<_>>()

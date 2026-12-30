@@ -1,4 +1,4 @@
-// The values that change (042 FR-001). A page is rendered once on the server, so there nothing runs again.
+// The values that change. A page is rendered once on the server, so there nothing runs again.
 
 type Getter<T> = () => T;
 type Setter<T> = (value: T | ((previous: T) => T)) => void;

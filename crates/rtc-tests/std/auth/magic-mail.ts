@@ -1,4 +1,4 @@
-// 047 FR-009, SC-005: `magicLink` sends the link with a template, and its page knows who opened it.
+// `magicLink` sends the link with a template, and its page knows who opened it.
 // @filename: main.ts
 import { type CookieJar, magicLink, type RecordServer, type RecordStore, type SessionContext } from "rt:auth";
 import { mail } from "rt:mail";

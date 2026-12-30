@@ -1,4 +1,4 @@
-//! `rt clean`: the caches (018 FR-006).
+//! `rt clean`: the caches.
 
 use std::fs;
 use std::io;

@@ -1,4 +1,4 @@
-//! `rt test` and `rt bench` until they have a program to run (055 FR-002, FR-009): `e2e/` runs real ones, on Linux.
+//! `rt test` and `rt bench` until they have a program to run: `e2e/` runs real ones, on Linux.
 
 mod support;
 

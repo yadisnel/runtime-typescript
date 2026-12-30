@@ -1,4 +1,4 @@
-//! Fields without a type (007 FR-001). One without a value (`x;`) has the type the constructor leaves in `this.x` at its
+//! Fields without a type. One without a value (`x;`) has the type the constructor leaves in `this.x` at its
 //! end, and `static x;` the one the class's static blocks leave; one they never assign, or only empty with `null` and
 //! `undefined`, is TS7008. One with a value whose type is known once it is checked (`x = make()`) has that type.
 

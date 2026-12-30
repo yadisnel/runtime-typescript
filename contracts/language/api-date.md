@@ -1,6 +1,6 @@
 # Contract: `Date`
 
-ECMAScript `Date`; `rt:time` (028) is the richer API.
+ECMAScript `Date`; `rt:time` is the richer API.
 
 ### `Date`
 
@@ -9,7 +9,7 @@ constructor(value?: f64 | string | Date); constructor(year: i32, month: i32, day
 ```
 
 Time zone from `TZ` read once at startup, UTC by default (JD-012) and for a name that the IANA database does not have;
-zone data embedded from IANA (028). A local time that the clocks jump over is read with the offset before the change, and
+zone data embedded from IANA. A local time that the clocks jump over is read with the offset before the change, and
 one that they show twice is the first. A field that is `undefined` makes the date invalid, and one that is missing has the
 value of the standard.
 

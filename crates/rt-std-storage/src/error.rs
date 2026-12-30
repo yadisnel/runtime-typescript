@@ -11,7 +11,7 @@ use crate::s3;
 /// An error, with the `code` of the `StorageError` of the program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StorageError {
-    /// Its code, of 005.
+    /// Its code,.
     pub code: &'static str,
     /// The text for a person.
     pub message: String,

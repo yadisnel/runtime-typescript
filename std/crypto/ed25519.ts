@@ -1,4 +1,4 @@
-// `sign.ed25519` (046).
+// `sign.ed25519`.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { check, run } from "./call.ts";

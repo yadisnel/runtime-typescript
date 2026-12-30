@@ -1,4 +1,4 @@
-//! The stacks of compiled code (009 FR-012, D-080): every turn runs on a thread of the engine, which leaves its core and
+//! The stacks of compiled code: every turn runs on a thread of the engine, which leaves its core and
 //! comes back with its stack.
 
 use std::cell::Cell;

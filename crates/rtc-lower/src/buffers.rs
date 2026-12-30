@@ -1,4 +1,4 @@
-//! The strings that loops build (004 FR-016). While a loop that only appends to a variable runs, what it has built is in
+//! The strings that loops build. While a loop that only appends to a variable runs, what it has built is in
 //! a variable of its own: a string while it is short, and then an append buffer (`rt_string_build`). The variable of the
 //! program takes the whole string on each way out of the loop, an error and a jump of an outer one included. Nothing in
 //! the loop reads the variable, as 008 proved, so no string between two appends is seen.

@@ -1,4 +1,4 @@
-// The errors of `rt:net` (032 FR-006).
+// The errors of `rt:net`.
 
 import type { Call } from "../lang/calls.ts";
 

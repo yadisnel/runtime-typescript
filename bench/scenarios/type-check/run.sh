@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# type-check (007 SC-003): the full check of examples/modules-200 and the check after a change inside a function
+# type-check: the full check of examples/modules-200 and the check after a change inside a function
 # body, measured by the check_bench example of rtc-types on 8 pinned cores, one warm-up and seven rounds. Runs inside
 # Linux on an idle machine. Writes bench/results/<date>-type-check.json and fails when the median full check takes
 # 250 ms or more or the median incremental check 50 ms or more.

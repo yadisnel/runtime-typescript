@@ -968,7 +968,7 @@ The dates of mail, with the old names of zones and the comments that RFC 2822 al
 const clock: { now(): Timestamp; monotonic(): Instant };
 ```
 
-The clock every function of the module reads; `rt:test` replaces it (055).
+The clock every function of the module reads; `rt:test` replaces it.
 
 ### The clock of the tests
 

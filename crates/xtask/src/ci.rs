@@ -1,4 +1,4 @@
-//! `cargo xtask ci` (001 FR-011): the gates in order, stopping at the first failure.
+//! `cargo xtask ci`: the gates in order, stopping at the first failure.
 
 use std::fmt::Write as _;
 use std::time::Instant;
@@ -13,7 +13,7 @@ pub const FULL: &[(&str, &[&str])] = &[
     ("fuzz", &["--all", "--time", "60"]),
     ("strict-suite", &[]),
     ("strict-suite", &["--suite", "lang"]),
-    // The same programs with the code of LLVM (052 SC-001). `differential` compares both builds already.
+    // The same programs with the code of LLVM. `differential` compares both builds already.
     ("strict-suite", &["--release"]),
     ("strict-suite", &["--suite", "lang", "--release"]),
     ("test262", &["--release"]),

@@ -1,10 +1,10 @@
-//! The runner of `cargo xtask strict-suite` (003 FR-027, SC-003). Every accepted program `accepted/<row>.ts` must
+//! The runner of `cargo xtask strict-suite`. Every accepted program `accepted/<row>.ts` must
 //! compile, exit with code 0 and print exactly its `<row>.out`; every rejected program `rejected/<name>.ts` must fail to
 //! compile with exactly the diagnostic of its `<name>.expected`, and its `<name>.fixed.ts` (or `<name>.fixed/` for a
 //! rewrite of several modules) must compile. A rejected program is named after its code without the `strict::` prefix,
 //! or as `num-<name>` for one of the family `num::`. Each program states its milestone on its first line
 //! (`// milestone: M1`); the programs of a milestone above the one in `MILESTONE`, which the compiler has reached, are
-//! listed apart and not run, because they are written before the compiler supports them (D-010).
+//! listed apart and not run, because they are written before the compiler supports them.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -65,7 +65,7 @@ pub fn make_project(dir: &Path, source: &Path) -> Result<PathBuf, String> {
 }
 
 /// The compiler `rt`: each program becomes `src/main.ts` of a project made by [`make_project`], built with
-/// `rt build --out` (040).
+/// `rt build --out`.
 pub struct RtCompiler {
     /// The `rt` executable.
     pub rt: PathBuf,
@@ -93,7 +93,7 @@ impl Compiler for RtCompiler {
 }
 
 /// The official TypeScript compiler, which must accept every accepted program and every rewrite with the project
-/// configuration (003 FR-001, SC-002).
+/// configuration.
 pub trait OfficialChecker {
     /// Type-checks `project`.
     ///
@@ -138,7 +138,7 @@ pub fn pinned_tsc(root: &Path) -> Result<PathBuf, String> {
     Ok(exe)
 }
 
-/// The reference engine of 020: a program's expected output is what it prints when the official compiler emits it to
+/// The reference engine: a program's expected output is what it prints when the official compiler emits it to
 /// JavaScript and Node.js runs it.
 pub trait Reference {
     /// The standard output of `project`, built and run in the work folder `work`.
@@ -188,8 +188,8 @@ impl Reference for NodeReference {
         if !emitted.status.success() {
             return Err(format!("tsc: {}", String::from_utf8_lossy(&emitted.stdout)));
         }
-        // The emitted modules are ES modules, and their relative specifiers have no extension, as rt resolves them (006
-        // FR-006): a resolve hook gives Node.js the same rule.
+        // The emitted modules are ES modules, and their relative specifiers have no extension, as rt resolves them:
+        // a resolve hook gives Node.js the same rule.
         std::fs::write(js.join("package.json"), "{ \"type\": \"module\" }\n").map_err(at(&js.join("package.json")))?;
         let hook = work.join("resolve-extensionless.mjs");
         std::fs::write(&hook, RESOLVE_HOOK).map_err(at(&hook))?;
@@ -321,7 +321,7 @@ pub struct Options {
     pub record: bool,
 }
 
-/// The suites of programs: the language of 003, and the notes of rt in the contracts of 019.
+/// The suites of programs: the language, and the notes of rt in the contracts.
 const SUITES: [&str; 2] = ["strict", "lang"];
 
 /// Reads `[--suite <name>] [--release] [--row <row>] [--code <code>]` or `--record`.

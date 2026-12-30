@@ -1,4 +1,4 @@
-//! The declarations of the standard library that M0 programs use (007 FR-012): the members of `string`, `number` and
+//! The declarations of the standard library that M0 programs use: the members of `string`, `number` and
 //! arrays, and the globals `console`, `Math`, `undefined`, `NaN` and `Infinity`, with the types the official
 //! library declarations give them. Generic members (`map`, `reduce`) come with generics in M1.
 

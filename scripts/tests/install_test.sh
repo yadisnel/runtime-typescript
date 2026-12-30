@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of scripts/install.sh (058) with releases made and signed here, and a machine that says to be Linux. Prints one
+# Tests of scripts/install.sh with releases made and signed here, and a machine that says to be Linux. Prints one
 # line per failed check and exits 1 if any failed.
 set -uo pipefail
 

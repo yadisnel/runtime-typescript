@@ -1,4 +1,4 @@
-//! The number that a program gives to its running code, which what goes on after its `await`s keeps (053 FR-004).
+//! The number that a program gives to its running code, which what goes on after its `await`s keeps.
 
 use crate::entry::{EntryPoint, named};
 use crate::turns;

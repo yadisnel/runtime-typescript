@@ -1,4 +1,4 @@
-//! The timers of compiled code on the cores (019 FR-015): each one ends when its time has come and not before, in the
+//! The timers of compiled code on the cores: each one ends when its time has come and not before, in the
 //! order of their times, and an executable goes on until the last one ends. One engine per process: the program runs an
 //! executable in a child with `RT_TIMERS_CASE` set (`harness = false`).
 

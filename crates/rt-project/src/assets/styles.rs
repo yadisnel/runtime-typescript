@@ -1,6 +1,6 @@
-//! The style sheets of the page of a route (045 FR-005): the rules that what its modules write can match go in the page,
+//! The style sheets of the page of a route: the rules that what its modules write can match go in the page,
 //! and the sheets are loaded after what it draws. Under `rt dev` the page waits for its sheets. The client may hear
-//! of the sheets and the fonts before the page (068 FR-008).
+//! of the sheets and the fonts before the page.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -114,7 +114,7 @@ impl<'s> Styles<'s> {
     }
 }
 
-/// What a client is told of a file before the page: the value of a `Link` (068 FR-008), where `kind` is what it is for.
+/// What a client is told of a file before the page: the value of a `Link`, where `kind` is what it is for.
 fn hint(address: &str, kind: &str) -> String {
     format!("<{address}>; rel=preload; as={kind}")
 }

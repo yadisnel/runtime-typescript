@@ -1,4 +1,4 @@
-// What a test expects of a value (055 FR-003).
+// What a test expects of a value.
 
 import { HashMap, HashSet } from "rt:collections";
 

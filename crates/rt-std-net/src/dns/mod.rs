@@ -1,4 +1,4 @@
-//! The DNS resolver (D-007).
+//! The DNS resolver.
 //!
 //! [`Resolver`] has the whole behaviour: the names of the machine, the search list, the order of the servers, the retry over
 //! TCP, the chains of aliases and the cache. It asks a [`Transport`] to move each message, so it runs on any system.

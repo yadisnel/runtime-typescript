@@ -1,4 +1,4 @@
-//! The lowering of the typed IR of 007 to the IR of 009, one module per family of constructs.
+//! The lowering of the typed IR to the IR, one module per family of constructs.
 //!
 //! The result of an expression has the IR type of the checker's type at that place, after narrowing; a value is
 //! converted where the program moves it to a place of another type: an assignment, an argument, a `return`.
@@ -147,7 +147,7 @@ mod wholes;
 pub struct Options {
     /// Whether it is a release build, which has no `debugger` traps and whose integers wrap.
     pub release: bool,
-    /// Whether the code tells the runtime the places that it goes through (055 FR-007).
+    /// Whether the code tells the runtime the places that it goes through.
     pub coverage: bool,
 }
 

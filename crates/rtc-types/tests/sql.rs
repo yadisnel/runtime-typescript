@@ -1,4 +1,4 @@
-//! `crates/rtc-tests/sql/` (036 FR-002): the programs of `accepted/` have no error, and those of `rejected/` have the ones
+//! `crates/rtc-tests/sql/`: the programs of `accepted/` have no error, and those of `rejected/` have the ones
 //! of their `.expected`, a line `line:column code` for each. `module.ts` has the declarations of `rt:sql`.
 
 use std::collections::HashMap;

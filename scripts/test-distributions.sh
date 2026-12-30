@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs a toolchain with scripts/install.sh in clean containers of the distributions of 058 SC-001, checks that a
+# Installs a toolchain with scripts/install.sh in clean containers of the distributions, checks that a
 # byte changed in the archive or in the manifest is found, and builds and runs a new project with what was installed.
 #
 #   scripts/test-distributions.sh [--from <folder>] [--only-install] [<distribution>...]

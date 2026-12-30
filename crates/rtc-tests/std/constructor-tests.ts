@@ -1,4 +1,4 @@
-// `value.constructor === C` (009 FR-009): the class of the object, and none that it extends.
+// `value.constructor === C`: the class of the object, and none that it extends.
 
 class Animal {
   kind(): string {

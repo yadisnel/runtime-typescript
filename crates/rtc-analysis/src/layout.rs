@@ -1,4 +1,4 @@
-//! The field order rule that 008 and 010 share (010 T003, `contracts/layouts.md`): a header, a vtable pointer where
+//! The field order rule that 008 and 010 share (`contracts/layouts.md`): a header, a vtable pointer where
 //! the class needs one, then, for each class from the root down, the presence bits of its optional fields and its fields
 //! in declaration order with natural alignment. `ObjectLayout` of `rt-abi` places fields by the same rule.
 

@@ -1,4 +1,4 @@
-//! Fonts (045 FR-006): the files that hold them, and a font cut to the characters that a project shows (D-086).
+//! Fonts: the files that hold them, and a font cut to the characters that a project shows.
 //!
 //! A cut font keeps the numbers of its glyphs, so the tables with its ligatures and its kerning stay as they are. The
 //! glyphs that no text can reach lose their outlines.

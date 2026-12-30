@@ -1,4 +1,4 @@
-//! The bucket of a server that speaks S3: its requests, sent and answered (FR-002).
+//! The bucket of a server that speaks S3: its requests, sent and answered.
 
 use std::rc::Rc;
 use std::time::Duration;

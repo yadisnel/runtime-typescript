@@ -1,4 +1,4 @@
-//! The variables of the source that the values of a function hold, for the debugger (017 FR-002).
+//! The variables of the source that the values of a function hold, for the debugger.
 
 use rtc_ir::Value;
 

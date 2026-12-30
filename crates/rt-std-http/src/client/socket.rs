@@ -1,4 +1,4 @@
-//! A WebSocket that this program started (035 FR-002, FR-006).
+//! A WebSocket that this program started.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;

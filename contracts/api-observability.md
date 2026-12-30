@@ -176,7 +176,7 @@ that doubles from a second. The spans that find a full buffer and those that no 
 GET /_rt/metrics
 ```
 
-Text format 0.0.4 of Prometheus with the built-in metrics and those of the program, of all its cores (D-037). An application
+Text format 0.0.4 of Prometheus with the built-in metrics and those of the program, of all its cores. An application
 has it without an import of `rt:metrics`. With `observability.metrics = false` it has neither the path nor the module.
 
 ### `/_rt/health`
@@ -185,7 +185,7 @@ has it without an import of `rt:metrics`. With `observability.metrics = false` i
 GET /_rt/health
 ```
 
-200 with the text `ready`; 503 with `starting` before it, and with `stopping` from the start of the shutdown (D-037). The server answers this path and
+200 with the text `ready`; 503 with `starting` before it, and with `stopping` from the start of the shutdown. The server answers this path and
 `/_rt/live` without the program, to GET and HEAD. A client that is not in `observability.allow` gets a 403 on the
 three paths. With `server.trust_proxy`, the client is the one that the proxy says.
 

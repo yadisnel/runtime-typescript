@@ -1,6 +1,6 @@
 [package]
 name = "rt-sqlite"
-description = "SQLite, built from its amalgamation, and a safe connection to it (036)."
+description = "SQLite, built from its amalgamation, and a safe connection to it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

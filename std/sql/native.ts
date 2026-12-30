@@ -1,4 +1,4 @@
-// What `rt:sql` asks of the compiler and of the runtime (036). No program imports this file.
+// What `rt:sql` asks of the compiler and of the runtime. No program imports this file.
 
 /** The address of the operations of `crates/rt-std-sql`. */
 export declare function sqlModule(): i64;

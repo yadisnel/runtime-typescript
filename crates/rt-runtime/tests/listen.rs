@@ -1,4 +1,4 @@
-//! Listeners (002 FR-010, FR-012, contract api-rt-runtime.md): every core listens on the same address with its own
+//! Listeners (contract api-rt-runtime.md): every core listens on the same address with its own
 //! socket, an accepted connection has `TCP_NODELAY` and stays on the core that accepted it, and a listener on `[::]`
 //! takes IPv4 clients too. One engine per process: each case runs this program again with `RT_LISTEN_CASE` naming it
 //! (`harness = false`).

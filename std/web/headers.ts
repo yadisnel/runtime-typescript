@@ -1,4 +1,4 @@
-// `Headers` (021 FR-003): the names in lower case with their values, in the order they were added.
+// `Headers`: the names in lower case with their values, in the order they were added.
 import { Iterator } from "../lang/iterator.ts";
 import { elementAt } from "../lang/native.ts";
 import type { Fields } from "./native.ts";

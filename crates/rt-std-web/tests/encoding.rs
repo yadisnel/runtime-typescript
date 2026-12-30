@@ -1,4 +1,4 @@
-//! The decoders of the Encoding Standard against its own `indexes.json` and `encodings.json` (021 FR-006).
+//! The decoders of the Encoding Standard against its own `indexes.json` and `encodings.json`.
 //!
 //! `RT_INDEXES_BLESS=1` writes the indexes of `data/` from `indexes.json`.
 

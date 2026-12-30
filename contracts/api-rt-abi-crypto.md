@@ -1,6 +1,6 @@
 # Contract: runtime functions of `rt:crypto`
 
-The entry points that the native half of `rt:crypto` (046) calls. The conventions, the `region` parameter and the errors of
+The entry points that the native half of `rt:crypto` calls. The conventions, the `region` parameter and the errors of
 memory are those of [the other runtime functions](api-rt-abi.md).
 
 An answer goes to `out`, an array of `u8`: a byte with the number of the error and then the bytes of the result, or the
@@ -15,7 +15,7 @@ extern "C-unwind" fn rt_crypto_run(operation: i32, arrays: *mut u8, places: *mut
 
 Runs the operation with the number `operation` of `crates/rt-std-crypto/src/call.rs`. `arrays` is an array of arrays of
 `u8`, none of them `out`. `places` is an array of `i64`: the start and the end of the data in each of the `arrays`, and then
-the numbers of the operation. The array of the key, and `out` when the answer has one, are marked as secrets (011 FR-018).
+the numbers of the operation. The array of the key, and `out` when the answer has one, are marked as secrets.
 
 ### `rt_crypto_start`
 
@@ -23,7 +23,7 @@ the numbers of the operation. The array of the key, and `out` when the answer ha
 extern "C" fn rt_crypto_start(promise: *mut u8, operation: i32, arrays: *mut u8, places: *mut u8, out: *mut u8);
 ```
 
-The same on the blocking pool (002 FR-017), with a copy of the data. When it ends, `out` gets the answer and `promise`, a
+The same on the blocking pool, with a copy of the data. When it ends, `out` gets the answer and `promise`, a
 pending promise of the heap without a value, is fulfilled. It is rejected with `ERR_BLOCKING` when the pool does not run it.
 `out` is in the heap.
 

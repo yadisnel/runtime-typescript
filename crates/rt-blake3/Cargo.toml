@@ -1,6 +1,6 @@
 [package]
 name = "rt-blake3"
-description = "BLAKE3 with the portable, SSE4.1, AVX2 and NEON code of BLAKE3-team/BLAKE3 at 1.8.9 (3d2992d), checked against its reference implementation and test vectors (D-060, D-070)."
+description = "BLAKE3 with the portable, SSE4.1, AVX2 and NEON code of BLAKE3-team/BLAKE3 at 1.8.9 (3d2992d), checked against its reference implementation and test vectors."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 [package.metadata.rt]
 io = false
 
-# The import keeps the lint configuration of its source, which sets none: clippy's default groups (D-056, D-060).
+# The import keeps the lint configuration of its source, which sets none: clippy's default groups.
 [lints.rust]
 unsafe_code = "deny"
 

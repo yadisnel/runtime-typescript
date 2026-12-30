@@ -1,4 +1,4 @@
-//! `manifest.json`, the list of the files that go to a CDN (045 FR-010).
+//! `manifest.json`, the list of the files that go to a CDN.
 
 use std::fmt::Write as _;
 

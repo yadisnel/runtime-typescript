@@ -1,4 +1,4 @@
-// 048 SC-002: `validate` of an object with 20 fields and no errors. It prints the milliseconds of each round.
+// `validate` of an object with 20 fields and no errors. It prints the milliseconds of each round.
 import { type MaxLength, type Min, type MinLength, validate } from "rt:validate";
 
 const TIMES = 1_000_000;

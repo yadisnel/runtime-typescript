@@ -1,4 +1,4 @@
-// `securityHeaders` of `rt:http` (033 FR-010): the headers that protect who reads the answers of a folder, where they are not
+// `securityHeaders` of `rt:http`: the headers that protect who reads the answers of a folder, where they are not
 // those of the project. The server adds the rest of them to every answer.
 import type { Duration } from "../time/duration.ts";
 import { type Middleware, middleware } from "./middleware.ts";

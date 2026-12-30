@@ -1,4 +1,4 @@
-// The tags of `rt:cache` between the processes that share a Redis or a Valkey (066 FR-004): `[cache] backend = "redis"`.
+// The tags of `rt:cache` between the processes that share a Redis or a Valkey: `[cache] backend = "redis"`.
 // @internal
 
 import { get as variable } from "../config/env.ts";

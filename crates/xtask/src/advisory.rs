@@ -1,5 +1,5 @@
 //! `cargo xtask advisory`: publishes a problem of rt itself as a security advisory of its repository, and says what goes in
-//! the feed of the registry, which `rt audit` reads (056 FR-008).
+//! the feed of the registry, which `rt audit` reads.
 
 use std::fmt::Write as _;
 use std::io::Write as _;

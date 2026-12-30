@@ -1,5 +1,5 @@
 //! The rows of the queries of `rt:sql` that write no type, which the caller of the checker knows from what the database
-//! said (036 FR-014).
+//! said.
 
 use rtc_swc::ast::{Decl, ModuleItem, Stmt, TaggedTpl, TsType};
 

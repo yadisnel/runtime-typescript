@@ -1,4 +1,4 @@
-// The times of a cron schedule in a time zone (044 FR-019), in seconds since the epoch.
+// The times of a cron schedule in a time zone, in seconds since the epoch.
 
 import { unknownZone } from "../time/errors.ts";
 import { badCron } from "./errors.ts";

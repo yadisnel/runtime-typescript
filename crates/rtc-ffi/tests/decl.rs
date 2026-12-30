@@ -1,4 +1,4 @@
-//! The declarations of the C libraries (060, "c library declarations").
+//! The declarations of the C libraries ("c library declarations").
 
 use rtc_ffi::decl::{Type, Wrong, read, source};
 use rtc_ffi::types::Number;

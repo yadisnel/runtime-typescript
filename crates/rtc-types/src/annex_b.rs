@@ -1,4 +1,4 @@
-//! The members that rt leaves out of the objects of ECMAScript (019 FR-007, FR-016): those of Annex B, kept for old web
+//! The members that rt leaves out of the objects of ECMAScript: those of Annex B, kept for old web
 //! pages, and the ones of `Object` that read or change the shape of an object at run time. Each has what to write
 //! instead.
 

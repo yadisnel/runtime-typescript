@@ -1,4 +1,4 @@
-//! The native numeric types (004 FR-001 to FR-005, FR-007): `i32`, `i64`, `u8`, `u32`, `u64` and `f32`, which the
+//! The native numeric types: `i32`, `i64`, `u8`, `u32`, `u64` and `f32`, which the
 //! declarations of the environment name as aliases of `number`; the literals each takes, the lossless widenings between
 //! them, and what an operator gives.
 

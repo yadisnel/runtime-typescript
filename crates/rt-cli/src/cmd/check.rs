@@ -149,7 +149,7 @@ fn declarations(folder: &Path) -> io::Result<()> {
 }
 
 /// The exit code of a project that cannot be read: a registry or a repository that does not answer is of the machine, a
-/// dependency or a crate that is wrong is a failure, and the rest is its configuration (040 FR-003).
+/// dependency or a crate that is wrong is a failure, and the rest is its configuration.
 fn code_of(report: &Report) -> u8 {
     let all = |start: &str| report.diagnostics.iter().all(|d| d.code.starts_with(start));
     if all(Code::DepSource.name()) {

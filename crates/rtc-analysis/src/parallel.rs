@@ -1,4 +1,4 @@
-//! Work over a list, with the results in the order of the list whoever runs it (008 FR-013). This crate has no
+//! Work over a list, with the results in the order of the list whoever runs it. This crate has no
 //! threads of its own: the driver gives the [`Workers`], and [`Here`] runs everything in the calling thread.
 
 use std::sync::OnceLock;

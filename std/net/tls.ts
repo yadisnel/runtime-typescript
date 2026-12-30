@@ -1,4 +1,4 @@
-// `tls` of `rt:net` (032 FR-004, FR-013).
+// `tls` of `rt:net`.
 
 import { Bytes, partOfAny } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";

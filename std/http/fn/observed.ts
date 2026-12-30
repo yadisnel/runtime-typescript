@@ -1,4 +1,4 @@
-// The metrics and the spans of the requests to the server functions (044 FR-011).
+// The metrics and the spans of the requests to the server functions.
 import { HashMap } from "../../collections/mod.ts";
 import { metrics } from "../../metrics/metrics.ts";
 import { inChild } from "../../trace/child.ts";

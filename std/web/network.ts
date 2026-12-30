@@ -1,4 +1,4 @@
-// The network of `fetch` (021 FR-002): a client of 034 with its default options. The operations are those of
+// The network of `fetch`: a client with its default options. The operations are those of
 // `crates/rt-std-http`, whose `client/calls.rs` has the same numbers and says what each one takes.
 import { Call } from "../lang/calls.ts";
 import { retyped } from "../lang/native.ts";

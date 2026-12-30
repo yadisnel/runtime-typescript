@@ -393,7 +393,7 @@ fn is_media_type(text: &str) -> bool {
     text.split_once('/').is_some_and(|(kind, name)| is_name(kind) && is_name(name))
 }
 
-/// What is wrong with the levels of the log, as `RT_LOG` has them (038).
+/// What is wrong with the levels of the log, as `RT_LOG` has them.
 fn levels(text: &str) -> Result<(), Option<String>> {
     // The level of a part is after the name of its module, when it has one.
     let level = |part: &str| part.rsplit_once('=').map_or(part, |(_, level)| level).trim().to_ascii_lowercase();

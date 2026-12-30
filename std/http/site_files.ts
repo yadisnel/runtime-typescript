@@ -1,4 +1,4 @@
-// What answers for `sitemap.ts`, `robots.ts` and `manifest.ts` of `src/routes/` (068 FR-004). Only the router uses it.
+// What answers for `sitemap.ts`, `robots.ts` and `manifest.ts` of `src/routes/`. Only the router uses it.
 // @internal
 
 import { cached } from "../cache/data.ts";
@@ -23,7 +23,7 @@ function answer(text: string, type: string): Response {
   });
 }
 
-/** A page of Markdown or MDX, which the sitemap has when its function does not give it (069 FR-005). */
+/** A page of Markdown or MDX, which the sitemap has when its function does not give it. */
 export interface TextPage {
   readonly path: string;
   readonly metadata?: Metadata;

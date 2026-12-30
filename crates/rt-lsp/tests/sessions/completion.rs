@@ -1,4 +1,4 @@
-//! What fits where the cursor is (064 FR-001, FR-003).
+//! What fits where the cursor is.
 
 use rt_json_core::Value;
 use rt_lsp::message::object;

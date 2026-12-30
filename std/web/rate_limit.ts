@@ -1,4 +1,4 @@
-// `rateLimit` of `rt:http` (033 FR-010): how many requests a client may make in a time.
+// `rateLimit` of `rt:http`: how many requests a client may make in a time.
 import { monotonicNanos } from "../time/clock.ts";
 import type { Duration } from "../time/duration.ts";
 import type { Ctx } from "./context.ts";

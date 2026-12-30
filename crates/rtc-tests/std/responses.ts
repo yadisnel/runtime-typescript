@@ -1,4 +1,4 @@
-// `Response` (014 FR-003 and FR-004, 021 FR-003).
+// `Response`.
 
 interface User {
   id: number;

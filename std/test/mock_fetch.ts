@@ -1,4 +1,4 @@
-// The answers of a test to the requests of its program (055 FR-004).
+// The answers of a test to the requests of its program.
 
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { Outgoing } from "../http/client/exchange.ts";

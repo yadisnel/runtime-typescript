@@ -1,4 +1,4 @@
-//! `rt dev` up to the start of the program (041 FR-005). The real programs run on Linux, in `e2e/`.
+//! `rt dev` up to the start of the program. The real programs run on Linux, in `e2e/`.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};

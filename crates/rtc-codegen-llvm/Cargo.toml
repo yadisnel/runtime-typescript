@@ -1,6 +1,6 @@
 [package]
 name = "rtc-codegen-llvm"
-description = "The back end of release builds (052): the IR of 009 to machine code with LLVM, the whole program at once."
+description = "The back end of release builds: the IR to machine code with LLVM, the whole program at once."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

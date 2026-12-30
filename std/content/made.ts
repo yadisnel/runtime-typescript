@@ -1,4 +1,4 @@
-// What the code that the compiler writes for the content calls (069). No program imports it.
+// What the code that the compiler writes for the content calls. No program imports it.
 // @internal
 
 import { json } from "../json/mod.ts";

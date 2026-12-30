@@ -1,4 +1,4 @@
-# The OpenID Connect provider of the tests of 047. Its secrets are only those of this container.
+# The OpenID Connect provider of the tests. Its secrets are only those of this container.
 issuer: http://127.0.0.1:5556/dex
 storage:
   type: memory

@@ -1,4 +1,4 @@
-//! A request to the application of the project in the test server (064 FR-007): `rt_run_route` of `rt mcp` builds a program
+//! A request to the application of the project in the test server: `rt_run_route` of `rt mcp` builds a program
 //! that has the application and runs it with the request.
 
 use std::time::Duration;

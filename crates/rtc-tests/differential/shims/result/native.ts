@@ -1,4 +1,4 @@
-// The stand-in of the functions of the compiler for `rt:result` (020 FR-003).
+// The stand-in of the functions of the compiler for `rt:result`.
 
 export function textOf(value: unknown): string {
   return `${value}`;

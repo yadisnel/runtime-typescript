@@ -1,4 +1,4 @@
-//! `rt upgrade`: another version of rt in place of this one (058 FR-007).
+//! `rt upgrade`: another version of rt in place of this one.
 
 use rt_names::{LINUX_ARM64, LINUX_X64, RELEASES, Target, env_var};
 use rt_pkg::http::Client;

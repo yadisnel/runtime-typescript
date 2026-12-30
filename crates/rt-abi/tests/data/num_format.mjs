@@ -1,4 +1,4 @@
-// Writes the edge cases of 004 FR-009 with the reference engine's results, one per line:
+// Writes the edge cases with the reference engine's results, one per line:
 // operation <tab> argument <tab> bits of the double in hex <tab> result.
 // Run with the pinned Node.js: node tests/data/num_format.mjs > tests/data/num_format.tsv
 const view = new DataView(new ArrayBuffer(8));

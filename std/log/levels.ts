@@ -1,4 +1,4 @@
-// The levels of `rt:log` (038 FR-004), and the text that says which one each module has.
+// The levels of `rt:log`, and the text that says which one each module has.
 
 import { badLevel } from "./errors.ts";
 

@@ -1,4 +1,4 @@
-// What the scheduled jobs ask of the runtime (044). No program imports this file.
+// What the scheduled jobs ask of the runtime. No program imports this file.
 
 /** The zone with this name, or -1. */
 export declare function zoneFind(name: string): i32;

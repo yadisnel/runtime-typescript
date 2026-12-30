@@ -1,4 +1,4 @@
-// The span of each request that the server answers (053 FR-004, FR-008).
+// The span of each request that the server answers.
 import { trace } from "rt:trace";
 import { type EndedSpan, tracing } from "rt:trace/span";
 import "rt:trace/server";

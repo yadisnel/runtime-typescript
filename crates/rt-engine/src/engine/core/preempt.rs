@@ -121,7 +121,7 @@ pub fn need_preempt() -> bool {
     }
 }
 
-/// The preemption flag for compiled code (002 FR-019, D-057): compiled loops call it at their back-edges and yield
+/// The preemption flag for compiled code: compiled loops call it at their back-edges and yield
 /// when it returns `true`, once the current task has used its quota. It reads the same flag as [`need_preempt`].
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_need_preempt() -> bool {

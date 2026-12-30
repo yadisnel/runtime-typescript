@@ -1,4 +1,4 @@
-//! The arguments of `rt`, its exit codes and the commands that need no project (040 FR-001 to FR-003, 016 FR-006).
+//! The arguments of `rt`, its exit codes and the commands that need no project.
 
 use rt_cli::args::{Color, Invocation, parse};
 use rt_cli::commands::{COMMANDS, Output, exit, run};

@@ -1,4 +1,4 @@
-//! The scratch database of `rt sql` in a server of PostgreSQL or MySQL (036 FR-012): it is made for one run of the
+//! The scratch database of `rt sql` in a server of PostgreSQL or MySQL: it is made for one run of the
 //! command, and it goes away at its end.
 
 use std::process;

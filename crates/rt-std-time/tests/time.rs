@@ -1,4 +1,4 @@
-//! The native part of `rt:time` (028).
+//! The native part of `rt:time`.
 
 use rt_std_time::duration::{DurationError, parse};
 use rt_std_time::names;

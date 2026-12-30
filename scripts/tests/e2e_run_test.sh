@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of e2e/run.sh (065 FR-004, contract api-e2e.md) with a fake `docker` and a fake scripts/test-linux.sh that record
+# Tests of e2e/run.sh (contract api-e2e.md) with a fake `docker` and a fake scripts/test-linux.sh that record
 # their arguments. Prints one line per failed check and exits 1 if any failed.
 set -uo pipefail
 

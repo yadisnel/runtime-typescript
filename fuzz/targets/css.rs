@@ -1,5 +1,5 @@
 //! crates: rtc-assets
-//! The sheets of a project (045 FR-004): any text gives a sheet or problems inside it, and what is written is read again
+//! The sheets of a project: any text gives a sheet or problems inside it, and what is written is read again
 //! and does not change, with the names of a CSS module too.
 
 use rtc_assets::css::{parse, print, scoped};

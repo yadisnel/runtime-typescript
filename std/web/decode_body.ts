@@ -1,4 +1,4 @@
-// The compressed bodies of the requests that a folder takes (033 FR-016).
+// The compressed bodies of the requests that a folder takes.
 import type { ContentEncoding } from "./coding.ts";
 import { type Middleware, middleware } from "./middleware.ts";
 

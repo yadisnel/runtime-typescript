@@ -1,4 +1,4 @@
-//! The entry points of weak cells (019 FR-005, 011 FR-011), and the functions they tell that a target died.
+//! The entry points of weak cells, and the functions they tell that a target died.
 //!
 //! # Safety
 //!

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of scripts/test-linux.sh (001 FR-013, contract test-linux.md) with a fake `docker` on the PATH that records
+# Tests of scripts/test-linux.sh (contract test-linux.md) with a fake `docker` on the PATH that records
 # its arguments, so no container starts. Prints one line per failed check and exits 1 if any failed.
 set -uo pipefail
 

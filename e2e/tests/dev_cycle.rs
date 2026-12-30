@@ -1,4 +1,4 @@
-//! `rt dev` while a project changes (041): the next build answers soon and no request fails, and a build that fails
+//! `rt dev` while a project changes: the next build answers soon and no request fails, and a build that fails
 //! leaves the one before. The times need an idle machine.
 
 #![cfg(target_os = "linux")]
@@ -163,7 +163,6 @@ impl Drop for Ends<'_> {
     }
 }
 
-// covers 041/FR-001, 041/FR-004, 041/SC-002
 #[test]
 fn no_request_fails_while_the_project_changes() {
     let project = Project::start(&program(), "dev-load");
@@ -185,7 +184,6 @@ fn no_request_fails_while_the_project_changes() {
     });
 }
 
-// covers 041/FR-005
 #[test]
 fn a_build_that_fails_leaves_the_one_before() {
     let project = Project::start(&program(), "dev-failure");
@@ -202,7 +200,6 @@ fn a_build_that_fails_leaves_the_one_before() {
     project.wait_for("1");
 }
 
-// covers 041/FR-001, 041/FR-010
 #[test]
 fn only_a_program_of_rt_dev_has_the_client() {
     let project = Project::start(&program(), "dev-client");
@@ -225,7 +222,6 @@ fn only_a_program_of_rt_dev_has_the_client() {
     }
 }
 
-// covers 041/FR-004
 #[test]
 fn the_program_ends_with_rt_dev() {
     let project = Project::start(&program(), "dev-end");
@@ -239,7 +235,6 @@ fn the_program_ends_with_rt_dev() {
     }
 }
 
-// covers 041/FR-003, 041/SC-001
 #[test]
 fn a_save_in_a_large_project_is_soon_served() {
     let from = root().join("examples/modules-200");

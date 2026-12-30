@@ -1,4 +1,4 @@
-//! `rt test`, `rt test --doc` and `rt bench` with the programs that they build (055, 062).
+//! `rt test`, `rt test --doc` and `rt bench` with the programs that they build.
 
 #![cfg(target_os = "linux")]
 
@@ -25,7 +25,6 @@ fn rt(project: &Path, line: &str) -> (Option<i32>, String, String) {
     (output.status.code(), text(&output.stdout), text(&output.stderr))
 }
 
-// covers 055/FR-002, 055/FR-003, 055/FR-006
 #[test]
 fn the_tests_run_and_the_one_that_fails_says_why() {
     let project = project("tests");
@@ -56,7 +55,6 @@ test("shows the order", () => {
 });
 "#;
 
-// covers 023/FR-002, 055/FR-006
 #[test]
 fn a_seed_fixes_what_is_random() {
     let project = project("seeded");
@@ -88,7 +86,6 @@ test("writes", () => {
 });
 "#;
 
-// covers 055/FR-002
 #[test]
 fn a_test_that_fails_shows_what_it_wrote_to_both_outputs() {
     let project = project("writer");
@@ -98,7 +95,6 @@ fn a_test_that_fails_shows_what_it_wrote_to_both_outputs() {
     assert!(out.contains("  it wrote:\n    one\n    two\n    three\n"), "{out}{err}");
 }
 
-// covers 055/FR-007
 #[test]
 fn the_coverage_is_the_one_counted_by_hand() {
     let project = project("coverage");
@@ -114,7 +110,6 @@ fn the_coverage_is_the_one_counted_by_hand() {
     assert!(project.join(".rt/coverage/index.html").is_file());
 }
 
-// covers 062/FR-003
 #[test]
 fn an_example_that_fails_fails_the_run() {
     let (code, out, err) = rt(&project("examples"), "test --doc");
@@ -124,7 +119,6 @@ fn an_example_that_fails_fails_the_run() {
     }
 }
 
-// covers 055/FR-009
 #[test]
 fn a_benchmark_that_gets_slower_is_told() {
     let project = project("benches");

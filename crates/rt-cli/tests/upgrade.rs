@@ -1,4 +1,4 @@
-//! `rt upgrade` as a person runs it (058 FR-007). The keys that sign the releases are in the program, so the upgrades that
+//! `rt upgrade` as a person runs it. The keys that sign the releases are in the program, so the upgrades that
 //! end well are in the tests of `rt-pkg`, which bring their own.
 
 mod support;

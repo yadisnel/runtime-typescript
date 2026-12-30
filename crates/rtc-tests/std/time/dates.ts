@@ -1,6 +1,6 @@
 import { PlainDate, PlainTime } from "rt:time";
 
-// The calendar (028 FR-002): the first lines are what Python's `datetime` gives, and the rest is of Temporal.
+// The calendar: the first lines are what Python's `datetime` gives, and the rest is of Temporal.
 
 const CASES: readonly (readonly [string, i32, i32])[] = [
   ["1762-02-22", 94603, -333],

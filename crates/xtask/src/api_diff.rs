@@ -1,4 +1,4 @@
-//! `cargo xtask api-diff` (040 FR-016): compares what the `rt:*` modules export with the last release, and requires
+//! `cargo xtask api-diff`: compares what the `rt:*` modules export with the last release, and requires
 //! the version that semantic versioning gives the change. Experimental modules (`rtx:*`) may change in any version.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};

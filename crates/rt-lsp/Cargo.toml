@@ -1,6 +1,6 @@
 [package]
 name = "rt-lsp"
-description = "The language server of rt (064): the protocol, the open documents and what editors ask for."
+description = "The language server of rt: the protocol, the open documents and what editors ask for."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

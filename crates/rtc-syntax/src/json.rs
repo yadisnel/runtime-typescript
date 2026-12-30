@@ -1,4 +1,4 @@
-//! JSON modules (006 FR-002): a `.json` file imported with `with { type: "json" }` is the module
+//! JSON modules: a `.json` file imported with `with { type: "json" }` is the module
 //! `export default <value>;`, its value written back as TypeScript, so its type is inferred from the content as
 //! TypeScript infers the type of a JSON module. The file must be JSON (RFC 8259), read by `rt-json-core`; a repeated
 //! key is an error, as it is in an object literal of strict TypeScript.

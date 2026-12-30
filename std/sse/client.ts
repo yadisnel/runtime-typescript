@@ -1,4 +1,4 @@
-// `sseClient` (035 FR-006): the events of a server, one after another, with their data as a type.
+// `sseClient`: the events of a server, one after another, with their data as a type.
 import { HttpClientError } from "../http/client/errors.ts";
 import { bodyWithin, leave } from "../http/client/exchange.ts";
 import { parsed } from "../json/decode.ts";

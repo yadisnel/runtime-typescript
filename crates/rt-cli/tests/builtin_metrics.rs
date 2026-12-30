@@ -1,4 +1,4 @@
-//! The metrics that `std/` counts are those of the contract, and the other way round (053 FR-003).
+//! The metrics that `std/` counts are those of the contract, and the other way round.
 
 use std::collections::BTreeSet;
 use std::fs;

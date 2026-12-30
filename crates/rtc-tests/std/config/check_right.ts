@@ -1,4 +1,4 @@
-// `--check-config` with settings that are right (054 FR-001).
+// `--check-config` with settings that are right.
 // @arg: --check-config
 // @env: PORT=80
 // @exits: 0

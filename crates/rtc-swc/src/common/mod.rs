@@ -1,6 +1,6 @@
 //! The parts of `swc_common` at `da79677` that SWC's AST and parser use: positions, comments, the parser's input,
 //! `Take` and the part of the source map the code generator uses (006 research R4). The error emitter, hygiene marks
-//! and the serialization helpers are left out: rt reports errors with its own codes (006 FR-003) and keeps its own source map (006 FR-004).
+//! and the serialization helpers are left out: rt reports errors with its own codes and keeps its own source map.
 
 pub mod comments;
 pub mod input;

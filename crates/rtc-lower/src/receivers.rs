@@ -1,4 +1,4 @@
-//! Functions that declare the type of `this` (003 FR-020): it is the first parameter of their code, which a call of a
+//! Functions that declare the type of `this`: it is the first parameter of their code, which a call of a
 //! member, `call`, `apply` and `bind` give. The other functions have none: a method read as a value takes the receiver
 //! in its environment (see [`crate::function_members`]).
 

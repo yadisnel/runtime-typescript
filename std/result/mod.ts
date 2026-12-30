@@ -1,4 +1,4 @@
-// `rt:result` (029): a value or the error that took its place, and a value that may not be there. Each case is a class,
+// `rt:result`: a value or the error that took its place, and a value that may not be there. Each case is a class,
 // so a call of a method goes to the code of its case.
 import { listOf, retyped, textOf } from "./native.ts";
 

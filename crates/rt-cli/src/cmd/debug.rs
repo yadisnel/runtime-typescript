@@ -1,5 +1,4 @@
-//! `rt debug`: a debugger on an executable of rt, with the printers of its values and the sources of the project (017
-//! FR-008).
+//! `rt debug`: a debugger on an executable of rt, with the printers of its values and the sources of the project.
 
 use std::ffi::OsString;
 use std::io::ErrorKind;

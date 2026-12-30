@@ -1,4 +1,4 @@
-//! `rt run` until it leaves the process to the script (040 FR-009). The executable of the test does nothing: `e2e/` runs
+//! `rt run` until it leaves the process to the script. The executable of the test does nothing: `e2e/` runs
 //! real ones, on Linux.
 
 mod support;

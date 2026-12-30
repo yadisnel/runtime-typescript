@@ -1,4 +1,4 @@
-//! The choice of the reactor backend (002 FR-021, D-004): `io_uring` when `io_uring_setup` works and the kernel is 5.15
+//! The choice of the reactor backend: `io_uring` when `io_uring_setup` works and the kernel is 5.15
 //! or later, epoll otherwise, `RT_REACTOR` and `Builder::reactor_backend` forcing one, and the line that says which and
 //! why. The probe results are inputs, so these run on any host; `tests/builder.rs` starts real runtimes.
 

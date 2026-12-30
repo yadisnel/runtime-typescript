@@ -1,4 +1,4 @@
-// `Timestamp` (028): a point in real time, to the nanosecond.
+// `Timestamp`: a point in real time, to the nanosecond.
 
 import { readAsText } from "../json/classes.ts";
 import {

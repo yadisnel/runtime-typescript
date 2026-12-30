@@ -2,7 +2,7 @@
 // @std: auth/jwk_set
 // @std: auth/oauth_flow
 // @std: auth/oauth_providers
-// The four named providers (047 T003): the documents and the keys that they published on 30-12-2026, and how each one
+// The four named providers: the documents and the keys that they published on 30-12-2026, and how each one
 // refused a client that it does not know. The endpoints that `oauth` has are those of the documents.
 import { keysOf } from "rt:auth/jwk_set";
 import { OAuthError, tokensOf } from "rt:auth/oauth_flow";

@@ -1,4 +1,4 @@
-// The bytes that the cached results of a core may take (066 FR-002): the one read the longest ago goes first.
+// The bytes that the cached results of a core may take: the one read the longest ago goes first.
 // @setting: cache.max_bytes=8000
 import { cached } from "rt:cache";
 

@@ -1,4 +1,4 @@
-// Where the project lets the requests of `fetch` and of the clients of `rt:http` go: `[http.client]` of `rt.toml` (034 FR-009).
+// Where the project lets the requests of `fetch` and of the clients of `rt:http` go: `[http.client]` of `rt.toml`.
 import { programSetting } from "./native.ts";
 
 function blocksOf(key: string): string[] {

@@ -1,4 +1,4 @@
-// `rt:sql` (036): queries, transactions and migrations.
+// `rt:sql`: queries, transactions and migrations.
 
 import "./start.ts";
 

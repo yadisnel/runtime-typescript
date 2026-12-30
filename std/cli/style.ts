@@ -1,4 +1,4 @@
-// The styles of a terminal (039 FR-006), and nothing but the text where there is none.
+// The styles of a terminal, and nothing but the text where there is none.
 
 import { terminalIs } from "./native.ts";
 import { environment } from "./process.ts";

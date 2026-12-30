@@ -1,4 +1,4 @@
-//! The DWARF 5 of a module for `gdb`, `lldb` and `perf` (017 FR-001 to FR-003, `contracts/dwarf.md`): the lines of its
+//! The DWARF 5 of a module for `gdb`, `lldb` and `perf` (`contracts/dwarf.md`): the lines of its
 //! code, its functions with their variables, its bindings and its types.
 
 /// The section that says to `gdb` which script prints the values.

@@ -1,4 +1,4 @@
-// `rt:redis` against Redis and Valkey (037 FR-002).
+// `rt:redis` against Redis and Valkey.
 import { Bytes } from "rt:bytes";
 import { type Redis, redis, RedisError, type RespValue } from "rt:redis";
 import { Duration } from "rt:time";

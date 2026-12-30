@@ -1,4 +1,4 @@
-// `sql` and the functions that make its pieces (036 FR-002).
+// `sql` and the functions that make its pieces.
 
 import { database } from "./database.ts";
 import { SqlFragment, type SqlValue } from "./fragment.ts";

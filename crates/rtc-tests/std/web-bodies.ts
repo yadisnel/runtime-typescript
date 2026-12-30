@@ -1,4 +1,4 @@
-// The bodies of `Request` and `Response`, and what a request keeps of its constructor (021 FR-003).
+// The bodies of `Request` and `Response`, and what a request keeps of its constructor.
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

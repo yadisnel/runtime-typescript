@@ -1,4 +1,4 @@
-//! What a cache asks of a value (066 FR-002): the text that it has as a key, and the bytes that it takes.
+//! What a cache asks of a value: the text that it has as a key, and the bytes that it takes.
 //!
 //! # Safety
 //!

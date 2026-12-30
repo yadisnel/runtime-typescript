@@ -1,4 +1,4 @@
-# Each rule of `accessibility`, with a page that breaks it and the same page once it is mended (055 SC-006). What a page
+# Each rule of `accessibility`, with a page that breaks it and the same page once it is mended. What a page
 # leaves out is the usual: `<html lang="en">`, a title, and a `<main>` around the text.
 === area-alt
 --- wrong

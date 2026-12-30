@@ -1,4 +1,4 @@
-//! The values that have the members of a global of the library (019 FR-017).
+//! The values that have the members of a global of the library.
 
 use crate::intern::{Interner, Type, TypeId};
 use crate::numeric::Native;

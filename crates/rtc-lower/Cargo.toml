@@ -1,6 +1,6 @@
 [package]
 name = "rtc-lower"
-description = "The lowering of the typed IR of 007 to the IR of 009, one module per family of constructs."
+description = "The lowering of the typed IR to the IR, one module per family of constructs."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

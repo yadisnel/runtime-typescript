@@ -1,4 +1,4 @@
-// `cachedComponent` (066): the HTML of a component by its props.
+// `cachedComponent`: the HTML of a component by its props.
 import { within } from "../ui/around.ts";
 import { writeComponent } from "../ui/component.ts";
 import type { Component } from "../ui/control.ts";

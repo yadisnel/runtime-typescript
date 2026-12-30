@@ -1,5 +1,5 @@
 // What the router answers with for `opengraph-image.tsx`: how many times each image is drawn, and what the head of the pages
-// of its folder says of it (068 FR-002, FR-005).
+// of its folder says of it.
 // @std: ui/page, ui/social_route, web/router, web/metadata, web/metadata_head
 // @filename: main.ts
 import { Ctx } from "rt:http";

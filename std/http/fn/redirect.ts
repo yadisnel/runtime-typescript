@@ -1,4 +1,4 @@
-// `redirect` and `invalidate` (044): what an action says of the page besides its output.
+// `redirect` and `invalidate`: what an action says of the page besides its output.
 import type { Ctx, RedirectOptions } from "../../web/context.ts";
 import { type AnyQuery, empty } from "./function.ts";
 

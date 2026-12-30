@@ -1,4 +1,4 @@
-// The scopes and who is in them (061 FR-009, FR-012).
+// The scopes and who is in them.
 import { sql, type Transaction, transaction } from "rt:sql";
 
 import { isReserved, isWord, skeleton } from "../lib/names.ts";

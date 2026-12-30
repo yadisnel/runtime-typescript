@@ -1,4 +1,4 @@
-//! What works only in the browser, outside the code of an island (042 FR-008): the server renders a page once and writes
+//! What works only in the browser, outside the code of an island: the server renders a page once and writes
 //! no handler, so that code would never run.
 
 use rtc_swc::ast::{

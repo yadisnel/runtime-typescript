@@ -1,4 +1,4 @@
-//! The line of the log that each request leaves (033 FR-010). The server writes it, so that it has also the requests that
+//! The line of the log that each request leaves. The server writes it, so that it has also the requests that
 //! the program does not see and the bytes that went to the client.
 
 use rt_abi::request_entry::Logged;

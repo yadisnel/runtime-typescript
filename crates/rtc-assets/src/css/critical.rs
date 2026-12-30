@@ -1,4 +1,4 @@
-//! The rules that a route may need for what it draws first (045 FR-005). A rule goes out only when no page of the route
+//! The rules that a route may need for what it draws first. A rule goes out only when no page of the route
 //! can match it: what a selector asks for besides classes and elements counts as matched.
 
 use std::collections::BTreeSet;

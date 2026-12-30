@@ -105,7 +105,7 @@ fn keeps(count: usize) -> String {
     text
 }
 
-/// 005 FR-018: an overflow has to find the guard page, which has 4 KiB.
+/// An overflow has to find the guard page, which has 4 KiB.
 #[test]
 fn a_frame_of_several_pages_touches_each_of_them() {
     for (target, probe) in [(Target::X64, &PROBE_X64[..]), (Target::Arm64, &PROBE_ARM64[..])] {

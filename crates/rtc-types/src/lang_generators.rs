@@ -1,4 +1,4 @@
-//! Generators (009 FR-006): the functions of `std/lang/generator.ts` that make their objects join a program that has one,
+//! Generators: the functions of `std/lang/generator.ts` that make their objects join a program that has one,
 //! and what a `yield*` or a `for await` goes over becomes a call of the one that takes the steps of its iterator.
 
 use rtc_swc::ast::{CallExpr, Callee, ComputedPropName, Expr, ExprOrSpread, Ident, IdentName, MemberExpr, MemberProp};

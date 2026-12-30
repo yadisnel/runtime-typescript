@@ -1,4 +1,4 @@
-// `rt:fs` (031): files, folders and paths.
+// `rt:fs`: files, folders and paths.
 
 export { type DirEntry, readDir, watch, type WatchEvent } from "./dir.ts";
 export { FsError } from "./errors.ts";

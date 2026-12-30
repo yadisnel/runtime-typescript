@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-fs"
-description = "The native part of rt:fs (031): the file operations of the blocking pool, atomic writes, temporary files and the watcher."
+description = "The native part of rt:fs: the file operations of the blocking pool, atomic writes, temporary files and the watcher."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

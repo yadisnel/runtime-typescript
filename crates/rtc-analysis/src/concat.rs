@@ -1,4 +1,4 @@
-//! Concatenation in loops (004 FR-016, 008 FR-012): a string that a loop only appends to is built in a buffer. No
+//! Concatenation in loops: a string that a loop only appends to is built in a buffer. No
 //! intermediate string can escape when nothing in the loop reads the variable but the appends themselves.
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -1,6 +1,6 @@
 # Contract: runtime functions of `rt:text`
 
-The entry points that the native half of `rt:text` (025) calls. The conventions, the `region` parameter and the errors of
+The entry points that the native half of `rt:text` calls. The conventions, the `region` parameter and the errors of
 memory are those of [the other runtime functions](api-rt-abi.md).
 
 ### `rt_text_segments`
@@ -10,8 +10,8 @@ extern "C-unwind" fn rt_text_segments(s: *mut u8, granularity: i32, region: u8) 
 ```
 
 The segments of `s` (UAX #29) in an array of strings: the extended grapheme clusters when `granularity` is 0, the words
-and what is between them when it is 1, the sentences when it is 2. `rt:text` (025) calls it, and so does
-`Intl.Segmenter` (019).
+and what is between them when it is 1, the sentences when it is 2. `rt:text` calls it, and so does
+`Intl.Segmenter`.
 
 ### `rt_text_is_word`
 
@@ -69,7 +69,7 @@ What the code point `point` is in a word: 0 nothing, 1 a letter, 2 a capital, 3 
 extern "C" fn rt_text_graphemes(s: *mut u8) -> i64;
 ```
 
-How many extended grapheme clusters `s` has. The validators of `rt:validate` call it and the one that follows (048).
+How many extended grapheme clusters `s` has. The validators of `rt:validate` call it and the one that follows.
 
 ### `rt_text_has_format`
 
@@ -96,7 +96,7 @@ extern "C-unwind" fn rt_regex_names(source: *mut u8, flags: *mut u8, region: u8)
 ```
 
 The name of each group of the pattern `source` with the flags `flags`, in an array of strings; empty for a group without
-one. `Regex` of `rt:text` calls it and the four that follow (025). A pattern is its two strings: each core keeps the last
+one. `Regex` of `rt:text` calls it and the four that follow. A pattern is its two strings: each core keeps the last
 128 that it compiled, besides those of `rt_regex_known`. It throws `SyntaxError` `ERR_REGEX_SYNTAX` when it is no
 pattern, as the four do.
 
@@ -107,7 +107,7 @@ extern "C-unwind" fn rt_regex_test(source: *mut u8, flags: *mut u8, s: *mut u8) 
 ```
 
 2 when the pattern matches somewhere in `s`, and 1 when it does not. This function and the three that follow throw
-`RangeError` `ERR_REGEX_STEPS` when a pattern without an automaton takes too many steps (056 FR-009).
+`RangeError` `ERR_REGEX_STEPS` when a pattern without an automaton takes too many steps.
 
 ### `rt_regex_matches`
 
@@ -143,7 +143,7 @@ string.
 extern "C-unwind" fn rt_regex_escape(s: *mut u8, region: u8) -> *mut u8;
 ```
 
-`RegExp.escape(s)` (019).
+`RegExp.escape(s)`.
 
 ### `rt_regex_source`
 
@@ -151,7 +151,7 @@ extern "C-unwind" fn rt_regex_escape(s: *mut u8, region: u8) -> *mut u8;
 extern "C-unwind" fn rt_regex_source(source: *mut u8, region: u8) -> *mut u8;
 ```
 
-The pattern `source` as it can be between two slashes, which is the `source` of a `RegExp` (019).
+The pattern `source` as it can be between two slashes, which is the `source` of a `RegExp`.
 
 ### `rt_match_list`
 
@@ -186,7 +186,7 @@ extern "C-unwind" fn rt_url_parse(s: *mut u8, base: *mut u8, has_base: u8, regio
 ```
 
 The text of the URL that `s` is, from the URL `base` when `has_base` is not 0. It is empty when `s` or `base` is no URL.
-`URL` and `URLSearchParams` (021) call it and the five that follow, which read a lone surrogate as U+FFFD.
+`URL` and `URLSearchParams` call it and the five that follow, which read a lone surrogate as U+FFFD.
 
 ### `rt_url_places`
 
@@ -237,7 +237,7 @@ The text in `application/x-www-form-urlencoded` of an array as the one of `rt_fo
 extern "C" fn rt_request_taken() -> i64;
 ```
 
-The number of the request that the server has just given to the program (014). `std/web/serve.ts` calls it before it
+The number of the request that the server has just given to the program. `std/web/serve.ts` calls it before it
 waits for anything, and gives the number to the five that follow. No number is used twice on a core: those five do
 nothing, and give an empty value, for a request that has ended.
 

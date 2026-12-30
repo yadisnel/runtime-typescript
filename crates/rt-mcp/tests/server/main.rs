@@ -1,4 +1,4 @@
-//! Sessions of `rt mcp` over projects on disk (064 FR-007, FR-008).
+//! Sessions of `rt mcp` over projects on disk.
 
 mod http;
 mod prompts;

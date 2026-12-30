@@ -1,4 +1,4 @@
-// The values of a text with one in each line (026 FR-007): NDJSON, read and written as they are asked for.
+// The values of a text with one in each line: NDJSON, read and written as they are asked for.
 
 import { notUtf8, parsed } from "./decode.ts";
 

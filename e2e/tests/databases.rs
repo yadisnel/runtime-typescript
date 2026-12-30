@@ -1,4 +1,4 @@
-//! `rt:sql` against the servers of `compose.yaml`: the same program gets the same answers from every database (036).
+//! `rt:sql` against the servers of `compose.yaml`: the same program gets the same answers from every database.
 
 #![cfg(target_os = "linux")]
 
@@ -29,7 +29,6 @@ fn check(databases: &[&str], name: &str, expected: &str) {
 }
 
 /// All in one test, because the tables of a check are those of the others.
-// covers 036/FR-001, 036/FR-003, 036/FR-004, 036/FR-005, 036/FR-006, 036/FR-007, 036/FR-008, 036/FR-009, 047/FR-002
 #[test]
 fn every_database_answers_alike() {
     let queries = "inserted 1\ninserted 2\n1 Ana 1.5\n2 Eva'; -- null\n3 日本 🎉 null\npieces 日本 🎉\nupdated 1\n\
@@ -53,7 +52,6 @@ fn every_database_answers_alike() {
 
 /// A client that leaves in the middle of a query: the program gets an error, the server of the database stops, and the
 /// connection has its place back.
-// covers 036/FR-004
 #[test]
 fn a_query_stops_when_its_client_leaves() {
     let server = Server::start(&PROGRAM, &[("RT_CORES", "1")]);

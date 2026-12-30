@@ -1,4 +1,4 @@
-//! The operations of `std/postgres/` that wait: `COPY` and `LISTEN` (036 FR-007). They take a connection first, as those of
+//! The operations of `std/postgres/` that wait: `COPY` and `LISTEN`. They take a connection first, as those of
 //! [`crate::calls`].
 
 use rt_abi::calls::{Answer, Arguments};

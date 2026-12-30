@@ -1,4 +1,4 @@
-// The symbols of the registry (019 FR-001): one for each key, which no weak collection takes (019 FR-005).
+// The symbols of the registry: one for each key, which no weak collection takes.
 
 const SHARED: unique symbol = Symbol.for("app.shared");
 const AGAIN: unique symbol = Symbol.for("app.shared");

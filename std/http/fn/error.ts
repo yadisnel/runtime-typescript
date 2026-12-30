@@ -1,4 +1,4 @@
-// `FnError` (044): an error that the client of a server function gets with its code and the fields that are wrong.
+// `FnError`: an error that the client of a server function gets with its code and the fields that are wrong.
 import { HashMap } from "../../collections/structures/hashmap.ts";
 import { HttpError, type HttpErrorOptions } from "../../web/http_error.ts";
 import type { ValidationError } from "../../web/texts.ts";

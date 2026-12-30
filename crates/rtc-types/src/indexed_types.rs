@@ -1,4 +1,4 @@
-//! Indexed access types that wait for a type parameter (007 FR-001): `T[K]` is a type of its own until an instantiation
+//! Indexed access types that wait for a type parameter: `T[K]` is a type of its own until an instantiation
 //! gives its parts. It is read as what its constraints give, and takes what every property it may name takes.
 
 use rtc_swc::ast::TsType;

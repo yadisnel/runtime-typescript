@@ -1,4 +1,4 @@
-// The cache of a core (037 FR-003).
+// The cache of a core.
 import { cache, LruCache } from "rt:cache";
 import { Duration } from "rt:time";
 import { replaceClock } from "rt:time/clock";

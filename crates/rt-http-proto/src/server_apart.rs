@@ -1,4 +1,4 @@
-//! Answers whose body the connection does not hold, such as the bytes of a file (033 FR-009). In HTTP/1.1 the server
+//! Answers whose body the connection does not hold, such as the bytes of a file. In HTTP/1.1 the server
 //! writes them to the socket itself when their turn comes, with `sendfile`. In HTTP/2 they go in frames, so the
 //! connection asks for a piece each time that the client has taken the one before.
 

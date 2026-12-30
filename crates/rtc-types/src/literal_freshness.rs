@@ -1,4 +1,4 @@
-//! Whether the literal type of a value widens where a type is inferred from it (007 FR-002).
+//! Whether the literal type of a value widens where a type is inferred from it.
 
 use rtc_swc::ast::{BinaryOp, Expr};
 

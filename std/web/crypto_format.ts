@@ -1,4 +1,4 @@
-// The formats of the keys of `crypto.subtle` (021 FR-009): bytes, `spki`, `pkcs8` and JSON Web Key.
+// The formats of the keys of `crypto.subtle`: bytes, `spki`, `pkcs8` and JSON Web Key.
 import { ArrayBuffer } from "../lang/array_buffer.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import {

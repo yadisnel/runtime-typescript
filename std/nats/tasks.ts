@@ -1,4 +1,4 @@
-// The runs of a task in a stream of JetStream (044 FR-010), which keeps a message until a process says that its run ended.
+// The runs of a task in a stream of JetStream, which keeps a message until a process says that its run ended.
 import { Bytes } from "../bytes/bytes.ts";
 import { LEASE, type TakenRun, type TaskStore } from "../http/task_store.ts";
 import { i32 as toI32 } from "../num/convert.ts";

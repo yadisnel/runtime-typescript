@@ -1,4 +1,4 @@
-// The streams of bytes (021 FR-005): `ReadableByteStreamController`, `ReadableStreamBYOBRequest` and the views that a
+// The streams of bytes: `ReadableByteStreamController`, `ReadableStreamBYOBRequest` and the views that a
 // reader gives to be filled. The bytes go into the view of the reader when it waits for them, with no copy between.
 import { type ArrayBuffer, type View } from "../lang/array_buffer.ts";
 import { detached } from "../lang/native.ts";

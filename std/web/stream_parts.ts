@@ -1,4 +1,4 @@
-// What the streams share (021 FR-005): the queue with the sizes of its chunks, and promises that their owner settles.
+// What the streams share: the queue with the sizes of its chunks, and promises that their owner settles.
 import {
   detached,
   elementAt,

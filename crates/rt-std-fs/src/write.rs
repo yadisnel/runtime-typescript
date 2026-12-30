@@ -1,5 +1,5 @@
 //! Writing a whole file in three steps, so that the bytes can go through the engine: [`Writing::start`] opens the file,
-//! the caller writes the bytes, and [`Writing::finish`] sends them to the disk and puts them in place (FR-003).
+//! the caller writes the bytes, and [`Writing::finish`] sends them to the disk and puts them in place.
 
 use std::fs::{self, File, OpenOptions, Permissions};
 use std::io::{self, Write};

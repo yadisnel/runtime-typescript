@@ -8,7 +8,7 @@ Exports of `rt:storage` and the image helpers.
 class StorageError extends Error { code: string }
 ```
 
-The error of everything here. `code` is one of the codes of 005: `ERR_STORAGE_CONFIG`, `ERR_STORAGE_CREDENTIALS`,
+The error of everything here. `code` is one of the codes: `ERR_STORAGE_CONFIG`, `ERR_STORAGE_CREDENTIALS`,
 `ERR_STORAGE_KEY`, `ERR_STORAGE_OPTIONS`, `ERR_STORAGE_NETWORK`, `ERR_STORAGE_DENIED`, `ERR_STORAGE_NOT_FOUND`,
 `ERR_STORAGE_SERVER`, `ERR_STORAGE_FILE`, `ERR_STORAGE_SIGNATURE`, `ERR_STORAGE_CLOSED` and those of the images.
 
@@ -18,7 +18,7 @@ The error of everything here. `code` is one of the codes of 005: `ERR_STORAGE_CO
 function s3(options: { bucket: string; region?: string; endpoint?: string; accessKeyId?: string; secretAccessKey?: string; sessionToken?: string; forcePathStyle?: boolean }): Bucket;
 ```
 
-S3-compatible storage (AWS S3, Cloudflare R2, MinIO) with SigV4 signing (D-027); credentials from the options or the standard `AWS_*` variables the credential endpoint
+S3-compatible storage (AWS S3, Cloudflare R2, MinIO) with SigV4 signing; credentials from the options or the standard `AWS_*` variables the credential endpoint
 of the container and that of the EC2 machine, in that order. Those of an endpoint are asked again before they end.
 
 Without `endpoint` the bucket goes in the name of the machine, and in the path when its name has a dot, because the
@@ -150,7 +150,7 @@ A form for a browser: `fields` go before the `file`, and a `Content-Type` that s
 function transform(input: Bytes, options: { width?: i32; height?: i32; fit?: "cover" | "contain" | "inside"; format?: "avif" | "webp" | "jpeg" | "png"; quality?: i32 }): Promise<Bytes>;
 ```
 
-Runs on the blocking pool with the codecs of 045. With one side the other one follows it, and with none the size stays.
+Runs on the blocking pool with the codecs. With one side the other one follows it, and with none the size stays.
 With both, `fit` says what happens when the proportion is another one:
 
 - `cover`, the usual one, fills the place and cuts the same at the two sides that are left over.
@@ -162,7 +162,7 @@ An image smaller than the place grows. Without `format` the file keeps its own, 
 white. Of an image that moves only the first frame is kept, and a photograph is turned as its Exif says.
 
 It fails with a `StorageError` whose `code` is `ERR_IMAGE_INPUT`, `ERR_IMAGE_TOO_LARGE` for more than 100 megapixels before
-or after, or `ERR_IMAGE_OPTIONS`. An AVIF is not taken as `input`, since rt does not read its colours (D-085):
+or after, or `ERR_IMAGE_OPTIONS`. An AVIF is not taken as `input`, since rt does not read its colours:
 it fails with the error of an image that cannot be read.
 
 ### `image.probe`
@@ -192,7 +192,7 @@ An image is made once and its file stays in `cacheDir`, `.rt/cache/images` when 
 image as it was for 60 seconds. After them it asks for it, and when the image has changed or is gone its files are deleted.
 
 An element of `allowRemote` is a host, as `images.example.com`, or an address that ends in a slash and is how those of the
-images start. They go with the policy `strictPolicy()` of 034, so only over HTTPS, to public addresses and with no redirect to
+images start. They go with the policy `strictPolicy()`, so only over HTTPS, to public addresses and with no redirect to
 another host.
 
 | Status | When |

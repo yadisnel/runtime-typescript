@@ -1,8 +1,8 @@
-// How long the end of a process waits for the runs of its jobs and of its tasks (054).
+// How long the end of a process waits for the runs of its jobs and of its tasks.
 import { Duration } from "../time/duration.ts";
 import { programSetting } from "./native.ts";
 
-/** The microseconds that the hooks of the end have, unless `shutdown.drain` says others (054). */
+/** The microseconds that the hooks of the end have, unless `shutdown.drain` says others. */
 const DRAIN = "30000000";
 /** The part of it that the runs have, so that what comes after them has the rest. */
 const RUNS_PART = 0.9;

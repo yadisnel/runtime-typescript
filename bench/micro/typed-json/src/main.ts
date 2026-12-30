@@ -1,4 +1,4 @@
-// 026 SC-002 and SC-003: `json.parse` and `json.stringify` of `twitter.json`, which `run.sh` leaves in the folder where the
+// `json.parse` and `json.stringify` of `twitter.json`, which `run.sh` leaves in the folder where the
 // program runs, and `json.stringify` of the message of TechEmpower. It prints the milliseconds of each round, how many times
 // each one does its work, and the bytes that it reads or writes each time.
 import { readText } from "rt:fs";

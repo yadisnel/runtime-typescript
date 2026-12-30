@@ -16,7 +16,7 @@ use crate::type_tables::{NumberedType, TypeFragment, TypeTable};
 pub const NAME: &str = "@program";
 /// The alignment of the tables.
 const TABLE_ALIGN: u64 = 8;
-/// The setting of a program that shows its heap, which needs the names of its types (053 FR-013).
+/// The setting of a program that shows its heap, which needs the names of its types.
 const PROFILES: &str = "observability.profiling=true";
 
 /// A word of some data that is an address once the program is linked.

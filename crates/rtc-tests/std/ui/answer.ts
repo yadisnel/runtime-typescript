@@ -1,4 +1,4 @@
-// A page is the body of an answer of `Ctx` (042 FR-001, FR-003).
+// A page is the body of an answer of `Ctx`.
 // @filename: main.ts
 import { Ctx } from "rt:http";
 import { renderToString } from "rt:ui";

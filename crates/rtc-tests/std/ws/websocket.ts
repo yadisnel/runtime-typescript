@@ -1,5 +1,5 @@
 // @http
-// `WebSocket` (035 FR-006), against the server of the test.
+// `WebSocket`, against the server of the test.
 import { WebSocket } from "rt:ws";
 
 const PLACE = "127.0.0.1:8080";

@@ -1,5 +1,5 @@
 //! The body of a function while it is lowered: blocks whose instructions read and write variables, turned into SSA form
-//! when the function is complete (009 FR-001, research R3).
+//! when the function is complete.
 
 use std::collections::{HashMap, HashSet};
 

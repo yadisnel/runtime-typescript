@@ -1,4 +1,4 @@
-// What the classes of the web standards for sockets share (035 FR-006): their events come from the runtime.
+// What the classes of the web standards for sockets share: their events come from the runtime.
 import { retyped } from "../lang/native.ts";
 import type { Event as Fired, EventTarget as Target } from "../web/events.ts";
 

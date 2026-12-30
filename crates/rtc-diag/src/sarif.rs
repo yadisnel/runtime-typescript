@@ -1,4 +1,4 @@
-//! The SARIF 2.1.0 form (016 FR-003), which code-scanning tools read: one log with one run.
+//! The SARIF 2.1.0 form, which code-scanning tools read: one log with one run.
 
 use std::fmt::Write as _;
 

@@ -1,4 +1,4 @@
-// The images that a program draws from the elements of a page (068 FR-005), over `crates/rt-std-og`.
+// The images that a program draws from the elements of a page, over `crates/rt-std-og`.
 
 import { type Bytes, bytesOver } from "../bytes/bytes.ts";
 import { Call } from "../lang/calls.ts";

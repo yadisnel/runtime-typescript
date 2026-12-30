@@ -1,4 +1,4 @@
-//! `rt.lock` (040 FR-007, 059 FR-004): the exact version and the checksum of every package, read by the commands that
+//! `rt.lock`: the exact version and the checksum of every package, read by the commands that
 //! build and written only by the resolver. The same lock is always the same text, so a change of the file is a change
 //! of a version.
 
@@ -24,9 +24,9 @@ const VERSION: i64 = 1;
 /// The locked packages of a project.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Lock {
-    /// The packages of rt, one version of each (059 FR-003), by name.
+    /// The packages of rt, one version of each, by name.
     pub packages: Vec<Package>,
-    /// The crates of Rust (060), by name and version.
+    /// The crates of Rust, by name and version.
     pub crates: Vec<Crate>,
 }
 
@@ -39,9 +39,9 @@ pub struct Package {
     pub version: String,
     /// Where it comes from: `registry+<address>`, `git+<address>#<commit>` or `path+<folder>`.
     pub source: String,
-    /// The SHA-256 of its archive or of its tree; none for a folder of this machine (059 FR-006).
+    /// The SHA-256 of its archive or of its tree; none for a folder of this machine.
     pub checksum: Option<String>,
-    /// The key of the registry that signed it (061 FR-011); none for what is not of a registry.
+    /// The key of the registry that signed it; none for what is not of a registry.
     pub signer: Option<String>,
     /// Whether the registry checked where it was built.
     pub is_proven: bool,

@@ -1,4 +1,4 @@
-//! The part of the head of a page that the icons and the social images of its folders give (068 FR-002, FR-005).
+//! The part of the head of a page that the icons and the social images of its folders give.
 
 use std::fmt::Write as _;
 

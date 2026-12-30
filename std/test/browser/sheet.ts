@@ -1,4 +1,4 @@
-// A page with the script of rt in it, and the trace of what a test does with it (055 FR-012, FR-015).
+// A page with the script of rt in it, and the trace of what a test does with it.
 
 import { type JsonValue, valueOf } from "../../json/value.ts";
 import { testTime } from "../native.ts";

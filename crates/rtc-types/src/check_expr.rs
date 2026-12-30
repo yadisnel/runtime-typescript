@@ -1,4 +1,4 @@
-//! Checking of expressions (007 T005, T006): the type of each expression, with contextual typing of arrows and
+//! Checking of expressions: the type of each expression, with contextual typing of arrows and
 //! literals, member access, calls, operators and assignments, and the elaboration of object and array literals that
 //! puts an error on the part that does not fit, as the official compiler does.
 

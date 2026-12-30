@@ -1,4 +1,4 @@
-//! The types a context gives where no annotation does (007 T006, FR-002): the parts of a comma expression, and the
+//! The types a context gives where no annotation does: the parts of a comma expression, and the
 //! parameters of a function called where it is written.
 
 use rtc_swc::ast::{Expr, ExprOrSpread, Lit, Pat, SeqExpr, UnaryOp};

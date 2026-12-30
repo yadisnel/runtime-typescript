@@ -1,4 +1,4 @@
-// The names of a folder and what happens to them (031 FR-001, FR-005).
+// The names of a folder and what happens to them.
 
 import {
   answered,

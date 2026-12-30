@@ -1,4 +1,4 @@
-// The objects that the functions with a `*` give (009 FR-006). The compiler makes of the body of such a function one
+// The objects that the functions with a `*` give. The compiler makes of the body of such a function one
 // that goes on from the `yield` where it stopped, and calls `generatorOf` with it, or `asyncGeneratorOf`. The body makes
 // what it gives with `yielded` and `ended`.
 import { Iterator, iteratorOf } from "./iterator.ts";

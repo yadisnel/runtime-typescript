@@ -1,4 +1,4 @@
-//! The table `.rt_lines` (017 FR-004, `contracts/rt-lines.md`): the part that each module has (012 FR-004), and the object
+//! The table `.rt_lines` (`contracts/rt-lines.md`): the part that each module has, and the object
 //! that joins them, where the linker writes how far each function is.
 
 use std::borrow::Cow;

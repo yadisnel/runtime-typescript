@@ -1,4 +1,4 @@
-// The questions of `expect` that a value answers (055 FR-003), and their opposites.
+// The questions of `expect` that a value answers, and their opposites.
 
 import { BTreeMap, HashMap, HashSet } from "rt:collections";
 import { expect } from "rt:test";

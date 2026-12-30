@@ -1,4 +1,4 @@
-//! Aliased conditions (007 T007, FR-003): a `const` without a type whose value is a condition or a property read
+//! Aliased conditions: a `const` without a type whose value is a condition or a property read
 //! narrows as that expression would, where it is tested, as long as the names it reads are not assigned again: a
 //! `const`, or a parameter its function never assigns. An alias of an alias counts up to five levels deep, as in the
 //! official compiler.

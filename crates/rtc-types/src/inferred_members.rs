@@ -1,4 +1,4 @@
-//! The types the bodies of a class's methods and getters give, read through its instances (007 T013, FR-001).
+//! The types the bodies of a class's methods and getters give, read through its instances.
 
 use crate::binder::Checker;
 use crate::intern::{Property, Type, TypeId};

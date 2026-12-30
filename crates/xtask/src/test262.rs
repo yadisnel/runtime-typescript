@@ -1,4 +1,4 @@
-//! `cargo xtask test262` (019 FR-002): the conformance suite of ECMAScript over the members of the contracts of 019.
+//! `cargo xtask test262`: the conformance suite of ECMAScript over the members of the contracts.
 //!
 //! With `--select` it reads the pinned suite, rewrites each test of a built-in of the contracts as a module of rt
 //! ([`rewrite`]) and keeps the ones that the official compiler accepts, that use no construct outside the subset and

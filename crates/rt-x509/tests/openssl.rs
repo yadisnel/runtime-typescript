@@ -129,24 +129,11 @@ fn the_mixed_algorithm_chain_validates() {
     let late = VerifyOptions::new(root.not_after + 1);
     assert_eq!(verify_chain(&leaf, &pool, &anchors, &late).err(), Some(Error::Expired));
     // Host names and addresses of the SAN.
-    for host in [
-        "node1.rt.test",
-        "NODE1.rt.test.",
-        "a.nodes.rt.test",
-        "127.0.0.1",
-        "::1",
-        "[::1]",
-    ] {
+    for host in ["node1.rt.test", "NODE1.rt.test.", "a.nodes.rt.test", "127.0.0.1", "::1", "[::1]"]
+    {
         assert_eq!(verify_hostname(&leaf, host), Ok(()), "{host}");
     }
-    for host in [
-        "node2.rt.test",
-        "nodes.rt.test",
-        "a.b.nodes.rt.test",
-        "127.0.0.2",
-        "node1",
-        "",
-    ] {
+    for host in ["node2.rt.test", "nodes.rt.test", "a.b.nodes.rt.test", "127.0.0.2", "node1", ""] {
         assert_eq!(verify_hostname(&leaf, host), Err(Error::HostnameMismatch), "{host}");
     }
     assert_eq!(leaf.subject.to_rfc4514(), "CN=node1,O=rt Test");

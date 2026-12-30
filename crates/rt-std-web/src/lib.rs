@@ -1,5 +1,5 @@
 //! The native part of the web standards, which `std/web/` calls: URLs and domain names
-//! (014, 021), the bodies of forms, the encodings of texts and the compressed streams.
+//!, the bodies of forms, the encodings of texts and the compressed streams.
 #![forbid(unsafe_code)]
 
 pub mod compress;

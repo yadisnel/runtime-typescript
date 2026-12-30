@@ -1,4 +1,4 @@
-//! The hooks that a program runs when its process starts, reloads its configuration and ends (054 FR-002, FR-005).
+//! The hooks that a program runs when its process starts, reloads its configuration and ends.
 //! `std/http/lifecycle.ts` waits on each core for each step with a call that nothing counts as work, runs its hooks when
 //! the step comes, and says how they ended.
 

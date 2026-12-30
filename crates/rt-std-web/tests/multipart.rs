@@ -1,4 +1,4 @@
-//! The bodies of `multipart/form-data` (021 FR-008, 033 FR-016).
+//! The bodies of `multipart/form-data`.
 
 use rt_std_web::multipart::{Limits, Part, Problem, boundary, parse};
 

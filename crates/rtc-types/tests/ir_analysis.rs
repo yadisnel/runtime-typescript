@@ -1,4 +1,4 @@
-//! What the typed IR tells the analysis of 008 beyond the types of the expressions: the declaration order of the
+//! What the typed IR tells the analysis beyond the types of the expressions: the declaration order of the
 //! properties, the type the context expects of a literal, the type arguments of each call, methods included, where a
 //! class is declared, the symbols a module exports, and a walk that reaches every expression.
 

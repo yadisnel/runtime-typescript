@@ -1,4 +1,4 @@
-//! Generic functions that a binding holds (008 FR-007, 009 FR-008): one declared inside another function, and an arrow or
+//! Generic functions that a binding holds: one declared inside another function, and an arrow or
 //! a function expression that a name is declared with. Their code depends on the type arguments of each use, so the
 //! binding keeps what they capture, or `null` when they capture nothing, and each use makes the closure it needs.
 

@@ -1,4 +1,4 @@
-//! The versions of rt that a person has (058 FR-007): each one in `~/.rt/<version>/`, and `~/.rt/bin/rt`, a link to the
+//! The versions of rt that a person has: each one in `~/.rt/<version>/`, and `~/.rt/bin/rt`, a link to the
 //! one in use. The version that was in use before is kept, and `rt upgrade --rollback` goes back to it.
 
 use std::io;

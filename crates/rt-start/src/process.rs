@@ -56,7 +56,7 @@ fn stop_asking() {
     }
 }
 
-/// Makes the hashes of a program of tests those of its seed (055 FR-006), which is the second of its arguments. Its
+/// Makes the hashes of a program of tests those of its seed, which is the second of its arguments. Its
 /// modules make hashes when they start, so the program cannot say it itself.
 fn seed_hashes(set: runtime::Settings) {
     let given = || start::arguments().get(2)?.to_str()?.parse().ok();

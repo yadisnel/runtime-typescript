@@ -9,7 +9,7 @@ function schedule(name: string, cron: string, f: (ctx: JobContext) => Promise<vo
 ```
 
 Declares a scheduled job at module level: standard five-field cron syntax plus `@hourly`, `@daily`, `@weekly`, `@monthly`; a literal cron string is checked at compile time (`job::bad-cron`), and so is a literal `timezone`
-(`time::unknown-zone`, 028 FR-003). A name has letters, digits, `.`, `_` and `-`, and starts with a letter or a digit. At run
+(`time::unknown-zone`). A name has letters, digits, `.`, `_` and `-`, and starts with a letter or a digit. At run
 time, a wrong or repeated name throws `RangeError` with the code `ERR_JOB_NAME`, a cron string that does not parse one
 with `ERR_BAD_CRON`, and a `jobs.leader` that the program does not have one with `ERR_JOB_LEADER`.
 
@@ -76,7 +76,7 @@ also when its records cannot be read or written, and the log says so.
 [shutdown] drain = "30s"
 ```
 
-At the end of the process, with its `onStop` hooks (054), no more runs begin and no attempt is made again. The runs that
+At the end of the process, with its `onStop` hooks, no more runs begin and no attempt is made again. The runs that
 there are have nine tenths of `shutdown.drain` to end. Then their `signal` is aborted, and one that has not ended when
 the time is over counts as a hook that did not end. With a shared backend another process does the run that this one left.
 
@@ -104,4 +104,4 @@ GET /_rt/jobs
 
 A JSON list with an object for each job: `name`, `cron`, `timezone`, `next` (the time of the next run, or `null`),
 `running` (the runs that this process does or waits for) and `last` (the last record, or `null`). It answers only to the
-addresses of `observability.allow`, as the other `/_rt/` paths do (D-037), and 404 in a program without jobs.
+addresses of `observability.allow`, as the other `/_rt/` paths do, and 404 in a program without jobs.

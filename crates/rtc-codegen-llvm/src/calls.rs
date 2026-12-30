@@ -1,4 +1,4 @@
-//! Calls (052 FR-002, FR-003): of functions, closures, methods and the runtime, with the C calling convention of each target.
+//! Calls: of functions, closures, methods and the runtime, with the C calling convention of each target.
 //! A call that may throw to a block of the function has a landing pad of its own, which takes the error out of the
 //! exception and goes to the block of the unwind edge.
 

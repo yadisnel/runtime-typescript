@@ -1,4 +1,4 @@
-//! The files that a program opens (FR-001). A read or a write with a position goes through the engine when it can, and one
+//! The files that a program opens. A read or a write with a position goes through the engine when it can, and one
 //! without it moves the cursor of the file, in the blocking pool. Those of a file with direct I/O go all through the pool.
 
 use std::fs::{File, OpenOptions};

@@ -1,4 +1,4 @@
-// `image.probe` and `image.transform` (051 FR-004), from a PNG of 8 by 4 that is half red and half blue.
+// `image.probe` and `image.transform`, from a PNG of 8 by 4 that is half red and half blue.
 import { Bytes } from "rt:bytes";
 import { image, StorageError } from "rt:storage";
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# blocking-interference (002 SC-005): the p99 latency of the plaintext server on 4 cores, alone and while 16 blocking
+# blocking-interference: the p99 latency of the plaintext server on 4 cores, alone and while 16 blocking
 # threads stay busy with 10 ms calls of CPU work (4 in flight per core). The server runs on CPUs 0-7, its cores pinned
 # to 0-3 and the blocking threads free on 0-7; wrk runs on the next 4 CPUs. Each round measures both after a discarded
 # warm-up. Writes bench/results/<date>-blocking-interference.json and fails when the median p99 rises 10 % or more.

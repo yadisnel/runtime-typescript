@@ -1,4 +1,4 @@
-//! The codes of type errors (007 FR-005): each one names a family of the official compiler's error numbers, listed in
+//! The codes of type errors: each one names a family of the official compiler's error numbers, listed in
 //! `contracts/type-codes.md`, which a test keeps equal to [`CODES`].
 
 /// A code of the `type::` family.
@@ -145,10 +145,10 @@ pub const ARRAY_PROPERTY: &str = "strict::array-property";
 /// `strict::dynamic-key`, which the checker reports with the types it knows.
 pub const DYNAMIC_KEY: &str = "strict::dynamic-key";
 
-/// The code of a tag of `rt:sql` without its template (036 FR-002).
+/// The code of a tag of `rt:sql` without its template.
 pub const SQL_CONCATENATION: &str = "sql::concatenation";
 
-/// The code of a parameter of a query between quotes (036 FR-002).
+/// The code of a parameter of a query between quotes.
 pub const SQL_QUOTED_PARAMETER: &str = "sql::quoted-parameter";
 
 /// The codes of the `strict::` family, one per rule of `contracts/strict-rules.md`.

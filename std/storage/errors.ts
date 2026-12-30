@@ -1,4 +1,4 @@
-// The error of `rt:storage` (051 FR-001).
+// The error of `rt:storage`.
 
 /**
  * What a bucket or a transformation of an image could not do; `code` says why.

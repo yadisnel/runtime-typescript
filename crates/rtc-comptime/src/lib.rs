@@ -1,4 +1,4 @@
-//! Compile-time evaluation (015): the calls of `comptime` in a program, what they may take and give, the program that
+//! Compile-time evaluation: the calls of `comptime` in a program, what they may take and give, the program that
 //! runs them in the build, and their results as constants of the executable.
 
 #![forbid(unsafe_code)]

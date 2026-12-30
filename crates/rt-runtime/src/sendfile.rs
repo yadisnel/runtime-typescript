@@ -1,4 +1,4 @@
-//! Sending a file range on a connection (002 FR-015): the engine sends with `sendfile(2)`, at most 2 GiB per call and
+//! Sending a file range on a connection: the engine sends with `sendfile(2)`, at most 2 GiB per call and
 //! waiting for the socket when it is full, or on `io_uring` through a pipe of the core with `IORING_OP_SPLICE`.
 
 use std::fs::File;

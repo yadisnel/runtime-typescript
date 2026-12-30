@@ -1,5 +1,5 @@
 // @smtp
-// 050 FR-002, FR-003, FR-006: `mail.smtp` against the server of the test, and `mail.test`.
+// `mail.smtp` against the server of the test, and `mail.test`.
 import { Bytes } from "rt:bytes";
 import { HashMap } from "rt:collections";
 import { mail, MailError, type Mailer, type MailMessage } from "rt:mail";

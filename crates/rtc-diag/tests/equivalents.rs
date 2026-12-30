@@ -1,10 +1,10 @@
-//! The table of equivalents and its search (016 FR-012).
+//! The table of equivalents and its search.
 
 use std::collections::BTreeSet;
 
 use rtc_diag::equivalents::{Equivalent, all, find, render, unknown};
 
-/// The rows SC-004 asks for.
+/// The least rows of the table.
 const ROWS: usize = 300;
 
 fn constructs(api: &str) -> Vec<&'static str> {

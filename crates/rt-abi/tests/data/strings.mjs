@@ -1,4 +1,4 @@
-// Writes the results of the string methods of 010 T021 with the reference engine, one per line:
+// Writes the results of the string methods with the reference engine, one per line:
 // operation <tab> arguments separated by spaces <tab> result.
 // A string is `s` and its UTF-16 units in hex; an array of strings has a comma after each one; an error is its name.
 // Run with the pinned Node.js: node tests/data/strings.mjs > tests/data/strings.tsv

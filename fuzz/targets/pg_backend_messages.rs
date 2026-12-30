@@ -1,5 +1,5 @@
 //! crates: rt-std-sql
-//! The messages of a server of PostgreSQL (036 FR-007): any bytes give events or an error without a panic, a password never
+//! The messages of a server of PostgreSQL: any bytes give events or an error without a panic, a password never
 //! goes as it is without TLS, and each query ends once. The first byte says what the client asked for, and the second one is
 //! the length of the pieces.
 

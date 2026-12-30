@@ -1,4 +1,4 @@
-//! `cargo xtask advisory` with a `gh` that writes down what it is told (056 T009).
+//! `cargo xtask advisory` with a `gh` that writes down what it is told.
 
 use std::fs;
 

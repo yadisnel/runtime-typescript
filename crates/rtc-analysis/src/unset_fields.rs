@@ -1,4 +1,4 @@
-//! The fields that the program may read before they have a value (008 FR-015). TypeScript sees that a constructor gives
+//! The fields that the program may read before they have a value. TypeScript sees that a constructor gives
 //! a value to each field, except for one written `x!: T`, and not who reads it before. A method that the constructor
 //! calls may, and so may anyone it gives `this` to, and the constructor of a superclass that calls an overridden method.
 //!

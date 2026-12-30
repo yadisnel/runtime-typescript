@@ -1,5 +1,5 @@
 // @setting: storage.inline_types=text/plain
-// The types that a browser shows are only the ones of the project when it gives some (056 FR-012).
+// The types that a browser shows are only the ones of the project when it gives some.
 import { tempDir } from "rt:fs";
 import { type Ctx } from "rt:http";
 import { localRoute, storage } from "rt:storage";

@@ -1,4 +1,4 @@
-//! `job::bad-cron` (044 FR-019): a text given to `schedule` of `rt:http` that is known when the program is checked and is
+//! `job::bad-cron`: a text given to `schedule` of `rt:http` that is known when the program is checked and is
 //! no cron schedule. The zone of a schedule is read here too, for [`crate::zones`].
 
 use rt_cron::Schedule;

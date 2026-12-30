@@ -1,4 +1,4 @@
-//! The interned types (007 T004): one id per distinct type, unions reduced as the official compiler reduces them,
+//! The interned types: one id per distinct type, unions reduced as the official compiler reduces them,
 //! literals widened, and the text messages show.
 
 use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};

@@ -1,4 +1,4 @@
-// A command runs with the arguments of the process and ends it (039 FR-005).
+// A command runs with the arguments of the process and ends it.
 // @arg: greet
 // @arg: Ana
 // @arg: --times=2

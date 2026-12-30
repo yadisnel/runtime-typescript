@@ -1,4 +1,4 @@
-// The functions over the bits of an integer, `abs` and `clamp` (022 FR-003).
+// The functions over the bits of an integer, `abs` and `clamp`.
 
 import { abs, byteSwap, clamp, i32, i64, isPowerOfTwo, leadingZeros, popcount, rotateLeft, rotateRight, trailingZeros, u32, u64, u8 } from "rt:num";
 

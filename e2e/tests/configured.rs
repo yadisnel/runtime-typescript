@@ -1,4 +1,4 @@
-//! The settings of an application when its process starts and while it runs (039 FR-002, FR-004, 054 FR-001, FR-002).
+//! The settings of an application when its process starts and while it runs.
 
 #![cfg(target_os = "linux")]
 
@@ -51,7 +51,6 @@ fn all_answer(server: &Server, body: &str) -> bool {
     false
 }
 
-// covers 039/FR-002, 054/FR-002
 #[test]
 fn a_server_does_not_listen_with_wrong_settings() {
     let output = output(&[], &[]);
@@ -61,7 +60,6 @@ fn a_server_does_not_listen_with_wrong_settings() {
     assert!(errors.lines().all(|line| line == WRONG || line.contains(" reactor backend ")), "{errors}");
 }
 
-// covers 039/FR-002, 054/FR-001
 #[test]
 fn the_configuration_is_checked_without_serving() {
     let wrong = output(&["--check-config"], &[]);
@@ -72,7 +70,6 @@ fn the_configuration_is_checked_without_serving() {
     assert_eq!((right.status.code(), text.as_ref()), (Some(0), "the configuration is right\n"));
 }
 
-// covers 039/FR-003
 #[test]
 fn the_settings_are_shown_without_the_secrets() {
     let server = Server::start(program(), &[("RT_CORES", "2"), ("APP_GREETING", "hello"), ("APP_TOKEN", "a secret")]);
@@ -85,7 +82,6 @@ fn the_settings_are_shown_without_the_secrets() {
     assert_eq!(server.stop().code, Some(0));
 }
 
-// covers 039/FR-004
 #[test]
 fn a_reload_changes_the_settings_of_every_core() {
     let path = file("reload", "greeting = \"first\"\n");

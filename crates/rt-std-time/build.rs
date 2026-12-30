@@ -1,4 +1,4 @@
-//! Generates the names of the months and of the days of the week that the patterns of `rt:time` write (028 FR-005), from
+//! Generates the names of the months and of the days of the week that the patterns of `rt:time` write, from
 //! the Gregorian calendar of CLDR. A locale with the names of the one it inherits from is left out.
 
 use std::fmt::Write as _;

@@ -1,4 +1,4 @@
-//! Base types shared by the crates of Upstream.
+//! Base types shared by the crates of the runtime.
 //!
 //! No dependencies and no I/O: identifiers, [`Bytes`], the binary codec
 //! ([`Encoder`]/[`Decoder`]), the deterministic generator [`Rng`], the latency histogram

@@ -1,4 +1,4 @@
-// The errors of `rt:cli` (039 FR-005, FR-006).
+// The errors of `rt:cli`.
 
 /**
  * What a person wrote wrong in the arguments of a command.

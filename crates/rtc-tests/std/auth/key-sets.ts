@@ -1,7 +1,7 @@
 // @data: vectors crates/rtc-tests/std/auth/jwt.json
 // @std: auth/jwk_set
 // @std: auth/jwks
-// The sets of keys of an issuer (047 T004): the keys that they give, the ones that are left out, and when a set is
+// The sets of keys of an issuer: the keys that they give, the ones that are left out, and when a set is
 // brought again. The clock and the requests are of the test.
 import { jwt, type JwtAlgorithm } from "rt:auth";
 import { validate } from "rt:validate";

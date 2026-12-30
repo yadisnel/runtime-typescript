@@ -1,4 +1,4 @@
-// The application of the project in the process of its tests (055 FR-005): the requests go to it without a socket.
+// The application of the project in the process of its tests: the requests go to it without a socket.
 
 import { environment, replaceEnvironment } from "../cli/process.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";

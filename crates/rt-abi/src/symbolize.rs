@@ -1,4 +1,4 @@
-//! From the address of an instruction to its function, file, line and column (017 FR-004), with the table `.rt_lines`
+//! From the address of an instruction to its function, file, line and column, with the table `.rt_lines`
 //! that the compiler adds to the executable (017 `contracts/rt-lines.md`).
 
 use std::sync::OnceLock;

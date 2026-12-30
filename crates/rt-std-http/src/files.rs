@@ -1,4 +1,4 @@
-//! The files that a program answers with (033 FR-009): `ctx.file` opens one, which stays with its request, and the answer
+//! The files that a program answers with: `ctx.file` opens one, which stays with its request, and the answer
 //! names it with a header that no program can write.
 
 use std::fs::{self, File};

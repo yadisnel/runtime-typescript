@@ -1,4 +1,4 @@
-//! What the build and the program that evaluates its calls of `comptime` say to each other (015 FR-003).
+//! What the build and the program that evaluates its calls of `comptime` say to each other.
 
 use std::time::Duration;
 

@@ -1,6 +1,6 @@
 [package]
 name = "rt-object"
-description = "The ELF writer and the ELF and archive readers of `object` 0.40.0 (400e64fb) (012, 013, D-063)."
+description = "The ELF writer and the ELF and archive readers of `object` 0.40.0 (400e64fb)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 [package.metadata.rt]
 io = false
 
-# The import keeps the lint configuration of its source, the table of its Cargo.toml (D-056, D-063).
+# The import keeps the lint configuration of its source, the table of its Cargo.toml.
 [lints.rust]
 unsafe_code = "forbid"
 non_upper_case_globals = "allow"

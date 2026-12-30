@@ -8,7 +8,7 @@ Strings follow 004: UTF-16 indexes over WTF-8 storage.
 function String(value: unknown): string;
 ```
 
-Conversion; objects need a `toString` method (003).
+Conversion; objects need a `toString` method.
 
 ### `String.fromCharCode`
 
@@ -16,7 +16,7 @@ Conversion; objects need a `toString` method (003).
 static fromCharCode(...codes: i32[]): string;
 ```
 
-Lone surrogates are kept (D-018).
+Lone surrogates are kept.
 
 ### `String.fromCodePoint`
 
@@ -40,7 +40,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 readonly length: i64;
 ```
 
-UTF-16 code units, O(1) (004).
+UTF-16 code units, O(1).
 
 ### `String.prototype.at`
 
@@ -112,7 +112,7 @@ Two-way search on the bytes, result in UTF-16 units.
 isWellFormed(): boolean;
 ```
 
-False when the string has lone surrogates (flag of 004).
+False when the string has lone surrogates (flag).
 
 ### `String.prototype.lastIndexOf`
 

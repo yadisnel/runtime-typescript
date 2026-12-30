@@ -1,4 +1,4 @@
-//! `new Array(n)`, whose array has `n` holes until `.fill(value)` writes them all (003, JD-007).
+//! `new Array(n)`, whose array has `n` holes until `.fill(value)` writes them all (JD-007).
 
 use rtc_swc::ast::{Expr, ExprOrSpread, MemberProp, NewExpr};
 

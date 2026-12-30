@@ -1,5 +1,5 @@
 //! A promise as a future of Rust: the runtime waits this way for the promise that the initialization of the modules gives
-//! (009 FR-015).
+//!.
 
 use std::cell::RefCell;
 use std::pin::Pin;

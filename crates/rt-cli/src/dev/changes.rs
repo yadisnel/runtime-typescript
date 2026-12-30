@@ -1,4 +1,4 @@
-//! How `rt dev` knows that a file changed (041 FR-002): on Linux the kernel says it, and elsewhere the files are looked
+//! How `rt dev` knows that a file changed: on Linux the kernel says it, and elsewhere the files are looked
 //! at now and then. Either way, what changed is what two looks at the files tell.
 
 use std::path::PathBuf;

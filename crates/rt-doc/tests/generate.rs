@@ -1,4 +1,4 @@
-//! The documentation of a package with everything that a comment may have (062 T001).
+//! The documentation of a package with everything that a comment may have.
 
 use std::path::Path;
 

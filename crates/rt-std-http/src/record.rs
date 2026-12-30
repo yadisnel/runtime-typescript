@@ -1,5 +1,5 @@
-//! What the server knows of a request until its answer ends, for the line of the log (033 FR-010) and for the
-//! metrics (FR-012).
+//! What the server knows of a request until its answer ends, for the line of the log and for the
+//! metrics.
 
 use std::cell::OnceCell;
 use std::rc::Rc;

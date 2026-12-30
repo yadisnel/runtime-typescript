@@ -1,4 +1,4 @@
-// What a request brings for the input of a server function (044 FR-005).
+// What a request brings for the input of a server function.
 import type { Ctx } from "../../web/context.ts";
 import { HttpError } from "../../web/http_error.ts";
 

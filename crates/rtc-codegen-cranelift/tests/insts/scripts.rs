@@ -1,4 +1,4 @@
-//! The programs that the strict suite and the one of the language accept (003 FR-027). They write as they load, in place
+//! The programs that the strict suite and the one of the language accept. They write as they load, in place
 //! of giving a text from `run`, so each one gets a `run` that waits for what it left.
 
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ pub fn is_script(path: &Path) -> bool {
     path.ancestors().any(|folder| folder.ends_with("accepted"))
 }
 
-/// Whether the program at `path` stops at a `debugger`, which a release build leaves out (012).
+/// Whether the program at `path` stops at a `debugger`, which a release build leaves out.
 pub fn stops(path: &Path) -> bool {
     is_script(path) && std::fs::read_to_string(path).is_ok_and(|text| text.contains("debugger;"))
 }

@@ -1,5 +1,5 @@
 //! crates: rt-std-encoding
-//! The base32 of `rt:encoding` (027 FR-002): any bytes are read or refused without a panic in both alphabets, and any data
+//! The base32 of `rt:encoding`: any bytes are read or refused without a panic in both alphabets, and any data
 //! comes back in upper and in lower case.
 
 use rt_std_encoding::{Alphabet, base32};

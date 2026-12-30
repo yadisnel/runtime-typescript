@@ -1,5 +1,5 @@
 //! The engine links no C library besides the libc and keeps none of the modules removed from the
-//! copy (002 FR-003, FR-004): no `#[link]` attribute, no C function of gnutls, c-ares, DPDK or
+//! copy: no `#[link]` attribute, no C function of gnutls, c-ares, DPDK or
 //! hwloc, no `pkg-config` in the build script, and no file of the native network stack, the RPC,
 //! LZ4 or scollectd. Comments may still name those libraries; the checks read code only.
 

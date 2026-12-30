@@ -1,4 +1,4 @@
-//! The server functions that the islands call (044): in the browser, each one is a stub that asks the server.
+//! The server functions that the islands call: in the browser, each one is a stub that asks the server.
 
 use rtc_types::intern::TypeId;
 use rtc_types::ir::{FunctionKind, ServerFunctions};

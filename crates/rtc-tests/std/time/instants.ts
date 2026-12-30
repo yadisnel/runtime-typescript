@@ -1,6 +1,6 @@
 import { clock, Duration, Instant, PlainDate, Timestamp, ZonedDateTime } from "rt:time";
 
-// Points in time and the clocks (028 FR-004, FR-008). The clock of the tests stands at 2026-12-22T17:45:06.123456789Z.
+// Points in time and the clocks. The clock of the tests stands at 2026-12-22T17:45:06.123456789Z.
 
 function failure(run: () => Timestamp | Duration): string {
   try {

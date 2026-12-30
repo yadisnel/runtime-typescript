@@ -1,4 +1,4 @@
-//! Positions of 006 FR-004: lines and UTF-16 columns from 1, LF, CRLF and CR as one break each, offsets from the first
+//! Positions: lines and UTF-16 columns from 1, LF, CRLF and CR as one break each, offsets from the first
 //! byte after a byte order mark.
 
 use rtc_diag::source_map::{LineIndex, Position};

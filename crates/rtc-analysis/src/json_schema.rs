@@ -1,5 +1,5 @@
-//! The JSON Schema 2020-12 of a type (048 FR-006), for the function `jsonSchema` of `rt:validate` and for the `OpenAPI`
-//! document of a project (062 FR-005), and the words that the issues of a validator have for a type.
+//! The JSON Schema 2020-12 of a type, for the function `jsonSchema` of `rt:validate` and for the `OpenAPI`
+//! document of a project, and the words that the issues of a validator have for a type.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;

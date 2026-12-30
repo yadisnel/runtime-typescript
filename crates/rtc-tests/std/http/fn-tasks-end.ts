@@ -1,4 +1,4 @@
-// The end of a process with runs that wait (044 FR-010, 054): they run before it, and so do those that its hooks leave.
+// The end of a process with runs that wait: they run before it, and so do those that its hooks leave.
 // @std: http/lifecycle
 import { onStop, task } from "rt:http";
 import { stopHooks } from "rt:http/lifecycle";

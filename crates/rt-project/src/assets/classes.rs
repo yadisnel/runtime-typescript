@@ -1,4 +1,4 @@
-//! `asset::css-class` (045 FR-004): a class that a component reads from a CSS module and the sheet does not have.
+//! `asset::css-class`: a class that a component reads from a CSS module and the sheet does not have.
 
 use rtc_assets::module::{Kind, kind};
 use rtc_diag::Code;

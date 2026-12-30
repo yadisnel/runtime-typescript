@@ -1,4 +1,4 @@
-//! The configurations of `rt-tls` for the options of the program (032 FR-004, FR-013).
+//! The configurations of `rt-tls` for the options of the program.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -23,7 +23,7 @@ const KEPT: usize = 256;
 const SESSIONS: usize = 4;
 /// The variable that allows connections without a check of the certificate.
 const INSECURE: &str = "RT_ALLOW_INSECURE_TLS";
-/// Whether the program is a development build, which needs no variable (056 FR-005).
+/// Whether the program is a development build, which needs no variable.
 static IS_DEVELOPMENT: AtomicBool = AtomicBool::new(false);
 
 /// Lets the program connect without a check of the certificate when it asks for it, as a development build does.

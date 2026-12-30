@@ -1,4 +1,4 @@
-//! Allocation for compiled code: objects by region, and arrays with their buffers (FR-005, FR-011).
+//! Allocation for compiled code: objects by region, and arrays with their buffers.
 
 use std::ptr::NonNull;
 

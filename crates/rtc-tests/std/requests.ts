@@ -1,4 +1,4 @@
-// `Request` (014 FR-003, 021 FR-003).
+// `Request`.
 
 const HOST = "http://example.com/";
 

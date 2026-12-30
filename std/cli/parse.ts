@@ -1,4 +1,4 @@
-// The arguments of a process read as the fields of a command (039 FR-005). The outcome is a JSON text, which the command
+// The arguments of a process read as the fields of a command. The outcome is a JSON text, which the command
 // turns into the types of its fields.
 
 import { environment } from "./process.ts";

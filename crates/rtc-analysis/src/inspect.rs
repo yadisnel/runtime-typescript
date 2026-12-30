@@ -1,4 +1,4 @@
-//! Which type parameters a generic function looks into (008 FR-007): one that is only moved, stored, passed on or
+//! Which type parameters a generic function looks into: one that is only moved, stored, passed on or
 //! returned needs the same code for every type held the same way, so its instantiations over pointers can be merged.
 //! Any use not known to move the value counts as a look.
 

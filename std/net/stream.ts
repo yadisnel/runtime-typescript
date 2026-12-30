@@ -1,4 +1,4 @@
-// Connections and what takes them, over TCP and in the Unix domain (032 FR-002, FR-003).
+// Connections and what takes them, over TCP and in the Unix domain.
 
 import type { Bytes } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";

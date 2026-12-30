@@ -1,4 +1,4 @@
-//! The parser of the text format (009 FR-002, `contracts/ir-text-format.md`).
+//! The parser of the text format (`contracts/ir-text-format.md`).
 
 use crate::func::{
     Block, Declaration, Field, Function, Global, InlinedCall, Local, Module, Param, RuntimeFunction, Shape, Slot, Span,

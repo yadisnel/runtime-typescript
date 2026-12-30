@@ -1,6 +1,6 @@
 # Contract: `rt:comptime`
 
-What a closure of `comptime` can read during the build (FR-005). A path is relative to the folder of the `rt.toml` of the
+What a closure of `comptime` can read during the build. A path is relative to the folder of the `rt.toml` of the
 code that has the call, with `/` between its names.
 
 A path that no pattern of `[comptime] read` declares ends the build with `comptime::denied-read`. A declared path that is not

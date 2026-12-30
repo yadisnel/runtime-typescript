@@ -1,4 +1,4 @@
-//! Relative specifiers (006 FR-006, FR-009): the path from the importing module's folder, the four tries of a path
+//! Relative specifiers: the path from the importing module's folder, the four tries of a path
 //! without extension, ambiguity, case-only differences and paths that leave the root.
 
 use rtc_syntax::ext::{ModuleKind, check_import, classify, is_javascript};
@@ -164,7 +164,7 @@ fn contain(
     Ok(Located { path, kind })
 }
 
-/// The four tries of a path without extension (FR-006).
+/// The four tries of a path without extension.
 fn tries(provider: &dyn SourceProvider, folder: &str, specifier: &str, rel: &str) -> Result<Located, ResolveError> {
     let candidates = [format!("{rel}.ts"), format!("{rel}.tsx"), format!("{rel}/index.ts"), format!("{rel}/index.tsx")];
     let looked: Vec<(&String, Lookup)> = candidates.iter().map(|c| (c, lookup(provider, folder, c))).collect();

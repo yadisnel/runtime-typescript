@@ -1,4 +1,4 @@
-// What the server answers to the client router (067 FR-003, FR-004), parsed as it comes.
+// What the server answers to the client router, parsed as it comes.
 import { document, type DomElement, navigator, reportError } from "./dom.ts";
 import { onScreen } from "./marks.ts";
 

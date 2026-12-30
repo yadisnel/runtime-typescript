@@ -1,4 +1,4 @@
-//! Grammar errors the official compiler reports while it checks (007 FR-001): empty type parameter and argument
+//! Grammar errors the official compiler reports while it checks: empty type parameter and argument
 //! lists (TS1098, TS1099), an empty `extends` list (TS1097), a setter's optional parameter (TS1051), a reserved word
 //! as an enum's name (TS1359), the export of a name that is no declaration (TS2661), a `let` or `const` that
 //! redeclares a `catch` binding (TS2492), a `this` parameter on an accessor (TS2784) and the type `this` in a

@@ -1,5 +1,5 @@
 //! crates: rt-image
-//! The JPEG files of a project (045 FR-003): any file gives an image of the size that it says, turned as its camera says, or
+//! The JPEG files of a project: any file gives an image of the size that it says, turned as its camera says, or
 //! a problem.
 
 use rt_image::jpeg;
