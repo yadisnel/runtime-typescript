@@ -1,5 +1,6 @@
 // A job and its policies (044 FR-021): the runs that overlap, those that fail, and those that were missed.
 
+import { json, type JsonValue } from "../json/mod.ts";
 import { type Logger, logger } from "../log/mod.ts";
 import { Duration } from "../time/duration.ts";
 import { Timestamp } from "../time/timestamp.ts";
@@ -35,7 +36,20 @@ const LATE: i64 = 60;
 const FIRST_DELAY: i64 = 1;
 const MAX_DELAY: i64 = 60;
 
+/** A job as `/_rt/jobs` shows it. */
+interface JobStatus {
+  readonly name: string;
+  readonly cron: string;
+  readonly timezone: string;
+  readonly next: string | null;
+  /** The runs that this process does or waits for. */
+  readonly running: i32;
+  /** The last record. */
+  readonly last: JsonValue | null;
+}
+
 export class Job {
+  readonly name: string;
   readonly #cron: Cron;
   readonly #run: (ctx: JobContext) => Promise<void>;
   readonly #policy: Policy;
@@ -58,6 +72,7 @@ export class Job {
     records: RunRecords,
     leader?: Leader,
   ) {
+    this.name = name;
     this.#cron = cron;
     this.#run = run;
     this.#policy = policy;
@@ -88,6 +103,29 @@ export class Job {
         await sleep(wait.compare(most) < 0 ? wait : most);
       }
     }
+  }
+
+  async status(): Promise<JobStatus> {
+    const next = this.#cron.after(Timestamp.now().epochSeconds);
+    const [last] = await this.recent(1);
+    return {
+      name: this.name,
+      cron: this.#cron.text,
+      timezone: this.#cron.timezone,
+      next: next === undefined ? null : Timestamp.fromEpochSeconds(next).toString(),
+      running: this.#running,
+      last: last === undefined ? null : json.value(last),
+    };
+  }
+
+  /** Does a run whose time is now, as one of the schedule, and waits until it ends. */
+  async runNow(): Promise<void> {
+    await this.#due(Timestamp.now().epochSeconds);
+  }
+
+  /** The lines of the last records, the newest first. */
+  async recent(count: i32): Promise<string[]> {
+    return await this.#records.recent(count);
   }
 
   /** The time of the last run that is recorded. Without records the job runs all the same. */

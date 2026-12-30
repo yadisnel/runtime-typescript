@@ -181,9 +181,9 @@ impl Project {
             ("rt:cache/redis", backend == "redis"),
             ("rt:cache/nats", backend == "nats"),
             ("rt:cache/purge", self.manifest.get("cache.cdn_purge").is_some()),
-            ("rt:jobs/database", leader == "database"),
-            ("rt:jobs/redis", leader == "redis"),
-            ("rt:jobs/nats", leader == "nats"),
+            ("rt:http/jobs_database", leader == "database"),
+            ("rt:http/jobs_redis", leader == "redis"),
+            ("rt:http/jobs_nats", leader == "nats"),
         ];
         all.into_iter().filter_map(|(module, is_there)| is_there.then_some(module)).collect()
     }

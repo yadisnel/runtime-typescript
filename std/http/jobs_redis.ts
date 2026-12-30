@@ -1,9 +1,9 @@
 // The runs of the jobs between the processes that share a Redis or a Valkey (044 FR-020): `[jobs] leader = "redis"`.
 import { get as variable } from "../config/env.ts";
+import { lead } from "../jobs/leader.ts";
 import { i64 } from "../num/convert.ts";
 import type { Redis } from "../redis/client.ts";
 import { connect } from "../redis/connect.ts";
-import { lead } from "./leader.ts";
 
 const PREFIX = "rt:jobs:";
 const REVISION = "revision";
@@ -35,4 +35,6 @@ lead({
   record: async (job, place, line) => {
     await server().hset(`${PREFIX}${job}:runs`, [[`${place}`, line]]);
   },
+  line: async (job, place) =>
+    (await server().hget(`${PREFIX}${job}:runs`, `${place}`)) ?? undefined,
 });

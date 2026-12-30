@@ -21,6 +21,8 @@ export interface RunRecords {
   /** The last time of the schedule that has a record. */
   open(): Promise<i64 | undefined>;
   add(record: RunRecord): Promise<void>;
+  /** The lines of the last `count` records, the newest first. */
+  recent(count: i32): Promise<string[]>;
 }
 
 /** The lines that stay when the file is written again, which happens when it has twice as many. */
@@ -92,6 +94,10 @@ export class Records implements RunRecords {
     };
     this.#written = write();
     return this.#written;
+  }
+
+  async recent(count: i32): Promise<string[]> {
+    return this.#lines.slice(-count).reverse();
   }
 
   async #append(line: string): Promise<void> {

@@ -1,7 +1,7 @@
+import { lead } from "../jobs/leader.ts";
 // The runs of the jobs between the processes that share a server of NATS (044 FR-020): `[jobs] leader = "nats"`.
 import type { KvBucket } from "../nats/kv.ts";
 import { usualServer } from "../nats/usual.ts";
-import { lead } from "./leader.ts";
 
 const BUCKET = "rt_jobs";
 
@@ -27,4 +27,6 @@ lead({
   record: async (job, place, line) => {
     await (await bucket()).put(keyOf(job, `runs.${place}`), line);
   },
+  line: async (job, place) =>
+    (await (await bucket()).get(keyOf(job, `runs.${place}`)))?.value.toString(),
 });

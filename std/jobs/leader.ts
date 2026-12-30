@@ -24,6 +24,8 @@ interface Board {
   write(job: string, state: string, revision: i64): Promise<boolean>;
   /** Keeps the line of a run in one of the `KEPT` places of a job, instead of the one that was there. */
   record(job: string, place: i64, line: string): Promise<void>;
+  /** The line in a place of a job. */
+  line(job: string, place: i64): Promise<string | undefined>;
 }
 
 /** A run that a process does. */
@@ -103,6 +105,16 @@ export class Leader implements RunRecords {
       return { ...state, records: state.records + 1 };
     });
     await this.#board.record(this.#job, place, lineOf(record));
+  }
+
+  async recent(count: i32): Promise<string[]> {
+    const { records } = (await this.#read()).state;
+    const places: i64[] = [];
+    for (let at = records - 1; at >= 0 && at >= records - count; at -= 1) {
+      places.push(at % KEPT);
+    }
+    const lines = await Promise.all(places.map((place) => this.#board.line(this.#job, place)));
+    return lines.filter((line) => line !== undefined);
   }
 
   /** Whether some process does the run. */

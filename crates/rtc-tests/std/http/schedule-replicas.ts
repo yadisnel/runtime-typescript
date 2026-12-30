@@ -1,10 +1,11 @@
-import { Cron } from "rt:jobs/cron";
-import { Job, type JobContext, type Overlap } from "rt:jobs/job";
-import { Leader, type Stored } from "rt:jobs/leader";
 // The runs of a job among three processes (044 FR-020, SC-007), which are here three jobs that share a server.
 // @std: jobs/cron
 // @std: jobs/job
 // @std: jobs/leader
+
+import { Cron } from "rt:jobs/cron";
+import { Job, type JobContext, type Overlap } from "rt:jobs/job";
+import { Leader, type Stored } from "rt:jobs/leader";
 import { Duration, Timestamp } from "rt:time";
 import { sleep } from "rt:timer";
 
@@ -44,6 +45,11 @@ class Link {
     const kept = records.get(job) ?? [];
     records.set(job, kept);
     kept.push(`${place} ${line}`);
+  }
+
+  async line(job: string, place: i64): Promise<string | undefined> {
+    await this.#reach();
+    return records.get(job)?.find((line) => line.startsWith(`${place} `));
   }
 }
 

@@ -378,8 +378,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "jobs",
-        usage: "history <name>",
-        summary: "Show the last runs of a scheduled job.",
+        usage: "list | run <name> | history <name>",
+        summary: "List the scheduled jobs, run one now or show its last runs.",
         options: &[JSON],
         max_arguments: 2,
         run: cmd::jobs::run,

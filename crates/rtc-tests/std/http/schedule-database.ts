@@ -1,6 +1,6 @@
 // The runs of the jobs in a database (044 FR-020), here one of SQLite in memory.
 // @std: jobs/leader
-import "rt:jobs/database";
+import "rt:http/jobs_database";
 import { Leader, sharedBoard } from "rt:jobs/leader";
 import { useDatabase } from "rt:sql";
 import { sqlite } from "rt:sqlite";
@@ -34,6 +34,8 @@ export async function run(): Promise<string> {
   await board.record("a.b", 1, "z");
   const runs = await db.sql<Line>`select place, run from rt_job_runs order by place`;
   lines.push(runs.map(({ place, run }) => `${place} ${run}`).join(", "));
+
+  lines.push(`${await board.line("a.b", 0)} ${await board.line("a.b", 2)}`);
 
   const [one, other] = [new Leader(board, "job"), new Leader(board, "job")];
   const second = Timestamp.parse("2026-12-22T17:46:00Z").epochSeconds;

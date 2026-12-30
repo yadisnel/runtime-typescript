@@ -1,7 +1,11 @@
+import { lead, type Stored } from "../jobs/leader.ts";
 // The runs of the jobs between the processes that share a database (044 FR-020): `[jobs] leader = "database"`.
 import { type Database, database } from "../sql/database.ts";
 import { runnerOf } from "../sql/runner.ts";
-import { lead, type Stored } from "./leader.ts";
+
+interface Line {
+  run: string;
+}
 
 let made: Promise<void> | undefined;
 
@@ -43,5 +47,10 @@ lead({
       await tx.sql`delete from rt_job_runs where job = ${job} and place = ${place}`;
       await tx.sql`insert into rt_job_runs (job, place, run) values (${job}, ${place}, ${line})`;
     });
+  },
+  line: async (job, place) => {
+    const db = await ready();
+    const query = db.sql<Line>`select run from rt_job_runs where job = ${job} and place = ${place}`;
+    return (await query.maybeOne())?.run;
   },
 });

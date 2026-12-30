@@ -244,21 +244,23 @@ fn load(
         && program.as_ref().is_some_and(|program| is_of_an_application(&path, program));
     let of_elements = has_elements(&path, &source).then_some(JSX_RUNTIME);
     let of_application = context.of_application.iter().copied().filter(|_| serves);
-    let unwritten = of_elements.into_iter().chain(of_application).map(|specifier| Import {
+    let unwritten = |specifier: &str| Import {
         specifier: specifier.to_owned(),
         start: 0,
         end: 0,
         kind: ImportKind::Value,
         json: false,
-    });
+    };
     let from = ModuleRef { root, path };
     let written = program.as_ref().map(imports).unwrap_or_default();
     let resolved = |import: Import| {
         let target = resolve(provider, context, &from, &import.specifier, import.json);
         (import, target)
     };
-    let unwritten: Vec<_> = unwritten.map(resolved).filter(|(_, target)| target.is_ok()).collect();
-    let imports = unwritten.into_iter().chain(written.into_iter().map(resolved)).collect();
+    let of_elements = of_elements.map(|specifier| resolved(unwritten(specifier))).filter(|(_, target)| target.is_ok());
+    // What the settings ask for is there, or the program would run without it and nobody would know.
+    let needed = of_application.map(unwritten).chain(written).map(resolved);
+    let imports = of_elements.into_iter().chain(needed).collect();
     Loaded { source, program, diagnostics, imports }
 }
 
