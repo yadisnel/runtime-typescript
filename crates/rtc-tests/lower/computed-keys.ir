@@ -17,7 +17,7 @@ fn @main.ts#read(v0: ptr, v1: str) -> f64 span(main.ts:20:1) {
     local sides v0
     local side v1
 block0:
-    v2 = strconst "left" span(21:10)
+    v2 = strconst "left" span(21:15)
     v3 = streq v1, v2
     branch v3, block1, block2
 block1:
@@ -150,7 +150,7 @@ fn @main.ts#side(v0: array<str>, v1: str) -> str span(main.ts:30:1) {
     local log v0
     local name v1
 block0:
-    array_push.barrier v0, v1 span(31:3)
+    array_push.barrier v0, v1 span(31:7)
     v2 = array_len v0
     v3 = sitof.f64 v2
     return v1 span(32:3)
@@ -160,14 +160,14 @@ fn @main.ts#apply(v0: ptr, v1: str) -> f64 span(main.ts:35:1) {
     local pair v0
     local name v1
 block0:
-    v2 = strconst "left" span(36:10)
+    v2 = strconst "left" span(36:20)
     v3 = streq v1, v2
     branch v3, block1, block2
 block1:
     v4 = cast.struct<1> v0
     v5 = load_field v4, 0
     v6 = fconst.f64 10.0 span(36:21)
-    v7 = call_indirect v5(v6) span(36:10)
+    v7 = call_indirect v5(v6) span(36:20)
     jump block3
 block2:
     jump block4
@@ -177,7 +177,7 @@ block4:
     v8 = cast.struct<1> v0
     v9 = load_field v8, 1
     v10 = fconst.f64 10.0 span(36:21)
-    v11 = call_indirect v9(v10) span(36:10)
+    v11 = call_indirect v9(v10) span(36:20)
     jump block5
 block5:
     jump block6(v11)
@@ -188,7 +188,7 @@ block6(v12: f64):
 fn @main.ts#method(v0: str) -> str span(main.ts:39:1) {
     local name v0
 block0:
-    v1 = strconst "one" span(40:10)
+    v1 = strconst "one" span(40:21)
     v2 = streq v0, v1
     branch v2, block1, block2
 block1:
@@ -263,7 +263,7 @@ block12(v26: str):
     v29 = strconst " "
     v30 = iconst.i8 1
     v31 = call_runtime rt_string_concat(v28, v29, v30)
-    v32 = strconst "id" span(45:36)
+    v32 = strconst "id" span(45:41)
     v33 = streq v1, v32
     branch v33, block13, block14
 block13:
@@ -304,7 +304,7 @@ fn @main.ts#cell(v0: struct<3>, v1: f64) -> union<0> span(main.ts:48:1) {
     local pair v0
     local row v1
 block0:
-    v2 = fconst.f64 0.0 span(49:10)
+    v2 = fconst.f64 0.0 span(49:14)
     v3 = fcmp.eq v1, v2
     branch v3, block1, block2
 block1:
@@ -362,20 +362,20 @@ block0:
     v13 = cast.ptr v10
     v14 = iconst.i64 0 span(56:25)
     v15 = alloc_arena array<str>, v14
-    v16 = cast.struct<4> v4 span(57:16)
+    v16 = cast.struct<4> v4 span(57:20)
     v17 = load_field v16, 0
     v18 = iconst.i32 10 span(57:13)
     v19 = iconst.i8 1
     v20 = call_runtime rt_number_to_string(v17, v18, v19)
     v21 = load_global 0 span(57:31)
-    v22 = cast.struct<4> v4 span(57:27)
+    v22 = cast.struct<4> v4 span(57:30)
     v23 = load_field v22, 0
     v24 = iconst.i32 10 span(57:13)
     v25 = iconst.i8 1
     v26 = call_runtime rt_number_to_string(v23, v24, v25)
     v27 = iconst.i8 1
     v28 = call_runtime rt_string_concat(v20, v26, v27)
-    v29 = cast.struct<4> v4 span(57:38)
+    v29 = cast.struct<4> v4 span(57:41)
     v30 = load_field v29, 1
     v31 = iconst.i8 1 span(57:13)
     v32 = call_runtime rt_string_concat(v28, v30, v31)
@@ -410,7 +410,7 @@ block0:
     v61 = strconst " "
     v62 = iconst.i8 1
     v63 = call_runtime rt_string_concat(v60, v61, v62)
-    v64 = cast.struct<0> v13 span(58:63)
+    v64 = cast.struct<0> v13 span(58:69)
     v65 = load_field v64, 0
     v66 = iconst.i32 10 span(58:10)
     v67 = iconst.i8 1
@@ -422,7 +422,7 @@ block0:
     v73 = call_runtime rt_string_concat(v70, v71, v72)
     v74 = strconst "right" span(58:93)
     v75 = call @main.ts#side(v15, v74) span(58:83)
-    v76 = strconst "left" span(58:77)
+    v76 = strconst "left" span(58:82)
     v77 = streq v75, v76
     branch v77, block1, block2
 block1:
@@ -448,7 +448,7 @@ block6(v82: f64):
     v88 = strconst " "
     v89 = iconst.i8 1
     v90 = call_runtime rt_string_concat(v87, v88, v89)
-    v91 = array_len v15 span(58:106)
+    v91 = array_len v15 span(58:110)
     v92 = sitof.f64 v91
     v93 = iconst.i32 10 span(58:10)
     v94 = iconst.i8 1
@@ -488,7 +488,7 @@ block6(v82: f64):
     call @main.ts#Named.@constructor(v125)
     v126 = cast.ptr v125
     v127 = strconst ";" span(61:10)
-    v128 = cast.struct<5> v126 span(61:14)
+    v128 = cast.struct<5> v126 span(61:20)
     v129 = load_field v128, 0
     v130 = iconst.i32 10 span(61:10)
     v131 = iconst.i8 1
@@ -496,22 +496,22 @@ block6(v82: f64):
     v133 = iconst.i8 1
     v134 = call_runtime rt_string_concat(v127, v132, v133)
     v135 = load_global 0 span(61:33)
-    v136 = cast.struct<5> v126 span(61:27)
+    v136 = cast.struct<5> v126 span(61:32)
     v137 = load_field v136, 0
     v138 = iconst.i32 10 span(61:10)
     v139 = iconst.i8 1
     v140 = call_runtime rt_number_to_string(v137, v138, v139)
     v141 = iconst.i8 1
     v142 = call_runtime rt_string_concat(v134, v140, v141)
-    v143 = cast.struct<5> v126 span(61:40)
+    v143 = cast.struct<5> v126 span(61:46)
     v144 = call @main.ts#Named.run(v143)
     v145 = iconst.i8 1 span(61:10)
     v146 = call_runtime rt_string_concat(v142, v144, v145)
-    v147 = cast.struct<5> v126 span(61:54)
+    v147 = cast.struct<5> v126 span(61:66)
     v148 = call @main.ts#Named.run(v147)
     v149 = iconst.i8 1 span(61:10)
     v150 = call_runtime rt_string_concat(v146, v148, v149)
-    v151 = load_global 1 span(61:71)
+    v151 = load_global 1 span(61:76)
     v152 = iconst.i32 10 span(61:10)
     v153 = iconst.i8 1
     v154 = call_runtime rt_number_to_string(v151, v152, v153)
@@ -596,7 +596,7 @@ block12(v207: str):
     v214 = strconst "one" span(64:33)
     store_field v212, 1, v214 span(64:17)
     v215 = cast.ptr v212
-    v216 = array_len v15 span(65:20)
+    v216 = array_len v15 span(65:24)
     v217 = sitof.f64 v216
     v218 = fconst.f64 5.0 span(65:33)
     v219 = iconst.i64 5 span(65:20)
@@ -612,7 +612,7 @@ block15(v223: f64):
     v224 = ftosi.i64 v223 span(65:3)
     v225 = strconst ";" span(66:10)
     v226 = sitof.f64 v224 span(66:20)
-    v227 = fconst.f64 0.0 span(66:14)
+    v227 = fconst.f64 0.0 span(66:19)
     v228 = iconst.i64 0
     v229 = icmp.eq v224, v228
     branch v229, block16, block17
@@ -636,7 +636,7 @@ block21(v234: str):
     v237 = strconst " "
     v238 = iconst.i8 1
     v239 = call_runtime rt_string_concat(v236, v237, v238)
-    v240 = cast.struct<6> v215 span(66:28)
+    v240 = cast.struct<6> v215 span(66:33)
     v241 = load_field v240, 0
     v242 = iconst.i8 1 span(66:10)
     v243 = call_runtime rt_string_concat(v239, v241, v242)

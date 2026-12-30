@@ -19,7 +19,7 @@ block0:
     branch v5, block3, block7
 block1:
     v7 = strconst "kept " span(11:10)
-    v8 = array_len v0 span(11:18)
+    v8 = array_len v0 span(11:24)
     v9 = sitof.f64 v8
     v10 = iconst.i32 10 span(11:10)
     v11 = iconst.i8 1
@@ -29,7 +29,7 @@ block1:
     return v14 span(11:3)
 block2(v15: ptr):
     v16 = strconst "caught " span(9:12)
-    v17 = array_len v0 span(9:22)
+    v17 = array_len v0 span(9:28)
     v18 = sitof.f64 v17
     v19 = iconst.i32 10 span(9:12)
     v20 = iconst.i8 1
@@ -53,7 +53,7 @@ block7:
     call_runtime rt_index_gap_fail(v3, v6) unwind block2
     unreachable
 block8:
-    array_push.barrier v0, v1 unwind block2 span(7:5)
+    array_push.barrier v0, v1 unwind block2 span(7:11)
     v26 = array_len v0
     v27 = sitof.f64 v26
     jump block1 span(5:3)
@@ -97,7 +97,7 @@ block0:
     v29 = iconst.i8 1
     v30 = call_runtime rt_string_concat(v27, v28, v29)
     v31 = fconst.f64 0.0 span(17:80)
-    v32 = array_len v1 span(17:74)
+    v32 = array_len v1 span(17:79)
     v33 = iconst.i64 0
     v34 = sitof.f64 v33
     v35 = fcmp.eq v34, v31
@@ -106,7 +106,7 @@ block1(v36: union<1>):
     v37 = union_tag v36 span(17:10)
     switch v37, block6 [0: block5]
 block2:
-    v38 = icmp.ult v33, v32 span(17:74)
+    v38 = icmp.ult v33, v32 span(17:79)
     branch v38, block3, block4
 block3:
     v39 = load_elem v1, v33
@@ -126,7 +126,7 @@ block7(v45: str):
     v46 = iconst.i8 1
     v47 = call_runtime rt_string_concat(v30, v45, v46)
     v48 = fconst.f64 1.0 span(17:91)
-    v49 = array_len v1 span(17:85)
+    v49 = array_len v1 span(17:90)
     v50 = iconst.i64 1
     v51 = sitof.f64 v50
     v52 = fcmp.eq v51, v48
@@ -135,7 +135,7 @@ block8(v53: union<1>):
     v54 = union_tag v53 span(17:10)
     switch v54, block13 [0: block12]
 block9:
-    v55 = icmp.ult v50, v49 span(17:85)
+    v55 = icmp.ult v50, v49 span(17:90)
     branch v55, block10, block11
 block10:
     v56 = load_elem v1, v50

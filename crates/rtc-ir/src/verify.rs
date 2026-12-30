@@ -125,7 +125,7 @@ fn declarations(module: &Module) -> Vec<VerifyError> {
     }
     for (id, constant) in module.constants.iter().enumerate() {
         check(format!("constant {id}"), constant.objects.iter().map(|object| &object.ty).collect(), &mut |errors| {
-            constant.check(module).into_iter().for_each(|error| errors.add(error));
+            constant.problems(module).into_iter().for_each(|error| errors.add(error));
         });
     }
     for (id, global) in module.globals.iter().enumerate() {

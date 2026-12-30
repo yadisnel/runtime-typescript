@@ -11,7 +11,7 @@ use std::rc::Rc;
 use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Overflow, Region, UnaryOp};
 use rtc_ir::printer::print_inst;
 use rtc_ir::typing::Typing;
-use rtc_ir::{Edge, Function, Initializers, Inst, Module, Op, Program, Shape, Type, Value};
+use rtc_ir::{Constant, Edge, Function, Initializers, Inst, Item, Module, Op, Program, Shape, Type, Value};
 
 /// A value at run time.
 #[derive(Clone, Debug)]
@@ -558,6 +558,36 @@ impl Frame<'_, '_> {
         shapes.iter().find(|s| s.name == object.shapes[0]).expect("the shape of the object")
     }
 
+    /// The object `at` of `constant`, with those it holds.
+    fn constant(&self, constant: &Constant, at: usize) -> Data {
+        let made = &constant.objects[at];
+        let items = made.items.iter().map(|item| self.item(constant, item));
+        let Type::Struct(shape) = made.ty else {
+            return Data::Array(Rc::new(RefCell::new(items.flatten().collect())));
+        };
+        let object = self.object(shape);
+        let Data::Object(fields) = &object else { panic!("{object:?} is not an object") };
+        let names = &self.machine.program.modules[self.module].shapes[shape as usize].fields;
+        let present = names.iter().zip(items).filter_map(|(field, item)| Some((field.name.clone(), item?)));
+        fields.fields.borrow_mut().extend(present);
+        object
+    }
+
+    /// The value of a part of `constant`; none for a field that is absent.
+    fn item(&self, constant: &Constant, item: &Item) -> Option<Data> {
+        Some(match item {
+            Item::Absent => return None,
+            Item::Null | Item::Undefined => Data::Unit,
+            Item::Int(value) => Data::Int(*value),
+            Item::F32(bits) => Data::Float(f64::from(f32::from_bits(*bits))),
+            Item::F64(bits) => Data::Float(f64::from_bits(*bits)),
+            Item::Str(text) => Data::Text(String::from_utf8(text.as_bytes().to_vec()).expect("a text")),
+            Item::Object(id) => self.constant(constant, *id as usize),
+            Item::Member(member, value) => Data::Union(*member, Box::new(self.item(constant, value)?)),
+            Item::BigInt(_) | Item::Decimal(_) => panic!("no program of the tests has one"),
+        })
+    }
+
     /// An object of the shape `shape`, without its fields.
     fn object(&self, shape: u32) -> Data {
         let module = &self.machine.program.modules[self.module];
@@ -658,6 +688,7 @@ impl Frame<'_, '_> {
                 self.placed(*shape, *place)
             }
             Op::Alloc { ty: Type::Struct(shape), .. } => self.object(*shape),
+            Op::LoadConstant(id) => self.constant(&module.constants[*id as usize], 0),
             Op::LoadField { object: value, field } => {
                 let data = object(*value).fields.borrow().get(&name(*value, *field)).cloned();
                 // A flag starts as false and the state of a state machine as 0: the allocation gives zeroed memory.

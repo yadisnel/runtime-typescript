@@ -155,6 +155,18 @@ impl Body {
         (self.at(), self.blocks[self.current].items.len())
     }
 
+    /// The instructions after `from`; none when they are not all in its block or read or write a variable.
+    pub fn since(&self, (block, from): (BlockId, usize)) -> Option<Vec<&Inst>> {
+        let items = self.blocks[self.current].items.get(from..).filter(|_| block == self.at())?;
+        items.iter().map(|item| if let Item::Inst(inst) = item { Some(inst) } else { None }).collect()
+    }
+
+    /// Takes out the instructions that the block has from `from` on, which nothing else uses, and goes on there.
+    pub fn cut(&mut self, (block, from): (BlockId, usize)) {
+        self.go_to(block);
+        self.blocks[self.current].items.truncate(from);
+    }
+
     /// The block that takes the next instructions.
     pub fn at(&self) -> BlockId {
         BlockId(ssa::index(self.current))

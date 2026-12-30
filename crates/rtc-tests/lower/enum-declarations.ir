@@ -48,7 +48,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -59,7 +59,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -92,29 +92,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -327,7 +327,7 @@ block5:
 block6:
     jump block7(v8) span(282:16)
 block7(v16: str):
-    array_push.barrier v3, v16 span(282:5)
+    array_push.barrier v3, v16 span(282:11)
     v17 = array_len v3
     v18 = sitof.f64 v17
     jump block3 span(281:3)
@@ -483,7 +483,7 @@ block0:
     v12 = fadd v10, v11 span(24:14)
     v13 = cast.struct<0> v6 span(24:5)
     store_field v13, 1, v12
-    v14 = cast.struct<0> v6 span(27:13)
+    v14 = cast.struct<0> v6 span(27:19)
     v15 = load_field v14, 0
     v16 = iconst.i32 10 span(27:10)
     v17 = iconst.i8 1
@@ -491,7 +491,7 @@ block0:
     v19 = strconst " "
     v20 = iconst.i8 1
     v21 = call_runtime rt_string_concat(v18, v19, v20)
-    v22 = cast.struct<0> v6 span(27:28)
+    v22 = cast.struct<0> v6 span(27:34)
     v23 = load_field v22, 1
     v24 = iconst.i32 10 span(27:10)
     v25 = iconst.i8 1
@@ -512,14 +512,14 @@ block0:
     v40 = call_runtime rt_string_concat(v37, v38, v39)
     v41 = fconst.f64 2.0 span(27:69)
     v42 = fmul v0, v41 span(27:65)
-    v43 = fconst.f64 3.0 span(27:59)
+    v43 = fconst.f64 3.0 span(27:64)
     v44 = fcmp.eq v43, v42
     branch v44, block2, block3
 block1(v45: union<0>):
     v46 = union_tag v45 span(27:10)
     switch v46, block9 [0: block8]
 block2:
-    v47 = strconst "Fixed" span(27:59)
+    v47 = strconst "Fixed" span(27:64)
     v48 = make_union 0, 0, v47
     jump block1(v48)
 block3:
@@ -557,14 +557,14 @@ block10(v63: str):
     v67 = iconst.i8 1
     v68 = call_runtime rt_string_concat(v65, v66, v67)
     v69 = fconst.f64 3.0 span(27:81)
-    v70 = fconst.f64 3.0 span(27:75)
+    v70 = fconst.f64 3.0 span(27:80)
     v71 = fcmp.eq v70, v69
     branch v71, block12, block13
 block11(v72: union<0>):
     v73 = union_tag v72 span(27:10)
     switch v73, block19 [0: block18]
 block12:
-    v74 = strconst "Fixed" span(27:75)
+    v74 = strconst "Fixed" span(27:80)
     v75 = make_union 0, 0, v74
     jump block11(v75)
 block13:
@@ -605,16 +605,16 @@ fn @main.ts#read(v0: ptr, v1: f64) -> str span(main.ts:37:1) {
     local of v0
     local at v1
 block0:
-    v2 = fconst.f64 1.0 span(38:10)
+    v2 = fconst.f64 1.0 span(38:12)
     v3 = fcmp.eq v2, v1
     branch v3, block2, block3
 block1(v4: union<0>):
-    v5 = union_tag v4
+    v5 = union_tag v4 span(38:10)
     v6 = iconst.i32 1
     v7 = icmp.eq v5, v6
     branch v7, block10, block11
 block2:
-    v8 = strconst "Again"
+    v8 = strconst "Again" span(38:12)
     v9 = make_union 0, 0, v8
     jump block1(v9)
 block3:
@@ -672,12 +672,12 @@ block0:
     v2 = fconst.f64 3.0 span(42:48)
     store_field v0, 1, v2 span(42:20)
     v3 = cast.ptr v0
-    v4 = cast.struct<1> v3 span(43:16)
+    v4 = cast.struct<1> v3 span(43:20)
     v5 = load_field v4, 0
     v6 = strconst " " span(43:13)
     v7 = iconst.i8 1
     v8 = call_runtime rt_string_concat(v5, v6, v7)
-    v9 = cast.struct<1> v3 span(43:29)
+    v9 = cast.struct<1> v3 span(43:33)
     v10 = load_field v9, 1
     v11 = iconst.i32 10 span(43:13)
     v12 = iconst.i8 1
@@ -688,9 +688,9 @@ block0:
     v17 = iconst.i8 1
     v18 = call_runtime rt_string_concat(v15, v16, v17)
     v19 = load_global 0 span(43:41)
-    v20 = cast.struct<1> v3 span(43:48)
+    v20 = cast.struct<1> v3 span(43:52)
     v21 = load_field v20, 0
-    v22 = strconst "g" span(43:41)
+    v22 = strconst "g" span(43:47)
     v23 = streq v21, v22
     branch v23, block1, block2
 block1:
@@ -716,7 +716,7 @@ block6(v28: f64):
     v34 = strconst " "
     v35 = iconst.i8 1
     v36 = call_runtime rt_string_concat(v33, v34, v35)
-    v37 = cast.struct<1> v3 span(43:62)
+    v37 = cast.struct<1> v3 span(43:66)
     v38 = load_field v37, 0
     v39 = strconst "r" span(43:76)
     v40 = streq v38, v39 span(43:62)
@@ -825,8 +825,8 @@ block19:
     v116 = iconst.i8 1
     v117 = call_runtime rt_string_concat(v114, v115, v116)
     v118 = load_global 1 span(48:39)
-    v119 = call @"rt:lang/object.ts#keys<{ readonly Again: Step.Again; readonly One: Step.One; readonly Three: Step.Three; readonly Two: Step.Two; }>"(v118) span(48:27)
-    v120 = undefined
+    v119 = call @"rt:lang/object.ts#keys<{ readonly Again: Step.Again; readonly One: Step.One; readonly Three: Step.Three; readonly Two: Step.Two; }>"(v118) span(48:34)
+    v120 = undefined span(48:45)
     v121 = make_union 0, 1, v120
     v122 = call @"rt:lang/array.ts#join<string>"(v119, v121)
     v123 = iconst.i8 1 span(48:10)
@@ -835,8 +835,8 @@ block19:
     v126 = iconst.i8 1
     v127 = call_runtime rt_string_concat(v124, v125, v126)
     v128 = load_global 2 span(48:69)
-    v129 = call @"rt:lang/object.ts#values<{ readonly Green: Color.Green; readonly Red: Color.Red; }, Color>"(v128) span(48:55)
-    v130 = array_len v129
+    v129 = call @"rt:lang/object.ts#values<{ readonly Green: Color.Green; readonly Red: Color.Red; }, Color>"(v128) span(48:62)
+    v130 = array_len v129 span(48:76)
     v131 = sitof.f64 v130
     v132 = iconst.i32 10 span(48:10)
     v133 = iconst.i8 1

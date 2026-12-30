@@ -6,6 +6,7 @@ import { elementAt } from "../lang/native.ts";
 import { decimal } from "../num/decimal.ts";
 import { refine } from "../web/validation_custom.ts";
 import { errorOf, type ValidationError } from "../web/validation_errors.ts";
+import { objectOf } from "./classes.ts";
 import {
   decoded,
   decodedAs,
@@ -55,8 +56,8 @@ export function parsed<T>(text: string, fields: Fields | undefined): T {
   const parts: string[] = [];
   jsonReadOpen(text, reader);
   const value = fields === undefined
-    ? decoded<T>(text, reader, parts, refine, decimalOf)
-    : decodedAs<T>(text, reader, parts, refine, decimalOf, fields.names, fields.isStrict);
+    ? decoded<T>(text, reader, parts, refine, decimalOf, objectOf)
+    : decodedAs<T>(text, reader, parts, refine, decimalOf, objectOf, fields.names, fields.isStrict);
   jsonReadEnd(text, reader);
   if (parts.length === 0) {
     return value;

@@ -8,6 +8,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::calls::Arguments;
 use crate::context::{FunctionCx, Lower};
+use crate::stack_places::place_in_stack;
 use crate::types::is_unit;
 
 impl FunctionCx<'_, '_> {
@@ -27,7 +28,10 @@ impl FunctionCx<'_, '_> {
     /// The value of a link of a chain, whose missing values go to `exit`.
     fn link(&mut self, expr: &Expr, exit: BlockId) -> Lower<Value> {
         match expr {
-            Expr::OptChain(chain) => self.at(chain.span, |f| f.optional_link(chain, exit)),
+            Expr::OptChain(chain) => self.at(chain.span, |f| {
+                f.body.span = f.cx.span(place_in_stack(expr));
+                f.optional_link(chain, exit)
+            }),
             Expr::TsNonNull(inner) => {
                 let value = self.link(&inner.expr, exit)?;
                 self.assert_present(value, inner.span)
@@ -78,7 +82,7 @@ impl FunctionCx<'_, '_> {
 
     /// The function of the language core that `callee` names. In a chain it is a member, whose receiver is its first
     /// argument (019 FR-017).
-    fn core_member(&self, callee: &Expr) -> Option<SymbolId> {
+    pub fn core_member(&self, callee: &Expr) -> Option<SymbolId> {
         let symbol = self.cx.named(callee).filter(|symbol| self.cx.is_function(*symbol))?;
         let program = self.cx.program();
         program.declares_natives(program.symbols[symbol].file).then_some(symbol)

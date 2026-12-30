@@ -35,7 +35,7 @@ block0:
     v5 = cast.struct<1> v4 span(36:3)
     v6 = load_field v5, 0
     v7 = make_closure @main.ts#local.Prefixed.say.@value, v6
-    v8 = make_closure @main.ts#local.Prefixed.@static.also.@value, v2 span(37:16)
+    v8 = make_closure @main.ts#local.Prefixed.@static.also.@value, v2 span(37:25)
     v9 = strconst "x" span(38:14)
     v10 = call_indirect v7(v9) span(38:10)
     v11 = strconst "y" span(38:26)
@@ -85,7 +85,7 @@ block0:
 block1:
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_built(v43, v11)
-    v13 = make_closure @main.ts#Greeter.@static.twice.@value span(47:17)
+    v13 = make_closure @main.ts#Greeter.@static.twice.@value span(47:25)
     v14 = fconst.f64 4.0 span(48:25)
     v15 = call_indirect v13(v14) span(48:19)
     v16 = iconst.i32 10 span(48:10)
@@ -100,7 +100,7 @@ block1:
     v25 = strconst "c" span(48:40)
     call @main.ts#Loud.@constructor(v24, v25) span(48:31)
     v26 = cast.ptr v24
-    v27 = cast.struct<3> v26
+    v27 = cast.struct<3> v26 span(48:45)
     v28 = call @main.ts#Loud.usual(v27)
     v29 = iconst.i8 1 span(48:10)
     v30 = call_runtime rt_string_concat(v23, v28, v29)
@@ -124,7 +124,7 @@ block3(v43: ptr, v44: i64):
     branch v46, block4, block6
 block4:
     v47 = load_elem v1, v44
-    v48 = instance_of v47, struct<3> span(45:21)
+    v48 = instance_of v47, struct<3> span(45:29)
     branch v48, block8, block9
 block5:
     v49 = iconst.i64 1 span(44:3)
@@ -133,7 +133,7 @@ block5:
 block6:
     jump block1
 block7(v51: closure<(str) -> str>):
-    v52 = cast.struct<2> v47 span(45:36)
+    v52 = cast.struct<2> v47 span(45:44)
     v53 = load_field v52, 0
     v54 = call @main.ts#apply(v51, v53) unwind block2 span(45:15)
     v55 = strconst "\n" span(45:12)
@@ -143,7 +143,7 @@ block7(v51: closure<(str) -> str>):
     v59 = call_runtime rt_string_build(v43, v57, v58) unwind block2
     jump block5 span(44:3)
 block8:
-    v60 = make_closure @main.ts#Loud.hello.@value span(45:21)
+    v60 = make_closure @main.ts#Loud.hello.@value span(45:29)
     jump block7(v60)
 block9:
     v61 = make_closure @main.ts#Greeter.hello.@value
@@ -218,7 +218,7 @@ fn @main.ts#Loud.usual(v0: struct<3>) -> str span(main.ts:17:3) {
     local plain v1
     local this v0
 block0:
-    v1 = make_closure @main.ts#Greeter.hello.@value span(18:19)
+    v1 = make_closure @main.ts#Greeter.hello.@value span(18:25)
     v2 = strconst "usual" span(19:18)
     v3 = call_indirect v1(v2) span(19:12)
     return v3 span(19:5)

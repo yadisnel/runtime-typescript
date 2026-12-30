@@ -51,7 +51,7 @@ export default {
     if (action === "add") {
       const delay = Duration.millis(Number(searchParams.get("delay") ?? "0"));
       const key = searchParams.get("key");
-      const input = { text, big: 9_007_199_254_740_993, at: new Date(7) };
+      const input: Work = { text, big: 9_007_199_254_740_993, at: new Date(7) };
       await work.enqueue(input, key === null ? { delay } : { delay, key });
       return new Response("added");
     }

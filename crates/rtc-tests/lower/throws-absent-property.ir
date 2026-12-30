@@ -25,18 +25,18 @@ block0:
     v6 = cast.ptr v5
     array_push v1, v6 span(4:20)
     v7 = fconst.f64 0.0 span(6:8)
-    v8 = array_len v1 span(6:3)
+    v8 = array_len v1 span(6:7)
     v9 = iconst.i64 0
     v10 = sitof.f64 v9
     v11 = fcmp.eq v10, v7
     branch v11, block2, block4
 block1(v12: union<0>):
-    v13 = union_tag v12
+    v13 = union_tag v12 span(6:3)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block5, block6
 block2:
-    v16 = icmp.ult v9, v8
+    v16 = icmp.ult v9, v8 span(6:7)
     branch v16, block3, block4
 block3:
     v17 = load_elem v1, v9
@@ -47,7 +47,7 @@ block4:
     v20 = make_union 0, 1, v19
     jump block1(v20)
 block5:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(6:3)
     unreachable
 block6:
     v21 = union_payload v12, 0
@@ -56,7 +56,7 @@ block6:
     branch v23, block8, block9
 block7(v24: undefined):
     v25 = fconst.f64 0.0 span(7:28)
-    v26 = array_len v1 span(7:19)
+    v26 = array_len v1 span(7:27)
     v27 = iconst.i64 0
     v28 = sitof.f64 v27
     v29 = fcmp.eq v28, v25
@@ -82,7 +82,7 @@ block12(v35: union<0>):
     v38 = icmp.eq v36, v37
     branch v38, block16, block17
 block13:
-    v39 = icmp.ult v27, v26
+    v39 = icmp.ult v27, v26 span(7:27)
     branch v39, block14, block15
 block14:
     v40 = load_elem v1, v27
@@ -93,17 +93,17 @@ block15:
     v43 = make_union 0, 1, v42
     jump block12(v43)
 block16:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(7:19)
     unreachable
 block17:
     v44 = union_payload v35, 0
-    v45 = instance_of v44, struct<0>
+    v45 = instance_of v44, struct<0> span(7:32)
     branch v45, block19, block20
 block18(v46: union<1>):
     v47 = union_tag v46 span(7:16)
     switch v47, block27 [0: block26]
 block19:
-    v48 = cast.struct<0> v44 span(7:19)
+    v48 = cast.struct<0> v44 span(7:32)
     v49 = load_field v48, 0
     v50 = make_union 1, 0, v49
     jump block18(v50)
@@ -140,18 +140,18 @@ block28(v64: str):
     v66 = iconst.i8 1
     v67 = call_runtime rt_string_concat(v64, v65, v66)
     v68 = fconst.f64 1.0 span(8:8)
-    v69 = array_len v1 span(8:3)
+    v69 = array_len v1 span(8:7)
     v70 = iconst.i64 1
     v71 = sitof.f64 v70
     v72 = fcmp.eq v71, v68
     branch v72, block30, block32
 block29(v73: union<0>):
-    v74 = union_tag v73
+    v74 = union_tag v73 span(8:3)
     v75 = iconst.i32 1
     v76 = icmp.eq v74, v75
     branch v76, block33, block34
 block30:
-    v77 = icmp.ult v70, v69
+    v77 = icmp.ult v70, v69 span(8:7)
     branch v77, block31, block32
 block31:
     v78 = load_elem v1, v70
@@ -162,7 +162,7 @@ block32:
     v81 = make_union 0, 1, v80
     jump block29(v81)
 block33:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(8:3)
     unreachable
 block34:
     v82 = union_payload v73, 0

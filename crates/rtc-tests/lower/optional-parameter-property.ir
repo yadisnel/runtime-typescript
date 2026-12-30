@@ -20,16 +20,16 @@ block0:
     v7 = make_union 0, 0, v4 span(8:17)
     call @main.ts#Counter.@constructor(v5, v6, v7)
     v8 = cast.ptr v5
-    v9 = cast.struct<0> v4 span(9:13)
+    v9 = cast.struct<0> v4 span(9:19)
     v10 = has_field v9, 1
     branch v10, block2, block3
 block1(v11: union<0>):
-    v12 = union_tag v11
+    v12 = union_tag v11 span(9:13)
     v13 = iconst.i32 1
     v14 = icmp.eq v12, v13
     branch v14, block5, block6 span(9:10)
 block2:
-    v15 = load_field v9, 1 span(9:13)
+    v15 = load_field v9, 1 span(9:19)
     jump block1(v15)
 block3:
     v16 = undefined
@@ -39,7 +39,7 @@ block4(v18: str):
     v19 = strconst " " span(9:10)
     v20 = iconst.i8 1
     v21 = call_runtime rt_string_concat(v18, v19, v20)
-    v22 = cast.struct<0> v8 span(9:43)
+    v22 = cast.struct<0> v8 span(9:49)
     v23 = has_field v22, 1
     branch v23, block10, block11
 block5:
@@ -52,7 +52,7 @@ block7(v26: union<1>):
     v27 = union_tag v26
     switch v27, block14 [0: block13]
 block8:
-    v28 = undefined span(9:43)
+    v28 = undefined span(9:57)
     v29 = make_union 1, 1, v28
     jump block7(v29)
 block9(v30: union<0>):
@@ -61,14 +61,14 @@ block9(v30: union<0>):
     v33 = icmp.eq v31, v32
     branch v33, block8, block12
 block10:
-    v34 = load_field v22, 1
+    v34 = load_field v22, 1 span(9:49)
     jump block9(v34)
 block11:
     v35 = undefined
     v36 = make_union 0, 1, v35
     jump block9(v36)
 block12:
-    v37 = union_payload v30, 0
+    v37 = union_payload v30, 0 span(9:57)
     v38 = cast.struct<0> v37
     v39 = load_field v38, 0
     v40 = make_union 1, 0, v39

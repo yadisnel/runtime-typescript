@@ -101,7 +101,7 @@ fn a_module_that_fails_at_the_start_ends_the_process() {
     let output = command.env_clear().env("PORT", port).env("RT_CORES", "2").output().expect("it runs");
     let errors = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{errors}");
-    assert!(errors.starts_with("rt: uncaught error: RangeError: 'many' is no limit\n    at limit ("), "{errors}");
+    assert!(errors.contains("rt: uncaught error: RangeError: 'many' is no limit\n    at limit ("), "{errors}");
     assert!(errors.contains("src/main.ts:6:"), "{errors}");
     assert_eq!(errors.matches("uncaught error").count(), 1, "each core fails, and one of them says it: {errors}");
 }

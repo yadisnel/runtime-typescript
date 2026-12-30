@@ -42,7 +42,7 @@ block10:
     call_runtime rt_cast_fail(v14)
     unreachable
 block11:
-    v15 = cast.struct<0> v0 span(5:10)
+    v15 = cast.struct<0> v0 span(5:55)
     v16 = load_field v15, 1
     return v16 span(5:3)
 }

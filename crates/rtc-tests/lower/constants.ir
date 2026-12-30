@@ -1,0 +1,99 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.2" { x: f64 }
+shape 1 "@tuple.f64.f64" { 0: f64, 1: f64 }
+shape 2 "@object.0" { first: str, deep: ptr }
+shape 3 "@object.1" { size: f64, note: null }
+constant 0 { struct<1>(f64 1.0, f64 2.0) }
+constant 1 { struct<2>(str "a", object 1), struct<3>(f64 2.0, null) }
+global 0 @main.ts#TABLE: struct<1>
+global 1 @main.ts#NAMES: ptr
+global 2 @main.ts#START: ptr
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#moved(v0: ptr) -> f64 span(main.ts:6:1) {
+    local point v0
+block0:
+    v1 = fconst.f64 7.0 span(7:13)
+    v2 = cast.struct<0> v0 span(7:3)
+    store_field v2, 0, v1
+    v3 = cast.struct<0> v0 span(8:16)
+    v4 = load_field v3, 0
+    return v4 span(8:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:11:8) {
+block0:
+    v0 = load_global 0 span(12:13)
+    v1 = load_field v0, 1 span(12:18)
+    v2 = iconst.i32 10 span(12:10)
+    v3 = iconst.i8 1
+    v4 = call_runtime rt_number_to_string(v1, v2, v3)
+    v5 = strconst " "
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_string_concat(v4, v5, v6)
+    v8 = load_global 1 span(12:25)
+    v9 = cast.struct<2> v8 span(12:31)
+    v10 = load_field v9, 0
+    v11 = iconst.i8 1 span(12:10)
+    v12 = call_runtime rt_string_concat(v7, v10, v11)
+    v13 = strconst " "
+    v14 = iconst.i8 1
+    v15 = call_runtime rt_string_concat(v12, v13, v14)
+    v16 = load_global 1 span(12:40)
+    v17 = cast.struct<2> v16 span(12:46)
+    v18 = load_field v17, 1
+    v19 = cast.struct<3> v18 span(12:51)
+    v20 = load_field v19, 0
+    v21 = iconst.i32 10 span(12:10)
+    v22 = iconst.i8 1
+    v23 = call_runtime rt_number_to_string(v20, v21, v22)
+    v24 = iconst.i8 1
+    v25 = call_runtime rt_string_concat(v15, v23, v24)
+    v26 = strconst " "
+    v27 = iconst.i8 1
+    v28 = call_runtime rt_string_concat(v25, v26, v27)
+    v29 = load_global 1 span(12:59)
+    v30 = cast.struct<2> v29 span(12:65)
+    v31 = load_field v30, 1
+    v32 = cast.struct<3> v31 span(12:70)
+    v33 = load_field v32, 1
+    v34 = iconst.i1 1 span(12:59)
+    branch v34, block2, block3 span(12:10)
+block1(v35: str):
+    v36 = iconst.i8 1
+    v37 = call_runtime rt_string_concat(v28, v35, v36)
+    v38 = strconst " "
+    v39 = iconst.i8 1
+    v40 = call_runtime rt_string_concat(v37, v38, v39)
+    v41 = load_global 2 span(12:93)
+    v42 = call @main.ts#moved(v41) span(12:87)
+    v43 = iconst.i32 10 span(12:10)
+    v44 = iconst.i8 1
+    v45 = call_runtime rt_number_to_string(v42, v43, v44)
+    v46 = iconst.i8 1
+    v47 = call_runtime rt_string_concat(v40, v45, v46)
+    return v47 span(12:3)
+block2:
+    v48 = strconst "true" span(12:10)
+    jump block1(v48)
+block3:
+    v49 = strconst "false"
+    jump block1(v49)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    v0 = load_constant 0 span(2:7)
+    store_global 0, v0 span(2:1)
+    v1 = load_constant 1 span(3:7)
+    v2 = cast.ptr v1
+    store_global 1, v2 span(3:1)
+    v3 = alloc_heap struct<0> span(4:15)
+    v4 = fconst.f64 1.0 span(4:20)
+    store_field v3, 0, v4 span(4:15)
+    v5 = cast.ptr v3
+    store_global 2, v5 span(4:1)
+    return span(2:1)
+}

@@ -48,7 +48,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -59,7 +59,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -92,29 +92,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -327,7 +327,7 @@ block5:
 block6:
     jump block7(v8) span(282:16)
 block7(v16: str):
-    array_push.barrier v3, v16 span(282:5)
+    array_push.barrier v3, v16 span(282:11)
     v17 = array_len v3
     v18 = sitof.f64 v17
     jump block3 span(281:3)
@@ -367,7 +367,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 fn @main.ts#lengthOf(v0: str) -> f64 span(main.ts:3:1) {
     local text v0
 block0:
-    v1 = call_runtime rt_string_length(v0) span(4:10)
+    v1 = call_runtime rt_string_length(v0) span(4:15)
     v2 = sitof.f64 v1
     return v2 span(4:3)
 }
@@ -502,7 +502,7 @@ block3:
     jump block1(v18)
 block4:
     v19 = strconst "\n" span(51:21)
-    v20 = make_union 0, 0, v19 span(51:10)
+    v20 = make_union 0, 0, v19 span(51:16)
     v21 = call @"rt:lang/array.ts#join<string>"(v1, v20)
     return v21 span(51:3)
 block5:
@@ -518,7 +518,7 @@ block7(v27: str):
     v28 = strconst ""
     v29 = iconst.i8 1
     v30 = call_runtime rt_string_concat(v27, v28, v29)
-    array_push.barrier v1, v30 span(45:5)
+    array_push.barrier v1, v30 span(45:11)
     v31 = array_len v1
     v32 = sitof.f64 v31
     v33 = call @main.ts#answer(v10) span(46:19)
@@ -528,7 +528,7 @@ block7(v27: str):
     v36 = make_closure @main.ts#run.@arrow@2 span(47:59)
     store_field v34, 1, v36 span(47:18)
     v37 = cast.ptr v34
-    v38 = instance_of v33, struct<1> span(48:19)
+    v38 = instance_of v33, struct<1> span(48:25)
     branch v38, block9, block10
 block8(v39: f64):
     v40 = iconst.i32 10 span(48:16)
@@ -538,10 +538,10 @@ block8(v39: f64):
     v44 = iconst.i8 1
     v45 = call_runtime rt_string_concat(v42, v43, v44)
     v46 = fconst.f64 7.0 span(48:50)
-    v47 = instance_of v33, struct<1> span(48:41)
+    v47 = instance_of v33, struct<1> span(48:47)
     branch v47, block14, block15
 block9:
-    v48 = cast.struct<1> v33 span(48:19)
+    v48 = cast.struct<1> v33 span(48:25)
     v49 = call @"main.ts#Yes<number>.either<number>"(v48, v37)
     jump block8(v49)
 block10:
@@ -559,7 +559,7 @@ block13(v53: f64):
     v56 = call_runtime rt_number_to_string(v53, v54, v55)
     v57 = iconst.i8 1
     v58 = call_runtime rt_string_concat(v45, v56, v57)
-    array_push.barrier v1, v58 span(48:5)
+    array_push.barrier v1, v58 span(48:11)
     v59 = array_len v1
     v60 = sitof.f64 v59
     v61 = alloc_arena struct<4> span(49:29)
@@ -568,10 +568,10 @@ block13(v53: f64):
     v63 = make_closure @main.ts#run.@arrow@4 span(49:67)
     store_field v61, 1, v63 span(49:29)
     v64 = cast.ptr v61
-    v65 = instance_of v33, struct<1> span(49:16)
+    v65 = instance_of v33, struct<1> span(49:22)
     branch v65, block19, block20
 block14:
-    v66 = cast.struct<1> v33 span(48:41)
+    v66 = cast.struct<1> v33 span(48:47)
     v67 = call @"main.ts#Yes<number>.or"(v66, v46)
     jump block13(v67)
 block15:
@@ -584,12 +584,12 @@ block16:
 block17:
     unreachable
 block18(v71: str):
-    array_push.barrier v1, v71 span(49:5)
+    array_push.barrier v1, v71 span(49:11)
     v72 = array_len v1
     v73 = sitof.f64 v72
     jump block3 span(43:3)
 block19:
-    v74 = cast.struct<1> v33 span(49:16)
+    v74 = cast.struct<1> v33 span(49:22)
     v75 = call @"main.ts#Yes<number>.either<string>"(v74, v64)
     jump block18(v75)
 block20:
@@ -614,7 +614,7 @@ block0:
 fn @main.ts#run.@arrow@2(v0: ptr, v1: str) -> f64 span(main.ts:47:59) {
     local error v1
 block0:
-    v2 = call_runtime rt_string_length(v1) span(47:78)
+    v2 = call_runtime rt_string_length(v1) span(47:84)
     v3 = sitof.f64 v2
     return v3 span(47:59)
 }
@@ -654,10 +654,10 @@ fn @"main.ts#Yes<number>.either<number>"(v0: struct<1>, v1: ptr) -> f64 span(mai
     local arms v1
     local this v0
 block0:
-    v2 = cast.struct<3> v1 span(19:12)
+    v2 = cast.struct<3> v1 span(19:17)
     v3 = load_field v2, 0
-    v4 = load_field v0, 1 span(19:21)
-    v5 = call_indirect v3(v4) span(19:12)
+    v4 = load_field v0, 1 span(19:26)
+    v5 = call_indirect v3(v4) span(19:17)
     return v5 span(19:5)
 }
 
@@ -665,10 +665,10 @@ fn @"main.ts#Yes<number>.either<string>"(v0: struct<1>, v1: ptr) -> str span(mai
     local arms v1
     local this v0
 block0:
-    v2 = cast.struct<4> v1 span(19:12)
+    v2 = cast.struct<4> v1 span(19:17)
     v3 = load_field v2, 0
-    v4 = load_field v0, 1 span(19:21)
-    v5 = call_indirect v3(v4) span(19:12)
+    v4 = load_field v0, 1 span(19:26)
+    v5 = call_indirect v3(v4) span(19:17)
     return v5 span(19:5)
 }
 
@@ -676,7 +676,7 @@ fn @"main.ts#Yes<number>.or"(v0: struct<1>, v1: f64) -> f64 span(main.ts:21:3) {
     local _other v1
     local this v0
 block0:
-    v2 = load_field v0, 1 span(22:12)
+    v2 = load_field v0, 1 span(22:17)
     return v2 span(22:5)
 }
 
@@ -694,10 +694,10 @@ fn @"main.ts#No<string>.either<number>"(v0: struct<2>, v1: ptr) -> f64 span(main
     local arms v1
     local this v0
 block0:
-    v2 = cast.struct<3> v1 span(30:12)
+    v2 = cast.struct<3> v1 span(30:17)
     v3 = load_field v2, 1
-    v4 = load_field v0, 1 span(30:20)
-    v5 = call_indirect v3(v4) span(30:12)
+    v4 = load_field v0, 1 span(30:25)
+    v5 = call_indirect v3(v4) span(30:17)
     return v5 span(30:5)
 }
 
@@ -705,10 +705,10 @@ fn @"main.ts#No<string>.either<string>"(v0: struct<2>, v1: ptr) -> str span(main
     local arms v1
     local this v0
 block0:
-    v2 = cast.struct<4> v1 span(30:12)
+    v2 = cast.struct<4> v1 span(30:17)
     v3 = load_field v2, 1
-    v4 = load_field v0, 1 span(30:20)
-    v5 = call_indirect v3(v4) span(30:12)
+    v4 = load_field v0, 1 span(30:25)
+    v5 = call_indirect v3(v4) span(30:17)
     return v5 span(30:5)
 }
 

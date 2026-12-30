@@ -347,6 +347,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::publish::publish,
     },
     CommandSpec {
+        name: "unpack",
+        usage: "<archive>",
+        summary: "Check the archive of a package and print what its manifest says.",
+        options: &[OptionSpec { name: "--out", value: Some("dir"), help: "write its files in that new folder" }],
+        max_arguments: 1,
+        run: cmd::unpack::run,
+    },
+    CommandSpec {
         name: "yank",
         usage: "<name>@<version>",
         summary: "Withdraw a published version, so that nobody new chooses it.",

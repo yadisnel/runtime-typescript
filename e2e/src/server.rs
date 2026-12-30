@@ -168,5 +168,10 @@ impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.process.kill();
         let _ = self.process.wait();
+        // A process that it started may keep the pipe open.
+        thread::sleep(STEP);
+        if thread::panicking() && self.errors.as_ref().is_some_and(JoinHandle::is_finished) {
+            eprintln!("the server wrote:\n{}", self.errors());
+        }
     }
 }

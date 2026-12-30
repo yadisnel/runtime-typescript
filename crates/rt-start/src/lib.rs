@@ -14,6 +14,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::PathBuf;
 use std::ptr::NonNull;
+use std::sync::Once;
 
 use rt_abi::fail::end_uncaught;
 use rt_abi::settled::Settled;
@@ -151,13 +152,8 @@ fn serve() -> Serving {
         let health = Health::of(|key| settings.text(key));
         let protocol = Some(Protocol::Http1);
         let security = Security::of(|key| settings.text(key));
-        for key in security.disabled() {
-            eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
-        }
         let levels = std::env::var(LEVELS_VARIABLE).unwrap_or_default();
-        if !levels.is_empty() && !are_levels(&levels) {
-            eprintln!("warning: `{LEVELS_VARIABLE}` has a word that is no level of the log: {levels}");
-        }
+        WARNED.call_once(|| warn(&security, &levels));
         let options = Options {
             handler: handle,
             protocol,
@@ -172,17 +168,36 @@ fn serve() -> Serving {
             security,
             log: RequestLog::of(|key| settings.text(key), Some(&levels)),
         };
-        let variable = std::env::var(address::PORT_VARIABLE).ok();
-        let error = match address::choose(configured(settings, asked), variable.as_deref()) {
+        let error = match address_of(settings, asked) {
             Ok(address) => match fetch_bridge::serve(address, options).await {
                 Ok(()) => return 0,
                 Err(error) => format!("the server cannot listen on {address}: {error}"),
             },
-            Err(error) => error.to_string(),
+            Err(error) => error,
         };
-        eprintln!("error: {error}");
+        FAILED.call_once(|| eprintln!("error: {error}"));
         CONFIGURATION_EXIT_CODE
     })
+}
+
+/// Every core reads the same settings, so one of them says what is wrong for all.
+static WARNED: Once = Once::new();
+static FAILED: Once = Once::new();
+
+/// Tells of the protections that the project turns off and of the `levels` that are none.
+fn warn(security: &Security, levels: &str) {
+    for key in security.disabled() {
+        eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
+    }
+    if !levels.is_empty() && !are_levels(levels) {
+        eprintln!("warning: `{LEVELS_VARIABLE}` has a word that is no level of the log: {levels}");
+    }
+}
+
+/// Where the server listens, with the port of the environment when it has one.
+fn address_of(settings: Settings, asked: Option<IpAddr>) -> Result<SocketAddr, String> {
+    let variable = std::env::var(address::PORT_VARIABLE).ok();
+    address::choose(configured(settings, asked), variable.as_deref()).map_err(|error| error.to_string())
 }
 
 extern "C" fn report(visit: extern "C" fn(*mut c_void, *mut c_void, u8), context: *mut c_void) {
@@ -227,11 +242,10 @@ unsafe fn arguments(count: c_int, values: *const *const c_char) -> Vec<OsString>
 
 /// Says what is wrong in what the project and the environment set, all of it, and starts nothing.
 fn check(settings: Settings, serves: bool) -> c_int {
-    let port = || address::choose(configured(settings, None), std::env::var(address::PORT_VARIABLE).ok().as_deref());
     let wrong = [
         settings.heap().err().map(|error| error.to_string()),
         settings.runtime(rt_runtime::Runtime::builder()).build().err().map(|error| error.to_string()),
-        serves.then(port).and_then(|port| port.err().map(|error| error.to_string())),
+        serves.then(|| address_of(settings, None)).and_then(Result::err),
     ];
     let wrong: Vec<String> = wrong.into_iter().flatten().collect();
     for error in &wrong {
@@ -348,7 +362,9 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
         // SAFETY: no other thread exists yet.
         unsafe { std::env::set_var("RT_CORES", "1") };
     }
-    if let Err(error) = place(given, serves) {
+    // Before the listeners of another process are taken and before the modules run.
+    let address = if serves { address_of(settings(), None).map(drop) } else { Ok(()) };
+    if let Err(error) = address.and_then(|()| place(given, serves)) {
         eprintln!("error: {error}");
         return CONFIGURATION_EXIT_CODE;
     }

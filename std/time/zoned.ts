@@ -1,5 +1,6 @@
 // `ZonedDateTime` (028): an instant with the clocks of a place, by the rules of Temporal.
 
+import { readAsText } from "../json/classes.ts";
 import {
   daysOf,
   floorDiv,
@@ -180,3 +181,5 @@ export class ZonedDateTime {
     return formatHttpDate(this.timestamp);
   }
 }
+
+readAsText("ZonedDateTime", (text) => ZonedDateTime.parse(text));

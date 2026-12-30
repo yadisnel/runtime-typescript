@@ -9,7 +9,7 @@ use rtc_analysis::subst::Env;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{CallExpr, Decl, Expr, Function, ModuleDecl, ModuleItem, Stmt, VarDecl};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::well_known;
+use rtc_types::intern::{TypeId, well_known};
 use rtc_types::ir::{ModuleIr, SymbolId};
 use rtc_types::walk::{Visit, walk_expr, walk_function, walk_item, walk_module};
 
@@ -156,7 +156,7 @@ impl FunctionCx<'_, '_> {
         let ret = self.cx.value_type(ty, call.span)?;
         let function = match self.cx.evaluated_at(node) {
             Some(known) => known,
-            None => self.evaluation(node, &argument.expr, &ret, call.span)?,
+            None => self.evaluation(node, &argument.expr, (checked, &ret), call.span)?,
         };
         let value = self.call_op(Op::Call { function, args: Vec::new() }, ret);
         if checked == well_known::NEVER {
@@ -168,7 +168,13 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Makes the function that gives what `argument`, a function, gives.
-    fn evaluation(&mut self, node: Node, argument: &Expr, ret: &Type, span: Span) -> Lower<String> {
+    fn evaluation(
+        &mut self,
+        node: Node,
+        argument: &Expr,
+        (checked, ret): (TypeId, &Type),
+        span: Span,
+    ) -> Lower<String> {
         let name = self.cx.unique_name(format!("{}{EVALUATE}", self.cx.out.name));
         let signature = Signature::new(Vec::new(), ret.clone());
         emit(self.cx, name.clone(), span, &signature, None, |function, _| {
@@ -177,7 +183,7 @@ impl FunctionCx<'_, '_> {
             let value = function.call_value(closure, argument, &arguments)?;
             function.return_value(value, span)
         })?;
-        let is_copied = self.cx.program().is_copied_result(self.cx.file, span);
+        let is_copied = self.cx.program().is_copied_result(self.cx.file, span) || self.cx.has_written(checked);
         let env: Env = self.cx.env.clone();
         self.cx.evaluated.push((Evaluated { node, function: name.clone(), is_copied, is_schema: false }, env));
         Ok(name)

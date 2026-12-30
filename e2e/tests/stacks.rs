@@ -26,7 +26,7 @@ fn a_stack_has_the_lines_of_the_program_with_and_without_debugging_information()
         assert_eq!((answer.status, answer.body.lines().next()), (500, Some("RangeError: no user 3")), "{name}");
         let expected = [
             "check (src/main.ts:5:11)",
-            "<anonymous> (src/main.ts:12:27)",
+            "<anonymous> (src/main.ts:12:26)",
             "load (src/main.ts:12:14)",
             "async fetch (src/main.ts:18:21)",
         ];

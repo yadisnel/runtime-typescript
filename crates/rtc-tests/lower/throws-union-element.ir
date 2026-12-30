@@ -104,7 +104,7 @@ block23:
 block24:
     jump block25(v32)
 block25(v36: undefined):
-    v37 = union_tag v0 span(4:13)
+    v37 = union_tag v0 span(4:18)
     v38 = iconst.i32 0
     v39 = icmp.eq v37, v38
     branch v39, block26, block27
