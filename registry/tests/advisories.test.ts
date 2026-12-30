@@ -59,6 +59,22 @@ test("an advisory has a package, a requirement and a version", async () => {
   });
 });
 
+test("the feed has the problems of rt itself", async () => {
+  await withRegistry(async (registry) => {
+    const admin = [await session(await person("root@example.com", true))];
+    const problem = { ...PROBLEM, package: "rt" };
+    const answer = await registry.send("POST", FEED, problem, admin);
+    expect(answer.status).toBe(201);
+    expect(await registry.text(FEED)).toContain("\"package\":\"rt\"");
+    const { id } = await sql<{ id: string }>`select id from advisories`.one();
+    const changed = { ...problem, severity: "low" };
+    expect((await registry.send("PUT", `${FEED}/${id}`, changed, admin)).status).toBe(200);
+    const page = await registry.text("/advisories");
+    expect(page).toContain("<span class=\"name\">rt</span>");
+    expect(page.includes("href=\"/rt\"")).toBe(false);
+  });
+});
+
 test("the feed gives only what is new from an instant on", async () => {
   await withRegistry(async (registry) => {
     const { token } = await publisher("acme");

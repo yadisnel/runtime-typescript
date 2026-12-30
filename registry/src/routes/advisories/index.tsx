@@ -4,7 +4,7 @@ import { type JSX, Title } from "rt:ui";
 
 import { texts } from "../../messages.ts";
 import { visitor } from "../../server/accounts.ts";
-import { type Advisory, listed, type Severity } from "../../server/advisories.ts";
+import { type Advisory, listed, type Severity, TOOLCHAIN } from "../../server/advisories.ts";
 import { severities } from "../../ui/advisory_form.tsx";
 import { Empty, Label, Pager, type Tone } from "../../ui/parts.tsx";
 import { Prose } from "../../ui/prose.tsx";
@@ -66,7 +66,11 @@ function Row({ of: advisory, isAdmin, language }: {
   return (
     <li id={id}>
       <div class="pair">
-        <a class="name" href={`/${name}`}>{name}</a>
+        {
+          name === TOOLCHAIN
+            ? <span class="name">{name}</span>
+            : <a class="name" href={`/${name}`}>{name}</a>
+        }
         <Label tone={TONES[severity]}>{text}</Label>
       </div>
       <Prose text={description} />

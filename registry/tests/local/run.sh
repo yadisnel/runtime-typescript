@@ -152,6 +152,20 @@ printf 'import { next } from "@acme/dates";\n\nconsole.log(next(1));\n' > "$work
 "$rt" add -C "$work/user" @acme/dates || fail "the package is not added"
 "$rt" check -C "$work/user" || fail "the project that uses it has errors"
 
+echo "== the advisories that it sees"
+"$rt" audit -C "$work/user" || fail "it is affected before there is an advisory"
+# Warns of the packages with this condition, up to the version: `warn <number> <condition> <version>`.
+warn() {
+  query <<SQL
+insert into advisories (id, package, affected, severity, description, written_by)
+select 'RTSA-2026-000$1', $2, '<=$3', 'high', 'A test advisory', '00000000-0000-4000-8000-000000000001';
+SQL
+}
+warn 1 "(select id from packages where name = 'dates')" 1.0.0
+warn 2 null "$("$rt" version | cut -d' ' -f2)"
+"$rt" audit -C "$work/user" > "$work/audit" && fail "an advisory of a severity high does not fail"
+[[ $(grep -c "A test advisory" "$work/audit") == 2 ]] || fail "it does not see both advisories: $(cat "$work/audit")"
+
 left=$(docker ps --all --quiet --filter label=dev.rt.registry --filter "network=$run-inside" | wc -l)
 [[ $left -eq 0 ]] || fail "$left containers of packages are left"
 echo OK

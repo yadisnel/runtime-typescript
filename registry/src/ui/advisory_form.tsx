@@ -29,7 +29,9 @@ function Fields({ of: advisory, language }: {
         label={texts.t("advisories.package", {}, language)}
         value={advisory?.package ?? ""}
         required
-      />
+      >
+        {texts.t("advisories.packageHelp", {}, language)}
+      </Field>
       <Field
         name="affected"
         label={texts.t("advisories.affected", {}, language)}

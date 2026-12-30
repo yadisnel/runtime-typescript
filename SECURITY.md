@@ -18,7 +18,7 @@ version has them.
 ## Advisories
 
 Each fixed vulnerability is published as a [GitHub security advisory](https://github.com/yadisnel/runtime-typescript/security/advisories)
-and in the advisory feed of the registry, which `rt audit` reads to tell you whether a version of your `rt.lock` is
-affected.
+and in the advisory feed of the registry, under the name `rt`. `rt audit` reads that feed: it tells you whether your version
+of rt, or that of a package of your `rt.lock`, is affected.
 
 The [threat model](docs/security/threat-model.md) says what rt protects in each of its parts.
