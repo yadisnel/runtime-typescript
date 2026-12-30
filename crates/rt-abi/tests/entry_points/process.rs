@@ -14,7 +14,7 @@ use rt_abi::microtasks;
 use rt_abi::process_entry::{
     Host, has_read, reloaded, rt_process_arguments, rt_process_folder, rt_process_variables, rt_reload_count,
     rt_reload_wait, rt_settings_read, rt_settings_tell, rt_terminal_columns, rt_terminal_is, rt_terminal_line,
-    rt_terminal_wait, set_host,
+    rt_terminal_wait, rt_terminal_write, set_host,
 };
 use rt_abi::string_object::bytes;
 use rt_abi::terminal;
@@ -30,6 +30,7 @@ const VOID_PROMISE: u32 = 311;
 thread_local! {
     static READS: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
     static ENDED: Cell<usize> = const { Cell::new(0) };
+    static FLUSHES: Cell<usize> = const { Cell::new(0) };
 }
 
 fn start_process() -> Core {
@@ -38,6 +39,7 @@ fn start_process() -> Core {
         set_host(Host {
             arguments: || vec!["--port".to_owned(), "ñ".to_owned()],
             exit: |code| std::process::exit(code),
+            flush: || FLUSHES.set(FLUSHES.get() + 1),
             settings: |path, reloads| format!("!{path} {reloads}"),
             is_terminal: terminal::is_terminal,
             columns: terminal::columns,
@@ -120,6 +122,14 @@ fn the_process_gives_its_arguments_and_its_variables() {
     assert!(variables.chunks(2).any(|pair| pair == ["PATH", path.as_str()]), "{variables:?}");
     let program = std::env::current_exe().expect("a program");
     assert_eq!(text(rt_process_folder), program.parent().expect("a folder").to_string_lossy());
+}
+
+#[test]
+fn a_text_for_the_terminal_goes_after_what_waits_in_the_log() {
+    let _core = start_process();
+    // SAFETY: a live string.
+    unsafe { rt_terminal_write(2, string("")) };
+    assert_eq!(FLUSHES.replace(0), 1);
 }
 
 #[test]

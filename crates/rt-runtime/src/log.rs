@@ -61,8 +61,8 @@ fn write(line: &str) {
     give(Stream::Log, line);
 }
 
-/// Writes what the cores gave until now. Called before the process ends.
-pub(crate) fn flush() {
+/// Writes what the cores gave until now: before the process ends, and before a text that does not go through the log.
+pub fn flush() {
     if let Some(Some(flusher)) = FLUSHER.get() {
         flusher.flush();
     }
@@ -81,8 +81,10 @@ pub(crate) fn finish() {
 }
 
 fn end(line: &str) {
-    write(line);
-    flush();
+    match flusher() {
+        Some(flusher) => flusher.end_with(line.as_bytes()),
+        None => write(line),
+    }
     exit_immediately(FATAL_EXIT_CODE);
 }
 

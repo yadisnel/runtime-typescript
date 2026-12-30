@@ -23,6 +23,8 @@ struct State {
     asked: u64,
     done: u64,
     is_ending: bool,
+    /// Whether [`Flusher::end_with`] wrote the last entry.
+    is_over: bool,
     /// Why the output did not take the first of the entries that it lost.
     failure: Option<String>,
 }
@@ -81,7 +83,8 @@ impl Flusher {
     ///
     /// When the system gives no thread.
     pub fn start(output: Output) -> io::Result<Self> {
-        let state = State { buffers: Vec::new(), output, asked: 0, done: 0, is_ending: false, failure: None };
+        let state =
+            State { buffers: Vec::new(), output, asked: 0, done: 0, is_ending: false, is_over: false, failure: None };
         let shared = Arc::new(Shared {
             state: Mutex::new(state),
             flushed: Condvar::new(),
@@ -118,9 +121,24 @@ impl Flusher {
         state.asked += 1;
         let asked = state.asked;
         self.wake();
-        while state.done < asked {
+        while state.done < asked && !state.is_over {
             state = self.shared.flushed.wait(state).unwrap_or_else(PoisonError::into_inner);
         }
+    }
+
+    /// Writes the entries of now of every core and then `entry`, which is the last one: nothing goes after it.
+    pub fn end_with(&self, entry: &[u8]) {
+        let mut state = self.shared.state();
+        if state.is_over {
+            return;
+        }
+        write_all(&self.shared, &mut state, &mut Batch::default());
+        // The process ends, so nobody is told that the output did not take it.
+        let _ = state.output.write_to(Stream::Log, entry);
+        state.is_over = true;
+        self.shared.flushed.notify_all();
+        drop(state);
+        self.wake();
     }
 
     /// How many entries were dropped because the buffer of their core was full.
@@ -177,24 +195,32 @@ fn run(shared: &Shared) {
 /// Writes what the buffers have. Gives whether the thread ends and whether there was nothing.
 fn turn(shared: &Shared, batch: &mut Batch) -> (bool, bool) {
     let mut state = shared.state();
-    batch.clear();
-    let state = &mut *state;
-    for buffer in &mut state.buffers {
-        buffer.drain(batch);
+    if state.is_over {
+        return (true, true);
     }
-    let is_idle = batch.ends.is_empty();
-    if !is_idle {
-        let (lost, error) = state.output.write(batch);
-        shared.failed.fetch_add(lost, Ordering::Relaxed);
-        if state.failure.is_none() {
-            state.failure = error.map(|error| error.to_string());
-        }
-    }
+    let is_idle = write_all(shared, &mut state, batch);
     if state.done < state.asked {
         state.done = state.asked;
         shared.flushed.notify_all();
     }
     (state.is_ending, is_idle)
+}
+
+/// Writes what the buffers have, with the memory of `batch`. Gives whether there was nothing.
+fn write_all(shared: &Shared, state: &mut State, batch: &mut Batch) -> bool {
+    batch.clear();
+    for buffer in &mut state.buffers {
+        buffer.drain(batch);
+    }
+    if batch.ends.is_empty() {
+        return true;
+    }
+    let (lost, error) = state.output.write(batch);
+    shared.failed.fetch_add(lost, Ordering::Relaxed);
+    if state.failure.is_none() {
+        state.failure = error.map(|error| error.to_string());
+    }
+    false
 }
 
 /// Sleeps until a core or a flush wakes the thread, unless something came before it said that it sleeps.
