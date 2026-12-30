@@ -1,0 +1,6 @@
+ECDSA P-256SHA-256 true false private
+ECDSA P-384SHA-384 true false private
+RSA-PSS SHA-256 true false private
+RSA-OAEP SHA-1 what rt signs and Node reads
+RSA-OAEP SHA-256 what rt signs and Node reads
+Ed25519  true false private
