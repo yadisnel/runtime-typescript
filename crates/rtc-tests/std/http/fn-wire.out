@@ -1,0 +1,24 @@
+numbers 200 the same
+numbers 400 {"type":"about:blank","status":400,"detail":"/0: Expected number | \"-0\" | \"-Infinity\" | \"Infinity\" | \"NaN\", received string.","code":"ERR_VALIDATION","fields":{"0":["Expected number | \"-0\" | \"-Infinity\" | \"Infinity\" | \"NaN\", received string."]}}
+everything 200 the same
+everything 400 {"type":"about:blank","status":400,"detail":"/long: Expected the digits of an i64","code":"ERR_VALIDATION","fields":{"long":["Expected the digits of an i64"]}}
+everything 400 {"type":"about:blank","status":400,"detail":"/price: Expected the digits of a decimal\n/site: Expected a URL\n/data: Expected bytes in base64","code":"ERR_VALIDATION","fields":{"data":["Expected bytes in base64"],"site":["Expected a URL"],"price":["Expected the digits of a decimal"]}}
+trees 200 the same
+shapes 200 the same
+mixed 200 the same
+placed 200 the same
+placed 400 {"type":"about:blank","status":400,"detail":"/0: Expected array, received number.","code":"ERR_VALIDATION","fields":{"0":["Expected array, received number."]}}
+texts 200 the same
+colors 200 [{"color":"blue","at":2}]
+plain 200 the same
+plain 400 {"type":"about:blank","status":400,"detail":"/0/color: Expected one of these values: \"blue\" | \"red\".","code":"ERR_VALIDATION","fields":{"0.color":["Expected one of these values: \"blue\" | \"red\"."]}}
+limited 200 "2"
+limited 400 {"type":"about:blank","status":400,"detail":"Must be 2 or more.","code":"ERR_VALIDATION","fields":{"":["Must be 2 or more."]}}
+limited 400 {"type":"about:blank","status":400,"detail":"The length must be 1 or more.","code":"ERR_VALIDATION","fields":{"":["The length must be 1 or more."]}}
+limited 200 "2"
+limited 400 {"type":"about:blank","status":400,"detail":"The length must be 1 or more.","code":"ERR_VALIDATION","fields":{"":["The length must be 1 or more."]}}
+optional 200 the same
+optional 204 the same
+numbers 400 {"type":"about:blank","status":400,"detail":"Expected array, received undefined.","code":"ERR_VALIDATION","fields":{"":["Expected array, received undefined."]}}
+made 200 {"zero":"-0","time":null,"price":"1.50"}
+form 200 {"ok":true,"value":{"count":"5","ratio":0.5,"at":0}}

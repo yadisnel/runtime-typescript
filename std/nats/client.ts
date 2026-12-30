@@ -1,5 +1,6 @@
 // `nats.connect` and its client (037 FR-001, FR-005).
 import type { Bytes } from "../bytes/bytes.ts";
+import type { TaskStore } from "../http/task_store.ts";
 import type { Call } from "../lang/calls.ts";
 import { nanosOf } from "../net/calls.ts";
 import { wholeOf } from "../net/native.ts";
@@ -27,6 +28,7 @@ import { NatsError } from "./errors.ts";
 import { JetStream } from "./jetstream.ts";
 import { NatsMessage, publish } from "./message.ts";
 import { countReceived, observed } from "./observed.ts";
+import { NatsTasks } from "./tasks.ts";
 
 interface ConnectOptions {
   name?: string;
@@ -170,6 +172,10 @@ export class NatsClient {
 
   async [Symbol.asyncDispose](): Promise<void> {
     await this.close();
+  }
+
+  tasks$(name: string): TaskStore {
+    return new NatsTasks(this, name);
   }
 
   jetstream(): JetStream {

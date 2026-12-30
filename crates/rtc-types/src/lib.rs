@@ -197,6 +197,7 @@ mod waiting_places;
 mod waiting_reader;
 mod weak_types;
 mod web_standards;
+mod wire;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]
@@ -399,7 +400,8 @@ fn check_functions<'t>(
 ) -> ir::ServerFunctions {
     let [functions, _] = late;
     let all = functions::find(checker, files);
-    let text = text.get_or_init(|| functions::text(files, &all));
+    let code = functions::code(checker, &all);
+    let text = text.get_or_init(|| functions::text(files, &all, &code));
     files[functions].text = text;
     checker.modules[functions].text.clone_from(text);
     modules[functions] = parse(&files[functions]);

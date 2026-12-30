@@ -1,13 +1,13 @@
 // `formAction` (044 FR-013): an action of a form, which gives back what is wrong with its fields together with their values.
 import { HashMap } from "../../collections/structures/hashmap.ts";
 import type { Ctx } from "../../web/context.ts";
-import { validate } from "../../web/validated.ts";
 import { answerOf, isOfPage, received } from "./action.ts";
 import { FnError } from "./error.ts";
 import { type Flash, keepFlash, takeFlash } from "./flash.ts";
-import { AnyAction, type AnyQuery, checkMethod, textOf } from "./function.ts";
-import { Fields, fieldsOfForm, inputOfBody, inputOfFields } from "./input.ts";
+import { AnyAction, type AnyQuery, checkMethod } from "./function.ts";
+import { Fields, fieldsOfForm, textOfBody } from "./input.ts";
 import { back, invalidateAfter, Redirection } from "./redirect.ts";
+import { Wire } from "./wire.ts";
 
 /** The names of the fields whose values the page does not get back, which `Field` adds for `type="password"`. */
 const SECRET_FIELD = "rt-secret";
@@ -43,6 +43,7 @@ interface Refused {
 
 export class FormAction<I, O> extends AnyAction {
   readonly kind = "action";
+  readonly wire$ = new Wire<I, O>();
   readonly #run: Run<I, O>;
   readonly #options: FormActionOptions;
 
@@ -56,7 +57,7 @@ export class FormAction<I, O> extends AnyAction {
   async call(ctx: Ctx, input: I | FormData): Promise<ActionResult<O>> {
     if (input instanceof FormData) {
       const fields = fieldsOfForm(input);
-      return await this.#result(ctx, fields, () => inputOfFields<I>(fields.without(SECRET_FIELD)));
+      return await this.#ofFields(ctx, fields);
     }
     return await this.#result(ctx, new Fields([]), () => input);
   }
@@ -69,7 +70,7 @@ export class FormAction<I, O> extends AnyAction {
     }
     if (flash.ok) {
       const { value } = flash;
-      return { ok: true, value: validate<O>(value === undefined ? undefined : JSON.parse(value)) };
+      return { ok: true, value: this.wire$.outputOf(value ?? "") };
     }
     const { fields, formError, values } = flash;
     return { ok: false, fieldErrors: new HashMap(fields), formError, values: new HashMap(values) };
@@ -83,11 +84,11 @@ export class FormAction<I, O> extends AnyAction {
     try {
       const result = fields === undefined
         ? await this.#ofBody(ctx)
-        : await this.#result(ctx, fields, () => inputOfFields<I>(fields.without(SECRET_FIELD)));
+        : await this.#ofFields(ctx, fields);
       if (result.ok) {
         invalidateAfter(ctx, this.#options.invalidates, this.invalidates$);
       }
-      return isPage ? this.#toPage(ctx, result) : textual(result);
+      return isPage ? this.#toPage(ctx, result) : this.#textual(result);
     } catch (error) {
       if (error instanceof Redirection) {
         invalidateAfter(ctx, this.#options.invalidates, this.invalidates$);
@@ -97,10 +98,15 @@ export class FormAction<I, O> extends AnyAction {
     }
   }
 
+  async #ofFields(ctx: Ctx, fields: Fields): Promise<ActionResult<O>> {
+    const own = fields.without(SECRET_FIELD);
+    return await this.#result(ctx, fields, () => this.wire$.inputOfFields(own));
+  }
+
   async #ofBody(ctx: Ctx): Promise<ActionResult<O>> {
     let input: I;
     try {
-      input = await inputOfBody<I>(ctx);
+      input = this.wire$.input(await textOfBody(ctx));
     } catch (error) {
       return this.#refused(error, new Fields([]));
     }
@@ -144,10 +150,25 @@ export class FormAction<I, O> extends AnyAction {
     return shown;
   }
 
+  #textual(result: ActionResult<O>): Response {
+    if (result.ok) {
+      const value = this.wire$.output(result.value);
+      return answerOf(value === undefined ? `{"ok":true}` : `{"ok":true,"value":${value}}`);
+    }
+    const { fieldErrors, formError, values } = result;
+    const refused: Refused = {
+      ok: false,
+      fieldErrors: [...fieldErrors],
+      formError,
+      values: [...values],
+    };
+    return answerOf(JSON.stringify(refused));
+  }
+
   #toPage(ctx: Ctx, result: ActionResult<O>): Response {
     const name = this.name$;
     const flash: Flash = result.ok
-      ? { name, ok: true, value: textOf(result.value), fields: [], values: [] }
+      ? { name, ok: true, value: this.wire$.output(result.value), fields: [], values: [] }
       : {
           name,
           ok: false,
@@ -158,20 +179,6 @@ export class FormAction<I, O> extends AnyAction {
     keepFlash(ctx, flash);
     return back(ctx);
   }
-}
-
-function textual<O>(result: ActionResult<O>): Response {
-  if (result.ok) {
-    return answerOf(result);
-  }
-  const { fieldErrors, formError, values } = result;
-  const refused: Refused = {
-    ok: false,
-    fieldErrors: [...fieldErrors],
-    formError,
-    values: [...values],
-  };
-  return answerOf(refused);
 }
 
 export function formAction<I, O>(

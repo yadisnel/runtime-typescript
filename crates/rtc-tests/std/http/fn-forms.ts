@@ -1,7 +1,7 @@
 // The actions of forms (044 FR-013, FR-014, FR-017): the result with the errors of the fields and their values, without
 // the passwords, for the client runtime and for a browser without JavaScript, which gets it in a cookie that one page reads.
-import { type ActionResult, Ctx, csrfToken, FnError, formAction, query, redirect } from "rt:http";
-import { withFunctions } from "rt:http/functions";
+// @filename: a.server.ts
+import { type Ctx, FnError, formAction, query, redirect } from "rt:http";
 
 interface SignUp {
   email: string;
@@ -10,10 +10,9 @@ interface SignUp {
   code?: string;
 }
 
-const HOST = "https://a.example";
-const users = query(() => 1);
+export const users = query(() => 1);
 
-const signUp = formAction(async (_: Ctx, { email, age, password }: SignUp) => {
+export const signUp = formAction(async (_: Ctx, { email, age, password }: SignUp) => {
   switch (email) {
     case "taken":
       throw new FnError(409, "ERR_TAKEN", "Somebody has this email");
@@ -26,9 +25,18 @@ const signUp = formAction(async (_: Ctx, { email, age, password }: SignUp) => {
   return `${email} ${age} ${password.length}`;
 }, { invalidates: [users], secrets: ["code"] });
 
+// @filename: main.ts
+import { type ActionResult, Ctx, csrfToken } from "rt:http";
+import { withFunctions } from "rt:http/functions";
+import { signUp, users } from "./a.server.ts";
+
+const HOST = "https://a.example";
 const app = withFunctions([{ name: "sign", label: "a.server.ts#sign", of: signUp }, { name: "users", label: "a.server.ts#users", of: users }], {
   fetch: (_, ctx) => new Response(csrfToken(ctx)),
 });
+
+// The compiler writes the code of the inputs and the outputs for an application.
+export default app;
 
 const FORM = "application/x-www-form-urlencoded";
 const TOKEN = "t".repeat(43);

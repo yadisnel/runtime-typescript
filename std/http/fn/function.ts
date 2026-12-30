@@ -58,11 +58,6 @@ export function checkMethod(ctx: Ctx, allowed: readonly string[]): void {
   }
 }
 
-/** The output of a function in JSON; `undefined` when there is none. */
-export function textOf<O>(output: O): string | undefined {
-  return output === undefined ? undefined : JSON.stringify(output);
-}
-
 export function empty(headers: [string, string][] = []): Response {
   return new Response(null, { status: NO_CONTENT, headers });
 }

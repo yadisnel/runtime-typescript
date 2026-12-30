@@ -4,8 +4,9 @@ import { answerOf, eventOf, PAUSE } from "../../sse/body.ts";
 import type { Ctx } from "../../web/context.ts";
 import { HttpError } from "../../web/http_error.ts";
 import { documentOf } from "./error.ts";
-import { checkMethod, ServerFunction, textOf } from "./function.ts";
-import { inputOfUrl } from "./input.ts";
+import { checkMethod, ServerFunction } from "./function.ts";
+import { textOfUrl } from "./input.ts";
+import { Wire } from "./wire.ts";
 
 const INTERNAL = 500;
 
@@ -31,6 +32,7 @@ function failure(error: unknown): string {
 
 export class Stream<I, O> extends ServerFunction {
   readonly kind = "stream";
+  readonly wire$ = new Wire<I, O>();
   readonly #run: Run<I, O>;
   readonly #options: StreamOptions<O>;
 
@@ -43,10 +45,10 @@ export class Stream<I, O> extends ServerFunction {
   async answer$(ctx: Ctx): Promise<Response> {
     checkMethod(ctx, ["GET"]);
     const { id } = this.#options;
-    return answerOf(ctx, this.#run(ctx, inputOfUrl<I>(ctx)), {
+    return answerOf(ctx, this.#run(ctx, this.wire$.input(textOfUrl(ctx))), {
       first: "",
       pause: PAUSE,
-      write: (value) => eventOf({ data: textOf(value) ?? "null", id: id?.(value) }),
+      write: (value) => eventOf({ data: this.wire$.output(value) ?? "null", id: id?.(value) }),
       end: () => eventOf({ event: "end", data: "" }),
       fail: failure,
     });

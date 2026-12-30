@@ -11,14 +11,26 @@ use rtc_types::{ANSWERS, Checked, FUNCTIONS, File, Linked, check_linked};
 const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
 /// What `std/http/fn/` has, as far as the checker looks at it.
 const LIBRARY: &str = "export abstract class Called { name$ = \"\"; }
+export interface Coder<I, O> {
+  nothing: () => I;
+  isOptional: boolean;
+  reads: (text: string) => I;
+  fields?: (names: readonly string[], values: readonly string[]) => I;
+  writes: (output: O) => string | undefined;
+  returns?: (text: string) => O;
+}
+export class Wire<I, O> { coder: Coder<I, O> | undefined = undefined; }
 export class Query<I, O> extends Called {
+  readonly wire$ = new Wire<I, O>();
   constructor(readonly run: (input: I) => O) { super(); }
   call(input: I): O { return this.run(input); }
 }
 export class Action<I, O> extends Called {
+  readonly wire$ = new Wire<I, O>();
   constructor(readonly run: (input: I) => O) { super(); }
 }
 export class FormAction<I, O> extends Called {
+  readonly wire$ = new Wire<I, O>();
   constructor(readonly run: (input: I) => O) { super(); }
 }
 export class Task<I> { constructor(readonly run: (input: I) => void) {} }
@@ -31,6 +43,42 @@ export function withFunctions<A>(all: readonly Exported[], app: A): A {
   if (all.length === 0) { throw new Error(); }
   return app;
 }
+export type Special = \"NaN\" | \"Infinity\" | \"-Infinity\" | \"-0\";
+export type LongText = string;
+export type UnsignedText = string;
+export type BigText = string;
+export type DecimalText = string;
+export type UrlText = string;
+export type BytesText = string;
+export class HashMap<K, V> { constructor(readonly entries: readonly [K, V][]) {} }
+export class HashSet<V> { constructor(readonly entries: readonly V[]) {} }
+export class decimal { constructor(readonly text: string) {} }
+export declare function same<T, U>(value: T): U;
+export declare function held<T>(value: T): T;
+export declare function heldLong<T>(text: string): T;
+export declare function isList(value: unknown): value is readonly unknown[];
+export declare function wireOf<W>(text: string): W;
+export declare function textIn<W>(value: W): string;
+export declare function madeOfTexts<T>(names: readonly string[], values: readonly string[]): T;
+export declare function readNumber(value: number | Special): number;
+export declare function writeNumber(value: number): number | Special;
+export declare function readSingle(value: f32 | Special): f32;
+export declare function writeSingle(value: f32): number | Special;
+export declare function readLong(text: string): i64;
+export declare function readUnsigned(text: string): u64;
+export declare function readBig(text: string): bigint;
+export declare function writeLong(value: i64): string;
+export declare function writeUnsigned(value: u64): string;
+export declare function writeBig(value: bigint): string;
+export declare function absent<W>(): W;
+export declare function readDecimal(text: string): decimal;
+export declare function writeDecimal(value: decimal): string;
+export declare function readDate(value: number | null): Date;
+export declare function writeDate(value: Date): number | null;
+export declare function readUrl(text: string): URL;
+export declare function writeUrl(value: URL): string;
+export declare function readBytes(text: string): Uint8Array<ArrayBuffer>;
+export declare function writeBytes(value: Uint8Array): string;
 ";
 const MAIN: &str = "import \"./likes.server.ts\";\nexport default { fetch: (req: Request) => new Response(req.url) };";
 
@@ -158,4 +206,122 @@ fn another_signature_or_another_place_is_another_name() {
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), all);
+}
+
+/// The code of the values of the only function of `server`.
+fn code_of(server: &str) -> String {
+    let server = format!("import {{ action, formAction, query }} from \"rt:http/functions\";\n{server}");
+    let checked = check_program(MAIN, "likes.server.ts", &server);
+    assert_eq!(checked.diagnostics, [], "{server}");
+    let text = checked.link().program.functions.expect("the functions").text;
+    let (_, code) = text.split_once("from \"rt:http/functions\";\n\n").expect("the code");
+    code.split_once("\nconst ALL").expect("the end of the code").0.to_owned()
+}
+
+/// What JSON has as it is goes without a function (`contracts/wire.md`).
+#[test]
+fn a_plain_type_has_no_code_of_its_own() {
+    let code = code_of(
+        "interface Item { id: i32; tag?: \"a\" | \"b\"; inside: Item[] }
+         export const list = action((item: Item) => item.inside);",
+    );
+    let coder = "f0.wire$.coder = {
+  isOptional: false,
+  nothing: () => absent(),
+  reads: (text) => wireOf(text),
+  writes: (output) => textIn(output),
+};
+";
+    assert_eq!(code.trim(), coder.trim());
+}
+
+/// A type that has itself inside has one function, which calls itself.
+#[test]
+fn a_type_with_numbers_has_a_function_for_each_way() {
+    let code = code_of(
+        "interface Tree { weight: number; children: Tree[] }
+         export const list = query((tree: Tree): Tree | undefined => tree);",
+    );
+    for part in [
+        "interface R0 { \"weight\": number | Special; \"children\": R1 }",
+        "function r0(v: R0): V0 {",
+        "\"weight\": readNumber(v.weight), \"children\": r1(v.children)",
+        "return v.map((one): V0 => r0(one));",
+        "reads: (text) => r0(wireOf<R0>(text))",
+        "writes: (output) => output === undefined ? undefined : textIn<",
+    ] {
+        assert!(code.contains(part), "{part}\n{code}");
+    }
+}
+
+/// Every type of the table of `contracts/wire.md` has code that the checker takes.
+#[test]
+fn the_code_of_every_type_is_right() {
+    let types = [
+        "number",
+        "f32",
+        "bigint",
+        "i64 | null",
+        "Date | null",
+        "Date | string | i64[] | boolean",
+        "Date | number | string",
+        "number | \"auto\"",
+        "[string, Date, undefined]",
+        "(u64 | undefined)[]",
+        "(Date | null | undefined)[]",
+        "Map<string, i64>",
+        "ReadonlyMap<string, Date[]>",
+        "Set<Date>",
+        "URL",
+        "Uint8Array",
+        "{ kind: \"a\"; at: Date } | { kind: \"b\" | \"c\"; size: i32 }",
+        "{ kind: \"a\"; at: Date } | readonly number[] | null",
+        "{ \"a b\"?: number; c: Date | undefined; d?: undefined }",
+        "{ color: Color; at: Date }",
+        "number & { readonly __min?: 1 }",
+        "i64 & { readonly __min?: 1 }",
+        "Date[] & { readonly __minLength?: 1 }",
+    ];
+    for ty in types {
+        let code = code_of(&format!(
+            "export enum Color {{ Red = \"red\", Blue = \"blue\" }}
+             export const list = formAction((value: {ty}): {ty} => value);"
+        ));
+        assert!(code.contains("returns: "), "{ty}\n{code}");
+    }
+}
+
+/// The members of a union whose JSON is the same go with their place.
+#[test]
+fn a_union_that_json_does_not_tell_apart_says_its_member() {
+    let code = code_of("export const list = query((value: Date | null) => value === null);");
+    assert!(
+        code.contains("[0, number | null] | [1, null]") || code.contains("[0, null] | [1, number | null]"),
+        "{code}"
+    );
+}
+
+#[test]
+fn a_type_without_a_form_is_an_error() {
+    let cases = [
+        ("(_: string) => () => 1", "The output of 'list' has no form in JSON: its type is '() => number'."),
+        ("(_: { a: { b: symbol }[] }) => 1", "'a.b' in the input of 'list' has no form in JSON: its type is 'symbol'."),
+        ("(_: string) => new Own()", "The output of 'list' has no form in JSON: its type is 'Own'."),
+        (
+            "(_: { a: Date } | { b: Date }) => 1",
+            "The input of 'list' has no form in JSON: its type is '{ a: Date; } | { b: Date; }'.",
+        ),
+    ];
+    for (function, message) in cases {
+        let server = format!(
+            "import {{ query }} from \"rt:http/functions\";\nexport class Own {{ a = 1; }}\nexport const list = query({function});"
+        );
+        let checked = check_program(MAIN, "likes.server.ts", &server);
+        let found: Vec<(&str, &str, &str)> = checked
+            .diagnostics
+            .iter()
+            .map(|found| (found.code, found.message.as_str(), &server[found.start as usize..found.end as usize]))
+            .collect();
+        assert_eq!(found, [("fn::not-serializable", message, "list")]);
+    }
 }
