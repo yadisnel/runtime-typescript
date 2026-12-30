@@ -86,6 +86,31 @@ const API: Template = Template {
     ],
 };
 
+/// Pages with their server functions, over the API and its database.
+const FULLSTACK: Template = Template {
+    name: "fullstack",
+    files: &[
+        (MANIFEST_FILE, include_str!("../templates/api/rt.toml")),
+        (".gitignore", include_str!("../templates/api/gitignore")),
+        ("README.md", include_str!("../templates/fullstack/README.md")),
+        ("Dockerfile", include_str!("../templates/api/Dockerfile")),
+    ],
+    example: &[
+        ("src/config.ts", include_str!("../templates/api/config.ts")),
+        ("src/middleware.ts", include_str!("../templates/api/middleware.ts")),
+        ("src/routes/_layout.tsx", include_str!("../templates/fullstack/_layout.tsx")),
+        ("src/routes/index.tsx", include_str!("../templates/fullstack/index.tsx")),
+        ("src/routes/api/health.ts", include_str!("../templates/api/health.ts")),
+        ("src/routes/api/items/[id].ts", include_str!("../templates/api/item.ts")),
+        ("src/server/items.server.ts", include_str!("../templates/fullstack/items.server.ts")),
+        ("assets/logo.svg", include_str!("../templates/fullstack/logo.svg")),
+        ("assets/global.css", include_str!("../templates/fullstack/global.css")),
+        ("migrations/0001_init.sql", include_str!("../templates/api/0001_init.sql")),
+        ("tests/items.test.ts", include_str!("../templates/api/items.test.ts")),
+        ("tests/pages.test.ts", include_str!("../templates/fullstack/pages.test.ts")),
+    ],
+};
+
 /// The template of `rt module new` that asks for none.
 pub const HEXAGONAL: &str = "hexagonal";
 
@@ -126,7 +151,7 @@ pub fn module(template: &str, name: &str) -> Option<Vec<(&'static str, String)>>
 }
 
 /// Every template.
-pub const ALL: [Template; 2] = [DEFAULT, API];
+pub const ALL: [Template; 3] = [DEFAULT, API, FULLSTACK];
 
 impl Template {
     /// The files of a project of this name; without the example when `there` says that one of its files exists.

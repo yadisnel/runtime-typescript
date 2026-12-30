@@ -104,10 +104,14 @@ fn each_template_has_nothing_wrong() {
         }
     }
     assert!(read(&project, "api/src/config.ts").contains("\"api.db\""));
+    assert!(read(&project, "fullstack/src/routes/_layout.tsx").contains("\nconst NAME = \"fullstack\";\n"));
+    assert!(!project.0.join("fullstack/src/routes/index.ts").exists());
     // The name of the project changes the length of the lines that have it.
     let long = "a-shop-that-sells-tea-and-coffee-and-the-cups-to-drink-them";
-    assert_eq!(project.rt(&format!("new {long} --no-git --template api")).code, 0);
-    assert_eq!(project.rt_in(long, "fmt --check").code, 0);
+    for template in ["api", "fullstack"] {
+        assert_eq!(project.rt(&format!("new long/{template}/{long} --no-git --template {template}")).code, 0);
+        assert_eq!(project.rt_in(&format!("long/{template}/{long}"), "fmt --check").code, 0);
+    }
 }
 
 #[test]
@@ -143,7 +147,7 @@ fn new_refuses_what_it_cannot_make() {
     let name = "a name has lowercase letters, digits and hyphens, and starts with a letter";
     assert_eq!(usage("new My_App"), format!("error: `My_App` cannot name a package; {name}"));
     assert_eq!(usage("new .."), format!("error: `..` cannot name a package; {name}"));
-    assert_eq!(usage("new shop --template big"), "error: `--template` is one of minimal, api, not `big`");
+    assert_eq!(usage("new shop --template big"), "error: `--template` is one of minimal, api, fullstack, not `big`");
     assert_eq!(files(&project.0), ["file", "full/file"]);
 }
 
