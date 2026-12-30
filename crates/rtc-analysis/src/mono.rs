@@ -633,7 +633,7 @@ impl Maker<'_, '_> {
         let mut relations = Relations::default();
         wanted.into_iter().any(|this| {
             let this = apply(types, this, env);
-            relations.assignable(types, object, this)
+            relations.would_fit(types, object, this)
         })
     }
 

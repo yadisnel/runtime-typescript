@@ -673,6 +673,16 @@ impl Checker {
         self.relations.assignable(&mut self.types, source, target)
     }
 
+    /// Whether a value of type `source` would be assignable to `target`, where the program gives none: what a
+    /// conditional type, a test that narrows or an overload that is tried asks.
+    pub(crate) fn would_fit(&mut self, source: TypeId, target: TypeId) -> bool {
+        let source = self.with_late_members(source);
+        if let Some(converts) = self.converts(source, target) {
+            return converts;
+        }
+        self.relations.would_fit(&mut self.types, source, target)
+    }
+
     /// Gives a generic type its body; what was related with another body is found again.
     pub fn set_generic_body(&mut self, generic: u32, body: TypeId) {
         if self.types.generic_body(generic) != body {

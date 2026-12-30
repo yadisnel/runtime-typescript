@@ -56,6 +56,8 @@ impl Checker {
             .map(|member| if iterates { self.library_argument(*member, &["Iterable"], 0) } else { None })
             .collect();
         let members: Vec<TypeId> = members.into_iter().map(|m| self.types.expand(m)).collect();
+        let is_list = |member: &&TypeId| matches!(self.types.get(**member), Type::Array { .. } | Type::Tuple { .. });
+        let lists = members.iter().filter(is_list).count();
         for (i, item) in array.elems.iter().enumerate() {
             let Some(item) = item.as_ref().filter(|item| item.spread.is_none()) else { return found };
             let given: Vec<(bool, TypeId)> = members
@@ -67,11 +69,11 @@ impl Checker {
                 })
                 .collect();
             // Where some members of the union have no elements, the literal is compared with the one that has, which is
-            // no text.
+            // no text, or with all of them when they are lists.
             let some = given.len() != members.len() && given.len() != 1;
             let wanted: Vec<TypeId> =
                 given.into_iter().filter(|(is_text, _)| !(some && *is_text)).map(|(_, element)| element).collect();
-            if some && wanted.len() != 1 {
+            if some && wanted.len() != 1 && wanted.len() != lists.max(1) {
                 return found;
             }
             let wanted = self.types.union(&wanted);
