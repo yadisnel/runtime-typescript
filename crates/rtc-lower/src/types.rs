@@ -6,7 +6,7 @@ use rtc_analysis::subst::{Env, apply, open};
 use rtc_analysis::validated::DIGITS_KEY;
 use rtc_ir::Type;
 use rtc_swc::common::Span;
-use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as Checked, TypeId, well_known};
+use rtc_types::intern::{Parameter, Property, Signature, Type as Checked, TypeId, is_construct_key, well_known};
 
 use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
@@ -187,7 +187,7 @@ impl ModuleCx<'_> {
                     // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
                     [] => self.unknown(),
                     [only] if only.name == DIGITS_KEY => Type::Decimal,
-                    [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
+                    [only] if is_construct_key(&only.name) => self.value_type(only.ty, span)?,
                     _ => self.naming_itself(id, span, |cx| {
                         Ok(cx.view_type(id, &properties, span)?.unwrap_or_else(|| cx.object_type(id)))
                     })?,
