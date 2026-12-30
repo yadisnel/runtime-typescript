@@ -85,6 +85,10 @@ path = "tests/services.rs"
 required-features = ["services"]
 
 [[test]]
+name = "https"
+path = "tests/https.rs"
+
+[[test]]
 name = "certificates"
 path = "tests/certificates.rs"
 required-features = ["services"]

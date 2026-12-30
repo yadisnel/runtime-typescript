@@ -737,7 +737,7 @@ fn a_file_of_the_program(server: &Server) {
     let mut all = String::new();
     connection.read_to_string(&mut all).expect("the server closes");
     assert!(all.starts_with("HTTP/1.1 304 Not Modified\r\n") && all.ends_with("\r\n\r\n"), "{all}");
-    assert!(!all.contains("content-type"), "{all}");
+    assert!(!all.contains("\ncontent-type:"), "{all}");
 }
 
 fn bodies_in_chunks(server: &Server) {

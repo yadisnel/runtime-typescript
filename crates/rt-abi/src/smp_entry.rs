@@ -37,9 +37,10 @@ pub struct Host {
     pub send: fn(u32, Parcel),
 }
 
-/// What [`rt_core_next`] gives when nothing came, and when a parcel did.
+/// What [`rt_core_next`] gives when nothing came, when a parcel did, and once the modules of the core are initialized.
 const NOTHING: i32 = -1;
 const PARCEL: i32 = -2;
+const STARTED: i32 = -3;
 
 static HOST: OnceLock<Host> = OnceLock::new();
 
@@ -48,6 +49,8 @@ enum Come {
     Parcel(Parcel),
     /// The core of this number has stopped, and did not get what was sent to it.
     Lost(u32),
+    /// The modules of this core are initialized.
+    Started,
 }
 
 thread_local! {
@@ -98,6 +101,12 @@ pub fn receive(parcel: Parcel, run_microtasks: impl FnOnce()) {
 /// Tells the current core that `core` has stopped without what it was sent; then it calls `run_microtasks`.
 pub fn lost(core: u32, run_microtasks: impl FnOnce()) {
     come(Come::Lost(core), run_microtasks);
+}
+
+/// Tells the current core that its modules are initialized: from now on it may run the calls of the other cores. Then it
+/// calls `run_microtasks`.
+pub fn started(run_microtasks: impl FnOnce()) {
+    come(Come::Started, run_microtasks);
 }
 
 fn come(what: Come, run_microtasks: impl FnOnce()) {
@@ -174,12 +183,13 @@ pub unsafe extern "C" fn rt_core_wait(promise: *mut u8) {
 }
 
 /// What came first: -2 for a parcel, which [`rt_core_take`] gives, the number of a core that has stopped, which this
-/// takes, or -1 for nothing.
+/// takes, -3 once the modules of this core are initialized, which it takes too, or -1 for nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_core_next() -> i32 {
     INBOX.with_borrow_mut(|inbox| match inbox.pop_front() {
         None => NOTHING,
         Some(Come::Lost(core)) => host_number(core),
+        Some(Come::Started) => STARTED,
         Some(parcel) => {
             inbox.push_front(parcel);
             PARCEL

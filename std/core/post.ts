@@ -12,9 +12,10 @@ import {
   retyped,
 } from "./native.ts";
 
-/** What `coreNext` gives for a list and for nothing. */
+/** What `coreNext` gives for a list, for nothing and once the modules of the core are initialized. */
 const LIST: i32 = -2;
 const NOTHING: i32 = -1;
+const STARTED: i32 = -3;
 
 /** The result of a call, whose type only the caller knows. */
 class Result<T> {
@@ -38,6 +39,8 @@ interface Asked {
 
 const asked: Map<i64, Asked> = new Map();
 let last: i64 = 0;
+/** Settled when this core may run the calls of the others, which read the variables of its modules. */
+const ready = Promise.withResolvers<void>();
 
 /** Runs `f` on `core`, another one, and gives its result. */
 export async function ask<T>(core: i32, f: () => T | Promise<T>): Promise<T> {
@@ -54,11 +57,14 @@ export async function ask<T>(core: i32, f: () => T | Promise<T>): Promise<T> {
     reject,
   });
   coreAsked(1);
+  // Two cores that ask each other while their modules are initialized would wait for ever.
+  ready.resolve();
   return promise;
 }
 
 /** Runs `f` here for the call `id` of the core `from`, and sends it the result. */
 async function answer<T>(from: i32, id: i64, f: () => T | Promise<T>): Promise<void> {
+  await ready.promise;
   try {
     const result = new Result<T>(await f());
     coreSend([() => settle(id, result)], from);
@@ -112,6 +118,8 @@ async function serve(): Promise<void> {
         }
       }
       elementAt(list, 0)();
+    } else if (next === STARTED) {
+      ready.resolve();
     } else {
       stopped(next);
     }

@@ -37,6 +37,8 @@ struct Measures<'a> {
     path: &'a str,
     run: Run,
     problems: Vec<(String, Problem)>,
+    /// What the program wrote since the last record, which says why it ends before its time.
+    output: String,
     is_done: bool,
     /// How many records there are: the time of each one is its own.
     count: u32,
@@ -44,7 +46,12 @@ struct Measures<'a> {
 
 impl Reader for Measures<'_> {
     fn line(&mut self, line: &str) {
-        let Some(record) = of_line(line) else { return };
+        let Some(record) = of_line(line) else {
+            self.output.push_str(line);
+            self.output.push('\n');
+            return;
+        };
+        self.output.clear();
         self.count = self.count.wrapping_add(1);
         match record {
             Record::Bench { name, batch, nanos, problems } => {
@@ -138,15 +145,17 @@ fn before(project: &Project, name: Option<&str>) -> Result<Run, String> {
 fn measured(project: &Project, program: &Program, filter: &str) -> (Run, Vec<(String, Problem)>) {
     let (mut run, mut problems) = (Run::new(), Vec::new());
     for path in &program.files {
-        let mut measures = Measures { path, run: Run::new(), problems: Vec::new(), is_done: false, count: 0 };
+        let mut measures =
+            Measures { path, run: Run::new(), problems: Vec::new(), output: String::new(), is_done: false, count: 0 };
         let command = runs::command(&program.executable, &project.folder, &[path, "0", filter]);
         let ended = runs::run(command, &mut measures);
         let problem = match ended {
             Ok(_) if measures.is_done => None,
-            Ok((End::Silent, stack)) => Some(Problem { text: "a benchmark does not end".to_owned(), stack }),
-            Ok((end, stack)) => Some(Problem { text: format!("{end}"), stack }),
-            Err(error) => Some(Problem { text: format!("cannot run it: {error}"), ..Problem::default() }),
+            Ok(End::Silent) => Some("a benchmark does not end".to_owned()),
+            Ok(end) => Some(end.to_string()),
+            Err(error) => Some(format!("cannot run it: {error}")),
         };
+        let problem = problem.map(|text| Problem { text, stack: measures.output.trim_end().to_owned() });
         problems.append(&mut measures.problems);
         problems.extend(problem.map(|problem| (path.clone(), problem)));
         run.append(&mut measures.run);
@@ -262,12 +271,20 @@ mod tests {
 
     #[test]
     fn each_measure_of_a_benchmark_has_its_name() {
-        let mut measures =
-            Measures { path: "a.bench.ts", run: Run::new(), problems: Vec::new(), is_done: false, count: 0 };
+        let mut measures = Measures {
+            path: "a.bench.ts",
+            run: Run::new(),
+            problems: Vec::new(),
+            output: String::new(),
+            is_done: false,
+            count: 0,
+        };
         let line = "\u{1e}rt-test {\"kind\":\"bench\",\"name\":\"x\",\"batch\":2,\"nanos\":[4,6]}";
         measures.line(line);
         measures.line("a line of the program");
+        assert_eq!(measures.output, "a line of the program\n");
         measures.line(line);
+        assert_eq!(measures.output, "");
         assert_eq!(measures.run, run(&[("a.bench.ts > x", &[2.0, 3.0]), ("a.bench.ts > x (2)", &[2.0, 3.0])]));
     }
 
