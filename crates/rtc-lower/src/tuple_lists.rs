@@ -107,6 +107,32 @@ impl ModuleCx<'_> {
         self.members(target).into_iter().find(|ty| matches!(ty, Type::Array(element) if takes(element)))
     }
 
+    /// Whether `member` is a tuple with some element that no array of `target` may hold, and `target` takes it in no
+    /// other form: the program never has one where it asks for a `target`.
+    pub fn is_never_list(&self, member: &Type, target: &Type) -> bool {
+        let Some(size) = self.tuple_size(member) else { return false };
+        if self.fits(member, target) || self.tuple_in(member, target).is_some() {
+            return false;
+        }
+        let holds = |element: &Type| (0..size).all(|at| self.may_hold(element, &self.field_of(member, at)));
+        let mut elements = self.members(target).into_iter().filter_map(|ty| match ty {
+            Type::Array(element) => Some(*element),
+            _ => None,
+        });
+        elements.next().is_some_and(|first| !holds(&first) && !elements.any(|element| holds(&element)))
+    }
+
+    /// Whether an array of `element` may have every value of type `given`, perhaps in another form.
+    fn may_hold(&self, element: &Type, given: &Type) -> bool {
+        // The objects of a class, or of a shape, are never those of another.
+        let is_shape = |ty: &Type| matches!(ty, Type::Struct(_)) && !self.is_tuple(ty) && !self.is_view(ty);
+        let is_apart =
+            |from: &Type, to: &Type| is_shape(from) && is_shape(to) || self.kinds(from).is_disjoint(&self.kinds(to));
+        let held = self.members(element);
+        let is_held = |from: &Type| self.fits(from, element) || !held.iter().all(|to| is_apart(from, to));
+        self.members(given).iter().all(is_held)
+    }
+
     /// The kinds of the values of `ty`.
     fn kinds(&self, ty: &Type) -> Kinds {
         let kind = |ty: &Type| match kind_name(ty) {
