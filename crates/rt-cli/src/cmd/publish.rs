@@ -1,7 +1,7 @@
 //! `rt publish` and `rt yank` (061 `contracts/api-registry.md`).
 
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
 use rt_names::MANIFEST_FILE;
 use rt_pkg::name::{is_name, parts};
@@ -13,8 +13,9 @@ use rt_project::project::Project;
 
 use crate::args::Invocation;
 use crate::cmd::check::whole;
-use crate::cmd::login::{Stopped, account, registry, shown};
+use crate::cmd::login::{Stopped, account, publisher, registry, shown};
 use crate::cmd::members::{Member, members};
+use crate::cmd::unpack::write;
 use crate::commands::Output;
 
 /// Where `--dry-run` leaves the archive, from the root of the project.
@@ -37,7 +38,7 @@ fn published(invocation: &Invocation) -> Result<Output, Stopped> {
     })?;
     let registry = registry(invocation)?;
     // Before the long part, so that who has no account knows it at once.
-    let account = if invocation.has("--dry-run") { None } else { Some(account(&registry)?) };
+    let account = if invocation.has("--dry-run") { None } else { Some(publisher(&registry, &packed.name)?) };
     let checked = checked(invocation, &packed)?;
     if checked.code != 0 {
         return Ok(checked);
@@ -58,22 +59,13 @@ impl Drop for Scratch {
     }
 }
 
-fn write(folder: &Path, packed: &Packed) -> io::Result<()> {
-    for (path, bytes) in &packed.files {
-        let path = folder.join(path);
-        fs::create_dir_all(path.parent().unwrap_or(folder))?;
-        fs::write(path, bytes)?;
-    }
-    Ok(())
-}
-
 /// Checks the package as whoever installs it has it: only its files, with its dependencies from the registry.
 fn checked(invocation: &Invocation, packed: &Packed) -> Result<Output, Stopped> {
     let none = || Stopped::Machine("neither `XDG_CACHE_HOME` nor `HOME` is set".to_owned());
     let cache = user_cache().ok_or_else(none)?;
     let scratch = Scratch(cache.join("publish").join(std::process::id().to_string()));
     let failed = |error| Stopped::Machine(format!("cannot write `{}`: {error}", scratch.0.display()));
-    write(&scratch.0, packed).map_err(failed)?;
+    write(&scratch.0, &packed.files).map_err(failed)?;
     let options = Options { cache, is_offline: invocation.offline(), is_locked: false };
     Session::open(&scratch.0, options)?.ready()?;
     let project = Project::find(&scratch.0, Some(MANIFEST_FILE))?;

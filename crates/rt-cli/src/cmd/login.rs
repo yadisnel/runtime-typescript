@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use rt_names::DEFAULT_REGISTRY;
 use rt_pkg::account::{Account, Failure, Login, Start};
 use rt_pkg::credentials::{Credentials, Kept, TOKEN_VARIABLE};
+use rt_pkg::workflow::Workflow;
 use rt_project::project::ProjectError;
 
 use crate::args::{Invocation, UsageError};
@@ -67,10 +68,22 @@ fn credentials() -> Result<Credentials, Stopped> {
     Credentials::of_user().ok_or_else(|| Stopped::Machine("`HOME` is not set".to_owned()))
 }
 
+/// The token of the environment.
+fn given() -> Option<String> {
+    std::env::var(TOKEN_VARIABLE).ok().filter(|token| !token.is_empty())
+}
+
+/// The account that publishes a package: that of the workflow of GitHub that runs, when nobody gives a token.
+pub(super) fn publisher(registry: &str, package: &str) -> Result<Account, Stopped> {
+    match Workflow::of(|name| std::env::var(name).ok()).filter(|_| given().is_none()) {
+        Some(workflow) => Ok(workflow.account(registry, package)?),
+        None => account(registry),
+    }
+}
+
 /// The account of this machine in a registry.
 pub(super) fn account(registry: &str) -> Result<Account, Stopped> {
-    let given = std::env::var(TOKEN_VARIABLE).ok().filter(|token| !token.is_empty());
-    let token = match given {
+    let token = match given() {
         Some(token) => Some(token),
         None => credentials()?.token(registry),
     };
