@@ -108,10 +108,10 @@ impl Interner {
             (KEYOF, [object]) => Some(self.known_keys(*object)),
             ("Exclude" | "Extract", [ty, other]) => {
                 let mut relations = Relations::default();
-                let members = self.members_in_order(*ty).into_iter();
+                let members = self.members(*ty).into_iter();
                 let fits = |m: &TypeId| relations.assignable(self, *m, *other) == (name == "Extract");
                 let kept: Vec<TypeId> = members.filter(fits).collect();
-                Some(self.union_in_order(&kept))
+                Some(self.union(&kept))
             }
             ("Awaited", [ty]) => Some(self.settled(*ty)),
             _ => self.known_utility(name, &args),
