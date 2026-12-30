@@ -62,7 +62,8 @@ impl Socket {
         stream.set_read_timeout(Some(PATIENCE)).expect("a limit for the wait");
         let protocols = protocols.iter().map(ToString::to_string).collect();
         let request = Request::new([7; 16], protocols, compress);
-        let fields: String = request.fields().iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
+        let fields: Vec<String> = request.fields().iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
+        let fields = fields.concat();
         write!(stream, "GET {path} HTTP/1.1\r\nHost: localhost\r\n{fields}\r\n").expect("the server reads");
         let head = head(&mut stream);
         let mut lines = head.lines();

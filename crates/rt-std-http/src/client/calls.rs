@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module, Table};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Ended, Module, Table};
 use rt_std_net::link::Limit;
 use rt_std_net::{ClientOptions, NetError, Staples};
 
@@ -16,7 +16,7 @@ use super::{Body, Client, Options, Request};
 use crate::ws::MAX_MESSAGE;
 
 /// The module that `rt_http_client_module` gives.
-pub static MODULE: Module = Module { start, now, stop };
+pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 
 /// An operation; its number is its place. The comments say what each one takes and what it gives. A number that the program
 /// did not give is -1 and a text is empty.

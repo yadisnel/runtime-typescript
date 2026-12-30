@@ -10,11 +10,12 @@ use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::poll_fn;
+use std::pin::pin;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use crate::alloc::region;
-use crate::calls;
+use crate::calls::{self, Answer};
 use crate::crypto_entry::token;
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::string_error;
@@ -144,6 +145,20 @@ pub enum Left {
     Client,
     /// The program is late.
     Time,
+    /// The request has ended, and nobody waited for the operation.
+    End,
+}
+
+impl Left {
+    /// What the program gets instead of the answer of an operation that this stopped: the number of the reason, and no text.
+    #[must_use]
+    pub fn answer(self) -> Answer {
+        Answer::of_numbers(vec![match self {
+            Self::Client => 1,
+            Self::Time => 2,
+            Self::End => 3,
+        }])
+    }
 }
 
 impl Open {
@@ -294,6 +309,23 @@ impl Exchange {
         self.once(|open| open.watches == 0).await;
     }
 
+    /// Stops the operations that follow the request, which has ended, and waits for those that the program may not leave in
+    /// the middle. After `grace` ends the program starts no more.
+    pub async fn settle(&self, grace: impl Future<Output = ()>) {
+        let (owner, left) = with_request(self.0, |open| (open.owner, open.left));
+        let left = left.unwrap_or(Left::End);
+        calls::leave(owner, left);
+        let (mut settled, mut grace) = (pin!(calls::settled(owner)), pin!(grace));
+        let is_settled = poll_fn(|context| match settled.as_mut().poll(context) {
+            Poll::Ready(()) => Poll::Ready(true),
+            Poll::Pending => grace.as_mut().poll(context).map(|()| false),
+        });
+        if !is_settled.await {
+            calls::refuse(owner, left);
+            settled.await;
+        }
+    }
+
     /// Stops the operations of the program for the request, which has ended. Its reply stays.
     pub fn close(&self) {
         calls::end_of(with_request(self.0, |open| open.owner));
@@ -358,12 +390,17 @@ pub fn set_logged(id: i64, logged: Logged) {
 
 /// Says that nobody waits for the reply of the request `id`, as [`Exchange::leave`].
 pub fn leave(id: i64, left: Left) {
-    with_request(id, |open| {
-        if open.left.is_none() {
-            open.left = Some(left);
-            open.wake();
+    let owner = with_request(id, |open| {
+        if open.left.is_some() {
+            return None;
         }
+        open.left = Some(left);
+        open.wake();
+        Some(open.owner)
     });
+    if let Some(owner) = owner {
+        calls::leave(owner, left);
+    }
 }
 
 /// Keeps the request `id` after its reply until [`end_stream`], and does not count its time.

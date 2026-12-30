@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use rt_abi::calls::{Answer, Arguments, Asked, Buffer, Ended, Module, Table};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Buffer, Ended, Module, Table};
 use rt_json_core::{Object, Value};
 use rt_std_net::{ClientOptions, Staples};
 
@@ -17,7 +17,7 @@ use crate::servers::Server;
 use crate::session::{Identity, Options, Session};
 
 /// The module that `rt_nats_module` gives.
-pub static MODULE: Module = Module { start, now, stop };
+pub static MODULE: Module = Module { start, now, stop, at_end };
 
 /// An operation; its number is its place. The comments say what each one takes after the client and what it gives. A
 /// message is as [`message`] writes it, and headers are how many they are and then each name and its value.
@@ -129,6 +129,15 @@ fn failed(error: &Error) -> Answer {
 
 fn start(asked: Asked) {
     rt_std_net::link::answer(asked.id, serve(asked));
+}
+
+fn at_end(asked: &Asked) -> AtEnd {
+    match Operation::of(asked) {
+        // Other requests may wait for the same client.
+        Some(Operation::Connect) => AtEnd::Finishes,
+        Some(Operation::Drain) => AtEnd::Closes,
+        _ => AtEnd::Follows,
+    }
 }
 
 fn stop() {

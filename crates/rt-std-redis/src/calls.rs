@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use rt_abi::calls::{Answer, Arguments, Asked, Buffer, Ended, Module, Table};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Buffer, Ended, Module, Table};
 use rt_std_net::{ClientOptions, Staples};
 
 use crate::answer::put;
@@ -16,7 +16,7 @@ use crate::error::Error;
 use crate::resp3::Value;
 
 /// The module that `rt_redis_module` gives.
-pub static MODULE: Module = Module { start, now, stop };
+pub static MODULE: Module = Module { start, now, stop, at_end: |_| AtEnd::Follows };
 
 /// An operation; its number is its place. The comments say what each one takes and what it gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

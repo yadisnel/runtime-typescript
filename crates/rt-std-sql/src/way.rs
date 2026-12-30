@@ -4,11 +4,11 @@
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
-use rt_abi::calls::{Answer, Asked, finish};
+use rt_abi::calls::{Answer, Asked, finish, finish_later};
 #[cfg(target_os = "linux")]
 use rt_engine::engine::core::reactor::engine_is_ready;
 
-use crate::calls::serve;
+use crate::calls::{is_wait, serve};
 use crate::failure::Failure;
 
 /// Runs the operation that a call asks for, and ends the call.
@@ -18,8 +18,11 @@ pub(crate) fn start(asked: Asked) {
         return rt_runtime::calls::run(asked.id, serve(asked));
     }
     let id = asked.id;
+    if is_wait(&asked) {
+        return finish_later(id, serve(asked));
+    }
     let ended = pin!(serve(asked)).poll(&mut Context::from_waker(Waker::noop()));
-    // Nothing waits here.
+    // Nothing else waits here.
     finish(id, if let Poll::Ready(ended) = ended { ended } else { Err(Answer::default()) });
 }
 

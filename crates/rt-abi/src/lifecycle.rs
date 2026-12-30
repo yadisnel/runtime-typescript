@@ -7,7 +7,7 @@ use std::future::poll_fn;
 use std::task::{Poll, Waker};
 use std::time::Duration;
 
-use crate::calls::{self, Answer, Asked, Ended, Module};
+use crate::calls::{self, Answer, Asked, AtEnd, Ended, Module};
 use crate::entry::{EntryPoint, named};
 
 /// `shutdown.drain` of a project that does not set it: how long the requests have to end, and then the hooks.
@@ -65,7 +65,7 @@ const WAIT: i64 = 0;
 const DONE: i64 = 1;
 
 /// The operations that `rt_lifecycle_module` gives.
-pub static MODULE: Module = Module { start, now, stop };
+pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 
 /// What a core knows of a step.
 #[derive(Debug, Default)]

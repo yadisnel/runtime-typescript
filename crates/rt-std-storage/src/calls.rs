@@ -1,13 +1,13 @@
 //! The operations that `std/storage/` asks for (010 `contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
 
-use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Ended, Module};
 
 use crate::buckets;
 use crate::image::{Error, Fit, Format, MOST_PIXELS, Options, probe, transform};
 use crate::pool::away;
 
 /// The module that `rt_storage_module` gives.
-pub static MODULE: Module = Module { start, now, stop: buckets::stop };
+pub static MODULE: Module = Module { start, now, stop: buckets::stop, at_end: AtEnd::stops };
 
 /// An operation; its number is its place. The comments say what each one takes and what it gives. A number that the program
 /// did not give is -1 and a text is empty.
