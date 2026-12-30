@@ -636,7 +636,7 @@ impl<'a> Resolution<'_, 'a> {
         if self.checker.types.mentions_param(check) || self.checker.types.mentions_param(extends) {
             return None;
         }
-        let fits = self.checker.assignable(check, extends);
+        let fits = self.checker.would_fit(check, extends);
         Some(if fits { &conditional.true_type } else { &conditional.false_type })
     }
 }

@@ -197,7 +197,7 @@ impl Checker {
             ("Exclude" | "Extract", [ty, other]) => {
                 let keep = name == "Extract";
                 let members = self.types.members_in_order(*ty).into_iter();
-                let kept: Vec<TypeId> = members.filter(|m| self.assignable(*m, *other) == keep).collect();
+                let kept: Vec<TypeId> = members.filter(|m| self.would_fit(*m, *other) == keep).collect();
                 self.types.union_in_order(&kept)
             }
             (_, [ty]) => self.distributed_utility(name, *ty),

@@ -85,10 +85,12 @@ impl Relations {
             self.variances.insert(generic, (body, Measured::Running));
             // What is decided meanwhile rests on the answers of the generics being measured, so it is not kept.
             let cache = std::mem::take(&mut self.cache);
+            let asking = std::mem::take(&mut self.asking);
             let expanding = std::mem::take(&mut self.expanding);
             let count = types.generic_params(generic).len();
             let known = (0..count).map(|i| self.measure(types, generic, i)).collect();
             self.cache = cache;
+            self.asking = asking;
             self.expanding = expanding;
             if is_worked_out { Measured::Structural(known) } else { Measured::Known(known) }
         };

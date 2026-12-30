@@ -14,6 +14,11 @@ use crate::tuples::TupleShape;
 #[derive(Clone, Debug, Default)]
 pub struct Relations {
     pub(crate) cache: HashMap<(TypeId, TypeId), bool>,
+    /// The answers found while `asking`. A relation found so notes no tuple as an array that can be written, so it is
+    /// found again when a value makes use of it.
+    pub(crate) asked: HashMap<(TypeId, TypeId), bool>,
+    /// Whether no value goes from the one type to the other: a conditional type, a test that narrows, an overload tried.
+    pub(crate) asking: bool,
     /// The generics whose instances are being expanded on the way to the current comparison, outermost first.
     pub(crate) expanding: Vec<u32>,
     /// The pairs of unions with too many members to compare.
@@ -35,14 +40,34 @@ impl Relations {
         if source == target {
             return true;
         }
-        if let Some(known) = self.cache.get(&(source, target)) {
+        let pair = (source, target);
+        let asked = if self.asking { self.asked.get(&pair) } else { None };
+        if let Some(known) = self.cache.get(&pair).or(asked) {
             return *known;
         }
         // A cycle through recursive object types holds while it is being decided.
-        self.cache.insert((source, target), true);
+        self.answers().insert(pair, true);
         let result = self.decide(types, source, target);
-        self.cache.insert((source, target), result);
+        self.answers().insert(pair, result);
         result
+    }
+
+    /// Whether a value of type `source` would fit `target`, where none is given.
+    pub fn would_fit(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        let before = std::mem::replace(&mut self.asking, true);
+        let fits = self.assignable(types, source, target);
+        self.asking = before;
+        fits
+    }
+
+    /// Where the answers found now are kept.
+    fn answers(&mut self) -> &mut HashMap<(TypeId, TypeId), bool> {
+        if self.asking { &mut self.asked } else { &mut self.cache }
+    }
+
+    /// How many pairs of types have been compared.
+    pub(crate) fn compared(&self) -> usize {
+        self.cache.len() + self.asked.len()
     }
 
     fn decide(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
@@ -68,9 +93,7 @@ impl Relations {
             (Type::Intersection(members), _) => self.conjunction(types, source, members, (&to, target)),
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
-            (Type::EnumMember { .. }, Type::Union(members)) => {
-                members.iter().any(|m| self.assignable(types, source, *m))
-            }
+            (Type::EnumMember { .. }, Type::Union(members)) => self.fits_a_member(types, source, members),
             (Type::EnumMember { value, .. }, _) => self.assignable(types, *value, target),
             (Type::Number, Type::EnumMember { value, .. }) => !matches!(types.get(*value), Type::StringLiteral(_)),
             (Type::NumberLiteral(_), Type::EnumMember { value, .. }) => *value == source,
@@ -79,8 +102,7 @@ impl Relations {
             (Type::Param(param), _) => self.param_fits(types, *param, source, (&to, target)),
             (Type::Utility { .. }, _) | (_, Type::Utility { .. }) => self.waiting_fits(types, source, target),
             (_, Type::Union(members)) => {
-                members.iter().any(|m| self.assignable(types, source, *m))
-                    || self.fits_by_discriminant(types, source, &from, target)
+                self.fits_a_member(types, source, members) || self.fits_by_discriminant(types, source, &from, target)
             }
             // `object` has the members every object has.
             (Type::NonPrimitive, Type::Object { properties, calls }) => {
@@ -103,6 +125,12 @@ impl Relations {
             }
             _ => self.class_values(types, (&from, source), (&to, target)),
         }
+    }
+
+    /// Whether `source` fits one of `members`. With the type itself there the others are not asked, since no value goes
+    /// to them: a tuple would be noted as a list that can be written.
+    fn fits_a_member(&mut self, types: &mut Interner, source: TypeId, members: &[TypeId]) -> bool {
+        members.contains(&source) || members.iter().any(|member| self.assignable(types, source, *member))
     }
 
     /// The relation when nothing is known of one of the types yet; `None` when both are known. It fits everything, but
@@ -201,7 +229,7 @@ impl Relations {
             }
             (Type::Tuple { elements, readonly: sr, .. }, Type::Array { element, readonly: tr }) => {
                 let fits = (*tr || !*sr) && elements.iter().all(|e| self.assignable(types, *e, *element));
-                if fits && !*tr {
+                if fits && !*tr && !self.asking {
                     types.note_written_as_list(elements, *element);
                 }
                 fits
@@ -253,7 +281,7 @@ impl Relations {
         {
             return true;
         }
-        if matches!(to, Type::Array { readonly: false, .. }) {
+        if !self.asking && matches!(to, Type::Array { readonly: false, .. }) {
             types.note_param_as_list(param);
         }
         let constraint = types.constraint(param).unwrap_or(well_known::UNKNOWN);
@@ -432,6 +460,7 @@ impl Relations {
     /// Forgets every relation decided so far: the static side of a class or the body of a generic type changed.
     pub fn forget(&mut self) {
         self.cache.clear();
+        self.asked.clear();
         self.variances.clear();
     }
 

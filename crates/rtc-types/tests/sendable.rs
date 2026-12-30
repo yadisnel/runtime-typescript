@@ -14,7 +14,11 @@ const SMP: &str = "import type { Sendable } from \"sendable\";\n\
     export async function mapCores<T extends Sendable>(f: () => T | Promise<T>): Promise<T[]> { return [await f()]; }\n\
     export function channel<T extends Sendable>(name: string): T[] { return []; }\n";
 const LOCK: &str = "export class Lock { private open = true; isOpen(): boolean { return this.open; } }\n";
+const TREE: &str = "export class Tree<T> { constructor(private readonly items: T[], \
+    private readonly order?: (a: T, b: T) => number) {} \
+    first(): T | undefined { return this.order === undefined ? undefined : this.items[0]; } }\n";
 const IMPORTS: &str = "import { submitTo, mapCores, channel } from \"smp\";\nimport { Lock } from \"lock\";\n\
+    import { Tree } from \"tree\";\n\
     import type { Sendable } from \"sendable\";\n";
 
 /// The texts of `main` that are at an error of the code, with their messages.
@@ -27,12 +31,13 @@ fn refused(main: &str) -> Vec<(String, String)> {
     let text: &'static str = Box::leak(format!("{IMPORTS}{main}").into_boxed_str());
     let sendable = || HashMap::from([("sendable".to_owned(), 3)]);
     let mut imports = sendable();
-    imports.extend([("smp".to_owned(), 1), ("lock".to_owned(), 2)]);
+    imports.extend([("smp".to_owned(), 1), ("lock".to_owned(), 2), ("tree".to_owned(), 4)]);
     let modules = vec![
         linked("main.ts", text, imports),
         linked("rt:core/smp.ts", SMP, sendable()),
         linked("rt:sync/lock.ts", LOCK, HashMap::new()),
         linked("rt:core/sendable.ts", SENDABLE, HashMap::new()),
+        linked("rt:collections/tree.ts", TREE, HashMap::new()),
     ];
     let found = check_linked(modules, "").diagnostics;
     found
@@ -54,6 +59,7 @@ fn sent(before: &str, ty: &str) -> Vec<String> {
 }
 
 const TYPES: &str = "class Point { #norm = 1; constructor(readonly x: number) {} norm(): number { return this.#norm; } }\n\
+    class Sorted { constructor(private readonly order?: () => void) {} run(): void { this.order?.(); } }\n\
     class Button { onClick: () => void = () => {}; }\n\
     type Chain = { value: string; next: Chain | null };\n\
     enum Color { Red, Green }\n";
@@ -75,6 +81,7 @@ fn the_types_with_a_copy() {
         "Date",
         "Uint8Array",
         "Error",
+        "Tree<number>",
     ] {
         assert_eq!(sent(TYPES, ty), Vec::<String>::new(), "{ty}");
     }
@@ -90,10 +97,12 @@ fn the_types_without_a_copy() {
         "object",
         "Lock",
         "Button",
+        "Sorted",
         "string | (() => void)",
         "{ a: { run(): void } }",
         "Map<string, () => void>",
         "Lock[]",
+        "Tree<() => void>",
         "WeakMap<object, string>",
         "typeof Point",
     ] {

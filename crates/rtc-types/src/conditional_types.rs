@@ -190,7 +190,7 @@ impl Checker {
         let found = map.iter().find(|(param, _)| *param == id).map(|(_, ty)| *ty);
         let Some(constraint) = self.types.constraint(id) else { return found.unwrap_or(well_known::UNKNOWN) };
         let constraint = self.types.substitute(constraint, map);
-        found.filter(|ty| self.assignable(*ty, constraint)).unwrap_or(constraint)
+        found.filter(|ty| self.would_fit(*ty, constraint)).unwrap_or(constraint)
     }
 
     /// The branch taken when the types compared fit, which reads what was inferred.
@@ -222,7 +222,7 @@ impl Checker {
         let mut params = self.types.every_param(check);
         params.extend(self.types.every_param(extends));
         if params.is_empty() {
-            return Some(self.assignable(check, extends));
+            return Some(self.would_fit(check, extends));
         }
         let any: Vec<(u32, TypeId)> = params.iter().map(|param| (*param, well_known::ERROR)).collect();
         if !self.fits_with(check, extends, &any) {
@@ -237,7 +237,7 @@ impl Checker {
             let ty = self.types.substitute(ty, map);
             self.settle(ty)
         });
-        self.assignable(check, extends)
+        self.would_fit(check, extends)
     }
 
     /// What is known of a conditional type that waits.

@@ -21,6 +21,13 @@ pub(crate) struct FoundMember {
 }
 
 impl Checker {
+    /// `ty`, the type of an element of a literal, as the `object` that `asked` has: a list of `{}`, which may hold
+    /// primitives, is no list of objects.
+    fn empty_as_object(&mut self, ty: TypeId, asked: Option<TypeId>) -> TypeId {
+        let asks_object = asked.is_some_and(|asked| self.types.members(asked).contains(&well_known::NON_PRIMITIVE));
+        if asks_object && ty == self.empty_object() { well_known::NON_PRIMITIVE } else { ty }
+    }
+
     /// An array literal: a tuple where the context expects one, otherwise an array of the widened element types;
     /// a spread adds the elements of what it spreads.
     pub fn array_literal(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
@@ -54,6 +61,7 @@ impl Checker {
             written.push((elements.len(), &element.expr));
             let part = context.at(elements.len());
             let ty = self.check_expr(&element.expr, part);
+            let ty = self.empty_as_object(ty, part);
             let kept = part.is_some_and(|part| self.context_keeps(part, ty));
             elements.push(if kept { ty } else { self.widen_value(&element.expr, ty) });
         }

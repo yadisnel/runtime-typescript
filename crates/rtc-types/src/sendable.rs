@@ -45,6 +45,9 @@ const PLAIN: [&str; 17] = [
     "BigUint64Array",
     "Error",
 ];
+/// The field with the function that orders a structure of `rt:collections`, and how the names of its modules start. It goes
+/// to the other core with the structure, as the function of the call does.
+const ORDER: (&str, &str) = ("rt:collections/", "order");
 /// The module of the type that says that a value has a copy, and its name.
 const PROTOCOL: (&str, &str) = ("rt:core/sendable.ts", "Sendable");
 /// How deep the types of a value may nest: a generic type that names itself with other arguments never ends.
@@ -248,7 +251,7 @@ impl Checker {
                     && properties
                         .iter()
                         .filter(|property| property.place == Place::Own && !is_signature_key(&property.name))
-                        .all(|property| self.is_sendable(property.ty, look))
+                        .all(|property| self.is_order(property) || self.is_sendable(property.ty, look))
             }
             Type::Param(param) => {
                 let limit = self.types.constraint(param);
@@ -268,9 +271,18 @@ impl Checker {
 
     /// Whether `property` is one that only a class of what belongs to one core has.
     fn is_of_one_core(&self, property: &Property) -> bool {
+        OF_ONE_CORE.iter().any(|start| self.is_hidden_in(property, start))
+    }
+
+    /// Whether `property` is the function that orders a structure of `rt:collections`.
+    fn is_order(&self, property: &Property) -> bool {
+        property.name == ORDER.1 && self.is_hidden_in(property, ORDER.0)
+    }
+
+    /// Whether `property` is a private or protected one of a class of a module whose name starts with `start`.
+    fn is_hidden_in(&self, property: &Property, start: &str) -> bool {
         let (Access::Private(class) | Access::Protected(class)) = property.access else { return false };
         let file = self.classes[class as usize].file;
-        let module = self.modules.get(file);
-        module.is_some_and(|module| OF_ONE_CORE.iter().any(|start| module.name.starts_with(start)))
+        self.modules.get(file).is_some_and(|module| module.name.starts_with(start))
     }
 }
