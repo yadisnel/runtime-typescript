@@ -13,6 +13,7 @@ image, its database, its bucket, its keys and the machines of the builder, since
   for one replica.
 - A Docker Engine for each architecture that it builds, with the image of `builder/`. At least one is needed to publish.
 - An OAuth application of GitHub, for people to sign in. Its callback is `<address>/account/github/callback`.
+- A server of mail, for people to sign in with a link. Without one, they sign in only with GitHub.
 
 ## Settings
 
@@ -26,6 +27,9 @@ image, its database, its bucket, its keys and the machines of the builder, since
 | `APP_STORAGE_ACCESS_KEY_ID`, `APP_STORAGE_SECRET_ACCESS_KEY` | The credentials of the bucket, when the machine does not have its own. Secret |
 | `APP_STORAGE_FOLDER` | The folder of the objects when there is no bucket |
 | `APP_GITHUB_CLIENT_ID`, `APP_GITHUB_CLIENT_SECRET` | The OAuth application. The second one is secret |
+| `APP_MAIL_HOST`, `APP_MAIL_SECURE` | The server of mail. With `starttls` in `APP_MAIL_SECURE` it is called at port 587; with `tls`, at 465 |
+| `APP_MAIL_USER`, `APP_MAIL_PASSWORD` | Its login. The second one is secret |
+| `APP_MAIL_FROM` | The address that the links come from |
 | `APP_BUILDER_IMAGE` | The image of `builder/`, with its digest |
 | `APP_BUILDER_NETWORK` | The Docker network of the containers |
 | `APP_BUILDER_REGISTRY` | The address of the registry in that network |

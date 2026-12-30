@@ -97,15 +97,38 @@ export async function accountOf({ id, login, name }: OAuthProfile, email: string
     await tx.sql`
       update accounts set email = null where email = ${email} and github_id <> ${github}
     `.exec();
+    // The account that somebody made with a link is that of their GitHub too, unless this one has its own.
+    await tx.sql`
+      update accounts set github_id = ${github}
+      where email = ${email} and github_id is null
+        and not exists (select 1 from accounts where github_id = ${github})
+    `.exec();
     const row = await tx.sql<{ id: string }>`
       insert into accounts (id, name, email, github_id)
       values (${random.uuid()}::text::uuid, ${shown}, ${email}, ${github})
       on conflict (github_id) do update set name = excluded.name,
-        email = coalesce(excluded.email, accounts.email)
+        email = case
+          when excluded.email is null
+            or exists (select 1 from accounts o where o.email = excluded.email and o.id <> accounts.id)
+          then accounts.email
+          else excluded.email
+        end
       returning id::text as id
     `.one();
     return row.id;
   });
+}
+
+/** The account of who opened a link that went to `email`, which is made with their first sign-in. */
+export async function accountOfEmail(email: string): Promise<string> {
+  const address = email.toLowerCase();
+  const row = await sql<{ id: string }>`
+    insert into accounts (id, name, email)
+    values (${random.uuid()}::text::uuid, ${address}, ${address})
+    on conflict (email) do update set email = excluded.email
+    returning id::text as id
+  `.one();
+  return row.id;
 }
 
 /** The pages that ask somebody to sign in, and to show their second factor. */

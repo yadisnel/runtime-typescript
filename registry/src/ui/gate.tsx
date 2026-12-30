@@ -4,8 +4,9 @@ import { Field, Form, type JSX } from "rt:ui";
 
 import { texts } from "../messages.ts";
 import { type Gated, type Visitor, visitor } from "../server/accounts.ts";
+import { hasMail } from "../server/links.tsx";
 import { begin, isConfirmed } from "../server/second_factor.ts";
-import { showCode } from "../server/web.server.ts";
+import { requestLink, showCode } from "../server/web.server.ts";
 
 /** What is missing before the page shows itself. */
 export type Missing =
@@ -53,6 +54,23 @@ function CodeForm({ page, language }: { page: Gated; language: string }): JSX.El
   );
 }
 
+function LinkForm({ page, language }: { page: Gated; language: string }): JSX.Element {
+  return (
+    <Form action={requestLink} class="fields">
+      <input type="hidden" name="page" value={page} />
+      <Field
+        name="email"
+        type="email"
+        label={texts.t("account.email", {}, language)}
+        autoComplete="email"
+        maxLength={254}
+        required
+      />
+      <button type="submit">{texts.t("account.sendLink", {}, language)}</button>
+    </Form>
+  );
+}
+
 export function Gate({ missing, page, language }: {
   missing: Missing;
   page: Gated;
@@ -67,6 +85,7 @@ export function Gate({ missing, page, language }: {
           <a class="button main" href={`/account/github?page=${encodeURIComponent(page)}`}>
             {texts.t("account.gitHub", {}, language)}
           </a>
+          {hasMail() ? <LinkForm page={page} language={language} /> : null}
         </section>
       );
     case "factor":

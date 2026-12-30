@@ -30,6 +30,15 @@ interface Settings {
     folder: string;
   };
   github: { clientId: string; clientSecret: string };
+  mail: {
+    /** The server that sends the links of the sign-ins, or empty to sign in only with GitHub. */
+    host: string;
+    secure: "starttls" | "tls";
+    user: string;
+    password: string;
+    /** The address that the messages come from. */
+    from: string;
+  };
   builder: {
     /** The image of `builder/Dockerfile`, with its digest. */
     image: string;
@@ -57,6 +66,13 @@ defineConfig<Settings>({
     folder: { default: ".rt/objects" },
   },
   github: { clientId: { default: "" }, clientSecret: { default: "", secret: true } },
+  mail: {
+    host: { default: "" },
+    secure: { default: "starttls" },
+    user: { default: "" },
+    password: { default: "", secret: true },
+    from: { default: "registry@localhost" },
+  },
   builder: {
     image: { default: "rt-registry-builder" },
     network: { default: "rt-registry" },
