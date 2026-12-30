@@ -27,6 +27,16 @@ impl Step {
         path.starts_with(&self.folder)
     }
 
+    /// Whether its folder is `folder` or one of those below.
+    pub fn is_under(&self, folder: &str) -> bool {
+        self.folder.starts_with(folder)
+    }
+
+    /// Its folder, with a `/` at the end.
+    pub fn folder(&self) -> &str {
+        &self.folder
+    }
+
     /// The host and the pattern of the paths that it covers when they have no route. A folder with a group in its path
     /// has none, for the URL does not say that it is there. Neither has one of a catch-all, nor `src`, which is around all
     /// the others.

@@ -1,7 +1,7 @@
 //! The conversion of an Express project. Each route goes to its file of `src/routes/`, which calls the function that its
 //! handler becomes in the file where it was; each middleware goes to the `middleware.ts` of its folder.
 
-mod handler;
+pub mod handler;
 mod modules;
 mod paths;
 mod plan;
@@ -10,6 +10,7 @@ use std::collections::HashSet;
 
 use crate::edits::range;
 use crate::place::{import_lines, moved, specifier};
+use crate::report::Report;
 use crate::source::{Read, read, words};
 use crate::tidy::{does_something, is_empty, tidy, unused_imports};
 use crate::{File, Migrated};
@@ -25,6 +26,7 @@ pub fn migrate(files: &[File]) -> Migrated {
     let modules: Vec<Read<'_>> = files.iter().filter_map(read).collect();
     let facts = facts(&modules);
     let mut plan = Plan::new(&modules, &facts);
+    plan.report = Report::of(files);
     plan.read();
     let texts = changed(&modules, &facts, &mut plan);
     let needed = needed(&texts, &facts);
@@ -51,7 +53,7 @@ pub fn migrate(files: &[File]) -> Migrated {
     out.extend(steps.into_iter().filter(|(_, own)| !own.steps.is_empty()).map(|(path, own)| step_file(path, own)));
     let broken = files.iter().filter(|file| !modules.iter().any(|module| module.path == file.path));
     for file in broken {
-        report.left_whole(&file.path, "it has a syntax error");
+        report.left_whole((&file.path, &file.text), "it has a syntax error");
         out.push(file.clone());
     }
     out.sort_unstable_by(|a, b| a.path.cmp(&b.path));
@@ -73,7 +75,7 @@ fn changed(modules: &[Read<'_>], facts: &[Facts<'_>], plan: &mut Plan<'_>) -> Ve
         }
         let made = plan.edits[at].made(module.text, 0..module.text.len());
         let text = made.unwrap_or_else(|| {
-            plan.report.left_whole(module.path, "two changes are at the same place");
+            plan.report.left_whole((module.path, module.text), "two changes are at the same place");
             module.text.to_owned()
         });
         let ctx = if plan.with_ctx.contains(&at) { with_ctx(&text, module) } else { text };

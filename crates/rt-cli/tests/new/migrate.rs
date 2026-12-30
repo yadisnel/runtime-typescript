@@ -43,9 +43,12 @@ fn what_does_not_compile_has_a_habit() {
 
     let checked = project.rt_in("shop-rt", "check --format json");
     assert_eq!(checked.code, 1, "{}", checked.err);
-    let left = "{\"code\":\"habit::express-handler\",";
-    assert!(checked.out.lines().all(|line| line.starts_with(left) && line.contains("src/handlers/orders.ts")));
-    assert_eq!(checked.out.lines().count(), 1, "{}", checked.out);
+    let codes = ["habit::express-app", "habit::express-handler"].map(|code| format!("{{\"code\":\"{code}\","));
+    let lines: Vec<&str> = checked.out.lines().collect();
+    assert_eq!(lines.len(), codes.len(), "{}", checked.out);
+    for (line, code) in lines.iter().zip(&codes) {
+        assert!(line.starts_with(code) && line.contains("src/handlers/orders.ts"), "{line}");
+    }
 }
 
 #[test]
@@ -59,6 +62,29 @@ fn a_project_of_next_has_its_routes_and_its_styles() {
     assert_eq!(styles.iter().filter(|path| path.ends_with("globals.css")).count(), 1, "{styles:?}");
     assert!(!styles.iter().any(|path| path.to_string_lossy().contains(".next")), "{styles:?}");
     let ran = project.rt_in("notes-rt", "fmt --check");
+    assert_eq!(ran.code, 0, "{}{}", ran.out, ran.err);
+}
+
+#[test]
+fn a_project_with_the_pages_router_has_its_layouts_and_its_endpoints() {
+    let project = installed(&[]);
+    copy(&samples().join("next/journal"), &project.0.join("journal"));
+    let ran = project.rt("migrate journal --from next");
+    assert_eq!((ran.code, ran.out.as_str()), (0, ""), "{}", ran.err);
+    let ran = project.rt_in("journal-rt", "fmt --check");
+    assert_eq!(ran.code, 0, "{}{}", ran.out, ran.err);
+}
+
+#[test]
+fn a_project_of_remix_has_its_layouts_and_its_styles() {
+    let project = installed(&[("library/app/styles/app.css", "body { margin: 0 }\n")]);
+    copy(&samples().join("remix/library"), &project.0.join("library"));
+    let ran = project.rt("migrate library --from remix");
+    assert_eq!((ran.code, ran.out.as_str()), (0, ""), "{}", ran.err);
+    let layout = read(&project, "library-rt/src/routes/_layout.tsx");
+    assert!(layout.contains("import \"../app/styles/app.css\";\n"), "{layout}");
+    assert_eq!(read(&project, "library-rt/src/app/styles/app.css"), "body { margin: 0 }\n");
+    let ran = project.rt_in("library-rt", "fmt --check");
     assert_eq!(ran.code, 0, "{}{}", ran.out, ran.err);
 }
 
@@ -77,8 +103,8 @@ fn a_wrong_command_says_why() {
     };
     assert_eq!(usage("migrate"), "error: `rt migrate` needs the folder of a project");
     assert_eq!(usage("migrate other --from express"), "error: `other` is not a folder");
-    assert_eq!(usage("migrate shop"), "error: `--from` says the framework: express, next");
-    assert_eq!(usage("migrate shop --from koa"), "error: `--from` is one of express, next, not `koa`");
+    assert_eq!(usage("migrate shop"), "error: `--from` says the framework: express, next, remix");
+    assert_eq!(usage("migrate shop --from koa"), "error: `--from` is one of express, next, remix, not `koa`");
     assert_eq!(usage("migrate shop --from express --out shop"), "error: the folder `shop` is not empty");
 }
 

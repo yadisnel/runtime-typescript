@@ -5,9 +5,9 @@ import { i64 } from "rt:num";
 
 import { args, exit } from "../cli/process.ts";
 import { type Bench, benchesOf, measured, openBenches } from "./bench.ts";
-import { restoreMocks } from "./mocks.ts";
+import { closeOpened, restoreMocks, tellFailure } from "./mocks.ts";
 import { testCovered, testSeed, testTime, testTimers, testWait } from "./native.ts";
-import { enter, record } from "./report.ts";
+import { allow, enter, record } from "./report.ts";
 import {
   closeFiles,
   type Hook,
@@ -19,6 +19,8 @@ import {
 } from "./suite.ts";
 
 const NANOS_PER_MILLI = 1e6;
+/** The milliseconds that a test has to tell why it failed, and then to close what it opened. */
+const CLOSING = 5000;
 const LEFT_TIMER = "the test left a timer that has not ended";
 /** The steps of the generator that orders the tests: those of Numerical Recipes, in 32 bits. */
 const FACTOR = 1_664_525;
@@ -107,6 +109,7 @@ function problemOf(error: unknown): Problem {
 
 /** Runs `body` and gives what it throws, or that it takes too long. */
 async function problemsOf(body: () => Promise<void>, timeout: number): Promise<Problem | null> {
+  allow(timeout);
   const run = async (): Promise<Problem | null> => {
     try {
       await body();
@@ -142,6 +145,9 @@ async function attempt(test: Test, around: Around, seed: number): Promise<Proble
   };
   await run([...around.before, test.body]);
   await run(around.after);
+  const untold = problems.length > 0 ? await problemsOf(tellFailure, CLOSING) : null;
+  const unclosed = await problemsOf(closeOpened, CLOSING);
+  problems.push(...[untold, unclosed].filter((problem) => problem !== null));
   problems.push(...restoreMocks().map((text) => ({ text, stack: "" })));
   problems.push(...testTimers().map((stack) => ({ text: LEFT_TIMER, stack: stack.trimStart() })));
   enter(null);
@@ -151,8 +157,8 @@ async function attempt(test: Test, around: Around, seed: number): Promise<Proble
 async function runTest(test: Test, around: Around, seed: number): Promise<boolean> {
   const name = JSON.stringify(nameOf(around.names, test.name));
   let problems: Problem[] = [];
-  // Each hook may take as long as the test.
-  const longest = test.timeout * (around.before.length + around.after.length + 1);
+  // Each hook may take as long as the test, and what it opened closes after them.
+  const longest = test.timeout * (around.before.length + around.after.length + 1) + 2 * CLOSING;
   for (let turn = 0; turn <= test.retries; turn += 1) {
     record("start", [["name", name], ["timeout", JSON.stringify(longest)]]);
     const start = testTime();

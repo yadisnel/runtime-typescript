@@ -468,7 +468,7 @@ mod tests {
             .unwrap()
             .to_cubic_beziers(1e-6, |_, _, end| ends.push(end));
         assert!(ends.len() > 3);
-        assert!(ends.iter().all(|end| ((*end - Point::new(1.0, 1.0)).hypot() - 1.0).abs() < 1e-9));
+        assert!(ends.iter().all(|end| (end.to_vec2().hypot() - 1.0).abs() < 1e-9));
         assert!((*ends.last().unwrap() - Point::new(0.0, 1.0)).hypot() < 1e-9);
     }
 

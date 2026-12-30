@@ -167,10 +167,25 @@ async function followed<T>(own: Span, f: (span: Span) => Promise<T>): Promise<T>
     own.recordError(error instanceof Error ? error : new Error(String(error)));
     throw error;
   } finally {
-    if (own.context.isSampled) {
-      tracing.export(ended(own));
-    }
+    exported(own);
   }
+}
+
+function exported(own: Span): void {
+  if (own.context.isSampled) {
+    tracing.export(ended(own));
+  }
+}
+
+/** Begins a span of the code that runs, and of what goes on after each `await` of it, until it calls `end`. */
+export function begun(name: string, options: SpanOptions): { own: Span; end: () => void } {
+  const own = started(name, options);
+  const close = spans.begin(own);
+  const end = (): void => {
+    exported(own);
+    close(options.rest);
+  };
+  return { own, end };
 }
 
 /** The headers that say the current span to another system; none without a span. */

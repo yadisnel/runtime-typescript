@@ -80,10 +80,12 @@ async function answer(id: number, ctx: Ctx, served: Served, app: Application): P
     const all = place === undefined ? headers : [...headers, KEPT_BODY, `${place}`];
     requestAnswer(id, response.status, response.statusText, all, text);
   };
-  const body = retyped<Response, Answer>(response).body$;
+  const own = retyped<Response, Answer>(response);
+  const body = own.body$;
   const { place } = body;
   if (place !== undefined) {
     say("", place);
+    own.started$();
   } else if (body.isStream) {
     const reader = body.reader();
     const begun = served.begin();
@@ -176,15 +178,13 @@ export async function serve(app: Application): Promise<void> {
   const served = new Served(id);
   const ctx = Ctx.received$(received(id, served), requestPart(id, ADDRESS), served);
   served.onFailure = (error): void => tell(ctx, error);
-  const work = async (): Promise<void> => {
-    try {
-      await answer(id, ctx, served, app);
-    } catch (error) {
-      fail(id, ctx, served, error);
-    }
-  };
-  const drafted = async (): Promise<void> => {
-    await (drafts.run === undefined ? work() : drafts.run(ctx, work));
-  };
-  await (traced.run === undefined ? drafted() : traced.run(ctx, served, drafted));
+  const end = traced.begin?.(ctx, served);
+  const publish = drafts.begin?.(ctx);
+  try {
+    await answer(id, ctx, served, app);
+  } catch (error) {
+    fail(id, ctx, served, error);
+  }
+  publish?.();
+  end?.();
 }

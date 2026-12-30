@@ -35,8 +35,8 @@ export function draftMode(ctx: Ctx): DraftMode {
   };
 }
 
-drafts.run = async (ctx, work) => {
+drafts.begin = (ctx) => {
   // Most requests have no such cookie, and their cookies stay unread.
   const isOn = (ctx.headers.get("cookie") ?? "").includes(COOKIE) && isDraft(ctx);
-  await (isOn ? drafting.run(true, work) : work());
+  return isOn ? drafting.begin(true) : undefined;
 };

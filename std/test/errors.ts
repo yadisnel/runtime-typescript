@@ -16,3 +16,17 @@ export function skipped(reason: string): Error {
   error.code = "ERR_TEST_SKIP";
   return error;
 }
+
+/** What a browser did not do. */
+export function browserError(message: string): Error {
+  const error = new Error(message);
+  error.code = "ERR_TEST_BROWSER";
+  return error;
+}
+
+/** What is wrong with the use of `testServer`. */
+export function serverError(message: string): Error {
+  const error = new Error(message);
+  error.code = "ERR_TEST_SERVER";
+  return error;
+}

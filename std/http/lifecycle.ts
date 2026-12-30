@@ -126,6 +126,22 @@ export function onReload(f: () => void | Promise<void>): void {
   reloads.push(() => f());
 }
 
+function throwAll(errors: readonly string[]): void {
+  if (errors.length > 0) {
+    throw new Error(errors.join("\n"));
+  }
+}
+
+/** Runs the hooks of `onStart` for a test, which has no server that does it. */
+export async function startHooks(core: CoreId): Promise<void> {
+  throwAll(await run(starts, core, true));
+}
+
+/** Runs those of `onStop`, and throws the errors that they gave. */
+export async function stopHooks(core: CoreId): Promise<void> {
+  throwAll(await run(stops.toReversed(), core, false));
+}
+
 const _following: Promise<void>[] = [
   followConfigure(),
   followStart(),

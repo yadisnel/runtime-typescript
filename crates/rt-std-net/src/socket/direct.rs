@@ -198,7 +198,9 @@ impl Listener {
 #[cfg(test)]
 mod tests {
     use std::io::ErrorKind;
+    use std::pin::Pin;
     use std::task::{Context, Waker};
+    use std::time::Instant;
 
     use super::*;
 
@@ -215,17 +217,29 @@ mod tests {
             let mut taken = pin!(patiently(listener.accept()));
             assert!(taken.as_mut().poll(&mut context).is_pending());
             let client = connect(address, &path).expect("a connection");
-            let Poll::Ready(Ok(server)) = taken.as_mut().poll(&mut context) else { panic!("nobody connects") };
+            let server = soon(taken.as_mut()).expect("a client");
 
             let mut read = pin!(patiently(server.read()));
             assert!(read.as_mut().poll(&mut context).is_pending());
             assert!(pin!(client.write(b"one")).poll(&mut context).is_ready());
-            let Poll::Ready(Ok(data)) = read.as_mut().poll(&mut context) else { panic!("nothing comes") };
-            assert_eq!(data, b"one");
+            assert_eq!(soon(read.as_mut()).expect("what it wrote"), b"one");
             listener.close();
         }
         // Outside of one, the socket keeps the thread, and a wait that ends is an error.
         assert_eq!(retried_once(ErrorKind::WouldBlock), Poll::Ready(ErrorKind::WouldBlock));
+    }
+
+    /// What `wait` gives when it is asked again until the system has done its part, which may be a moment later.
+    fn soon<W: Future>(mut wait: Pin<&mut W>) -> W::Output {
+        let mut context = Context::from_waker(Waker::noop());
+        let limit = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < limit {
+            if let Poll::Ready(given) = wait.as_mut().poll(&mut context) {
+                return given;
+            }
+            std::thread::yield_now();
+        }
+        panic!("nothing comes")
     }
 
     fn retried_once(kind: ErrorKind) -> Poll<ErrorKind> {

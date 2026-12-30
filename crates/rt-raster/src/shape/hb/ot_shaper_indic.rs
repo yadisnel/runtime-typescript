@@ -349,7 +349,7 @@ impl IndicWouldSubstituteFeature {
                 .gsub
                 .as_ref()
                 .and_then(|table| table.get_lookup(lookup.index))
-                .map_or(false, |lookup| lookup.would_apply(&ctx))
+                .is_some_and(|lookup| lookup.would_apply(&ctx))
             {
                 return true;
             }
@@ -378,7 +378,7 @@ impl IndicShapePlan {
             if let Some(c) = INDIC_CONFIGS.iter().skip(1).find(|c| c.script == script) { *c } else { INDIC_CONFIGS[0] };
 
         let is_old_spec = config.has_old_spec
-            && plan.ot_map.chosen_script(TableIndex::GSUB).map_or(true, |tag| tag.to_bytes()[3] != b'2');
+            && plan.ot_map.chosen_script(TableIndex::GSUB).is_none_or(|tag| tag.to_bytes()[3] != b'2');
 
         // Use zero-context would_substitute() matching for new-spec of the main
         // Indic scripts, and scripts with one spec only, but not for old-specs.

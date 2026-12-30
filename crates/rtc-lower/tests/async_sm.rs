@@ -146,7 +146,8 @@ fn a_generator_that_waits_keeps_the_arguments_of_the_call_that_goes_on_with_it()
     );
     assert_eq!(names(&module), ["f", "f.@next", "f.@resume"]);
     let kept: Vec<&str> = fields(&module).iter().map(|(name, _)| *name).collect();
-    assert_eq!(kept[..3], ["state", "argument0", "argument1"]);
+    // The promise is null: whoever looks for the function that waits for this one reads it.
+    assert_eq!(kept[..4], ["state", "promise", "argument0", "argument1"]);
     let rets: Vec<&Type> = module.functions[1..].iter().map(|function| &function.ret).collect();
     assert_eq!(rets, [&Type::Void, &Type::Void]);
     // The rejection of the promise leaves the function: nothing in this one takes it.

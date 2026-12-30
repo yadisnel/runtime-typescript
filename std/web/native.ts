@@ -6,6 +6,8 @@ import type { Handle } from "../lang/native.ts";
 /** What the library calls `Record<string, string>`: an object whose properties are the names. */
 export type Fields = Exclude<HeadersInit, [string, string][] | Headers>;
 
+/** What a key of `rt.toml`, as `http.client.allow`, or a variable of the environment says, or an empty text. */
+export declare function programSetting(name: string): string;
 /** The text of the URL that `text` is, from the URL `base` when it has one; empty when it is no URL. */
 export declare function urlParse(text: string, base: string, hasBase: boolean): string;
 /** The two ends of each part of a URL in its own text, in the order of the constants of `url.ts`. */
@@ -74,7 +76,9 @@ export declare function compressionTake(id: number, bytes: Handle): void;
 export declare function compressionClose(id: number): void;
 
 export declare function numberOf(value: i64): number;
-/** The address of the operations of a request in `crates/rt-std-http`. */
+/** The address of the operations of the client in `crates/rt-std-http`. */
+export declare function httpClientModule(): i64;
+/** The address of the operations of a request in the same crate. */
 export declare function requestModule(): i64;
 /** The number of the request that the server has just given. */
 export declare function requestTaken(): number;

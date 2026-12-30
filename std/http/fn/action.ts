@@ -1,5 +1,8 @@
 // `action` (044): a function of the server that a page calls to change something, also from a form without JavaScript.
+import type { Duration } from "../../time/duration.ts";
+import { checkedLimit } from "../../web/body_limit.ts";
 import type { Ctx } from "../../web/context.ts";
+import { limiter } from "../../web/rate_limit.ts";
 import { checkOrigin, checkToken, CSRF_FIELD, CSRF_HEADER } from "./csrf.ts";
 import { AnyAction, type AnyQuery, checkMethod, empty, textOf } from "./function.ts";
 import { type Fields, fieldsOfBody, inputOfBody, inputOfFields } from "./input.ts";
@@ -10,6 +13,10 @@ export interface ActionOptions {
   invalidates?: AnyQuery[] | "page";
   /** Whether a request needs the CSRF token, which is so by default. */
   csrf?: boolean;
+  /** The most bytes of the body of a request, in place of `limits.body`. */
+  bodyLimit?: i64;
+  /** How many requests a client may make in a time, as with the middleware `rateLimit`. */
+  rateLimit?: { limit: i32; window: Duration };
 }
 
 type Run<I, O> = (ctx: Ctx, input: I) => O | Promise<O>;
@@ -36,11 +43,16 @@ export class Action<I, O> extends AnyAction {
   readonly kind = "action";
   readonly #run: Run<I, O>;
   readonly #options: ActionOptions;
+  readonly #bodyLimit: i64 | undefined;
+  readonly #take: ((ctx: Ctx) => void) | undefined;
 
   constructor(run: Run<I, O>, options: ActionOptions) {
     super();
     this.#run = run;
     this.#options = options;
+    const { bodyLimit, rateLimit } = options;
+    this.#bodyLimit = bodyLimit === undefined ? undefined : checkedLimit(bodyLimit);
+    this.#take = rateLimit === undefined ? undefined : limiter(rateLimit);
   }
 
   /** Calls the function in the server, without a request. */
@@ -50,6 +62,10 @@ export class Action<I, O> extends AnyAction {
 
   async answer$(ctx: Ctx): Promise<Response> {
     checkMethod(ctx, ["POST"]);
+    this.#take?.(ctx);
+    if (this.#bodyLimit !== undefined) {
+      ctx.limitBody$(this.#bodyLimit);
+    }
     const fields = await received(ctx, this.#options.csrf ?? true);
     const input = fields === undefined ? await inputOfBody<I>(ctx) : inputOfFields<I>(fields);
     const isPage = isOfPage(ctx);

@@ -13,9 +13,7 @@ fn line() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = false;
 
-    let mut stroke = Stroke::default();
-    stroke.dash = StrokeDash::new(vec![5.0, 10.0], 0.0);
-    stroke.width = 2.0;
+    let stroke = Stroke { dash: StrokeDash::new(vec![5.0, 10.0], 0.0), width: 2.0, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
@@ -35,9 +33,7 @@ fn quad() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = false;
 
-    let mut stroke = Stroke::default();
-    stroke.dash = StrokeDash::new(vec![5.0, 10.0], 0.0);
-    stroke.width = 2.0;
+    let stroke = Stroke { dash: StrokeDash::new(vec![5.0, 10.0], 0.0), width: 2.0, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
@@ -57,9 +53,7 @@ fn cubic() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = false;
 
-    let mut stroke = Stroke::default();
-    stroke.dash = StrokeDash::new(vec![5.0, 10.0], 0.0);
-    stroke.width = 2.0;
+    let stroke = Stroke { dash: StrokeDash::new(vec![5.0, 10.0], 0.0), width: 2.0, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
@@ -79,9 +73,7 @@ fn hairline() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = true;
 
-    let mut stroke = Stroke::default();
-    stroke.dash = StrokeDash::new(vec![5.0, 10.0], 0.0);
-    stroke.width = 0.5;
+    let stroke = Stroke { dash: StrokeDash::new(vec![5.0, 10.0], 0.0), width: 0.5, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
@@ -107,9 +99,7 @@ fn complex() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = true;
 
-    let mut stroke = Stroke::default();
-    stroke.dash = StrokeDash::new(vec![10.0, 5.0], 2.0);
-    stroke.width = 2.0;
+    let stroke = Stroke { dash: StrokeDash::new(vec![10.0, 5.0], 2.0), width: 2.0, ..Default::default() };
 
     let mut pixmap = Pixmap::new(200, 200).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
@@ -136,9 +126,7 @@ fn multi_subpaths() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = true;
 
-    let mut stroke = Stroke::default();
-    stroke.dash = StrokeDash::new(vec![10.0, 5.0], 2.0);
-    stroke.width = 2.0;
+    let stroke = Stroke { dash: StrokeDash::new(vec![10.0, 5.0], 2.0), width: 2.0, ..Default::default() };
 
     let mut pixmap = Pixmap::new(200, 200).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
@@ -160,9 +148,7 @@ fn closed() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = true;
 
-    let mut stroke = Stroke::default();
-    stroke.dash = StrokeDash::new(vec![10.0, 5.0], 2.0);
-    stroke.width = 2.0;
+    let stroke = Stroke { dash: StrokeDash::new(vec![10.0, 5.0], 2.0), width: 2.0, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);

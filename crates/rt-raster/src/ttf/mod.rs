@@ -1862,7 +1862,6 @@ impl<'a> Face<'a> {
     ///
     /// ```
     /// use std::fmt::Write;
-    /// use ttf_parser;
     ///
     /// struct Builder(String);
     ///

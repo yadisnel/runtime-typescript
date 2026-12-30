@@ -307,7 +307,7 @@ fn get_image_data_format(data: &[u8]) -> Option<ImageFormat> {
 /// Tries to load the `ImageData` content as an SVG image or emits a warning and returns `None`.
 fn load_sub_svg(data: &[u8], opt: &Options, resolvers: &Resolvers) -> Option<ImageKind> {
     match Tree::from_data_nested(data, opt, resolvers) {
-        Ok(tree) => Some(ImageKind::SVG(tree)),
+        Ok(tree) => Some(ImageKind::SVG(Box::new(tree))),
         Err(_) => {
             crate::svg::log::warn!("Failed to load nested SVG image.");
             None

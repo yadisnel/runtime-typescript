@@ -4,7 +4,8 @@ import type { AbortSignal } from "./abort.ts";
 import { Body, bodyOf, type BodySource } from "./body.ts";
 import { dataContent } from "./data_url.ts";
 import { Headers } from "./headers.ts";
-import { Request, type RequestParts } from "./request.ts";
+import { ReadableStream } from "./readable.ts";
+import { Request, type RequestJar, type RequestParts } from "./request.ts";
 import { Response } from "./response.ts";
 import { URL } from "./url.ts";
 
@@ -46,19 +47,19 @@ export interface Transport {
   send(request: Outgoing): Promise<Incoming>;
 }
 
-function failure(message: string): TypeError {
-  const error = new TypeError(message);
+export function failure(message: string, cause?: Error): TypeError {
+  const error = new TypeError(message, cause === undefined ? {} : { cause });
   error.code = "ERR_FETCH_FAILED";
   return error;
 }
 
-/** The URL where `answer` sends the request, or nothing when it is no redirect. */
-function locationOf(answer: Incoming, from: URL): URL | undefined {
-  const location = REDIRECTS.includes(answer.status) ? answer.headers.get("location") : null;
-  if (location === null) {
-    return undefined;
-  }
-  const url = URL.parse(location, from.href);
+function isRedirect({ status, headers }: Incoming): boolean {
+  return REDIRECTS.includes(status) && headers.has("location");
+}
+
+/** The URL where `answer`, a redirect, sends the request that went to `from`. */
+function locationOf(answer: Incoming, from: URL): URL {
+  const url = URL.parse(answer.headers.get("location") ?? "", from.href);
   if (url === null) {
     throw failure("The server redirects to a location that is no URL");
   }
@@ -118,7 +119,41 @@ async function unlessAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<
   }
 }
 
-async function overNetwork(transport: Transport, request: Request, first: URL): Promise<Response> {
+/** Lets the body of `answer` go, which nobody will read. */
+async function discard(answer: Incoming): Promise<void> {
+  if (answer.body instanceof ReadableStream) {
+    await answer.body.cancel();
+  }
+}
+
+/** Sends `request` with the cookies that `jar` has for its URL, and leaves there those of the answer. */
+async function withCookies(
+  transport: Transport,
+  request: Outgoing,
+  jar: RequestJar | undefined,
+): Promise<Incoming> {
+  if (jar === undefined) {
+    return transport.send(request);
+  }
+  const { href } = request.url;
+  const headers = new Headers(request.headers);
+  const cookies = headers.has("cookie") ? [] : jar.get(href);
+  if (cookies.length > 0) {
+    headers.set("cookie", cookies.map(({ name, value }) => `${name}=${value}`).join("; "));
+  }
+  const answer = await transport.send({ ...request, headers });
+  for (const cookie of answer.headers.getSetCookie()) {
+    jar.set(href, cookie);
+  }
+  return answer;
+}
+
+async function overNetwork(
+  transport: Transport,
+  request: Request,
+  first: URL,
+  jar: RequestJar | undefined,
+): Promise<Response> {
   const headers = new Headers(request.headers);
   if (!headers.has("accept")) {
     headers.set("accept", "*/*");
@@ -127,12 +162,13 @@ async function overNetwork(transport: Transport, request: Request, first: URL): 
   let outgoing: Outgoing = { method, url: first, headers, body: request.body$.move(), signal };
   let count = 0;
   for (;;) {
-    const answer = await unlessAborted(signal, transport.send(outgoing));
-    const next = request.redirect === "manual" ? undefined : locationOf(answer, outgoing.url);
-    if (next === undefined) {
+    const answer = await unlessAborted(signal, withCookies(transport, outgoing, jar));
+    if (request.redirect === "manual" || !isRedirect(answer)) {
       const body = bodyOf(answer.body, new Headers());
       return Response.received$(answer, body, outgoing.url, count > 0 ? first : undefined);
     }
+    await discard(answer);
+    const next = locationOf(answer, outgoing.url);
     if (request.redirect === "error") {
       throw failure("The server redirects a request whose redirect mode is 'error'");
     }
@@ -154,7 +190,7 @@ export async function fetchOver(
   request.signal.throwIfAborted();
   const url = new URL(request.url);
   if (url.protocol === "http:" || url.protocol === "https:") {
-    return overNetwork(transport, request, url);
+    return overNetwork(transport, request, url, init?.jar);
   }
   if (url.protocol !== "data:") {
     throw failure(`fetch does not take the scheme ${url.protocol}`);

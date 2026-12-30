@@ -127,35 +127,6 @@ impl ScreenIntRect {
     }
 }
 
-#[cfg(test)]
-mod screen_int_rect_tests {
-    use super::*;
-
-    #[test]
-    fn tests() {
-        assert_eq!(ScreenIntRect::from_xywh(0, 0, 0, 0), None);
-        assert_eq!(ScreenIntRect::from_xywh(0, 0, 1, 0), None);
-        assert_eq!(ScreenIntRect::from_xywh(0, 0, 0, 1), None);
-
-        assert_eq!(ScreenIntRect::from_xywh(0, 0, u32::MAX, u32::MAX), None);
-        assert_eq!(ScreenIntRect::from_xywh(0, 0, 1, u32::MAX), None);
-        assert_eq!(ScreenIntRect::from_xywh(0, 0, u32::MAX, 1), None);
-
-        assert_eq!(ScreenIntRect::from_xywh(u32::MAX, 0, 1, 1), None);
-        assert_eq!(ScreenIntRect::from_xywh(0, u32::MAX, 1, 1), None);
-
-        assert_eq!(ScreenIntRect::from_xywh(u32::MAX, u32::MAX, u32::MAX, u32::MAX), None);
-
-        let r = ScreenIntRect::from_xywh(1, 2, 3, 4).unwrap();
-        assert_eq!(r.x(), 1);
-        assert_eq!(r.y(), 2);
-        assert_eq!(r.width(), 3);
-        assert_eq!(r.height(), 4);
-        assert_eq!(r.right(), 4);
-        assert_eq!(r.bottom(), 6);
-    }
-}
-
 pub trait IntSizeExt {
     /// Converts the current size into a `IntRect` at a provided position.
     fn to_screen_int_rect(&self, x: u32, y: u32) -> ScreenIntRect;
@@ -182,5 +153,34 @@ impl IntRectExt for IntRect {
         let x = u32::try_from(self.x()).ok()?;
         let y = u32::try_from(self.y()).ok()?;
         ScreenIntRect::from_xywh(x, y, self.width(), self.height())
+    }
+}
+
+#[cfg(test)]
+mod screen_int_rect_tests {
+    use super::*;
+
+    #[test]
+    fn tests() {
+        assert_eq!(ScreenIntRect::from_xywh(0, 0, 0, 0), None);
+        assert_eq!(ScreenIntRect::from_xywh(0, 0, 1, 0), None);
+        assert_eq!(ScreenIntRect::from_xywh(0, 0, 0, 1), None);
+
+        assert_eq!(ScreenIntRect::from_xywh(0, 0, u32::MAX, u32::MAX), None);
+        assert_eq!(ScreenIntRect::from_xywh(0, 0, 1, u32::MAX), None);
+        assert_eq!(ScreenIntRect::from_xywh(0, 0, u32::MAX, 1), None);
+
+        assert_eq!(ScreenIntRect::from_xywh(u32::MAX, 0, 1, 1), None);
+        assert_eq!(ScreenIntRect::from_xywh(0, u32::MAX, 1, 1), None);
+
+        assert_eq!(ScreenIntRect::from_xywh(u32::MAX, u32::MAX, u32::MAX, u32::MAX), None);
+
+        let r = ScreenIntRect::from_xywh(1, 2, 3, 4).unwrap();
+        assert_eq!(r.x(), 1);
+        assert_eq!(r.y(), 2);
+        assert_eq!(r.width(), 3);
+        assert_eq!(r.height(), 4);
+        assert_eq!(r.right(), 4);
+        assert_eq!(r.bottom(), 6);
     }
 }

@@ -1,0 +1,9 @@
+error[habit::react-hook]: React hooks do not exist in rt; a component runs once and reads signals
+ --> src/main.ts:3:10
+  |
+3 |   return useMemo(() => prices.length * 2, [prices]);
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write `computed` for `useMemo`, a variable of the component for `useRef`, a signal for `useReducer`, and the function itself for `useCallback`.
+
+1 error

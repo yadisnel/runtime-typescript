@@ -21,7 +21,7 @@ fn actual_test(path: &str) {
 
     let opt = ParsingOptions {
         allow_dtd: true,
-        ..rt_raster::svg::ParsingOptions::default()
+        ..rt_raster::svg::roxmltree::ParsingOptions::default()
     };
 
     let input_xml = load_file(path);

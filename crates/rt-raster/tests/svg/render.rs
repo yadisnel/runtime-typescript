@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_raster::skia::{ColorU8, IntSize, Pixmap, PremultipliedColorU8, Transform};
+use rt_raster::skia::{ColorU8, IntSize, Pixmap, Premultiplied, PremultipliedColorU8, Transform};
 use rt_raster::svg::usvg::{ImageHrefResolver, Options, Resolvers, Tree};
 use rt_raster::svg::{resvg, usvg};
 
@@ -17,7 +17,7 @@ const MASKING: usize = 107;
 const PAINT_SERVERS: usize = 171;
 const PAINTING: usize = 305;
 const SHAPES: usize = 133;
-const STRUCTURE: usize = 259;
+const STRUCTURE: usize = 258;
 
 fn drawings() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/svg/drawings")
@@ -29,7 +29,7 @@ fn read(drawing: &Path) -> Tree {
         resolve_string: ImageHrefResolver::string_resolver(|path| fs::read(path).ok()),
         ..ImageHrefResolver::default()
     };
-    let resolvers = Resolvers { image_href, ..Resolvers::default() };
+    let resolvers = Resolvers { image_href };
     Tree::from_data(&fs::read(drawing).unwrap(), &options, &resolvers).unwrap_or_else(|e| panic!("{drawing:?}: {e}"))
 }
 
@@ -39,21 +39,50 @@ fn painted(tree: &Tree, size: IntSize, transform: Transform) -> Pixmap {
     pixmap
 }
 
-/// How many pixels of `actual` are not those of the image of the drawing.
-fn differences(drawing: &Path, actual: &Pixmap) -> usize {
+/// The drawings with a picture that the program of their images read with another decoder, and how many pixels are then
+/// at `FARTHEST` from their image; no pixel is farther. With the pixels of that decoder in place of the picture, all of
+/// them are the same.
+///
+/// The PNG has 16 bits: that program cuts the lower 8, and `rt-image` rounds. The others are a JPEG, which the program
+/// reads with `zune-jpeg` 0.5.15, whose numbers do not round as those of `rt-jpeg`.
+const OTHER_DECODER: [(&str, usize); 10] = [
+    ("embedded-16bit-png", 76),
+    ("embedded-jpeg-as-image-jpeg", 28),
+    ("embedded-jpeg-as-image-jpg", 28),
+    ("embedded-jpeg-without-mime", 28),
+    ("external-jpeg", 28),
+    ("float-size", 23),
+    ("no-height", 22),
+    ("no-width", 22),
+    ("no-width-and-height", 28),
+    ("width-and-height-set-to-auto", 28),
+];
+const FARTHEST: u8 = 2;
+
+/// How many pixels of a drawing may be farther than `CLOSE` from those of its image.
+fn known(drawing: &Path) -> usize {
+    let is_of_picture = drawing.parent().is_some_and(|folder| folder.ends_with("structure/image"));
+    let name = drawing.file_stem().and_then(|name| name.to_str()).unwrap();
+    let known = OTHER_DECODER.iter().find(|(known, _)| is_of_picture && *known == name);
+    known.map_or(0, |(_, pixels)| *pixels)
+}
+
+/// How many pixels of `actual` are not those of the image of the drawing, and how far the farthest one is.
+fn differences(drawing: &Path, actual: &Pixmap) -> (usize, u8) {
     let file = fs::read(drawing.with_extension("png")).unwrap();
     let expected = rt_image::png::decode(&file, MOST_PIXELS).unwrap();
     assert_eq!((expected.width(), expected.height()), (actual.width(), actual.height()), "{drawing:?}");
     let pixels = expected.pixels().as_chunks::<4>().0;
-    actual.pixels().iter().zip(pixels).filter(|(actual, expected)| !is_close(**actual, **expected)).count()
+    let far = actual.pixels().iter().zip(pixels).map(|(actual, expected)| distance(*actual, *expected));
+    far.filter(|far| *far > CLOSE).fold((0, 0), |(count, most), far| (count + 1, most.max(far)))
 }
 
 /// The image has its colours without their alpha, so those of `actual` lose what a file loses.
-fn is_close(actual: PremultipliedColorU8, [red, green, blue, alpha]: [u8; 4]) -> bool {
+fn distance(actual: PremultipliedColorU8, [red, green, blue, alpha]: [u8; 4]) -> u8 {
     let channels = |color: PremultipliedColorU8| [color.red(), color.green(), color.blue(), color.alpha()];
     let expected = ColorU8::from_rgba(red, green, blue, alpha).premultiply();
     let actual = actual.demultiply().premultiply();
-    channels(actual).iter().zip(channels(expected)).all(|(a, b)| a.abs_diff(b) <= CLOSE)
+    channels(actual).iter().zip(channels(expected)).map(|(a, b)| a.abs_diff(b)).max().unwrap_or(0)
 }
 
 fn files_in(folder: &Path, found: &mut Vec<PathBuf>) {
@@ -80,8 +109,9 @@ fn check(group: &str, count: usize) {
             let size = tree.size().to_int_size().scale_to_width(WIDTH).unwrap();
             let (width, height) = (tree.size().width(), tree.size().height());
             let transform = Transform::from_scale(size.width() as f32 / width, size.height() as f32 / height);
-            let pixels = differences(file, &painted(&tree, size, transform));
-            (pixels > 0).then(|| format!("{}: {pixels}", file.display()))
+            let (pixels, most) = differences(file, &painted(&tree, size, transform));
+            let is_wrong = pixels > known(file) || most > FARTHEST;
+            is_wrong.then(|| format!("{}: {pixels} pixels, the farthest by {most}", file.display()))
         })
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -91,7 +121,7 @@ fn check_extra(name: &str, scale: f32) {
     let file = drawings().join("extra").join(name).with_extension("svg");
     let tree = read(&file);
     let size = tree.size().to_int_size().scale_by(scale).unwrap();
-    assert_eq!(differences(&file, &painted(&tree, size, Transform::from_scale(scale, scale))), 0, "{name}");
+    assert_eq!(differences(&file, &painted(&tree, size, Transform::from_scale(scale, scale))).0, 0, "{name}");
 }
 
 fn check_node(name: &str, id: &str) {
@@ -101,7 +131,7 @@ fn check_node(name: &str, id: &str) {
     let size = node.abs_layer_bounding_box().unwrap().size().to_int_size();
     let mut pixmap = Pixmap::new(size.width(), size.height()).unwrap();
     resvg::render_node(node, Transform::identity(), &mut pixmap.as_mut()).unwrap();
-    assert_eq!(differences(&file, &pixmap), 0, "{name}");
+    assert_eq!(differences(&file, &pixmap).0, 0, "{name}");
 }
 
 #[test]

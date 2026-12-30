@@ -295,6 +295,21 @@ fn a_function_that_does_not_take_every_argument_is_of_another_type() {
 }
 
 #[test]
+fn a_method_that_takes_a_function_relates_its_types_in_either_direction() {
+    let text = concat!(
+        "class Held<T> { v: T | null = null; set(v: T): void { this.v = v; }\n",
+        "  update(f: (v: T | undefined) => T): void { this.v = f(undefined); } }\n",
+        "type Answer = (text: string) => string;\n",
+        "const few = new Held<() => string>();\nconst all: Held<Answer> = few;\nexport { all, few };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, types, shapes) = shapes(&program);
+    let admitted = |name: &str| shapes.admitted(&types, &[type_of(&program, name)]).len();
+    // No object is made as a `Held<Answer>`: the only one takes functions of no argument.
+    assert_eq!((admitted("all"), admitted("few")), (1, 1));
+}
+
+#[test]
 fn objects_that_hold_lists_tuples_or_promises_of_two_types_have_two_shapes() {
     for (one, other) in [
         ("number[] = []", "string[] = []"),

@@ -20,9 +20,14 @@ path = "src/lib.rs"
 rt-deflate = { path = "../crates/rt-deflate" }
 rt-names = { path = "../crates/rt-names" }
 
+[dev-dependencies]
+rt-std-http = { path = "../crates/rt-std-http" }
+
 [features]
 # The tests that need the databases of `compose.yaml`, which `scripts/test-databases.sh` starts.
 databases = []
+# The tests that need the other servers of `compose.yaml`, which `scripts/test-services.sh` starts.
+services = []
 
 [lints]
 workspace = true
@@ -71,6 +76,11 @@ path = "tests/blocking.rs"
 name = "databases"
 path = "tests/databases.rs"
 required-features = ["databases"]
+
+[[test]]
+name = "services"
+path = "tests/services.rs"
+required-features = ["services"]
 
 [[test]]
 name = "static_binary"
@@ -137,6 +147,10 @@ name = "language_cores"
 path = "tests/language_cores.rs"
 
 [[test]]
+name = "sockets"
+path = "tests/sockets.rs"
+
+[[test]]
 name = "logs"
 path = "tests/logs.rs"
 
@@ -183,3 +197,7 @@ path = "security/attacks.rs"
 [[test]]
 name = "warnings"
 path = "security/warnings.rs"
+
+[[test]]
+name = "browser"
+path = "tests/browser.rs"

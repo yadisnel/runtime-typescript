@@ -1,0 +1,23 @@
+without an application: ERR_TEST_SERVER the project has no route files and no application in src/main.ts
+start
+a user: 200 application/json, 1 {"id":7,"host":"localhost"}
+of a host: 200 application/json, 1 {"id":7,"host":"api.test"}
+no user: 404 application/problem+json, 1 {"type":"about:blank","title":"Not Found","status":404,"detail":"There is no user 10"}
+no number: 404 application/problem+json, 1 {"type":"about:blank","title":"Not Found","status":404,"detail":"Not Found"}
+no route: 404 application/problem+json, 1 {"type":"about:blank","title":"Not Found","status":404,"detail":"Not Found"}
+no method: 405 application/problem+json, 1 {"type":"about:blank","title":"Method Not Allowed","status":405,"detail":"The method PUT is not one of GET, HEAD, OPTIONS"}
+a head: 200 application/json, 1 
+chunks: 200 no type, 1 one two
+later: Ana
+a new one: 201 text/plain; charset=utf-8, 1 added Ana
+a wrong one: 400 application/problem+json, 1 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"pointer":"/name","code":"required","detail":"This field is required."}]}
+a second server: ERR_TEST_SERVER the server of another test is open: close it first
+stop
+a closed server: ERR_TEST_SERVER the server of the test is closed
+after it: nothing
+start
+in the folder: 200 application/json, 1 {"id":7,"host":"localhost"}
+outside it: 404 application/problem+json, 1 {"type":"about:blank","title":"Not Found","status":404,"detail":"Not Found"}
+stop
+no folder: ERR_TEST_SERVER no route file is in the folder "src/routes/pages"
+no database: ERR_TEST_SERVER no test of the project names the database "memory"

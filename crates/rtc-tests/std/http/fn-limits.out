@@ -1,0 +1,12 @@
+short "four": 200 - 4
+short "fives": 413 - {"type":"about:blank","status":413,"detail":"The body is too large","code":"ERR_HTTP"}
+ran with a
+few "a": 204 - 
+few 1: 400 - {"type":"about:blank","status":400,"detail":"Expected string, received number.","code":"ERR_VALIDATION","fields":{"":["Expected string, received number."]}}
+few "b": 429 30 {"type":"about:blank","status":429,"detail":"Too many requests","code":"ERR_HTTP"}
+ran with c
+few "c": 204 - 
+other : 200 - "other"
+other : 429 60 {"type":"about:blank","status":429,"detail":"Too many requests","code":"ERR_HTTP"}
+The limit of a body is more than zero
+A client may make at least one request, in a time of more than zero

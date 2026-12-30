@@ -12,6 +12,7 @@ const CRYPTO: &str = "rt:web/crypto.ts";
 const CRYPTO_KEY: &str = "rt:web/crypto_key.ts";
 const ENCODING: &str = "rt:web/encoding.ts";
 const EVENTS: &str = "rt:web/events.ts";
+const GLOBAL_FETCH: &str = "rt:web/global_fetch.ts";
 const HEADERS: &str = "rt:web/headers.ts";
 const PERFORMANCE: &str = "rt:web/performance.ts";
 const READABLE: &str = "rt:web/readable.ts";
@@ -29,7 +30,7 @@ const WRITABLE: &str = "rt:web/writable.ts";
 const ITERATORS: &str = "rt:lang/iterator.ts";
 
 /// The name and the text of each module. A program gets those of the names that it writes, and what they import.
-pub(crate) const MODULES: [(&str, &str); 64] = [
+pub(crate) const MODULES: [(&str, &str); 69] = [
     ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
     ("rt:web/base64.ts", include_str!("../../../std/web/base64.ts")),
     ("rt:web/blob.ts", include_str!("../../../std/web/blob.ts")),
@@ -50,9 +51,12 @@ pub(crate) const MODULES: [(&str, &str); 64] = [
     ("rt:web/form_reader.ts", include_str!("../../../std/web/form_reader.ts")),
     ("rt:web/formdata.ts", include_str!("../../../std/web/formdata.ts")),
     ("rt:web/fs_error.ts", include_str!("../../../std/web/fs_error.ts")),
+    (GLOBAL_FETCH, include_str!("../../../std/web/global_fetch.ts")),
     ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
     ("rt:web/http_error.ts", include_str!("../../../std/web/http_error.ts")),
     ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
+    ("rt:web/network.ts", include_str!("../../../std/web/network.ts")),
+    ("rt:web/outbound.ts", include_str!("../../../std/web/outbound.ts")),
     ("rt:web/performance.ts", include_str!("../../../std/web/performance.ts")),
     ("rt:web/pipe.ts", include_str!("../../../std/web/pipe.ts")),
     ("rt:web/readable.ts", include_str!("../../../std/web/readable.ts")),
@@ -60,6 +64,7 @@ pub(crate) const MODULES: [(&str, &str); 64] = [
     ("rt:web/readable_controller.ts", include_str!("../../../std/web/readable_controller.ts")),
     ("rt:web/readable_default.ts", include_str!("../../../std/web/readable_default.ts")),
     ("rt:web/received_body.ts", include_str!("../../../std/web/received_body.ts")),
+    ("rt:web/replaced.ts", include_str!("../../../std/web/replaced.ts")),
     ("rt:web/request.ts", include_str!("../../../std/web/request.ts")),
     ("rt:web/request_log.ts", include_str!("../../../std/web/request_log.ts")),
     ("rt:web/request_timeout.ts", include_str!("../../../std/web/request_timeout.ts")),
@@ -72,6 +77,7 @@ pub(crate) const MODULES: [(&str, &str); 64] = [
     ("rt:web/stream_parts.ts", include_str!("../../../std/web/stream_parts.ts")),
     ("rt:web/tee.ts", include_str!("../../../std/web/tee.ts")),
     ("rt:web/transform.ts", include_str!("../../../std/web/transform.ts")),
+    ("rt:web/unattended.ts", include_str!("../../../std/web/unattended.ts")),
     ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
     ("rt:web/url_pattern.ts", include_str!("../../../std/web/url_pattern.ts")),
     ("rt:web/writable.ts", include_str!("../../../std/web/writable.ts")),
@@ -148,7 +154,7 @@ pub(crate) const CLASSES: [(&str, &str, &str); 47] = [
 ];
 
 /// The modules whose functions are of the global scope.
-const FUNCTIONS: [&str; 1] = [BASE64];
+const FUNCTIONS: [&str; 2] = [BASE64, GLOBAL_FETCH];
 
 /// The names of the global scope that are an object, and the module that exports it.
 pub(crate) const OBJECTS: [(&str, &str); 2] = [("crypto", CRYPTO), ("performance", PERFORMANCE)];

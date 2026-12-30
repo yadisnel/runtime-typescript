@@ -3,8 +3,11 @@
 import type { Ctx } from "./context.ts";
 
 interface Drafts {
-  /** Runs `work`, which answers the request, with the caches off when the request is in draft mode. */
-  run: ((ctx: Ctx, work: () => Promise<void>) => Promise<void>) | undefined;
+  /**
+   * Turns the caches off for the code that runs when the request is in draft mode, and gives what turns them on again. As in
+   * `traced.ts`, it does not take the code as a function.
+   */
+  begin: ((ctx: Ctx) => (() => void) | undefined) | undefined;
 }
 
-export const drafts: Drafts = { run: undefined };
+export const drafts: Drafts = { begin: undefined };

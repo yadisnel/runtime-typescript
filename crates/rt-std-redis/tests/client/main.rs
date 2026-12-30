@@ -3,6 +3,8 @@
 mod server;
 
 use std::pin::pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
 use rt_std_redis::client::{Client, Options, Place, Servers};
@@ -164,4 +166,81 @@ fn the_sentinels_say_which_server_is_the_master() {
     assert_eq!(run(client.run(command("GET a"))), Ok(text("1")));
     let unknown = Client::new(options(Servers::Sentinel("main".to_owned(), vec![node(1)])));
     assert_eq!(run(unknown.run(command("GET a"))).expect_err("nobody answers").code(), "ERR_REDIS_NO_MASTER");
+}
+
+/// The answer of a Sentinel or of `ROLE` with these words.
+fn words(words: &[&str]) -> String {
+    let each: Vec<String> = words.iter().map(|word| format!("${}\r\n{word}\r\n", word.len())).collect();
+    format!("*{}\r\n{}", words.len(), each.concat())
+}
+
+#[test]
+fn only_the_master_gets_the_credentials() {
+    let master = serve(|line| if line == "ROLE" { words(&["master"]) } else { "+OK\r\n".to_owned() });
+    let port = master.port.to_string();
+    let sentinel =
+        serve(move |line| if line == "HELLO 3" { "+OK\r\n".to_owned() } else { words(&["127.0.0.1", &port]) });
+    let servers = Servers::Sentinel("main".to_owned(), vec![node(sentinel.port)]);
+    let client = Client::new(Options { password: Some("secret".to_owned()), ..options(servers) });
+    assert_eq!(run(client.run(command("PING"))), Ok(text("OK")));
+    assert_eq!(sentinel.lines(2), ["HELLO 3", "SENTINEL GET-MASTER-ADDR-BY-NAME main"]);
+    let login = "HELLO 3 AUTH default secret";
+    assert_eq!(master.lines(4), [login, "ROLE", login, "PING"]);
+}
+
+#[test]
+fn a_command_that_the_old_master_refuses_goes_to_the_new_one() {
+    let new = serve(|line| if line == "ROLE" { words(&["master"]) } else { "+OK\r\n".to_owned() });
+    let old = serve(|line| match line {
+        "ROLE" => words(&["master"]),
+        "SET a 1" => "-READONLY You can't write against a read only replica.\r\n".to_owned(),
+        _ => "+OK\r\n".to_owned(),
+    });
+    // The first answer is late, then one that nobody listens at, and then the good one.
+    let ports = [old.port, 1, new.port].map(|port| port.to_string());
+    let asked = Arc::new(AtomicUsize::new(0));
+    let sentinel = serve(move |line| match line {
+        "HELLO 3" => "+OK\r\n".to_owned(),
+        _ => words(&["127.0.0.1", &ports[asked.fetch_add(1, Ordering::Relaxed).min(2)]]),
+    });
+    let client = Client::new(options(Servers::Sentinel("main".to_owned(), vec![node(sentinel.port)])));
+    assert_eq!(run(client.run(command("SET a 1"))), Ok(text("OK")));
+    assert_eq!(old.lines(4), ["HELLO 3", "ROLE", "HELLO 3", "SET a 1"]);
+    assert_eq!(new.lines(4), ["HELLO 3", "ROLE", "HELLO 3", "SET a 1"]);
+}
+
+#[test]
+fn a_cluster_that_changes_is_asked_for_its_slots_again() {
+    let second = serve(|_| "+OK\r\n".to_owned());
+    let ports = [1, second.port];
+    let asked = Arc::new(AtomicUsize::new(0));
+    let first = serve(move |line| {
+        if line == "HELLO 3" {
+            return "+OK\r\n".to_owned();
+        }
+        let port = ports[asked.fetch_add(1, Ordering::Relaxed).min(1)];
+        format!("*1\r\n*3\r\n:0\r\n:16383\r\n*2\r\n$9\r\n127.0.0.1\r\n:{port}\r\n")
+    });
+    let client = Client::new(options(Servers::Cluster(node(first.port))));
+    // Nobody listens at the first port. A command without a key goes to a node that has slots.
+    assert_eq!(run(client.run(command("PING"))), Ok(text("OK")));
+    assert_eq!(first.lines(3), ["HELLO 3", "CLUSTER SLOTS", "CLUSTER SLOTS"]);
+    assert_eq!(second.lines(2), ["HELLO 3", "PING"]);
+}
+
+#[test]
+fn a_watch_follows_its_key_to_the_other_node() {
+    let second = serve(|_| "+OK\r\n".to_owned());
+    let port = second.port;
+    let first = serve(move |line| match line {
+        "WATCH foo" => format!("-MOVED 12182 127.0.0.1:{port}\r\n"),
+        "WATCH bar" => "-ERR no\r\n".to_owned(),
+        "CLUSTER SLOTS" => "*1\r\n*3\r\n:0\r\n:16383\r\n*2\r\n$0\r\n\r\n:PORT\r\n".to_owned(),
+        _ => "+OK\r\n".to_owned(),
+    });
+    let client = Client::new(options(Servers::Cluster(node(first.port))));
+    run(client.hold(vec![b"foo".to_vec()])).expect("a connection that watches").close();
+    assert_eq!(second.lines(2), ["HELLO 3", "WATCH foo"]);
+    let refused = run(client.hold(vec![b"bar".to_vec()])).err().expect("an error of the server");
+    assert_eq!(refused.to_string(), "ERR no");
 }

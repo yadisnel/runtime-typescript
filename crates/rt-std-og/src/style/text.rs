@@ -132,9 +132,9 @@ impl TextStyle {
             let read = match name.as_str() {
                 "font-size" => {
                     let size = length(text, outer.size).and_then(|size| size.of(Some(outer.size)));
-                    set(&mut self.size, size.filter(|size| *size > 0.0))
+                    set(size.filter(|size| *size > 0.0), &mut self.size)
                 }
-                "color" => set(&mut self.color, color(text, outer.color)),
+                "color" => set(color(text, outer.color), &mut self.color),
                 _ => continue,
             };
             said(read, name, value)?;
@@ -151,24 +151,24 @@ impl TextStyle {
                     let family = family.trim_matches(['"', '\'']);
                     (!family.is_empty()).then(|| family.to_lowercase())
                 });
-                set(&mut self.families, families.collect())
+                set(families.collect(), &mut self.families)
             }
             "font-weight" => {
                 let weight = word(value, &[("normal", 400.0), ("bold", 700.0)]).or_else(|| number(value));
-                set(&mut self.weight, weight.filter(|weight| (1.0..=1000.0).contains(weight)))
+                set(weight.filter(|weight| (1.0..=1000.0).contains(weight)), &mut self.weight)
             }
-            "font-style" => set(&mut self.is_italic, word(value, &[("normal", false), ("italic", true)])),
-            "line-height" => set(&mut self.line_height, self.height(value)),
-            "letter-spacing" if value == "normal" => set(&mut self.letter_spacing, Some(0.0)),
-            "letter-spacing" => set(&mut self.letter_spacing, pixels(value, self.size)),
-            "text-align" => set(&mut self.align, word(value, &ALIGNS)),
-            "text-transform" => set(&mut self.case, word(value, &CASES)),
-            "text-decoration" => set(&mut self.decoration, word(value, &DECORATIONS)),
-            "white-space" => set(&mut self.space, word(value, &SPACES)),
-            "text-overflow" => set(&mut self.has_ellipsis, word(value, &[("clip", false), ("ellipsis", true)])),
-            "line-clamp" if value == "none" => set(&mut self.clamp, Some(None)),
-            "line-clamp" => set(&mut self.clamp, value.parse().ok().filter(|lines| *lines > 0).map(Some)),
-            "direction" => set(&mut self.is_right_to_left, word(value, &[("ltr", false), ("rtl", true)])),
+            "font-style" => set(word(value, &[("normal", false), ("italic", true)]), &mut self.is_italic),
+            "line-height" => set(self.height(value), &mut self.line_height),
+            "letter-spacing" if value == "normal" => set(Some(0.0), &mut self.letter_spacing),
+            "letter-spacing" => set(pixels(value, self.size), &mut self.letter_spacing),
+            "text-align" => set(word(value, &ALIGNS), &mut self.align),
+            "text-transform" => set(word(value, &CASES), &mut self.case),
+            "text-decoration" => set(word(value, &DECORATIONS), &mut self.decoration),
+            "white-space" => set(word(value, &SPACES), &mut self.space),
+            "text-overflow" => set(word(value, &[("clip", false), ("ellipsis", true)]), &mut self.has_ellipsis),
+            "line-clamp" if value == "none" => set(Some(None), &mut self.clamp),
+            "line-clamp" => set(value.parse().ok().filter(|lines| *lines > 0).map(Some), &mut self.clamp),
+            "direction" => set(word(value, &[("ltr", false), ("rtl", true)]), &mut self.is_right_to_left),
             _ => Read::Unknown,
         }
     }

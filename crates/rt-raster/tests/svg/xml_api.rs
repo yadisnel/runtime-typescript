@@ -1,5 +1,3 @@
-#![allow(clippy::bool_assert_comparison)]
-
 use rt_raster::svg::roxmltree::*;
 
 #[test]
@@ -64,22 +62,22 @@ fn api_01() {
     let p = doc.root_element();
 
     assert_eq!(p.attributes().find(|a| a.namespace().is_none() && a.name() == "attr").map(|a| a.value()), Some("no_ns"));
-    assert_eq!(p.has_attribute("attr"), true);
+    assert!(p.has_attribute("attr"));
 
     assert_eq!(p.attribute(("http://www.w3.org", "attr")), Some("a_ns"));
-    assert_eq!(p.has_attribute(("http://www.w3.org", "attr")), true);
+    assert!(p.has_attribute(("http://www.w3.org", "attr")));
 
     assert_eq!(p.attribute("attr2"), None);
-    assert_eq!(p.has_attribute("attr2"), false);
+    assert!(!p.has_attribute("attr2"));
 
     assert_eq!(p.attribute(("http://www.w2.org", "attr")), None);
-    assert_eq!(p.has_attribute(("http://www.w2.org", "attr")), false);
+    assert!(!p.has_attribute(("http://www.w2.org", "attr")));
 
     assert_eq!(p.attribute("b"), None);
-    assert_eq!(p.has_attribute("b"), false);
+    assert!(!p.has_attribute("b"));
 
     assert_eq!(p.attribute("xmlns"), None);
-    assert_eq!(p.has_attribute("xmlns"), false);
+    assert!(!p.has_attribute("xmlns"));
 }
 
 #[test]
@@ -88,9 +86,9 @@ fn has_local_name() {
 
     let node = doc.descendants().next_back().unwrap();
 
-    assert_eq!(node.has_tag_name("bar"), true);
+    assert!(node.has_tag_name("bar"));
 
-    assert_eq!(node.has_attribute("baz"), true);
+    assert!(node.has_attribute("baz"));
     assert_eq!(node.attribute("baz"), Some("qux"));
 }
 
@@ -145,7 +143,6 @@ fn lookup_namespace_uri() {
     assert_eq!(node.lookup_namespace_uri(Some("n2")), None);
 }
 
-#[cfg(feature = "positions")]
 #[test]
 fn text_pos_01() {
     let data = "\
@@ -186,7 +183,6 @@ fn text_pos_01() {
     assert_eq!(doc.text_pos_at(text.range().start), TextPos::new(3, 8));
 }
 
-#[cfg(feature = "positions")]
 #[test]
 fn text_pos_02() {
     let data = "<n1:e xmlns:n1='http://www.w3.org' n1:a='b'/>";
@@ -205,7 +201,6 @@ fn text_pos_02() {
     assert_eq!(doc.text_pos_at(attr.range_value().end), TextPos::new(1, 43));
 }
 
-#[cfg(feature = "positions")]
 #[test]
 fn text_pos_03() {
     let data = "\
@@ -220,7 +215,6 @@ fn text_pos_03() {
     assert_eq!(doc.text_pos_at(node.range().end), TextPos::new(2, 5));
 }
 
-#[cfg(feature = "positions")]
 #[test]
 fn text_pos_04() {
     let data = "<n1:e xmlns:n1='http://www.w3.org' n1:a=''/>";
@@ -237,7 +231,6 @@ fn text_pos_04() {
     assert_eq!(doc.text_pos_at(attr.range_value().end), TextPos::new(1, 42));
 }
 
-#[cfg(feature = "positions")]
 #[test]
 fn text_pos_05() {
     let data = "<n1:e xmlns:n1='http://www.w3.org' n1:a  =   'b'/>";
@@ -254,7 +247,6 @@ fn text_pos_05() {
     assert_eq!(doc.text_pos_at(attr.range_value().end), TextPos::new(1, 48));
 }
 
-#[cfg(feature = "positions")]
 #[test]
 fn text_pos_06() {
     //              0         1         2         3         4         5         6         7         8         9        10        11        12        13        14        15        16        17        18        19        20        21        22        23        24        25        26
@@ -273,7 +265,6 @@ fn text_pos_06() {
     assert_eq!(&data[attr.range_value()], "b");
 }
 
-#[cfg(feature = "positions")]
 #[test]
 fn text_pos_07() {
     // A qname longer than u16::MAX bytes and more than u8::MAX bytes around the equal sign.
@@ -394,7 +385,7 @@ fn entity_resolver_works() {
     let entity_resolver =
         |_pub_id: Option<&str>, _uri: &str| Ok(Some(&*entity));
 
-    let opts = rt_raster::svg::ParsingOptions {
+    let opts = rt_raster::svg::roxmltree::ParsingOptions {
         allow_dtd: true,
         entity_resolver: Some(&entity_resolver),
         ..Default::default()

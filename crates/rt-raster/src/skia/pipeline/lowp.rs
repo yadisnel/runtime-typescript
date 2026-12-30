@@ -872,7 +872,7 @@ fn lerp(from: u16x16, to: u16x16, t: u16x16) -> u16x16 {
 fn split(v: &f32x16, lo: &mut u16x16, hi: &mut u16x16) {
     // Each number of 32 bits is two of 16, the low one first.
     let numbers = v.0.to_bits().into_iter().chain(v.1.to_bits());
-    let halves = lo.0.chunks_exact_mut(2).chain(hi.0.chunks_exact_mut(2));
+    let halves = lo.0.as_chunks_mut::<2>().0.iter_mut().chain(hi.0.as_chunks_mut::<2>().0);
     for (number, half) in numbers.zip(halves) {
         half[0] = number as u16;
         half[1] = (number >> 16) as u16;

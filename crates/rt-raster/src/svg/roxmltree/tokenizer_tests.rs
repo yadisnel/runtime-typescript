@@ -56,7 +56,6 @@ pub enum ElementEnd<'a> {
     Empty,
 }
 
-#[macro_export]
 macro_rules! test {
     ($name:ident, $text:expr, $($token:expr),*) => (
         #[test]

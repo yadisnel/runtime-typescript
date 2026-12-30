@@ -159,7 +159,7 @@ pub(crate) fn built(
     found.extend(of_packages);
     found.extend(of_scripts);
     let habits = of_project(&graph);
-    let router = router(&graph, &roots.routes);
+    let router = router(&graph, &roots.routes, &roots.slots);
     // A file that did not parse exports nothing that is known, and it has its own error.
     let of_router = router.iter().flat_map(|router| router.diagnostics.iter());
     found.extend(of_router.filter(|one| graph.modules[one.index].program.is_some()).map(of_graph));

@@ -14,9 +14,11 @@ use rt_std_assets::media::media_type;
 use rt_std_fs::Error;
 use rt_std_fs::calls::{closed, failed};
 
+use crate::accepted_calls;
 use crate::compress::{self, After};
 use crate::date;
 use crate::decode::decoded;
+use crate::drain;
 use crate::figures;
 use crate::files::{Opened, open};
 use crate::limits::BodyLimits;
@@ -38,7 +40,7 @@ const NO_REQUEST: i64 = 0;
 /// The module that `rt_request_module` gives.
 pub static MODULE: Module = Module { start, now, stop };
 
-/// An operation; its number is its place.
+/// An operation; its number is its place. After them come those of [`accepted_calls`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     /// Takes also the milliseconds that the request has from its start.
@@ -50,7 +52,7 @@ pub enum Operation {
     /// Gives 1 when the client has gone, 2 when the program is late, and 0 while somebody waits.
     Left,
     /// The same, once nobody waits. This one, [`Self::File`], [`Self::Read`], [`Self::Write`],
-    /// [`Self::Allow`] and [`Self::Stray`] are the operations that wait.
+    /// [`Self::Allow`], [`Self::Stray`] and [`Self::Drain`] are the operations that wait.
     Watch,
     /// Gives how many cores answer requests. It takes the number of a request as the others do.
     Cores,
@@ -96,10 +98,12 @@ pub enum Operation {
     Figures,
     /// Waits for the next error of a promise that nobody awaits, as [`rt_abi::stray::listen`] gives it.
     Stray,
+    /// Gives 1 when the server of the core begins to end. It waits.
+    Drain,
 }
 
 impl Operation {
-    const ALL: [Self; 24] = [
+    const ALL: [Self; 25] = [
         Self::Limit,
         Self::Hold,
         Self::Release,
@@ -124,6 +128,7 @@ impl Operation {
         Self::Traffic,
         Self::Figures,
         Self::Stray,
+        Self::Drain,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -287,15 +292,19 @@ fn sizes() -> Answer {
 ///
 /// The error of a file, as `rt:fs` gives it, and an empty answer for an operation that does not wait.
 pub async fn wait(asked: Asked) -> Ended {
-    let operation = Operation::of(&asked);
+    let Some(operation) = Operation::of(&asked) else { return accepted_calls::wait(asked).await };
     let mut given = asked.arguments();
     let id = given.number();
     match operation {
-        Some(Operation::Watch) => Ok(reason(left(id).await)),
-        Some(Operation::File) => file(id, given.text()).await,
-        Some(Operation::Read) => chunk(id, given.given(), given.given()).await,
-        Some(Operation::Write) => write(id, given.given(), given.data()).await,
-        Some(Operation::Allow) => Ok(allow(id, given.given()).await),
+        Operation::Watch => Ok(reason(left(id).await)),
+        Operation::File => file(id, given.text()).await,
+        Operation::Read => chunk(id, given.given(), given.given()).await,
+        Operation::Write => write(id, given.given(), given.data()).await,
+        Operation::Allow => Ok(allow(id, given.given()).await),
+        Operation::Drain => {
+            drain::begun().await;
+            Ok(Answer::of_numbers(vec![1]))
+        }
         _ => Err(Answer::default()),
     }
 }
@@ -306,47 +315,45 @@ pub async fn wait(asked: Asked) -> Ended {
 ///
 /// An empty answer for one that waits.
 pub fn now(asked: Asked) -> Ended {
-    let operation = Operation::of(&asked);
+    let Some(operation) = Operation::of(&asked) else { return accepted_calls::now(asked) };
     let mut given = asked.arguments();
     let id = given.number();
     match operation {
-        Some(Operation::Limit) => set_limit(id, given.given().unwrap_or_default()),
-        Some(Operation::Hold) => hold(id),
-        Some(Operation::Release) => release(id),
-        Some(Operation::Left) => return Ok(reason(left_now(id))),
-        Some(Operation::Cores) => return Ok(Answer::of_numbers(vec![cores()])),
-        Some(Operation::Bytes) => return placed(id, Rc::new(RefCell::new(given.data()))),
-        Some(Operation::Stream) => return placed(id, Rc::new(Sending::new(id))),
-        Some(Operation::Finish) => finish(id, given.given(), given.flag()),
-        Some(Operation::Encode) => {
+        Operation::Limit => set_limit(id, given.given().unwrap_or_default()),
+        Operation::Hold => hold(id),
+        Operation::Release => release(id),
+        Operation::Left => return Ok(reason(left_now(id))),
+        Operation::Cores => return Ok(Answer::of_numbers(vec![cores()])),
+        Operation::Bytes => return placed(id, Rc::new(RefCell::new(given.data()))),
+        Operation::Stream => return placed(id, Rc::new(Sending::new(id))),
+        Operation::Finish => finish(id, given.given(), given.flag()),
+        Operation::Encode => {
             let level = given.given().unwrap_or_default();
             let number = compress::begin(&given.text(), level).ok_or_else(Answer::default)?;
             return Ok(Answer::of_numbers(vec![number]));
         }
-        Some(Operation::Squeeze) => {
+        Operation::Squeeze => {
             let (encoder, after) = (given.number(), After::of(given.number()));
             return Ok(Answer::of_bytes(compress::feed(encoder, &given.data(), after)));
         }
-        Some(Operation::Leave) => compress::leave(given.number()),
-        Some(Operation::Body) => return Ok(body(id)),
-        Some(Operation::Decode) => {
+        Operation::Leave => compress::leave(given.number()),
+        Operation::Body => return Ok(body(id)),
+        Operation::Decode => {
             let limit = given.given();
             return Ok(decode(&given.text(), &given.data(), limit));
         }
-        Some(Operation::Sizes) => return Ok(sizes()),
-        Some(Operation::Traffic) => return Ok(traffic::current()),
-        Some(Operation::Figures) => return Ok(figures::current()),
-        Some(Operation::Log) => set_logged(id, given.given().map_or(Logged::Never, Logged::At)),
-        Some(Operation::Route) => set_route(id, given.text()),
-        Some(
-            Operation::Watch
-            | Operation::File
-            | Operation::Read
-            | Operation::Write
-            | Operation::Allow
-            | Operation::Stray,
-        )
-        | None => {
+        Operation::Sizes => return Ok(sizes()),
+        Operation::Traffic => return Ok(traffic::current()),
+        Operation::Figures => return Ok(figures::current()),
+        Operation::Log => set_logged(id, given.given().map_or(Logged::Never, Logged::At)),
+        Operation::Route => set_route(id, given.text()),
+        Operation::Watch
+        | Operation::File
+        | Operation::Read
+        | Operation::Write
+        | Operation::Allow
+        | Operation::Stray
+        | Operation::Drain => {
             return Err(Answer::default());
         }
     }

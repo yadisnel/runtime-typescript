@@ -938,7 +938,10 @@ impl Checker {
     /// position, or an element of a rest parameter it falls on.
     fn context_param(&mut self, context: &Signature, index: usize) -> Option<Parameter> {
         if let Some(param) = context.params.get(index).filter(|p| !p.rest) {
-            return Some(param.clone());
+            // Whoever calls it may leave out an optional one.
+            let is_left_out = param.optional && param.ty != well_known::ERROR;
+            let ty = if is_left_out { self.types.union(&[param.ty, well_known::UNDEFINED]) } else { param.ty };
+            return Some(Parameter { ty, ..param.clone() });
         }
         let rest_index = context.params.iter().position(|p| p.rest).filter(|r| *r <= index)?;
         let rest = &context.params[rest_index];

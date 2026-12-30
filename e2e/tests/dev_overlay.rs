@@ -81,8 +81,9 @@ fn the_page_shows_the_errors_of_a_build_until_they_are_fixed() {
 /// The addresses of the style sheets that `rt dev` has written for the project in `folder`.
 fn sheets(folder: &Path) -> Vec<String> {
     let files = fs::read_dir(folder.join(".rt/cache/dev/dev.assets")).expect("the files of the program");
-    let names = files.map(|file| file.expect("a file").file_name().to_string_lossy().into_owned());
-    names.filter(|name| name.ends_with(".css")).map(|name| format!("/_a/{name}")).collect()
+    let sheets =
+        files.map(|file| file.expect("a file").path()).filter(|path| path.extension().is_some_and(|end| end == "css"));
+    sheets.map(|path| format!("/_a/{}", path.file_name().expect("a name").to_string_lossy())).collect()
 }
 
 // covers 041/FR-007

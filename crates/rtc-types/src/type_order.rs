@@ -4,9 +4,9 @@
 //! says which one was found first.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
 
 use crate::intern::{Access, Interner, Property, Signature, Type, TypeId, ordered_bits};
+use crate::layers::LayeredMap;
 
 /// How many types inside types are compared; two that are the same down to there have the same place.
 const MAX_DEPTH: usize = 16;
@@ -32,12 +32,18 @@ enum Origin {
 /// What the order knows besides the types.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Orders {
-    origins: HashMap<Declared, Origin>,
+    origins: LayeredMap<Declared, Origin>,
     /// The objects that were given a name later, as they were made: a union has the same order before and after.
-    unnamed: HashMap<TypeId, Type>,
+    unnamed: LayeredMap<TypeId, Type>,
 }
 
 impl Orders {
+    /// Shares what is known so far with the copies made from now on.
+    pub(crate) fn freeze(&mut self) {
+        self.origins.freeze();
+        self.unnamed.freeze();
+    }
+
     /// Records that `declared` is the `name` that `module` declares at `at`.
     pub(crate) fn declare(&mut self, declared: Declared, (module, name): (&str, &str), at: u32) {
         self.origins.insert(declared, Origin::Written(module.to_owned(), at, name.to_owned()));
@@ -50,7 +56,7 @@ impl Orders {
 
     /// Keeps `object`, what `id` was before it was given a name.
     pub(crate) fn keep(&mut self, id: TypeId, object: &Type) {
-        self.unnamed.entry(id).or_insert_with(|| object.clone());
+        self.unnamed.insert_first(id, object.clone());
     }
 }
 

@@ -49,6 +49,7 @@ function kindOf(ctx: Ctx): string {
 
 /** The input in a body of JSON. */
 export async function inputOfBody<I>(ctx: Ctx): Promise<I> {
+  await ctx.whole$();
   const text = await ctx.req.text();
   const kind = kindOf(ctx);
   // A page of another site can send a text of any other type without asking.
@@ -90,6 +91,7 @@ export async function fieldsOfBody(ctx: Ctx): Promise<Fields | undefined> {
   if (!FORM_TYPES.includes(kindOf(ctx))) {
     return undefined;
   }
+  await ctx.whole$();
   return fieldsOfForm(await ctx.req.formData());
 }
 

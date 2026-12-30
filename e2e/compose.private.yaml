@@ -9,3 +9,15 @@ services:
     ports: !reset []
   dex:
     ports: !reset []
+  redis:
+    ports: !reset []
+  valkey:
+    ports: !reset []
+  nats:
+    ports: !reset []
+  minio:
+    ports: !reset []
+  redis-cluster:
+    ports: !reset []
+  redis-sentinel:
+    ports: !reset []

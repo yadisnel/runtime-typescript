@@ -72,7 +72,13 @@ impl<'a> Typing<'a> {
         Ok(ty)
     }
 
-    fn op(&self, op: &Op) -> Typed<Type> {
+    /// Checks the operands of `op` and gives the type of its value, `void` when it has none. A pass that is changing a
+    /// function asks for it before the edges of its instructions are right again.
+    ///
+    /// # Errors
+    ///
+    /// What is wrong with it.
+    pub fn op(&self, op: &Op) -> Result<Type, String> {
         match op {
             Op::Iconst { ty, value } => constant(ty, *value),
             Op::Fconst { ty, .. } => {

@@ -1,6 +1,6 @@
 # Migration report
 
-The new project has 15 parts of the old one converted. You have 1 part to finish by hand.
+The new project has 15 parts of the old one converted, 108 of its 112 lines. You have 1 part to finish by hand.
 
 ## `src/routes/orders.ts`
 

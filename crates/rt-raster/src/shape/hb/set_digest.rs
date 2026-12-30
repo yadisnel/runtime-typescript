@@ -9,7 +9,6 @@ pub trait hb_set_digest_ext: Clone {
     type A;
     // Instead of `init()`
     fn new() -> Self;
-    fn full() -> Self;
     fn add(&mut self, g: GlyphId);
     fn add_array(&mut self, array: impl IntoIterator<Item = GlyphId> + Clone);
     fn add_range(&mut self, a: GlyphId, b: GlyphId) -> bool;
@@ -71,10 +70,6 @@ impl<const shift: u8> hb_set_digest_ext for hb_set_digest_bits_pattern_t<shift> 
         Self { mask: 0 }
     }
 
-    fn full() -> Self {
-        Self { mask: mask_t::MAX }
-    }
-
     fn add(&mut self, g: GlyphId) {
         self.mask |= hb_set_digest_bits_pattern_t::<shift>::mask_for(g);
     }
@@ -130,10 +125,6 @@ where
 
     fn new() -> Self {
         Self { head: head_t::new(), tail: tail_t::new() }
-    }
-
-    fn full() -> Self {
-        Self { head: head_t::full(), tail: tail_t::full() }
     }
 
     fn add(&mut self, g: GlyphId) {

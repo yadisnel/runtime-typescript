@@ -115,16 +115,10 @@ impl Options {
 }
 
 /// Resolves the external resources a document refers to while it is parsed.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Resolvers<'a> {
     /// Specifies the way `xlink:href` in `<image>` elements should be handled.
     ///
     /// Default: see type's documentation for details
     pub image_href: ImageHrefResolver<'a>,
-}
-
-impl Default for Resolvers<'_> {
-    fn default() -> Self {
-        Resolvers { image_href: ImageHrefResolver::default() }
-    }
 }

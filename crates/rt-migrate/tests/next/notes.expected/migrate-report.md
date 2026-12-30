@@ -1,6 +1,6 @@
 # Migration report
 
-The new project has 14 parts of the old one converted. You have 4 parts to finish by hand.
+The new project has 14 parts of the old one converted, 156 of its 175 lines. You have 4 parts to finish by hand.
 
 ## `app/actions.ts`
 
@@ -48,7 +48,7 @@ The new project has 14 parts of the old one converted. You have 4 parts to finis
 
 - To finish by hand
   - `Dialog`: it returns earlier for some value of its state, and a component of rt runs once
-  - `Field`: it uses something of React or of Next.js that rt does not have
+  - `Field`: it uses something of React or of its framework that rt does not have
 
 ## `lib/notes.ts`
 

@@ -254,3 +254,30 @@ fn the_files_of_a_site_give_what_their_address_needs() {
         assert_eq!(wrong, [format!("route::site-file {path}:1:16")], "{name}");
     }
 }
+
+#[test]
+fn a_layout_declares_the_props_of_its_slots() {
+    let layout = |props: &str| {
+        let own = "import type { JSX } from \"rt:ui\";\nexport default function Dash(props: { children: JSX.Element; ";
+        format!("{own}{props} }}): JSX.Element {{\n  return <main>{{props.children}}</main>;\n}}\n")
+    };
+    let book = page(LOADER, "");
+    let plain = page("", "");
+    let check = |props: &str| {
+        let layout = layout(props);
+        codes(&[
+            ("src/routes/_layout.tsx", layout.as_str()),
+            ("src/routes/_default.tsx", plain.as_str()),
+            ("src/routes/_not-found.tsx", ERROR),
+            ("src/routes/index.tsx", plain.as_str()),
+            ("src/routes/@team/[id].tsx", book.as_str()),
+            ("src/routes/@team/_default.tsx", plain.as_str()),
+        ])
+    };
+    assert_eq!(check("team: JSX.Element"), [""; 0]);
+    let found = check("team: JSX.Element; notes: JSX.Element");
+    assert!(
+        !found.is_empty() && found.iter().all(|one| one.starts_with("route::page src/routes/_layout.tsx:")),
+        "{found:?}"
+    );
+}

@@ -76,9 +76,14 @@ pub fn folder_pattern(folder: &str) -> String {
     pattern(&segments)
 }
 
-/// Whether a folder is a group, `(name)`, which the URL leaves out.
+/// Whether a folder is a group, `(name)`, or a slot, `@name`, which the URL leaves out.
 pub(crate) fn is_group(part: &str) -> bool {
-    part.starts_with('(') && part.ends_with(')')
+    part.starts_with('@') || part.starts_with('(') && part.ends_with(')')
+}
+
+/// Whether two patterns are of the same addresses.
+pub(crate) fn is_same(one: &str, other: &str) -> bool {
+    key(one) == key(other)
 }
 
 /// The pattern segment of a file or folder name.

@@ -2,7 +2,6 @@
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { Call } from "../lang/calls.ts";
 import { wholeOf } from "../net/native.ts";
-import { Headers } from "../web/headers.ts";
 import { NatsError } from "./errors.ts";
 import { natsModule } from "./native.ts";
 

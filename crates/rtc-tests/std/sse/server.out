@@ -1,0 +1,51 @@
+text/event-stream no-store no
+-- events 200
+retry: 2000
+
+data: {"symbol":"A","cents":1}
+
+event: change
+id: b2
+retry: 1500
+data: {"symbol":"B","cents":2}
+
+
+-- texts 200
+data: one
+data: two
+data: three
+data: four
+
+data: 
+
+
+-- serialize 200
+data: A=1
+
+event: change
+id: b2
+retry: 1500
+data: B=2
+
+
+-- known 200
+data: 1
+
+event: error
+data: It is over
+
+
+-- unknown 200
+data: 1
+
+event: error
+data: 
+
+
+-- left
+data: 1
+
+
+-- comments true true
+The heartbeat of a stream of events is of a millisecond at least
+the source has ended!TypeError: a secret

@@ -114,11 +114,7 @@ impl<'a, I> Planner<'a, I> {
             _ => None,
         };
         // Lighting only reads alpha (§9.10, §9.19), which no color space changes.
-        let alpha_only = match node.primitive {
-            Primitive::DiffuseLighting(_) => true,
-            Primitive::SpecularLighting(_) => true,
-            _ => false,
-        };
+        let alpha_only = matches!(node.primitive, Primitive::DiffuseLighting(_) | Primitive::SpecularLighting(_));
 
         let inputs: Vec<ImageId> = (slots.iter().enumerate())
             .map(|(i, &slot)| {

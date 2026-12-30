@@ -15,9 +15,7 @@ fn round_caps_and_large_scale() {
         pb.finish().unwrap()
     };
 
-    let mut stroke = Stroke::default();
-    stroke.width = 6.0;
-    stroke.line_cap = LineCap::Round;
+    let stroke = Stroke { width: 6.0, line_cap: LineCap::Round, ..Default::default() };
 
     let transform = Transform::from_scale(16.0, 16.0);
 
@@ -35,8 +33,7 @@ fn circle() {
     paint.anti_alias = true;
 
     let path = PathBuilder::from_circle(100.0, 100.0, 50.0).unwrap();
-    let mut stroke = Stroke::default();
-    stroke.width = 2.0;
+    let stroke = Stroke { width: 2.0, ..Default::default() };
 
     let mut pixmap = Pixmap::new(200, 200).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
@@ -56,9 +53,7 @@ fn zero_len_subpath_butt_cap() {
     pb.line_to(50.0, 50.0);
     let path = pb.finish().unwrap();
 
-    let mut stroke = Stroke::default();
-    stroke.width = 20.0;
-    stroke.line_cap = LineCap::Butt;
+    let stroke = Stroke { width: 20.0, line_cap: LineCap::Butt, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
@@ -78,9 +73,7 @@ fn zero_len_subpath_round_cap() {
     pb.line_to(50.0, 50.0);
     let path = pb.finish().unwrap();
 
-    let mut stroke = Stroke::default();
-    stroke.width = 20.0;
-    stroke.line_cap = LineCap::Round;
+    let stroke = Stroke { width: 20.0, line_cap: LineCap::Round, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
@@ -100,9 +93,7 @@ fn zero_len_subpath_square_cap() {
     pb.line_to(50.0, 50.0);
     let path = pb.finish().unwrap();
 
-    let mut stroke = Stroke::default();
-    stroke.width = 20.0;
-    stroke.line_cap = LineCap::Square;
+    let stroke = Stroke { width: 20.0, line_cap: LineCap::Square, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);
@@ -123,10 +114,7 @@ fn round_cap_join() {
     pb.cubic_to(30.563658, 99.066835, 30.546308, 99.280724, 30.557592, 99.305282);
     let path = pb.finish().unwrap();
 
-    let mut stroke = Stroke::default();
-    stroke.width = 30.0;
-    stroke.line_cap = LineCap::Round;
-    stroke.line_join = LineJoin::Round;
+    let stroke = Stroke { width: 30.0, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
 
     let mut pixmap = Pixmap::new(200, 200).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::default(), None);

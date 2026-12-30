@@ -2,12 +2,14 @@
 //! all: one that keeps something of `req` or `res` would not compile, and nothing would say why.
 
 use rtc_swc::ast::{
-    ArrowFunctionBody, CallExpr, Callee, Decl, Expr, ExprOrSpread, ForHead, Function, FunctionBody, Lit, MemberExpr,
-    MemberProp, Pat, ReturnStmt, Stmt, SwitchStmt, TryStmt, TsEntityName, TsType, VarDeclOrExpr, VarDeclarator,
+    ArrowExpr, ArrowFunctionBody, CallExpr, Callee, Decl, Expr, ExprOrSpread, ForHead, Function, FunctionBody, Lit,
+    MemberExpr, MemberProp, ObjectPatProp, Pat, PropName, ReturnStmt, Stmt, SwitchStmt, TryStmt, TsEntityName, TsType,
+    VarDeclOrExpr, VarDeclarator,
 };
 use rtc_syntax::walk::{Visit, walk_decl, walk_expr, walk_function, walk_stmt};
 
 use crate::edits::{Edits, range, text_of};
+use crate::react::pages::is_string;
 use crate::source::names;
 
 /// Why a function stays as it was.
@@ -19,6 +21,7 @@ const SILENT: Left = "one of its paths gives no answer";
 const NEXT: Left = "it goes on to the next handler";
 const BODY: Left = "the body needs a type, as in `req.body as NewUser`";
 const VALUE: Left = "the type of what it sends is not written there";
+const QUERY: Left = "it takes several fields of the query at once: read each one with its name";
 const TAKEN: Left = "it has something called `ctx`";
 const PARAMETERS: Left = "its parameters are not those of a handler";
 
@@ -31,6 +34,15 @@ pub enum Kind {
     Step,
     /// It answers what the others throw.
     Errors,
+}
+
+/// What tells the handlers of `pages/api/` of Next.js from those of Express.
+#[derive(Clone, Debug, Default)]
+pub struct Dialect {
+    /// The names of the parameters of the route that its `query` has too.
+    pub params: Vec<String>,
+    /// The status of a redirect that does not say it, when it is not the one of rt.
+    pub status: Option<&'static str>,
 }
 
 /// A function to convert.
@@ -51,17 +63,20 @@ impl<'a> Source<'a> {
     /// The function that an expression is.
     pub fn of(expr: &'a Expr) -> Option<Self> {
         match expr {
-            Expr::Arrow(arrow) => {
-                let body = match arrow.body.as_ref() {
-                    ArrowFunctionBody::FunctionBody(body) => Body::Block(body),
-                    ArrowFunctionBody::Expr(value) => Body::Value(value),
-                };
-                Some(Self { params: arrow.params.iter().collect(), body, is_async: arrow.is_async })
-            }
+            Expr::Arrow(arrow) => Some(Self::arrow(arrow)),
             Expr::Fn(function) => Self::declared(&function.function),
             Expr::Paren(inner) => Self::of(&inner.expr),
             _ => None,
         }
+    }
+
+    /// The function that an arrow is.
+    pub fn arrow(arrow: &'a ArrowExpr) -> Self {
+        let body = match arrow.body.as_ref() {
+            ArrowFunctionBody::FunctionBody(body) => Body::Block(body),
+            ArrowFunctionBody::Expr(value) => Body::Value(value),
+        };
+        Self { params: arrow.params.iter().collect(), body, is_async: arrow.is_async }
     }
 
     /// The function of a declaration.
@@ -105,7 +120,7 @@ pub struct Handler {
 /// # Errors
 ///
 /// Why it stays as it was.
-pub fn convert(text: &str, source: &Source<'_>, kind: Kind) -> Result<Handler, Left> {
+pub fn convert(text: &str, source: &Source<'_>, kind: Kind, dialect: &Dialect) -> Result<Handler, Left> {
     let name = |param: &&Pat| if let Pat::Ident(name) = param { Some(name.sym.to_string()) } else { None };
     let given = source.params.iter().map(name).collect::<Option<Vec<_>>>().ok_or(PARAMETERS)?;
     let (req, res, next) = match (given.as_slice(), kind) {
@@ -122,8 +137,8 @@ pub fn convert(text: &str, source: &Source<'_>, kind: Kind) -> Result<Handler, L
     if names(whole).any(|word| word == "ctx") {
         return Err(TAKEN);
     }
-    let mut converter =
-        Converter { text, req, res, next, kind, waits: source.is_async, depth: 0, edits: Edits::default(), left: None };
+    let (edits, waits) = (Edits::default(), source.is_async);
+    let mut converter = Converter { text, dialect, req, res, next, kind, waits, depth: 0, edits, left: None };
     let body = converter.body(source.body);
     if let Some(left) = converter.left {
         return Err(left);
@@ -139,6 +154,7 @@ pub fn convert(text: &str, source: &Source<'_>, kind: Kind) -> Result<Handler, L
 
 struct Converter<'t> {
     text: &'t str,
+    dialect: &'t Dialect,
     req: String,
     res: String,
     next: Option<String>,
@@ -267,8 +283,14 @@ impl Converter<'_> {
                 }
             },
             ("send" | "end", []) => bare(status),
+            ("end", [value @ (Expr::Lit(Lit::Str(_)) | Expr::Tpl(_))]) => {
+                format!("ctx.text({}{init})", self.rendered(value))
+            }
             ("sendStatus", [code]) => bare(Some(self.rendered(code))),
-            ("redirect", [url]) => format!("ctx.redirect({})", self.rendered(url)),
+            ("redirect", [url]) => {
+                let status = self.dialect.status.map(|status| format!(", {status}")).unwrap_or_default();
+                format!("ctx.redirect({}{status})", self.rendered(url))
+            }
             ("redirect", [code, url]) => format!("ctx.redirect({}, {})", self.rendered(url), self.rendered(code)),
             ("status" | "set" | "header" | "setHeader" | "cookie", _) => return None,
             _ => {
@@ -293,7 +315,9 @@ impl Converter<'_> {
         };
         let given = arguments(call)?;
         let [name, value] = given.as_slice() else { return None };
-        Some(format!("{own}({}, {});", self.rendered(name), self.rendered(value)))
+        // A header with several values has them in one text.
+        let end = if matches!(value, Expr::Array(_)) { ".join(\", \")" } else { "" };
+        Some(format!("{own}({}, {}{end});", self.rendered(name), self.rendered(value)))
     }
 
     /// Converts statements that run in order, and says whether they always end in an answer or an error. `is_tail` says
@@ -378,9 +402,10 @@ impl Converter<'_> {
                 Some(test) => self.expr(test),
                 None => has_default = true,
             }
-            let (stmts, last) = match case.cons.split_last() {
+            let whole = if let [Stmt::Block(block)] = case.cons.as_slice() { &block.stmts } else { &case.cons };
+            let (stmts, last) = match whole.split_last() {
                 Some((last @ Stmt::Break(_), stmts)) => (stmts, Some(last)),
-                _ => (case.cons.as_slice(), None),
+                _ => (whole.as_slice(), None),
             };
             let is_own = self.stmts(stmts, is_tail && (last.is_some() || at + 1 == own.cases.len()));
             if let (true, Some(last)) = (is_own, last) {
@@ -434,6 +459,19 @@ impl Converter<'_> {
             let read = self.read_body(text_of(self.text, &cast.type_ann));
             return self.edits.replace(range(init), read);
         }
+        if let Pat::Object(object) = &own.name
+            && self.is_query(init)
+        {
+            let is_param = |prop: &ObjectPatProp| match prop {
+                ObjectPatProp::Assign(own) => own.value.is_none() && self.is_param(&own.key.sym),
+                ObjectPatProp::KeyValue(own) => matches!(&own.key, PropName::Ident(key) if self.is_param(&key.sym)),
+                ObjectPatProp::Rest(_) => false,
+            };
+            if !object.props.iter().all(is_param) {
+                return self.stop(QUERY);
+            }
+            return self.edits.replace(range(init), "ctx.params");
+        }
         if !self.is_body(init) {
             return self.expr(init);
         }
@@ -448,6 +486,22 @@ impl Converter<'_> {
                 self.edits.replace(range(init), read);
             }
             None => self.stop(BODY),
+        }
+    }
+
+    fn is_param(&self, name: &str) -> bool {
+        self.dialect.params.iter().any(|own| own == name)
+    }
+
+    /// Whether `expr` is the whole query, with or without a type written for it.
+    fn is_query(&self, expr: &Expr) -> bool {
+        match expr {
+            Expr::TsAs(cast) => self.is_query(&cast.expr),
+            Expr::Paren(inner) => self.is_query(&inner.expr),
+            Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) => {
+                is_name(obj, &self.req) && &*name.sym == "query"
+            }
+            _ => false,
         }
     }
 
@@ -480,6 +534,7 @@ impl Converter<'_> {
             let own = match &*name.sym {
                 "params" => "ctx.params",
                 "method" => "ctx.method",
+                "url" => "`${ctx.url.pathname}${ctx.url.search}`",
                 "ip" => "ctx.ip",
                 "path" => "ctx.url.pathname",
                 "hostname" => "ctx.url.hostname",
@@ -495,6 +550,7 @@ impl Converter<'_> {
         }
         let key = key(&member.prop)?;
         match &*name.sym {
+            "query" if self.is_param(key.trim_matches(['"', '\''])) => Some(format!("ctx.params[{key}]")),
             "query" => Some(format!("(ctx.url.searchParams.get({key}) ?? undefined)")),
             "headers" => Some(format!("(ctx.headers.get({key}) ?? undefined)")),
             "cookies" => Some(format!("ctx.cookies.get({key})")),
@@ -527,6 +583,13 @@ impl<'a> Visit<'a> for Converter<'_> {
                 let read = self.read_body(text_of(self.text, &cast.type_ann));
                 return self.edits.replace(range(expr), format!("({read})"));
             }
+            // The text of the query may not be there, and the program says that it is.
+            Expr::TsAs(cast) if is_string(&cast.type_ann) => match cast.expr.as_ref() {
+                Expr::Member(own) if !self.is_body(&cast.expr) => {
+                    self.request(own).map(|text| text.replace("?? undefined", "?? \"\""))
+                }
+                _ => None,
+            },
             Expr::Member(member) => self.request(member),
             Expr::Call(call) => self.header(call),
             Expr::Arrow(_) => {

@@ -102,15 +102,13 @@ impl Processes {
         ready.set_read_timeout(Some(PERIOD))?;
         let mut child = self.command(executable, page, &path).spawn()?;
         let result = loop {
-            match is_ready(&ready) {
-                Ok(true) => break Ok(Start::Serves(page)),
-                Ok(false) => {}
-                Err(error) => break Err(error),
-            }
-            match child.try_wait() {
-                Ok(None) => {}
-                Ok(Some(status)) => break Ok(Start::Ended(status)),
-                Err(error) => break Err(error),
+            // What it said before it ended is read after the end is known.
+            let ended = child.try_wait();
+            match (is_ready(&ready), ended) {
+                (Ok(Some(true)), _) => break Ok(Start::Serves(page)),
+                (Err(error), _) | (_, Err(error)) => break Err(error),
+                (Ok(None), Ok(Some(status))) => break Ok(Start::Ended(status)),
+                _ => {}
             }
             if is_stale() {
                 break Ok(Start::Stale);
@@ -188,13 +186,13 @@ fn still_runs((mut child, limit): (Child, Instant)) -> Option<(Child, Instant)> 
     if matches!(child.try_wait(), Ok(Some(_))) { None } else { Some((child, limit)) }
 }
 
-/// Waits a moment for the process to say that it is ready.
-fn is_ready(socket: &UnixDatagram) -> io::Result<bool> {
+/// Waits a moment for a message of the process: whether it says that it is ready, or `None` without a message.
+fn is_ready(socket: &UnixDatagram) -> io::Result<Option<bool>> {
     let mut buffer = [0; 256];
     match socket.recv(&mut buffer) {
-        Ok(length) => Ok(String::from_utf8_lossy(&buffer[..length]).lines().any(|line| line == READY)),
+        Ok(length) => Ok(Some(String::from_utf8_lossy(&buffer[..length]).lines().any(|line| line == READY))),
         Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {
-            Ok(false)
+            Ok(None)
         }
         Err(error) => Err(error),
     }

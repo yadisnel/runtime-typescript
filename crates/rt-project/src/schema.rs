@@ -191,6 +191,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("security.frame", Kind::WordOrOff(&["deny", "sameorigin"])),
     ("storage.inline_types", Kind::MediaTypes),
     ("content.allow_html", Kind::Switch),
+    ("test.database", Kind::Text),
     ("workspace.members", Kind::Texts),
     ("workspace.exclude", Kind::Texts),
     ("workspace.default-members", Kind::Texts),

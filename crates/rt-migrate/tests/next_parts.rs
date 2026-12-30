@@ -114,7 +114,7 @@ fn a_call_that_throws_ends_the_route() {
     route("redirect(\"/b\");", "return ctx.redirect(\"/b\", 307);");
     route("permanentRedirect(\"/b\");", "return ctx.redirect(\"/b\", 308);");
     route("return NextResponse.redirect(\"/b\", 303);", "return ctx.redirect(\"/b\", 303);");
-    left_route("[1].forEach(() => redirect(\"/b\"));", "it uses something of React or of Next.js");
+    left_route("[1].forEach(() => redirect(\"/b\"));", "it uses something of React or of its framework");
 }
 
 #[test]
@@ -127,7 +127,7 @@ fn a_call_of_an_action_gives_it_the_context() {
 fn what_a_route_does_with_the_whole_request_is_left() {
     left_route("const body = await request.json();\n  return NextResponse.json(body);", "the body needs a type");
     left_route("const ctx = 1;\n  return NextResponse.json(ctx);", "it has something called `ctx`");
-    left_route("return userAgent(request, NextRequest);", "it uses something of React or of Next.js");
+    left_route("return userAgent(request, NextRequest);", "it uses something of React or of its framework");
     let code = "export function GET(a: Request, b: Props, c: string) {}";
     left("app/a/[id]/route.ts", "src/routes/a/[id]/index.ts", "", code, "its parameters are not the ones");
 }
@@ -141,6 +141,12 @@ fn an_element_of_next_is_one_of_html() {
     page("<Suspense fallback={<p key=\"a\" />}>a</Suspense>", "<Suspense fallback={<p />}>a</Suspense>");
     page("<p dangerouslySetInnerHTML={{ __html: html }}></p>", "<p>{unsafeHTML(html)}</p>");
     page("<form action={save}><input /></form>", "<Form action={save}><input /></Form>");
+    page("<meta charSet=\"a\" key=\"b\" />", "<meta charset=\"a\" />");
+    page("<input defaultValue=\"a\" suppressHydrationWarning />", "<input value=\"a\" />");
+    page(
+        "<path strokeWidth={2} markerHeight={1} fill=\"none\" />",
+        "<path stroke-width={2} markerHeight={1} fill=\"none\" />",
+    );
     page("<form action=\"/a\" {...more}>a</form>", "<form action=\"/a\" {...more}>a</form>");
 }
 
@@ -150,7 +156,7 @@ fn an_element_that_rt_does_not_have_is_left() {
         let code = format!("export default function Page() {{\n  return {element};\n}}");
         left("app/a/[id]/page.tsx", "src/routes/a/[id]/index.tsx", "", &code, why);
     };
-    let other = "it uses something of React or of Next.js";
+    let other = "it uses something of React or of its framework";
     left_page("<Image src=\"/a.png\" alt=\"a\" fill />", other);
     left_page("<Link href=\"/\" legacyBehavior>a</Link>", other);
     left_page("<React.StrictMode>a</React.StrictMode>", other);
@@ -305,4 +311,19 @@ fn a_file_without_code_goes_with_the_one_that_imports_it() {
         [("app/a/page.css", "src/app/a/page.css"), ("out.css", "src/out.css"), ("styles/a.css", "src/styles/a.css")];
     assert_eq!(copies, all);
     assert!(made.report.markdown().contains("it has a syntax error"));
+}
+
+#[test]
+fn a_layout_keeps_its_slots() {
+    let layout = |props: &str| {
+        let code =
+            format!("export default function Layout({props}) {{\n  return <main>{{children}}{{team}}</main>;\n}}");
+        made("app/a/layout.tsx", "src/routes/a/_layout.tsx", "", &code)
+    };
+    let (text, report) = layout("{ team, children }: { children: React.ReactNode; team: React.ReactNode }");
+    assert!(!report.contains("to finish"), "{report}");
+    let own = "Layout({ children, team }: { children: JSX.Element; team: JSX.Element }): JSX.Element {";
+    assert!(text.contains(own), "{text}");
+    let (_, report) = layout("{ staff: team, children }: Props");
+    assert!(report.contains("the props of a layout keep their names in rt"), "{report}");
 }

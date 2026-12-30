@@ -9,6 +9,7 @@ use rtc_swc::common::{BytePos, Span, Spanned as _};
 use crate::binder::{Checker, offset};
 use crate::functions::{SERVE, SERVE_SPECIFIER};
 use crate::intern::Type;
+use crate::strict_calls::SCRIPT;
 use crate::{Diagnostic, File};
 
 /// The name of the module, whose function [`HANDLE`] the server calls for each request.
@@ -97,6 +98,10 @@ pub(crate) fn find<'r>(
 ) -> Option<Application<'r>> {
     // Without the web standards there is no `Response` to answer with.
     files.iter().find(|file| file.name == SERVE)?;
+    // A script or a program of tests may import `src/main.ts`, and it serves nothing.
+    if files.iter().any(|file| file.name.starts_with(SCRIPT)) {
+        return None;
+    }
     let main = files.iter().position(|file| file.name == MAIN).and_then(|file| {
         let at = modules[file].as_ref()?.body.iter().find_map(default_export)?;
         Some(Main { file, at })

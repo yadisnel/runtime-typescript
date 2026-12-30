@@ -90,8 +90,7 @@ fn stroke() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = false;
 
-    let mut stroke = Stroke::default();
-    stroke.width = 10.0;
+    let stroke = Stroke { width: 10.0, ..Default::default() };
 
     let path = PathBuilder::from_rect(Rect::from_xywh(10.0, 10.0, 80.0, 80.0).unwrap());
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), Some(&mask));

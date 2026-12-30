@@ -1,5 +1,5 @@
 //! The pages of `src/routes/`, asked from outside as a browser and a robot do: layouts, loaders, error pages, metadata, what
-//! comes late, and the files of the site (042 FR-006, FR-010; 067 FR-006, FR-007; 068 FR-002, FR-004).
+//! comes late, and the files of the site (042 FR-006, FR-010; 067 FR-006 to FR-008; 068 FR-002, FR-004).
 
 #![cfg(target_os = "linux")]
 
@@ -19,6 +19,8 @@ fn pages(client: &mut Client) {
         ("/down", 503, vec!["<nav>/down</nav>", "<p id=\"wrong\">503 Closed today</p>"]),
         ("/nothing", 404, vec!["<nav>/nothing</nav>", "<p id=\"missing\">404 Not Found</p>"]),
         ("/api/missing", 404, vec!["<p id=\"missing\">404 No such thing</p>"]),
+        ("/dash", 200, vec!["<h1>Today</h1><aside><p>everybody</p></aside>"]),
+        ("/dash/ada", 200, vec!["<h1>Other day</h1><aside><p>ADA</p></aside>"]),
         // The loader fails when the answer has begun.
         ("/lost", 200, vec!["<i>looking</i>", "noindex", "<p id=\"missing\">404 Not Found</p>"]),
     ] {
@@ -63,7 +65,7 @@ fn files_of_the_site(client: &mut Client) {
     assert_eq!(client.get("/sitemap-1.xml").status, 404);
 }
 
-// covers 042/FR-006, 042/FR-010, 067/FR-006, 067/FR-007, 068/FR-002, 068/FR-004
+// covers 042/FR-006, 042/FR-010, 067/FR-006, 067/FR-007, 067/FR-008, 068/FR-002, 068/FR-004
 #[test]
 fn a_site_answers_with_its_pages_and_its_files() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

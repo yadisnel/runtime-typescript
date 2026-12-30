@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_migrate::{File, Migrated, express, next};
+use rt_migrate::{File, Migrated, express, next, remix};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
@@ -45,6 +45,9 @@ fn converts(name: &str, migrate: fn(&[File]) -> Migrated) -> Migrated {
         }
     }
     assert_eq!(all, read(&expected));
+    // SC-002: at least 70 % of the lines of each sample are converted.
+    let (converted, lines) = made.report.lines();
+    assert!(converted * 100 >= lines * 70, "{name}: {converted} of {lines}");
     made
 }
 
@@ -56,4 +59,14 @@ fn a_shop_of_express_becomes_a_project_with_routes() {
 #[test]
 fn the_notes_of_next_become_a_project_with_pages_actions_and_islands() {
     assert_eq!(converts("next/notes", next::migrate).port, None);
+}
+
+#[test]
+fn the_journal_of_next_becomes_a_project_with_loaders_and_endpoints() {
+    assert_eq!(converts("next/journal", next::migrate).port, None);
+}
+
+#[test]
+fn the_library_of_remix_becomes_a_project_with_layouts_loaders_and_islands() {
+    assert_eq!(converts("remix/library", remix::migrate).port, None);
 }

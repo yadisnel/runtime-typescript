@@ -10,6 +10,7 @@ use crate::pages::Head;
 use crate::router::{DEFAULT, Export, Router, What, at_start, exports, line};
 use crate::routes::folder_pattern;
 use crate::scopes::Step;
+use crate::slots::Slots;
 
 const NO_LAYOUT: What<'static> = (codes::ROUTE_PAGE, "the default export is no layout");
 const NO_ERROR_PAGE: What<'static> = (codes::ROUTE_PAGE, "the default export is no error page");
@@ -101,20 +102,19 @@ pub(crate) fn covers(graph: &Graph, router: &mut Router) -> Vec<Cover> {
 }
 
 /// Writes the element that `inner` writes inside those of `around`, which are in order. An error with the status of a page
-/// among `statuses`, which are around all of them, goes to it.
+/// among `statuses`, which are around all of them, goes to it. A layout gets those of `slots` that are of its folder.
 pub(crate) fn wrapped(
     router: &mut Router,
     around: &[(usize, &Cover)],
     statuses: &[u16],
+    slots: &Slots<'_>,
     inner: &mut dyn FnMut(&mut Router),
 ) {
     let Some(((number, cover), inside)) = around.split_first() else { return inner(router) };
     let start = router.text.len();
     let mut known = statuses.to_vec();
     let (open, close) = match cover.kind {
-        Kind::Layout | Kind::Template => {
-            (format!("<Shown component={{COVER${number}}} props={{{{ ctx, children: "), " }} />")
-        }
+        Kind::Layout | Kind::Template => (format!("<Shown component={{COVER${number}}} props={{{{ ctx, "), " }} />"),
         Kind::Loading => {
             let shown = format!("<Shown component={{COVER${number}}} props={{{{ ctx }}}} />");
             (format!("<Suspense fallback={{{shown}}}>"), "</Suspense>")
@@ -129,7 +129,11 @@ pub(crate) fn wrapped(
         }
     };
     router.text.push_str(&open);
-    wrapped(router, inside, &known, inner);
+    if cover.kind == Kind::Layout {
+        slots.write(router, cover.step.folder(), statuses);
+    }
+    router.text.push_str(if matches!(cover.kind, Kind::Layout | Kind::Template) { "children: " } else { "" });
+    wrapped(router, inside, &known, slots, inner);
     router.text.push_str(close);
     router.origin(start, what(cover.kind), cover.component, None);
 }

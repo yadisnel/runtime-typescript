@@ -9,10 +9,10 @@
 use crate::path::{Path, Point};
 
 use crate::path::floating_point::{FiniteF32, NonZeroPositiveF32, NormalizedF32, NormalizedF32Exclusive};
-use crate::path::path::{PathSegment, PathSegmentsIter, PathVerb};
 use crate::path::path_builder::PathBuilder;
 use crate::path::path_geometry;
 use crate::path::scalar::Scalar;
+use crate::path::segments::{PathSegment, PathSegmentsIter, PathVerb};
 
 /// A stroke dashing properties.
 ///
@@ -41,7 +41,7 @@ impl StrokeDash {
     pub fn new(dash_array: Vec<f32>, dash_offset: f32) -> Option<Self> {
         let dash_offset = FiniteF32::new(dash_offset)?;
 
-        if dash_array.len() < 2 || dash_array.len() % 2 != 0 {
+        if dash_array.len() < 2 || !dash_array.len().is_multiple_of(2) {
             return None;
         }
 
@@ -163,7 +163,7 @@ fn dash_impl(src: &Path, dash: &StrokeDash, res_scale: f32) -> Option<Path> {
     // I have no idea what the point in it.
 
     fn is_even(x: usize) -> bool {
-        x % 2 == 0
+        x.is_multiple_of(2)
     }
 
     let mut pb = PathBuilder::new();
