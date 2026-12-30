@@ -41,12 +41,12 @@ impl Checker {
         let Some(late) = self.declared.late.remove(&index) else { return };
         let declarator = &late.declaration.decls[0];
         let init = declarator.init.as_deref();
+        let is_untyped = matches!(&declarator.name, rtc_swc::ast::Pat::Ident(name) if name.type_ann.is_none());
         let is_followed = init.is_none()
             || (late.declaration.kind == rtc_swc::ast::VarDeclKind::Let
                 && crate::flow::gives_no_type(init)
-                && matches!(declarator.name, rtc_swc::ast::Pat::Ident(_))
                 && !self.declared.exported_names.contains(&(late.module, self.symbols[index].decl.lo)));
-        if is_followed && crate::check_decl::pattern_annotation(&declarator.name).is_none() {
+        if is_untyped && is_followed {
             self.record_late_auto(index, init.is_some());
         } else {
             self.check_late(index, late.module, &late.declaration);
