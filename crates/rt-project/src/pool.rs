@@ -53,14 +53,30 @@ impl<'a> Pool<'a> for Threads {
 ///
 /// When the system gives no thread, or with the panic of `work`.
 pub fn deep<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+    match try_deep(work) {
+        Ok(value) => value,
+        Err(error) => no_thread(&error),
+    }
+}
+
+/// [`deep`] for a process whose memory may not have room for the stack.
+///
+/// # Errors
+///
+/// When the system gives no thread.
+///
+/// # Panics
+///
+/// With the panic of `work`.
+pub fn try_deep<T: Send>(work: impl FnOnce() -> T + Send) -> std::io::Result<T> {
     std::thread::scope(|scope| {
-        joined(
-            std::thread::Builder::new()
-                .stack_size(PARSER_STACK)
-                .spawn_scoped(scope, work)
-                .map(std::thread::ScopedJoinHandle::join),
-        )
+        let thread = std::thread::Builder::new().stack_size(PARSER_STACK).spawn_scoped(scope, work)?;
+        Ok(thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
     })
+}
+
+fn no_thread(error: &std::io::Error) -> ! {
+    panic!("the system gives no more threads: {error}")
 }
 
 /// What a thread gave; its panic goes on in the caller.
@@ -68,6 +84,6 @@ fn joined<T>(ended: std::io::Result<std::thread::Result<T>>) -> T {
     match ended {
         Ok(Ok(value)) => value,
         Ok(Err(panic)) => std::panic::resume_unwind(panic),
-        Err(error) => panic!("the system gives no more threads: {error}"),
+        Err(error) => no_thread(&error),
     }
 }

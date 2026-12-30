@@ -9,7 +9,7 @@ use support::{MANIFEST, Project, Ran};
 use toolchain::install;
 
 const BUILD: &str = "build --target linux-arm64";
-const TABLE: &str = "[comptime]\nread = [\"data/*.txt\"]\ntimeout = \"3s\"\n";
+const TABLE: &str = "[comptime]\nread = [\"data/*.txt\"]\nmemory = \"768MiB\"\ntimeout = \"3s\"\n";
 
 /// A project whose constant is what `closure` gives, with `imports` before it.
 fn project(imports: &str, closure: &str) -> Project {
@@ -51,9 +51,18 @@ fn a_function_without_an_end_is_stopped() {
 
 #[test]
 fn a_function_that_takes_all_the_memory_is_stopped() {
-    let closure =
-        "() => { const all: string[] = []; while (all.length >= 0) all.push(`${all.length}`); return all.length; }";
+    // Texts of a megabyte and more, so that the memory ends long before the time on a slow machine.
+    let closure = "() => { const all: string[] = []; \
+                   while (all.length >= 0) all.push(`${all.length}`.repeat(1 << 20)); return all.length; }";
     refused("", closure, "comptime::memory");
+}
+
+#[test]
+fn a_memory_without_room_for_the_worker_is_told() {
+    let project = project("", "() => 1");
+    project.write("rt.toml", format!("{MANIFEST}[comptime]\nmemory = \"128MiB\"\n").as_bytes());
+    let ran = project.rt(BUILD);
+    assert!(ran.code == 1 && ran.err.contains("error[comptime::memory]"), "{}", ran.err);
 }
 
 #[test]

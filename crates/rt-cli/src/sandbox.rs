@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::Duration;
 
-use rt_project::pool::deep;
+use rt_project::pool::try_deep;
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::confine::{self, Allowed, confine};
 use rtc_comptime::wire::{Request, answer_of};
@@ -136,11 +136,12 @@ pub fn work(given: &[String]) -> ! {
         stop(Reason::Unconfined(lack));
     }
     let time = Duration::from_millis(time);
-    thread::spawn(move || {
+    let clock = thread::Builder::new().spawn(move || {
         thread::sleep(time);
         stop(Reason::TimedOut(time));
     });
-    let answer = deep(|| run(request, &Cranelift));
+    // The threads start with their stacks, so without them it is the memory that is short.
+    let Ok(answer) = clock.and_then(|_| try_deep(|| run(request, &Cranelift))) else { stop(Reason::Memory) };
     // Without a build that reads there is nobody to tell.
     let _ = give(&answer);
     std::process::exit(0)
