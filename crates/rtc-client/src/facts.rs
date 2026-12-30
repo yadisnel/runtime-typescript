@@ -246,12 +246,7 @@ impl<'a> Visit<'a> for Reader<'_> {
             }
             Expr::Assign(assign) => self.assignment(assign),
             Expr::Call(call) => {
-                if is_of_ui(self.program, self.file, call, &ADDRESSES)
-                    && let Some(ty) = self.type_of(expr).and_then(|ty| self.result(ty))
-                {
-                    let (kinds, read) = props::fields(self.program, self.types, ty);
-                    self.facts.addresses.insert(call.span, vec![kinds, read.unwrap_or_else(tree::null)]);
-                }
+                self.address(expr, call);
                 self.call(call);
             }
             Expr::New(new) => self.new_object(new),
@@ -274,6 +269,16 @@ impl<'a> Visit<'a> for Reader<'_> {
 impl Reader<'_> {
     fn type_of(&self, expr: &Expr) -> Option<TypeId> {
         self.program.type_of(self.file, expr)
+    }
+
+    /// What a call that reads the address of the page takes: how the texts there become the type that it gives.
+    fn address(&mut self, expr: &Expr, call: &CallExpr) {
+        if is_of_ui(self.program, self.file, call, &ADDRESSES)
+            && let Some(ty) = self.type_of(expr).and_then(|ty| self.result(ty))
+        {
+            let (kinds, read) = props::fields(self.program, self.types, ty);
+            self.facts.addresses.insert(call.span, vec![kinds, read.unwrap_or_else(tree::null)]);
+        }
     }
 
     /// The numbers among the values of `ty`.

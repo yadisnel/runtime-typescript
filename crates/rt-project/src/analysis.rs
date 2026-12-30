@@ -133,6 +133,25 @@ pub(crate) enum Imported {
     Interface,
 }
 
+/// Leaves the modules that are not entry points with their interface.
+fn leave_interfaces(graph: &mut Graph) {
+    let Graph { modules, entries, .. } = graph;
+    for (_, module) in modules.iter_mut().enumerate().filter(|(id, _)| !entries.contains(id)) {
+        module.program = module.program.as_ref().map(interface);
+    }
+}
+
+/// What the last check against a database left written of the queries of `project`.
+fn records_of(project: &Project) -> Result<Records, ProjectError> {
+    Records::read(&project.folder).map_err(|error| ProjectError::Missing(error.to_string()))
+}
+
+/// The files of the project among those that have types, whose modules are `typed`.
+fn own_files(graph: &Graph, typed: &[usize]) -> Vec<usize> {
+    let own = typed.iter().enumerate().filter(|(_, id)| graph.modules[**id].root == Root::Project);
+    own.map(|(file, _)| file).collect()
+}
+
 /// Checks the modules that these entry points reach.
 pub(crate) fn built(
     project: &Project,
@@ -143,7 +162,8 @@ pub(crate) fn built(
     imported: Imported,
 ) -> Result<Analysis, ProjectError> {
     let start = Instant::now();
-    let files = &WithRoutes::new(files, context, &roots.routes, project.manifest.text("routing.base_path"));
+    let base_path = project.manifest.text("routing.base_path");
+    let files = &WithRoutes::new(files, context, &roots.routes, base_path);
     let written = &Content::new(files, &context.project, &project.manifest);
     let mut graph = build_with(written, context, roots, &threads);
     let places = content::joined(&mut graph, written);
@@ -156,10 +176,7 @@ pub(crate) fn built(
     let of_packages = of_packages(&graph, &project.boundaries()?);
     let of_scripts: Vec<Diagnostic> = misplaced(&graph).iter().map(of_graph).collect();
     if imported == Imported::Interface {
-        let Graph { modules, entries, .. } = &mut graph;
-        for (_, module) in modules.iter_mut().enumerate().filter(|(id, _)| !entries.contains(id)) {
-            module.program = module.program.as_ref().map(interface);
-        }
+        leave_interfaces(&mut graph);
     }
     let mut found = of_entries(roots, &graph);
     found.extend(of_assets);
@@ -174,17 +191,13 @@ pub(crate) fn built(
     let of_router = router.iter().flat_map(|router| router.diagnostics.iter());
     found.extend(of_router.filter(|one| graph.modules[one.index].program.is_some()).map(of_graph));
     let router = router.filter(|router| router.diagnostics.is_empty());
-    let unreadable = |error: rtc_sql::records::Error| ProjectError::Missing(error.to_string());
-    let records = Records::read(&project.folder).map_err(unreadable)?;
+    let records = records_of(project)?;
     let (graph, Typed { mut checked, ids: typed, origins }) = with_rows(graph, &mut sources, router, &records);
     let classes = assets::classes::misfits(&mut checked, |file| broken.contains(&typed[file]));
     found.extend(classes.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     found.extend(of_types(&checked, &typed));
     found.extend(of_calls(&mut checked, &typed, &origins));
-    let base_path = project.manifest.text("routing.base_path");
-    let own = typed.iter().enumerate().filter(|(_, id)| graph.modules[**id].root == Root::Project);
-    let own: Vec<usize> = own.map(|(file, _)| file).collect();
-    let browser = islands::browser(&mut checked, &own, (context, files), making, base_path);
+    let browser = islands::browser(&mut checked, &own_files(&graph, &typed), (context, files), making, base_path);
     found.extend(browser.misfits.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     assets.outputs.extend(browser.outputs);
     found = with_habits(found, &habits);
