@@ -178,6 +178,32 @@ fn the_tags_of_a_text_are_text_unless_the_manifest_allows_them() {
     assert!(shown.contains("<b>bold</b>"), "{shown}");
 }
 
+// covers 069/FR-005
+#[test]
+fn a_text_of_the_routes_is_a_page_with_its_metadata() {
+    let sitemap = "import type { SitemapEntry } from \"rt:http\";\n\n\
+        export default function sitemap(): SitemapEntry[] {\n  return [];\n}\n";
+    let head = "---\ntitle: Start\nopenGraph:\n  type: article\n---\n# Start\n";
+    let own = "export const metadata = { title: \"More\" };\n\n# More {metadata.title}\n";
+    let files = [
+        ("src/routes/sitemap.ts", sitemap),
+        ("src/routes/docs/start.md", head),
+        ("src/routes/docs/index.mdx", own),
+        ("src/routes/[lang]/about.md", "About\n"),
+        ("src/routes/docs/mdx-components.tsx", "export const components = {};\n"),
+    ];
+    assert_right(&files);
+    let analysis = analysed(&files);
+    let router = analysis.checked.program.modules.iter().find(|module| module.name.contains("router"));
+    assert!(router.is_some(), "{:?}", analysis.checked.program.modules.iter().map(|one| &one.name).collect::<Vec<_>>());
+    let page = source(&files, "src/routes/docs/start.md.tsx");
+    assert!(page.contains("export const metadata: MdxMetadata = comptime("), "{page}");
+    let broken = head.replace("type: article", "type: [article");
+    let shown = printed(&[("src/routes/docs/start.md", &broken)]);
+    assert!(shown.contains("error[content::frontmatter]"), "{shown}");
+    assert!(shown.contains("src/routes/docs/start.md:"), "{shown}");
+}
+
 #[test]
 fn a_file_of_json_or_yaml_is_data() {
     for (format, file, text) in [

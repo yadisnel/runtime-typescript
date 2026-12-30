@@ -1,17 +1,20 @@
 //! The modules that a text of Markdown or MDX gives.
 
+use rt_json_core::Value;
 use rtc_content::mdx::{Components, Mdx, Problem, markdown, module};
 use rtc_content::{Options, frontmatter};
 use rtc_diag::Code;
 use rtc_swc::ast::{Decl, Expr, Module, ModuleDecl, ModuleItem, Pat, Prop, PropName, PropOrSpread};
 use rtc_syntax::parse::{FileKind, parse_file};
 
-use super::{Content, MDX, Wrong, specifier};
+use super::{Content, MDX, Wrong, json, line_of, quoted, specifier};
 
 /// The module with the components that write the elements of the texts of its folder and of those inside it.
 const COMPONENTS: &str = "mdx-components.tsx";
 /// What that module exports.
 const EXPORTED: &str = "components";
+/// The folder whose texts are pages.
+const ROUTES: &str = "src/routes/";
 /// What stands for the component of a text that is wrong.
 const NOTHING: &str = "export default function MdxContent(): null {\n  return null;\n}\n";
 
@@ -22,6 +25,29 @@ pub(super) struct Page {
     pub code: Mdx,
     /// The line of the file where the text starts, after its head.
     pub first: usize,
+    /// The lines of the code before those that say its head.
+    pub lines: usize,
+}
+
+impl Page {
+    /// The bytes of the line of the text that the byte `start` of its module comes from.
+    pub fn at(&self, start: usize) -> (usize, usize) {
+        let written = self.code.code.as_bytes();
+        let line = written[..start.min(written.len())].split(|byte| *byte == b'\n').count();
+        let own = if line > self.lines { 1 } else { self.code.source_line(line) + self.first - 1 };
+        line_of(&self.text, own)
+    }
+}
+
+/// The code that gives the head of the page at `path` as its metadata (068).
+fn metadata(path: &str, data: Value) -> String {
+    let files = Value::Array(vec![Value::Array(vec![Value::String(path.to_owned()), data])]);
+    format!(
+        "import type {{ Metadata as MdxMetadata }} from \"rt:http\";\n\
+         import {{ metadataOf as mdxMetadata }} from \"rt:content/made\";\n\
+         export const metadata: MdxMetadata = comptime(() => mdxMetadata({}));\n",
+        quoted(&json(&files))
+    )
 }
 
 /// The components of a folder.
@@ -37,8 +63,19 @@ impl Content<'_> {
     /// The code of the module of the text at `path`; none when it does not exist.
     pub(super) fn page(&self, path: &str) -> Option<String> {
         let text = self.text(path)?;
-        // The head of a file is read with its collection, which tells what is wrong with it.
-        let Ok(content) = frontmatter::split(&text) else { return Some(NOTHING.to_owned()) };
+        let is_route = path.starts_with(ROUTES);
+        let content = match frontmatter::split(&text) {
+            Ok(content) => content,
+            Err(problem) => {
+                // The head of any other file is read with its collection, which tells what is wrong with it.
+                if is_route {
+                    let wrong = Wrong::in_line(Code::ContentFrontmatter, &problem.message, (path, &text), problem.line);
+                    self.found(|found| found.wrong.push(wrong));
+                }
+                return Some(NOTHING.to_owned());
+            }
+        };
+        let head = content.data.clone().filter(|_| is_route).map(|data| metadata(path, data));
         let (body, first) = (content.body.to_owned(), content.line);
         let folder = self.components(path);
         let own = folder.as_ref().map(|folder| (specifier(path, &folder.path), folder.names.as_slice()));
@@ -49,10 +86,12 @@ impl Content<'_> {
             Ok(markdown(&body, self.options, components))
         };
         match made {
-            Ok(code) => {
+            Ok(mut code) => {
+                let lines = code.code.lines().count();
+                code.code.push_str(&head.unwrap_or_default());
                 let written = code.code.clone();
                 self.found(|found| {
-                    found.pages.insert(path.to_owned(), Page { text, code, first });
+                    found.pages.insert(path.to_owned(), Page { text, code, first, lines });
                 });
                 Some(written)
             }

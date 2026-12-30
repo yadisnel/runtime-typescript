@@ -15,6 +15,7 @@ pub mod hosted;
 pub mod internal;
 pub mod npm;
 mod pages;
+mod pictures;
 pub mod provider;
 mod refusals;
 pub mod route_tree;

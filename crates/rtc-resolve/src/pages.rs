@@ -7,11 +7,12 @@ use std::fmt::Write as _;
 use crate::codes;
 use crate::covers::{Cover, Kind, around, wrapped};
 use crate::graph::{Graph, GraphDiagnostic, offset};
+use crate::pictures::Pictures;
 use crate::router::{DEFAULT, Export, GET, METHODS, Router, What, at_start, exports, parameters};
 use crate::slots::Slots;
 
 /// What the router imports for the pages.
-pub(crate) const HEAD: &str = "import { drawn, Failing, generated, generatedWithout, Loaded, loaded, paged, seen, Shown, Slotted } from \"rt:ui/page\";\n";
+pub(crate) const HEAD: &str = "import { drawn, Failing, generated, generatedWithout, Loaded, loaded, paged, pictured, seen, Shown, Slotted } from \"rt:ui/page\";\n";
 /// What it imports too when a page shows something while it waits.
 pub(crate) const LOADING: &str = "import { Arriving, begun, Suspense } from \"rt:ui/page\";\n";
 
@@ -38,11 +39,16 @@ pub(crate) struct Given<'g> {
 pub(crate) struct Head {
     fixed: Option<Export>,
     made: Option<Export>,
+    pub pictures: Option<Pictures>,
 }
 
 impl Head {
+    pub fn of_pictures(pictures: Pictures) -> Self {
+        Self { pictures: Some(pictures), ..Self::default() }
+    }
+
     pub fn of(found: &BTreeMap<String, Export>) -> Self {
-        Self { fixed: found.get(METADATA).copied(), made: found.get(GENERATE).copied() }
+        Self { fixed: found.get(METADATA).copied(), made: found.get(GENERATE).copied(), pictures: None }
     }
 
     /// What the router imports of it, with names that start with `prefix` and end with `number`.
@@ -68,6 +74,7 @@ impl Head {
             router.named(&call, NOTHING_GENERATED, export, given.parameters);
             router.text.push_str(", ");
         }
+        self.write_pictures(router, number, given);
     }
 }
 
@@ -101,6 +108,11 @@ pub(crate) fn page(
 }
 
 impl Page {
+    /// Whether it exports `metadata`.
+    pub fn has_metadata(&self) -> bool {
+        self.head.fixed.is_some()
+    }
+
     /// What the router imports from the page `at` besides its methods.
     pub fn imported(&self, at: usize) -> Vec<String> {
         let loader = self.loader.map(|_| format!("{LOADER} as LOADER${at}"));

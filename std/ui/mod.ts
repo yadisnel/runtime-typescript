@@ -22,6 +22,7 @@ export { forbidden, notFound, unauthorized } from "./refusals.ts";
 export { render, type RenderOptions, renderToString } from "./render.ts";
 export { jsonLd, Script, type ScriptProps, type ScriptStrategy } from "./script.ts";
 export { type Resource, resource, type ResourceState } from "./resource.ts";
+export { type FontAsset, ImageResponse, type ImageResponseOptions } from "./social.ts";
 export {
   batch,
   computed,

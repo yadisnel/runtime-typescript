@@ -1,0 +1,6 @@
+200 image/png PNG 40x21
+200 image/png PNG 40x21
+200 image/png PNG 40x21
+TypeError: a social image has pictures that the program imports or of a `data:` address, and `https://example.com/a.png` is neither
+TypeError: a social image does not take the property `float` here
+TypeError: a social image has a width and a height from 1, and at most 16777216 pixels

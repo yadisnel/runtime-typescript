@@ -75,6 +75,10 @@ extern "C" fn nats_module() -> i64 {
     rt_std_nats::calls::MODULE.address()
 }
 
+extern "C" fn social_module() -> i64 {
+    rt_std_og::calls::MODULE.address()
+}
+
 extern "C" fn telemetry_module() -> i64 {
     rt_std_telemetry::calls::MODULE.address()
 }
@@ -102,6 +106,7 @@ fn external(name: &str) -> Option<u64> {
         ("rt_http_client_module", http_client_module as *const ()),
         ("rt_mail_module", mail_module as *const ()),
         ("rt_nats_module", nats_module as *const ()),
+        ("rt_social_module", social_module as *const ()),
         ("rt_telemetry_module", telemetry_module as *const ()),
         ("rt_net_module", net_module as *const ()),
         ("rt_redis_module", redis_module as *const ()),

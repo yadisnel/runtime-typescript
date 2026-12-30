@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::PoisonError;
 
 use rtc_diag::{Diagnostic, Label, Source, Span as Place};
+use rtc_resolve::entries::text_of;
 use rtc_resolve::graph::{Graph, GraphModule};
 use rtc_resolve::rules::Root;
 use rtc_swc::ast::{Expr, ExprOrSpread, Ident, Module};
@@ -13,19 +14,27 @@ use rtc_syntax::walk_mut::change_expressions;
 
 use super::collections::{OWN, Tail, is_of, local_name};
 use super::pages::Page;
-use super::{Content, Found, MADE, line_of};
+use super::{Content, Wrong};
 
 /// The place of each module of the graph with code that the compiler wrote.
 #[derive(Clone, Debug, Default)]
-pub struct Places(HashMap<usize, Tail>);
+pub struct Places {
+    tails: HashMap<usize, Tail>,
+    /// The modules made from a text, with the number of the file of the text.
+    pages: HashMap<usize, (usize, Page)>,
+}
 
 impl Places {
     /// `found`, where the call of the collection is what is wrong when it points into the function of its entries.
     #[must_use]
     pub fn moved(&self, mut found: Diagnostic) -> Diagnostic {
         for label in found.primary.iter_mut().chain(&mut found.secondary) {
-            let Some(tail) = self.0.get(&label.span.file) else { continue };
             let start = label.span.start as usize;
+            if let Some((file, page)) = self.pages.get(&label.span.file) {
+                label.span = place(*file, page.at(start));
+                continue;
+            }
+            let Some(tail) = self.tails.get(&label.span.file) else { continue };
             let call = tail.calls.iter().find(|call| (call.made.0..call.made.1).contains(&start));
             if let Some(call) = call {
                 label.span = place(label.span.file, call.at);
@@ -34,6 +43,13 @@ impl Places {
             }
         }
         found
+    }
+
+    /// Whether `found` points into code that the compiler wrote.
+    pub(crate) fn has(&self, found: &Diagnostic) -> bool {
+        let Some(Label { span, .. }) = &found.primary else { return false };
+        let is_of_tail = |tail: &Tail| span.start as usize > tail.start;
+        self.pages.contains_key(&span.file) || self.tails.get(&span.file).is_some_and(is_of_tail)
     }
 }
 
@@ -51,7 +67,7 @@ pub(crate) fn joined(graph: &mut Graph, content: &Content<'_>) -> Places {
         if let Some(program) = &mut module.program {
             join(program, tail);
         }
-        places.0.insert(id, tail.clone());
+        places.tails.insert(id, tail.clone());
     }
     places
 }
@@ -76,19 +92,26 @@ fn join(program: &mut Module, tail: &Tail) {
 pub(crate) fn placed(
     found: Vec<Diagnostic>,
     content: &Content<'_>,
-    (graph, places): (&Graph, &Places),
+    (graph, places): (&Graph, &mut Places),
     sources: &mut Vec<Source>,
 ) -> Vec<Diagnostic> {
     let read = content.found.lock().unwrap_or_else(PoisonError::into_inner);
     let mut files = Files { graph, sources, added: BTreeMap::new() };
-    let mut out: Vec<Diagnostic> = Vec::with_capacity(found.len() + read.wrong.len());
-    for mut one in found {
-        for label in one.primary.iter_mut().chain(&mut one.secondary) {
-            files.leave_page(label, &read);
-        }
-        out.push(places.moved(one));
+    for (id, module) in graph.modules.iter().enumerate().filter(|(_, module)| module.root == Root::Project) {
+        let Some((path, page)) = text_of(&module.path).and_then(|path| Some((path, read.pages.get(path)?))) else {
+            continue;
+        };
+        places.pages.insert(id, (files.of(path, &page.text), page.clone()));
     }
-    out.extend(read.wrong.iter().map(|wrong| {
+    let mut out: Vec<Diagnostic> = found.into_iter().map(|one| places.moved(one)).collect();
+    let mut told: Vec<&Wrong> = Vec::new();
+    for wrong in &read.wrong {
+        // A page may be of a collection too.
+        if !told.contains(&wrong) {
+            told.push(wrong);
+        }
+    }
+    out.extend(told.into_iter().map(|wrong| {
         let file = files.of(&wrong.path, &wrong.text);
         wrong.code.diagnostic(wrong.message.clone()).at(place(file, wrong.at), "")
     }));
@@ -115,20 +138,5 @@ impl Files<'_> {
         self.sources.push(Source::project(path, text));
         self.added.insert(path.to_owned(), self.sources.len() - 1);
         self.sources.len() - 1
-    }
-
-    /// Takes a place in the module of a text to the line of the text that it comes from.
-    fn leave_page(&mut self, label: &mut Label, read: &Found) {
-        let Some(module) = self.graph.modules.get(label.span.file).filter(|module| module.root == Root::Project) else {
-            return;
-        };
-        let Some(path) = module.path.strip_suffix(MADE) else { return };
-        let Some(Page { text, code, first }) = read.pages.get(path) else { return };
-        let written = code.code.as_bytes();
-        let before = &written[..(label.span.start as usize).min(written.len())];
-        let line = before.split(|byte| *byte == b'\n').count();
-        let at = line_of(text, code.source_line(line) + first - 1);
-        let file = self.of(path, text);
-        label.span = place(file, at);
     }
 }

@@ -17,7 +17,7 @@ use rt_project::project::{Project, ProjectError};
 use rtc_diag::examples::{Example, examples};
 use rtc_diag::source_map::{LineIndex, Position};
 use rtc_diag::{Code, Report, Source, equivalents, explain, json};
-use rtc_resolve::entries::EntryKind;
+use rtc_resolve::entries::{EntryKind, text_of};
 use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::parse_file;
 
@@ -453,14 +453,14 @@ pub(crate) fn routes(host: &Host, _: &Object) -> Result<Value, String> {
     let one = |route: &rtc_resolve::routes::Route| {
         let (kind, methods) = match route.kind {
             EntryKind::Page => ("page", vec![METHODS[0].into()]),
-            EntryKind::SiteFile => ("file", vec![METHODS[0].into()]),
+            EntryKind::SiteFile | EntryKind::SocialImage => ("file", vec![METHODS[0].into()]),
             _ => ("endpoint", methods(&project.folder.join(&route.file))),
         };
         let host = route.host.as_deref().map(|host| ("host", host.into()));
         let known = [
             ("pattern", route.pattern.as_str().into()),
             ("methods", Value::Array(methods)),
-            ("file", route.file.as_str().into()),
+            ("file", text_of(&route.file).unwrap_or(&route.file).into()),
             ("kind", kind.into()),
         ];
         object(known.into_iter().chain(host))

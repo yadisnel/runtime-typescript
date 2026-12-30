@@ -2,6 +2,10 @@
 name = "std"
 version = "0.1.0"
 
+# What the examples of `rt:comptime` read.
+[comptime]
+read = ["rt.toml"]
+
 [package.exports]
 "./auth" = "auth/mod.ts"
 "./bytes" = "bytes/mod.ts"
@@ -129,6 +133,7 @@ version = "0.1.0"
 "./ui/jsx-runtime" = "ui/jsx-runtime.ts"
 "./ui/page" = "ui/page.ts"
 "./ui/render" = "ui/render.ts"
+"./ui/social_route" = "ui/social_route.ts"
 "./ws" = "ws/mod.ts"
 "./trace" = "trace/mod.ts"
 "./trace/report" = "trace/report.ts"

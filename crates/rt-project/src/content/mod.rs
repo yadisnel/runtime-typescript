@@ -13,6 +13,7 @@ use std::sync::{Mutex, PoisonError};
 use rt_json_core::Value;
 use rtc_content::{Options, Tags};
 use rtc_diag::Code;
+use rtc_resolve::entries::text_of;
 use rtc_resolve::provider::{Entry, SourceProvider};
 
 use crate::manifest::Manifest;
@@ -93,7 +94,7 @@ impl<'a> Content<'a> {
 
     /// The text that a module of this name is made from, unless a file has the name.
     fn made_from<'p>(&self, path: &'p str) -> Option<&'p str> {
-        let text = path.strip_suffix(MADE).filter(|text| is_page(text))?;
+        let text = text_of(path)?;
         self.inside(path)?;
         self.files.real_path(path).is_none().then_some(text)
     }

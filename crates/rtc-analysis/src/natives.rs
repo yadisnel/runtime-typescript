@@ -378,8 +378,8 @@ fn json_function(name: &str) -> Native {
 fn web_function(name: &str) -> Native {
     let result = match name {
         "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "lifecycleModule"
-        | "mailModule" | "natsModule" | "netModule" | "redisModule" | "requestModule" | "sqlModule"
-        | "storageModule" | "telemetryModule" => Returned::Scalar,
+        | "mailModule" | "natsModule" | "netModule" | "redisModule" | "requestModule" | "socialModule"
+        | "sqlModule" | "storageModule" | "telemetryModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
         | "encodingName" | "encodingDecode" => Returned::String,
         "formPairs" | "formParts" | "urlPattern" | "urlPatternInput" | "requestHeaders" | "processArguments"

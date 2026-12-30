@@ -1,8 +1,11 @@
 // What the code that the compiler writes for the content calls (069). No program imports it.
+// @internal
+
 import { json } from "../json/mod.ts";
 import { Duration } from "../time/mod.ts";
 import type { Component } from "../ui/mod.ts";
 import { tryValidate, type ValidationError, type Validator } from "../validate/mod.ts";
+import type { Metadata } from "../web/metadata.ts";
 import type { Entry, Heading } from "./collection.ts";
 
 export type { Entry } from "./collection.ts";
@@ -52,6 +55,12 @@ export function entriesOf<T>(data: readonly T[], files: readonly File[]): readon
     const { slug, body, headings, millis } = file;
     return [{ slug, data: one, body, headings, readingTime: Duration.millis(millis) }];
   });
+}
+
+/** The metadata that the head of a page says. It runs while the program is built. */
+export function metadataOf(text: string): Metadata {
+  const [metadata] = dataOf<Metadata>(text);
+  return metadata ?? {};
 }
 
 /** The component that writes an element, which the folder of the text has. */

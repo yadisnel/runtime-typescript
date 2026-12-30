@@ -469,6 +469,7 @@ dependencies = [
  "rt-abi",
  "rt-gc",
  "rt-runtime",
+ "rt-std-assets",
  "rt-std-cli",
  "rt-std-fs",
  "rt-std-http",
@@ -476,6 +477,7 @@ dependencies = [
  "rt-std-mail",
  "rt-std-nats",
  "rt-std-net",
+ "rt-std-og",
  "rt-std-redis",
  "rt-std-sql",
  "rt-std-storage",
@@ -639,9 +641,14 @@ dependencies = [
 name = "rt-std-og"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-cldr",
+ "rt-font",
  "rt-image",
  "rt-raster",
+ "rt-runtime",
+ "rt-std-encoding",
+ "rt-std-net",
 ]
 
 [[package]]
@@ -852,6 +859,7 @@ dependencies = [
  "rt-std-mail",
  "rt-std-nats",
  "rt-std-net",
+ "rt-std-og",
  "rt-std-redis",
  "rt-std-sql",
  "rt-std-storage",

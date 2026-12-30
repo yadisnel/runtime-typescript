@@ -1,5 +1,7 @@
 // The pages of `src/routes/` (042 FR-006): what the module of the application, which the compiler writes, calls for each
 // `.tsx` route, with the layouts and the error pages around it.
+// @internal
+
 import { detached } from "../core/native.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";
@@ -17,16 +19,43 @@ const SERVER_ERROR: i32 = 500;
 const TYPE = "content-type";
 const HTML_TYPE = "text/html; charset=utf-8";
 
-/** The default export of a `_layout.tsx`. */
+/**
+ * The default export of a `_layout.tsx`.
+ * @example
+ * ```ts
+ * const layout: Layout = (props) => (
+ *   <html>
+ *     <body>{props.children}</body>
+ *   </html>
+ * );
+ * export default layout;
+ * ```
+ */
 export type Layout = (props: { children: Element; ctx: Ctx }) => Child;
 
 /** The default export of a `.tsx` route, where `D` is what its `loader` gives. */
 export type Page<D> = (props: { data: D; ctx: Ctx }) => Child;
 
-/** The `loader` of a `.tsx` route. */
+/**
+ * The `loader` of a `.tsx` route.
+ * @example
+ * ```ts
+ * export const loader: Loader<{ id: string }, { name: string }> = (ctx) => ({
+ *   name: `User ${ctx.params.id}`,
+ * });
+ * ```
+ */
 export type Loader<P extends object, D> = (ctx: Ctx<P>) => D | Promise<D>;
 
-/** What an error page gets. */
+/**
+ * What an error page gets.
+ * @example
+ * ```ts
+ * export default function ErrorPage(props: ErrorPageProps) {
+ *   return <h1>{props.status === 404 ? "No such page" : "Something went wrong"}</h1>;
+ * }
+ * ```
+ */
 export interface ErrorPageProps {
   readonly error: Error;
   /** The status of the answer, unless the page has already begun to go: 500 when `error` is no `HttpError`. */
@@ -264,3 +293,4 @@ export async function begun<D>(
 }
 
 export { Suspense };
+export { pictured } from "./page_head.ts";

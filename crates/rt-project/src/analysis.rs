@@ -185,7 +185,7 @@ pub(crate) fn built(
     let times = Times::default();
     let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed, times, assets, content: places };
     found.extend(sql::problems(&records, &analysis));
-    let found = content::placed(found, written, (&analysis.graph, &analysis.content), &mut analysis.sources);
+    let found = content::placed(found, written, (&analysis.graph, &mut analysis.content), &mut analysis.sources);
     analysis.found = complete(found, &analysis.sources);
     analysis.times = Times { parsing, types: start.elapsed().saturating_sub(parsing) };
     Ok(analysis)
@@ -216,7 +216,8 @@ pub fn packages(
 ) -> Result<Packages, ProjectError> {
     let (context, boundaries, files) = (project.context()?, project.boundaries()?, &Once::new(files));
     let roots = project.entries(files, &context);
-    let graph = build_with(files, &context, &roots, &threads);
+    let seen = &Content::new(files, &context.project, &project.manifest);
+    let graph = build_with(seen, &context, &roots, &threads);
     let sources = graph.modules.iter().map(source).collect();
     let mut found = of_packages(&graph, &boundaries);
     found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
