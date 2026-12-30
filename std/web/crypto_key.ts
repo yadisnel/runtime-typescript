@@ -121,6 +121,11 @@ export function required<T>(value: T | undefined, name: string): T {
   return value;
 }
 
+/** The capital letters of ASCII in small ones. `toLowerCase` also makes a `k` of the sign of the kelvin. */
+function lowered(name: string): string {
+  return name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+}
+
 /** The parameters of `identifier`, with the name as `allowed` writes it. */
 export function chosen(
   identifier: AlgorithmIdentifier,
@@ -129,8 +134,8 @@ export function chosen(
   const params: AlgorithmParams = typeof identifier === "string"
     ? { name: identifier }
     : identifier;
-  const wanted = params.name.toLowerCase();
-  const name = allowed.find((known) => known.toLowerCase() === wanted);
+  const wanted = lowered(params.name);
+  const name = allowed.find((known) => lowered(known) === wanted);
   if (name === undefined) {
     throw notSupported(`The operation has no algorithm '${params.name}'`);
   }

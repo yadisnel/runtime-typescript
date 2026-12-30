@@ -63,6 +63,16 @@ export function promised(run: () => unknown): Promise<unknown> {
   }
 }
 
+/**
+ * What `start` gave, as a promise of the standard: one that follows another takes two turns more than it. A stream that
+ * the program ends before then has not started.
+ */
+export function begun(started: unknown): Promise<unknown> {
+  return new Promise((settle) => {
+    settle(started);
+  });
+}
+
 export function invalidState(message: string): TypeError {
   const error = new TypeError(message);
   error.code = "ERR_INVALID_STATE";
