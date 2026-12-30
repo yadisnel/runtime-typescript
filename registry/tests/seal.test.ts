@@ -6,6 +6,8 @@ import { Timestamp } from "rt:time";
 
 import {
   checksumOf,
+  compiledSeal,
+  compiledText,
   envelopeOf,
   instant,
   preAuthentication,
@@ -43,6 +45,28 @@ test("a version is signed as rt checks it", () => {
   expect(sign.ed25519.verify(key.publicKey, signedText(SEALED), signature)).toBe(true);
   const other = signedText({ ...SEALED, provenance: "unverified" });
   expect(sign.ed25519.verify(key.publicKey, other, signature)).toBe(false);
+});
+
+test("an IR is signed as rt checks it", () => {
+  const compiled = {
+    name: "@a/dates",
+    version: "1.0.0",
+    source: "sha256:00",
+    target: "linux-x64",
+    toolchain: "1.0.0",
+    checksum: "sha256:01",
+    built: "2026-12-29T10:00:00Z",
+  };
+  // The text of `crates/rt-pkg/src/verify.rs`.
+  expect(compiledText(compiled)).toBe(
+    "rt-registry-ir-v1\n@a/dates\n1.0.0\nsha256:00\nlinux-x64\n1.0.0\nsha256:01\n2026-12-29T10:00:00Z\n",
+  );
+  const key = signer();
+  const [id, built, value = ""] = compiledSeal(key, compiled).split(" ");
+  expect([id, built]).toEqual([key.id, compiled.built]);
+  expect(sign.ed25519.verify(key.publicKey, compiledText(compiled), base64.decode(value))).toBe(
+    true,
+  );
 });
 
 test("the identifier of a key is the start of its hash", () => {

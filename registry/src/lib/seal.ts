@@ -1,5 +1,5 @@
-// What the registry signs (061 FR-010): the lines of a version, which `crates/rt-pkg/src/verify.rs` makes too, and the
-// statements of its provenance.
+// What the registry signs (061 FR-010): the lines of a version and those of its IR, which
+// `crates/rt-pkg/src/verify.rs` makes too, and the statements of its provenance.
 import { Bytes } from "rt:bytes";
 import { hash, sign } from "rt:crypto";
 import { base64 } from "rt:encoding";
@@ -31,6 +31,7 @@ export interface Signer {
 }
 
 const FORMAT = "rt-registry-v1";
+const COMPILED = "rt-registry-ir-v1";
 const SIGNER = "ed25519:";
 const SIGNER_DIGITS = 32;
 const CHECKSUM = "sha256:";
@@ -63,6 +64,31 @@ export function signedText({ name, version, checksum, published, provenance }: S
 export function sealOf(signer: Signer, sealed: Sealed): Signature {
   const value = sign.ed25519.sign(signer.secretKey, signedText(sealed));
   return { key: signer.id, value: base64.encode(value) };
+}
+
+/** The IR of a version, which its signature ties to the source that it comes from. */
+interface Compiled {
+  readonly name: string;
+  readonly version: string;
+  /** The checksum of the archive with the source. */
+  readonly source: string;
+  readonly target: string;
+  readonly toolchain: string;
+  /** The checksum of the archive with the IR. */
+  readonly checksum: string;
+  readonly built: string;
+}
+
+/** The lines that the signature of an IR covers. */
+export function compiledText(compiled: Compiled): string {
+  const { name, version, source, target, toolchain, checksum, built } = compiled;
+  return [COMPILED, name, version, source, target, toolchain, checksum, built, ""].join("\n");
+}
+
+/** The field `rt-signature` of an IR: the identifier of the key, the instant and the signature in base64. */
+export function compiledSeal(signer: Signer, compiled: Compiled): string {
+  const value = sign.ed25519.sign(signer.secretKey, compiledText(compiled));
+  return `${signer.id} ${compiled.built} ${base64.encode(value)}`;
 }
 
 /** A signed statement: the envelope of DSSE v1. */

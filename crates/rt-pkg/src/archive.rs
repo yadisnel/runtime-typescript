@@ -13,6 +13,10 @@ pub type Files = BTreeMap<String, Vec<u8>>;
 pub const MAX_ARCHIVE: usize = 20 << 20;
 /// The most bytes of the files of a package.
 pub const MAX_FILES: usize = 200 << 20;
+/// The most bytes of the archive with the compiled code of a package.
+pub const MAX_COMPILED: usize = 128 << 20;
+/// The most bytes of that code.
+const MAX_CODE: usize = 1 << 30;
 /// The longest path, which is what the ustar format holds.
 const MAX_PATH: usize = 255;
 
@@ -184,6 +188,18 @@ pub fn unpack(archive: &[u8]) -> Result<Files, String> {
     let tar = zstd::decompress(archive, 2 * MAX_FILES).map_err(|error| format!("has a wrong archive: {error}"))?;
     let files = untar(&tar, Links::Refused)?;
     check(&files)?;
+    Ok(files)
+}
+
+/// The files of the archive with the compiled code of a package.
+///
+/// # Errors
+///
+/// What is wrong with it, to say after the name of the package.
+pub fn unpack_compiled(archive: &[u8]) -> Result<Files, String> {
+    let tar = zstd::decompress(archive, MAX_CODE).map_err(|error| format!("has a wrong archive: {error}"))?;
+    let files = untar(&tar, Links::Refused)?;
+    check_paths(&files)?;
     Ok(files)
 }
 

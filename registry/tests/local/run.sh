@@ -152,6 +152,10 @@ printf 'import { next } from "@acme/dates";\n\nconsole.log(next(1));\n' > "$work
 "$rt" add -C "$work/user" @acme/dates || fail "the package is not added"
 "$rt" check -C "$work/user" || fail "the project that uses it has errors"
 
+echo "== its compiled code"
+"$rt" build -C "$work/user" --target "$target" 2> "$work/build" || fail "the project that uses it is not built"
+grep -q "is compiled here" "$work/build" && fail "its compiled code is refused: $(cat "$work/build")"
+
 echo "== the advisories that it sees"
 "$rt" audit -C "$work/user" || fail "it is affected before there is an advisory"
 # Warns of the packages with this condition, up to the version: `warn <number> <condition> <version>`.

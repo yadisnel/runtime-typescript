@@ -5,17 +5,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
-use rt_http_proto::http1::Request;
+use rt_http_proto::http1::{Request, Response};
 use rt_json_core::{Value, parse};
 use rtc_diag::Code;
 
-use crate::archive::{CHECKSUM, MAX_ARCHIVE, checksum};
+use crate::archive::{CHECKSUM, Files, MAX_ARCHIVE, MAX_COMPILED, checksum, unpack_compiled};
 use crate::http::{Address, Client};
 use crate::lock::Package;
 use crate::name::parts;
 use crate::range::Requirement;
 use crate::trouble::Trouble;
-use crate::verify::{self, Key, Provenance, Seal};
+use crate::verify::{self, Compiled, Key, Provenance, Seal};
 use crate::version::Version;
 
 /// The most bytes of what a registry says of a package, or of its advisories.
@@ -26,6 +26,9 @@ const PACKAGES: &str = "/api/v1/packages/";
 const ADVISORIES: &str = "/api/v1/advisories";
 /// The path of the keys that sign the versions.
 const KEYS: &str = "/.well-known/rt-registry-keys";
+
+/// The field with the signature of the compiled code of a version.
+pub const SIGNATURE: &str = "rt-signature";
 
 /// A version of a package in a registry.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -174,6 +177,11 @@ impl Registries {
 
     /// The body of an answer; nothing when the registry does not have it.
     fn get(&mut self, registry: &str, path: &str, max: usize) -> Result<Option<Vec<u8>>, Trouble> {
+        Ok(self.answer(registry, path, max)?.map(|answer| answer.body))
+    }
+
+    /// An answer; nothing when the registry does not have what is asked for.
+    fn answer(&mut self, registry: &str, path: &str, max: usize) -> Result<Option<Response>, Trouble> {
         let base = registry.trim_end_matches('/');
         if Address::parse(base).is_none() {
             return Err(unreachable(registry, "it is not an address that starts with https:// or http://"));
@@ -185,7 +193,7 @@ impl Registries {
         let answer = client.send(&format!("{base}{path}"), &Request::new("GET", "/"), max);
         let answer = answer.map_err(|why| unreachable(registry, &why))?;
         match answer.status {
-            200 => Ok(Some(answer.body)),
+            200 => Ok(Some(answer)),
             404 => Ok(None),
             status => Err(unreachable(registry, &format!("it answers with the status {status}"))),
         }
@@ -255,6 +263,32 @@ impl Registries {
             .note(format!("expected {sum}"))
             .note(format!("received {given}"))
             .into())
+    }
+
+    /// The files of the cache with the compiled code of a version, which the registry built and signed; nothing without
+    /// the network, or when the registry has none.
+    ///
+    /// # Errors
+    ///
+    /// When the registry does not answer, or gives what it did not sign.
+    pub fn compiled(&mut self, registry: &str, code: &Compiled<'_>) -> Result<Option<Files>, Trouble> {
+        if self.is_offline {
+            return Ok(None);
+        }
+        let Compiled { name, version, target, toolchain, .. } = code;
+        let (scope, word) = parts(name);
+        let path = format!("{PACKAGES}{scope}/{word}/{version}/ir/{target}?toolchain={toolchain}");
+        let Some(answer) = self.answer(registry, &path, MAX_COMPILED)? else { return Ok(None) };
+        let refused = |why: String| {
+            let message = format!("`{registry}` did not sign the compiled code of `{name}` {version}");
+            Trouble::from(Code::DepSignature.diagnostic(message).note(why))
+        };
+        let field = answer.header(SIGNATURE).ok_or_else(|| refused("it has no signature".to_owned()))?;
+        code.verify(self.signers(registry)?, &checksum(&answer.body), field).map_err(refused)?;
+        let wrong = |why: String| {
+            Trouble::of(Code::DepArchive, format!("the compiled code of the package `{name}` {version} {why}"))
+        };
+        unpack_compiled(&answer.body).map(Some).map_err(wrong)
     }
 
     /// The keys that a registry signs with.

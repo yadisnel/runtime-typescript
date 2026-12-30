@@ -11,5 +11,8 @@ export async function GET(ctx: Ctx<Place & { target: string }>): Promise<Respons
   if (!isTarget(target)) {
     throw notFound(`the target \`${target}\``);
   }
-  return await sent(await irOf(place, target, toolchain), "application/zstd", true);
+  const found = await irOf(place, target, toolchain);
+  const response = await sent(found, "application/zstd", true);
+  response.headers.set("rt-signature", found.seal);
+  return response;
 }

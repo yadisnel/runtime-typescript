@@ -1,10 +1,11 @@
 //! The client of a registry: versions, archives and advisories, with the network and without it.
 
 use rt_pkg::prepare::Options;
-use rt_pkg::registry::{Registries, Severity};
+use rt_pkg::registry::{Registries, SIGNATURE, Severity};
+use rt_pkg::verify::Compiled;
 use rt_pkg::version::Version;
 
-use rt_pkg_test::{Folder, Registry, serve, told};
+use rt_pkg_test::{Folder, Registry, files, serve, told};
 
 fn registries(folder: &Folder, is_offline: bool) -> Registries {
     let Options { cache, .. } = folder.options();
@@ -86,4 +87,48 @@ fn a_registry_gives_its_advisories() {
     assert_eq!(registries(&folder, false).advisories(&none).expect("none"), []);
     assert!(Severity::ALL.into_iter().all(|one| Severity::from_name(one.name()) == Some(one)));
     assert!(Severity::from_name("x").is_none() && Severity::Low < Severity::Critical);
+}
+
+const CODE: Compiled<'_> =
+    Compiled { name: "@acme/dates", version: "1.0.0", source: "sha256:00", target: "linux-arm64", toolchain: "1.0.0" };
+
+// covers 018/FR-007
+#[test]
+fn a_registry_gives_the_compiled_code_of_a_version() {
+    let (folder, registry) = (Folder::new(&[]), Registry::new());
+    let kept = files(&[("v1/obj/a.o", "code")]);
+    registry.compile(&CODE, &kept);
+    let mut open = registries(&folder, false);
+    assert_eq!(open.compiled(&registry.address, &CODE).expect("the code"), Some(kept));
+    let path = "/api/v1/packages/acme/dates/1.0.0/ir/linux-arm64?toolchain=1.0.0";
+    assert_eq!(registry.asked(), [path, "/.well-known/rt-registry-keys"]);
+    let other = Compiled { toolchain: "1.0.1", ..CODE };
+    assert_eq!(open.compiled(&registry.address, &other).expect("an answer"), None);
+    assert_eq!(registries(&folder, true).compiled(&registry.address, &CODE).expect("nothing"), None);
+}
+
+// covers 018/FR-007
+#[test]
+fn compiled_code_that_the_registry_did_not_sign_is_refused() {
+    let (folder, registry) = (Folder::new(&[]), Registry::new());
+    registry.compile(&CODE, &files(&[("v1/obj/a.o", "code")]));
+    let mut open = registries(&folder, false);
+    let from_another = Compiled { source: "sha256:01", ..CODE };
+    let refused = told(&open.compiled(&registry.address, &from_another).expect_err("of another source"));
+    let start = format!("dep::signature: `{}` did not sign the compiled code of `@acme/dates` 1.0.0", registry.address);
+    assert!(refused.starts_with(&start) && refused.contains("is not of the key"), "{refused}");
+    for (field, why) in [
+        (String::new(), "it has no signature"),
+        (format!("{SIGNATURE}: a b"), "not in its form"),
+        (format!("{SIGNATURE}: a b c"), "not in its form"),
+        (format!("{SIGNATURE}: ed25519:{:032} 2026-12-29T10:00:00Z AAAA", 0), "does not publish the key"),
+    ] {
+        let address = serve(move |asked| {
+            let keys = b"{\"keys\":[]}".to_vec();
+            let fields = if field.is_empty() { Vec::new() } else { vec![field.clone()] };
+            (200, fields, if asked.line.contains("/ir/") { b"code".to_vec() } else { keys })
+        });
+        let refused = told(&open.compiled(&address, &CODE).expect_err("not signed"));
+        assert!(refused.contains(why), "{refused}");
+    }
 }

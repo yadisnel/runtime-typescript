@@ -145,8 +145,11 @@ create table builds (
   ir_key text,
   ir_checksum text,
   ir_size bigint,
+  -- The field `rt-signature` of its answer.
+  ir_seal text,
   unique (version, target, toolchain),
-  check ((ir_key is null) = (ir_checksum is null))
+  check ((ir_key is null) = (ir_checksum is null)),
+  check ((ir_key is null) = (ir_seal is null))
 );
 
 create index builds_waiting on builds (id) where state in ('queued', 'running');

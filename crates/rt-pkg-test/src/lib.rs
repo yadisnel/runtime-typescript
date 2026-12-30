@@ -18,8 +18,9 @@ use rt_encoding_core::base64;
 use rt_pkg::archive::{Files, checksum, pack};
 use rt_pkg::name::parts;
 use rt_pkg::prepare::{Options, Session};
+use rt_pkg::registry::SIGNATURE;
 use rt_pkg::trouble::Trouble;
-use rt_pkg::verify::{Provenance, signed_text, signer};
+use rt_pkg::verify::{Compiled, Provenance, signed_text, signer};
 
 /// A folder of a test, removed at its end.
 pub struct Folder(pub PathBuf);
@@ -224,6 +225,8 @@ struct Shelf {
     /// The versions of each package, as the JSON of the registry has them.
     versions: BTreeMap<String, BTreeMap<String, String>>,
     archives: BTreeMap<String, Vec<u8>>,
+    /// The field with the signature of the compiled code of a version, and its archive.
+    compiled: BTreeMap<String, (String, Vec<u8>)>,
     advisories: String,
     /// The seeds of the keys that it publishes after the first one.
     seeds: Vec<u8>,
@@ -300,6 +303,22 @@ impl Registry {
         kept.archives.insert(archive_path(name, version), archive);
     }
 
+    /// Leaves the compiled code of a version, signed.
+    ///
+    /// # Panics
+    ///
+    /// When the files cannot be an archive.
+    pub fn compile(&self, code: &Compiled<'_>, files: &Files) {
+        let archive = pack(files).expect("an archive");
+        let pair = Ed25519KeyPair::from_seed(&[SEED; 32]);
+        let value = base64(&pair.sign(code.signed_text(&checksum(&archive), PUBLISHED).as_bytes()));
+        let field = format!("{SIGNATURE}: {} {PUBLISHED} {value}", signer(&pair.public_key()));
+        let Compiled { name, version, target, toolchain, .. } = code;
+        let (scope, word) = parts(name);
+        let path = format!("/api/v1/packages/{scope}/{word}/{version}/ir/{target}?toolchain={toolchain}");
+        self.shelf.lock().expect("the shelf").compiled.insert(path, (field, archive));
+    }
+
     /// Changes the archive of a version without its checksum.
     ///
     /// # Panics
@@ -371,6 +390,9 @@ impl Shelf {
     fn answer(&mut self, line: &str) -> Answer {
         let path = line.split(' ').nth(1).expect("a path").to_owned();
         self.asked.push(path.clone());
+        if let Some((field, archive)) = self.compiled.get(&path) {
+            return (200, vec![field.clone()], archive.clone());
+        }
         let found = self.archives.get(&path).cloned().or_else(|| self.text(&path).map(String::into_bytes));
         found.map_or_else(|| (404, Vec::new(), Vec::new()), |body| (200, Vec::new(), body))
     }
