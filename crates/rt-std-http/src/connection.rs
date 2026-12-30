@@ -16,7 +16,7 @@ use rt_abi::request_entry::{Exchange, Left};
 use rt_http_proto::http1::Request;
 use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::{Conn, Incoming, Part, Response};
-use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
+use rt_runtime::{Alarm, Reader, TcpStream, Writer, spawn, spawn_blocking};
 
 use crate::accepted::Accepted;
 use crate::accepted_link;
@@ -31,6 +31,11 @@ use crate::secure::{Agreed, Secure};
 use crate::sending::{Sending, Taken};
 use crate::traffic::{Kind, Open};
 use crate::upload::{Arrived, BAD_REQUEST, Upload};
+
+mod running;
+mod times;
+
+use self::running::{Count, Running};
 
 /// The requests of a connection that run at once: with more, it reads no more.
 const RUNNING: usize = 100;
@@ -145,7 +150,7 @@ pub(crate) struct Connection {
     /// The bodies that pass their limit and have not come, by their requests.
     uploads: RefCell<HashMap<u32, Rc<Upload>>>,
     /// The requests that run, also those whose client has gone.
-    running: Rc<Cell<usize>>,
+    running: Rc<Count>,
     /// Since when a piece waits for the socket.
     writing_since_ms: Cell<Option<u64>>,
     /// The client sends no more.
@@ -156,22 +161,6 @@ pub(crate) struct Connection {
     pub(crate) is_over: Cell<bool>,
     /// Something changed, so what waited may go on.
     pub(crate) has_moved: Cell<bool>,
-}
-
-/// One of the requests that run, until the program has nothing more to do for it.
-pub(crate) struct Running(Rc<Cell<usize>>);
-
-impl Running {
-    fn new(count: &Rc<Cell<usize>>) -> Self {
-        count.set(count.get() + 1);
-        Self(Rc::clone(count))
-    }
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.0.set(self.0.get() - 1);
-    }
 }
 
 /// Serves a connection until one of the sides ends it. An error of the socket ends it: there is nobody to tell.
@@ -333,10 +322,10 @@ impl Connection {
 
     async fn read_all(&self, mut reader: Reader<'_>) {
         loop {
-            let can_read = self.when(|| {
-                let has_room = self.is_draining.get()
-                    || self.running.get() < RUNNING && !self.is_full.get() && self.protocol.borrow().wants_read();
-                self.is_over.get().then_some(false).or(has_room.then_some(true))
+            let can_read = poll_fn(|context| {
+                let is_free = || !self.is_full.get() && self.protocol.borrow().wants_read();
+                let has_room = self.is_draining.get() || is_free() && self.running.is_under(RUNNING, context);
+                self.is_over.get().then_some(false).or(has_room.then_some(true)).map_or(Poll::Pending, Poll::Ready)
             });
             if !can_read.await {
                 return;
@@ -764,84 +753,5 @@ impl Connection {
             // A body in chunks waited for this.
             self.has_moved.set(true);
         }
-    }
-
-    /// Answers the requests whose program is late, which goes on alone.
-    fn answer_late(&self, now: u64) {
-        let usual = self.shared.options.limits.request_ms;
-        let is_late = |asked: &Asked| (asked.late_ms(usual) <= now).then_some(asked.id);
-        let late: Vec<u32> = self.answers.borrow().iter().filter_map(is_late).collect();
-        for &id in &late {
-            let mut answer = Response::problem(GATEWAY_TIMEOUT);
-            self.shared.options.security.protect(&mut answer, self.tls.is_some(), None);
-            self.protocol.borrow_mut().respond(id, &answer);
-            if let Some(asked) = self.answers.borrow_mut().iter_mut().find(|asked| asked.id == id) {
-                asked.record.answer_whole(&answer);
-            }
-            self.end_upload(id, Err(BAD_REQUEST));
-            self.leave(id, Left::Time);
-        }
-        if !late.is_empty() {
-            self.take(&[]);
-        }
-    }
-
-    /// When the client is late with what it reads or sends, or the program with an answer.
-    fn deadline_ms(&self) -> u64 {
-        let idle_ms = self.shared.options.limits.connections.timeouts.idle_ms;
-        let writing = self.writing_since_ms.get().map_or(u64::MAX, |since| since.saturating_add(idle_ms));
-        let usual = self.shared.options.limits.request_ms;
-        let answers = self.answers.borrow().iter().map(|asked| asked.late_ms(usual)).min().unwrap_or(u64::MAX);
-        let ends = self.idle_end_ms().unwrap_or(u64::MAX);
-        self.protocol.borrow().deadline_ms().min(writing).min(answers).min(ends)
-    }
-
-    /// When a connection without requests ends, once the server does.
-    fn idle_end_ms(&self) -> Option<u64> {
-        let since = self.ends_since_ms.get()?;
-        self.protocol.borrow().is_idle().then(|| since.saturating_add(LINGER_MS))
-    }
-
-    /// Whether the client waits for the program: for an answer, or for more of a body whose bytes it has taken.
-    fn waits_for_program(&self) -> bool {
-        let protocol = self.protocol.borrow();
-        self.answers.borrow().iter().any(|asked| asked.since_ms.get() != ARRIVING)
-            || self.streams.borrow().keys().any(|&id| protocol.takes_more(id) == Some(true))
-    }
-
-    /// Ends what the client is late with. The alarm goes with the time when it rings: a later deadline does not move it.
-    fn poll_time(&self, context: &mut Context<'_>, (alarm, rings_ms): &mut (Alarm, u64), stopper: &Stopper) {
-        let deadline = self.deadline_ms();
-        if deadline < *rings_ms {
-            alarm.set(Duration::from_millis(deadline.saturating_sub(self.shared.now_ms())));
-            *rings_ms = deadline;
-        }
-        if alarm.poll_rung(context).is_pending() {
-            return;
-        }
-        *rings_ms = u64::MAX;
-        self.has_moved.set(true);
-        let now = self.shared.now_ms();
-        let idle_ms = self.shared.options.limits.connections.timeouts.idle_ms;
-        if self.writing_since_ms.get().is_some_and(|since| since.saturating_add(idle_ms) <= now) {
-            stopper.stop_writing();
-            return;
-        }
-        self.answer_late(now);
-        if self.idle_end_ms().is_some_and(|end| end <= now) {
-            self.protocol.borrow_mut().close();
-            return;
-        }
-        let waits = self.waits_for_program();
-        if !waits && self.protocol.borrow().deadline_ms() <= now {
-            self.refuse_uploads(REQUEST_TIMEOUT, |id| self.is_arriving(id));
-        }
-        let mut protocol = self.protocol.borrow_mut();
-        if waits {
-            protocol.touch(now);
-        }
-        let cancelled = protocol.expire(now);
-        drop(protocol);
-        self.start(cancelled);
     }
 }

@@ -493,6 +493,19 @@ fn a_work_after_the_answer(server: &Server) {
     assert_eq!(notes(server), "long-work Time");
 }
 
+/// The requests that work after their answers count for their connection, which reads again when they end.
+fn many_works_after_the_answers(server: &Server) {
+    // More than run at once.
+    const WORKS: usize = 150;
+    let mut connection = connect(server);
+    for _ in 0..WORKS {
+        send(&mut connection, b"GET /work HTTP/1.1\r\nHost: a\r\n\r\n");
+        assert_eq!(answer(&mut connection).2, "before the work");
+    }
+    std::thread::sleep(SHORT * 2);
+    assert_eq!(notes(server), vec!["worked true"; WORKS].join(", "));
+}
+
 fn a_request_with_a_time_of_its_own(server: &Server) {
     let mut connection = connect(server);
     let begin = Instant::now();
@@ -853,6 +866,7 @@ pub fn main() {
     a_program_slower_than_an_idle_connection(&server);
     a_program_that_is_late(&server);
     a_work_after_the_answer(&server);
+    many_works_after_the_answers(&server);
     a_request_with_a_time_of_its_own(&server);
     a_client_that_leaves_before_its_answer(&server);
     clients_that_are_late(&server);
