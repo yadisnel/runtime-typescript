@@ -13,10 +13,13 @@ let fired = 0;
 /** Waits for a timer and gives the core that ran it. */
 function coreOfTimer(delay: number): Promise<number> {
   return new Promise((resolve) => {
-    setTimeout(() => {
-      fired += 1;
-      resolve(coreId());
-    }, delay);
+    setTimeout(
+      () => {
+        fired += 1;
+        resolve(coreId());
+      },
+      delay,
+    );
   });
 }
 
@@ -26,10 +29,14 @@ function writeLines(): void {
   }
 }
 
-async function used(): Promise<{ core: number; timers: number[]; fired: number; numbers: number[] }> {
+async function used(): Promise<
+  { core: number; timers: number[]; fired: number; numbers: number[] }
+> {
   writeLines();
   const numbers = Array.from({ length: NUMBERS }, () => Math.random());
-  const timers = await Promise.all(Array.from({ length: TIMERS }, (_, delay) => coreOfTimer(delay)));
+  const timers = await Promise.all(
+    Array.from({ length: TIMERS }, (_, delay) => coreOfTimer(delay)),
+  );
   return { core: coreId(), timers, fired, numbers };
 }
 

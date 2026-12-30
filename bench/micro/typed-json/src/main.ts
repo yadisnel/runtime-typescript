@@ -32,11 +32,22 @@ const text = await readText("twitter.json");
 const answer = json.parse<Answer>(text);
 const written = json.stringify(answer);
 const message: Message = { message: "Hello, World!" };
-const rounds: { parse: number[]; stringify: number[]; message: number[] } = { parse: [], stringify: [], message: [] };
+const rounds: { parse: number[]; stringify: number[]; message: number[] } = {
+  parse: [],
+  stringify: [],
+  message: [],
+};
 for (let round = 0; round < ROUNDS; round += 1) {
-  rounds.parse.push(timed(TIMES, answer.statuses.length, () => json.parse<Answer>(text).statuses.length));
+  rounds.parse.push(
+    timed(TIMES, answer.statuses.length, () => json.parse<Answer>(text).statuses.length),
+  );
   rounds.stringify.push(timed(TIMES, written.length, () => json.stringify(answer).length));
-  rounds.message.push(timed(MESSAGES, json.stringify(message).length, () => json.stringify(message).length));
+  rounds.message.push(
+    timed(MESSAGES, json.stringify(message).length, () => json.stringify(message).length),
+  );
 }
-const bytes = { read: new TextEncoder().encode(text).length, written: new TextEncoder().encode(written).length };
+const bytes = {
+  read: new TextEncoder().encode(text).length,
+  written: new TextEncoder().encode(written).length,
+};
 console.log(JSON.stringify({ ...rounds, times: TIMES, messages: MESSAGES, ...bytes }));
