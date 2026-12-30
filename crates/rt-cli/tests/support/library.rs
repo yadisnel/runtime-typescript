@@ -20,7 +20,22 @@ const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[obser
 const DECLARED: &str = "crates/rtc-tests/std";
 /// The modules of `std/` that have declarations too. A program is checked with the module itself, whose bodies say more
 /// than its signatures: which type parameters are of keys, for one. Those that they import are here too.
-const OWN: [&str; 10] = ["bytes", "collections", "core", "encoding", "i18n", "num", "result", "sync", "text", "time"];
+const OWN: [&str; 14] = [
+    "bytes",
+    "collections",
+    "core",
+    "encoding",
+    "i18n",
+    "log",
+    "metrics",
+    "net",
+    "num",
+    "result",
+    "sync",
+    "text",
+    "time",
+    "trace",
+];
 
 /// The symbols of a contract that their module does not have: a program that names one is checked with the declarations.
 const MISSING: [(&str, &str); 1] = [("i18n", "useT")];

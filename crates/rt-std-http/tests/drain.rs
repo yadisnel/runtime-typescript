@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Wake, Waker};
 
-use rt_std_http::drain::Drain;
+use rt_std_http::drain::{Drain, begun};
 
 /// Counts how often it is woken.
 #[derive(Default)]
@@ -42,6 +42,18 @@ fn each_connection_is_told_once_to_finish() {
     assert!(one.has_to_finish(&other_waker) && silent.has_to_finish(&first_waker));
     assert_eq!(drain.open(), 2);
     assert_eq!(format!("{drain:?}"), "Drain { is_on: Cell { value: true }, open: 2, .. }");
+}
+
+#[test]
+fn a_program_knows_that_the_server_ends() {
+    let (count, waker) = Count::new();
+    let mut context = Context::from_waker(&waker);
+    let mut waits = pin!(begun());
+    assert!(waits.as_mut().poll(&mut context).is_pending());
+    Rc::new(Drain::default()).start();
+    assert_eq!(count.get(), 1);
+    assert!(waits.poll(&mut context).is_ready());
+    assert!(pin!(begun()).poll(&mut context).is_ready(), "it has begun");
 }
 
 #[test]

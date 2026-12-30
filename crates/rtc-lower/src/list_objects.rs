@@ -78,8 +78,14 @@ impl FunctionCx<'_, '_> {
         let is_told =
             method.call.as_ref().is_some_and(|call| !may_be_list(&self.cx.shared.types.borrow(), call.ret, is_member));
         let is_none = |member: &Type| match member {
-            Type::I1 | Type::Str | Type::BigInt | Type::Decimal | Type::Symbol | Type::Closure(_)
-            | Type::Undefined | Type::Null => true,
+            Type::I1
+            | Type::Str
+            | Type::BigInt
+            | Type::Decimal
+            | Type::Symbol
+            | Type::Closure(_)
+            | Type::Undefined
+            | Type::Null => true,
             Type::Array(_) => !self.cx.fits(member, wanted),
             Type::Struct(_) => !self.cx.is_tuple(member),
             Type::Ptr => is_told,

@@ -5,7 +5,7 @@ import { HashMap } from "../collections/mod.ts";
 import type { Ctx } from "../web/context.ts";
 import type { Served } from "../web/served.ts";
 import { traced } from "../web/traced.ts";
-import { type AttributeValue, extract, rename, type Span, span, tracing } from "./span.ts";
+import { type AttributeValue, begun, extract, rename, type Span, tracing } from "./span.ts";
 import "./telemetry.ts";
 
 /** The first status that says that the server failed. */
@@ -32,35 +32,31 @@ function finish(own: Span, ctx: Ctx, served: Served): void {
 }
 
 /** The query may be secret, and the address says who the client is, so the span has neither. */
-async function run(ctx: Ctx, served: Served, work: () => Promise<void>): Promise<void> {
+function begin(ctx: Ctx, served: Served): (() => void) | undefined {
   // Nobody would get the span.
   if (!tracing.isExported) {
-    await work();
-    return;
+    return undefined;
   }
   const { method, url } = ctx;
   const port = url.port || (url.protocol === HTTPS ? HTTPS_PORT : HTTP_PORT);
   const parent = extract(ctx.headers);
-  await span(
-    method,
-    async (own) => {
-      await work();
-      finish(own, ctx, served);
-    },
-    {
-      kind: "server",
-      attributes: new HashMap<string, AttributeValue>([
-        ["http.request.method", method],
-        ["url.path", url.pathname],
-        ["url.scheme", url.protocol.slice(0, -1)],
-        ["server.address", url.hostname],
-        ["server.port", Number(port)],
-      ]),
-      ...(parent === undefined ? {} : { parent }),
-      traceId: ctx.traceId,
-      rest: () => served.rest(),
-    },
-  );
+  const { own, end } = begun(method, {
+    kind: "server",
+    attributes: new HashMap<string, AttributeValue>([
+      ["http.request.method", method],
+      ["url.path", url.pathname],
+      ["url.scheme", url.protocol.slice(0, -1)],
+      ["server.address", url.hostname],
+      ["server.port", Number(port)],
+    ]),
+    ...(parent === undefined ? {} : { parent }),
+    traceId: ctx.traceId,
+    rest: () => served.rest(),
+  });
+  return () => {
+    finish(own, ctx, served);
+    end();
+  };
 }
 
-traced.run = run;
+traced.begin = begin;

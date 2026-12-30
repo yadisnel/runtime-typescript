@@ -89,18 +89,15 @@ class Buckets {
   }
 }
 
-/**
- * Answers with a 429, and with `Retry-After`, a client that makes more than `limit` requests in `window`. The requests
- * that it has made come back to it little by little.
- */
-export function rateLimit(options: RateLimitOptions): Middleware {
+/** What takes a request from the client of a `Ctx`, and throws the 429 of `rateLimit` when it has none left. */
+export function limiter(options: RateLimitOptions): (ctx: Ctx) => void {
   const { limit, window, key = (ctx: Ctx) => clientOf(ctx.ip) } = options;
   const millis = window.totalMillis();
   if (limit < 1 || millis <= 0) {
     throw new RangeError("A client may make at least one request, in a time of more than zero");
   }
   let buckets: Buckets | undefined;
-  return middleware((ctx, next) => {
+  return (ctx) => {
     if (buckets === undefined) {
       const part = limit / ctx.cores$();
       buckets = new Buckets(Math.max(1, part), millis / part);
@@ -110,6 +107,17 @@ export function rateLimit(options: RateLimitOptions): Middleware {
       const seconds = `${Math.ceil(wait / MILLIS_IN_A_SECOND)}`;
       throw new HttpError(TOO_MANY, "Too many requests", { headers: [["retry-after", seconds]] });
     }
+  };
+}
+
+/**
+ * Answers with a 429, and with `Retry-After`, a client that makes more than `limit` requests in `window`. The requests
+ * that it has made come back to it little by little.
+ */
+export function rateLimit(options: RateLimitOptions): Middleware {
+  const take = limiter(options);
+  return middleware((ctx, next) => {
+    take(ctx);
     return next();
   });
 }

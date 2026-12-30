@@ -3,7 +3,7 @@
 import type { Bytes } from "../bytes/bytes.ts";
 import { madeOfTexts, requiredNames, ValidationError } from "../web/texts.ts";
 import { cellOf, type Form, quoted } from "./csv_cells.ts";
-import { type Row, rowAt } from "./csv_rows.ts";
+import { type Part, type Row, rowAt } from "./csv_rows.ts";
 import { malformed } from "./errors.ts";
 import { fieldKeys, fieldValues } from "./native.ts";
 
@@ -21,6 +21,11 @@ export interface CsvOptions<T> {
 }
 
 const BYTE_ORDER_MARK = 0xfeff;
+
+/** The place of the first row of a text. */
+function startOf(text: string): number {
+  return text.charCodeAt(0) === BYTE_ORDER_MARK ? 1 : 0;
+}
 
 function characterOf(option: string | undefined, usual: string): string {
   const text = option ?? usual;
@@ -58,9 +63,9 @@ class Reader<T> {
     this.#columns = options.columns ?? fieldKeys<T>();
   }
 
-  /** The row of `text` at `at`, or `null` when only more text would tell where it ends. */
-  row(text: string, at: number, isWhole: boolean): Row | null {
-    return rowAt(text, at, this.#form, isWhole);
+  /** The row of `part` at `at`, or `null` when only more text would tell where it ends. */
+  row(part: Part, at: number, isWhole: boolean): Row | null {
+    return rowAt(part, at, this.#form, isWhole);
   }
 
   /** Reads the names of the columns, and says whether `row` had them. */
@@ -108,12 +113,13 @@ class Reader<T> {
 /** The values of the rows of a text. The error of the rows that are no `T` has the issues of all of them. */
 export function parse<T>(text: string | Bytes, options: CsvOptions<T> = {}): T[] {
   const source = typeof text === "string" ? text : text.toText(true);
+  const part = { text: source, before: 0 };
   const reader = new Reader<T>(options);
   const values: T[] = [];
   const issues: ValidationError["issues"][number][] = [];
-  let at = source.charCodeAt(0) === BYTE_ORDER_MARK ? 1 : 0;
+  let at = startOf(source);
   while (at < source.length) {
-    const row = reader.row(source, at, true);
+    const row = reader.row(part, at, true);
     if (row === null) {
       break;
     }
@@ -136,24 +142,112 @@ export function parse<T>(text: string | Bytes, options: CsvOptions<T> = {}): T[]
   return values;
 }
 
+/** The values of the rows of `source`, whose bytes are UTF-8. Each one is read when it is asked for. */
+export function reader<T>(
+  source: ReadableStream<Uint8Array>,
+  options: CsvOptions<T> = {},
+): AsyncIterable<T> {
+  return valuesOf(source, new Reader<T>(options), options.columns);
+}
+
+async function* valuesOf<T>(
+  source: ReadableStream<Uint8Array>,
+  reader: Reader<T>,
+  columns: readonly string[] | undefined,
+): AsyncGenerator<T, void, void> {
+  let before = 0;
+  /** The start of a row whose end is in another chunk. */
+  let open = "";
+  for await (const chunk of textsOf(source)) {
+    const text = open + chunk;
+    // The last chunk is the only one with nothing.
+    const isWhole = chunk === "";
+    let at = before === 0 ? startOf(text) : 0;
+    while (at < text.length) {
+      const row = reader.row({ text, before }, at, isWhole);
+      if (row === null) {
+        break;
+      }
+      at = row.end;
+      if (!row.isBlank && !reader.tookHeader(row, columns)) {
+        yield reader.value(row);
+      }
+    }
+    open = text.slice(at);
+    before += at;
+  }
+}
+
+/** The texts of the chunks of `source`, and then one with nothing. */
+async function* textsOf(source: ReadableStream<Uint8Array>): AsyncGenerator<string, void, void> {
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  for await (const chunk of source) {
+    const text = decoder.decode(chunk, { stream: true });
+    if (text !== "") {
+      yield text;
+    }
+  }
+  // It throws when the bytes end inside a character.
+  yield decoder.decode();
+}
+
+/** What writes the lines of some rows. */
+class Writer<T> {
+  readonly #form: Form;
+  readonly #names = fieldKeys<T>();
+  readonly #required = new Set(requiredNames<T>());
+  readonly #columns: readonly string[];
+  readonly #hasHeader: boolean;
+
+  constructor(options: CsvOptions<T>) {
+    this.#form = formOf(options);
+    this.#columns = options.columns ?? this.#names;
+    this.#hasHeader = options.header ?? true;
+  }
+
+  /** The line with the names of the columns, or nothing when `header` is `false`. */
+  header(): string {
+    return this.#hasHeader ? this.#line(this.#columns.map((name) => quoted(name, this.#form))) : "";
+  }
+
+  row(row: T): string {
+    const values = fieldValues<T>(row);
+    return this.#line(
+      this.#columns.map((name) =>
+        cellOf(name, values[this.#names.indexOf(name)], this.#form, this.#required.has(name))),
+    );
+  }
+
+  #line(cells: readonly string[]): string {
+    const { delimiter, quote } = this.#form;
+    // A line with nothing is no row.
+    return `${cells.join(delimiter) || quote + quote}\r\n`;
+  }
+}
+
 /** The text of some rows, each with its end of line, after one with the names of the columns unless `header` is `false`. */
 export function stringify<T>(rows: Iterable<T>, options: CsvOptions<T> = {}): string {
-  const form = formOf(options);
-  const names = fieldKeys<T>();
-  const columns: readonly string[] = options.columns ?? names;
-  const required = new Set(requiredNames<T>());
-  const lines: string[] = [];
-  const add = (cells: readonly string[]): void => {
-    // A line with nothing is no row.
-    const line = cells.join(form.delimiter);
-    lines.push(line === "" ? form.quote + form.quote : line, "\r\n");
-  };
-  if (options.header ?? true) {
-    add(columns.map((name) => quoted(name, form)));
-  }
+  const writer = new Writer<T>(options);
+  const lines = [writer.header()];
   for (const row of rows) {
-    const values = fieldValues<T>(row);
-    add(columns.map((name) => cellOf(name, values[names.indexOf(name)], form, required.has(name))));
+    lines.push(writer.row(row));
   }
   return lines.join("");
+}
+
+/** A stream that takes rows and gives the bytes of the text that `stringify` makes of them. */
+export function writer<T>(options: CsvOptions<T> = {}): TransformStream<T, Uint8Array> {
+  const lines = new Writer<T>(options);
+  const encoder = new TextEncoder();
+  return new TransformStream<T, Uint8Array>({
+    start(controller) {
+      const header = lines.header();
+      if (header !== "") {
+        controller.enqueue(encoder.encode(header));
+      }
+    },
+    transform(row, controller) {
+      controller.enqueue(encoder.encode(lines.row(row)));
+    },
+  });
 }

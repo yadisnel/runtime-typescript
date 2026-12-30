@@ -27,18 +27,40 @@ export class TaskLocal<T> {
 
   /** Runs `f` with `value`, until its promise is settled and `rest` has ended too. */
   async run<R>(value: T, f: () => Promise<R>, rest?: () => Promise<void>): Promise<R> {
-    last += 1;
-    const call = last;
-    outer.set(call, taskContext());
-    this.#values.set(call, value);
+    const call = this.#opened(value);
     try {
       return await inside(call, f);
     } finally {
-      if (rest === undefined) {
-        this.#forget(call);
-      } else {
-        detached(this.#forgetAfter(call, rest));
-      }
+      this.#close(call, rest);
+    }
+  }
+
+  /**
+   * Gives `value` to the code that runs, and to what goes on after each `await` of it, until it calls what this returns.
+   * The value stays until `rest` has ended too.
+   */
+  begin(value: T): (rest?: () => Promise<void>) => void {
+    const call = this.#opened(value);
+    const before = taskContextSet(call);
+    return (rest) => {
+      taskContextSet(before);
+      this.#close(call, rest);
+    };
+  }
+
+  /** The number of a new call with `value`, inside of the one that runs. */
+  #opened(value: T): i64 {
+    last += 1;
+    outer.set(last, taskContext());
+    this.#values.set(last, value);
+    return last;
+  }
+
+  #close(call: i64, rest: (() => Promise<void>) | undefined): void {
+    if (rest === undefined) {
+      this.#forget(call);
+    } else {
+      detached(this.#forgetAfter(call, rest));
     }
   }
 

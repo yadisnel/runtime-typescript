@@ -181,6 +181,7 @@ version = "0.1.0"
 dependencies = [
  "rt-deflate",
  "rt-names",
+ "rt-std-http",
 ]
 
 [[package]]

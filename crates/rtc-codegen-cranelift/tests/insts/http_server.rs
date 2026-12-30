@@ -70,6 +70,10 @@ fn answer(request: &Request) -> (String, String, String) {
         }
         ["cookies"] => ("200".to_owned(), "Set-Cookie: a=1\r\nSet-Cookie: b=2; Path=/x\r\n".to_owned(), String::new()),
         ["events"] => events(request),
+        ["points"] => {
+            let body = "data: {\"x\":1}\n\nid:\ndata: {\"x\":\ndata: 2}\n\n".to_owned();
+            ("200".to_owned(), "Content-Type: text/event-stream\r\n".to_owned(), body)
+        }
         ["json"] => ("200".to_owned(), "Content-Type: application/json\r\n".to_owned(), "{\"a\":[1,2]}".to_owned()),
         _ => {
             let fields = request.fields.join(", ");
