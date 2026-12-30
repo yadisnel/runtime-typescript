@@ -1,6 +1,6 @@
 # Migration report
 
-The new project has 13 parts of the old one converted. You have 5 parts to finish by hand.
+The new project has 14 parts of the old one converted. You have 4 parts to finish by hand.
 
 ## `app/actions.ts`
 
@@ -24,8 +24,8 @@ The new project has 13 parts of the old one converted. You have 5 parts to finis
 
 ## `app/loading.tsx`
 
-- To finish by hand
-  - `app/loading.tsx`: give it as the `fallback` of a `Suspense` in the page
+- Converted
+  - the page, to `src/routes/_loading.tsx`
 
 ## `app/notes/[id]/page.tsx`
 

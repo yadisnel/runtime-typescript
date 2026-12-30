@@ -1,11 +1,16 @@
 // The metadata of a route, from its layouts to its page, and the head that they make (068 FR-002, FR-006).
 import { HashMap } from "rt:collections";
 import { jsonLdText } from "rt:web/json_ld";
-import { type Metadata, resolvedMetadata } from "rt:web/metadata";
+import { mergedMetadata, type Metadata, type ResolvedMetadata } from "rt:web/metadata";
 import { metadataHead } from "rt:web/metadata_head";
 
 const SITE = new URL("https://shop.test/base");
 const lines: string[] = [];
+
+/** The metadata of a route, from its first layout to its page. */
+function resolvedMetadata(all: readonly Metadata[]): ResolvedMetadata {
+  return all.reduce<ResolvedMetadata>((outer, own) => mergedMetadata(outer, own), {});
+}
 
 const ROOT: Metadata = {
   title: { default: "Shop", template: "%s | Shop" },

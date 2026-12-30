@@ -71,8 +71,27 @@ function decoded(segment: string): string {
   }
 }
 
+/** The segment of the pattern for the parts of a sitemap, and what its star is among. */
+const SITEMAP_PART = "sitemap-*.xml";
+const [BEFORE_PART = "", AFTER_PART = ""] = SITEMAP_PART.split("*");
+
+/** Whether `segment` is that of a part of a sitemap, such as `sitemap-2.xml` (068). */
+function isSitemapPart(segment: string): boolean {
+  if (!segment.startsWith(BEFORE_PART) || !segment.endsWith(AFTER_PART)) {
+    return false;
+  }
+  const number = segment.slice(BEFORE_PART.length, -AFTER_PART.length);
+  return number !== "" && [...number].every((digit) => digit >= "0" && digit <= "9");
+}
+
 /** The place after the segment `name`, or -1. */
 function placeAfter(place: Place, name: string): number {
+  const own = placeOf(place, name);
+  return own === NONE && isSitemapPart(name) ? placeOf(place, SITEMAP_PART) : own;
+}
+
+/** The place after the static segment `name`, or -1. */
+function placeOf(place: Place, name: string): number {
   let first = 0;
   let last = place.fixed.length;
   while (first < last) {
@@ -126,21 +145,27 @@ export function find(tree: readonly Place[], segments: readonly string[], root =
   return findFrom(tree, root, segments, 0);
 }
 
-/** The middleware around a path without a route: that of the place with most of its segments, a static one first. */
-export function scopeOf(tree: readonly Place[], segments: readonly string[], root = 0): number {
-  let places = [elementAt(tree, root)];
-  let { scope } = elementAt(places, 0);
+/** The place that a path without a route is of: the one with most of its segments, a static one first. */
+function nearest(tree: readonly Place[], segments: readonly string[], root: number): number {
+  let places = [root];
+  let found = root;
   for (const segment of segments) {
-    const fixed = places.map((place) => placeAfter(place, segment));
-    const others = segment === "" ? [] : places.map((place) => place.parameter);
-    places = [...fixed, ...others].filter((at) => at !== NONE).map((at) => elementAt(tree, at));
+    const before = places.map((at) => elementAt(tree, at));
+    const fixed = before.map((place) => placeAfter(place, segment));
+    const others = segment === "" ? [] : before.map((place) => place.parameter);
+    places = [...fixed, ...others].filter((at) => at !== NONE);
     const [first] = places;
     if (first === undefined) {
-      return scope;
+      return found;
     }
-    ({ scope } = first);
+    found = first;
   }
-  return scope;
+  return found;
+}
+
+/** The middleware around a path without a route. */
+export function scopeOf(tree: readonly Place[], segments: readonly string[], root = 0): number {
+  return elementAt(tree, nearest(tree, segments, root)).scope;
 }
 
 /** Which of the methods that a route exports answers `method`: its own, or `GET` for a `HEAD`. */
@@ -171,6 +196,40 @@ type Answer = (ctx: Ctx, route: number, method: string, values: readonly string[
   Response
 >;
 
+/** The pages of the errors 401, 403 and 404 that no page throws (067 FR-007). A number is -1 where there is none. */
+export interface Refusals {
+  /** Those around the paths that end in each place of the tree without a route. */
+  readonly places: readonly number[];
+  /** Those around each route. */
+  readonly routes: readonly number[];
+  /** The errors that each of them has a page for. */
+  readonly statuses: readonly (readonly number[])[];
+  readonly answer: (ctx: Ctx, covers: number, error: Error) => Promise<Response>;
+}
+
+function takesHtml(request: Request): boolean {
+  const accept = request.headers.get("accept");
+  return accept === null || accept.includes("text/html") || accept.includes("*/*");
+}
+
+/** Calls `inner`, and answers with the page `covers` of `refusals` for an error that has one. */
+export async function guarded(
+  ctx: Ctx,
+  refusals: Refusals,
+  covers: number,
+  inner: () => Promise<Response>,
+): Promise<Response> {
+  try {
+    return await inner();
+  } catch (error) {
+    const statuses = covers === NONE ? [] : elementAt(refusals.statuses, covers);
+    if (error instanceof HttpError && statuses.includes(error.status) && takesHtml(ctx.req)) {
+      return await refusals.answer(ctx, covers, error);
+    }
+    throw error;
+  }
+}
+
 /** Calls `inner` inside the middleware of a scope. */
 type Within = (ctx: Ctx, scope: number, inner: () => Promise<Response>) => Promise<Response>;
 
@@ -179,7 +238,14 @@ export function routed(
   { hosts, tree, routes }: Routes,
   answer: Answer,
   within: Within,
+  refusals?: Refusals,
 ): Application {
+  const refusing = (
+    ctx: Ctx,
+    covers: (own: Refusals) => number,
+    inner: () => Promise<Response>,
+  ): Promise<Response> =>
+    refusals === undefined ? inner() : guarded(ctx, refusals, covers(refusals), inner);
   return {
     takesBodies$: true,
     async fetch(req: Request, ctx: Ctx): Promise<Response> {
@@ -189,16 +255,24 @@ export function routed(
       const own = find(tree, segments, root);
       const found = own === undefined && root !== 0 ? find(tree, segments) : own;
       if (found === undefined) {
-        return await within(ctx, scopeOf(tree, segments, root), async () => {
+        const place = nearest(tree, segments, root);
+        const covers = (own: Refusals): number => elementAt(own.places, place);
+        const missing = async (): Promise<Response> => {
           throw new HttpError(NOT_FOUND, "Not Found");
-        });
+        };
+        return await refusing(ctx, covers, () =>
+          within(ctx, elementAt(tree, place).scope, () => refusing(ctx, covers, missing)));
       }
       const { pattern, methods, scope } = elementAt(routes, found.route);
       ctx.route$(pattern);
       const method = methodFor(methods, req.method);
       return method === undefined
         ? await within(ctx, scope, async () => withoutHandler(methods, req.method))
-        : await answer(ctx, found.route, method, found.values);
+        : await refusing(
+            ctx,
+            (own) => elementAt(own.routes, found.route),
+            () => answer(ctx, found.route, method, found.values),
+          );
     },
     around: (ctx, inner) => within(ctx, scopeOf(tree, []), inner),
   };
@@ -212,6 +286,17 @@ function namesOf(names: readonly string[], values: readonly string[]): string[] 
   });
 }
 
+/** The context with the parameters that a handler declares, made of the texts `values`. */
+export function ofRoute<P extends object, S extends object>(
+  ctx: Ctx<object, S>,
+  names: readonly string[],
+  values: readonly string[],
+): Ctx<P, S> {
+  const last = names.length - 1;
+  ctx.rest$ = names.at(last)?.startsWith("*") === true ? values.slice(last) : undefined;
+  return ctx.with$(parametersOf<P>(names, values));
+}
+
 /** Calls `handler` with the parameters that it declares, made of the texts `values`. */
 export async function called<P extends object, S extends object>(
   ctx: Ctx<object, S>,
@@ -219,15 +304,13 @@ export async function called<P extends object, S extends object>(
   names: readonly string[],
   values: readonly string[],
 ): Promise<Response> {
-  const last = names.length - 1;
-  ctx.rest$ = names.at(last)?.startsWith("*") === true ? values.slice(last) : undefined;
-  const params = parametersOf<P>(names, values);
+  const own = ofRoute<P, S>(ctx, names, values);
   const arriving = ctx.whole$();
   if (arriving !== undefined) {
     await arriving;
   }
   ctx.kind$ = "endpoint";
-  const response = await handler(ctx.with$(params));
+  const response = await handler(own);
   // An error that comes now is of the middleware around it.
   ctx.kind$ = "middleware";
   return response;

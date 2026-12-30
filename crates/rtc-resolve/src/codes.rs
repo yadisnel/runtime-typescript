@@ -33,9 +33,17 @@ pub const SERVER_IN_CLIENT: &str = "module::server-in-client";
 pub const TDZ_CERTAIN: &str = "module::tdz-certain";
 /// A route file that exports no function for a method (033).
 pub const ROUTE_EMPTY: &str = "route::empty";
+/// An export of a route file with the name of a method that the router cannot call.
+pub const ROUTE_HANDLER: &str = "route::handler";
+/// A `sitemap.ts`, `robots.ts` or `manifest.ts` without a function by default that gives what it is for (068).
+pub const ROUTE_SITE_FILE: &str = "route::site-file";
+/// A page, a layout or an error page without a component, or with an export that is not of a page (042).
+pub const ROUTE_PAGE: &str = "route::page";
 /// A `middleware.ts` that exports nothing by default.
 pub const ROUTE_MIDDLEWARE: &str = "route::middleware";
 /// A folder of a host that is out of its place, or whose host the project does not have.
 pub const ROUTE_HOST: &str = "route::host";
 /// A route whose address is of the runtime (054 FR-012).
 pub const ROUTE_RESERVED: &str = "route::reserved";
+/// A `Script` with `beforeInteractive` outside the first layout (068 FR-007).
+pub const UI_SCRIPT_PLACE: &str = "ui::script-place";

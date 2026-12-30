@@ -1,0 +1,29 @@
+/broken text/html: 500
+<!DOCTYPE html><html><body>global 500 no layout</body></html>
+/given text/html: 200
+<!DOCTYPE html><html><body><nav>/given</nav><template id="s0"></template><i>wait</i><!--/s0--></body></html><template id="t0"><h1>wrong 500 The loader of a page with a `_loading.tsx` gave a `Response`, and the answer has begun</h1></template><template id="h0"><meta name="robots" content="noindex"></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script>
+/handler text/html: 404
+<!DOCTYPE html><html><head><title>Without id</title></head><body><nav>/handler</nav><h1>missing 404 from a handler</h1></body></html>
+/loading text/html: 200
+<!DOCTYPE html><html><body><nav>/loading</nav><template id="s0"></template><i>wait</i><!--/s0--></body></html><template id="t0"><p>loaded</p></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script>
+/lost text/html: 200
+<!DOCTYPE html><html><body><nav>/lost</nav><template id="s0"></template><i>wait</i><!--/s0--></body></html><template id="t0"><h1>missing 404 Not Found</h1></template><template id="h0"><meta name="robots" content="noindex"></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script>
+/page text/html: 404
+<!DOCTYPE html><html><body><nav>/page</nav><h1>missing 404 Not Found</h1></body></html>
+/secret text/html: 403
+<!DOCTYPE html><html><body><nav>/secret</nav><h1>forbidden 403</h1></body></html>
+/teapot text/html: thrown HttpError from a handler
+/twice text/html: 404
+<!DOCTYPE html><html><body><nav>/twice</nav><h1>missing 404 Not Found</h1></body></html>
+/nothing -: 404
+<!DOCTYPE html><html><head><title>Without id</title></head><body><nav>/nothing</nav><h1>missing 404 Not Found</h1></body></html>
+/handler -: 404
+<!DOCTYPE html><html><head><title>Without id</title></head><body><nav>/handler</nav><h1>missing 404 from a handler</h1></body></html>
+/nothing */*: 404
+<!DOCTYPE html><html><head><title>Without id</title></head><body><nav>/nothing</nav><h1>missing 404 Not Found</h1></body></html>
+/handler */*: 404
+<!DOCTYPE html><html><head><title>Without id</title></head><body><nav>/handler</nav><h1>missing 404 from a handler</h1></body></html>
+/nothing application/json: thrown HttpError Not Found
+/handler application/json: thrown HttpError from a handler!Error: no layout
+!TypeError: The loader of a page with a `_loading.tsx` gave a `Response`, and the answer has begun
+!Error: inside

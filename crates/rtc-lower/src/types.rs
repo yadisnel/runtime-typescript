@@ -141,6 +141,18 @@ impl ModuleCx<'_> {
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
         let id = self.concrete(id);
+        if !self.open_types.is_empty() {
+            return self.made_value_type(id, span);
+        }
+        if let Some(known) = self.value_types.get(&id) {
+            return Ok(known.clone());
+        }
+        let ty = self.made_value_type(id, span)?;
+        self.value_types.insert(id, ty.clone());
+        Ok(ty)
+    }
+
+    fn made_value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
         if let Some(value) = self.promised(id) {
             return self.naming_itself(id, span, |cx| Ok(Type::promise(cx.settled_type(value, span)?)));
         }

@@ -117,6 +117,10 @@ name = "testing"
 path = "tests/testing.rs"
 
 [[test]]
+name = "pages"
+path = "tests/pages.rs"
+
+[[test]]
 name = "routes"
 path = "tests/routes.rs"
 

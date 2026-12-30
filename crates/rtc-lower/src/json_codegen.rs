@@ -189,12 +189,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             return each(self, value, types);
         }
         let (join, out) = self.join(result.clone());
-        self.per_shape(value, types, span, |f, ty, id| {
-            if !converters.contains(&id) {
-                let given = each(f, value, types)?;
-                f.body.jump_with(join, given);
-                return Ok(());
-            }
+        self.per_shape_of(value, &converters, span, |f, ty, id| {
             let key = f.cx.shared.instances.of_shape(id);
             let given = match key.filter(|key| f.cx.owner(*key, Member::method(TO_JSON)).is_some()) {
                 Some(key) => f.by_method(value, (ty, id, key), (place, result, span), each)?,
@@ -558,10 +553,15 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// The same for an object that the program makes.
     fn json_known(&mut self, value: Value, types: &[TypeId], out: &mut Out, span: Span) -> Lower<()> {
         let done = self.body.block();
-        self.per_shape(value, types, span, |f, ty, id| {
-            let mut own = out.branch();
-            f.json_properties(value, (ty, id), &mut own, span)?;
-            f.flush(&mut own);
+        let shapes = self.cx.admitted(types);
+        self.per_shape_of(value, &shapes, span, |f, ty, id| {
+            if shapes.len() == 1 || !f.cx.shape_types.contains_key(&id) {
+                let mut own = out.branch();
+                f.json_properties(value, (ty, id), &mut own, span)?;
+                f.flush(&mut own);
+            } else {
+                f.json_of_shape(value, (ty, id), out, span)?;
+            }
             f.body.jump(done);
             Ok(())
         })?;
@@ -586,6 +586,26 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         self.call_runtime("rt_string_buffer_append", vec![out.buffer, empty]);
         self.body.jump(done);
         self.body.go_to(done);
+        Ok(())
+    }
+
+    /// Writes an object of the shape `id` with the function of the shape, which every type that admits it calls: a type
+    /// whose properties are all optional admits nearly all of them.
+    fn json_of_shape(&mut self, value: Value, (ty, id): (&Type, ShapeId), out: &Out, span: Span) -> Lower<()> {
+        let list = Type::array(Type::Ptr);
+        let name = format!("{}#@json.shape.{id}", self.cx.out.name);
+        if self.cx.made.insert(name.clone()) {
+            let signature = Signature::new(vec![Type::Ptr, Type::Ptr, list], Type::Void);
+            emit(self.cx, name.clone(), span, &signature, None, |f, params| {
+                let mut out = Out { buffer: params[1], open: params[2], pending: String::new() };
+                f.json_properties(params[0], (ty, id), &mut out, span)?;
+                f.flush(&mut out);
+                f.body.end(Op::Return(None));
+                Ok(())
+            })?;
+        }
+        let object = self.cast(value, &Type::Ptr);
+        self.body.effect(Op::Call { function: name, args: vec![object, out.buffer, out.open] });
         Ok(())
     }
 

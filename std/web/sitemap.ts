@@ -29,13 +29,13 @@ export interface SitemapEntry {
 }
 
 /** A file to serve. */
-export interface SitemapFile {
+interface SitemapFile {
   readonly path: string;
   readonly xml: string;
 }
 
 /** The most that a file has, by the protocol. */
-export interface SitemapLimits {
+interface SitemapLimits {
   readonly entries: number;
   readonly bytes: number;
 }

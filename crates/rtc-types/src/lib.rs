@@ -322,7 +322,8 @@ fn kind_of(file: &File<'_>) -> FileKind {
     let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
     if file.name.ends_with(".d.ts") {
         FileKind::Dts
-    } else if tsx {
+    } else if tsx || file.name == APPLICATION {
+        // The router has the elements of the pages.
         FileKind::Tsx
     } else {
         FileKind::Ts

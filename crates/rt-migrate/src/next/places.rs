@@ -34,11 +34,7 @@ const ROUTES: &str = "src/routes";
 
 const SLOT: &str = "rt has no parallel routes";
 const INTERCEPTED: &str = "rt has no intercepted routes";
-const OPTIONAL: &str = "a route of rt has no optional segments: write one for the folder and another one for its paths";
 const ERROR: &str = "write an `_error.tsx`, which gets the error and `ctx`";
-const LOADING: &str = "give it as the `fallback` of a `Suspense` in the page";
-const NOT_FOUND: &str = "`_error.tsx` shows the errors 404 too";
-const TEMPLATE: &str = "rt has only `_layout.tsx` around a page";
 
 /// Where the file at `path` goes. `is_server` says that all its functions are actions of the server.
 pub fn placed(path: &str, is_server: bool) -> Place {
@@ -58,9 +54,12 @@ pub fn placed(path: &str, is_server: bool) -> Place {
         "route.ts" => (Role::Route, "index.ts", None),
         "layout.tsx" => (Role::Layout, "_layout.tsx", None),
         "error.tsx" | "global-error.tsx" => (Role::Other, "", Some(ERROR)),
-        "loading.tsx" => (Role::Other, "", Some(LOADING)),
-        "not-found.tsx" => (Role::Other, "", Some(NOT_FOUND)),
-        "template.tsx" | "default.tsx" => (Role::Other, "", Some(TEMPLATE)),
+        "template.tsx" => (Role::Layout, "_template.tsx", None),
+        "loading.tsx" => (Role::Page, "_loading.tsx", None),
+        "not-found.tsx" => (Role::Page, "_not-found.tsx", None),
+        "forbidden.tsx" => (Role::Page, "_forbidden.tsx", None),
+        "unauthorized.tsx" => (Role::Page, "_unauthorized.tsx", None),
+        "default.tsx" => (Role::Other, "", Some(SLOT)),
         _ => return other(&own),
     };
     let segments: Vec<&str> = folder.split('/').filter(|segment| !segment.is_empty()).collect();
@@ -68,7 +67,9 @@ pub fn placed(path: &str, is_server: bool) -> Place {
     if left.is_some() {
         return Place { left, ..other(&own) };
     }
-    Place { path: file(&segments, end), role, params: params(&segments), left }
+    // What a page shows while it waits, and those of the errors, get no parameters.
+    let has_params = role != Role::Page || end == "index.tsx";
+    Place { path: file(&segments, end), role, params: params(&segments).filter(|_| has_params), left }
 }
 
 /// A file of actions.
@@ -80,8 +81,6 @@ fn served(path: &str) -> String {
 fn refused(segment: &str) -> Option<&'static str> {
     if segment.starts_with('@') {
         Some(SLOT)
-    } else if segment.starts_with("[[") {
-        Some(OPTIONAL)
     } else {
         ["(.)", "(..)", "(...)"].iter().any(|start| segment.starts_with(start)).then_some(INTERCEPTED)
     }
@@ -91,13 +90,16 @@ fn refused(segment: &str) -> Option<&'static str> {
 fn file(segments: &[&str], name: &str) -> String {
     let folder = [&[ROUTES], segments].concat().join("/");
     match (segments.last(), name.strip_prefix("index")) {
-        (Some(last), Some(end)) if last.starts_with("[...") => format!("{folder}{end}"),
+        (Some(last), Some(end)) if last.starts_with("[...") || last.starts_with("[[...") => format!("{folder}{end}"),
         _ => format!("{folder}/{name}"),
     }
 }
 
 fn params(segments: &[&str]) -> Option<String> {
     let of = |segment: &&str| {
+        if let Some(rest) = segment.strip_prefix("[[...").and_then(|rest| rest.strip_suffix("]]")) {
+            return Some(format!("{}?: string[]", key(rest)));
+        }
         let name = segment.strip_prefix('[')?.strip_suffix(']')?;
         let rest = name.strip_prefix("...");
         Some(rest.map_or_else(|| format!("{}: string", key(name)), |rest| format!("{}: string[]", key(rest))))
@@ -148,6 +150,12 @@ mod tests {
         goes("app/docs/[...path]/page.tsx", Role::Page, "src/routes/docs/[...path].tsx", "{ path: string[] }");
         goes("app/[a-b]/page.tsx", Role::Page, "src/routes/[a-b]/index.tsx", "{ \"a-b\": string }");
         goes("app/(shop)/layout.tsx", Role::Layout, "src/routes/(shop)/_layout.tsx", "");
+        goes("app/docs/[[...path]]/page.tsx", Role::Page, "src/routes/docs/[[...path]].tsx", "{ path?: string[] }");
+        goes("app/users/[id]/not-found.tsx", Role::Page, "src/routes/users/[id]/_not-found.tsx", "");
+        goes("app/shop/template.tsx", Role::Layout, "src/routes/shop/_template.tsx", "");
+        for name in ["loading", "not-found", "forbidden", "unauthorized"] {
+            goes(&format!("app/{name}.tsx"), Role::Page, &format!("src/routes/_{name}.tsx"), "");
+        }
         goes("app/api/users/route.ts", Role::Route, "src/routes/api/users/index.ts", "");
     }
 
@@ -162,15 +170,7 @@ mod tests {
 
     #[test]
     fn what_rt_does_not_have_is_left() {
-        for path in [
-            "app/@menu/page.tsx",
-            "app/(.)photo/page.tsx",
-            "app/[[...path]]/page.tsx",
-            "app/error.tsx",
-            "app/loading.tsx",
-            "app/not-found.tsx",
-            "app/template.tsx",
-        ] {
+        for path in ["app/@menu/page.tsx", "app/(.)photo/page.tsx", "app/error.tsx", "app/default.tsx"] {
             let place = placed(path, false);
             assert!(place.left.is_some(), "{path}");
             assert_eq!(place.path, format!("src/{path}"));

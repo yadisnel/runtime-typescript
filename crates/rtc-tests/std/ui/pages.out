@@ -1,0 +1,19 @@
+200 text/html; charset=utf-8 - -
+<!DOCTYPE html><html><body><nav>/about</nav><h1>About</h1></body></html>
+200 text/html; charset=utf-8 - -
+<!DOCTYPE html><html><head><title>Book 1 | Shop</title><meta name="description" content="All books"></head><body><nav>/books/1</nav><h1 id="1">Kindred &lt;1&gt;, 1979</h1></body></html>
+302 - https://a.example/books/1 -
+
+503 text/html; charset=utf-8 - 9
+<!DOCTYPE html><html><head><title>Book 3 | Shop</title><meta name="description" content="All books"></head><body><nav>/books/3</nav><p>503 Later GET</p></body></html>
+404 text/html; charset=utf-8 - -
+<!DOCTYPE html><html><head><title>Book 4 | Shop</title><meta name="description" content="All books"></head><body><nav>/books/4</nav><p>404 No book GET</p></body></html>
+404 text/html; charset=utf-8 - -
+<!DOCTYPE html><html><head><title>Book x | Shop</title><meta name="description" content="All books"></head><body><nav>/books/x</nav><p>404 Not Found GET</p></body></html>
+thrown 503: Later
+200 text/html; charset=utf-8 - -
+<title>Mine</title><div><template id="s0"></template>...<!--/s0--><template id="s1"></template>...<!--/s1--></div><template id="t0"><b>slow</b></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script><template id="t1"><p>500 broken GET</p></template><template id="h1"><meta name="robots" content="noindex"></template><script>$rs(1)</script>
+200 text/html; charset=utf-8 - -
+<h1>About</h1><template><title>Late</title></template><script>{let s=document.currentScript,t=s.previousSibling;document.head.append(t.content);t.remove();s.remove()}</script>
+!HttpError: Later
+!Error: broken

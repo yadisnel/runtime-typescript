@@ -1,4 +1,5 @@
 // The elements of a page on the server and what they are written to (042 R2, R4).
+import type { Ctx } from "../web/context.ts";
 import { type Around, around, outward, within } from "./around.ts";
 import { escapedText } from "./escape.ts";
 
@@ -70,14 +71,17 @@ interface Scope {
 export class Page {
   /** Whether nothing is sent before everything is known, so no block has a fallback. */
   readonly isWhole: boolean;
+  /** That of the request, for a page of a route. */
+  readonly ctx: Ctx | null;
   title: Output | null = null;
   /** The elements of the head by what each one is; a later one takes the place of an earlier one. */
   head: [key: string, content: Output][] = [];
   readonly blocks: Block[] = [];
   #nextId: i32 = 0;
 
-  constructor(isWhole: boolean) {
+  constructor(isWhole: boolean, ctx: Ctx | null) {
     this.isWhole = isWhole;
+    this.ctx = ctx;
   }
 
   newId(): i32 {
@@ -158,8 +162,13 @@ class Waiting {
 }
 
 /** The content of a block when every part is known; one that fails is what the nearest `ErrorBoundary` renders. */
-async function contentOf(content: Output, values: Around | null): Promise<Output> {
+async function contentOf(
+  content: Output,
+  values: Around | null,
+  start: () => void = () => {},
+): Promise<Output> {
   try {
+    start();
     if (content.waiting !== null) {
       await content.waiting.settled();
     }
@@ -171,8 +180,9 @@ async function contentOf(content: Output, values: Around | null): Promise<Output
     }
     const instead = new Output(content.page, { block, choice, boundary: boundary.outer });
     const outer = outward(values, boundary.depth);
-    within(outer, () => instead.element(boundary.fallback(errorOf(error))));
-    return await contentOf(instead, outer);
+    // What it renders may throw too, which is for the one around it.
+    return await contentOf(instead, outer, () =>
+      within(outer, () => instead.element(boundary.fallback(errorOf(error)))));
   }
 }
 

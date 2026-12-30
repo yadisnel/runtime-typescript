@@ -47,7 +47,6 @@ fn exported(graph: &Graph, origin: &Origin) -> String {
 #[test]
 fn a_project_without_endpoints_has_no_router() {
     assert_eq!(routed(&[("src/main.ts", "export {};\n")]).1, None);
-    assert_eq!(routed(&[("src/routes/index.tsx", "export default () => 1;\n")]).1, None);
 }
 
 /// The router of three files.
@@ -207,20 +206,25 @@ fn the_middleware_of_a_group_is_only_for_its_routes() {
     assert_eq!(found, expected);
 }
 
+const NO_MIDDLEWARE: &str = "the default export is no middleware of this folder";
+const NO_HANDLER: &str = "`GET` is no handler of a route";
+
 #[test]
 fn each_part_of_the_router_says_what_it_names() {
     let (graph, router) = routed(&[("src/middleware.ts", "export default [1];\n"), ("src/routes/index.ts", GET)]);
     let router = router.expect("a router");
-    let found =
-        router.origins.iter().map(|origin| (part(&router.text, origin), exported(&graph, origin), origin.method));
+    let found = router
+        .origins
+        .iter()
+        .map(|origin| (part(&router.text, origin), exported(&graph, origin), origin.what.as_str()));
     let expected = [
-        ("M$0", "[1]", None),
-        ("GET as GET$0", "GET", Some("GET")),
-        ("through(ctx, M$0", "[1]", None),
-        ("through(ctx, M$0", "[1]", None),
-        ("called(ctx, GET$0, [], values)", "GET", Some("GET")),
+        ("M$0", "[1]", NO_MIDDLEWARE),
+        ("GET as GET$0", "GET", NO_HANDLER),
+        ("through(ctx, M$0", "[1]", NO_MIDDLEWARE),
+        ("through(ctx, M$0", "[1]", NO_MIDDLEWARE),
+        ("called(ctx, GET$0, [], values)", "GET", NO_HANDLER),
     ];
-    assert_eq!(found.collect::<Vec<_>>(), expected.map(|(part, name, method)| (part, name.to_owned(), method)));
+    assert_eq!(found.collect::<Vec<_>>(), expected.map(|(part, name, what)| (part, name.to_owned(), what)));
 }
 
 #[test]
@@ -256,4 +260,94 @@ fn the_routes_of_a_host_have_a_root_of_their_own() {
     let scopes: Vec<String> = around(&files).into_iter().filter(|line| line.starts_with("parameter")).collect();
     let scopes: Vec<&str> = scopes.iter().filter_map(|line| line.split("scope: ").nth(1)).collect();
     assert_eq!(scopes, ["0,", "0,", "0,", "0,", "1,"]);
+}
+
+const PAGE: &str = "export default () => 1;\n";
+
+/// What `answer` calls for each method of the routes of `files`, and what the router imports from them.
+fn pages(files: &[(&str, &str)]) -> Vec<String> {
+    let text = text_of(files);
+    let is_about = |line: &&str| {
+        line.contains("rt:route/") || line.contains("rt:cover/") || line.contains("paged(") || line.contains("drawn(")
+    };
+    text.lines().filter(is_about).map(|line| line.trim().to_owned()).collect()
+}
+
+#[test]
+fn a_page_answers_a_get() {
+    let found = pages(&[("src/routes/users/[id].tsx", PAGE)]);
+    let expected = [
+        "import { default as PAGE$0 } from \"rt:route/0\";",
+        "return drawn(ctx, (answer) => <Loaded from={() => seen(ctx, PAGE$0, [\"id\"], values)}>{(ctx) => \
+         <Shown component={PAGE$0} props={{ ctx }} />}</Loaded>, []);",
+    ];
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_page_goes_inside_the_layouts_and_the_error_pages_of_its_folders() {
+    let loader = "export const loader = () => 1;\nexport const metadata = {};\nexport default () => 1;\n";
+    let layout = "export const generateMetadata = () => 1;\nexport default () => 1;\n";
+    let found = pages(&[
+        ("src/routes/_error.tsx", PAGE),
+        ("src/routes/_layout.tsx", layout),
+        ("src/routes/shop/_layout.tsx", PAGE),
+        ("src/routes/shop/index.tsx", loader),
+        ("src/routes/other/_layout.tsx", PAGE),
+    ]);
+    let expected = [
+        "import { default as COVER$0, generateMetadata as COVER_GENERATE$0 } from \"rt:cover/0\";",
+        "import { default as COVER$1 } from \"rt:cover/1\";",
+        "import { default as COVER$2 } from \"rt:cover/2\";",
+        "import { default as COVER$3 } from \"rt:cover/3\";",
+        "import { default as PAGE$0, loader as LOADER$0, metadata as METADATA$0 } from \"rt:route/0\";",
+        "return paged(ctx, () => loaded(ctx, LOADER$0, [], values), (from, answer) => \
+         <Shown component={COVER$0} props={{ ctx, children: <Failing component={COVER$1} answer={answer}>\
+         <Shown component={COVER$3} props={{ ctx, children: <Loaded from={from}>{(data) => \
+         <Shown component={PAGE$0} props={{ ctx: seen(ctx, PAGE$0, [], values), data }} />}</Loaded> }} />\
+         </Failing> }} />, [(parent) => generated(ctx, COVER_GENERATE$0, [], values, parent), () => METADATA$0, ]);",
+    ];
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_page_may_answer_other_methods() {
+    let text = text_of(&[("src/routes/index.tsx", "export function POST() {}\nexport default () => 1;\n")]);
+    assert!(text.contains("import { default as PAGE$0, POST as POST$0 } from \"rt:route/0\";"), "{text}");
+    assert!(text.contains("{ pattern: \"/\", methods: [\"GET\", \"POST\"], scope: -1 }"), "{text}");
+    assert!(text.contains("return called(ctx, POST$0, [], values);"), "{text}");
+}
+
+#[test]
+fn pages_and_layouts_have_a_component_and_no_other_get() {
+    let nothing = "export const loader = () => 1;\n";
+    let both = "export function GET() {}\nexport default () => 1;\n";
+    let found = |files: &[(&str, &str)]| -> Vec<(String, u32, &'static str)> {
+        let found = routed(files).1.expect("a router").diagnostics;
+        found.into_iter().map(|one| (one.module, one.start, one.code)).collect()
+    };
+    assert_eq!(found(&[("src/routes/a.tsx", nothing)]), [("src/routes/a.tsx".to_owned(), 0, "route::page")]);
+    assert_eq!(found(&[("src/routes/a.tsx", both)]), [("src/routes/a.tsx".to_owned(), 16, "route::page")]);
+    let covers = [("src/routes/_error.tsx", nothing), ("src/routes/_layout.tsx", nothing), ("src/routes/a.tsx", PAGE)];
+    let expected = ["src/routes/_error.tsx", "src/routes/_layout.tsx"].map(|file| (file.to_owned(), 0, "route::page"));
+    assert_eq!(found(&covers), expected);
+}
+
+#[test]
+fn the_files_of_a_site_answer_with_their_default_export() {
+    let text = text_of(&[("src/routes/robots.ts", PAGE), ("src/routes/(host=b.example)/sitemap.ts", PAGE)]);
+    let own = [
+        "import { manifest, robots, sitemap } from \"rt:http/site_files\";",
+        "const GET$0 =\n  robots(SITE$0);",
+        "const GET$1 =\n  sitemap(SITE$1);",
+        "{ pattern: \"/robots.txt\", methods: [\"GET\"], scope: -1 }",
+        "{ pattern: \"/sitemap-*.xml\", methods: [\"GET\"], scope: -1 }",
+        "return called(ctx, GET$0, [], values);",
+    ];
+    for part in own {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    let nothing = routed(&[("src/routes/manifest.ts", "export const GET = 1;\n")]).1.expect("a router").diagnostics;
+    let nothing: Vec<_> = nothing.iter().map(|one| (one.code, one.message.as_str())).collect();
+    assert_eq!(nothing, [("route::site-file", "the file exports no manifest by default")]);
 }

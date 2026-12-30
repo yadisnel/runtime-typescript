@@ -10,6 +10,7 @@ use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::is_read_as_made;
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
+use rtc_analysis::subst::apply;
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{Expr, Function, ObjectLit, Prop, PropName, RestPat};
 use rtc_swc::common::{Span, Spanned};
@@ -83,6 +84,22 @@ impl<'a> ModuleCx<'a> {
             members.push(Type::Undefined);
         }
         Ok(self.union(&members))
+    }
+
+    /// The IR type of `shape` with the types that its own properties have.
+    pub fn own_shape_type(&mut self, shape: ShapeId, span: Span) -> Lower<Type> {
+        if let Some(known) = self.shape_types.get(&shape) {
+            return Ok(known.clone());
+        }
+        let ty = self.shape_type(shape, &[], span)?;
+        let shapes = self.shapes();
+        let mut own = shapes.shapes[shape].properties.iter().map(|property| property.ty);
+        // One made by a generic function has another type for other type arguments.
+        let is_same = own.all(|ty| apply(&mut self.shared.types.borrow_mut(), ty, &self.env) == ty);
+        if is_same && self.open_types.is_empty() {
+            self.shape_types.insert(shape, ty.clone());
+        }
+        Ok(ty)
     }
 
     /// The IR type of `shape`, whose fields have the types that `properties` gives, or else its own.

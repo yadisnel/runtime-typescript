@@ -49,7 +49,9 @@ pub fn declared_folder(name: &str) -> PathBuf {
 /// The folder of the module that the program of `files` imports.
 fn module_folder(name: &str, files: &[(String, String)]) -> PathBuf {
     let is_missing = |(module, symbol): &(&str, &str)| *module == name && files.iter().any(|(_, t)| t.contains(symbol));
-    let is_own = OWN.contains(&name) && !MISSING.iter().any(is_missing);
+    // The router calls what the files of `src/routes/` export, with functions that no contract has.
+    let has_routes = files.iter().any(|(path, _)| path.starts_with("src/routes/"));
+    let is_own = (OWN.contains(&name) || has_routes) && !MISSING.iter().any(is_missing);
     if is_own { root().join("std").join(name) } else { declared_folder(name) }
 }
 
@@ -70,8 +72,12 @@ pub fn modules() -> Vec<String> {
     names.into_iter().collect()
 }
 
+fn is_jsx(path: &str) -> bool {
+    Path::new(path).extension().is_some_and(|extension| extension == "tsx")
+}
+
 /// Checks the files of a project, by their path in it. The library is there for a project that imports one of its
-/// modules: without it, what an example of the catalogue gives does not change when the library grows.
+/// modules or has a page, which the router renders with them: without it, what an example of the catalogue gives does not change when the library grows.
 pub fn check(files: &[(String, String)]) -> Analysis {
     let mut provider = MemoryProvider::default();
     for (path, text) in files {
@@ -82,8 +88,10 @@ pub fn check(files: &[(String, String)]) -> Analysis {
     let library = program.ancestors().nth(2).expect("the folder of the build").join("std");
     let names = modules();
     let is_imported = |name: &String| files.iter().any(|(_, text)| text.contains(&format!("\"rt:{name}\"")));
+    let has_pages = files.iter().any(|(path, _)| path.starts_with("src/routes/") && is_jsx(path));
+    let has_library = has_pages || names.iter().any(is_imported);
     let shared = shared_folders();
-    for name in names.iter().chain(&shared).filter(|_| names.iter().any(is_imported)) {
+    for name in names.iter().chain(&shared).filter(|_| has_library) {
         // The declarations go over the files of the module, which others import.
         let own = root().join("std").join(name);
         for folder in [own, module_folder(name, files)].iter().filter(|folder| folder.is_dir()) {

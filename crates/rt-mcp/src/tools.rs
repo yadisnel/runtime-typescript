@@ -416,14 +416,17 @@ const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OP
 pub(crate) fn routes(host: &Host, _: &Object) -> Result<Value, String> {
     let (project, routes) = host.routes()?;
     let one = |route: &rtc_resolve::routes::Route| {
-        let is_page = route.kind == EntryKind::Page;
-        let methods = if is_page { vec![METHODS[0].into()] } else { methods(&project.folder.join(&route.file)) };
+        let (kind, methods) = match route.kind {
+            EntryKind::Page => ("page", vec![METHODS[0].into()]),
+            EntryKind::SiteFile => ("file", vec![METHODS[0].into()]),
+            _ => ("endpoint", methods(&project.folder.join(&route.file))),
+        };
         let host = route.host.as_deref().map(|host| ("host", host.into()));
         let known = [
             ("pattern", route.pattern.as_str().into()),
             ("methods", Value::Array(methods)),
             ("file", route.file.as_str().into()),
-            ("kind", if is_page { "page" } else { "endpoint" }.into()),
+            ("kind", kind.into()),
         ];
         object(known.into_iter().chain(host))
     };

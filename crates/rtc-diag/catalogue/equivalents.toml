@@ -3833,7 +3833,7 @@ example = '''
 import { storage } from "rt:storage";
 import { Duration } from "rt:time";
 const files = storage.s3({ bucket: "uploads" });
-export const link = (key: string): string => files.presignGet(key, Duration.minutes(10));
+export const link = (key: string): Promise<string> => files.presignGet(key, Duration.minutes(10));
 '''
 
 [[equivalent]]
