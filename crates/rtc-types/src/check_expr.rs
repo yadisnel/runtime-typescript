@@ -155,6 +155,7 @@ impl Checker {
                 ty
             }
             Expr::This(this) => self.this_value(this.span),
+            Expr::MetaProp(meta) => self.meta_property(meta),
             Expr::SuperProp(prop) => {
                 let declared = self.super_member(prop);
                 self.narrowed_super(prop).unwrap_or(declared)

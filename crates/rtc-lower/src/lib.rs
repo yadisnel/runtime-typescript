@@ -61,6 +61,7 @@ mod generic_closures;
 mod guards;
 mod hash;
 mod hashable;
+mod import_meta;
 mod indexed;
 pub mod inline;
 mod instances;

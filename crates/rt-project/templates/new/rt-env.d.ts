@@ -32,3 +32,6 @@ declare function comptime<T>(f: () => T): T;
 /** The compile-time constants of the build. */
 interface RtEnv { readonly mode: "development" | "release" | "test"; readonly target: "linux-x64" | "linux-arm64"; }
 declare const rt: RtEnv;
+
+/** The place of the module in its project: `src/main.ts`, its folder and its `file:` URL. */
+interface ImportMeta { url: string; readonly filename: string; readonly dirname: string; }

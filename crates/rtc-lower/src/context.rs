@@ -85,6 +85,8 @@ pub(crate) struct Shared<'a> {
 pub(crate) struct ModuleCx<'a> {
     pub shared: &'a Shared<'a>,
     pub file: usize,
+    /// The path of its source from the folder of the project.
+    pub path: &'a str,
     pub index: LineIndex<'a>,
     pub captures: Captures,
     pub out: Module,
