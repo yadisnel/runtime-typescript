@@ -94,11 +94,34 @@ interface Fields {
   other?: HashMap<string, string>;
 }
 
+/**
+ * What the head of a page says of it, which a route exports as `metadata` or gives with `generateMetadata`.
+ * @example
+ * ```ts
+ * export const metadata: Metadata = {
+ *   title: { default: "Shop", template: "%s · Shop" },
+ *   description: "Shoes and bags",
+ *   openGraph: { images: [{ url: "/cover.png", width: 1200, height: 630 }] },
+ * };
+ * ```
+ */
 export interface Metadata extends Fields {
   title?: string | TitleTemplate;
 }
 
-/** The metadata of a route, with those of its layouts. */
+/**
+ * The metadata of a route, with those of its layouts.
+ * @example
+ * ```ts
+ * export async function generateMetadata(
+ *   _ctx: Ctx,
+ *   parent: Promise<ResolvedMetadata>,
+ * ): Promise<Metadata> {
+ *   const { description } = await parent;
+ *   return { title: "Offers", description: `Offers. ${description ?? ""}` };
+ * }
+ * ```
+ */
 export interface ResolvedMetadata extends Fields {
   title?: string;
   /** The form of the titles below. */

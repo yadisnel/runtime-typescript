@@ -183,7 +183,16 @@ function isSame(one: Cookie, other: Cookie): boolean {
     one.hostOnly === other.hostOnly;
 }
 
-/** The cookies of a client. It has the ones of every host, and gives each request its own. */
+/**
+ * The cookies of a client. It has the ones of every host, and gives each request its own.
+ * @example
+ * ```ts
+ * const jar = new CookieJar();
+ * jar.set("https://example.com/", "session=a1; Path=/");
+ * console.log(jar.get("https://example.com/account").length); // 1
+ * console.log(jar.get("https://example.org/").length); // 0
+ * ```
+ */
 export class CookieJar {
   /** The oldest first. */
   #cookies: Cookie[] = [];

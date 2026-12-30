@@ -27,6 +27,16 @@ export function isDrafting(): boolean {
   return drafting.value === true;
 }
 
+/**
+ * Lets an editor see what is not published yet, without the cache.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * function enable(ctx: Ctx): void {
+ *   draftMode(ctx).enable();
+ * }
+ * ```
+ */
 export function draftMode(ctx: Ctx): DraftMode {
   return {
     isEnabled: isDraft(ctx),

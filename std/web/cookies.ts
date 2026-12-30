@@ -104,7 +104,14 @@ function sameSiteOf(sameSite: SameSite): string {
   }
 }
 
-/** The value of a `Set-Cookie`. The characters that no cookie has go encoded, and `parseCookie` reads them back. */
+/**
+ * The value of a `Set-Cookie`. The characters that no cookie has go encoded, and `parseCookie` reads them back.
+ * @example
+ * ```ts
+ * import { serializeCookie } from "rt:http";
+ * console.log(serializeCookie("theme", "dark", { path: "/", httpOnly: true }).startsWith("theme=dark")); // true
+ * ```
+ */
 export function serializeCookie(name: string, value: string, options: CookieOptions = {}): string {
   if (!isName(name)) {
     throw refused(`A cookie cannot have the name ${JSON.stringify(name)}`);
@@ -144,7 +151,15 @@ function decoded(value: string): string {
   }
 }
 
-/** The names and the values of a `Cookie`, in order. What has no `=` or no name is no cookie. */
+/**
+ * The names and the values of a `Cookie`, in order. What has no `=` or no name is no cookie.
+ * @example
+ * ```ts
+ * import { parseCookie } from "rt:http";
+ * const cookies = parseCookie("theme=dark; page=2");
+ * console.log(cookies.length); // 2
+ * ```
+ */
 export function parseCookie(header: string): [string, string][] {
   const found: [string, string][] = [];
   for (const pair of header.split(";")) {
@@ -167,7 +182,17 @@ interface Written {
   readonly line: string;
 }
 
-/** The cookies of a request, and those of its answer. What is set or deleted is read at once. */
+/**
+ * The cookies of a request, and those of its answer. What is set or deleted is read at once.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * export function POST(ctx: Ctx): Response {
+ *   ctx.cookies.set("theme", "dark");
+ *   return ctx.text(ctx.cookies.get("theme") ?? "");
+ * }
+ * ```
+ */
 export class Cookies {
   private pairs: [string, string][];
   private readonly answer: Headers;

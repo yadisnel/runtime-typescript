@@ -31,7 +31,16 @@ import { heard, heardByPattern, heardData } from "./subscriptions.ts";
 
 const DEFAULT_URL = "redis://127.0.0.1:6379";
 
-/** A script that the server keeps after its first run. */
+/**
+ * A script that the server keeps after its first run.
+ * @example
+ * ```ts
+ * async function next(client: Redis): Promise<void> {
+ *   const step = client.script("return redis.call('incr', KEYS[1])");
+ *   await step.run(["turn"], []);
+ * }
+ * ```
+ */
 export class RedisScript {
   readonly #run: (keys: string[], args: string[]) => Promise<RespValue>;
 
@@ -44,7 +53,17 @@ export class RedisScript {
   }
 }
 
-/** A client, whose connections are of its core. */
+/**
+ * A client, whose connections are of its core.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * async function remember(client: Redis, name: string): Promise<string | null> {
+ *   await client.set("name", name, { ex: Duration.minutes(5) });
+ *   return await client.get("name");
+ * }
+ * ```
+ */
 export class Redis {
   readonly #client: i64;
   /** The connection that `watch` took, or 0. */
@@ -316,7 +335,16 @@ export class Redis {
   }
 }
 
-/** A client of a server. It connects when a command needs it. */
+/**
+ * A client of a server. It connects when a command needs it.
+ * @example
+ * ```ts
+ * async function ping(): Promise<string> {
+ *   await using client = redis.connect("redis://localhost:6379");
+ *   return await client.ping();
+ * }
+ * ```
+ */
 export function connect(url: string = DEFAULT_URL, options: ConnectOptions = {}): Redis {
   const call = answeredNow(putOptions(redisCall(NEW), url, options));
   const client = call.numberAt(0);

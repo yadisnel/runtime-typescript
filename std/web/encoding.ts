@@ -45,6 +45,13 @@ function newBytes(length: number): Handle {
   return bytes;
 }
 
+/**
+ * Turns texts into bytes in UTF-8.
+ * @example
+ * ```ts
+ * console.log(new TextEncoder().encode("é").length); // 2
+ * ```
+ */
 export class TextEncoder {
   get encoding(): string {
     return UTF_8;
@@ -66,6 +73,13 @@ export class TextEncoder {
   }
 }
 
+/**
+ * Turns bytes into a text.
+ * @example
+ * ```ts
+ * console.log(new TextDecoder().decode(new Uint8Array([104, 105]))); // hi
+ * ```
+ */
 export class TextDecoder {
   readonly encoding: string;
   readonly fatal: boolean;
@@ -103,6 +117,14 @@ export class TextDecoder {
   }
 }
 
+/**
+ * Turns a stream of texts into one of bytes in UTF-8.
+ * @example
+ * ```ts
+ * const bytes = ReadableStream.from(["hi"]).pipeThrough(new TextEncoderStream());
+ * console.log(await new Response(bytes).text()); // hi
+ * ```
+ */
 export class TextEncoderStream {
   readonly readable: ReadableStream<Uint8Array>;
   readonly writable: WritableStream<string>;
@@ -136,6 +158,16 @@ export class TextEncoderStream {
   }
 }
 
+/**
+ * Turns a stream of bytes into one of texts, also when a character is cut between two parts.
+ * @example
+ * ```ts
+ * const texts = new Blob(["hello"]).stream().pipeThrough(new TextDecoderStream());
+ * for await (const text of texts) {
+ *   console.log(text);
+ * }
+ * ```
+ */
 export class TextDecoderStream {
   readonly encoding: string;
   readonly fatal: boolean;

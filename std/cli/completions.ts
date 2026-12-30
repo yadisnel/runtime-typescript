@@ -118,7 +118,14 @@ ${lines.join("\n")}
 `;
 }
 
-/** The script that completes `root` in a shell. */
+/**
+ * The script that completes `root` in a shell.
+ * @example
+ * ```ts
+ * const greet = cli.command({ name: "greet", description: "Says hello.", run: () => {} });
+ * console.log(cli.completions(greet, "bash").includes("greet")); // true
+ * ```
+ */
 export function completions(root: AnyCommand, shell: "bash" | "zsh" | "fish"): string {
   const places = placesOf(root, [], root);
   switch (shell) {

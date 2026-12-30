@@ -1,5 +1,7 @@
-import { lead } from "../jobs/leader.ts";
 // The runs of the jobs between the processes that share a server of NATS (044 FR-020): `[jobs] leader = "nats"`.
+// @internal
+
+import { lead } from "../jobs/leader.ts";
 import type { KvBucket } from "../nats/kv.ts";
 import { usualServer } from "../nats/usual.ts";
 

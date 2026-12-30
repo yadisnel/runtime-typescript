@@ -23,7 +23,16 @@ function styleOf(forcePathStyle: boolean | undefined): i64 {
   return forcePathStyle ? 1 : 0;
 }
 
-/** A bucket of S3, or of a server that speaks as it does. */
+/**
+ * A bucket of S3, or of a server that speaks as it does.
+ * @example
+ * ```ts
+ * const photos = storage.s3({ bucket: "photos", region: "eu-west-1" });
+ * async function remove(key: string): Promise<void> {
+ *   await photos.delete(key);
+ * }
+ * ```
+ */
 export function s3(options: S3Options): Bucket {
   const call = answeredNow(
     storageCall(OPEN_REMOTE)
@@ -40,7 +49,17 @@ export function s3(options: S3Options): Bucket {
   return bucket;
 }
 
-/** A bucket in the folder `dir`. `url` is where the program has its `localRoute`. */
+/**
+ * A bucket in the folder `dir`. `url` is where the program has its `localRoute`.
+ * @example
+ * ```ts
+ * import { tempDir } from "rt:fs";
+ * await using folder = await tempDir();
+ * const files = storage.local(folder.path);
+ * await files.put("notes.txt", "hello");
+ * console.log((await files.head("notes.txt"))?.size); // 5
+ * ```
+ */
 export function local(dir: string, { url = LOCAL_URL }: { url?: string } = {}): Bucket {
   const call = answeredNow(storageCall(OPEN_LOCAL).text(dir).text(url));
   const bucket = new Bucket(call.numberAt(0), "");

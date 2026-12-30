@@ -7,7 +7,15 @@ import { skipped } from "./errors.ts";
 /** The time of a test that says no other. */
 const USUAL_TIMEOUT = 5000;
 
-/** What a test can ask about itself. */
+/**
+ * What a test can ask about itself.
+ * @example
+ * ```ts
+ * test("only when there is a server", (context) => {
+ *   expect(context.name).toMatch("server");
+ * });
+ * ```
+ */
 export class TestContext {
   /** The name of the test, after those of its suites. */
   readonly name: string;
@@ -86,12 +94,30 @@ function opened(what: string): Suite {
   return open;
 }
 
+/**
+ * Registers a test, which fails when `f` throws.
+ * @example
+ * ```ts
+ * test("a sum", () => {
+ *   expect(1 + 2).toBe(3);
+ * });
+ * ```
+ */
 export function test(name: string, f: TestHook, options: TestOptions = {}): void {
   const timeout = options.timeout?.totalMillis() ?? USUAL_TIMEOUT;
   const retries = Math.max(Number(options.retries ?? 0), 0);
   opened("test").tests.push({ name, body: f, timeout, retries, tags: options.tags ?? [] });
 }
 
+/**
+ * Groups some tests under a name.
+ * @example
+ * ```ts
+ * describe("a sum", () => {
+ *   test("of two numbers", () => expect(1 + 2).toBe(3));
+ * });
+ * ```
+ */
 export function describe(name: string, f: () => void): void {
   const outer = opened("describe");
   const suite = new Suite(name);
@@ -104,18 +130,64 @@ export function describe(name: string, f: () => void): void {
   }
 }
 
+/**
+ * Runs `f` before the tests of a group.
+ * @example
+ * ```ts
+ * describe("a list", () => {
+ *   let items: string[] = [];
+ *   beforeAll(() => {
+ *     items = ["a"];
+ *   });
+ *   test("has one", () => expect(items).toHaveLength(1));
+ * });
+ * ```
+ */
 export function beforeAll(f: Hook): void {
   opened("beforeAll").beforeAll.push(f);
 }
 
+/**
+ * Runs `f` after the tests of a group.
+ * @example
+ * ```ts
+ * describe("a list", () => {
+ *   afterAll(() => console.log("the tests of the list are over"));
+ *   test("is empty", () => expect([]).toHaveLength(0));
+ * });
+ * ```
+ */
 export function afterAll(f: Hook): void {
   opened("afterAll").afterAll.push(f);
 }
 
+/**
+ * Runs `f` before each test of a group.
+ * @example
+ * ```ts
+ * describe("a list", () => {
+ *   let items: string[] = [];
+ *   beforeEach(() => {
+ *     items = [];
+ *   });
+ *   test("starts empty", () => expect(items).toHaveLength(0));
+ * });
+ * ```
+ */
 export function beforeEach(f: TestHook): void {
   opened("beforeEach").beforeEach.push(f);
 }
 
+/**
+ * Runs `f` after each test of a group.
+ * @example
+ * ```ts
+ * describe("a list", () => {
+ *   afterEach(() => console.log("a test is over"));
+ *   test("is empty", () => expect([]).toHaveLength(0));
+ * });
+ * ```
+ */
 export function afterEach(f: TestHook): void {
   opened("afterEach").afterEach.push(f);
 }

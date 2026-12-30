@@ -1,11 +1,11 @@
-//! The program that has the tests or the benchmarks of a project (055 FR-002): `rt test` writes a module that says which
-//! file begins before each of theirs, and compiles them all to one executable, as it does with a script.
+//! The program that has the tests or the benchmarks of a project (055 FR-002): `rt test` writes a module that says
+//! which file begins before each of theirs, and compiles them all to one executable, as it does with a script.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use rt_doc::examples::{Examples, examples};
+use rt_doc::examples::{Examples, examples, library_import};
 use rt_doc::package::{ModuleDoc, Package};
 use rt_json_core::{Value, to_string};
 use rt_project::analysis::source_files;
@@ -225,8 +225,9 @@ fn files(
 fn examples_of(project: &Project) -> Vec<Examples> {
     let back = up(Kind::Examples);
     let is_library = project.is_library();
-    let import_of =
-        |module: &ModuleDoc| if is_library { module.name.clone() } else { format!("{back}{}", module.path) };
+    let import_of = |module: &ModuleDoc| {
+        if is_library { library_import(&project.folder, module) } else { Some(format!("{back}{}", module.path)) }
+    };
     examples(&Package::of(project, false), &import_of)
 }
 
@@ -252,10 +253,10 @@ fn of_examples(files: &[String], examples: &[Examples]) -> Vec<(String, String)>
     for (at, module) in examples.iter().filter(|module| files.contains(&module.path)).enumerate() {
         modules.push(beginning(at, &module.path));
         let _ = writeln!(main, "import \"./file{at}.ts\";");
-        for (number, code) in module.programs.iter().enumerate() {
-            let name = format!("example{at}_{number}.ts");
+        for (number, program) in module.programs.iter().enumerate() {
+            let name = format!("example{at}_{number}.{}", program.extension);
             let _ = writeln!(main, "import \"./{name}\";");
-            modules.push((name, code.clone()));
+            modules.push((name, program.code.clone()));
         }
     }
     main.push_str("\nawait main();\n");
@@ -296,18 +297,20 @@ fn write(folder: &Path, modules: &[(String, String)]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{Kind, modules, of_examples};
-    use rt_doc::examples::Examples;
+    use rt_doc::examples::{Examples, Program};
 
     #[test]
     fn the_examples_of_a_module_go_behind_its_name() {
-        let one =
-            |path: &str, count: usize| Examples { path: path.to_owned(), programs: vec!["f();".to_owned(); count] };
-        let examples = [one("src/a.ts", 1), one("src/b.ts", 2)];
+        let one = |path: &str, extensions: &[&'static str]| {
+            let programs = extensions.iter().map(|extension| Program { code: "f();".to_owned(), extension });
+            Examples { path: path.to_owned(), programs: programs.collect() }
+        };
+        let examples = [one("src/a.ts", &["ts"]), one("src/b.ts", &["ts", "tsx"])];
         let modules = of_examples(&["src/b.ts".to_owned()], &examples);
         let names: Vec<&str> = modules.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, ["file0.ts", "example0_0.ts", "example0_1.ts", "main.ts"]);
+        assert_eq!(names, ["file0.ts", "example0_0.ts", "example0_1.tsx", "main.ts"]);
         let main = "import { main } from \"rt:test/runner\";\nimport \"./file0.ts\";\nimport \"./example0_0.ts\";\n\
-                    import \"./example0_1.ts\";\n\nawait main();\n";
+                    import \"./example0_1.tsx\";\n\nawait main();\n";
         assert_eq!(modules[3].1, main);
     }
 

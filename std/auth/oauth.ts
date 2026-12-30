@@ -86,6 +86,16 @@ function unavailable(): OAuthError {
   return new OAuthError("the provider does not answer as it should", "ERR_OAUTH_PROVIDER");
 }
 
+/**
+ * Signs people in with their account of another service.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * async function signIn(github: OAuthClient, ctx: Ctx): Promise<Response> {
+ *   return await github.authorize(ctx);
+ * }
+ * ```
+ */
 export class OAuthClient {
   readonly #options: OAuthOptions;
   readonly #send: Send;

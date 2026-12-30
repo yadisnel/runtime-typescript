@@ -15,3 +15,4 @@ pub mod package;
 pub mod page;
 mod reader;
 pub mod search;
+pub mod shown;

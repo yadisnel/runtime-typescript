@@ -67,6 +67,14 @@ export interface CryptoKeyPair {
   publicKey: CryptoKey;
 }
 
+/**
+ * A key of `crypto.subtle`, with what it may be used for.
+ * @example
+ * ```ts
+ * const key = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
+ * console.log(key instanceof CryptoKey); // false
+ * ```
+ */
 export class CryptoKey {
   /** What the runtime needs of the key. */
   readonly #material: Part;

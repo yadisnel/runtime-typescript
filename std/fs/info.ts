@@ -66,14 +66,44 @@ export async function infoFrom(call: Call): Promise<FileInfo> {
   return info;
 }
 
+/**
+ * The size, the dates and the type of a file; of a symbolic link, those of what it points to.
+ * @example
+ * ```ts
+ * await using file = await tempFile();
+ * await writeText(file.path, "hello");
+ * const info = await stat(file.path);
+ * console.log(info.size); // 5
+ * ```
+ */
 export async function stat(path: string | URL): Promise<FileInfo> {
   return await infoFrom(pathCall(STAT, pathOf(path)));
 }
 
+/**
+ * The size, the dates and the type of a file; of a symbolic link, those of the link.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await symlink("target.txt", `${folder.path}/link`);
+ * console.log((await lstat(`${folder.path}/link`)).kind); // symlink
+ * ```
+ */
 export async function lstat(path: string | URL): Promise<FileInfo> {
   return await infoFrom(pathCall(LSTAT, pathOf(path)));
 }
 
+/**
+ * Changes when a file was last read and last changed.
+ * @example
+ * ```ts
+ * import { Timestamp } from "rt:time";
+ * await using file = await tempFile();
+ * const time = Timestamp.fromEpochSeconds(1_000);
+ * await utimes(file.path, time, time);
+ * console.log((await stat(file.path)).mtime.epochSeconds); // 1000
+ * ```
+ */
 export async function utimes(path: string | URL, atime: Timestamp, mtime: Timestamp): Promise<
   void
 > {

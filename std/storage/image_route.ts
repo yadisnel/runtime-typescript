@@ -214,7 +214,14 @@ async function make(path: string, { source, folder, width, format }: Wanted): Pr
   return { file, format: chosen };
 }
 
-/** Answers `?src=…&w=…` with an image of `source` in one of the widths, and keeps it in a folder. */
+/**
+ * Answers `?src=…&w=…` with an image of `source` in one of the widths, and keeps it in a folder.
+ * @example
+ * ```ts
+ * const photos = storage.s3({ bucket: "photos" });
+ * export const GET = imageRoute({ source: photos, widths: [320, 640, 1280] });
+ * ```
+ */
 export function imageRoute(options: ImageRouteOptions): (ctx: Ctx) => Promise<Response> {
   const images = new Images(options);
   return async (ctx) => {

@@ -18,6 +18,14 @@ const MAX_DELAY = 2_147_483_647;
 /** How many followers a signal may have before it looks for those that nothing uses any more. */
 const FIRST_SWEEP = 16;
 
+/**
+ * Tells an operation that it has to stop.
+ * @example
+ * ```ts
+ * const signal = AbortSignal.timeout(60_000);
+ * console.log(signal.aborted); // false
+ * ```
+ */
 export class AbortSignal extends EventTarget {
   #reason: Error | undefined = undefined;
   #algorithms: Set<() => void> = new Set();
@@ -205,6 +213,15 @@ function wait(signal: AbortSignal, milliseconds: number): void {
   );
 }
 
+/**
+ * Makes a signal and aborts it.
+ * @example
+ * ```ts
+ * const controller = new AbortController();
+ * controller.abort();
+ * console.log(controller.signal.aborted); // true
+ * ```
+ */
 export class AbortController {
   readonly signal: AbortSignal = AbortSignal.new$();
 

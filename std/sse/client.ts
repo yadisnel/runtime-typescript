@@ -61,6 +61,14 @@ async function opened(url: URL, options: SseClientOptions): Promise<Incoming> {
 /**
  * The events of one answer of `url`, which is asked for when the program asks for the first event. They end with the answer:
  * `lastEventId` goes on from the last one in another call.
+ * @example
+ * ```ts
+ * async function follow(url: string): Promise<void> {
+ *   for await (const event of sseClient<{ price: number }>(url)) {
+ *     console.log(event.data.price);
+ *   }
+ * }
+ * ```
  */
 export async function* sseClient<T>(
   url: string | URL,

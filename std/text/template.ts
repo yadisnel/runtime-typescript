@@ -215,7 +215,14 @@ class Reader {
   }
 }
 
-/** A template of text, read once. */
+/**
+ * A template of text, read once.
+ * @example
+ * ```ts
+ * const greeting = Template.compile<{ name: string }>("Hello {{name}}");
+ * console.log(greeting.render({ name: "Ada" })); // Hello Ada
+ * ```
+ */
 export class Template<Vars extends object> {
   private constructor(private readonly parts: readonly Part[]) {}
 

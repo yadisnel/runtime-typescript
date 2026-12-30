@@ -30,7 +30,16 @@ export class Redirection extends Error {
   }
 }
 
-/** Ends the function and sends the client to `url`, of the host of the request or of one of `options.hosts`. */
+/**
+ * Ends the function and sends the client to `url`, of the host of the request or of one of `options.hosts`.
+ * @example
+ * ```ts
+ * const save = action((_ctx, input: { name: string }) => {
+ *   if (input.name === "") redirect("/users/new");
+ *   redirect("/users");
+ * });
+ * ```
+ */
 export function redirect(
   url: string,
   status: RedirectStatus = SEE_OTHER,
@@ -39,7 +48,17 @@ export function redirect(
   throw new Redirection(url, status, options);
 }
 
-/** Tells the client that the outputs that it has of `queries` are old. */
+/**
+ * Tells the client that the outputs that it has of `queries` are old.
+ * @example
+ * ```ts
+ * const users = query(async (_ctx, input: { page: i32 }) => [`page ${input.page}`]);
+ * const add = action((ctx, input: { name: string }) => {
+ *   invalidate(ctx, users);
+ *   return input.name;
+ * });
+ * ```
+ */
 export function invalidate(ctx: Ctx, ...queries: AnyQuery[]): void {
   for (const { name$ } of queries) {
     // Nobody but the server has the output of a query without a name.

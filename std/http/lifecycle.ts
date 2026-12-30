@@ -108,6 +108,10 @@ export function beforeListening(f: ConfigureHook, isFirst: boolean): void {
 /**
  * Runs `f` on every core once its modules are initialized and before the process is ready for requests. The hooks run one
  * after another, in the order of the calls. One that throws ends the process with 1.
+ * @example
+ * ```ts
+ * onStart(async (core) => console.log(`core ${core} is ready`));
+ * ```
  */
 export function onStart(f: (core: CoreId) => void | Promise<void>): void {
   starts.push(f);
@@ -116,12 +120,22 @@ export function onStart(f: (core: CoreId) => void | Promise<void>): void {
 /**
  * Runs `f` on every core when its requests have ended, before the process ends. The last hook that was added runs first.
  * One that throws does not stop the others, and then the process ends with 1.
+ * @example
+ * ```ts
+ * onStop((core) => console.log(`core ${core} ends`));
+ * ```
  */
 export function onStop(f: (core: CoreId) => void | Promise<void>): void {
   stops.push(f);
 }
 
-/** Runs `f` on every core each time that the process gets `SIGHUP`. What it throws goes to the log. */
+/**
+ * Runs `f` on every core each time that the process gets `SIGHUP`. What it throws goes to the log.
+ * @example
+ * ```ts
+ * onReload(() => console.log("the settings are read again"));
+ * ```
+ */
 export function onReload(f: () => void | Promise<void>): void {
   reloads.push(() => f());
 }

@@ -13,6 +13,16 @@ import { areEqual, type JsonValue, merged, pointed, valueOf } from "./value.ts";
 export { Codec, type CodecOptions } from "./codec.ts";
 export { JsonObject, type JsonValue } from "./value.ts";
 
+/**
+ * The JSON of typed values: what is read is checked against the type that you give.
+ * @example
+ * ```ts
+ * interface User { id: number; name: string }
+ * const user = json.parse<User>('{"id":1,"name":"Ada"}');
+ * console.log(user.name); // Ada
+ * console.log(json.tryParse<User>('{"id":"x"}').ok); // false
+ * ```
+ */
 export const json = class {
   static parse<T>(text: string | Bytes): T {
     return parsed<T>(textOf(text), undefined);

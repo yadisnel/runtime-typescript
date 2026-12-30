@@ -77,6 +77,15 @@ class Values extends Listed<FormDataEntryValue> {
   }
 }
 
+/**
+ * The fields and the files of a form.
+ * @example
+ * ```ts
+ * const form = new FormData();
+ * form.append("name", "Ada");
+ * console.log(form.get("name")); // Ada
+ * ```
+ */
 export class FormData {
   #entries: Entry[] = [];
 

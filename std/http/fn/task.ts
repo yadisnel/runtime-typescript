@@ -31,6 +31,18 @@ interface Job<I> {
   readonly key: string | undefined;
 }
 
+/**
+ * Work that is done after the answer, in a queue.
+ * @example
+ * ```ts
+ * const welcome = task(async (input: { email: string }) => {
+ *   console.log(`welcome ${input.email}`);
+ * });
+ * async function signedUp(email: string): Promise<void> {
+ *   await welcome.enqueue({ email }, { key: email });
+ * }
+ * ```
+ */
 export class Task<I> {
   readonly #run: (input: I) => Promise<void>;
   readonly #attempts: i32;
@@ -102,6 +114,16 @@ export class Task<I> {
   }
 }
 
+/**
+ * Makes work that is done after the answer, in a queue, and tried again when it fails.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * const resize = task(async (input: { photo: string }) => {
+ *   console.log(input.photo);
+ * }, { retries: 5, backoff: Duration.seconds(2), concurrency: 2 });
+ * ```
+ */
 export function task<I>(f: (input: I) => Promise<void>, options: TaskOptions = {}): Task<I> {
   return new Task(f, options);
 }

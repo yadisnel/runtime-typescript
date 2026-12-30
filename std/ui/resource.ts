@@ -30,6 +30,16 @@ class Asked<T> {
   }
 }
 
+/**
+ * A value that is fetched, and fetched again when what it depends on changes.
+ * @example
+ * ```ts
+ * function User(props: { id: number }) {
+ *   const [user] = resource(() => props.id, async (id) => ({ id, name: "Ada" }));
+ *   return <p>{user().name}</p>;
+ * }
+ * ```
+ */
 export function resource<T, S>(source: () => S, fetcher: (source: S) => Promise<T>): Resource<T> {
   const all = requests();
   const known = all.take(() => new Asked(() => fetcher(source())));

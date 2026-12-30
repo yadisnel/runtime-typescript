@@ -81,6 +81,11 @@ function admit(
 /**
  * Lets the pages of other origins read the answers of a folder, and answers their preflight requests. With `credentials`,
  * `origin` must say which ones.
+ * @example
+ * ```ts
+ * import { cors } from "rt:http";
+ * export const shared = cors({ origin: ["https://app.example.com"], credentials: true });
+ * ```
  */
 export function cors(options: CorsOptions = {}): Middleware {
   const isAllowed = rule(options.origin ?? ANY);

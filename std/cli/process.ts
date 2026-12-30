@@ -22,12 +22,28 @@ export function replaceEnvironment(given: ReadonlyMap<string, string>): void {
   variables = given;
 }
 
-/** The arguments of the process, without the name of the program. */
+/**
+ * The arguments of the process, without the name of the program.
+ * @example
+ * ```ts
+ * const [file = "input.txt"] = args();
+ * console.log(file.length > 0); // true
+ * ```
+ */
 export function args(): string[] {
   return processArguments();
 }
 
-/** Ends the process with a code. */
+/**
+ * Ends the process with a code.
+ * @example
+ * ```ts
+ * function stop(problem: string): never {
+ *   console.error(problem);
+ *   exit(1);
+ * }
+ * ```
+ */
 export function exit(code: i32 = 0): never {
   processExit(code);
   throw new Error("The process did not end");

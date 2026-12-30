@@ -1,6 +1,14 @@
 // The errors of `rt:cli` (039 FR-005, FR-006).
 
-/** What a person wrote wrong in the arguments of a command. */
+/**
+ * What a person wrote wrong in the arguments of a command.
+ * @example
+ * ```ts
+ * function problemsOf(error: unknown): readonly string[] {
+ *   return error instanceof CliError ? error.problems : [];
+ * }
+ * ```
+ */
 export class CliError extends Error {
   override readonly code = "ERR_CLI_USAGE";
   /** One sentence for each problem. */

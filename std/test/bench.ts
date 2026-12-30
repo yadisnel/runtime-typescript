@@ -60,7 +60,18 @@ async function timed(f: Body, count: number): Promise<number> {
   return testTime() - start;
 }
 
-/** What a benchmark measures with. */
+/**
+ * What a benchmark measures with.
+ * @example
+ * ```ts
+ * bench("a sort", async (b: Bencher) => {
+ *   const numbers = [3, 1, 2];
+ *   await b.iter(() => {
+ *     numbers.toSorted((x, y) => x - y);
+ *   });
+ * });
+ * ```
+ */
 export class Bencher {
   readonly #measures: Measure[] = [];
   readonly #warmup: number;
@@ -93,7 +104,18 @@ export class Bencher {
   }
 }
 
-/** Registers a benchmark, which calls `iter` of what it is given. */
+/**
+ * Registers a benchmark, which calls `iter` of what it is given.
+ * @example
+ * ```ts
+ * import { Bencher } from "rt:test";
+ * bench("join", async (b: Bencher) => {
+ *   await b.iter(() => {
+ *     ["a", "b", "c"].join(",");
+ *   });
+ * });
+ * ```
+ */
 export function bench(
   name: string,
   f: (b: Bencher) => void | Promise<void>,

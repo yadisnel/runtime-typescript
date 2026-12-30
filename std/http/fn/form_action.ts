@@ -41,6 +41,17 @@ interface Refused {
   values: [string, string][];
 }
 
+/**
+ * A function of the server that receives a form, which also works without JavaScript.
+ * @example
+ * ```ts
+ * const send = formAction(async (_ctx, input: { email: string }) => input.email);
+ * async function handler(ctx: Ctx, form: FormData): Promise<string> {
+ *   const result = await send.call(ctx, form);
+ *   return result.ok ? result.value : "wrong";
+ * }
+ * ```
+ */
 export class FormAction<I, O> extends AnyAction {
   readonly kind = "action";
   readonly #run: Run<I, O>;
@@ -174,6 +185,16 @@ function textual<O>(result: ActionResult<O>): Response {
   return answerOf(refused);
 }
 
+/**
+ * Makes a function of the server that receives a form, whose fields are checked against its type.
+ * @example
+ * ```ts
+ * const signUp = formAction(async (_ctx, input: { email: string }) => {
+ *   if (input.email === "") throw new FnError(400, "ERR_NO_EMAIL", "Write your email.");
+ *   return input.email;
+ * });
+ * ```
+ */
 export function formAction<I, O>(
   f: (ctx: Ctx, input: I) => Promise<O>,
   options: FormActionOptions = {},

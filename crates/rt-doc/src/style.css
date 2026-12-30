@@ -47,7 +47,8 @@ summary { cursor: pointer; font-weight: 600; }
 main { min-width: 0; padding: 24px; }
 .names { padding: 0; list-style: none; }
 .names li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.names span { display: block; font-size: 13px; color: var(--soft); }
+.names div { font-size: 13px; color: var(--soft); }
+.names p { margin: 0; }
 .item { padding: 24px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
 .member { margin: 16px 0 0 16px; scroll-margin-top: 80px; }
 .old { color: var(--warn); }

@@ -168,7 +168,13 @@ function compressed(
   return answerWith(response, headers, other);
 }
 
-/** Compresses the answers of a folder that are of text, for the clients that take it. */
+/**
+ * Compresses the answers of a folder that are of text, for the clients that take it.
+ * @example
+ * ```ts
+ * export const texts = compress({ encodings: ["br", "gzip"], minSize: 512 });
+ * ```
+ */
 export function compress(options: CompressOptions = {}): Middleware {
   const { level = LEVEL } = options;
   if (level < 1 || level > LAST_LEVEL) {

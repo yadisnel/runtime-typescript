@@ -24,6 +24,15 @@ export interface ManifestShortcut {
   icons?: ManifestImage[];
 }
 
+/**
+ * What a browser needs to install the site as an application, which `manifest.ts` gives.
+ * @example
+ * ```ts
+ * export default function manifest(): WebAppManifest {
+ *   return { name: "Shop", start_url: "/", display: "standalone" };
+ * }
+ * ```
+ */
 export interface WebAppManifest {
   name: string;
   short_name?: string;

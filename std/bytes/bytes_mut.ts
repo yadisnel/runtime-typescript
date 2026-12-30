@@ -5,7 +5,17 @@ import { type Bytes, bytesOver, grownRoom, MAX_BYTES, partOfAny, zeros } from ".
 import { checkCount, checkPlace } from "./errors.ts";
 import { bytesCopy, bytesInText, bytesPutText, bytesWrite, type Handle } from "./native.ts";
 
-/** A growable buffer that becomes a `Bytes` without a copy. */
+/**
+ * A growable buffer that becomes a `Bytes` without a copy.
+ * @example
+ * ```ts
+ * const buffer = new BytesMut(16);
+ * buffer.append("one,");
+ * buffer.append("two");
+ * console.log(buffer.splitTo(4).toText()); // one,
+ * console.log(buffer.freeze().toText()); // two
+ * ```
+ */
 export class BytesMut {
   #bytes: Handle;
   #start: i64 = 0;

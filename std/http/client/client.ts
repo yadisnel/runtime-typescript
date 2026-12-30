@@ -158,7 +158,16 @@ interface Final {
 let made: (options: ClientOptions) => HttpClient;
 let openedBy: (client: HttpClient, url: URL, init: ClientRequestInit) => Promise<Final>;
 
-/** A client with its connections in each core. */
+/**
+ * A client with its connections in each core.
+ * @example
+ * ```ts
+ * async function userName(client: HttpClient, id: i32): Promise<string> {
+ *   const answer = await client.get(`/users/${id}`);
+ *   return await answer.text();
+ * }
+ * ```
+ */
 export class HttpClient {
   readonly #id: i64;
   readonly #options: ClientOptions;
@@ -332,6 +341,17 @@ function hasTime(end: Instant | undefined, millis: number): boolean {
   return end === undefined || end.since(Instant.now()).totalMillis() > millis;
 }
 
+/**
+ * A client for the requests to one service, with its address, headers, time limit and retries.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * const api = httpClient({ baseUrl: "https://api.example.com", timeout: Duration.seconds(5) });
+ * async function status(): Promise<number> {
+ *   return (await api.get("/status")).status;
+ * }
+ * ```
+ */
 export function httpClient(options: ClientOptions = {}): HttpClient {
   return made(options);
 }

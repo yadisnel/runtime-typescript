@@ -1,4 +1,15 @@
-/** The error of every function of `rt:crypto`. No message has a part of a key. */
+/**
+ * The error of every function of `rt:crypto`. No message has a part of a key.
+ * @example
+ * ```ts
+ * const key = random.bytes(32);
+ * try {
+ *   aead.open(key, "not a token");
+ * } catch (error) {
+ *   console.log(error instanceof CryptoError); // true
+ * }
+ * ```
+ */
 export class CryptoError extends Error {
   override code: string;
 

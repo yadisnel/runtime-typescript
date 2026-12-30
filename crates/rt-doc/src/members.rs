@@ -3,9 +3,31 @@
 use rt_lsp::handlers::bytes_of;
 use rt_lsp::names::Place;
 use rt_lsp::outline::What;
-use rtc_swc::ast::{Class, ClassDecl, ClassMember, Expr, PropName, TsInterfaceDecl, TsTypeElement};
+use rtc_swc::ast::{Class, ClassDecl, ClassMember, Decl, Expr, PropName, TsInterfaceDecl, TsTypeElement};
 
 use crate::declared::{Declared, documented, line, of_member};
+
+/// The members of a class or of an interface; none of another declaration.
+pub(crate) fn of(text: &str, decl: &Decl) -> Vec<Declared> {
+    match decl {
+        Decl::Class(class) => of_class(text, class),
+        Decl::TsInterface(interface) => of_interface(text, interface),
+        _ => Vec::new(),
+    }
+}
+
+/// The names of what a class or an interface extends.
+pub(crate) fn parents<'d>(decl: &'d Decl) -> Vec<&'d str> {
+    let name = |parent: &'d Expr| match parent {
+        Expr::Ident(ident) => Some(&*ident.sym),
+        _ => None,
+    };
+    match decl {
+        Decl::Class(class) => class.class.super_class.iter().filter_map(|parent| name(parent)).collect(),
+        Decl::TsInterface(interface) => interface.extends.iter().filter_map(|parent| name(&parent.expr)).collect(),
+        _ => Vec::new(),
+    }
+}
 
 /// A member whose text starts at a byte.
 fn member(text: &str, name: &str, what: What, signature: String, start: u32) -> Declared {
@@ -22,7 +44,7 @@ fn name_of(name: &PropName) -> Option<&str> {
     }
 }
 
-pub(crate) fn of_class(text: &str, declared: &ClassDecl) -> Vec<Declared> {
+fn of_class(text: &str, declared: &ClassDecl) -> Vec<Declared> {
     let class: &Class = &declared.class;
     let one = |item: &ClassMember| {
         let (name, what) = match item {
@@ -36,7 +58,7 @@ pub(crate) fn of_class(text: &str, declared: &ClassDecl) -> Vec<Declared> {
     class.body.iter().filter_map(one).collect()
 }
 
-pub(crate) fn of_interface(text: &str, interface: &TsInterfaceDecl) -> Vec<Declared> {
+fn of_interface(text: &str, interface: &TsInterfaceDecl) -> Vec<Declared> {
     let one = |item: &TsTypeElement| {
         let (key, what) = match item {
             TsTypeElement::TsPropertySignature(it) => (&it.key, What::Property),

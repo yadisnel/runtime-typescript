@@ -5,6 +5,12 @@ import type { Component } from "../ui/mod.ts";
 /**
  * What writes each element of the texts of a folder and of those inside it: the `components` that its
  * `mdx-components.tsx` exports. An element without a component is written as HTML.
+ * @example
+ * ```ts
+ * export const components: MdxComponents = {
+ *   h1: (props) => <h1 class="title">{props.children}</h1>,
+ * };
+ * ```
  */
 export interface MdxComponents {
   a?: Component<JSX.AnchorHTMLAttributes>;

@@ -29,7 +29,7 @@ fn every_export_has_an_entry_and_nothing_else_has() {
         .iter()
         .map(|module| (module.name.as_str(), module.items.iter().map(|item| item.name.as_str()).collect()))
         .collect();
-    let first = vec!["metres", "join", "Rectangle", "area", "unit", "Total"];
+    let first = vec!["metres", "join", "Rectangle", "area", "unit", "Total", "Square"];
     assert_eq!(names, [("shapes", first), ("shapes/units", vec!["Metres", "metres"])]);
     assert_eq!(package.modules[0].text, "The shapes and their areas. Each area is in square metres.");
     let members: Vec<&str> = item(&package, "shapes", "Total").members.iter().map(Item::own_name).collect();
@@ -40,6 +40,16 @@ fn every_export_has_an_entry_and_nothing_else_has() {
 fn a_private_name_is_there_only_when_it_is_asked_for() {
     let has = |package: &Package| package.modules[0].items.iter().any(|item| item.name == "hidden");
     assert!(!has(&package(false)) && has(&package(true)));
+}
+
+#[test]
+fn what_is_internal_is_there_only_when_it_is_asked_for() {
+    let has = |is_private: bool| {
+        let package = package(is_private);
+        let has_item = package.modules[0].items.iter().any(|item| item.name == "ofTheProject");
+        (has_item, package.modules.iter().any(|module| module.name == "shapes/own"))
+    };
+    assert_eq!((has(false), has(true)), ((false, false), (true, true)));
 }
 
 #[test]
@@ -90,6 +100,9 @@ fn the_pages_are_whole_without_a_script_and_the_search_has_every_name() {
     assert!(page(&package, "index.html").contains("Areas of <code>flat</code> shapes."));
     let search = page(&package, "search.js");
     assert!(search.contains(r#"["Total.add","method","shapes.html#Total.add","Adds an area."]"#), "{search}");
+    assert!(search.contains(r#""Reads a length, as metres(\"2 m\")."]"#), "{search}");
+    let units = page(&package, "shapes-units.html");
+    assert!(units.contains("</small><div><p>Reads a length, as <code>metres("), "{units}");
 }
 
 #[test]
@@ -118,17 +131,29 @@ fn an_agent_gets_an_index_and_every_symbol_with_an_example() {
         "### Metres\n",
         "The area of a shape. It rounds nothing.\n\n```ts\nconst size",
         ": Adds an area.\n",
+        "The example of `area` shows it.\n",
     ] {
         assert!(full.contains(wanted), "{wanted} is not in\n{full}");
     }
 }
 
 #[test]
+fn a_symbol_has_the_members_of_what_nothing_can_import() {
+    let package = package(false);
+    let square = item(&package, "shapes", "Square");
+    let names: Vec<&str> = square.members.iter().map(Item::own_name).collect();
+    assert_eq!(names, ["side", "name", "unit"]);
+    assert_eq!(square.members[1].comment.text, "What it is called.");
+}
+
+#[test]
 fn each_example_is_a_program_that_imports_its_module() {
-    let all = examples(&package(false), &|module| format!("../../{}", module.path));
+    let all = examples(&package(false), &|module| Some(format!("../../{}", module.path)));
     assert_eq!(all.len(), 1);
     assert_eq!((all[0].path.as_str(), all[0].programs.len()), ("src/mod.ts", 1));
-    let program = &all[0].programs[0];
+    let program = &all[0].programs[0].code;
     assert!(program.contains("import { area } from \"../../src/mod.ts\";\n"), "{program}");
     assert!(program.contains("(\"example of area\", async () => {\nconst size = area("), "{program}");
+    let of_all = &examples(&package(false), &|_| None)[0].programs[0].code;
+    assert!(!of_all.contains("import { area }"), "{of_all}");
 }

@@ -12,7 +12,13 @@ function pointsOf(s: string): string[] {
   return out;
 }
 
-/** How many code points to add, take out or change to make `b` of `a`. */
+/**
+ * How many code points to add, take out or change to make `b` of `a`.
+ * @example
+ * ```ts
+ * console.log(levenshtein("kitten", "sitting")); // 3
+ * ```
+ */
 export function levenshtein(a: string, b: string): i64 {
   const from = pointsOf(a);
   const to = pointsOf(b);
@@ -54,7 +60,14 @@ function shared(from: readonly string[], to: readonly string[], reach: number): 
   return out;
 }
 
-/** How alike two texts are by Jaro-Winkler, from 0 to 1. */
+/**
+ * How alike two texts are by Jaro-Winkler, from 0 to 1.
+ * @example
+ * ```ts
+ * console.log(similarity("colour", "colour")); // 1
+ * console.log(similarity("colour", "color") > 0.9); // true
+ * ```
+ */
 export function similarity(a: string, b: string): f64 {
   const from = pointsOf(a);
   const to = pointsOf(b);

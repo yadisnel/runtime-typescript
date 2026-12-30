@@ -30,10 +30,26 @@ export interface TempFile extends AsyncDisposable {
   readonly path: string;
 }
 
+/**
+ * Makes a temporary folder, which is deleted when you dispose of it.
+ * @example
+ * ```ts
+ * await using folder = await tempDir("report-");
+ * await writeText(`${folder.path}/a.txt`, "hello");
+ * ```
+ */
 export async function tempDir(prefix = ""): Promise<TempDir> {
   return new Temporary(await textFrom(fsCall(TEMPORARY_FOLDER).text(prefix)));
 }
 
+/**
+ * Makes a temporary file, which is deleted when you dispose of it.
+ * @example
+ * ```ts
+ * await using file = await tempFile("report-", ".csv");
+ * console.log(file.path.endsWith(".csv")); // true
+ * ```
+ */
 export async function tempFile(prefix = "", suffix = ""): Promise<TempFile> {
   return new Temporary(await textFrom(fsCall(TEMPORARY_FILE).text(prefix).text(suffix)));
 }

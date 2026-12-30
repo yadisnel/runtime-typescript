@@ -113,6 +113,11 @@ export function limiter(options: RateLimitOptions): (ctx: Ctx) => void {
 /**
  * Answers with a 429, and with `Retry-After`, a client that makes more than `limit` requests in `window`. The requests
  * that it has made come back to it little by little.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * export const signIns = rateLimit({ limit: 5, window: Duration.minutes(1) });
+ * ```
  */
 export function rateLimit(options: RateLimitOptions): Middleware {
   const take = limiter(options);

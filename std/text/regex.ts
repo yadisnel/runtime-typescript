@@ -36,7 +36,15 @@ function cut(s: string, ends: readonly number[], at: number): string | undefined
   return start < 0 ? undefined : s.slice(start, ends[at + 1]);
 }
 
-/** A pattern with the flags of ECMAScript. `g` changes nothing: the method says how many matches it takes. */
+/**
+ * A pattern with the flags of ECMAScript. `g` changes nothing: the method says how many matches it takes.
+ * @example
+ * ```ts
+ * const word = Regex.compile("[a-z]+", "i");
+ * console.log(word.test("Ada")); // true
+ * console.log(word.replaceAll("a b", "x")); // x x
+ * ```
+ */
 export class Regex<Groups> {
   /** For each property of `Groups`, where the ends of the groups with its name are, from those of the match. */
   private readonly places: readonly number[][];
@@ -152,7 +160,14 @@ export class Regex<Groups> {
   }
 }
 
-/** The pattern written in the template, with its flags after a last `/`: ``re`\d+/i` ``. */
+/**
+ * The pattern written in the template, with its flags after a last `/`: ``re`\d+/i` ``.
+ * @example
+ * ```ts
+ * const date = re<{ year: string }>`(?<year>\d{4})-\d{2}`;
+ * console.log(date.captures("2026-03")?.year); // 2026
+ * ```
+ */
 export function re<Groups>(strings: TemplateStringsArray, ..._subs: never[]): Regex<Groups> {
   return Regex["tagged"]<Groups>(strings.raw[0] ?? "");
 }

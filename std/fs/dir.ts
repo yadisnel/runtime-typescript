@@ -47,6 +47,17 @@ async function nextEntries(walk: i64): Promise<DirEntry[]> {
   return entries;
 }
 
+/**
+ * The entries of a folder, one by one.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await writeText(`${folder.path}/notes.txt`, "hello");
+ * for await (const entry of readDir(folder.path)) {
+ *   console.log(entry.name);
+ * }
+ * ```
+ */
 export async function* readDir(
   path: string | URL,
   options: { recursive?: boolean } = {},
@@ -77,6 +88,17 @@ async function nextEvent(watch: i64): Promise<WatchEvent | undefined> {
   return from === "" ? { kind, path } : { kind, path, from };
 }
 
+/**
+ * What changes in a file or a folder, until you leave the loop.
+ * @example
+ * ```ts
+ * async function follow(folder: string): Promise<void> {
+ *   for await (const change of watch(folder, { recursive: true })) {
+ *     console.log(change.path);
+ *   }
+ * }
+ * ```
+ */
 export async function* watch(
   path: string | URL,
   options: { recursive?: boolean } = {},

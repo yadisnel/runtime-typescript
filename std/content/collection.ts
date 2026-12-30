@@ -33,7 +33,16 @@ export interface CollectionOptions<T> {
   readonly schema?: Validator<T>;
 }
 
-/** The files of a folder with the data of each one. */
+/**
+ * The files of a folder with the data of each one.
+ * @example
+ * ```ts
+ * interface Post { title: string }
+ * function titles(posts: Collection<Post>): string[] {
+ *   return posts.all().map((post) => post.data.title);
+ * }
+ * ```
+ */
 export class Collection<T> {
   readonly #entries: readonly Entry<T>[];
 
@@ -54,6 +63,11 @@ export class Collection<T> {
 
 /**
  * A collection with the files of a folder. A file whose data is not a `T` stops the build. The compiler writes `entries`.
+ * @example
+ * ```ts
+ * interface Post { title: string; date: Date }
+ * export const posts = defineCollection<Post>({ dir: "content/posts", format: "md" });
+ * ```
  */
 export function defineCollection<T>(
   options: CollectionOptions<T>,

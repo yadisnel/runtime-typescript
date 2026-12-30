@@ -17,7 +17,15 @@ function refused(message: string): FnError {
   return new FnError(FORBIDDEN, "ERR_CSRF", message);
 }
 
-/** The token of the browser of `ctx`. One that has none gets it with the answer. */
+/**
+ * The token of the browser of `ctx`. One that has none gets it with the answer.
+ * @example
+ * ```ts
+ * function hidden(ctx: Ctx): string {
+ *   return `<input type="hidden" name="csrf" value="${csrfToken(ctx)}">`;
+ * }
+ * ```
+ */
 export function csrfToken(ctx: Ctx): string {
   const known = ctx.cookies.get(COOKIE);
   if (known !== undefined && TOKEN.test(known)) {

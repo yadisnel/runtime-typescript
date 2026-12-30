@@ -55,6 +55,14 @@ function causeOf<E>(error: E): Error {
   return error instanceof Error ? error : new Error(textOf(error));
 }
 
+/**
+ * A `Result` that went well.
+ * @example
+ * ```ts
+ * const read = new Ok(4);
+ * console.log(read.map((value) => value * 2).unwrap()); // 8
+ * ```
+ */
 export class Ok<T> implements ResultMethods<T, never> {
   readonly ok = true;
   readonly value: T;
@@ -112,6 +120,14 @@ export class Ok<T> implements ResultMethods<T, never> {
   }
 }
 
+/**
+ * A `Result` that failed.
+ * @example
+ * ```ts
+ * const failed = new Err("no file");
+ * console.log(failed.unwrapOr("nothing")); // nothing
+ * ```
+ */
 export class Err<E> implements ResultMethods<never, E> {
   readonly ok = false;
   readonly error: E;
@@ -172,6 +188,14 @@ export class Err<E> implements ResultMethods<never, E> {
   }
 }
 
+/**
+ * An `Option` with a value.
+ * @example
+ * ```ts
+ * const name = new Some("Ada");
+ * console.log(name.map((text) => text.length).unwrap()); // 3
+ * ```
+ */
 export class Some<T> implements OptionMethods<T> {
   readonly some = true;
   readonly value: T;
@@ -217,6 +241,14 @@ export class Some<T> implements OptionMethods<T> {
   }
 }
 
+/**
+ * An `Option` without a value.
+ * @example
+ * ```ts
+ * const nobody: Option<string> = new None();
+ * console.log(nobody.unwrapOr("nobody")); // nobody
+ * ```
+ */
 export class None implements OptionMethods<never> {
   readonly some = false;
 
@@ -257,18 +289,53 @@ export class None implements OptionMethods<never> {
   }
 }
 
+/**
+ * The `Option` without a value.
+ * @example
+ * ```ts
+ * const nobody: Option<string> = none;
+ * console.log(nobody.unwrapOr("anonymous")); // anonymous
+ * ```
+ */
 export const none: None = new None();
 
+/**
+ * A `Result` of something that went well, with its value if it has one.
+ * @example
+ * ```ts
+ * function half(n: number): Result<number, string> {
+ *   return n % 2 === 0 ? ok(n / 2) : err("odd");
+ * }
+ * console.log(half(4).unwrapOr(0)); // 2
+ * ```
+ */
 export function ok(): Result<void, never>;
 export function ok<T>(value: T): Result<T, never>;
 export function ok<T>(value?: T): Result<T, never> {
   return new Ok(retyped<T | undefined, T>(value));
 }
 
+/**
+ * A `Result` of something that failed, with its error.
+ * @example
+ * ```ts
+ * const failed: Result<number, string> = err("not found");
+ * console.log(failed.isErr()); // true
+ * console.log(failed.unwrapOr(0)); // 0
+ * ```
+ */
 export function err<E>(error: E): Result<never, E> {
   return new Err(error);
 }
 
+/**
+ * An `Option` with a value.
+ * @example
+ * ```ts
+ * const name: Option<string> = some("Ada");
+ * console.log(name.map((text) => text.length).unwrapOr(0)); // 3
+ * ```
+ */
 export function some<T>(v: T): Option<T> {
   return new Some(v);
 }

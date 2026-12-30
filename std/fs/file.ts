@@ -58,17 +58,45 @@ export async function bytesFrom(call: Call, signal?: AbortSignal): Promise<Bytes
   return bytes;
 }
 
+/**
+ * The bytes of a whole file.
+ * @example
+ * ```ts
+ * await using file = await tempFile();
+ * await writeText(file.path, "hello");
+ * const bytes = await readFile(file.path);
+ * console.log(bytes.length); // 5
+ * ```
+ */
 export async function readFile(path: string | URL, options: { signal?: AbortSignal } = {}): Promise<
   Bytes
 > {
   return await bytesFrom(pathCall(READ, pathOf(path)), options.signal);
 }
 
+/**
+ * The text of a whole file.
+ * @example
+ * ```ts
+ * await using file = await tempFile();
+ * await writeText(file.path, "hello");
+ * console.log(await readText(file.path)); // hello
+ * ```
+ */
 export async function readText(path: string | URL): Promise<string> {
   const text = (await readFile(path)).toText();
   return text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text;
 }
 
+/**
+ * Writes a whole file, in place of what it had.
+ * @example
+ * ```ts
+ * await using file = await tempFile();
+ * await writeFile(file.path, new Uint8Array([104, 105]), { atomic: true });
+ * console.log(await readText(file.path)); // hi
+ * ```
+ */
 export async function writeFile(
   path: string | URL,
   data: Bytes | Uint8Array | string,
@@ -83,6 +111,15 @@ export async function writeFile(
   await done(call);
 }
 
+/**
+ * Writes a text as a whole file, in place of what it had.
+ * @example
+ * ```ts
+ * await using file = await tempFile();
+ * await writeText(file.path, "hello", { atomic: true });
+ * console.log(await readText(file.path)); // hello
+ * ```
+ */
 export async function writeText(
   path: string | URL,
   text: string,
@@ -91,16 +128,42 @@ export async function writeText(
   await writeFile(path, text, { atomic: options.atomic ?? false });
 }
 
+/**
+ * Adds data at the end of a file, which is made when it is not there.
+ * @example
+ * ```ts
+ * await using file = await tempFile();
+ * await appendFile(file.path, "one\n");
+ * await appendFile(file.path, "two\n");
+ * console.log((await readText(file.path)).length); // 8
+ * ```
+ */
 export async function appendFile(path: string | URL, data: Bytes | Uint8Array | string): Promise<
   void
 > {
   await writeFile(path, data, { append: true });
 }
 
+/**
+ * Whether there is something at a path.
+ * @example
+ * ```ts
+ * console.log(await exists("/no/such/file")); // false
+ * ```
+ */
 export async function exists(path: string | URL): Promise<boolean> {
   return (await numberFrom(pathCall(EXISTS, pathOf(path)))) !== 0;
 }
 
+/**
+ * Makes a folder, and those above it with `recursive`.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await mkdir(`${folder.path}/a/b`, { recursive: true });
+ * console.log(await exists(`${folder.path}/a/b`)); // true
+ * ```
+ */
 export async function mkdir(
   path: string | URL,
   options: { recursive?: boolean; mode?: i32 } = {},
@@ -109,6 +172,16 @@ export async function mkdir(
   await done(call.number(modeOf(options.mode)));
 }
 
+/**
+ * Deletes a file, or a folder and what is in it with `recursive`.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await mkdir(`${folder.path}/old`);
+ * await remove(`${folder.path}/old`, { recursive: true });
+ * console.log(await exists(`${folder.path}/old`)); // false
+ * ```
+ */
 export async function remove(
   path: string | URL,
   options: { recursive?: boolean; force?: boolean } = {},
@@ -117,11 +190,31 @@ export async function remove(
   await done(call.flag(options.force ?? false));
 }
 
+/**
+ * Moves a file or a folder to another path.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await writeText(`${folder.path}/a.txt`, "hello");
+ * await rename(`${folder.path}/a.txt`, `${folder.path}/b.txt`);
+ * console.log(await exists(`${folder.path}/a.txt`)); // false
+ * ```
+ */
 export async function rename(from: string | URL, to: string | URL): Promise<void> {
   const target = checked(pathOf(to));
   await done(pathCall(RENAME, pathOf(from)).text(target));
 }
 
+/**
+ * Copies a file, or a folder with `recursive`.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await writeText(`${folder.path}/a.txt`, "hello");
+ * await copy(`${folder.path}/a.txt`, `${folder.path}/b.txt`);
+ * console.log(await readText(`${folder.path}/b.txt`)); // hello
+ * ```
+ */
 export async function copy(
   from: string | URL,
   to: string | URL,
@@ -132,23 +225,68 @@ export async function copy(
   await done(call.flag(options.overwrite ?? false));
 }
 
+/**
+ * Makes a symbolic link at `path` that points to `target`.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await writeText(`${folder.path}/a.txt`, "hello");
+ * await symlink("a.txt", `${folder.path}/link`);
+ * console.log(await readText(`${folder.path}/link`)); // hello
+ * ```
+ */
 export async function symlink(target: string, path: string | URL): Promise<void> {
   const link = checked(pathOf(path));
   await done(pathCall(MAKE_LINK, target).text(link));
 }
 
+/**
+ * The path that a symbolic link points to.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await symlink("target.txt", `${folder.path}/link`);
+ * console.log(await readLink(`${folder.path}/link`)); // target.txt
+ * ```
+ */
 export async function readLink(path: string | URL): Promise<string> {
   return await textFrom(pathCall(READ_LINK, pathOf(path)));
 }
 
+/**
+ * The absolute path of a file, without symbolic links.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * const real = await realPath(folder.path);
+ * console.log(real.startsWith("/")); // true
+ * ```
+ */
 export async function realPath(path: string | URL): Promise<string> {
   return await textFrom(pathCall(REAL_PATH, pathOf(path)));
 }
 
+/**
+ * Changes who may read, write and run a file.
+ * @example
+ * ```ts
+ * await using file = await tempFile();
+ * await chmod(file.path, 0o600);
+ * ```
+ */
 export async function chmod(path: string | URL, mode: i32): Promise<void> {
   await done(pathCall(SET_MODE, pathOf(path)).number(modeOf(mode)));
 }
 
+/**
+ * Changes the user and the group that own a file.
+ * @example
+ * ```ts
+ * async function give(path: string, user: i32, group: i32): Promise<void> {
+ *   await chown(path, user, group);
+ * }
+ * ```
+ */
 export async function chown(path: string | URL, uid: i32, gid: i32): Promise<void> {
   const call = pathCall(SET_OWNER, pathOf(path)).number(wrapped<i32, i64>(uid));
   await done(call.number(wrapped<i32, i64>(gid)));

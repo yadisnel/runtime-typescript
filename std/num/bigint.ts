@@ -18,6 +18,13 @@ function reduced(a: bigint, mod: bigint): bigint {
   return rest < 0n ? rest + mod : rest;
 }
 
+/**
+ * `base` to the power of `exp`, modulo `mod`. Throws when `exp` is negative or `mod` is zero.
+ * @example
+ * ```ts
+ * console.log(bigintModPow(3n, 4n, 5n)); // 1n
+ * ```
+ */
 export function bigintModPow(base: bigint, exp: bigint, mod: bigint): bigint {
   if (mod === 0n) {
     throw divisionByZero();
@@ -38,6 +45,13 @@ export function bigintModPow(base: bigint, exp: bigint, mod: bigint): bigint {
   return result;
 }
 
+/**
+ * The greatest common divisor of two integers.
+ * @example
+ * ```ts
+ * console.log(bigintGcd(12n, 18n)); // 6n
+ * ```
+ */
 export function bigintGcd(a: bigint, b: bigint): bigint {
   let greater = magnitude(a);
   let less = magnitude(b);
@@ -49,6 +63,13 @@ export function bigintGcd(a: bigint, b: bigint): bigint {
   return greater;
 }
 
+/**
+ * The whole part of the square root. Throws when `a` is negative.
+ * @example
+ * ```ts
+ * console.log(bigintSqrt(17n)); // 4n
+ * ```
+ */
 export function bigintSqrt(a: bigint): bigint {
   if (a < 0n) {
     throw outOfBigint("The square root of a negative bigint");
@@ -73,10 +94,24 @@ function lengthInBits(a: bigint): number {
   return (digits.length - 1) * BITS_OF_HEX + (first === 0 ? 0 : 32 - Math.clz32(first));
 }
 
+/**
+ * How many bits the value of `a` takes, without its sign.
+ * @example
+ * ```ts
+ * console.log(bigintBitLength(255n)); // 8
+ * ```
+ */
 export function bigintBitLength(a: bigint): i64 {
   return wrapped<number, i64>(lengthInBits(a));
 }
 
+/**
+ * The fewest bytes that hold `a` in two's complement.
+ * @example
+ * ```ts
+ * console.log(bigintToBytes(256n).length); // 2
+ * ```
+ */
 export function bigintToBytes(a: bigint, order: "be" | "le" = "be"): Uint8Array {
   // The bits of the magnitude, or of `-a - 1` for a negative one, and the bit of the sign.
   const length = Math.floor(lengthInBits(a < 0n ? -a - 1n : a) / BITS_OF_BYTE) + 1;
@@ -85,6 +120,13 @@ export function bigintToBytes(a: bigint, order: "be" | "le" = "be"): Uint8Array 
   return order === "le" ? bytes.reverse() : bytes;
 }
 
+/**
+ * The integer of some bytes, the most significant first unless `order` is `le`.
+ * @example
+ * ```ts
+ * console.log(bigintFromBytes(new Uint8Array([1, 0]))); // 256n
+ * ```
+ */
 export function bigintFromBytes(b: Uint8Array, order: "be" | "le" = "be", signed = true): bigint {
   if (b.length === 0) {
     return 0n;

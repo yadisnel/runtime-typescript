@@ -6,7 +6,13 @@ import type { JSX } from "./jsx-runtime.ts";
 /** A `meta` with one of these takes the place of the earlier one with the same. */
 const KEYS = ["charset", "name", "property"];
 
-/** Puts what is inside in the head of the document. */
+/**
+ * Puts what is inside in the head of the document.
+ * @example
+ * ```ts
+ * const page = <main><Head><link rel="icon" href="/icon.svg" /></Head><p>Hello</p></main>;
+ * ```
+ */
 export function Head(props: { children: Element }): Element {
   return new Html((to) => {
     const content = to.inner(to.scope);
@@ -16,7 +22,13 @@ export function Head(props: { children: Element }): Element {
   });
 }
 
-/** The title of the document: that of the last one that is rendered. */
+/**
+ * The title of the document: that of the last one that is rendered.
+ * @example
+ * ```ts
+ * const page = <main><Title>Orders</Title><p>No orders</p></main>;
+ * ```
+ */
 export function Title(props: { children: Element }): Element {
   return new Html((to) => {
     const content = to.inner(to.scope);
@@ -26,7 +38,13 @@ export function Title(props: { children: Element }): Element {
   });
 }
 
-/** A `meta` of the head. */
+/**
+ * A `meta` of the head.
+ * @example
+ * ```ts
+ * const page = <main><Meta name="description" content="A shop" /><p>Hello</p></main>;
+ * ```
+ */
 export function Meta(props: JSX.MetaHTMLAttributes): Element {
   const { charset, content, httpEquiv, media, name, property, id } = props;
   return metaOf([

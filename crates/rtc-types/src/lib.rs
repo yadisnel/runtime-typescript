@@ -13,6 +13,7 @@ pub use application::{APPLICATION, HANDLE, Origin, Router};
 pub use functions::{ANSWERS, FUNCTIONS};
 pub use lang::text_of;
 use library::ERRORS;
+pub use library::web_names;
 use links::Links;
 pub use rtc_syntax::walk;
 pub use strict_calls::SCRIPT;

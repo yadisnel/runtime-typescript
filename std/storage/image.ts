@@ -34,7 +34,16 @@ function placeIn<T>(all: readonly T[], value: T | undefined): i64 {
   return value === undefined ? NONE : i64(all.indexOf(value));
 }
 
-/** Makes another file of an image. */
+/**
+ * Makes another file of an image.
+ * @example
+ * ```ts
+ * import type { Bytes } from "rt:bytes";
+ * async function thumbnail(photo: Bytes): Promise<Bytes> {
+ *   return await image.transform(photo, { width: 320, format: "webp" });
+ * }
+ * ```
+ */
 export async function transform(input: Bytes, options: TransformOptions): Promise<Bytes> {
   const call = await answered(
     storageCall(TRANSFORM)
@@ -50,7 +59,14 @@ export async function transform(input: Bytes, options: TransformOptions): Promis
   return file;
 }
 
-/** The format of an image and the size with which it is seen, or `null` when it is none that is known. */
+/**
+ * The format of an image and the size with which it is seen, or `null` when it is none that is known.
+ * @example
+ * ```ts
+ * import { Bytes } from "rt:bytes";
+ * console.log(image.probe(Bytes.from("not an image"))); // null
+ * ```
+ */
 export function probe(input: Bytes): ImageInfo | null {
   const call = storageCall(PROBE).bytes(partOfAny(input));
   call.now();

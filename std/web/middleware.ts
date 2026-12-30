@@ -14,6 +14,17 @@ export interface Middleware<In extends object = object, Out extends object = obj
   readonly adds: readonly string[];
 }
 
+/**
+ * Makes a step that runs before and after the routes of a folder, with what it needs and what it adds.
+ * @example
+ * ```ts
+ * import { middleware } from "rt:http";
+ * export default middleware<object, { user: string }>(async (ctx, next) => {
+ *   ctx.set("user", ctx.headers.get("x-user") ?? "nobody");
+ *   return await next();
+ * });
+ * ```
+ */
 export function middleware<In extends object = object, Out extends object = object>(
   f: Step<In, Out>,
 ): Middleware<In, Out> {

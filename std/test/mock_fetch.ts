@@ -48,7 +48,18 @@ function routeOf(pattern: string, answer: RouteAnswer): Route {
   };
 }
 
-/** The answers of a test, and the requests that came. */
+/**
+ * The answers of a test, and the requests that came.
+ * @example
+ * ```ts
+ * import { HashMap } from "rt:collections";
+ * test("one request", async () => {
+ *   const answers: MockFetch = mockFetch(new HashMap([["GET https://example.com/", () => new Response("hi")]]));
+ *   await fetch("https://example.com/");
+ *   expect(answers.calls.length).toBe(1);
+ * });
+ * ```
+ */
 export class MockFetch {
   /** The requests in the order that they came, also those that no route answers. */
   readonly calls: Request[] = [];
@@ -116,7 +127,18 @@ export class MockFetch {
   }
 }
 
-/** Answers the requests of the test that runs with `routes`. They go to their servers again when the test ends. */
+/**
+ * Answers the requests of the test that runs with `routes`. They go to their servers again when the test ends.
+ * @example
+ * ```ts
+ * import { HashMap } from "rt:collections";
+ * test("a request", async () => {
+ *   mockFetch(new HashMap([["GET https://api.example.com/users", () => Response.json(["Ada"])]]));
+ *   const answer = await fetch("https://api.example.com/users");
+ *   expect(answer.status).toBe(200);
+ * });
+ * ```
+ */
 export function mockFetch(routes: HashMap<string, RouteAnswer>): MockFetch {
   if (running !== null) {
     throw new Error("the requests of this test have their answers already");

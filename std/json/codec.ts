@@ -25,6 +25,17 @@ export interface CodecOptions<T> {
   readonly unknownFields?: "ignore" | "error";
 }
 
+/**
+ * Reads and writes the JSON of one type, with the code that the compiler makes for it.
+ * @example
+ * ```ts
+ * interface User { id: number; name: string }
+ * const users = new Codec<User>({});
+ * const user = users.parse('{"id":1,"name":"Ada"}');
+ * console.log(user.name); // Ada
+ * console.log(users.stringify(user)); // {"id":1,"name":"Ada"}
+ * ```
+ */
 export class Codec<T> {
   readonly #fields: Fields;
   /** The name in the text of each field. */

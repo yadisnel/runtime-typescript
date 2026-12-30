@@ -35,6 +35,16 @@ function isKnown(header: string | null, tag: string): boolean {
   return tags.includes(tag) || tags.includes("*");
 }
 
+/**
+ * A function of the server that reads something and that a page calls.
+ * @example
+ * ```ts
+ * const users = query(async (_ctx, input: { page: i32 }) => [`page ${input.page}`]);
+ * async function handler(ctx: Ctx): Promise<string[]> {
+ *   return await users.call(ctx, { page: 1 });
+ * }
+ * ```
+ */
 export class Query<I, O> extends AnyQuery {
   readonly kind = "query";
   readonly #run: Run<I, O>;
@@ -79,6 +89,16 @@ export class Query<I, O> extends AnyQuery {
   }
 }
 
+/**
+ * Makes a function of the server that reads something, whose result can be kept.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * const prices = query(async (_ctx, input: { sku: string }) => ({ sku: input.sku, price: 10 }), {
+ *   cache: Duration.seconds(30),
+ * });
+ * ```
+ */
 export function query<I, O>(
   f: (ctx: Ctx, input: I) => O | Promise<O>,
   options: QueryOptions = {},

@@ -62,7 +62,16 @@ function bitsOf(flags: OpenFlags): i64 {
 
 let opened: (id: i64) => FileHandle;
 
-/** A file that `open` gives. A position does not move the place where the next read or write without one starts. */
+/**
+ * A file that `open` gives. A position does not move the place where the next read or write without one starts.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await using file = await open(`${folder.path}/log.txt`, "w+");
+ * await file.write("hello");
+ * console.log((await file.stat()).size); // 5
+ * ```
+ */
 export class FileHandle {
   readonly #id: i64;
 
@@ -117,6 +126,17 @@ export class FileHandle {
   }
 }
 
+/**
+ * Opens a file to read or write it by parts.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await using file = await open(`${folder.path}/log.txt`, "w+");
+ * await file.write("hello");
+ * const start = new Uint8Array(2);
+ * console.log(await file.read(start, 0)); // 2
+ * ```
+ */
 export async function open(
   path: string | URL,
   flags: OpenFlags = "r",

@@ -1,5 +1,6 @@
 // The reporter of the errors that nobody catches (053 `reportTo`). An application whose `rt.toml` has
 // `observability.errors.endpoint` imports it without a word.
+// @internal
 
 import { observe } from "../web/insights.ts";
 import { configureReports, report } from "./calls.ts";

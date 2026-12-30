@@ -11,7 +11,16 @@ import {
   wrapped,
 } from "./native.ts";
 
-/** Writes the values of a binary format. */
+/**
+ * Writes the values of a binary format.
+ * @example
+ * ```ts
+ * const writer = new Writer();
+ * writer.u16be(3);
+ * writer.text("abc");
+ * console.log(writer.finish().toHex()); // 0003616263
+ * ```
+ */
 export class Writer {
   #bytes: Handle;
   #length: i64 = 0;

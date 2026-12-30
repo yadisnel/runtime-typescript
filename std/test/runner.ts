@@ -1,5 +1,6 @@
 // Runs the tests of one file in this process (055 FR-002, FR-006). `rt test` writes the program that calls it: the files
 // one after another, each behind a call of `file`, and `main` at the end.
+// @internal
 
 import { i64 } from "rt:num";
 

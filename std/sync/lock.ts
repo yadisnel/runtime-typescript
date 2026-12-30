@@ -6,6 +6,16 @@ export interface LockGuard {
   [Symbol.dispose](): void;
 }
 
+/**
+ * Lets one task at a time through, in the order in which they ask.
+ * @example
+ * ```ts
+ * const lock = new AsyncLock();
+ * const saved = await lock.withLock(async () => "saved");
+ * console.log(saved); // saved
+ * console.log(lock.locked); // false
+ * ```
+ */
 export class AsyncLock {
   /** The one that has the only permit has the lock. */
   private readonly turns: Semaphore = new Semaphore(1);

@@ -39,6 +39,16 @@ export async function received(ctx: Ctx, isProtected: boolean): Promise<Fields |
   return fields?.without(CSRF_FIELD);
 }
 
+/**
+ * A function of the server that changes something and that a page calls.
+ * @example
+ * ```ts
+ * const rename = action(async (_ctx, input: { id: i32; name: string }) => input.name.trim());
+ * async function handler(ctx: Ctx): Promise<string> {
+ *   return await rename.call(ctx, { id: 1, name: " Ada " });
+ * }
+ * ```
+ */
 export class Action<I, O> extends AnyAction {
   readonly kind = "action";
   readonly #run: Run<I, O>;
@@ -90,6 +100,15 @@ export function answerOf<O>(output: O): Response {
     : new Response(text, { headers: [["content-type", "application/json"]] });
 }
 
+/**
+ * Makes a function of the server that changes something and that a page calls with its types.
+ * @example
+ * ```ts
+ * const like = action((_ctx, input: { post: i32 }) => ({ post: input.post, likes: 1 }), {
+ *   invalidates: "page",
+ * });
+ * ```
+ */
 export function action<I, O>(
   f: (ctx: Ctx, input: I) => O | Promise<O>,
   options: ActionOptions = {},

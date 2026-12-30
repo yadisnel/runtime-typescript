@@ -91,6 +91,15 @@ function transformOf(codec: Codec): TransformStream<ArrayBuffer | View, Uint8Arr
   });
 }
 
+/**
+ * Compresses a stream of bytes.
+ * @example
+ * ```ts
+ * const packed = new Blob(["hello"]).stream().pipeThrough(new CompressionStream("gzip"));
+ * const back = packed.pipeThrough(new DecompressionStream("gzip"));
+ * console.log(await new Response(back).text()); // hello
+ * ```
+ */
 export class CompressionStream {
   readonly readable: ReadableStream<Uint8Array>;
   readonly writable: WritableStream<ArrayBuffer | View>;
@@ -102,6 +111,15 @@ export class CompressionStream {
   }
 }
 
+/**
+ * Decompresses a stream of bytes.
+ * @example
+ * ```ts
+ * async function unpacked(file: Blob): Promise<string> {
+ *   return await new Response(file.stream().pipeThrough(new DecompressionStream("gzip"))).text();
+ * }
+ * ```
+ */
 export class DecompressionStream {
   readonly readable: ReadableStream<Uint8Array>;
   readonly writable: WritableStream<ArrayBuffer | View>;

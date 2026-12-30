@@ -52,6 +52,14 @@ function callSite(): string | undefined {
   return own === undefined ? undefined : /\(?([^\s()]+:\d+):\d+\)?$/u.exec(own)?.[1];
 }
 
+/**
+ * Writes lines to the log, with the fields that you give each one.
+ * @example
+ * ```ts
+ * const orders = logger("orders").child({ shop: "madrid" });
+ * orders.warn("no stock", { sku: "a1" });
+ * ```
+ */
 export class Logger {
   readonly #module: string;
   readonly #gate: Gate;
@@ -150,10 +158,25 @@ export class Logger {
   }
 }
 
+/**
+ * The log of a part of the application, whose level you can set by its name.
+ * @example
+ * ```ts
+ * const payments = logger("payments");
+ * payments.info("paid", { order: 7 });
+ * ```
+ */
 export function logger(module: string): Logger {
   return made(module, state.gateOf(module), new Map());
 }
 
+/**
+ * The log of the application.
+ * @example
+ * ```ts
+ * log.info("order placed", { order: 7 });
+ * ```
+ */
 export const log: Logger = logger(ROOT);
 
 countDropped();

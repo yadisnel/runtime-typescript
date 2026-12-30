@@ -8,6 +8,16 @@ export const PATH = "/_rt/fn";
 const NOT_ALLOWED = 405;
 const NO_CONTENT = 204;
 
+/**
+ * What a function of the server is: it reads, it changes something, or it gives values as it has them.
+ * @example
+ * ```ts
+ * function isRead(kind: FunctionKind): boolean {
+ *   return kind === "query";
+ * }
+ * console.log(isRead("action")); // false
+ * ```
+ */
 export type FunctionKind = "query" | "action" | "stream";
 
 export abstract class ServerFunction {
@@ -29,13 +39,28 @@ export abstract class ServerFunction {
   abstract answer$(ctx: Ctx): Promise<Response>;
 }
 
-/** An action of any types. */
+/**
+ * An action of any types.
+ * @example
+ * ```ts
+ * function count(actions: readonly AnyAction[]): number {
+ *   return actions.length;
+ * }
+ * ```
+ */
 export abstract class AnyAction extends ServerFunction {
   /** The queries that say that this action invalidates them. */
   readonly invalidates$: AnyQuery[] = [];
 }
 
-/** A query of any types. */
+/**
+ * A query of any types.
+ * @example
+ * ```ts
+ * const users = query(async (_ctx, input: { page: i32 }) => [`page ${input.page}`]);
+ * const shown: AnyQuery[] = [users];
+ * ```
+ */
 export abstract class AnyQuery extends ServerFunction {
   /** The actions after which its outputs are old. */
   readonly invalidatedBy$: readonly AnyAction[];

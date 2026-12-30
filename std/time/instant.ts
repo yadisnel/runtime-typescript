@@ -21,6 +21,15 @@ function moved(nanos: i64, by: i64): Instant {
   return made(to);
 }
 
+/**
+ * A reading of a clock that never goes back: use it to measure how long something takes.
+ * @example
+ * ```ts
+ * const start = Instant.now();
+ * const spent = start.elapsed();
+ * console.log(spent.isNegative()); // false
+ * ```
+ */
 export class Instant {
   readonly #nanos: i64;
 

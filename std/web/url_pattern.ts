@@ -114,6 +114,15 @@ class Part {
   }
 }
 
+/**
+ * Tells whether an address has a form, and takes its parts.
+ * @example
+ * ```ts
+ * const users = new URLPattern({ pathname: "/users/:id" });
+ * const found = users.exec("https://example.com/users/7");
+ * console.log(found?.pathname.groups["id"]); // 7
+ * ```
+ */
 export class URLPattern {
   readonly #parts: Part[] = [];
   readonly hasRegExpGroups: boolean;

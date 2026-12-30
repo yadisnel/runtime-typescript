@@ -67,7 +67,16 @@ function endOf(ttl: Duration | undefined): i64 {
   return monotonicNanos() + ttl.totalNanos;
 }
 
-/** The values that somebody used last. Each core has its own. */
+/**
+ * The values that somebody used last. Each core has its own.
+ * @example
+ * ```ts
+ * const names = new LruCache<number, string>({ maxEntries: 100 });
+ * names.set(1, "Ada");
+ * console.log(names.get(1)); // Ada
+ * console.log(names.get(2)); // undefined
+ * ```
+ */
 export class LruCache<K, V> {
   readonly #entries = new HashMap<K, Entry<K, V>>();
   /** The loads that have not ended. */

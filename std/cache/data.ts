@@ -173,6 +173,15 @@ export interface CachedOptions<A extends Sendable[]> {
   key?: (...args: A) => string;
 }
 
+/**
+ * A function that keeps the results of `f` by its arguments. Calls at the same time share one result.
+ * @example
+ * ```ts
+ * const profile = cached(async (id: number) => ({ id, name: "Ada" }), { tags: ["users"] });
+ * const user = await profile(1);
+ * console.log(user.name); // Ada
+ * ```
+ */
 export function cached<A extends Sendable[], R extends Serializable>(
   f: (...args: A) => Promise<R> | R,
   options: CachedOptions<A> = {},
@@ -191,5 +200,14 @@ export function cached<A extends Sendable[], R extends Serializable>(
   };
 }
 
-/** Says that the code after it is of one request. The compiler refuses it in a cached function. */
+/**
+ * Says that the code after it is of one request. The compiler refuses it in a cached function.
+ * @example
+ * ```ts
+ * async function visits(): Promise<number> {
+ *   await connection();
+ *   return Math.random();
+ * }
+ * ```
+ */
 export async function connection(): Promise<void> {}

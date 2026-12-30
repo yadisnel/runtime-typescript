@@ -10,7 +10,15 @@ import { Found, MessageReader, usualOf } from "./protobuf_reader.ts";
 import { type Field, type Schema, schemaOf } from "./protobuf_schema.ts";
 import { type Kept, MessageWriter } from "./protobuf_writer.ts";
 
-/** A message of a schema, whose values are of the type `M`. */
+/**
+ * A message of a schema, whose values are of the type `M`.
+ * @example
+ * ```ts
+ * interface Point { x: i32 }
+ * const points = protobuf.schema<Point>(`syntax = "proto3"; message Point { int32 x = 1; }`);
+ * console.log(points.read(points.write({ x: 5 })).x); // 5
+ * ```
+ */
 export class ProtoSchema<M> {
   readonly #schema: Schema;
   readonly #checked: (value: unknown) => M;
@@ -114,7 +122,19 @@ function plain(found: Found): unknown {
   return objectOf(keys, values);
 }
 
-/** The schema of a message of the text of a `.proto` file, which the compiler reads and gives here as its fields. */
+/**
+ * The schema of a message of the text of a `.proto` file, which the compiler reads and gives here as its fields.
+ * @example
+ * ```ts
+ * interface User { id: i32; name: string }
+ * const users = protobuf.schema<User>(`
+ *   syntax = "proto3";
+ *   message User { int32 id = 1; string name = 2; }
+ * `);
+ * const bytes = protobuf.encode(users, { id: 1, name: "Ada" });
+ * console.log(protobuf.decode(users, bytes).name); // Ada
+ * ```
+ */
 export function schema<M>(protoSource: string): ProtoSchema<M> {
   return new ProtoSchema<M>(
     protoSource,
@@ -127,12 +147,28 @@ export function schema<M>(protoSource: string): ProtoSchema<M> {
   );
 }
 
-/** The bytes of a message. */
+/**
+ * The bytes of a message.
+ * @example
+ * ```ts
+ * interface Point { x: i32 }
+ * const points = protobuf.schema<Point>(`syntax = "proto3"; message Point { int32 x = 1; }`);
+ * console.log(protobuf.encode(points, { x: 5 }).toHex()); // 0805
+ * ```
+ */
 export function encode<M>(schema: ProtoSchema<M>, message: M): Bytes {
   return schema.write(message);
 }
 
-/** The message that some bytes are. */
+/**
+ * The message that some bytes are.
+ * @example
+ * ```ts
+ * interface Point { x: i32 }
+ * const points = protobuf.schema<Point>(`syntax = "proto3"; message Point { int32 x = 1; }`);
+ * console.log(protobuf.decode(points, new Uint8Array([8, 5])).x); // 5
+ * ```
+ */
 export function decode<M>(schema: ProtoSchema<M>, data: Bytes | Uint8Array): M {
   return schema.read(data instanceof Bytes ? data : Bytes.view(data));
 }

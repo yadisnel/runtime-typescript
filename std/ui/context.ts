@@ -8,6 +8,14 @@ export interface ProviderProps<T> {
   children?: Element;
 }
 
+/**
+ * A value that the elements inside a provider share.
+ * @example
+ * ```ts
+ * const Size: Context<number> = createContext(16);
+ * const page = <Size.Provider value={20}>Hello</Size.Provider>;
+ * ```
+ */
 export class Context<T> {
   readonly defaultValue: T;
   /** The component that gives a value to those inside it. */
@@ -31,10 +39,31 @@ class Given<T> {
   }
 }
 
+/**
+ * Makes a value that the elements inside a provider share, without passing it as a property.
+ * @example
+ * ```ts
+ * const Theme = createContext("light");
+ * function Button() {
+ *   return <button class={useContext(Theme)}>Save</button>;
+ * }
+ * const page = <Theme.Provider value="dark"><Button /></Theme.Provider>;
+ * ```
+ */
 export function createContext<T>(defaultValue: T): Context<T> {
   return new Context(defaultValue);
 }
 
+/**
+ * The value of the nearest provider of a context, or its default one.
+ * @example
+ * ```ts
+ * const Language = createContext("en");
+ * function Greeting() {
+ *   return <p>{useContext(Language) === "es" ? "Hola" : "Hello"}</p>;
+ * }
+ * ```
+ */
 export function useContext<T>(context: Context<T>): T {
   const found = given(context);
   return found instanceof Given ? found.value as T : context.defaultValue;

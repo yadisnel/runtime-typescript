@@ -35,6 +35,8 @@ function show() {
 }
 
 form.hidden = false;
+// Where the modules are above the text, and not beside it, they start closed.
+document.querySelector("nav details").open = matchMedia("(min-width: 1024px)").matches;
 input.addEventListener("input", show);
 form.addEventListener("submit", (event) => {
   event.preventDefault();

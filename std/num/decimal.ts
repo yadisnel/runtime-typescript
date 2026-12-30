@@ -66,6 +66,16 @@ function signOf(order: i32): -1 | 0 | 1 {
   return order < 0 ? -1 : 1;
 }
 
+/**
+ * A number in base ten, which keeps cents exact: use it for money.
+ * @example
+ * ```ts
+ * const price = decimal.from("19.90");
+ * const total = price.mul(decimal.from(3));
+ * console.log(total.toString()); // 59.70
+ * console.log(total.round(1).toString()); // 59.7
+ * ```
+ */
 export class decimal {
   readonly #digits: Digits;
 

@@ -10,7 +10,33 @@ export interface Hasher {
   finish(): u64;
 }
 
-/** An object that says when another one is the same key. Two that are the same write the same parts. */
+/**
+ * An object that says when another one is the same key. Two that are the same write the same parts.
+ * @example
+ * ```ts
+ * import { i64 } from "rt:num";
+ * class Point implements Hashable {
+ *   readonly x: i32;
+ *   readonly y: i32;
+ *
+ *   constructor(x: i32, y: i32) {
+ *     this.x = x;
+ *     this.y = y;
+ *   }
+ *
+ *   hash(h: Hasher): void {
+ *     h.writeI64(i64(this.x));
+ *     h.writeI64(i64(this.y));
+ *   }
+ *
+ *   equals(other: Point): boolean {
+ *     return this.x === other.x && this.y === other.y;
+ *   }
+ * }
+ * const names = new HashMap([[new Point(1, 2), "a"]]);
+ * console.log(names.get(new Point(1, 2))); // a
+ * ```
+ */
 export interface Hashable {
   hash(h: Hasher): void;
   equals(other: this): boolean;

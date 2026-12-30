@@ -5,4 +5,5 @@ description = "Areas of `flat` shapes."
 
 [package.exports]
 "." = "src/mod.ts"
+"./own" = "src/own.ts"
 "./units" = "src/inner/units.ts"

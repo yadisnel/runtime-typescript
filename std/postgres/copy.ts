@@ -73,7 +73,15 @@ async function takenBack(connection: i64, error: unknown): Promise<unknown> {
   }
 }
 
-/** Adds rows to a table, all of them or none, and gives how many. The table may have the name of its schema before. */
+/**
+ * Adds rows to a table, all of them or none, and gives how many. The table may have the name of its schema before.
+ * @example
+ * ```ts
+ * async function load(names: string[]): Promise<i64> {
+ *   return await postgres.copyFrom("users", ["name"], names.map((name) => [name]));
+ * }
+ * ```
+ */
 export async function copyFrom(
   table: string,
   columns: string[],
@@ -95,7 +103,18 @@ export async function copyFrom(
   });
 }
 
-/** The rows of a query without parameters, which come as the loop asks for them. */
+/**
+ * The rows of a query without parameters, which come as the loop asks for them.
+ * @example
+ * ```ts
+ * import { sql } from "rt:sql";
+ * async function print(): Promise<void> {
+ *   for await (const row of postgres.copyTo(sql<{ name: string }>`select name from users`)) {
+ *     console.log(row.name);
+ *   }
+ * }
+ * ```
+ */
 export async function* copyTo<Row>(query: SqlQuery<Row>): AsyncGenerator<Row, void, void> {
   const { runner, fragment } = SqlQuery.partsIn(query);
   const { text, values } = fragment.render(checked(runner).dialect);

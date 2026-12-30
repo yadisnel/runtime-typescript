@@ -187,7 +187,18 @@ abstract class Batch {
   }
 }
 
-/** Commands that go in one write. */
+/**
+ * Commands that go in one write.
+ * @example
+ * ```ts
+ * async function visit(client: Redis): Promise<number> {
+ *   const commands = client.pipeline();
+ *   commands.incr("visits");
+ *   commands.incr("visits:today");
+ *   return (await commands.exec()).length;
+ * }
+ * ```
+ */
 export class RedisPipeline extends Batch {
   readonly #run: Runs;
 
@@ -203,7 +214,18 @@ export class RedisPipeline extends Batch {
   }
 }
 
-/** Commands that the server runs with no other between them. */
+/**
+ * Commands that the server runs with no other between them.
+ * @example
+ * ```ts
+ * async function take(client: Redis): Promise<boolean> {
+ *   const commands = client.multi();
+ *   commands.decr("stock");
+ *   commands.incr("sold");
+ *   return (await commands.exec()) !== null;
+ * }
+ * ```
+ */
 export class RedisTransaction extends Batch {
   readonly #run: Runs;
 

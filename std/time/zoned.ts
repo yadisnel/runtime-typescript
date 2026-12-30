@@ -81,6 +81,14 @@ function zoneIn(reader: Reader): string | null {
   return reader.isAtEnd() ? id : null;
 }
 
+/**
+ * A moment as the clocks of a time zone show it.
+ * @example
+ * ```ts
+ * const call = Timestamp.parse("2026-07-01T10:00:00Z").toZoned("Europe/Madrid");
+ * console.log(call.dateTime.toString()); // 2026-07-01T12:00:00
+ * ```
+ */
 export class ZonedDateTime {
   readonly zone: TimeZone;
   readonly timestamp: Timestamp;

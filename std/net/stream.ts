@@ -19,7 +19,17 @@ let connected: (id: i64, localAddr: SocketAddr, remoteAddr: SocketAddr) => TcpSt
 let listening: (id: i64, localAddr: SocketAddr) => TcpListener;
 let numberOf: (stream: TcpStream) => i64;
 
-/** A connection. */
+/**
+ * A connection.
+ * @example
+ * ```ts
+ * using listener = tcp.listen("127.0.0.1", 0);
+ * await using client = await tcp.connect("127.0.0.1", listener.localAddr.port);
+ * await using served = await listener.accept();
+ * await served.write("bye");
+ * console.log((await client.read())?.toText()); // bye
+ * ```
+ */
 export class TcpStream {
   readonly localAddr: SocketAddr;
   readonly remoteAddr: SocketAddr;
@@ -78,7 +88,17 @@ export async function streamFrom(call: Call): Promise<TcpStream> {
   return stream;
 }
 
-/** What takes the connections to an address. */
+/**
+ * What takes the connections to an address.
+ * @example
+ * ```ts
+ * using listener = tcp.listen("127.0.0.1", 0);
+ * await using client = await tcp.connect("127.0.0.1", listener.localAddr.port);
+ * await using served = await listener.accept();
+ * await client.write("hello");
+ * console.log((await served.read())?.toText()); // hello
+ * ```
+ */
 export class TcpListener {
   readonly localAddr: SocketAddr;
   readonly #id: i64;

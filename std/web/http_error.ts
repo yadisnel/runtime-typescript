@@ -23,6 +23,17 @@ function checked(status: i32): i32 {
   return status;
 }
 
+/**
+ * An error that answers the request with a status and a message.
+ * @example
+ * ```ts
+ * import { HttpError } from "rt:http";
+ * function found(name: string | undefined): string {
+ *   if (name === undefined) throw new HttpError(404, "There is no such user.");
+ *   return name;
+ * }
+ * ```
+ */
 export class HttpError extends Error {
   readonly status: i32;
   readonly expose: boolean;

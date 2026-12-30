@@ -24,6 +24,18 @@ interface Output<O> {
   end$(): void;
 }
 
+/**
+ * What a transformation uses to give its results.
+ * @example
+ * ```ts
+ * const firstOnly = new TransformStream<string, string>({
+ *   transform(chunk, controller) {
+ *     controller.enqueue(chunk);
+ *     controller.terminate();
+ *   },
+ * });
+ * ```
+ */
 export class TransformStreamDefaultController<O = unknown> {
   readonly #output: Output<O>;
 
@@ -51,6 +63,20 @@ export class TransformStreamDefaultController<O = unknown> {
   }
 }
 
+/**
+ * Changes the parts of a stream as they go through.
+ * @example
+ * ```ts
+ * const loud = new TransformStream<string, string>({
+ *   transform(chunk, controller) {
+ *     controller.enqueue(chunk.toUpperCase());
+ *   },
+ * });
+ * for await (const text of ReadableStream.from(["hi"]).pipeThrough(loud)) {
+ *   console.log(text);
+ * }
+ * ```
+ */
 export class TransformStream<I = unknown, O = unknown> implements Output<O> {
   readonly readable: ReadableStream<O>;
   readonly writable: WritableStream<I>;

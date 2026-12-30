@@ -15,7 +15,15 @@ export type ChangeFrequency =
   | "yearly"
   | "never";
 
-/** A page of the site. */
+/**
+ * A page of the site.
+ * @example
+ * ```ts
+ * export default function sitemap(): SitemapEntry[] {
+ *   return [{ url: "/" }, { url: "/news", changeFrequency: "daily" }];
+ * }
+ * ```
+ */
 export interface SitemapEntry {
   /** A whole URL, or a path of the site. */
   url: string;

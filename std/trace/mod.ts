@@ -26,6 +26,17 @@ class Trace {
   }
 }
 
+/**
+ * Measures what the application does and sends it to OpenTelemetry.
+ * @example
+ * ```ts
+ * const total = await trace.span("sum", async (span) => {
+ *   span.setAttribute("parts", 2);
+ *   return 1 + 2;
+ * });
+ * console.log(total); // 3
+ * ```
+ */
 export const trace = new Trace();
 
 export type { SpanContext } from "./context.ts";

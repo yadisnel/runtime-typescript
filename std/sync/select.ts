@@ -25,6 +25,16 @@ async function follow<Result, Value>(
   }
 }
 
+/**
+ * Waits for the first of several promises, and says which one it was.
+ * @example
+ * ```ts
+ * const jobs = new Channel<string>(1);
+ * await jobs.send("build");
+ * const done = await select({ job: jobs.recv(), stopped: new Promise<void>(() => {}) });
+ * console.log(done.key); // job
+ * ```
+ */
 export async function select<T extends { [K in keyof T]: Promise<unknown> }>(
   branches: T,
   signal?: AbortSignal,

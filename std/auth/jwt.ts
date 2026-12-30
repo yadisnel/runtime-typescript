@@ -131,6 +131,18 @@ function partsOf(token: string): Parts {
   };
 }
 
+/**
+ * Makes a signed token with some claims.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * import { random } from "rt:crypto";
+ * const key: JwtKey = random.bytes(32);
+ * const token = await jwt.sign({ role: "admin" }, key, { expiresIn: Duration.hours(1) });
+ * const claims = await jwt.verify<{ role: string }>(token, key);
+ * console.log(claims.role); // admin
+ * ```
+ */
 export async function sign<C extends object>(
   claims: C,
   key: JwtKey,
@@ -250,6 +262,17 @@ function checkClaims(claims: Members, options: VerifyOptions): void {
   }
 }
 
+/**
+ * The claims of a token. Throws when its signature, its dates or its audience are wrong.
+ * @example
+ * ```ts
+ * import { random } from "rt:crypto";
+ * const key: JwtKey = random.bytes(32);
+ * const token = await jwt.sign({ role: "admin" }, key);
+ * const claims = await jwt.verify<{ role: string }>(token, key);
+ * console.log(claims.role); // admin
+ * ```
+ */
 export async function verify<C>(
   token: string,
   keys: JwtKey | JwtKey[] | JwksSource,
@@ -265,7 +288,16 @@ export async function verify<C>(
   return validate<C & JwtClaims>(parts.payload);
 }
 
-/** The header and the claims of a token whose signature nobody checked. */
+/**
+ * The header and the claims of a token whose signature nobody checked.
+ * @example
+ * ```ts
+ * import { random } from "rt:crypto";
+ * const token = await jwt.sign({ role: "admin" }, random.bytes(32));
+ * const { payload } = jwt.decode(token);
+ * console.log("role" in payload); // true
+ * ```
+ */
 export function decode(token: string): { header: object; payload: object } {
   const { header, payload } = partsOf(token);
   return { header, payload };

@@ -4,7 +4,18 @@ import { sink } from "./sort.ts";
 import { Vec } from "./vec.ts";
 import { Walk } from "./walk.ts";
 
-/** A heap whose top is its largest element. The children of the one at `i` are at `2 * i + 1` and `2 * i + 2`. */
+/**
+ * A heap whose top is its largest element. The children of the one at `i` are at `2 * i + 1` and `2 * i + 2`.
+ * @example
+ * ```ts
+ * const heap = new BinaryHeap<number>((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+ * heap.push(5);
+ * heap.push(1);
+ * heap.push(3);
+ * console.log(heap.pop()); // 1
+ * console.log(heap.peek()); // 3
+ * ```
+ */
 export class BinaryHeap<T> {
   private readonly items: T[] = [];
 

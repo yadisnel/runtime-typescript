@@ -46,7 +46,15 @@ const LARGEST_COOKIE = 4096;
 /** The room for `Path`, `Expires`, `HttpOnly`, `Secure` and `SameSite`. */
 const ATTRIBUTES = 96;
 
-/** The error of a session that does not fit in a cookie. */
+/**
+ * The error of a session that does not fit in a cookie.
+ * @example
+ * ```ts
+ * function isTooLarge(error: unknown): boolean {
+ *   return error instanceof SessionError;
+ * }
+ * ```
+ */
 export class SessionError extends Error {
   override code: string;
 
@@ -71,6 +79,17 @@ function recordOf<S>(text: string): Kept<S> | null {
   return is<Kept<S>>(value) ? value : null;
 }
 
+/**
+ * Reads, starts and ends the session of a request.
+ * @example
+ * ```ts
+ * interface Account { userId: number }
+ * const accounts = session<Account>({ secret: "a secret of thirty-two characters" });
+ * async function signOut(ctx: SessionContext): Promise<void> {
+ *   await accounts.destroy(ctx);
+ * }
+ * ```
+ */
 export class SessionManager<S> {
   readonly #sealer: Sealer;
   readonly #cookie: string;
@@ -172,6 +191,17 @@ function nameOf(id: string): string {
   return hash.sha256(id).toBase64(true);
 }
 
+/**
+ * The sessions of an application, kept in a signed cookie or in a store.
+ * @example
+ * ```ts
+ * interface Account { userId: number }
+ * const accounts = session<Account>({ secret: "a secret of thirty-two characters" });
+ * async function signIn(ctx: SessionContext, userId: number): Promise<void> {
+ *   await accounts.write(ctx, { userId });
+ * }
+ * ```
+ */
 export function session<S>(options: SessionOptions): SessionManager<S> {
   return new SessionManager<S>(options);
 }

@@ -1,6 +1,6 @@
 //! What a module exports, as it is written: each declaration without its body.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -55,15 +55,41 @@ pub fn module(text: &str, module: &Module) -> Vec<Declared> {
 #[must_use]
 pub fn declarations(text: &str, module: &Module, every: bool) -> Vec<Declared> {
     let mut out = Vec::new();
-    for item in statements(module) {
+    let all = statements(module);
+    for item in &all {
         let (doc, example) = documented(text, item.start);
-        for Written { name, what, signature, untyped, members } in written(text, item.decl) {
+        for Written { name, what, signature, untyped, mut members } in written(text, item.decl) {
             let Some(name) = item.outside(&name).or_else(|| every.then_some(name)) else { continue };
             let (doc, example, start) = (doc.clone(), example.clone(), item.start);
+            if !every {
+                inherit(text, &all, item.decl, &mut members);
+            }
             out.push(Declared { name, what, signature, doc, example, untyped, members, start });
         }
     }
     out
+}
+
+/// Adds to the members of a declaration those that it has from what nothing can import, which has no entry of its own.
+fn inherit(text: &str, all: &[Statement<'_>], decl: &Decl, members: &mut Vec<Declared>) {
+    let mut known: HashSet<String> = members.iter().map(|member| member.name.clone()).collect();
+    let mut seen = HashSet::new();
+    let mut parents = members::parents(decl);
+    while let Some(name) = parents.pop() {
+        let is_hidden = |one: &&Statement<'_>| own_name(one.decl) == Some(name) && one.outside(name).is_none();
+        let Some(parent) = all.iter().find(is_hidden).filter(|_| seen.insert(name)) else { continue };
+        members.extend(members::of(text, parent.decl).into_iter().filter(|member| known.insert(member.name.clone())));
+        parents.extend(members::parents(parent.decl));
+    }
+}
+
+/// The name of a class or of an interface.
+fn own_name(decl: &Decl) -> Option<&str> {
+    match decl {
+        Decl::Class(class) => Some(&class.ident.sym),
+        Decl::TsInterface(interface) => Some(&interface.id.sym),
+        _ => None,
+    }
 }
 
 /// The documentation before a byte, and the example inside it.
@@ -156,12 +182,9 @@ fn written(text: &str, decl: &Decl) -> Vec<Written> {
             });
             one(name, What::Function, of_function(text, function), untyped, Vec::new())
         }
-        Decl::Class(class) => {
-            one(&class.ident.sym, What::Class, of_class(text, class), None, members::of_class(text, class))
-        }
+        Decl::Class(class) => one(&class.ident.sym, What::Class, of_class(text, class), None, members::of(text, decl)),
         Decl::TsInterface(interface) => {
-            let members = members::of_interface(text, interface);
-            one(&interface.id.sym, What::Interface, whole(text, decl), None, members)
+            one(&interface.id.sym, What::Interface, whole(text, decl), None, members::of(text, decl))
         }
         Decl::TsTypeAlias(alias) => one(&alias.id.sym, What::Alias, whole(text, decl), None, Vec::new()),
         Decl::TsEnum(e) => one(&e.id.sym, What::Enum, whole(text, decl), None, Vec::new()),

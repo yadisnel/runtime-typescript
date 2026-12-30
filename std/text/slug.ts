@@ -77,7 +77,13 @@ function asciiWords(s: string): string[] {
   return out;
 }
 
-/** `s` as a part of a URL: its letters in ASCII, and `separator` where there is anything else. */
+/**
+ * `s` as a part of a URL: its letters in ASCII, and `separator` where there is anything else.
+ * @example
+ * ```ts
+ * console.log(slugify("Ñandú & Co")); // nandu-co
+ * ```
+ */
 export function slugify(s: string, options: SlugOptions = {}): string {
   const separator = options.separator ?? "-";
   const locale = options.locale === undefined ? "" : localeChecked(options.locale).toLowerCase();

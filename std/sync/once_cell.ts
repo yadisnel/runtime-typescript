@@ -3,6 +3,15 @@ interface Kept<T> {
   readonly value: T;
 }
 
+/**
+ * A value that is made once, the first time somebody asks for it.
+ * @example
+ * ```ts
+ * const settings = new OnceCell<string>();
+ * console.log(await settings.getOrInit(async () => "loaded")); // loaded
+ * console.log(settings.get()); // loaded
+ * ```
+ */
 export class OnceCell<T> {
   private kept: Kept<T> | undefined = undefined;
   private initializing: Promise<T> | undefined = undefined;

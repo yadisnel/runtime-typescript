@@ -120,7 +120,18 @@ function endLoop(client: i64, id: i64): void {
   call.end();
 }
 
-/** A consumer, which gives the messages of a stream that the program asks for. */
+/**
+ * A consumer, which gives the messages of a stream that the program asks for.
+ * @example
+ * ```ts
+ * async function work(consumer: Consumer): Promise<void> {
+ *   for await (const message of consumer.fetch({ max: 10 })) {
+ *     console.log(message.text());
+ *     message.ack();
+ *   }
+ * }
+ * ```
+ */
 export class Consumer {
   readonly #client: i64;
   readonly #stream: string;
@@ -152,7 +163,17 @@ export class Consumer {
   }
 }
 
-/** The streams of the servers. */
+/**
+ * The streams of the servers.
+ * @example
+ * ```ts
+ * async function store(streams: JetStream): Promise<i64> {
+ *   await streams.addStream({ name: "ORDERS", subjects: ["orders.*"] });
+ *   const { seq } = await streams.publish("orders.new", "order 7", { msgId: "7" });
+ *   return seq;
+ * }
+ * ```
+ */
 export class JetStream {
   readonly #client: i64;
 

@@ -29,6 +29,17 @@ function failure(error: unknown): string {
   return eventOf({ event: "fail", data: document });
 }
 
+/**
+ * A function of the server that sends its values one by one.
+ * @example
+ * ```ts
+ * const ticks: Stream<{ count: i32 }, i32> = stream(async function* (_ctx, input: { count: i32 }) {
+ *   for (let at: i32 = 0; at < input.count; at += 1) {
+ *     yield at;
+ *   }
+ * });
+ * ```
+ */
 export class Stream<I, O> extends ServerFunction {
   readonly kind = "stream";
   readonly #run: Run<I, O>;
@@ -53,6 +64,17 @@ export class Stream<I, O> extends ServerFunction {
   }
 }
 
+/**
+ * Makes a function of the server that sends its values one by one, as they come.
+ * @example
+ * ```ts
+ * const countdown = stream(async function* (_ctx, input: { from: i32 }) {
+ *   for (let left = input.from; left > 0; left -= 1) {
+ *     yield left;
+ *   }
+ * });
+ * ```
+ */
 export function stream<I, O>(
   f: (ctx: Ctx, input: I) => AsyncIterable<O>,
   options: StreamOptions<O> = {},

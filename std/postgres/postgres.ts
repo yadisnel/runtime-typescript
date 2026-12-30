@@ -14,11 +14,29 @@ export interface PgOptions extends ServerOptions {
   applicationName?: string;
 }
 
+/**
+ * Opens a PostgreSQL database by its address.
+ * @example
+ * ```ts
+ * import { useDatabase } from "rt:sql";
+ * function connect(url: string): void {
+ *   useDatabase(postgres.connect(url, { max: 10, applicationName: "shop" }));
+ * }
+ * ```
+ */
 export function connect(url: string, options: PgOptions = {}): Database {
   return openServer("postgres", url, options);
 }
 
-/** Sends `payload` to those that listen to `channel`. */
+/**
+ * Sends `payload` to those that listen to `channel`.
+ * @example
+ * ```ts
+ * async function placed(id: i64): Promise<void> {
+ *   await postgres.notify("orders", String(id));
+ * }
+ * ```
+ */
 export async function notify(channel: string, payload: string): Promise<void> {
   await database().sql`select pg_notify(${channel}, ${payload})`.exec();
 }

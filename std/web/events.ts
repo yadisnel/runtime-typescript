@@ -43,6 +43,14 @@ interface Listener {
   isRemoved: boolean;
 }
 
+/**
+ * Something that happened, for those who listen to an `EventTarget`.
+ * @example
+ * ```ts
+ * const event = new Event("saved", { cancelable: true });
+ * console.log(event.type); // saved
+ * ```
+ */
 export class Event {
   readonly type: string;
   readonly bubbles: boolean;
@@ -153,6 +161,14 @@ async function call(callback: EventListenerOrEventListenerObject, event: Event):
   }
 }
 
+/**
+ * An event with data of your own in `detail`.
+ * @example
+ * ```ts
+ * const event = new CustomEvent("saved", { detail: { id: 7 } });
+ * console.log(event.detail?.id); // 7
+ * ```
+ */
 export class CustomEvent<T = unknown> extends Event {
   readonly detail: T | null;
 
@@ -162,6 +178,15 @@ export class CustomEvent<T = unknown> extends Event {
   }
 }
 
+/**
+ * What others can listen to.
+ * @example
+ * ```ts
+ * const orders = new EventTarget();
+ * orders.addEventListener("placed", (event) => console.log(event.type));
+ * orders.dispatchEvent(new Event("placed"));
+ * ```
+ */
 export class EventTarget {
   /** A new list replaces it on each change, so an event goes on with the one it began with. */
   #listeners: readonly Listener[] = [];

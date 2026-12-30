@@ -6,10 +6,11 @@
 //! `aborts` end the process, with the message their first line says, and those of `stacks` give stacks in the form of
 //! 005 `contracts/stack-format.md`. `// @tz: <zone>` in the first line is the time zone of the process, which is UTC in
 //! the others, `process.rs` says how a program gets arguments, an environment and an input, and `// @http` and `// @smtp`
-//! ask for the servers of `http_server.rs` and `smtp_server.rs`.
+//! ask for the servers of `http_server.rs` and `smtp_server.rs`. The examples of the comments of `std/` run too.
 
 mod cases;
 mod covered;
+mod examples;
 mod http_server;
 mod process;
 mod programs;
@@ -213,8 +214,9 @@ fn main() {
     let areas = folders_of(&root.join("../rtc-tests/differential"));
     let areas = areas.iter().flat_map(|folder| files(folder, "ts")).filter(|path| !programs::is_refused(path));
     let modules = of_modules(&root.join("../rtc-tests/std"));
-    let all = all.chain(programs.into_iter().flatten()).chain(areas).chain(modules).flat_map(builds);
     let names: Vec<String> = std::env::args().skip(1).filter(|argument| !argument.starts_with('-')).collect();
+    let examples = if examples::are_asked(&names) { examples::files(root) } else { Vec::new() };
+    let all = all.chain(programs.into_iter().flatten()).chain(areas).chain(modules).chain(examples).flat_map(builds);
     let is_asked =
         |path: &Path| names.is_empty() || names.iter().any(|name| path.to_string_lossy().contains(name.as_str()));
     let asked: Vec<(PathBuf, &str)> = all.filter(|(path, _)| is_asked(path)).collect();

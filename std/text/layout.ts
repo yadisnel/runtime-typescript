@@ -1,7 +1,13 @@
 import { numberOf, textSegments, textWidth } from "./native.ts";
 import { GRAPHEMES } from "./unicode.ts";
 
-/** `s` when it has `maxGraphemes` or fewer, or its start and `ellipsis`, which counts. */
+/**
+ * `s` when it has `maxGraphemes` or fewer, or its start and `ellipsis`, which counts.
+ * @example
+ * ```ts
+ * console.log(shorten("a long sentence", 7)); // a long…
+ * ```
+ */
 export function shorten(s: string, maxGraphemes: i64, ellipsis: string = "…"): string {
   const most = Math.max(numberOf(maxGraphemes), 0);
   const parts = textSegments(s, GRAPHEMES);
@@ -60,7 +66,13 @@ function piecesOfWord(word: string, width: number, breaks: boolean): [number, st
   return pieces.map((piece, at): [number, string] => [at, piece]);
 }
 
-/** `s` in lines of up to `width` cells of a terminal, broken at the spaces. The line breaks of `s` stay. */
+/**
+ * `s` in lines of up to `width` cells of a terminal, broken at the spaces. The line breaks of `s` stay.
+ * @example
+ * ```ts
+ * console.log(wrap("one two three", 7).split("\n").join("|")); // one two|three
+ * ```
+ */
 export function wrap(s: string, width: i64, options: WrapOptions = {}): string {
   const indent = options.indent ?? "";
   const room = Math.max(numberOf(width) - textWidth(indent), 1);
@@ -90,7 +102,13 @@ function commonStart(one: string, other: string): string {
   return one.slice(0, end);
 }
 
-/** `s` without the spaces and tabs that all its lines start with. A line of spaces alone becomes empty. */
+/**
+ * `s` without the spaces and tabs that all its lines start with. A line of spaces alone becomes empty.
+ * @example
+ * ```ts
+ * console.log(dedent("  one\n    two").split("\n").join("|")); // one|  two
+ * ```
+ */
 export function dedent(s: string): string {
   const lines = s.split("\n");
   let margin: string | undefined = undefined;
@@ -103,7 +121,13 @@ export function dedent(s: string): string {
   return lines.map((line) => (isBlank(line) ? "" : line.slice(cut))).join("\n");
 }
 
-/** `s` with `prefix` before each line that is not blank. */
+/**
+ * `s` with `prefix` before each line that is not blank.
+ * @example
+ * ```ts
+ * console.log(indent("one\ntwo", "> ").split("\n").join("|")); // > one|> two
+ * ```
+ */
 export function indent(s: string, prefix: string): string {
   return s.split("\n").map((line) => (isBlank(line) ? line : prefix + line)).join("\n");
 }

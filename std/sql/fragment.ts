@@ -25,7 +25,17 @@ const MOST_VALUES = 65_535;
 /** SQLite has fewer. */
 const MOST_OF_SQLITE = 32_766;
 
-/** A piece of a query, with its own parameters. */
+/**
+ * A piece of a query, with its own parameters.
+ * @example
+ * ```ts
+ * async function names(isNewestFirst: boolean): Promise<string[]> {
+ *   const order: SqlFragment = isNewestFirst ? sql.fragment`order by id desc` : sql.fragment`order by id`;
+ *   const rows = await sql<{ name: string }>`select name from users ${order}`;
+ *   return rows.map((row) => row.name);
+ * }
+ * ```
+ */
 export class SqlFragment {
   readonly #parts: readonly Part[];
 

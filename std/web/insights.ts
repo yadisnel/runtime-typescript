@@ -92,6 +92,12 @@ export function observe(f: Observer): void {
  * Calls `f` for each error that no handler catches, after the answer to its request. One of a promise that nobody awaits is
  * among them, and it has an empty request when it came outside of all. What `f` throws goes to the log. The
  * errors that are answers, as an `HttpError` below 500, are not among them.
+ * @example
+ * ```ts
+ * onRequestError((error, request) => {
+ *   console.error(`${request.method} ${request.route}: ${error.message}`);
+ * });
+ * ```
  */
 export function onRequestError(
   f: (error: Error, request: FailedRequest, ctx: { kind: HandlerKind }) => void | Promise<void>,

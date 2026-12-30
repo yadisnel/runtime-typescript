@@ -67,6 +67,14 @@ async function next(connection: i64): Promise<Notification | undefined> {
 /**
  * The notifications of a channel from now on. Those that the server sends while the connection opens again are lost, as
  * for any client. An error of the first connection ends the loop.
+ * @example
+ * ```ts
+ * async function follow(): Promise<void> {
+ *   for await (const { payload } of postgres.listen("orders")) {
+ *     console.log(payload);
+ *   }
+ * }
+ * ```
  */
 export async function* listen(
   channel: string,

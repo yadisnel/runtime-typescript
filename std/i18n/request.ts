@@ -29,6 +29,13 @@ export function currentLocale(): string {
   return usual;
 }
 
+/**
+ * The language of a request: the one it chose, or the first it accepts that the project has.
+ * @example
+ * ```ts
+ * console.log(locale().length > 0); // true
+ * ```
+ */
 export function locale(ctx?: Ctx): string {
   if (ctx === undefined) {
     return currentLocale();
@@ -41,6 +48,16 @@ export function locale(ctx?: Ctx): string {
   return asked.length === 0 ? currentLocale() : embedded(asked);
 }
 
+/**
+ * Keeps in a cookie the language that somebody chose.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * function useSpanish(ctx: Ctx): void {
+ *   setLocale(ctx, "es");
+ * }
+ * ```
+ */
 export function setLocale(ctx: Ctx, tag: string): void {
   if (!isEmbedded(tag)) {
     throw new RangeError(`The project has no locale \`${tag}\``);

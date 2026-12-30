@@ -11,6 +11,16 @@ export interface FnErrorOptions extends HttpErrorOptions {
   fields?: HashMap<string, string[]>;
 }
 
+/**
+ * The error of a function of the server that the page gets, with its status, its code and its message.
+ * @example
+ * ```ts
+ * const buy = action((_ctx, input: { amount: i32 }) => {
+ *   if (input.amount > 10) throw new FnError(409, "ERR_NO_STOCK", "There are not so many.");
+ *   return input.amount;
+ * });
+ * ```
+ */
 export class FnError extends HttpError {
   readonly fields: HashMap<string, string[]> | undefined;
 

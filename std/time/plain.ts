@@ -148,6 +148,15 @@ function isoWeek(date: PlainDate): i64 {
   return quotientOf<i64>(thursday - daysFrom(year, 1, 1), DAYS_PER_WEEK) + 1;
 }
 
+/**
+ * A day of the calendar, without a time or a zone.
+ * @example
+ * ```ts
+ * const invoice = PlainDate.parse("2026-01-31");
+ * console.log(invoice.add({ months: 1 }).toString()); // 2026-02-28
+ * console.log(invoice.daysInMonth); // 31
+ * ```
+ */
 export class PlainDate {
   readonly year: i32;
   readonly month: i32;
@@ -268,6 +277,14 @@ function checkField(name: string, value: i32, last: i32): void {
   }
 }
 
+/**
+ * A time of the day, without a day or a zone.
+ * @example
+ * ```ts
+ * const opening = PlainTime.parse("09:30:00");
+ * console.log(opening.add(Duration.minutes(45)).minute); // 15
+ * ```
+ */
 export class PlainTime {
   readonly hour: i32;
   readonly minute: i32;
@@ -319,6 +336,14 @@ export class PlainTime {
   }
 }
 
+/**
+ * A day and a time, without a zone.
+ * @example
+ * ```ts
+ * const meeting = PlainDateTime.parse("2026-03-10T09:30:00");
+ * console.log(meeting.add({ hours: 2 }).time.hour); // 11
+ * ```
+ */
 export class PlainDateTime {
   readonly date: PlainDate;
   readonly time: PlainTime;

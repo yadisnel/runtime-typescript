@@ -38,18 +38,52 @@ export interface Validator<T> {
   tryValidate(value: unknown): Result<T, ValidationError>;
 }
 
+/**
+ * The value with its type, or everything that is wrong, without throwing.
+ * @example
+ * ```ts
+ * const read = tryValidate<{ age: number }>({ age: "x" });
+ * console.log(read.isErr()); // true
+ * ```
+ */
 export function tryValidate<T>(value: unknown): Result<T, ValidationError> {
   return isValid<T>(value, refine) ? ok(madeOf<T>(value, refine)) : err(failure<T>(value));
 }
 
+/**
+ * Whether a value is of a type.
+ * @example
+ * ```ts
+ * const value: unknown = { name: "Ada" };
+ * if (is<{ name: string }>(value)) {
+ *   console.log(value.name); // Ada
+ * }
+ * ```
+ */
 export function is<T>(value: unknown): value is T {
   return isValid<T>(value, refine);
 }
 
+/**
+ * The checks of a type as an object that you can pass on.
+ * @example
+ * ```ts
+ * const users = validator<{ name: string }>();
+ * console.log(users.validate({ name: "Ada" }).name); // Ada
+ * ```
+ */
 export function validator<T>(): Validator<T> {
   return { validate: (value) => validate<T>(value), tryValidate: (value) => tryValidate<T>(value) };
 }
 
+/**
+ * The JSON Schema of a type.
+ * @example
+ * ```ts
+ * const schema = JSON.stringify(jsonSchema<{ name: string }>());
+ * console.log(schema.includes("name")); // true
+ * ```
+ */
 export function jsonSchema<T>(): unknown {
   return JSON.parse(schemaText<T>());
 }

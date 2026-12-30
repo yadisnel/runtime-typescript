@@ -9,6 +9,15 @@ const SHORTEST: i64 = 1_000_000;
 /** A time that the clock never reaches. */
 const NEVER: i64 = 9_223_372_036_854_775_807;
 
+/**
+ * Gives the number of each tick, one every `d`. The ticks that nobody was waiting for are skipped.
+ * @example
+ * ```ts
+ * for await (const turn of interval(1)) {
+ *   if (turn === 2) break;
+ * }
+ * ```
+ */
 export async function* interval(d: Duration | i64, signal?: AbortSignal): AsyncIterable<i64> {
   const asked = nanosOf(d);
   const period = asked < SHORTEST ? SHORTEST : asked;
