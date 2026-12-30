@@ -69,7 +69,7 @@ impl Checker {
     /// The type of the parameter `symbol` where `returned` is true, if it narrows it and tells it apart from the rest.
     fn refinement(&mut self, returned: &Expr, symbol: usize) -> Option<TypeId> {
         let declared = self.symbols[symbol].ty;
-        if declared == well_known::BOOLEAN || self.declared.reassigned.contains(&symbol) {
+        if declared == well_known::BOOLEAN || self.last_assigned(symbol).is_some() {
             return None;
         }
         let before = self.narrowed(symbol).unwrap_or(declared);

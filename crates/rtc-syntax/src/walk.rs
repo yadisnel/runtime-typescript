@@ -25,6 +25,12 @@ pub trait Visit<'a> {
     fn stmt(&mut self, stmt: &'a Stmt) {
         walk_stmt(self, stmt);
     }
+    /// The statements of a block or of the body of a function, which share a scope.
+    fn statements(&mut self, stmts: &'a [Stmt]) {
+        for stmt in stmts {
+            self.stmt(stmt);
+        }
+    }
     /// A declaration.
     fn decl(&mut self, decl: &'a Decl) {
         walk_decl(self, decl);
@@ -95,7 +101,7 @@ pub fn walk_item<'a, V: Visit<'a> + ?Sized>(v: &mut V, item: &'a ModuleItem) {
 /// The children of a statement.
 pub fn walk_stmt<'a, V: Visit<'a> + ?Sized>(v: &mut V, stmt: &'a Stmt) {
     match stmt {
-        Stmt::Block(block) => block.stmts.iter().for_each(|s| v.stmt(s)),
+        Stmt::Block(block) => v.statements(&block.stmts),
         Stmt::Expr(expr) => v.expr(&expr.expr),
         Stmt::Decl(decl) => v.decl(decl),
         Stmt::Return(ret) => ret.arg.iter().for_each(|e| v.expr(e)),
@@ -114,13 +120,13 @@ pub fn walk_stmt<'a, V: Visit<'a> + ?Sized>(v: &mut V, stmt: &'a Stmt) {
             }
         }
         Stmt::Try(attempt) => {
-            attempt.block.stmts.iter().for_each(|s| v.stmt(s));
+            v.statements(&attempt.block.stmts);
             if let Some(handler) = &attempt.handler {
                 handler.param.iter().for_each(|p| v.pat(p));
-                handler.body.stmts.iter().for_each(|s| v.stmt(s));
+                v.statements(&handler.body.stmts);
             }
             if let Some(finalizer) = &attempt.finalizer {
-                finalizer.stmts.iter().for_each(|s| v.stmt(s));
+                v.statements(&finalizer.stmts);
             }
         }
         Stmt::With(with) => {
@@ -269,7 +275,7 @@ pub fn walk_function<'a, V: Visit<'a> + ?Sized>(v: &mut V, function: &'a Functio
     }
     function.return_type.iter().for_each(|t| v.ts_type(&t.type_ann));
     if let Some(body) = &function.body {
-        body.stmts.iter().for_each(|s| v.stmt(s));
+        v.statements(&body.stmts);
     }
 }
 
@@ -302,7 +308,7 @@ pub fn walk_class<'a, V: Visit<'a> + ?Sized>(v: &mut V, class: &'a Class) {
                 prop.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
                 prop.value.iter().for_each(|e| v.expr(e));
             }
-            ClassMember::StaticBlock(block) => block.body.stmts.iter().for_each(|s| v.stmt(s)),
+            ClassMember::StaticBlock(block) => v.statements(&block.body.stmts),
             ClassMember::TsIndexSignature(signature) => {
                 signature.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
             }
@@ -338,7 +344,7 @@ pub fn walk_constructor<'a, V: Visit<'a> + ?Sized>(v: &mut V, constructor: &'a r
         }
     }
     if let Some(body) = &constructor.body {
-        body.stmts.iter().for_each(|s| v.stmt(s));
+        v.statements(&body.stmts);
     }
 }
 
@@ -398,7 +404,7 @@ fn walk_other_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
             a.params.iter().for_each(|p| v.pat(p));
             a.return_type.iter().for_each(|t| v.ts_type(&t.type_ann));
             match a.body.as_ref() {
-                ArrowFunctionBody::FunctionBody(block) => block.stmts.iter().for_each(|s| v.stmt(s)),
+                ArrowFunctionBody::FunctionBody(block) => v.statements(&block.stmts),
                 ArrowFunctionBody::Expr(e) => v.expr(e),
             }
         }

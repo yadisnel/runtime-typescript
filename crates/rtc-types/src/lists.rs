@@ -2,6 +2,8 @@
 //! primitive. `{ length: number }` takes a string and any list, and an interface with some method that arrays have takes
 //! one when its results may be those of an array.
 
+use std::collections::HashMap;
+
 use crate::intern::{Interner, NUMBER_INDEX_KEY, Property, Signature, Type, TypeId, well_known};
 use crate::relate::{Relations, apparent_member, gives};
 
@@ -18,6 +20,7 @@ pub fn has_member(types: &mut Interner, primitive: TypeId, name: &str) -> bool {
 #[derive(Debug, Default)]
 pub struct Lists {
     relations: Relations,
+    primitives: HashMap<TypeId, Vec<TypeId>>,
 }
 
 impl Lists {
@@ -38,6 +41,15 @@ impl Lists {
     /// members, and one at least of those it may lack.
     pub fn primitives(&mut self, types: &mut Interner, ty: TypeId) -> Vec<TypeId> {
         let ty = types.expand(ty);
+        if let Some(known) = self.primitives.get(&ty) {
+            return known.clone();
+        }
+        let found = self.primitives_that_fit(types, ty);
+        self.primitives.insert(ty, found.clone());
+        found
+    }
+
+    fn primitives_that_fit(&mut self, types: &mut Interner, ty: TypeId) -> Vec<TypeId> {
         let Type::Object { properties, calls } = types.get(ty).clone() else { return Vec::new() };
         if !calls.is_empty() {
             return Vec::new();
