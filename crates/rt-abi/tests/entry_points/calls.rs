@@ -11,13 +11,14 @@ use std::task::{Context, Poll, Wake, Waker};
 use rt_abi::array::Array;
 use rt_abi::bytes_entry::rt_bytes_resize;
 use rt_abi::calls::{
-    self, Answer, Asked, Buffer, Cancelled, Ended, Idle, Module, rt_call_bytes, rt_call_cancel, rt_call_end,
+    self, Answer, Asked, AtEnd, Buffer, Cancelled, Ended, Idle, Module, rt_call_bytes, rt_call_cancel, rt_call_end,
     rt_call_failed, rt_call_new, rt_call_now, rt_call_number, rt_call_put_bytes, rt_call_put_number, rt_call_put_text,
     rt_call_start, rt_call_text, rt_call_texts,
 };
 use rt_abi::entry::{rt_alloc_array, rt_await, rt_promise_new, rt_string_from_utf8};
 use rt_abi::microtasks;
 use rt_abi::object::kind;
+use rt_abi::request_entry::{Exchange, Left, Received};
 use rt_abi::string_object;
 use rt_abi::turns::{self, Owner};
 use rt_gc::{CollectKind, Heap, RootHandle, TypeInfo};
@@ -31,7 +32,12 @@ const OPERATION: i64 = 7;
 /// The stack of a turn.
 const ROOM: usize = 256 << 10;
 
-static MODULE: Module = Module { start, now, stop };
+static MODULE: Module = Module { start, now, stop, at_end };
+
+/// The operations by what happens to them when their request ends; [`OPERATION`] stops.
+const FOLLOWS: i64 = 1;
+const FINISHES: i64 = 2;
+const CLOSES: i64 = 3;
 
 thread_local! {
     static ASKED: RefCell<Vec<Asked>> = const { RefCell::new(Vec::new()) };
@@ -51,6 +57,15 @@ fn now(asked: Asked) -> Ended {
         bytes: asked.bytes.into_iter().map(Buffer::Outside).collect(),
     };
     if answer.numbers.is_empty() { Err(answer) } else { Ok(answer) }
+}
+
+fn at_end(asked: &Asked) -> AtEnd {
+    match asked.operation {
+        FOLLOWS => AtEnd::Follows,
+        FINISHES => AtEnd::Finishes,
+        CLOSES => AtEnd::Closes,
+        _ => AtEnd::stops(asked),
+    }
 }
 
 fn stop() {
@@ -94,8 +109,12 @@ fn array(data: &[u8]) -> *mut u8 {
 }
 
 fn new_call() -> i64 {
+    new_call_of(OPERATION)
+}
+
+fn new_call_of(operation: i64) -> i64 {
     // SAFETY: the address of the module.
-    unsafe { rt_call_new(MODULE.address(), OPERATION) }
+    unsafe { rt_call_new(MODULE.address(), operation) }
 }
 
 /// Notes the end of the call that settles the promise `promise`.
@@ -278,6 +297,89 @@ fn the_calls_of_a_request_end_with_it() {
     assert!(!calls::finish(gone, Ok(Answer::default())));
     assert!(calls::finish(kept, Ok(Answer::default())));
     assert_eq!(take_ended(), [promise]);
+}
+
+/// Starts a call of `operation` in the code of `owner`.
+fn started_by(owner: Owner, operation: i64) -> i64 {
+    turns::run(owner, ROOM, || {
+        let id = new_call_of(operation);
+        started(id);
+        id
+    })
+}
+
+/// Polls the operation of the call `id`, which never ends by itself, and ends the call as a core does.
+fn step(id: i64) {
+    let operation = pin!(calls::unless_cancelled(id, std::future::pending()));
+    if let Poll::Ready(Some(ended)) = operation.poll(&mut Context::from_waker(Waker::noop())) {
+        calls::finish(id, ended);
+    }
+}
+
+/// Whether the call `id` failed, and why.
+fn failure(id: i64) -> (u8, i64) {
+    (rt_call_failed(id), rt_call_number(id, 0))
+}
+
+#[test]
+fn nobody_waits_for_a_request_and_only_what_follows_it_stops() {
+    let _core = start_calls();
+    let owner = Owner::request();
+    let exchange = Exchange::new(Received::default(), owner);
+    let [stops, follows, finishes, closes] =
+        [OPERATION, FOLLOWS, FINISHES, CLOSES].map(|operation| started_by(owner, operation));
+    let of_another = started_by(Owner::request(), FOLLOWS);
+    exchange.leave(Left::Client);
+    exchange.leave(Left::Time);
+    let all = [stops, follows, finishes, closes, of_another];
+    all.into_iter().for_each(step);
+    assert_eq!(all.map(failure), [(0, 0), (1, 1), (0, 0), (0, 0), (0, 0)]);
+    let undoes = started_by(owner, FOLLOWS);
+    step(undoes);
+    assert_eq!(failure(undoes), (0, 0), "what starts later runs");
+}
+
+#[test]
+fn a_request_that_ends_waits_for_what_the_program_gives_back() {
+    let _core = start_calls();
+    let owner = Owner::request();
+    let exchange = Exchange::new(Received::default(), owner);
+    let [follows, closes] = [FOLLOWS, CLOSES].map(|operation| started_by(owner, operation));
+    let count = Arc::new(Count::default());
+    let waker = Waker::from(Arc::clone(&count));
+    let mut context = Context::from_waker(&waker);
+    let is_late = Cell::new(false);
+    let grace = poll_fn(|_| if is_late.get() { Poll::Ready(()) } else { Poll::Pending });
+    let mut settled = pin!(exchange.settle(grace));
+    assert!(settled.as_mut().poll(&mut context).is_pending());
+    step(follows);
+    assert_eq!(failure(follows), (1, 3));
+    assert!(count.0.load(Ordering::Relaxed) > 0, "the end of an operation wakes who waits");
+    let undoes = started_by(owner, FOLLOWS);
+    assert!(settled.as_mut().poll(&mut context).is_pending());
+    is_late.set(true);
+    assert!(settled.as_mut().poll(&mut context).is_pending());
+    step(undoes);
+    assert_eq!(failure(undoes), (1, 3), "it had its time");
+    let [refused, last] = [FINISHES, CLOSES].map(|operation| started_by(owner, operation));
+    assert_eq!((failure(refused), failure(last)), ((1, 3), (0, 0)));
+    assert!(calls::finish(last, Ok(Answer::default())));
+    assert!(settled.as_mut().poll(&mut context).is_pending());
+    assert!(calls::finish(closes, Ok(Answer::default())));
+    assert!(settled.poll(&mut context).is_ready());
+}
+
+#[test]
+fn a_request_without_operations_ends_at_once() {
+    let _core = start_calls();
+    let kept = new_call_of(FOLLOWS);
+    started(kept);
+    let exchange = Exchange::new(Received::default(), Owner::request());
+    let settled = pin!(exchange.settle(std::future::pending()));
+    assert!(settled.poll(&mut Context::from_waker(Waker::noop())).is_ready());
+    calls::leave(Owner::CORE, Left::Client);
+    step(kept);
+    assert_eq!(failure(kept), (0, 0), "the core has no client that leaves");
 }
 
 #[test]

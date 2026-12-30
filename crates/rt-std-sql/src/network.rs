@@ -1,15 +1,16 @@
 //! The connections to servers of PostgreSQL and MySQL over the network (036 FR-007, FR-008).
 
 use std::io;
+use std::rc::Rc;
 use std::time::Duration;
 
 use rt_std_net::link::{Limit, Link, detach, random};
 use rt_std_net::{ClientOptions, NetError};
 
 use crate::address::{Address, Kind};
-use crate::dialect::Session;
+use crate::dialect::{Halt, Session};
 use crate::failure::{Failure, code};
-use crate::postgres::session::Tls;
+use crate::postgres::session::{Tls, tls_request};
 use crate::server::{Server, Transport};
 use crate::{mysql, postgres};
 
@@ -28,8 +29,8 @@ pub struct Remote {
 /// The connection of a session.
 pub(crate) struct Line {
     link: Link,
-    host: String,
-    tls: ClientOptions,
+    remote: Rc<Remote>,
+    is_secured: bool,
 }
 
 fn of_net(error: NetError) -> io::Error {
@@ -47,8 +48,9 @@ impl Transport for Line {
 
     async fn secure(&mut self) -> io::Result<Option<Vec<u8>>> {
         // The limit of the connection holds for all that it does before it is ready.
-        let secured = self.link.clone().secure(&self.host, self.tls.clone(), Limit::after(None)).await;
+        let secured = self.remote.secured(self.link.clone(), Limit::after(None)).await;
         self.link = secured.map_err(of_net)?;
+        self.is_secured = true;
         Ok(self.link.end_point())
     }
 }
@@ -79,6 +81,41 @@ impl Remote {
         })
     }
 
+    async fn secured(&self, link: Link, limit: Limit) -> Result<Link, NetError> {
+        link.secure(&self.address.host, self.tls.clone(), limit).await
+    }
+
+    /// Stops the query of another connection, which has TLS or not.
+    async fn halt(&self, halt: Halt, is_secured: bool) -> Result<(), Failure> {
+        let request = match halt {
+            Halt::Query(text) => {
+                let mut server = self.connect().await?;
+                let done = server.script(&text).await;
+                server.close().await;
+                return done;
+            }
+            Halt::Request(request) => request,
+        };
+        let limit = Limit::after(Some(CONNECT_TIMEOUT));
+        let sent = async {
+            let mut link = Link::connect(&self.address.host, self.address.port, limit, None).await?;
+            if is_secured {
+                // The request has the key of the connection, which goes as the connection itself.
+                link.write(tls_request()).await?;
+                link.read().await?;
+                link = self.secured(link, limit).await?;
+            }
+            link.write(request).await?;
+            // The server closes the connection when it has read it.
+            link.read().await?;
+            link.close().await;
+            Ok(())
+        };
+        Box::pin(limit.on("connect", sent))
+            .await
+            .map_err(|error: NetError| Failure::new(code::CONNECTION, error.message))
+    }
+
     /// Opens a connection in the time of the address.
     ///
     /// # Errors
@@ -91,7 +128,7 @@ impl Remote {
         let limit = Limit::after(Some(time).filter(|time| !time.is_zero()));
         let opened = async {
             let link = Link::connect(host, *port, limit, None).await?;
-            let transport = Line { link, host: host.clone(), tls: self.tls.clone() };
+            let transport = Line { link, remote: Rc::new(self.clone()), is_secured: false };
             Ok(Server::open(session, transport).await)
         };
         let late = |error: NetError| Failure::new(code::CONNECTION, error.message);
@@ -99,7 +136,15 @@ impl Remote {
     }
 }
 
-/// Says goodbye to the server of a connection that nobody needs, and closes it.
+/// Says goodbye to the server of a connection that nobody needs, and closes it. What it runs stops first: a server goes on
+/// with a query until it has something to write.
 pub(crate) fn leave(server: Server<Line>) {
-    detach(server.close());
+    detach(async move {
+        if let Some(halt) = server.halt() {
+            let Line { remote, is_secured, .. } = server.transport();
+            // Without this the query ends by itself, and nobody waits for it.
+            drop(Box::pin(remote.halt(halt, *is_secured)).await);
+        }
+        server.close().await;
+    });
 }

@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use rt_abi::calls::{Answer, Asked, Buffer, Ended, Module};
+use rt_abi::calls::{Answer, Asked, AtEnd, Buffer, Ended, Module};
 use rt_abi::request_entry::{
     Left, Logged, hold, keep, kept, left, left_now, read, release, set_limit, set_logged, set_route, take_body,
 };
@@ -38,7 +38,7 @@ const REFUSED: i64 = 4;
 const NO_REQUEST: i64 = 0;
 
 /// The module that `rt_request_module` gives.
-pub static MODULE: Module = Module { start, now, stop };
+pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 
 /// An operation; its number is its place. After them come those of [`accepted_calls`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,12 +160,7 @@ fn cores() -> i64 {
 
 /// The answer for the reason `left`.
 fn reason(left: Option<Left>) -> Answer {
-    let number = match left {
-        None => 0,
-        Some(Left::Client) => 1,
-        Some(Left::Time) => 2,
-    };
-    Answer::of_numbers(vec![number])
+    left.map_or_else(|| Answer::of_numbers(vec![0]), Left::answer)
 }
 
 /// Runs `call`, which works with the file at `path` and may block, without stopping the core.

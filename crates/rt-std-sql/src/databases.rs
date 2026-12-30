@@ -94,6 +94,16 @@ pub(crate) fn target(database: i64) -> Result<Target, Failure> {
     with(database, |_, one| one.target.clone())
 }
 
+/// Whether a database is a file.
+pub(crate) fn is_file(database: i64) -> bool {
+    with(database, |_, one| matches!(one.target, Target::Sqlite(..))).unwrap_or_default()
+}
+
+/// Whether a connection that does nothing now is to a file.
+pub(crate) fn has_file(connection: i64) -> bool {
+    OPEN.with_borrow(|open| matches!(open.connections.get(&connection), Some(Some(Held::File(_)))))
+}
+
 /// Keeps a connection that is open and in use, and gives its number.
 pub(crate) fn keep(held: Held) -> i64 {
     OPEN.with_borrow_mut(|open| {

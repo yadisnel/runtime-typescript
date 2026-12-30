@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use rt_abi::calls::{Answer, Arguments, Asked, Buffer, Ended, Module};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Buffer, Ended, Module};
 use rt_std_net::{ClientOptions, client_options};
 
 use crate::address::{Address, Kind};
@@ -20,7 +20,7 @@ use crate::sqlite::Config;
 use crate::way;
 
 /// The module that `rt_sql_module` gives.
-pub static MODULE: Module = Module { start: way::start, now, stop: databases::stop };
+pub static MODULE: Module = Module { start: way::start, now, stop: databases::stop, at_end };
 
 /// The operations that never wait.
 mod at_once {
@@ -65,6 +65,20 @@ mod waiting {
     pub const BACKUP: i64 = 26;
     /// Closes a connection that is of no pool.
     pub const LEAVE: i64 = 33;
+    /// Takes nothing, and waits until the program cancels it: that of who has a ticket.
+    pub const WAIT: i64 = 34;
+}
+
+/// A database of SQLite is one connection, which works off the core and cannot stop in the middle.
+fn at_end(asked: &Asked) -> AtEnd {
+    let subject = asked.numbers.first().copied().unwrap_or_default();
+    let is_file = match asked.operation {
+        waiting::END | waiting::LEAVE => return AtEnd::Closes,
+        waiting::WAIT => false,
+        waiting::CONNECT => databases::is_file(subject),
+        _ => databases::has_file(subject),
+    };
+    if is_file { AtEnd::Finishes } else { AtEnd::Follows }
 }
 
 fn stats(database: i64) -> Result<Answer, Failure> {
@@ -191,6 +205,11 @@ fn question(given: &mut Arguments) -> Question {
     Question { text: given.text(), fields: given.text(), values: given.data() }
 }
 
+/// Whether a call is the wait for a connection.
+pub(crate) fn is_wait(asked: &Asked) -> bool {
+    asked.operation == waiting::WAIT
+}
+
 /// Runs an operation that waits.
 ///
 /// # Errors
@@ -198,6 +217,9 @@ fn question(given: &mut Arguments) -> Question {
 /// The place in the query; the code, the message and what else the database says.
 pub async fn serve(asked: Asked) -> Ended {
     let operation = asked.operation;
+    if operation == waiting::WAIT {
+        return std::future::pending().await;
+    }
     let mut given = asked.arguments();
     let subject = given.number();
     let result = if operation == waiting::CONNECT {
