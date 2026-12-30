@@ -19,8 +19,9 @@ const FILE_NAME = "blob";
 const ANY_TYPE = "application/octet-stream";
 /** What `formParts` gives of each part: name, whether it is a file, name of the file, type, and the ends of its bytes. */
 export const PART_TEXTS = 6;
-/** The digits of a boundary, which no value has by chance. */
+/** The random numbers of a boundary, and the digits of each one: no value has them all by chance. */
 const BOUNDARY_PARTS = 2;
+const PART_DIGITS = 17;
 const LINE_END = /\r\n|\r|\n/g;
 
 /** The value as the form keeps it: a blob is a file with a name. */
@@ -159,7 +160,8 @@ function lines(text: string): string {
 function newBoundary(): string {
   let digits = "";
   for (let part = 0; part < BOUNDARY_PARTS; part += 1) {
-    digits += Math.random().toString().slice(2).padStart(17, "0");
+    // A number under 0.1 has more digits than the others.
+    digits += Math.random().toString().slice(2).padStart(PART_DIGITS, "0").slice(-PART_DIGITS);
   }
   return `----rt-form-${digits}`;
 }
