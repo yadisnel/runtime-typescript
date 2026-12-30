@@ -973,7 +973,8 @@ impl Interner {
     }
 
     /// The generic type that `ty` is an instance of, with its type arguments, also once it was expanded.
-    pub(crate) fn reference_of(&self, ty: TypeId) -> Option<(u32, Vec<TypeId>)> {
+    #[must_use]
+    pub fn reference_of(&self, ty: TypeId) -> Option<(u32, Vec<TypeId>)> {
         match self.get(ty) {
             Type::Instance { generic, args } => Some((*generic, args.clone())),
             Type::Object { .. } => self.opened_from(ty).map(|(generic, args)| (generic, args.to_vec())),

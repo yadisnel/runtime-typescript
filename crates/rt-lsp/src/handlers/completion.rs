@@ -19,7 +19,7 @@ use rtc_types::intern::{Access, Property, Type, TypeId, is_signature_key};
 
 use crate::exports::{exports, import, specifier};
 use crate::handlers::navigation::position;
-use crate::handlers::{UriOf, bytes_of, text_edit};
+use crate::handlers::{UriOf, bytes_of, messages, text_edit};
 use crate::language::{Asked, Checked};
 use crate::message::object;
 use crate::names::{Unit, Units};
@@ -41,6 +41,7 @@ const CLASS: i64 = 7;
 const INTERFACE: i64 = 8;
 const MODULE: i64 = 9;
 const PATH: i64 = 17;
+const CONSTANT: i64 = 21;
 
 /// The method of the context of a request that takes a path, and the type of that context.
 const REDIRECT: (&str, &str) = ("redirect", "Ctx");
@@ -89,6 +90,8 @@ enum Spot<'a> {
     Key(&'a rtc_swc::ast::ObjectLit),
     /// The path that a method of a value takes.
     Path(&'a Expr, &'a Str),
+    /// The first argument of a call of a function, which is a text.
+    Text(&'a Expr, &'a Str),
     /// The name of a tag.
     Tag(&'a Ident),
     /// An attribute of a tag, which has these.
@@ -103,14 +106,19 @@ fn attribute(attribute: &JSXAttrOrSpread) -> Option<&str> {
     }
 }
 
-/// The value and the path of a call like `ctx.redirect("/path")`, when the name of the server is in the path.
-fn path(call: &CallExpr) -> Option<Spot<'_>> {
+/// What a call takes, like the path of `ctx.redirect("/path")`, when the name of the server is in its first text.
+fn text(call: &CallExpr) -> Option<Spot<'_>> {
     let Callee::Expr(callee) = &call.callee else { return None };
-    let Expr::Member(member) = callee.as_ref() else { return None };
-    let is_redirect = matches!(&member.prop, MemberProp::Ident(name) if &*name.sym == REDIRECT.0);
-    let Expr::Lit(Lit::Str(path)) = call.args.first()?.expr.as_ref() else { return None };
-    let is_here = path.value.as_str().is_some_and(|path| path.contains(HERE));
-    (is_redirect && is_here).then_some(Spot::Path(&member.obj, path))
+    let Expr::Lit(Lit::Str(text)) = call.args.first()?.expr.as_ref() else { return None };
+    if !text.value.as_str().is_some_and(|text| text.contains(HERE)) {
+        return None;
+    }
+    Some(match callee.as_ref() {
+        Expr::Member(member) if matches!(&member.prop, MemberProp::Ident(name) if &*name.sym == REDIRECT.0) => {
+            Spot::Path(&member.obj, text)
+        }
+        callee => Spot::Text(callee, text),
+    })
 }
 
 #[derive(Default)]
@@ -123,7 +131,7 @@ impl<'a> Visit<'a> for Find<'a> {
                 self.0 = Some(Spot::Member(&member.obj));
             }
             Expr::Ident(ident) if &*ident.sym == HERE => self.0 = Some(Spot::Name(ident)),
-            Expr::Call(call) => self.0 = path(call).or(self.0.take()),
+            Expr::Call(call) => self.0 = text(call).or(self.0.take()),
             Expr::Object(object) => {
                 let is_here = |prop: &PropOrSpread| match prop {
                     PropOrSpread::Prop(prop) => matches!(prop.as_ref(), Prop::Shorthand(name) if &*name.sym == HERE),
@@ -273,10 +281,22 @@ fn paths(project: &Checked, unit: &Unit<'_>, object: &Expr, path: &Str) -> Optio
     if ty.split('<').next() != Some(REDIRECT.1) {
         return None;
     }
-    let bytes = bytes_of(path);
-    let whole = Some((u32::try_from(bytes.start + 1).ok()?, u32::try_from(bytes.end - 1).ok()?));
+    let whole = inside(path);
     let item = |route: Route| Item { detail: Some(route.file), whole, ..Item::new(route.pattern, PATH) };
     Some(project.routes().into_iter().map(item).collect())
+}
+
+/// The bytes of a text between its quotes.
+fn inside(text: &Str) -> Option<(u32, u32)> {
+    let bytes = bytes_of(text);
+    Some((u32::try_from(bytes.start + 1).ok()?, u32::try_from(bytes.end - 1).ok()?))
+}
+
+/// The texts that a function takes, each in the place of `text`.
+fn literals(project: &Checked, unit: &Unit<'_>, callee: &Expr, text: &Str) -> Option<Vec<Item>> {
+    let texts = messages::texts(&project.analysis.as_ref()?.checked.program, unit.file, callee)?;
+    let whole = inside(text);
+    Some(texts.into_iter().map(|name| Item { whole, ..Item::new(name, CONSTANT) }).collect())
 }
 
 /// The components that a tag may name.
@@ -323,6 +343,7 @@ fn found(asked: Asked<'_>, edit: &Edit) -> Option<Vec<Item>> {
             keys
         }
         Spot::Path(object, path) => paths(&with, unit, object, path)?,
+        Spot::Text(callee, text) => literals(&with, unit, callee, text)?,
         Spot::Tag(name) => components(&with, unit, name),
         Spot::Attribute(tag) => props(&with, unit, tag)?,
     };

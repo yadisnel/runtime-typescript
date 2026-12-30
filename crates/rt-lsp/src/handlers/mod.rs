@@ -9,6 +9,7 @@ pub mod hover;
 pub mod imports;
 pub mod lenses;
 pub mod manifest;
+pub mod messages;
 pub mod navigation;
 pub mod ranges;
 pub mod rename;
