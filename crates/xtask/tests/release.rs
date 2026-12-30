@@ -163,6 +163,17 @@ fn the_builds_take_the_paths_of_the_machine_out() {
 }
 
 #[test]
+fn llvm_is_built_once() {
+    let folder = TempDir::new("llvm").expect("a folder");
+    let mut place = place(&folder);
+    let there = steps(&place, LINUX_X64).len();
+    place.llvm = folder.join("target/llvm/x64");
+    let list = steps(&place, LINUX_X64);
+    assert_eq!(list.len(), there + 1);
+    assert_eq!(list[0].line(), format!("scripts/build-llvm.sh {} x86_64-linux-musl", place.llvm.display()));
+}
+
+#[test]
 fn a_part_that_is_missing_stops_the_archive() {
     let folder = TempDir::new("missing").expect("a folder");
     let place = place(&folder);

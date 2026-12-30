@@ -13,7 +13,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use rt_project::templates::SKILLS;
+use rt_project::templates::{ALL, SKILLS};
 use support::{Project, Ran};
 
 /// The files of the template `minimal`, with the skills.
@@ -88,11 +88,26 @@ fn new_writes_a_project_that_checks() {
     assert!(
         read(&project, "shop/Dockerfile").ends_with("\nFROM scratch\nCOPY dist/shop /app\nENTRYPOINT [\"/app\"]\n")
     );
-    let ran = project.rt_in("shop", "check src");
-    // The library brings modules of its own.
-    assert!(ran.code == 0 && ran.out.is_empty() && ran.err.ends_with(" modules: no errors\n"), "{}", ran.err);
+    assert_eq!(project.rt_in("shop", "check src"), Ran::new(0, "", "checked 1 module: no errors\n"));
     assert_eq!(project.rt_in("shop", "fmt --check"), Ran::new(0, "", "2 files are formatted\n"));
     assert_eq!(project.rt_in("shop", "lint src --deny-warnings"), Ran::new(0, "", "linted 1 module: nothing found\n"));
+}
+
+#[test]
+fn each_template_has_nothing_wrong() {
+    let project = installed(&[("keep", "")]);
+    for template in ALL.map(|template| template.name) {
+        assert_eq!(project.rt(&format!("new {template} --no-git --template {template}")).code, 0);
+        for line in ["check --deny-warnings", "fmt --check", "lint --deny-warnings"] {
+            let ran = project.rt_in(template, line);
+            assert_eq!((ran.code, ran.out.as_str()), (0, ""), "{template}: rt {line}: {}", ran.err);
+        }
+    }
+    assert!(read(&project, "api/src/config.ts").contains("\"api.db\""));
+    // The name of the project changes the length of the lines that have it.
+    let long = "a-shop-that-sells-tea-and-coffee-and-the-cups-to-drink-them";
+    assert_eq!(project.rt(&format!("new {long} --no-git --template api")).code, 0);
+    assert_eq!(project.rt_in(long, "fmt --check").code, 0);
 }
 
 #[test]
@@ -128,7 +143,7 @@ fn new_refuses_what_it_cannot_make() {
     let name = "a name has lowercase letters, digits and hyphens, and starts with a letter";
     assert_eq!(usage("new My_App"), format!("error: `My_App` cannot name a package; {name}"));
     assert_eq!(usage("new .."), format!("error: `..` cannot name a package; {name}"));
-    assert_eq!(usage("new shop --template big"), "error: `--template` is one of minimal, not `big`");
+    assert_eq!(usage("new shop --template big"), "error: `--template` is one of minimal, api, not `big`");
     assert_eq!(files(&project.0), ["file", "full/file"]);
 }
 

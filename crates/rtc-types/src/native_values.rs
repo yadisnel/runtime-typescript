@@ -147,7 +147,7 @@ impl Checker {
             return None;
         }
         let (from, to) = (self.types.members(source), self.types.members(target));
-        from.iter().chain(&to).any(|ty| self.native(*ty).is_some()).then_some(())?;
+        from.iter().chain(&to).any(|ty| self.native_held(*ty).is_some()).then_some(())?;
         Some(from.into_iter().all(|member| self.converts_to(member, target, &to)))
     }
 
@@ -156,6 +156,7 @@ impl Checker {
             Type::EnumMember { value, .. } => *value,
             _ => member,
         };
+        let written = self.native_held(written).map_or(written, |(held, _)| held);
         let natives = || to.iter().filter_map(|ty| self.native(*ty));
         let converts = match self.types.get(written) {
             Type::Native(native) => {
@@ -198,7 +199,7 @@ impl Checker {
         let native = to.iter().find_map(|ty| self.native(*ty));
         let written = match self.types.get(misfit) {
             Type::EnumMember { value, .. } => *value,
-            _ => misfit,
+            _ => self.native_held(misfit).map_or(misfit, |(held, _)| held),
         };
         let (source, wanted) = match (self.types.get(written).clone(), native) {
             (Type::NumberLiteral(bits), Some(native)) => {
@@ -249,6 +250,7 @@ impl Checker {
             Type::Native(native) => Some(Numeric::Native(*native)),
             Type::Number | Type::NumberLiteral(_) => Some(Numeric::Number),
             Type::EnumMember { value, .. } if *value != ty => self.numeric_operand(*value),
+            Type::Intersection(_) => self.native_held(ty).map(|(_, native)| Numeric::Native(native)),
             Type::Param(param) => {
                 self.types.constraint(*param).filter(|c| *c != ty).and_then(|c| self.numeric_operand(c))
             }

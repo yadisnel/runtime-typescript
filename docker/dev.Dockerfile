@@ -13,7 +13,7 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
  && apt-get -o Acquire::Retries=5 update \
  && apt-get install -y --no-install-recommends \
       bash ca-certificates curl git xz-utils \
-      build-essential cmake pkg-config \
+      build-essential cmake ninja-build musl-dev pkg-config \
       gcc-x86-64-linux-gnu gcc-aarch64-linux-gnu \
       shellcheck qemu-user-static python3 python3-yaml wrk nghttp2-client \
       gdb lldb linux-perf openssl zstd \

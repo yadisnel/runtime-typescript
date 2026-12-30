@@ -165,7 +165,7 @@ lacks() {
 lacks "install openssl zstd tar coreutils curl"
 for manager in apk dnf apt-get; do printf '#!/bin/sh\n' > "$work/few/$manager"; done
 chmod +x "$work/few/"{apk,dnf,apt-get}
-lacks "apt-get install -y openssl"
+lacks "apt-get update && apt-get install -y openssl"
 rm "$work/few/apt-get"
 lacks "dnf install -y openssl"
 rm "$work/few/dnf"

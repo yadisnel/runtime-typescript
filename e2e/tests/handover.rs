@@ -16,7 +16,6 @@ const CLIENTS: usize = 10;
 /// Each client asks 100 times for each second, so all of them ask 1,000.
 const PERIOD: Duration = Duration::from_millis(10);
 const HANDOVERS: usize = 3;
-const PATIENCE: Duration = Duration::from_secs(10);
 
 // covers 054/FR-007, 054/SC-002
 #[test]
@@ -31,11 +30,6 @@ fn no_request_fails_while_a_process_takes_the_place_of_another() {
     };
     let mut server = Server::run(&mut command(), &[("RT_CORES", "2")]);
     let address = server.address;
-    let start = Instant::now();
-    while Client::connect(address).get("/_rt/health").status != 200 {
-        assert!(start.elapsed() < PATIENCE, "it is never ready");
-        thread::sleep(PERIOD);
-    }
     let ends = AtomicBool::new(false);
     let ask = |keeps: bool| {
         let mut kept: Option<Client> = None;

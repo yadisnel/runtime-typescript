@@ -38,7 +38,7 @@ has() {
 # The command that installs the tools of a list on this system.
 how_to_install() {
   if has apt-get; then
-    echo "apt-get install -y $*"
+    echo "apt-get update && apt-get install -y $*"
   elif has dnf; then
     echo "dnf install -y $*"
   elif has apk; then
