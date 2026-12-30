@@ -61,6 +61,20 @@ export const update = formAction(
   { invalidates: [list, read] },
 );
 
+/** Says whether a task is done, and changes nothing else of it. */
+export const mark = action(
+  async (ctx, { id, done }: { id: string; done: boolean }): Promise<void> => {
+    const owner = who.require(ctx).id;
+    const { rowsAffected } = await sql`
+    update tasks set done = ${done} where id = ${id} and owner = ${owner}
+  `.exec();
+    if (rowsAffected === 0) {
+      throw new HttpError(NOT_FOUND);
+    }
+  },
+  { invalidates: [list, read] },
+);
+
 export const remove = action(
   async (ctx, { id }: { id: string }): Promise<void> => {
     const owner = who.require(ctx).id;

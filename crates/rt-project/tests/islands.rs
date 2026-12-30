@@ -157,6 +157,25 @@ fn the_browser_gets_a_module_for_the_islands_and_the_runtime() {
 }
 
 #[test]
+fn the_full_example_has_a_module_for_its_chat_and_one_for_its_tasks() {
+    let mut provider = MemoryProvider::default();
+    for folder in ["src", "assets", "migrations"] {
+        add_files(&mut provider, &root().join("examples/fullstack").join(folder), &Path::new("/p").join(folder));
+    }
+    let analysis = built(provider, true);
+    assert_eq!(found(&analysis), []);
+    // A browser can load them from here.
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("islands-fullstack");
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).expect("a folder");
+    for output in &analysis.assets.outputs {
+        fs::write(folder.join(&output.name), &output.plain).expect("a file");
+    }
+    assert!(module(&analysis, "conversation.").contains("/_rt/fn/"));
+    assert!(module(&analysis, "task-list.").contains("/_rt/fn/"));
+}
+
+#[test]
 fn the_runtime_sends_what_the_manifest_asks_for() {
     let runtime = |settings: &str| {
         let mut provider = MemoryProvider::default();

@@ -53,6 +53,9 @@ test("a person adds, changes and deletes a task", async () => {
   const list = await ada.send(await signedUp(ada, "Ada"), 0, [["title", "Write <the> notes"]]);
   expect(list.text.includes("1 task")).toBe(true);
   expect(list.text.includes("Write &lt;the&gt; notes")).toBe(true);
+  // A box does nothing without JavaScript, so the page has none.
+  expect(list.text.includes('data-n="tasks"')).toBe(true);
+  expect(list.text.includes('type="checkbox"')).toBe(false);
 
   const path = /\/tasks\/[\w-]+/.exec(list.text)?.[0] ?? "";
   const changed = await ada.send(await ada.open(path), 0, [
@@ -88,6 +91,7 @@ test("everybody reads what somebody says", async () => {
   await signedUp(grace, "Grace");
   const { text } = await grace.open("/chat");
   expect(text.includes("<strong>Ada</strong> Hello, all")).toBe(true);
+  expect(text.includes('data-n="conversation"')).toBe(true);
   await server.close();
 });
 

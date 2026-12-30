@@ -1,9 +1,23 @@
 // The application in the browsers that people have, with JavaScript and without it.
 import { expect, test, testServer } from "rt:test";
-import { browser } from "rt:test/browser";
+import { browser, type Page } from "rt:test/browser";
 import { Duration } from "rt:time";
 
 const TIMEOUT = { timeout: Duration.seconds(60) };
+
+async function signUp(page: Page, name: string): Promise<void> {
+  await page.goto("/sign-up");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Email").fill(`${name.toLowerCase()}@example.com`);
+  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByRole("heading", { name: "Tasks" }).expect().toBeVisible();
+}
+
+async function say(page: Page, text: string): Promise<void> {
+  await page.getByLabel("Your message").fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
+}
 
 for (const engine of ["chromium", "firefox"] as const) {
   for (const javaScript of [true, false]) {
@@ -12,13 +26,7 @@ for (const engine of ["chromium", "firefox"] as const) {
       async () => {
         const server = await testServer({ database: "memory" });
         const page = await (await browser({ engine, javaScript })).page();
-        await page.goto("/sign-up");
-        await page.getByLabel("Name").fill("Ada");
-        await page.getByLabel("Email").fill("ada@example.com");
-        await page.getByLabel("Password").fill("correct horse battery");
-        await page.getByRole("button", { name: "Sign up" }).click();
-
-        await page.getByRole("heading", { name: "Tasks" }).expect().toBeVisible();
+        await signUp(page, "Ada");
         await page.getByLabel("What to do").fill("Read the notes");
         await page.getByRole("button", { name: "Add" }).click();
         await page.getByText("1 task").expect().toBeVisible();
@@ -36,6 +44,49 @@ for (const engine of ["chromium", "firefox"] as const) {
       TIMEOUT,
     );
   }
+}
+
+for (const engine of ["chromium", "firefox"] as const) {
+  test(
+    `${engine}: a message comes to who is reading, without opening the page again`,
+    async () => {
+      const server = await testServer({ database: "memory" });
+      // Each browser keeps the cookies of one person.
+      const reader = await (await browser({ engine })).page();
+      await signUp(reader, "Grace");
+      await reader.getByRole("link", { name: "Chat" }).click();
+      const writer = await (await browser({ engine })).page();
+      await signUp(writer, "Ada");
+      await writer.getByRole("link", { name: "Chat" }).click();
+      await say(writer, "Good morning");
+      await reader.getByText(/^Ada Good morning$/).expect().toBeVisible();
+      // The page of who writes loads again with the message.
+      await writer.getByText(/^Ada Good morning$/).expect().toBeVisible();
+      await say(writer, "Anybody there?");
+      await reader.getByText(/^Ada Anybody there\?$/).expect().toBeVisible();
+      await reader.getByRole("listitem").expect().toHaveCount(2);
+      await server.close();
+    },
+    TIMEOUT,
+  );
+
+  test(
+    `${engine}: a box says that a task is done, and the next page knows it`,
+    async () => {
+      const server = await testServer({ database: "memory" });
+      const page = await (await browser({ engine })).page();
+      await signUp(page, "Ada");
+      await page.getByLabel("What to do").fill("Read the notes");
+      await page.getByRole("button", { name: "Add" }).click();
+      await page.getByRole("checkbox", { name: "Done: Read the notes" }).click();
+      await page.getByRole("listitem").expect().toHaveAttribute("class", "done");
+      await page.getByRole("listitem").expect().toHaveAttribute("aria-busy", "false");
+      await page.goto("/tasks");
+      await page.getByRole("listitem").expect().toHaveAttribute("class", "done");
+      await server.close();
+    },
+    TIMEOUT,
+  );
 }
 
 for (const colorScheme of ["light", "dark"] as const) {

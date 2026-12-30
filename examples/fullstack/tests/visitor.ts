@@ -2,6 +2,8 @@
 import type { TestServer } from "rt:test";
 
 const FORM = "application/x-www-form-urlencoded";
+/** What the server writes around the values of an island. */
+const MARKS = /<!--[[\]]-->/g;
 /** The hidden fields of a form, with their values. */
 const HIDDEN = /<input[^>]*type="hidden"[^>]*>/g;
 
@@ -47,7 +49,8 @@ export class Visitor {
       const { pathname } = new URL(next, "http://localhost");
       return await this.#ask(pathname, "GET", null);
     }
-    return { status: response.status, path, text: await response.text() };
+    const text = (await response.text()).replace(MARKS, "");
+    return { status: response.status, path, text };
   }
 
   async open(path: string): Promise<Page> {
