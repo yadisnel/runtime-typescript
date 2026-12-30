@@ -8,7 +8,10 @@ export declare function coreCount(): i32;
 export declare function coreSend(list: (() => void)[], core: i32): (() => void)[];
 /** The list that came first from another core, a `Made`. The objects with fields that it reaches are added to `made`. */
 export declare function coreTake<Made, Part>(made: Part[]): Made;
-/** What came first: -2 for a list, the number of a core that has stopped, or -1 for nothing. */
+/**
+ * What came first: -2 for a list, the number of a core that has stopped, -3 once the modules of this one are initialized,
+ * or -1 for nothing.
+ */
 export declare function coreNext(): i32;
 /** Waits until something comes. */
 export declare function coreWait(): Promise<void>;

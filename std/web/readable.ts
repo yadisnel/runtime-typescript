@@ -470,12 +470,12 @@ export class ReadableStreamBYOBReader {
   }
 
   async read<T extends View>(view: T, options?: { min?: number }): Promise<ReadResult<T>> {
-    const least = options?.min ?? 1;
     if (view.byteLength === 0 || view.buffer.byteLength === 0 || view.buffer.detached) {
       throw invalidState("The view has no room for bytes");
     }
-    if (least === 0) {
-      const error = new TypeError("`min` is greater than 0");
+    const least = options?.min ?? 1;
+    if (!Number.isInteger(least) || least < 1) {
+      const error = new TypeError("`min` is a whole number greater than 0");
       error.code = "ERR_INVALID_ARG_VALUE";
       throw error;
     }

@@ -77,15 +77,28 @@ pub(crate) fn single(tools: Tools<'_>, input: &Input, passes: &str, form: Form) 
     tools.cpu.machine(tools.llvm)?.emit(&module, form).map_err(at(&input.name))
 }
 
-/// The program that `modules` make, in bitcode, optimized as one. Only the names in `roots` are seen from outside.
-pub(crate) fn whole(tools: Tools<'_>, modules: &[Input], roots: &HashSet<String>) -> Result<Whole, CodegenError> {
+/// The program that `modules` make with the `runtime`, in bitcode, optimized as one. Only the names in `roots` are seen
+/// from outside.
+pub(crate) fn whole(
+    tools: Tools<'_>,
+    (modules, runtime): (&[Input], Option<&[u8]>),
+    roots: &HashSet<String>,
+) -> Result<Whole, CodegenError> {
     /// The name of the module with all of them.
     const NAME: &str = "@whole";
+    /// The name of that of the runtime.
+    const RUNTIME: &str = "@runtime";
     let context = Context::new(tools.llvm);
     let whole = context.parse(NAME, "").map_err(at(NAME))?;
     for input in modules {
         let module = context.read_bitcode(&input.name, &input.content).map_err(at(&input.name))?;
         whole.link(module).map_err(at(&input.name))?;
+    }
+    if let Some(bitcode) = runtime {
+        let module = context.read_bitcode(RUNTIME, bitcode).map_err(at(RUNTIME))?;
+        // The line of a location is the number of a place of the program, and those of Rust are lines.
+        module.strip_debug_info();
+        whole.link(module).map_err(at(RUNTIME))?;
     }
     // What the assembly names is only seen from it.
     let assembly = whole.assembly();

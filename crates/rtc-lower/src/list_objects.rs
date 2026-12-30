@@ -72,7 +72,8 @@ impl FunctionCx<'_, '_> {
         receivers.iter().any(|ty| may_be_list(&types, *ty, is_member) && lists.admitted(&mut types, *ty))
     }
 
-    /// Whether `method` never gives a list where the program reads one, of type `wanted`, or gives another list. An
+    /// Whether `method` never gives a list where the program reads one, of type `wanted`, or gives another list, as a
+    /// `Map` of tuples that a `Map` of arrays is not. An
     /// object is never read as a list of known elements, although its type, as a `Record` has, may take one. An
     /// `unknown` may be that list.
     pub fn gives_no_list(&self, method: &Callable, wanted: &Type) -> bool {
@@ -91,6 +92,9 @@ impl FunctionCx<'_, '_> {
             _ => is_number(member),
         };
         let (given, lists) = (self.cx.members(&method.signature.ret), self.cx.members(wanted));
+        if given.iter().any(|member| self.cx.is_never_list(member, wanted)) {
+            return true;
+        }
         let is_list = |member: &Type| matches!(member, Type::Array(_));
         let is_unknown = self.cx.is_unknown(&method.signature.ret);
         !is_unknown && !given.is_empty() && !lists.is_empty() && given.iter().all(is_none) && lists.iter().all(is_list)

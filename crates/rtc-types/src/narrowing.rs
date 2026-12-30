@@ -30,9 +30,9 @@ impl Checker {
         }
         if !kept.is_empty() {
             self.types.union(&kept)
-        } else if self.assignable(asked, ty) {
+        } else if self.would_fit(asked, ty) {
             asked
-        } else if self.assignable(ty, asked) {
+        } else if self.would_fit(ty, asked) {
             ty
         } else {
             self.types.intersect(&[ty, asked])
@@ -115,7 +115,7 @@ impl Checker {
         }
         let parts = self.types.conjuncts(member);
         let known = self.types.constrained(&parts);
-        self.assignable(asked, known).then(|| self.types.intersect(&[member, asked]))
+        self.would_fit(asked, known).then(|| self.types.intersect(&[member, asked]))
     }
 
     /// Whether `from` fits `to` and has all its properties, those it may lack included.
@@ -123,7 +123,7 @@ impl Checker {
         if from == to {
             return true;
         }
-        if !self.assignable(from, to) {
+        if !self.would_fit(from, to) {
             return false;
         }
         let (source, target) = (self.types.expand(from), self.types.expand(to));
@@ -192,7 +192,7 @@ impl Checker {
             .into_iter()
             .filter(|member| match self.class_of(*member) {
                 Some(own) => Some(own) == class,
-                None => class.is_none() && self.assignable(*member, made),
+                None => class.is_none() && self.would_fit(*member, made),
             })
             .collect();
         Some((symbol, self.types.union(&kept)))

@@ -1,0 +1,11 @@
+[package]
+name = "secured"
+version = "0.1.0"
+
+[limits]
+body = "16MiB"
+
+[tls]
+mode = "files"
+cert = "cert.pem"
+key = "key.pem"

@@ -98,3 +98,17 @@ test("the pages are in the language of the visitor", async () => {
   expect(text.includes("Contraseña")).toBe(true);
   await server.close();
 });
+
+test("a search engine finds the public pages and what each one is", async () => {
+  const server = await testServer({ database: "memory" });
+  const visitor = new Visitor(server, "es");
+  const home = await visitor.open("/");
+  expect(home.text.includes("<title>Tasks and talk</title>")).toBe(true);
+  expect(home.text.includes("name=\"description\" content=\"Una lista")).toBe(true);
+  expect(home.text.includes("/manifest.webmanifest\"")).toBe(true);
+  const sitemap = await visitor.open("/sitemap.xml");
+  expect(sitemap.text.includes("<loc>http://localhost/sign-up</loc>")).toBe(true);
+  const robots = await visitor.open("/robots.txt");
+  expect(robots.text.includes("Disallow: /tasks")).toBe(true);
+  await server.close();
+});

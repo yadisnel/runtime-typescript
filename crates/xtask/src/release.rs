@@ -293,8 +293,9 @@ pub fn prepare(plan: &Plan<'_>, vault: &Vault) -> Result<Vec<PathBuf>, String> {
 ///
 /// # Errors
 ///
-/// When the owner does not say so, or `gh` does not publish it.
+/// When the external audit has not ended, the owner does not say so, or `gh` does not publish it.
 pub fn publish(plan: &Plan<'_>, files: &[PathBuf], publisher: &mut Publisher<'_>) -> Result<(), String> {
+    crate::audit::has_ended(plan.root)?;
     let (tag, repository) = (format!("v{}", plan.version), RELEASES.trim_end_matches("/releases"));
     let names = files.iter().filter_map(|path| path.file_name()).map(|name| format!("  {}\n", name.to_string_lossy()));
     let question = format!(

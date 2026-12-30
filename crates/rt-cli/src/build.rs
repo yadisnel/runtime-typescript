@@ -210,14 +210,21 @@ fn defines_settings(lowered: &Lowered) -> bool {
     lowered.program.modules.iter().flat_map(|module| &module.runtime).any(|function| function.name == READS)
 }
 
+/// The locale of a project that names none (040 `contracts/manifest-schema.md`).
+const USUAL_LOCALE: &str = "en";
+
 /// The section `.rt_locales` of the program.
 ///
 /// # Errors
 ///
 /// A locale of the manifest that rt has no data for.
 pub(crate) fn locales(project: &Project, lowered: &Lowered) -> Result<Vec<u8>, Failure> {
-    let all = project.manifest.texts("i18n.locales");
-    let locales = Locales { all: &all, usual: project.manifest.text("i18n.default") };
+    let mut all = project.manifest.texts("i18n.locales");
+    if all.is_empty() {
+        all.push(USUAL_LOCALE);
+    }
+    let usual = Some(project.manifest.text("i18n.default")).filter(|tag| !tag.is_empty()).unwrap_or(USUAL_LOCALE);
+    let locales = Locales { all: &all, usual };
     rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)
 }
 

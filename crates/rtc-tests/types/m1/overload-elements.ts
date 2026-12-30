@@ -7,3 +7,6 @@ export const wrong = new Set<string>(1);
 
 class Marked {}
 Marked[Symbol.metadata]; // The library of the language does not have it yet.
+
+type Pairs = string[][] | [string, string][] | Set<string> | string;
+export const listed: Pairs = [["a", "b"], [1, "a"]];

@@ -52,7 +52,8 @@ pub enum Item {
 
 impl Constant {
     /// What is wrong in it, for a module that declares the types of its objects.
-    pub(crate) fn check(&self, module: &Module) -> Vec<String> {
+    #[must_use]
+    pub fn problems(&self, module: &Module) -> Vec<String> {
         if self.objects.is_empty() {
             return vec!["it has no objects".to_owned()];
         }

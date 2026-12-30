@@ -9,7 +9,12 @@ import "../styles/site.css";
 
 export const metadata: Metadata = {
   title: { default: "Tasks and talk", template: "%s | Tasks and talk" },
+  manifest: "/manifest.webmanifest",
 };
+
+export function generateMetadata(ctx: Ctx): Promise<Metadata> {
+  return Promise.resolve({ description: texts.t("home.lead", {}, locale(ctx)) });
+}
 
 export default async function Layout({ children, ctx }: {
   children: JSX.Element;

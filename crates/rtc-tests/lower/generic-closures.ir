@@ -143,21 +143,21 @@ block4:
     store_field v14, 0, v10
     v15 = load_field v3, 1 span(13:24)
     v16 = fadd v2, v15 span(13:19)
-    v17 = array_len v1 span(13:32)
+    v17 = array_len v1 span(13:38)
     v18 = sitof.f64 v17
     v19 = frem v16, v18 span(13:18)
-    v20 = array_len v1 span(13:12)
+    v20 = array_len v1 span(13:17)
     v21 = ftosi.i64 v19
     v22 = sitof.f64 v21
     v23 = fcmp.eq v22, v19
     branch v23, block6, block8
 block5(v24: union<0>):
-    v25 = union_tag v24
+    v25 = union_tag v24 span(13:12)
     v26 = iconst.i32 1
     v27 = icmp.eq v25, v26
     branch v27, block9, block10
 block6:
-    v28 = icmp.ult v21, v20
+    v28 = icmp.ult v21, v20 span(13:17)
     branch v28, block7, block8
 block7:
     v29 = load_elem v1, v21
@@ -168,7 +168,7 @@ block8:
     v32 = make_union 0, 1, v31
     jump block5(v32)
 block9:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(13:12)
     unreachable
 block10:
     v33 = union_payload v24, 0
@@ -206,21 +206,21 @@ block4:
     store_field v14, 0, v10
     v15 = load_field v3, 1 span(13:24)
     v16 = fadd v2, v15 span(13:19)
-    v17 = array_len v1 span(13:32)
+    v17 = array_len v1 span(13:38)
     v18 = sitof.f64 v17
     v19 = frem v16, v18 span(13:18)
-    v20 = array_len v1 span(13:12)
+    v20 = array_len v1 span(13:17)
     v21 = ftosi.i64 v19
     v22 = sitof.f64 v21
     v23 = fcmp.eq v22, v19
     branch v23, block6, block8
 block5(v24: union<1>):
-    v25 = union_tag v24
+    v25 = union_tag v24 span(13:12)
     v26 = iconst.i32 1
     v27 = icmp.eq v25, v26
     branch v27, block9, block10
 block6:
-    v28 = icmp.ult v21, v20
+    v28 = icmp.ult v21, v20 span(13:17)
     branch v28, block7, block8
 block7:
     v29 = load_elem v1, v21
@@ -231,7 +231,7 @@ block8:
     v32 = make_union 1, 1, v31
     jump block5(v32)
 block9:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(13:12)
     unreachable
 block10:
     v33 = union_payload v24, 0
@@ -343,9 +343,9 @@ block0:
 block1:
     v15 = iconst.i64 2 span(25:33)
     v16 = alloc_arena array<f64>, v15
-    v17 = load_field v10, 0 span(25:34)
+    v17 = load_field v10, 0 span(25:38)
     array_push v16, v17 span(25:33)
-    v18 = load_field v10, 1 span(25:43)
+    v18 = load_field v10, 1 span(25:47)
     array_push v16, v18 span(25:33)
     jump block3(v16) span(25:10)
 block2:
@@ -416,9 +416,9 @@ block0:
 block1:
     v15 = iconst.i64 2 span(25:33)
     v16 = alloc_arena array<str>, v15
-    v17 = load_field v10, 0 span(25:34)
+    v17 = load_field v10, 0 span(25:38)
     array_push v16, v17 span(25:33)
-    v18 = load_field v10, 1 span(25:43)
+    v18 = load_field v10, 1 span(25:47)
     array_push v16, v18 span(25:33)
     jump block3(v16) span(25:10)
 block2:
@@ -640,7 +640,7 @@ block9(v54: str):
     v64 = call_runtime rt_string_concat(v61, v62, v63)
     v65 = fconst.f64 4.0 span(51:33)
     v66 = call @"main.ts#within<number>"(v65) span(51:26)
-    v67 = array_len v66
+    v67 = array_len v66 span(51:36)
     v68 = sitof.f64 v67
     v69 = iconst.i32 10 span(51:10)
     v70 = iconst.i8 1
@@ -650,7 +650,7 @@ block9(v54: str):
     v74 = strconst "w" span(51:52)
     v75 = call @"main.ts#within<string>"(v74) span(51:45)
     v76 = fconst.f64 1.0 span(51:57)
-    v77 = array_len v75 span(51:45)
+    v77 = array_len v75 span(51:56)
     v78 = iconst.i64 1
     v79 = sitof.f64 v78
     v80 = fcmp.eq v79, v76
@@ -659,7 +659,7 @@ block10(v81: union<1>):
     v82 = union_tag v81 span(51:10)
     switch v82, block15 [0: block14]
 block11:
-    v83 = icmp.ult v78, v77 span(51:45)
+    v83 = icmp.ult v78, v77 span(51:56)
     branch v83, block12, block13
 block12:
     v84 = load_elem v75, v78
@@ -706,7 +706,7 @@ block17:
     array_push v113, v114 span(58:39)
     v115 = fconst.f64 2.0 span(58:43)
     array_push v113, v115 span(58:39)
-    v116 = cast.struct<18> v111 span(58:20)
+    v116 = cast.struct<18> v111 span(58:33)
     v117 = call @main.ts#Scale.apply(v116, v113)
     v118 = iconst.i8 1 span(58:10)
     v119 = call_runtime rt_string_concat(v108, v117, v118)
@@ -827,7 +827,7 @@ fn @"main.ts#Scale.apply.each<string>"(v0: ptr, v1: f64, v2: closure<(f64) -> st
     local this v3, 0
 block0:
     v3 = cast.struct<19> v0
-    v4 = load_field v3, 0 span(41:80)
+    v4 = load_field v3, 0 span(41:85)
     v5 = load_field v4, 0
     v6 = fmul v1, v5 span(41:72)
     v7 = call_indirect v2(v6) span(41:67)
@@ -840,7 +840,7 @@ fn @"main.ts#Scale.apply.each<boolean>"(v0: ptr, v1: f64, v2: closure<(f64) -> i
     local this v3, 0
 block0:
     v3 = cast.struct<19> v0
-    v4 = load_field v3, 0 span(41:80)
+    v4 = load_field v3, 0 span(41:85)
     v5 = load_field v4, 0
     v6 = fmul v1, v5 span(41:72)
     v7 = call_indirect v2(v6) span(41:67)
@@ -879,9 +879,9 @@ fn @"main.ts#swap<number, string>"(v0: ptr, v1: struct<16>) -> struct<17> span(m
     local pair v1
 block0:
     v2 = alloc_heap struct<17> span(2:46)
-    v3 = load_field v1, 1 span(2:47)
+    v3 = load_field v1, 1 span(2:51)
     store_field.barrier v2, 0, v3 span(2:46)
-    v4 = load_field v1, 0 span(2:56)
+    v4 = load_field v1, 0 span(2:60)
     store_field v2, 1, v4 span(2:46)
     return v2 span(2:14)
 }
@@ -889,11 +889,11 @@ block0:
 fn @"main.ts#last<number>"(v0: ptr, v1: array<f64>) -> union<0> span(main.ts:4:21) {
     local items v1
 block0:
-    v2 = array_len v1 span(5:16)
+    v2 = array_len v1 span(5:22)
     v3 = sitof.f64 v2
     v4 = fconst.f64 1.0 span(5:31)
     v5 = fsub v3, v4 span(5:16)
-    v6 = array_len v1 span(5:10)
+    v6 = array_len v1 span(5:15)
     v7 = ftosi.i64 v5
     v8 = sitof.f64 v7
     v9 = fcmp.eq v8, v5
@@ -901,7 +901,7 @@ block0:
 block1(v10: union<0>):
     return v10 span(5:3)
 block2:
-    v11 = icmp.ult v7, v6 span(5:10)
+    v11 = icmp.ult v7, v6 span(5:15)
     branch v11, block3, block4
 block3:
     v12 = load_elem v1, v7
@@ -916,11 +916,11 @@ block4:
 fn @"main.ts#last<string>"(v0: ptr, v1: array<str>) -> union<1> span(main.ts:4:21) {
     local items v1
 block0:
-    v2 = array_len v1 span(5:16)
+    v2 = array_len v1 span(5:22)
     v3 = sitof.f64 v2
     v4 = fconst.f64 1.0 span(5:31)
     v5 = fsub v3, v4 span(5:16)
-    v6 = array_len v1 span(5:10)
+    v6 = array_len v1 span(5:15)
     v7 = ftosi.i64 v5
     v8 = sitof.f64 v7
     v9 = fcmp.eq v8, v5
@@ -928,7 +928,7 @@ block0:
 block1(v10: union<1>):
     return v10 span(5:3)
 block2:
-    v11 = icmp.ult v7, v6 span(5:10)
+    v11 = icmp.ult v7, v6 span(5:15)
     branch v11, block3, block4
 block3:
     v12 = load_elem v1, v7

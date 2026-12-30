@@ -109,7 +109,7 @@ impl Interner {
             ("Exclude" | "Extract", [ty, other]) => {
                 let mut relations = Relations::default();
                 let members = self.members(*ty).into_iter();
-                let fits = |m: &TypeId| relations.assignable(self, *m, *other) == (name == "Extract");
+                let fits = |m: &TypeId| relations.would_fit(self, *m, *other) == (name == "Extract");
                 let kept: Vec<TypeId> = members.filter(fits).collect();
                 Some(self.union(&kept))
             }

@@ -11,6 +11,7 @@ use rtc_types::intern::{Type as Checked, TypeId, well_known};
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower};
 use crate::destructure::Mode;
+use crate::list_walks::Walked;
 use crate::ssa::index;
 
 impl FunctionCx<'_, '_> {
@@ -20,6 +21,12 @@ impl FunctionCx<'_, '_> {
             ForHead::Pat(pat) => (pat, Mode::Assign),
             ForHead::UsingDecl(using) => (&using.decls[0].name, Mode::Declare),
         };
+        let walk = self.list_walk(stmt)?;
+        if let Some((list, Walked::Entries)) = walk {
+            let types = [self.checked(list)?];
+            let source = self.expr(list)?;
+            return self.building(stmt.span, |f| f.each_pair(labels, stmt, source, &types));
+        }
         let step = |f: &mut Self, value: Value, types: &[TypeId], next: BlockId, exit: BlockId| {
             if mode == Mode::Declare {
                 // The names of each step are new variables, which the closures of that step keep.
@@ -34,9 +41,16 @@ impl FunctionCx<'_, '_> {
         if stmt.is_await {
             return self.building(stmt.span, |f| f.each_awaited(stmt, step));
         }
-        let types = [self.checked(&stmt.right)?];
-        let source = self.expr(&stmt.right)?;
-        self.building(stmt.span, |f| f.each(source, &types, stmt.right.span(), step))
+        let right = walk.map_or(&*stmt.right, |(list, _)| list);
+        let types = [self.checked(right)?];
+        let source = self.expr(right)?;
+        self.building(stmt.span, |f| match walk {
+            Some((_, Walked::Keys)) => f.each_index(source, 0, |f, at, next, exit| {
+                let number = f.whole_number(at);
+                step(f, number, &[well_known::NUMBER], next, exit)
+            }),
+            _ => f.each(source, &types, right.span(), step),
+        })
     }
 
     /// Runs `body` with each value of `source`, of one of the checker's types `types`, and the types of the value. `next`

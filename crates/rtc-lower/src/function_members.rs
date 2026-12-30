@@ -13,6 +13,7 @@ use crate::calls::Arguments;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
+use crate::new_target::is_new_target;
 
 /// The methods every function has.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -93,6 +94,9 @@ impl FunctionCx<'_, '_> {
             return Ok(None);
         };
         let object = bare(&member.obj);
+        if is_new_target(object) {
+            return self.new_target_constant(&asked, member.span).map(Some);
+        }
         let functions = if let Some(class) = self.class_value(object)? {
             if self.cx.has_static(class.class, &asked) {
                 return Ok(None);
@@ -228,7 +232,7 @@ impl FunctionCx<'_, '_> {
 }
 
 /// The `length` of a function: its parameters before the first with a default and the rest one.
-fn arity(params: &[Param<'_>]) -> u32 {
+pub(crate) fn arity(params: &[Param<'_>]) -> u32 {
     let is_plain = |param: &&Param<'_>| match param {
         Param::Pattern(pat) => !matches!(pat, Pat::Assign(_) | Pat::Rest(_)),
         Param::Field(_) => true,

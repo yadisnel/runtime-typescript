@@ -16,6 +16,7 @@ use rtc_types::walk::{
     Visit, walk_class, walk_constructor, walk_decl, walk_expr, walk_function, walk_module, walk_stmt,
 };
 
+use crate::new_target::is_new_target;
 use crate::unset::Unset;
 
 /// How a variable that closures share is kept.
@@ -291,6 +292,7 @@ impl Walk<'_> {
         let at = assign.span.hi.0;
         match &assign.left {
             AssignTarget::Simple(SimpleAssignTarget::Ident(target)) => self.use_of(&target.id, Kind::Write, at),
+            AssignTarget::Simple(SimpleAssignTarget::SuperProp(_)) => self.use_this(),
             AssignTarget::Pat(AssignTargetPat::Array(array)) => self.written(&Pat::Array(array.clone()), at),
             AssignTarget::Pat(AssignTargetPat::Object(object)) => self.written(&Pat::Object(object.clone()), at),
             AssignTarget::Simple(_) | AssignTarget::Pat(AssignTargetPat::Invalid(_)) => {}
@@ -418,6 +420,7 @@ impl<'a> Visit<'a> for Walk<'_> {
             }
             Expr::Class(class) => return self.class_code(&class.class, class.ident.as_ref()),
             Expr::This(_) | Expr::SuperProp(_) => self.use_this(),
+            expr if is_new_target(expr) => self.use_this(),
             Expr::Call(call) if matches!(call.callee, Callee::Super(_)) => self.use_this(),
             Expr::Fn(function) => {
                 let inner = &function.function;

@@ -181,7 +181,7 @@ block4:
     v29 = cast.ptr v28
     store_field v27, 0, v29 span(13:18)
     v30 = cast.ptr v27
-    v31 = cast.struct<1> v30 span(14:3)
+    v31 = cast.struct<1> v30 span(14:10)
     v32 = load_field v31, 0
     v33 = fconst.f64 5.0 span(14:16)
     v34 = instance_of v32, struct<0> span(14:3)
@@ -250,7 +250,7 @@ block22:
     v65 = make_union 0, 1, v64
     jump block20(v65)
 block23(v66: f64):
-    v67 = call_runtime rt_string_length(v18) span(11:57)
+    v67 = call_runtime rt_string_length(v18) span(11:61)
     v68 = sitof.f64 v67
     v69 = fadd v66, v68 span(11:53)
     v70 = fadd v13, v69 span(11:44)
@@ -262,7 +262,7 @@ block25:
     v72 = union_payload v35, 0
     jump block23(v72)
 block26(v73: undefined):
-    v74 = load_field v23, 1 span(15:3)
+    v74 = load_field v23, 1 span(15:7)
     v75 = fconst.f64 6.0 span(15:15)
     v76 = instance_of v74, struct<0> span(15:3)
     branch v76, block36, block37
@@ -314,8 +314,8 @@ block35(v88: undefined):
     v99 = strconst " "
     v100 = iconst.i8 1
     v101 = call_runtime rt_string_concat(v98, v99, v100)
-    v102 = load_field v23, 1 span(18:22)
-    v103 = instance_of v102, struct<0>
+    v102 = load_field v23, 1 span(18:26)
+    v103 = instance_of v102, struct<0> span(18:30)
     branch v103, block45, block46
 block36:
     v104 = cast.struct<0> v74 span(15:3)
@@ -349,7 +349,7 @@ block42:
 block43:
     unreachable
 block44(v115: union<0>):
-    v116 = union_payload v115, 0 span(18:22)
+    v116 = union_payload v115, 0 span(18:30)
     v117 = iconst.i32 10 span(18:10)
     v118 = iconst.i8 1
     v119 = call_runtime rt_number_to_string(v116, v117, v118)
@@ -358,12 +358,12 @@ block44(v115: union<0>):
     v122 = strconst " "
     v123 = iconst.i8 1
     v124 = call_runtime rt_string_concat(v121, v122, v123)
-    v125 = cast.struct<1> v30 span(18:35)
+    v125 = cast.struct<1> v30 span(18:42)
     v126 = load_field v125, 0
-    v127 = instance_of v126, struct<0>
+    v127 = instance_of v126, struct<0> span(18:44)
     branch v127, block63, block64
 block45:
-    v128 = cast.struct<0> v102 span(18:22)
+    v128 = cast.struct<0> v102 span(18:30)
     v129 = has_field v128, 0
     branch v129, block48, block49
 block46:
@@ -421,7 +421,7 @@ block61:
     v154 = make_union 0, 1, v153
     jump block59(v154)
 block62(v155: union<0>):
-    v156 = union_payload v155, 0 span(18:35)
+    v156 = union_payload v155, 0 span(18:44)
     v157 = iconst.i32 10 span(18:10)
     v158 = iconst.i8 1
     v159 = call_runtime rt_number_to_string(v156, v157, v158)
@@ -446,7 +446,7 @@ block62(v155: union<0>):
     v177 = call_runtime rt_string_concat(v174, v175, v176)
     return v177 span(18:3)
 block63:
-    v178 = cast.struct<0> v126 span(18:35)
+    v178 = cast.struct<0> v126 span(18:44)
     v179 = has_field v178, 0
     branch v179, block66, block67
 block64:

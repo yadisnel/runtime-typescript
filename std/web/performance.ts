@@ -44,6 +44,10 @@ export abstract class PerformanceEntry {
     readonly duration: number,
   ) {}
 
+  get [Symbol.toStringTag](): string {
+    return "PerformanceEntry";
+  }
+
   toJSON(): object {
     const { name, entryType, startTime, duration } = this;
     return { name, entryType, startTime, duration };
@@ -58,6 +62,10 @@ export class PerformanceMark extends PerformanceEntry {
     this.detail = detailOf(markOptions?.detail);
   }
 
+  override get [Symbol.toStringTag](): string {
+    return "PerformanceMark";
+  }
+
   override toJSON(): object {
     const { name, entryType, startTime, duration, detail } = this;
     return { name, entryType, startTime, duration, detail };
@@ -70,6 +78,10 @@ export class PerformanceMeasure extends PerformanceEntry {
   constructor(name: string, start: number, end: number, detail: unknown) {
     super(name, MEASURE, start, end - start);
     this.detail = detailOf(detail);
+  }
+
+  override get [Symbol.toStringTag](): string {
+    return "PerformanceMeasure";
   }
 
   override toJSON(): object {

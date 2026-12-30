@@ -50,7 +50,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -61,7 +61,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -94,29 +94,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 0 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -324,12 +324,12 @@ fn @"rt:lang/iterator.ts#Iterator<number, string, number>.[Symbol.dispose]"(v0: 
     local this v0
 block0:
     v1 = cast.ptr v0 span(39:5)
-    v2 = instance_of v1, struct<1>
+    v2 = instance_of v1, struct<1> span(39:18)
     branch v2, block4, block5
 block1(v3: union<2>):
     return span(38:3)
 block2:
-    v4 = undefined span(39:5)
+    v4 = undefined span(39:18)
     v5 = make_union 2, 1, v4
     jump block1(v5)
 block3(v6: union<4>):
@@ -413,12 +413,12 @@ fn @"rt:lang/iterator.ts#Iterator<number, void, number>.[Symbol.dispose]"(v0: st
     local this v0
 block0:
     v1 = cast.ptr v0 span(39:5)
-    v2 = instance_of v1, struct<1>
+    v2 = instance_of v1, struct<1> span(39:18)
     branch v2, block4, block5
 block1(v3: union<2>):
     return span(38:3)
 block2:
-    v4 = undefined span(39:5)
+    v4 = undefined span(39:18)
     v5 = make_union 2, 1, v4
     jump block1(v5)
 block3(v6: union<5>):
@@ -573,7 +573,7 @@ block5:
 block6:
     jump block7(v8) span(282:16)
 block7(v16: str):
-    array_push.barrier v3, v16 span(282:5)
+    array_push.barrier v3, v16 span(282:11)
     v17 = array_len v3
     v18 = sitof.f64 v17
     jump block3 span(281:3)
@@ -603,7 +603,7 @@ fn @"rt:lang/array.ts#slice<Request<string, void, unknown>>"(v0: array<ptr>, v1:
     local index v30
     local index v23
 block0:
-    v3 = array_len v0 span(418:18)
+    v3 = array_len v0 span(418:23)
     v4 = sitof.f64 v3
     v5 = union_tag v2 span(419:16)
     v6 = iconst.i32 1
@@ -640,7 +640,7 @@ block7(v23: f64):
 block8:
     v25 = ftosi.i64 v23 span(422:17)
     v26 = load_elem v0, v25
-    array_push.barrier v14, v26 span(422:5)
+    array_push.barrier v14, v26 span(422:12)
     v27 = array_len v14
     v28 = sitof.f64 v27
     jump block9 span(421:3)
@@ -1249,7 +1249,7 @@ block0:
     branch v6, block1, block2 span(83:5)
 block1:
     v7 = load_field v0, 0 span(84:14)
-    v8 = instance_of v7, struct<7>
+    v8 = instance_of v7, struct<7> span(84:23)
     branch v8, block5, block6
 block2:
     jump block3 span(83:5)
@@ -1260,7 +1260,7 @@ block3:
 block4(v11: ptr):
     return v11 span(84:7)
 block5:
-    v12 = cast.struct<7> v7 span(84:14)
+    v12 = cast.struct<7> v7 span(84:23)
     v13 = call_virtual v12, 0(v2)
     jump block4(v13)
 block6:
@@ -1294,13 +1294,13 @@ block13(v24: union<3>):
     unreachable
 block14:
     v27 = load_field v0, 0 span(87:14)
-    v28 = instance_of v27, struct<10>
+    v28 = instance_of v27, struct<10> span(87:31)
     branch v28, block20, block21
 block15:
     jump block16 span(86:5)
 block16:
     v29 = load_field v0, 0 span(89:9)
-    v30 = instance_of v29, struct<10>
+    v30 = instance_of v29, struct<10> span(89:18)
     branch v30, block45, block46
 block17(v31: union<1>):
     v32 = union_tag v31 span(87:14)
@@ -1308,7 +1308,7 @@ block17(v31: union<1>):
     v34 = icmp.eq v32, v33
     branch v34, block38, block39
 block18:
-    v35 = undefined
+    v35 = undefined span(87:31)
     v36 = make_union 1, 1, v35
     jump block17(v36)
 block19(v37: union<5>):
@@ -1401,13 +1401,13 @@ block40(v80: ptr):
     return v80 span(87:7)
 block41:
     v81 = load_field v0, 0 span(90:14)
-    v82 = instance_of v81, struct<10>
+    v82 = instance_of v81, struct<10> span(90:23)
     branch v82, block52, block53
 block42:
     jump block43 span(89:5)
 block43:
     v83 = load_field v0, 0 span(92:5)
-    v84 = instance_of v83, struct<10>
+    v84 = instance_of v83, struct<10> span(92:22)
     branch v84, block68, block69
 block44(v85: union<6>):
     v86 = union_tag v85 span(89:9)
@@ -1416,7 +1416,7 @@ block44(v85: union<6>):
     v89 = bnot v88
     branch v89, block41, block42 span(89:5)
 block45:
-    v90 = make_closure @"rt:lang/generator.ts#Generator<number, string, number>.throw.@value" span(89:9)
+    v90 = make_closure @"rt:lang/generator.ts#Generator<number, string, number>.throw.@value" span(89:18)
     v91 = make_union 6, 0, v90
     jump block44(v91)
 block46:
@@ -1442,7 +1442,7 @@ block50:
     v102 = make_union 6, 1, v101
     jump block44(v102)
 block51(v103: union<6>):
-    v104 = instance_of v81, struct<10> span(90:14)
+    v104 = instance_of v81, struct<10> span(90:23)
     branch v104, block59, block60
 block52:
     v105 = undefined
@@ -1471,7 +1471,7 @@ block57:
 block58(v117: ptr):
     return v117 span(90:7)
 block59:
-    v118 = cast.struct<10> v81 span(90:14)
+    v118 = cast.struct<10> v81 span(90:23)
     v119 = call @"rt:lang/generator.ts#Generator<number, string, number>.throw"(v118, v4)
     jump block58(v119)
 block60:
@@ -1498,7 +1498,7 @@ block65(v129: union<1>):
     call @"rt:lang/generator.ts#noThrow"() span(93:12)
     unreachable
 block66:
-    v130 = undefined span(92:5)
+    v130 = undefined span(92:22)
     v131 = make_union 1, 1, v130
     jump block65(v131)
 block67(v132: union<5>):
@@ -1665,7 +1665,7 @@ block0:
     branch v6, block1, block2 span(102:5)
 block1:
     v7 = load_field v0, 0 span(103:14)
-    v8 = instance_of v7, struct<7>
+    v8 = instance_of v7, struct<7> span(103:23)
     branch v8, block5, block6
 block2:
     jump block3 span(102:5)
@@ -1677,7 +1677,7 @@ block4(v11: promise<ptr>):
     v12 = cast.promise<union<1>> v11 span(103:7)
     return v12
 block5:
-    v13 = strconst "AsyncSteps<string, void, unknown>" span(103:14)
+    v13 = strconst "AsyncSteps<string, void, unknown>" span(103:23)
     call_runtime rt_cast_fail(v13)
     unreachable
 block6:
@@ -1698,13 +1698,13 @@ block10:
     unreachable
 block11:
     v19 = load_field v0, 0 span(106:14)
-    v20 = instance_of v19, struct<10>
+    v20 = instance_of v19, struct<10> span(106:31)
     branch v20, block17, block18
 block12:
     jump block13 span(105:5)
 block13:
     v21 = load_field v0, 0 span(108:12)
-    v22 = instance_of v21, struct<10>
+    v22 = instance_of v21, struct<10> span(108:28)
     branch v22, block37, block38
 block14(v23: union<7>):
     v24 = union_tag v23 span(106:14)
@@ -1712,7 +1712,7 @@ block14(v23: union<7>):
     v26 = icmp.eq v24, v25
     branch v26, block31, block32
 block15:
-    v27 = undefined
+    v27 = undefined span(106:31)
     v28 = make_union 7, 1, v27
     jump block14(v28)
 block16(v29: union<8>):
@@ -1775,7 +1775,7 @@ block30:
     jump block24(v56)
 block31:
     v57 = call @"rt:lang/generator.ts#ended<string, void>"(v3) span(106:58)
-    v58 = call @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>"(v57) span(106:42)
+    v58 = call @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>"(v57) span(106:50)
     jump block33(v58) span(106:14)
 block32:
     v59 = union_payload v23, 0
@@ -1789,7 +1789,7 @@ block34(v62: union<7>):
     v65 = icmp.eq v63, v64
     branch v65, block51, block52
 block35:
-    v66 = undefined
+    v66 = undefined span(108:28)
     v67 = make_union 7, 1, v66
     jump block34(v67)
 block36(v68: union<9>):
@@ -1904,13 +1904,13 @@ block2:
 fn @"rt:lang/generator.ts#closed<string, void, unknown>"(v0: ptr) -> promise<void> async.heap.heap span("rt:lang/generator.ts":112:1) {
     local iterator v0
 block0:
-    v1 = instance_of v0, struct<10> span(113:9)
+    v1 = instance_of v0, struct<10> span(113:26)
     branch v1, block4, block5
 block1(v2: union<7>):
     v3 = union_tag v2 span(113:3)
     switch v3, block19 [0: block20]
 block2:
-    v4 = undefined span(113:9)
+    v4 = undefined span(113:26)
     v5 = make_union 7, 1, v4
     jump block1(v5)
 block3(v6: union<8>):
@@ -2048,7 +2048,7 @@ fn @"rt:lang/generator.ts#Generator<number, string, number>.next"(v0: struct<10>
     local value v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(177:12)
+    v2 = load_field v0, 0 span(177:17)
     v3 = strconst "done" span(177:27)
     v4 = streq v2, v3 span(177:12)
     branch v4, block1, block2
@@ -2061,7 +2061,7 @@ block2:
     v8 = load_global 0 span(179:18)
     v9 = undefined span(179:31)
     v10 = undefined span(179:42)
-    v11 = make_union 0, 1, v9 span(179:9)
+    v11 = make_union 0, 1, v9 span(179:14)
     v12 = make_union 3, 10, v10
     v13 = call @"rt:lang/generator.ts#Generator<number, string, number>.run"(v0, v8, v1, v11, v12)
     jump block3(v13) span(177:12)
@@ -2073,8 +2073,8 @@ fn @"rt:lang/generator.ts#Generator<number, string, number>.return"(v0: struct<1
     local value v1
     local this v0
 block0:
-    v2 = call @"rt:lang/generator.ts#Generator<number, string, number>.isOver"(v0) span(183:12)
-    branch v2, block1, block2
+    v2 = call @"rt:lang/generator.ts#Generator<number, string, number>.isOver"(v0) span(183:17)
+    branch v2, block1, block2 span(183:12)
 block1:
     v3 = call @"rt:lang/generator.ts#ended<number, string>"(v1) span(183:28)
     jump block3(v3) span(183:12)
@@ -2082,7 +2082,7 @@ block2:
     v4 = load_global 1 span(183:64)
     v5 = undefined span(183:72)
     v6 = undefined span(183:90)
-    v7 = make_union 2, 1, v5 span(183:55)
+    v7 = make_union 2, 1, v5 span(183:60)
     v8 = make_union 3, 10, v6
     v9 = call @"rt:lang/generator.ts#Generator<number, string, number>.run"(v0, v4, v7, v1, v8)
     jump block3(v9) span(183:12)
@@ -2094,7 +2094,7 @@ fn @"rt:lang/generator.ts#Generator<number, string, number>.throw"(v0: struct<10
     local error v1
     local this v0
 block0:
-    v2 = call @"rt:lang/generator.ts#Generator<number, string, number>.isOver"(v0) span(187:9)
+    v2 = call @"rt:lang/generator.ts#Generator<number, string, number>.isOver"(v0) span(187:14)
     branch v2, block1, block2 span(187:5)
 block1:
     v3 = union_tag v1 span(188:7)
@@ -2105,7 +2105,7 @@ block3:
     v4 = load_global 2 span(190:21)
     v5 = undefined span(190:28)
     v6 = undefined span(190:39)
-    v7 = make_union 2, 1, v5 span(190:12)
+    v7 = make_union 2, 1, v5 span(190:17)
     v8 = make_union 0, 1, v6
     v9 = call @"rt:lang/generator.ts#Generator<number, string, number>.run"(v0, v4, v7, v8, v1)
     return v9 span(190:5)
@@ -2168,7 +2168,7 @@ block15(v38: ptr):
 fn @"rt:lang/generator.ts#Generator<number, string, number>.isOver"(v0: struct<10>) -> i1 span("rt:lang/generator.ts":194:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(195:9)
+    v1 = load_field v0, 0 span(195:14)
     v2 = strconst "fresh" span(195:24)
     v3 = streq v1, v2 span(195:9)
     branch v3, block1, block2 span(195:5)
@@ -2179,7 +2179,7 @@ block1:
 block2:
     jump block3
 block3:
-    v5 = load_field v0, 0 span(198:12)
+    v5 = load_field v0, 0 span(198:17)
     v6 = strconst "done" span(198:27)
     v7 = streq v5, v6 span(198:12)
     return v7 span(198:5)
@@ -2195,7 +2195,7 @@ fn @"rt:lang/generator.ts#Generator<number, string, number>.run"(v0: struct<10>,
     local step v21
     local this v0
 block0:
-    v5 = load_field v0, 0 span(207:9)
+    v5 = load_field v0, 0 span(207:14)
     v6 = strconst "running" span(207:24)
     v7 = streq v5, v6 span(207:9)
     branch v7, block1, block2 span(207:5)
@@ -2220,9 +2220,9 @@ block3:
     v18 = strconst "running" span(210:18)
     store_field.barrier v0, 0, v18 span(210:5)
     v19 = iconst.i1 1 span(211:18)
-    v20 = load_field v0, 1 span(213:20)
+    v20 = load_field v0, 1 span(213:25)
     v21 = call_indirect v20(v1, v2, v3, v4) unwind block4
-    v22 = cast.struct<0> v21 span(214:16)
+    v22 = cast.struct<0> v21 span(214:21)
     v23 = load_field v22, 1
     v24 = make_union 10, 0, v23
     v25 = iconst.i1 1 span(214:30)
@@ -2291,7 +2291,7 @@ fn @"rt:lang/generator.ts#Generator<number, void, number>.next"(v0: struct<11>, 
     local value v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(177:12)
+    v2 = load_field v0, 0 span(177:17)
     v3 = strconst "done" span(177:27)
     v4 = streq v2, v3 span(177:12)
     branch v4, block1, block2
@@ -2303,7 +2303,7 @@ block2:
     v7 = load_global 0 span(179:18)
     v8 = undefined span(179:31)
     v9 = undefined span(179:42)
-    v10 = make_union 3, 10, v9 span(179:9)
+    v10 = make_union 3, 10, v9 span(179:14)
     v11 = call @"rt:lang/generator.ts#Generator<number, void, number>.run"(v0, v7, v1, v8, v10)
     jump block3(v11) span(177:12)
 block3(v12: ptr):
@@ -2314,8 +2314,8 @@ fn @"rt:lang/generator.ts#Generator<number, void, number>.return"(v0: struct<11>
     local value v1
     local this v0
 block0:
-    v2 = call @"rt:lang/generator.ts#Generator<number, void, number>.isOver"(v0) span(183:12)
-    branch v2, block1, block2
+    v2 = call @"rt:lang/generator.ts#Generator<number, void, number>.isOver"(v0) span(183:17)
+    branch v2, block1, block2 span(183:12)
 block1:
     v3 = call @"rt:lang/generator.ts#ended<number, void>"(v1) span(183:28)
     jump block3(v3) span(183:12)
@@ -2323,7 +2323,7 @@ block2:
     v4 = load_global 1 span(183:64)
     v5 = undefined span(183:72)
     v6 = undefined span(183:90)
-    v7 = make_union 2, 1, v5 span(183:55)
+    v7 = make_union 2, 1, v5 span(183:60)
     v8 = make_union 3, 10, v6
     v9 = call @"rt:lang/generator.ts#Generator<number, void, number>.run"(v0, v4, v7, v1, v8)
     jump block3(v9) span(183:12)
@@ -2335,7 +2335,7 @@ fn @"rt:lang/generator.ts#Generator<number, void, number>.throw"(v0: struct<11>,
     local error v1
     local this v0
 block0:
-    v2 = call @"rt:lang/generator.ts#Generator<number, void, number>.isOver"(v0) span(187:9)
+    v2 = call @"rt:lang/generator.ts#Generator<number, void, number>.isOver"(v0) span(187:14)
     branch v2, block1, block2 span(187:5)
 block1:
     v3 = union_tag v1 span(188:7)
@@ -2346,7 +2346,7 @@ block3:
     v4 = load_global 2 span(190:21)
     v5 = undefined span(190:28)
     v6 = undefined span(190:39)
-    v7 = make_union 2, 1, v5 span(190:12)
+    v7 = make_union 2, 1, v5 span(190:17)
     v8 = call @"rt:lang/generator.ts#Generator<number, void, number>.run"(v0, v4, v7, v6, v1)
     return v8 span(190:5)
 block4:
@@ -2408,7 +2408,7 @@ block15(v37: ptr):
 fn @"rt:lang/generator.ts#Generator<number, void, number>.isOver"(v0: struct<11>) -> i1 span("rt:lang/generator.ts":194:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(195:9)
+    v1 = load_field v0, 0 span(195:14)
     v2 = strconst "fresh" span(195:24)
     v3 = streq v1, v2 span(195:9)
     branch v3, block1, block2 span(195:5)
@@ -2419,7 +2419,7 @@ block1:
 block2:
     jump block3
 block3:
-    v5 = load_field v0, 0 span(198:12)
+    v5 = load_field v0, 0 span(198:17)
     v6 = strconst "done" span(198:27)
     v7 = streq v5, v6 span(198:12)
     return v7 span(198:5)
@@ -2435,7 +2435,7 @@ fn @"rt:lang/generator.ts#Generator<number, void, number>.run"(v0: struct<11>, v
     local step v21
     local this v0
 block0:
-    v5 = load_field v0, 0 span(207:9)
+    v5 = load_field v0, 0 span(207:14)
     v6 = strconst "running" span(207:24)
     v7 = streq v5, v6 span(207:9)
     branch v7, block1, block2 span(207:5)
@@ -2460,9 +2460,9 @@ block3:
     v18 = strconst "running" span(210:18)
     store_field.barrier v0, 0, v18 span(210:5)
     v19 = iconst.i1 1 span(211:18)
-    v20 = load_field v0, 1 span(213:20)
+    v20 = load_field v0, 1 span(213:25)
     v21 = call_indirect v20(v1, v2, v3, v4) unwind block4
-    v22 = cast.struct<0> v21 span(214:16)
+    v22 = cast.struct<0> v21 span(214:21)
     v23 = load_field v22, 1
     v24 = make_union 10, 0, v23
     v25 = iconst.i1 1 span(214:30)
@@ -2531,7 +2531,7 @@ block0:
 fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.[Symbol.asyncDispose]"(v0: struct<9>) -> promise<void> async.heap.heap span("rt:lang/generator.ts":254:3) {
     local this v0
 block0:
-    v1 = undefined span(255:11)
+    v1 = undefined span(255:16)
     v2 = make_union 4, 1, v1
     v3 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v0, v2)
     suspend v3, block1 span(255:5)
@@ -2546,7 +2546,7 @@ block0:
     v2 = load_global 0 span(259:21)
     v3 = undefined span(259:34)
     v4 = undefined span(259:45)
-    v5 = make_union 4, 1, v3 span(259:12)
+    v5 = make_union 4, 1, v3 span(259:17)
     v6 = make_union 3, 10, v4
     v7 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask"(v0, v2, v1, v5, v6)
     return v7 span(259:5)
@@ -2559,7 +2559,7 @@ block0:
     v2 = load_global 1 span(263:21)
     v3 = undefined span(263:29)
     v4 = undefined span(263:47)
-    v5 = make_union 3, 10, v3 span(263:12)
+    v5 = make_union 3, 10, v3 span(263:17)
     v6 = make_union 3, 10, v4
     v7 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask"(v0, v2, v5, v1, v6)
     return v7 span(263:5)
@@ -2572,7 +2572,7 @@ block0:
     v2 = load_global 2 span(267:21)
     v3 = undefined span(267:28)
     v4 = undefined span(267:39)
-    v5 = make_union 3, 10, v3 span(267:12)
+    v5 = make_union 3, 10, v3 span(267:17)
     v6 = make_union 4, 1, v4
     v7 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask"(v0, v2, v5, v6, v1)
     return v7 span(267:5)
@@ -2592,7 +2592,7 @@ block0:
     store_field v5, 3, v4
     store_field v5, 4, v0
     v6 = make_closure @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask.@arrow", v5
-    v7 = call @"rt:lang/promise.ts#made<IteratorResult<string, void>>"(v6) span(276:12)
+    v7 = call @"rt:lang/promise.ts#made<IteratorResult<string, void>>"(v6) span(276:16)
     return v7 span(276:5)
 }
 
@@ -2605,8 +2605,8 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask.@arrow"(v0: 
     local reject v2
     local this v0, 4
 block0:
-    v3 = load_field v0, 4 span(277:7)
-    v4 = load_field v0, 4
+    v3 = load_field v0, 4 span(277:21)
+    v4 = load_field v0, 4 span(277:12)
     v5 = load_field v4, 1
     v6 = alloc_heap struct<15> span(277:26)
     v7 = load_field v0, 0 span(277:28)
@@ -2624,10 +2624,10 @@ block0:
     store_field.barrier v6, 4, v13
     store_field.barrier v6, 5, v2
     v14 = cast.ptr v6
-    array_push.barrier v5, v14 span(277:7)
+    array_push.barrier v5, v14 span(277:21)
     v15 = array_len v5
     v16 = sitof.f64 v15
-    v17 = load_field v0, 4 span(278:7)
+    v17 = load_field v0, 4 span(278:12)
     call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn"(v17)
     return span(276:52)
 }
@@ -2651,15 +2651,15 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn"(v0: struct
 block0:
     jump block1 span(284:5)
 block1:
-    v1 = load_field v0, 0 span(284:12)
+    v1 = load_field v0, 0 span(284:17)
     v2 = strconst "running" span(284:27)
     v3 = streq v1, v2 span(284:12)
     v4 = bnot v3
     branch v4, block2, block3 span(284:5)
 block2:
-    v5 = load_field v0, 1 span(285:23)
+    v5 = load_field v0, 1 span(285:28)
     v6 = fconst.f64 0.0 span(285:37)
-    v7 = array_len v5 span(285:23)
+    v7 = array_len v5 span(285:36)
     v8 = iconst.i64 0
     v9 = sitof.f64 v8
     v10 = fcmp.eq v9, v6
@@ -2672,7 +2672,7 @@ block4(v11: union<1>):
     v14 = icmp.eq v12, v13
     branch v14, block8, block9 span(286:7)
 block5:
-    v15 = icmp.ult v8, v7 span(285:23)
+    v15 = icmp.ult v8, v7 span(285:36)
     branch v15, block6, block7
 block6:
     v16 = load_elem v5, v8
@@ -2687,7 +2687,7 @@ block8:
 block9:
     jump block10 span(286:7)
 block10:
-    v20 = load_field v0, 0 span(289:11)
+    v20 = load_field v0, 0 span(289:16)
     v21 = strconst "fresh" span(289:26)
     v22 = streq v20, v21 span(289:11)
     branch v22, block14, block12 span(289:7)
@@ -2698,14 +2698,14 @@ block11:
 block12:
     jump block13
 block13:
-    v24 = load_field v0, 0 span(292:11)
+    v24 = load_field v0, 0 span(292:16)
     v25 = strconst "done" span(292:26)
     v26 = streq v24, v25 span(292:11)
     v27 = bnot v26
     branch v27, block15, block16 span(292:7)
 block14:
     v28 = union_payload v11, 0 span(289:37)
-    v29 = cast.struct<15> v28
+    v29 = cast.struct<15> v28 span(289:45)
     v30 = load_field v29, 0
     v31 = load_global 0 span(289:53)
     v32 = fcmp.eq v30, v31 span(289:37)
@@ -2723,18 +2723,18 @@ block15:
     v41 = load_field v40, 2
     v42 = cast.struct<15> v35
     v43 = load_field v42, 3
-    v44 = load_field v0, 2 span(295:9)
+    v44 = load_field v0, 2 span(295:14)
     v45 = alloc_heap struct<16> span(300:11)
     store_field.barrier v45, 0, v0
     v46 = make_closure @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow", v45
     v47 = alloc_heap struct<17> span(301:11)
     store_field.barrier v47, 0, v0
     v48 = make_closure @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow@2", v47
-    call_indirect v44(v37, v39, v41, v43, v46, v48) span(295:9)
+    call_indirect v44(v37, v39, v41, v43, v46, v48) span(295:14)
     jump block17 span(292:7)
 block16:
     v49 = union_payload v11, 0 span(303:18)
-    v50 = cast.struct<15> v49
+    v50 = cast.struct<15> v49 span(303:26)
     v51 = load_field v50, 0
     v52 = load_global 0 span(303:34)
     v53 = fcmp.eq v51, v52 span(303:18)
@@ -2742,16 +2742,16 @@ block16:
 block17:
     jump block1 span(284:5)
 block18:
-    v54 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(304:9)
-    v55 = cast.struct<15> v54
+    v54 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(304:14)
+    v55 = cast.struct<15> v54 span(304:23)
     v56 = load_field v55, 4
     v57 = undefined span(304:48)
     v58 = call @"rt:lang/generator.ts#ended<string, void>"(v57) span(304:30)
-    call_indirect v56(v58) span(304:9)
+    call_indirect v56(v58) span(304:23)
     jump block20 span(303:14)
 block19:
     v59 = union_payload v11, 0 span(305:18)
-    v60 = cast.struct<15> v59
+    v60 = cast.struct<15> v59 span(305:26)
     v61 = load_field v60, 0
     v62 = load_global 2 span(305:34)
     v63 = fcmp.eq v61, v62 span(305:18)
@@ -2759,21 +2759,21 @@ block19:
 block20:
     jump block17 span(292:7)
 block21:
-    v64 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(306:9)
-    v65 = cast.struct<15> v64
+    v64 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(306:14)
+    v65 = cast.struct<15> v64 span(306:23)
     v66 = load_field v65, 5
     v67 = union_payload v11, 0 span(306:30)
-    v68 = cast.struct<15> v67
+    v68 = cast.struct<15> v67 span(306:38)
     v69 = load_field v68, 3
-    call_indirect v66(v69) span(306:9)
+    call_indirect v66(v69) span(306:23)
     jump block23 span(305:14)
 block22:
     v70 = strconst "running" span(308:22)
     store_field.barrier v0, 0, v70 span(308:9)
     v71 = union_payload v11, 0 span(309:26)
-    v72 = cast.struct<15> v71
+    v72 = cast.struct<15> v71 span(309:34)
     v73 = load_field v72, 2
-    v74 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.finish"(v0, v73) span(309:14)
+    v74 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.finish"(v0, v73) span(309:19)
     jump block23 span(305:14)
 block23:
     jump block20 span(303:14)
@@ -2783,7 +2783,7 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow"(v0:
     local step v1
     local this v0, 0
 block0:
-    v2 = load_field v0, 0 span(300:21)
+    v2 = load_field v0, 0 span(300:26)
     call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.tell"(v2, v1)
     return span(300:11)
 }
@@ -2792,7 +2792,7 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow@2"(v
     local reason v1
     local this v0, 0
 block0:
-    v2 = load_field v0, 0 span(301:23)
+    v2 = load_field v0, 0 span(301:28)
     call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.fail"(v2, v1)
     return span(301:11)
 }
@@ -2801,7 +2801,7 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0: stru
     local first v7
     local this v0
 block0:
-    v1 = load_field v0, 1 span(316:21)
+    v1 = load_field v0, 1 span(316:26)
     v2 = fconst.f64 0.0 span(316:5)
     v3 = array_len v1
     v4 = iconst.i64 0
@@ -2809,9 +2809,9 @@ block0:
     v6 = fcmp.eq v5, v2
     branch v6, block2, block4
 block1(v7: union<1>):
-    v8 = load_field v0, 1 span(317:21)
+    v8 = load_field v0, 1 span(317:26)
     v9 = fconst.f64 1.0 span(317:41)
-    v10 = undefined span(317:21)
+    v10 = undefined span(317:35)
     v11 = make_union 2, 0, v9
     v12 = make_union 2, 1, v10
     v13 = call @"rt:lang/array.ts#slice<Request<string, void, unknown>>"(v8, v11, v12)
@@ -2843,7 +2843,7 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.tell"(v0: struct
     local step v1
     local this v0
 block0:
-    v2 = cast.struct<2> v1 span(322:18)
+    v2 = cast.struct<2> v1 span(322:23)
     v3 = load_field v2, 1
     v4 = make_union 10, 0, v3
     v5 = iconst.i1 1 span(322:32)
@@ -2857,11 +2857,11 @@ block2:
     jump block3(v8) span(322:18)
 block3(v9: str):
     store_field.barrier v0, 0, v9 span(322:5)
-    v10 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(323:5)
-    v11 = cast.struct<15> v10
+    v10 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(323:10)
+    v11 = cast.struct<15> v10 span(323:19)
     v12 = load_field v11, 4
     call_indirect v12(v1)
-    call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn"(v0) span(324:5)
+    call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn"(v0) span(324:10)
     return span(321:3)
 block4:
     v13 = union_payload v4, 0 span(322:18)
@@ -2880,11 +2880,11 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.fail"(v0: struct
 block0:
     v2 = strconst "done" span(328:18)
     store_field.barrier v0, 0, v2 span(328:5)
-    v3 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(329:5)
-    v4 = cast.struct<15> v3
+    v3 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(329:10)
+    v4 = cast.struct<15> v3 span(329:19)
     v5 = load_field v4, 5
     call_indirect v5(v1)
-    call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn"(v0) span(330:5)
+    call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn"(v0) span(330:10)
     return span(327:3)
 }
 
@@ -2899,11 +2899,11 @@ block1:
     return span(334:3)
 block2(v3: ptr):
     v4 = make_union 3, 5, v3 span(337:14)
-    call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.fail"(v0, v4) span(338:7)
+    call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.fail"(v0, v4) span(338:12)
     jump block1 span(335:5)
 block3(v5: undefined):
     v6 = call @"rt:lang/generator.ts#ended<string, void>"(v5) unwind block2 span(336:17)
-    call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.tell"(v0, v6) unwind block2 span(336:7)
+    call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.tell"(v0, v6) unwind block2 span(336:12)
     jump block1 span(335:5)
 block4:
     v7 = promise_new.heap void span(336:35)
@@ -3008,7 +3008,7 @@ block1(v1: f64, v2: union<0>, v3: union<1>, v4: union<2>):
 block2(v7: ptr):
     v8 = load_global 0 span(11:5)
     v9 = strconst "closed" span(11:16)
-    array_push.barrier v8, v9 span(11:5)
+    array_push.barrier v8, v9 span(11:11)
     v10 = array_len v8
     v11 = sitof.f64 v10
     throw v7 span(7:3)
@@ -3045,7 +3045,7 @@ block11:
 block12:
     v29 = load_global 0 span(11:5)
     v30 = strconst "closed" span(11:16)
-    array_push.barrier v29, v30 span(11:5)
+    array_push.barrier v29, v30 span(11:11)
     v31 = array_len v29
     v32 = sitof.f64 v31
     v33 = call @"rt:lang/generator.ts#ended<number, string>"(v19) span(7:3)
@@ -3114,7 +3114,7 @@ block26:
 block27:
     v67 = load_global 0 span(11:5)
     v68 = strconst "closed" span(11:16)
-    array_push.barrier v67, v68 span(11:5)
+    array_push.barrier v67, v68 span(11:11)
     v69 = array_len v67
     v70 = sitof.f64 v69
     v71 = make_union 1, 0, v16 span(7:3)
@@ -3136,7 +3136,7 @@ block1(v0: f64, v1: union<0>, v2: undefined, v3: union<2>):
     v4 = load_global 0 span(16:3)
     v5 = fconst.f64 3.0 span(16:27)
     v6 = call @main.ts#count(v5) span(16:21)
-    v7 = instance_of v6, struct<2> span(16:16)
+    v7 = instance_of v6, struct<2> span(16:17)
     branch v7, block3, block4
 block2(v8: ptr):
     v9 = call @"rt:lang/generator.ts#delegated<number, string, number>"(v8) span(16:15)
@@ -3146,7 +3146,7 @@ block2(v8: ptr):
     v13 = make_union 2, 10, v11
     jump block7(v10, v12, v11, v13)
 block3:
-    v14 = cast.struct<2> v6 span(16:16)
+    v14 = cast.struct<2> v6 span(16:17)
     v15 = call @"rt:lang/generator.ts#Generator<number, string, number>.[Symbol.iterator]"(v14)
     jump block2(v15)
 block4:
@@ -3208,7 +3208,7 @@ block18:
     unreachable
 block19:
     v50 = union_payload v30, 0
-    array_push.barrier v4, v50 span(16:3)
+    array_push.barrier v4, v50 span(16:9)
     v51 = array_len v4
     v52 = sitof.f64 v51
     v53 = undefined span(15:1)
@@ -3244,7 +3244,7 @@ block4(v12: f64, v13: union<2>, v14: union<5>, v15: union<2>, v16: closure<(ptr)
     branch v19, block5, block6
 block5:
     v20 = strconst "b" span(21:25)
-    v21 = call @"rt:lang/promise.ts#resolve<string, string>"(v20) unwind block2(v17) span(21:9)
+    v21 = call @"rt:lang/promise.ts#resolve<string, string>"(v20) unwind block2(v17) span(21:17)
     suspend v21, block26 unwind block2(v17) span(21:3)
 block6:
     v22 = fconst.f64 1.0 span(20:3)
@@ -3437,14 +3437,14 @@ block0:
     v0 = call @main.ts#both() span(25:14)
     v1 = load_global 0 span(26:3)
     v2 = fconst.f64 0.0 span(26:25)
-    v3 = make_union 0, 0, v2 span(26:17)
+    v3 = make_union 0, 0, v2 span(26:20)
     v4 = instance_of v0, struct<2>
     branch v4, block2, block3
 block1(v5: ptr):
-    v6 = instance_of v5, struct<5>
+    v6 = instance_of v5, struct<5> span(26:28)
     branch v6, block7, block8
 block2:
-    v7 = cast.struct<2> v0
+    v7 = cast.struct<2> v0 span(26:20)
     v8 = call @"rt:lang/generator.ts#Generator<number, string, number>.next"(v7, v3)
     jump block1(v8)
 block3:
@@ -3460,7 +3460,7 @@ block6(v12: union<0>):
     v13 = union_tag v12 span(26:14)
     switch v13, block12 [0: block11]
 block7:
-    v14 = cast.struct<5> v5 span(26:17)
+    v14 = cast.struct<5> v5 span(26:28)
     v15 = load_field v14, 0
     v16 = make_union 0, 0, v15
     jump block6(v16)
@@ -3488,14 +3488,14 @@ block13(v26: str):
     v28 = iconst.i8 0
     v29 = call_runtime rt_string_concat(v26, v27, v28)
     v30 = fconst.f64 2.0 span(26:48)
-    v31 = make_union 0, 0, v30 span(26:40)
+    v31 = make_union 0, 0, v30 span(26:43)
     v32 = instance_of v0, struct<2>
     branch v32, block15, block16
 block14(v33: ptr):
-    v34 = instance_of v33, struct<5>
+    v34 = instance_of v33, struct<5> span(26:51)
     branch v34, block20, block21
 block15:
-    v35 = cast.struct<2> v0
+    v35 = cast.struct<2> v0 span(26:43)
     v36 = call @"rt:lang/generator.ts#Generator<number, string, number>.next"(v35, v31)
     jump block14(v36)
 block16:
@@ -3511,7 +3511,7 @@ block19(v40: union<0>):
     v41 = union_tag v40 span(26:37)
     switch v41, block25 [0: block24]
 block20:
-    v42 = cast.struct<5> v33 span(26:40)
+    v42 = cast.struct<5> v33 span(26:51)
     v43 = load_field v42, 0
     v44 = make_union 0, 0, v43
     jump block19(v44)
@@ -3539,17 +3539,17 @@ block26(v54: str):
     v56 = iconst.i8 0
     v57 = call_runtime rt_string_concat(v54, v55, v56)
     v58 = fconst.f64 1.0 span(26:71)
-    v59 = make_union 0, 0, v58 span(26:63)
+    v59 = make_union 0, 0, v58 span(26:66)
     v60 = instance_of v0, struct<2>
     branch v60, block28, block29
 block27(v61: ptr):
-    v62 = cast.struct<5> v61
+    v62 = cast.struct<5> v61 span(26:74)
     v63 = load_field v62, 1
     v64 = make_union 4, 0, v63
     v65 = union_tag v64 span(26:60)
     switch v65, block33 [0: block32]
 block28:
-    v66 = cast.struct<2> v0 span(26:63)
+    v66 = cast.struct<2> v0 span(26:66)
     v67 = call @"rt:lang/generator.ts#Generator<number, string, number>.next"(v66, v59)
     jump block27(v67)
 block29:
@@ -3571,7 +3571,7 @@ block34(v73: str):
     v74 = strconst ""
     v75 = iconst.i8 0
     v76 = call_runtime rt_string_concat(v73, v74, v75)
-    array_push.barrier v1, v29 span(26:3)
+    array_push.barrier v1, v29 span(26:9)
     array_push.barrier v1, v57
     array_push.barrier v1, v76
     v77 = array_len v1
@@ -3608,7 +3608,7 @@ block43:
     branch v91, block46, block47
 block44:
     v92 = call @main.ts#later() span(31:28)
-    v93 = cast.struct<8> v92 span(31:5)
+    v93 = cast.struct<8> v92 span(31:6)
     v94 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.[Symbol.asyncIterator]"(v93)
     v95 = call @"rt:lang/generator.ts#delegatedAsync<string, void, unknown>"(v94) span(31:4)
     jump block68 span(31:3)
@@ -3650,7 +3650,7 @@ block53:
     v116 = iconst.i32 10 span(28:16)
     v117 = iconst.i8 0
     v118 = call_runtime rt_number_to_string(v114, v116, v117) unwind block55
-    array_push.barrier v115, v118 unwind block55 span(28:5)
+    array_push.barrier v115, v118 unwind block55 span(28:11)
     v119 = array_len v115
     v120 = sitof.f64 v119
     jump block54 span(29:5)
@@ -3710,7 +3710,7 @@ block68:
 block69:
     v148 = load_global 0 span(32:10)
     v149 = strconst " " span(32:21)
-    v150 = make_union 1, 0, v149 span(32:10)
+    v150 = make_union 1, 0, v149 span(32:16)
     v151 = call @"rt:lang/array.ts#join<string>"(v148, v150)
     return v151 span(32:3)
 block70(v152: ptr):
@@ -3731,7 +3731,7 @@ block74:
     v160 = cast.struct<9> v152
     v161 = load_field v160, 0
     v162 = load_global 0 span(31:37)
-    array_push.barrier v162, v161 unwind block75
+    array_push.barrier v162, v161 unwind block75 span(31:43)
     v163 = array_len v162
     v164 = sitof.f64 v163
     jump block68 span(31:3)

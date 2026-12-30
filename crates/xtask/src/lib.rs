@@ -4,6 +4,7 @@
 
 pub mod agent_eval;
 pub mod api_diff;
+pub mod audit;
 pub mod check_deps;
 pub mod check_pinned;
 pub mod check_rtx;
@@ -196,8 +197,6 @@ fn run_engine_compare(root: &Path, args: &[String]) -> Result<(), Error> {
 
 /// `toolchain --version <v> --host <target>` (058): the archive of a version for a host, built inside the pinned image.
 fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
-    /// What a person does when there is no LLVM.
-    const BUILD_LLVM: &str = "`scripts/build-llvm.sh <dir>` builds the LLVM that `rt` has inside";
     let usage = || Error::Usage("toolchain takes --version <v> and --host linux-x64 or linux-arm64".to_owned());
     let (version, host) = match args {
         [one, version, two, host] if one == "--version" && two == "--host" => (version, host),
@@ -219,7 +218,7 @@ fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<
         target: root.join("target/toolchain"),
         sysroot: PathBuf::from(said("rustc", &["--print", "sysroot"])?),
         cargo_home: home.ok_or_else(|| Error::Failed("there is no HOME".to_owned()))?,
-        llvm: llvm.ok_or_else(|| Error::Failed(format!("{} is not set: {BUILD_LLVM}", toolchain::LLVM)))?,
+        llvm: llvm.unwrap_or_else(|| root.join("target/llvm").join(host.name)),
     };
     // Of the commit, so that another build of it gives the same manifest.
     let date = said("git", &["-c", "safe.directory=*", "log", "-1", "--format=%cs"])?;

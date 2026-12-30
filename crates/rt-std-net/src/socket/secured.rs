@@ -3,10 +3,8 @@
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::net::Shutdown;
-use std::pin::pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::task::{Context, Waker};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rt_tls::conn::ENTROPY_LEN;
@@ -82,9 +80,18 @@ impl Stream {
         if data.is_empty() { Ok(()) } else { Box::pin(self.under.write(data)).await }
     }
 
-    /// Sends it without waiting: a connection of the engine goes on by itself, and the others block until the end.
-    fn flush_alone(&self) {
-        let _ = pin!(self.flush()).poll(&mut Context::from_waker(Waker::noop()));
+    /// Sends it without waiting.
+    pub(super) fn flush_alone(&self) {
+        let data = self.state.borrow_mut().take_output();
+        if !data.is_empty() {
+            self.under.write_alone(&data);
+        }
+    }
+
+    /// Sends `data` without waiting. The other side may have left before.
+    pub(super) fn write_alone(&self, data: &[u8]) {
+        let _ = self.state.borrow_mut().write(data);
+        self.flush_alone();
     }
 
     fn keep_sessions(&self) {

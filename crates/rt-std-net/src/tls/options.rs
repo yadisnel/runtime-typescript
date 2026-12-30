@@ -78,7 +78,12 @@ fn certificates(pem: &str, name: &str) -> Result<Vec<Certificate>, NetError> {
     if read.is_empty() { Err(wrong(&format!("`{name}` has no certificate"))) } else { Ok(read) }
 }
 
-fn identity(cert: &str, key: &str) -> Result<CertifiedKey, NetError> {
+/// The certificate of `cert`, with its chain, and its key, both in PEM.
+///
+/// # Errors
+///
+/// `ERR_TLS_CONFIG` with what is wrong.
+pub fn identity(cert: &str, key: &str) -> Result<CertifiedKey, NetError> {
     let chain = certificates(cert, "cert")?;
     let key = PrivateKey::from_pem(key, None).map_err(|e| wrong(&format!("`key` cannot be read: {e}")))?;
     if chain.first().is_some_and(|first| first.public_key.to_spki() != key.public_key().to_spki()) {

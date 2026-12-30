@@ -29,7 +29,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -40,7 +40,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -73,29 +73,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 0 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -280,7 +280,7 @@ block18(v45: str):
 block19:
     v46 = strconst "point " span(21:12)
     v47 = union_payload v0, 5 span(21:21)
-    v48 = cast.struct<0> v47
+    v48 = cast.struct<0> v47 span(21:27)
     v49 = load_field v48, 0
     v50 = iconst.i32 10 span(21:12)
     v51 = iconst.i8 1
@@ -859,7 +859,7 @@ block9:
     v78 = iadd.wrapping v69, v77
     jump block7(v90, v78)
 block10:
-    v79 = array_len v4 span(71:46)
+    v79 = array_len v4 span(71:53)
     v80 = sitof.f64 v79
     v81 = fconst.f64 3.0 span(71:62)
     v82 = iconst.i64 3 span(71:46)
@@ -940,7 +940,7 @@ block27(v117: union<0>):
     v127 = iconst.i8 1
     v128 = call_runtime rt_string_concat(v125, v126, v127)
     v129 = load_global 1 span(74:36)
-    v130 = cast.struct<3> v129
+    v130 = cast.struct<3> v129 span(74:43)
     v131 = load_field v130, 0
     v132 = call @main.ts#shown(v131) span(74:30)
     v133 = iconst.i8 1 span(74:10)

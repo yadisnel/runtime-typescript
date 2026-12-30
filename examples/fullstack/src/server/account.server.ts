@@ -47,7 +47,7 @@ export const signIn = formAction(async (ctx, { email, password }: SignIn): Promi
   redirect("/tasks");
 });
 
-export const signOut = action(async (ctx, _: object): Promise<void> => {
+export const signOut = action(async (ctx): Promise<void> => {
   await sessions.destroy(ctx);
   redirect("/");
 });

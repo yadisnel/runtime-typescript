@@ -712,13 +712,11 @@ pub mod internal {
                     // reached through the raw pointer.
                     unsafe {
                         if Future::<T>::unlink_awaiter(self.node) {
-                            let core = c.as_ptr();
                             // The hand-out will never run: give its count back. When the
                             // awaiter is dropped by its own frame the coroutine is running and
                             // not done, so this does not free it; if the awaiter outlived its
                             // coroutine, this was the last thing keeping it.
-                            (*core).main_pending -= 1;
-                            CoroutineCore::maybe_free(core);
+                            CoroutineCore::give_back_task(c);
                         }
                     }
                 }
@@ -818,6 +816,7 @@ pub mod internal {
                 if me.result_available() {
                     return Poll::Ready(resume(me));
                 }
+                me.follow(current_coroutine(cx));
                 return Poll::Pending;
             }
             if me.await_ready() {
@@ -828,6 +827,23 @@ pub mod internal {
             // and not used again in this call.
             unsafe { Self::await_suspend(me, c) };
             Poll::Pending
+        }
+
+        /// Registers `c` with the promise when another coroutine was: the code around the awaiter
+        /// has moved from that one to `c` (an inner future that its coroutine leaves to a new one),
+        /// and the promise has to schedule the coroutine that waits now.
+        #[inline]
+        fn follow(&mut self, c: NonNull<CoroutineCore>) {
+            let Some(before) = self.suspended.filter(|before| *before != c) else { return };
+            // SAFETY: the result is not available, so `node` is the one of `await_suspend` and its
+            // writer keeps it. `c` is the coroutine being polled, and `before` is alive: its
+            // hand-out is counted until it is given back here.
+            unsafe {
+                if Future::<T>::move_awaiter(self.node, CoroutineCore::hand_out_task(c)) {
+                    CoroutineCore::give_back_task(before);
+                }
+            }
+            self.suspended = Some(c);
         }
 
         /// Whether the result can be taken.

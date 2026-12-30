@@ -9,9 +9,9 @@ use rtc_resolve::rules::{Context, ModuleRef, Root, resolve};
 
 const PACKAGE: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
 
-/// What the settings make an application import, with the metrics that every one has.
+/// What the settings make an application import, with the metrics and the traces that every one has.
 const ASKED: [(&str, &str); 9] = [
-    ("[observability]\ntraces = true\n", "rt:trace/server"),
+    ("", ""),
     ("[observability.errors]\nendpoint = \"https://errors.example\"\n", "rt:trace/report"),
     ("[cache]\nbackend = \"redis\"\n", "rt:cache/redis"),
     ("[cache]\nbackend = \"nats\"\n", "rt:cache/nats"),
@@ -29,7 +29,8 @@ fn the_settings_bring_modules_that_the_library_has() {
     for (settings, module) in ASKED {
         let project = Project::of(Path::new("/app/rt.toml"), &format!("{PACKAGE}{settings}")).expect(settings);
         let context = project.context().expect(settings);
-        let wanted: Vec<&str> = ["rt:metrics", module].into_iter().filter(|module| !module.is_empty()).collect();
+        let all = ["rt:metrics", "rt:trace/server", module];
+        let wanted: Vec<&str> = all.into_iter().filter(|module| !module.is_empty()).collect();
         assert_eq!(context.of_application, wanted, "{settings}");
         let context = Context { toolchain: toolchain.display().to_string(), ..context };
         for module in wanted {
@@ -37,6 +38,7 @@ fn the_settings_bring_modules_that_the_library_has() {
             assert!(found.is_ok(), "{module}: {found:?}");
         }
     }
-    let without = Project::of(Path::new("/app/rt.toml"), &format!("{PACKAGE}[observability]\nmetrics = false\n"));
+    let settings = format!("{PACKAGE}[observability]\nmetrics = false\ntraces = false\n");
+    let without = Project::of(Path::new("/app/rt.toml"), &settings);
     assert!(without.expect("a project").context().expect("its modules").of_application.is_empty());
 }

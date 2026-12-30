@@ -2,10 +2,10 @@
 
 let requests = 0;
 
-/** What a search that needs over a hundred steps gives. */
+/** What a search that never ends gives. Without the lookahead an automaton would do it, which counts no steps. */
 function searched(): string {
   try {
-    return String(new RegExp("(a+)+!").test("aaaaaaaaaaaa"));
+    return String(new RegExp("^(?!(a+)+!)").test("a".repeat(40)));
   } catch (error) {
     return error instanceof RangeError ? String(error.code) : "another error";
   }

@@ -2339,11 +2339,17 @@ impl Signals {
             // the backends' signal_received() only touches atomics and file descriptors.
             let r = local_engine();
             if r.is_null() {
-                Signals::failed_to_handle(sig);
+                if !Signals::pass_to_its_reactor(sig) {
+                    Signals::failed_to_handle(sig);
+                }
                 return;
             }
             // SAFETY: `r` is the live reactor of this thread; signal_received takes `&self`.
             unsafe { (*Reactor::backend_of(r)).signal_received(sig, info, p) };
+        }
+        if let Some(thread) = SIGNAL_THREADS.get(signo as usize) {
+            // SAFETY: plain gettid system call.
+            thread.store(unsafe { syscall(SYS_GETTID) } as i32, Ordering::Release);
         }
         let sa = Sigaction {
             sa_sigaction: sa_sigaction as *const () as usize,
@@ -2449,6 +2455,15 @@ impl Signals {
         }
     }
 
+    /// Sends `signo` again, to the thread that handles it: the kernel gives the signal of a process to any thread that
+    /// does not block it, as one of a library. Whether that thread is there. Runs in a signal handler.
+    fn pass_to_its_reactor(signo: i32) -> bool {
+        let thread =
+            SIGNAL_THREADS.get(signo as usize).map_or(0, |thread| thread.load(Ordering::Acquire));
+        // SAFETY: plain system calls; the kernel refuses a thread that has ended.
+        thread != 0 && unsafe { syscall(SYS_TGKILL, getpid(), thread, signo) } == 0
+    }
+
     /// Logs that `signo` arrived on a thread without a reactor able to handle it.
     pub fn failed_to_handle(signo: i32) {
         let mut tname = [0 as std::ffi::c_char; 64];
@@ -2472,6 +2487,11 @@ impl Signals {
 
 impl Drop for Signals {
     fn drop(&mut self) {
+        for signo in self._signal_handlers.keys() {
+            if let Some(thread) = SIGNAL_THREADS.get(*signo as usize) {
+                thread.store(0, Ordering::Release);
+            }
+        }
         let mut mask = SigsetT::default();
         // SAFETY: `mask` is a valid signal set.
         unsafe {
@@ -2543,7 +2563,9 @@ pub const SIG_UNBLOCK: i32 = 1;
 /// `pthread_sigmask` operation: set the mask.
 pub const SIG_SETMASK: i32 = 2;
 /// The `gettid` system call number and the signal stack size.
-pub use crate::engine::core::internal::linux_abi::{nr::GETTID as SYS_GETTID, sigstksz};
+pub use crate::engine::core::internal::linux_abi::{
+    nr::GETTID as SYS_GETTID, nr::TGKILL as SYS_TGKILL, sigstksz,
+};
 /// `eventfd` flag: close on exec.
 pub const EFD_CLOEXEC: i32 = 0o2000000;
 /// `eventfd` flag: non-blocking.
@@ -2574,6 +2596,7 @@ unsafe extern "C" {
     pub fn pthread_getname_np(thread: usize, name: *mut std::ffi::c_char, len: usize) -> i32;
     /// The calling thread's handle.
     pub fn pthread_self() -> usize;
+    fn getpid() -> i32;
     /// A raw system call.
     pub fn syscall(num: i64, ...) -> i64;
 }
@@ -8018,6 +8041,9 @@ struct OneshotSignalState {
     handled: [AtomicBool; 65],
     funcs: [AtomicUsize; 65],
 }
+
+/// The kernel's number of the thread whose reactor handles each signal, or 0.
+static SIGNAL_THREADS: [AtomicI32; 65] = [const { AtomicI32::new(0) }; 65];
 
 static ONESHOT_SIGNALS: OneshotSignalState = OneshotSignalState {
     lock: crate::engine::util::spinlock::util::Spinlock::new(),

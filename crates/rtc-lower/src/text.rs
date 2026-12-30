@@ -242,7 +242,11 @@ impl FunctionCx<'_, '_> {
         let member = Member::method(name);
         let holders = self.holders(object, types, member);
         let without = |f: &mut Self| {
-            if name == TEXT { f.tagged_text(object, types, span) } else { f.text_of_object(object, types, span) }
+            if name == TEXT {
+                f.tagged_text(object, types, span, &|f| Ok(f.string("[object Object]")))
+            } else {
+                f.text_of_object(object, types, span)
+            }
         };
         self.by_class(
             object,
@@ -271,8 +275,14 @@ impl FunctionCx<'_, '_> {
         )
     }
 
-    /// `[object Tag]`, with what the `[Symbol.toStringTag]` of `object` gives when it is a string.
-    fn tagged_text(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+    /// `[object Tag]`, with what the `[Symbol.toStringTag]` of `object` gives when it is a string, or `untagged`.
+    pub fn tagged_text(
+        &mut self,
+        object: Value,
+        types: &[TypeId],
+        span: Span,
+        untagged: &dyn Fn(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
         let member = Member::getter(TO_STRING_TAG);
         let holders = self.holders(object, types, member);
         let of_getter = |f: &mut Self, key| {
@@ -284,7 +294,7 @@ impl FunctionCx<'_, '_> {
                 let tag = held.filter(|held| f.ty(*held) == Type::Str);
                 Ok(Some(match tag {
                     Some(tag) => f.text_with_tag(tag),
-                    None => f.string("[object Object]"),
+                    None => untagged(f)?,
                 }))
             })
         })

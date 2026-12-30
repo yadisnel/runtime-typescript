@@ -3,7 +3,7 @@
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{
     AssignExpr, AssignOp, AssignTarget, AssignTargetPat, BinaryOp, Expr, Lit, MemberExpr, MemberProp, Pat,
-    SimpleAssignTarget, UpdateExpr, UpdateOp,
+    SimpleAssignTarget, SuperPropExpr, UpdateExpr, UpdateOp,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{STRING_INDEX_KEY, TypeId, well_known};
@@ -89,6 +89,8 @@ pub(crate) enum Reference {
         receivers: Vec<TypeId>,
         name: String,
     },
+    /// `super.name`, whose setter is the one of the superclass.
+    OfSuper(SuperPropExpr),
     /// One of several members, which the value of a key tells.
     Keyed {
         key: Value,
@@ -142,6 +144,7 @@ impl FunctionCx<'_, '_> {
                 let object = self.receiver(&member.obj)?;
                 self.member_reference(member, object)
             }
+            Expr::SuperProp(prop) => Ok(Reference::OfSuper(prop.clone())),
             _ => self.fail(expr.span(), "an assignment to this"),
         }
     }
@@ -317,6 +320,7 @@ impl FunctionCx<'_, '_> {
             Reference::OfFunction { function, receivers, name } => {
                 self.read_of_function(*function, (receivers, name, span))
             }
+            Reference::OfSuper(prop) => self.super_member(prop),
             Reference::Size(size) => Ok(self.number(f64::from(index(*size)))),
         }
     }
@@ -358,6 +362,7 @@ impl FunctionCx<'_, '_> {
             Reference::OfFunction { function, receivers, name } => {
                 self.write_of_function(*function, (receivers, name, span), value)
             }
+            Reference::OfSuper(prop) => self.write_super(prop, value),
             Reference::PositionAt { .. } => self.fail(span, "a write of a tuple at any index"),
             Reference::Indexed { .. } => self.fail(span, "a write at an index of an object that may be a list"),
             Reference::EnumName { .. } => self.fail(span, "a write into an enum"),
@@ -370,6 +375,9 @@ impl FunctionCx<'_, '_> {
 
     /// The value of `expr`, a member access, of its type after narrowing.
     pub fn member(&mut self, expr: &Expr, member: &MemberExpr) -> Lower<Value> {
+        if let Some(value) = self.import_meta(member)? {
+            return Ok(value);
+        }
         if let Some(value) = self.function_constant(member)? {
             return Ok(value);
         }
@@ -387,6 +395,7 @@ impl FunctionCx<'_, '_> {
             SimpleAssignTarget::Ident(ident) => self.reference(&Expr::Ident(ident.id.clone()))?,
             SimpleAssignTarget::Member(member) => self.reference(&Expr::Member(member.clone()))?,
             SimpleAssignTarget::Paren(paren) => self.reference(&paren.expr)?,
+            SimpleAssignTarget::SuperProp(prop) => Reference::OfSuper(prop.clone()),
             SimpleAssignTarget::TsNonNull(inner) => return Ok((self.reference(&inner.expr)?, true)),
             _ => return self.fail(target.span(), "an assignment to this"),
         };
@@ -399,6 +408,7 @@ impl FunctionCx<'_, '_> {
             SimpleAssignTarget::Ident(ident) => self.checked(&Expr::Ident(ident.id.clone())),
             SimpleAssignTarget::Member(member) => self.checked(&Expr::Member(member.clone())),
             SimpleAssignTarget::Paren(paren) => self.checked(&paren.expr),
+            SimpleAssignTarget::SuperProp(prop) => self.checked(&Expr::SuperProp(prop.clone())),
             SimpleAssignTarget::TsNonNull(inner) => self.checked(&inner.expr),
             _ => self.fail(target.span(), "an assignment to this"),
         }

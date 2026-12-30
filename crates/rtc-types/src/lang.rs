@@ -251,6 +251,7 @@ pub(crate) fn link(program: &mut Program) {
         });
         // What is still a member of a global is a value, not what a call calls.
         change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
+        calls.instantiate_read(&mut module.ast);
         let used = calls.used.into_iter().filter(|file| *file != module.file);
         let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
         module.imports.extend(new);
@@ -637,6 +638,8 @@ impl Calls<'_> {
                 _ => continue,
             };
             let expected = self.program.types.substitute(param.ty, &given);
+            let expected = crate::lang_receivers::present(&self.program.types, expected);
+            let expected = self.program.types.union(&expected);
             let Some(expected) = self.signature(expected) else { continue };
             if self.instantiate_value((global, &name), &expected).is_some() {
                 *arg.expr = Expr::Ident(name);
@@ -646,7 +649,11 @@ impl Calls<'_> {
 
     /// Gives `name`, when it is a generic member of `global`, the type arguments with which it takes the parameters of
     /// `expected`. None when it is not one.
-    fn instantiate_value(&mut self, (global, name): (&'static str, &Ident), expected: &Signature) -> Option<()> {
+    pub(crate) fn instantiate_value(
+        &mut self,
+        (global, name): (&'static str, &Ident),
+        expected: &Signature,
+    ) -> Option<()> {
         let found = self.members.of_global.get(&(global, name.sym.to_string()))?;
         let (symbol, ty, file) = (found.symbol, found.ty, found.file);
         let signature = self.signature(ty).filter(|signature| !signature.type_params.is_empty())?;

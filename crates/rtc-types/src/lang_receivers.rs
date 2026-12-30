@@ -18,6 +18,8 @@ pub(crate) fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str
         Type::Symbol => Some(("Symbol", Vec::new())),
         Type::EnumMember { value, .. } => receiver(types, value),
         Type::Param(param) => types.constraint(param).and_then(|constraint| receiver(types, constraint)),
+        // `string & { readonly mark?: "id" }` is a string.
+        Type::Intersection(parts) => parts.into_iter().find_map(|part| receiver(types, part)),
         Type::Union(_) => {
             let elements = elements_of_arrays(types, ty);
             if !elements.is_empty() {

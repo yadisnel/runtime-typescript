@@ -54,7 +54,7 @@ fn a_project_becomes_a_workspace_with_its_first_module() {
     let main = "import { greet } from \"prices\";\nconsole.log(greet(\"Ada\"));\n";
     project.write("shop/src/main.ts", main.as_bytes());
     assert_eq!(project.rt_in("shop", "add prices").code, 0);
-    assert_eq!(project.rt_in("shop", "check src"), Ran::new(0, "", "checked 3 modules: no errors\n"));
+    assert_eq!(project.rt_in("shop", "check src"), Ran::new(0, "", "checked 1 module: no errors\n"));
 }
 
 #[test]

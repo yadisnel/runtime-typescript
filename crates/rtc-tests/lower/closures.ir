@@ -363,7 +363,7 @@ block0:
     v20 = iconst.i8 1
     v21 = call_runtime rt_string_concat(v18, v19, v20)
     v22 = call_indirect v6() span(63:37)
-    v23 = call_indirect v22()
+    v23 = call_indirect v22() span(63:44)
     v24 = iconst.i32 10 span(63:10)
     v25 = iconst.i8 1
     v26 = call_runtime rt_number_to_string(v23, v24, v25)
@@ -467,7 +467,7 @@ block0:
     v44 = fconst.f64 1.0 span(71:81)
     v45 = call_indirect v6(v44) span(71:74)
     v46 = fconst.f64 2.0 span(71:84)
-    v47 = call_indirect v45(v46) span(71:74)
+    v47 = call_indirect v45(v46) span(71:83)
     v48 = iconst.i32 10 span(71:5)
     v49 = iconst.i8 1
     v50 = call_runtime rt_number_to_string(v47, v48, v49)

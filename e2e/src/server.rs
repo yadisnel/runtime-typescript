@@ -1,6 +1,6 @@
 //! A server that `rt` built, running as a process of its own.
 
-use std::io::Read as _;
+use std::io::{Read as _, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -41,12 +41,25 @@ pub fn free_port() -> u16 {
     taken.local_addr().expect("the address of a listener").port()
 }
 
+/// Whether the process at `address` says that its hooks have not ended. What is no answer of HTTP, as that of a server
+/// that only speaks TLS, says nothing of that.
+fn is_starting(address: SocketAddr) -> bool {
+    let mut answer = [0; b"HTTP/1.1 503".len()];
+    let mut ask = || {
+        let mut stream = TcpStream::connect(address)?;
+        stream.set_read_timeout(Some(PATIENCE))?;
+        stream.write_all(b"GET /_rt/health HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n")?;
+        stream.read_exact(&mut answer)
+    };
+    ask().is_ok() && answer == *b"HTTP/1.1 503"
+}
+
 impl Server {
-    /// Starts `executable` with `variables` on a free port, and waits until it listens.
+    /// Starts `executable` with `variables` on a free port, and waits until it is ready.
     ///
     /// # Panics
     ///
-    /// When it does not start or does not listen.
+    /// When it does not start or is never ready.
     #[must_use]
     pub fn start(executable: &Path, variables: &[(&str, &str)]) -> Self {
         Self::run(&mut Command::new(executable), variables)
@@ -66,9 +79,25 @@ impl Server {
     ///
     /// # Panics
     ///
-    /// When it does not start or nothing listens.
+    /// When it does not start or nothing is ready.
     #[must_use]
     pub fn run_on(command: &mut Command, variables: &[(&str, &str)], address: SocketAddr) -> Self {
+        let server = Self::listening(command, variables, address);
+        let start = Instant::now();
+        while is_starting(address) {
+            assert!(start.elapsed() < PATIENCE, "it is never ready");
+            thread::sleep(STEP);
+        }
+        server
+    }
+
+    /// Starts `command` and waits only until something listens at `address`: until its hooks end, the process answers 503.
+    ///
+    /// # Panics
+    ///
+    /// When it does not start or nothing listens.
+    #[must_use]
+    pub fn listening(command: &mut Command, variables: &[(&str, &str)], address: SocketAddr) -> Self {
         let port = address.port();
         command.env_clear().env("PORT", port.to_string()).envs(variables.iter().copied());
         let process = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn();
@@ -139,5 +168,10 @@ impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.process.kill();
         let _ = self.process.wait();
+        // A process that it started may keep the pipe open.
+        thread::sleep(STEP);
+        if thread::panicking() && self.errors.as_ref().is_some_and(JoinHandle::is_finished) {
+            eprintln!("the server wrote:\n{}", self.errors());
+        }
     }
 }

@@ -16,6 +16,7 @@ use rt_engine::engine::core::metrics_registration::MetricGroups;
 use rt_engine::engine::core::posix::{exit_immediately, get_current_cpuset, set_this_thread_name};
 use rt_engine::engine::core::reactor::{engine_is_ready, later};
 use rt_engine::engine::core::reactor_backend::ReactorBackendSelector;
+use rt_engine::engine::core::resource::get_machine_memory_from_sysconf;
 use rt_engine::engine::core::shard_id::this_shard_id;
 use rt_engine::engine::core::smp::Smp;
 use rt_engine::engine::net::fd_passing::take_activated_fds;
@@ -154,7 +155,8 @@ impl Builder {
     pub fn build(self) -> Result<Runtime, StartError> {
         take_activated_sockets()?;
         rt_abi::trace::set_full(std::env::var(rt_names::env_var("BACKTRACE")).is_ok_and(|value| value == "full"));
-        let machine = Machine::read(Path::new("/"), get_current_cpuset().into_iter().collect())?;
+        let machine =
+            Machine::read(Path::new("/"), get_current_cpuset().into_iter().collect(), get_machine_memory_from_sysconf)?;
         let environment = Environment {
             rt_cores: std::env::var(rt_names::env_var("CORES")).ok(),
             rt_reactor: std::env::var(rt_names::env_var("REACTOR")).ok(),
@@ -239,6 +241,8 @@ impl Runtime {
         let program = crate::start::arguments().first();
         let program = program.map_or_else(|| rt_names::PRODUCT.to_owned(), |name| name.to_string_lossy().into_owned());
         let args = self.engine_args(&program);
+        // The engine refuses a level for a logger that nobody has made yet.
+        LazyLock::force(&LOG);
         let pinned: Arc<Vec<bool>> = Arc::new((0..self.plan.cores).map(|core| self.plan.pinned(core)).collect());
         let main = Arc::new(main);
         let exit_code = Arc::new(AtomicI32::new(0));

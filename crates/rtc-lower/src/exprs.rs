@@ -10,6 +10,7 @@ use rtc_types::ir::SymbolId;
 use crate::context::{FunctionCx, Lower};
 use crate::coverage::Kind;
 use crate::functions::Source;
+use crate::stack_places::place_in_stack;
 use crate::strings::joined_literals;
 use crate::types::is_unit;
 
@@ -25,6 +26,7 @@ impl FunctionCx<'_, '_> {
     /// The value of `expr`.
     pub fn expr(&mut self, expr: &Expr) -> Lower<Value> {
         self.at(expr.span(), |f| {
+            f.body.span = f.cx.span(place_in_stack(expr));
             f.covered(Kind::Code, expr.span());
             let value = f.expr_here(expr);
             // Nothing reaches what uses a value there is none of, whatever it is.

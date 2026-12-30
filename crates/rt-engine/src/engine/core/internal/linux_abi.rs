@@ -28,6 +28,8 @@ pub mod nr {
         pub const IO_PGETEVENTS: i64 = 333;
         /// `gettid`
         pub const GETTID: i64 = 186;
+        /// `tgkill`
+        pub const TGKILL: i64 = 234;
         /// `getdents64`
         pub const GETDENTS64: i64 = 217;
         /// `perf_event_open`
@@ -53,6 +55,8 @@ pub mod nr {
         pub const IO_PGETEVENTS: i64 = 292;
         /// `gettid`
         pub const GETTID: i64 = 178;
+        /// `tgkill`
+        pub const TGKILL: i64 = 131;
         /// `getdents64`
         pub const GETDENTS64: i64 = 61;
         /// `perf_event_open`

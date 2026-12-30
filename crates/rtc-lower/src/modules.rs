@@ -7,9 +7,9 @@ use std::collections::{HashMap, HashSet};
 use rtc_analysis::Analysis;
 use rtc_analysis::model::{FunctionId, Model, Node};
 use rtc_analysis::subst::Env;
-use rtc_analysis::uses::MemberUseKind;
+use rtc_analysis::uses::{MemberUse, MemberUseKind, Uses};
 use rtc_ir::inst::Region;
-use rtc_ir::{Declaration, Initializers, Module as IrModule, Op, Suspends, Type};
+use rtc_ir::{Declaration, Initializers, Module as IrModule, Op, Program as IrProgram, Suspends, Type};
 use rtc_swc::ast::{Class, Constructor, Decl, DefaultDecl, Expr, Function, Ident, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
@@ -19,6 +19,7 @@ use rtc_types::{APPLICATION, FUNCTIONS, File, HANDLE};
 
 use crate::body::{Body, to};
 use crate::captures::{Captures, names};
+use crate::constants::Written;
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
@@ -62,7 +63,8 @@ pub(crate) fn lower(
         types: RefCell::new(types),
         symbols,
         functions,
-        written_statics: written_members(model),
+        written_statics: written_members(model, |_| true),
+        written: written(model),
         told: Told::of(model),
         late,
         unset,
@@ -90,9 +92,8 @@ pub(crate) fn lower(
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();
-    out.program.handler = handler(program);
-    out.program.initializers = started(&mut out.program.modules, initializers);
-    out
+    let initializers = started(&mut out.program.modules, initializers);
+    Lowered { program: IrProgram { handler: handler(program), initializers, ..out.program }, ..out }
 }
 
 /// The function that answers a request, when the program serves.
@@ -148,10 +149,12 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
     let router = program.router.as_deref().filter(|_| module.name == APPLICATION);
     let functions = program.functions.as_ref().filter(|_| module.name == FUNCTIONS).map(|functions| &*functions.text);
     let added = || router.or(functions).unwrap_or_else(|| rtc_types::text_of(&module.name));
-    let text = files.get(module.file).map_or_else(added, |file| file.text);
+    let source = files.get(module.file);
+    let text = source.map_or_else(added, |file| file.text);
     ModuleCx {
         shared,
         file: module.file,
+        path: source.map_or("", |file| file.name),
         index: LineIndex::new(text),
         captures: Captures::new(shared.model, module, shared.symbols, &shared.unset),
         out: rtc_ir::Module {
@@ -175,10 +178,23 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
     }
 }
 
-/// The names of the members the program writes.
-fn written_members(model: &Model<'_>) -> HashSet<String> {
-    let uses = model.uses.iter().chain(model.binding_uses.values()).flat_map(|uses| &uses.members);
-    uses.filter(|member| member.kind == MemberUseKind::Written).map(|member| member.name.clone()).collect()
+/// What each function and each binding of the program uses.
+fn all_uses<'m>(model: &'m Model<'_>) -> impl Iterator<Item = &'m Uses<'m>> {
+    model.uses.iter().chain(model.binding_uses.values())
+}
+
+/// The names of the members the program writes, of those that `counts` takes.
+fn written_members(model: &Model<'_>, counts: impl Fn(&MemberUse) -> bool) -> HashSet<String> {
+    let uses = all_uses(model).flat_map(|uses| &uses.members);
+    uses.filter(|member| member.kind == MemberUseKind::Written && counts(member))
+        .map(|member| member.name.clone())
+        .collect()
+}
+
+/// The properties that the program writes and that a literal may have.
+fn written(model: &Model<'_>) -> Written {
+    let names = written_members(model, |member| !member.on_instance);
+    Written { names, any: all_uses(model).any(|uses| uses.writes_any) }
 }
 
 /// The name of the function that runs the top level of a module.

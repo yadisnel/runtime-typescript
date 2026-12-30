@@ -76,7 +76,8 @@ mod cases {
     pub fn main() {
         if std::env::var_os(CASE_VAR).is_some() {
             let image = Image { manifest: &[], types: TYPES, locales: &[], zones: &[] };
-            let program = Program { initialize, roots: |_| {}, serve: None, settings: Settings::default() };
+            let settings = Settings::default();
+            let program = Program { initialize, roots: |_| {}, serve: None, settings, is_check: false };
             std::process::exit(run(image, program));
         }
         let child = Command::new(std::env::current_exe().expect("this program")).env(CASE_VAR, "1").output();

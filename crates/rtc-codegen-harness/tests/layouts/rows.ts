@@ -159,3 +159,7 @@ class Derived extends Base {
 export function derived(): Base {
   return new Derived();
 }
+
+export async function waits(gate: Promise<number>, by: number): Promise<number> {
+  return (await gate) + by;
+}

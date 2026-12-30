@@ -5,23 +5,23 @@
 use std::collections::BTreeSet;
 
 use rtc_swc::ast::{
-    Accessibility, Class, ClassMember, Constructor, Decl, Expr, Function, Lit, MethodKind, Module, ModuleDecl,
-    ModuleItem, ParamOrTsParamProp, Pat, PropName, Stmt, Str, TsParamProp, TsParamPropParam, TsTypeAnn, VarDecl,
-    VarDeclKind,
+    Accessibility, ArrowExpr, Class, ClassMember, Constructor, Decl, ExportSpecifier, Expr, Function, Lit, MethodKind,
+    Module, ModuleDecl, ModuleExportName, ModuleItem, ParamOrTsParamProp, Pat, Prop, PropName, PropOrSpread, Stmt, Str,
+    TsParamProp, TsParamPropParam, TsTypeAnn, VarDecl, VarDeclKind,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 use rtc_syntax::parse::{FileKind, parse_file};
 
 /// The first position that the parser gives.
 const FIRST: u32 = 1;
-const EXTENSION: &str = ".ts";
+const EXTENSIONS: [&str; 2] = [".ts", ".tsx"];
 /// The member that says that a class has private ones, as the official compiler writes it.
 const HIDDEN: &str = "#private;";
 
-/// The declarations of the module `text`, or nothing when it is not a module that compiles.
+/// The declarations of the module `text`, a file of the kind `kind`, or nothing when it is not a module that compiles.
 #[must_use]
-pub fn declarations(text: &str) -> Option<String> {
-    let module = parse_file(text.as_bytes(), FileKind::Ts).program?;
+pub fn declarations(text: &str, kind: FileKind) -> Option<String> {
+    let module = parse_file(text.as_bytes(), kind).program?;
     Some(Source(text).module(&module))
 }
 
@@ -42,6 +42,45 @@ impl Overloads {
         self.0.insert(name.to_owned());
         true
     }
+}
+
+/// The objects that `module` exports in a constant, as their properties.
+fn exported_objects(module: &Module) -> impl Iterator<Item = &PropOrSpread> {
+    let declared = module.body.iter().filter_map(|item| match item {
+        ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => match &export.decl {
+            Decl::Var(variables) => Some(&variables.decls),
+            _ => None,
+        },
+        _ => None,
+    });
+    let objects = declared.flatten().filter_map(|one| match one.init.as_deref() {
+        Some(Expr::Object(object)) => Some(&object.props),
+        _ => None,
+    });
+    objects.flatten()
+}
+
+/// The names of `module` that it exports with another name, or in an object: their declarations are of the callers too.
+fn named_apart(module: &Module) -> BTreeSet<String> {
+    let lists = module.body.iter().filter_map(|item| match item {
+        ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(named)) if named.src.is_none() => Some(&named.specifiers),
+        _ => None,
+    });
+    let exported = lists.flatten().filter_map(|specifier| match specifier {
+        ExportSpecifier::Named(named) => match &named.orig {
+            ModuleExportName::Ident(name) => Some(name.sym.to_string()),
+            ModuleExportName::Str(_) => None,
+        },
+        _ => None,
+    });
+    let in_objects = exported_objects(module).filter_map(|prop| match prop {
+        PropOrSpread::Prop(prop) => match prop.as_ref() {
+            Prop::Shorthand(name) => Some(name.sym.to_string()),
+            _ => None,
+        },
+        PropOrSpread::Spread(_) => None,
+    });
+    exported.chain(in_objects).collect()
 }
 
 fn place(position: BytePos) -> usize {
@@ -87,13 +126,14 @@ impl<'a> Source<'a> {
     }
 
     fn module(self, module: &Module) -> String {
-        let mut overloads = Overloads::default();
-        let body = self.pieces((0, self.0.len()), &module.body, Spanned::span, |item| self.item(item, &mut overloads));
+        let (mut overloads, apart) = (Overloads::default(), named_apart(module));
+        let write = |item: &ModuleItem| self.item(item, &apart, &mut overloads);
+        let body = self.pieces((0, self.0.len()), &module.body, Spanned::span, write);
         // Without it, a declaration that the module does not export would be of its callers too.
         format!("{}\n\nexport {{}};\n", body.trim_end())
     }
 
-    fn item(self, item: &ModuleItem, overloads: &mut Overloads) -> Option<String> {
+    fn item(self, item: &ModuleItem, apart: &BTreeSet<String>, overloads: &mut Overloads) -> Option<String> {
         match item {
             ModuleItem::ModuleDecl(ModuleDecl::Import(import)) => Some(self.with_path(import.span, &import.src)),
             ModuleItem::ModuleDecl(ModuleDecl::ExportAll(all)) => Some(self.with_path(all.span, &all.src)),
@@ -105,6 +145,9 @@ impl<'a> Source<'a> {
                 self.decl(&export.decl, overloads).map(|text| format!("export {text}"))
             }
             ModuleItem::ModuleDecl(other) => Some(self.of(other.span()).to_owned()),
+            ModuleItem::Stmt(Stmt::Decl(decl @ Decl::Fn(function))) if apart.contains(&*function.ident.sym) => {
+                self.decl(decl, overloads)
+            }
             // The values that a module keeps for itself have no type that its callers name.
             ModuleItem::Stmt(Stmt::Decl(Decl::Fn(_) | Decl::Var(_) | Decl::Using(_))) => None,
             ModuleItem::Stmt(Stmt::Decl(decl)) => self.decl(decl, overloads),
@@ -118,7 +161,8 @@ impl<'a> Source<'a> {
         let at = place(src.span.lo) - place(span.lo);
         let end = place(src.span.hi) - place(span.lo);
         let path = &text[at + 1..end - 1];
-        format!("{}\"{}\"{}", &text[..at], path.strip_suffix(EXTENSION).unwrap_or(path), &text[end..])
+        let plain = EXTENSIONS.iter().find_map(|extension| path.strip_suffix(extension)).unwrap_or(path);
+        format!("{}\"{plain}\"{}", &text[..at], &text[end..])
     }
 
     fn decl(self, decl: &Decl, overloads: &mut Overloads) -> Option<String> {
@@ -153,16 +197,49 @@ impl<'a> Source<'a> {
         format!("declare {kind} {};", all.join(", "))
     }
 
-    /// The type that is written, or the one of the literal that the declaration starts with.
+    /// The type that is written, or the one that the text of the first value says.
     fn type_or_kind(self, written: Option<&TsTypeAnn>, value: Option<&Expr>) -> String {
-        let kind = match value {
-            Some(Expr::Lit(Lit::Str(_)) | Expr::Tpl(_)) => ": string",
-            Some(Expr::Lit(Lit::Num(_))) => ": number",
-            Some(Expr::Lit(Lit::Bool(_))) => ": boolean",
-            Some(Expr::Lit(Lit::BigInt(_))) => ": bigint",
-            _ => "",
-        };
-        if written.is_none() { kind.to_owned() } else { self.annotation(written) }
+        match (written, value.and_then(|value| self.kind(value))) {
+            (None, Some(kind)) => format!(": {kind}"),
+            (written, _) => self.annotation(written),
+        }
+    }
+
+    /// The type of `value`, when its text says it.
+    fn kind(self, value: &Expr) -> Option<String> {
+        match value {
+            Expr::Lit(Lit::Str(_)) | Expr::Tpl(_) => Some("string".to_owned()),
+            Expr::Lit(Lit::Num(_)) => Some("number".to_owned()),
+            Expr::Lit(Lit::Bool(_)) => Some("boolean".to_owned()),
+            Expr::Lit(Lit::BigInt(_)) => Some("bigint".to_owned()),
+            Expr::TsAs(cast) => Some(self.of(cast.type_ann.span()).to_owned()),
+            Expr::New(made) if matches!(*made.callee, Expr::Ident(_)) => {
+                let types = made.type_args.as_ref().map_or("", |types| self.of(types.span));
+                Some(format!("{}{types}", self.of(made.callee.span())))
+            }
+            Expr::Arrow(arrow) => self.arrow(arrow),
+            Expr::Object(object) => {
+                let props: Option<Vec<String>> = object.props.iter().map(|prop| self.property(prop)).collect();
+                Some(format!("{{ {} }}", props?.join("; ")))
+            }
+            _ => None,
+        }
+    }
+
+    fn arrow(self, arrow: &ArrowExpr) -> Option<String> {
+        let types = arrow.type_params.as_ref().map_or("", |types| self.of(types.span));
+        let given = self.of(arrow.return_type.as_ref()?.type_ann.span());
+        let params = arrow.params.iter().enumerate().map(|(place, param)| self.parameter(place, param));
+        Some(format!("{types}({}) => {given}", params.collect::<Vec<_>>().join(", ")))
+    }
+
+    fn property(self, prop: &PropOrSpread) -> Option<String> {
+        let PropOrSpread::Prop(prop) = prop else { return None };
+        match prop.as_ref() {
+            Prop::Shorthand(name) => Some(format!("{0}: typeof {0}", name.sym)),
+            Prop::KeyValue(pair) => Some(format!("{}: {}", self.key(&pair.key), self.kind(&pair.value)?)),
+            _ => None,
+        }
     }
 
     /// The type that is written, or the literal that says it.
@@ -171,7 +248,7 @@ impl<'a> Source<'a> {
             (None, Some(Expr::Lit(literal @ (Lit::Str(_) | Lit::Num(_) | Lit::Bool(_) | Lit::BigInt(_))))) => {
                 format!(" = {}", self.of(literal.span()))
             }
-            (written, _) => self.annotation(written),
+            (written, value) => self.type_or_kind(written, value),
         }
     }
 
@@ -340,10 +417,13 @@ impl<'a> Source<'a> {
 
 #[cfg(test)]
 mod tests {
+    use rtc_syntax::parse::FileKind;
+
     use super::declarations;
 
     fn assert_gives(text: &str, expected: &str) {
-        assert_eq!(declarations(text).expect("a module"), format!("{expected}\n\nexport {{}};\n"));
+        let given = declarations(text, FileKind::Ts).expect("a module");
+        assert_eq!(given, format!("{expected}\n\nexport {{}};\n"));
     }
 
     #[test]
@@ -415,7 +495,42 @@ mod tests {
     }
 
     #[test]
+    fn the_text_of_a_value_gives_its_type() {
+        assert_gives(
+            "export const all = new Set<string>();\nexport const plain = new Headers();",
+            "export declare const all: Set<string>;\nexport declare const plain: Headers;",
+        );
+        assert_gives(
+            "export const paint = {\n  how: \"a\" as Kind,\n  isOn: false,\n  red: (text: string, n = 1): string => text,\n};",
+            "export declare const paint: { how: Kind; isOn: boolean; red: (text: string, n?: number) => string };",
+        );
+        assert_gives(
+            "export class A<T> {\n  readonly held = new Map<string, T>();\n  left = new Writer();\n}",
+            "export declare class A<T> {\n  readonly held: Map<string, T>;\n  left: Writer;\n}",
+        );
+    }
+
+    #[test]
+    fn a_function_with_another_name_is_of_the_callers_too() {
+        assert_gives(
+            "function made(a: i32): i32 {\n  return a;\n}\nexport { made as new };",
+            "declare function made(a: i32): i32;\nexport { made as new };",
+        );
+        assert_gives(
+            "function count(): void {}\nexport const all = { count };",
+            "declare function count(): void;\nexport declare const all: { count: typeof count };",
+        );
+    }
+
+    #[test]
+    fn a_file_with_elements_has_its_declarations() {
+        let text = "import { a } from \"./a.tsx\";\nexport function One(): JSX.Element {\n  return <a.b />;\n}";
+        let expected = "import { a } from \"./a\";\nexport declare function One(): JSX.Element;\n\nexport {};\n";
+        assert_eq!(declarations(text, FileKind::Tsx).as_deref(), Some(expected));
+    }
+
+    #[test]
     fn a_text_that_does_not_parse_has_none() {
-        assert_eq!(declarations("export function ("), None);
+        assert_eq!(declarations("export function (", FileKind::Ts), None);
     }
 }

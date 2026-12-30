@@ -16,7 +16,7 @@ use rt_abi::request_entry::{Exchange, Left};
 use rt_http_proto::http1::Request;
 use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::{Conn, Incoming, Part, Response};
-use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
+use rt_runtime::{Alarm, Reader, TcpStream, Writer, spawn, spawn_blocking};
 
 use crate::accepted::Accepted;
 use crate::accepted_link;
@@ -27,9 +27,15 @@ use crate::drain::Entered;
 use crate::fetch_bridge::{Answered, Apart, Options, answer};
 use crate::record::Record;
 use crate::request_log::RequestLog;
+use crate::secure::{Agreed, Secure};
 use crate::sending::{Sending, Taken};
 use crate::traffic::{Kind, Open};
 use crate::upload::{Arrived, BAD_REQUEST, Upload};
+
+mod running;
+mod times;
+
+use self::running::{Count, Running};
 
 /// The requests of a connection that run at once: with more, it reads no more.
 const RUNNING: usize = 100;
@@ -102,14 +108,18 @@ pub(crate) struct Asking {
     pub(crate) since_ms: Rc<Cell<u64>>,
     /// The body, when it passes its limit.
     pub(crate) upload: Option<Rc<Upload>>,
+    /// Whether the connection has TLS.
+    pub(crate) is_tls: bool,
     /// Where the connection finds the request for the program.
     pub(crate) exchange: Rc<OnceCell<Rc<Exchange>>>,
 }
 
 /// What goes to the socket.
 enum Next {
-    /// What the protocol wrote.
+    /// What the protocol wrote, still open when the connection has TLS.
     Bytes(Vec<u8>),
+    /// What TLS says of its own.
+    Sealed(Vec<u8>),
     /// A part of a file.
     Part(Part),
     /// Nothing more.
@@ -124,6 +134,10 @@ pub(crate) struct Connection {
     /// When the server told it to finish.
     ends_since_ms: Cell<Option<u64>>,
     pub(crate) protocol: RefCell<Conn>,
+    /// The TLS under the protocol.
+    tls: Option<RefCell<Secure>>,
+    /// Whether TLS lets nothing more through: it failed, or it was only for a proof.
+    is_cut: Cell<bool>,
     /// Its place in the metrics, since its protocol is known.
     open: OnceCell<Open>,
     answers: RefCell<Vec<Asked>>,
@@ -138,7 +152,7 @@ pub(crate) struct Connection {
     /// The bodies that pass their limit and have not come, by their requests.
     uploads: RefCell<HashMap<u32, Rc<Upload>>>,
     /// The requests that run, also those whose client has gone.
-    running: Rc<Cell<usize>>,
+    running: Rc<Count>,
     /// Since when a piece waits for the socket.
     writing_since_ms: Cell<Option<u64>>,
     /// The client sends no more.
@@ -151,27 +165,19 @@ pub(crate) struct Connection {
     pub(crate) has_moved: Cell<bool>,
 }
 
-/// One of the requests that run, until the program has nothing more to do for it.
-pub(crate) struct Running(Rc<Cell<usize>>);
-
-impl Running {
-    fn new(count: &Rc<Cell<usize>>) -> Self {
-        count.set(count.get() + 1);
-        Self(Rc::clone(count))
-    }
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.0.set(self.0.get() - 1);
-    }
-}
-
 /// Serves a connection until one of the sides ends it. An error of the socket ends it: there is nobody to tell.
 pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Entered), shared: Rc<Shared>) {
     let (kind, settings) = (shared.options.protocol, shared.options.limits.connections);
+    let tls = shared.options.https.map(|https| Secure::new(https.site.config())).transpose();
+    let Ok(tls) = tls else {
+        eprintln!("error: a connection has no TLS: the system gave no random bytes");
+        let _ = stream.close().await;
+        return;
+    };
     let connection = Connection {
         protocol: RefCell::new(Conn::new(kind, settings, shared.now_ms())),
+        tls: tls.map(RefCell::new),
+        is_cut: Cell::new(false),
         shared,
         peer,
         open: OnceCell::new(),
@@ -318,10 +324,10 @@ impl Connection {
 
     async fn read_all(&self, mut reader: Reader<'_>) {
         loop {
-            let can_read = self.when(|| {
-                let has_room = self.is_draining.get()
-                    || self.running.get() < RUNNING && !self.is_full.get() && self.protocol.borrow().wants_read();
-                self.is_over.get().then_some(false).or(has_room.then_some(true))
+            let can_read = poll_fn(|context| {
+                let is_free = || !self.is_full.get() && self.protocol.borrow().wants_read();
+                let has_room = self.is_draining.get() || is_free() && self.running.is_under(RUNNING, context);
+                self.is_over.get().then_some(false).or(has_room.then_some(true)).map_or(Poll::Pending, Poll::Ready)
             });
             if !can_read.await {
                 return;
@@ -335,10 +341,41 @@ impl Connection {
                 self.has_moved.set(true);
                 return;
             }
-            if !self.is_draining.get() {
+            if self.is_draining.get() {
+                continue;
+            }
+            if let Some(tls) = &self.tls {
+                if self.open(&mut tls.borrow_mut(), &bytes) {
+                    return;
+                }
+            } else {
                 self.take(&bytes);
             }
         }
+    }
+
+    /// Starts the requests that the bytes of the socket complete once they are open; whether the client sends no more.
+    fn open(&self, tls: &mut Secure, sealed: &[u8]) -> bool {
+        let opened = tls.receive(sealed);
+        self.has_moved.set(true);
+        match opened.agreed {
+            Some(Agreed::Http(protocol)) => {
+                let settings = self.shared.options.limits.connections;
+                self.protocol.replace(Conn::new(Some(protocol), settings, self.shared.now_ms()));
+            }
+            Some(Agreed::Proof) => self.is_cut.set(true),
+            None => {}
+        }
+        if !opened.bytes.is_empty() {
+            self.take(&opened.bytes);
+        }
+        if tls.is_spent() && !self.protocol.borrow().is_switched() {
+            self.protocol.borrow_mut().drain();
+        }
+        if opened.is_over {
+            self.has_all.set(true);
+        }
+        opened.is_over
     }
 
     /// Starts the requests that `bytes` complete.
@@ -402,7 +439,8 @@ impl Connection {
         let running = Running::new(&self.running);
         let is_stream = self.protocol.borrow().protocol() == Some(Protocol::Http2);
         let record = Record::new(&request, &self.shared, &exchange, is_stream.then(|| Open::new(Kind::Stream)));
-        let asking = Asking { running, since_ms: Rc::clone(&since_ms), upload, exchange: Rc::clone(&exchange) };
+        let (since, place) = (Rc::clone(&since_ms), Rc::clone(&exchange));
+        let asking = Asking { running, since_ms: since, upload, is_tls: self.tls.is_some(), exchange: place };
         let answer = Box::pin(answer(request, self.peer, Rc::clone(&self.shared), asking));
         Asked { id, since_ms, exchange, record, answer }
     }
@@ -614,11 +652,26 @@ impl Connection {
         if !output.is_empty() {
             return Some(Next::Bytes(output));
         }
+        let sealed = self.tls.as_ref().map(|tls| tls.borrow_mut().take_output()).unwrap_or_default();
+        if !sealed.is_empty() {
+            return Some(Next::Sealed(sealed));
+        }
+        if self.is_cut.get() {
+            return Some(Next::End);
+        }
         if let Some(part) = protocol.part() {
             return Some(Next::Part(part));
         }
         let is_done = protocol.is_closed() || self.has_all.get() && self.answers.borrow().is_empty();
         is_done.then_some(Next::End)
+    }
+
+    /// What goes to the socket for `data`, with what TLS says of its own.
+    fn seal(&self, tls: &mut Secure, data: &[u8]) -> Vec<u8> {
+        if !data.is_empty() && !tls.send(data) {
+            self.is_cut.set(true);
+        }
+        tls.take_output()
     }
 
     /// Sends a part of a file. One that cannot be read ends its answer, and an error is of the socket.
@@ -629,18 +682,28 @@ impl Connection {
             self.protocol.borrow_mut().cut(id);
             return Ok(());
         };
-        let sent = if is_raw {
+        let sent = if is_raw && self.tls.is_none() {
             let sent = writer.send_file(&file, first + offset, length.min(FILE_PIECE)).await?;
             self.protocol.borrow_mut().written(id, sent);
             sent
         } else {
+            // Only the kernel sends more than a piece without having it in memory.
+            let length = if is_raw { length.min(PIECE as u64) } else { length };
             let read = spawn_blocking(move || {
                 let mut bytes = vec![0; usize::try_from(length).unwrap_or(0)];
                 file.read_exact_at(&mut bytes, first + offset).map(|()| bytes)
             });
             let bytes = read.await.ok().and_then(Result::ok).unwrap_or_default();
-            self.protocol.borrow_mut().give(id, &bytes);
-            length.min(bytes.len() as u64)
+            let sent = length.min(bytes.len() as u64);
+            match &self.tls {
+                Some(tls) if is_raw => {
+                    let sealed = self.seal(&mut tls.borrow_mut(), &bytes);
+                    writer.write_all(&sealed).await?;
+                    self.protocol.borrow_mut().written(id, sent);
+                }
+                _ => self.protocol.borrow_mut().give(id, &bytes),
+            }
+            sent
         };
         if sent == 0 {
             eprintln!("error: a file has fewer bytes than its answer said");
@@ -658,9 +721,18 @@ impl Connection {
     /// Writes what there is until the connection ends.
     async fn write_all(&self, mut writer: Writer<'_>) {
         loop {
-            let output = match self.when(|| self.next()).await {
-                Next::End => return,
-                Next::Bytes(output) => output,
+            let (output, is_sealed) = match self.when(|| self.next()).await {
+                Next::End => {
+                    if let Some(tls) = &self.tls {
+                        tls.borrow_mut().close();
+                        let last = tls.borrow_mut().take_output();
+                        // The client may have left before.
+                        let _ = writer.write_all(&last).await;
+                    }
+                    return;
+                }
+                Next::Bytes(output) => (output, false),
+                Next::Sealed(output) => (output, true),
                 Next::Part(part) => {
                     self.writing_since_ms.set(Some(self.shared.now_ms()));
                     self.has_moved.set(true);
@@ -676,7 +748,10 @@ impl Connection {
             for piece in output.chunks(PIECE) {
                 self.writing_since_ms.set(Some(self.shared.now_ms()));
                 self.has_moved.set(true);
-                if writer.write_all(piece).await.is_err() {
+                // One by one: a large body does not need room for all of it once more.
+                let sealed =
+                    self.tls.as_ref().filter(|_| !is_sealed).map(|tls| self.seal(&mut tls.borrow_mut(), piece));
+                if writer.write_all(sealed.as_deref().unwrap_or(piece)).await.is_err() {
                     return;
                 }
                 self.protocol.borrow_mut().touch(self.shared.now_ms());
@@ -685,84 +760,5 @@ impl Connection {
             // A body in chunks waited for this.
             self.has_moved.set(true);
         }
-    }
-
-    /// Answers the requests whose program is late, which goes on alone.
-    fn answer_late(&self, now: u64) {
-        let usual = self.shared.options.limits.request_ms;
-        let is_late = |asked: &Asked| (asked.late_ms(usual) <= now).then_some(asked.id);
-        let late: Vec<u32> = self.answers.borrow().iter().filter_map(is_late).collect();
-        for &id in &late {
-            let mut answer = Response::problem(GATEWAY_TIMEOUT);
-            self.shared.options.security.protect(&mut answer, false, None);
-            self.protocol.borrow_mut().respond(id, &answer);
-            if let Some(asked) = self.answers.borrow_mut().iter_mut().find(|asked| asked.id == id) {
-                asked.record.answer_whole(&answer);
-            }
-            self.end_upload(id, Err(BAD_REQUEST));
-            self.leave(id, Left::Time);
-        }
-        if !late.is_empty() {
-            self.take(&[]);
-        }
-    }
-
-    /// When the client is late with what it reads or sends, or the program with an answer.
-    fn deadline_ms(&self) -> u64 {
-        let idle_ms = self.shared.options.limits.connections.timeouts.idle_ms;
-        let writing = self.writing_since_ms.get().map_or(u64::MAX, |since| since.saturating_add(idle_ms));
-        let usual = self.shared.options.limits.request_ms;
-        let answers = self.answers.borrow().iter().map(|asked| asked.late_ms(usual)).min().unwrap_or(u64::MAX);
-        let ends = self.idle_end_ms().unwrap_or(u64::MAX);
-        self.protocol.borrow().deadline_ms().min(writing).min(answers).min(ends)
-    }
-
-    /// When a connection without requests ends, once the server does.
-    fn idle_end_ms(&self) -> Option<u64> {
-        let since = self.ends_since_ms.get()?;
-        self.protocol.borrow().is_idle().then(|| since.saturating_add(LINGER_MS))
-    }
-
-    /// Whether the client waits for the program: for an answer, or for more of a body whose bytes it has taken.
-    fn waits_for_program(&self) -> bool {
-        let protocol = self.protocol.borrow();
-        self.answers.borrow().iter().any(|asked| asked.since_ms.get() != ARRIVING)
-            || self.streams.borrow().keys().any(|&id| protocol.takes_more(id) == Some(true))
-    }
-
-    /// Ends what the client is late with. The alarm goes with the time when it rings: a later deadline does not move it.
-    fn poll_time(&self, context: &mut Context<'_>, (alarm, rings_ms): &mut (Alarm, u64), stopper: &Stopper) {
-        let deadline = self.deadline_ms();
-        if deadline < *rings_ms {
-            alarm.set(Duration::from_millis(deadline.saturating_sub(self.shared.now_ms())));
-            *rings_ms = deadline;
-        }
-        if alarm.poll_rung(context).is_pending() {
-            return;
-        }
-        *rings_ms = u64::MAX;
-        self.has_moved.set(true);
-        let now = self.shared.now_ms();
-        let idle_ms = self.shared.options.limits.connections.timeouts.idle_ms;
-        if self.writing_since_ms.get().is_some_and(|since| since.saturating_add(idle_ms) <= now) {
-            stopper.stop_writing();
-            return;
-        }
-        self.answer_late(now);
-        if self.idle_end_ms().is_some_and(|end| end <= now) {
-            self.protocol.borrow_mut().close();
-            return;
-        }
-        let waits = self.waits_for_program();
-        if !waits && self.protocol.borrow().deadline_ms() <= now {
-            self.refuse_uploads(REQUEST_TIMEOUT, |id| self.is_arriving(id));
-        }
-        let mut protocol = self.protocol.borrow_mut();
-        if waits {
-            protocol.touch(now);
-        }
-        let cancelled = protocol.expire(now);
-        drop(protocol);
-        self.start(cancelled);
     }
 }

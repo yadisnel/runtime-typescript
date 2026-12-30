@@ -55,6 +55,12 @@ extern "C" fn fs_module() -> i64 {
     rt_std_fs::calls::MODULE.address()
 }
 
+/// Whether `module` is that of `rt:fs`.
+#[must_use]
+pub fn is_of_files(module: &'static calls::Module) -> bool {
+    std::ptr::eq(module, &raw const rt_std_fs::calls::MODULE)
+}
+
 extern "C" fn sql_module() -> i64 {
     rt_std_sql::calls::MODULE.address()
 }
@@ -292,11 +298,11 @@ impl Program {
         })
     }
 
-    /// Initializes modules that wait, outside any arena as the runtime does.
+    /// Initializes modules that wait, outside any arena as the runtime does. The time goes on to that of their timers.
     ///
     /// # Panics
     ///
-    /// When no microtask settles the promise of the initialization, or it is rejected.
+    /// When no microtask or timer settles the promise of the initialization, or it is rejected.
     pub fn start(&self) {
         // SAFETY: the function of the program object, with the signature of its contract.
         let function = unsafe {
@@ -305,6 +311,9 @@ impl Program {
         let promise = NonNull::new(function()).expect("modules that wait give a promise");
         let kept = Heap::root(promise);
         microtasks::run();
+        while is_pending(kept.object()) && run_timers() {
+            collect();
+        }
         // SAFETY: the handle keeps the promise.
         let state = unsafe { kept.object().cast::<Promise>().as_ref() }.state;
         assert_eq!(state, PromiseState::Fulfilled, "the initialization of the modules");
@@ -336,12 +345,9 @@ impl Program {
             }
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
-                Heap::end_job();
-                Heap::collect(CollectKind::Major);
-                if weak_entry::notify() == 0 {
+                if !collect() {
                     break;
                 }
-                microtasks::run();
                 while goes_on() {}
             }
             assert!(!is_pending(promise.object()), "`{name}` waits for what never comes");
@@ -442,6 +448,15 @@ fn run_calls() -> bool {
         microtasks::run();
     }
     has_ended
+}
+
+/// Collects the whole heap, and runs the functions that wait for the death of an object; whether there was one.
+fn collect() -> bool {
+    Heap::end_job();
+    Heap::collect(CollectKind::Major);
+    let has_told = weak_entry::notify() != 0;
+    microtasks::run();
+    has_told
 }
 
 /// Goes to the time of the next timer and runs those of that time; whether there was one.

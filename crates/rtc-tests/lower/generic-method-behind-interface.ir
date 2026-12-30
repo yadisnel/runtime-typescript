@@ -11,12 +11,12 @@ fn @main.ts#shown(v0: ptr, v1: f64) -> str span(main.ts:18:8) {
     local shower v0
     local value v1
 block0:
-    v2 = instance_of v0, struct<0> span(19:10)
+    v2 = instance_of v0, struct<0> span(19:17)
     branch v2, block2, block3
 block1(v3: str):
     return v3 span(19:3)
 block2:
-    v4 = cast.struct<0> v0 span(19:10)
+    v4 = cast.struct<0> v0 span(19:17)
     v5 = call @"main.ts#Any.show<number>"(v4, v1)
     jump block1(v5)
 block3:

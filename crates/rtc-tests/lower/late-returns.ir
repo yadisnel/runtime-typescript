@@ -91,7 +91,7 @@ block5:
     unreachable
 block6:
     v34 = load_global 4
-    v35 = cast.struct<0> v34
+    v35 = cast.struct<0> v34 span(37:48)
     v36 = call @"main.ts#Box<number>.again"(v35)
     v37 = iconst.i32 10 span(37:10)
     v38 = iconst.i8 1
@@ -109,7 +109,7 @@ block7:
     unreachable
 block8:
     v47 = load_global 4
-    v48 = cast.struct<0> v47
+    v48 = cast.struct<0> v47 span(37:63)
     v49 = call @"main.ts#Box<number>.shown"(v48)
     v50 = iconst.i32 10 span(37:10)
     v51 = iconst.i8 1
@@ -130,28 +130,28 @@ block0:
 fn @"main.ts#Box<number>.again"(v0: struct<0>) -> f64 span(main.ts:22:3) {
     local this v0
 block0:
-    v1 = call @"main.ts#Box<number>.first"(v0) span(23:12)
+    v1 = call @"main.ts#Box<number>.first"(v0) span(23:17)
     return v1 span(23:5)
 }
 
 fn @"main.ts#Box<number>.first"(v0: struct<0>) -> f64 span(main.ts:25:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(26:12)
+    v1 = load_field v0, 0 span(26:17)
     return v1 span(26:5)
 }
 
 fn @"main.ts#Box<number>.#hidden"(v0: struct<0>) -> f64 span(main.ts:28:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(29:12)
+    v1 = load_field v0, 0 span(29:17)
     return v1 span(29:5)
 }
 
 fn @"main.ts#Box<number>.shown"(v0: struct<0>) -> f64 span(main.ts:31:3) {
     local this v0
 block0:
-    v1 = call @"main.ts#Box<number>.#hidden"(v0) span(32:12)
+    v1 = call @"main.ts#Box<number>.#hidden"(v0) span(32:24)
     return v1 span(32:5)
 }
 
