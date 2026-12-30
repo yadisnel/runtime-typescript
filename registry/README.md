@@ -1,10 +1,7 @@
 # The package registry
 
-This is the registry that `rt publish`, `rt add` and `rt audit` talk to. It is an rt application: the specification is
-[061](../specs/061-registry/spec.md) and its API is in [the contracts](../specs/061-registry/contracts/).
-
-Each deployment needs a yes of the owner for that deployment. The same goes for each change of its
-image, its database, its bucket, its keys and the machines of the builder, since all of them are infrastructure.
+This is the registry that `rt publish`, `rt add` and `rt audit` talk to. It is an rt application, which you can run for the
+packages of your own organization.
 
 ## What it needs
 

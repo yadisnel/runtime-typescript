@@ -9,7 +9,6 @@ fuzz/artifacts/
 .idea/
 .vscode/
 *.swp
-.claude/scheduled_tasks.lock
-.claude/settings.local.json
+.claude/
 coverage-summary.json
 __pycache__/

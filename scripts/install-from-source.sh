@@ -24,6 +24,8 @@ esac
 command -v rustup >/dev/null || { echo "install-from-source: install rustup first, https://rustup.rs" >&2; exit 2; }
 
 cd "$root"
+# The configuration of cargo of this repository compiles through sccache, which only who develops rt needs.
+command -v sccache >/dev/null || export RUSTC_WRAPPER=""
 rustup target add "$triple" >/dev/null
 target=${CARGO_TARGET_DIR:-$root/target}/source
 built=$target/$triple/release
