@@ -7,6 +7,7 @@ import * as mailing from "./mail.ts";
 import * as messaging from "./nats.ts";
 import * as data from "./redis.ts";
 import * as servers from "./redis_servers.ts";
+import { sessions } from "./sessions.ts";
 import * as storage from "./storage.ts";
 
 const STORAGE = new Map<string, (endpoint: string) => Promise<string[]>>([
@@ -24,6 +25,7 @@ const REDIS = new Map<string, (db: Redis) => Promise<string[]>>([
   ["published", data.published],
   ["errors", data.errors],
   ["figures", data.figures],
+  ["sessions", sessions],
 ]);
 const NATS = new Map<string, (client: NatsClient) => Promise<string[]>>([
   ["messages", messaging.messages],

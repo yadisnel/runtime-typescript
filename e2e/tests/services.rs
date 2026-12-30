@@ -56,9 +56,10 @@ const FIGURES: &str = "rt_redis_commands_total{command=\"INCR\"} 3\n\
                        rt_redis_command_duration_seconds_count{command=\"INCR\"} 3\n\
                        rt_redis_commands_total{command=\"LPUSH\"} 1\n\
                        rt_redis_errors_total{command=\"LPUSH\"} 1";
+const SESSIONS: &str = "nobody\nñ '\\\nnobody ñ '\\\nnobody\nfirst\nnull null";
 const USERS: &str = "yes ERR_REDIS_REPLY NOPERM\nERR_REDIS_REPLY NOPERM\nERR_REDIS_REPLY WRONGPASS\n1 null";
 
-// covers 037/FR-001, 037/FR-002, 037/FR-006
+// covers 037/FR-001, 037/FR-002, 037/FR-006, 047/FR-002
 #[test]
 fn redis_and_valkey_answer_alike() {
     for service in ["redis", "valkey"] {
@@ -71,6 +72,7 @@ fn redis_and_valkey_answer_alike() {
             ("errors", ERRORS),
             ("figures", FIGURES),
             ("users", USERS),
+            ("sessions", SESSIONS),
         ];
         check(service, &checks);
     }

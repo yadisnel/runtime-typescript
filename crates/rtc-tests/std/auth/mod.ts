@@ -5,7 +5,7 @@ import type { Ctx, Middleware, RedisBackend } from "rt:http";
 import type { Mailer } from "rt:mail";
 import type { Database } from "rt:sql";
 import type { Duration } from "rt:time";
-import type { Component, TypedHref } from "rt:ui";
+import type { Component } from "rt:ui";
 import type { Email } from "rt:validate";
 
 export declare function session<S extends Serializable>(options?: { secret?: string | Bytes | (string | Bytes)[]; cookie?: string; ttl?: Duration; rolling?: boolean; store?: "cookie" | RedisBackend | Database }): SessionManager<S>;
@@ -72,8 +72,8 @@ export declare const passkey: {
 };
 
 export declare const magicLink: {
-  send(ctx: Ctx, email: Email, options: { mailer: Mailer; template: Component<{ url: string }>; redirectTo?: TypedHref }): Promise<void>;
-  verify(ctx: Ctx, token: string): Promise<{ email: Email } | null>;
+  send(ctx: Ctx, email: Email, options: { mailer: Mailer; from: string; subject: string; template: Component<{ url: string }>; url: string; redirectTo?: string; store?: RedisBackend | Database }): Promise<void>;
+  verify(ctx: Ctx, token: string, options?: { store?: RedisBackend | Database }): Promise<{ email: Email; redirectTo?: string } | null>;
 };
 
 // What the contracts name and do not declare.

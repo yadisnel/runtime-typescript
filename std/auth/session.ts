@@ -6,6 +6,7 @@ import { Duration } from "../time/duration.ts";
 import { is } from "../validate/mod.ts";
 import { type Middleware, middleware } from "../web/middleware.ts";
 import { programSealer } from "./program_sealer.ts";
+import type { RecordServer } from "./records.ts";
 import { Sealer } from "./sealed.ts";
 import type { Secret } from "./signed.ts";
 
@@ -40,7 +41,8 @@ export interface SessionOptions {
   ttl?: Duration;
   /** Whether a session that is read lasts `ttl` more. */
   rolling?: boolean;
-  store?: "cookie" | SessionStore;
+  /** Where the sessions are: in their cookies by default, or in a server of Redis, a database or another store. */
+  store?: "cookie" | SessionStore | RecordServer;
 }
 
 const COOKIE = "__Host-session";
@@ -83,6 +85,13 @@ function sealerOf(secret: Secret | Secret[] | undefined, use: string): () => Sea
   return () => sealer;
 }
 
+function storeOf(given: "cookie" | SessionStore | RecordServer): SessionStore | null {
+  if (given === "cookie") {
+    return null;
+  }
+  return "records$" in given ? given.records$("session") : given;
+}
+
 export class SessionManager<S> {
   readonly #sealer: () => Sealer;
   readonly #cookie: string;
@@ -95,8 +104,7 @@ export class SessionManager<S> {
     this.#sealer = sealerOf(options.secret, `session ${this.#cookie}`);
     this.#ttl = options.ttl ?? Duration.days(DAYS);
     this.#isRolling = options.rolling ?? false;
-    const store = options.store ?? "cookie";
-    this.#store = store === "cookie" ? null : store;
+    this.#store = storeOf(options.store ?? "cookie");
   }
 
   /** The session of the request; null when it has none, and when it ended. */

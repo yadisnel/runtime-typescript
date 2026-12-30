@@ -1,9 +1,11 @@
 // The databases of `rt:sql` (036 FR-004).
 
+import type { RecordStore } from "../auth/records.ts";
 import { Connections, type PoolStats } from "./connections.ts";
 import { SqlError } from "./errors.ts";
 import { SqlFragment, type SqlValue } from "./fragment.ts";
 import { SqlQuery } from "./query.ts";
+import { SqlRecords } from "./records.ts";
 import { runnerOf, setRunner } from "./runner.ts";
 import { transact, type Transaction, type TransactionOptions } from "./transaction.ts";
 
@@ -36,6 +38,10 @@ export class Database {
 
   stats(): PoolStats {
     return this.#connections.stats();
+  }
+
+  records$(use: string): RecordStore {
+    return new SqlRecords(this, use);
   }
 }
 

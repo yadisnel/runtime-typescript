@@ -5,9 +5,8 @@ import { sha256 } from "../crypto/hash.ts";
 import { token as randomToken } from "../crypto/random.ts";
 import { Duration } from "../time/duration.ts";
 import { is } from "../validate/mod.ts";
-import { Sealer } from "./sealed.ts";
+import type { Sealer } from "./sealed.ts";
 import type { SessionContext } from "./session.ts";
-import type { Secret } from "./signed.ts";
 
 /** Where the server keeps the links that wait for their click. */
 export interface LinkStore {
@@ -16,11 +15,25 @@ export interface LinkStore {
   take(name: string): Promise<string | null>;
 }
 
-interface Link {
+/** What a link says of who opened it. */
+export interface Opened {
   email: string;
+  /** The path of the site that `send` gave for after the sign-in. */
+  redirectTo?: string;
+}
+
+interface Link extends Opened {
   until: number;
 }
 
+export interface LinkPlace {
+  /** The page of the program that verifies the token, which it gets in its parameter `token`. */
+  url: string;
+  redirectTo?: string;
+}
+
+/** The parameter of the link that has the token. */
+const PARAMETER = "token";
 const COOKIE = "__Host-magic-link";
 const MINUTES = 15;
 
@@ -29,37 +42,55 @@ function nameOf(token: string): string {
   return sha256(token).toBase64(true);
 }
 
+/** `path` in the site of `page`. Another site in a link that the program sends would have its trust. */
+function pathIn(page: URL, path: string): string {
+  const { origin, pathname, search, hash } = new URL(path, page);
+  if (origin !== page.origin) {
+    throw new TypeError(`${JSON.stringify(path)} is not a path of ${page.origin}`);
+  }
+  return pathname + search + hash;
+}
+
 export class MagicLinks {
   readonly #store: LinkStore;
-  readonly #sealer: Sealer;
+  readonly #sealer: () => Sealer;
 
-  constructor(store: LinkStore, secrets: readonly Secret[]) {
+  constructor(store: LinkStore, sealer: () => Sealer) {
     this.#store = store;
-    this.#sealer = new Sealer(secrets, "magic link");
+    this.#sealer = sealer;
   }
 
-  /** The token of a new link for `email`. */
-  async begin(ctx: SessionContext, email: string): Promise<string> {
+  /** The URL of a new link for `email`. */
+  async begin(ctx: SessionContext, email: string, place: LinkPlace): Promise<string> {
+    const url = new URL(place.url);
+    const { redirectTo } = place;
     const token = randomToken();
     const ttl = Duration.minutes(MINUTES);
     const until = Date.now() + ttl.totalMillis();
-    const link: Link = { email, until };
+    const link: Link = redirectTo === undefined
+      ? { email, until }
+      : { email, until, redirectTo: pathIn(url, redirectTo) };
     await this.#store.save(nameOf(token), JSON.stringify(link), ttl);
-    ctx.cookies.set(COOKIE, this.#sealer.seal(nameOf(token)), { expires: new Date(until) });
-    return token;
+    ctx.cookies.set(COOKIE, this.#sealer().seal(nameOf(token)), { expires: new Date(until) });
+    url.searchParams.set(PARAMETER, token);
+    return url.href;
   }
 
-  /** The address that asked for the link of `token`; null for a link of another browser, used or old. */
-  async verify(ctx: SessionContext, token: string): Promise<string | null> {
+  /** Who asked for the link of `token`; null for a link of another browser, used or old. */
+  async verify(ctx: SessionContext, token: string): Promise<Opened | null> {
     const cookie = ctx.cookies.get(COOKIE);
     const name = nameOf(token);
     // Before the store is touched, so that what opens the links of an email to look at them does not use them up.
-    if (cookie === undefined || this.#sealer.open(cookie)?.text !== name) {
+    if (cookie === undefined || this.#sealer().open(cookie)?.text !== name) {
       return null;
     }
     ctx.cookies.delete(COOKIE);
     const record = await this.#store.take(name);
     const link: unknown = record === null ? null : JSON.parse(record);
-    return is<Link>(link) && link.until > Date.now() ? link.email : null;
+    if (!is<Link>(link) || link.until <= Date.now()) {
+      return null;
+    }
+    const { email, redirectTo } = link;
+    return redirectTo === undefined ? { email } : { email, redirectTo };
   }
 }

@@ -1,0 +1,11 @@
+ana reads: true
+ana edits hers: true
+ana edits another: false
+ana removes: false
+root removes: true
+nobody reads: false
+allowed
+403 Forbidden
+401 Unauthorized
+403 Forbidden
+Error: the rule failed

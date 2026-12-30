@@ -20,7 +20,7 @@ const MESSAGE: MailMessage = {
   attachments: [
     {
       filename: "datos ñ.bin",
-      content: Bytes.from(Array.from({ length: BYTES }, (_, at) => at)),
+      content: Bytes.from(Uint8Array.from({ length: BYTES }, (_, at) => at)),
     },
     { filename: "logo.png", content: Bytes.from([1, 2, 3]), contentType: "image/png", cid: "logo" },
   ],

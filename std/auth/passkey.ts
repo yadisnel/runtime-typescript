@@ -1,0 +1,210 @@
+// `passkey` (047 FR-008): the two ceremonies of WebAuthn over the request of a `Ctx`. What the server asked for waits in a
+// sealed cookie, so any replica may check the answer.
+
+import { Bytes } from "../bytes/bytes.ts";
+import { bytes as randomBytes } from "../crypto/random.ts";
+import { Duration } from "../time/duration.ts";
+import { is } from "../validate/mod.ts";
+import { fromBase64Url } from "./encoding.ts";
+import {
+  authenticated,
+  type AuthenticationResponseJSON,
+  type Expected,
+  PasskeyError,
+  registered,
+  type RegistrationResponseJSON,
+  type StoredCredential,
+} from "./passkey_ceremony.ts";
+import { COSE_ALGORITHMS } from "./passkey_data.ts";
+import { programSealer } from "./program_sealer.ts";
+import type { CookieJar } from "./session.ts";
+
+/** What a ceremony needs of a `Ctx`. */
+export interface PasskeyContext {
+  readonly cookies: CookieJar;
+  readonly url: URL;
+}
+
+type Requirement = "required" | "preferred";
+type Kind = "register" | "authenticate";
+
+export interface PasskeyUser {
+  /** Up to 64 bytes that say nothing of the person: the authenticator shows them to who has it. */
+  id: Bytes;
+  name: string;
+  displayName: string;
+}
+
+export interface RegistrationOptions {
+  /** `required` by default, so that the person may sign in without giving a name. */
+  residentKey?: Requirement;
+  /** `required` by default. */
+  userVerification?: Requirement;
+}
+
+export interface AuthenticationOptions {
+  /** The passkeys of who signs in. Without them the person chooses one of the site. */
+  allowCredentials?: Bytes[];
+  /** Whether the browser offers the passkeys in a field of the page, without a dialog. */
+  conditional?: boolean;
+  /** `required` by default. */
+  userVerification?: Requirement;
+}
+
+interface CredentialDescriptorJSON {
+  type: "public-key";
+  id: string;
+}
+
+export interface PublicKeyCredentialCreationOptionsJSON {
+  rp: { id: string; name: string };
+  user: { id: string; name: string; displayName: string };
+  challenge: string;
+  pubKeyCredParams: { type: "public-key"; alg: number }[];
+  timeout: number;
+  authenticatorSelection: {
+    residentKey: Requirement;
+    requireResidentKey: boolean;
+    userVerification: Requirement;
+  };
+  attestation: "none";
+}
+
+export interface PublicKeyCredentialRequestOptionsJSON {
+  challenge: string;
+  timeout: number;
+  rpId: string;
+  allowCredentials: CredentialDescriptorJSON[];
+  userVerification: Requirement;
+  /** For `navigator.credentials.get`, which has it outside of the options of the key. */
+  mediation?: "conditional";
+}
+
+/** What the server asked for. */
+interface Asked {
+  kind: Kind;
+  challenge: string;
+  isVerificationRequired: boolean;
+  until: number;
+}
+
+const COOKIE = "__Host-passkey";
+const CHALLENGE_SIZE = 32;
+const LONGEST_USER = 64;
+const PATIENCE = Duration.minutes(5);
+/** The time of a page that offers the passkeys while the person looks at it. */
+const LONG_PATIENCE = Duration.hours(1);
+
+const sealer = programSealer("passkey");
+
+function encoded(bytes: Bytes): string {
+  return bytes.toBase64(true);
+}
+
+/**
+ * The origin that the browser says. Its passkeys only work over HTTPS and in `localhost`, and a proxy may take the TLS
+ * off before the request gets here.
+ */
+function originOf({ hostname, host, origin }: URL): string {
+  const isLocal = hostname === "localhost" || hostname.endsWith(".localhost");
+  return isLocal ? origin : `https://${host}`;
+}
+
+/** Leaves in the browser what the answer must have, and gives its challenge. */
+function ask(
+  ctx: PasskeyContext,
+  kind: Kind,
+  verification: Requirement,
+  patience: Duration,
+): string {
+  const challenge = encoded(randomBytes(CHALLENGE_SIZE));
+  const until = Date.now() + patience.totalMillis();
+  const asked: Asked = {
+    kind,
+    challenge,
+    isVerificationRequired: verification === "required",
+    until,
+  };
+  ctx.cookies.set(COOKIE, sealer().seal(JSON.stringify(asked)), { expires: new Date(until) });
+  return challenge;
+}
+
+/** What the answer of the browser must have. The browser has one answer for each question. */
+function expectedOf(ctx: PasskeyContext, kind: Kind): Expected {
+  const cookie = ctx.cookies.get(COOKIE);
+  ctx.cookies.delete(COOKIE);
+  const opened = cookie === undefined ? null : sealer().open(cookie);
+  const asked: unknown = opened === null ? null : JSON.parse(opened.text);
+  const challenge = is<Asked>(asked) && asked.kind === kind && asked.until > Date.now()
+    ? fromBase64Url(asked.challenge)
+    : null;
+  if (!is<Asked>(asked) || challenge === null) {
+    throw new PasskeyError("the ceremony did not begin here, or it ended", "ERR_PASSKEY_CEREMONY");
+  }
+  return {
+    challenge,
+    rpId: ctx.url.hostname,
+    origin: originOf(ctx.url),
+    isVerificationRequired: asked.isVerificationRequired,
+  };
+}
+
+/** What the browser needs to make a passkey for `user`. */
+export async function registrationOptions(
+  ctx: PasskeyContext,
+  user: PasskeyUser,
+  options: RegistrationOptions = {},
+): Promise<PublicKeyCredentialCreationOptionsJSON> {
+  if (user.id.length < 1 || user.id.length > LONGEST_USER) {
+    throw new RangeError(`The id of a user has from 1 to ${LONGEST_USER} bytes`);
+  }
+  const { residentKey = "required", userVerification = "required" } = options;
+  const { hostname } = ctx.url;
+  return {
+    rp: { id: hostname, name: hostname },
+    user: { id: encoded(user.id), name: user.name, displayName: user.displayName },
+    challenge: ask(ctx, "register", userVerification, PATIENCE),
+    pubKeyCredParams: COSE_ALGORITHMS.map(({ alg }) => ({ type: "public-key", alg })),
+    timeout: PATIENCE.totalMillis(),
+    authenticatorSelection: {
+      residentKey,
+      requireResidentKey: residentKey === "required",
+      userVerification,
+    },
+    attestation: "none",
+  };
+}
+
+/** The credential of an answer to `registrationOptions`, which the program keeps with its user. */
+export async function verifyRegistration(
+  ctx: PasskeyContext,
+  response: RegistrationResponseJSON,
+): Promise<StoredCredential> {
+  return registered(response, expectedOf(ctx, "register"));
+}
+
+/** What the browser needs to sign in with a passkey. */
+export async function authenticationOptions(
+  ctx: PasskeyContext,
+  options: AuthenticationOptions = {},
+): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  const { allowCredentials = [], conditional = false, userVerification = "required" } = options;
+  const patience = conditional ? LONG_PATIENCE : PATIENCE;
+  const request: PublicKeyCredentialRequestOptionsJSON = {
+    challenge: ask(ctx, "authenticate", userVerification, patience),
+    timeout: patience.totalMillis(),
+    rpId: ctx.url.hostname,
+    allowCredentials: allowCredentials.map((id) => ({ type: "public-key", id: encoded(id) })),
+    userVerification,
+  };
+  return conditional ? { ...request, mediation: "conditional" } : request;
+}
+
+/** Checks an answer to `authenticationOptions` with the credential that has its `id`. */
+export async function verifyAuthentication(
+  ctx: PasskeyContext,
+  response: AuthenticationResponseJSON,
+  credential: StoredCredential,
+): Promise<{ newSignCount: u32; isBackedUp: boolean }> {
+  return authenticated(response, credential, expectedOf(ctx, "authenticate"));
+}
