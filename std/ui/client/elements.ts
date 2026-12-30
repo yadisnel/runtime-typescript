@@ -4,6 +4,7 @@ import { declaration, isAttribute, safeUrls, safeValue } from "../escape.ts";
 import type { StyleProperties } from "../style.ts";
 import { document, type DomElement, type DomField, type DomNode, type DomText } from "./dom.ts";
 import { fail } from "./failures.ts";
+import { isChanged } from "./kept.ts";
 import { effect, Mismatch, onCleanup, untrack } from "./signals.ts";
 
 const ELEMENT = 1;
@@ -290,9 +291,20 @@ function write(node: DomElement, name: string, value: AttributeValue): void {
 
 /** An attribute that `true` leaves without a value and `false` leaves out. */
 export function attribute(inside: Place, name: string, read: () => AttributeValue): void {
-  if (isAttribute(name)) {
-    effect(() => write(inside.parent as DomElement, name, read()));
+  if (!isAttribute(name)) {
+    return;
   }
+  const node = inside.parent as DomElement;
+  // `tell` says it to the island, once it listens.
+  let isKept = inside.isWritten && (name === "value" || name === "checked") && isChanged(node);
+  effect(() => {
+    const value = read();
+    if (isKept) {
+      isKept = false;
+    } else {
+      write(node, name, value);
+    }
+  });
 }
 
 /** An attribute that does not change: the server wrote it. */

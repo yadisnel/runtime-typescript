@@ -19,9 +19,7 @@ function Counter(props: LikesProps): JSX.Element {
       <button disabled={count() > 2} onClick={more}>Likes: {count()}</button>
       <Show when={count() > 1} fallback="few">many</Show>
       <time>{props.since.getTime()}</time>
-      <ul>
-        <For each={names()} key={(name) => name}>{(name) => <li>{name}</li>}</For>
-      </ul>
+      <ul><For each={names()} key={(name) => name}>{(name) => <li>{name}</li>}</For></ul>
     </section>
   );
 }

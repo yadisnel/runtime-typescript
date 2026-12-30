@@ -99,7 +99,7 @@ const SCOPES: [(&str, &str, &str); 13] = [
 ];
 
 /// The engine of `RT_NODE`, or the pinned one, which is for Linux: another machine has its own.
-fn node() -> PathBuf {
+pub fn node() -> PathBuf {
     match std::env::var_os("RT_NODE") {
         Some(node) => PathBuf::from(node),
         None if cfg!(target_os = "linux") => {

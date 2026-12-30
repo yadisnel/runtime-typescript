@@ -27,8 +27,11 @@ fn the_islands_of_a_page_work_in_a_browser() {
             "Likes: 2many5n1ab",
             "the same row true",
             "Likes: 3many5n2n1ab",
-            "islands 3",
+            "islands 4",
             "waiting false false",
+            "fields false typed true two l false true",
+            "fields true typed true two l false true",
+            "the island has typed on two l blue",
             "end",
         ]
     );

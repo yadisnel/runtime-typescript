@@ -46,6 +46,8 @@ export interface DomElement extends DomNode {
 export interface DomField extends DomElement {
   value: string;
   checked: boolean;
+  /** Of an option. */
+  readonly selected: boolean;
 }
 
 export interface DomDocument extends DomElement {

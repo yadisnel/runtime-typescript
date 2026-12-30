@@ -3,7 +3,7 @@ export const told = `<script type="module">
 const said = [];
 const say = (what) => said.push(what);
 const until = async (right) => { while (!right()) { await new Promise((next) => setTimeout(next, 10)); } };
-const [likes, touched, far] = document.querySelectorAll("rt-island");
+const [likes, touched, far, fields] = document.querySelectorAll("rt-island");
 const isReady = (island) => island.hasAttribute("data-r");
 const button = likes.querySelector("button");
 const row = likes.querySelector("li");
@@ -23,6 +23,19 @@ touched.querySelector("button").dispatchEvent(new Event("pointerover", { bubbles
 await until(() => isReady(touched));
 far.querySelector("button").scrollIntoView();
 await until(() => isReady(far));
+const [name, box, note, size, red, blue] = fields.querySelectorAll("input, textarea, select");
+const shown = () => [name.value, box.checked, note.value, size.value, red.checked, blue.checked].join(" ");
+name.value = "typed";
+box.checked = true;
+note.value = "two";
+size.value = "l";
+blue.checked = true;
+say("fields " + isReady(fields) + " " + shown());
+name.dispatchEvent(new Event("pointerover", { bubbles: true }));
+await until(() => isReady(fields));
+await new Promise((next) => setTimeout(next, 0));
+say("fields " + isReady(fields) + " " + shown());
+say("the island has " + fields.querySelector("output").textContent);
 say("end");
 await fetch("/seen", { method: "POST", body: said.join("\\n") });
 </script>`;

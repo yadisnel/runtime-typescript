@@ -9,6 +9,7 @@ import {
 } from "./dom.ts";
 import { close, type Element, inside, Place, put } from "./elements.ts";
 import { fail } from "./failures.ts";
+import { tell } from "./kept.ts";
 import { Mismatch, onError, root, untrack } from "./signals.ts";
 
 const TAG = "rt-island";
@@ -59,7 +60,9 @@ function mount(node: DomElement, render: () => Element, isWritten: boolean): () 
 function start(node: DomElement, render: () => Element): () => void {
   const html = isDevelopment ? node.innerHTML : "";
   try {
-    return mount(node, render, true);
+    const end = mount(node, render, true);
+    tell(node);
+    return end;
   } catch (error) {
     if (!(error instanceof Mismatch)) {
       throw error;
