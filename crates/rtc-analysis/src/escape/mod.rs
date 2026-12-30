@@ -11,6 +11,7 @@ mod lower;
 mod lower_calls;
 pub mod ops;
 mod patterns;
+mod settled;
 pub mod summary;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,8 +20,9 @@ use rtc_types::ir::SymbolId;
 
 use crate::escape::build::{Built, build};
 use crate::escape::facts::Facts;
-use crate::escape::graph::{Label, Level, Place, Reason, higher};
-use crate::escape::ops::{AllocationKind, CalleeOp, Flow, Op};
+use crate::escape::graph::{Label, Level, Place, Reason, Var, higher};
+use crate::escape::ops::{AllocationKind, CalleeOp, Flow, Op, SiteOp};
+use crate::escape::settled::{Life, Settled};
 use crate::escape::summary::Summary;
 use crate::model::{FunctionId, FunctionKind, Model, Node};
 use crate::mono::THEN;
@@ -99,7 +101,7 @@ pub struct Escape {
 /// What the callers ask of a function.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Context {
-    levels: BTreeMap<Place, (Level, Reason)>,
+    levels: BTreeMap<Place, Life>,
     inside: bool,
     outside: bool,
 }
@@ -120,9 +122,11 @@ pub fn analyze(
         if reach.functions.contains(&id) { lower::lower(model, &facts, id) } else { Flow::default() }
     });
     let built = summarize(model, reach, &flows);
+    let settled = in_parallel(workers, built.len(), |id| Settled::new(&built[id].graph));
     let mut down = Down {
         model,
         built: &built,
+        settled: &settled,
         flows: &flows,
         contexts: BTreeMap::new(),
         demands: BTreeMap::new(),
@@ -139,7 +143,12 @@ pub fn analyze(
         }
     }
     let contexts = std::mem::take(&mut down.contexts);
-    let mut escape = decide(model, &flows, &built, (&contexts, &down.demands));
+    let decided = Decided { model, flows: &flows, built: &built, settled: &settled, demands: &down.demands };
+    let contexts: Vec<(FunctionId, Context)> = contexts.into_iter().collect();
+    let mut escape = Escape::default();
+    for part in in_parallel(workers, contexts.len(), |at| decided.function(contexts[at].0, &contexts[at].1)) {
+        escape.join(part);
+    }
     for id in reach.functions.iter().filter(|id| !facts.has_environment(**id)) {
         escape.constant.insert(model.functions[*id].node);
     }
@@ -176,11 +185,12 @@ fn summarize(model: &Model<'_>, reach: &Reach, flows: &[Flow]) -> Vec<Built> {
 
 /// What each function asks of its callers: what it stores in an object that it makes in the heap must be there too,
 /// and that object is there whatever the caller does with it.
-type Demands = BTreeMap<FunctionId, BTreeMap<Place, (Level, Reason)>>;
+type Demands = BTreeMap<FunctionId, BTreeMap<Place, Life>>;
 
 struct Down<'m, 'p> {
     model: &'m Model<'p>,
     built: &'m [Built],
+    settled: &'m [Settled],
     flows: &'m [Flow],
     contexts: BTreeMap<FunctionId, Context>,
     demands: Demands,
@@ -250,13 +260,14 @@ impl Down<'_, '_> {
     fn run(&mut self) {
         while let Some(id) = self.pending.pop_first() {
             let context = self.contexts[&id].clone();
-            let (levels, graph) = levels(&self.built[id], &context, &self.demands);
-            self.demand(id, &levels, &graph);
+            let nodes = &self.settled[id];
+            let lives = lives((&self.built[id], nodes), &context, &self.demands);
+            self.demand(id, &lives);
             // What a task nothing waits for runs after its first suspension is outside the request.
-            let task = self.built[id].labels.get(&Label::Task).map(|v| levels[graph.find(*v)].0);
+            let task = self.built[id].labels.get(&Label::Task).map(|v| lives[nodes.find(*v)].0);
             let detached = self.model.functions[id].is_async && task == Some(Level::Core);
             for (callee, places) in &self.built[id].invocations {
-                let levels = places.iter().map(|(place, node)| (*place, levels[graph.find(*node)])).collect();
+                let levels = places.iter().map(|(place, var)| (*place, lives[nodes.find(*var)])).collect();
                 let asked = Context { levels, inside: context.inside, outside: context.outside || detached };
                 self.callers.entry(*callee).or_default().insert(id);
                 self.join(*callee, &asked);
@@ -264,30 +275,22 @@ impl Down<'_, '_> {
         }
     }
 
-    /// Finds what `id` asks of its callers, with the values of its graph at `levels`.
-    fn demand(&mut self, id: FunctionId, levels: &[(Level, Reason)], known: &graph::Graph) {
-        let (built, flow) = (&self.built[id], &self.flows[id]);
-        let mut graph = built.graph.clone();
-        raise_demanded(&mut graph, built, &self.demands);
+    /// Finds what `id` asks of its callers, when its values live what `known` says.
+    fn demand(&mut self, id: FunctionId, known: &[Life]) {
+        let (built, nodes, flow) = (&self.built[id], &self.settled[id], &self.flows[id]);
+        let mut raised = demanded(built, &self.demands);
         let cells = flow.captured.iter().map(|symbol| flow.variables[symbol]);
         // The state of a function that waits holds every value of the function, its arguments included.
-        for var in flow.sites.iter().map(|site| site.var).chain(cells).chain(flow.frame) {
-            let (level, reason) = levels[known.find(var)];
-            if level == Level::Core {
-                graph.raise(var, level, reason);
-            }
-        }
-        let mut asked = BTreeMap::new();
+        let kept = flow.sites.iter().map(|site| site.var).chain(cells).chain(flow.frame);
+        raised.extend(kept.map(|var| (var, known[nodes.find(var)])).filter(|(_, (level, _))| *level == Level::Core));
+        let lives = nodes.lives(raised);
         // Where that state is depends on each call: what is asked is where the values are.
-        for (label, var) in built.labels.iter().filter(|(_, var)| Some(**var) != flow.frame) {
-            for content in [false, true] {
-                let node = if content { graph.content(*var) } else { *var };
-                asked.insert(Place { label: *label, content }, node);
-            }
-        }
-        let levels = graph.levels();
-        let asked = asked.into_iter().map(|(place, node)| (place, levels[graph.find(node)]));
-        let asked: BTreeMap<_, _> = asked.filter(|(_, (level, _))| *level == Level::Core).collect();
+        let labels = built.labels.iter().filter(|(_, var)| Some(**var) != flow.frame);
+        let asked: BTreeMap<Place, Life> = labels
+            .flat_map(|(label, var)| places(nodes, *label, *var))
+            .map(|(place, var)| (place, lives[nodes.find(var)]))
+            .filter(|(_, (level, _))| *level == Level::Core)
+            .collect();
         if self.demands.get(&id).is_none_or(|before| before.len() != asked.len()) {
             self.demands.insert(id, asked);
             self.pending.extend(self.callers.get(&id).into_iter().flatten());
@@ -295,35 +298,31 @@ impl Down<'_, '_> {
     }
 }
 
-/// Raises what `built` gives to the functions it calls to the level they ask for.
-fn raise_demanded(graph: &mut graph::Graph, built: &Built, demands: &Demands) {
-    for (callee, places) in &built.invocations {
-        let Some(asked) = demands.get(callee) else { continue };
-        for (place, node) in places {
-            if let Some((level, reason)) = asked.get(place) {
-                graph.raise(*node, *level, *reason);
-            }
-        }
-    }
+/// What the value of `label`, at `var`, and what it holds are.
+fn places(nodes: &Settled, label: Label, var: Var) -> impl Iterator<Item = (Place, Var)> {
+    let content = nodes.content(var).map(|held| (Place { label, content: true }, held));
+    [(Place { label, content: false }, var)].into_iter().chain(content)
 }
 
-/// The levels of the graph of a function when its callers ask `context`: what they see outlives the function.
-fn levels(built: &Built, context: &Context, demands: &Demands) -> (Vec<(Level, Reason)>, graph::Graph) {
-    let mut graph = built.graph.clone();
-    raise_demanded(&mut graph, built, demands);
+/// How long the functions that `built` calls ask what it gives them to live.
+fn demanded(built: &Built, demands: &Demands) -> Vec<(Var, Life)> {
+    let asked = built.invocations.iter().filter_map(|(callee, places)| Some((demands.get(callee)?, places)));
+    asked.flat_map(|(asked, places)| places.iter().filter_map(|(at, var)| Some((*var, *asked.get(at)?)))).collect()
+}
+
+/// How long the values of a function live when its callers ask `context`: what they see outlives the function.
+fn lives((built, nodes): (&Built, &Settled), context: &Context, demands: &Demands) -> Vec<Life> {
+    let mut asked = demanded(built, demands);
     for (label, var) in &built.labels {
-        for content in [false, true] {
+        for (place, var) in places(nodes, *label, *var) {
             // A parameter is a variable of the function; only what it holds is the caller's.
-            if !content && matches!(label, Label::Param(_) | Label::This) {
-                continue;
+            if place.content || !matches!(label, Label::Param(_) | Label::This) {
+                let known = context.levels.get(&place).copied().unwrap_or_default();
+                asked.push((var, higher(known, (Level::Request, Reason::Caller))));
             }
-            let asked = context.levels.get(&Place { label: *label, content }).copied().unwrap_or_default();
-            let (level, reason) = higher(asked, (Level::Request, Reason::Caller));
-            let node = if content { graph.content(*var) } else { *var };
-            graph.raise(node, level, reason);
         }
     }
-    (graph.levels(), graph)
+    nodes.lives(asked)
 }
 
 /// The functions the server calls with a request.
@@ -347,45 +346,39 @@ fn exposed(model: &Model<'_>, flow: &Flow, facts: &Facts) -> Vec<FunctionId> {
     out
 }
 
-/// The region of every allocation.
-fn decide(
-    model: &Model<'_>,
-    flows: &[Flow],
-    built: &[Built],
-    (contexts, demands): (&BTreeMap<FunctionId, Context>, &Demands),
-) -> Escape {
-    let mut escape = Escape::default();
-    for (id, context) in contexts {
-        let (levels, graph) = levels(&built[*id], context, demands);
-        let mut depends = false;
-        for site in &flows[*id].sites {
-            let (level, reason) = levels[graph.find(site.var)];
-            let fits = level == Level::Frame && site.kind.has_fixed_size() && !site.in_loop;
-            // The frame is for what only variables and arguments hold (009: a store of a pointer to it is an error).
-            let held = fits && graph.is_held(site.var);
-            let in_frame = fits && !held;
-            let (region, reason) = match level {
-                _ if in_frame => (Region::Stack, Reason::Local),
-                Level::Core => (Region::Heap, reason),
-                _ if !context.inside => (Region::Heap, Reason::OutsideRequest),
-                _ => {
-                    depends |= context.outside;
-                    let region = if context.outside { Region::Both } else { Region::Arena };
-                    (
-                        region,
-                        match level {
-                            Level::Frame if held => Reason::Stored,
-                            Level::Frame => Reason::Size,
-                            _ => reason,
-                        },
-                    )
-                }
-            };
-            escape.allocations.insert((site.node, site.kind), Allocation { function: *id, region, reason });
+impl Escape {
+    /// Adds what was decided for another function.
+    fn join(&mut self, part: Self) {
+        self.allocations.extend(part.allocations);
+        self.captured.extend(part.captured);
+        self.constant.extend(part.constant);
+        self.kept_rests.extend(part.kept_rests);
+        self.functions.extend(part.functions);
+    }
+}
+
+/// What the second phase leaves to decide the region of every allocation.
+struct Decided<'m, 'p> {
+    model: &'m Model<'p>,
+    flows: &'m [Flow],
+    built: &'m [Built],
+    settled: &'m [Settled],
+    demands: &'m Demands,
+}
+
+impl Decided<'_, '_> {
+    /// The regions of what the function `id` makes when its callers ask `context`.
+    fn function(&self, id: FunctionId, context: &Context) -> Escape {
+        let mut escape = Escape::default();
+        let (flow, built, nodes) = (&self.flows[id], &self.built[id], &self.settled[id]);
+        let lives = lives((built, nodes), context, self.demands);
+        for site in &flow.sites {
+            let (region, reason) = placed(site, lives[nodes.find(site.var)], context, built);
+            escape.allocations.insert((site.node, site.kind), Allocation { function: id, region, reason });
         }
-        for symbol in &flows[*id].captured {
+        for symbol in &flow.captured {
             // A closure holds it, so it is never in the frame.
-            let (level, _) = levels[graph.find(flows[*id].variables[symbol])];
+            let (level, _) = lives[nodes.find(flow.variables[symbol])];
             let region = match (level, context.inside, context.outside) {
                 (Level::Core, ..) | (_, false, _) => Region::Heap,
                 (_, true, false) => Region::Arena,
@@ -393,17 +386,39 @@ fn decide(
             };
             escape.captured.insert(*symbol, region);
         }
-        let rest = lower_calls::rest_position(model, *id).and_then(|at| built[*id].labels.get(&Label::Param(at)));
-        if rest.is_some_and(|rest| levels[graph.find(*rest)].0 == Level::Core) {
-            escape.kept_rests.insert(model.functions[*id].node);
+        let info = &self.model.functions[id];
+        let rest = lower_calls::rest_position(self.model, id).and_then(|at| built.labels.get(&Label::Param(at)));
+        if rest.is_some_and(|rest| lives[nodes.find(*rest)].0 == Level::Core) {
+            escape.kept_rests.insert(info.node);
         }
-        let versions = match (depends, model.functions[*id].size < MAX_SIZE_COMPILED_TWICE) {
+        let depends = escape.allocations.values().any(|allocation| allocation.region == Region::Both);
+        let versions = match (depends, info.size < MAX_SIZE_COMPILED_TWICE) {
             (false, _) => Versions::One,
             (true, true) => Versions::Two,
             (true, false) => Versions::Branch,
         };
-        let (inside, outside) = (context.inside, context.outside);
-        escape.functions.insert(*id, Runs { inside, outside, versions });
+        escape.functions.insert(id, Runs { inside: context.inside, outside: context.outside, versions });
+        escape
     }
-    escape
+}
+
+/// Where what `site` makes goes when it must live what `life` says, and why.
+fn placed(site: &SiteOp, (level, reason): Life, context: &Context, built: &Built) -> (Region, Reason) {
+    let fits = level == Level::Frame && site.kind.has_fixed_size() && !site.in_loop;
+    // The frame is for what only variables and arguments hold (009: a store of a pointer to it is an error).
+    let held = fits && built.graph.is_held(site.var);
+    match level {
+        _ if fits && !held => (Region::Stack, Reason::Local),
+        Level::Core => (Region::Heap, reason),
+        _ if !context.inside => (Region::Heap, Reason::OutsideRequest),
+        _ => {
+            let region = if context.outside { Region::Both } else { Region::Arena };
+            let reason = match level {
+                Level::Frame if held => Reason::Stored,
+                Level::Frame => Reason::Size,
+                _ => reason,
+            };
+            (region, reason)
+        }
+    }
 }

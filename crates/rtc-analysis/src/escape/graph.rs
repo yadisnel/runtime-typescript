@@ -160,6 +160,21 @@ impl Graph {
         self.nodes.len() - 1
     }
 
+    /// How many nodes it has, the ones merged into others included.
+    pub(super) fn len(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// How long the values of each node must live whatever holds them.
+    pub(super) fn floors(&self) -> Vec<(Level, Reason)> {
+        self.nodes.iter().map(|node| node.floor).collect()
+    }
+
+    /// The node of what the values of `var` hold, if it has one.
+    pub(super) fn known_content(&self, var: Var) -> Option<Var> {
+        self.nodes[self.find(var)].content.map(|content| self.find(content))
+    }
+
     /// The node `var` is now.
     pub fn find(&self, var: Var) -> Var {
         let mut current = var;
@@ -307,7 +322,7 @@ impl Graph {
 
     /// The nodes that ask the values of `var` to live as long as theirs: the ones they flow to, and with `held` the
     /// ones that hold them otherwise.
-    fn outward(&self, var: Var, held: bool) -> Vec<Var> {
+    pub(super) fn outward(&self, var: Var, held: bool) -> Vec<Var> {
         let node = &self.nodes[var];
         let other = node.held_by.iter().chain(&node.holders).filter(|_| held);
         node.flows.iter().chain(other).map(|v| self.find(*v)).collect()
