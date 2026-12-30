@@ -1,0 +1,24 @@
+import { OAuthError } from "rt:auth";
+import type { Ctx } from "rt:http";
+
+import { accountOf, githubClient, signIn } from "../../../server/accounts.ts";
+import { badRequest } from "../../../server/problems.ts";
+
+const SEE_OTHER = 303;
+
+/** Where GitHub sends the person back. Their second factor comes next, in their account. */
+export async function GET(ctx: Ctx): Promise<Response> {
+  try {
+    const { profile } = await githubClient().callback(ctx);
+    if (profile === undefined) {
+      throw new Error("GitHub does not say who signed in");
+    }
+    await signIn(ctx, await accountOf(profile));
+  } catch (error) {
+    if (error instanceof OAuthError) {
+      throw badRequest("the sign-in with GitHub did not end: try again");
+    }
+    throw error;
+  }
+  return ctx.redirect("/account", SEE_OTHER);
+}

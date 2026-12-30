@@ -1,7 +1,7 @@
 // Versions (Semantic Versioning 2.0.0) and requirements, with the rules of `crates/rt-pkg/src/version.rs` and `range.rs`.
 
 /** A version in its parts. The numbers stay as texts, because they may not fit in a `number`. */
-export interface Version {
+interface Version {
   readonly numbers: readonly string[];
   readonly pre: readonly string[];
   readonly text: string;

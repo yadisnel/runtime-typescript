@@ -27,7 +27,7 @@ export interface Publisher {
   readonly ownerId: string | null;
 }
 
-export interface Subject {
+interface Subject {
   readonly name: string;
   readonly version: string;
   readonly checksum: string;
@@ -39,7 +39,7 @@ const GITHUB = "https://github.com";
 const BUILD_TYPE = "https://actions.github.io/buildtypes/workflow/v1";
 const LOCAL_TYPE = "https://registry.rt.invalid/buildtypes/local/v1";
 /** The builder of a version that a person published. */
-export const LOCAL_BUILDER = "local";
+const LOCAL_BUILDER = "local";
 const WORKFLOWS = "/.github/workflows/";
 
 /** The name of the file of the workflow of an identity; null for a text that is not one. */

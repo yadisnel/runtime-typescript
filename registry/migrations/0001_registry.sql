@@ -26,8 +26,12 @@ create table authenticators (
   account uuid primary key references accounts (id) on delete cascade,
   -- Sealed with the secret of the registry.
   secret text not null,
-  -- The last period of 30 seconds whose code was used: a code is good once.
-  last_period bigint not null default 0,
+  -- The hashes of the codes used in the last two minutes: a code is good once.
+  used text[] not null default '{}',
+  used_at timestamptz not null default now(),
+  -- The wrong codes since the last right one. After five of them nobody tries again for 15 minutes.
+  failures integer not null default 0,
+  blocked_until timestamptz,
   is_confirmed boolean not null default false,
   created_at timestamptz not null default now()
 );
