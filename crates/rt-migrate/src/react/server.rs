@@ -1,4 +1,4 @@
-//! A function of Next.js as one of rt: what it takes, and the state of its conversion. It is converted whole or not at
+//! A function of the old framework as one of rt: what it takes, and the state of its conversion. It is converted whole or not at
 //! all, as those of Express.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -17,7 +17,7 @@ use crate::place::Imports;
 pub type Left = &'static str;
 
 pub const WHOLE: Left = "it uses its parameters in a way that `ctx` does not have";
-const PARAMETERS: Left = "its parameters are not the ones that Next.js gives";
+const PARAMETERS: Left = "its parameters are not the ones that the framework gives";
 const TAKEN: Left = "it has something called `ctx`";
 const ARGUMENTS: Left = "an action of rt takes one argument: put them in an object";
 const SLOTS: Left = "the props of a layout keep their names in rt: `children`, and the one of each folder `@name`";
@@ -25,7 +25,7 @@ const SLOTS: Left = "the props of a layout keep their names in rt: `children`, a
 pub const HTTP: &str = "rt:http";
 pub const UI: &str = "rt:ui";
 
-/// What a function is for Next.js.
+/// What a function is for its framework.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// A method of a `route.ts`.
@@ -38,6 +38,12 @@ pub enum Kind {
     Metadata,
     /// A function of a file `"use server"`.
     Action,
+    /// The `loader` of a page or of a layout of Remix, which gives their data.
+    Loader,
+    /// The `loader` and the `action` of a route without a page.
+    Answer,
+    /// The `action` of a page.
+    Posted,
     /// Any other code.
     Other,
 }
@@ -51,6 +57,27 @@ enum Props {
     Fields(HashMap<String, String>),
     /// The name of the object with all.
     Whole(String),
+}
+
+/// What a `loader` of Remix gives.
+#[derive(Clone, Debug)]
+pub struct Data {
+    /// Its type.
+    pub ty: String,
+    /// Whether the function gets `ctx`.
+    pub reads: bool,
+}
+
+/// How a component has the data of its `loader`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gets {
+    Nothing,
+    /// As its prop `data`.
+    Prop,
+    /// As that prop, which has the name that its own variable had.
+    Variable,
+    /// It calls the `loader` and waits.
+    Waited,
 }
 
 /// The parts of a function that the conversion changes.
@@ -124,6 +151,13 @@ pub struct Code<'t> {
     /// The variables that hold the router of the browser.
     pub routers: HashSet<String>,
     pub uses_ctx: bool,
+    /// What the `loader` of the file gives, when it is converted.
+    pub data: Option<Data>,
+    pub gets: Gets,
+    /// The elements in the place of `<Links />`.
+    pub links: Vec<String>,
+    /// The names whose declaration is not there any more.
+    pub freed: HashSet<String>,
     pub waits: bool,
     /// How many functions are around, inside the one that is converted.
     pub depth: usize,
@@ -147,6 +181,10 @@ impl<'t> Code<'t> {
             state: HashSet::new(),
             routers: HashSet::new(),
             uses_ctx: false,
+            data: None,
+            gets: Gets::Nothing,
+            links: Vec::new(),
+            freed: HashSet::new(),
             waits: false,
             depth: 0,
             edits: Edits::default(),
@@ -223,11 +261,12 @@ impl<'t> Code<'t> {
         if let Some(value) = func.value {
             self.expr(value);
         }
+        self.check_data(func);
         self.signature(func, params);
     }
 
     /// Notes the names of the parameters.
-    fn read(&mut self, func: &Func<'_>) {
+    pub fn read(&mut self, func: &Func<'_>) {
         match (self.kind, func.params.as_slice()) {
             (Kind::Other, _) | (_, []) => {}
             (Kind::Route, [request]) | (Kind::Step, [request] | [request, _]) => self.read_request(request),
@@ -238,6 +277,7 @@ impl<'t> Code<'t> {
             (Kind::Page | Kind::Metadata, [props]) => self.read_props(props, &["params", "searchParams"]),
             (Kind::Layout, [props]) => self.read_props(props, &["children", "params"]),
             (Kind::Action, [input]) => self.read_input(input),
+            (Kind::Loader | Kind::Answer | Kind::Posted, [args]) => self.read_args(args),
             (Kind::Action, _) => self.stop(ARGUMENTS),
             _ => self.stop(PARAMETERS),
         }
@@ -268,6 +308,18 @@ impl<'t> Code<'t> {
         };
     }
 
+    /// The parameter of a `loader` or of an `action` of Remix.
+    fn read_args(&mut self, param: &Pat) {
+        let own = if let Pat::Object(object) = param { fields(object) } else { None };
+        match own {
+            Some(own) if own.keys().all(|field| ["request", "params"].contains(&field.as_str())) => {
+                self.request = own.get("request").cloned();
+                self.props = Props::Fields(own);
+            }
+            _ => self.stop(PARAMETERS),
+        }
+    }
+
     fn read_input(&mut self, param: &Pat) {
         let Pat::Ident(name) = param else { return };
         let is_form = name.type_ann.as_ref().is_some_and(|own| text_of(self.text, &own.type_ann) == "FormData");
@@ -282,13 +334,13 @@ impl<'t> Code<'t> {
                 func.params.iter().for_each(|param| self.pat(param));
                 return self.returned(func);
             }
-            (Kind::Route | Kind::Metadata, true) => format!("(ctx: {of_ctx})"),
             (Kind::Step, true) => "(ctx: Ctx, next: () => Promise<Response>)".to_owned(),
             (Kind::Step, false) => "(_: Ctx, next: () => Promise<Response>)".to_owned(),
-            (Kind::Page, true) => format!("({{ ctx }}: {{ ctx: {of_ctx} }})"),
+            (Kind::Page, uses) if uses || self.gets != Gets::Nothing => self.page(uses.then_some(of_ctx.as_str())),
             (Kind::Layout, uses) => self.layout(uses.then_some(of_ctx.as_str())),
-            (Kind::Route | Kind::Page | Kind::Metadata, false) => "()".to_owned(),
             (Kind::Action, uses) => self.action(func, if uses { "ctx" } else { "_" }),
+            (_, true) => format!("(ctx: {of_ctx})"),
+            (_, false) => "()".to_owned(),
         };
         if self.uses_ctx || matches!(self.kind, Kind::Step | Kind::Action) {
             self.import(HTTP, "type Ctx");
@@ -297,12 +349,20 @@ impl<'t> Code<'t> {
             self.import(UI, "type JSX");
         }
         let returns = match (self.kind, func.returns) {
-            (Kind::Action | Kind::Metadata, _) | (_, Some(_)) => String::new(),
             (Kind::Page | Kind::Layout, None) => self.promised(func, "JSX.Element"),
-            _ => self.promised(func, "Response"),
+            (Kind::Route | Kind::Step, None) => self.promised(func, "Response"),
+            _ => String::new(),
         };
         self.edits.replace(func.list.clone(), format!("{list}{returns}"));
         self.returned(func);
+    }
+
+    /// The props of a page: its data, and `ctx` with the type `of_ctx`, those that it uses.
+    fn page(&self, of_ctx: Option<&str>) -> String {
+        let data = self.data.as_ref().filter(|_| self.gets != Gets::Nothing).map(|data| ("data", data.ty.as_str()));
+        let props = data.into_iter().chain(of_ctx.map(|ty| ("ctx", ty)));
+        let (names, types): (Vec<&str>, Vec<String>) = props.map(|(name, ty)| (name, format!("{name}: {ty}"))).unzip();
+        format!("({{ {} }}: {{ {} }})", names.join(", "), types.join("; "))
     }
 
     /// The props of a layout: `children`, its slots, and `ctx` with the type `of_ctx` when it uses it.
@@ -322,7 +382,7 @@ impl<'t> Code<'t> {
 
     /// The type written after the parameters.
     fn promised(&self, func: &Func<'_>, ty: &str) -> String {
-        let is_async = func.is_async || self.kind == Kind::Step;
+        let is_async = func.is_async || self.gets == Gets::Waited || self.kind == Kind::Step;
         if is_async { format!(": Promise<{ty}>") } else { format!(": {ty}") }
     }
 

@@ -62,6 +62,19 @@ fn a_project_of_next_has_its_routes_and_its_styles() {
     assert_eq!(ran.code, 0, "{}{}", ran.out, ran.err);
 }
 
+#[test]
+fn a_project_of_remix_has_its_layouts_and_its_styles() {
+    let project = installed(&[("library/app/styles/app.css", "body { margin: 0 }\n")]);
+    copy(&samples().join("remix/library"), &project.0.join("library"));
+    let ran = project.rt("migrate library --from remix");
+    assert_eq!((ran.code, ran.out.as_str()), (0, ""), "{}", ran.err);
+    let layout = read(&project, "library-rt/src/routes/_layout.tsx");
+    assert!(layout.contains("import \"../app/styles/app.css\";\n"), "{layout}");
+    assert_eq!(read(&project, "library-rt/src/app/styles/app.css"), "body { margin: 0 }\n");
+    let ran = project.rt_in("library-rt", "fmt --check");
+    assert_eq!(ran.code, 0, "{}{}", ran.out, ran.err);
+}
+
 fn files_in(folder: &Path) -> Vec<PathBuf> {
     let paths = fs::read_dir(folder).expect("a folder").flatten().map(|entry| entry.path());
     paths.flat_map(|path| if path.is_dir() { files_in(&path) } else { vec![path] }).collect()
@@ -77,8 +90,8 @@ fn a_wrong_command_says_why() {
     };
     assert_eq!(usage("migrate"), "error: `rt migrate` needs the folder of a project");
     assert_eq!(usage("migrate other --from express"), "error: `other` is not a folder");
-    assert_eq!(usage("migrate shop"), "error: `--from` says the framework: express, next");
-    assert_eq!(usage("migrate shop --from koa"), "error: `--from` is one of express, next, not `koa`");
+    assert_eq!(usage("migrate shop"), "error: `--from` says the framework: express, next, remix");
+    assert_eq!(usage("migrate shop --from koa"), "error: `--from` is one of express, next, remix, not `koa`");
     assert_eq!(usage("migrate shop --from express --out shop"), "error: the folder `shop` is not empty");
 }
 

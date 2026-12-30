@@ -8,9 +8,9 @@ use rtc_swc::ast::{
     Expr, ImportSpecifier, Lit, MemberProp, Module, ModuleDecl, ModuleExportName, ModuleItem, Stmt, TsEntityName,
 };
 
-use super::places::{asset_of, found};
 use super::values::is_framework;
 use crate::edits::range;
+use crate::place::{asset, resolved};
 
 /// Where all the code of a file runs, as its first line says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,10 +21,46 @@ pub enum Directive {
     Server,
 }
 
+/// The start of the specifiers that name a file from the folder of the sources.
+pub struct Alias {
+    pub prefix: &'static str,
+    /// That folder, or those where it may be, with a `/` at the end.
+    pub roots: &'static [&'static str],
+}
+
+impl Alias {
+    /// The file that `specifier` names from the file at `from`.
+    fn found(&self, from: &str, specifier: &str, is_there: impl Fn(&str) -> bool) -> Option<String> {
+        if specifier.starts_with('.') {
+            return resolved(from, specifier, is_there);
+        }
+        let own = specifier.strip_prefix(self.prefix)?;
+        self.roots.iter().find_map(|root| resolved(root, own, &is_there))
+    }
+
+    /// The file without code that `specifier` names from the file at `from`.
+    fn asset(&self, from: &str, specifier: &str) -> Option<String> {
+        if specifier.starts_with('.') {
+            return asset(from, specifier);
+        }
+        let root = self.roots.iter().find(|root| from.starts_with(**root))?;
+        asset(root, specifier.strip_prefix(self.prefix)?)
+    }
+}
+
+/// What tells the conversion of a framework from that of the others.
+pub struct Framework {
+    pub alias: Alias,
+    /// Whether a file says that its components run in the browser. Without it, those with state or with handlers do.
+    pub says_client: bool,
+}
+
 /// The names of a file.
 #[derive(Debug, Default)]
 pub struct Names {
     pub directive: Option<Directive>,
+    /// As in its framework.
+    pub says_client: bool,
     /// Those of a package, as `next/link` for what it exports by default and as `react.useState`.
     packages: HashMap<String, String>,
     /// Those of other files, with the place of each file.
@@ -33,6 +69,8 @@ pub struct Names {
     pub specifiers: Vec<(Range<usize>, usize)>,
     /// The specifiers of the files without code that it imports, with the path of each one.
     pub assets: Vec<(Range<usize>, String)>,
+    /// The names of those files, with the text before the specifier.
+    pub sheets: HashMap<String, Range<usize>>,
 }
 
 /// The directive of a module, and the place of its statement.
@@ -61,8 +99,10 @@ fn whole(package: &str, name: Option<&str>) -> String {
 
 impl Names {
     /// Those of the file at `path`, among the `places` of all.
-    pub fn of(path: &str, ast: &Module, places: &HashMap<&str, usize>) -> Self {
-        let mut names = Self { directive: directive(ast).map(|(directive, _)| directive), ..Self::default() };
+    pub fn of(path: &str, ast: &Module, places: &HashMap<&str, usize>, framework: &Framework) -> Self {
+        let Framework { alias, says_client } = framework;
+        let directive = directive(ast).map(|(directive, _)| directive);
+        let mut names = Self { directive, says_client: *says_client, ..Self::default() };
         for item in &ast.body {
             let source = match item {
                 ModuleItem::ModuleDecl(ModuleDecl::Import(own)) => own.src.as_ref(),
@@ -74,14 +114,19 @@ impl Names {
                 _ => continue,
             };
             let package = source.value.to_string_lossy();
-            let file = found(path, &package, |path| places.contains_key(path)).map(|path| places[path.as_str()]);
+            // What the framework does with a file goes after its name.
+            let package = package.split_once('?').map_or(&*package, |(package, _)| package);
+            let file = alias.found(path, package, |path| places.contains_key(path)).map(|path| places[path.as_str()]);
             names.specifiers.extend(file.map(|file| (range(source), file)));
             if file.is_none() {
-                names.assets.extend(asset_of(path, &package).map(|path| (range(source), path)));
+                names.assets.extend(alias.asset(path, package).map(|path| (range(source), path)));
             }
             let ModuleItem::ModuleDecl(ModuleDecl::Import(own)) = item else { continue };
             for specifier in &own.specifiers {
-                names.import(specifier, &package, file);
+                names.import(specifier, package, file);
+                if let ImportSpecifier::Default(name) = specifier {
+                    names.sheets.insert(name.local.sym.to_string(), range(own).start..range(source).start);
+                }
             }
         }
         names
@@ -137,5 +182,21 @@ impl Names {
             TsEntityName::Ident(name) => self.package(&name.sym).map_or_else(|| name.sym.to_string(), str::to_owned),
             TsEntityName::TsQualifiedName(own) => format!("{}.{}", self.of_type(&own.left), own.right.sym),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Alias;
+
+    const ALIAS: Alias = Alias { prefix: "@/", roots: &["src/", ""] };
+
+    #[test]
+    fn an_alias_is_the_folder_of_the_sources() {
+        let there = |path: &str| ["src/lib/db.ts", "ui/button.tsx"].contains(&path);
+        assert_eq!(ALIAS.found("src/app/page.tsx", "@/lib/db", there).as_deref(), Some("src/lib/db.ts"));
+        assert_eq!(ALIAS.found("app/page.tsx", "@/ui/button", there).as_deref(), Some("ui/button.tsx"));
+        assert_eq!(ALIAS.found("app/page.tsx", "../ui/button", there).as_deref(), Some("ui/button.tsx"));
+        assert_eq!(ALIAS.found("app/page.tsx", "react", there), None);
     }
 }

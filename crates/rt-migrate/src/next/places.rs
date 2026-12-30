@@ -1,32 +1,6 @@
 //! From the files of a project of Next.js to those of the new one.
 
-use crate::place::{asset, resolved};
-
-/// What a file of the old project is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    /// A page of the App Router.
-    Page,
-    /// What goes around the pages of its folder.
-    Layout,
-    /// A `route.ts`, which exports a function for each method.
-    Route,
-    /// The `middleware.ts` of the project.
-    Middleware,
-    /// Any other file.
-    Other,
-}
-
-/// Where a file goes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
-    pub path: String,
-    pub role: Role,
-    /// The type of the parameters of its route; none when it has no parameter.
-    pub params: Option<String>,
-    /// Why the new project has no such file.
-    pub left: Option<&'static str>,
-}
+use crate::react::places::{Place, Role, params};
 
 const SOURCE: &str = "src/";
 const APP: &str = "app/";
@@ -96,46 +70,10 @@ fn file(segments: &[&str], name: &str) -> String {
     }
 }
 
-fn params(segments: &[&str]) -> Option<String> {
-    let of = |segment: &&str| {
-        if let Some(rest) = segment.strip_prefix("[[...").and_then(|rest| rest.strip_suffix("]]")) {
-            return Some(format!("{}?: string[]", key(rest)));
-        }
-        let name = segment.strip_prefix('[')?.strip_suffix(']')?;
-        let rest = name.strip_prefix("...");
-        Some(rest.map_or_else(|| format!("{}: string", key(name)), |rest| format!("{}: string[]", key(rest))))
-    };
-    let params: Vec<String> = segments.iter().filter_map(of).collect();
-    (!params.is_empty()).then(|| format!("{{ {} }}", params.join("; ")))
-}
-
-/// The name of a property, between quotes when it is not one of a variable.
-fn key(name: &str) -> String {
-    let is_plain = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if is_plain { name.to_owned() } else { format!("\"{name}\"") }
-}
-
-/// The file that `specifier` names from the file at `from`: `@/` is the folder of the sources.
-pub fn found(from: &str, specifier: &str, is_there: impl Fn(&str) -> bool) -> Option<String> {
-    if specifier.starts_with('.') {
-        return resolved(from, specifier, is_there);
-    }
-    let own = specifier.strip_prefix("@/")?;
-    ["src/index", "index"].iter().find_map(|root| resolved(root, own, &is_there))
-}
-
-/// The file without code that `specifier` names from the file at `from`.
-pub fn asset_of(from: &str, specifier: &str) -> Option<String> {
-    if specifier.starts_with('.') {
-        return asset(from, specifier);
-    }
-    let root = if from.starts_with(SOURCE) { "src/index" } else { "index" };
-    asset(root, specifier.strip_prefix("@/")?)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Role, found, placed};
+    use super::placed;
+    use crate::react::places::Role;
 
     #[track_caller]
     fn goes(path: &str, role: Role, to: &str, params: &str) {
@@ -178,14 +116,5 @@ mod tests {
             assert!(place.left.is_some(), "{path}");
             assert_eq!(place.path, format!("src/{path}"));
         }
-    }
-
-    #[test]
-    fn an_alias_is_the_folder_of_the_sources() {
-        let there = |path: &str| ["src/lib/db.ts", "ui/button.tsx"].contains(&path);
-        assert_eq!(found("src/app/page.tsx", "@/lib/db", there).as_deref(), Some("src/lib/db.ts"));
-        assert_eq!(found("app/page.tsx", "@/ui/button", there).as_deref(), Some("ui/button.tsx"));
-        assert_eq!(found("app/page.tsx", "../ui/button", there).as_deref(), Some("ui/button.tsx"));
-        assert_eq!(found("app/page.tsx", "react", there), None);
     }
 }

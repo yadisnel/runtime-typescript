@@ -1,15 +1,15 @@
-//! The conversion of a file of Next.js, part by part.
+//! The conversion of a file, part by part.
 
 use std::collections::{HashMap, HashSet};
 
-use rtc_swc::ast::{ImportSpecifier, ModuleDecl, ModuleItem};
+use rtc_swc::ast::{ImportSpecifier, ModuleDecl, ModuleItem, Stmt};
 use rtc_syntax::walk::Visit as _;
 
-use super::island::{declared_names, is_component};
+use super::island::{declared_names, is_component, live};
 use super::names::{Directive, Names, directive};
 use super::parts::{Export, Part, Value, parts};
 use super::places::{Place, Role};
-use super::server::{Code, Func, HTTP, Kind, Left, UI};
+use super::server::{Code, Data, Func, Gets, HTTP, Kind, Left, UI};
 use super::values::is_framework;
 use crate::edits::{Edits, range};
 use crate::place::{Imports, import_lines};
@@ -23,10 +23,12 @@ const STEP: &str = "step";
 
 const MATCHER: Left = "rt has no `config` of a middleware: put it in the `middleware.ts` of the folder of its paths";
 const GENERATOR: Left = "a generator is not one of those functions in rt";
+const EXPORT: &str = "export ";
 const NAMED: Left = "the file has something with the name of what it needs from rt";
 const CLIENT_PAGE: Left = "a page of rt runs in the server: move this component to a file of its own, and use it here";
 const SETTING: Left = "rt has no such setting for a route";
 const PARAMETERS: Left = "`paths` of rt has no parameters";
+const SHELL: Left = "the layout of rt is one component: put this one inside `Layout`";
 
 /// A file that is being converted.
 pub struct Converter<'t> {
@@ -39,6 +41,14 @@ pub struct Converter<'t> {
     imports: Imports,
     /// The names in the parts that are left.
     kept: HashSet<String>,
+    /// The components that run in the browser and do not say it.
+    live: HashSet<String>,
+    /// What the `loader` of Remix gives, when it is converted.
+    data: Option<Data>,
+    /// The elements in the place of `<Links />` of Remix.
+    pub links: Vec<String>,
+    /// Whether a component `Layout` of Remix goes around the one of the file.
+    has_shell: bool,
 }
 
 /// What a setting of a route becomes.
@@ -66,15 +76,38 @@ fn setting(name: &str, value: Option<&str>) -> Option<Setting> {
     })
 }
 
+/// Whether nothing in the file has the names that the code of a part needs from rt.
+fn is_free(part: &Part<'_>, code: &Code<'_>, taken: &HashSet<String>) -> bool {
+    let of_part = declared_names(part.item);
+    let mut needed = code.imports.values().flatten().map(|name| name.trim_start_matches("type "));
+    needed.all(|name| {
+        // Its own name is another one in rt when it has the one of a function of rt.
+        let is_own = name == part.name && code.kind == Kind::Step || code.freed.contains(name);
+        is_own || !taken.contains(name) && !of_part.contains(name)
+    })
+}
+
+/// Whether a part is the component that Remix puts around the one of the root.
+fn is_shell(part: &Part<'_>) -> bool {
+    part.export == Export::Named && part.name == "Layout"
+}
+
 impl<'t> Converter<'t> {
     pub fn new(read: &'t Read<'t>, names: &'t Names, place: &'t Place, actions: HashSet<String>) -> Self {
         let (edits, imports, kept) = (Edits::default(), Imports::new(), HashSet::new());
-        Self { read, names, place, actions, edits, imports, kept }
+        let (live, data, links, has_shell) = (HashSet::new(), None, Vec::new(), false);
+        Self { read, names, place, actions, edits, imports, kept, live, data, links, has_shell }
     }
 
     /// Converts the parts of the file.
     pub fn convert(&mut self, report: &mut Report) {
-        let all = parts(&self.read.ast);
+        let mut all = parts(&self.read.ast);
+        if !self.names.says_client {
+            self.live = live(&all, self.names, self.read.text);
+            self.has_shell = self.place.role == Role::Layout && all.iter().any(is_shell);
+            // The page has what these give.
+            all.sort_by_key(|part| !["loader", "links"].contains(&part.name.as_str()));
+        }
         let is_static = all.iter().any(|part| ["revalidate", "dynamic"].contains(&part.name.as_str()));
         let has_matcher = all.iter().any(|part| part.name == "config");
         let taken = self.taken(&all);
@@ -106,8 +139,12 @@ impl<'t> Converter<'t> {
     fn kind(&self, part: &Part<'_>) -> Kind {
         let is_exported = part.export != Export::No;
         match self.place.role {
+            Role::Layout if self.has_shell && is_shell(part) => Kind::Layout,
             Role::Page if part.is_default => Kind::Page,
             Role::Layout if part.is_default => Kind::Layout,
+            Role::Page | Role::Layout if is_exported && part.name == "loader" => Kind::Loader,
+            Role::Page if is_exported && part.name == "action" => Kind::Posted,
+            Role::Route if is_exported && ["loader", "action"].contains(&part.name.as_str()) => Kind::Answer,
             Role::Page | Role::Layout if is_exported && part.name == "generateMetadata" => Kind::Metadata,
             Role::Route if is_exported && METHODS.contains(&part.name.as_str()) => Kind::Route,
             Role::Middleware if part.is_default || is_exported && part.name == "middleware" => Kind::Step,
@@ -126,6 +163,14 @@ impl<'t> Converter<'t> {
         is_static: bool,
     ) -> Result<Option<String>, Left> {
         let is_of_routes = matches!(self.place.role, Role::Page | Role::Layout | Role::Route);
+        if is_of_routes && !self.names.says_client {
+            if let Some(what) = self.of_route(part)? {
+                return Ok(Some(what));
+            }
+            if self.has_shell && part.is_default {
+                return self.inside(part).map(Some);
+            }
+        }
         if is_of_routes && part.export == Export::Named && part.function(self.read.text).is_none() {
             match setting(&part.name, part.setting(self.read.text).as_deref()) {
                 Some(Setting::Left(why)) => return Err(why),
@@ -137,6 +182,7 @@ impl<'t> Converter<'t> {
             return Err(MATCHER);
         }
         let mut code = Code::new(self.read.text, self.names, &self.actions, kind);
+        (code.data, code.links) = (self.data.clone(), self.links.clone());
         let what = if let Some(func) = part.function(self.read.text) {
             self.function(part, &func, &mut code, is_static)?
         } else {
@@ -146,25 +192,48 @@ impl<'t> Converter<'t> {
         if let Some(why) = code.left {
             return Err(why);
         }
-        let of_part = declared_names(part.item);
-        let bare = |name: &String| name.trim_start_matches("type ").to_owned();
-        let needed = code.imports.values().flatten().map(bare);
-        for name in needed {
-            // Its own name is another one in rt when it has the one of a function of rt.
-            let is_own = name == part.name && kind == Kind::Step;
-            if !is_own && (taken.contains(&name) || of_part.contains(&name)) {
-                return Err(NAMED);
-            }
+        if !is_free(part, &code, taken) {
+            return Err(NAMED);
+        }
+        if kind == Kind::Loader {
+            self.data = Some(Data { ty: self.loaded(part)?, reads: code.uses_ctx });
         }
         let is_changed = !code.edits.is_empty();
-        self.edits.join(code.edits);
-        for (module, names) in code.imports {
-            self.imports.entry(module).or_default().extend(names);
-        }
+        self.join(code.edits, code.imports);
         let said = |what: &str| format!("{}, {what}", part.label());
         Ok(what
             .map(|what| if what.starts_with("the ") { what } else { said(&what) })
             .or_else(|| is_changed.then(|| said("with what rt gives"))))
+    }
+
+    fn join(&mut self, edits: Edits, imports: Imports) {
+        self.edits.join(edits);
+        for (module, names) in imports {
+            self.imports.entry(module).or_default().extend(names);
+        }
+    }
+
+    /// Writes `text` in the place of `part`.
+    pub fn write(&mut self, part: &Part<'_>, text: String, imports: Imports) {
+        let mut edits = Edits::default();
+        edits.replace(part.at(), text);
+        self.join(edits, imports);
+    }
+
+    /// Takes out the component of the root of Remix that only has the page, when another one goes around it.
+    fn inside(&mut self, part: &Part<'_>) -> Result<String, Left> {
+        let func = part.function(self.read.text).ok_or(SHELL)?;
+        let mut code = Code::new(self.read.text, self.names, &self.actions, Kind::Layout);
+        let value = match (func.value, func.body) {
+            (Some(value), _) => value,
+            (None, [Stmt::Return(own)]) => own.arg.as_deref().ok_or(SHELL)?,
+            _ => return Err(SHELL),
+        };
+        if code.rendered(value) != "children" || code.left.is_some() {
+            return Err(SHELL);
+        }
+        self.edits.remove(self.read.text, part.at());
+        Ok(format!("{}, which is the `children` of the layout", part.label()))
     }
 
     /// Writes a setting in the place of `part`.
@@ -186,10 +255,11 @@ impl<'t> Converter<'t> {
         is_static: bool,
     ) -> Result<Option<String>, Left> {
         let params = self.place.params.as_deref();
-        let is_client = self.names.directive == Some(Directive::Client);
-        let to = |what: &str| Some(format!("{what}, to `{}`", self.place.path));
+        let is_live = self.live.contains(&part.name);
+        let is_client = self.names.directive == Some(Directive::Client) || is_live;
         if is_client && is_component(func) {
-            if code.kind != Kind::Other {
+            let is_inside = is_live && self.place.role != Role::Other && part.export == Export::No;
+            if code.kind != Kind::Other || is_inside {
                 return Err(CLIENT_PAGE);
             }
             code.component(func);
@@ -201,14 +271,7 @@ impl<'t> Converter<'t> {
             return Ok(Some("an island".to_owned()));
         }
         if part.name == "generateStaticParams" && part.export == Export::Named {
-            if !func.params.is_empty() {
-                return Err(PARAMETERS);
-            }
-            code.item(part.item);
-            let before = if is_static { "" } else { "export const prerender = true;\n\n" };
-            code.edits.replace(part.at().start..part.at().start, before);
-            code.edits.replace(part.named.clone().unwrap_or_default(), "paths");
-            return Ok(Some("which is `paths`".to_owned()));
+            return paths(part, func, code, is_static).map(Some);
         }
         if code.kind == Kind::Other {
             code.waits = func.is_async;
@@ -216,23 +279,54 @@ impl<'t> Converter<'t> {
             return Ok(None);
         }
         code.convert(func, params);
+        if part.name == "action" && matches!(code.kind, Kind::Answer | Kind::Posted) {
+            code.check_method(func);
+        }
+        if code.gets == Gets::Waited && !func.is_async {
+            waits(self.read.text, part, func, code);
+        }
         if let Some(annotation) = part.annotation {
             code.edits.replace(range(annotation), "");
         }
+        self.named(part, func, code).map(Some)
+    }
+
+    /// Writes the name and what goes around a function whose code is converted, and gives what it is now.
+    fn named(&self, part: &Part<'_>, func: &Func<'_>, code: &mut Code<'_>) -> Result<String, Left> {
+        let to = |what: &str| format!("{what}, to `{}`", self.place.path);
         Ok(match code.kind {
             Kind::Action => {
                 wrapped(part, func, code, "action")?;
                 code.import(HTTP, "action");
-                Some("an action".to_owned())
+                "an action".to_owned()
             }
             Kind::Step => {
                 self.step(part, func, code);
                 to("the middleware")
             }
             Kind::Page => to("the page"),
-            Kind::Layout => to("the layout"),
-            Kind::Route => Some(format!("to `{}`", self.place.path)),
-            Kind::Metadata | Kind::Other => Some("which gets `ctx`".to_owned()),
+            Kind::Layout => {
+                if is_shell(part) {
+                    let start = part.at().start;
+                    let end = if let Value::Arrow(own) = part.value { range(own).start } else { start + EXPORT.len() };
+                    code.edits.replace(start..end, format!("{EXPORT}default "));
+                }
+                to("the layout")
+            }
+            Kind::Loader => {
+                if self.place.role == Role::Layout {
+                    // Only the layout calls it.
+                    code.edits.replace(part.at().start..part.at().start + EXPORT.len(), "");
+                }
+                "which gives the data".to_owned()
+            }
+            Kind::Answer | Kind::Posted => {
+                let name = if part.name == "loader" { "GET" } else { "POST" };
+                code.edits.replace(part.named.clone().unwrap_or_default(), name);
+                format!("which is `{name}` of `{}`", self.place.path)
+            }
+            Kind::Route => format!("to `{}`", self.place.path),
+            Kind::Metadata | Kind::Other => "which gets `ctx`".to_owned(),
         })
     }
 
@@ -299,6 +393,28 @@ impl<'t> Converter<'t> {
         }
         self.edits.join(edits);
     }
+}
+
+/// Converts `generateStaticParams`.
+fn paths(part: &Part<'_>, func: &Func<'_>, code: &mut Code<'_>, is_static: bool) -> Result<String, Left> {
+    if !func.params.is_empty() {
+        return Err(PARAMETERS);
+    }
+    code.item(part.item);
+    let before = if is_static { "" } else { "export const prerender = true;\n\n" };
+    code.edits.replace(part.at().start..part.at().start, before);
+    code.edits.replace(part.named.clone().unwrap_or_default(), "paths");
+    Ok("which is `paths`".to_owned())
+}
+
+/// Writes the word of a function that waits before `part`.
+fn waits(text: &str, part: &Part<'_>, func: &Func<'_>, code: &mut Code<'_>) {
+    let start = part.at().start;
+    let at = match part.value {
+        Value::Arrow(own) => range(own).start,
+        _ => start + text.get(start..func.list.start).and_then(|head| head.find("function")).unwrap_or_default(),
+    };
+    code.edits.replace(at..at, "async ");
 }
 
 /// Writes `part` as the argument of the function `of`.

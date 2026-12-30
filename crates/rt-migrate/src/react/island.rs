@@ -4,8 +4,11 @@
 use std::collections::{HashMap, HashSet};
 
 use rtc_swc::ast::{ArrayPat, CallExpr, Expr, JSXElement, ModuleItem, Pat, Stmt, VarDecl, VarDeclarator};
-use rtc_syntax::walk::{Visit, walk_expr, walk_pat, walk_stmt};
+use rtc_syntax::walk::{Visit, walk_expr, walk_jsx, walk_pat, walk_stmt};
 
+use super::elements::{has_handler, starts_at_root};
+use super::names::Names;
+use super::parts::{Export, Part};
 use super::server::{Code, Func, Left, UI, WHOLE};
 use super::values::{OTHER, arguments, peeled};
 use crate::edits::{range, text_of};
@@ -13,6 +16,8 @@ use crate::source::names;
 
 const EARLY: Left = "it returns earlier for some value of its state, and a component of rt runs once";
 const REPEATED: Left = "something else in it has the name of a part of its state";
+/// The hook of Remix that gives the function that changes the page.
+const NAVIGATE: &str = "@remix-run/react.useNavigate";
 pub const ROUTER: Left = "of the router of the browser, rt has `navigate` only";
 
 /// How many times the patterns of a function declare each name.
@@ -55,6 +60,63 @@ impl<'a> Visit<'a> for Elements {
     fn jsx(&mut self, _: &'a JSXElement) {
         self.0 = true;
     }
+}
+
+/// Whether some code has a state or a handler, which run in the browser.
+struct Live<'n> {
+    names: &'n Names,
+    is_live: bool,
+}
+
+impl<'a> Visit<'a> for Live<'_> {
+    fn expr(&mut self, expr: &'a Expr) {
+        if let Expr::Call(call) = expr
+            && let rtc_swc::ast::Callee::Expr(callee) = &call.callee
+        {
+            let name = self.names.of_expr(callee).unwrap_or_default();
+            self.is_live |= name.starts_with("react.use") || name == NAVIGATE;
+        }
+        walk_expr(self, expr);
+    }
+
+    fn jsx(&mut self, element: &'a JSXElement) {
+        self.is_live |= has_handler(element);
+        walk_jsx(self, element);
+    }
+}
+
+/// The components of a file that run in the browser: those with a state or a handler, and those that use one that the
+/// file does not export.
+pub fn live(all: &[Part<'_>], names: &Names, text: &str) -> HashSet<String> {
+    let components: Vec<&Part<'_>> =
+        all.iter().filter(|part| part.function(text).is_some_and(|func| is_component(&func))).collect();
+    let is_live = |part: &&&Part<'_>| {
+        let mut found = Live { names, is_live: false };
+        found.item(part.item);
+        found.is_live
+    };
+    let mut out: HashSet<String> = components.iter().filter(is_live).map(|part| part.name.clone()).collect();
+    loop {
+        let own =
+            |name: &str| all.iter().any(|part| part.export == Export::No && part.name == name && out.contains(name));
+        let uses = |part: &&&Part<'_>| {
+            let code = text.get(part.at()).unwrap_or_default();
+            !out.contains(&part.name) && self::names(code).any(own)
+        };
+        let more: Vec<String> = components.iter().filter(uses).map(|part| part.name.clone()).collect();
+        if more.is_empty() {
+            return out;
+        }
+        out.extend(more);
+    }
+}
+
+/// How many times a function declares `name`.
+pub fn times_declared(func: &Func<'_>, name: &str) -> usize {
+    let mut declared = Declared::default();
+    func.params.iter().for_each(|param| declared.pat(param));
+    func.body.iter().for_each(|stmt| declared.stmt(stmt));
+    declared.0.get(name).copied().unwrap_or_default()
 }
 
 /// The names that the code of a part declares.
@@ -156,6 +218,11 @@ impl Code<'_> {
                 self.routers.insert(name.sym.to_string());
                 self.edits.remove(self.text, range(stmt));
             }
+            // The function of rt has the name that the one of Remix has by custom.
+            (NAVIGATE, Pat::Ident(name)) if &*name.sym == "navigate" => {
+                self.freed.insert("navigate".to_owned());
+                self.edits.remove(self.text, range(stmt));
+            }
             _ => return self.derived(declarator, value),
         }
         true
@@ -227,6 +294,30 @@ impl Code<'_> {
         let to = self.rendered(given.first()?);
         self.import(UI, "navigate");
         Some(format!("navigate({to}{options})"))
+    }
+
+    /// A call of the function that `useNavigate` gave.
+    pub fn goes(&mut self, expr: &Expr) -> Option<String> {
+        let Expr::Call(call) = expr else { return None };
+        let rtc_swc::ast::Callee::Expr(callee) = &call.callee else { return None };
+        let is_own = matches!(peeled(callee), Expr::Ident(name) if &*name.sym == "navigate");
+        if !is_own || !self.freed.contains("navigate") {
+            return None;
+        }
+        let given = arguments(call)?;
+        let options: String = match given.get(1) {
+            None => String::new(),
+            Some(own) => text_of(self.text, *own).chars().filter(|c| !c.is_whitespace()).collect(),
+        };
+        let is_known = matches!(options.as_str(), "" | "{replace:true}");
+        let first = given.first().filter(|to| is_known && starts_at_root(to));
+        let Some(to) = first else {
+            self.stop(ROUTER);
+            return None;
+        };
+        let to = self.rendered(to);
+        self.import(UI, "navigate");
+        Some(format!("navigate({to}{})", if options.is_empty() { "" } else { ", { replace: true }" }))
     }
 
     pub fn is_router(&self, expr: &Expr) -> bool {

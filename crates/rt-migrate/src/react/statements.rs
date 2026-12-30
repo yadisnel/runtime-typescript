@@ -1,4 +1,4 @@
-//! The statements of Next.js that change as a whole: those that end a function with an answer, and the variables with the
+//! The statements of the old framework that change as a whole: those that end a function with an answer, and the variables with the
 //! query, the body and the cookies.
 
 use rtc_swc::ast::{Decl, Expr, ObjectPat, ObjectPatProp, Pat, PropName, ReturnStmt, Stmt, VarDecl, VarDeclKind};
@@ -11,10 +11,14 @@ use crate::edits::range;
 impl Code<'_> {
     /// Converts a statement.
     pub fn statement(&mut self, stmt: &Stmt) {
+        if self.is_known(stmt) {
+            return self.edits.remove(self.text, range(stmt));
+        }
         let ended = match stmt {
             Stmt::Expr(own) => self.ending(&own.expr),
-            Stmt::Return(ReturnStmt { arg: Some(value), .. }) => self.ending(value),
-            Stmt::Decl(Decl::Var(var)) => self.variables(var),
+            Stmt::Return(ReturnStmt { arg: Some(value), .. }) => self.ending(value).or_else(|| self.posted(value)),
+            Stmt::Throw(own) => self.thrown(&own.arg),
+            Stmt::Decl(Decl::Var(var)) => self.search(var).or_else(|| self.variables(var)),
             _ => None,
         };
         match ended {
@@ -41,8 +45,8 @@ impl Code<'_> {
     }
 
     /// Whether a `return` here gives the answer of the request.
-    fn answers(&self) -> bool {
-        self.depth == 0 && matches!(self.kind, Kind::Route | Kind::Step)
+    pub fn answers(&self) -> bool {
+        self.depth == 0 && matches!(self.kind, Kind::Route | Kind::Step | Kind::Loader | Kind::Answer | Kind::Posted)
     }
 
     /// The declaration of a variable with something of the request; nothing when only its parts may change.

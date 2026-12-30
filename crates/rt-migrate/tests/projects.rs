@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_migrate::{File, Migrated, express, next};
+use rt_migrate::{File, Migrated, express, next, remix};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
@@ -56,4 +56,9 @@ fn a_shop_of_express_becomes_a_project_with_routes() {
 #[test]
 fn the_notes_of_next_become_a_project_with_pages_actions_and_islands() {
     assert_eq!(converts("next/notes", next::migrate).port, None);
+}
+
+#[test]
+fn the_library_of_remix_becomes_a_project_with_layouts_loaders_and_islands() {
+    assert_eq!(converts("remix/library", remix::migrate).port, None);
 }

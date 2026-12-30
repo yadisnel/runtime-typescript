@@ -1,4 +1,4 @@
-//! The expressions of Next.js as those of rt: the request, the parameters of the route, the cookies, the answers and the
+//! The expressions of the old framework as those of rt: the request, the parameters of the route, the cookies, the answers and the
 //! calls of the packages of the framework.
 
 use rtc_swc::ast::{
@@ -12,7 +12,7 @@ use super::server::{Code, HTTP, Kind, Left, UI, WHOLE};
 use crate::edits::{range, text_of};
 
 const BODY: Left = "the body needs a type, as in `(await request.json()) as NewUser`";
-pub const OTHER: Left = "it uses something of React or of Next.js that rt does not have";
+pub const OTHER: Left = "it uses something of React or of its framework that rt does not have";
 const ACTION: Left = "call an action with `useAction` in an island, and with `call(ctx, input)` in the server";
 const HOOK: Left = "it calls a hook of the project, which in rt is a function that makes signals";
 const PAGE: Left = "a page of rt does not redirect: do it in its `loader`";
@@ -83,7 +83,7 @@ fn quoted(text: &str) -> String {
 /// Whether a name of a package is one of the framework.
 pub fn is_framework(name: &str) -> bool {
     let is_of = |rest: &str| rest.is_empty() || rest.starts_with(['/', '.', '-']);
-    ["next", "react"].iter().any(|own| name.strip_prefix(own).is_some_and(is_of))
+    ["next", "react", "@remix-run"].iter().any(|own| name.strip_prefix(own).is_some_and(is_of))
 }
 
 impl Code<'_> {
@@ -112,6 +112,8 @@ impl Code<'_> {
             Expr::Member(_) | Expr::OptChain(_) => self.read_member(expr),
             Expr::Call(_) => self
                 .act(expr)
+                .or_else(|| self.of_remix(expr))
+                .or_else(|| self.goes(expr))
                 .or_else(|| self.answer(expr))
                 .or_else(|| self.method(expr))
                 .or_else(|| self.package(expr)),
@@ -232,6 +234,10 @@ impl Code<'_> {
             return None;
         }
         let (object, name) = member(expr)?;
+        // Remix has a name for the rest of an address that rt lets the program give.
+        if name == "*" && self.is_prop(object, "params") {
+            return Some(self.ctx("ctx.params.splat.join(\"/\")"));
+        }
         if self.is_prop(expr, "params") {
             return Some(self.ctx("ctx.params"));
         }
@@ -380,6 +386,12 @@ impl Code<'_> {
 
     /// `new NextResponse(…)`.
     fn made(&mut self, new: &NewExpr) -> Option<String> {
+        if let (Expr::Ident(class), Some([address])) = (new.callee.as_ref(), new.args.as_deref())
+            && &*class.sym == "URL"
+            && member(&address.expr).is_some_and(|(object, name)| name == "url" && self.is_request(object))
+        {
+            return Some(self.ctx("ctx.url"));
+        }
         if self.names.of_expr(&new.callee)? != ANSWER {
             return None;
         }
@@ -458,6 +470,8 @@ impl<'a> Visit<'a> for Code<'_> {
     }
 
     fn jsx(&mut self, element: &'a JSXElement) {
-        self.element(element);
+        if !self.of_document(element, false) {
+            self.element(element);
+        }
     }
 }
