@@ -164,13 +164,18 @@ const BENCH: &[OptionSpec] = &[
 
 const DOC: &[OptionSpec] = &[
     OptionSpec { name: "--open", value: None, help: "open the first page" },
-    OptionSpec { name: "--out", value: Some("dir"), help: "the folder of the pages, instead of `.rt/doc`" },
+    OptionSpec {
+        name: "--out",
+        value: Some("path"),
+        help: "the folder of the pages, instead of `.rt/doc`, or the file of `--openapi`",
+    },
     OptionSpec {
         name: "--json",
         value: None,
         help: "print it as one JSON value, or write it in the folder of `--out`",
     },
     OptionSpec { name: "--llms", value: None, help: "write `llms.txt` and `llms-full.txt` for coding agents" },
+    OptionSpec { name: "--openapi", value: None, help: "write the OpenAPI document of the routes and the functions" },
     OptionSpec { name: "--private", value: None, help: "document what is not exported too" },
 ];
 

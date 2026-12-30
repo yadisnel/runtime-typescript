@@ -10,6 +10,7 @@ export {
   exists,
   mkdir,
   readFile,
+  readJson,
   readLink,
   readText,
   realPath,

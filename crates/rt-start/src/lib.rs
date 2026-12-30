@@ -22,6 +22,7 @@ use rt_gc::roots::Roots;
 use rt_runtime::app;
 use rt_runtime::settings::Settings;
 use rt_runtime::start::{self, Image, Program, Serving};
+use rt_std_assets::embedded::{Assets, Content};
 use rt_std_http::address;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::dev::{self, Dev};
@@ -145,13 +146,29 @@ fn https(settings: Settings) -> Result<Option<&'static Served>, String> {
     if is_of_dev(settings) { Ok(None) } else { https::served(|key| settings.text(key)) }
 }
 
-/// The files that the program serves. Those that are not in the executable are in the folder with its name.
-fn assets() -> ServedAssets {
+/// The section with the files that the program serves, and the folder with those that are not in the executable.
+fn files() -> (&'static [u8], PathBuf) {
     // SAFETY: the linker defines both as the limits of a read-only section, or as the same address when there is none.
     let section = unsafe { between(&raw const ASSETS_START, &raw const ASSETS_STOP) };
     let mut folder = std::env::current_exe().unwrap_or_default().into_os_string();
     folder.push(".assets");
-    ServedAssets::new(section, folder.into())
+    (section, folder.into())
+}
+
+fn assets() -> ServedAssets {
+    let (section, folder) = files();
+    ServedAssets::new(section, folder)
+}
+
+/// The bytes of a file of the program by the address that its import gives.
+fn own_file(address: &str) -> Option<Vec<u8>> {
+    let (_, name) = address.split_once(rt_std_assets::serve::FOLDER)?;
+    let (section, folder) = files();
+    let asset = Assets::of(section)?.find(name)?;
+    match asset.plain {
+        Content::Held(bytes) => Some(bytes.to_vec()),
+        Content::OnDisk(_) => std::fs::read(folder.join(asset.name)).ok(),
+    }
 }
 
 fn serve() -> Serving {
@@ -322,6 +339,13 @@ pub extern "C" fn rt_http_client_module() -> i64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_mail_module() -> i64 {
     rt_std_mail::calls::MODULE.address()
+}
+
+/// The operation of `ImageResponse`, of `rt:ui` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_social_module() -> i64 {
+    rt_std_og::calls::set_files(own_file);
+    rt_std_og::calls::MODULE.address()
 }
 
 /// The operations of `rt:nats` (010 `contracts/api-native-modules.md`).

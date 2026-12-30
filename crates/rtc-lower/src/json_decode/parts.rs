@@ -15,7 +15,7 @@ use crate::body::{Var, to};
 use crate::context::{FunctionCx, Lower};
 use crate::objects::{Building, Made};
 use crate::ssa::index;
-use crate::validate_schema::pointer;
+use crate::validate_gen::pointer;
 
 impl FunctionCx<'_, '_> {
     pub(super) fn read_object(

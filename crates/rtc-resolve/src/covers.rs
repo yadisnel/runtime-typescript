@@ -4,11 +4,14 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 
+use rtc_swc::common::Span;
+
 use crate::codes;
 use crate::entries::EntryKind;
-use crate::graph::Graph;
+use crate::graph::{Graph, GraphModule};
 use crate::marks::mark;
 use crate::pages::{Head, count};
+use crate::pictures::Icon;
 use crate::router::{DEFAULT, Export, Router, What, at_start, exports, line};
 use crate::routes::folder_pattern;
 use crate::scopes::Step;
@@ -30,6 +33,8 @@ pub(crate) enum Kind {
     /// The page of the errors with one status.
     Status(u16),
     Loading,
+    /// The icons or the social image of the folder, which only have a part in the head (068).
+    Pictures,
 }
 
 const FILES: [(&str, Kind); 8] = [
@@ -75,14 +80,46 @@ fn what(kind: Kind) -> What<'static> {
     match kind {
         Kind::Layout | Kind::Template => NO_LAYOUT,
         Kind::Loading => NO_LOADING,
-        Kind::Global | Kind::Error | Kind::Status(_) => NO_ERROR_PAGE,
+        Kind::Global | Kind::Error | Kind::Status(_) | Kind::Pictures => NO_ERROR_PAGE,
     }
+}
+
+/// The place of the file of a social image among those of the router, and whether it exports a size.
+pub(crate) type Sized<'s> = &'s dyn Fn(&str) -> Option<(usize, bool)>;
+
+/// The icons of each host and the social images, whose parts of the head replace what a layout of their folder says.
+fn pictures(graph: &Graph, sized: Sized<'_>) -> Vec<Cover> {
+    let mut icons: BTreeMap<Step, Vec<usize>> = BTreeMap::new();
+    let mut covers = Vec::new();
+    let of = |step, head, module| Cover {
+        step,
+        kind: Kind::Pictures,
+        component: (module, Span::default()),
+        head,
+        mark: None,
+    };
+    for module in graph.entries.iter().copied() {
+        let GraphModule { path, entry, .. } = &graph.modules[module];
+        if *entry == Some(EntryKind::Icon) {
+            icons.entry(Step::new(path)).or_default().push(module);
+        } else if let Some((at, has_size)) = sized(path).filter(|_| *entry == Some(EntryKind::SocialImage)) {
+            let folder = path.strip_prefix("src/routes/").and_then(|path| path.rsplit_once('/'));
+            let pattern = folder_pattern(folder.map_or("", |(folder, _)| folder));
+            covers.push(of(Step::new(path), Head::of_image(at, &pattern, has_size), module));
+        }
+    }
+    covers.extend(icons.into_iter().map(|(step, modules)| {
+        let first = modules[0];
+        let icons = modules.into_iter().map(|module| Icon::of(graph, module)).collect();
+        of(step, Head::of_icons(icons), first)
+    }));
+    covers
 }
 
 /// Those of a project, from the outside in. The router imports the component of each one as `COVER$` and its place in the
 /// list.
-pub(crate) fn covers(graph: &Graph, router: &mut Router) -> Vec<Cover> {
-    let mut covers: Vec<Cover> = Vec::new();
+pub(crate) fn covers(graph: &Graph, sized: Sized<'_>, router: &mut Router) -> Vec<Cover> {
+    let mut covers = pictures(graph, sized);
     for module in graph.entries.iter().copied().filter(|id| graph.modules[*id].entry == Some(EntryKind::Layout)) {
         let path = &graph.modules[module].path;
         let (folder, name) = path.rsplit_once('/').unwrap_or_default();
@@ -104,7 +141,11 @@ pub(crate) fn covers(graph: &Graph, router: &mut Router) -> Vec<Cover> {
         covers.push(Cover { step: Step::new(path), kind, component, head, mark });
     }
     covers.sort_by(|one, other| one.step.cmp(&other.step).then(one.kind.cmp(&other.kind)));
-    for (at, Cover { component, head, .. }) in covers.iter().enumerate() {
+    for (at, Cover { component, head, kind, .. }) in covers.iter().enumerate() {
+        if *kind == Kind::Pictures {
+            head.import_icons(router, at);
+            continue;
+        }
         let names = [vec![format!("{DEFAULT} as COVER${at}")], head.imported("COVER_", at)].concat();
         let specifier = format!("rt:cover/{at}");
         line(&mut router.text, format_args!("import {{ {} }} from {specifier:?};", names.join(", ")));
@@ -139,6 +180,9 @@ pub(crate) fn wrapped(
     inner: &mut dyn FnMut(&mut Router),
 ) {
     let Some(((number, cover), inside)) = around.split_first() else { return inner(router) };
+    if cover.kind == Kind::Pictures {
+        return wrapped(router, inside, statuses, layouts, slots, inner);
+    }
     let start = router.text.len();
     let mut known = statuses.to_vec();
     let within = layouts.map_or_else(String::new, |layouts| format!(" within={{{layouts}}}"));
@@ -163,6 +207,7 @@ pub(crate) fn wrapped(
             let shown = format!("<Shown component={{COVER${number}}} props={{{{ ctx }}}} />");
             (format!("<Loading answer={{answer}}{within} fallback={{{shown}}}>"), "</Loading>")
         }
+        Kind::Pictures => (String::new(), ""),
         Kind::Status(status) => {
             known.push(status);
             (

@@ -9,6 +9,7 @@ const UNAVAILABLE = 503;
 const WITHOUT_MEMORY = "ERR_OUT_OF_MEMORY";
 const LAST = 599;
 
+/** The headers and the cause of an `HttpError`, and whether the client reads its message. */
 export interface HttpErrorOptions {
   /** Whether the client reads the message: by default, that of an error of its own. */
   expose?: boolean;
@@ -27,6 +28,17 @@ function checked(status: i32): i32 {
   return status;
 }
 
+/**
+ * An error that answers the request with a status and a message.
+ * @example
+ * ```ts
+ * import { HttpError } from "rt:http";
+ * function found(name: string | undefined): string {
+ *   if (name === undefined) throw new HttpError(404, "There is no such user.");
+ *   return name;
+ * }
+ * ```
+ */
 export class HttpError extends Error {
   readonly status: i32;
   readonly expose: boolean;

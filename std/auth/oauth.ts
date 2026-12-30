@@ -30,6 +30,7 @@ export interface ProviderRequest {
   readonly body?: string;
 }
 
+/** What a provider answers to a request of the client. */
 export interface ProviderAnswer {
   readonly status: number;
   readonly text: string;
@@ -44,6 +45,7 @@ export interface OAuthContext {
   readonly url: URL;
 }
 
+/** The client of a provider: a known one by its name, or another by its OpenID Connect discovery. */
 export interface OAuthOptions extends OAuthClientId {
   readonly provider: ProviderName | OidcDiscovery;
 }
@@ -56,6 +58,7 @@ export interface OAuthProfile {
   name?: string;
 }
 
+/** What a sign-in gives: the tokens and, when the provider sends them, who the user is. */
 export interface SignedIn {
   tokens: OAuthTokens;
   idToken?: IdTokenClaims;
@@ -86,6 +89,16 @@ function unavailable(): OAuthError {
   return new OAuthError("the provider does not answer as it should", "ERR_OAUTH_PROVIDER");
 }
 
+/**
+ * Signs people in with their account of another service.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * async function signIn(github: OAuthClient, ctx: Ctx): Promise<Response> {
+ *   return await github.authorize(ctx);
+ * }
+ * ```
+ */
 export class OAuthClient {
   readonly #options: OAuthOptions;
   readonly #send: Send;

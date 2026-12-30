@@ -10,7 +10,17 @@ interface Asked {
 
 let made: (permits: i32, giveBack: (permits: i32) => void) => Permit;
 
-/** Some permits of a semaphore, until they are released. */
+/**
+ * Some permits of a semaphore, until they are released.
+ * @example
+ * ```ts
+ * const slots = new Semaphore(2);
+ * const permit = await slots.acquire();
+ * console.log(slots.available); // 1
+ * permit.release();
+ * console.log(slots.available); // 2
+ * ```
+ */
 export class Permit {
   private readonly permits: i32;
   private readonly giveBack: (permits: i32) => void;
@@ -37,6 +47,15 @@ export class Permit {
   }
 }
 
+/**
+ * Lets a number of tasks through at the same time; the others wait for their turn.
+ * @example
+ * ```ts
+ * const downloads = new Semaphore(3);
+ * const name = await downloads.withPermit(async () => "report.pdf");
+ * console.log(name); // report.pdf
+ * ```
+ */
 export class Semaphore {
   private readonly permits: i32;
   private free: i32;

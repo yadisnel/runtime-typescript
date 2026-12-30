@@ -7,7 +7,15 @@ type JwtErrorCode =
   | "ERR_JWT_NOT_YET_VALID"
   | "ERR_JWT_CLAIM";
 
-/** The error of a token that is refused. No message has a part of the token or of a key. */
+/**
+ * The error of a token that is refused. No message has a part of the token or of a key.
+ * @example
+ * ```ts
+ * function reasonOf(error: unknown): string {
+ *   return error instanceof JwtError ? error.code : "";
+ * }
+ * ```
+ */
 export class JwtError extends Error {
   override code: string;
 

@@ -5,6 +5,7 @@ import type { Redis } from "../redis/client.ts";
 import { Duration } from "../time/duration.ts";
 import { LruCache } from "./lru.ts";
 
+/** The prefix of the keys of a cache in Redis, and how long a value lasts there. */
 export interface RemoteOptions {
   /** What the keys start with in the server. */
   prefix: string;
@@ -28,6 +29,18 @@ function valueOf<V>(data: Bytes): Found<V> | undefined {
   }
 }
 
+/**
+ * A cache in Redis that every server shares, with the most used values also in memory.
+ * @example
+ * ```ts
+ * import type { Redis } from "rt:redis";
+ * import { Duration } from "rt:time";
+ * async function forget(client: Redis, id: number): Promise<void> {
+ *   const names = new RemoteCache<string>(client, { prefix: "name:", ttl: Duration.minutes(5) });
+ *   await names.delete(String(id));
+ * }
+ * ```
+ */
 export class RemoteCache<V> {
   readonly #client: Redis;
   readonly #prefix: string;
@@ -81,7 +94,18 @@ export class RemoteCache<V> {
   }
 }
 
-/** A cache in the server of `client`, for all the processes that use it with the same prefix. */
+/**
+ * A cache in the server of `client`, for all the processes that use it with the same prefix.
+ * @example
+ * ```ts
+ * import type { Redis } from "rt:redis";
+ * import { Duration } from "rt:time";
+ * async function userName(client: Redis, id: number): Promise<string> {
+ *   const names = cache.redis<string>(client, { prefix: "name:", ttl: Duration.minutes(5) });
+ *   return await names.getOrLoad(String(id), async () => "Ada");
+ * }
+ * ```
+ */
 export function redis<V>(client: Redis, options: RemoteOptions): RemoteCache<V> {
   return new RemoteCache<V>(client, options);
 }

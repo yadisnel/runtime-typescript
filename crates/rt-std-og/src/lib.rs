@@ -13,12 +13,14 @@
 #![forbid(unsafe_code)]
 
 mod build;
+pub mod calls;
 #[cfg(test)]
 mod chrome_test;
 mod error;
 mod flex;
 mod font;
 mod gradient;
+mod html;
 mod items;
 mod number;
 mod paint;

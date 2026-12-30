@@ -2,12 +2,21 @@
 import { depth } from "./around.ts";
 import { Block, type Child, Choice, type Element, errorOf, Handler, Html } from "./html.ts";
 
+/** The condition of a `Show`, and what it shows with it and without it. */
 export interface ShowProps<T> {
   when: T | undefined | null | false;
   fallback?: Element;
   children: Element | ((value: NonNullable<T>) => Element);
 }
 
+/**
+ * Shows its children when `when` is truthy, and `fallback` when it is not.
+ * @example
+ * ```ts
+ * const user: { name: string } | null = null;
+ * const greeting = <Show when={user} fallback={<a href="/sign-in">Sign in</a>}>Hello</Show>;
+ * ```
+ */
 export function Show<T>(props: ShowProps<T>): Element {
   const { when, children } = props;
   if (!when) {
@@ -16,6 +25,7 @@ export function Show<T>(props: ShowProps<T>): Element {
   return typeof children === "function" ? children(when as NonNullable<T>) : children;
 }
 
+/** The values of a `For`, and what it shows for each one. */
 export interface ForProps<T> {
   each: readonly T[];
   fallback?: Element;
@@ -23,6 +33,14 @@ export interface ForProps<T> {
   children: (value: T, index: () => i64) => Element;
 }
 
+/**
+ * Shows an element for each value of a list.
+ * @example
+ * ```ts
+ * const names = ["Ada", "Grace"];
+ * const list = <ul><For each={names} fallback={<li>Nobody</li>}>{(name) => <li>{name}</li>}</For></ul>;
+ * ```
+ */
 export function For<T>(props: ForProps<T>): Element {
   if (props.each.length === 0) {
     return props.fallback;
@@ -38,6 +56,19 @@ export function For<T>(props: ForProps<T>): Element {
   });
 }
 
+/**
+ * Shows the first `Match` whose `when` is truthy, or `fallback`.
+ * @example
+ * ```ts
+ * const state: string = "paid";
+ * const label = (
+ *   <Switch fallback="unknown">
+ *     <Match when={state === "paid"}>Paid</Match>
+ *     <Match when={state === "sent"}>Sent</Match>
+ *   </Switch>
+ * );
+ * ```
+ */
 export function Switch(props: { fallback?: Element; children: Element }): Element {
   return new Html((to) => {
     const choice = new Choice();
@@ -51,6 +82,19 @@ export function Switch(props: { fallback?: Element; children: Element }): Elemen
   });
 }
 
+/**
+ * One of the options of a `Switch`.
+ * @example
+ * ```ts
+ * const size: number = 3;
+ * const label = (
+ *   <Switch fallback="large">
+ *     <Match when={size < 2}>small</Match>
+ *     <Match when={size < 5}>medium</Match>
+ *   </Switch>
+ * );
+ * ```
+ */
 export function Match<T>(props: { when: T; children: Element }): Element {
   return new Html((to) => {
     const { block, choice, boundary } = to.scope;
@@ -67,29 +111,67 @@ export function Match<T>(props: { when: T; children: Element }): Element {
   });
 }
 
+/** A function that shows something with its properties. */
 export type Component<P> = (props: P) => Child;
 
-/** Renders the component that `component` names, with the other props. */
+/**
+ * Renders the component that `component` names, with the other props.
+ * @example
+ * ```ts
+ * function Note(props: { text: string }) {
+ *   return <p>{props.text}</p>;
+ * }
+ * const shown = <Dynamic component={Note} text="hello" />;
+ * ```
+ */
 export function Dynamic<P extends object, E extends Child>(
   props: { component: (props: P) => E } & P,
 ): E {
   return props.component(props);
 }
 
-/** Never renders on the server. */
+/**
+ * Never renders on the server.
+ * @example
+ * ```ts
+ * const dialog = <Portal mount="#dialogs"><p>Saved</p></Portal>;
+ * ```
+ */
 export function Portal(_props: { mount?: string; children: Element }): Element {
   return null;
 }
 
+/**
+ * HTML that goes into the page as it is. Never give it a text that somebody wrote in a form.
+ * @example
+ * ```ts
+ * const article = <article>{unsafeHTML("<p>From the <b>editor</b></p>")}</article>;
+ * ```
+ */
 export function unsafeHTML(html: string): Element {
   return new Html((to) => to.raw(html));
 }
 
+/** What an `ErrorBoundary` shows when something inside it throws. */
 export interface ErrorBoundaryProps {
   fallback: (error: Error, reset: () => void) => Element;
   children: Element;
 }
 
+/**
+ * Shows `fallback` in place of its children when one of them throws.
+ * @example
+ * ```ts
+ * function Report() {
+ *   return <p>The report</p>;
+ * }
+ * const page = (
+ *   <ErrorBoundary fallback={(error) => <p>{error.message}</p>}>
+ *     <Report />
+ *   </ErrorBoundary>
+ * );
+ * ```
+ */
 export function ErrorBoundary(props: ErrorBoundaryProps): Element {
   return new Html((to) => {
     const { block, choice, boundary } = to.scope;
@@ -110,6 +192,17 @@ export function ErrorBoundary(props: ErrorBoundaryProps): Element {
   });
 }
 
+/**
+ * Shows `fallback` while its children wait, and sends them when they are ready.
+ * @example
+ * ```ts
+ * async function Sales() {
+ *   const total = await Promise.resolve(12);
+ *   return <p>{total}</p>;
+ * }
+ * const page = <Suspense fallback={<p>One moment</p>}><Sales /></Suspense>;
+ * ```
+ */
 export function Suspense(props: { fallback: Element; children: Element }): Element {
   return new Html((to) => {
     const { page } = to;

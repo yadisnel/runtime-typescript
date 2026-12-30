@@ -15,6 +15,17 @@ interface EventSourceInit {
 /** The milliseconds before another connection, until the server says others. */
 const RECONNECTION = 3000;
 
+/**
+ * The client of server-sent events that browsers have, which connects again by itself.
+ * @example
+ * ```ts
+ * function follow(url: string): EventSource {
+ *   const source = new EventSource(url);
+ *   source.onmessage = (event) => console.log(event.data);
+ *   return source;
+ * }
+ * ```
+ */
 export class EventSource extends EventTarget {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;

@@ -9,6 +9,14 @@ interface BindOptions {
   broadcast?: boolean;
 }
 
+/**
+ * Opens a UDP socket; with port 0, on one that is free.
+ * @example
+ * ```ts
+ * using socket = udp.bind("127.0.0.1", 0);
+ * console.log(socket.localAddr.port > 0); // true
+ * ```
+ */
 export function bind(address: string, port: i32, options: BindOptions = {}): UdpSocket {
   const call = netCall(BIND)
     .text(address)

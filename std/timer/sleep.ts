@@ -19,6 +19,15 @@ export async function sleepUntil(time: i64, signal: AbortSignal | undefined): Pr
   }
 }
 
+/**
+ * Waits for `d`, or until the signal aborts.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * await sleep(5);
+ * await sleep(Duration.millis(5));
+ * ```
+ */
 export function sleep(d: Duration | i64, signal?: AbortSignal): Promise<void> {
   return sleepUntil(timeIn(nanosOf(d)), signal);
 }
@@ -44,10 +53,26 @@ async function within<T>(p: Promise<T>, d: Duration | i64, ended: (error: Error)
   }
 }
 
+/**
+ * The result of a promise, or a `TimeoutError` when it takes longer than `d`. What it was doing goes on.
+ * @example
+ * ```ts
+ * const name = await timeout(Promise.resolve("Ada"), 1_000);
+ * console.log(name); // Ada
+ * ```
+ */
 export function timeout<T>(p: Promise<T>, d: Duration | i64): Promise<T> {
   return within(p, d, () => {});
 }
 
+/**
+ * The result of `f`, whose signal aborts when it takes longer than `d`.
+ * @example
+ * ```ts
+ * const name = await withTimeout(1_000, async (signal) => (signal.aborted ? "late" : "Ada"));
+ * console.log(name); // Ada
+ * ```
+ */
 export async function withTimeout<T>(
   d: Duration | i64,
   f: (signal: AbortSignal) => Promise<T>,
@@ -56,6 +81,15 @@ export async function withTimeout<T>(
   return await within(f(controller.signal), d, (error) => controller.abort(error));
 }
 
+/**
+ * A signal that aborts after `d`.
+ * @example
+ * ```ts
+ * const signal = deadline(1);
+ * await sleep(20);
+ * console.log(signal.aborted); // true
+ * ```
+ */
 export function deadline(d: Duration | i64): AbortSignal {
   const controller = new AbortController();
   runAt(timeIn(nanosOf(d)), () => {

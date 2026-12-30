@@ -3,7 +3,9 @@ import type { Uint8Array } from "../lang/typed_arrays.ts";
 import type { BufferSource, Part } from "./crypto_call.ts";
 import { DOMException } from "./dom_exception.ts";
 
+/** Whether a `CryptoKey` is secret, or which one of a pair it is. */
 export type KeyType = "private" | "public" | "secret";
+/** What a `CryptoKey` may be used for. */
 export type KeyUsage =
   | "decrypt"
   | "deriveBits"
@@ -60,13 +62,23 @@ export interface AlgorithmParams {
   tagLength?: number;
 }
 
+/** An algorithm of Web Crypto, by its name or with its parameters. */
 export type AlgorithmIdentifier = string | AlgorithmParams;
 
+/** A private key and its public one. */
 export interface CryptoKeyPair {
   privateKey: CryptoKey;
   publicKey: CryptoKey;
 }
 
+/**
+ * A key of `crypto.subtle`, with what it may be used for.
+ * @example
+ * ```ts
+ * const key = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
+ * console.log(key instanceof CryptoKey); // false
+ * ```
+ */
 export class CryptoKey {
   /** What the runtime needs of the key. */
   readonly #material: Part;

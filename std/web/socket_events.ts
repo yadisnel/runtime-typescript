@@ -13,6 +13,14 @@ interface CloseEventInit extends EventInit {
   wasClean?: boolean;
 }
 
+/**
+ * A message that came by a WebSocket or by server-sent events.
+ * @example
+ * ```ts
+ * const event = new MessageEvent("message", { data: "hello" });
+ * console.log(event.data); // hello
+ * ```
+ */
 export class MessageEvent<T = unknown> extends Event {
   readonly data: T | null;
   readonly lastEventId: string;
@@ -26,6 +34,14 @@ export class MessageEvent<T = unknown> extends Event {
   }
 }
 
+/**
+ * The end of a WebSocket, with its code and its reason.
+ * @example
+ * ```ts
+ * const event = new CloseEvent("close", { code: 1000, reason: "done", wasClean: true });
+ * console.log(event.code); // 1000
+ * ```
+ */
 export class CloseEvent extends Event {
   readonly code: number;
   readonly reason: string;

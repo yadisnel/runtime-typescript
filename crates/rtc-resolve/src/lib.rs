@@ -17,6 +17,7 @@ pub mod internal;
 mod marks;
 pub mod npm;
 mod pages;
+mod pictures;
 pub mod provider;
 mod refusals;
 pub mod route_tree;

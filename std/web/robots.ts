@@ -12,6 +12,15 @@ export interface RobotsRule {
   crawlDelay?: number;
 }
 
+/**
+ * What the robots can visit, which `robots.ts` gives.
+ * @example
+ * ```ts
+ * export default function robots(): RobotsRules {
+ *   return { rules: { userAgent: "*", disallow: "/admin" }, sitemap: "/sitemap.xml" };
+ * }
+ * ```
+ */
 export interface RobotsRules {
   rules: RobotsRule | RobotsRule[];
   /** The URLs of the sitemaps, or paths of the site. */

@@ -10,7 +10,7 @@ use rtc_swc::common::{Span, Spanned as _};
 
 use crate::codes;
 use crate::covers::{Kind, covers};
-use crate::entries::{EntryKind, site_file};
+use crate::entries::{EntryKind, site_file, text_of};
 use crate::graph::{Graph, GraphDiagnostic, GraphModule, offset};
 use crate::pages::{self, Call, Page};
 use crate::refusals::Refusals;
@@ -34,6 +34,10 @@ import type { Ctx } from "rt:web/context";
 "#;
 /// What the router imports for the site files.
 const SITE_FILES: &str = "import { manifest, robots, sitemap } from \"rt:http/site_files\";\n";
+/// What it imports for the social images.
+const SOCIAL: &str = "import { socialImage } from \"rt:ui/social_route\";\n";
+/// What the file of a social image may export besides what draws it.
+const OF_IMAGE: [(&str, &str); 2] = [("size", "SIZE"), ("fonts", "FONTS")];
 /// What it imports for the pages of the errors that no page throws.
 const REFUSALS: &str =
     "import { guarded, type Refusals } from \"rt:web/router\";\nimport { Thrown } from \"rt:ui/page\";\n";
@@ -109,32 +113,51 @@ pub(crate) struct File {
     pub module: usize,
     methods: Vec<(&'static str, Export)>,
     pub page: Option<Page>,
-    /// The function that makes a handler of a site file.
+    /// The function that makes a handler of a site file or of a social image.
     site: Option<&'static str>,
+    /// What the file of a social image exports for it, with the start of the name that the router gives it.
+    of_image: Vec<(&'static str, &'static str)>,
+}
+
+/// The function that makes the handler of a social image.
+const IMAGE: &str = "socialImage";
+
+/// What a site file or the one of a social image gives, for an error.
+fn given(site: &str) -> &str {
+    if site == IMAGE { "social image" } else { site }
 }
 
 impl File {
     fn of(graph: &Graph, module: usize, route: &Route, diagnostics: &mut Vec<GraphDiagnostic>) -> Self {
         if route.kind == EntryKind::Page {
             let (page, methods) = pages::page(graph, module, diagnostics);
-            return Self { module, methods, page, site: None };
+            return Self { module, methods, page, site: None, of_image: Vec::new() };
         }
         let mut found = BTreeMap::new();
         exports(graph, module, &mut found, &mut HashSet::new());
-        let (site, methods) = if let Some((name, _)) = site_file(&route.file) {
+        let is_image = route.kind == EntryKind::SocialImage;
+        let own = site_file(&route.file).map(|(name, _)| name).or(is_image.then_some(IMAGE));
+        let of_image = OF_IMAGE.into_iter().filter(|(name, _)| is_image && found.contains_key(*name)).collect();
+        let (site, methods) = if let Some(name) = own {
             if !found.contains_key(DEFAULT) {
-                let message = format!("the file exports no {name} by default");
+                let message = format!("the file exports no {} by default", given(name));
                 diagnostics.push(at_start(graph, module, codes::ROUTE_SITE_FILE, message));
             }
             (Some(name), found.get(DEFAULT).map(|export| (GET, *export)).into_iter().collect())
         } else {
-            let own: Vec<_> = METHODS.iter().filter_map(|method| Some((*method, *found.get(*method)?))).collect();
+            let own = methods(&found);
             if own.is_empty() {
                 diagnostics.push(without_handler(graph, module));
             }
             (None, own)
         };
-        Self { module, methods, page: None, site }
+        Self { module, methods, page: None, site, of_image }
+    }
+
+    /// What the function of a social image, the file `at`, takes after the one that draws it.
+    fn drawing(&self, at: usize) -> String {
+        let named = self.of_image.iter().map(|(name, own)| format!("{name}: {own}${at}"));
+        format!(", {{ {} }}", named.collect::<Vec<_>>().join(", "))
     }
 }
 
@@ -143,6 +166,54 @@ struct Served<'r> {
     host: Option<&'r str>,
     pattern: &'r str,
     file: usize,
+}
+
+/// The methods among the exports of a route file.
+fn methods(exports: &BTreeMap<String, Export>) -> Vec<(&'static str, Export)> {
+    METHODS.iter().filter_map(|method| Some((*method, *exports.get(*method)?))).collect()
+}
+
+/// A method of a route.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Handler {
+    /// The host whose requests it is for; none for those of any host.
+    pub host: Option<String>,
+    /// The pattern of its path.
+    pub pattern: String,
+    /// The method.
+    pub method: &'static str,
+    /// The module of the route file.
+    pub file: usize,
+    /// The module that has the export: another one when the file takes it with `export *`.
+    pub module: usize,
+    /// The modules of the middleware around it, from the outside in.
+    pub middleware: Vec<usize>,
+}
+
+/// The methods of the endpoints among `routes`, the routes of a project with the graph `graph`.
+#[must_use]
+pub fn handlers(graph: &Graph, routes: &[Route]) -> Vec<Handler> {
+    let steps = steps(graph, &mut Router::default());
+    let mut scopes = Scopes::new(steps.iter().map(|step| step.0.clone()).collect());
+    let mut handlers = Vec::new();
+    for route in routes.iter().filter(|route| route.kind == EntryKind::Endpoint) {
+        let Some(file) = graph.entries.iter().copied().find(|id| graph.modules[*id].path == route.file) else {
+            continue;
+        };
+        let chain = scopes.of(&route.file).map_or(&[][..], |scope| &scopes.chains[scope]);
+        let middleware: Vec<usize> = chain.iter().map(|step| steps[*step].1.0).collect();
+        let mut found = BTreeMap::new();
+        exports(graph, file, &mut found, &mut HashSet::new());
+        handlers.extend(methods(&found).into_iter().map(|(method, (module, _))| Handler {
+            host: route.host.clone(),
+            pattern: route.pattern.clone(),
+            method,
+            file,
+            module,
+            middleware: middleware.clone(),
+        }));
+    }
+    handlers
 }
 
 /// The files of the router, the place of each one by its path, and what is wrong with them.
@@ -193,6 +264,16 @@ pub fn styled_router(graph: &Graph, routes: &[Route], slots: &[Slot], styles: &S
     })
 }
 
+/// Imports what makes the answers of the pages, of the site files and of the social images.
+fn import_makers(text: &mut String, graph: &Graph, files: &[File]) {
+    let is_cover = |id: &usize| graph.modules[*id].entry == Some(EntryKind::Layout);
+    let has_pages = files.iter().any(|file| file.page.is_some()) || graph.entries.iter().any(is_cover);
+    text.push_str(if has_pages { pages::HEAD } else { "" });
+    let has = |is_wanted: fn(&str) -> bool| files.iter().filter_map(|file| file.site).any(is_wanted);
+    text.push_str(if has(|site| site != IMAGE) { SITE_FILES } else { "" });
+    text.push_str(if has(|site| site == IMAGE) { SOCIAL } else { "" });
+}
+
 fn written(
     graph: &Graph,
     (files, places): (&[File], &BTreeMap<&str, usize>),
@@ -200,12 +281,11 @@ fn written(
     (slots, styles): (&[Slot], &StylesOf<'_>),
 ) -> Router {
     let mut router = Router { text: HEAD.to_owned(), ..Default::default() };
-    let is_cover = |id: &usize| graph.modules[*id].entry == Some(EntryKind::Layout);
-    let has_pages = files.iter().any(|file| file.page.is_some()) || graph.entries.iter().any(is_cover);
-    router.text.push_str(if has_pages { pages::HEAD } else { "" });
-    router.text.push_str(if files.iter().any(|file| file.site.is_some()) { SITE_FILES } else { "" });
+    import_makers(&mut router.text, graph, files);
     let steps = steps(graph, &mut router);
-    let covers = covers(graph, &mut router);
+    let has_size = |file: &File| file.of_image.contains(&OF_IMAGE[0]);
+    let sized = |path: &str| places.get(path).map(|at| (*at, has_size(&files[*at])));
+    let covers = covers(graph, &sized, &mut router);
     router.text.push_str(if covers.iter().any(|cover| cover.kind == Kind::Loading) { pages::LOADING } else { "" });
     let paths = served.iter().map(|route| graph.modules[files[route.file].module].path.as_str());
     let marks = marks(graph, files, slots, places);
@@ -213,7 +293,7 @@ fn written(
     let mut refusals = Refusals::of(slots, paths);
     router.text.push_str(if refusals.is_some() { REFUSALS } else { "" });
     for (at, file) in files.iter().enumerate() {
-        handlers(&mut router, at, file);
+        import_handlers(&mut router, at, file, &more_of(graph, files, served, at));
     }
     let mut tree = Tree::of_hosts(served.iter().map(|route| (route.host, route.pattern)));
     let mut scopes = Scopes::new(steps.iter().map(|step| step.0.clone()).collect());
@@ -248,6 +328,35 @@ fn written(
     router.text.push_str("  }\n}\n");
     write_end(&mut router, if refusals.is_some() { ", REFUSALS" } else { "" });
     router
+}
+
+/// The site file that lists the pages.
+const SITEMAP: &str = "sitemap";
+
+/// What the function that makes the handler of the file `at` takes after the one of the file.
+fn more_of(graph: &Graph, files: &[File], served: &[Served<'_>], at: usize) -> String {
+    match files[at].site {
+        Some(SITEMAP) => text_pages(graph, files, served, at),
+        Some(IMAGE) => files[at].drawing(at),
+        _ => String::new(),
+    }
+}
+
+/// What the function of the sitemap `at` takes after its own: the pages of Markdown and MDX of its host, but for those
+/// whose paths have parameters.
+fn text_pages(graph: &Graph, files: &[File], served: &[Served<'_>], at: usize) -> String {
+    let host = served.iter().find(|route| route.file == at).and_then(|route| route.host);
+    let is_listed = |route: &&Served<'_>| {
+        let is_fixed = !route.pattern.contains("/:") && !route.pattern.contains("/*");
+        route.host == host && is_fixed && text_of(&graph.modules[files[route.file].module].path).is_some()
+    };
+    let one = |route: &Served<'_>| {
+        let has_metadata = files[route.file].page.as_ref().is_some_and(Page::has_metadata);
+        let metadata = if has_metadata { format!(", metadata: METADATA${}", route.file) } else { String::new() };
+        format!("{{ path: {:?}{metadata} }}", route.pattern)
+    };
+    let pages: Vec<String> = served.iter().filter(is_listed).map(one).collect();
+    if pages.is_empty() { String::new() } else { format!(", [{}]", pages.join(", ")) }
 }
 
 /// The style sheets of the pages and the function that answers a request.
@@ -300,8 +409,9 @@ fn handler(what: &str) -> What<'_> {
     (codes::ROUTE_HANDLER, what)
 }
 
-/// The import of the methods of the route file `at`, and of what it has as a page.
-fn handlers(router: &mut Router, at: usize, file: &File) {
+/// The import of the methods of the route file `at`, and of what it has as a page. `more` goes after the function of a
+/// site file.
+fn import_handlers(router: &mut Router, at: usize, file: &File, more: &str) {
     let of_page = file.page.as_ref().map(|page| page.imported(at)).unwrap_or_default();
     router.text.push_str("import { ");
     router.text.push_str(&of_page.join(", "));
@@ -312,13 +422,16 @@ fn handlers(router: &mut Router, at: usize, file: &File) {
             file.site.map_or_else(|| format!("{method} as {method}${at}"), |_| format!("default as SITE${at}"));
         router.named(&import, handler(&no_handler(method)), *export, None);
     }
+    for (name, own) in &file.of_image {
+        let _ = write!(router.text, ", {name} as {own}${at}");
+    }
     let specifier = format!("rt:route/{at}");
     line(&mut router.text, format_args!(" }} from {specifier:?};"));
     router.modules.push((specifier, file.module));
     if let Some((name, (_, export))) = file.site.zip(file.methods.first()) {
         line(&mut router.text, format_args!("const GET${at} ="));
-        let what = format!("the default export gives no {name}");
-        router.named(&format!("  {name}(SITE${at})"), (codes::ROUTE_SITE_FILE, &what), *export, None);
+        let what = format!("the default export gives no {}", given(name));
+        router.named(&format!("  {name}(SITE${at}{more})"), (codes::ROUTE_SITE_FILE, &what), *export, None);
         router.text.push_str(";\n");
     }
 }

@@ -40,6 +40,15 @@ function read(url: string | URL, base: string | URL | undefined): string {
   return urlParse(text, typeof base === "string" ? base : base.href, true);
 }
 
+/**
+ * An address and its parts.
+ * @example
+ * ```ts
+ * const url = new URL("../b?page=2", "https://example.com/shop/a/");
+ * console.log(url.href); // https://example.com/shop/b?page=2
+ * console.log(url.searchParams.get("page")); // 2
+ * ```
+ */
 export class URL {
   #href: string;
   /** The ends of the parts, once one is read. */
@@ -232,6 +241,15 @@ class Values extends Params<string> {
   }
 }
 
+/**
+ * The parameters of an address.
+ * @example
+ * ```ts
+ * const query = new URLSearchParams({ q: "red shoes" });
+ * query.append("page", "2");
+ * console.log(query.toString()); // q=red+shoes&page=2
+ * ```
+ */
 export class URLSearchParams {
   /** Each name and, after it, its value. */
   #pairs: string[] = [];

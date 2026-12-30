@@ -47,6 +47,7 @@ pub fn linted(
     let is_named = |id: &usize| modules[*id].root == Root::Project && named.iter().any(|e| e.path == modules[*id].path);
     let chosen = (!paths.is_empty()).then(|| (0..modules.len()).filter(is_named).collect());
     let found = lint(&analysis.checked.program, &of_project(&analysis, &read_outside));
+    let found: Vec<Diagnostic> = found.into_iter().filter(|one| !analysis.content.has(one)).collect();
     analysis.found.extend(found);
     Ok(Linted { analysis, chosen })
 }

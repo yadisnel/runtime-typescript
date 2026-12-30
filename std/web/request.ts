@@ -67,6 +67,15 @@ function signalOf(given: AbortSignal | null | undefined): AbortSignal {
   return AbortSignal.any(given === null || given === undefined ? [] : [given]);
 }
 
+/**
+ * A request of HTTP.
+ * @example
+ * ```ts
+ * const request = new Request("https://example.com/users", { method: "POST", body: "Ada" });
+ * console.log(request.method); // POST
+ * console.log(await request.text()); // Ada
+ * ```
+ */
 export class Request extends Message {
   override readonly headers: Headers;
   readonly cache: RequestCache;

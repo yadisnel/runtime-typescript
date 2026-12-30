@@ -30,6 +30,7 @@ export interface RedirectOptions {
   readonly hosts?: readonly string[];
 }
 
+/** How the browser takes a file that a route answers with. */
 export interface FileOptions {
   /** The type of the file, in place of the one of its extension. */
   readonly contentType?: string;
@@ -184,6 +185,14 @@ class Shared {
 /**
  * The context of a request for one of its steps: `P` has the parameters of its route, `S` what the steps before have set,
  * and `A` what this one may set.
+ * @example
+ * ```ts
+ * import { type Ctx } from "rt:http";
+ * export async function POST(ctx: Ctx): Promise<Response> {
+ *   const { name } = await ctx.body<{ name: string }>();
+ *   return ctx.json({ name }, { status: 201 });
+ * }
+ * ```
  */
 export class Ctx<P extends object = object, S extends object = object, A extends object = object> {
   readonly req: Request;

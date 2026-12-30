@@ -6,7 +6,9 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rt_doc::package::{Item, Package};
 use rt_project::pool::deep;
+use rt_project::project::Project;
 use rtc_diag::Code;
 
 #[path = "support/library.rs"]
@@ -15,7 +17,7 @@ mod library;
 use library::{checked, declared_folder, modules, root, split};
 
 /// Each contract, with the modules that export what it declares.
-const CONTRACTS: [(&str, &[&str]); 48] = [
+const CONTRACTS: [(&str, &[&str]); 49] = [
     ("015-comptime/contracts/api-rt-comptime.md", &["comptime"]),
     ("022-rt-num/contracts/api-rt-num.md", &["num"]),
     ("023-rt-collections/contracts/api-rt-collections.md", &["collections"]),
@@ -64,7 +66,22 @@ const CONTRACTS: [(&str, &[&str]); 48] = [
     ("066-data-cache-and-partial-prerendering/contracts/api-cache.md", &["cache"]),
     ("067-client-router-and-navigation/contracts/api-router.md", &["ui"]),
     ("068-metadata-seo-and-page-resources/contracts/api-metadata.md", &["ui"]),
+    ("069-content-and-mdx/contracts/api-content.md", &["content"]),
 ];
+
+/// The contracts with symbols that the library does not have yet: those of the specifications with tasks to do.
+const NOT_WHOLE: [&str; 7] = [
+    "033-rt-http-server/contracts/api-rt-http-server.md",
+    "042-rt-ui-ssr/contracts/api-rt-ui.md",
+    "043-islands-and-static-pages/contracts/api-islands.md",
+    "044-server-functions/contracts/api-forms.md",
+    "047-rt-auth/contracts/api-rt-auth.md",
+    "066-data-cache-and-partial-prerendering/contracts/api-cache.md",
+    "067-client-router-and-navigation/contracts/api-router.md",
+];
+
+/// The module that only the code of the compiler imports, which the documentation leaves out.
+const OF_COMPILER: &str = "ffi";
 
 /// What a contract writes that is no export of a module: the exports of a route, its options and its files, the tables of
 /// `rt.toml`, and the namespace of the elements, which `contracts/api-rt-ui.md` describes with a comment.
@@ -125,6 +142,52 @@ fn the_declarations_are_those_of_the_contracts() {
         }
     }
     assert!(problems.is_empty(), "not in the declarations:\n{}", problems.join("\n"));
+}
+
+/// Whether the documentation of a module has a symbol of its contract, by itself or in what it is a member of.
+fn is_told(items: &[&Item], name: &str) -> bool {
+    let words = |item: &Item| -> Vec<String> {
+        item.signature.split(|c: char| !c.is_alphanumeric() && c != '_').map(str::to_owned).collect()
+    };
+    let has = |item: &Item, own: &str| {
+        words(item).iter().any(|word| word == own) || item.members.iter().any(|member| member.own_name() == own)
+    };
+    if let Some((of, own)) = name.split_once(".prototype.") {
+        let Some(owner) = items.iter().find(|item| item.name == of) else {
+            // A class that nothing exports has no entry, and its members are in those that extend it.
+            return items.iter().any(|item| has(item, own));
+        };
+        // The members of a type that is one of several classes are those of the classes.
+        let parts = words(owner);
+        return has(owner, own) || items.iter().any(|item| parts.contains(&item.name) && has(item, own));
+    }
+    let owner = name.rsplit_once('.');
+    items.iter().any(|item| item.name == name || owner.is_some_and(|(of, own)| item.name == of && has(item, own)))
+}
+
+/// The symbols of a contract that the documentation of the library does not have.
+fn untold(library: &Package, contract: &str, exporting: &[&str]) -> Vec<String> {
+    let text = fs::read_to_string(root().join("specs").join(contract)).expect("the contract");
+    let is_of = |name: &str| exporting.iter().any(|own| name.split('/').next() == Some(&format!("rt:{own}")));
+    let of_modules = library.modules.iter().filter(|module| is_of(&module.name));
+    let items: Vec<&Item> = of_modules.flat_map(|module| &module.items).collect();
+    let is_export = |code: &str| !NOT_EXPORTS.iter().any(|start| code.starts_with(start));
+    let symbols = symbols(&text).into_iter().filter(|(_, code)| is_export(code));
+    symbols.map(|(name, _)| name).filter(|name| !is_told(&items, name)).collect()
+}
+
+#[test]
+fn the_documentation_of_the_library_has_the_symbols_of_the_contracts() {
+    let project = Project::find(&root().join("std"), None).expect("the project of the library");
+    let library = Package::of(&project, false);
+    let mut problems = Vec::new();
+    for (contract, exporting) in CONTRACTS.into_iter().filter(|(_, modules)| *modules != [OF_COMPILER]) {
+        let missing = untold(&library, contract, exporting);
+        if missing.is_empty() == NOT_WHOLE.contains(&contract) {
+            problems.push(format!("{contract}: {}", missing.join(" ")));
+        }
+    }
+    assert!(problems.is_empty(), "the documentation lacks, or has now whole:\n{}", problems.join("\n"));
 }
 
 #[test]

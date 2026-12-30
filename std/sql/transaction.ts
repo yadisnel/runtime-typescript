@@ -10,6 +10,7 @@ import { SqlQuery } from "./query.ts";
 import { type Runner, runnerOf, type Session, setRunner, withConnection } from "./runner.ts";
 import { observed } from "./telemetry.ts";
 
+/** The isolation of a transaction, and how many times it starts again. */
 export interface TransactionOptions {
   isolation?: "read committed" | "repeatable read" | "serializable";
   readOnly?: boolean;
@@ -94,6 +95,17 @@ export async function scriptIn(owner: Database | Transaction, text: string): Pro
   });
 }
 
+/**
+ * The queries of a transaction.
+ * @example
+ * ```ts
+ * async function add(tx: Transaction, names: string[]): Promise<void> {
+ *   for (const name of names) {
+ *     await tx.sql`insert into users (name) values (${name})`.exec();
+ *   }
+ * }
+ * ```
+ */
 export class Transaction {
   readonly #lane: Lane;
 

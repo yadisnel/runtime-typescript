@@ -1,6 +1,16 @@
 import { Line } from "./line.ts";
 import { turn } from "./turn.ts";
 
+/**
+ * Wakes the tasks that wait for something to happen.
+ * @example
+ * ```ts
+ * const ready = new Notify();
+ * const waiting = ready.wait();
+ * ready.notifyAll();
+ * await waiting;
+ * ```
+ */
 export class Notify {
   private readonly line: Line<() => void> = new Line<() => void>();
   /** Whether `notifyOne` was called when nobody waited. */

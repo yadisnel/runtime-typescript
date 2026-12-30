@@ -13,7 +13,13 @@ export * as random from "./random.ts";
 export * as sign from "./sign.ts";
 export * as x25519 from "./x25519.ts";
 
-/** Whether `a` and `b` have the same bytes, in a time that depends on their lengths only. */
+/**
+ * Whether `a` and `b` have the same bytes, in a time that depends on their lengths only.
+ * @example
+ * ```ts
+ * console.log(constantTimeEqual("a1b2", "a1b2")); // true
+ * ```
+ */
 export function constantTimeEqual(a: Bytes | string, b: Bytes | string): boolean {
   return constantTimeEquals(
     typeof a === "string" ? Bytes.from(a) : a,

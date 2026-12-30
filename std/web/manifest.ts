@@ -1,7 +1,9 @@
 // `manifest.ts`: the manifest of a web application (068 FR-004), with the names of the W3C.
 
+/** How much of the browser an installed application shows. */
 export type DisplayMode = "fullscreen" | "standalone" | "minimal-ui" | "browser";
 
+/** An image of a web application manifest. */
 export interface ManifestImage {
   src: string;
   /** As `192x192`, several with a space between them, or `any`. */
@@ -11,11 +13,13 @@ export interface ManifestImage {
   purpose?: string;
 }
 
+/** A picture of the application for the dialog that installs it. */
 export interface ManifestScreenshot extends ManifestImage {
   label?: string;
   form_factor?: "narrow" | "wide";
 }
 
+/** A page that the icon of an installed application opens from its menu. */
 export interface ManifestShortcut {
   name: string;
   short_name?: string;
@@ -24,6 +28,15 @@ export interface ManifestShortcut {
   icons?: ManifestImage[];
 }
 
+/**
+ * What a browser needs to install the site as an application, which `manifest.ts` gives.
+ * @example
+ * ```ts
+ * export default function manifest(): WebAppManifest {
+ *   return { name: "Shop", start_url: "/", display: "standalone" };
+ * }
+ * ```
+ */
 export interface WebAppManifest {
   name: string;
   short_name?: string;

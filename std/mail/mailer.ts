@@ -14,7 +14,15 @@ interface SendResult {
   rejected: string[];
 }
 
-/** What sends messages. */
+/**
+ * What sends messages.
+ * @example
+ * ```ts
+ * async function welcome(mailer: Mailer, to: string): Promise<void> {
+ *   await mailer.send({ from: "shop@example.com", to, subject: "Welcome", text: "Hello." });
+ * }
+ * ```
+ */
 export abstract class Mailer {
   /** Sends a message. The addresses that the server refuses are in `rejected`. */
   abstract send(message: MailMessage): Promise<SendResult>;
@@ -142,12 +150,29 @@ class TestMailer extends Mailer {
   override async close(): Promise<void> {}
 }
 
-/** A mailer that uses a server of SMTP. */
+/**
+ * A mailer that uses a server of SMTP.
+ * @example
+ * ```ts
+ * const mailer = mail.smtp({
+ *   host: "smtp.example.com",
+ *   auth: { user: "shop", pass: "a password" },
+ * });
+ * ```
+ */
 export function smtp(options: SmtpOptions): Mailer {
   return new SmtpMailer(options);
 }
 
-/** A mailer for tests. */
+/**
+ * A mailer for tests.
+ * @example
+ * ```ts
+ * const mailer = mail.test();
+ * await mailer.send({ from: "a@example.com", to: "b@example.com", subject: "Hello", text: "Hi." });
+ * console.log(mailer.sent.length); // 1
+ * ```
+ */
 export function test(): TestMailer {
   return new TestMailer();
 }

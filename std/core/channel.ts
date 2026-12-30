@@ -66,7 +66,16 @@ function opened<T>(name: string, backend: "local" | ChannelBackend<T>): Room<T> 
   return room;
 }
 
-/** What stops a handler from getting more messages. */
+/**
+ * What stops a handler from getting more messages.
+ * @example
+ * ```ts
+ * const alerts = channel<string>("example-alerts");
+ * const reading = alerts.subscribe((message) => console.log(message));
+ * reading.unsubscribe();
+ * alerts.close();
+ * ```
+ */
 export class Subscription {
   private readonly leave: () => void;
 
@@ -80,7 +89,17 @@ export class Subscription {
   }
 }
 
-/** A channel whose messages reach every core of the process. */
+/**
+ * A channel whose messages reach every core of the process.
+ * @example
+ * ```ts
+ * const news = channel<string>("example-news");
+ * const reading = news.subscribe((message) => console.log(message));
+ * await news.publish("hello");
+ * reading.unsubscribe();
+ * news.close();
+ * ```
+ */
 export class BroadcastChannel<T> {
   private readonly name: string;
   private readonly capacity: i32;
@@ -211,7 +230,17 @@ function deliver<T>(name: string, message: T): void {
   }
 }
 
-/** The channel `name`, whose messages reach every core of the process, or of all those that share its server. */
+/**
+ * The channel `name`, whose messages reach every core of the process, or of all those that share its server.
+ * @example
+ * ```ts
+ * const orders = channel<{ id: number }>("example-orders");
+ * const reading = orders.subscribe((order) => console.log(order.id));
+ * await orders.publish({ id: 1 });
+ * reading.unsubscribe();
+ * orders.close();
+ * ```
+ */
 export function channel<T extends Sendable>(
   name: string,
   options?: ChannelOptions<T>,

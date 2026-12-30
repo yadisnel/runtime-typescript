@@ -34,6 +34,24 @@ closed: FsError EBADF fcntl  true
 new: FsError EEXIST openat $/h true
 mode: 384
 direct: FsError EINVAL openat /dev/null true
+a part: two
+from a place: three
+past the end: hree
+nothing: 
+still open: 13
+what is left: two three
+sizes: 65536,4464
+a stream of a closed file: FsError EBADF fcntl  true
+from a stream: one two
+added from a stream: one two three four
+at once: ab
+no parts: 0
+a stream that fails: TypeError undefined
+what is there: kept
+json: 8081 a,b
+another type: another error
+no json: another error
+no file: FsError ENOENT openat $/none true
 temporary: true true .txt 19
 after: false false
 a prefix: TypeError ERR_INVALID_PATH

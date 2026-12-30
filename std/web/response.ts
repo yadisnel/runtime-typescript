@@ -49,6 +49,15 @@ function reasonOf(given: string): string {
   return given;
 }
 
+/**
+ * An answer of HTTP.
+ * @example
+ * ```ts
+ * const response = Response.json({ name: "Ada" }, { status: 201 });
+ * console.log(response.status); // 201
+ * console.log(await response.text()); // {"name":"Ada"}
+ * ```
+ */
 export class Response extends Message {
   override readonly headers: Headers;
   #status: number;

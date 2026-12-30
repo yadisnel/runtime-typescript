@@ -1,4 +1,4 @@
-// `rt:trace` (053 `contracts/api-observability.md`).
+// `rt:trace` (053): the spans of what an application does, for OpenTelemetry.
 
 import type { SpanContext } from "./context.ts";
 import { current, extract, inject, type Span, span, type SpanOptions } from "./span.ts";
@@ -26,6 +26,17 @@ class Trace {
   }
 }
 
+/**
+ * Measures what the application does and sends it to OpenTelemetry.
+ * @example
+ * ```ts
+ * const total = await trace.span("sum", async (span) => {
+ *   span.setAttribute("parts", 2);
+ *   return 1 + 2;
+ * });
+ * console.log(total); // 3
+ * ```
+ */
 export const trace = new Trace();
 
 export type { SpanContext } from "./context.ts";

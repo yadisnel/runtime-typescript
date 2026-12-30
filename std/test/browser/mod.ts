@@ -26,6 +26,7 @@ export type { AriaRole } from "./roles.ts";
 
 const USUAL_VIEWPORT = { width: i32(1280), height: i32(720) };
 
+/** Which browser a test opens, and what its pages see of it. */
 export interface BrowserOptions {
   /** `chromium` by default. */
   engine?: "chromium" | "firefox";
@@ -106,7 +107,16 @@ function violationOf(value: JsonValue): A11yViolation {
   };
 }
 
-/** A page of a browser. */
+/**
+ * A page of a browser.
+ * @example
+ * ```ts
+ * async function check(page: Page): Promise<void> {
+ *   await page.goto("/");
+ *   await page.getByText("Welcome").expect().toBeVisible();
+ * }
+ * ```
+ */
 export class Page {
   readonly #sheet: Sheet;
 
@@ -202,7 +212,16 @@ export class Page {
   }
 }
 
-/** A browser with cookies and storage of its own. */
+/**
+ * A browser with cookies and storage of its own.
+ * @example
+ * ```ts
+ * async function home(opened: Browser): Promise<void> {
+ *   const page = await opened.page();
+ *   await page.goto("/");
+ * }
+ * ```
+ */
 export class Browser {
   readonly #group: Group;
   readonly #running: Running;
@@ -226,7 +245,18 @@ export class Browser {
   }
 }
 
-/** Opens a browser for the test that runs; one that `beforeAll` opens stays for all the tests. */
+/**
+ * Opens a browser for the test that runs; one that `beforeAll` opens stays for all the tests.
+ * @example
+ * ```ts
+ * async function screenshot(): Promise<void> {
+ *   const chromium = await browser();
+ *   const page = await chromium.page();
+ *   await page.goto("/");
+ *   await page.expectScreenshot("home");
+ * }
+ * ```
+ */
 export async function browser(options: BrowserOptions = {}): Promise<Browser> {
   const { engine = "chromium", headless = true, viewport = USUAL_VIEWPORT } = options;
   const { locale, colorScheme = "light", javaScript = true } = options;

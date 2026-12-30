@@ -1,6 +1,14 @@
 // The errors of `rt:test` (055 FR-003, FR-008).
 
-/** A value that is not what a test expects. */
+/**
+ * A value that is not what a test expects.
+ * @example
+ * ```ts
+ * test("a wrong sum", () => {
+ *   expect(() => expect(1 + 1).toBe(3)).toThrow();
+ * });
+ * ```
+ */
 export class ExpectationError extends Error {
   override readonly code = "ERR_EXPECTATION";
 

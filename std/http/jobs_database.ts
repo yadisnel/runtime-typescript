@@ -1,5 +1,7 @@
-import { lead, type Stored } from "../jobs/leader.ts";
 // The runs of the jobs between the processes that share a database (044 FR-020): `[jobs] leader = "database"`.
+// @internal
+
+import { lead, type Stored } from "../jobs/leader.ts";
 import { type Database, database } from "../sql/database.ts";
 import { runnerOf } from "../sql/runner.ts";
 

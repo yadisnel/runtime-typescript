@@ -17,6 +17,18 @@ interface ListenOptions {
   steer?: "cpu" | "hash";
 }
 
+/**
+ * Opens a TCP connection.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * async function ask(host: string): Promise<string | undefined> {
+ *   await using stream = await tcp.connect(host, 7, { timeout: Duration.seconds(2) });
+ *   await stream.write("hello");
+ *   return (await stream.read())?.toText();
+ * }
+ * ```
+ */
 export async function connect(host: string, port: i32, options: ConnectOptions = {}): Promise<
   TcpStream
 > {
@@ -30,6 +42,14 @@ export async function connect(host: string, port: i32, options: ConnectOptions =
   return await streamFrom(call);
 }
 
+/**
+ * Listens for TCP connections; with port 0, on one that is free.
+ * @example
+ * ```ts
+ * using listener = tcp.listen("127.0.0.1", 0);
+ * console.log(listener.localAddr.port > 0); // true
+ * ```
+ */
 export function listen(address: string, port: i32, options: ListenOptions = {}): TcpListener {
   const backlog = options.backlog;
   const call = netCall(LISTEN)

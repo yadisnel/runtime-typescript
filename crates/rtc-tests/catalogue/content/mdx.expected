@@ -1,0 +1,9 @@
+error[content::mdx]: the element `<em>` has no `</em>` where it begins
+ --> src/posts/one.mdx:4:1
+  |
+4 | <em>The text.
+  | ^^^^^^^^^^^^^
+  |
+  = help: Correct the tag, the expression or the import at that line.
+
+1 error

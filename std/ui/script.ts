@@ -8,6 +8,7 @@ import { type Element, Html, type Output } from "./html.ts";
 /** When a script runs. */
 export type ScriptStrategy = "beforeInteractive" | "afterInteractive" | "lazyOnload" | "idle";
 
+/** A script of a page, and when it runs. */
 export interface ScriptProps {
   readonly src?: string;
   /** By default, `afterInteractive`. */
@@ -32,7 +33,13 @@ const WHEN_READ = "document.readyState==\"loading\"?addEventListener(\"DOMConten
 const WHEN_LOADED = "document.readyState==\"complete\"?i():addEventListener(\"load\",i)}";
 const WHEN_IDLE = "i()}";
 
-/** A script with what `data` says for search engines. */
+/**
+ * A script with what `data` says for search engines.
+ * @example
+ * ```ts
+ * const product = jsonLd({ "@context": "https://schema.org", "@type": "Product", name: "Red shoes" });
+ * ```
+ */
 export function jsonLd<T extends SchemaOrgThing>(data: T): Element {
   const text = jsonLdText(data);
   return new Html((to) => to.raw(`<script type="application/ld+json">${text}</script>`));
@@ -88,7 +95,13 @@ function later(to: Output, props: ScriptProps, when: string): void {
   to.raw(`>${START}${when}</script>`);
 }
 
-/** A script of another site, or the code of one, with the nonce of the policy of the page. */
+/**
+ * A script of another site, or the code of one, with the nonce of the policy of the page.
+ * @example
+ * ```ts
+ * const page = <main><Script src="https://example.com/chat.js" strategy="lazyOnload" /></main>;
+ * ```
+ */
 export function Script(props: ScriptProps): Element {
   checked(props);
   return new Html((to) => {

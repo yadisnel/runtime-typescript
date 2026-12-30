@@ -94,6 +94,7 @@ dependencies = [
  "rt-pkg",
  "rt-pkg-test",
  "rt-project",
+ "rt-regex",
  "rt-runtime",
  "rt-std-browser",
  "rt-std-http",
@@ -166,13 +167,16 @@ dependencies = [
 name = "rt-doc"
 version = "0.1.0"
 dependencies = [
+ "rt-http-proto",
  "rt-json-core",
  "rt-lint",
  "rt-lsp",
  "rt-project",
+ "rtc-analysis",
  "rtc-content",
  "rtc-swc",
  "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]
@@ -340,8 +344,10 @@ dependencies = [
  "rt-project",
  "rtc-diag",
  "rtc-resolve",
+ "rtc-sql",
  "rtc-swc",
  "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]
@@ -410,6 +416,7 @@ dependencies = [
  "rtc-analysis",
  "rtc-assets",
  "rtc-comptime",
+ "rtc-content",
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
@@ -473,6 +480,7 @@ dependencies = [
  "rt-abi",
  "rt-gc",
  "rt-runtime",
+ "rt-std-assets",
  "rt-std-cli",
  "rt-std-fs",
  "rt-std-http",
@@ -480,6 +488,7 @@ dependencies = [
  "rt-std-mail",
  "rt-std-nats",
  "rt-std-net",
+ "rt-std-og",
  "rt-std-redis",
  "rt-std-sql",
  "rt-std-storage",
@@ -643,9 +652,14 @@ dependencies = [
 name = "rt-std-og"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-cldr",
+ "rt-font",
  "rt-image",
  "rt-raster",
+ "rt-runtime",
+ "rt-std-encoding",
+ "rt-std-net",
 ]
 
 [[package]]
@@ -782,6 +796,7 @@ name = "rtc-analysis"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-jsnum",
  "rt-names",
  "rtc-diag",
  "rtc-swc",
@@ -826,7 +841,9 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-cldr",
+ "rt-doc",
  "rt-gc",
+ "rt-project",
  "rt-std-cli",
  "rt-std-http",
  "rt-std-lang",
@@ -856,6 +873,7 @@ dependencies = [
  "rt-std-mail",
  "rt-std-nats",
  "rt-std-net",
+ "rt-std-og",
  "rt-std-redis",
  "rt-std-sql",
  "rt-std-storage",
@@ -874,8 +892,10 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-cldr",
+ "rt-doc",
  "rt-gc",
  "rt-object",
+ "rt-project",
  "rt-std-cli",
  "rt-std-http",
  "rt-std-lang",

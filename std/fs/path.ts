@@ -7,6 +7,13 @@ const DOT = ".";
 const PARENT = "..";
 const FILE = "file:";
 
+/**
+ * What separates the parts of a path.
+ * @example
+ * ```ts
+ * console.log(["a", "b"].join(path.sep)); // a/b
+ * ```
+ */
 export const sep = "/";
 
 function invalid(message: string, code: string): TypeError {
@@ -33,10 +40,24 @@ function names(path: string, isAbsolutePath: boolean): string[] {
   return kept;
 }
 
+/**
+ * Whether a path starts at the root.
+ * @example
+ * ```ts
+ * console.log(path.isAbsolute("/etc/hosts")); // true
+ * ```
+ */
 export function isAbsolute(p: string): boolean {
   return p.startsWith(sep);
 }
 
+/**
+ * The path without its `.`, its `..` and its repeated separators.
+ * @example
+ * ```ts
+ * console.log(path.normalize("/a/./b/../c")); // /a/c
+ * ```
+ */
 export function normalize(p: string): string {
   if (p === "") {
     return DOT;
@@ -50,10 +71,24 @@ export function normalize(p: string): string {
   return path === "" ? `${DOT}${end}` : `${path}${end}`;
 }
 
+/**
+ * The parts joined as one path, normalized.
+ * @example
+ * ```ts
+ * console.log(path.join("uploads", "2026", "photo.png")); // uploads/2026/photo.png
+ * ```
+ */
 export function join(...parts: string[]): string {
   return normalize(parts.filter((part) => part !== "").join(sep));
 }
 
+/**
+ * The absolute path of the parts, read from the last one until one is absolute.
+ * @example
+ * ```ts
+ * console.log(path.resolve("/srv", "app", "../data")); // /srv/data
+ * ```
+ */
 export function resolve(...parts: string[]): string {
   let path = "";
   for (let at = parts.length - 1; at >= 0 && !isAbsolute(path); at -= 1) {
@@ -83,6 +118,13 @@ function lastName(path: string): [number, number] {
   return end === 0 ? [0, 0] : [path.lastIndexOf(sep, end - 1) + 1, end];
 }
 
+/**
+ * The path of the folder that something is in.
+ * @example
+ * ```ts
+ * console.log(path.dirname("/srv/data/a.txt")); // /srv/data
+ * ```
+ */
 export function dirname(p: string): string {
   const slash = p.lastIndexOf(sep, endOfNames(p, 1) - 1);
   if (slash < 1) {
@@ -92,6 +134,13 @@ export function dirname(p: string): string {
   return slash === 1 && isAbsolute(p) ? "//" : p.slice(0, slash);
 }
 
+/**
+ * The last part of a path, without `ext` when it ends with it.
+ * @example
+ * ```ts
+ * console.log(path.basename("/srv/data/a.txt", ".txt")); // a
+ * ```
+ */
 export function basename(p: string, ext: string = ""): string {
   const [start, end] = lastName(p);
   const base = p.slice(start, end);
@@ -108,6 +157,13 @@ export function basename(p: string, ext: string = ""): string {
   return base !== ext && base.endsWith(ext) ? base.slice(0, base.length - ext.length) : base;
 }
 
+/**
+ * The extension of a path, with its dot.
+ * @example
+ * ```ts
+ * console.log(path.extname("photo.png")); // .png
+ * ```
+ */
 export function extname(p: string): string {
   const [start, end] = lastName(p);
   const base = p.slice(start, end);
@@ -115,6 +171,13 @@ export function extname(p: string): string {
   return dot <= 0 || base === PARENT ? "" : base.slice(dot);
 }
 
+/**
+ * The way from one path to another.
+ * @example
+ * ```ts
+ * console.log(path.relative("/srv/app", "/srv/data/a.txt")); // ../data/a.txt
+ * ```
+ */
 export function relative(from: string, to: string): string {
   const start = names(resolve(from), true);
   const end = names(resolve(to), true);
@@ -135,6 +198,15 @@ export interface ParsedPath {
   name: string;
 }
 
+/**
+ * The parts of a path: its root, folder, name and extension.
+ * @example
+ * ```ts
+ * const parts = path.parse("/srv/data/a.txt");
+ * console.log(parts.name); // a
+ * console.log(parts.dir); // /srv/data
+ * ```
+ */
 export function parse(p: string): ParsedPath {
   const root = isAbsolute(p) ? sep : "";
   const [start, end] = lastName(p);
@@ -144,6 +216,13 @@ export function parse(p: string): ParsedPath {
   return { root, dir, base, ext, name: base.slice(0, base.length - ext.length) };
 }
 
+/**
+ * The path of some parts, the opposite of `parse`.
+ * @example
+ * ```ts
+ * console.log(path.format({ dir: "/srv/data", name: "a", ext: ".txt" })); // /srv/data/a.txt
+ * ```
+ */
 export function format(
   p: { root?: string; dir?: string; base?: string; name?: string; ext?: string },
 ): string {
@@ -154,6 +233,13 @@ export function format(
   return dir === root ? `${dir}${base}` : `${dir}${sep}${base}`;
 }
 
+/**
+ * The path of a `file:` address.
+ * @example
+ * ```ts
+ * console.log(path.fromFileUrl("file:///srv/my%20data")); // /srv/my data
+ * ```
+ */
 export function fromFileUrl(u: string | URL): string {
   const url = typeof u === "string" ? new URL(u) : u;
   if (url.protocol !== FILE) {
@@ -169,6 +255,13 @@ export function fromFileUrl(u: string | URL): string {
   return decodeURIComponent(pathname);
 }
 
+/**
+ * The `file:` address of a path.
+ * @example
+ * ```ts
+ * console.log(path.toFileUrl("/srv/my data").href); // file:///srv/my%20data
+ * ```
+ */
 export function toFileUrl(p: string): URL {
   const path = resolve(p);
   const url = new URL(`${FILE}//`);

@@ -47,6 +47,7 @@ export interface UnderlyingSource<R> {
   type?: "bytes";
 }
 
+/** What `pipeTo` does with one stream when the other ends or fails. */
 export interface StreamPipeOptions {
   preventAbort?: boolean;
   preventCancel?: boolean;
@@ -54,11 +55,13 @@ export interface StreamPipeOptions {
   signal?: AbortSignal;
 }
 
+/** The two ends of a transformation, which `pipeThrough` takes. */
 export interface ReadableWritablePair<R, W> {
   readable: ReadableStream<R>;
   writable: WritableStream<W>;
 }
 
+/** Whether a stream goes on after the loop that reads it ends. */
 export interface ReadableStreamIteratorOptions {
   preventCancel?: boolean;
 }
@@ -66,6 +69,22 @@ export interface ReadableStreamIteratorOptions {
 /** What a reader gives: a chunk, or the end. */
 export type ReadResult<T> = { done: false; value: T } | { done: true; value: T | undefined };
 
+/**
+ * Data that you read by parts, as they come.
+ * @example
+ * ```ts
+ * const numbers = new ReadableStream<number>({
+ *   start(controller) {
+ *     controller.enqueue(1);
+ *     controller.enqueue(2);
+ *     controller.close();
+ *   },
+ * });
+ * for await (const number of numbers) {
+ *   console.log(number);
+ * }
+ * ```
+ */
 export class ReadableStream<R = unknown> implements ControlledStream<R> {
   #state = READABLE;
   #error: unknown = undefined;
@@ -364,6 +383,15 @@ class Reading<R> implements ReadRequest<R> {
   }
 }
 
+/**
+ * Reads the parts of a stream one by one; nobody else reads it meanwhile.
+ * @example
+ * ```ts
+ * const reader = new ReadableStreamDefaultReader(ReadableStream.from(["a", "b"]));
+ * const first = await reader.read();
+ * console.log(first.value); // a
+ * ```
+ */
 export class ReadableStreamDefaultReader<R = unknown> {
   #stream: ReadableStream<R> | undefined;
   readonly #ending: Ending;
@@ -443,6 +471,15 @@ class FillReading<T extends View> implements FillRequest {
   }
 }
 
+/**
+ * Reads the bytes of a stream into memory that you give it.
+ * @example
+ * ```ts
+ * const reader = new ReadableStreamBYOBReader(new Blob(["hello"]).stream());
+ * const { value } = await reader.read(new Uint8Array(2));
+ * console.log(value?.length); // 2
+ * ```
+ */
 export class ReadableStreamBYOBReader {
   #stream: ReadableStream<Uint8Array> | undefined;
   readonly #ending: Ending;
@@ -518,6 +555,16 @@ export class ReadableStreamBYOBReader {
   }
 }
 
+/**
+ * What a loop with `for await` takes the parts of a stream from.
+ * @example
+ * ```ts
+ * const letters = ReadableStream.from(["a", "b"]);
+ * for await (const letter of letters.values({ preventCancel: true })) {
+ *   console.log(letter);
+ * }
+ * ```
+ */
 export class ReadableStreamAsyncIterator<R> {
   readonly #reader: ReadableStreamDefaultReader<R>;
   readonly #isKept: boolean;

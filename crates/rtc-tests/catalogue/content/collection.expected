@@ -1,0 +1,9 @@
+error[content::collection]: write `dir` as a text: the folder of the files, from that of the project
+ --> src/main.ts:6:22
+  |
+6 | export const posts = defineCollection<Post>({ dir, format: "md" });
+  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write the type of the data and the options in the call.
+
+1 error

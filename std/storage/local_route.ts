@@ -145,7 +145,14 @@ async function answered(bucket: Bucket, ctx: Ctx, key: string): Promise<Response
   }
 }
 
-/** Answers the signed addresses of a bucket of `storage.local`, in a route that ends in `[...key]`. */
+/**
+ * Answers the signed addresses of a bucket of `storage.local`, in a route that ends in `[...key]`.
+ * @example
+ * ```ts
+ * const files = storage.local("uploads", { url: "/files" });
+ * export const GET = localRoute(files);
+ * ```
+ */
 export function localRoute(bucket: Bucket): (ctx: Ctx) => Promise<Response> {
   return async (ctx) => {
     try {

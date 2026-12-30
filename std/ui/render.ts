@@ -1,4 +1,6 @@
 // The page that an element is: whole, or in the chunks in which it is sent (042 FR-004, FR-005).
+// @internal
+
 import { detached } from "../core/native.ts";
 import type { Ctx } from "../web/context.ts";
 import { type Block, type Element, Output, Page } from "./html.ts";
@@ -34,6 +36,8 @@ interface Opened {
 
 /** The style sheets of a page of a route (045 FR-005). The compiler writes it. */
 export interface Styles {
+  /** What the client is told of each sheet before the page: the values of its `Link` (068 FR-008). */
+  readonly hints: readonly string[];
   /** The rules that the page may need for what it draws first, of each sheet. */
   readonly css: readonly string[];
   /** The links of the sheets that the page waits for. */
@@ -42,7 +46,7 @@ export interface Styles {
   readonly end: string;
 }
 
-export const NO_STYLES: Styles = { css: [], head: "", end: "" };
+export const NO_STYLES: Styles = { hints: [], css: [], head: "", end: "" };
 
 interface Around {
   /** What the head has after the elements that the components give. */
@@ -54,6 +58,7 @@ interface Around {
   readonly segments: Segments | null;
 }
 
+/** The status and the headers of an answer with a page. */
 export interface RenderOptions {
   status?: i32;
   headers?: HeadersInit;
@@ -100,7 +105,13 @@ function withHead(html: string, head: string): string {
   return head === "" ? html : `${html.slice(0, end)}<head>${head}</head>${html.slice(end)}`;
 }
 
-/** The HTML of an element, after every part of it. */
+/**
+ * The HTML of an element, after every part of it.
+ * @example
+ * ```ts
+ * console.log(await renderToString(<p>{"a < b"}</p>)); // <p>a &lt; b</p>
+ * ```
+ */
 export async function renderToString(element: Element): Promise<string> {
   const output = started(element, new Page(true, null));
   if (output.waiting !== null) {
@@ -284,7 +295,15 @@ async function* encoded(element: Element, isStream: boolean): AsyncGenerator<
   }
 }
 
-/** The answer with a page that is not of a route. */
+/**
+ * The answer with a page that is not of a route.
+ * @example
+ * ```ts
+ * export function GET(): Response {
+ *   return render(<p>Hello</p>, { status: 200 });
+ * }
+ * ```
+ */
 export function render(element: Element, options: RenderOptions = {}): Response {
   const { status = OK, stream = true } = options;
   const headers = new Headers(options.headers);

@@ -37,6 +37,7 @@ export interface AssetRef {
   readonly type: string;
 }
 
+/** The attributes of an `Image`. */
 export interface ImageProps extends Omit<JSX.ImgHTMLAttributes, "alt" | "src" | "srcSet"> {
   readonly src: ImageAsset;
   /** What the image shows, for who does not see it; empty when it only decorates. */
@@ -116,7 +117,19 @@ function preload(image: ImageAsset, sources: Sources | undefined, sizes: string)
   });
 }
 
-/** An image of the project, in the format and the size that suit each screen. */
+/**
+ * An image of the project, in the format and the size that suit each screen.
+ * @example
+ * ```ts
+ * function Cover({ photo }: { photo: ImageAsset }) {
+ *   return <Image src={photo} alt="The harbour at dawn" sizes="100vw" priority />;
+ * }
+ * function smallest(photo: ImageAsset): ImageSource | undefined {
+ *   return photo.sources.at(0);
+ * }
+ * const props = (photo: ImageAsset): ImageProps => ({ src: photo, alt: "" });
+ * ```
+ */
 export function Image({
   src,
   alt,
@@ -173,13 +186,23 @@ function quoted(text: string): string {
   return `"${text.replace(/["\\<\n\r\f]/g, (one) => `\\${one.charCodeAt(0).toString(16)} `)}"`;
 }
 
+/** The font that a `Font` brings, and what the page shows until it comes. */
 export interface FontProps {
   readonly font: FontAsset;
   /** What the page shows while the font comes. By default, `swap`: another font. */
   readonly display?: "swap" | "optional";
 }
 
-/** Makes the family of a font known to the page, and tells the browser to ask for it before it reads the text. */
+/**
+ * Makes the family of a font known to the page, and tells the browser to ask for it before it reads the text.
+ * @example
+ * ```ts
+ * function Titles({ font }: { font: FontAsset }) {
+ *   return <Font font={font} display="optional" />;
+ * }
+ * const props = (font: FontAsset): FontProps => ({ font });
+ * ```
+ */
 export function Font({ font, display = "swap" }: FontProps): JSX.Element {
   return new Html((to) => {
     const content = to.inner(to.scope);
@@ -201,6 +224,13 @@ export function Font({ font, display = "swap" }: FontProps): JSX.Element {
 /**
  * The file `path` of the folder `assets/` of the project. The build reads the path, which is a text in the call, and puts
  * the file in its place.
+ * @example
+ * ```ts
+ * function link(file: AssetRef) {
+ *   return <a href={file.url} type={file.type}>Prices</a>;
+ * }
+ * const prices = () => link(asset("prices.txt"));
+ * ```
  */
 export function asset(path: string): AssetRef;
 /** The call as the build leaves it. */

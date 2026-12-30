@@ -57,6 +57,13 @@ const plurals = new Kept<Intl.PluralRules>();
 const names = new Kept<Intl.DisplayNames>();
 const collators = new Kept<Intl.Collator>();
 
+/**
+ * A number, a price or a percentage as the people of a language write it.
+ * @example
+ * ```ts
+ * console.log(formatNumber(1234.5, { locale: "en" })); // 1,234.5
+ * ```
+ */
 export function formatNumber(n: Numeric, options: NumberOptions = {}): string {
   const locale = options.locale ?? currentLocale();
   return n instanceof decimal
@@ -92,6 +99,14 @@ function momentOf(d: Moment): { millis: number; zone: string | undefined } {
   return { millis: Date.UTC(d.year, d.month - 1, d.day), zone: UTC };
 }
 
+/**
+ * A date as the people of a language write it.
+ * @example
+ * ```ts
+ * import { PlainDate } from "rt:time";
+ * console.log(formatDate(PlainDate.parse("2026-03-10"), { locale: "en", dateStyle: "long" })); // March 10, 2026
+ * ```
+ */
 export function formatDate(d: Moment, options: DateOptions = {}): string {
   const locale = options.locale ?? currentLocale();
   const { millis, zone } = momentOf(d);
@@ -105,6 +120,14 @@ export function formatDate(d: Moment, options: DateOptions = {}): string {
   return format.format(millis);
 }
 
+/**
+ * How long ago something was, or how long it will take.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * console.log(formatRelative(Duration.days(-3), { locale: "en" })); // 3 days ago
+ * ```
+ */
 export function formatRelative(
   d: Duration | Timestamp,
   options: { locale?: string; numeric?: "always" | "auto" } = {},
@@ -122,6 +145,13 @@ export function formatRelative(
   return format.format(Math.trunc(millis / length), unit);
 }
 
+/**
+ * Some texts as a list in a sentence.
+ * @example
+ * ```ts
+ * console.log(formatList(["red", "green", "blue"], { locale: "en" })); // red, green, and blue
+ * ```
+ */
 export function formatList(
   items: readonly string[],
   options: { locale?: string; type?: ListType } = {},
@@ -140,10 +170,25 @@ export function categoryOf(
   return plurals.get(`${locale} ${type}`, () => new Intl.PluralRules(locale, { type })).select(n);
 }
 
+/**
+ * The plural form that a number takes in a language.
+ * @example
+ * ```ts
+ * console.log(plural(1, "en")); // one
+ * console.log(plural(5, "en")); // other
+ * ```
+ */
 export function plural(n: number | i64, locale: string = currentLocale()): PluralCategory {
   return categoryOf(Number(n), locale, "cardinal");
 }
 
+/**
+ * The name of a country, a language or a currency in another language.
+ * @example
+ * ```ts
+ * console.log(displayName("ES", "region", "en")); // Spain
+ * ```
+ */
 export function displayName(
   code: string,
   type: NameType,
@@ -153,6 +198,13 @@ export function displayName(
   return format.of(code) ?? code;
 }
 
+/**
+ * Which of two texts goes first in the order of a language: below zero, zero or above zero.
+ * @example
+ * ```ts
+ * console.log(["zeta", "ñu", "nube"].sort((a, b) => compare(a, b, "es")).join()); // nube,ñu,zeta
+ * ```
+ */
 export function compare(a: string, b: string, locale: string = currentLocale()): i32 {
   const order = collators.get(locale, () => new Intl.Collator(locale)).compare(a, b);
   return order < 0 ? -1 : order > 0 ? 1 : 0;

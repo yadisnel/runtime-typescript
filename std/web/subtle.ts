@@ -284,6 +284,14 @@ function parsedJwk(text: string): JsonWebKey {
   throw dataError("The key is no JSON Web Key");
 }
 
+/**
+ * Encrypts, signs and derives keys as browsers do.
+ * @example
+ * ```ts
+ * const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hello"));
+ * console.log(digest.byteLength); // 32
+ * ```
+ */
 export class SubtleCrypto {
   get [Symbol.toStringTag](): string {
     return "SubtleCrypto";

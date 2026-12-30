@@ -8,6 +8,7 @@ use rtc_swc::ast::{Decl, Expr, Ident, MemberProp, Module, ModuleItem, Pat, Stmt}
 use rtc_syntax::parse::{FileKind, parse_file};
 
 use crate::binder::{Checker, Generic, Scope};
+use crate::builtins::{lib_type, lib_value};
 use crate::intern::{Property, Type, TypeId};
 use crate::namespaces::NamedType;
 
@@ -17,6 +18,18 @@ pub(crate) const FILES: usize = 3;
 /// The declarations the checker reads: a program that names nothing of a file does not pay for it.
 const TEXTS: [&str; FILES] =
     [include_str!("../data/lib.d.ts"), include_str!("../data/globals.d.ts"), include_str!("../data/web.d.ts")];
+
+/// The names that the web standards give to every module, their types among them. A program does not see what rt declares
+/// besides them, as the type of the option `jar` of `fetch`.
+pub fn web_names() -> impl Iterator<Item = &'static str> {
+    let [.., web] = TEXTS;
+    let kinds = ["declare var ", "declare function ", "interface ", "type "];
+    let names = web.lines().filter_map(move |line| {
+        let rest = kinds.iter().find_map(|kind| line.strip_prefix(kind))?;
+        rest.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '$').next()
+    });
+    names.filter(|name| lib_type(name) || lib_value(name))
+}
 
 /// The error classes, a module of the programs that name one of them.
 pub const ERRORS: &str = include_str!("../data/errors.ts");

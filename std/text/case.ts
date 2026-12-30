@@ -45,23 +45,57 @@ function wordsOf(s: string): string[] {
   return out;
 }
 
+/**
+ * The words of a text joined `LikeThis`.
+ * @example
+ * ```ts
+ * console.log(pascalCase("user name")); // UserName
+ * ```
+ */
 export function pascalCase(s: string): string {
   return wordsOf(s).map((word) => textTitle(word, "")).join("");
 }
 
+/**
+ * The words of a text joined `likeThis`.
+ * @example
+ * ```ts
+ * console.log(camelCase("user name")); // userName
+ * ```
+ */
 export function camelCase(s: string): string {
   return wordsOf(s).map((word, i) => (i === 0 ? word.toLowerCase() : textTitle(word, ""))).join("");
 }
 
+/**
+ * The words of a text joined `like_this`.
+ * @example
+ * ```ts
+ * console.log(snakeCase("userName")); // user_name
+ * ```
+ */
 export function snakeCase(s: string): string {
   return wordsOf(s).map((word) => word.toLowerCase()).join("_");
 }
 
+/**
+ * The words of a text joined `like-this`.
+ * @example
+ * ```ts
+ * console.log(kebabCase("userName")); // user-name
+ * ```
+ */
 export function kebabCase(s: string): string {
   return wordsOf(s).map((word) => word.toLowerCase()).join("-");
 }
 
-/** Each word of `s` with a capital and the rest in lower case, by the rules of `locale`. */
+/**
+ * Each word of `s` with a capital and the rest in lower case, by the rules of `locale`.
+ * @example
+ * ```ts
+ * console.log(titleCase("ada lovelace")); // Ada Lovelace
+ * ```
+ */
 export function titleCase(s: string, locale?: string): string {
   const tag = locale === undefined ? "" : localeChecked(locale);
   return textSegments(s, WORDS).map((segment) => textTitle(segment, tag)).join("");

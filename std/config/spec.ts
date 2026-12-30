@@ -6,7 +6,15 @@ import { jsonSchema } from "rt:validate";
 
 import { fieldsOf, partsOf, textOf } from "./tree.ts";
 
-/** Where a setting comes from. */
+/**
+ * Where a setting comes from.
+ * @example
+ * ```ts
+ * interface Settings { apiKey: string }
+ * const apiKey: ConfigField<string> = { env: "API_KEY", default: "none", secret: true };
+ * const settings = defineConfig<Settings>({ apiKey });
+ * ```
+ */
 export interface ConfigField<T> {
   /** Its variable of the environment. When it is not given, `APP_` and the path of the field in upper snake case. */
   env?: string;
@@ -39,6 +47,7 @@ type Entry<T> = [T] extends [Simple]
   ? ConfigSpec<T>
   : ConfigField<T>;
 
+/** Where each field of a configuration comes from. */
 export type ConfigSpec<T> = { readonly [K in keyof T]?: Entry<NonNullable<T[K]>> };
 
 /** A setting. */

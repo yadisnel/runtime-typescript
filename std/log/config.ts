@@ -127,7 +127,13 @@ function changesOf({ format, sample, redact }: LogOptions, level: string | undef
   return changes;
 }
 
-/** What the options do not say stays as it was. Nothing changes when one of them is wrong. */
+/**
+ * What the options do not say stays as it was. Nothing changes when one of them is wrong.
+ * @example
+ * ```ts
+ * configureLog({ level: "info", redact: ["password", "token"] });
+ * ```
+ */
 export function configureLog(options: LogOptions): void {
   const levels = options.level === undefined ? undefined : parseLevels(options.level);
   if (options.sample !== undefined) {

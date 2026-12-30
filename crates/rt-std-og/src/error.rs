@@ -22,6 +22,12 @@ pub enum Error {
     Picture,
     /// The image has no pixels or has too many.
     Size,
+    /// The page of the image is not one element.
+    Root,
+    /// An element that an image does not draw.
+    Tag(String),
+    /// The file of a picture is not of the program.
+    Source(String),
 }
 
 impl fmt::Display for Error {
@@ -36,6 +42,12 @@ impl fmt::Display for Error {
             Self::Size => {
                 write!(f, "a social image has a width and a height from 1, and at most {} pixels", crate::MOST_PIXELS)
             }
+            Self::Root => write!(f, "a social image is one element, with the others inside"),
+            Self::Tag(name) => write!(f, "a social image does not draw the element `{name}`"),
+            Self::Source(source) => write!(
+                f,
+                "a social image has pictures that the program imports or of a `data:` address, and `{source}` is neither"
+            ),
         }
     }
 }

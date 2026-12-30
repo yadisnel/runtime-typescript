@@ -8,6 +8,7 @@ export interface TitleTemplate {
   template: string;
 }
 
+/** Who wrote a page. */
 export interface Author {
   name: string;
   url?: string;
@@ -27,6 +28,7 @@ export interface RobotsMetadata {
   maxVideoPreview?: i32;
 }
 
+/** The other addresses of a page. */
 export interface Alternates {
   /** The address of the page among those that show the same. */
   canonical?: string;
@@ -34,6 +36,7 @@ export interface Alternates {
   languages?: HashMap<string, string>;
 }
 
+/** An image that a page has when it is shared. */
 export interface MetadataImage {
   url: string;
   width?: i32;
@@ -42,6 +45,7 @@ export interface MetadataImage {
   type?: string;
 }
 
+/** What the applications that read Open Graph show of a page. */
 export interface OpenGraph {
   type?: "website" | "article" | "book" | "profile";
   title?: string;
@@ -52,6 +56,7 @@ export interface OpenGraph {
   images?: MetadataImage[];
 }
 
+/** What X shows of a page. */
 export interface Twitter {
   card?: "summary" | "summary_large_image" | "app" | "player";
   site?: string;
@@ -61,6 +66,7 @@ export interface Twitter {
   images?: MetadataImage[];
 }
 
+/** An icon of the page. */
 export interface Icon {
   url: string;
   rel?: "icon" | "apple-touch-icon" | "mask-icon";
@@ -94,11 +100,34 @@ interface Fields {
   other?: HashMap<string, string>;
 }
 
+/**
+ * What the head of a page says of it, which a route exports as `metadata` or gives with `generateMetadata`.
+ * @example
+ * ```ts
+ * export const metadata: Metadata = {
+ *   title: { default: "Shop", template: "%s · Shop" },
+ *   description: "Shoes and bags",
+ *   openGraph: { images: [{ url: "/cover.png", width: 1200, height: 630 }] },
+ * };
+ * ```
+ */
 export interface Metadata extends Fields {
   title?: string | TitleTemplate;
 }
 
-/** The metadata of a route, with those of its layouts. */
+/**
+ * The metadata of a route, with those of its layouts.
+ * @example
+ * ```ts
+ * export async function generateMetadata(
+ *   _ctx: Ctx,
+ *   parent: Promise<ResolvedMetadata>,
+ * ): Promise<Metadata> {
+ *   const { description } = await parent;
+ *   return { title: "Offers", description: `Offers. ${description ?? ""}` };
+ * }
+ * ```
+ */
 export interface ResolvedMetadata extends Fields {
   title?: string;
   /** The form of the titles below. */

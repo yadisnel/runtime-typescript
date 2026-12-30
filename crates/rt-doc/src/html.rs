@@ -3,14 +3,12 @@
 use rtc_content::{Options, escaped, parse, to_html};
 use std::fmt::Write as _;
 
-use crate::comment::Comment;
+use crate::comment::{Comment, with_links};
 use crate::package::{Item, ModuleDoc, Package};
 use crate::page::{Around, Pages, link, whole};
 use crate::search;
 
 const STYLE: &str = include_str!("style.css");
-/// What a comment writes to link a name.
-const LINK: &str = "{@link ";
 
 /// The files of the documentation, by their names.
 #[must_use]
@@ -46,8 +44,8 @@ fn index(package: &Package, pages: &Pages) -> String {
         format!("<h1>{}{version}</h1>\n{}<ul class=\"names\">\n", escaped(title), markdown(&package.description));
     for module in &package.modules {
         let link = link(pages.file(&module.name), &escaped(&module.name));
-        let said = escaped(&Comment::of(&module.text).summary());
-        let _ = writeln!(main, "<li>{link}<span>{said}</span></li>");
+        let said = Around { package, pages, module }.summary(&Comment::of(&module.text));
+        let _ = writeln!(main, "<li>{link}{said}</li>");
     }
     main.push_str("</ul>\n");
     whole(package, pages, (title, None), &main)
@@ -58,8 +56,7 @@ fn of_module(around: Around<'_>) -> String {
     let mut main = format!("<h1>{}</h1>\n{}<ul class=\"names\">\n", escaped(name), around.markdown(text));
     for item in items {
         let link = link(&format!("#{}", item.name), &escaped(&item.name));
-        let said = escaped(&item.comment.summary());
-        let _ = writeln!(main, "<li>{link}{}<span>{said}</span></li>", kind(item));
+        let _ = writeln!(main, "<li>{link}{}{}</li>", kind(item), around.summary(&item.comment));
     }
     main.push_str("</ul>\n");
     for item in items {
@@ -73,20 +70,19 @@ fn kind(item: &Item) -> String {
 }
 
 impl Around<'_> {
+    /// The first sentence of a comment, for a list of names; nothing without a comment.
+    fn summary(&self, comment: &Comment) -> String {
+        let said = comment.summary();
+        if said.is_empty() { said } else { format!("<div>{}</div>", self.markdown(&said)) }
+    }
+
     /// Markdown with the names that `{@link …}` has as links.
     fn markdown(&self, text: &str) -> String {
-        let mut out = String::new();
-        let mut rest = text;
-        while let Some((before, after)) = rest.split_once(LINK) {
-            let Some((inside, next)) = after.split_once('}') else { break };
-            let (name, shown) = inside.trim().split_once(['|', ' ']).unwrap_or((inside.trim(), ""));
-            let shown = if shown.trim().is_empty() { format!("`{name}`") } else { shown.trim().to_owned() };
+        markdown(&with_links(text, |name, shown| {
+            let shown = if shown.is_empty() { format!("`{name}`") } else { shown.to_owned() };
             let place = if name.contains("://") { Some(name.to_owned()) } else { self.place(name) };
-            out.push_str(before);
-            out.push_str(&place.map_or_else(|| shown.clone(), |place| format!("[{shown}](<{place}>)")));
-            rest = next;
-        }
-        markdown(&(out + rest))
+            place.map_or_else(|| shown.clone(), |place| format!("[{shown}](<{place}>)"))
+        }))
     }
 
     /// An item, with a heading of a level; its members have the next one.

@@ -1,5 +1,7 @@
 // The pages of `src/routes/` (042 FR-006): what the module of the application, which the compiler writes, calls for each
 // `.tsx` route, with the layouts and the error pages around it.
+// @internal
+
 import { detached } from "../core/native.ts";
 import { forgetFlash } from "../http/fn/flash_cookie.ts";
 import type { Ctx } from "../web/context.ts";
@@ -23,16 +25,43 @@ const HTML_TYPE = "text/html; charset=utf-8";
 /** Says that the answer is a part of the page, and which layout it goes in. */
 const SEGMENT = "rt-segment";
 
-/** The default export of a `_layout.tsx`. */
+/**
+ * The default export of a `_layout.tsx`.
+ * @example
+ * ```ts
+ * const layout: Layout = (props) => (
+ *   <html>
+ *     <body>{props.children}</body>
+ *   </html>
+ * );
+ * export default layout;
+ * ```
+ */
 export type Layout = (props: { children: Element; ctx: Ctx }) => Child;
 
 /** The default export of a `.tsx` route, where `D` is what its `loader` gives. */
 export type Page<D> = (props: { data: D; ctx: Ctx }) => Child;
 
-/** The `loader` of a `.tsx` route. */
+/**
+ * The `loader` of a `.tsx` route.
+ * @example
+ * ```ts
+ * export const loader: Loader<{ id: string }, { name: string }> = (ctx) => ({
+ *   name: `User ${ctx.params.id}`,
+ * });
+ * ```
+ */
 export type Loader<P extends object, D> = (ctx: Ctx<P>) => D | Promise<D>;
 
-/** What an error page gets. */
+/**
+ * What an error page gets.
+ * @example
+ * ```ts
+ * export default function ErrorPage(props: ErrorPageProps) {
+ *   return <h1>{props.status === 404 ? "No such page" : "Something went wrong"}</h1>;
+ * }
+ * ```
+ */
 export interface ErrorPageProps {
   readonly error: Error;
   /**
@@ -277,6 +306,7 @@ export async function drawn(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const response = await answered(ctx, body, { head: headOf(ctx, steps), styles });
   // An error that comes now is of the middleware around it.
   ctx.kind$ = "middleware";
@@ -292,6 +322,7 @@ export async function paged<D>(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const head = headOf(ctx, steps);
   let from: () => D;
   try {
@@ -325,6 +356,7 @@ export async function begun<D>(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const head = headOf(ctx, steps);
   const from = load();
   // A layout that throws leaves nobody to wait for it.
@@ -335,3 +367,4 @@ export async function begun<D>(
 }
 
 export { Suspense };
+export { pictured } from "./page_head.ts";

@@ -17,19 +17,21 @@ use rt_project::project::{Project, ProjectError};
 use rtc_diag::examples::{Example, examples};
 use rtc_diag::source_map::{LineIndex, Position};
 use rtc_diag::{Code, Report, Source, equivalents, explain, json};
-use rtc_resolve::entries::EntryKind;
+use rtc_resolve::entries::{EntryKind, text_of};
 use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::parse_file;
 
-use crate::docs;
 use crate::project::{Asked, Host, why};
 use crate::shape::{Field, Shape};
+use crate::{docs, functions};
 
 /// What a call of a tool changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
     /// Nothing.
     Reads,
+    /// Nothing, and it asks another machine.
+    Asks,
     /// It writes files of its own.
     Makes,
     /// It writes over the files of the project.
@@ -130,6 +132,20 @@ const ROUTE: Shape = Shape::Record(&[
     Field::optional("host", Shape::Text, "The host whose requests it is for; none for those of any host."),
 ]);
 
+const FUNCTION: Shape = Shape::Record(&[
+    Field::needed("name", Shape::Text, "The name that its file exports."),
+    Field::needed("kind", Shape::Text, "`query`, `action`, `stream` or `form`."),
+    Field::needed("file", Shape::Text, "Its file."),
+    Field::needed("input", Shape::Text, "The type of its input."),
+    Field::needed("output", Shape::Text, "The type of its output, or of each value of a stream."),
+]);
+
+const PACKAGE: Shape = Shape::Record(&[
+    Field::needed("name", Shape::Text, "Its name, which `rt add` takes."),
+    Field::needed("version", Shape::Text, "Its last version."),
+    Field::needed("description", Shape::Text, "What its author says of it."),
+]);
+
 /// Every tool, in the order of the contract.
 pub const TOOLS: &[Tool] = &[
     Tool {
@@ -220,6 +236,15 @@ pub const TOOLS: &[Tool] = &[
         run: routes,
     },
     Tool {
+        name: "rt_server_functions",
+        title: "List the server functions",
+        description: "Lists the queries, the actions and the streams that the `*.server.ts` files export.",
+        input: Shape::Record(&[]),
+        output: Shape::Record(&[Field::needed("functions", Shape::List(&FUNCTION), "By file and by name.")]),
+        effect: Effect::Reads,
+        run: functions::listed,
+    },
+    Tool {
         name: "rt_test",
         title: "Run the tests",
         description: "Compiles the tests of the project and runs them.",
@@ -238,7 +263,11 @@ pub const TOOLS: &[Tool] = &[
         name: "rt_build",
         title: "Build the executable",
         description: "Builds the executable of the project in `dist/`.",
-        input: Shape::Record(&[]),
+        input: Shape::Record(&[Field::optional(
+            "release",
+            Shape::Flag,
+            "Whether it is the program that is published, which takes longer to build. By default, `false`.",
+        )]),
         output: Shape::Record(&[
             Field::needed("ok", Shape::Flag, "Whether there is an executable."),
             DIAGNOSTICS,
@@ -246,6 +275,37 @@ pub const TOOLS: &[Tool] = &[
         ]),
         effect: Effect::Makes,
         run: build,
+    },
+    Tool {
+        name: "rt_run_route",
+        title: "Call a route",
+        description: "Sends a request to the application of the project in the test server, without a socket.",
+        input: Shape::Record(&[
+            Field::needed("method", Shape::Text, "The method, as `GET`."),
+            Field::needed("path", Shape::Text, "The path with its query, or a whole URL for the routes of a host."),
+            Field::optional("body", Shape::Text, "The body. One in JSON needs its `content-type` in `headers`."),
+            Field::optional("headers", Shape::Texts, "The headers, by their names."),
+        ]),
+        output: Shape::Record(&[
+            Field::needed("status", Shape::Whole(100), "The status of the answer."),
+            Field::needed("headers", Shape::Texts, "Its headers, by their names in lower case."),
+            Field::needed("body", Shape::Text, "Its body as text."),
+        ]),
+        effect: Effect::Runs,
+        run: functions::run_route,
+    },
+    Tool {
+        name: "rt_registry_search",
+        title: "Search the packages",
+        description: "Searches the registry of the project. The authors of the packages write their descriptions.",
+        input: Shape::Record(&[Field::needed(
+            "query",
+            Shape::Text,
+            "A name, or words of the descriptions. Empty, the last packages that were published.",
+        )]),
+        output: Shape::Record(&[Field::needed("packages", Shape::List(&PACKAGE), "The ones that fit best, first.")]),
+        effect: Effect::Asks,
+        run: |host, arguments| (host.search)(text(arguments, "query").unwrap_or_default()),
     },
 ];
 
@@ -255,10 +315,10 @@ impl Tool {
     pub fn listed(&self) -> Value {
         let annotations = object([
             ("title", self.title.into()),
-            ("readOnlyHint", (self.effect == Effect::Reads).into()),
+            ("readOnlyHint", matches!(self.effect, Effect::Reads | Effect::Asks).into()),
             ("destructiveHint", matches!(self.effect, Effect::Rewrites | Effect::Runs).into()),
             ("idempotentHint", (self.effect != Effect::Runs).into()),
-            ("openWorldHint", (self.effect == Effect::Runs).into()),
+            ("openWorldHint", matches!(self.effect, Effect::Runs | Effect::Asks).into()),
         ]);
         object([
             ("name", self.name.into()),
@@ -418,14 +478,14 @@ pub(crate) fn routes(host: &Host, _: &Object) -> Result<Value, String> {
     let one = |route: &rtc_resolve::routes::Route| {
         let (kind, methods) = match route.kind {
             EntryKind::Page => ("page", vec![METHODS[0].into()]),
-            EntryKind::SiteFile => ("file", vec![METHODS[0].into()]),
+            EntryKind::SiteFile | EntryKind::SocialImage => ("file", vec![METHODS[0].into()]),
             _ => ("endpoint", methods(&project.folder.join(&route.file))),
         };
         let host = route.host.as_deref().map(|host| ("host", host.into()));
         let known = [
             ("pattern", route.pattern.as_str().into()),
             ("methods", Value::Array(methods)),
-            ("file", route.file.as_str().into()),
+            ("file", text_of(&route.file).unwrap_or(&route.file).into()),
             ("kind", kind.into()),
         ];
         object(known.into_iter().chain(host))
@@ -479,11 +539,11 @@ fn failure(path: &str, test: &Value, problems: &[Value]) -> Value {
 }
 
 /// `rt_build`. What is wrong in a manifest is a diagnostic of the build, and without a manifest there is nothing to build.
-fn build(host: &Host, _: &Object) -> Result<Value, String> {
+fn build(host: &Host, given: &Object) -> Result<Value, String> {
     if let Err(ProjectError::Missing(why)) = host.project() {
         return Err(why);
     }
-    let built = (host.build)();
+    let built = (host.build)(given.get("release").and_then(Value::as_bool).unwrap_or(false));
     let said = built.said.trim();
     let output = (!said.is_empty()).then(|| ("output", said.into()));
     let made = [("ok", built.ok.into()), ("diagnostics", Value::Array(built.diagnostics))];

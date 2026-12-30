@@ -4,7 +4,17 @@ import { wrapped } from "./native.ts";
 
 const INVALID_PATH = "ERR_INVALID_PATH";
 
-/** An operation of the file system that failed. */
+/**
+ * An operation of the file system that failed.
+ * @example
+ * ```ts
+ * try {
+ *   await readText("/no/such/file");
+ * } catch (error) {
+ *   console.log(error instanceof FsError && error.code); // ENOENT
+ * }
+ * ```
+ */
 export class FsError extends Error {
   override readonly code: string;
   readonly path: string;

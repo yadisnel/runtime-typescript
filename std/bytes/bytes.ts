@@ -86,7 +86,17 @@ function copied(part: Part): Bytes {
   return made({ bytes, start: 0, length: part.length });
 }
 
-/** Immutable bytes, which share their memory with the values they come from. */
+/**
+ * Immutable bytes, which share their memory with the values they come from.
+ * @example
+ * ```ts
+ * const line = Bytes.from("GET /users");
+ * const [method, path] = line.split(0x20);
+ * console.log(method?.toText()); // GET
+ * console.log(path?.length); // 6
+ * console.log(line.startsWith(Bytes.from("GET"))); // true
+ * ```
+ */
 export class Bytes {
   readonly #bytes: Handle;
   readonly #start: i64;
@@ -240,7 +250,15 @@ export class Bytes {
   }
 }
 
-/** Whether `a` and `b` have the same bytes, in a time that depends only on their lengths. */
+/**
+ * Whether `a` and `b` have the same bytes, in a time that depends only on their lengths.
+ * @example
+ * ```ts
+ * const given = Bytes.from("a1b2");
+ * console.log(constantTimeEquals(given, Bytes.from("a1b2"))); // true
+ * console.log(constantTimeEquals(given, Bytes.from("a1b3"))); // false
+ * ```
+ */
 export function constantTimeEquals(a: Bytes | Uint8Array, b: Bytes | Uint8Array): boolean {
   const one = partOfAny(a);
   const other = partOfAny(b);

@@ -1,4 +1,5 @@
 // The database in memory of `testServer` (055 FR-005). `rt test` adds this module to the program when a test names it.
+// @internal
 
 import { exists } from "../fs/file.ts";
 import { type Database, database, hasDatabase, useDatabase } from "../sql/database.ts";

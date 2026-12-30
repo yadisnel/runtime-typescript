@@ -49,7 +49,13 @@ export function leave(topic: string, take: Taker): void {
   }
 }
 
-/** Sends a message to the WebSockets of every core that are subscribed to `topic`. Settled when all the cores have it. */
+/**
+ * Sends a message to the WebSockets of every core that are subscribed to `topic`. Settled when all the cores have it.
+ * @example
+ * ```ts
+ * await ws.publish("room", "hello");
+ * ```
+ */
 export function publish(topic: string, data: string | Bytes): Promise<void> {
   return shared().publish({ topic, data });
 }

@@ -30,6 +30,15 @@ function catchUp(): CatchUp {
   return written === "latest" || written === "all" ? written : "none";
 }
 
+/**
+ * Runs `f` at the times of a cron expression, on one core of one server.
+ * @example
+ * ```ts
+ * schedule("clean", "0 3 * * *", async (job) => {
+ *   job.log.info("cleaning", { attempt: job.attempt });
+ * });
+ * ```
+ */
 export function schedule(
   name: string,
   cron: string,

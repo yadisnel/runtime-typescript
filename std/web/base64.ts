@@ -9,6 +9,13 @@ function invalid(message: string): DOMException {
   return new DOMException(message, "InvalidCharacterError");
 }
 
+/**
+ * The bytes of a text in Base64, one in each character.
+ * @example
+ * ```ts
+ * console.log(atob("aGk=")); // hi
+ * ```
+ */
 export function atob(data: string): string {
   const text = base64Read(data);
   if (text === REFUSED) {
@@ -17,6 +24,13 @@ export function atob(data: string): string {
   return text;
 }
 
+/**
+ * The Base64 of a text whose characters are bytes.
+ * @example
+ * ```ts
+ * console.log(btoa("hi")); // aGk=
+ * ```
+ */
 export function btoa(data: string): string {
   const text = base64Write(data);
   if (text === REFUSED) {

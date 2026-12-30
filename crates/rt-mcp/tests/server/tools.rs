@@ -26,8 +26,11 @@ fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
         "rt_equivalent",
         "rt_type_at",
         "rt_routes",
+        "rt_server_functions",
         "rt_test",
         "rt_build",
+        "rt_run_route",
+        "rt_registry_search",
     ];
     assert_eq!(names(&answer, "result/tools", "name"), known);
     for tool in at(&answer, "result/tools").as_array().expect("tools") {
@@ -36,14 +39,15 @@ fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
         for schema in ["inputSchema", "outputSchema"] {
             assert_eq!(text(tool, &format!("{schema}/type")), "object", "{name}");
         }
-        let reads = !["rt_fix", "rt_test", "rt_build"].contains(&name);
+        let runs = ["rt_test", "rt_run_route"].contains(&name);
+        let reads = !runs && !["rt_fix", "rt_build"].contains(&name);
         assert_eq!(at(tool, "annotations/readOnlyHint").as_bool(), Some(reads), "{name}");
+        assert_eq!(at(tool, "annotations/destructiveHint").as_bool(), Some(runs || name == "rt_fix"), "{name}");
         assert_eq!(
-            at(tool, "annotations/destructiveHint").as_bool(),
-            Some(["rt_fix", "rt_test"].contains(&name)),
+            at(tool, "annotations/openWorldHint").as_bool(),
+            Some(runs || name == "rt_registry_search"),
             "{name}"
         );
-        assert_eq!(at(tool, "annotations/openWorldHint").as_bool(), Some(name == "rt_test"), "{name}");
     }
 }
 
@@ -58,7 +62,10 @@ fn what_a_tool_gives_has_the_form_it_says() {
         ("rt_equivalent", r#"{"from":"useState"}"#),
         ("rt_type_at", r#"{"file":"src/main.ts","line":1,"column":5}"#),
         ("rt_routes", "{}"),
+        ("rt_server_functions", "{}"),
         ("rt_test", "{}"),
+        ("rt_run_route", r#"{"method":"GET","path":"/","headers":{"a":"b"}}"#),
+        ("rt_registry_search", r#"{"query":"dates"}"#),
         ("rt_build", "{}"),
         ("rt_fix", "{}"),
     ];
@@ -68,6 +75,15 @@ fn what_a_tool_gives_has_the_form_it_says() {
         let tool = TOOLS.iter().find(|tool| tool.name == name).expect(name);
         assert_eq!(tool.output.refuse(&made, "the answer"), None, "{name}");
     }
+}
+
+#[test]
+fn a_search_gives_the_packages_or_why_there_are_none() {
+    let project = Project::new(&[]);
+    let made = project.call("rt_registry_search", r#"{"query":"dates"}"#).expect("the packages");
+    assert_eq!(names(&made, "packages", "name"), ["dates"]);
+    let refused = project.call("rt_registry_search", r#"{"query":"none"}"#);
+    assert_eq!(refused, Err("the registry does not answer".to_owned()));
 }
 
 #[test]
@@ -316,6 +332,25 @@ fn a_build_says_what_it_made_or_why_not() {
 }
 
 #[test]
+fn a_build_may_be_the_one_that_is_published() {
+    let project = Project::new(&[]);
+    let host = rt_mcp::project::Host {
+        folder: project.0.clone(),
+        manifest: None,
+        toolchain: project.0.clone(),
+        build: Box::new(|release| Built { ok: release, ..Built::default() }),
+        test: Box::new(|_| Err("no tests".to_owned())),
+        route: Box::new(|_| Err("no application".to_owned())),
+        search: Box::new(|_| Err("no registry".to_owned())),
+    };
+    let server = rt_mcp::server::Server::new(host);
+    for (arguments, release) in [("{}", false), (r#"{"release":false}"#, false), (r#"{"release":true}"#, true)] {
+        let made = called(&server, "rt_build", arguments).expect("an answer");
+        assert_eq!(at(&made, "ok").as_bool(), Some(release), "{arguments}");
+    }
+}
+
+#[test]
 fn the_tests_that_fail_are_told_with_their_difference() {
     let project = Project::new(&[]);
     let report = r#"{"seed":"1","files":[{"path":"tests/a.ts","tests":[
@@ -343,14 +378,27 @@ fn tests_that_do_not_compile_are_an_error() {
 }
 
 #[test]
+fn a_call_of_a_route_has_its_method_its_body_and_its_headers() {
+    let project = Project::new(&[]);
+    let made = project.call("rt_run_route", r#"{"method":"POST","path":"/a?b=1","body":"{}","headers":{"x-a":"1"}}"#);
+    assert_eq!(made, Ok(json(r#"{"status":200,"headers":{"x-a":"1"},"body":"POST /a?b=1 {}"}"#)));
+    let why = project.call("rt_run_route", r#"{"method":"GET","path":"a"}"#).expect_err("a wrong path");
+    assert_eq!(why, "`a` is not the path of a request: it starts with `/`");
+    let why = project.call("rt_run_route", r#"{"method":"GET","path":"/","headers":{"a":1}}"#).expect_err("a number");
+    assert_eq!(why, "`headers` is an object of strings");
+}
+
+#[test]
 fn a_tool_that_panics_says_that_rt_has_a_defect() {
     let project = Project::new(&[]);
     let host = rt_mcp::project::Host {
         folder: project.0.clone(),
         manifest: None,
         toolchain: project.0.clone(),
-        build: Box::new(|| panic!("no tree")),
+        build: Box::new(|_| panic!("no tree")),
         test: Box::new(|_| Err("no tests".to_owned())),
+        route: Box::new(|_| Err("no application".to_owned())),
+        search: Box::new(|_| Err("no registry".to_owned())),
     };
     let server = rt_mcp::server::Server::new(host);
     let why = called(&server, "rt_build", "{}").expect_err("a panic");

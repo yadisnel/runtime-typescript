@@ -1,4 +1,5 @@
-// `rt:http` (033).
+// `rt:http` (033): the requests that a server answers and those that a program makes, the server functions and the tasks.
+
 // What answers the server functions, if the program has any.
 import "./functions.ts";
 export { Ctx, type FileOptions } from "../web/context.ts";

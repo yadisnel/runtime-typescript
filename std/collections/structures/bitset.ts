@@ -9,7 +9,17 @@ const BIT_MASK: i64 = 63;
 const LOWEST: i64 = 1;
 const ALL: i64 = -1;
 
-/** A set of whole numbers from 0, a bit each. */
+/**
+ * A set of whole numbers from 0, a bit each.
+ * @example
+ * ```ts
+ * const seen = new BitSet(64);
+ * seen.set(3);
+ * seen.set(40);
+ * console.log(seen.get(3)); // true
+ * console.log(seen.count()); // 2
+ * ```
+ */
 export class BitSet {
   private readonly words: i64[] = [];
   private bits: i64;

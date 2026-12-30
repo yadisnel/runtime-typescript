@@ -10,6 +10,7 @@ const LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", 
 /** The number of no line. */
 const NONE = -1;
 
+/** Which requests leave a line in the log. */
 export interface RequestLogOptions {
   /** The level of the lines; `info` when it is not given. */
   readonly level?: LogLevel;
@@ -17,7 +18,13 @@ export interface RequestLogOptions {
   readonly skip?: (ctx: Ctx) => boolean;
 }
 
-/** Gives the requests of a folder a line in the log, also where `log.requests` of `rt.toml` is `false`. */
+/**
+ * Gives the requests of a folder a line in the log, also where `log.requests` of `rt.toml` is `false`.
+ * @example
+ * ```ts
+ * export const lines = requestLog({ level: "debug", skip: (ctx) => ctx.url.pathname === "/health" });
+ * ```
+ */
 export function requestLog({ level = "info", skip }: RequestLogOptions = {}): Middleware {
   const own = LEVELS.indexOf(level);
   return middleware((ctx, next) => {

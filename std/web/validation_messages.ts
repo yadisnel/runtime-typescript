@@ -32,11 +32,26 @@ const tables = new Map<string, Messages>([[ENGLISH, en], ["es", es]]);
 
 let activeLocale: () => string = () => ENGLISH;
 
+/**
+ * Changes the messages of the validation errors in a language.
+ * @example
+ * ```ts
+ * messages("es", { required: "Falta este dato." });
+ * ```
+ */
 export function messages(locale: string, table: Partial<Record<IssueCode, string>>): void {
   const tag = locale.toLowerCase();
   tables.set(tag, { ...tables.get(tag), ...table });
 }
 
+/**
+ * Sets the function that says the locale of the messages, which is asked for each one. `rt:i18n` calls it when a program
+ * uses it.
+ * @example
+ * ```ts
+ * followLocale(() => "es");
+ * ```
+ */
 export function followLocale(active: () => string): void {
   activeLocale = active;
 }

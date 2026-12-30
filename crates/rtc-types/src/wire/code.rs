@@ -236,6 +236,11 @@ impl<'c> Coder<'c> {
         if let Some(form) = self.forms.get(&(object, way)) {
             return Ok(form.clone());
         }
+        // The interface that this module declares for a type of the program does not give it a name.
+        let types = &mut self.shapes.checker.types;
+        if types.name(object).is_none() {
+            types.set_written(object);
+        }
         let place = self.forms.len();
         let [own, wire, change] = match way {
             Way::Read => ["V", "R", "r"],

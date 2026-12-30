@@ -1,7 +1,7 @@
 //! The texts of MDX (069 FR-002). What each one means was compared with `@mdx-js/mdx` 3.1.1 and `remark-gfm` 4.
 
-use rtc_content::mdx::{Components, Mdx, Problem, module};
-use rtc_content::{Options, parse};
+use rtc_content::mdx::{Components, Mdx, Problem, markdown, module};
+use rtc_content::{Options, Tags, parse};
 use rtc_syntax::parse::{FileKind, parse_file};
 
 fn made(text: &str) -> Mdx {
@@ -68,8 +68,10 @@ fn indentation_is_not_code() {
 fn the_imports_and_the_exports_go_first() {
     let text = "import A from \"./a.tsx\";\n\nText\n\nexport const b = {\n  c: 1,\n\n  d: 2,\n};\n\n<A b={b.c} />\n";
     let made = made(text);
-    let start =
-        "import A from \"./a.tsx\";\nexport const b = {\n  c: 1,\n\n  d: 2,\n};\nexport default function MdxContent()";
+    let start = concat!(
+        "import A from \"./a.tsx\";\nexport const b = {\n  c: 1,\n\n  d: 2,\n};\n",
+        "import type { JSX as MdxJsx } from \"rt:ui\";\nexport default function MdxContent()",
+    );
     assert!(made.code.starts_with(start), "{}", made.code);
     let line = made.code.lines().position(|line| line.starts_with("<A b")).expect("the element") + 1;
     assert_eq!((made.source_line(1), made.source_line(4), made.source_line(line)), (1, 7, 11));
@@ -96,11 +98,31 @@ fn a_folder_writes_its_elements_with_its_components() {
     let names = ["h1".to_owned(), "a".to_owned(), "code".to_owned()];
     let components = Components { module: "../mdx.tsx", names: &names };
     let code = module("# a\n[b](c) `d` <a/>", Options::mdx(), Some(components)).expect("a module").code;
-    assert!(code.contains("import { components as mdxComponents } from \"../mdx.tsx\";"), "{code}");
+    assert!(code.contains("import { components as mdxGiven } from \"../mdx.tsx\";"), "{code}");
+    assert!(
+        code.contains("const mdxComponents = { h1: mdxComponent(mdxGiven.h1), a: mdxComponent(mdxGiven.a), "),
+        "{code}"
+    );
     assert!(code.contains("<mdxComponents.h1 id=\"a\">{\"a\"}</mdxComponents.h1>"), "{code}");
     assert!(code.contains("<p><mdxComponents.a href=\"c\">{\"b\"}</mdxComponents.a>"), "{code}");
     // What the text writes as an element is that element.
     assert!(code.contains("<mdxComponents.code>{\"d\"}</mdxComponents.code>{\" \"}<a/>"), "{code}");
+}
+
+#[test]
+fn a_text_of_markdown_has_the_components_of_its_folder() {
+    let names = ["em".to_owned()];
+    let components = Components { module: "./mdx-components.tsx", names: &names };
+    let made = |text: &str, tags| {
+        let made = markdown(text, Options { tags, ..Options::default() }, Some(components));
+        assert_eq!(parse_file(made.code.as_bytes(), FileKind::Tsx).diagnostics, [], "{}", made.code);
+        made.code
+    };
+    let shown = made("*a* {b} <i>c</i>", Tags::Shown);
+    assert!(shown.contains("<mdxComponents.em>{\"a\"}</mdxComponents.em>{\" {b} \"}{\"<i>\"}"), "{shown}");
+    let tags = made("*a* <i>c</i>\n\n<div>\n", Tags::Html);
+    assert!(tags.contains("{mdxTags(\"<i>\")}{\"c\"}{mdxTags(\"</i>\")}"), "{tags}");
+    assert!(tags.contains("import { unsafeHTML as mdxTags } from \"rt:ui\";"), "{tags}");
 }
 
 #[test]

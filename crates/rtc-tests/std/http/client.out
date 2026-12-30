@@ -13,6 +13,12 @@ get with a body: TypeError
 a method: TypeError
 1 1 11 10
 0
+a value: {"a":[1,2]}
+after a post: 2
+another type: ValidationError
+no json: SyntaxError
+no success: 404 server/status/404 [status 404]
+what a post sends: 400 server/refuses [POST /refuses [content-type: application/json, content-length: 5] ["x"]]
 post 301: 200 Said true server/a GET /a [authorization: secret] 
 post 302: 200 Said true server/a GET /a [authorization: secret] 
 post 303: 200 Said true server/a GET /a [authorization: secret] 

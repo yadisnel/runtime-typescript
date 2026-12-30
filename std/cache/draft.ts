@@ -10,6 +10,7 @@ const ON = "draft";
 const sealer = programSealer("draft");
 const drafting = new TaskLocal<boolean>();
 
+/** Whether a request sees the drafts, and how to change it. */
 export interface DraftMode {
   readonly isEnabled: boolean;
   /** The browser of the request sees the drafts from its next request on, until it closes. */
@@ -27,6 +28,16 @@ export function isDrafting(): boolean {
   return drafting.value === true;
 }
 
+/**
+ * Lets an editor see what is not published yet, without the cache.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * function enable(ctx: Ctx): void {
+ *   draftMode(ctx).enable();
+ * }
+ * ```
+ */
 export function draftMode(ctx: Ctx): DraftMode {
   return {
     isEnabled: isDraft(ctx),

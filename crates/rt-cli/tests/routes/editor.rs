@@ -176,3 +176,30 @@ fn a_redirect_gives_the_paths_of_the_routes() {
     assert_eq!(string(item, "detail"), "src/routes/users/[id].ts");
     assert!(of(&route("new Response(\"/us|\")")).is_empty());
 }
+
+#[test]
+fn a_translation_gives_the_keys_of_the_messages() {
+    let of = |marked: &str| {
+        let text = marked.replace('^', "");
+        let needle = &marked[marked.find('^').expect("a mark") + 1..];
+        let answer = ask(&project(), "textDocument/completion", ("src/routes/old.ts", &text, needle), &[]);
+        let found = result(&answer).as_array().expect("a list").to_vec();
+        found.iter().map(|item| (string(item, "label"), item.clone(), text.clone())).collect::<Vec<_>>()
+    };
+    let module = |call: &str| {
+        format!(
+            "import {{ defineMessages }} from \"rt:i18n\";\n\n\
+             const messages = defineMessages({{ title: \"Hi\", cart: {{ empty: \"Empty\", pay: \"Pay\" }} }}, {{}});\n\
+             function side(name: \"left\" | \"right\"): string {{\n  return name;\n}}\n\
+             export const text = {call};\n"
+        )
+    };
+    let found = of(&module("messages.t(\"cart.p^\")"));
+    let names: Vec<&str> = found.iter().map(|(name, ..)| name.as_str()).collect();
+    assert_eq!(names, ["cart.empty", "cart.pay", "title"]);
+    let (_, item, text) = &found[1];
+    let edits = [item.get("textEdit").expect("an edit").clone()];
+    assert_eq!(edited(text, &edits), module("messages.t(\"cart.pay\")"));
+    let sides: Vec<String> = of(&module("side(\"^\")")).into_iter().map(|(name, ..)| name).collect();
+    assert_eq!(sides, ["left", "right"]);
+}

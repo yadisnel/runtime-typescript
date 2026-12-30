@@ -11,6 +11,7 @@ import { derOfRaw, rawOfDer } from "./ecdsa_form.ts";
 import { JwtError } from "./jwt_errors.ts";
 import { type Secret, secretBytes } from "./signed.ts";
 
+/** The algorithms that sign a token. */
 export type JwtAlgorithm =
   | "HS256"
   | "HS384"

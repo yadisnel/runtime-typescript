@@ -163,14 +163,28 @@ function write(out: StringBuilder, template: string, args: readonly Formattable[
   }
 }
 
-/** `template` with each placeholder in the text of its argument. */
+/**
+ * `template` with each placeholder in the text of its argument.
+ * @example
+ * ```ts
+ * console.log(format("{} of {}", 2, 5)); // 2 of 5
+ * ```
+ */
 export function format(template: string, ...args: Formattable[]): string {
   const out = new StringBuilder();
   write(out, template, args);
   return out.toString();
 }
 
-/** Appends to `out` what `format` gives. */
+/**
+ * Appends to `out` what `format` gives.
+ * @example
+ * ```ts
+ * const out = new StringBuilder();
+ * formatTo(out, "{}: {}", "page", 3);
+ * console.log(out.toString()); // page: 3
+ * ```
+ */
 export function formatTo(out: StringBuilder, template: string, ...args: Formattable[]): void {
   write(out, template, args);
 }
