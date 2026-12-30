@@ -1,10 +1,11 @@
 use std::os::unix::process::ExitStatusExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 
+use rt_project::assets::Style;
 use rtc_diag::{Diagnostic, Report, Source};
 
-use super::{Wrong, debugger, framed, is_read, options, place, told, url};
+use super::{Styles, Wrong, debugger, framed, is_read, options, place, restyled, told, url};
 use crate::args::{Invocation, parse};
 use crate::commands::{Output, exit};
 use crate::dev::process::Options;
@@ -86,4 +87,26 @@ fn a_person_reads_how_a_process_ended() {
 fn the_debugger_gets_the_printers_and_the_program() {
     let text = debugger(Path::new("/app/.rt/cache/dev/app"));
     assert!(text.contains("rt_gdb.py' -ex 'target remote 127.0.0.1:9229' '/app/.rt/cache/dev/app'"), "{text}");
+}
+
+#[test]
+fn only_the_text_of_a_style_sheet_leaves_the_pages_as_they_are() {
+    let styles = |sheets: &[(&str, &str, &str)]| -> Styles {
+        let style = |address: &str, module: &str| Style { address: address.to_owned(), module: module.to_owned() };
+        sheets.iter().map(|(path, address, module)| ((*path).to_owned(), style(address, module))).collect()
+    };
+    let paths = |paths: &[&str]| paths.iter().map(PathBuf::from).collect::<Vec<_>>();
+    let before = styles(&[("a.css", "a1", ""), ("b.module.css", "b1", "x")]);
+    let after = styles(&[("a.css", "a2", ""), ("b.module.css", "b1", "x")]);
+    let moved = Some(vec![("a1".to_owned(), "a2".to_owned())]);
+    assert_eq!(restyled(&before, &after, &paths(&["/p/a.css"])), moved);
+    assert_eq!(restyled(&before, &after, &paths(&["/p/a.css", "/p/part.CSS"])), moved);
+    // The program may be another one too.
+    assert_eq!(restyled(&before, &after, &paths(&["/p/a.css", "/p/main.ts"])), None);
+    // The pages have the names of the classes.
+    let renamed = styles(&[("a.css", "a1", ""), ("b.module.css", "b2", "y")]);
+    assert_eq!(restyled(&before, &renamed, &paths(&["/p/b.module.css"])), None);
+    let fewer = styles(&[("a.css", "a2", "")]);
+    assert_eq!(restyled(&before, &fewer, &paths(&["/p/a.css"])), None);
+    assert_eq!(restyled(&before, &before, &paths(&["/p/a.css"])), None);
 }

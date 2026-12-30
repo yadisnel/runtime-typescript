@@ -65,13 +65,19 @@
     if (event.key === "Escape" && host !== null) show(null);
   });
 
-  /** Loads again each style sheet of the page that is at `url`, and removes the old one when the new one is there. */
-  function changeStyle(url) {
+  /** The style sheet that is loading in the place of each one. */
+  const loading = new WeakMap();
+
+  /** Puts the style sheet at `url` in the place of those of the page that are at one of `before`, once it is there. */
+  function changeStyle(url, before) {
     const next = new URL(url, location.href);
+    const paths = before.map((old) => new URL(old, location.href).pathname);
     for (const link of document.querySelectorAll("link[rel~=stylesheet]")) {
-      if (new URL(link.href).pathname !== next.pathname) continue;
+      // One that was loading may have gone with this change.
+      if (!link.isConnected || !paths.includes(new URL(link.href).pathname)) continue;
+      loading.get(link)?.remove();
       const fresh = link.cloneNode();
-      next.searchParams.set("t", String(Date.now()));
+      loading.set(link, fresh);
       fresh.href = next.href;
       fresh.addEventListener("load", () => link.remove(), { once: true });
       fresh.addEventListener("error", () => fresh.remove(), { once: true });
@@ -106,7 +112,7 @@
         break;
       case "css":
         show(null);
-        changeStyle(message.url);
+        changeStyle(message.url, message.before);
         break;
     }
   }

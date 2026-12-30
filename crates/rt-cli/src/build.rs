@@ -29,7 +29,7 @@ use rtc_link::sbom::{self, Contents, Package};
 use rtc_link::sections::Sections;
 
 use crate::analyze::{History, Kind, Sizes};
-use crate::assets::Files;
+use crate::assets::{Files, Placing};
 use crate::bill::{self, Parts};
 use crate::cmd::test::coverage;
 use crate::crates::Native;
@@ -52,6 +52,8 @@ pub struct Settings {
     pub user_cache: Option<PathBuf>,
     /// Where the assets are served from, when it is not the program.
     pub cdn: Option<String>,
+    /// Where the program that serves the assets has them.
+    pub placing: Placing,
     /// The options of the code generator.
     pub code: CodegenOptions,
     /// The Rust crates of the project.

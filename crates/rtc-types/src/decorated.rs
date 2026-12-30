@@ -55,6 +55,28 @@ pub(crate) fn rewrite(program: &mut Program, texts: &[&str]) -> BTreeMap<usize, 
     edits.into_iter().map(|(file, edits)| (file, edits.finish())).collect()
 }
 
+/// Where the parts of a program are in the texts that were written, for what a person reads.
+impl Program {
+    /// The offset in the text of `file` that was written of the byte at `offset` of the one that is compiled.
+    #[must_use]
+    pub fn written_at(&self, file: usize, offset: u32) -> u32 {
+        self.rewritten.get(&file).map_or(offset, |text| text.before(offset))
+    }
+
+    /// Whether somebody wrote the code of `file` that ends at `hi`, as `rtc-swc` numbers the bytes. The code of a
+    /// person ends with something of theirs, also when the compiler gives it another name or puts something in it.
+    #[must_use]
+    pub fn is_written(&self, file: usize, hi: u32) -> bool {
+        self.rewritten.get(&file).is_none_or(|text| text.is_written(hi.saturating_sub(2)))
+    }
+
+    /// The name that the member `name` of a class of `file` was written with.
+    #[must_use]
+    pub fn written_name<'n>(&'n self, file: usize, name: &'n str) -> &'n str {
+        self.rewritten.get(&file).map_or(name, |text| text.written_name(name))
+    }
+}
+
 /// Whether a module has a decorated class.
 pub(crate) fn has_decorators(module: &Module) -> bool {
     !decorated_classes(module).is_empty()

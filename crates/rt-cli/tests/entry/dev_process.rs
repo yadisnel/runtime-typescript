@@ -48,6 +48,8 @@ struct Case {
     place: PathBuf,
     reports: UnixDatagram,
     processes: Processes,
+    /// Whether the next process has the pages of the one before.
+    keeps_pages: bool,
 }
 
 impl Case {
@@ -58,13 +60,13 @@ impl Case {
         let reports = UnixDatagram::bind(place.join(REPORT)).expect("a socket");
         reports.set_read_timeout(Some(LONG)).expect("a time");
         let processes = Processes::new(Folder::new(&place).expect("a folder"), options);
-        Self { place, reports, processes }
+        Self { place, reports, processes, keeps_pages: false }
     }
 
     fn start(&mut self) -> Start {
         let program = std::env::current_exe().expect("this program");
         let started = Instant::now();
-        let start = self.processes.start(&program, || started.elapsed() > LONG);
+        let start = self.processes.start((&program, self.keeps_pages), || started.elapsed() > LONG);
         start.expect("it starts")
     }
 
@@ -109,6 +111,22 @@ fn the_next_process_takes_the_place_of_the_one_that_serves() {
     assert_eq!((case.processes.is_serving(), case.processes.leaving()), (true, 1));
 }
 
+fn a_process_with_the_same_pages_has_the_number_of_their_build() {
+    let mut case = Case::new(Options { arguments: arguments("serves"), ..Options::default() });
+    let mut started = |keeps_pages, number| {
+        case.keeps_pages = keeps_pages;
+        assert!(matches!(case.start(), Start::Serves(found) if found == number));
+        let report = case.report();
+        assert!(report.starts_with(&format!(",,,{number},")), "{report}");
+    };
+    started(false, 1);
+    started(true, 1);
+    started(true, 1);
+    // No page has had the number.
+    started(false, 4);
+    started(true, 4);
+}
+
 fn the_program_has_what_the_command_line_says() {
     let options = Options {
         port: Some(81),
@@ -137,7 +155,7 @@ fn a_newer_change_ends_the_wait() {
     let mut case = Case::new(Options { arguments: arguments("waits"), ..Options::default() });
     let program = std::env::current_exe().expect("this program");
     let mut asked = 0;
-    let start = case.processes.start(&program, || {
+    let start = case.processes.start((&program, false), || {
         asked += 1;
         asked == 3
     });
@@ -154,9 +172,9 @@ fn a_process_that_ends_on_its_own_is_told_once() {
 
 fn a_program_that_is_not_there_is_an_error() {
     let mut case = Case::new(Options::default());
-    assert!(case.processes.start(Path::new("/nowhere/app"), || false).is_err());
+    assert!(case.processes.start((Path::new("/nowhere/app"), false), || false).is_err());
     let mut case = Case::new(Options { is_inspected: true, ..Options::default() });
-    let start = case.processes.start(Path::new("/nowhere/app"), || false);
+    let start = case.processes.start((Path::new("/nowhere/app"), false), || false);
     // Without `gdbserver` there is nothing to run, and with it there is no program.
     assert!(matches!(start, Err(_) | Ok(Start::Ended(_))), "{start:?}");
 }
@@ -165,10 +183,14 @@ fn main() {
     if std::env::var_os(SOCKET_VARIABLE).is_some() {
         program();
     }
-    let cases: [(&str, fn()); 6] = [
+    let cases: [(&str, fn()); 7] = [
         (
             "the_next_process_takes_the_place_of_the_one_that_serves",
             the_next_process_takes_the_place_of_the_one_that_serves,
+        ),
+        (
+            "a_process_with_the_same_pages_has_the_number_of_their_build",
+            a_process_with_the_same_pages_has_the_number_of_their_build,
         ),
         ("the_program_has_what_the_command_line_says", the_program_has_what_the_command_line_says),
         (

@@ -30,6 +30,14 @@ impl Output {
         Self::named(hashed(file, &plain), plain)
     }
 
+    /// The file `file` with the bytes `plain`, and no smaller forms.
+    #[must_use]
+    pub fn whole(file: &str, plain: Vec<u8>) -> Self {
+        let name = hashed(file, &plain);
+        let (media_type, _) = media_type(&name);
+        Self { name, media_type, plain, gzip: None, brotli: None }
+    }
+
     /// The file that is served as `name`, which already has a hash, with the bytes `plain`.
     #[must_use]
     pub fn named(name: String, plain: Vec<u8>) -> Self {

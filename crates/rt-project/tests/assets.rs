@@ -57,8 +57,11 @@ impl Folder {
     }
 
     fn built_for(&self, cdn: Option<&str>) -> Analysis {
-        let making = (Threads(2), Making::Files { kept: &Nothing, cdn });
-        deep(|| analyse_with(&self.project(), &[], making, &Disk).expect("the modules"))
+        self.built_as(Making::Files { kept: &Nothing, cdn })
+    }
+
+    fn built_as(&self, making: Making<'_>) -> Analysis {
+        deep(|| analyse_with(&self.project(), &[], (Threads(2), making), &Disk).expect("the modules"))
     }
 }
 
@@ -270,4 +273,39 @@ fn a_sheet_that_names_no_file_says_which() {
     );
     let expected = "module::not-found src/c.css [url(no.png)]: There is no file `src/no.png`";
     assert_eq!(told(&folder.checked()), [expected]);
+}
+
+#[test]
+fn rt_dev_serves_the_files_as_they_are() {
+    let main = "import logo from \"./logo.png\";\nimport inter from \"./font.ttf\";\nimport \"./global.css\";\n\
+        import styles from \"./card.module.css\";\n\
+        console.log(logo.url, logo.sources.length, inter.url, styles.card);\n";
+    let (logo, font) =
+        (vector("rt-image/tests/vectors/source-180x100.png"), vector("rt-font/tests/fonts/positions.ttf"));
+    let files: [(&str, &[u8]); 5] = [
+        ("src/main.ts", main.as_bytes()),
+        ("src/logo.png", &logo),
+        ("src/font.ttf", &font),
+        ("src/global.css", b"body { margin: 0 }"),
+        ("src/card.module.css", b".card { top: 0 }"),
+    ];
+    let folder = Folder::new("whole", &files);
+    let built = folder.built_as(Making::Whole { kept: &Nothing });
+    assert_eq!(told(&built), [""; 0]);
+    let of = |name: &str| built.assets.outputs.iter().find(|output| output.name.starts_with(name)).expect("a file");
+    assert_eq!((&of("logo.").plain, &of("font.").plain), (&logo, &font));
+    assert!(
+        of("font.").name.rsplit('.').next() == Some("ttf")
+            && module(&built, "src/font.ttf").contains(&of("font.").name)
+    );
+    assert!(built.assets.outputs.iter().all(|output| output.gzip.is_none() && output.brotli.is_none()));
+    assert!(module(&built, "src/logo.png").contains("sources: []"), "{}", module(&built, "src/logo.png"));
+    let made = built.assets.images(&Nothing, Threads(1)).expect("no image to make");
+    assert_eq!(made.len(), 0);
+    // Whoever changes the style sheets knows where they are, and the names of the classes.
+    let styles: Vec<_> = built.assets.styles.iter().collect();
+    let [(card, of_card), (global, of_global)] = styles[..] else { panic!("{styles:?}") };
+    assert!(card.ends_with(" src/card.module.css") && global.ends_with(" src/global.css"), "{styles:?}");
+    assert_eq!(of_global.address, format!("/_a/{}", of("global.").name));
+    assert!(of_card.module.contains("card") && of_card.address.starts_with("/_a/card.module."), "{of_card:?}");
 }

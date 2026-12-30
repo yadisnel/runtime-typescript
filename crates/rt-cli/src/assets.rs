@@ -17,6 +17,18 @@ use rtc_link::dist::Dist;
 
 use crate::build::{Failure, Settings};
 
+/// Where the program has the files that it serves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Placing {
+    /// Where the manifest says.
+    #[default]
+    Manifest,
+    /// All of them in the folder beside it, and no others (041 FR-008).
+    Beside,
+    /// The same, with those of the builds before, which the process that serves meanwhile still needs.
+    BesideOthers,
+}
+
 /// The list of the files that go to a CDN.
 const MANIFEST: &str = "manifest.json";
 /// `build.inline_max` when the manifest does not have it.
@@ -50,6 +62,7 @@ pub(crate) struct Files {
     outputs: Vec<Output>,
     embed: Embed,
     cdn: Option<String>,
+    placing: Placing,
 }
 
 impl Files {
@@ -60,7 +73,8 @@ impl Files {
             Failure::Found(vec![Code::AssetImage.diagnostic(format!("`{name}` cannot be in a page: {error}"))])
         })?;
         let outputs = assets.outputs.iter().cloned().chain(images).collect();
-        Ok(Self { outputs, embed: embed(project, settings), cdn: settings.cdn.clone() })
+        let (embed, cdn) = (embed(project, settings), settings.cdn.clone());
+        Ok(Self { outputs, embed, cdn, placing: settings.placing })
     }
 
     /// What tells these files from others: their names have the hash of their bytes.
@@ -92,7 +106,10 @@ impl Files {
         let files = beside.iter().map(|(name, bytes)| (Path::new(name), *bytes));
         let all: Vec<(&Path, &[u8])> =
             files.chain(list.as_ref().map(|list| (Path::new(MANIFEST), list.as_bytes()))).collect();
-        dist.write_assets(&all)?;
+        match self.placing {
+            Placing::BesideOthers => dist.add_assets(&all)?,
+            Placing::Manifest | Placing::Beside => dist.write_assets(&all)?,
+        }
         Ok(all.iter().map(|(name, _)| dist.assets().join(name)).collect())
     }
 }
@@ -100,7 +117,7 @@ impl Files {
 /// Where the files go. Those of a CDN are uploaded from the folder, so all of them are there.
 fn embed(project: &Project, settings: &Settings) -> Embed {
     match project.manifest.text("build.embed") {
-        _ if settings.cdn.is_some() => Embed::None,
+        _ if settings.cdn.is_some() || settings.placing != Placing::Manifest => Embed::None,
         "all" => Embed::All,
         "none" => Embed::None,
         _ => {

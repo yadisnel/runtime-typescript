@@ -37,6 +37,20 @@ pub enum Making<'k> {
         /// The address that the files are served from, when it is not the one of the program.
         cdn: Option<&'k str>,
     },
+    /// The files as they are in the project, for `rt dev`: no smaller forms, no other sizes and whole fonts.
+    Whole {
+        /// The images of other builds.
+        kept: &'k dyn Kept,
+    },
+}
+
+/// A style sheet of a program, for whoever changes it while the program runs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Style {
+    /// Where it is served.
+    pub address: String,
+    /// The module that its import gives, which has the names of its classes.
+    pub module: String,
 }
 
 /// The files that a program serves.
@@ -48,6 +62,8 @@ pub struct Assets {
     images: Vec<Waiting>,
     /// The text of each style sheet, by its module in the graph.
     pub sheets: BTreeMap<usize, String>,
+    /// The style sheets, by the package and the path of each one.
+    pub styles: BTreeMap<String, Style>,
 }
 
 /// An image, by its name, and the widths that the pages ask for.
@@ -120,7 +136,11 @@ pub(crate) fn load(
         ready.found.extend(one.found.into_iter().map(|wrong| wrong.placed(id, graph, sources)));
         ready.assets.outputs.extend(one.outputs);
         ready.assets.images.extend(one.image);
-        ready.assets.sheets.extend(one.sheet.map(|sheet| (id, sheet)));
+        if let Some(sheet) = one.sheet {
+            ready.assets.sheets.insert(id, sheet.text);
+            let style = Style { address: sheet.address, module: one.text.clone() };
+            ready.assets.styles.insert(sheet.path, style);
+        }
         set(graph, sources, id, one.text);
     }
     for id in 0..graph.modules.len() {
@@ -146,8 +166,15 @@ struct Made {
     text: String,
     outputs: Vec<Output>,
     image: Option<Waiting>,
-    sheet: Option<String>,
+    sheet: Option<Sheet>,
     found: Vec<Wrong>,
+}
+
+/// A style sheet: its package and its path, its text and where it is served.
+struct Sheet {
+    path: String,
+    text: String,
+    address: String,
 }
 
 /// A problem of an asset.
@@ -205,11 +232,16 @@ impl Loader<'_> {
             Kind::Font => self.font(name, &module.source),
             kind @ (Kind::Classes | Kind::Sheet) => self.sheet(kind, name, module),
             Kind::File => {
-                let output = Output::new(name, module.source.clone());
+                let output = self.output(name, module.source.clone());
                 let text = file(&self.address(&output.name), output.media_type);
                 Made { text, outputs: vec![output], ..Made::default() }
             }
         }
+    }
+
+    /// The file `name` that the program serves.
+    fn output(&self, name: &str, bytes: Vec<u8>) -> Output {
+        if let Making::Whole { .. } = self.making { Output::whole(name, bytes) } else { Output::new(name, bytes) }
     }
 
     fn address(&self, name: &str) -> String {
@@ -219,10 +251,11 @@ impl Loader<'_> {
     fn image(&self, id: usize, name: &str, bytes: &[u8]) -> Made {
         let mut made = Made::default();
         let facts = size(bytes).and_then(|(width, height)| {
-            let Making::Files { kept, .. } = self.making else {
-                return Ok(ImageFacts { width, height, ..ImageFacts::default() });
+            let (kept, widths) = match self.making {
+                Making::Types => return Ok(ImageFacts { width, height, ..ImageFacts::default() }),
+                Making::Files { kept, .. } => (kept, self.uses.widths(id, width)),
+                Making::Whole { kept } => (kept, Vec::new()),
             };
-            let widths = self.uses.widths(id, width);
             let picture = picture(name, bytes, &widths, kept)?;
             let facts = ImageFacts::of(&picture, |name| self.address(name));
             made.image = (!picture.variants.is_empty()).then(|| Waiting {
@@ -242,9 +275,10 @@ impl Loader<'_> {
 
     fn font(&self, name: &str, bytes: &[u8]) -> Made {
         let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-        let made = match &self.characters {
-            None => family(bytes).map(|family| (family, None)),
-            Some(characters) => font(bytes, characters)
+        let made = match (&self.characters, self.making) {
+            (_, Making::Whole { .. }) => family(bytes).map(|family| (family, Some(self.output(name, bytes.to_vec())))),
+            (None, _) => family(bytes).map(|family| (family, None)),
+            (Some(characters), _) => font(bytes, characters)
                 .map(|made| (made.family, Some(Output::new(&format!("{stem}.woff2"), made.bytes)))),
         };
         match made {
@@ -265,7 +299,7 @@ impl Loader<'_> {
         let read = |path: &str| self.files.read(&format!("{folder}/{path}"));
         let outputs = RefCell::new(Vec::new());
         let served = |path: &str| {
-            let output = Output::new(path.rsplit('/').next().unwrap_or(path), read(path)?);
+            let output = self.output(path.rsplit('/').next().unwrap_or(path), read(path)?);
             let address = self.address(&output.name);
             outputs.borrow_mut().push(output);
             Some(address)
@@ -278,19 +312,21 @@ impl Loader<'_> {
             Ok(sheet) => sheet,
             Err(found) => return wrong_sheet(kind, found, &read),
         };
-        let (sheet, text) = if kind == Kind::Classes {
+        let path = format!("{:?} {}", module.root, module.path);
+        let (sheet, module) = if kind == Kind::Classes {
             // The same file has the same names in every build.
-            let digits = rt_blake3::hash(format!("{:?} {}", module.root, module.path).as_bytes());
+            let digits = rt_blake3::hash(path.as_bytes());
             let suffix = digits[..3].iter().fold(String::new(), |text, byte| format!("{text}{byte:02x}"));
             let own = scoped(sheet, &suffix);
             (own.sheet, classes(&own.classes))
         } else {
             (sheet, SHEET.to_owned())
         };
-        let sheet = print(&sheet);
-        let mut outputs = outputs.into_inner();
-        outputs.push(Output::new(name, sheet.clone().into_bytes()));
-        Made { text, outputs, sheet: Some(sheet), ..Made::default() }
+        let text = print(&sheet);
+        let output = self.output(name, text.clone().into_bytes());
+        let sheet = Sheet { path, text, address: self.address(&output.name) };
+        let outputs = outputs.into_inner().into_iter().chain([output]).collect();
+        Made { text: module, outputs, sheet: Some(sheet), ..Made::default() }
     }
 }
 

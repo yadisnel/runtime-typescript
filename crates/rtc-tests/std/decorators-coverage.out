@@ -1,0 +1,26 @@
+4,0,3,false
+8:3 statement: 1
+9:5 statement: 2
+16:5 statement: 1
+19:5 statement: 2
+19:29 statement: 1
+20:5 statement: 1
+21:5 statement: 1
+24:5 statement: 1
+27:5 statement: 0
+30:5 statement: 0
+34:3 statement: 1
+35:3 statement: 1
+3:1 function kept: 5
+4:1 function twice: 1
+8:10 function (anonymous): 2
+15:9 function Shop.left: 1
+18:10 function Shop.sell: 2
+23:13 function get Shop.empty: 1
+26:9 function Shop.#hidden: 0
+29:3 function Shop.lost: 0
+33:8 function run: 1
+19:29 way of branch 0: 1
+19:5 way of branch 0: 1
+24:12 way of branch 1: 1
+24:32 way of branch 1: 1

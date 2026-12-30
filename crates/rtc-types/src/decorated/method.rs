@@ -86,6 +86,8 @@ impl Rewriter<'_, '_> {
         let fixed = if member.is_static || is_free { "static " } else { "" };
         let text = format!(" {words}{called} {fixed}{word}{}", names.own());
         self.edits.replace((last, key.1), &text, key.0);
+        let shown = member.shown(self.text_of(member.key_span));
+        self.edits.named(names.own(), shown);
     }
 
     fn parts(&mut self, function: &Function) -> Parts {
