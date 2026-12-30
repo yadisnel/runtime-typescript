@@ -56,6 +56,7 @@ impl Checker {
                 self.declared.exported_names.extend(names.into_iter().map(|(_, span)| (file, span.lo)));
             }
         }
+        self.record_last_assigned(module);
         self.bind_early_aliases(module);
         self.hoist_all(&items);
         let stmts = module.body.iter().filter_map(|item| match item {
@@ -395,7 +396,6 @@ impl Checker {
             ModuleItem::ModuleDecl(_) => None,
         });
         self.declared.auto_lets.assigned_names.push(assigned_names(statements));
-        self.declared.block_assignments.push(crate::flow::last_assignments_of_module(module));
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.check_stmt(stmt),
@@ -405,7 +405,6 @@ impl Checker {
                 }
             }
         }
-        self.declared.block_assignments.pop();
         self.declared.auto_lets.assigned_names.pop();
         self.check_ambient_values(module);
         self.check_sql(module);
@@ -738,7 +737,6 @@ impl Checker {
     pub fn check_block(&mut self, stmts: &[Stmt]) {
         let names = assigned_names(stmts.iter());
         self.declared.auto_lets.assigned_names.push(names);
-        self.declared.block_assignments.push(crate::flow::last_assignments(stmts));
         self.push_scope();
         self.hoist_stmts(stmts.iter());
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = stmts
@@ -753,7 +751,6 @@ impl Checker {
             self.check_stmt(stmt);
         }
         self.declared.auto_lets.assigned_names.pop();
-        self.declared.block_assignments.pop();
         self.pop_scope();
     }
 
@@ -1219,22 +1216,9 @@ impl Checker {
     }
 
     /// The body of a function, a constructor or a static block, with the names it assigns anywhere known while it
-    /// is checked (auto-typed `let`s and aliased conditions read them).
+    /// is checked (auto-typed `let`s read them).
     pub(crate) fn check_body(&mut self, stmts: &[Stmt]) {
         let names = assigned_names(stmts.iter());
-        let last = crate::flow::last_assignments(stmts);
-        // A parameter the body assigns again holds no condition an alias tested, nor, after its last assignment,
-        // a narrowing in the functions inside it.
-        for name in &names {
-            if let Some(index) = self.lookup_local(name)
-                && self.symbols[index].kind == SymbolKind::Parameter
-            {
-                self.declared.reassigned.insert(index);
-                if let Some(at) = last.get(name) {
-                    self.declared.last_assigned.insert(index, *at);
-                }
-            }
-        }
         self.declared.auto_lets.assigned_names.push(names);
         self.check_block(stmts);
         self.declared.auto_lets.assigned_names.pop();
@@ -1275,7 +1259,6 @@ impl Checker {
                 } else if var.kind == VarDeclKind::Let && declared.is_none() {
                     self.record_auto_let(declarator, &binding.id.sym, index);
                 }
-                self.record_reassigned(var.kind, &binding.id.sym, index);
                 self.record_alias(var.kind, declarator, index);
                 let ty = if declared.is_none() { self.with_expandos(index, ty) } else { ty };
                 let symbol = &mut self.symbols[index];
@@ -1326,18 +1309,6 @@ impl Checker {
         let is_union = matches!(self.types.get(self.symbols[index].ty), Type::Union(_) | Type::Boolean);
         if let Some(value) = value.filter(|v| *v != well_known::ERROR && is_union) {
             self.narrow_assigned(index, value);
-        }
-    }
-
-    /// Keeps whether the variable `name` is assigned again after its declaration, and where last.
-    fn record_reassigned(&mut self, kind: VarDeclKind, name: &str, index: usize) {
-        let names = self.declared.auto_lets.assigned_names.last();
-        if kind != VarDeclKind::Const && names.is_some_and(|names| names.iter().any(|n| *n == *name)) {
-            self.declared.reassigned.insert(index);
-        }
-        let last = self.declared.block_assignments.last().and_then(|block| block.get(name));
-        if let (VarDeclKind::Let, Some(at)) = (kind, last.copied()) {
-            self.declared.last_assigned.insert(index, at);
         }
     }
 

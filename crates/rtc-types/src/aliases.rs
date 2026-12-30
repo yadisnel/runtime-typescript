@@ -122,7 +122,7 @@ impl Checker {
     fn is_steady(&self, name: &str) -> bool {
         self.lookup(name).is_none_or(|root| match self.symbols[root].kind {
             SymbolKind::Const | SymbolKind::Function | SymbolKind::Class | SymbolKind::Enum => true,
-            SymbolKind::Parameter | SymbolKind::Let => !self.declared.reassigned.contains(&root),
+            SymbolKind::Parameter | SymbolKind::Let => self.last_assigned(root).is_none(),
             SymbolKind::TypeImport | SymbolKind::TypeExport => false,
         })
     }
@@ -249,13 +249,12 @@ impl Checker {
     pub(crate) fn with_destructured(&mut self, facts: Vec<Fact>) -> Vec<Fact> {
         let mut out = facts.clone();
         for (symbol, narrowed) in facts {
-            let reassigned = &self.declared.reassigned;
             let groups: Vec<DestructuredGroup> = self
                 .declared
                 .groups
                 .iter()
                 .filter(|g| g.members.iter().any(|(s, _)| *s == symbol))
-                .filter(|g| g.members.iter().all(|(s, _)| !reassigned.contains(s)))
+                .filter(|g| g.members.iter().all(|(s, _)| self.last_assigned(*s).is_none()))
                 .cloned()
                 .collect();
             for group in groups {
