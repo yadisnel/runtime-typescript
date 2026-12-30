@@ -33,6 +33,7 @@ function mixed(): string {
   const parts = [];
   parts.push(1, "two");
   parts.push(...[true, false]);
+  parts.push(...[...[null], 3]);
   return parts.map((part) => typeof part).join();
 }
 

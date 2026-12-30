@@ -459,7 +459,7 @@ impl FunctionCx<'_, '_> {
             return self.fail(arguments.span, format!("the method `{name}` of an array"));
         }
         let mut values = Vec::new();
-        for arg in arguments.args {
+        for arg in arguments.args.iter().flat_map(spread_elements) {
             let value = self.expr(&arg.expr)?;
             if arg.spread.is_none() {
                 values.push((value, None));

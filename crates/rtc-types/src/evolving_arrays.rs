@@ -10,7 +10,7 @@ use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
 
 /// What an array that began empty and without a type has held.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Followed {
     /// The elements put in it so far.
     now: Vec<TypeId>,
@@ -152,10 +152,21 @@ impl Checker {
         }
         let Some(index) = self.followed(&member.obj) else { return };
         for argument in arguments {
-            let ty = self.ir.type_of(self.file, &argument.expr).unwrap_or(well_known::ERROR);
-            let ty = if argument.spread.is_some() { self.element_of(ty) } else { ty };
-            self.add_element(index, ty);
+            for ty in self.added(argument) {
+                self.add_element(index, ty);
+            }
         }
+    }
+
+    /// The types of the elements that `argument` adds: `...[a, b]` those of its values, which are arguments themselves.
+    fn added(&mut self, argument: &ExprOrSpread) -> Vec<TypeId> {
+        if argument.spread.is_some()
+            && let Expr::Array(array) = crate::flow::unparenthesized(&argument.expr)
+        {
+            return array.elems.iter().flatten().flat_map(|element| self.added(element)).collect();
+        }
+        let ty = self.ir.type_of(self.file, &argument.expr).unwrap_or(well_known::ERROR);
+        vec![if argument.spread.is_some() { self.element_of(ty) } else { ty }]
     }
 
     /// After `r[i] = value`, with a numeric `i`: the element it adds.
@@ -166,6 +177,21 @@ impl Checker {
         if self.ir.type_of(self.file, &key.expr).is_some_and(|ty| self.assignable(ty, well_known::NUMBER)) {
             self.add_element(index, value);
         }
+    }
+
+    /// Whether `target` is a variable whose elements are followed.
+    pub(crate) fn follows(&self, target: &AssignTarget) -> bool {
+        let AssignTarget::Simple(SimpleAssignTarget::Ident(name)) = target else { return false };
+        self.lookup(&name.id.sym).is_some_and(|index| self.declared.evolving.contains_key(&index))
+    }
+
+    /// The type of `value`, assigned to a followed variable: any array fits, with the elements that it writes.
+    pub(crate) fn assign_followed(&mut self, value: &Expr, open: TypeId, at: rtc_swc::common::Span) -> TypeId {
+        let ty = self.check_expr(value, None);
+        if !self.assignable(ty, open) {
+            self.report_not_fitting(ty, open, at, false);
+        }
+        ty
     }
 
     /// After `r = value`: an empty array begins again; whether `value` is one and `index` follows its elements.
