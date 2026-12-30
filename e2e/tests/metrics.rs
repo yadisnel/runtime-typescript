@@ -71,10 +71,13 @@ fn each_route_has_its_requests_times_and_bytes() {
         assert_ne!(count, "0");
     }
     assert!(text.contains(r#"rt_build_info{version=""#), "{text}");
-    // The request that collected them had not ended.
-    let own = r#"rt_http_requests_total{route="",method="GET",status="2xx"}"#;
-    assert!(!text.contains(own), "{text}");
-    assert!(clients[1].get("/_rt/metrics").body.contains(own));
+    // The request that collected them had not ended, and the one before it counts. Those of the health came first.
+    let own = |text: &str| -> usize {
+        let line = r#"rt_http_requests_total{route="",method="GET",status="2xx"} "#;
+        text.lines().find_map(|own| own.strip_prefix(line)).map_or(0, |count| count.parse().expect("a number"))
+    };
+    let next = clients[1].get("/_rt/metrics").body;
+    assert_eq!(own(&next), own(&text) + 1, "{next}");
     each_request_is_counted(&mut clients[2], 3 * asked);
 }
 

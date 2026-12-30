@@ -60,7 +60,7 @@ fn the_program_ends_after_the_last_line_of_every_core() {
 // covers 038/FR-007
 #[test]
 fn a_fatal_entry_is_the_last_one_and_the_code_is_1() {
-    let output = run("fatal=debug").output().expect("the program runs");
+    let output = run("quiet=error,fatal=debug").output().expect("the program runs");
     assert_eq!(output.status.code(), Some(1));
     let lines = lines(&output);
     assert_eq!(lines.len(), 4 * ENTRIES + 1);

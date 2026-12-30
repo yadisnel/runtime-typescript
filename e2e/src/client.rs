@@ -59,6 +59,16 @@ impl Client {
     ///
     /// When the bytes are not such an answer.
     pub fn answer(&mut self) -> Answer {
+        let (answer, body) = self.answer_of_bytes();
+        Answer { body: String::from_utf8(body).expect("a text"), ..answer }
+    }
+
+    /// Reads the next answer as [`Self::answer`] does, whose body is no text: it comes apart.
+    ///
+    /// # Panics
+    ///
+    /// When the bytes are not such an answer.
+    pub fn answer_of_bytes(&mut self) -> (Answer, Vec<u8>) {
         let line = self.line();
         let status = line.strip_prefix("HTTP/1.1 ").and_then(|rest| rest.get(..3)).and_then(|code| code.parse().ok());
         let status = status.unwrap_or_else(|| panic!("no status in {line:?}"));
@@ -71,14 +81,13 @@ impl Client {
             let (name, value) = line.split_once(':').unwrap_or_else(|| panic!("no header in {line:?}"));
             headers.push((name.to_ascii_lowercase(), value.trim().to_owned()));
         }
-        let mut answer = Answer { status, headers, body: String::new() };
+        let answer = Answer { status, headers, body: String::new() };
         let body = if answer.header("transfer-encoding") == Some("chunked") {
             self.chunks()
         } else {
             self.bytes(answer.header("content-length").map_or(0, |length| length.parse().expect("a length")))
         };
-        answer.body = String::from_utf8(body).expect("a text");
-        answer
+        (answer, body)
     }
 
     fn bytes(&mut self, length: usize) -> Vec<u8> {
@@ -105,6 +114,12 @@ impl Client {
     pub fn get(&mut self, path: &str) -> Answer {
         self.send(format!("GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n").as_bytes());
         self.answer()
+    }
+
+    /// Does the same as [`Self::get`] for a body that is no text.
+    pub fn get_bytes(&mut self, path: &str) -> (Answer, Vec<u8>) {
+        self.send(format!("GET {path} HTTP/1.1\r\nhost: localhost\r\n\r\n").as_bytes());
+        self.answer_of_bytes()
     }
 
     /// Whether the server closed the connection.
