@@ -572,6 +572,22 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::info::run,
     },
     CommandSpec {
+        name: "tls",
+        usage: "status",
+        summary: "Print the certificate of the server: its domains, its end and its last renewal.",
+        options: &[
+            JSON,
+            OptionSpec {
+                name: "--cert",
+                value: Some("path"),
+                help: "the certificate, in place of that of the project",
+            },
+            OptionSpec { name: "--storage", value: Some("path"), help: "the folder where the server keeps it" },
+        ],
+        max_arguments: 1,
+        run: cmd::tls::run,
+    },
+    CommandSpec {
         name: "agents",
         usage: "update",
         summary: "Write again the instructions of rt for coding agents.",

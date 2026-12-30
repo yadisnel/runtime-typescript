@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rt_std_crypto::random::Pool;
 use rt_tls::keyschedule::Secret;
 use rt_tls::{CertifiedKey, ProofIdentity, ServerConfig, Version};
+use rt_x509::Certificate;
 
 use super::challenges::{ALPN, Kind, Proof, answer};
 use super::{Error, Solver};
@@ -25,6 +26,8 @@ pub struct Site {
 struct Parts {
     base: ServerConfig,
     proofs: Vec<(Proof, Option<ProofIdentity>)>,
+    /// Whether the certificate is of an authority, and not the one that the site signs itself.
+    is_certified: bool,
 }
 
 impl Parts {
@@ -58,7 +61,7 @@ impl Site {
             ticket_key: Some(Secret(ticket_key.to_vec())),
             ..ServerConfig::new(CertifiedKey::new(vec![certificate], key))
         };
-        let parts = Parts { base, proofs: Vec::new() };
+        let parts = Parts { base, proofs: Vec::new(), is_certified: false };
         Ok(Self { kinds, current: RwLock::new(parts.config()), parts: Mutex::new(parts) })
     }
 
@@ -78,7 +81,17 @@ impl Site {
 
     /// Serves another certificate from now on.
     pub fn serve(&self, identity: CertifiedKey) {
-        self.change(|parts| parts.base.identity = identity);
+        self.change(|parts| {
+            parts.base.identity = identity;
+            parts.is_certified = true;
+        });
+    }
+
+    /// The certificate that the site serves, unless it is still the one that it signs itself.
+    #[must_use]
+    pub fn certificate(&self) -> Option<Certificate> {
+        let parts = self.parts();
+        parts.base.identity.chain.first().filter(|_| parts.is_certified).cloned()
     }
 
     fn parts(&self) -> MutexGuard<'_, Parts> {

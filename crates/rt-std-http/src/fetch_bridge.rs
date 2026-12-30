@@ -7,6 +7,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::{Pin, pin};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::task::Poll;
 use std::time::{Duration, Instant};
 
@@ -16,7 +17,7 @@ use rt_gc::{Arena, TaskKind};
 use rt_http_proto::http1::Request;
 pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
-use rt_runtime::{Alarm, ListenOptions, Owner, app, core_id, listen, requests, spawn, turn};
+use rt_runtime::{Alarm, ListenOptions, Listener, Owner, app, core_id, listen, requests, spawn, spawn_blocking, turn};
 
 use crate::accepted::Accepted;
 use crate::assets::{FileBody, ServedAssets};
@@ -27,6 +28,8 @@ use crate::drain::Drain;
 use crate::error_page;
 use crate::files::{Opened, marked, select};
 use crate::health::{self, Health, NoProfile, Told};
+use crate::https::redirect;
+use crate::https::{Keeping, Renewing, Served, now};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::request_log::RequestLog;
@@ -42,6 +45,8 @@ const ACCEPT: &str = "accept";
 const GRACE: Duration = Duration::from_secs(5);
 /// How long a core waits after an error of the system before it accepts again.
 const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
+/// How often the server looks whether the files of its certificate have changed.
+const FILES_PAUSE: Duration = Duration::from_secs(60);
 
 /// The compiled function that answers the request that [`Exchange::offer`] has just given: it starts the `fetch`, which
 /// may go on later.
@@ -69,6 +74,10 @@ pub struct Options {
     pub handler: Handler,
     /// What the connections speak; without one, their first bytes say it (HTTP/2 with prior knowledge).
     pub protocol: Option<Protocol>,
+    /// The certificate of a server with TLS, whose clients choose the protocol.
+    pub https: Option<&'static Served>,
+    /// For the port of plain HTTP, the site and the port of HTTPS where it sends its clients.
+    pub redirects: Option<(&'static Served, u16)>,
     /// The limits of the server.
     pub limits: Limits,
     /// Whether a client reads the errors of the program, as in a development build (005 FR-016).
@@ -120,8 +129,84 @@ pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
     let longest = if options.dev.is_some() { dev::DRAIN_MS } else { u64::MAX };
     let limit = Duration::from_millis(options.limits.drain_ms.min(longest));
     let drain = Rc::new(Drain::default());
+    if let Some(served) = options.https {
+        if core_id().0 == 0 {
+            spawn(keep(served));
+        }
+        if let Some(port) = served.http_port {
+            listen_plain(SocketAddr::new(address.ip(), port), address.port(), &options, &drain);
+        }
+    }
+    accept_all(&listener, &drain, shared_of(address, options)).await;
+    drain.start();
+    finish(&drain, limit).await;
+    Ok(())
+}
+
+fn shared_of(address: SocketAddr, options: Options) -> Rc<Shared> {
     let log = RefCell::new(options.log.clone());
-    let shared = Rc::new(Shared { options, log, host: address.to_string().into(), start: Instant::now() });
+    Rc::new(Shared { options, log, host: address.to_string().into(), start: Instant::now() })
+}
+
+/// Listens on `address`, the port of plain HTTP of a server whose HTTPS is on `port`. The server goes on without it.
+fn listen_plain(address: SocketAddr, port: u16, options: &Options, drain: &Rc<Drain>) {
+    let listener = match listen(address, ListenOptions::default()) {
+        Ok(listener) => listener,
+        Err(error) => {
+            if core_id().0 == 0 {
+                eprintln!("warning: nobody redirects to HTTPS: the server cannot listen on {address}: {error}");
+            }
+            return;
+        }
+    };
+    let redirects = options.https.map(|served| (served, port));
+    let protocol = Some(Protocol::Http1);
+    let shared = shared_of(address, Options { https: None, redirects, protocol, ..options.clone() });
+    let drain = Rc::clone(drain);
+    spawn(async move { accept_all(&listener, &drain, shared).await });
+}
+
+/// Keeps the certificate of the process until it ends.
+async fn keep(served: &'static Served) {
+    match &served.keeping {
+        Keeping::Files(files) => {
+            let mut last = None;
+            loop {
+                let read =
+                    spawn_blocking(|| files.read()).await.unwrap_or_else(|_| Err("the reading failed".to_owned()));
+                // The first time the server has just read them.
+                if last.as_ref().is_some_and(|last| *last != read)
+                    && let Err(error) = read.as_ref().map_err(Clone::clone).and_then(|texts| files.serve(texts))
+                {
+                    eprintln!("warning: the server goes on with the certificate that it has: {error}");
+                }
+                last = Some(read);
+                let _ = sleep_steady(FILES_PAUSE).await;
+            }
+        }
+        Keeping::Authority { settings, folder, roots, storage } => {
+            let site = Arc::clone(&served.site);
+            let mut renewing = Renewing::new(settings.clone(), folder.clone(), roots.clone(), site);
+            loop {
+                let before = renewing.status.clone();
+                let (wait, lines) = renewing.step(now()).await;
+                for line in lines {
+                    eprintln!("{line}");
+                }
+                let status = renewing.status.clone();
+                if status != before
+                    && let Ok(Err(error)) = spawn_blocking(move || status.write(storage)).await
+                {
+                    eprintln!("warning: `rt tls status` has old data: {error}");
+                }
+                let _ = sleep_steady(wait).await;
+            }
+        }
+    }
+}
+
+/// Serves the connections of `listener` until it stops accepting them.
+async fn accept_all(listener: &Listener, drain: &Rc<Drain>, shared: Rc<Shared>) {
     loop {
         match listener.accept().await {
             Ok((stream, peer)) => spawn(connection::serve(stream, (peer.ip(), drain.enter()), Rc::clone(&shared))),
@@ -136,9 +221,6 @@ pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
             }
         }
     }
-    drain.start();
-    finish(&drain, limit).await;
-    Ok(())
 }
 
 /// Waits for the connections that are open, and no more than `limit`.
@@ -176,7 +258,14 @@ pub(crate) struct Answered {
 
 /// What the server answers to `request`, which came from `peer`.
 pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared>, asking: Asking) -> Answered {
-    let client = shared.options.proxies.client(peer, &request);
+    if let Some((served, port)) = shared.options.redirects {
+        return without_program(redirect::answer(&request, &served.site, port));
+    }
+    let mut client = shared.options.proxies.client(peer, &request);
+    if asking.is_tls {
+        // A proxy that the project trusts may have had another scheme at its other side.
+        client.scheme = client.scheme.or(Some(HTTPS));
+    }
     let is_tls = client.scheme == Some(HTTPS);
     let Options { assets, routing, security, health, inspectors, .. } = &shared.options;
     let own = match health.answer(&request, client.address, app::phase()) {
@@ -259,7 +348,7 @@ async fn made(
     let under_way = requests::begin(&format!("{} {path}", received.method));
     let owner = Owner::request();
     let exchange = Rc::new(Exchange::new(received, owner));
-    let Asking { running, since_ms, upload, exchange: place } = asking;
+    let Asking { running, since_ms, upload, exchange: place, .. } = asking;
     if let Some(upload) = upload {
         // It is the first thing that the request keeps: `upload::PLACE`.
         exchange.keep(upload);

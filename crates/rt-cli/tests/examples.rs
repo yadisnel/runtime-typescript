@@ -6,7 +6,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use support::Project;
+use support::{Project, Ran};
 
 #[test]
 fn every_example_is_accepted_and_has_no_warning() {
@@ -20,7 +20,7 @@ fn every_example_is_accepted_and_has_no_warning() {
     for example in examples {
         let checked = project.rt(&format!("check -C {}", example.display()));
         assert!(checked.code == 0 && checked.err.ends_with(": no errors\n"), "{}\n{}", example.display(), checked.err);
-        let linted = project.rt(&format!("lint --deny-warnings -C {}", example.display()));
-        assert_eq!(linted.code, 0, "{}\n{}", example.display(), linted.err);
+        let linted = project.rt(&format!("lint --quiet --deny-warnings -C {}", example.display()));
+        assert_eq!(linted, Ran::new(0, "", ""), "{}", example.display());
     }
 }
