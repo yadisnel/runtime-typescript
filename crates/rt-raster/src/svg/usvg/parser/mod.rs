@@ -1,0 +1,224 @@
+// Copyright 2018 the Resvg Authors
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+mod clippath;
+mod converter;
+mod filter;
+mod image;
+mod marker;
+mod mask;
+mod options;
+mod paint_server;
+mod shapes;
+mod style;
+mod svgtree;
+mod switch;
+mod text;
+mod units;
+mod use_node;
+
+pub use image::{ImageHrefDataResolverFn, ImageHrefResolver, ImageHrefStringResolverFn};
+pub use options::{DEFAULT_MAX_DEPTH, Options, Resolvers};
+
+/// List of all errors.
+#[derive(Debug)]
+pub enum Error {
+    /// Only UTF-8 content are supported.
+    NotAnUtf8Str,
+
+    /// `svgz` feature is required to parse SVGZ data.
+    SvgzFeatureNotEnabled,
+
+    /// Compressed SVG must use the GZip algorithm.
+    MalformedGZip,
+
+    /// We do not allow SVGZ data that decompresses to more than 1 GiB for security reasons.
+    SvgzDecompressionLimitReached,
+
+    /// We do not allow SVG with more than 1_000_000 elements for security reasons.
+    ElementsLimitReached,
+
+    /// SVG doesn't have a valid size.
+    ///
+    /// Occurs when width and/or height are <= 0.
+    ///
+    /// Also occurs if width, height and viewBox are not set.
+    InvalidSize,
+
+    /// Failed to parse an SVG data.
+    ParsingFailed(crate::svg::roxmltree::Error),
+}
+
+impl From<crate::svg::roxmltree::Error> for Error {
+    fn from(e: crate::svg::roxmltree::Error) -> Self {
+        Error::ParsingFailed(e)
+    }
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match *self {
+            Error::NotAnUtf8Str => {
+                write!(f, "provided data has not an UTF-8 encoding")
+            }
+            Self::SvgzFeatureNotEnabled => {
+                write!(f, "enable svgz cargo feature to decode SVGZ data")
+            }
+            Error::MalformedGZip => {
+                write!(f, "provided data has a malformed GZip content")
+            }
+            Error::SvgzDecompressionLimitReached => {
+                write!(f, "the maximum decompressed SVGZ size has been reached")
+            }
+            Error::ElementsLimitReached => {
+                write!(f, "the maximum number of SVG elements has been reached")
+            }
+            Error::InvalidSize => {
+                write!(f, "SVG has an invalid size")
+            }
+            Error::ParsingFailed(ref e) => {
+                write!(f, "SVG data parsing failed cause {}", e)
+            }
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+pub(crate) trait OptionLog {
+    fn log_none<F: FnOnce()>(self, f: F) -> Self;
+}
+
+impl<T> OptionLog for Option<T> {
+    #[inline]
+    fn log_none<F: FnOnce()>(self, f: F) -> Self {
+        self.or_else(|| {
+            f();
+            None
+        })
+    }
+}
+
+impl crate::svg::usvg::Tree {
+    /// Parses `Tree` from an SVG data.
+    ///
+    /// Can contain an SVG string or a gzip compressed data.
+    pub fn from_data(data: &[u8], opt: &Options, resolvers: &Resolvers) -> Result<Self, Error> {
+        if data.starts_with(&[0x1f, 0x8b]) {
+            {
+                let data = decompress_svgz(data)?;
+                let text = std::str::from_utf8(&data).map_err(|_| Error::NotAnUtf8Str)?;
+                Self::from_str(text, opt, resolvers)
+            }
+        } else {
+            let text = std::str::from_utf8(data).map_err(|_| Error::NotAnUtf8Str)?;
+            Self::from_str(text, opt, resolvers)
+        }
+    }
+
+    /// Similar to the `from_data` method, except that it ignores all `image` elements linking to
+    /// external files, as required by the SVG specification when SVG files are loaded
+    /// for `<image href="..." />` tags.
+    pub fn from_data_nested(data: &[u8], opt: &Options, resolvers: &Resolvers) -> Result<Self, Error> {
+        let nested_opt = Options {
+            resources_dir: None,
+            dpi: opt.dpi,
+            font_size: opt.font_size,
+            languages: opt.languages.clone(),
+            shape_rendering: opt.shape_rendering,
+            text_rendering: opt.text_rendering,
+            image_rendering: opt.image_rendering,
+            default_size: opt.default_size,
+            max_depth: opt.max_depth,
+            ..Options::default()
+        };
+        let resolve_data = &resolvers.image_href.resolve_data;
+        let nested_resolvers = Resolvers {
+            image_href: ImageHrefResolver {
+                resolve_data: Box::new(move |a, b, c, d| resolve_data(a, b, c, d)),
+                // External images should be ignored.
+                resolve_string: Box::new(|_, _, _| None),
+            },
+        };
+
+        Self::from_data(data, &nested_opt, &nested_resolvers)
+    }
+
+    /// Parses `Tree` from an SVG string.
+    pub fn from_str(text: &str, opt: &Options, resolvers: &Resolvers) -> Result<Self, Error> {
+        let xml_opt = crate::svg::roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+
+        // The XML document is no longer needed once `svgtree` is built, so drop it
+        // before the conversion to lower the peak memory usage.
+        let doc = {
+            let xml =
+                crate::svg::roxmltree::Document::parse_with_options(text, xml_opt).map_err(Error::ParsingFailed)?;
+            svgtree::Document::parse_tree(&xml, opt.style_sheet.as_deref(), opt.max_depth)?
+        };
+
+        self::converter::convert_doc(&doc, opt, resolvers)
+    }
+
+    /// Parses `Tree` from `rt_raster::svg::roxmltree::Document`.
+    pub fn from_xmltree(
+        doc: &crate::svg::roxmltree::Document,
+        opt: &Options,
+        resolvers: &Resolvers,
+    ) -> Result<Self, Error> {
+        let doc = svgtree::Document::parse_tree(doc, opt.style_sheet.as_deref(), opt.max_depth)?;
+        self::converter::convert_doc(&doc, opt, resolvers)
+    }
+}
+
+// TODO: The limit applies to each decompression separately. A nested SVGZ image in a `data:` URL
+// gets its own limit while its parent's decompressed data is still alive, so the total can grow
+// with the nesting depth. A budget shared by the whole document would bound it.
+const SVGZ_DECOMPRESSION_LIMIT: u64 = 1024 * 1024 * 1024;
+
+/// Decompresses an SVGZ file.
+pub fn decompress_svgz(data: &[u8]) -> Result<Vec<u8>, Error> {
+    decompress_svgz_with_limit(data, SVGZ_DECOMPRESSION_LIMIT)
+}
+
+fn decompress_svgz_with_limit(data: &[u8], limit: u64) -> Result<Vec<u8>, Error> {
+    use rt_deflate::InflateError;
+    use rt_deflate::gzip::{GzipDecoder, GzipError};
+
+    let mut decoded = Vec::with_capacity(data.len() * 2);
+    let mut decoder = GzipDecoder::with_limit(limit);
+    let read = decoder.feed(data, &mut decoded);
+    if matches!(read, Err(GzipError::Inflate(InflateError::TooLarge))) {
+        return Err(Error::SvgzDecompressionLimitReached);
+    }
+    read.map_err(|_| Error::MalformedGZip)?;
+    if !decoder.at_member_boundary() {
+        return Err(Error::MalformedGZip);
+    }
+
+    if decoded.len() as u64 > limit {
+        return Err(Error::SvgzDecompressionLimitReached);
+    }
+
+    Ok(decoded)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Error, decompress_svgz_with_limit};
+
+    fn gzip(data: &[u8]) -> Vec<u8> {
+        rt_deflate::gzip::compress(data, 1)
+    }
+
+    #[test]
+    fn accepts_data_at_the_limit() {
+        let decoded = decompress_svgz_with_limit(&gzip(&[0; 1024]), 1024).unwrap();
+        assert_eq!(decoded.len(), 1024);
+    }
+
+    #[test]
+    fn rejects_data_over_the_limit() {
+        let result = decompress_svgz_with_limit(&gzip(&[0; 1025]), 1024);
+        assert!(matches!(result, Err(Error::SvgzDecompressionLimitReached)));
+    }
+}

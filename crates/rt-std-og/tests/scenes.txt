@@ -1,0 +1,51 @@
+# boxes
+width: 300px; height: 200px; background: #f4f4f5; padding: 20px; display: flex; gap: 20px
+  width: 100px; background-color: #1e3a8a; border-radius: 16px
+  width: 60px; height: 60px; background: rgba(220, 38, 38, 0.5); border-radius: 50%
+  flex: 1; border: 6px solid #16a34a; border-radius: 4px 30px 10px 60px; background: white
+# gradients
+width: 300px; height: 200px; background: linear-gradient(135deg, #0b1120, #1e3a8a 60%, #38bdf8); display: flex; padding: 15px; gap: 15px
+  flex: 1; background: linear-gradient(to top right, red, yellow, lime)
+  flex: 1; background: radial-gradient(circle at 30% 20%, white, black 80%)
+  flex: 1; background: radial-gradient(red 10%, blue); border-radius: 20px
+  flex: 1; background: linear-gradient(to right, red 25%, blue 25% 75%, green 75%), white
+# borders of several colours
+width: 300px; height: 200px; background: white; display: flex; padding: 20px; gap: 20px
+  flex: 1; border: 20px solid red; border-top-color: blue; border-left-color: green; border-bottom-color: black
+  flex: 1; border-left: 12px solid #7c3aed; border-bottom: 4px solid #db2777; background: #ede9fe
+  flex: 1; border: 10px solid red; border-left-color: blue; border-radius: 30px
+# opacity and overflow
+width: 300px; height: 200px; background: white; padding: 20px
+  width: 120px; height: 120px; overflow: hidden; border-radius: 40px; background: #fde68a; opacity: 0.6
+    width: 200px; height: 60px; background: #b91c1c
+    position: absolute; right: -20px; bottom: -20px; width: 80px; height: 80px; background: #1d4ed8; border-radius: 50%
+  position: absolute; left: 100px; top: 50px; width: 150px; height: 100px; background: rgba(0, 0, 0, 0.5)
+# pictures
+width: 300px; height: 200px; background: #e5e7eb; display: flex; padding: 10px; gap: 10px; align-items: flex-start
+  img; width: 80px; height: 80px; object-fit: contain; background: white
+  img; width: 80px; height: 80px; object-fit: cover; border-radius: 20px
+  img; width: 80px; height: 80px; border: 5px solid black; padding: 5px
+# text
+width: 300px; height: 200px; background: white; padding: 20px; font-size: 28px; line-height: 1.2; color: #111827
+  "The quick fox"
+  font-size: 16px; color: #2563eb; text-align: center; text-decoration: underline
+    "A line in the centre"
+  font-size: 20px; text-align: right; letter-spacing: 3px; text-transform: uppercase
+    "Spaced"
+  font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis
+    "A line that is too long for the image that has it"
+# spans
+width: 300px; height: 200px; background: white; padding: 20px; font-size: 22px; line-height: 1.4
+  "One "
+  span; color: #dc2626; font-size: 30px
+    "large red"
+  " word and "
+  span; text-decoration: line-through
+    "another one"
+  " in the same line of text"
+# scripts
+width: 300px; height: 200px; background: white; padding: 20px; font-size: 28px; line-height: 1.5; font-family: Test, Arabic, CJK
+  direction: rtl
+    "مرحبا بالعالم 2027 rt"
+  "Hello مرحبا world"
+  "Hi 你好你好你好你好你好你好你好"

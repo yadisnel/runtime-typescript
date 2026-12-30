@@ -15,21 +15,30 @@
 //! ```
 #![forbid(unsafe_code)]
 
+mod bidi;
+mod bidi_sequence;
 mod bundles;
 pub mod case;
 mod graphemes;
 pub mod idna;
 mod idna_tables;
+mod layout_tables;
+mod lines;
 mod normalize;
 mod properties;
+mod script_tables;
+mod scripts;
 mod segment;
 mod sentences;
 mod tables;
 mod words;
 
+pub use bidi::{Direction, DirectionRun, Levels};
 pub use bundles::{Array, Bundle, Bundles, Ints, InvalidBundles, Node, Table, Value, Writer};
+pub use lines::{LineBreak, line_breaks};
 pub use normalize::{Form, Normalized, combining_class, is_normalized, normalize};
 pub use properties::width;
+pub use scripts::{Category, category, mirrored, script};
 pub use segment::{Breaks, Granularity, breaks};
 pub use words::is_word;
 

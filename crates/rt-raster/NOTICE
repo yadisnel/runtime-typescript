@@ -1,0 +1,42 @@
+rt-raster
+
+This crate holds code of these projects:
+
+- https://github.com/linebender/tiny-skia at commit
+  3f723f61b2553fef01a515086a013369c5e2661b (version 0.12.0), by Google Inc.
+  and Yevhenii Reizner, under the BSD 3-Clause License (see LICENSE-SKIA): the
+  drawing of paths, gradients and images, in src/skia, and the geometry of the
+  paths, in src/path, with its tests and the images they compare, in tests/skia.
+- https://github.com/harfbuzz/ttf-parser at commit
+  0c7291223fe9e0bc2808f0255cb991066eedd796 (version 0.25.1), by Yevhenii
+  Reizner, under the MIT license or the Apache License 2.0 (see LICENSE-MIT-TTF
+  and LICENSE-APACHE-TTF): the reader of fonts, in src/ttf, and tests/ttf.
+- https://github.com/harfbuzz/rustybuzz at commit
+  9faca967408677f17bc15366dbdc3d2b683d1489 (version 0.20.1), by the HarfBuzz
+  developers and Yevhenii Reizner, under the MIT license (see
+  LICENSE-RUSTYBUZZ): the shaping of text, in src/shape, and tests/shape.
+- https://github.com/linebender/resvg at commit
+  d41a95de76ff69987529b0e1d1d04f510a613bb7 (version 0.51.0), by the Resvg
+  Authors, under the MIT license or the Apache License 2.0 (see
+  LICENSE-MIT-RESVG and LICENSE-APACHE-RESVG): the reader and the painter of
+  SVG, in src/svg/usvg, src/svg/svgtypes and src/svg/resvg, with their tests
+  and the images they compare, in tests/svg.
+- https://github.com/RazrFalcon/roxmltree at commit
+  0aa28fcc127d6a938e222830a6c90e4276bd3adf (version 0.21.3), by Yevhenii
+  Reizner, under the MIT license or the Apache License 2.0 (see
+  LICENSE-MIT-ROXMLTREE): the reader of XML, in src/svg/roxmltree.
+- https://github.com/linebender/simplecss at commit
+  6eacb39ca5c4c2390bfde374ed0651f0e35c9d8d (version 0.2.2), by the SimpleCSS
+  Authors, under the MIT license or the Apache License 2.0 (see
+  LICENSE-MIT-SIMPLECSS): the reader of CSS, in src/svg/simplecss.
+- https://github.com/LaurenzV/filtra at commit
+  3ed2551c551a0e4aa8f36ca6e7d44e3d3ffbdf61 (version 0.1.0), by the filtra
+  Authors, under the MIT license or the Apache License 2.0 (see
+  LICENSE-MIT-FILTRA): the filters, in the folders src/svg/filtra*.
+- https://github.com/linebender/kurbo at commit
+  8502a46802f1e6f40dc83220beb81d3538933e26 (version 0.13.0), by the Kurbo
+  Authors, under the MIT license or the Apache License 2.0 (see
+  LICENSE-MIT-KURBO): the formulas of src/svg/curves.rs.
+
+The rt project changed these files: every change is listed in the inventory of
+docs/origin.md, under crates/rt-raster.
