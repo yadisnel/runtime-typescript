@@ -566,8 +566,9 @@ impl Builder<'_, '_> {
             let Op::Function(var, id) = op else { continue };
             let var = self.graph().find(*var);
             let mut reached = self.built.graph.reached(var, false);
-            reached.insert(var);
-            if reached.iter().any(|v| levels[*v].0 == Level::Core || seen.contains(v)) {
+            reached[var] = true;
+            let is_out = |v: usize| levels[v].0 == Level::Core || seen.contains(&v);
+            if reached.iter().enumerate().any(|(v, reached)| *reached && is_out(v)) {
                 self.built.leaked.insert(*id);
             }
         }
