@@ -15,7 +15,7 @@ use rtc_resolve::graph::{Graph, GraphDiagnostic, GraphModule, build_with};
 use rtc_resolve::hash::interface;
 use rtc_resolve::internal::internal;
 use rtc_resolve::provider::SourceProvider;
-use rtc_resolve::router::{Router, router};
+use rtc_resolve::router::{Router, styled_router};
 use rtc_resolve::rules::{Context, Root, TargetKind};
 use rtc_resolve::scripts::misplaced;
 use rtc_sql::records::Records;
@@ -159,7 +159,9 @@ pub(crate) fn built(
     found.extend(of_packages);
     found.extend(of_scripts);
     let habits = of_project(&graph);
-    let router = router(&graph, &roots.routes, &roots.slots);
+    let styles = assets.styles_of(&graph, making);
+    let styles_of = |modules: &[usize]| styles.as_ref()?.of(modules);
+    let router = styled_router(&graph, &roots.routes, &roots.slots, &styles_of);
     // A file that did not parse exports nothing that is known, and it has its own error.
     let of_router = router.iter().flat_map(|router| router.diagnostics.iter());
     found.extend(of_router.filter(|one| graph.modules[one.index].program.is_some()).map(of_graph));

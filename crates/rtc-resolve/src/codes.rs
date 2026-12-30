@@ -47,5 +47,7 @@ pub const ROUTE_HOST: &str = "route::host";
 pub const ROUTE_RESERVED: &str = "route::reserved";
 /// A folder `@name` that no layout can get.
 pub const ROUTE_SLOT: &str = "route::slot";
+/// A call of `asset` whose path the build cannot read, or that is outside `assets/` (045).
+pub const ASSET_PATH: &str = "asset::path";
 /// A `Script` with `beforeInteractive` outside the first layout (068 FR-007).
 pub const UI_SCRIPT_PLACE: &str = "ui::script-place";

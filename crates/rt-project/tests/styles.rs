@@ -1,0 +1,196 @@
+//! The style sheets that the router gives to the page of each route (045 FR-005), with the standard library of the
+//! repository.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use rt_project::analysis::{Analysis, analyse_with};
+use rt_project::assets::Making;
+use rt_project::pool::{Threads, deep};
+use rt_project::{manifest, project};
+use rtc_assets::image::Kept;
+use rtc_resolve::provider::MemoryProvider;
+use rtc_swc::ast::{Expr, Lit, Pat, VarDeclarator};
+use rtc_syntax::walk::{Visit, walk_decl, walk_expr, walk_module};
+use rtc_types::APPLICATION;
+
+const MANIFEST: &str = "[package]\nname = \"p\"\nversion = \"0.1.0\"\n";
+const GLOBAL: &str = "h1 { top: 1px } h2 { top: 2px } .btn-big { top: 3px } .btn { top: 4px } .late { top: 5px }";
+const CARD: &str = ".card { top: 6px } .other { top: 7px } .card p { top: 8px }";
+
+/// No build came before.
+struct Nothing;
+
+impl Kept for Nothing {
+    fn read(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn write(&self, _: &str, _: &[u8]) {}
+}
+
+/// Adds the files of `folder` to `provider`, in the folder `at`.
+fn add_files(provider: &mut MemoryProvider, folder: &Path, at: &Path) {
+    for entry in fs::read_dir(folder).expect("a folder") {
+        let entry = entry.expect("an entry");
+        let (path, at) = (entry.path(), at.join(entry.file_name()));
+        if path.is_dir() {
+            add_files(provider, &path, &at);
+        } else {
+            provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file"));
+        }
+    }
+}
+
+/// The project of `files`, made as `making` says.
+fn built(files: &[(&str, &str)], making: Making<'_>) -> Analysis {
+    let mut provider = MemoryProvider::default();
+    for (path, text) in files {
+        provider.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
+    }
+    let std = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
+    add_files(&mut provider, &std, &project::toolchain().join("std"));
+    let manifest = manifest::read(MANIFEST, 0).expect("a manifest");
+    let project = project::Project { folder: PathBuf::from("/p"), manifest };
+    let analysis = deep(|| analyse_with(&project, &[], (Threads(2), making), &provider).expect("the modules"));
+    let found: Vec<&str> = analysis.found.iter().map(|one| one.message.as_str()).collect();
+    assert_eq!(found, Vec::<&str>::new());
+    analysis
+}
+
+/// The texts of each list of style sheets that the router has.
+#[derive(Default)]
+struct Lists(Vec<Vec<String>>);
+
+impl<'a> Visit<'a> for Lists {
+    fn decl(&mut self, decl: &'a rtc_swc::ast::Decl) {
+        let rtc_swc::ast::Decl::Var(var) = decl else { return walk_decl(self, decl) };
+        let is_own = |one: &&VarDeclarator| matches!(&one.name, Pat::Ident(name) if name.id.sym.starts_with("STYLES$"));
+        for value in var.decls.iter().filter(is_own).filter_map(|one| one.init.as_ref()) {
+            self.0.push(Vec::new());
+            self.expr(value);
+        }
+    }
+
+    fn expr(&mut self, expr: &'a Expr) {
+        if let (Expr::Lit(Lit::Str(text)), Some(list)) = (expr, self.0.last_mut()) {
+            list.push(text.value.to_string_lossy().into_owned());
+        }
+        walk_expr(self, expr);
+    }
+}
+
+/// Those of the pages of `files`. What the names of the classes and of the files end with is left out.
+fn lists(files: &[(&str, &str)], making: Making<'_>) -> Vec<Vec<String>> {
+    let analysis = built(files, making);
+    let router = analysis.checked.program.modules.iter().find(|module| module.name == APPLICATION).expect("a router");
+    let mut lists = Lists::default();
+    walk_module(&mut lists, &router.ast);
+    let sheets = analysis.assets.sheets.values();
+    let names: Vec<(String, String)> = sheets
+        .flat_map(|sheet| {
+            let name = sheet.address.trim_start_matches("/_a/");
+            let own = (name.to_owned(), name.split('.').next().unwrap_or_default().to_owned());
+            sheet.classes.iter().map(|(own, long)| (long.clone(), own.clone())).chain([own])
+        })
+        .collect();
+    let plain = |text: String| names.iter().fold(text, |text, (long, own)| text.replace(long, own));
+    lists.0.into_iter().map(|list| list.into_iter().map(plain).collect()).collect()
+}
+
+const FILES: Making<'static> = Making::Files { kept: &Nothing, cdn: None };
+
+fn link(name: &str) -> String {
+    format!("<link rel=\"stylesheet\" href=\"/_a/{name}\">")
+}
+
+#[test]
+fn a_page_has_the_rules_that_its_components_can_match() {
+    let page = "import styles from \"./card.module.css\";\nimport \"./global.css\";\nimport { Title } from \"../ui/title.tsx\";\n\
+                export default function Page({ ctx }: { ctx: { url: URL } }) {\n  \
+                const size = ctx.url.pathname;\n  \
+                return <main class={`x btn-${size}`}><Title /><p class={styles.card}>a</p></main>;\n}\n";
+    let lists = lists(
+        &[
+            ("src/routes/index.tsx", page),
+            ("src/ui/title.tsx", "export const Title = () => <h1 class=\"late\">a</h1>;\n"),
+            ("src/routes/global.css", GLOBAL),
+            ("src/routes/card.module.css", CARD),
+        ],
+        FILES,
+    );
+    let card = ".card{top:6px}.card p{top:8px}".to_owned();
+    let global = "h1{top:1px}.btn-big{top:3px}.late{top:5px}".to_owned();
+    assert_eq!(lists, [[card, global, String::new(), link("card") + &link("global")]]);
+}
+
+#[test]
+fn the_sheets_of_the_layout_go_first_and_each_page_has_its_own() {
+    let layout = "import type { JSX } from \"rt:ui\";\nimport \"./a.css\";\n\
+                  export default ({ children }: { children: JSX.Element }) => <html><body>{children}</body></html>;\n";
+    let page = "import \"./b.css\";\nexport default () => <h1>a</h1>;\n";
+    let lists = lists(
+        &[
+            ("src/routes/_layout.tsx", layout),
+            ("src/routes/a.css", "body { top: 0 } h1 { top: 1px }"),
+            ("src/routes/b.css", "h1 { top: 2px } h2 { top: 3px }"),
+            ("src/routes/index.tsx", page),
+            ("src/routes/plain.tsx", "export default () => <h2>a</h2>;\n"),
+            ("src/routes/same.tsx", "export default () => <h2>b</h2>;\n"),
+        ],
+        FILES,
+    );
+    let [first, second] = &lists[..] else { panic!("{lists:?}") };
+    let of_index = ["body{top:0}h1{top:1px}", "h1{top:2px}", "", &(link("a") + &link("b"))].map(str::to_owned);
+    let of_others = ["body{top:0}", "", &link("a")].map(str::to_owned);
+    assert!((*first == of_index && *second == of_others) || (*first == of_others && *second == of_index), "{lists:?}");
+}
+
+#[test]
+fn a_page_with_any_html_waits_for_its_sheets() {
+    let page = "import { unsafeHTML } from \"rt:ui\";\nimport \"./a.css\";\n\
+                export default ({ ctx }: { ctx: { url: URL } }) => <p>{unsafeHTML(ctx.url.search)}</p>;\n";
+    let files = [("src/routes/index.tsx", page), ("src/routes/a.css", "h1 { top: 0 }")];
+    assert_eq!(lists(&files, FILES), [[link("a"), String::new()]]);
+}
+
+#[test]
+fn a_page_waits_for_its_sheets_under_rt_dev() {
+    let page = "import \"./a.css\";\nexport default () => <h1>a</h1>;\n";
+    let files = [("src/routes/index.tsx", page), ("src/routes/a.css", "h1 { top: 0 }")];
+    assert_eq!(lists(&files, Making::Whole { kept: &Nothing }), [[link("a"), String::new()]]);
+    assert_eq!(lists(&files, Making::Types), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn a_sheet_whose_names_go_elsewhere_has_all_of_them() {
+    let rest = "export const own = 1;\n";
+    let uses = [
+        (
+            "import styles from \"./card.module.css\";\nconst all = { styles };\n\
+          export default () => <b class={all.styles.card}>a</b>;\n",
+            rest,
+        ),
+        (
+            "import { styles } from \"../ui/rest.ts\";\nexport default () => <b class={styles.card}>a</b>;\n",
+            "import styles from \"../routes/card.module.css\";\nexport { styles };\n",
+        ),
+        (
+            "import { styles } from \"../ui/rest.ts\";\nexport default () => <b class={styles.card}>a</b>;\n",
+            "export { default as styles } from \"../routes/card.module.css\";\n",
+        ),
+    ];
+    for (page, rest) in uses {
+        let files = [("src/routes/index.tsx", page), ("src/ui/rest.ts", rest), ("src/routes/card.module.css", CARD)];
+        let lists = lists(&files, FILES);
+        assert_eq!(lists[0][0], ".card{top:6px}.other{top:7px}", "{page}");
+    }
+}
+
+#[test]
+fn a_text_of_a_sheet_does_not_end_the_style() {
+    let page = "import \"./a.css\";\nexport default () => <p>{\"some <i>text</i>\"}</p>;\n";
+    let files =
+        [("src/routes/index.tsx", page), ("src/routes/a.css", "p::before { content: \"</style>\" } i { top: 0 }")];
+    assert_eq!(lists(&files, FILES)[0][0], "p::before{content:\"<\\/style>\"}i{top:0}");
+}

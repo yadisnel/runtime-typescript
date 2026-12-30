@@ -1,7 +1,8 @@
 //! Style sheets (045 T007): the tokens, the rules, the names of a module and the shortest text.
 
 use rtc_assets::css::{
-    Address, Kind, Used, addressed, critical, name_of, parse, print, printed, remote_imports, scoped, tokens,
+    Address, Kind, Used, addressed, class_names, critical, name_of, parse, print, printed, remote_imports, scoped,
+    tokens,
 };
 
 fn shortest(source: &str) -> String {
@@ -311,4 +312,11 @@ fn only_the_animations_and_fonts_that_are_named_go() {
         needed(source, &["a"], &[]),
         "@keyframes spin{from{a:b}}.a{animation:1s spin;--f:'Open Sans', x}@font-face{font-family:\"open sans\";src:url(a)}"
     );
+}
+
+#[test]
+fn the_classes_of_a_sheet_are_those_of_its_selectors() {
+    let source = ".a:not(.b) { b: c.d } @media (width > 1px) { h1.\\31 0 { .e & { b: c } } } @import url(x.y);";
+    let names = class_names(&parse(source).expect("a right sheet"));
+    assert_eq!(names.iter().map(String::as_str).collect::<Vec<_>>(), ["10", "a", "b", "e"]);
 }

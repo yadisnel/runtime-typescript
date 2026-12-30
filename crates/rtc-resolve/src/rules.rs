@@ -16,6 +16,8 @@ pub struct Context {
     pub project: String,
     /// The toolchain's folder, holding `std/`.
     pub toolchain: String,
+    /// Whether the project is the `std/` of the toolchain, whose modules are then those of the project.
+    pub is_std: bool,
     /// The modules that an application imports without a word, for what its settings ask for (053).
     pub of_application: Vec<&'static str>,
     /// `[features] rtx`.
@@ -201,7 +203,10 @@ fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx:
         }
     };
     match lookup(provider, &std, &path) {
-        Lookup::File(_) => Ok(Target { root: Root::Std, path, kind: TargetKind::Source }),
+        Lookup::File(_) => {
+            let root = if context.is_std { Root::Project } else { Root::Std };
+            Ok(Target { root, path, kind: TargetKind::Source })
+        }
         _ => Err(ResolveError::new(codes::UNKNOWN_STD, format!("`{scheme}{name}` has no `{path}` in the toolchain"))),
     }
 }

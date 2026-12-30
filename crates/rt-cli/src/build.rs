@@ -186,7 +186,15 @@ fn settings_of(project: &Project, lowered: &Lowered, settings: &Settings) -> Str
     let build = format!("package.version={version}\nbuild.rt={rt}\nbuild.target={target}\n");
     // The runtime takes the first line of each key.
     let config = if defines_settings(lowered) { "config.defined=true\n" } else { "" };
-    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + &build + config
+    // The policy of the answers lets the pages have their assets from there.
+    let cdn = settings.cdn.as_deref().map(|cdn| format!("build.assets.cdn={}\n", origin(cdn))).unwrap_or_default();
+    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + &build + &cdn + config
+}
+
+/// The scheme and the host of an address.
+fn origin(address: &str) -> &str {
+    let host = address.find("://").map_or(0, |place| place + 3);
+    address[host..].find('/').map_or(address, |place| &address[..host + place])
 }
 
 /// Whether a program has settings of its own, those of `defineConfig` (039), which its executable reads to check its
@@ -468,6 +476,12 @@ mod tests {
     use rtc_swc::common;
 
     use super::*;
+
+    #[test]
+    fn the_origin_of_an_address_has_no_path() {
+        assert_eq!(origin("https://cdn.example.com/a/b"), "https://cdn.example.com");
+        assert_eq!(origin("http://[::1]:80"), "http://[::1]:80");
+    }
 
     #[test]
     fn what_a_module_of_the_library_has_is_shown_with_its_name() {

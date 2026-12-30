@@ -12,10 +12,29 @@ const KEPT: RangeInclusive<char> = ' '..='~';
 /// The font as the program serves it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontFile {
-    /// Its family, or nothing when the font has no name.
-    pub family: Option<String>,
+    /// What the pages say of it.
+    pub face: Face,
     /// The file, in WOFF2.
     pub bytes: Vec<u8>,
+}
+
+/// Which font a font is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Face {
+    /// Its family, or nothing when the font has no name.
+    pub family: Option<String>,
+    /// Its `font-weight`: one, or the first and the last of a variable font.
+    pub weight: String,
+    /// Its `font-style`.
+    pub style: &'static str,
+}
+
+impl Face {
+    fn of(font: &Font) -> Self {
+        let (least, most) = font.weights();
+        let weight = if least == most { least.to_string() } else { format!("{least} {most}") };
+        Self { family: font.family(), weight, style: if font.is_italic() { "italic" } else { "normal" } }
+    }
 }
 
 /// The characters that the fonts of a project keep.
@@ -34,13 +53,13 @@ impl Characters {
     }
 }
 
-/// The family of a font, or nothing when the font has no name.
+/// Which font the one of these bytes is.
 ///
 /// # Errors
 ///
 /// What is wrong with the font.
-pub fn family(bytes: &[u8]) -> Result<Option<String>, FontError> {
-    Ok(Font::read(bytes)?.family())
+pub fn face(bytes: &[u8]) -> Result<Face, FontError> {
+    Ok(Face::of(&Font::read(bytes)?))
 }
 
 /// Makes the file of a font from the one of the project.
@@ -50,5 +69,5 @@ pub fn family(bytes: &[u8]) -> Result<Option<String>, FontError> {
 /// What is wrong with the font.
 pub fn font(bytes: &[u8], characters: &Characters) -> Result<FontFile, FontError> {
     let font = Font::read(bytes)?;
-    Ok(FontFile { family: font.family(), bytes: font.subset(&characters.0)?.woff2() })
+    Ok(FontFile { face: Face::of(&font), bytes: font.subset(&characters.0)?.woff2() })
 }
