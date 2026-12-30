@@ -9,8 +9,10 @@ use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 
 use crate::Unsupported;
+use crate::classes::Callable;
 use crate::context::{FunctionCx, Lower};
 use crate::dynamic::{OF_EVERY_ARRAY, OF_EVERY_OBJECT};
+use crate::integers::is_number;
 use crate::iterators::ITERATOR;
 use crate::objects::{At, Slot};
 
@@ -68,6 +70,24 @@ impl FunctionCx<'_, '_> {
         }
         let (mut types, mut lists) = (self.cx.shared.types.borrow_mut(), self.cx.shared.lists.borrow_mut());
         receivers.iter().any(|ty| may_be_list(&types, *ty, is_member) && lists.admitted(&mut types, *ty))
+    }
+
+    /// Whether `method` never gives a list where the program reads one, of type `wanted`, or gives another list. An
+    /// object of no known shape may be a list, and then the type that the checker has for the result tells.
+    pub fn gives_no_list(&self, method: &Callable, wanted: &Type) -> bool {
+        let is_told =
+            method.call.as_ref().is_some_and(|call| !may_be_list(&self.cx.shared.types.borrow(), call.ret, is_member));
+        let is_none = |member: &Type| match member {
+            Type::I1 | Type::Str | Type::BigInt | Type::Decimal | Type::Symbol | Type::Closure(_)
+            | Type::Undefined | Type::Null => true,
+            Type::Array(_) => !self.cx.fits(member, wanted),
+            Type::Struct(_) => !self.cx.is_tuple(member),
+            Type::Ptr => is_told,
+            _ => is_number(member),
+        };
+        let (given, lists) = (self.cx.members(&method.signature.ret), self.cx.members(wanted));
+        let is_list = |member: &Type| matches!(member, Type::Array(_));
+        !given.is_empty() && !lists.is_empty() && given.iter().all(is_none) && lists.iter().all(is_list)
     }
 
     /// Whether `object` may be a list whose length the property `name` is. Any other member of a list has no rule.
