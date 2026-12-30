@@ -16,14 +16,22 @@ use crate::cmd::project;
 /// How long the application may be silent.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Keeps the answer among the lines that the application writes.
+/// Keeps the answer among the lines that the application writes, and the other lines to say why there is none.
 #[derive(Default)]
-struct Answer(Option<Value>);
+struct Answer {
+    record: Option<Value>,
+    output: String,
+}
 
 impl Reader for Answer {
     fn line(&mut self, line: &str) {
-        let record = line.strip_prefix(MARK).and_then(|json| parse(json.as_bytes()).ok());
-        self.0 = record.filter(|record| record.get("status").is_some()).or_else(|| self.0.take());
+        let Some(json) = line.strip_prefix(MARK) else {
+            self.output.push_str(line);
+            self.output.push('\n');
+            return;
+        };
+        let record = parse(json.as_bytes()).ok().filter(|record| record.get("status").is_some());
+        self.record = record.or_else(|| self.record.take());
     }
 
     fn patience(&self) -> Duration {
@@ -53,8 +61,9 @@ pub fn call(invocation: &Invocation, call: &RouteCall) -> Result<Value, String> 
     let mut answer = Answer::default();
     let command = runs::command(&executable, &project.folder, &[&written(call)]);
     let ran = runs::run(command, &mut answer);
-    let (end, errors) = ran.map_err(|error| format!("cannot run `{}`: {error}", executable.display()))?;
-    let record = answer.0.ok_or_else(|| format!("the application gave no answer: {end}\n{}", errors.trim_end()))?;
+    let end = ran.map_err(|error| format!("cannot run `{}`: {error}", executable.display()))?;
+    let output = answer.output.trim_end();
+    let record = answer.record.ok_or_else(|| format!("the application gave no answer: {end}\n{output}"))?;
     let mut given = Object::new();
     for name in ["status", "headers", "body"] {
         given.insert(name, record.get(name).cloned().unwrap_or(Value::Null));
@@ -82,6 +91,7 @@ mod tests {
         for line in ["hello", "\u{1e}rt-test {\"kind\":\"answer\",\"status\":200}", "bye"] {
             answer.line(line);
         }
-        assert_eq!(answer.0.and_then(|record| record.get("status").and_then(Value::as_i64)), Some(200));
+        assert_eq!(answer.output, "hello\nbye\n");
+        assert_eq!(answer.record.and_then(|record| record.get("status").and_then(Value::as_i64)), Some(200));
     }
 }

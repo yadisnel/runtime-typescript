@@ -49,7 +49,7 @@ impl Project {
             build: Box::new(move |_| built.clone()),
             test,
             route: Box::new(|call| Ok(answer(call))),
-            search: Box::new(|words| found(words)),
+            search: Box::new(found),
         })
     }
 
@@ -63,7 +63,7 @@ impl Project {
             build,
             test,
             route: Box::new(|call| Ok(answer(call))),
-            search: Box::new(|words| found(words)),
+            search: Box::new(found),
         })
     }
 
