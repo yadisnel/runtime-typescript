@@ -378,13 +378,22 @@ block41(v84: str):
     v86 = call_runtime rt_string_concat(v73, v84, v85)
     return v86 span(21:3)
 block42:
-    v87 = cast.struct<0> v0 span(21:82)
-    v88 = call_virtual v87, 1()
-    jump block41(v88)
+    v87 = instance_of v0, struct<6> span(21:82)
+    branch v87, block45, block46
 block43:
-    v89 = union_payload v75, 0
-    v90 = call_indirect v89()
+    v88 = union_payload v75, 0
+    v89 = call_indirect v88()
+    jump block41(v89)
+block44(v90: str):
     jump block41(v90)
+block45:
+    v91 = cast.struct<6> v0
+    v92 = call @main.ts#NotFound.toString(v91)
+    jump block44(v92)
+block46:
+    v93 = cast.struct<0> v0
+    v94 = call @"rt:errors.ts#Error.toString"(v93)
+    jump block44(v94)
 }
 
 fn @main.ts#run() -> str span(main.ts:23:8) {

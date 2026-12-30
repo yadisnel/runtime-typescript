@@ -210,7 +210,7 @@ interface ReadonlySet<T> {
 }
 interface SetConstructor {
   readonly [Symbol.species]: any;
-  new <T = any>(values?: Iterable<T> | null): Set<T>;
+  new <T>(values?: Iterable<T> | null): Set<T>;
   new <T = any>(values?: readonly T[] | null): Set<T>;
   readonly prototype: Set<any>;
 }

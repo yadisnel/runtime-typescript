@@ -248,6 +248,9 @@ impl FunctionCx<'_, '_> {
     pub fn read(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
         let own = own_name(self.cx.program(), symbol);
         let symbol = if self.places.contains_key(&own) { own } else { symbol };
+        if self.cx.program().symbols.get(symbol).is_some_and(|info| info.namespace.is_some()) {
+            return self.fail(span, "a module as a value");
+        }
         let ty = self.cx.symbol_type(symbol, span)?;
         if !self.is_local(symbol) {
             self.check_started(symbol, span)?;

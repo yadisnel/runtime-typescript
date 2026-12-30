@@ -183,47 +183,56 @@ block3(v27: ptr, v28: i64):
     branch v30, block4, block6
 block4:
     v31 = load_elem v10, v28
-    v32 = cast.struct<8> v31 span(65:22)
-    v33 = call_virtual v32, 0() unwind block2
-    v34 = iconst.i32 10 span(65:13)
-    v35 = iconst.i8 1
-    v36 = call_runtime rt_number_to_string(v33, v34, v35) unwind block2
-    v37 = strconst ","
-    v38 = iconst.i8 1
-    v39 = call_runtime rt_string_concat(v36, v37, v38) unwind block2
-    v40 = instance_of v31, struct<9> span(65:32)
-    branch v40, block8, block9
+    v32 = instance_of v31, struct<9> span(65:22)
+    branch v32, block8, block9
 block5:
-    v41 = iconst.i64 1 span(64:3)
-    v42 = iadd.wrapping v28, v41
-    jump block3(v55, v42)
+    v33 = iconst.i64 1 span(64:3)
+    v34 = iadd.wrapping v28, v33
+    jump block3(v59, v34)
 block6:
     jump block1
-block7(v43: i1):
-    branch v43, block11, block12 span(65:13)
+block7(v35: f64):
+    v36 = iconst.i32 10 span(65:13)
+    v37 = iconst.i8 1
+    v38 = call_runtime rt_number_to_string(v35, v36, v37) unwind block2
+    v39 = strconst ","
+    v40 = iconst.i8 1
+    v41 = call_runtime rt_string_concat(v38, v39, v40) unwind block2
+    v42 = instance_of v31, struct<9> span(65:32)
+    branch v42, block11, block12
 block8:
-    v44 = cast.struct<9> v31 span(65:32)
-    v45 = load_field v44, 2
-    v46 = icmp.eq v45, v8
-    jump block7(v46)
+    v43 = cast.struct<9> v31 span(65:22)
+    v44 = call @main.ts#inherited.Derived.area(v43) unwind block2
+    jump block7(v44)
 block9:
-    v47 = iconst.i1 0
-    jump block7(v47)
-block10(v48: str):
-    v49 = iconst.i8 1 span(65:13)
-    v50 = call_runtime rt_string_concat(v39, v48, v49) unwind block2
-    v51 = strconst " "
-    v52 = iconst.i8 1
-    v53 = call_runtime rt_string_concat(v50, v51, v52) unwind block2
-    v54 = iconst.i8 1 span(65:5)
-    v55 = call_runtime rt_string_build(v27, v53, v54) unwind block2
-    jump block5 span(64:3)
+    v45 = cast.struct<8> v31
+    v46 = call @main.ts#inherited.Base.area(v45) unwind block2
+    jump block7(v46)
+block10(v47: i1):
+    branch v47, block14, block15 span(65:13)
 block11:
-    v56 = strconst "true" span(65:13)
-    jump block10(v56)
+    v48 = cast.struct<9> v31 span(65:32)
+    v49 = load_field v48, 2
+    v50 = icmp.eq v49, v8
+    jump block10(v50)
 block12:
-    v57 = strconst "false"
-    jump block10(v57)
+    v51 = iconst.i1 0
+    jump block10(v51)
+block13(v52: str):
+    v53 = iconst.i8 1 span(65:13)
+    v54 = call_runtime rt_string_concat(v41, v52, v53) unwind block2
+    v55 = strconst " "
+    v56 = iconst.i8 1
+    v57 = call_runtime rt_string_concat(v54, v55, v56) unwind block2
+    v58 = iconst.i8 1 span(65:5)
+    v59 = call_runtime rt_string_build(v27, v57, v58) unwind block2
+    jump block5 span(64:3)
+block14:
+    v60 = strconst "true" span(65:13)
+    jump block13(v60)
+block15:
+    v61 = strconst "false"
+    jump block13(v61)
 }
 
 fn @main.ts#hoisted() -> str span(main.ts:70:1) {

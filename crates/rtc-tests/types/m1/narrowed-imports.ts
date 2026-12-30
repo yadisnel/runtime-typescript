@@ -1,5 +1,5 @@
 // @filename: main.ts
-import { drop, fixed, held } from "./held.ts";
+import { drop, fixed, held } from "./held";
 export function tested(): number {
   if (held) {
     drop();

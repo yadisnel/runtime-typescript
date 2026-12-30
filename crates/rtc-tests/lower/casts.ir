@@ -1,15 +1,15 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@object.1" vtable 0 { name: str }
-shape 1 "@tuple.str.str" { 0: str, 1: str }
-shape 2 "@object.2" { kind: str, radius: f64 }
-shape 3 "@object.3" { kind: str, side: f64 }
-shape 4 "@object.0" extends 0 vtable 1 { name: str }
+shape 1 "@object.0" extends 0 vtable 1 { name: str }
+shape 2 "@tuple.str.str" { 0: str, 1: str }
+shape 3 "@object.2" { kind: str, radius: f64 }
+shape 4 "@object.3" { kind: str, side: f64 }
 union 0 = f64 | str | null
 union 1 = f64 | str
 union 2 = str | undefined
 vtable 0 { bark(struct<0>) -> str = abstract }
-vtable 1 extends 0 { bark(struct<4>) -> str = @main.ts#Puppy.bark }
+vtable 1 extends 0 { bark(struct<1>) -> str = @main.ts#Puppy.bark }
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
@@ -18,8 +18,8 @@ runtime rt_string_length(str) -> i64 nothrow
 fn @main.ts#bark(v0: ptr) -> str span(main.ts:17:1) {
     local dog v0
 block0:
-    v1 = cast.struct<0> v0 span(18:25)
-    v2 = call_virtual v1, 0()
+    v1 = cast.struct<1> v0 span(18:25)
+    v2 = call @main.ts#Puppy.bark(v1)
     return v2 span(18:3)
 }
 
@@ -74,7 +74,7 @@ fn @main.ts#run() -> str span(main.ts:25:8) {
 block0:
     v0 = fconst.f64 3.0 span(26:16)
     v1 = make_union 1, 0, v0
-    v2 = alloc_stack struct<1> span(27:19)
+    v2 = alloc_stack struct<2> span(27:19)
     v3 = strconst "a" span(27:20)
     store_field v2, 0, v3 span(27:19)
     v4 = strconst "b" span(27:25)
@@ -84,7 +84,7 @@ block0:
     v7 = fcmp.gt v5, v6 span(28:26)
     branch v7, block1, block2
 block1:
-    v8 = alloc_stack struct<2> span(28:47)
+    v8 = alloc_stack struct<3> span(28:47)
     v9 = strconst "circle" span(28:55)
     store_field v8, 0, v9 span(28:47)
     v10 = fconst.f64 2.0 span(28:73)
@@ -92,7 +92,7 @@ block1:
     v11 = cast.ptr v8
     jump block3(v11) span(28:26)
 block2:
-    v12 = alloc_stack struct<3> span(28:79)
+    v12 = alloc_stack struct<4> span(28:79)
     v13 = strconst "square" span(28:87)
     store_field v12, 0, v13 span(28:79)
     v14 = fconst.f64 1.0 span(28:103)
@@ -100,7 +100,7 @@ block2:
     v15 = cast.ptr v12
     jump block3(v15) span(28:26)
 block3(v16: ptr):
-    v17 = alloc_stack struct<4> span(29:21)
+    v17 = alloc_stack struct<1> span(29:21)
     call @main.ts#Puppy.@constructor(v17)
     v18 = cast.ptr v17
     v19 = call @main.ts#bark(v18) span(29:16)
@@ -139,7 +139,7 @@ block6(v40: str):
     v47 = iconst.i8 1 span(29:13)
     v48 = call_runtime rt_string_concat(v45, v46, v47)
     v49 = strconst " " span(30:10)
-    v50 = instance_of v16, struct<2> span(30:15)
+    v50 = instance_of v16, struct<3> span(30:15)
     branch v50, block11, block12
 block7(v51: i1):
     branch v51, block17, block16
@@ -153,7 +153,7 @@ block10(v54: i1):
     branch v54, block8, block9
 block11:
     v55 = strconst "circle"
-    v56 = cast.struct<2> v16
+    v56 = cast.struct<3> v16
     v57 = load_field v56, 0
     v58 = streq v57, v55
     branch v58, block14, block15
@@ -173,7 +173,7 @@ block16:
     call_runtime rt_cast_fail(v63)
     unreachable
 block17:
-    v64 = cast.struct<2> v16 span(30:61)
+    v64 = cast.struct<3> v16 span(30:61)
     v65 = load_field v64, 1
     v66 = iconst.i32 10 span(30:10)
     v67 = iconst.i8 1
@@ -255,7 +255,7 @@ block0:
     return
 }
 
-fn @main.ts#Puppy.@constructor(v0: struct<4>) -> void span(main.ts:9:1) {
+fn @main.ts#Puppy.@constructor(v0: struct<1>) -> void span(main.ts:9:1) {
     local this v0
 block0:
     v1 = cast.struct<0> v0
@@ -263,7 +263,7 @@ block0:
     return
 }
 
-fn @main.ts#Puppy.bark(v0: struct<4>) -> str span(main.ts:10:3) {
+fn @main.ts#Puppy.bark(v0: struct<1>) -> str span(main.ts:10:3) {
     local this v0
 block0:
     v1 = strconst "yip" span(11:12)

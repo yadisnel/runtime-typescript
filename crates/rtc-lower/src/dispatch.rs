@@ -19,6 +19,10 @@ use crate::integers::is_number;
 use crate::iterators::ITERATOR;
 use crate::ssa::index;
 
+/// The most functions that a call tells apart by the class of the object. Their names let a caller keep the result in
+/// its frame, which a call through the vtable does not.
+const MAX_TOLD_APART: usize = 3;
+
 /// The classes whose instances have a member, without those that extend another of them, and whether the receiver may be
 /// something else.
 #[derive(Clone, Debug)]
@@ -106,7 +110,8 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         let is_exact = self.exact.contains_key(&object);
         let overriding = if is_exact { Vec::new() } else { self.overriding(key, member) };
-        let slot = if overriding.is_empty() { None } else { self.slot_of(key, member) };
+        let is_told = self.tells_apart((key, member), &overriding, values, (result, span))?;
+        let slot = if is_told { None } else { self.slot_of(key, member) };
         let ty = self.cx.class_type(key, span)?;
         let slot = slot.map(|slot| (slot, self.slot_signature(&ty, slot)));
         let leaves_out = match &slot {
@@ -145,6 +150,35 @@ impl FunctionCx<'_, '_> {
             let value = f.call_op(Op::Call { function: method.name, args }, method.signature.ret);
             f.given_back(value, result, span)
         })
+    }
+
+    /// Whether a call of `member` of an object of the class `key` names the functions it may run: that of `key` and those
+    /// of the classes `overriding`, when they are few and each one takes `values` as they are.
+    fn tells_apart(
+        &mut self,
+        (key, member): (ClassKey, Member<'_>),
+        overriding: &[ClassKey],
+        values: &[Value],
+        (result, span): (&Type, Span),
+    ) -> Lower<bool> {
+        if overriding.is_empty() {
+            return Ok(true);
+        }
+        if overriding.len() + usize::from(self.runs(key, member, span)?) > MAX_TOLD_APART {
+            return Ok(false);
+        }
+        for class in overriding {
+            if self.moves_other_list((*class, member), values, (result, span))? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Whether some object runs the `member` that the class `key` has: none does when it is abstract.
+    fn runs(&mut self, key: ClassKey, member: Member<'_>, span: Span) -> Lower<bool> {
+        let owner = self.cx.owner(key, member).unwrap_or(key);
+        Ok(self.cx.member(owner, member, span)?.is_live)
     }
 
     /// Whether the slot of a method, whose own parameters are `params`, has no room for one of `values` that the method of
@@ -305,7 +339,8 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Lowers `each` for the class whose member `member` `object` has: one of `overriding`, which goes from the classes
-    /// furthest from `key` to it, or the one `key` has.
+    /// furthest from `key` to it, or the one `key` has. When no object runs that one, an object that is of none of the
+    /// other classes is of the last one.
     fn by_override(
         &mut self,
         object: Value,
@@ -315,11 +350,13 @@ impl FunctionCx<'_, '_> {
         mut each: impl FnMut(&mut Self, ClassKey) -> Lower<Value>,
     ) -> Lower<Value> {
         let owner = self.cx.owner(key, member).unwrap_or(key);
-        if overriding.is_empty() {
-            return each(self, owner);
+        let Some((nearest, further)) = overriding.split_last() else { return each(self, owner) };
+        let (last, told) = if self.runs(key, member, span)? { (owner, overriding) } else { (*nearest, further) };
+        if told.is_empty() {
+            return each(self, last);
         }
         let (join, out) = self.join(result.clone());
-        for class in overriding {
+        for class in told {
             let Type::Struct(shape) = self.cx.class_type(*class, span)? else { continue };
             let (yes, next) = (self.body.block(), self.body.block());
             let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
@@ -329,7 +366,7 @@ impl FunctionCx<'_, '_> {
             self.body.jump_with(join, value);
             self.body.go_to(next);
         }
-        let value = each(self, owner)?;
+        let value = each(self, last)?;
         self.body.jump_with(join, value);
         self.body.go_to(join);
         Ok(out)

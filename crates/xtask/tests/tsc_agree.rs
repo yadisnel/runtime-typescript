@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use xtask::temp::TempDir;
 use xtask::tsc_agree::{
-    Case, Comparison, Corpus, Finding, Outcome, compare, differences, evaluate, expected_text, parse_tsc_output,
+    Case, Comparison, Corpus, Finding, Known, Outcome, compare, differences, evaluate, expected_text, parse_tsc_output,
     report_tsv, select, selection_tsv, split_harness,
 };
 
@@ -92,23 +92,44 @@ fn the_rt_corpus_allows_no_difference_and_the_conformance_corpus_one_per_cent() 
     let results = |outcomes: &[Outcome]| -> Vec<(String, Outcome)> {
         outcomes.iter().enumerate().map(|(i, o)| (format!("case{i}"), *o)).collect()
     };
-    let none = BTreeSet::new();
+    let none = Known::default();
     assert!(evaluate(Corpus::Rt, &results(&[Outcome::Agree, Outcome::Agree]), &none).is_ok());
     assert!(evaluate(Corpus::Rt, &results(&[Outcome::Agree, Outcome::Positions]), &none).is_err());
     let mut many = vec![Outcome::Agree; 199];
     many.push(Outcome::Positions);
-    assert!(evaluate(Corpus::Conformance, &results(&many), &none).is_ok(), "one difference in 200 is under 1 %");
+    let open = |cases: &[&str]| Known { open: names(cases), ..Known::default() };
+    let known = open(&["case199"]);
+    assert!(evaluate(Corpus::Conformance, &results(&many), &known).is_ok(), "one difference in 200 is under 1 %");
     many[0] = Outcome::Positions;
     many[1] = Outcome::Positions;
-    let report = evaluate(Corpus::Conformance, &results(&many), &none).unwrap_err();
+    let known = open(&["case0", "case1", "case199"]);
+    let report = evaluate(Corpus::Conformance, &results(&many), &known).unwrap_err();
     assert!(report.contains("3 of 200"), "{report}");
     // A false acceptance fails both corpora, listed or not.
-    let known: BTreeSet<String> = ["case0".to_owned()].into();
+    let known = Known { decided: names(&["case0"]), ..Known::default() };
     assert!(evaluate(Corpus::Conformance, &results(&[Outcome::FalseAcceptance]), &known).is_err());
-    // A listed position difference is known and does not count.
+    // A position that differs by a decision does not count.
     let mut listed = vec![Outcome::Agree; 50];
     listed[0] = Outcome::Positions;
     assert!(evaluate(Corpus::Conformance, &results(&listed), &known).is_ok());
+}
+
+fn names(cases: &[&str]) -> BTreeSet<String> {
+    cases.iter().map(|case| (*case).to_owned()).collect()
+}
+
+#[test]
+fn a_difference_without_a_row_and_a_row_without_a_difference_fail_the_conformance_corpus() {
+    let mut results: Vec<(String, Outcome)> = (0..200).map(|at| (format!("case{at}"), Outcome::Agree)).collect();
+    results[7].1 = Outcome::Positions;
+    let report = evaluate(Corpus::Conformance, &results, &Known::default()).unwrap_err();
+    assert!(report.contains("no row in known-differences.md: case7"), "{report}");
+    let known = Known { decided: names(&["case8"]), open: names(&["case7"]) };
+    let report = evaluate(Corpus::Conformance, &results, &known).unwrap_err();
+    assert!(report.contains("a row for a case that agrees: case8"), "{report}");
+    // A run of a few cases says nothing of the others.
+    let known = Known { decided: names(&["elsewhere"]), open: names(&["case7"]) };
+    assert!(evaluate(Corpus::Conformance, &results, &known).is_ok());
 }
 
 #[test]
@@ -162,10 +183,10 @@ fn the_rt_corpus_is_every_program_under_its_folder() {
 
 #[test]
 fn known_differences_are_the_names_listed_in_the_document() {
-    let text =
-        "# Known differences\n\n| Test | Cause |\n| --- | --- |\n| `compiler/a` | why |\n| `conformance/b` | why |\n";
+    let text = "# Known differences\n\n## By a decision\n\n| Test | Cause |\n| --- | --- |\n| `compiler/a` | why |\n\n\
+                ## Defects of the checker\n\n| Test | Cause |\n| --- | --- |\n| `conformance/b` | why |\n";
     let known = xtask::tsc_agree::known_differences(text);
-    assert_eq!(known.into_iter().collect::<Vec<_>>(), ["compiler/a", "conformance/b"]);
+    assert_eq!(known, Known { decided: names(&["compiler/a"]), open: names(&["conformance/b"]) });
 }
 
 #[test]
@@ -175,6 +196,8 @@ fn a_known_difference_is_let_through_in_the_rt_corpus_and_another_one_is_not() {
     let verdict = |results: &[_]| evaluate(Corpus::Rt, results, &known);
     assert!(verdict(&of("m1/a", Outcome::Positions)).is_ok());
     assert!(verdict(&of("m1/b", Outcome::Positions)).is_err());
+    let open = Known { open: names(&["m1/a"]), ..Known::default() };
+    assert!(evaluate(Corpus::Rt, &of("m1/a", Outcome::Positions), &open).is_err(), "a defect is no excuse here");
     assert!(verdict(&of("m1/a", Outcome::FalseAcceptance)).is_err());
 }
 

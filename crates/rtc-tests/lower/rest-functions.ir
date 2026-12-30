@@ -787,48 +787,83 @@ block0:
     array_push v3, v5 span(49:17)
     v6 = strconst "c" span(49:32)
     array_push v3, v6 span(49:17)
-    v7 = cast.struct<1> v0
-    v8 = call_virtual v7, 0(v3)
+    v7 = instance_of v0, struct<2>
+    branch v7, block2, block3
+block1(v8: str):
     v9 = strconst " " span(49:10)
     v10 = iconst.i8 1
     v11 = call_runtime rt_string_concat(v8, v9, v10)
     v12 = strconst "d" span(49:51)
     v13 = strconst "e" span(49:56)
     v14 = instance_of v1, struct<2> span(49:46)
-    branch v14, block2, block3
-block1(v15: str):
-    v16 = iconst.i8 1 span(49:10)
-    v17 = call_runtime rt_string_concat(v11, v15, v16)
-    return v17 span(49:3)
+    branch v14, block11, block12
 block2:
-    v18 = cast.struct<2> v1 span(49:46)
-    v19 = make_union 2, 0, v12
-    v20 = make_union 2, 0, v13
-    v21 = call @main.ts#Pair.show(v18, v19, v20)
-    jump block1(v21)
+    v15 = cast.struct<2> v0 span(49:17)
+    v16 = iconst.i64 0
+    v17 = array_len v3
+    v18 = icmp.slt v16, v17
+    branch v18, block4, block5
 block3:
-    v22 = cast.struct<1> v1
-    v23 = iconst.i64 0
-    v24 = alloc_arena array<str>, v23
-    v25 = iconst.i1 0
-    v26 = iconst.i1 0
-    v27 = bnot v26
-    v28 = bor v27, v25
-    v29 = iconst.i1 0
-    v30 = bnot v29
-    v31 = bor v30, v28
-    branch v31, block4, block5
+    v19 = cast.struct<1> v0
+    v20 = call @main.ts#Shown.show(v19, v3)
+    jump block1(v20)
 block4:
-    array_push.barrier v24, v12
-    jump block5
+    v21 = load_elem v3, v16
+    v22 = make_union 2, 0, v21
+    jump block6(v22)
 block5:
-    branch v28, block6, block7
-block6:
-    array_push.barrier v24, v13
-    jump block7
+    v23 = undefined
+    v24 = make_union 2, 1, v23
+    jump block6(v24)
+block6(v25: union<2>):
+    v26 = iconst.i64 1
+    v27 = array_len v3
+    v28 = icmp.slt v26, v27
+    branch v28, block7, block8
 block7:
-    v32 = call @main.ts#Shown.show(v22, v24)
-    jump block1(v32)
+    v29 = load_elem v3, v26
+    v30 = make_union 2, 0, v29
+    jump block9(v30)
+block8:
+    v31 = undefined
+    v32 = make_union 2, 1, v31
+    jump block9(v32)
+block9(v33: union<2>):
+    v34 = call @main.ts#Pair.show(v15, v25, v33)
+    jump block1(v34)
+block10(v35: str):
+    v36 = iconst.i8 1 span(49:10)
+    v37 = call_runtime rt_string_concat(v11, v35, v36)
+    return v37 span(49:3)
+block11:
+    v38 = cast.struct<2> v1 span(49:46)
+    v39 = make_union 2, 0, v12
+    v40 = make_union 2, 0, v13
+    v41 = call @main.ts#Pair.show(v38, v39, v40)
+    jump block10(v41)
+block12:
+    v42 = cast.struct<1> v1
+    v43 = iconst.i64 0
+    v44 = alloc_arena array<str>, v43
+    v45 = iconst.i1 0
+    v46 = iconst.i1 0
+    v47 = bnot v46
+    v48 = bor v47, v45
+    v49 = iconst.i1 0
+    v50 = bnot v49
+    v51 = bor v50, v48
+    branch v51, block13, block14
+block13:
+    array_push.barrier v44, v12
+    jump block14
+block14:
+    branch v48, block15, block16
+block15:
+    array_push.barrier v44, v13
+    jump block16
+block16:
+    v52 = call @main.ts#Shown.show(v42, v44)
+    jump block10(v52)
 }
 
 fn @main.ts#run() -> str span(main.ts:52:8) {

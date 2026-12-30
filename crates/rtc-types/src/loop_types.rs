@@ -136,6 +136,16 @@ fn is_plain(expr: &Expr) -> bool {
     }
 }
 
+/// How many facts of each kind the check has at a point.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Reported {
+    errors: usize,
+    /// The reads of a variable that may be an error when the check ends.
+    reads: usize,
+    /// The points where the innermost `try` may stop.
+    midway: usize,
+}
+
 impl Checker {
     /// The type of each of `entered` at the start of any `turn` of the loop that assigns it: the one it has before the
     /// loop and those of the values assigned. A variable whose values cannot be typed apart keeps its declared type, the
@@ -218,11 +228,27 @@ impl Checker {
         Some(self.types.union(&held))
     }
 
+    /// How much a pass that only wants a type may add.
+    pub(crate) fn reported(&self) -> Reported {
+        Reported {
+            errors: self.diagnostics.len(),
+            reads: self.declared.deferred_reads.len(),
+            midway: self.midway_noted(),
+        }
+    }
+
+    /// Goes back to what there was at `reported`, after a pass that only wanted a type.
+    pub(crate) fn forget_since(&mut self, reported: Reported) {
+        self.diagnostics.truncate(reported.errors);
+        self.declared.deferred_reads.truncate(reported.reads);
+        self.forget_midway(reported.midway);
+    }
+
     /// The type of `value`, whose errors are reported where the loop is checked.
     fn type_apart(&mut self, value: &Expr, expected: Option<TypeId>) -> TypeId {
-        let reported = self.diagnostics.len();
+        let reported = self.reported();
         let ty = self.check_expr(value, expected);
-        self.diagnostics.drain(reported..);
+        self.forget_since(reported);
         ty
     }
 

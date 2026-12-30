@@ -178,6 +178,15 @@ impl Checker {
     /// The type a binding with a default holds: what it destructures when that is not `undefined`, or the default,
     /// which the destructured type gives its context. One that destructures nothing typed holds its default's type.
     fn with_default(&mut self, ty: TypeId, pat: &Pat, value: &Expr, origin: Origin) -> TypeId {
+        self.on_default(value, |c| c.type_with_default(ty, pat, value, origin))
+    }
+
+    /// Runs `check` over the default `value`, which may not run: what it assigns is not certain after it.
+    pub(crate) fn on_default(&mut self, value: &Expr, check: impl FnOnce(&mut Self) -> TypeId) -> TypeId {
+        self.checked_on_path(value, (Vec::new(), Vec::new()), |c| c.on_operand(value, &[], check))
+    }
+
+    fn type_with_default(&mut self, ty: TypeId, pat: &Pat, value: &Expr, origin: Origin) -> TypeId {
         if ty == well_known::ERROR {
             return self.default_value(pat, value);
         }
@@ -492,6 +501,11 @@ impl Checker {
         self.destructured_at(ty, name, at, at)
     }
 
+    /// Whether `ty` is an array or a tuple.
+    fn is_list(&self, ty: TypeId) -> bool {
+        matches!(self.types.get(ty), Type::Array { .. } | Type::Tuple { .. })
+    }
+
     /// [`Self::destructured`] for a key at `key`, brackets included, where a member that is not accessible is reported.
     fn destructured_at(&mut self, ty: TypeId, name: &str, at: Span, key: Span) -> TypeId {
         // `unknown` has no properties to destructure.
@@ -501,7 +515,7 @@ impl Checker {
         }
         // An array or a tuple is read by position too: `{ 0: first } = list`.
         if let Ok(position) = name.parse::<usize>()
-            && matches!(self.types.get(ty), Type::Array { .. } | Type::Tuple { .. })
+            && self.types.members(ty).iter().all(|list| self.is_list(*list))
         {
             return self.element_at(ty, position);
         }
@@ -562,7 +576,7 @@ impl Checker {
 
     /// The type of element `i` of an array or tuple destructured: a tuple's element, or an array's element that
     /// may be `undefined` (`noUncheckedIndexedAccess`).
-    fn element_at(&mut self, ty: TypeId, i: usize) -> TypeId {
+    pub(crate) fn element_at(&mut self, ty: TypeId, i: usize) -> TypeId {
         match self.types.get(ty).clone() {
             Type::Tuple { elements, shape, .. } => {
                 self.tuple_element(&elements, shape, i).unwrap_or(well_known::UNDEFINED)

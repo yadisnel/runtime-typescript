@@ -360,6 +360,9 @@ impl<'p> Collector<'p> {
         }
         for name in names {
             let export = namespace.and_then(|module| self.model.export(module, &name));
+            if let Some(symbol) = export.filter(|_| kind == MemberUseKind::Read) {
+                self.exported_value(symbol, member.span);
+            }
             let on_this = is_this;
             let used = MemberUse { node, name, receiver, kind, on_super: false, on_instance, on_this, export };
             self.uses().members.push(used);
@@ -371,6 +374,12 @@ impl<'p> Collector<'p> {
         if let rtc_swc::ast::MemberProp::Computed(computed) = &member.prop {
             self.expr(&computed.expr);
         }
+    }
+
+    /// Records that `shapes.Circle`, at `span`, reads what a module exports as a value, as its name does.
+    fn exported_value(&mut self, symbol: SymbolId, span: Span) {
+        self.uses().values.push((symbol, span));
+        self.uses().names.push((symbol, NameUse::Value));
     }
 
     /// Whether `member`, read from a value of the type `receiver`, is an element at a position.

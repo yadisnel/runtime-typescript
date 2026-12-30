@@ -1191,8 +1191,8 @@ impl Checker {
             self.bind_pattern(&declarator.name, ty, Binding::Hoisted);
         }
         self.record_destructured_aliases(kind, declarator);
-        if let (VarDeclKind::Const, Pat::Object(pattern)) = (kind, &declarator.name) {
-            self.record_destructured_group(pattern, ty);
+        if kind == VarDeclKind::Const {
+            self.record_destructured_group(&declarator.name, ty);
         }
     }
 
@@ -1749,9 +1749,7 @@ impl Checker {
             };
             self.check_pattern_cycle(pat);
             self.in_parameters(|c| c.bind_param(pat, bound, context.is_some()));
-            if let Pat::Object(pattern) = pat {
-                self.record_destructured_group(pattern, param.ty);
-            }
+            self.record_destructured_group(pat, param.ty);
             signature_params.push(if contextual.is_none() { self.shaped_parameter(pat, param) } else { param });
             self.next_parameter();
         }
@@ -1771,6 +1769,10 @@ impl Checker {
     /// The type of a parameter with a default: the default fits the annotation or the type the context gives, or gives
     /// the parameter its own type, widened.
     fn parameter_default(&mut self, assign: &rtc_swc::ast::AssignPat, ty: TypeId, has_context: bool) -> TypeId {
+        self.on_default(&assign.right, |c| c.type_of_parameter(assign, ty, has_context))
+    }
+
+    fn type_of_parameter(&mut self, assign: &rtc_swc::ast::AssignPat, ty: TypeId, has_context: bool) -> TypeId {
         if annotated(&assign.left) {
             // As in a declaration, a default that does not fit is reported at the annotated name.
             let at = match assign.left.as_ref() {

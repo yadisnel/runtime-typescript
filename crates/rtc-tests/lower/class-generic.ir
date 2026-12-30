@@ -807,12 +807,14 @@ fn @"main.ts#Reader<number>.twice"(v0: struct<10>, v1: str) -> array<f64> span(m
 block0:
     v2 = iconst.i64 2 span(58:12)
     v3 = alloc_arena array<f64>, v2
-    v4 = call_virtual v0, 0(v1) span(58:18)
-    array_push v3, v4 span(58:12)
-    v5 = iconst.i8 1 span(58:42)
-    v6 = call_runtime rt_string_concat(v1, v1, v5)
-    v7 = call_virtual v0, 0(v6) span(58:36)
-    array_push v3, v7 span(58:12)
+    v4 = cast.struct<11> v0 span(58:18)
+    v5 = call @main.ts#LengthReader.parse(v4, v1)
+    array_push v3, v5 span(58:12)
+    v6 = iconst.i8 1 span(58:42)
+    v7 = call_runtime rt_string_concat(v1, v1, v6)
+    v8 = cast.struct<11> v0 span(58:36)
+    v9 = call @main.ts#LengthReader.parse(v8, v7)
+    array_push v3, v9 span(58:12)
     return v3 span(58:5)
 }
 
@@ -828,12 +830,14 @@ fn @"main.ts#Reader<string>.twice"(v0: struct<12>, v1: str) -> array<str> span(m
 block0:
     v2 = iconst.i64 2 span(58:12)
     v3 = alloc_arena array<str>, v2
-    v4 = call_virtual v0, 0(v1) span(58:18)
-    array_push v3, v4 span(58:12)
-    v5 = iconst.i8 1 span(58:42)
-    v6 = call_runtime rt_string_concat(v1, v1, v5)
-    v7 = call_virtual v0, 0(v6) span(58:36)
-    array_push v3, v7 span(58:12)
+    v4 = cast.struct<13> v0 span(58:18)
+    v5 = call @main.ts#TextReader.parse(v4, v1)
+    array_push v3, v5 span(58:12)
+    v6 = iconst.i8 1 span(58:42)
+    v7 = call_runtime rt_string_concat(v1, v1, v6)
+    v8 = cast.struct<13> v0 span(58:36)
+    v9 = call @main.ts#TextReader.parse(v8, v7)
+    array_push v3, v9 span(58:12)
     return v3 span(58:5)
 }
 

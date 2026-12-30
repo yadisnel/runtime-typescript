@@ -2,8 +2,14 @@ module "shapes.ts"
 file "shapes.ts"
 shape 0 "@object.1" vtable 0 {  }
 shape 1 "@object.0" extends 0 vtable 1 { side: f64 }
+shape 2 "@object.3" extends 1 vtable 2 { side: f64 }
+shape 3 "@object.2" extends 0 vtable 3 { radius: f64 }
 vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+vtable 2 extends 1 { area(struct<2>) -> f64 = @main.ts#Unit.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+vtable 3 extends 0 { area(struct<3>) -> f64 = @main.ts#Circle.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+declare @main.ts#Unit.area(struct<2>) -> f64
+declare @main.ts#Circle.area(struct<3>) -> f64
 
 fn @shapes.ts#Shape.@constructor(v0: struct<0>) -> void span(shapes.ts:1:8) {
     local this v0
@@ -15,9 +21,26 @@ fn @shapes.ts#Shape.scaled(v0: struct<0>, v1: f64) -> f64 span(shapes.ts:3:3) {
     local by v1
     local this v0
 block0:
-    v2 = call_virtual v0, 0() span(4:17)
-    v3 = fmul v2, v1 span(4:12)
-    return v3 span(4:5)
+    v2 = instance_of v0, struct<2> span(4:17)
+    branch v2, block2, block3
+block1(v3: f64):
+    v4 = fmul v3, v1 span(4:12)
+    return v4 span(4:5)
+block2:
+    v5 = cast.struct<2> v0 span(4:17)
+    v6 = call @main.ts#Unit.area(v5)
+    jump block1(v6)
+block3:
+    v7 = instance_of v0, struct<1>
+    branch v7, block4, block5
+block4:
+    v8 = cast.struct<1> v0
+    v9 = call @shapes.ts#Square.area(v8)
+    jump block1(v9)
+block5:
+    v10 = cast.struct<3> v0
+    v11 = call @main.ts#Circle.area(v10)
+    jump block1(v11)
 }
 
 fn @shapes.ts#Square.@constructor(v0: struct<1>, v1: f64) -> void span(shapes.ts:8:8) {
@@ -47,13 +70,13 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.1" vtable 0 {  }
 shape 1 "@object.0" extends 0 vtable 1 { side: f64 }
-shape 2 "@object.2" extends 0 vtable 2 { radius: f64 }
-shape 3 "@object.3" extends 1 vtable 3 { side: f64 }
+shape 2 "@object.3" extends 1 vtable 2 { side: f64 }
+shape 3 "@object.2" extends 0 vtable 3 { radius: f64 }
 union 0 = ptr | undefined
 vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
-vtable 2 extends 0 { area(struct<2>) -> f64 = @main.ts#Circle.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
-vtable 3 extends 1 { area(struct<3>) -> f64 = @main.ts#Unit.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+vtable 2 extends 1 { area(struct<2>) -> f64 = @main.ts#Unit.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+vtable 3 extends 0 { area(struct<3>) -> f64 = @main.ts#Circle.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 declare @shapes.ts#Shape.scaled(struct<0>, f64) -> f64
 declare @shapes.ts#Square.area(struct<1>) -> f64
 declare @shapes.ts#Square.@constructor(struct<1>, f64) -> void
@@ -64,7 +87,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 fn @main.ts#total(v0: array<ptr>) -> f64 span(main.ts:26:1) {
     local shapes v0
     local sum v1
-    local sum v10
+    local sum v12
     local sum v3
     local shape v7
 block0:
@@ -77,16 +100,32 @@ block1(v3: f64, v4: i64):
     branch v6, block2, block4
 block2:
     v7 = load_elem v0, v4
-    v8 = cast.struct<0> v7 span(29:18)
-    v9 = call_virtual v8, 0()
-    v10 = fadd v3, v9 span(29:5)
-    jump block3 span(28:3)
+    v8 = instance_of v7, struct<2> span(29:18)
+    branch v8, block6, block7
 block3:
-    v11 = iconst.i64 1
-    v12 = iadd.wrapping v4, v11
-    jump block1(v10, v12)
+    v9 = iconst.i64 1 span(28:3)
+    v10 = iadd.wrapping v4, v9
+    jump block1(v12, v10)
 block4:
     return v3 span(31:3)
+block5(v11: f64):
+    v12 = fadd v3, v11 span(29:5)
+    jump block3 span(28:3)
+block6:
+    v13 = cast.struct<2> v7 span(29:18)
+    v14 = call @main.ts#Unit.area(v13)
+    jump block5(v14)
+block7:
+    v15 = instance_of v7, struct<1>
+    branch v15, block8, block9
+block8:
+    v16 = cast.struct<1> v7
+    v17 = call @shapes.ts#Square.area(v16)
+    jump block5(v17)
+block9:
+    v18 = cast.struct<3> v7
+    v19 = call @main.ts#Circle.area(v18)
+    jump block5(v19)
 }
 
 fn @main.ts#run() -> str span(main.ts:34:8) {
@@ -99,12 +138,12 @@ block0:
     call @shapes.ts#Square.@constructor(v2, v3) span(35:19)
     v4 = cast.ptr v2
     array_push v1, v4 span(35:18)
-    v5 = alloc_arena struct<2> span(35:34)
+    v5 = alloc_arena struct<3> span(35:34)
     v6 = fconst.f64 2.0 span(35:45)
     call @main.ts#Circle.@constructor(v5, v6) span(35:34)
     v7 = cast.ptr v5
     array_push v1, v7 span(35:18)
-    v8 = alloc_arena struct<3> span(35:49)
+    v8 = alloc_arena struct<2> span(35:49)
     call @main.ts#Unit.@constructor(v8)
     v9 = cast.ptr v8
     array_push v1, v9 span(35:18)
@@ -115,7 +154,7 @@ block0:
     v14 = strconst " "
     v15 = iconst.i8 1
     v16 = call_runtime rt_string_concat(v13, v14, v15)
-    v17 = alloc_stack struct<3> span(36:30)
+    v17 = alloc_stack struct<2> span(36:30)
     call @main.ts#Unit.@constructor(v17)
     v18 = cast.ptr v17
     v19 = fconst.f64 2.0 span(36:48)
@@ -211,7 +250,7 @@ block20:
     jump block18(v74)
 }
 
-fn @main.ts#Circle.@constructor(v0: struct<2>, v1: f64) -> void span(main.ts:3:1) {
+fn @main.ts#Circle.@constructor(v0: struct<3>, v1: f64) -> void span(main.ts:3:1) {
     local radius v1
     local this v0
 block0:
@@ -221,7 +260,7 @@ block0:
     return span(3:1)
 }
 
-fn @main.ts#Circle.area(v0: struct<2>) -> f64 span(main.ts:11:3) {
+fn @main.ts#Circle.area(v0: struct<3>) -> f64 span(main.ts:11:3) {
     local this v0
 block0:
     v1 = fconst.f64 3.0 span(12:12)
@@ -232,7 +271,7 @@ block0:
     return v5 span(12:5)
 }
 
-fn @main.ts#Unit.@constructor(v0: struct<3>) -> void span(main.ts:16:1) {
+fn @main.ts#Unit.@constructor(v0: struct<2>) -> void span(main.ts:16:1) {
     local this v0
 block0:
     v1 = fconst.f64 1.0 span(18:11)
@@ -241,7 +280,7 @@ block0:
     return span(16:1)
 }
 
-fn @main.ts#Unit.area(v0: struct<3>) -> f64 span(main.ts:21:3) {
+fn @main.ts#Unit.area(v0: struct<2>) -> f64 span(main.ts:21:3) {
     local this v0
 block0:
     v1 = cast.struct<1> v0 span(22:18)

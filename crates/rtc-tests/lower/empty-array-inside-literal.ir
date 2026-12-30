@@ -1040,12 +1040,13 @@ block6:
     v23 = fadd v21, v22 span(249:17)
     store_field v0, 0, v23 span(249:5)
     v24 = alloc_arena struct<8> span(250:12)
-    v25 = call_virtual v0, 11(v10) span(250:26)
-    store_field v24, 0, v25 span(250:12)
-    v26 = iconst.i1 0 span(250:45)
-    store_field v24, 1, v26 span(250:12)
-    v27 = cast.ptr v24
-    return v27 span(250:5)
+    v25 = cast.struct<10> v0 span(250:26)
+    v26 = call @"rt:lang/collections.ts#MapEntries<string, string[]>.read"(v25, v10)
+    store_field v24, 0, v26 span(250:12)
+    v27 = iconst.i1 0 span(250:45)
+    store_field v24, 1, v27 span(250:12)
+    v28 = cast.ptr v24
+    return v28 span(250:5)
 }
 
 fn @"rt:lang/collections.ts#Entries<string, [string, string[]]>.next.@as.Iterator<[string, string[]], undefined, unknown>"(v0: struct<6>, v1: union<2>) -> ptr span("rt:lang/collections.ts":232:1) {
@@ -1193,40 +1194,38 @@ block22:
     v45 = icmp.slt v34, v44
     branch v45, block24, block20
 block23:
-    v46 = cast.struct<4> v26
-    v47 = undefined
-    v48 = make_union 2, 10, v47
-    v49 = call_virtual v46, 0(v48)
-    v50 = cast.struct<7> v49
-    v51 = load_field v50, 1
-    v52 = make_union 6, 0, v51
-    v53 = union_tag v52
-    switch v53, block26 [0: block25]
+    v46 = cast.struct<6> v26
+    v47 = call @"rt:lang/collections.ts#Entries<string, [string, string[]]>.next"(v46)
+    v48 = cast.struct<7> v47
+    v49 = load_field v48, 1
+    v50 = make_union 6, 0, v49
+    v51 = union_tag v50
+    switch v51, block26 [0: block25]
 block24:
-    v54 = iconst.i64 1
-    v55 = iadd.wrapping v34, v54
-    v56 = load_field v40, 3
-    v57 = call_indirect v56(v41, v34)
-    jump block21(v57, v55)
+    v52 = iconst.i64 1
+    v53 = iadd.wrapping v34, v52
+    v54 = load_field v40, 3
+    v55 = call_indirect v54(v41, v34)
+    jump block21(v55, v53)
 block25:
-    v58 = union_payload v52, 0
-    jump block27(v58)
+    v56 = union_payload v50, 0
+    jump block27(v56)
 block26:
-    v59 = iconst.i1 0
-    jump block27(v59)
-block27(v60: i1):
-    branch v60, block20, block28
+    v57 = iconst.i1 0
+    jump block27(v57)
+block27(v58: i1):
+    branch v58, block20, block28
 block28:
-    v61 = cast.struct<8> v49
-    v62 = load_field v61, 0
-    jump block21(v62, v34)
-block29(v63: ptr):
+    v59 = cast.struct<8> v47
+    v60 = load_field v59, 0
+    jump block21(v60, v34)
+block29(v61: ptr):
     branch v14, block32, block31
 block30:
-    throw v63
+    throw v61
 block31:
-    v64 = undefined
-    v65 = make_union 5, 1, v64
+    v62 = undefined
+    v63 = make_union 5, 1, v62
     jump block32
 block32:
     jump block30

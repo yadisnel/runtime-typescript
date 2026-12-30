@@ -598,15 +598,15 @@ file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 1 "@object.3" { name: str, next: union<1> }
 shape 2 "@object.0" vtable 1 { id: f64 }
-shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 4 "@object.1" extends 2 vtable 2 { id: f64 }
+shape 3 "@object.1" extends 2 vtable 2 { id: f64 }
+shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = f64 | ptr | str
 union 1 = ptr | undefined
 union 2 = str | undefined
 union 3 = f64 | str
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 { label(struct<2>) -> str = @shapes.ts#Base.label }
-vtable 2 extends 1 { label(struct<4>) -> str = @shapes.ts#Derived.label }
+vtable 2 extends 1 { label(struct<3>) -> str = @shapes.ts#Derived.label }
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
 declare @shapes.ts#make(str) -> ptr
 declare @shapes.ts#either(i1) -> union<0>
@@ -614,7 +614,7 @@ declare @shapes.ts#named(str, union<1>) -> ptr
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<2>) -> str
 declare @"rt:lang/array.ts#map<Base, string>"(array<ptr>, closure<(ptr, f64, array<ptr>) -> str>) -> array<str>
 declare @shapes.ts#Base.label(struct<2>) -> str
-declare @shapes.ts#Derived.label(struct<4>) -> str
+declare @shapes.ts#Derived.label(struct<3>) -> str
 declare @shapes.ts#twice(f64) -> f64
 declare @shapes.ts#adder(f64) -> closure<(f64) -> f64>
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
@@ -714,7 +714,7 @@ block0:
     v20 = call @shapes.ts#named(v14, v19)
     v21 = make_closure @main.ts#run.@arrow span(13:26)
     v22 = cast.closure<(rawptr) -> void> v21 span(13:22)
-    v23 = alloc_beside struct<3>, v21
+    v23 = alloc_beside struct<4>, v21
     store_field.barrier v23, 0, v22
     v24 = make_closure @main.ts#@adapter.0, v23
     v25 = call @"rt:lang/array.ts#map<Base, string>"(v1, v24)
@@ -742,7 +742,7 @@ block0:
     v47 = strconst " "
     v48 = iconst.i8 1
     v49 = call_runtime rt_string_concat(v46, v47, v48)
-    v50 = instance_of v13, struct<4> span(14:63)
+    v50 = instance_of v13, struct<3> span(14:63)
     branch v50, block2, block3 span(14:10)
 block1(v51: str):
     v52 = iconst.i8 1
@@ -835,12 +835,21 @@ block17(v83: str):
 fn @main.ts#run.@arrow(v0: ptr, v1: ptr) -> str span(main.ts:13:26) {
     local one v1
 block0:
-    v2 = cast.struct<2> v1 span(13:39)
-    v3 = call_virtual v2, 0()
+    v2 = instance_of v1, struct<3> span(13:39)
+    branch v2, block2, block3
+block1(v3: str):
     return v3 span(13:26)
+block2:
+    v4 = cast.struct<3> v1 span(13:39)
+    v5 = call @shapes.ts#Derived.label(v4)
+    jump block1(v5)
+block3:
+    v6 = cast.struct<2> v1
+    v7 = call @shapes.ts#Base.label(v6)
+    jump block1(v7)
 }
 
-fn @main.ts#@adapter.0(v0: struct<3>, v1: ptr, v2: f64, v3: array<ptr>) -> str span(main.ts:13:18) {
+fn @main.ts#@adapter.0(v0: struct<4>, v1: ptr, v2: f64, v3: array<ptr>) -> str span(main.ts:13:18) {
 block0:
     v4 = load_field v0, 0
     v5 = cast.closure<(ptr) -> str> v4

@@ -139,34 +139,43 @@ block4:
     v58 = load_elem v13, v55
     v59 = strconst "rex" span(65:29)
     v60 = call @main.ts#make(v58, v59) unwind block2 span(65:18)
-    v61 = cast.struct<3> v60 span(66:20)
-    v62 = call_virtual v61, 0() unwind block2
-    v63 = strconst " " span(66:12)
-    v64 = iconst.i8 1
-    v65 = call_runtime rt_string_concat(v62, v63, v64) unwind block2
-    v66 = instance_of v60, struct<4> span(66:31)
-    branch v66, block8, block9 span(66:12)
+    v61 = instance_of v60, struct<4> span(66:20)
+    branch v61, block8, block9
 block5:
-    v67 = iconst.i64 1 span(64:3)
-    v68 = iadd.wrapping v55, v67
-    jump block3(v76, v68)
+    v62 = iconst.i64 1 span(64:3)
+    v63 = iadd.wrapping v55, v62
+    jump block3(v80, v63)
 block6:
     jump block1
-block7(v69: str):
-    v70 = iconst.i8 1 span(66:12)
-    v71 = call_runtime rt_string_concat(v65, v69, v70) unwind block2
-    v72 = strconst "\n"
-    v73 = iconst.i8 1
-    v74 = call_runtime rt_string_concat(v71, v72, v73) unwind block2
-    v75 = iconst.i8 1 span(66:5)
-    v76 = call_runtime rt_string_build(v54, v74, v75) unwind block2
-    jump block5 span(64:3)
+block7(v64: str):
+    v65 = strconst " " span(66:12)
+    v66 = iconst.i8 1
+    v67 = call_runtime rt_string_concat(v64, v65, v66) unwind block2
+    v68 = instance_of v60, struct<4> span(66:31)
+    branch v68, block11, block12 span(66:12)
 block8:
-    v77 = strconst "true" span(66:12)
-    jump block7(v77)
+    v69 = cast.struct<4> v60 span(66:20)
+    v70 = call @main.ts#Dog.speak(v69) unwind block2
+    jump block7(v70)
 block9:
-    v78 = strconst "false"
-    jump block7(v78)
+    v71 = cast.struct<3> v60
+    v72 = call @main.ts#Animal.speak(v71) unwind block2
+    jump block7(v72)
+block10(v73: str):
+    v74 = iconst.i8 1 span(66:12)
+    v75 = call_runtime rt_string_concat(v67, v73, v74) unwind block2
+    v76 = strconst "\n"
+    v77 = iconst.i8 1
+    v78 = call_runtime rt_string_concat(v75, v76, v77) unwind block2
+    v79 = iconst.i8 1 span(66:5)
+    v80 = call_runtime rt_string_build(v54, v78, v79) unwind block2
+    jump block5 span(64:3)
+block11:
+    v81 = strconst "true" span(66:12)
+    jump block10(v81)
+block12:
+    v82 = strconst "false"
+    jump block10(v82)
 }
 
 fn @main.ts#Animal.@new(v0: ptr, v1: str) -> ptr span(main.ts:62:52) {

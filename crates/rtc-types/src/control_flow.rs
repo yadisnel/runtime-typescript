@@ -506,13 +506,13 @@ impl Checker {
     /// reported where the loop is checked.
     pub(crate) fn held_where_true(&mut self, index: usize, held: TypeId, test: &Expr) -> TypeId {
         let start = self.state_since(self.narrowing.len());
-        let reported = self.diagnostics.len();
+        let reported = self.reported();
         let end = self.path(&start, vec![(index, held)], |c| {
             c.check_condition(test);
             let facts = c.facts(test, true);
             c.push_facts(facts);
         });
-        self.diagnostics.drain(reported..);
+        self.forget_since(reported);
         self.go_to(&start);
         self.narrowing.pop();
         end.types.get(&index).copied().unwrap_or(held)

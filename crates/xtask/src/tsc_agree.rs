@@ -320,18 +320,35 @@ pub fn selection_tsv(rows: &[(String, Result<(), String>)]) -> String {
 /// The share of conformance cases whose positions may differ, in per mille (agreement on 99 %).
 const CONFORMANCE_DIFFERENCES_PER_MILLE: usize = 10;
 
-/// The verdict on one corpus: no false acceptance anywhere and, besides the differences listed in
-/// `known`, none of position on the rt corpus and at most 1 % on the conformance corpus.
+/// The tests with a row in `known-differences.md`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Known {
+    /// Those whose positions differ by a decision of rt: they do not count.
+    pub decided: BTreeSet<String>,
+    /// Those that a defect of the checker leaves at other positions: they count.
+    pub open: BTreeSet<String>,
+}
+
+/// The verdict on one corpus: no false acceptance anywhere and, besides the differences decided in `known`,
+/// none of position on the rt corpus and at most 1 % on the conformance corpus, each with its row. A row whose
+/// test agrees fails too.
 ///
 /// # Errors
 ///
 /// A report that names the failing cases.
-pub fn evaluate(corpus: Corpus, results: &[(String, Outcome)], known: &BTreeSet<String>) -> Result<String, String> {
+pub fn evaluate(corpus: Corpus, results: &[(String, Outcome)], known: &Known) -> Result<String, String> {
     let named = |wanted: Outcome| -> Vec<&str> {
         results.iter().filter(|(_, o)| *o == wanted).map(|(name, _)| name.as_str()).collect()
     };
     let accepted = named(Outcome::FalseAcceptance);
-    let differing: Vec<&str> = named(Outcome::Positions).into_iter().filter(|name| !known.contains(*name)).collect();
+    let differing: Vec<&str> =
+        named(Outcome::Positions).into_iter().filter(|name| !known.decided.contains(*name)).collect();
+    let rowless: Vec<&str> = match corpus {
+        Corpus::Rt => Vec::new(),
+        Corpus::Conformance => differing.iter().copied().filter(|name| !known.open.contains(*name)).collect(),
+    };
+    let mut spent = named(Outcome::Agree);
+    spent.retain(|name| known.decided.contains(*name) || known.open.contains(*name));
     let total = results.len();
     let mut report = format!(
         "{corpus:?}: {total} cases, {} false acceptances, {} position differences\n",
@@ -342,11 +359,17 @@ pub fn evaluate(corpus: Corpus, results: &[(String, Outcome)], known: &BTreeSet<
         Corpus::Rt => !differing.is_empty(),
         Corpus::Conformance => differing.len() * 1000 > total * CONFORMANCE_DIFFERENCES_PER_MILLE,
     };
-    if accepted.is_empty() && !too_many {
+    if accepted.is_empty() && rowless.is_empty() && spent.is_empty() && !too_many {
         return Ok(report);
     }
     for name in &accepted {
         let _ = writeln!(report, "false acceptance: {name}");
+    }
+    for name in &rowless {
+        let _ = writeln!(report, "no row in known-differences.md: {name}");
+    }
+    for name in &spent {
+        let _ = writeln!(report, "a row for a case that agrees: {name}");
     }
     if too_many {
         let _ = writeln!(report, "positions differ on {} of {total} cases", differing.len());
@@ -549,13 +572,21 @@ pub fn rt_cases(dir: &Path) -> Result<Vec<Case>, String> {
     Ok(out)
 }
 
-/// The tests named in `known-differences.md`: the first cell of each table row, between backticks.
+/// The heading of `known-differences.md` over the tests that a defect of the checker leaves at other positions.
+const DEFECTS: &str = "## Defects of the checker";
+
+/// The tests named in `known-differences.md`: the first cell of each table row, between backticks. Those over the
+/// heading of the defects differ by a decision.
 #[must_use]
-pub fn known_differences(text: &str) -> BTreeSet<String> {
-    text.lines()
-        .filter_map(|line| line.strip_prefix("| `"))
-        .filter_map(|rest| rest.split_once('`').map(|(name, _)| name.to_owned()))
-        .collect()
+pub fn known_differences(text: &str) -> Known {
+    let (decided, open) = text.split_once(DEFECTS).unwrap_or((text, ""));
+    let names = |rows: &str| {
+        rows.lines()
+            .filter_map(|line| line.strip_prefix("| `"))
+            .filter_map(|rest| rest.split_once('`').map(|(name, _)| name.to_owned()))
+            .collect()
+    };
+    Known { decided: names(decided), open: names(open) }
 }
 
 /// How many cases are checked at once: the number in `RT_WORKERS`, for a machine other builds share, or one per

@@ -34,9 +34,18 @@ block0:
     v2 = alloc_stack struct<1> span(24:11)
     call @main.ts#Tall.@constructor(v2)
     v3 = cast.ptr v2
-    v4 = cast.struct<0> v3 span(25:16)
-    v5 = call_virtual v4, 0()
+    v4 = instance_of v3, struct<1> span(25:16)
+    branch v4, block2, block3
+block1(v5: f64):
     return v5 span(25:3)
+block2:
+    v6 = cast.struct<1> v3 span(25:16)
+    v7 = call @main.ts#Tall.area(v6)
+    jump block1(v7)
+block3:
+    v8 = cast.struct<0> v3
+    v9 = call @main.ts#Shape.area(v8)
+    jump block1(v9)
 }
 
 fn @main.ts#run() -> str span(main.ts:28:8) {

@@ -384,6 +384,14 @@ impl FunctionCx<'_, '_> {
         if let Some(symbol) = self.known_symbol(member) {
             return Ok(symbol);
         }
+        // `shapes.Circle` of `import * as shapes` is the class, as its name is.
+        if let Some(of) = self.class_value(expr)? {
+            return self.constructor_value(of, member.span);
+        }
+        // Nothing narrows a function of a module, and a generic one has here the type arguments the place gives it.
+        if let Some(symbol) = self.cx.named(expr).filter(|symbol| self.cx.is_function(*symbol)) {
+            return self.function_value(symbol, member.span);
+        }
         let reference = self.reference(expr)?;
         let value = self.load(&reference, member.span)?;
         self.narrowed(expr, value)

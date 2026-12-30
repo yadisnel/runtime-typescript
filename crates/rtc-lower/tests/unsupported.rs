@@ -107,6 +107,16 @@ fn a_generic_decorator_that_a_variable_holds_is_named() {
 }
 
 #[test]
+fn a_module_as_a_value_is_named() {
+    for body in ["const { n } = main; n;", "const held = { main }; held;", "const held = main; held;"] {
+        let text =
+            format!("import * as main from \"./main\";\nexport const n = 1;\nexport function f(): void {{ {body} }}\n");
+        let found: Vec<String> = lowered(&text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
+        assert_eq!(found, ["a module as a value"], "{body}");
+    }
+}
+
+#[test]
 fn a_class_without_a_rule_is_named() {
     let cases = [
         ("const a = [1] instanceof SharedArrayBuffer;", "an `instanceof` of this value"),

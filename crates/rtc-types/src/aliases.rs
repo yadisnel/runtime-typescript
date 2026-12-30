@@ -7,7 +7,7 @@ use rtc_swc::ast::{Expr, IdentName, MemberExpr, MemberProp, ObjectPatProp, Pat, 
 
 use crate::binder::{Checker, SymbolKind};
 use crate::flow::Fact;
-use crate::intern::{Type, TypeId};
+use crate::intern::{Type, TypeId, well_known};
 
 /// The deepest chain of aliases a condition follows.
 const ALIAS_DEPTH: usize = 5;
@@ -200,18 +200,17 @@ impl Checker {
 
 /// The names an object pattern binds to properties of the value it destructures, with those properties: shorthand
 /// names without a default and `key: name` pairs.
-fn pattern_bindings(pattern: &rtc_swc::ast::ObjectPat) -> Vec<(String, String)> {
+fn pattern_bindings(pattern: &rtc_swc::ast::ObjectPat) -> Vec<(String, Part)> {
+    let part = |local: &rtc_swc::ast::Ident, key: &str| (local.sym.to_string(), Part::Property(key.to_owned()));
     pattern
         .props
         .iter()
         .filter_map(|prop| match prop {
             ObjectPatProp::KeyValue(pair) => match (&pair.key, pair.value.as_ref()) {
-                (PropName::Ident(key), Pat::Ident(local)) => Some((local.id.sym.to_string(), key.sym.to_string())),
+                (PropName::Ident(key), Pat::Ident(local)) => Some(part(&local.id, &key.sym)),
                 _ => None,
             },
-            ObjectPatProp::Assign(assign) if assign.value.is_none() => {
-                Some((assign.key.id.sym.to_string(), assign.key.id.sym.to_string()))
-            }
+            ObjectPatProp::Assign(assign) if assign.value.is_none() => Some(part(&assign.key.id, &assign.key.id.sym)),
             _ => None,
         })
         .collect()
@@ -222,26 +221,83 @@ fn pattern_bindings(pattern: &rtc_swc::ast::ObjectPat) -> Vec<(String, String)> 
 pub(crate) struct DestructuredGroup {
     /// The union the names were destructured from.
     union: TypeId,
-    /// Each name's symbol, with the property it holds.
-    members: Vec<(usize, String)>,
+    /// Each name's symbol, with the part it holds.
+    members: Vec<(usize, Part)>,
+}
+
+/// What a name destructured from a value holds of it.
+#[derive(Clone, Debug)]
+enum Part {
+    /// The property of this name.
+    Property(String),
+    /// The element at this position of a list.
+    Element(usize),
+}
+
+/// The names an array pattern binds to elements of the list it destructures, with their positions. A name with a default
+/// and the one of the rest are not among them, as in the official compiler.
+fn element_bindings(pattern: &rtc_swc::ast::ArrayPat) -> Vec<(String, Part)> {
+    let elements = pattern.elems.iter().enumerate();
+    elements
+        .filter_map(|(at, element)| match element {
+            Some(Pat::Ident(local)) => Some((local.id.sym.to_string(), Part::Element(at))),
+            _ => None,
+        })
+        .collect()
 }
 
 impl Checker {
-    /// Records the names an object pattern destructures from a value of a union type; a group one of whose names
-    /// is assigned again tells nothing.
-    pub(crate) fn record_destructured_group(&mut self, pattern: &rtc_swc::ast::ObjectPat, ty: TypeId) {
+    /// Records the names a pattern destructures from a value of a union type; a group one of whose names is assigned
+    /// again tells nothing.
+    pub(crate) fn record_destructured_group(&mut self, pattern: &Pat, ty: TypeId) {
+        let bindings = match pattern {
+            Pat::Object(object) => pattern_bindings(object),
+            Pat::Array(array) => element_bindings(array),
+            Pat::Rest(rest) => return self.record_destructured_group(&rest.arg, ty),
+            _ => return,
+        };
         let union = self.types.expand(ty);
         if !matches!(self.types.get(union), Type::Union(_)) {
             return;
         }
         let mut members = Vec::new();
-        for (local, key) in pattern_bindings(pattern) {
+        for (local, key) in bindings {
             let Some(symbol) = self.lookup_local(&local) else { return };
             members.push((symbol, key));
         }
         if members.len() > 1 {
             self.declared.groups.push(DestructuredGroup { union, members });
         }
+    }
+
+    /// The type of `part` of a value of type `ty`.
+    fn part_of(&mut self, ty: TypeId, part: &Part) -> Option<TypeId> {
+        match part {
+            Part::Property(name) => self.property(ty, name),
+            Part::Element(at) => Some(self.element_at(ty, *at)),
+        }
+    }
+
+    /// The members of the union of `group` whose part named by `symbol` may hold a `narrowed`; none for `never`.
+    fn union_members_with(&mut self, group: &DestructuredGroup, symbol: usize, narrowed: TypeId) -> Vec<TypeId> {
+        let part = group.members.iter().find(|(named, _)| *named == symbol).map(|(_, part)| part);
+        let Some(part) = part.filter(|_| narrowed != well_known::NEVER) else { return Vec::new() };
+        let values = self.types.members(narrowed);
+        let mut kept = self.types.members(group.union);
+        kept.retain(|member| {
+            self.part_of(*member, part).is_none_or(|held| values.iter().any(|value| self.assignable(*value, held)))
+        });
+        kept
+    }
+
+    /// The members of each of two types that fit the other one.
+    fn in_both_types(&mut self, first: TypeId, second: TypeId) -> TypeId {
+        let mut held = self.types.members(first);
+        held.retain(|member| self.assignable(*member, second));
+        let mut others = self.types.members(second);
+        others.retain(|member| self.assignable(*member, first));
+        held.extend(others);
+        self.types.union(&held)
     }
 
     /// The facts a condition tells, with what a fact about one destructured name tells about the others: the
@@ -258,20 +314,13 @@ impl Checker {
                 .cloned()
                 .collect();
             for group in groups {
-                let key = group.members.iter().find(|(s, _)| *s == symbol).map(|(_, k)| k.clone()).unwrap_or_default();
-                let kept: Vec<TypeId> = self
-                    .types
-                    .members(group.union)
-                    .into_iter()
-                    .filter(|member| {
-                        self.property(*member, &key)
-                            .is_none_or(|held| self.types.members(narrowed).iter().any(|n| self.assignable(*n, held)))
-                    })
-                    .collect();
-                for (other, other_key) in group.members.iter().filter(|(s, _)| *s != symbol) {
-                    let held: Vec<TypeId> =
-                        kept.iter().filter_map(|member| self.property(*member, other_key)).collect();
-                    out.push((*other, self.types.union(&held)));
+                let kept = self.union_members_with(&group, symbol, narrowed);
+                for (other, part) in group.members.iter().filter(|(s, _)| *s != symbol) {
+                    let held: Vec<TypeId> = kept.iter().filter_map(|member| self.part_of(*member, part)).collect();
+                    let told = self.types.union(&held);
+                    let known = out.iter().rev().find(|(named, _)| named == other).map(|(_, ty)| *ty);
+                    let known = known.unwrap_or_else(|| self.type_here(*other));
+                    out.push((*other, self.in_both_types(known, told)));
                 }
             }
         }

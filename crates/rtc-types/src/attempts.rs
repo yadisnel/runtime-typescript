@@ -56,6 +56,18 @@ impl Checker {
         }
     }
 
+    /// How many points the innermost block that may stop has.
+    pub(crate) fn midway_noted(&self) -> usize {
+        self.exits.attempts.last().map_or(0, |attempt| attempt.midway.len())
+    }
+
+    /// Leaves it the first `count` of them.
+    pub(crate) fn forget_midway(&mut self, count: usize) {
+        if let Some(attempt) = self.exits.attempts.last_mut() {
+            attempt.midway.truncate(count);
+        }
+    }
+
     /// A `try`: the `catch` may start at any point of it, and the `finally` runs after any point of the two.
     pub(crate) fn check_try(&mut self, attempt: &TryStmt) {
         let frames = self.open_frame();

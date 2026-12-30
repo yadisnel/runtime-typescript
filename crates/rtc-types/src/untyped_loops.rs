@@ -58,7 +58,7 @@ impl Checker {
     /// The types a turn that starts with `held` leaves in the variables where the next one starts; none when no other
     /// one does. Nothing else is kept of it: the loop is checked after.
     fn turn_apart(&mut self, held: &[Fact], turn: &Turn<'_>) -> HashMap<usize, TypeId> {
-        let (reported, reads) = (self.diagnostics.len(), self.declared.deferred_reads.len());
+        let reported = self.reported();
         let (returns, exits) = (self.returns.clone(), self.exits.clone());
         let (given, evolving) = (self.declared.auto_lets.held.clone(), self.declared.evolving.clone());
         let recorded = self.ir.begin_out_of_turn();
@@ -76,8 +76,7 @@ impl Checker {
         self.declared.evolving = evolving;
         self.returns = returns;
         self.exits = exits;
-        self.declared.deferred_reads.truncate(reads);
-        self.diagnostics.truncate(reported);
+        self.forget_since(reported);
         if end.dead { HashMap::new() } else { end.types }
     }
 

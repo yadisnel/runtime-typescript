@@ -204,11 +204,12 @@ fn array_of_length(rules: &mut Rules<'_>, args: &[ExprOrSpread], span: Span) {
     rules.emit_at("strict::array-holes", span, message, label);
 }
 
-/// `new Map()` where nothing tells the types of its keys and values, which are then `any`.
+/// `new Map()` and `new WeakMap()` where nothing tells the types of the values, which are then `any`. Those of `new Set()`
+/// are `unknown`.
 fn untold_collection(rules: &mut Rules<'_>, expr: &Expr, new: &NewExpr) {
     let callee = strip(&new.callee);
-    let collections = [("Map", "K, V"), ("Set", "T"), ("WeakMap", "K, V"), ("WeakSet", "T")];
-    let Some((name, params)) = collections.into_iter().find(|(name, _)| rules.is_global(callee, name)) else { return };
+    let collections = ["Map", "WeakMap"];
+    let Some(name) = collections.into_iter().find(|name| rules.is_global(callee, name)) else { return };
     if new.type_args.is_some() || new.args.as_ref().is_some_and(|args| !args.is_empty()) {
         return;
     }
@@ -216,7 +217,7 @@ fn untold_collection(rules: &mut Rules<'_>, expr: &Expr, new: &NewExpr) {
     let Some((_, args)) = made else { return };
     if args.contains(&well_known::ERROR) {
         let message = format!("nothing tells the types of this '{name}', which are then 'any'");
-        rules.emit_at("strict::any", new.span, message, format!("write 'new {name}<{params}>()' with its types"));
+        rules.emit_at("strict::any", new.span, message, format!("write 'new {name}<K, V>()' with its types"));
     }
 }
 
