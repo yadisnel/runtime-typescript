@@ -3,11 +3,13 @@
 import { readText } from "rt:fs";
 import { type Ctx, HttpError } from "rt:http";
 
-const STYLE = "body { font: 16px sans-serif; background: #fff; color: #111 }" +
+const STYLE =
+  "body { font: 16px sans-serif; background: #fff; color: #111 }" +
   "@media (prefers-color-scheme: dark) { body { background: #111; color: #fff } }";
 
 function page(title: string, body: string, status: number = 200): Response {
-  const html = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>${title}</title>` +
+  const html =
+    `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>${title}</title>` +
     `<style>${STYLE}</style><main>${body}</main></html>`;
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 }
@@ -50,9 +52,10 @@ async function ruled(rule: string, kind: string): Promise<Response> {
   const inMain = /<(?:body|main)/.test(given) ? given : `<main>${given}</main>`;
   const title = given.startsWith("<title") ? "" : "<title>Test</title>";
   const html = given.startsWith("<html") ? given : `<html lang="en">${title}${inMain}</html>`;
-  return new Response(`<!DOCTYPE html>${html}`, {
-    headers: { "content-type": "text/html; charset=utf-8" },
-  });
+  return new Response(
+    `<!DOCTYPE html>${html}`,
+    { headers: { "content-type": "text/html; charset=utf-8" } },
+  );
 }
 
 export default {
@@ -63,7 +66,10 @@ export default {
         return page("Sign up", FORM);
       case "POST /sign-up": {
         const name = new URLSearchParams(await req.text()).get("name") ?? "";
-        const headers = { location: "/welcome", "set-cookie": `name=${encodeURIComponent(name)}; Path=/` };
+        const headers = {
+          location: "/welcome",
+          "set-cookie": `name=${encodeURIComponent(name)}; Path=/`,
+        };
         return new Response(null, { status: 303, headers });
       }
       case "GET /welcome": {

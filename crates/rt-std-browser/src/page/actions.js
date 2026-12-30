@@ -1,5 +1,6 @@
 // What `rt:test/browser` asks of a page: which elements a locator finds, what they are like now, and whether one of them
-// can take a click or a text (055 FR-012).
+// can take a click or a text (055 FR-012). Nothing here waits: Firefox runs no timer and settles no promise in a page whose
+// scripts are off. A function that has to wait says for what, and the test asks again.
 
 /** Whether `text` is what a locator asks for: the whole of a text, or a match of a pattern. */
 function matches(text, { text: whole, pattern, flags }) {
@@ -78,14 +79,16 @@ function state(query, name) {
   };
 }
 
-const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+/** Where each element was the last time that a test asked to click on it. */
+const places = new WeakMap();
 
-/** Whether an element does not move between two frames. A page that is not on the screen has no frames. */
-async function isStable(element) {
-  const before = element.getBoundingClientRect();
-  await Promise.race([frame(), new Promise((resolve) => setTimeout(resolve, 100))]);
-  const after = element.getBoundingClientRect();
-  return ["x", "y", "width", "height"].every((side) => before[side] === after[side]);
+/** Whether an element is where it was the last time. The questions of a test are longer apart than two frames. */
+function isStable(element) {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  const place = [x, y, width, height].join(" ");
+  const before = places.get(element);
+  places.set(element, place);
+  return before === place;
 }
 
 /** The element at a point, also inside a shadow tree. */
@@ -125,13 +128,13 @@ function only(query) {
 }
 
 /** The point to click on an element that can take the click, or why it cannot yet. */
-async function clickable(query) {
+function clickable(query) {
   const { element, wait } = only(query);
   if (wait !== undefined) {
     return { wait };
   }
   element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-  if (!(await isStable(element))) {
+  if (!isStable(element)) {
     return { wait: `${shown(element)} moves` };
   }
   // A link of several lines has a box for each one, and the middle of all of them may be outside.
@@ -181,8 +184,12 @@ function fill(query, value) {
 }
 
 /** Stops what moves and hides the mark of where somebody writes, once the fonts are there, for a screenshot. */
-async function still() {
-  await document.fonts.ready;
+function still() {
+  // The page asks for its fonts when it is laid out, which this does.
+  document.documentElement.getBoundingClientRect();
+  if (document.fonts.status === "loading") {
+    return { wait: "the fonts are not there yet" };
+  }
   if (document.getElementById("rt-still") === null) {
     const style = document.createElement("style");
     style.id = "rt-still";

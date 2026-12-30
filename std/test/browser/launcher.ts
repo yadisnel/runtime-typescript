@@ -25,7 +25,7 @@ interface Started {
 
 /** Asks for a browser. */
 export async function started(wanted: Wanted): Promise<Started> {
-  const [answer, asked] = await ask(wanted, browserError);
+  const [answer, asked] = await ask((word) => JSON.stringify({ word, ...wanted }), browserError);
   const why = async (): Promise<string> =>
     `the browser ended\n${textAt(await asked.next(), "/log")}`.trimEnd();
   return { address: textAt(answer, "/address"), script: textAt(answer, "/script"), why };

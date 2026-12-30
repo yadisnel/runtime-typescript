@@ -41,9 +41,7 @@ export class Sheet {
 
   /** The answer of the script of the page to a question. */
   async ask(question: string): Promise<JsonValue> {
-    const code =
-      `(async () => typeof rt$ === "undefined" ? ${JSON.stringify(ABSENT)} : ` +
-      `JSON.stringify(await ${question}))()`;
+    const code = `typeof rt$ === "undefined" ? ${JSON.stringify(ABSENT)} : JSON.stringify(${question})`;
     for (let turn = 1;; turn += 1) {
       try {
         const answer = await this.tab.evaluate(code);

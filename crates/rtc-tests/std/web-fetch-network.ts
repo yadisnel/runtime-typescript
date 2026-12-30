@@ -19,7 +19,9 @@ function go(path: string, init?: RequestParts): Promise<Response> {
 async function show(path: string, init?: RequestParts): Promise<void> {
   const answer = await go(path, init);
   const { status, statusText, redirected, url } = answer;
-  lines.push(`${status} ${statusText} ${redirected} ${url.replace(SERVER, "")} ${await answer.text()}`);
+  lines.push(
+    `${status} ${statusText} ${redirected} ${url.replace(SERVER, "")} ${await answer.text()}`,
+  );
 }
 
 async function failure(asked: Promise<unknown>): Promise<void> {
@@ -75,5 +77,5 @@ export async function run(): Promise<string> {
   await cookies();
   await streams();
   await failures();
-  return lines.join("\n");
+  return lines.map((line) => line.trimEnd()).join("\n");
 }

@@ -98,7 +98,7 @@ pub fn settled(place: Place<'_>, pages: &BTreeMap<String, Pages>, update: bool) 
 
 /// What a test that expects another screenshot says; the one of now goes beside the traces, with what is different.
 fn different(place: Place<'_>, test: &str, screenshot: &Screenshot, (taken, other): (&[u8], &Other)) -> String {
-    let mut text =
+    let mut message =
         format!("the screenshot {:?} is another one (`rt test -u` writes it): {}", screenshot.name, other.text);
     let folder = place.traces(test);
     let base = format!("{}-{}", file_name(&screenshot.name), screenshot.engine);
@@ -107,12 +107,13 @@ fn different(place: Place<'_>, test: &str, screenshot: &Screenshot, (taken, othe
         let path = folder.join(format!("{base}-{what}.png"));
         let whole = place.project.join(&path);
         let written = fs::create_dir_all(place.project.join(&folder)).and_then(|()| fs::write(whole, bytes));
-        text += &match written {
+        let kept = match written {
             Ok(()) => format!("\n  {}", path.display()),
             Err(error) => format!("\n  cannot write `{}`: {error}", path.display()),
         };
+        message.push_str(&kept);
     }
-    text
+    message
 }
 
 #[cfg(test)]

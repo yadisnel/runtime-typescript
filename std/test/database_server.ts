@@ -47,7 +47,10 @@ async function failureOf(server: Database): Promise<Error | undefined> {
 }
 
 async function openInContainer(): Promise<() => Promise<void>> {
-  const [answer, asked] = await ask({ database: true }, serverError);
+  const [answer, asked] = await ask(
+    (word) => JSON.stringify({ word, database: true }),
+    serverError,
+  );
   await asked.close();
   const address = textAt(answer, "/address");
   const server = connected(address);

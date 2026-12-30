@@ -49,17 +49,21 @@ class Asked {
   }
 }
 
-/** Asks `rt test` for something, and gives its first answer. `wrong` makes the error when it does not give it. */
-export async function ask(question: object, wrong: (message: string) => Error): Promise<
-  [JsonValue, Asked]
-> {
+/**
+ * Asks `rt test` for something, and gives its first answer. `questionWith` writes the question with the word, and
+ * `wrong` makes the error when there is no answer.
+ */
+export async function ask(
+  questionWith: (word: string) => string,
+  wrong: (message: string) => Error,
+): Promise<[JsonValue, Asked]> {
   const [address = "", word = ""] = (environment().get(VARIABLE) ?? "").split("/");
   const [host = "", port = ""] = address.split(":");
   if (host === "" || word === "") {
     throw wrong("only `rt test` gives it to a test");
   }
   const stream = await connect(host, i32(Number(port)));
-  await stream.write(`${JSON.stringify({ word, ...question })}\n`);
+  await stream.write(`${questionWith(word)}\n`);
   const asked = new Asked(stream);
   const answer = await asked.next();
   const error = textAt(answer, "/error");

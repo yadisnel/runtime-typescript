@@ -183,10 +183,13 @@ export class Page {
 
   /** A screenshot that is the same twice, without what moves nor the mark of where somebody writes. */
   async #still(name: string): Promise<{ readonly image: string }> {
-    await this.#sheet.ask("rt$.still()");
     let before = "";
     return await waited(
       async () => {
+        const missing = textAt(await this.#sheet.ask("rt$.still()"), "/wait");
+        if (missing !== "") {
+          return missing;
+        }
         const image = await this.#sheet.picture(false);
         if (image === before) {
           return { image };

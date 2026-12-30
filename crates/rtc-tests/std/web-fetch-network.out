@@ -1,16 +1,16 @@
-200 Said false /a?b=c GET /a?b=c [x-one: 1, accept: */*]
-200 Said false /a POST /a [content-type: text/plain;charset=UTF-8, accept: */*, content-length: 6] héllo
+200 Said false /a?b=c GET /a?b=c [accept: */*, x-one: 1]
+200 Said false /a POST /a [accept: */*, content-type: text/plain;charset=UTF-8, content-length: 6] héllo
 200 Said false /a
 204 Said false /status/204
 200 Said true /a GET /a [accept: */*]
 302 Said false /to/302?/a
 {"a":[1,2]}
 200 Said false /cookies
-200 Said false /x/y GET /x/y [accept: */*, cookie: a=1; b=2]
-200 Said false /x/y GET /x/y [cookie: own=1, accept: */*]
+200 Said false /x/y GET /x/y [accept: */*, cookie: b=2; a=1]
+200 Said false /x/y GET /x/y [accept: */*, cookie: own=1]
 200 Said false /x/y GET /x/y [accept: */*]
 GET /a [accept: */*]
 200 Said false /a GET /a [accept: */*]
 TypeError ERR_FETCH_FAILED ERR_DESTINATION_BLOCKED
 TypeError ERR_FETCH_FAILED ECONNREFUSED
-AbortError undefined undefined
+AbortError ERR_DOM_EXCEPTION undefined
