@@ -39,28 +39,32 @@ fn painted(tree: &Tree, size: IntSize, transform: Transform) -> Pixmap {
     pixmap
 }
 
-/// The drawings with a picture that the program of their images read with another decoder: a JPEG, whose transform and
-/// colours round in another way, or a PNG of 16 bits, whose lower 8 it cut and `rt-image` rounds. Measured, no channel
-/// is farther than 2.
-const OTHER_DECODER: [&str; 10] = [
-    "embedded-16bit-png",
-    "embedded-jpeg-as-image-jpeg",
-    "embedded-jpeg-as-image-jpg",
-    "embedded-jpeg-without-mime",
-    "external-jpeg",
-    "float-size",
-    "no-height",
-    "no-width",
-    "no-width-and-height",
-    "width-and-height-set-to-auto",
+/// The drawings with a picture that the program of their images read with another decoder, and how many pixels are then
+/// at `FARTHEST` from their image; no pixel is farther. With the pixels of that decoder in place of the picture, all of
+/// them are the same.
+///
+/// The PNG has 16 bits: that program cuts the lower 8, and `rt-image` rounds. The others are a JPEG, which the program
+/// reads with `zune-jpeg` 0.5.15, whose numbers do not round as those of `rt-jpeg`.
+const OTHER_DECODER: [(&str, usize); 10] = [
+    ("embedded-16bit-png", 76),
+    ("embedded-jpeg-as-image-jpeg", 28),
+    ("embedded-jpeg-as-image-jpg", 28),
+    ("embedded-jpeg-without-mime", 28),
+    ("external-jpeg", 28),
+    ("float-size", 23),
+    ("no-height", 22),
+    ("no-width", 22),
+    ("no-width-and-height", 28),
+    ("width-and-height-set-to-auto", 28),
 ];
-const CLOSE_OF_OTHER_DECODER: u8 = 2;
+const FARTHEST: u8 = 2;
 
-/// How far a channel of a drawing may be from its image.
-fn tolerance(drawing: &Path) -> u8 {
+/// How many pixels of a drawing may be farther than `CLOSE` from those of its image.
+fn known(drawing: &Path) -> usize {
     let is_of_picture = drawing.parent().is_some_and(|folder| folder.ends_with("structure/image"));
     let name = drawing.file_stem().and_then(|name| name.to_str()).unwrap();
-    if is_of_picture && OTHER_DECODER.contains(&name) { CLOSE_OF_OTHER_DECODER } else { CLOSE }
+    let known = OTHER_DECODER.iter().find(|(known, _)| is_of_picture && *known == name);
+    known.map_or(0, |(_, pixels)| *pixels)
 }
 
 /// How many pixels of `actual` are not those of the image of the drawing, and how far the farthest one is.
@@ -70,8 +74,7 @@ fn differences(drawing: &Path, actual: &Pixmap) -> (usize, u8) {
     assert_eq!((expected.width(), expected.height()), (actual.width(), actual.height()), "{drawing:?}");
     let pixels = expected.pixels().as_chunks::<4>().0;
     let far = actual.pixels().iter().zip(pixels).map(|(actual, expected)| distance(*actual, *expected));
-    let close = tolerance(drawing);
-    far.filter(|far| *far > close).fold((0, 0), |(count, most), far| (count + 1, most.max(far)))
+    far.filter(|far| *far > CLOSE).fold((0, 0), |(count, most), far| (count + 1, most.max(far)))
 }
 
 /// The image has its colours without their alpha, so those of `actual` lose what a file loses.
@@ -107,7 +110,8 @@ fn check(group: &str, count: usize) {
             let (width, height) = (tree.size().width(), tree.size().height());
             let transform = Transform::from_scale(size.width() as f32 / width, size.height() as f32 / height);
             let (pixels, most) = differences(file, &painted(&tree, size, transform));
-            (pixels > 0).then(|| format!("{}: {pixels} pixels, the farthest by {most}", file.display()))
+            let is_wrong = pixels > known(file) || most > FARTHEST;
+            is_wrong.then(|| format!("{}: {pixels} pixels, the farthest by {most}", file.display()))
         })
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
