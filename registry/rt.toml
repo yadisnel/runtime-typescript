@@ -1,0 +1,21 @@
+[package]
+name = "rt-registry"
+version = "0.1.0"
+description = "The package registry of rt"
+license = "MIT"
+repository = "https://github.com/yadisnel/runtime-typescript"
+
+[server]
+port = 3000
+
+[limits]
+body = "64KiB"
+
+[database]
+migrate = true
+
+[jobs]
+leader = "database"
+
+[test]
+database = "postgres:18"
