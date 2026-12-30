@@ -681,7 +681,7 @@ fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
                 _ if symbol.depth == 1 => ir::SymbolKind::ModuleBinding,
                 _ => ir::SymbolKind::Local,
             };
-            let ty = types[symbol.alias.unwrap_or(index)];
+            let ty = types[checker.declared_symbol(index)];
             ir::SymbolInfo {
                 name: symbol.name.clone(),
                 kind,

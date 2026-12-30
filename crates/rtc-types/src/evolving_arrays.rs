@@ -97,12 +97,16 @@ impl Checker {
         given.map(|(index, types)| (index, self.types.union(&types))).collect()
     }
 
+    /// The symbol that `symbol` is in the module that declares it: a module may export what it imports. Two that import
+    /// one name from each other never reach a declaration.
+    pub(crate) fn declared_symbol(&self, symbol: usize) -> usize {
+        let next = |at: &usize| self.symbols[*at].alias;
+        std::iter::successors(Some(symbol), next).take(self.modules.len() + 1).last().unwrap_or(symbol)
+    }
+
     /// What a read of the import `index` sees when the assignments that give `target` its type are followed in its own
     /// module alone.
     pub(crate) fn untyped_import(&mut self, index: usize, target: usize, ident: &Ident) -> Option<TypeId> {
-        // A module may export what it imports; two that import one name from each other never reach a variable.
-        let next = |at: &usize| self.symbols[*at].alias;
-        let target = std::iter::successors(Some(target), next).take(self.modules.len()).last()?;
         if self.declared.evolving.contains_key(&target) {
             self.report_unfollowed(index, ident, "any[]");
             return Some(self.open_array());

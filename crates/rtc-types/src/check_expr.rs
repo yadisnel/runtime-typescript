@@ -490,8 +490,9 @@ impl Checker {
             return well_known::ERROR;
         }
         if let Some(target) = self.symbols[index].alias {
-            self.type_late(target);
-            return self.untyped_import(index, target, ident).unwrap_or(self.symbols[target].ty);
+            let declared = self.declared_symbol(target);
+            self.type_late(declared);
+            return self.untyped_import(index, declared, ident).unwrap_or(self.symbols[declared].ty);
         }
         self.type_late(index);
         let symbol = &self.symbols[index];
