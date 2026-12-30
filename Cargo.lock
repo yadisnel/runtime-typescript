@@ -185,6 +185,7 @@ version = "0.1.0"
 dependencies = [
  "rt-crypto",
  "rt-deflate",
+ "rt-json-core",
  "rt-names",
  "rt-std-encoding",
  "rt-std-http",

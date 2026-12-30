@@ -24,6 +24,7 @@ rt-x509 = { path = "../crates/rt-x509" }
 
 [dev-dependencies]
 rt-crypto = { path = "../crates/rt-crypto" }
+rt-json-core = { path = "../crates/rt-json-core" }
 rt-std-encoding = { path = "../crates/rt-std-encoding" }
 rt-std-http = { path = "../crates/rt-std-http" }
 

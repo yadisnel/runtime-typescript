@@ -1,4 +1,5 @@
-//! `examples/fullstack` as somebody uses it who has no JavaScript, on four cores (065 FR-003).
+//! `examples/fullstack` as somebody uses it who has no JavaScript, on four cores (065 FR-003), and its bill of materials
+//! (013 SC-005).
 
 #![cfg(target_os = "linux")]
 
@@ -15,6 +16,8 @@ use std::time::Duration;
 use rt_e2e::client::{Answer, Client};
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
+
+mod bill;
 
 const PATIENCE: Duration = Duration::from_secs(10);
 /// So many readers that they are not all on one core.
@@ -209,7 +212,7 @@ fn stream_of(visitor: &Visitor) -> String {
     paths.find(|path| visitor.listen(path).is_some()).unwrap_or_else(|| panic!("no stream in {list}"))
 }
 
-// covers 065/FR-003
+// covers 065/FR-003, 013/FR-011, 013/SC-005
 #[test]
 fn people_use_the_application_without_javascript() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
@@ -217,6 +220,7 @@ fn people_use_the_application_without_javascript() {
     // A run before this one left its database there.
     let _ = fs::remove_dir_all(&copy);
     let program = Toolchain::install(folder).example("fullstack", &copy);
+    bill::check(&program, &copy.join("fullstack"));
     let database = program.with_extension("db");
     let (port, mails) = mail_server();
     let port = port.to_string();
