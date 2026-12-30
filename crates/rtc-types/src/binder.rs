@@ -265,7 +265,7 @@ pub(crate) struct DeclaredState {
     pub cycle_symbols: Option<crate::module_cycles::CycleSymbols>,
 }
 
-/// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
+/// The `let`s without a type, and without a value or with `null` or `undefined`, which counts as an assignment: one its body never assigns is `undefined`; one it assigns holds what the
 /// assignments before a read left (TS7005 and TS7034 where that cannot be followed).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct AutoLets {

@@ -1267,6 +1267,11 @@ pub(crate) fn unparenthesized(expr: &Expr) -> &Expr {
     }
 }
 
+/// Whether `init` leaves the type of a `let` to its assignments: there is none, or it is `null` or `undefined`.
+pub(crate) fn gives_no_type(init: Option<&Expr>) -> bool {
+    init.map(unparenthesized).is_none_or(|init| matches!(init, Expr::Lit(Lit::Null(_))) || is_undefined(init))
+}
+
 /// The root and the path of the property `member` reads, as [`Checker::member_path`] gives them, with a name that is a
 /// key left as it is written.
 fn written_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
