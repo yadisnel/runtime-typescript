@@ -1,6 +1,7 @@
 // The pages of `src/routes/` (042 FR-006): what the module of the application, which the compiler writes, calls for each
 // `.tsx` route, with the layouts and the error pages around it.
 import { detached } from "../core/native.ts";
+import { forgetFlash } from "../http/fn/flash_cookie.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";
 import type { Metadata, ResolvedMetadata } from "../web/metadata.ts";
@@ -196,6 +197,9 @@ async function answered(ctx: Ctx, body: (answer: Answer) => Element, head: strin
   const { status, headers } = answer;
   answer.hasBegun = true;
   headers.set(TYPE, HTML_TYPE);
+  if (rest !== null) {
+    forgetFlash(ctx);
+  }
   return rest === null
     ? new Response(shell, { status, headers })
     : ctx.stream(whole(shell, rest), { status, headers });

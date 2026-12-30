@@ -197,6 +197,11 @@ export class Cookies {
     this.pairs = [...this.pairs.filter((pair) => pair[0] !== name), [name, value]];
   }
 
+  /** The browser deletes the one of the path `/`, which this request still reads. */
+  forget$(name: string): void {
+    this.write(name, serializeCookie(name, "", { expires: new Date(0) }), {});
+  }
+
   /** The browser deletes the one that has the same path and domain it was set with. */
   delete(name: string, options: { path?: string; domain?: string } = {}): void {
     this.write(name, serializeCookie(name, "", { ...options, expires: new Date(0) }), options);

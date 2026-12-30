@@ -4,13 +4,18 @@ import type { Ctx } from "../../web/context.ts";
 import { answerOf, isOfPage, received } from "./action.ts";
 import { FnError } from "./error.ts";
 import { type Flash, keepFlash, takeFlash } from "./flash.ts";
-import { AnyAction, type AnyQuery, checkMethod } from "./function.ts";
+import {
+  AnyAction,
+  type AnyQuery,
+  checkMethod,
+  FORM_FIELD,
+  type FormFailure,
+  SECRET_FIELD,
+} from "./function.ts";
 import { Fields, fieldsOfForm, textOfBody } from "./input.ts";
 import { back, invalidateAfter, Redirection } from "./redirect.ts";
 import { Wire } from "./wire.ts";
 
-/** The names of the fields whose values the page does not get back, which `Field` adds for `type="password"`. */
-const SECRET_FIELD = "rt-secret";
 const PASSWORD = /passw|pwd/i;
 const SERVER_ERROR = 500;
 
@@ -48,7 +53,7 @@ export class FormAction<I, O> extends AnyAction {
   readonly #options: FormActionOptions;
 
   constructor(run: Run<I, O>, options: FormActionOptions) {
-    super();
+    super(true);
     this.#run = run;
     this.#options = options;
   }
@@ -76,10 +81,22 @@ export class FormAction<I, O> extends AnyAction {
     return { ok: false, fieldErrors: new HashMap(fields), formError, values: new HashMap(values) };
   }
 
+  override get hasResult$(): boolean {
+    return true;
+  }
+
+  override failureOf$(ctx: Ctx, id: string | undefined): FormFailure | undefined {
+    const flash = takeFlash(ctx, this.name$, ({ ok, form }) => !ok && form === id);
+    if (flash === undefined) {
+      return undefined;
+    }
+    const { fields, formError, values } = flash;
+    return { fieldErrors: new HashMap(fields), formError, values: new HashMap(values) };
+  }
+
   async answer$(ctx: Ctx): Promise<Response> {
     checkMethod(ctx, ["POST"]);
-    // Every one has the protection.
-    const fields = await received(ctx, true);
+    const fields = await received(ctx, this.isProtected$);
     const isPage = isOfPage(ctx);
     try {
       const result = fields === undefined
@@ -88,7 +105,7 @@ export class FormAction<I, O> extends AnyAction {
       if (result.ok) {
         invalidateAfter(ctx, this.#options.invalidates, this.invalidates$);
       }
-      return isPage ? this.#toPage(ctx, result) : this.#textual(result);
+      return isPage ? this.#toPage(ctx, result, fields?.get(FORM_FIELD)) : this.#textual(result);
     } catch (error) {
       if (error instanceof Redirection) {
         invalidateAfter(ctx, this.#options.invalidates, this.invalidates$);
@@ -99,7 +116,7 @@ export class FormAction<I, O> extends AnyAction {
   }
 
   async #ofFields(ctx: Ctx, fields: Fields): Promise<ActionResult<O>> {
-    const own = fields.without(SECRET_FIELD);
+    const own = fields.without(SECRET_FIELD).without(FORM_FIELD);
     return await this.#result(ctx, fields, () => this.wire$.inputOfFields(own));
   }
 
@@ -135,7 +152,7 @@ export class FormAction<I, O> extends AnyAction {
 
   /** The values that the page may have again. */
   #shown({ names, values }: Fields): HashMap<string, string> {
-    const secrets = new Set<string>([SECRET_FIELD, ...(this.#options.secrets ?? [])]);
+    const secrets = new Set<string>([SECRET_FIELD, FORM_FIELD, ...(this.#options.secrets ?? [])]);
     for (const [at, name] of names.entries()) {
       if (name === SECRET_FIELD) {
         secrets.add(values[at] ?? "");
@@ -165,12 +182,13 @@ export class FormAction<I, O> extends AnyAction {
     return answerOf(JSON.stringify(refused));
   }
 
-  #toPage(ctx: Ctx, result: ActionResult<O>): Response {
+  #toPage(ctx: Ctx, result: ActionResult<O>, form: string | undefined): Response {
     const name = this.name$;
     const flash: Flash = result.ok
-      ? { name, ok: true, value: this.wire$.output(result.value), fields: [], values: [] }
+      ? { name, form, ok: true, value: this.wire$.output(result.value), fields: [], values: [] }
       : {
           name,
+          form,
           ok: false,
           fields: [...result.fieldErrors],
           formError: result.formError,

@@ -171,7 +171,8 @@ pub fn root_folder(context: &Context, root: &Root) -> Result<String, ResolveErro
     }
 }
 
-/// Rules 1 and 2: `rt:<m>`, `rt:<m>/<sub>` and `rtx:<m>`.
+/// Rules 1 and 2: `rt:<m>`, `rt:<m>/<sub>` and `rtx:<m>`. When the project is the library itself, they are its own modules:
+/// a second copy of a module would have other classes.
 fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx: bool) -> Result<Target, ResolveError> {
     let std = format!("{}/std", context.toolchain);
     let (scheme, base) = if rtx { (RTX, format!("{std}/rtx")) } else { (RT, std.clone()) };
@@ -201,7 +202,10 @@ fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx:
         }
     };
     match lookup(provider, &std, &path) {
-        Lookup::File(_) => Ok(Target { root: Root::Std, path, kind: TargetKind::Source }),
+        Lookup::File(_) => {
+            let root = if context.project == std { Root::Project } else { Root::Std };
+            Ok(Target { root, path, kind: TargetKind::Source })
+        }
         _ => Err(ResolveError::new(codes::UNKNOWN_STD, format!("`{scheme}{name}` has no `{path}` in the toolchain"))),
     }
 }

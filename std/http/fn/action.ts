@@ -49,7 +49,7 @@ export class Action<I, O> extends AnyAction {
   readonly #take: ((ctx: Ctx) => void) | undefined;
 
   constructor(run: Run<I, O>, options: ActionOptions) {
-    super();
+    super(options.csrf ?? true);
     this.#run = run;
     this.#options = options;
     const { bodyLimit, rateLimit } = options;
@@ -68,7 +68,7 @@ export class Action<I, O> extends AnyAction {
     if (this.#bodyLimit !== undefined) {
       ctx.limitBody$(this.#bodyLimit);
     }
-    const fields = await received(ctx, this.#options.csrf ?? true);
+    const fields = await received(ctx, this.isProtected$);
     const input = fields === undefined
       ? this.wire$.input(await textOfBody(ctx))
       : this.wire$.inputOfFields(fields);

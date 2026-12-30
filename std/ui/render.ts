@@ -151,6 +151,7 @@ export async function opened(element: Element, { head, ctx }: Around): Promise<O
   const shell = shellOf(output, known ?? "");
   const late = typeof head !== "string" && known === null ? head.whole : null;
   const isWhole = late === null && page.blocks.length === 0;
+  page.hasBegun = true;
   return { shell, rest: isWhole ? null : restOf(page, scriptOf(ctx?.cspNonce ?? ""), late) };
 }
 
