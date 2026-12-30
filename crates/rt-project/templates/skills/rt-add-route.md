@@ -85,15 +85,28 @@ file exports a function for each method.
    }
    ```
 
-5. Check it. The tool `check` of `rt mcp` gives the same diagnostics as the first command.
+5. Test the functions of the module. A test that imports the default export of `src/main.ts` no longer compiles: write
+   this one in its place.
+
+   ```ts tests/main.test.ts
+   import { expect, test } from "rt:test";
+
+   import { added, found, listed } from "../src/orders.ts";
+
+   test("an order that is added is found", () => {
+     const { id } = added("coffee", 3);
+     expect(found(id)?.units).toBe(3);
+     expect(listed("coffee").length).toBe(1);
+   });
+   ```
+
+6. Check it and run `rt test`. The tool `check` of `rt mcp` gives the same diagnostics as the first command.
 
    ```sh
-   rt check src
+   rt check
    rt lint src --deny-warnings
    rt fmt --check src
    ```
-
-6. Add a test in `tests/` that calls the functions of `src/orders.ts`, and run `rt test`.
 
 ## Conventions
 

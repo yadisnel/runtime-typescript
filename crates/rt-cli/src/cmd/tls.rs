@@ -1,4 +1,4 @@
-//! `rt tls status` (032 `contracts/api-acme.md`): the certificate of the server of a project, also when it is stopped.
+//! `rt tls status` (`contracts/api-acme.md`): the certificate of the server of a project, also when it is stopped.
 
 use std::path::{Path, PathBuf};
 

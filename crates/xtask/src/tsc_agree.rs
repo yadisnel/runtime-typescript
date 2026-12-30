@@ -187,7 +187,7 @@ pub fn expected_text(case: &Case, findings: &[Finding]) -> String {
     out
 }
 
-/// Words that name a construct outside the subset (003 `contracts/strict-rules.md`, "Rejected"), and ambient
+/// Words that name a construct outside the subset (`contracts/strict-rules.md`, "Rejected"), and ambient
 /// declarations, which rt projects do not write.
 const REJECTED_WORDS: &[&str] = &[
     "any",
@@ -358,7 +358,7 @@ pub fn evaluate(corpus: Corpus, results: &[(String, Outcome)], known: &BTreeSet<
 }
 
 /// The pinned official compiler, run as `tsc -p <project> --noEmit` on a project made from the files `rt new` writes
-/// (003 `contracts/project-config.md`) with the case's files under `src`.
+/// (`contracts/project-config.md`) with the case's files under `src`.
 pub struct Tsc {
     /// The `tsc` executable.
     pub exe: PathBuf,

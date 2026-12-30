@@ -1,4 +1,4 @@
-// How long a result of `cached` lasts (066 `contracts/api-cache.md`), with the profiles of `cacheLife` of Next.js.
+// How long a result of `cached` lasts (`contracts/api-cache.md`), with the profiles of `cacheLife` of Next.js.
 import { i64 } from "../num/convert.ts";
 import { Duration } from "../time/duration.ts";
 import { programSetting } from "./native.ts";

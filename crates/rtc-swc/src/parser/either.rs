@@ -1,4 +1,4 @@
-//! A value of one of two types, in place of the `either` crate (006 research R4).
+//! A value of one of two types, in place of the `either` crate.
 
 /// The left or the right value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

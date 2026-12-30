@@ -62,7 +62,7 @@ type Value<'r> = (&'r str, String);
 
 impl Routing {
     /// The rules that `text` gives for each key: `routing.base_path`, `routing.trailing_slash` and `routing.rules`, which
-    /// has a rule for each record (012 `contracts/program-object.md`).
+    /// has a rule for each record (`contracts/program-object.md`).
     pub fn of<'t>(text: impl Fn(&str) -> Option<&'t str>) -> Self {
         let trailing_slash = match text("routing.trailing_slash") {
             Some("never") => TrailingSlash::Never,

@@ -1,4 +1,4 @@
-//! What the project sets for its program when it runs (012 `contracts/program-object.md`), which the executable carries.
+//! What the project sets for its program when it runs (`contracts/program-object.md`), which the executable carries.
 
 use std::fmt;
 use std::str::FromStr;

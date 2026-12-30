@@ -1,4 +1,4 @@
-// The members of `String` (019 `contracts/api-string.md`) over the functions of the runtime, which work on the bytes of
+// The members of `String` (`contracts/language/api-string.md`) over the functions of the runtime, which work on the bytes of
 // 004. The rules for the names are those of `array.ts`; a name that ends in `$f` is the member called with a function
 // as its last argument.
 //

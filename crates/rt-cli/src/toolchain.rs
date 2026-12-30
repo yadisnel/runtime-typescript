@@ -1,4 +1,4 @@
-//! What an installed toolchain has (058 `contracts/api-distribution.md`): the program in `bin/`, the standard library in
+//! What an installed toolchain has (`contracts/api-distribution.md`): the program in `bin/`, the standard library in
 //! `std/` and, for each target, the runtime in `lib/rt/<target>-<libc>/` and musl in `sysroot/musl-<target>/`.
 
 use std::path::{Path, PathBuf};

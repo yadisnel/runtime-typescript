@@ -1,4 +1,4 @@
-// `TypedArray`, what the classes of `typed_arrays.ts` share (019 `contracts/api-typed-arrays.md`).
+// `TypedArray`, what the classes of `typed_arrays.ts` share (`contracts/language/api-typed-arrays.md`).
 //
 // The compiler reads and writes `xs[i]` with the fields `#bytes`, `#first`, `#count` and `#end`
 // (`crates/rtc-lower/src/views.rs`). The length is read once, before the first call of a callback: a walk ends when the
@@ -498,7 +498,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return this.values();
   }
 
-  // What a `for…of` goes over the elements with (009 `contracts/cursors.md`).
+  // What a `for…of` goes over the elements with (`contracts/cursors.md`).
   protected first$(): number {
     return this.checkedLength$() > 0 ? 0 : -1;
   }

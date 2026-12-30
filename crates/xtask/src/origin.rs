@@ -201,9 +201,8 @@ mod tests {
     use super::{END, START, parse_blocks, render, splice};
 
     #[test]
-    fn splice_inserts_at_the_end_without_a_fix_log() {
-        let out = splice("# Origin\n", "S");
-        assert!(out.ends_with("## File inventory\n\nS\n\n"));
+    fn the_inventory_goes_at_the_end_of_a_document_without_it() {
+        assert_eq!(splice("# Origin\n", "S"), "# Origin\n\n## File inventory\n\nS\n");
     }
 
     #[test]

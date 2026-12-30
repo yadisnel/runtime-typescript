@@ -1,4 +1,4 @@
-// The server functions in the browser (044 `contracts/wire.md`): `crates/rtc-client/src/unit.rs` writes `query`, `action`
+// The server functions in the browser (`contracts/wire.md`): `crates/rtc-client/src/unit.rs` writes `query`, `action`
 // or `stream` in place of the import of each one.
 import { called } from "./called.ts";
 import { document, EventSource, location } from "./dom.ts";

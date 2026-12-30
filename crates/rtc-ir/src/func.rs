@@ -27,7 +27,7 @@ pub struct Program {
     /// The function that answers a request, which the server calls, in a program that serves: it takes
     /// nothing and gives a promise.
     pub handler: Option<String>,
-    /// What the project sets for the program when it runs, as `012/contracts/program-object.md` writes it.
+    /// What the project sets for the program when it runs, as `contracts/program-object.md` writes it.
     pub settings: String,
 }
 

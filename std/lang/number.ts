@@ -1,4 +1,4 @@
-// The members of `Number` (019 `contracts/api-number-math.md`). The rules for the names are those of `array.ts`.
+// The members of `Number` (`contracts/language/api-number-math.md`). The rules for the names are those of `array.ts`.
 
 import { digitsText, numberText } from "./intl.ts";
 import {

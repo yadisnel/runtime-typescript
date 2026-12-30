@@ -1,5 +1,5 @@
-// The error classes (005 `contracts/api-errors.md`). A program that names one of them has this module, which it imports
-// without writing it. The runtime makes errors too (010 `contracts/layouts.md`): their fields are the ones of these
+// The error classes (`contracts/api-errors.md`). A program that names one of them has this module, which it imports
+// without writing it. The runtime makes errors too (`contracts/layouts.md`): their fields are the ones of these
 // classes, in this order.
 
 declare function captureStack(error: Error): void;

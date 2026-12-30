@@ -1,5 +1,4 @@
-//! `examples/fullstack` as somebody uses it who has no JavaScript, on four cores, and its bill of materials
-//!.
+//! `examples/fullstack` as somebody uses it who has no JavaScript, on four cores, and its bill of materials.
 
 #![cfg(target_os = "linux")]
 

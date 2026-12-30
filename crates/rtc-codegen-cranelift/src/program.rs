@@ -1,4 +1,4 @@
-//! The program object (012 `contracts/program-object.md`): the ids of the types, their table and their vtables, the
+//! The program object (`contracts/program-object.md`): the ids of the types, their table and their vtables, the
 //! initializers and the roots of the module bindings.
 
 use rtc_codegen_common::backend::{CodegenError, CodegenOptions, ObjectFile};

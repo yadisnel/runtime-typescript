@@ -198,7 +198,7 @@ fn trim(project: &Project, settings: &Settings) {
     }
 }
 
-/// What the executable knows of its project when it runs (012 `contracts/program-object.md`).
+/// What the executable knows of its project when it runs (`contracts/program-object.md`).
 fn settings_of(project: &Project, lowered: &Lowered, settings: &Settings) -> String {
     let mode = if settings.code.mode == BuildMode::Development { "build.mode=development\n" } else { "" };
     let version = project.manifest.text("package.version");
@@ -226,7 +226,7 @@ fn defines_settings(lowered: &Lowered) -> bool {
     lowered.program.modules.iter().flat_map(|module| &module.runtime).any(|function| function.name == READS)
 }
 
-/// The locale of a project that names none (040 `contracts/manifest-schema.md`).
+/// The locale of a project that names none (`contracts/manifest-schema.md`).
 const USUAL_LOCALE: &str = "en";
 
 /// The section `.rt_locales` of the program.

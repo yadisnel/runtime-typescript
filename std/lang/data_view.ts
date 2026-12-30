@@ -1,5 +1,5 @@
-// `DataView` (019 `contracts/api-typed-arrays.md`): numbers at any place of an `ArrayBuffer`, in either byte order. The
-// kinds of number are those `contracts/layouts.md`.
+// `DataView` (`contracts/language/api-typed-arrays.md`): numbers at any place of an `ArrayBuffer`, in either byte order. The
+// kinds of number are those of `contracts/layouts.md`.
 
 import { ArrayBuffer, detached, MAX_INDEX, outOfRange, toIndex, View } from "./array_buffer.ts";
 import {

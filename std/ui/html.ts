@@ -1,4 +1,4 @@
-// The elements of a page on the server and what they are written to (042 R2, R4).
+// The elements of a page on the server and what they are written to.
 import type { Ctx } from "../web/context.ts";
 import { type Around, around, outward, within } from "./around.ts";
 import { escapedText } from "./escape.ts";

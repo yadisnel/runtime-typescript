@@ -138,7 +138,7 @@ fn types_of(project: &Project, root: &Path) -> io::Result<()> {
     types::write(root, &toolchain().join("std"), routes.as_deref())
 }
 
-/// Writes again the global declarations that another version of rt left (003 `contracts/api-rt-env.md`).
+/// Writes again the global declarations that another version of rt left (`contracts/api-rt-env.md`).
 fn declarations(folder: &Path) -> io::Result<()> {
     let path = folder.join(RT_ENV_FILE);
     match fs::read(&path) {

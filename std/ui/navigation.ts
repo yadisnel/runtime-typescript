@@ -13,6 +13,7 @@ const NO_CONTEXT = "ERR_UI_CONTEXT";
 /** The name of the `meta` with the parameters of the path. */
 const PARAMS = "rt-params";
 
+/** How `navigate` of a `Router` changes the page. */
 export interface NavigateOptions {
   /** Whether the page takes the place of this one in the history. */
   replace?: boolean;

@@ -1,4 +1,4 @@
-//! The router of a project (033 `contracts/router.md`): the text of the module that calls the functions that the files of
+//! The router of a project (`contracts/router.md`): the text of the module that calls the functions that the files of
 //! `src/routes/` export with the name of a method, inside the middleware of their folders.
 
 use std::collections::{BTreeMap, HashSet};

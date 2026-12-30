@@ -1,4 +1,4 @@
-//! `rt add`, `rt remove`, `rt update`, `rt outdated`, `rt audit` and `rt vendor` (059 `contracts/api-dependencies.md`).
+//! `rt add`, `rt remove`, `rt update`, `rt outdated`, `rt audit` and `rt vendor` (`contracts/api-dependencies.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;

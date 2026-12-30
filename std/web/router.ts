@@ -1,4 +1,4 @@
-// The part of the router of `src/routes/` that is the same in every project (033 `contracts/router.md`). The compiler
+// The part of the router of `src/routes/` that is the same in every project (`contracts/router.md`). The compiler
 // writes the rest, with the tree and the handlers.
 import { elementAt } from "../lang/native.ts";
 import type { Ctx } from "./context.ts";

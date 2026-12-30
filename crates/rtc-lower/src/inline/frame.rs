@@ -1,4 +1,4 @@
-//! The objects of the frame that inlined code stores in another object. 008 keeps an object in the frame when the
+//! The objects of the frame that inlined code stores in another object. The analysis keeps an object in the frame when the
 //! function it is given to lets nothing keep it after the call. With the code of both in one function, the object is a
 //! value stored in it, which the IR does not allow for the frame, so it goes to the arena.
 

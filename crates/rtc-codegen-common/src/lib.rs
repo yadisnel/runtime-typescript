@@ -1,5 +1,5 @@
 //! What the back ends share: the trait both implement, how the values and the objects of the IR are held
-//! (010 `contracts/layouts.md`), and the tables the runtime reads.
+//! (`contracts/layouts.md`), and the tables the runtime reads.
 #![forbid(unsafe_code)]
 
 pub mod backend;

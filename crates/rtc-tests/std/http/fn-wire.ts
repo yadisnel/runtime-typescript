@@ -1,4 +1,4 @@
-// How the values of each type go through the network (044 `contracts/wire.md`): what a function gets is what the client
+// How the values of each type go through the network (`contracts/wire.md`): what a function gets is what the client
 // sent, and what it gives comes back when the client sends it again.
 // @filename: a.server.ts
 import { HashMap, HashSet } from "rt:collections";

@@ -1,4 +1,4 @@
-//! The section `.rt_assets` (045 `contracts/assets-section.md`): an index in the order of the names, and what it points
+//! The section `.rt_assets` (`contracts/assets-section.md`): an index in the order of the names, and what it points
 //! to. The compiler writes it with the constants of this module, and the program reads it without copies.
 
 use std::cmp::Ordering;

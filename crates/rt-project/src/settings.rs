@@ -1,4 +1,4 @@
-//! What `rt.toml` sets for the program when it runs (012 `contracts/program-object.md`): a line `key=value` for each key
+//! What `rt.toml` sets for the program when it runs (`contracts/program-object.md`): a line `key=value` for each key
 //! that the project gives, with the sizes in bytes and the times in microseconds. The executable carries it.
 
 use std::fmt::Write as _;

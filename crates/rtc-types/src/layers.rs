@@ -1,4 +1,4 @@
-//! Collections in layers (018 research R6). What a collection has when it is frozen stays in a layer that its clones share,
+//! Collections in layers. What a collection has when it is frozen stays in a layer that its clones share,
 //! and each clone keeps what it adds, changes or takes out in a layer of its own. A clone of a frozen collection costs
 //! nothing, and no clone sees what another one does.
 

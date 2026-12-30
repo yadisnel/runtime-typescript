@@ -1,4 +1,4 @@
-// `RegExp` (019 `contracts/api-regexp.md`). The runtime keeps the last patterns that each core compiled, so an object
+// `RegExp` (`contracts/language/api-regexp.md`). The runtime keeps the last patterns that each core compiled, so an object
 // holds two texts and the place where the next search starts. The members of `String` that take a pattern are here too.
 
 import { Iterator } from "./iterator.ts";

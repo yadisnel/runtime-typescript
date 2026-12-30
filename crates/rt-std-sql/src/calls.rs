@@ -1,4 +1,4 @@
-//! The operations that `std/sql/` asks for (010 `contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
+//! The operations that `std/sql/` asks for (`contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
 
 use std::path::PathBuf;
 use std::time::Duration;

@@ -1,4 +1,4 @@
-//! `rt sql` in a project of SQLite, and what the records give to `rt check` (036 story 4).
+//! `rt sql` in a project of SQLite, and what the records give to `rt check`.
 
 mod support;
 

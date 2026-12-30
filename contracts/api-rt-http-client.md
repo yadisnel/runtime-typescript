@@ -20,8 +20,6 @@ A proxy is `http://user:password@host:port` or `https://…`. Each variable may 
 private constructor();
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `HttpClient.prototype.request`
 
 ```ts
@@ -36,15 +34,11 @@ Returns a standard `Response` whose body streams from the socket.
 get(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `HttpClient.prototype.post`
 
 ```ts
 post(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `HttpClient.prototype.put`
 
@@ -52,15 +46,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 put(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `HttpClient.prototype.patch`
 
 ```ts
 patch(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `HttpClient.prototype.delete`
 
@@ -68,15 +58,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 delete(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `HttpClient.prototype.head`
 
 ```ts
 head(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `HttpClient.prototype.getJson`
 
@@ -125,15 +111,11 @@ A cookie of a `CookieJar`. `domain` has no dot before it, `hostOnly` says that t
 constructor();
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `CookieJar.prototype.get`
 
 ```ts
 get(url: string | URL): Cookie[];
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `CookieJar.prototype.set`
 
@@ -148,8 +130,6 @@ RFC 6265 storage rules, including domain and path matching and `Max-Age`. A cook
 ```ts
 clear(): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `CookieJar.prototype.toJSON`
 
@@ -173,15 +153,11 @@ The cookies that have not ended, with the oldest first.
 static fromJSON(data: CookieJarData): CookieJar;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `HttpClientError`
 
 ```ts
 class HttpClientError extends Error { status: i32; url: string; body: string; code: "ERR_HTTP_STATUS" }
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `ClientRequestInit`
 

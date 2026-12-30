@@ -1,7 +1,7 @@
 """Prints the values of rt programs in lldb as TypeScript writes them.
 
 `rt debug --lldb` loads it. By hand: `command script import <toolchain>/debug/rt_lldb.py`. The types come from the DWARF
-that the compiler writes (017 contracts/dwarf.md) and the objects are those of 010 contracts/layouts.md.
+that the compiler writes (contracts/dwarf.md) and the objects are those of contracts/layouts.md.
 """
 
 import json

@@ -2,7 +2,7 @@
 // @arg: 7
 // @arg: ^(leaves|does not|is stopped)
 // @exits: 1
-// A timer that a test leaves is told, and the clock goes on after the test that stopped it (055 edge cases).
+// A timer that a test leaves is told, and the clock goes on after the test that stopped it.
 
 import { expect, mockClock, test } from "rt:test";
 import { file, main } from "rt:test/runner";

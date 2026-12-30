@@ -1,5 +1,5 @@
-//! What the shims of the native code of a program call, and what `rt:ffi` asks of the runtime (060
-//! `contracts/ffi-calls.md`): the values that a crate gives, its errors, and the jobs that settle a promise.
+//! What the shims of the native code of a program call, and what `rt:ffi` asks of the runtime
+//! (`contracts/ffi-calls.md`): the values that a crate gives, its errors, and the jobs that settle a promise.
 //!
 //! # Safety
 //!

@@ -1,4 +1,4 @@
-//! The places inside the objects that the generated code reads by itself (010 `contracts/layouts.md`), and what the members
+//! The places inside the objects that the generated code reads by itself (`contracts/layouts.md`), and what the members
 //! of a union are told by.
 
 use rtc_analysis::repr::Repr;

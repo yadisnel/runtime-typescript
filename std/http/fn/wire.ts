@@ -1,4 +1,4 @@
-// How the values that JSON does not have go through the network (044 `contracts/wire.md`). The compiler writes, in the
+// How the values that JSON does not have go through the network (`contracts/wire.md`). The compiler writes, in the
 // module of the functions, what reads the input and writes the output of each one, with these parts.
 import { parsed } from "../../json/decode.ts";
 import { retyped } from "../../lang/native.ts";

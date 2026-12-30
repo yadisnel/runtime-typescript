@@ -38,7 +38,7 @@ fn lowered(text: &str, options: Options) -> Lowered {
     lowered_with(text, options, true)
 }
 
-/// The same with the variables that 008 holds as integers held as `number`, without `integers`.
+/// The same with the variables that the analysis holds as integers held as `number`, without `integers`.
 fn lowered_with(text: &str, options: Options, integers: bool) -> Lowered {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();

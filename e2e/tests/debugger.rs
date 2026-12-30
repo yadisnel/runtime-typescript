@@ -1,4 +1,4 @@
-//! `gdb` and `lldb` on an executable of `rt build` (017 story 1): they stop at a line of TypeScript and print the variables
+//! `gdb` and `lldb` on an executable of `rt build`: they stop at a line of TypeScript and print the variables
 //! of the program as it writes them.
 
 #![cfg(target_os = "linux")]

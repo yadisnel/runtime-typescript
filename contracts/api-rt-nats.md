@@ -29,8 +29,6 @@ published without a connection waits for one, up to 8 MiB. `nkey` is the seed of
 publish(subject: string, data: string | Bytes, options?: { headers?: Headers; reply?: string }): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `NatsClient.prototype.subscribe`
 
 ```ts
@@ -70,15 +68,11 @@ Ends the subscriptions, waits until the program reads the messages on their way,
 close(): Promise<void>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `NatsClient.prototype.jetstream`
 
 ```ts
 jetstream(): JetStream;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `NatsMessage`
 
@@ -109,8 +103,6 @@ Reads the content as JSON and checks that it is a `T`, as `validate` of `rt:vali
 ```ts
 publish(subject: string, data: string | Bytes, options?: { msgId?: string; expect?: { lastSequence?: i64 } }): Promise<{ stream: string; seq: i64; duplicate: boolean }>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `JetStream.prototype.addStream`
 
@@ -235,8 +227,6 @@ when somebody has changed the key since.
 ```ts
 delete(key: string): Promise<void>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `KvBucket.prototype.watch`
 

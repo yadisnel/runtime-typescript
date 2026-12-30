@@ -1,5 +1,4 @@
-//! The type operators and the utility types over a type parameter, worked out once an instantiation gives it a type
-//!.
+//! The type operators and the utility types over a type parameter, worked out once an instantiation gives it a type.
 
 use rtc_types::intern::{
     Interner, NUMBER_INDEX_KEY, Parameter, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,

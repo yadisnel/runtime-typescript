@@ -74,7 +74,7 @@ impl ConstantEntry {
     }
 }
 
-/// The map that `rt_constant_copy` takes to make the objects of `constant` again (010 `contracts/api-rt-abi.md`), without
+/// The map that `rt_constant_copy` takes to make the objects of `constant` again (`contracts/api-rt-abi.md`), without
 /// its strings and large `bigint`s.
 ///
 /// # Errors

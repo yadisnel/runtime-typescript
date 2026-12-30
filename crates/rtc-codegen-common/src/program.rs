@@ -1,4 +1,4 @@
-//! The data of the program object (012 `contracts/program-object.md`): the ids of the types, their table and their vtables,
+//! The data of the program object (`contracts/program-object.md`): the ids of the types, their table and their vtables,
 //! the constants of the modules, the settings and the function that answers a request.
 
 use std::collections::BTreeSet;

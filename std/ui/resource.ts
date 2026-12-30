@@ -1,4 +1,4 @@
-// The data that a component waits for (042 R5).
+// The data that a component waits for.
 import { retyped } from "../lang/native.ts";
 import { requests, Suspended } from "./component.ts";
 

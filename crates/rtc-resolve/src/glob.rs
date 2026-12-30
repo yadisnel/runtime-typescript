@@ -1,5 +1,5 @@
 //! Patterns of paths: `*` takes any text inside a part of the path, and a part that is `**` takes any parts, none too.
-//! The members of a workspace and the layers of a package are written with them (059 `contracts/api-workspaces.md`).
+//! The members of a workspace and the layers of a package are written with them (`contracts/api-workspaces.md`).
 
 /// Whether a pattern takes a path. Both have `/`.
 #[must_use]

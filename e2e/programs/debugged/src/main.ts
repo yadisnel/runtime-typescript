@@ -1,4 +1,4 @@
-// Stops in a debugger, which prints a string, an `i64`, an object and an array (017 story 1).
+// Stops in a debugger, which prints a string, an `i64`, an object and an array.
 
 interface User {
   readonly id: i64;

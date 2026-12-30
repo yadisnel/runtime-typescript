@@ -1,4 +1,4 @@
-// The values that change and what runs when they do, in the browser (043 `contracts/client-runtime.md`).
+// The values that change and what runs when they do, in the browser (`contracts/client-runtime.md`).
 
 type Getter<T> = () => T;
 type Setter<T> = (value: T | ((previous: T) => T)) => void;

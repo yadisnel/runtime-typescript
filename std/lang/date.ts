@@ -1,4 +1,4 @@
-// `Date` (019 `contracts/api-date.md`): a time value, the milliseconds since the epoch or a NaN. The days and the fields
+// `Date` (`contracts/language/api-date.md`): a time value, the milliseconds since the epoch or a NaN. The days and the fields
 // of a time are counted here; the time zone, the texts that `parse` reads and the clock come from `native.ts`.
 //
 // A member that takes fields gets them as a list, since an `undefined` in it is a NaN and a field that is missing is not.

@@ -73,7 +73,7 @@ fn names_of<'p>(package: &'p Package, import_of: &dyn Fn(&ModuleDoc) -> Option<S
 }
 
 /// What a module of the standard library calls another one of it; nothing for those whose names every module has, which
-/// are in a folder without a `mod.ts` (006 `contracts/resolution.md`).
+/// are in a folder without a `mod.ts` (`contracts/resolution.md`).
 #[must_use]
 pub fn library_import(library: &Path, module: &ModuleDoc) -> Option<String> {
     let folder = Path::new(&module.path).parent()?;

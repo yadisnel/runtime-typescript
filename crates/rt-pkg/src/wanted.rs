@@ -1,4 +1,4 @@
-//! What a manifest asks of a dependency (059 `contracts/api-dependencies.md`, "dependency spec").
+//! What a manifest asks of a dependency (`contracts/api-dependencies.md`, "dependency spec").
 
 use std::fmt;
 
@@ -43,7 +43,7 @@ pub enum Origin {
     Git(String, Reference),
     /// The workspace: a member of it, or a version that all its members share.
     Workspace,
-    /// A crate of Rust, which 060 resolves.
+    /// A crate of Rust, which `rtc-ffi` resolves.
     Crate,
 }
 

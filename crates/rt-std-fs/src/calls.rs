@@ -1,4 +1,4 @@
-//! The operations that `std/fs/` asks for (010 `contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
+//! The operations that `std/fs/` asks for (`contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};

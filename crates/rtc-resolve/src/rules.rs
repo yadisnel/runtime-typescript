@@ -9,7 +9,7 @@ use crate::codes;
 use crate::provider::SourceProvider;
 use crate::specifier::{Located, Lookup, find_module, lookup, relative};
 
-/// What the driver knows of the build (006 data model, "Resolution context").
+/// What the driver knows of the build.
 #[derive(Clone, Debug, Default)]
 pub struct Context {
     /// The project's folder.

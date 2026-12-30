@@ -1,4 +1,4 @@
-//! The recorder of the reference outputs of `rtc-swc` (006 research R4). `record.sh` copies it into the pinned SWC
+//! The recorder of the reference outputs of `rtc-swc`. `record.sh` copies it into the pinned SWC
 //! checkout as an example of `swc_ecma_parser` and runs it there, with SWC's own lock file, on the fixtures under
 //! `crates/rtc-swc/tests/fixtures` (SWC's
 //! fixtures) and `crates/rtc-swc/tests/found` (inputs the fuzz target found). For each fixture it writes `<out>/<path>.debug` and, with the second syntax configuration,

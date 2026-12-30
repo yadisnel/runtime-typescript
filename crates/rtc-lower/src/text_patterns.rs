@@ -1,5 +1,5 @@
-//! The templates of `re` of `rt:text`, the literals of `RegExp` and those of `URLPattern`
-//!. The compiler makes the automaton of each pattern that has one, and the program gives its tables to the
+//! The templates of `re` of `rt:text`, the literals of `RegExp` and those of `URLPattern`.
+//! The compiler makes the automaton of each pattern that has one, and the program gives its tables to the
 //! runtime the first time that the pattern runs in a core.
 
 use rt_std_text::dfa;

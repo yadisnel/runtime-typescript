@@ -1,4 +1,4 @@
-//! What only a release build has (052 `contracts/api-llvm.md`): the options of LLVM, the profile of the program and the
+//! What only a release build has (`contracts/api-llvm.md`): the options of LLVM, the profile of the program and the
 //! runtime as bitcode.
 
 use std::fs;

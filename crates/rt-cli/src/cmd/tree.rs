@@ -1,4 +1,4 @@
-//! `rt tree`: the packages that a project needs (059 `contracts/api-dependencies.md`), and with `--modules` the packages
+//! `rt tree`: the packages that a project needs (`contracts/api-dependencies.md`), and with `--modules` the packages
 //! of its workspace and their layers, with the imports between them (`contracts/api-workspaces.md`).
 
 use std::collections::{BTreeMap, BTreeSet};

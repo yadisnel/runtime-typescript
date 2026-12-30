@@ -1,4 +1,4 @@
-// What the code of the browser takes from the page (043 `contracts/client-runtime.md`). The values are globals there, so
+// What the code of the browser takes from the page (`contracts/client-runtime.md`). The values are globals there, so
 // `rtc-client` leaves the imports of this module out.
 
 export interface DomNode extends EventTarget {

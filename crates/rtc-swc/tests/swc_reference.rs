@@ -1,4 +1,4 @@
-//! The copy of SWC against the original (006 research R4): every fixture of `tests/fixtures` (SWC's own parser
+//! The copy of SWC against the original: every fixture of `tests/fixtures` (SWC's own parser
 //! fixtures: TypeScript, the TypeScript compiler's cases, JSX, JavaScript, errors and recovery) and of `tests/found`
 //! (inputs that reach code those fixtures do not: found by the `ts_parser` fuzz target, chosen from test262, TypeScript's
 //! test cases and SWC's other test suites, or written by hand in `manual/`) parses here to the same

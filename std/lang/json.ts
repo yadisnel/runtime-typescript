@@ -1,4 +1,4 @@
-// `JSON` (019 `contracts/api-json.md`). The runtime reads a text and makes its value.
+// `JSON` (`contracts/language/api-json.md`). The runtime reads a text and makes its value.
 
 import {
   elementAt,

@@ -10,7 +10,7 @@ use support::{MANIFEST, Project, Ran};
 
 fn readme(status: &str) -> String {
     format!(
-        "+++\nsummary = \"Things to try.\"\nspecification = \"040\"\nentered = \"2026-12-22\"\nsince = \"0.1\"\nstatus = \"{status}\"\n+++\n\n# `rtx:thing`\n\n## Stabilization criteria\n\n- Its API has not changed for one minor release.\n"
+        "+++\nsummary = \"Things to try.\"\nentered = \"2026-12-22\"\nsince = \"0.1\"\nstatus = \"{status}\"\n+++\n\n# `rtx:thing`\n\n## Stabilization criteria\n\n- Its API has not changed for one minor release.\n"
     )
 }
 
@@ -111,7 +111,6 @@ fn the_page_of_a_module_has_every_field() {
     let without = |from: &str, to: &str| parse("thing", &right.replacen(from, to, 1)).expect_err("a wrong page");
     assert_eq!(without("summary = \"Things to try.\"\n", ""), "has no `summary`");
     assert_eq!(without("try.", "try"), "has a `summary` that is not a sentence");
-    assert_eq!(without("\"040\"", "\"40\""), "has a `specification` that is not the three digits of a specification");
     for day in ["2026-13-01", "2026-12-32", "22-12-2026", "today"] {
         let message = "has a `entered` that is not a day, as in \"2027-01-31\"";
         assert_eq!(without("2026-12-22", day), message, "{day}");

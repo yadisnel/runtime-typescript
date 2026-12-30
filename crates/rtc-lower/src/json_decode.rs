@@ -22,7 +22,7 @@ use crate::functions::emit;
 use crate::integers::ir_type;
 use crate::validate_gen::{MOST_ISSUES, PARTS_OF_ISSUE, Walk, expected_of};
 
-/// The words of a reader (026 `contracts/api-rt-abi-json.md`): the marks before the next token, the open containers and
+/// The words of a reader (`contracts/api-rt-abi-json.md`): the marks before the next token, the open containers and
 /// the last value read.
 const MARK: i64 = 0;
 const DEPTH: i64 = 1;

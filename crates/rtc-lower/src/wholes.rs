@@ -1,4 +1,4 @@
-//! The `number` variables that 008 holds as `i64`. The place of one has the integer, and a read
+//! The `number` variables that the analysis holds as `i64`. The place of one has the integer, and a read
 //! gives the `number` it is. What needs an integer (an index, the test of a loop, a step) takes the one of the place, so
 //! a loop over an array has no conversion, and any other operation sees a `number`.
 
@@ -60,7 +60,7 @@ impl FunctionCx<'_, '_> {
         format!("{value:.0}").parse().ok()
     }
 
-    /// `left op right`, which goes to the place `target`: on integers when it holds one, whose range 008 proved.
+    /// `left op right`, which goes to the place `target`: on integers when it holds one, whose range the analysis proved.
     pub fn stepped_whole(&mut self, target: &Reference, op: BinaryOp, [left, right]: [Value; 2]) -> Option<Value> {
         let op = match op {
             BinaryOp::Add => IntOp::Add,

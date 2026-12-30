@@ -1,4 +1,4 @@
-//! The answers on the port of plain HTTP: the proofs of the domains, and the way to HTTPS (032 `contracts/api-acme.md`).
+//! The answers on the port of plain HTTP: the proofs of the domains, and the way to HTTPS (`contracts/api-acme.md`).
 
 use rt_http_proto::http1::Request;
 use rt_http_proto::server::Response;

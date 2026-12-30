@@ -1,4 +1,4 @@
-//! The options of `tsconfig.json` that rt needs (003 `contracts/project-config.md`): an editor or the official compiler
+//! The options of `tsconfig.json` that rt needs (`contracts/project-config.md`): an editor or the official compiler
 //! that reads other values sees another program than rt.
 
 use std::fmt::Write as _;

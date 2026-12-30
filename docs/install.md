@@ -22,8 +22,10 @@ rt version
 rt doctor
 ```
 
-`rt doctor` says what your machine lacks to build and run programs. To update, run `git pull` and the script again. To
-uninstall, delete the folder.
+`rt doctor` says what your machine lacks to build and run programs. It reports that `rt` cannot build for the
+other architecture: a build from the source is only for the one of your machine.
+
+To update, run `git pull` and the script again. To uninstall, delete the folder.
 
 ## On macOS and Windows
 

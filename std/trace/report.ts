@@ -1,4 +1,4 @@
-// The reporter of the errors that nobody catches (053 `reportTo`). An application whose `rt.toml` has
+// The reporter of the errors that nobody catches (`reportTo`). An application whose `rt.toml` has
 // `observability.errors.endpoint` imports it without a word.
 // @internal
 

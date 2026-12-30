@@ -1,4 +1,4 @@
-//! Strings as 004 defines them (`contracts/string-representation.md`): immutable WTF-8 bytes with
+//! The strings (`contracts/string-representation.md`): immutable WTF-8 bytes with
 //! the byte length, the UTF-16 length, the flags, a hash computed on first use and, for non-ASCII strings, an index
 //! built on the first indexed read. The functions `rt_string_*` of `rt-abi` wrap these on the collector's heap.
 //!
@@ -371,7 +371,7 @@ pub(crate) const fn hash_bytes(bytes: &[u8]) -> u32 {
 }
 
 /// UTF-16 code-unit order of WTF-8 texts: bytes are compared up to the first difference, and from the code point that
-/// holds it, UTF-16 units (004 research R2).
+/// holds it, UTF-16 units.
 pub(crate) fn compare_bytes(a: &[u8], b: &[u8]) -> Ordering {
     let mut start = a.iter().zip(b).take_while(|(a, b)| a == b).count();
     while start > 0 && is_continuation(a.get(start).or_else(|| b.get(start))) {

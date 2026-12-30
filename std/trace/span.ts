@@ -1,4 +1,4 @@
-// `Span` and the span of the running code (053 `contracts/api-observability.md`).
+// `Span` and the span of the running code (`contracts/api-observability.md`).
 
 import type { HashMap } from "../collections/mod.ts";
 import { TaskLocal } from "../core/task_local.ts";

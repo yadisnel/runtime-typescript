@@ -1,4 +1,4 @@
-//! `rt publish`, `rt yank`, `rt login` and `rt logout` against a registry of this machine (061 story 1).
+//! `rt publish`, `rt yank`, `rt login` and `rt logout` against a registry of this machine.
 
 use std::collections::VecDeque;
 use std::fs;

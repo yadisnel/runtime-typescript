@@ -17,8 +17,8 @@ pub const AMBIGUOUS: u32 = 1;
 pub const LIST: u32 = 1;
 /// In the size of a type of that table, with [`LIST`]: it is an array of values whose type is not known.
 pub const UNKNOWN_LIST: u32 = 2;
-/// How a place holds its values: a bit for each way, in the order of the tags of a general union (010
-/// `contracts/layouts.md`), from `boolean` in bit 0 to the closures in bit 12, and the two below.
+/// How a place holds its values: a bit for each way, in the order of the tags of a general union
+/// (`contracts/layouts.md`), from `boolean` in bit 0 to the closures in bit 12, and the two below.
 pub const HELD_POINTER: u32 = 1 << 9;
 /// A pointer to the digits.
 pub const HELD_BIGINT: u32 = 1 << 10;

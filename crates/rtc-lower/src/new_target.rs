@@ -1,4 +1,4 @@
-//! `new.target` in a constructor (003 `contracts/strict-rules.md`): the class of the object under construction, which the
+//! `new.target` in a constructor (`contracts/strict-rules.md`): the class of the object under construction, which the
 //! object says since before its constructor runs.
 
 use rtc_analysis::model::ClassId;

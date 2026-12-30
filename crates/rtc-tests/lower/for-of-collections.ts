@@ -1,5 +1,5 @@
 // `for…of` and spreads over the collections of the language are loops over the numbers of their entries, without an
-// iterator (009 contracts/cursors.md). A class with its own iterator is asked for it.
+// iterator (contracts/cursors.md). A class with its own iterator is asked for it.
 function names(all: Set<string>): string {
   let out = "";
   for (const name of all) {

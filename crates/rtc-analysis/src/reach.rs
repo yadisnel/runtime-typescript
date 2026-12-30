@@ -13,8 +13,8 @@ use crate::uses::{MemberUse, MemberUseKind, NameUse, Uses};
 use crate::validated::told_names;
 
 /// The members that native code, a statement or an operator calls without naming them: the conversions to a string
-/// and JSON, the iteration and promise protocols, the cursors of the collections of `std` (009
-/// `contracts/cursors.md`), and those of the sources and sinks of streams and of listeners.
+/// and JSON, the iteration and promise protocols, the cursors of the collections of `std`
+/// (`contracts/cursors.md`), and those of the sources and sinks of streams and of listeners.
 pub(crate) const IMPLICIT_MEMBERS: [&str; 20] = [
     "toString",
     LOCAL_TEXT,

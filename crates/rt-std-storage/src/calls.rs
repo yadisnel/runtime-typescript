@@ -1,4 +1,4 @@
-//! The operations that `std/storage/` asks for (010 `contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
+//! The operations that `std/storage/` asks for (`contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
 
 use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Ended, Module};
 

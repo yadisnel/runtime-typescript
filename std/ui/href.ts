@@ -33,8 +33,9 @@ function filled(name: string, isRest: boolean, given: ReadonlyMap<string, unknow
 /**
  * The address of the route `pattern` with its parameters, each one encoded, and with `query` behind it.
  *
+ * @example
  * ```ts
- * href("/blog/:slug", { slug: "a post" }); // "/blog/a%20post"
+ * console.log(href("/blog/:slug", { slug: "a post" })); // /blog/a%20post
  * ```
  */
 export function href<P extends RoutePattern>(

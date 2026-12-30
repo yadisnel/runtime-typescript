@@ -1,7 +1,7 @@
 """Prints the values of rt programs in gdb as TypeScript writes them.
 
 `rt debug` loads it. By hand: `source <toolchain>/debug/rt_gdb.py`. The types come from the DWARF that the compiler writes
-(017 contracts/dwarf.md) and the objects are those of 010 contracts/layouts.md.
+(contracts/dwarf.md) and the objects are those of contracts/layouts.md.
 """
 
 import json

@@ -1,4 +1,4 @@
-//! What `rt:comptime` reads with, set by the worker of a build (015 `contracts/api-rt-comptime.md`). It is of the whole
+//! What `rt:comptime` reads with, set by the worker of a build (`contracts/api-rt-comptime.md`). It is of the whole
 //! process, so its test has one of its own.
 
 use std::ptr::NonNull;

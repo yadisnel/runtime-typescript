@@ -104,7 +104,7 @@ export class BitSet {
     return this.ones();
   }
 
-  // What a `for…of` goes over the bits that are set with (009 `contracts/cursors.md`).
+  // What a `for…of` goes over the bits that are set with (`contracts/cursors.md`).
   protected first$(): i64 {
     return oneFrom(this.words, 0);
   }

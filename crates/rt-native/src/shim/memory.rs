@@ -1,4 +1,4 @@
-//! The strings and the bytes of a program, seen where they are (010 `contracts/layouts.md`).
+//! The strings and the bytes of a program, seen where they are (`contracts/layouts.md`).
 #![expect(unsafe_code)]
 
 use std::borrow::Cow;

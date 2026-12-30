@@ -1,4 +1,4 @@
-// The scheduled jobs of `rt:http` (044 `contracts/api-jobs.md`).
+// The scheduled jobs of `rt:http` (`contracts/api-jobs.md`).
 
 import type { Duration } from "../time/duration.ts";
 import { Cron } from "./cron.ts";

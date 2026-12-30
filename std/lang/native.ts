@@ -87,7 +87,7 @@ export declare function stringTrim(text: string, sides: number): string;
 export declare function stringUriDecode(text: string, isComponent: boolean): string;
 export declare function stringUriEncode(text: string, isComponent: boolean): string;
 
-// The functions over a pattern, given as its source and its flags (025 has more of them).
+// The functions over a pattern, given as its source and its flags (`rt:text` has more of them).
 
 /** `list`, which nobody uses after this, as an `M` with `record` behind. */
 export declare function matchList<M>(list: object, record: object): M;
@@ -180,7 +180,7 @@ export interface Handle {
 }
 
 // The bytes of an `ArrayBuffer`: an array of `u8`, which `std/lang/typed_arrays.ts` sees as a `Handle`. `Kind` is the
-// number of a class of typed arrays (010 `contracts/layouts.md`). Every place is a whole number inside the bytes, which
+// number of a class of typed arrays (`contracts/layouts.md`). Every place is a whole number inside the bytes, which
 // nothing checks.
 
 /** The number that `Kind` is. */
@@ -250,7 +250,7 @@ export declare function bytesFromBase64(
 ): number;
 export declare function bytesFromHex(bytes: Handle, text: string): number;
 
-// The weak cells of the collector (010 `contracts/layouts.md`).
+// The weak cells of the collector (`contracts/layouts.md`).
 
 /** A cell whose `value` lives while `target`, an object or a function, does; the cell does not keep `target`
  * alive. `notice` tells of its death. */

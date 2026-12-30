@@ -294,8 +294,7 @@ impl Builder {
         self
     }
 
-    /// Logs only warnings and errors of the runtime: a program that checks its configuration has nothing else to say
-    ///.
+    /// Logs only warnings and errors of the runtime: a program that checks its configuration has nothing else to say.
     #[must_use]
     pub fn quiet(mut self, on: bool) -> Self {
         self.is_quiet = on;

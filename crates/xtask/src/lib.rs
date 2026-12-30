@@ -296,13 +296,13 @@ fn in_linux(root: &Path, command: &[String]) -> Result<(), Error> {
     }
 }
 
-/// `strict-suite [--suite strict|lang] [--release] [--row <row>] [--code <code>]`: "no suite yet" until 003 creates the suite
+/// `strict-suite [--suite strict|lang] [--release] [--row <row>] [--code <code>]`: "no suite" without its folder
 /// folder, then the runner with the compiler of `RT_COMPILER` (`target/debug/rt` by default) and the
 /// official compiler of `RT_TSC` (the pinned TypeScript by default); `--record` writes the expected outputs with that
 /// compiler and the Node.js of `RT_NODE` (the pinned one by default).
 fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
     let options = strict_suite::options(args).map_err(Error::Usage)?;
-    if let Some(suites::Plan::NoSuiteYet(_)) = suites::plan(root, "strict-suite") {
+    if let Some(suites::Plan::NoSuite(_)) = suites::plan(root, "strict-suite") {
         return run_suite_or_pending(root, shell, "strict-suite");
     }
     // The pinned tools and rt are Linux programs: on another host the suite runs inside Linux, but for a record with
@@ -353,7 +353,7 @@ fn compiler(root: &Path, is_run: bool) -> Result<PathBuf, Error> {
 fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
     let options = differential::options(args).map_err(Error::Usage)?;
     if !root.join(differential::FOLDER).is_dir() {
-        println!("differential: no suite yet (020 adds it in `{}`)", differential::FOLDER);
+        println!("differential: no suite, which goes in `{}`", differential::FOLDER);
         return Ok(());
     }
     let named = |variable: &str| std::env::var_os(variable).map(PathBuf::from);
@@ -382,7 +382,7 @@ fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
 fn run_test262(root: &Path, args: &[String]) -> Result<(), Error> {
     let options = test262::options("test262", args).map_err(Error::Usage)?;
     if !options.select && !root.join(test262::FOLDER).is_dir() {
-        println!("test262: no suite yet (019 adds it in `{}`)", test262::FOLDER);
+        println!("test262: no suite, which goes in `{}`", test262::FOLDER);
         return Ok(());
     }
     run_conformance(root, args, "test262", test262::pinned, test262::write_selection, test262::command)
@@ -571,7 +571,7 @@ fn run_tests(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), 
 fn run_miri(root: &Path, shell: &mut dyn Shell) -> Result<(), Error> {
     let steps = gates::miri(root);
     if steps.is_empty() {
-        println!("miri: no crate yet ({} arrive with 002, 010 and 011)", gates::MIRI_CRATES.join(", "));
+        println!("miri: no crate yet ({} are the ones that it runs)", gates::MIRI_CRATES.join(", "));
     }
     gates::run_all(shell, &steps).map_err(Error::Failed)?;
     for target in fuzz::miri_targets(root).map_err(Error::Failed)? {
@@ -590,7 +590,7 @@ fn run_fuzz(root: &Path, args: &[String]) -> Result<(), Error> {
     let cache = root.join("target/fuzz/libfuzzer");
     let list = if which == "--all" { fuzz::targets(root).map_err(Error::Failed)? } else { vec![which.clone()] };
     if list.is_empty() {
-        println!("fuzz: no targets yet (each parser's specification adds its own)");
+        println!("fuzz: no targets yet (each parser has its own)");
     }
     for target in &list {
         fuzz::replay(root, target).map_err(Error::Failed)?;
@@ -601,12 +601,12 @@ fn run_fuzz(root: &Path, args: &[String]) -> Result<(), Error> {
 
 fn run_suite_or_pending(root: &Path, shell: &mut dyn Shell, name: &str) -> Result<(), Error> {
     match suites::plan(root, name) {
-        Some(suites::Plan::NoSuiteYet(message)) => {
+        Some(suites::Plan::NoSuite(message)) => {
             println!("{message}");
             Ok(())
         }
         Some(suites::Plan::Run(steps)) => gates::run_all(shell, &steps).map_err(Error::Failed),
-        None => Err(Error::Failed(format!("`cargo xtask {name}` is not built yet (001)"))),
+        None => Err(Error::Failed(format!("`cargo xtask {name}` is not built yet"))),
     }
 }
 

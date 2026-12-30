@@ -1,4 +1,4 @@
-// The members of `Promise` (019 `contracts/api-promise.md`). The rules for the names are those of `array.ts`; the
+// The members of `Promise` (`contracts/language/api-promise.md`). The rules for the names are those of `array.ts`; the
 // constructor is the member `new`.
 //
 // Each function waits for as many microtasks as the steps of ECMAScript take, so the callbacks run in the same order.

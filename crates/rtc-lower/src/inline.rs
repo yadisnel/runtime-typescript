@@ -1,4 +1,4 @@
-//! The calls that 008 marks, inlined where they are (`contracts/inlining.md`). It runs on the lowered
+//! The calls that the analysis marks, inlined where they are (`contracts/inlining.md`). It runs on the lowered
 //! program, before the `async` functions are split and the preemption points are added.
 //!
 //! A function gets the code of the ones it calls after they got theirs, so a function that calls itself through
@@ -29,7 +29,7 @@ const ADAPTER: &str = "#@adapter.";
 /// go where it is called.
 const MAX_WITH_CALLS: usize = 500;
 
-/// What 008 says that is inlined, by the names of the functions of the IR.
+/// What the analysis says that is inlined, by the names of the functions of the IR.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marks {
     /// The calls, by the name of the module, the place and the function called, and why each one is inlined.
@@ -69,7 +69,7 @@ impl Marks {
 }
 
 impl FunctionCx<'_, '_> {
-    /// Notes that the call of `function` being lowered is inlined, when 008 says so.
+    /// Notes that the call of `function` being lowered is inlined, when the analysis says so.
     pub fn mark_call(&self, function: &str) {
         let node = Node::new(self.cx.file, self.source);
         let Some(decision) = self.cx.shared.analysis.inlining.get(&node).filter(|decision| decision.inline) else {
@@ -94,7 +94,7 @@ impl FunctionCx<'_, '_> {
         self.cx.shared.marks.borrow_mut().once.insert(function.to_owned());
     }
 
-    /// Notes that the code of the closure written at `span`, `function`, runs where it is called, when 008 says so.
+    /// Notes that the code of the closure written at `span`, `function`, runs where it is called, when the analysis says so.
     pub fn mark_closure(&self, span: rtc_swc::common::Span, function: &str) {
         let node = Node::new(self.cx.file, span);
         if self.cx.shared.analysis.inlining.get(&node).is_some_and(|decision| decision.inline) {
@@ -172,7 +172,7 @@ impl Pass<'_> {
         names.filter_map(|name| self.places.get(name).copied()).collect()
     }
 
-    /// Why 008 inlines the call of `function` at `span` of `module`, when it does.
+    /// Why the analysis inlines the call of `function` at `span` of `module`, when it does.
     fn mark(&self, module: &str, span: Span, function: &str) -> Option<Why> {
         let calls = (span.call == 0).then_some(&self.marks.calls)?;
         calls.get(&(module.to_owned(), span, function.to_owned())).copied()

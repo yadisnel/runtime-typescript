@@ -1,10 +1,10 @@
-//! The files of `rt new` and `rt init` (040 `contracts/templates.md`), by the path they take in the new project.
+//! The files of `rt new` and `rt init` (`contracts/templates.md`), by the path they take in the new project.
 
 use rt_names::MANIFEST_FILE;
 
-/// `tsconfig.json` (003 `contracts/project-config.md`).
+/// `tsconfig.json` (`contracts/project-config.md`).
 pub const TSCONFIG: &str = include_str!("../templates/new/tsconfig.json");
-/// `rt-env.d.ts` (003 `contracts/api-rt-env.md`).
+/// `rt-env.d.ts` (`contracts/api-rt-env.md`).
 pub const RT_ENV: &str = include_str!("../templates/new/rt-env.d.ts");
 /// The files that rt owns in every project.
 pub const NEW: [(&str, &str); 2] = [("tsconfig.json", TSCONFIG), (RT_ENV_FILE, RT_ENV)];

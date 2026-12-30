@@ -1,4 +1,4 @@
-// The text that `console` gives a value (019 `contracts/api-globals.md`): that of `util.inspect` of Node with its
+// The text that `console` gives a value (`contracts/language/api-globals.md`): that of `util.inspect` of Node with its
 // options by default.
 
 /** The levels of objects that are written inside a value; those under them are `[Object]`. */

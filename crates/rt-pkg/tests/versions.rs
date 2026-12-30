@@ -1,4 +1,4 @@
-//! Versions and requirements: their order, their forms and the sets they make (059 `contracts/api-dependencies.md`).
+//! Versions and requirements: their order, their forms and the sets they make (`contracts/api-dependencies.md`).
 
 use rt_pkg::range::{Range, Requirement};
 use rt_pkg::version::Version;

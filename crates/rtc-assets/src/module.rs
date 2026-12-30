@@ -1,4 +1,4 @@
-//! The module that an import of an asset gives (045 `contracts/api-assets.md`), as TypeScript: the checker and the code
+//! The module that an import of an asset gives (`contracts/api-assets.md`), as TypeScript: the checker and the code
 //! generator treat it as one more module of the program.
 
 use std::collections::BTreeMap;

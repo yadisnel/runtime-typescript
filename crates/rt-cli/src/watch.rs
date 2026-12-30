@@ -15,7 +15,7 @@ use crate::commands::Output;
 pub(crate) const PERIOD: Duration = Duration::from_millis(200);
 /// The files a check reads.
 const EXTENSIONS: [&str; 4] = ["ts", "tsx", "toml", "json"];
-/// Those that an application is made of besides (041 `contracts/api-rt-dev.md`).
+/// Those that an application is made of besides (`contracts/api-rt-dev.md`).
 const EXTENSIONS_OF_AN_APP: [&str; 2] = ["css", "sql"];
 /// The folder of an application whose files all count.
 const ASSETS: &str = "assets";

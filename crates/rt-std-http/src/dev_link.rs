@@ -1,4 +1,4 @@
-//! The connections of the program to the `rt dev` that started it (041 `contracts/api-rt-dev.md`): one that tells when it
+//! The connections of the program to the `rt dev` that started it (`contracts/api-rt-dev.md`): one that tells when it
 //! has gone, and one for each WebSocket of the browser.
 
 use std::future::{Future as _, poll_fn};

@@ -1,4 +1,4 @@
-//! The operations that `std/nats/` asks for (010 `contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
+//! The operations that `std/nats/` asks for (`contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
 
 use std::cell::RefCell;
 use std::rc::Rc;

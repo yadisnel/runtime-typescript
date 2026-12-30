@@ -1,4 +1,4 @@
-// The members of `BigInt` (019 `contracts/api-number-math.md`). The rules for the names are those of `array.ts`.
+// The members of `BigInt` (`contracts/language/api-number-math.md`). The rules for the names are those of `array.ts`.
 
 import { numberText } from "./intl.ts";
 import { bigintToString, bigintUnary, integer, textOf } from "./native.ts";

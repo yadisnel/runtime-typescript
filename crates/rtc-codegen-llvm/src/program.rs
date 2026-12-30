@@ -1,4 +1,4 @@
-//! The text of the program object (012 `contracts/program-object.md`). It is one more module of the program, so LLVM sees
+//! The text of the program object (`contracts/program-object.md`). It is one more module of the program, so LLVM sees
 //! the numbers of the types and the functions of the vtables.
 
 use std::collections::BTreeMap;

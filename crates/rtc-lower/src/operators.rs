@@ -14,7 +14,7 @@ use crate::primitives::Hint;
 use crate::ssa::index;
 use crate::types::is_unit;
 
-/// The operators of `rt_bigint_binary`, by its number for each (010 `contracts/api-rt-abi.md`).
+/// The operators of `rt_bigint_binary`, by its number for each (`contracts/api-rt-abi.md`).
 const BIGINT_OPERATORS: [BinaryOp; 11] = [
     BinaryOp::Add,
     BinaryOp::Sub,

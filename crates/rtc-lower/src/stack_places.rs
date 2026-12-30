@@ -1,4 +1,4 @@
-//! The place that a stack gives to an expression, which is the one that V8 gives (005 `contracts/stack-format.md`).
+//! The place that a stack gives to an expression, which is the one that V8 gives (`contracts/stack-format.md`).
 
 use rtc_swc::ast::{Callee, Expr, MemberProp, OptChainBase, SuperProp, TsTypeParamInstantiation};
 use rtc_swc::common::{BytePos, Span, Spanned};

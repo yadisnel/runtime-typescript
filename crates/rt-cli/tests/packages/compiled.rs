@@ -1,4 +1,4 @@
-//! The compiled code of a package, which a project takes from the registry (061 story 2).
+//! The compiled code of a package, which a project takes from the registry.
 
 use std::fs;
 use std::path::Path;

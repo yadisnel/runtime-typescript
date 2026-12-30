@@ -24,7 +24,7 @@ page of its error. `"page"` in `invalidates` is every query of the page.
 
 `bodyLimit` replaces `limits.body` for this action, and a longer body gets a 413. With `rateLimit`, a client that
 makes more than `limit` requests in `window` gets a 429 with `Retry-After`, counted for this action alone, as `rateLimit`
-of 033 does. A limit that is not above zero throws a `RangeError` when the program starts.
+of `rt:http` does. A limit that is not above zero throws a `RangeError` when the program starts.
 
 ### `stream`
 

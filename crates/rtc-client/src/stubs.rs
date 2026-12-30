@@ -47,7 +47,7 @@ pub struct Functions<'a> {
     pub base: &'a str,
 }
 
-/// Where the server has them (044 `contracts/wire.md`).
+/// Where the server has them (`contracts/wire.md`).
 const PATH: &str = "/_rt/fn/";
 
 impl Stubs for Functions<'_> {

@@ -1,4 +1,4 @@
-//! Where the tokens of the registries are (061 `contracts/api-registry.md`, `rt login`): in the keyring of the system,
+//! Where the tokens of the registries are (`contracts/api-registry.md`, `rt login`): in the keyring of the system,
 //! through `secret-tool`, or in a file that only the user reads. No message has a token.
 
 use std::io::{self, Write as _};

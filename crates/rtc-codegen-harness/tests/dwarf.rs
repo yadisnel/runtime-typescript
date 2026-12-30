@@ -1,6 +1,5 @@
 //! The DWARF of an executable on both architectures, read with an independent reader: the lines are the
-//! ones of the back end, and the functions, the variables and the types have their names of TypeScript and the layouts
-//!.
+//! ones of the back end, and the functions, the variables and the types have their names of TypeScript and the layouts.
 
 #[path = "dwarf/reader.rs"]
 mod reader;

@@ -1,4 +1,4 @@
-//! The host of the process (039 `contracts/api-process.md`): its arguments, its settings file, the lines of its
+//! The host of the process (`contracts/api-process.md`): its arguments, its settings file, the lines of its
 //! standard input, its reloads and its end.
 
 use std::sync::{LazyLock, PoisonError};

@@ -1,4 +1,4 @@
-//! The calls of native code (060 `contracts/ffi-calls.md`): the shims of the crates, through the C ABI, and the jobs that
+//! The calls of native code (`contracts/ffi-calls.md`): the shims of the crates, through the C ABI, and the jobs that
 //! settle a promise.
 
 use rtc_ir::inst::{ConvertOp, IntCond};

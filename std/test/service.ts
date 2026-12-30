@@ -1,4 +1,4 @@
-// What a process of tests asks of `rt test`, one question for each connection (055 `contracts/api-test-process.md`).
+// What a process of tests asks of `rt test`, one question for each connection (`contracts/api-test-process.md`).
 
 import { i32 } from "rt:num";
 

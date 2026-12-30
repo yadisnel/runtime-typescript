@@ -1,5 +1,5 @@
 //! Weak cells in compiled code: the functions of `std/lang/native.ts` over them. A cell is an object of the
-//! runtime (010 `contracts/layouts.md`), an `object` for the library.
+//! runtime (`contracts/layouts.md`), an `object` for the library.
 
 use rtc_analysis::escape::Region as Decision;
 use rtc_ir::inst::IntCond;

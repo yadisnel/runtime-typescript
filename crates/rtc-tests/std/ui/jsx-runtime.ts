@@ -1,4 +1,4 @@
-// The `JSX` namespace of `rt:ui` (042 `contracts/api-rt-ui.md`), with the elements that the programs of the suites use.
+// The `JSX` namespace of `rt:ui` (`contracts/api-rt-ui.md`), with the elements that the programs of the suites use.
 
 import type { HashMap } from "rt:collections";
 

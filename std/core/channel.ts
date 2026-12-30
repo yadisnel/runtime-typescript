@@ -9,7 +9,7 @@ import { mapCores } from "./smp.ts";
 /** How many messages a reader of `messages()` may leave unread before it loses the oldest one. */
 const CAPACITY: i32 = 1024;
 
-/** `rt_channel_dropped_total` (053 `contracts/builtin-metrics.md`). */
+/** `rt_channel_dropped_total` (`contracts/builtin-metrics.md`). */
 const lost = declared({
   name: "rt_channel_dropped_total",
   help: "Messages of channels that a slow reader lost",

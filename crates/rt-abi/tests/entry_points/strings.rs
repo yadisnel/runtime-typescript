@@ -1,5 +1,5 @@
 //! The entry points of the string methods: their results are those of the reference engine, in the table
-//! that `tests/data/strings.mjs` writes, in the heap and in an arena, and their strings have the fields 004 asks for.
+//! that `tests/data/strings.mjs` writes, in the heap and in an arena, and their strings have the fields of that contract.
 
 use std::ptr::NonNull;
 

@@ -96,7 +96,7 @@ const PARTS: usize = 4;
 const HEADER: usize = 8 + PARTS * 4;
 
 impl<'a> Data<'a> {
-    /// The section `.rt_locales` of an executable (013 `contracts/sections.md`).
+    /// The section `.rt_locales` of an executable (`contracts/sections.md`).
     ///
     /// # Panics
     ///

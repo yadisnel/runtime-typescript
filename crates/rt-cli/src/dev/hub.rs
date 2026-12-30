@@ -1,4 +1,4 @@
-//! What `rt dev` tells the browser (041 `contracts/api-rt-dev.md`): the web sockets of the pages, whose bytes the program
+//! What `rt dev` tells the browser (`contracts/api-rt-dev.md`): the web sockets of the pages, whose bytes the program
 //! passes on over a Unix socket, and the messages that go to all of them.
 
 use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};

@@ -228,7 +228,7 @@ impl TypeTable {
 }
 
 /// The ids of the errors that the runtime makes of the class `key`, one of the error classes, or of a subclass: the
-/// runtime has ids of its own for them (010 `contracts/layouts.md`).
+/// runtime has ids of its own for them (`contracts/layouts.md`).
 #[must_use]
 pub fn runtime_errors(key: &str) -> Option<Range<u32>> {
     let name = key.strip_prefix("@error.")?.split('{').next()?;

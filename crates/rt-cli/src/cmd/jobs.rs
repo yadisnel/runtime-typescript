@@ -1,4 +1,4 @@
-//! `rt jobs` (044 `contracts/api-jobs.md`): the scheduled jobs of the process that runs in the folder of the project, and
+//! `rt jobs` (`contracts/api-jobs.md`): the scheduled jobs of the process that runs in the folder of the project, and
 //! the runs that they have recorded.
 
 use std::fmt::Write as _;

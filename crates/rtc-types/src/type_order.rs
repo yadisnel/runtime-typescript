@@ -1,4 +1,4 @@
-//! The order of the types in a union (018 research R4). It comes from what a type is: its kind, in the order of the
+//! The order of the types in a union. It comes from what a type is: its kind, in the order of the
 //! official compiler, then its value or its text, then its parts one after another. A class, an enum, a generic type and
 //! a type parameter go by the module and the place that declare them. The number of a type is no part of it, because it
 //! says which one was found first.

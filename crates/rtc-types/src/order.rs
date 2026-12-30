@@ -1,4 +1,4 @@
-//! The declaration order of the properties of object types (010 `contracts/layouts.md`). An object type
+//! The declaration order of the properties of object types (`contracts/layouts.md`). An object type
 //! keeps its properties sorted by name, so types that differ only in their order are one type; its fields are laid
 //! out in the order of the declaration that made the type first. The same goes for a union of names, whose order is that
 //! of the properties of a mapped type over it.

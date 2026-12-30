@@ -64,7 +64,7 @@ pub fn patterns(stem: &str) -> Vec<String> {
     vec![pattern(&segments)]
 }
 
-/// The prefix of the addresses of the runtime that `pattern` has, if it has one (054 `contracts/reserved-paths.md`).
+/// The prefix of the addresses of the runtime that `pattern` has, if it has one (`contracts/reserved-paths.md`).
 pub(crate) fn reserved(pattern: &str) -> Option<&'static str> {
     [RESERVED_URL_PREFIX, ASSET_URL_PREFIX].into_iter().find(|prefix| format!("{pattern}/").starts_with(prefix))
 }

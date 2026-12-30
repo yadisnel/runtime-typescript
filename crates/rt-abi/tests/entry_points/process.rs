@@ -1,4 +1,4 @@
-//! What a program asks of the process (039 `contracts/api-process.md`), with a host that the test plays.
+//! What a program asks of the process (`contracts/api-process.md`), with a host that the test plays.
 
 use std::cell::{Cell, RefCell};
 use std::pin::pin;

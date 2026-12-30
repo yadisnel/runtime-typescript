@@ -2,7 +2,7 @@
 
 The global declarations of an rt project. `rt new` writes the file; `rt check` regenerates it when the
 toolchain version changes. For the official compiler the numeric types are aliases of `number`; for rt they are native.
-These entries only declare the names: the behaviour of the numeric types belongs to 022 and that of `Ctx` to 033.
+These entries only declare the names: `rt:num` and `rt:http` have what they do.
 
 ### `i32`
 
@@ -63,7 +63,7 @@ type f64 = number;
 ### `Ctx`
 
 ```ts
-interface Ctx<P extends object = object> { /* declared by rt:http, 033 */ }
+interface Ctx<P extends object = object> { /* declared by rt:http */ }
 ```
 
 The request context, generic in the route parameters.

@@ -1,4 +1,4 @@
-// `Intl` (019 `contracts/api-intl.md`). A formatter keeps the options that the runtime resolved, as one text, and each
+// `Intl` (`contracts/language/api-intl.md`). A formatter keeps the options that the runtime resolved, as one text, and each
 // member asks the runtime with them. The texts and the options go one after another with `END` at the end of each part
 // and `FIELD` between the fields of a part.
 import {

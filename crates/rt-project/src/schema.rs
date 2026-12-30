@@ -1,4 +1,4 @@
-//! The keys of `rt.toml` and what each one takes (040 `contracts/manifest-schema.md`).
+//! The keys of `rt.toml` and what each one takes (`contracts/manifest-schema.md`).
 
 use core::net::{IpAddr, Ipv4Addr};
 use core::ops::RangeInclusive;

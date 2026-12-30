@@ -1,4 +1,4 @@
-//! The typed value that a validator gives (048 R2): it is made again from a value that the check found right, since an
+//! The typed value that a validator gives: it is made again from a value that the check found right, since an
 //! object of `JSON.parse` has its properties in a table and one of the program in a struct. Everything goes to the
 //! heap: what is inside may live as long as what was given.
 

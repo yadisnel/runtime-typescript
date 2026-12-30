@@ -14,7 +14,7 @@ use crate::space::Space;
 /// heap nor call any other function of [`Heap`](crate::heap::Heap).
 pub type RootSource = fn(&mut Roots<'_>);
 
-/// `rt_program_roots` of a compiled program (012 `contracts/program-object.md`): it calls the first argument for each
+/// `rt_program_roots` of a compiled program (`contracts/program-object.md`): it calls the first argument for each
 /// pointer among the module bindings of the core, with the second one, the address of the pointer, and 1 when that place
 /// may hold something else.
 pub type ProgramRoots = extern "C" fn(extern "C" fn(*mut c_void, *mut c_void, u8), *mut c_void);

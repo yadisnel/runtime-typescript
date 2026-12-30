@@ -26,7 +26,7 @@ The nanoseconds of a clock that never goes back, the same one on every core.
 extern "C" fn rt_time_duration(s: *mut u8) -> i64;
 ```
 
-The nanoseconds of the text of a duration (028 `contracts/api-rt-time.md`). The least `i64` stands for a text that is
+The nanoseconds of the text of a duration (`contracts/api-rt-time.md`). The least `i64` stands for a text that is
 no duration, and the next one for a duration that does not fit.
 
 ### `rt_time_name`

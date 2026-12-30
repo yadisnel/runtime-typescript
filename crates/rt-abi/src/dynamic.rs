@@ -45,7 +45,7 @@ mod tag {
 const LAST_EXACT: u64 = 1 << 53;
 
 /// A value whose type is not known: the general union of a `boolean`, an `i64`, a `u64`, a `number`, a pointer, a
-/// `bigint` and a function (010 `contracts/layouts.md`). An integer is a `number` up to 2^53, and past it an `i64` when
+/// `bigint` and a function (`contracts/layouts.md`). An integer is a `number` up to 2^53, and past it an `i64` when
 /// it has room for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]

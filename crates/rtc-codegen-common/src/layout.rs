@@ -1,4 +1,4 @@
-//! How the values and the objects of the IR are held (010 `contracts/layouts.md`): the scalars of each value, which are
+//! How the values and the objects of the IR are held (`contracts/layouts.md`): the scalars of each value, which are
 //! also its registers, and the places of the fields of a shape.
 
 use rt_abi::object::kind;

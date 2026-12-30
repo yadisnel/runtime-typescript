@@ -201,7 +201,7 @@ fn the_schema_refuses_a_bill_with_something_wrong() {
 }
 
 /// The parts of the licenses of a program that uses `rt-dwarf`, with how many texts each one has.
-const TITLES: [(&str, usize); 19] = [
+const TITLES: [(&str, usize); 20] = [
     ("rt", 1),
     ("rt-avif", 3),
     ("rt-bcrypt", 4),
@@ -213,6 +213,7 @@ const TITLES: [(&str, usize); 19] = [
     ("rt-engine", 2),
     ("rt-jpeg", 3),
     ("rt-libm", 1),
+    ("rt-raster", 11),
     ("rt-regex", 2),
     ("rt-roots", 1),
     ("rt-scrypt", 3),

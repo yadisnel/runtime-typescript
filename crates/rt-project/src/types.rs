@@ -1,4 +1,4 @@
-//! The folder `.rt/types/` of a project (003 `contracts/project-config.md`): the declarations of the modules `rt:*` and
+//! The folder `.rt/types/` of a project (`contracts/project-config.md`): the declarations of the modules `rt:*` and
 //! `rtx:*` of the toolchain, which the `paths` of its `tsconfig.json` name.
 
 use std::collections::BTreeMap;

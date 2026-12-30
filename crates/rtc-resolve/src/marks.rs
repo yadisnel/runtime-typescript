@@ -1,4 +1,4 @@
-//! The marks of the layouts and of the pages in their slots (067 `contracts/api-router.md`): what the browser names the parts
+//! The marks of the layouts and of the pages in their slots (`contracts/api-router.md`): what the browser names the parts
 //! of the page that it has on the screen by.
 
 use std::collections::BTreeMap;

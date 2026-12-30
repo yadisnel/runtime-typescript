@@ -38,7 +38,7 @@ fn run(root: &Path, args: &[&str]) -> Result<(), Error> {
 fn strict_suite_reads_its_options_and_finds_the_suite() {
     let root = root("strict");
     assert!(matches!(run(&root, &["strict-suite", "--row"]), Err(Error::Usage(_))));
-    assert_eq!(run(&root, &["strict-suite"]), Ok(()), "no suite yet");
+    assert_eq!(run(&root, &["strict-suite"]), Ok(()), "no suite");
     std::fs::create_dir_all(root.join("crates/rtc-tests/strict")).expect("folder");
     if !cfg!(target_os = "linux") {
         assert_eq!(run(&root, &["strict-suite", "--release"]), Ok(()));

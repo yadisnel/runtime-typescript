@@ -1,4 +1,4 @@
-//! What a development build answers on its own for `rt dev` (041 `contracts/api-rt-dev.md`).
+//! What a development build answers on its own for `rt dev` (`contracts/api-rt-dev.md`).
 
 use std::net::IpAddr;
 

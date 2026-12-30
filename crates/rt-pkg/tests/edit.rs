@@ -1,4 +1,4 @@
-//! The changes that `rt add` and `rt remove` make in `rt.toml`: only their line (059 `contracts/api-dependencies.md`).
+//! The changes that `rt add` and `rt remove` make in `rt.toml`: only their line (`contracts/api-dependencies.md`).
 
 use rt_pkg::edit::{set, unset};
 

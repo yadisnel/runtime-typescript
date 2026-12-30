@@ -1511,7 +1511,7 @@ fn keyword_type(kind: TsKeywordTypeKind) -> TypeId {
         TsKeywordTypeKind::TsNeverKeyword => well_known::NEVER,
         TsKeywordTypeKind::TsUnknownKeyword => well_known::UNKNOWN,
         TsKeywordTypeKind::TsObjectKeyword => well_known::NON_PRIMITIVE,
-        // `any` relates to everything as the error type does; 003 rejects it after checking.
+        // `any` relates to everything as the error type does; the strict rules reject it after checking.
         _ => well_known::ERROR,
     }
 }

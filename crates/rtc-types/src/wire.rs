@@ -1,4 +1,4 @@
-//! How the values of a type go through the network (044 `contracts/wire.md`): what JSON does not have is written as
+//! How the values of a type go through the network (`contracts/wire.md`): what JSON does not have is written as
 //! something that it has. `wire/code.rs` writes the functions that do it.
 
 use std::collections::HashMap;

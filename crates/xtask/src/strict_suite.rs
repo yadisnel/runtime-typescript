@@ -32,7 +32,7 @@ pub trait Compiler {
     fn build(&self, source: &Path, out_dir: &Path, release: bool) -> Result<PathBuf, String>;
 }
 
-/// The manifest of each program's project (040 `rt.toml`).
+/// The manifest of each program's project (`rt.toml`).
 const PROJECT_MANIFEST: &str = "[package]\nname = \"strict\"\nversion = \"0.0.0\"\n";
 
 /// Makes in `dir` a project whose `src/main.ts` is `source`, with the files of `rt new` (`rt_project::templates`); for a

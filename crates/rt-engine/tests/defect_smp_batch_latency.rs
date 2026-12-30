@@ -1,6 +1,6 @@
 //! A request to another shard, and its response, reach the other side while the shard that
 //! queued them is busy: the queue between two shards publishes an item when it is queued, not
-//! when its sender next polls its queues or has sixteen of them (002 run p51: a message waited
+//! when its sender next polls its queues or has sixteen of them (a message waited
 //! 0.41 ms on average between cores, several times along each write).
 #![cfg(target_os = "linux")]
 

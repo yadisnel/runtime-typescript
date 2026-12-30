@@ -1,4 +1,4 @@
-//! The numbers of a value whose type is not known (010 `contracts/layouts.md`). A `number` holds the integers from -2^53
+//! The numbers of a value whose type is not known (`contracts/layouts.md`). A `number` holds the integers from -2^53
 //! to 2^53, which it has one by one. Past them, an `i64` holds an integer of 64 bits that it has room for, and a `u64` the
 //! rest. `===` and the keys of the collections compare the values, whichever of the three holds them.
 

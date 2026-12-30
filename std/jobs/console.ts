@@ -1,4 +1,4 @@
-// What `rt jobs` asks the process that runs (044 `contracts/api-jobs.md`): a line for each connection to a socket in a
+// What `rt jobs` asks the process that runs (`contracts/api-jobs.md`): a line for each connection to a socket in a
 // folder that only the user of the process opens, and an answer in JSON.
 
 import { readDir } from "../fs/dir.ts";

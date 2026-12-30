@@ -1,4 +1,4 @@
-//! The value of a `bigint` literal, in place of `num_bigint::BigInt` (006 research R4): the `BigInt` of `rt-jsnum`,
+//! The value of a `bigint` literal, in place of `num_bigint::BigInt`: the `BigInt` of `rt-jsnum`,
 //! with the `Debug` text of `num-bigint`, its decimal digits.
 
 use std::fmt;

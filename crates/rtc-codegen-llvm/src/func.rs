@@ -482,7 +482,10 @@ fn write_param(out: &mut String, param: &Val, body: &Body, place: usize) {
 /// Writes `function`, the number `number` of its module, in the text of the module.
 pub(crate) fn compile<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, number: u32) -> Codegen<()> {
     if function.suspends.is_some() {
-        return Err(CodegenError::new(&*function.name, "it is still `async`: 009 makes its state machine first"));
+        return Err(CodegenError::new(
+            &*function.name,
+            "it is still `async`: the lowering makes its state machine first",
+        ));
     }
     let machine = machine(cx.ir, &function.signature(), false);
     let scope = cx.scope(&function.name, number, function.span);

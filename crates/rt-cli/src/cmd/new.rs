@@ -117,7 +117,7 @@ impl New<'_> {
         }
         let (given, template) = (self.given, self.template.name);
         Output::note(format!(
-            "created `{given}` with the template `{template}`\n\nTo check it:\n\n  cd {given}\n  rt check src\n"
+            "created `{given}` with the template `{template}`\n\nTo check it:\n\n  cd {given}\n  rt check\n"
         ))
     }
 }

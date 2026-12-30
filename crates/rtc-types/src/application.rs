@@ -42,7 +42,7 @@ export function handle(): Promise<void> {
 }
 ";
 
-/// The router of a project with files under `src/routes/` (033 `contracts/router.md`), which is its application.
+/// The router of a project with files under `src/routes/` (`contracts/router.md`), which is its application.
 #[derive(Clone, Debug, Default)]
 pub struct Router {
     /// The text of [`APPLICATION`].

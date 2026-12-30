@@ -1,4 +1,4 @@
-// The accessors of an object literal use the object as `this` (003 contracts/strict-rules.md): in an arrow of theirs, in a
+// The accessors of an object literal use the object as `this` (contracts/strict-rules.md): in an arrow of theirs, in a
 // literal of a method of a class, and when the object is seen with another type.
 interface Counter {
   count: number;

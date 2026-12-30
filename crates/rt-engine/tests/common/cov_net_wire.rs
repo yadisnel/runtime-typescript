@@ -22,7 +22,7 @@
 //! The binaries that include this harness run on the linux-aio reactor backend. The device's
 //! transmit poller never lets the reactor sleep, and the io_uring backend re-arms its
 //! high-resolution timer only on the way to sleep: there the stack's timers and the tests'
-//! sleeps stop firing after the first expiry (spec 023). The backend is chosen
+//! sleeps stop firing after the first expiry. The backend is chosen
 //! through the configuration file every engine application reads, under a `HOME` of the
 //! process's own, set before `main` (see [`SELECT_LINUX_AIO`]).
 

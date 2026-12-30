@@ -1,4 +1,4 @@
-//! The archive of a package (059 `contracts/api-dependencies.md`, "package archive"): a tar file of regular files,
+//! The archive of a package (`contracts/api-dependencies.md`, "package archive"): a tar file of regular files,
 //! compressed with zstd. The same files are always the same bytes.
 
 use std::collections::{BTreeMap, BTreeSet};

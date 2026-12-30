@@ -1,4 +1,4 @@
-//! The headers of an answer that protect its reader (033 `securityHeaders`, 056 `[security]`). The server adds the ones
+//! The headers of an answer that protect its reader (`securityHeaders`, `[security]`). The server adds the ones
 //! that the program has not written, also to its own answers.
 
 use rt_http_proto::server::Response;

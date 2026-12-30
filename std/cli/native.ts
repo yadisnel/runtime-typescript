@@ -1,4 +1,4 @@
-// What `rt:cli` asks of the process (039 `contracts/api-process.md`). No program imports this file.
+// What `rt:cli` asks of the process (`contracts/api-process.md`). No program imports this file.
 
 /** The arguments of the process, without the name of the program. */
 export declare function processArguments(): string[];

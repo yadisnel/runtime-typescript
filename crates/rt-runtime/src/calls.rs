@@ -1,4 +1,4 @@
-//! The operations of the native modules (010 `contracts/api-rt-abi-calls.md`) as tasks of a core.
+//! The operations of the native modules (`contracts/api-rt-abi-calls.md`) as tasks of a core.
 
 use rt_abi::calls::{Ended, finish, unless_cancelled};
 

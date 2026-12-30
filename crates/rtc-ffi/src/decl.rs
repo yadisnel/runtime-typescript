@@ -1,4 +1,4 @@
-//! The C libraries of a project (060 `contracts/api-ffi.md`, "c library declarations"): the modules `c:<name>` that the
+//! The C libraries of a project (`contracts/api-ffi.md`, "c library declarations"): the modules `c:<name>` that the
 //! `.d.ts` files of `native/` declare, and the Rust crate that calls their functions.
 
 use std::fmt::Write as _;

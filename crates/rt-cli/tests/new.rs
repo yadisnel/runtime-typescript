@@ -77,7 +77,7 @@ fn new_writes_a_project_that_checks() {
     let project = installed(&[("keep", "")]);
     let ran = project.rt("new shop");
     assert_eq!((ran.code, ran.out.as_str()), (0, ""), "{}", ran.err);
-    assert_eq!(ran.err, "created `shop` with the template `minimal`\n\nTo check it:\n\n  cd shop\n  rt check src\n");
+    assert_eq!(ran.err, "created `shop` with the template `minimal`\n\nTo check it:\n\n  cd shop\n  rt check\n");
     assert_eq!(files(&project.0.join("shop")), FILES);
     assert!(project.0.join("shop/.git").is_dir());
     assert!(read(&project, "shop/rt.toml").starts_with("[package]\nname = \"shop\"\nversion = \"0.1.0\"\n"));

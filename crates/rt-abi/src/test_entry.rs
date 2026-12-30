@@ -1,4 +1,4 @@
-//! What `rt:test` asks of the core (055 `contracts/api-test-process.md`): the clock that a test moves, the numbers of its
+//! What `rt:test` asks of the core (`contracts/api-test-process.md`): the clock that a test moves, the numbers of its
 //! seed, the timers that it leaves and the time that it takes.
 //!
 //! # Safety

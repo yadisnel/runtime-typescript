@@ -489,7 +489,7 @@ fn tdz_reads(graph: &Graph) -> Vec<GraphDiagnostic> {
 }
 
 /// The imports of server-only modules that client code reaches: from the island modules through value
-/// imports, every import of a `*.server.ts` module that `allowed` does not accept (044 accepts its queries, actions and
+/// imports, every import of a `*.server.ts` module that `allowed` does not accept (`allowed` accepts its queries, actions and
 /// streams) is `module::server-in-client`.
 pub fn server_in_client(
     graph: &Graph,

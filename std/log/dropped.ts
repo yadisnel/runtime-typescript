@@ -1,4 +1,4 @@
-// `rt_log_dropped_total` (053 `contracts/builtin-metrics.md`).
+// `rt_log_dropped_total` (`contracts/builtin-metrics.md`).
 
 import { beforeExport, declared } from "../metrics/registry.ts";
 import { coreId, logDropped } from "./native.ts";

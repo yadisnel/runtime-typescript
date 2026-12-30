@@ -1,4 +1,4 @@
-//! The modules that the imports of assets give (045 `contracts/api-assets.md`).
+//! The modules that the imports of assets give (`contracts/api-assets.md`).
 
 use std::collections::BTreeMap;
 

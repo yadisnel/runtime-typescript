@@ -89,7 +89,7 @@ logged as a rejection that nothing handles, and the core goes on.
 function structuredClone<T>(value: T): T;
 ```
 
-A copy of `value` and of everything it reaches, for the serializable types (015 contract). An object that is reached
+A copy of `value` and of everything it reaches, for the serializable types (`serializable.md`). An object that is reached
 twice has one copy, so a cycle stays a cycle, and the depth of the value has no limit. A copy is never frozen. The
 objects of a class keep their class (JD-061).
 
@@ -118,7 +118,7 @@ and the core goes on. An executable ends when the modules are initialized and no
 
 `std/lang/globals.ts` waits for a promise that `rt_timer_wait` settles. `rt-abi` keeps the timers of the core. The
 runtime gives it, with `timers::set_host` before the cores start, the clock and the function that arms the timer of the
-engine for the first one. 030 uses the same boundary.
+engine for the first one. A message to another core uses the same boundary.
 
 ### `clearTimeout`
 
@@ -145,7 +145,7 @@ function clearInterval(id: number | undefined): void;
 
 The same function as `clearTimeout`, as in the engines: each one takes the timers of both.
 
-Each call of a method of `console` gives its lines to the runtime in one piece (`rt_console_write`, 010), so the lines of
+Each call of a method of `console` gives its lines to the runtime in one piece (`rt_console_write`), so the lines of
 two cores never mix inside a line. The log takes the place of the direct write to the stream.
 
 ### `console.log`

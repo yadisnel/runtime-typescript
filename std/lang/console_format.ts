@@ -1,4 +1,4 @@
-// The texts of `console` (019 `contracts/api-globals.md`): those of `util.format` of Node and of its times.
+// The texts of `console` (`contracts/language/api-globals.md`): those of `util.format` of Node and of its times.
 
 import { Inspector, scalarText } from "./inspect.ts";
 

@@ -1,4 +1,4 @@
-//! What a person does in a registry with their account (061 `contracts/api-registry.md`): they log in, publish, and
+//! What a person does in a registry with their account (`contracts/api-registry.md`): they log in, publish, and
 //! withdraw a version.
 
 use std::time::Duration;

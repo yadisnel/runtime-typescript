@@ -1,4 +1,4 @@
-//! The operation of `ImageResponse` (010 `contracts/api-rt-abi-calls.md`), which `std/ui/social.ts` asks for.
+//! The operation of `ImageResponse` (`contracts/api-rt-abi-calls.md`), which `std/ui/social.ts` asks for.
 
 use std::sync::OnceLock;
 

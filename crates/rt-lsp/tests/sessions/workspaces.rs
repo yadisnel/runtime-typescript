@@ -1,5 +1,4 @@
-//! What an editor shows of the rules of a workspace: each one broken in the text of the editor, over files that keep it
-//!.
+//! What an editor shows of the rules of a workspace: each one broken in the text of the editor, over files that keep it.
 
 use crate::support::Project;
 

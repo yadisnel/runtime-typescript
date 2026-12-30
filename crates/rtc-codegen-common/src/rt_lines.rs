@@ -80,7 +80,7 @@ impl FunctionLines {
     }
 }
 
-/// The magic number and the version at the start of the table (017 `contracts/rt-lines.md`).
+/// The magic number and the version at the start of the table (`contracts/rt-lines.md`).
 const MAGIC: [u8; 4] = *b"RTLN";
 const VERSION: u16 = 2;
 const HEADER: usize = 20;

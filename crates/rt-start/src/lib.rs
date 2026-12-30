@@ -311,68 +311,68 @@ fn place(given: Vec<OsString>, serves: bool) -> Result<(), String> {
     app::take_listeners(path).map_err(|error| format!("the listeners at `{place}` cannot be taken: {error}"))
 }
 
-/// The operations of `rt:fs` (010 `contracts/api-native-modules.md`).
+/// The operations of `rt:fs` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_fs_module() -> i64 {
     rt_std_fs::calls::MODULE.address()
 }
 
-/// The operations of `rt:sql` (010 `contracts/api-native-modules.md`).
+/// The operations of `rt:sql` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_sql_module() -> i64 {
     rt_std_sql::calls::MODULE.address()
 }
 
-/// The operations of `rt:storage` (010 `contracts/api-native-modules.md`).
+/// The operations of `rt:storage` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_storage_module() -> i64 {
     rt_std_storage::calls::MODULE.address()
 }
 
-/// The operations of the client of `rt:http` (010 `contracts/api-native-modules.md`).
+/// The operations of the client of `rt:http` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_http_client_module() -> i64 {
     rt_std_http::client::calls::MODULE.address()
 }
 
-/// The operations of `rt:mail` (010 `contracts/api-native-modules.md`).
+/// The operations of `rt:mail` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_mail_module() -> i64 {
     rt_std_mail::calls::MODULE.address()
 }
 
-/// The operation of `ImageResponse`, of `rt:ui` (010 `contracts/api-native-modules.md`).
+/// The operation of `ImageResponse`, of `rt:ui` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_social_module() -> i64 {
     rt_std_og::calls::set_files(own_file);
     rt_std_og::calls::MODULE.address()
 }
 
-/// The operations of `rt:nats` (010 `contracts/api-native-modules.md`).
+/// The operations of `rt:nats` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_nats_module() -> i64 {
     rt_std_nats::calls::MODULE.address()
 }
 
-/// The operations of `rt:trace` (010 `contracts/api-native-modules.md`).
+/// The operations of `rt:trace` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_telemetry_module() -> i64 {
     rt_std_telemetry::calls::MODULE.address()
 }
 
-/// The operations of `rt:net` (010 `contracts/api-native-modules.md`).
+/// The operations of `rt:net` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_net_module() -> i64 {
     rt_std_net::calls::MODULE.address()
 }
 
-/// The operations of a request of the server (010 `contracts/api-native-modules.md`).
+/// The operations of a request of the server (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_request_module() -> i64 {
     rt_std_http::request::MODULE.address()
 }
 
-/// The operations of `rt:redis` (010 `contracts/api-native-modules.md`).
+/// The operations of `rt:redis` (`contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_redis_module() -> i64 {
     rt_std_redis::calls::MODULE.address()
@@ -415,7 +415,7 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     // SAFETY: the object `@lines` defines the table, whose bytes stay.
     unsafe { rt_abi::symbolize::set_table(&raw const rt_program_lines) };
     // SAFETY: `rt-link` defines each pair as the limits of a read-only section, or both as the same address when no
-    // object has it. `.rt_types` has words of 32 bits aligned to 4 (012 `contracts/program-object.md`).
+    // object has it. `.rt_types` has words of 32 bits aligned to 4 (`contracts/program-object.md`).
     let image = unsafe {
         Image {
             manifest: between(&raw const MANIFEST_START, &raw const MANIFEST_STOP),

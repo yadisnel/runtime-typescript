@@ -1,5 +1,5 @@
 //! How a value of a type is held in a field, a variable or an element, with its size and its alignment: the rows of
-//! 010 `contracts/layouts.md`.
+//! `contracts/layouts.md`.
 
 use rtc_types::intern::{Interner, Type, TypeId, is_construct_key};
 use rtc_types::lists::Lists;
@@ -139,7 +139,7 @@ impl Repr {
     }
 
     /// The representation of a union of values held as `members`; `nullish` says whether `null` or `undefined` is one
-    /// more member. 012 calls it with the unions of the IR, so that both agree on every field.
+    /// more member. The code generators call it with the unions of the IR, so that both agree on every field.
     #[must_use]
     pub fn of_members(mut members: Vec<Repr>, nullish: bool) -> Self {
         members.sort();

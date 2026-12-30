@@ -1,4 +1,4 @@
-// The props of an island as JSON (043 `contracts/client-runtime.md`): `std/ui/client/values.ts` reads in the browser what
+// The props of an island as JSON (`contracts/client-runtime.md`): `std/ui/client/values.ts` reads in the browser what
 // JSON does not have.
 
 /** What `JSON.stringify` writes in place of `value`, one that JSON does not have; it asks for each part again. */

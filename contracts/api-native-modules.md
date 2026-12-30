@@ -139,7 +139,7 @@ An operation that gives how many bytes a file has, in a crate `rt-std-example`:
 
 A new module needs its function `rt_example_module` as well:
 
-- in this contract and in a task of this specification;
+- in this contract;
 - as `exampleModule(): i64` in `std/example/native.ts`, with its row in `crates/rtc-lower/src/runtime.rs` and in
   `crates/rtc-analysis/src/natives.rs`;
 - defined in `crates/rt-start/src/lib.rs` for the executables, and in `external` of `crates/rtc-codegen-harness/src/lib.rs`

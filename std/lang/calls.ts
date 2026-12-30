@@ -1,4 +1,4 @@
-// The calls of the modules of the library to their crates (010 `contracts/api-rt-abi-calls.md`).
+// The calls of the modules of the library to their crates (`contracts/api-rt-abi-calls.md`).
 import {
   callBytes,
   callCancel,

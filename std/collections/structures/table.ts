@@ -73,7 +73,7 @@ export abstract class Table<K> {
     return lengthOf(this.items);
   }
 
-  // What a `for…of` goes over the keys with, from the last one (009 `contracts/cursors.md`).
+  // What a `for…of` goes over the keys with, from the last one (`contracts/cursors.md`).
   protected first$(): i64 {
     return this.size - 1;
   }

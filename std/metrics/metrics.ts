@@ -1,4 +1,4 @@
-// The metrics of a program (053 `contracts/api-observability.md`).
+// The metrics of a program (`contracts/api-observability.md`).
 
 import type { HashMap } from "../collections/mod.ts";
 import { mapCores } from "../core/mod.ts";

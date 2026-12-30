@@ -8,15 +8,11 @@ Exports of `rt:collections`.
 constructor(capacity?: i64);
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.from`
 
 ```ts
 static from<T>(items: Iterable<T>): Vec<T>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.withCapacity`
 
@@ -24,15 +20,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 static withCapacity<T>(capacity: i64): Vec<T>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.length`
 
 ```ts
 readonly length: i64;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.capacity`
 
@@ -40,15 +32,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 readonly capacity: i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.get`
 
 ```ts
 get(i: i64): T | undefined;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.at`
 
@@ -80,23 +68,17 @@ Amortized O(1).
 pop(): T | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.insert`
 
 ```ts
 insert(i: i64, v: T): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.remove`
 
 ```ts
 remove(i: i64): T;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.swapRemove`
 
@@ -112,15 +94,11 @@ O(1), order not kept.
 truncate(n: i64): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.clear`
 
 ```ts
 clear(): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.reserve`
 
@@ -128,15 +106,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 reserve(additional: i64): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.shrinkToFit`
 
 ```ts
 shrinkToFit(): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.extend`
 
@@ -144,15 +118,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 extend(items: Iterable<T>): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.slice`
 
 ```ts
 slice(start?: i64, end?: i64): Vec<T>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.sort`
 
@@ -184,15 +154,11 @@ Index, or `-(insertion point) - 1`.
 dedup(): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.retain`
 
 ```ts
 retain(pred: (v: T) => boolean): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.reverse`
 
@@ -200,15 +166,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 reverse(): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.contains`
 
 ```ts
 contains(v: T): boolean;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.indexOf`
 
@@ -216,15 +178,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 indexOf(v: T): i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.map`
 
 ```ts
 map<U>(f: (v: T, i: i64) => U): Vec<U>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.filter`
 
@@ -232,23 +190,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 filter(pred: (v: T, i: i64) => boolean): Vec<T>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.forEach`
 
 ```ts
 forEach(f: (v: T, i: i64) => void): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Vec.prototype.toArray`
 
 ```ts
 toArray(): T[];
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Vec.prototype.toJSON`
 
@@ -263,8 +215,6 @@ What `JSON.stringify` and `rt:json` write. The elements, in the order of a walk.
 ```ts
 [Symbol.iterator](): Iterator<T>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `HashMap`
 
@@ -544,15 +494,11 @@ The same as `values`.
 constructor(capacity?: i64);
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Deque.prototype.length`
 
 ```ts
 readonly length: i64;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Deque.prototype.pushBack`
 
@@ -568,15 +514,11 @@ Amortized O(1), as `pushFront`, `popBack` and `popFront`. Each end of the queue 
 pushFront(v: T): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Deque.prototype.popBack`
 
 ```ts
 popBack(): T | undefined;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Deque.prototype.popFront`
 
@@ -584,15 +526,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 popFront(): T | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Deque.prototype.peekBack`
 
 ```ts
 peekBack(): T | undefined;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Deque.prototype.peekFront`
 
@@ -600,23 +538,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 peekFront(): T | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Deque.prototype.get`
 
 ```ts
 get(i: i64): T | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Deque.prototype.clear`
 
 ```ts
 clear(): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Deque.prototype.toJSON`
 
@@ -632,23 +564,17 @@ What `JSON.stringify` and `rt:json` write. The elements, in the order of a walk.
 [Symbol.iterator](): Iterator<T>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BinaryHeap`
 
 ```ts
 constructor(compare?: (a: T, b: T) => i32);
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BinaryHeap.prototype.length`
 
 ```ts
 readonly length: i64;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BinaryHeap.prototype.push`
 
@@ -664,15 +590,11 @@ Max-heap by `compare` (natural order by default).
 pop(): T | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BinaryHeap.prototype.peek`
 
 ```ts
 peek(): T | undefined;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BinaryHeap.prototype.clear`
 
@@ -680,15 +602,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 clear(): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BinaryHeap.prototype.intoSortedVec`
 
 ```ts
 intoSortedVec(): Vec<T>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BinaryHeap.prototype.toJSON`
 
@@ -712,15 +630,11 @@ Heap order.
 constructor(compare?: (a: K, b: K) => i32);
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BTreeMap.prototype.size`
 
 ```ts
 readonly size: i64;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BTreeMap.prototype.get`
 
@@ -736,15 +650,11 @@ O(log n).
 has(k: K): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BTreeMap.prototype.set`
 
 ```ts
 set(k: K, v: V): V | undefined;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BTreeMap.prototype.delete`
 
@@ -752,15 +662,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 delete(k: K): V | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BTreeMap.prototype.first`
 
 ```ts
 first(): [K, V] | undefined;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BTreeMap.prototype.last`
 
@@ -768,15 +674,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 last(): [K, V] | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BTreeMap.prototype.range`
 
 ```ts
 range(from?: K, to?: K, options?: { inclusiveEnd?: boolean }): IteratorObject<[K, V]>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BTreeMap.prototype.floor`
 
@@ -784,15 +686,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 floor(k: K): [K, V] | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BTreeMap.prototype.ceiling`
 
 ```ts
 ceiling(k: K): [K, V] | undefined;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BTreeMap.prototype.keys`
 
@@ -808,23 +706,17 @@ Ascending.
 values(): IteratorObject<V>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BTreeMap.prototype.entries`
 
 ```ts
 entries(): IteratorObject<[K, V]>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BTreeMap.prototype.clear`
 
 ```ts
 clear(): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BTreeMap.prototype.toJSON`
 
@@ -840,15 +732,11 @@ What `JSON.stringify` and `rt:json` write. The entries, in the order of the keys
 [Symbol.iterator](): Iterator<[K, V]>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BitSet`
 
 ```ts
 constructor(size?: i64);
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BitSet.prototype.size`
 
@@ -856,15 +744,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 readonly size: i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BitSet.prototype.get`
 
 ```ts
 get(i: i64): boolean;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BitSet.prototype.set`
 
@@ -880,15 +764,11 @@ Grows as needed.
 clear(i?: i64): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BitSet.prototype.flip`
 
 ```ts
 flip(i: i64): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BitSet.prototype.count`
 
@@ -904,15 +784,11 @@ Popcount over 64-bit words.
 and(o: BitSet): BitSet;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BitSet.prototype.or`
 
 ```ts
 or(o: BitSet): BitSet;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BitSet.prototype.xor`
 
@@ -920,15 +796,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 xor(o: BitSet): BitSet;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `BitSet.prototype.ones`
 
 ```ts
 ones(): IteratorObject<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `BitSet.prototype.toJSON`
 
@@ -943,8 +815,6 @@ What `JSON.stringify` and `rt:json` write. The elements, in the order of a walk.
 ```ts
 [Symbol.iterator](): Iterator<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Hashable`
 

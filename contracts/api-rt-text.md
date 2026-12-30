@@ -27,15 +27,11 @@ field that is not given, throws `SyntaxError` `ERR_FORMAT`.
 function formatTo(out: StringBuilder, template: string, ...args: Formattable[]): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `StringBuilder`
 
 ```ts
 constructor(capacity?: i64);
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `StringBuilder.prototype.append`
 
@@ -43,23 +39,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 append(s: string | Formattable): this;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `StringBuilder.prototype.appendLine`
 
 ```ts
 appendLine(s?: string): this;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `StringBuilder.prototype.appendChar`
 
 ```ts
 appendChar(codePoint: i32): this;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `StringBuilder.prototype.length`
 
@@ -75,15 +65,11 @@ UTF-16 length of the content.
 readonly byteLength: i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `StringBuilder.prototype.clear`
 
 ```ts
 clear(): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `StringBuilder.prototype.toString`
 
@@ -217,15 +203,11 @@ UAX #29 extended grapheme clusters.
 function graphemeCount(s: string): i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `codePoints`
 
 ```ts
 function codePoints(s: string): IteratorObject<i32>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `words`
 
@@ -249,15 +231,11 @@ UAX #11 East Asian width, emoji as 2.
 function normalize(s: string, form: "NFC" | "NFD" | "NFKC" | "NFKD"): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `isNormalized`
 
 ```ts
 function isNormalized(s: string, form: "NFC" | "NFD" | "NFKC" | "NFKD"): boolean;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `caseFold`
 
@@ -273,8 +251,6 @@ Unicode full case folding for case-insensitive comparison.
 function equalsIgnoreCase(a: string, b: string): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `slugify`
 
 ```ts
@@ -289,15 +265,11 @@ Transliterates Latin, Greek and Cyrillic letters to ASCII (`Árbol` becomes `arb
 function camelCase(s: string): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `pascalCase`
 
 ```ts
 function pascalCase(s: string): string;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `snakeCase`
 
@@ -305,23 +277,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 function snakeCase(s: string): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `kebabCase`
 
 ```ts
 function kebabCase(s: string): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `titleCase`
 
 ```ts
 function titleCase(s: string, locale?: string): string;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `shorten`
 
@@ -345,15 +311,11 @@ By display width.
 function dedent(s: string): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `indent`
 
 ```ts
 function indent(s: string, prefix: string): string;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `escapeHtml`
 
@@ -393,8 +355,6 @@ Normalized Jaro-Winkler.
 private constructor();
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Template.compile`
 
 ```ts
@@ -423,5 +383,3 @@ Values are inserted as text; no HTML escaping (use `rt:ui` for HTML).
 ```ts
 renderTo(out: StringBuilder, vars: Vars): void;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.

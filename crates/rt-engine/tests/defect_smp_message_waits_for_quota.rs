@@ -1,7 +1,7 @@
 //! A message for a shard that is running a long task ends that shard's run of tasks: the task
 //! sees the engine ask it to yield at its next check, as when its quota runs out, and the shard
 //! polls its queues. Before, the message waited for the rest of the quota of whatever ran there
-//! (002 run p51: 0.26 to 0.42 ms at each crossing of a write, with long reads running on every
+//! (0.26 to 0.42 ms at each crossing of a write, with long reads running on every
 //! shard). The request to yield lasts until the shard polls its queues and no longer: the task
 //! of the next round runs until its own message. A program with its own `main`: two shards and
 //! a task quota of two seconds, so that a quota that ends by itself is told from a message that

@@ -1,4 +1,4 @@
-//! The files of a project on disk, as the module graph reads them (006 `SourceProvider`).
+//! The files of a project on disk, as the module graph reads them (`SourceProvider`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;

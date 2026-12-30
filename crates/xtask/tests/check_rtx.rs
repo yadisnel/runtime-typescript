@@ -12,7 +12,7 @@ impl Repository {
         let root = std::env::temp_dir().join(format!("rt-check-rtx-{}-{name}", std::process::id()));
         let repository = Self(root);
         let page = format!(
-            "+++\nsummary = \"Things.\"\nspecification = \"040\"\nentered = \"2026-12-22\"\nsince = \"1.1\"\nstatus = \"{status}\"\n+++\n\n## Stabilization criteria\n\n- One.\n"
+            "+++\nsummary = \"Things.\"\nentered = \"2026-12-22\"\nsince = \"1.1\"\nstatus = \"{status}\"\n+++\n\n## Stabilization criteria\n\n- One.\n"
         );
         repository.write("std/rtx/thing/README.md", &page);
         repository.write("std/rtx/thing/mod.ts", "");

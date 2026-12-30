@@ -1,4 +1,4 @@
-//! Objects: the shapes 008 gives them, their literals, and the reads and writes of their fields.
+//! Objects: the shapes the analysis gives them, their literals, and the reads and writes of their fields.
 //!
 //! Object types are structural, so a value of an object type is a `ptr`; the shape shows where a field is read or
 //! written, through a cast. When the shapes a type admits hold the field at different places, the code asks the object

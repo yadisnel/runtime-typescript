@@ -118,8 +118,6 @@ Copies the message to every core once and to each local subscriber (section 9.4)
 private constructor();
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `ClientSocket.prototype.send`
 
 ```ts
@@ -149,8 +147,6 @@ The messages until the end of the WebSocket. A connection that ends without a wo
 ```ts
 readonly protocol: string;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `WebSocket`
 

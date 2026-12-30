@@ -1,5 +1,5 @@
-//! PKCS #10 certification requests (RFC 2986): the CSR a joining node sends with its new key
-//!. Only the `extensionRequest` attribute is read, for the subject alternative
+//! PKCS #10 certification requests (RFC 2986): the CSR a joining node sends with its new key.
+//! Only the `extensionRequest` attribute is read, for the subject alternative
 //! names; other attributes are skipped.
 
 use crate::Error;

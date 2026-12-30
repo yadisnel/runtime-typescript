@@ -1,4 +1,4 @@
-// The members of `Boolean` (019 `contracts/api-number-math.md`). The rules for the names are those of `array.ts`.
+// The members of `Boolean` (`contracts/language/api-number-math.md`). The rules for the names are those of `array.ts`.
 
 import { textOf } from "./native.ts";
 

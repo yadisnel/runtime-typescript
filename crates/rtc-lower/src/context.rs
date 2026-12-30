@@ -44,7 +44,7 @@ pub(crate) struct Facts<'a> {
     pub coverage: Option<crate::coverage::Coverage>,
     /// Its calls of `comptime`.
     pub comptime: &'a [crate::ComptimeCall],
-    /// What 008 says of it.
+    /// What the analysis says of it.
     pub analysis: &'a Analysis<'a>,
     /// Its functions and its classes.
     pub model: &'a Model<'a>,

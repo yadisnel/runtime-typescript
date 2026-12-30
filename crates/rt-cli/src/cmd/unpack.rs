@@ -1,4 +1,4 @@
-//! `rt unpack` (061 `contracts/api-registry.md`): what the registry runs on each archive that somebody uploads.
+//! `rt unpack` (`contracts/api-registry.md`): what the registry runs on each archive that somebody uploads.
 
 use std::path::Path;
 use std::{fs, io};

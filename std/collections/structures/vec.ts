@@ -253,7 +253,7 @@ export class Vec<T> {
     return new Walk((at) => at < this.length, (at) => elementAt(this.items, at));
   }
 
-  // What a `for…of` goes over the elements with (009 `contracts/cursors.md`).
+  // What a `for…of` goes over the elements with (`contracts/cursors.md`).
   protected first$(): i64 {
     return this.length > 0 ? 0 : -1;
   }

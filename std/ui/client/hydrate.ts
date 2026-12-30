@@ -1,4 +1,4 @@
-// Makes the islands of a page interactive (043 `contracts/client-runtime.md`).
+// Makes the islands of a page interactive (`contracts/client-runtime.md`).
 import {
   document,
   type DomElement,

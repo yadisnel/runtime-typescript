@@ -1,4 +1,4 @@
-// Where the errors of a program go by the DSN of a project of Sentry (053 `reportTo`).
+// Where the errors of a program go by the DSN of a project of Sentry (`reportTo`).
 import { ofSentry } from "rt:trace/report";
 
 export async function run(): Promise<string> {

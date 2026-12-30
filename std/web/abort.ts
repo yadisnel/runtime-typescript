@@ -1,4 +1,4 @@
-// `AbortController` and `AbortSignal` of the DOM standard (021 `contracts/api-events-abort.md`).
+// `AbortController` and `AbortSignal` of the DOM standard (`contracts/api-events-abort.md`).
 
 import { DOMException } from "./dom_exception.ts";
 import { EventTarget } from "./events.ts";

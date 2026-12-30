@@ -1,4 +1,4 @@
-//! The calls of the modules of `std/` to their native crates (010 `contracts/api-rt-abi-calls.md`). The program makes a
+//! The calls of the modules of `std/` to their native crates (`contracts/api-rt-abi-calls.md`). The program makes a
 //! call, gives it its arguments and waits for its promise; the crate of the module gets an [`Asked`] and ends the call
 //! with [`finish`].
 //!

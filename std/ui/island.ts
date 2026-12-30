@@ -8,7 +8,9 @@ import { wired } from "./wire.ts";
 /** When the browser loads the code of an island. */
 export type Load = "load" | "visible" | "idle" | "interaction" | "never";
 
+/** How `island` puts a component in the page. */
 export interface IslandOptions {
+  /** By default, `load`. */
   load?: Load;
   /** What `claim` finds it by. */
   name?: string;
@@ -20,6 +22,18 @@ const SEPARATOR = "#";
 /**
  * Makes `component` interactive in the browser. The compiler gives `module$`: the module of the runtime, the one of the
  * island and its name there.
+ *
+ * @example
+ * ```ts
+ * import { type JSX, signal } from "rt:ui";
+ *
+ * function Counter({ start }: { start: number }): JSX.Element {
+ *   const [count, setCount] = signal(start);
+ *   return <button onClick={() => setCount(count() + 1)}>{count()}</button>;
+ * }
+ *
+ * export const LiveCounter = island(Counter, { load: "visible" });
+ * ```
  */
 export function island<P extends object>(
   component: (props: P) => Element,

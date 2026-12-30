@@ -1,4 +1,4 @@
-//! What `rt.toml` sets for the program when it runs (012 `contracts/program-object.md`).
+//! What `rt.toml` sets for the program when it runs (`contracts/program-object.md`).
 
 #![cfg(target_os = "linux")]
 

@@ -1,4 +1,4 @@
-//! `rt module new` (059 story 6): the files that it writes, and that they have nothing wrong.
+//! `rt module new`: the files that it writes, and that they have nothing wrong.
 
 use std::os::unix::fs::symlink;
 use std::path::Path;

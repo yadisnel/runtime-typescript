@@ -44,15 +44,11 @@ Pipelined automatically with other commands of the same core in the same tick.
 getBytes(key: string): Promise<Bytes | null>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.set`
 
 ```ts
 set(key: string, value: string | Bytes, options?: { ex?: Duration; nx?: boolean; xx?: boolean; keepTtl?: boolean; get?: boolean }): Promise<string | null>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.del`
 
@@ -60,15 +56,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 del(...keys: string[]): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.exists`
 
 ```ts
 exists(...keys: string[]): Promise<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.expire`
 
@@ -76,15 +68,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 expire(key: string, ttl: Duration): Promise<boolean>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.ttl`
 
 ```ts
 ttl(key: string): Promise<Duration | null>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.incr`
 
@@ -92,15 +80,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 incr(key: string): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.incrBy`
 
 ```ts
 incrBy(key: string, n: i64): Promise<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.decr`
 
@@ -108,15 +92,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 decr(key: string): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.mget`
 
 ```ts
 mget(...keys: string[]): Promise<(string | null)[]>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.mset`
 
@@ -124,15 +104,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 mset(pairs: [string, string][]): Promise<void>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.hget`
 
 ```ts
 hget(key: string, field: string): Promise<string | null>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.hset`
 
@@ -140,15 +116,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 hset(key: string, fields: [string, string][]): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.hgetall`
 
 ```ts
 hgetall(key: string): Promise<HashMap<string, string>>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.hdel`
 
@@ -156,15 +128,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 hdel(key: string, ...fields: string[]): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.hincrBy`
 
 ```ts
 hincrBy(key: string, field: string, n: i64): Promise<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.lpush`
 
@@ -172,15 +140,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 lpush(key: string, ...values: string[]): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.rpush`
 
 ```ts
 rpush(key: string, ...values: string[]): Promise<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.lpop`
 
@@ -188,15 +152,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 lpop(key: string): Promise<string | null>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.rpop`
 
 ```ts
 rpop(key: string): Promise<string | null>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.blpop`
 
@@ -204,15 +164,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 blpop(keys: string[], timeout: Duration): Promise<[string, string] | null>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.lrange`
 
 ```ts
 lrange(key: string, start: i64, stop: i64): Promise<string[]>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.llen`
 
@@ -220,15 +176,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 llen(key: string): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.sadd`
 
 ```ts
 sadd(key: string, ...members: string[]): Promise<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.srem`
 
@@ -236,15 +188,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 srem(key: string, ...members: string[]): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.smembers`
 
 ```ts
 smembers(key: string): Promise<string[]>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.sismember`
 
@@ -252,15 +200,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 sismember(key: string, member: string): Promise<boolean>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.zadd`
 
 ```ts
 zadd(key: string, members: [f64, string][]): Promise<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.zrange`
 
@@ -268,15 +212,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 zrange(key: string, start: i64, stop: i64, options?: { withScores?: boolean; rev?: boolean; byScore?: boolean }): Promise<string[] | [string, f64][]>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.zrem`
 
 ```ts
 zrem(key: string, ...members: string[]): Promise<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.zscore`
 
@@ -284,15 +224,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 zscore(key: string, member: string): Promise<f64 | null>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.zincrBy`
 
 ```ts
 zincrBy(key: string, n: f64, member: string): Promise<f64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.scan`
 
@@ -300,15 +236,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 scan(options?: { match?: string; count?: i64; type?: string }): AsyncIterable<string>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.publish`
 
 ```ts
 publish(channel: string, message: string | Bytes): Promise<i64>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.subscribe`
 
@@ -326,15 +258,11 @@ messages of that time do not come back. A loop that leaves 64 MiB of messages wi
 psubscribe(...patterns: string[]): AsyncIterable<{ channel: string; pattern: string; message: string }>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.xadd`
 
 ```ts
 xadd(key: string, id: string, fields: [string, string][], options?: { maxLen?: i64 }): Promise<string>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.xread`
 
@@ -342,15 +270,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 xread(streams: [string, string][], options?: { count?: i64; block?: Duration }): Promise<StreamEntries>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.xreadgroup`
 
 ```ts
 xreadgroup(group: string, consumer: string, streams: [string, string][], options?: { count?: i64; block?: Duration }): Promise<StreamEntries>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.xack`
 
@@ -358,15 +282,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 xack(key: string, group: string, ...ids: string[]): Promise<i64>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.eval`
 
 ```ts
 eval(script: string, keys: string[], args: string[]): Promise<RespValue>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.script`
 
@@ -374,23 +294,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 script(source: string): RedisScript;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.pipeline`
 
 ```ts
 pipeline(): RedisPipeline;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.multi`
 
 ```ts
 multi(): RedisTransaction;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Redis.prototype.watch`
 
@@ -417,15 +331,11 @@ error is only among the replies of several commands. A command that changes the 
 ping(): Promise<string>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Redis.prototype.close`
 
 ```ts
 close(): Promise<void>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `RedisScript.prototype.run`
 
@@ -458,5 +368,3 @@ throws its error.
 ```ts
 class RedisError extends Error { code: string; serverMessage: string }
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.

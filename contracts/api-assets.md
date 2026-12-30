@@ -135,5 +135,5 @@ With `--cdn <url>`, or `build.assets.cdn`, each address begins with that of the 
 `https://cdn.example.com`. Every file is then in `dist/<app>.assets/`, with `manifest.json`: `{ "files": [{ "file",
 "url", "type", "size" }] }`.
 
-The on-demand image endpoint `/_rt/img` belongs to 051 (`imageRoute`); build-time images of this contract never
+The on-demand image endpoint `/_rt/img` is that of `imageRoute`; build-time images of this contract never
 go through it.

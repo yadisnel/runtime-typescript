@@ -1,4 +1,4 @@
-//! The stacks of the errors in the executables that `rt build` makes (005 story 4).
+//! The stacks of the errors in the executables that `rt build` makes.
 
 #![cfg(target_os = "linux")]
 

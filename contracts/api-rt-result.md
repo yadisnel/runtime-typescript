@@ -26,15 +26,11 @@ function ok<T>(value: T): Result<T, never>;
 function err<E>(error: E): Result<never, E>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Result.prototype.isOk`
 
 ```ts
 isOk(): this is Ok<T>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Result.prototype.isErr`
 
@@ -42,15 +38,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 isErr(): this is Err<E>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Result.prototype.map`
 
 ```ts
 map<U>(f: (v: T) => U): Result<U, E>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Result.prototype.mapErr`
 
@@ -58,23 +50,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 mapErr<F>(f: (e: E) => F): Result<T, F>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Result.prototype.andThen`
 
 ```ts
 andThen<U, F>(f: (v: T) => Result<U, F>): Result<U, E | F>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Result.prototype.orElse`
 
 ```ts
 orElse<U, F>(f: (e: E) => Result<U, F>): Result<T | U, F>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Result.prototype.unwrap`
 
@@ -91,15 +77,11 @@ the text of that value, since the `cause` of an error of rt is another error.
 unwrapOr(fallback: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Result.prototype.unwrapOrElse`
 
 ```ts
 unwrapOrElse(f: (e: E) => T): T;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Result.prototype.expect`
 
@@ -115,15 +97,11 @@ Throws a `TypeError` `ERR_UNWRAP` with `message`. Its `cause` is the error, or a
 match<U>(arms: { ok: (v: T) => U; err: (e: E) => U }): U;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Result.prototype.toOption`
 
 ```ts
 toOption(): Option<T>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Result.try`
 
@@ -138,8 +116,6 @@ Exported as `Result.try`; catches exceptions.
 ```ts
 function fromPromise<T>(p: Promise<T>): Promise<Result<T, Error>>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Result.all`
 
@@ -165,15 +141,11 @@ with `undefined`, and `void`: `isSome()` tells such a value from `none`, and `to
 function some<T>(v: T): Option<T>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `none`
 
 ```ts
 const none: None;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Option.prototype.isSome`
 
@@ -181,15 +153,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 isSome(): this is Some<T>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Option.prototype.isNone`
 
 ```ts
 isNone(): this is None;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Option.prototype.map`
 
@@ -197,23 +165,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 map<U>(f: (v: T) => U): Option<U>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Option.prototype.andThen`
 
 ```ts
 andThen<U>(f: (v: T) => Option<U>): Option<U>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Option.prototype.filter`
 
 ```ts
 filter(pred: (v: T) => boolean): Option<T>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Option.prototype.unwrap`
 
@@ -229,15 +191,11 @@ unwrap(): T;
 unwrapOr(fallback: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Option.prototype.okOr`
 
 ```ts
 okOr<E>(e: E): Result<T, E>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Option.prototype.toNullable`
 
@@ -245,12 +203,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 toNullable(): T | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Option.from`
 
 ```ts
 function from<T>(v: T | null | undefined): Option<T>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.

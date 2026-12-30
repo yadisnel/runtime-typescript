@@ -66,23 +66,17 @@ The decoder of `T` is made by the compiler and takes the names of the text as da
 parse(text: string | Bytes): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Codec.prototype.tryParse`
 
 ```ts
 tryParse(text: string | Bytes): Result<T, ValidationError | SyntaxError>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Codec.prototype.stringify`
 
 ```ts
 stringify(value: T): string;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `JsonValue`
 

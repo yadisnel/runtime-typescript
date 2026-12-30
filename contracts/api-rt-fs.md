@@ -77,8 +77,6 @@ function stat(path: string | URL): Promise<FileInfo>;
 function lstat(path: string | URL): Promise<FileInfo>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `readDir`
 
 ```ts
@@ -92,8 +90,6 @@ function readDir(path: string | URL, options?: { recursive?: boolean }): AsyncIt
 ```ts
 function mkdir(path: string | URL, options?: { recursive?: boolean; mode?: i32 }): Promise<void>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `remove`
 
@@ -110,8 +106,6 @@ symbolic link only the link is removed. `force` accepts a path that is not there
 function rename(from: string | URL, to: string | URL): Promise<void>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `copy`
 
 ```ts
@@ -126,15 +120,11 @@ function copy(from: string | URL, to: string | URL, options?: { recursive?: bool
 function symlink(target: string, path: string | URL): Promise<void>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `readLink`
 
 ```ts
 function readLink(path: string | URL): Promise<string>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `realPath`
 
@@ -142,15 +132,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 function realPath(path: string | URL): Promise<string>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `chmod`
 
 ```ts
 function chmod(path: string | URL, mode: i32): Promise<void>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `chown`
 
@@ -158,15 +144,11 @@ Behaviour as described; errors carry the stable codes of this specification.
 function chown(path: string | URL, uid: i32, gid: i32): Promise<void>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `utimes`
 
 ```ts
 function utimes(path: string | URL, atime: Timestamp, mtime: Timestamp): Promise<void>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `tempDir`
 
@@ -181,8 +163,6 @@ Removed when disposed (`await using`).
 ```ts
 function tempFile(prefix?: string, suffix?: string): Promise<TempFile>;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `watch`
 
@@ -305,15 +285,11 @@ Also by `await using`.
 interface FileInfo { size: i64; kind: "file" | "dir" | "symlink" | "other"; mode: i32; mtime: Timestamp; atime: Timestamp; ctime: Timestamp; birthtime: Timestamp | null; uid: i32; gid: i32; ino: u64; dev: u64; nlink: i64 }
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `DirEntry`
 
 ```ts
 interface DirEntry { name: string; path: string; kind: "file" | "dir" | "symlink" | "other" }
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `FsError`
 

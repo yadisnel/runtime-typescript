@@ -1,4 +1,4 @@
-//! The experimental modules of a toolchain (040 `contracts/api-rtx.md`): what the `README.md` of each says of it, and
+//! The experimental modules of a toolchain (`contracts/api-rtx.md`): what the `README.md` of each says of it, and
 //! the warning of a program that imports one.
 
 use std::collections::BTreeMap;
@@ -79,8 +79,6 @@ pub struct Experimental {
     pub name: String,
     /// What it is for, in one sentence.
     pub summary: String,
-    /// The number of the specification that owns it.
-    pub specification: String,
     /// The day it entered.
     pub entered: String,
     /// The release it entered in.
@@ -110,7 +108,6 @@ pub fn parse(name: &str, text: &str) -> Result<Experimental, String> {
     Ok(Experimental {
         name: name.to_owned(),
         summary: field(&fields, "summary", |text| text.ends_with('.'), "a sentence")?,
-        specification: field(&fields, "specification", is_number, "the three digits of a specification")?,
         entered: field(&fields, "entered", is_day, "a day, as in \"2027-01-31\"")?,
         since: Release::parse(&since).ok_or("has no `since`")?,
         status: Status::parse(&status).ok_or("has no `status`")?,
@@ -123,10 +120,6 @@ fn field(fields: &Table, name: &str, right: fn(&str) -> bool, form: &str) -> Res
         Some(_) => Err(format!("has a `{name}` that is not {form}")),
         None => Err(format!("has no `{name}`")),
     }
-}
-
-fn is_number(text: &str) -> bool {
-    text.len() == 3 && text.bytes().all(|b| b.is_ascii_digit())
 }
 
 fn is_day(text: &str) -> bool {

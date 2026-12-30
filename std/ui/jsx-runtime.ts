@@ -1,4 +1,4 @@
-// The types of JSX (042 `contracts/api-rt-ui.md`): the elements of HTML and SVG with their attributes. A module with
+// The types of JSX (`contracts/api-rt-ui.md`): the elements of HTML and SVG with their attributes. A module with
 // elements imports this one without writing it.
 // @internal
 

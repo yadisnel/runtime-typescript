@@ -20,15 +20,11 @@ Synchronous: hashing runs on the core (it is fast and bounded by the input size)
 function sha384(data: Bytes | Uint8Array | string): Bytes;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `hash.sha512`
 
 ```ts
 function sha512(data: Bytes | Uint8Array | string): Bytes;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `hash.blake3`
 
@@ -51,8 +47,6 @@ Incremental: `update(data)`, `digest()`. After a `digest()` more data can come, 
 ```ts
 function sign(algorithm: "sha256" | "sha384" | "sha512", key: Bytes, data: Bytes | Uint8Array | string): Bytes;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `hmac.verify`
 

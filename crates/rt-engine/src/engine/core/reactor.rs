@@ -5896,7 +5896,7 @@ impl Pollfn for SmpPollfn {
         // issue one for every thread of the process (`membarrier`), a system call that
         // interrupts each CPU the process runs on; a node whose shards sleep thousands of
         // times a second spent 3.9 % of its samples inside it, and its busy shards took the
-        // interrupts (002 run p71q).
+        // interrupts.
         self.sleeping().store(true, Ordering::SeqCst);
         std::sync::atomic::fence(Ordering::SeqCst);
         if self.poll() {
@@ -6043,7 +6043,7 @@ impl Reactor {
 
     /// Asks the reactor, from another shard, to end its run of tasks at their next preemption
     /// check and poll its queues: a message for a shard that is running a long task otherwise
-    /// waits for the rest of that task's quota (002 run p51: 0.26 to 0.42 ms at each of the
+    /// waits for the rest of that task's quota (0.26 to 0.42 ms at each of the
     /// crossings of a write). The eventfd is polled in the reactor's preemption context, so
     /// writing it makes [`need_preempt`](crate::engine::core::preempt::need_preempt) true
     /// there, as the task-quota timer does. One request stands until the reactor polls its
@@ -7118,7 +7118,7 @@ impl SmpMessageQueue {
                             units.release();
                         }
                         // Published at once, not at the sender's next poll or sixteenth item: a
-                        // busy sender would hold it for the rest of its task (002 run p51).
+                        // busy sender would hold it for the rest of its task.
                         Self::move_pending(this);
                     }
                 },
@@ -7577,8 +7577,8 @@ pub fn hot_polling_for(granularity_ns: Option<u64>) -> HotPolling {
 use crate::engine::util::program_options as po;
 
 fn create_network_stacks_option() -> Result<po::SelectionValue<NetworkStackFactory>, ExceptionPtr> {
-    // The POSIX stack is the only network stack: the native stack, DPDK and virtio were removed
-    //. The option stays so the command line keeps its shape.
+    // The POSIX stack is the only network stack: the native stack, DPDK and virtio were removed.
+    // The option stays so the command line keeps its shape.
     let s = crate::engine::net::posix_stack::register_posix_stack();
     let name = s.name.as_str().to_string();
     let opts: std::pin::Pin<Box<dyn po::AsOptionGroup>> = Box::into_pin(s.opts);

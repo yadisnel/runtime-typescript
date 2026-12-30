@@ -1,4 +1,4 @@
-// The members of `Array` (019 `contracts/api-array.md`). A function whose first parameter is `self` is a member of the
+// The members of `Array` (`contracts/language/api-array.md`). A function whose first parameter is `self` is a member of the
 // arrays, and any other one a member of `Array`. The compiler makes each call of a member a call of its function. A
 // name that ends in `$1` is the member called with one argument.
 //

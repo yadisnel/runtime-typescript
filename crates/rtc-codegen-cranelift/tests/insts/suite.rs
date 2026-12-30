@@ -5,7 +5,7 @@
 //! of its folder `numbers` also run with every `number` in a double. Each file runs in a process of its own,
 //! this same executable with its path, on the architecture of the machine; both architectures compile it. The programs of
 //! `aborts` end the process, with the message their first line says, and those of `stacks` give stacks in the form of
-//! 005 `contracts/stack-format.md`. `// @tz: <zone>` in the first line is the time zone of the process, which is UTC in
+//! `contracts/stack-format.md`. `// @tz: <zone>` in the first line is the time zone of the process, which is UTC in
 //! the others, `process.rs` says how a program gets arguments, an environment and an input, and `// @http` and `// @smtp`
 //! ask for the servers of `http_server.rs` and `smtp_server.rs`. The examples of the comments of `std/` run too.
 

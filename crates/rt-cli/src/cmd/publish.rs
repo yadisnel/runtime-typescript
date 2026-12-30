@@ -1,4 +1,4 @@
-//! `rt publish` and `rt yank` (061 `contracts/api-registry.md`).
+//! `rt publish` and `rt yank` (`contracts/api-registry.md`).
 
 use std::fs;
 use std::path::{Path, PathBuf};

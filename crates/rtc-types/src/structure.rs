@@ -1,4 +1,4 @@
-//! A name for a type that says what it is made of (018 research R6). Two modules that make the same type on their own give
+//! A name for a type that says what it is made of. Two modules that make the same type on their own give
 //! it the same name, whatever its number is in each of them. What the program declares goes by the module and the place
 //! that declare it, as in the order of the types.
 

@@ -1,4 +1,4 @@
-// `new.target` is the class of the object under construction (003 contracts/strict-rules.md), in the constructor of each
+// `new.target` is the class of the object under construction (contracts/strict-rules.md), in the constructor of each
 // of its superclasses and in an arrow of one.
 class Base {
   readonly made: string;

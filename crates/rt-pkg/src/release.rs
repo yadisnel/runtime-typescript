@@ -1,4 +1,4 @@
-//! A release of the toolchain (058 `contracts/api-distribution.md`): its archives, the manifest that lists them and the
+//! A release of the toolchain (`contracts/api-distribution.md`): its archives, the manifest that lists them and the
 //! signature of the manifest.
 
 use std::collections::BTreeSet;

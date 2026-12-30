@@ -1,4 +1,4 @@
-// What `rt:ffi` asks of the runtime (060 `contracts/ffi-calls.md`). No program imports this file.
+// What `rt:ffi` asks of the runtime (`contracts/ffi-calls.md`). No program imports this file.
 
 import type { Handle } from "../bytes/native.ts";
 

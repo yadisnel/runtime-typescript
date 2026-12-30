@@ -1,5 +1,5 @@
 //! What a pattern finds: an array with an object behind, which has `index`, `input`, `groups` and `indices`
-//! (010 `contracts/layouts.md`). Only a read of one of them looks at the object.
+//! (`contracts/layouts.md`). Only a read of one of them looks at the object.
 
 use rtc_analysis::escape::Region;
 use rtc_ir::{Op, Type, Value};

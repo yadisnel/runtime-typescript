@@ -1,4 +1,4 @@
-// The metrics of the heap, the reactor and the build (053 `contracts/builtin-metrics.md`). `answer` of
+// The metrics of the heap, the reactor and the build (`contracts/builtin-metrics.md`). `answer` of
 // `crates/rt-std-http/src/figures.rs` says the order of what is read here.
 
 import { HashMap } from "../collections/mod.ts";

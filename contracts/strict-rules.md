@@ -39,7 +39,7 @@ program per accepted row and one rejected program per code.
 | Static imports and exports, `export *`, re-exports, type-only imports, circular imports | Module graph; temporal dead zone checked (`ReferenceError` `ERR_TDZ`) |
 | `debugger` | Breakpoint trap in development builds, nothing in release builds |
 | `new.target` in constructors | Compile-time class id |
-| JSX with `jsxImportSource: "rt:ui"` | 042 |
+| JSX with `jsxImportSource: "rt:ui"` | Calls of `rt:ui` |
 
 ## Accepted with limits
 

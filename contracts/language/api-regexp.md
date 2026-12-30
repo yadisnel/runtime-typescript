@@ -24,7 +24,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 exec(s: string): RegExpExecArray | null;
 ```
 
-The match is an array with `index`, `input`, `groups` and, with the flag `d`, `indices` (010 `layouts.md`). A group that took no part is `undefined`; where the program asks for a `string` in its place, a `TypeError` is thrown (JD-057).
+The match is an array with `index`, `input`, `groups` and, with the flag `d`, `indices` (`layouts.md`). A group that took no part is `undefined`; where the program asks for a `string` in its place, a `TypeError` is thrown (JD-057).
 
 ### `RegExp.prototype.test`
 

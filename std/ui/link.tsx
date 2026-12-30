@@ -7,6 +7,7 @@ import { BASE_PATH, ROUTER } from "./routes.ts";
 /** When the page of a link is loaded before anybody follows it. */
 export type LinkPrefetch = "viewport" | "hover" | "none";
 
+/** What a `Link` takes, besides the attributes of an `<a>`. */
 export interface LinkProps extends Omit<JSX.AnchorHTMLAttributes, "href"> {
   /** An address of the program, without the `base_path` of `rt.toml`. */
   href: TypedHref;
@@ -20,7 +21,20 @@ export interface LinkProps extends Omit<JSX.AnchorHTMLAttributes, "href"> {
   viewTransition?: boolean;
 }
 
-/** A link to a page of the program: an `<a>`, whose `data-rt-link` tells the client router what to do with it. */
+/**
+ * A link to a page of the program: an `<a>`, whose `data-rt-link` tells the client router what to do with it.
+ *
+ * @example
+ * ```ts
+ * import { type JSX, type LinkPrefetch } from "rt:ui";
+ *
+ * const WHEN: LinkPrefetch = "hover";
+ *
+ * export function Menu(): JSX.Element {
+ *   return <nav><Link href="/" prefetch={WHEN}>Home</Link></nav>;
+ * }
+ * ```
+ */
 export function Link({
   href,
   prefetch = "viewport",

@@ -1,4 +1,4 @@
-//! What `rt:cli` and `rt:config` ask of the process (039 `contracts/api-process.md`): its arguments, its environment, its
+//! What `rt:cli` and `rt:config` ask of the process (`contracts/api-process.md`): its arguments, its environment, its
 //! terminal, its settings file and its reloads. What touches files, threads or the end of the process belongs to the
 //! [`Host`], which the runtime gives.
 //!

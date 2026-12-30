@@ -1,4 +1,4 @@
-//! What `[tls]` of `rt.toml` says of a server, and the site with its certificate (032 `contracts/api-acme.md`).
+//! What `[tls]` of `rt.toml` says of a server, and the site with its certificate (`contracts/api-acme.md`).
 
 mod keeping;
 pub mod redirect;

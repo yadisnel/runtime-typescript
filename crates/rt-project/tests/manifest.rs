@@ -1,4 +1,4 @@
-//! `rt.toml` (040 story 3): what a right manifest gives, and the diagnostic of each thing wrong, at its place.
+//! `rt.toml`: what a right manifest gives, and the diagnostic of each thing wrong, at its place.
 
 use rt_project::manifest::{Manifest, read};
 use rt_project::schema::{DEFAULTS, SCHEMA, character_range, duration, size};

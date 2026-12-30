@@ -1,4 +1,4 @@
-//! Who sent a request (033 `trustProxy`): the address of its connection, or what the proxies that the project trusts say
+//! Who sent a request (`trustProxy`): the address of its connection, or what the proxies that the project trusts say
 //! of theirs in `X-Forwarded-*` and `Forwarded` (RFC 7239).
 
 use std::net::{IpAddr, SocketAddr};

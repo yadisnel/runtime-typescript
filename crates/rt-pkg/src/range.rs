@@ -1,4 +1,4 @@
-//! Sets of versions, and the requirements that `rt.toml` writes (059 `contracts/api-dependencies.md`).
+//! Sets of versions, and the requirements that `rt.toml` writes (`contracts/api-dependencies.md`).
 
 use std::fmt;
 

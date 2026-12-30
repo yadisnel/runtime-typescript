@@ -1,4 +1,4 @@
-//! `bitflags!`, in place of the `bitflags` crate (006 research R4): a set of flags in an integer, with the methods and
+//! `bitflags!`, in place of the `bitflags` crate: a set of flags in an integer, with the methods and
 //! operators SWC's parser calls.
 
 /// Declares a set of flags as a newtype over an integer.

@@ -56,7 +56,7 @@ extern "C-unwind" fn rt_alloc_array(type_id: u32, elem_type: u32, elem_size: u32
 ```
 
 Allocates an empty array of the type `type_id` with room for `capacity` elements: 3 for the arrays of strings, and the id
-of the program for the others (012 `contracts/program-object.md`). `elem_type` is the type id whose pointer map describes one
+of the program for the others (`contracts/program-object.md`). `elem_type` is the type id whose pointer map describes one
 element (`contracts/layouts.md`). With a capacity of 0 there is no buffer.
 
 ### `rt_array_grow`
@@ -96,7 +96,7 @@ extern "C-unwind" fn rt_array_kept(array: *mut u8) -> *mut u8;
 ```
 
 Gives `array` when it is in the heap, and a copy of it there when it is in an arena. Its elements are in no arena. A
-function whose rest parameter lives as long as the core passes it through here (008 `contracts/escape-rules.md`).
+function whose rest parameter lives as long as the core passes it through here (`contracts/escape-rules.md`).
 
 ### `rt_write_barrier`
 

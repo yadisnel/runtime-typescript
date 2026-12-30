@@ -1,5 +1,5 @@
-// The twelve classes of typed arrays (019 `contracts/api-typed-arrays.md`). The first type argument of `TypedArray` is
-// the number that 010 `contracts/layouts.md` gives to the elements of the class.
+// The twelve classes of typed arrays (`contracts/language/api-typed-arrays.md`). The first type argument of `TypedArray` is
+// the number that `contracts/layouts.md` gives to the elements of the class.
 
 import { ArrayBuffer } from "./array_buffer.ts";
 import type { Sized } from "./iterator.ts";

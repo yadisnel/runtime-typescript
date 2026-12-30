@@ -1,4 +1,4 @@
-//! The operations that `std/web/served.ts` asks for about a request of the server (010 `contracts/api-rt-abi-calls.md`),
+//! The operations that `std/web/served.ts` asks for about a request of the server (`contracts/api-rt-abi-calls.md`),
 //! numbered as there. Each one takes the number of the request; one that the server has forgotten changes nothing.
 
 use std::cell::RefCell;

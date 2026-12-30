@@ -1,4 +1,4 @@
-// The members of `Math` (019 `contracts/api-number-math.md`). What a machine computes with one instruction and the
+// The members of `Math` (`contracts/language/api-number-math.md`). What a machine computes with one instruction and the
 // functions of `rt-libm` come from `native.ts`. The rules for the names are those of `array.ts`.
 
 import {

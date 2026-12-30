@@ -1,4 +1,4 @@
-//! The imports of a module (006 data model, `imports`): its static imports, the re-exports with a source and the types
+//! The imports of a module: its static imports, the re-exports with a source and the types
 //! `import("…")`, in the order of the file. Calls to `import()`, which only island code may hold, join the
 //! list with SWC's visitors.
 

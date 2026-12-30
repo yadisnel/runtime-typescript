@@ -401,7 +401,7 @@ impl Client {
         }
     }
 
-    /// Runs a script by its digest, and with its source when the server does not have it (037 `RedisScript.run`). The
+    /// Runs a script by its digest, and with its source when the server does not have it (`RedisScript.run`). The
     /// command is `EVAL`, the source and the rest.
     ///
     /// # Errors

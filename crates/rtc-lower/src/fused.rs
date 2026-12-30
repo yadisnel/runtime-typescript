@@ -1,4 +1,4 @@
-//! The chains of `map` and `filter` that 008 fuses (`contracts/inlining.md`): one loop over the
+//! The chains of `map` and `filter` that the analysis fuses (`contracts/inlining.md`): one loop over the
 //! first array, which runs every function of the chain for an element before the next one and makes the last array only.
 
 use rtc_analysis::escape::Region;

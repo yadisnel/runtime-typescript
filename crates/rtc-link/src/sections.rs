@@ -17,7 +17,7 @@ pub const MANIFEST_VERSION: u32 = 1;
 const ALIGN: u64 = 16;
 
 /// What the sections hold, besides the manifest. An empty one is not in the executable. The program object brings
-/// `.rt_types`, and 017 makes `.rt_lines` from the fragments of the modules.
+/// `.rt_types`, and the linker makes `.rt_lines` from the fragments of the modules.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Sections<'a> {
     /// `.rt_assets`, of at most [`MAX_ASSETS`] ([`check_assets`]).

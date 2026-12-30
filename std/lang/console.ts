@@ -1,4 +1,4 @@
-// `console` (019 `contracts/api-globals.md`). Each call writes its lines at once, so those of two cores never mix.
+// `console` (`contracts/language/api-globals.md`). Each call writes its lines at once, so those of two cores never mix.
 
 import { duration, formatted } from "./console_format.ts";
 import { Inspector } from "./inspect.ts";

@@ -1,0 +1,116 @@
+# Contract: the code of the browser
+
+What an island is in the browser.
+
+## The page
+
+The server writes each island like this:
+
+```html
+<rt-island data-i="/_a/likes.3f9a1c02.js#Likes" data-l="visible" data-n="likes" data-p='{"id":7}'>…</rt-island>
+```
+
+`data-i` has the module of the island and the name it exports, `data-l` the strategy, which is left out for `load`,
+`data-n` the `name` of its options, which is left out without one, and `data-p` the props as JSON. An island with `load: "never"` has no `rt-island`: its HTML is that of any component. Inside
+an island, each value that a program gives as a child is between the comments `<!--[-->` and `<!--]-->`, because a browser
+joins two texts that follow one another.
+
+A page with an island has one more script, `<script type="module" src="/_a/rt.<hash>.js"></script>`, and a
+`modulepreload` for the module of each island with the strategy `load`.
+
+## Modules
+
+- Each module of the program that island code reaches is a module of the browser. The runtime is another one, with what
+  the islands of the program use of `std/ui/client/`.
+- In island code, `rt:ui` is `std/ui/client/mod.ts`. It exports the names of `std/ui/mod.ts` that an island may use, with
+  the same types.
+- To add something to the browser, write `std/ui/client/<name>.ts` and export it from `std/ui/client/mod.ts`. If the
+  server has it too, `std/ui/mod.ts` exports it with the same type. What no island uses is left out of the page.
+- What runs on a page without a call, as the router does, exports `start(): void`. The list of `std/ui/client/start.ts`
+  has it, with the condition that puts it in the page.
+- A module of `std/ui/client/` is strict TypeScript. The globals of the browser that it may use are declared in
+  `std/ui/client/dom.ts`.
+
+## Signals
+
+`signal`, `computed`, `effect`, `batch`, `untrack`, `onMount`, `onCleanup`, `store` and `resource` have the types.
+Besides, a module of `std/ui/client/` has:
+
+```ts
+function root<T>(f: (dispose: () => void) => T): T;
+```
+
+Runs `f` as the owner of the effects that it makes. `dispose` ends them and runs their `onCleanup`. An island is a `root`.
+
+```ts
+function onError(f: (error: Error) => void): void;
+```
+
+What the owner does with an error of its effects. Without one, the error goes to the owner around it, and from the island
+to `reportError`.
+
+An effect runs after the code that changes its signals, once for all of them. An effect that reads a value of a `computed`
+runs only when that value changes.
+
+## Islands
+
+```ts
+function claim(id: string): HTMLElement;
+function hydrate(root: HTMLElement): Promise<void>;
+function release(root: HTMLElement): void;
+```
+
+`hydrate` loads the module of `root`, reads its props and makes it interactive, without waiting for its strategy.
+`release` ends its effects. A module that puts HTML in the page calls `scan(inside: ParentNode): void` for the islands of
+that HTML, and `release` for each island that it takes out.
+
+An island that is ready has the attribute `data-r`, and gets the event `rt:ready`, which bubbles.
+
+## Values that go through the network
+
+`crates/rtc-client/src/props.rs` gives the functions that write and read the values of a type, for the props of an island
+and for the inputs and the results:
+
+```rust
+/// Why a value of a type cannot go through the network.
+pub struct NotSerializable { pub path: String, pub ty: TypeId }
+
+pub fn check(program: &Program, types: &mut Interner, ty: TypeId) -> Result<(), NotSerializable>;
+/// The expression of JavaScript that reads what `JSON.parse` gives for `ty`; none when it is the value already.
+pub fn reader(program: &Program, types: &mut Interner, ty: TypeId) -> Option<Expr>;
+/// The one that makes of a value of `ty` what `JSON.stringify` takes.
+pub fn writer(program: &Program, types: &mut Interner, ty: TypeId) -> Option<Expr>;
+```
+
+| Type | JSON |
+| --- | --- |
+| `string`, `boolean`, `null` and the numbers of up to 32 bits | itself |
+| `number`, `f32`, `f64` | itself; `NaN`, the infinities, `-0` and the integers over 2⁵³ − 1 are `{"$n": "<its text>"}` |
+| `i64`, `u64`, `bigint` | a number, or its digits as a text or in `$n` when a `number` does not have the same value |
+| `Date` | its text in ISO 8601; `null` when it is not valid |
+| `undefined` | left out of an object; `null` in a list |
+| an array, a tuple, a `readonly` array | a list |
+| `URL` | its text |
+| `Uint8Array` | its bytes in base64 |
+| `Map` | a list of pairs |
+| `Set` | a list |
+| an object | an object with its properties |
+| a union | the value alone; one with two members that change and that `typeof` does not tell apart is refused |
+
+These are the types `contracts/serializable.md` without the objects of the classes of a program, whose code the other
+side may not have.
+
+## Server functions
+
+An import of a `query`, an `action` or a `stream` of a `*.server.ts` becomes a stub that the emitter asks for:
+
+```rust
+pub struct Stub { pub function: &'static str, pub url: String, pub input: TypeId, pub output: TypeId }
+
+/// What an import of a module that runs only on the server is in the browser; none is `module::server-in-client`.
+pub trait Stubs { fn stub(&self, file: usize, name: &str) -> Option<Stub>; }
+```
+
+In the browser it is `const like = <function>("<url>", writer, reader)`, where `function` is a name that
+`std/ui/client/fn.ts` exports. `rtc-client` writes the call and its import. `fn.ts` has `useAction`,
+`useQuery` and `useStream`, and the implementation of `Stubs`.

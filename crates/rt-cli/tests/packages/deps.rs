@@ -1,4 +1,4 @@
-//! The orders of the dependencies over projects on disk, with a registry of this machine (059 stories 1 to 3).
+//! The orders of the dependencies over projects on disk, with a registry of this machine.
 
 use crate::support::{Project, Ran};
 use crate::toolchain::install;

@@ -1,4 +1,4 @@
-//! The package that a project publishes (061 `contracts/api-registry.md`, `rt publish`): the files that it takes, and its
+//! The package that a project publishes (`contracts/api-registry.md`, `rt publish`): the files that it takes, and its
 //! manifest as whoever depends on it needs it, without folders of this machine.
 
 use std::path::Path;

@@ -1,4 +1,4 @@
-// What `rt:test` asks of the core (055 `contracts/api-test-process.md`). No program imports this file.
+// What `rt:test` asks of the core (`contracts/api-test-process.md`). No program imports this file.
 
 export declare function testSeed(seed: i64): void;
 /** Stops the clock at a time in milliseconds since the epoch. */

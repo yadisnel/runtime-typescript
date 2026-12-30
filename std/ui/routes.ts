@@ -1,7 +1,17 @@
 // The routes of the program, for `Link`, `Form` and `href`. This is what a program without `src/routes/`
 // has, where any address may be right. The compiler puts another text in its place for one with routes.
 
-/** What a parameter of a route may be: its text is what goes in the address. */
+/**
+ * What a parameter of a route may be: its text is what goes in the address.
+ *
+ * @example
+ * ```ts
+ * import { href } from "rt:ui";
+ *
+ * const slug: RouteValue = "a post";
+ * console.log(href("/blog/:slug", { slug })); // /blog/a%20post
+ * ```
+ */
 export type RouteValue = string | number | i64;
 
 /** The patterns of the routes, such as `/blog/:slug` for `src/routes/blog/[slug].tsx`. */

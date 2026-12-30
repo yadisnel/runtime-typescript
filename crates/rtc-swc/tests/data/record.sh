@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Records the reference outputs of rtc-swc (006 research R4): the pinned SWC, with its own lock file and rustc 1.98.0,
+# Records the reference outputs of rtc-swc: the pinned SWC, with its own lock file and rustc 1.98.0,
 # parses every fixture of tests/fixtures and tests/found with tests/data/rt_record.rs, and tests/data/reference.tsv keeps the path,
 # the SHA-256 and the length of each output. RUSTFLAGS replaces the nightly-only flags of SWC's .cargo/config.toml, and
 # panics unwind instead of aborting, so that an input on which the original panics is named on stderr and skipped (such

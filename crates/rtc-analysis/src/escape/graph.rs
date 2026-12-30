@@ -1,4 +1,4 @@
-//! The connection graph of one function (008 research R1). A node stands for a variable, the result of an expression
+//! The connection graph of one function. A node stands for a variable, the result of an expression
 //! or what an object holds; its level is how long the values in it must live. A flow `a -> b` makes the values of
 //! `a` live as long as `b` asks, and since both may then name one object, what they hold is one node.
 

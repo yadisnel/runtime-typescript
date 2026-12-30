@@ -30,7 +30,7 @@ pub type ShapeId = usize;
 /// The start of the name of the field that points to the environment of a class written in a function, which ends in
 /// the id of the class.
 pub const CLASS_FIELD: &str = "@class.";
-/// The field of an error that holds its stack trace, or null: the runtime writes it (010 `contracts/layouts.md`).
+/// The field of an error that holds its stack trace, or null: the runtime writes it (`contracts/layouts.md`).
 pub const TRACE_FIELD: &str = "@trace";
 /// The prefix of the field that holds the getter of an accessor of an object literal.
 pub const GETTER: &str = "get ";

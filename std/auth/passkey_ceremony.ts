@@ -23,7 +23,16 @@ type PasskeyErrorCode =
   | "ERR_PASSKEY_SIGNATURE"
   | "ERR_PASSKEY_COUNTER";
 
-/** The error of an answer that does not register nor sign anybody in. */
+/**
+ * The error of an answer that does not register nor sign anybody in.
+ *
+ * @example
+ * ```ts
+ * function reason(error: Error): string {
+ *   return error instanceof PasskeyError ? error.code ?? "" : "another error";
+ * }
+ * ```
+ */
 export class PasskeyError extends Error {
   override code: string;
 
@@ -34,6 +43,7 @@ export class PasskeyError extends Error {
   }
 }
 
+/** What `toJSON` gives in the browser for a new passkey. */
 export interface RegistrationResponseJSON {
   id: string;
   rawId: string;
@@ -41,6 +51,7 @@ export interface RegistrationResponseJSON {
   response: { clientDataJSON: string; attestationObject: string; transports?: string[] };
 }
 
+/** What `toJSON` gives in the browser for a passkey that somebody signs in with. */
 export interface AuthenticationResponseJSON {
   id: string;
   rawId: string;

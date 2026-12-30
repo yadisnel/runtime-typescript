@@ -1,6 +1,6 @@
 // What `rt:bytes` asks of the compiler and of the runtime. No program imports this file. A `Handle` is an array of
-// `u8` of the runtime, and no place is checked. `Kind` is the number of a class of typed arrays (010
-// `contracts/layouts.md`), whose elements are read and written at any byte.
+// `u8` of the runtime, and no place is checked. `Kind` is the number of a class of typed arrays
+// (`contracts/layouts.md`), whose elements are read and written at any byte.
 
 export interface Handle {
   readonly handle$: never;

@@ -28,7 +28,9 @@ export async function GET(ctx: Ctx<{ id: i32 }>): Promise<Response> {
 
 - The types are used when the program runs too: the body of a request and its query are checked against the type that
   you give them.
-- The program runs one thread per core. Each core has its own memory and its own garbage collector.
+- The program runs one thread per core. What a request allocates is freed at once when it ends, without a garbage
+  collector. Values that outlive it, such as a cache, go to the heap of their core, which has its own collector, so a
+  collection in one core does not stop the others.
 - HTTP/1.1, HTTP/2, TLS, WebSockets, SQL, sessions, jobs, mail, logs and metrics are in the standard library.
 - Pages are written in JSX and rendered on the server. Only the components that you mark as islands send code to the
   browser.

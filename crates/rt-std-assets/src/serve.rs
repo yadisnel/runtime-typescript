@@ -1,4 +1,4 @@
-//! The answer to a request for an asset (045 `contracts/api-assets.md`): which of its forms the client takes, and
+//! The answer to a request for an asset (`contracts/api-assets.md`): which of its forms the client takes, and
 //! whether it has it already.
 
 use crate::embedded::{Asset, Assets, Content};

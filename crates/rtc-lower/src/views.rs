@@ -1,5 +1,5 @@
 //! The elements of the typed arrays: numbers of a native width in the bytes of an `ArrayBuffer`, which are
-//! an array of `u8` (010 `contracts/layouts.md`). `xs[i]` compares `i` with the bounds and reads the element here,
+//! an array of `u8` (`contracts/layouts.md`). `xs[i]` compares `i` with the bounds and reads the element here,
 //! without a call, except the elements that no instruction reads.
 
 use rtc_analysis::escape::Region as Decision;

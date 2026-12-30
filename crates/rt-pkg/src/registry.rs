@@ -1,4 +1,4 @@
-//! The client of a registry (061 `contracts/api-registry.md`): the versions of a package, its archives and the
+//! The client of a registry (`contracts/api-registry.md`): the versions of a package, its archives and the
 //! advisories. What it reads stays in the cache of the user, for `--offline`.
 
 use std::collections::{BTreeMap, BTreeSet};

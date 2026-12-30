@@ -1,4 +1,4 @@
-//! `rt login` and `rt logout` (061 `contracts/api-registry.md`).
+//! `rt login` and `rt logout` (`contracts/api-registry.md`).
 
 use std::io::{self, Write as _};
 use std::thread::sleep;

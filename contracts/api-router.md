@@ -149,7 +149,7 @@ src/routes/**/_not-found.tsx
 
 Rendered with status 404 when `notFound()` is called below it or no route matches.
 
-`_not-found.tsx`, `_forbidden.tsx` and `_unauthorized.tsx` get the props of an error page (`ErrorPageProps`, 042), and each
+`_not-found.tsx`, `_forbidden.tsx` and `_unauthorized.tsx` get the props of an error page (`ErrorPageProps`), and each
 one takes the errors of its status: those of the three functions, and an `HttpError` with that status that a loader, a page, a
 handler, a middleware or the parameters of the path throw. The nearest page of the status goes before any `_error.tsx`,
 even one that is nearer. Without a page of the status, `_error.tsx` takes the error as any other.

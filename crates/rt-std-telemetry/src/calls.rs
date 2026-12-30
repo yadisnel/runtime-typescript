@@ -1,4 +1,4 @@
-//! The operations that `std/trace/` asks for (010 `contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`. None of
+//! The operations that `std/trace/` asks for (`contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`. None of
 //! them waits.
 
 use std::cell::RefCell;

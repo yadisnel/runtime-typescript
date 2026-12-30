@@ -16,8 +16,6 @@ Starts the HTTP server on every core: `port`, `hostname`, `tls` (a `TlsServerCon
 readonly port: i32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Server.prototype.stop`
 
 ```ts
@@ -66,8 +64,6 @@ of `next`, and one without a key that `Out` has and is not optional, throw a `Ty
 private constructor();
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Ctx.of`
 
 ```ts
@@ -83,8 +79,6 @@ request that it gives to the program.
 readonly req: Request;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Ctx.prototype.url`
 
 ```ts
@@ -98,8 +92,6 @@ Parsed once.
 ```ts
 readonly method: string;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Ctx.prototype.params`
 
@@ -132,15 +124,11 @@ Decodes JSON, form or multipart bodies into `B` by content type with validation;
 readonly headers: Headers;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Ctx.prototype.cookies`
 
 ```ts
 readonly cookies: Cookies;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Ctx.prototype.ip`
 
@@ -191,8 +179,6 @@ nothing after it, has no key to set.
 get<K extends keyof S>(key: K): S[K];
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Ctx.prototype.state`
 
 ```ts
@@ -207,15 +193,11 @@ The values set by middleware, typed.
 json<T>(value: T, init?: ResponseInit): Response;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `Ctx.prototype.text`
 
 ```ts
 text(body: string, init?: ResponseInit): Response;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Ctx.prototype.html`
 
@@ -253,8 +235,6 @@ Renders the nearest `_error.tsx` or a plain 404.
 ```ts
 status(code: i32, body?: string): Response;
 ```
-
-Behaviour as described; errors carry the stable codes of this specification.
 
 ### `Ctx.prototype.stream`
 

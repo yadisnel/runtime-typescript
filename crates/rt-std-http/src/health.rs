@@ -1,5 +1,4 @@
-//! The paths where a balancer asks how the process is, and those of its metrics, its profile, its jobs and its settings
-//!.
+//! The paths where a balancer asks how the process is, and those of its metrics, its profile, its jobs and its settings.
 
 use std::net::IpAddr;
 use std::ops::RangeInclusive;

@@ -1,4 +1,4 @@
-// The metrics of the server (053 `contracts/builtin-metrics.md`). Each core counts its requests in
+// The metrics of the server (`contracts/builtin-metrics.md`). Each core counts its requests in
 // `crates/rt-std-http/src/traffic.rs`, whose `answer` says the order of what is read here.
 
 import { HashMap } from "../collections/mod.ts";

@@ -1,4 +1,4 @@
-// `rt_spans_dropped_total` and `rt_error_reports_dropped_total` (053 `contracts/builtin-metrics.md`).
+// `rt_spans_dropped_total` and `rt_error_reports_dropped_total` (`contracts/builtin-metrics.md`).
 
 import { beforeExport, declared } from "../metrics/registry.ts";
 import { dropped } from "./calls.ts";

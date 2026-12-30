@@ -1,4 +1,4 @@
-// `rt:ui` in the browser (043 `contracts/client-runtime.md`): what an island gets when it imports it. What no island uses
+// `rt:ui` in the browser (`contracts/client-runtime.md`): what an island gets when it imports it. What no island uses
 // is left out of the page.
 export { type Context, createContext, type ProviderProps, useContext } from "./context.ts";
 export {

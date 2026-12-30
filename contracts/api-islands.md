@@ -75,7 +75,7 @@ export const prerender: true | "partial" = true;
 ```
 
 Route export that prerenders the page at build time (section 8.5, where the design document calls it `estatica`).
-The value `"partial"` belongs to 066 (partial prerendering); `true` prerenders the whole page.
+The value `"partial"` is that of partial prerendering; `true` prerenders the whole page.
 
 ### `revalidate`
 

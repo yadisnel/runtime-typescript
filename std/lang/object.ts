@@ -1,4 +1,4 @@
-// The members of `Object` (019 `contracts/api-object-function-symbol.md`).
+// The members of `Object` (`contracts/language/api-object-function-symbol.md`).
 
 import {
   elementAt,

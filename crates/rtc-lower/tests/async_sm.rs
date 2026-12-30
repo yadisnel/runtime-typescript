@@ -62,7 +62,7 @@ fn the_state_keeps_what_a_wait_needs_later_and_nothing_else() {
     };
     let insts = module.functions[0].blocks.iter().flat_map(|block| &block.insts);
     let regions: Vec<&str> = insts.filter_map(|inst| regions(&inst.op)).collect();
-    assert_eq!(regions, ["arena", "heap"], "the state and the promise go where 008 says");
+    assert_eq!(regions, ["arena", "heap"], "the state and the promise go where the analysis says");
 }
 
 #[test]

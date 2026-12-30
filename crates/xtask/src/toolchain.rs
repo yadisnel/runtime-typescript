@@ -1,4 +1,4 @@
-//! `cargo xtask toolchain`: the archive that a person installs (058 `contracts/api-distribution.md`, "toolchain
+//! `cargo xtask toolchain`: the archive that a person installs (`contracts/api-distribution.md`, "toolchain
 //! archive"), with its manifest. The same commit gives the same bytes: the paths of the machine that builds are taken out,
 //! and the files go in order, without their owner nor their time.
 

@@ -1,4 +1,4 @@
-// Answers with the stack of an error thrown under a closure and an `await` (005 story 4).
+// Answers with the stack of an error thrown under a closure and an `await`.
 
 function check(id: number): number {
   if (id > 2) {

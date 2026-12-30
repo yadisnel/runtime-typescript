@@ -1,5 +1,5 @@
 // `Event`, `CustomEvent` and `EventTarget` of the DOM standard, for targets without a tree: an event has one target and
-// no phases (021 `contracts/api-events-abort.md`).
+// no phases (`contracts/api-events-abort.md`).
 
 import type { AbortSignal } from "./abort.ts";
 import { performanceNow } from "./clock.ts";

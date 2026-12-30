@@ -1,4 +1,4 @@
-// The members of `String` that take a `RegExp` (019 `contracts/api-string.md`). A name that ends in `$r` is the member
+// The members of `String` that take a `RegExp` (`contracts/language/api-string.md`). A name that ends in `$r` is the member
 // called with something that may be one, and a program without them does not have this module.
 
 import type { Iterator } from "./iterator.ts";

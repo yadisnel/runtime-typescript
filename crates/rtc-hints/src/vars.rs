@@ -1,4 +1,4 @@
-//! Which `var` declarations mean the same with `let` (016 `contracts/rewrites.md`).
+//! Which `var` declarations mean the same with `let` (`contracts/rewrites.md`).
 
 use std::ops::Range;
 

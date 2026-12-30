@@ -1,4 +1,4 @@
-//! Who sent a request, with proxies before the server and without them (033 `trustProxy`).
+//! Who sent a request, with proxies before the server and without them (`trustProxy`).
 
 use std::net::IpAddr;
 

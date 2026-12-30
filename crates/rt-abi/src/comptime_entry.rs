@@ -1,4 +1,4 @@
-//! What `rt:comptime` reads (015 `contracts/api-rt-comptime.md`): the worker of the build says how, and any other program
+//! What `rt:comptime` reads (`contracts/api-rt-comptime.md`): the worker of the build says how, and any other program
 //! has nothing to read with.
 //!
 //! # Safety

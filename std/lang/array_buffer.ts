@@ -1,5 +1,5 @@
-// `ArrayBuffer` (019 `contracts/api-typed-arrays.md`). The bytes are an array of `u8` that the buffer and its views
-// share, and its length is the `byteLength` of the buffer (010 `contracts/layouts.md`): what makes the buffer shorter,
+// `ArrayBuffer` (`contracts/language/api-typed-arrays.md`). The bytes are an array of `u8` that the buffer and its views
+// share, and its length is the `byteLength` of the buffer (`contracts/layouts.md`): what makes the buffer shorter,
 // or leaves it without bytes, is seen by each view.
 
 import {

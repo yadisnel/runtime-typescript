@@ -1,4 +1,4 @@
-//! The server functions of a project in its `OpenAPI` document (044 `contracts/wire.md`).
+//! The server functions of a project in its `OpenAPI` document (`contracts/wire.md`).
 
 use rt_json_core::{Object, Value};
 use rtc_analysis::validated::Kind;

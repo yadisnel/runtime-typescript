@@ -231,8 +231,7 @@ fn sources(folder: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The state that the cores would share, in the crates of this machine that export a function which runs on a core
-///.
+/// The state that the cores would share, in the crates of this machine that export a function which runs on a core.
 ///
 /// # Errors
 ///

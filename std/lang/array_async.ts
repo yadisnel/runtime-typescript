@@ -1,4 +1,4 @@
-// `Array.fromAsync` (019 `contracts/api-array.md`). The rules for the names are those of `array.ts`.
+// `Array.fromAsync` (`contracts/language/api-array.md`). The rules for the names are those of `array.ts`.
 //
 // Each function waits for as many microtasks as the steps of ECMAScript take, so other code runs in the same order.
 

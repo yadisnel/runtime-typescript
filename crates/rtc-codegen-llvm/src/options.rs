@@ -1,4 +1,4 @@
-//! What a release build asks of the back end (052 `contracts/api-llvm.md`).
+//! What a release build asks of the back end (`contracts/api-llvm.md`).
 
 use std::collections::HashSet;
 use std::fmt;

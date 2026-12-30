@@ -1,4 +1,4 @@
-// What `rt:config` asks of the process (039 `contracts/api-process.md`). No program imports this file.
+// What `rt:config` asks of the process (`contracts/api-process.md`). No program imports this file.
 
 /** The folder of the executable, or an empty text. */
 export declare function processFolder(): string;

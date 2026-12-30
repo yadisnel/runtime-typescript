@@ -1,4 +1,4 @@
-// What `rt:json` asks of the compiler and of the runtime (026 `contracts/api-rt-abi-json.md`). No program imports this file.
+// What `rt:json` asks of the compiler and of the runtime (`contracts/api-rt-abi-json.md`). No program imports this file.
 //
 // `reader` is an array that `jsonReadOpen` fills: every other function takes it with the text it was opened for.
 

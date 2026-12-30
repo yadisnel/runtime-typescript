@@ -53,8 +53,6 @@ Connects and authenticates.
 close(): Promise<void>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
-
 ### `mail.render`
 
 ```ts

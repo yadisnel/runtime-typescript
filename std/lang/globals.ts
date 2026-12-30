@@ -1,4 +1,4 @@
-// The functions of the global scope (019 `contracts/api-globals.md`). The rules for the names are those of `array.ts`.
+// The functions of the global scope (`contracts/language/api-globals.md`). The rules for the names are those of `array.ts`.
 
 import { Copied, Rehashed, Uncloneable } from "./collections.ts";
 import { Date } from "./date.ts";

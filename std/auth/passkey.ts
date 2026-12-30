@@ -28,6 +28,7 @@ export interface PasskeyContext {
 type Requirement = "required" | "preferred";
 type Kind = "register" | "authenticate";
 
+/** Who a passkey is made for. */
 export interface PasskeyUser {
   /** Up to 64 bytes that say nothing of the person: the authenticator shows them to who has it. */
   id: Bytes;
@@ -35,6 +36,7 @@ export interface PasskeyUser {
   displayName: string;
 }
 
+/** What `registrationOptions` asks of the authenticator. */
 export interface RegistrationOptions {
   /** `required` by default, so that the person may sign in without giving a name. */
   residentKey?: Requirement;
@@ -42,6 +44,7 @@ export interface RegistrationOptions {
   userVerification?: Requirement;
 }
 
+/** What `authenticationOptions` asks of the browser. */
 export interface AuthenticationOptions {
   /** The passkeys of who signs in. Without them the person chooses one of the site. */
   allowCredentials?: Bytes[];
@@ -56,6 +59,7 @@ interface CredentialDescriptorJSON {
   id: string;
 }
 
+/** What `PublicKeyCredential.parseCreationOptionsFromJSON` of the browser takes. */
 export interface PublicKeyCredentialCreationOptionsJSON {
   rp: { id: string; name: string };
   user: { id: string; name: string; displayName: string };
@@ -70,6 +74,7 @@ export interface PublicKeyCredentialCreationOptionsJSON {
   attestation: "none";
 }
 
+/** What `PublicKeyCredential.parseRequestOptionsFromJSON` of the browser takes. */
 export interface PublicKeyCredentialRequestOptionsJSON {
   challenge: string;
   timeout: number;
@@ -149,7 +154,20 @@ function expectedOf(ctx: PasskeyContext, kind: Kind): Expected {
   };
 }
 
-/** What the browser needs to make a passkey for `user`. */
+/**
+ * What the browser needs to make a passkey for `user`.
+ *
+ * @example
+ * ```ts
+ * import { Bytes } from "rt:bytes";
+ * import type { Ctx } from "rt:http";
+ *
+ * export async function GET(ctx: Ctx): Promise<Response> {
+ *   const user = { id: Bytes.from("7"), name: "ada", displayName: "Ada" };
+ *   return ctx.json(await passkey.registrationOptions(ctx, user));
+ * }
+ * ```
+ */
 export async function registrationOptions(
   ctx: PasskeyContext,
   user: PasskeyUser,
@@ -175,7 +193,21 @@ export async function registrationOptions(
   };
 }
 
-/** The credential of an answer to `registrationOptions`, which the program keeps with its user. */
+/**
+ * The credential of an answer to `registrationOptions`, which the program keeps with its user.
+ *
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * import type { RegistrationResponseJSON } from "rt:auth";
+ *
+ * export async function POST(ctx: Ctx): Promise<Response> {
+ *   const answer = await ctx.body<RegistrationResponseJSON>();
+ *   const credential = await passkey.verifyRegistration(ctx, answer);
+ *   return ctx.json({ size: credential.id.length });
+ * }
+ * ```
+ */
 export async function verifyRegistration(
   ctx: PasskeyContext,
   response: RegistrationResponseJSON,
@@ -183,7 +215,18 @@ export async function verifyRegistration(
   return registered(response, expectedOf(ctx, "register"));
 }
 
-/** What the browser needs to sign in with a passkey. */
+/**
+ * What the browser needs to sign in with a passkey.
+ *
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ *
+ * export async function GET(ctx: Ctx): Promise<Response> {
+ *   return ctx.json(await passkey.authenticationOptions(ctx, { conditional: true }));
+ * }
+ * ```
+ */
 export async function authenticationOptions(
   ctx: PasskeyContext,
   options: AuthenticationOptions = {},
@@ -200,7 +243,24 @@ export async function authenticationOptions(
   return conditional ? { ...request, mediation: "conditional" } : request;
 }
 
-/** Checks an answer to `authenticationOptions` with the credential that has its `id`. */
+/**
+ * Checks an answer to `authenticationOptions` with the credential that has its `id`.
+ *
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * import type { AuthenticationResponseJSON, StoredCredential } from "rt:auth";
+ *
+ * async function signIn(
+ *   ctx: Ctx,
+ *   answer: AuthenticationResponseJSON,
+ *   credential: StoredCredential,
+ * ): Promise<StoredCredential> {
+ *   const { newSignCount } = await passkey.verifyAuthentication(ctx, answer, credential);
+ *   return { ...credential, signCount: newSignCount };
+ * }
+ * ```
+ */
 export async function verifyAuthentication(
   ctx: PasskeyContext,
   response: AuthenticationResponseJSON,
