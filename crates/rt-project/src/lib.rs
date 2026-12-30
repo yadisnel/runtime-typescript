@@ -5,6 +5,7 @@
 
 pub mod analysis;
 pub mod assets;
+mod beacons;
 mod comptime_calls;
 pub mod content;
 pub mod declarations;

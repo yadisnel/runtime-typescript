@@ -5,10 +5,10 @@ import {
   importModule,
   IntersectionObserver,
   isDevelopment,
-  reportError,
   requestIdleCallback,
 } from "./dom.ts";
 import { close, type Element, inside, Place, put } from "./elements.ts";
+import { fail } from "./failures.ts";
 import { Mismatch, onError, root, untrack } from "./signals.ts";
 
 const TAG = "rt-island";
@@ -44,7 +44,7 @@ function mount(node: DomElement, render: () => Element, isWritten: boolean): () 
   try {
     root((dispose) => {
       end = dispose;
-      onError(reportError);
+      onError((error) => fail(node, error));
       const place = new Place(node, isWritten ? node.firstChild : null, isWritten);
       untrack(() => put(place, inside(node, render)));
       close(place);
@@ -105,7 +105,7 @@ export function release(node: DomElement): void {
 }
 
 function run(node: DomElement): void {
-  hydrate(node).catch(reportError);
+  hydrate(node).catch((error: Error) => fail(node, error));
 }
 
 function whenVisible(node: DomElement): void {

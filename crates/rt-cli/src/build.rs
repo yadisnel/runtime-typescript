@@ -381,7 +381,7 @@ fn sizes(made: &Made<'_>, linked: &Linked, folder: &Path) -> Sizes {
         }
     }
     for (name, bytes) in made.served.sizes() {
-        sizes.add(Kind::Asset, name, bytes);
+        sizes.add(Kind::Asset, &name, bytes);
     }
     sizes
 }

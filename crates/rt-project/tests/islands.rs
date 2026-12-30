@@ -49,9 +49,14 @@ fn add_files(provider: &mut MemoryProvider, folder: &Path, at: &Path) {
 }
 
 /// The project whose files `provider` has in `/p`, built for the browser.
-fn built(mut provider: MemoryProvider, is_release: bool) -> Analysis {
+fn built(provider: MemoryProvider, is_release: bool) -> Analysis {
+    built_with("", provider, is_release)
+}
+
+/// The same with `settings` in its manifest.
+fn built_with(settings: &str, mut provider: MemoryProvider, is_release: bool) -> Analysis {
     add_files(&mut provider, &root().join("std"), &project::toolchain().join("std"));
-    let manifest = manifest::read(MANIFEST, 0).expect("a right manifest");
+    let manifest = manifest::read(&format!("{MANIFEST}{settings}"), 0).expect("a right manifest");
     let project = project::Project { folder: "/p".into(), manifest };
     let making = (Threads(2), Making::Files { kept: &Nothing, cdn: None, is_release });
     deep(|| analyse_with(&project, &[], making, &provider).expect("a project"))
@@ -119,6 +124,31 @@ fn the_browser_gets_a_module_for_the_islands_and_the_runtime() {
         let size = runtime_size(&analysis);
         assert!(!is_release || size < RUNTIME_LIMIT, "{stems:?} {size}");
     }
+}
+
+#[test]
+fn the_runtime_sends_what_the_manifest_asks_for() {
+    let runtime = |settings: &str| {
+        let mut provider = MemoryProvider::default();
+        add_files(&mut provider, &root().join("e2e/programs/measured"), Path::new("/p"));
+        let analysis = built_with(settings, provider, true);
+        assert_eq!(found(&analysis), []);
+        // A browser can load them from here.
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("islands-beacons");
+        fs::create_dir_all(&folder).expect("a folder");
+        for name in ["rt.", "cart."] {
+            fs::write(folder.join(format!("{name}js")), module(&analysis, name)).expect("a file");
+        }
+        module(&analysis, "rt.").to_owned()
+    };
+    assert!(!runtime("").contains("sendBeacon"));
+    let vitals = runtime("[observability]\nrum = true\n");
+    assert!(vitals.contains("/_rt/vitals") && !vitals.contains("/_rt/client-errors"), "{vitals}");
+    let both = runtime(concat!(
+        "[routing]\nbase_path = \"/app\"\n",
+        "[observability]\nrum = { sample = 1 }\nerrors = { endpoint = \"https://e.example\" }\n",
+    ));
+    assert!(["/app", "/_rt/vitals", "/_rt/client-errors"].iter().all(|part| both.contains(part)), "{both}");
 }
 
 #[test]

@@ -64,3 +64,16 @@ pub fn hashed(file: &str, bytes: &[u8]) -> String {
     let end = extension.map(|extension| format!(".{}", plain(extension))).unwrap_or_default();
     format!("{}.{digits}{end}", plain(stem))
 }
+
+/// The name that [`hashed`] made `served` from, which is the same one when the bytes change.
+#[must_use]
+pub fn unhashed(served: &str) -> String {
+    let is_hash = |part: &str| part.len() == HASH && part.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    let mut parts: Vec<&str> = served.split('.').collect();
+    // It is the last part, or the one before the extension.
+    let place = (1..parts.len()).rev().take(2).find(|at| is_hash(parts[*at]));
+    if let Some(place) = place {
+        parts.remove(place);
+    }
+    parts.join(".")
+}

@@ -95,7 +95,8 @@
 | `observability.errors.format` | `"sentry"` or `"otlp"` | `"sentry"` |
 | `observability.profiling` | bool | false |
 | `observability.config` | bool | false |
-| `observability.rum` | whether the pages send what they measure in the browser | off |
+| `observability.rum` | whether the pages send what they measure in the browser: a switch, or a table with `sample` | off |
+| `observability.rum.sample` | the part of the pages that send it, a number above 0 | 0.1 |
 | `security.native` | `"allow" \| "deny" \| "allow-list"`: which packages may have native code | `"allow"` |
 | `security.native_allow` | list of packages, for `"allow-list"` | none |
 | `security.headers` | bool: the security headers of the pages | true |

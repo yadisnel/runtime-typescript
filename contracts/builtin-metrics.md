@@ -28,6 +28,7 @@
 | `rt_cache_refreshes_total`, `rt_cache_evictions_total`, `rt_cache_invalidations_total` | counters | |
 | `rt_log_dropped_total`, `rt_spans_dropped_total`, `rt_channel_dropped_total` | counters | |
 | `rt_error_reports_dropped_total` | counter, in a program with `observability.errors` | |
+| `rt_web_vitals_lcp_seconds`, `rt_web_vitals_inp_seconds`, `rt_web_vitals_fcp_seconds`, `rt_web_vitals_ttfb_seconds`, `rt_web_vitals_cls` | histograms, in a program with `observability.rum` | `route` |
 | `rt_build_info` | gauge (1) | `version`, `rt`, `target`, `mode` |
 
 `rt_gc_pause_seconds` has one pause for each collection and for each slice of a mark that goes on while the core is idle.

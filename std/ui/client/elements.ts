@@ -3,6 +3,7 @@
 import { declaration, isAttribute, safeUrls, safeValue } from "../escape.ts";
 import type { StyleProperties } from "../style.ts";
 import { document, type DomElement, type DomField, type DomNode, type DomText } from "./dom.ts";
+import { fail } from "./failures.ts";
 import { effect, Mismatch, onCleanup, untrack } from "./signals.ts";
 
 const ELEMENT = 1;
@@ -350,7 +351,13 @@ export function on(
   name: string,
   read: () => ((event: Event) => void) | null | undefined,
 ): void {
-  const listener = (event: Event): void => untrack(() => read()?.(event));
+  const listener = (event: Event): void => {
+    try {
+      untrack(() => read()?.(event));
+    } catch (error) {
+      fail(inside.parent as DomElement, error as Error);
+    }
+  };
   inside.parent.addEventListener(name, listener);
   onCleanup(() => inside.parent.removeEventListener(name, listener));
 }

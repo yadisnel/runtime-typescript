@@ -197,7 +197,7 @@ pub(crate) fn built(
     found.extend(classes.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     found.extend(of_types(&checked, &typed));
     found.extend(of_calls(&mut checked, &typed, &origins));
-    let browser = islands::browser(&mut checked, &own_files(&graph, &typed), (context, files), making, base_path);
+    let browser = islands::browser(&mut checked, &own_files(&graph, &typed), (context, files), making, project);
     found.extend(browser.misfits.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     assets.outputs.extend(browser.outputs);
     found = with_habits(found, &habits);

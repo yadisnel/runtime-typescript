@@ -19,10 +19,18 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 [[ ${1:-} == build && ${2:-} == --out && $# -ge 3 && $# -le 4 && -n ${RT_INSTS:-} ]] || usage
 out=$3
 mode=${4:-}
-# `rt` looks for the library beside the folder of its executable.
-[[ -e $root/target/std ]] || ln -sn ../std "$root/target/std" 2>/dev/null || [[ -e $root/target/std ]]
 [[ -z $mode || $mode == --release ]] || usage
-"${RT_CHECK:-$root/target/debug/rt}" check >&2
+# `rt` looks for the library beside the folder of its executable, so it runs from a folder that has both. Several of these
+# scripts may make it at once.
+built=${RT_CHECK:-$root/target/debug/rt}
+tools=$root/target/rt-insts
+mkdir -p "$tools/bin"
+[[ -e $tools/std ]] || ln -sn "$root/std" "$tools/std" 2>/dev/null || [[ -e $tools/std ]]
+if [[ ! $tools/bin/rt -ef $built ]]; then
+  ln "$built" "$tools/bin/rt.$$"
+  mv -f "$tools/bin/rt.$$" "$tools/bin/rt"
+fi
+"$tools/bin/rt" check >&2
 # The types are right in what the back end does not compile.
 "$RT_INSTS" --lower "$PWD/src/main.ts" ${mode:+"$mode"} >&2
 mkdir -p "$out"

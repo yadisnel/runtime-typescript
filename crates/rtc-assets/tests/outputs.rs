@@ -2,7 +2,7 @@
 
 use rt_std_assets::embedded::{Asset, Assets, Content, HEADER};
 use rtc_assets::manifest::{address, manifest};
-use rtc_assets::output::{Output, hashed};
+use rtc_assets::output::{Output, hashed, unhashed};
 use rtc_assets::section::{Embed, beside, section};
 
 fn text(name: &str, length: usize) -> Output {
@@ -17,6 +17,14 @@ fn a_name_changes_with_the_bytes() {
     assert_eq!(hashed("LICENSE", b""), "LICENSE.af1349b9");
     assert_eq!(hashed(".env", b""), ".env.af1349b9");
     assert_ne!(hashed("logo.png", b"a"), hashed("logo.png", b"b"));
+}
+
+#[test]
+fn a_name_without_its_hash_is_the_same_for_all_the_bytes() {
+    for file in ["logo.png", "site.min.css", "LICENSE", ".env", "deadbeef.js", "deadbeef.cafe0123.js"] {
+        assert_eq!(unhashed(&hashed(file, b"a")), file);
+    }
+    assert_eq!(["plain.js", "deadbeef"].map(unhashed), ["plain.js", "deadbeef"]);
 }
 
 #[test]

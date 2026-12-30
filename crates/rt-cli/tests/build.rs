@@ -324,7 +324,18 @@ fn the_report_of_the_sizes_compares_with_the_build_before() {
         TOTAL.replace("return sum;", &format!("{lines}return sum;"))
     };
     let (shorter, longer) = (with_lines(8), with_lines(12));
-    let project = Project::app(&[("src/main.ts", MAIN), ("src/total.ts", &shorter)]);
+    let island = |text: &str| {
+        format!(
+            "import {{ island, renderToString }} from \"rt:ui\";\n\nexport const Likes = island(() => <p>{text}</p>);\n\
+             export function page(): Promise<string> {{\n  return renderToString(<Likes />);\n}}\n"
+        )
+    };
+    let main = "import { page } from \"./likes.tsx\";\nimport { total } from \"./total\";\n\
+                export default {\n  async fetch(): Promise<Response> {\n    \
+                return new Response((await page()) + String(total(3) + total(4)));\n  },\n};\n";
+    let (few, many) = (island("few"), island("many more"));
+    let project = Project::app(&[("src/main.ts", main), ("src/total.ts", &shorter), ("src/likes.tsx", &few)]);
+    install_library(&project);
     install(&project);
     install_start(&project, &BTreeSet::new());
     let missing = undefined(&project.rt("build --target linux-arm64"));
@@ -335,11 +346,12 @@ fn the_report_of_the_sizes_compares_with_the_build_before() {
     let ran = project.rt("build --target linux-arm64 --analyze");
     assert!(ran.code == 0 && ran.err.contains("its sizes are in `dist/analyze.html`"), "{}", ran.err);
     let first = read();
-    for name in ["src/main.ts", "src/total.ts", ".text", "nothing is compared"] {
+    for name in ["src/main.ts", "src/total.ts", "likes.js", "rt.js", ".text", "nothing is compared"] {
         assert!(first.contains(name), "no {name} in {first}");
     }
 
     project.write("src/total.ts", longer.as_bytes());
+    project.write("src/likes.tsx", many.as_bytes());
     let ran = project.rt("build --target linux-arm64 --analyze --quiet");
     assert!(ran.code == 0 && ran.err.is_empty(), "{}", ran.err);
     let change = |name: &str| {
@@ -347,7 +359,8 @@ fn the_report_of_the_sizes_compares_with_the_build_before() {
         let row = page.lines().find(|line| line.starts_with(&format!("<tr><td>{name}<"))).expect("its row").to_owned();
         row.rsplit("<td>").next().expect("a change").to_owned()
     };
-    assert_eq!(change("src/main.ts"), "0");
+    assert_eq!(["src/main.ts", "rt.js"].map(change), ["0", "0"]);
+    assert!(change("likes.js").starts_with('+'), "{}", read());
     assert!(change("src/total.ts").starts_with('+'), "{}", read());
 }
 

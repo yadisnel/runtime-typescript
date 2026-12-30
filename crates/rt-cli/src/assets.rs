@@ -9,7 +9,7 @@ use rt_project::project::Project;
 use rt_project::schema;
 use rtc_assets::image::Kept;
 use rtc_assets::manifest::manifest;
-use rtc_assets::output::Output;
+use rtc_assets::output::{Output, unhashed};
 use rtc_assets::section::{Embed, TooLarge, beside, section};
 use rtc_cache::{Found, Key, Kind, Store};
 use rtc_diag::Code;
@@ -83,9 +83,9 @@ impl Files {
         format!("{names:?} {:?} {:?}", self.embed, self.cdn)
     }
 
-    /// The name and the bytes of each file.
-    pub fn sizes(&self) -> impl Iterator<Item = (&str, u64)> {
-        self.outputs.iter().map(|output| (output.name.as_str(), output.plain.len() as u64))
+    /// The name of each file, without what changes with its bytes, and how many it has.
+    pub fn sizes(&self) -> impl Iterator<Item = (String, u64)> {
+        self.outputs.iter().map(|output| (unhashed(&output.name), output.plain.len() as u64))
     }
 
     /// The bytes of `.rt_assets`, none for a program that serves no file.

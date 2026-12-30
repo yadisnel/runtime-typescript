@@ -13,6 +13,8 @@ use rtc_types::Checked;
 use rtc_types::intern::Interner;
 
 use crate::assets::Making;
+use crate::beacons::Beacons;
+use crate::project::Project;
 use crate::text_names::Misfit;
 
 /// What the end of the address of a module says before the name of its island.
@@ -43,7 +45,7 @@ pub(crate) fn browser(
     own: &[usize],
     (context, files): (&Context, &dyn SourceProvider),
     making: Making<'_>,
-    base_path: &str,
+    project: &Project,
 ) -> Browser {
     if !checked.diagnostics.is_empty() {
         return Browser::default();
@@ -55,7 +57,12 @@ pub(crate) fn browser(
         return Browser { misfits: outside(checked, own, &Live::default()), ..Browser::default() };
     }
     let mut misfits: Vec<Misfit> = islands.iter().filter_map(|island| wrong(checked, &mut types, island)).collect();
+    let base_path = project.manifest.text("routing.base_path");
+    let beacons = Beacons::of(&project.manifest);
     let library = |path: &str| {
+        if let Some(text) = beacons.module(path) {
+            return Some(text);
+        }
         let folder = root_folder(context, &Root::Std).ok()?;
         String::from_utf8(files.read(&format!("{folder}/{path}"))?).ok()
     };
@@ -65,7 +72,8 @@ pub(crate) fn browser(
     };
     let served = |name: &str, bytes: &[u8]| hashed(&format!("{name}.js"), bytes);
     let stubs = Functions { all: checked.program.functions.as_ref(), base: base_path };
-    let settings = Settings { is_release, library: &library, stubs: &stubs, has_links, served: &served };
+    let first = beacons.files();
+    let settings = Settings { is_release, library: &library, stubs: &stubs, has_links, first: &first, served: &served };
     let exported: Vec<(&Island, Wanted)> =
         islands.iter().filter_map(|island| Some((island, wanted(island)?))).collect();
     let all: Vec<Wanted> = exported.iter().map(|(_, wanted)| wanted.clone()).collect();
@@ -76,19 +84,30 @@ pub(crate) fn browser(
         misfits = outside(checked, own, &client.live);
     }
     let outputs = if !matches!(making, Making::Types) && misfits.is_empty() {
-        for ((island, _), at) in exported.iter().zip(&client.wanted) {
-            if let Some(text) = at.as_ref().and_then(|at| place_of(&client, at, base)) {
-                place(&mut checked.program, island.file, island.span, &text);
-            }
-        }
         if let Some(runtime) = client.runtime.filter(|_| has_links).and_then(|at| client.modules.get(at)) {
             follow(&mut checked.program, &address(&runtime.name, base));
         }
-        client.modules.into_iter().map(|module| Output::named(module.name, module.text.into_bytes())).collect()
+        let exported = exported.iter().map(|(island, _)| *island);
+        outputs(checked, exported, client, base)
     } else {
         Vec::new()
     };
     Browser { outputs, misfits }
+}
+
+/// The modules of `client`, once the call of each of the `islands` says where its own is.
+fn outputs<'i>(
+    checked: &mut Checked,
+    islands: impl Iterator<Item = &'i Island>,
+    client: Client,
+    base: &str,
+) -> Vec<Output> {
+    for (island, at) in islands.zip(&client.wanted) {
+        if let Some(text) = at.as_ref().and_then(|at| place_of(&client, at, base)) {
+            place(&mut checked.program, island.file, island.span, &text);
+        }
+    }
+    client.modules.into_iter().map(|module| Output::named(module.name, module.text.into_bytes())).collect()
 }
 
 fn misfit(problem: &Problem) -> Misfit {

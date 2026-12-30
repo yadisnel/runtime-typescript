@@ -5,7 +5,7 @@ Hooks, configuration, endpoints and the analyze report.
 ### `onRequestError`
 
 ```ts
-function onRequestError(f: (error: Error, request: { method: string; path: string; route: string; traceId: string }, ctx: { kind: "page" | "endpoint" | "function" | "middleware" }) => void | Promise<void>): void;
+function onRequestError(f: (error: Error, request: { method: string; path: string; route: string; traceId: string }, ctx: { kind: "page" | "endpoint" | "function" | "middleware" | "island"; island?: string }) => void | Promise<void>): void;
 ```
 
 Calls `f` for each error that nobody catches, once the error has gone to the log and the client has its answer. Every
@@ -15,6 +15,7 @@ call of `onRequestError` adds an `f`, and what one throws goes to the log.
   of a promise that nobody awaits. An `HttpError` below 500 is an answer.
 - `path` has no query, and `route` is the pattern, or an empty text for a path without a route.
 - `kind` is `"middleware"` while the middleware runs.
+- `kind` is `"island"` for an error of the browser, whose `island` is the id of the island (`client errors`).
 - A promise that nobody awaits has the kind `"endpoint"`. When it is of no request, as one of a timer of the program, the
   texts of `request` are empty. Up to 1,000 of them wait for `f`.
 
@@ -40,10 +41,19 @@ says it once per minute.
 ### `Web Vitals`
 
 ```ts
-<script> added by the client runtime when [observability] rum = true
+[observability] rum = true | { sample = 0.1 }
 ```
 
-Collects LCP, INP, CLS, FCP and TTFB of real visitors with the browser's PerformanceObserver and sends them with `navigator.sendBeacon` to `/_rt/vitals`, sampled by `rum.sample` (default 0.1).
+The client runtime measures LCP, INP, CLS, FCP and TTFB of real visitors with the `PerformanceObserver` of the browser and
+sends them with `navigator.sendBeacon` to `/_rt/vitals`. `sample` is the part of the pages that do it, 0.1 when the setting
+does not say it.
+
+The numbers follow the definitions of web.dev. A page sends one beacon, the first time that it is hidden or left: each number
+is the one of that moment, so a visitor counts once in each histogram. What the browser does not measure is not sent. A page that
+began hidden has no LCP and no FCP, and the times of one that was prerendered count from its activation.
+
+The pages with an island or a `Link` do it, because the others load no script. The addresses have `routing.base_path`, and
+the runtime of a program without the setting has none of this code.
 
 ### `/_rt/vitals`
 
@@ -51,7 +61,13 @@ Collects LCP, INP, CLS, FCP and TTFB of real visitors with the browser's Perform
 POST /_rt/vitals
 ```
 
-Receives the beacons, aggregates per route into the histograms `rt_web_vitals_*`, and limits payload size and rate.
+Takes the beacon of a page, a JSON text with `path` and the numbers that the browser has: `lcp`, `inp`, `fcp` and `ttfb` in
+milliseconds, and `cls`. They go to the histograms `rt_web_vitals_*` with the pattern of the route of `path`, or an empty
+one when no route has it, so no client makes a series.
+
+The answer is a 204. A beacon of more than 4 KiB gets a 413, one with another form or with a number out of its range (ten minutes,
+or 1000 for `cls`) a 400, another method a 405, and a client that sends more than 60 in a minute a 429. The path is of the
+router of `src/routes/`, and no middleware of the program runs for it.
 
 ### `client errors`
 
@@ -60,6 +76,15 @@ window error and unhandledrejection handlers of the client runtime
 ```
 
 Island errors are sent to `/_rt/client-errors` with the island id, the message and the stack mapped through the island source maps kept on the server.
+
+The island is the one whose component, effect or listener of `on…` failed: its `name`, or the name of its component. An error
+of the page that no island threw, and a promise that nobody handles, have an empty one. A page sends each error once, and 10 of
+them at most.
+
+A program with `[observability.errors]` has them. The body is a JSON text with `path`, `island`, `name`, `message` and
+`stack`, and the answers are those of `/_rt/vitals`, with 16 KiB for a body and 30 of them in a minute for each client. The
+error goes to `onRequestError` and to the tracker with the kind `"island"`, the path and the route of the page, and the method
+`GET`. The stacks of Chromium, Firefox and Safari get the form of those of rt, and the files of their frames lose the query.
 
 ### `/_rt/debug/profile`
 

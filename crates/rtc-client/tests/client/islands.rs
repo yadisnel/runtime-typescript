@@ -54,6 +54,7 @@ fn with_props(props: &str) -> String {
         library: &library,
         stubs: &Likes,
         has_links: false,
+        first: &[],
         served: &|name, _| format!("{name}.js"),
     };
     let client = write(&checked.program, &[wanted], &settings);
@@ -134,8 +135,14 @@ fn a_server_function_is_a_stub_and_the_rest_of_its_module_stays() {
         let checked = checked(&[("a.ts", code), ("b.server.ts", server)]);
         let library = crate::support::library_text;
         let named = |name: &str, _: &[u8]| format!("{name}.js");
-        let settings =
-            Settings { is_release: false, library: &library, stubs: &Likes, has_links: false, served: &named };
+        let settings = Settings {
+            is_release: false,
+            library: &library,
+            stubs: &Likes,
+            has_links: false,
+            first: &[],
+            served: &named,
+        };
         write(&checked.program, &[Wanted { file: 0, export: "f".to_owned(), props: None }], &settings)
     };
     let made = client("import { like } from \"./b.server.ts\";\nexport function f(): unknown { return like; }\n");

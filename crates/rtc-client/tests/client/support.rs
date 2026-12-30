@@ -72,6 +72,7 @@ pub fn client(files: &[(&str, &str)], wanted: &[&str], is_release: bool) -> Clie
         library: &library_text,
         stubs: &NoStubs,
         has_links: false,
+        first: &[],
         served: &|name, _| format!("{name}.js"),
     };
     write(&checked.program, &wanted, &settings)

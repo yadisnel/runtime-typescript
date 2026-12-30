@@ -28,23 +28,23 @@ interface VitalsBeacon {
 }
 
 function timed(name: string, help: string, buckets: readonly f64[]): Histogram {
-  return metrics.histogram(`rt_web_vitals_${name}`, help, { labels: ["route"], buckets });
+  return metrics.histogram(name, help, { labels: ["route"], buckets });
 }
 
 // Each list has the limits of a good and of a poor page that the definition of the metric gives.
-const lcp = timed("lcp_seconds", "Largest Contentful Paint of the pages", [
+const lcp = timed("rt_web_vitals_lcp_seconds", "Largest Contentful Paint of the pages", [
   0.5, 1, 1.5, 2, 2.5, 3, 4, 6, 10,
 ]);
-const inp = timed("inp_seconds", "Interaction to Next Paint of the pages", [
+const inp = timed("rt_web_vitals_inp_seconds", "Interaction to Next Paint of the pages", [
   0.05, 0.1, 0.2, 0.3, 0.5, 1, 2,
 ]);
-const cls = timed("cls", "Cumulative Layout Shift of the pages", [
+const cls = timed("rt_web_vitals_cls", "Cumulative Layout Shift of the pages", [
   0.01, 0.05, 0.1, 0.15, 0.25, 0.5, 1,
 ]);
-const fcp = timed("fcp_seconds", "First Contentful Paint of the pages", [
+const fcp = timed("rt_web_vitals_fcp_seconds", "First Contentful Paint of the pages", [
   0.5, 1, 1.8, 2.4, 3, 5, 10,
 ]);
-const ttfb = timed("ttfb_seconds", "Time to First Byte of the pages", [
+const ttfb = timed("rt_web_vitals_ttfb_seconds", "Time to First Byte of the pages", [
   0.1, 0.2, 0.4, 0.8, 1.2, 1.8, 3, 5,
 ]);
 

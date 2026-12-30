@@ -58,6 +58,8 @@ pub struct Settings<'a> {
     pub stubs: &'a dyn Stubs,
     /// Whether the runtime follows the links of the pages: the program has some.
     pub has_links: bool,
+    /// The files of `std/ui/client/` that each page runs before its islands start.
+    pub first: &'a [&'a str],
     /// The name that the file `<name>.js` with these bytes is served by.
     pub served: &'a dyn Fn(&str, &[u8]) -> String,
 }
@@ -95,7 +97,8 @@ pub fn write(program: &Program, wanted: &[Wanted], settings: &Settings<'_>) -> C
     let runtime = |path: &str| (settings.library)(path).and_then(|text| print::parse(&text));
     let start = if settings.has_links { PAGES } else { START };
     let mut linker = Linker::new(Loader::new(program, settings.stubs, settings.is_release), &runtime);
-    let found = linker.link(wanted, &[Key::Runtime(format!("{RUNTIME}{start}"))]);
+    let run = settings.first.iter().chain([&start]).map(|file| Key::Runtime(format!("{RUNTIME}{file}")));
+    let found = linker.link(wanted, &run.collect::<Vec<_>>());
     let problems = std::mem::take(&mut linker.loader.problems);
     let live = linker.live();
     Client { problems, live, ..written(program, found, settings) }

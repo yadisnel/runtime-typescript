@@ -3,14 +3,19 @@
 #![cfg(target_os = "linux")]
 
 use std::path::Path;
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
+use rt_e2e::browser::Browser;
 use rt_e2e::client::{Answer, Client};
 use rt_e2e::collector::Collector;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
 const PATIENCE: Duration = Duration::from_secs(10);
+/// The time that a browser may take to open a page and to leave it.
+const BROWSER: Duration = Duration::from_secs(30);
+const STEP: Duration = Duration::from_millis(50);
 
 /// Sends `body` to `path` as `navigator.sendBeacon` does.
 fn beacon(client: &mut Client, path: &str, body: &str) -> Answer {
@@ -59,4 +64,38 @@ fn the_beacons_of_a_page_are_metrics_and_reports() {
     }
     assert!(!report.contains("hidden"), "{report}");
     assert_eq!(server.stop().code, Some(0));
+}
+
+#[test]
+fn a_browser_sends_how_its_page_went_and_the_error_of_its_island() {
+    let tracker = Collector::start();
+    let port = tracker.address.port();
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("measured");
+    let _ = std::fs::remove_dir_all(&folder);
+    let settings = format!(
+        "\n[routing]\nbase_path = \"/app\"\n[observability]\nrum = {{ sample = 1 }}\n\
+         errors = {{ endpoint = \"http://abc@127.0.0.1:{port}/42\" }}\n"
+    );
+    let program = Toolchain::install(&folder).program_set("measured", &folder.join("program"), &settings);
+    let server = Server::start(&program, &[("RT_CORES", "1")]);
+    let url = format!("http://localhost:{}/app", server.address.port());
+    let _browser = Browser::open(&url, &folder.join("profile"));
+
+    let (_, report) = tracker.next(BROWSER).expect("a report");
+    for part in [
+        r#""type":"RangeError","value":"out of range""#,
+        r#""tags":{"kind":"island","island":"cart"}"#,
+        r#""transaction":"GET /""#,
+    ] {
+        assert!(report.contains(part), "no {part}: {report}");
+    }
+    let start = Instant::now();
+    loop {
+        let metrics = Client::connect(server.address).get("/_rt/metrics").body;
+        if metrics.lines().any(|line| line == r#"rt_web_vitals_ttfb_seconds_count{route="/"} 1"#) {
+            break;
+        }
+        assert!(start.elapsed() < BROWSER, "the page sent nothing: {metrics}");
+        thread::sleep(STEP);
+    }
 }

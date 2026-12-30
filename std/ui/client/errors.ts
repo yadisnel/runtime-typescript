@@ -46,12 +46,12 @@ export class Reporter {
     }
   }
 
-  /** Sends what no island catches. */
-  listen(): void {
+  /** Sends what nothing catches; `failing` is the island of an error, when it is of one. */
+  listen(failing: () => string): void {
     self.addEventListener("error", (event: PageError) => {
       // The browser hides the error of a script of another site, and an image that fails has none.
       if (event.error !== undefined && event.error !== null) {
-        this.report(event.error, "");
+        this.report(event.error, failing());
       }
     });
     self.addEventListener("unhandledrejection", (event: PageRejection) => {
