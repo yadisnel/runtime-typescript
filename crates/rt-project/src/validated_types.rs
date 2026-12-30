@@ -23,6 +23,11 @@ const JSON: (&str, &str) = ("rt:json/mod.ts", "json");
 const READERS: [&str; 4] = ["parse", "tryParse", "parseLines", "codec"];
 /// The module and the function that read `MessagePack`.
 const MSGPACK: (&str, &str) = ("rt:encoding/msgpack.ts", "decode");
+/// The module and the classes whose objects a text of JSON writes (028 FR-007).
+const TIME: &str = "rt:time/";
+const TIMES: [&str; 6] = ["Duration", "PlainDate", "PlainDateTime", "PlainTime", "Timestamp", ZONED];
+/// The one whose text names a time zone.
+const ZONED: &str = "ZonedDateTime";
 /// The class of the bytes that `MessagePack` gives.
 const BYTES: (&str, &str) = ("rt:bytes/bytes.ts", "Bytes");
 
@@ -33,7 +38,7 @@ struct Asked {
     ty: TypeId,
     /// Whether the call reads a text, where a `decimal` keeps its digits.
     reads_text: bool,
-    /// Whether the value may have the objects that `MessagePack` gives.
+    /// Whether the value may have objects of some classes.
     classes: Classes,
 }
 
@@ -45,7 +50,8 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
     for Asked { file, span, ty, reads_text, classes } in asked(program) {
         let mut report = |code: Code, message: String| out.push(Misfit { message, ..Misfit::at(code, file, span) });
         let inside = reached_with(program, &mut types, ty, classes).and_then(|inside| {
-            let other = inside.iter().find(|one| matches!(one.kind, Kind::Instance(ty) if !is_packed(program, ty)));
+            let is_known = |ty| if reads_text { written_class(program, ty).is_some() } else { is_packed(program, ty) };
+            let other = inside.iter().find(|one| matches!(one.kind, Kind::Instance(ty) if !is_known(ty)));
             other.map_or(Ok(()), |other| Err(other.ty)).map(|()| inside)
         });
         match inside {
@@ -68,6 +74,28 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
         }
     }
     out
+}
+
+/// The name of the class of `rt:time` whose objects have the type `ty`, when a text of JSON writes them.
+fn written_class(program: &Program, ty: TypeId) -> Option<&str> {
+    let class = &program.classes[program.class_of_instance(ty)?];
+    let is_of_time = program.module(class.file).is_some_and(|module| module.name.starts_with(TIME));
+    Some(class.name.as_str()).filter(|name| is_of_time && TIMES.contains(name))
+}
+
+/// Whether the program reads from JSON a text that may name any time zone.
+pub(crate) fn reads_zones(checked: &Checked) -> bool {
+    let program = &checked.program;
+    let mut types = program.types.clone();
+    asked(program).into_iter().filter(|one| one.reads_text).any(|Asked { ty, .. }| {
+        match reached_with(program, &mut types, ty, Classes::Taken) {
+            Ok(inside) => inside
+                .iter()
+                .any(|one| matches!(one.kind, Kind::Instance(ty) if written_class(program, ty) == Some(ZONED))),
+            // The code that calls the generic function gives the type, which may be one of those.
+            Err(wrong) => is_given(&types, wrong),
+        }
+    })
 }
 
 /// Whether `MessagePack` gives objects of the type `ty`: data and instants.
@@ -113,7 +141,7 @@ impl Finder<'_, '_> {
         let Names { program, file } = self.names;
         let Callee::Expr(callee) = &call.callee else { return None };
         let reads_text = self.reads_text(callee);
-        let classes = if reads_text { Classes::Refused } else { self.classes_of(callee)? };
+        let classes = if reads_text { Classes::Taken } else { self.classes_of(callee)? };
         let ty = *program.type_arguments_at(file, call.span)?.arguments.first()?;
         let span = call.type_args.as_ref().map_or_else(|| callee.span(), |written| written.span);
         Some(Asked { file, span, ty, reads_text, classes })

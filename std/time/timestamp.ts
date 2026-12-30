@@ -1,5 +1,6 @@
 // `Timestamp` (028): a point in real time, to the nanosecond.
 
+import { readAsText } from "../json/classes.ts";
 import {
   civilOf,
   daysOf,
@@ -155,3 +156,5 @@ export class Timestamp {
     return new Date(numberOf(this.epochMillis));
   }
 }
+
+readAsText("Timestamp", (text) => Timestamp.parse(text));
