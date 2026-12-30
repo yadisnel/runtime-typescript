@@ -20,7 +20,7 @@ use rt_abi::parcel::Parcel;
 use rt_abi::promise::{Promise, PromiseState};
 use rt_abi::smp_entry;
 use rt_abi::timers::{self, Host};
-use rt_abi::{jobs, microtasks, start_core, string_object, symbolize, weak_entry};
+use rt_abi::{calls, jobs, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
 use rt_gc::{Arena, CollectKind, GcParams, Heap};
@@ -329,7 +329,7 @@ impl Program {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
             // The clock stops when the program has its result: a job of `schedule` always has another time to wait for.
-            let goes_on = || run_cores() || run_jobs() || (is_pending(promise.object()) && run_timers());
+            let goes_on = || run_cores() || run_jobs() || run_calls() || (is_pending(promise.object()) && run_timers());
             while goes_on() {}
             while is_pending(promise.object()) && WORLD.get().is_some_and(|happen| happen()) {
                 while goes_on() {}
@@ -433,6 +433,15 @@ fn run_jobs() -> bool {
         microtasks::run();
     });
     true
+}
+
+/// Goes on with the operations that wait for another side; whether one has ended.
+fn run_calls() -> bool {
+    let has_ended = calls::go_on();
+    if has_ended {
+        microtasks::run();
+    }
+    has_ended
 }
 
 /// Goes to the time of the next timer and runs those of that time; whether there was one.

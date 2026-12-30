@@ -133,6 +133,10 @@ name = "logs"
 path = "tests/logs.rs"
 
 [[test]]
+name = "jobs"
+path = "tests/jobs.rs"
+
+[[test]]
 name = "metrics"
 path = "tests/metrics.rs"
 

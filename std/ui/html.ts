@@ -60,7 +60,7 @@ export class Block {
 }
 
 /** The components around an output. */
-export interface Scope {
+interface Scope {
   readonly block: Block | null;
   readonly choice: Choice | null;
   readonly boundary: Handler | null;
@@ -112,7 +112,7 @@ export function errorOf(thrown: unknown): Error {
  * on the heap (008), so all the code that makes a promise is here: the methods of a class without objects never run, and
  * a page that waits for nothing is in the arena of its request.
  */
-export class Waiting {
+class Waiting {
   readonly #parts: Promise<void>[];
   /** The end of the parts of an output that nobody reads. */
   #left: Promise<unknown> | null = null;

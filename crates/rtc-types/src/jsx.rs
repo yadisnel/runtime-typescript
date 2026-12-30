@@ -148,12 +148,12 @@ impl Checker {
     /// A JSX element: its tag's props, its attributes and children checked; a `JSX.Element`.
     pub(crate) fn jsx_element(&mut self, element: &JSXElement) -> TypeId {
         let mut known = Known::new();
-        let mut gives = None;
-        let props = match self.jsx_props(&element.opening.name, &mut gives) {
+        let mut made = None;
+        let props = match self.jsx_props(&element.opening.name, &mut made) {
             Some(Taken::Props(props)) => Some(props),
             Some(Taken::Generic(signature)) => {
-                self.jsx_generic_props(&signature, element, &mut known).map(|(props, given)| {
-                    gives = Some(given);
+                self.jsx_generic_props(&signature, element, &mut known).map(|(props, result)| {
+                    made = Some(result);
                     props
                 })
             }
@@ -189,7 +189,7 @@ impl Checker {
         if let Some((props, properties)) = shaped {
             self.jsx_missing(props, &properties, &given, !children.is_empty(), tag);
         }
-        self.know_element(element, whole, gives);
+        self.know_element(element, whole, made);
         self.jsx_type("Element").unwrap_or(well_known::ERROR)
     }
 

@@ -6,7 +6,7 @@ import { type Element, Html, type Output } from "./html.ts";
 const NO_CONTEXT = "ERR_UI_CONTEXT";
 
 /** What the calls of `resource` of a component asked for, in order: it finds it here when it runs again. */
-export class Requests {
+class Requests {
   readonly #all: object[] = [];
   /** How many calls it has made this time. */
   #next: i32 = 0;

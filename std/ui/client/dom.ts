@@ -52,6 +52,6 @@ export interface Observer {
 }
 
 export declare const document: DomDocument;
-export declare const IntersectionObserver: new(seen: (all: readonly Seen[]) => void) => Observer;
+export declare const IntersectionObserver: new (seen: (all: readonly Seen[]) => void) => Observer;
 export declare const requestIdleCallback: ((run: () => void) => number) | undefined;
 export declare function reportError(error: Error): void;

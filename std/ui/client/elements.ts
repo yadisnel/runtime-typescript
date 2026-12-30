@@ -46,7 +46,9 @@ function described(node: DomNode | null): string {
   if (node === null) {
     return "nothing";
   }
-  return node.nodeType === ELEMENT ? `<${(node as DomElement).localName}>` : `"${node.textContent ?? ""}"`;
+  return node.nodeType === ELEMENT
+    ? `<${(node as DomElement).localName}>`
+    : `"${node.textContent ?? ""}"`;
 }
 
 /** Where the next node goes: before `next`, or `next` itself when the server wrote it. */
@@ -96,8 +98,11 @@ export function element(mount: (to: Place) => void): View {
 
 function made(parent: DomNode, tag: string): DomElement {
   const outer = parent.nodeType === ELEMENT ? parent as DomElement : null;
-  const isInside = outer !== null && outer.namespaceURI === SVG && outer.localName !== "foreignObject";
-  return tag === "svg" || isInside ? document.createElementNS(SVG, tag) : document.createElement(tag);
+  const isInside =
+    outer !== null && outer.namespaceURI === SVG && outer.localName !== "foreignObject";
+  return tag === "svg" || isInside
+    ? document.createElementNS(SVG, tag)
+    : document.createElement(tag);
 }
 
 /** The element `tag`, and where what is inside goes. */
@@ -168,7 +173,9 @@ function putText(to: Place, data: string): void {
 }
 
 function isText(value: Element): boolean {
-  return typeof value === "string" && value !== "" || typeof value === "number" || typeof value === "bigint";
+  return typeof value === "string" && value !== "" ||
+    typeof value === "number" ||
+    typeof value === "bigint";
 }
 
 /** Takes out what is between two nodes. */
@@ -250,7 +257,10 @@ export function url(inside: Place, name: string, read: () => AttributeValue): vo
   });
 }
 
-export function style(inside: Place, read: () => string | StyleProperties | null | undefined): void {
+export function style(
+  inside: Place,
+  read: () => string | StyleProperties | null | undefined,
+): void {
   attribute(inside, "style", () => {
     const value = read();
     if (value === null || value === undefined || typeof value === "string") {
@@ -267,7 +277,11 @@ export function style(inside: Place, read: () => string | StyleProperties | null
 }
 
 /** Listens to the event `name` with the function that `read` gives then. */
-export function on(inside: Place, name: string, read: () => ((event: Event) => void) | null | undefined): void {
+export function on(
+  inside: Place,
+  name: string,
+  read: () => ((event: Event) => void) | null | undefined,
+): void {
   const listener = (event: Event): void => untrack(() => read()?.(event));
   inside.parent.addEventListener(name, listener);
   onCleanup(() => inside.parent.removeEventListener(name, listener));

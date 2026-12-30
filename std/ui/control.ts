@@ -70,7 +70,9 @@ export function Match<T>(props: { when: T; children: Element }): Element {
 export type Component<P> = (props: P) => Child;
 
 /** Renders the component that `component` names, with the other props. */
-export function Dynamic<P extends object, E extends Child>(props: { component: (props: P) => E } & P): E {
+export function Dynamic<P extends object, E extends Child>(
+  props: { component: (props: P) => E } & P,
+): E {
   return props.component(props);
 }
 

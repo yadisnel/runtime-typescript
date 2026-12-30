@@ -204,12 +204,15 @@ export function signal<T>(initial: T, options: SignalOptions<T> = {}): [
 
 export function computed<T>(f: () => T): () => T {
   let known: { value: T } | null = null;
-  const cell = new Cell(() => {
+  const cell = new Cell(
+    () => {
       const value = f();
       const isOther = known === null || !Object.is(known.value, value);
       known = { value };
       return isOther;
-    }, false);
+    },
+    false,
+  );
   return () => {
     cell.read();
     // After an error there is no value: it is thrown again.
@@ -220,7 +223,8 @@ export function computed<T>(f: () => T): () => T {
 /** Runs `f` now, and again after the values that it read change. What it returns runs before the next time. */
 export function effect(f: () => void | (() => void)): void {
   const inside = new Owner(owner);
-  const cell = new Cell(() => {
+  const cell = new Cell(
+    () => {
       inside.end();
       try {
         const end = owned(inside, f);
@@ -231,7 +235,9 @@ export function effect(f: () => void | (() => void)): void {
         inside.fail(error instanceof Error ? error : new Error(String(error)));
       }
       return false;
-    }, true);
+    },
+    true,
+  );
   owner?.add(() => {
     cell.update = null;
     cell.leave();

@@ -64,12 +64,11 @@ function follow(
 ): void {
   for (const [process, link] of links.entries()) {
     const leader = new Leader(link, name);
-    const policy = { overlap, timeout: undefined, retries: 0, catchUp: "none" as const };
     const job = new Job(
       name,
       new Cron(cron, "UTC"),
       (ctx) => f(process, ctx),
-      policy,
+      { overlap, timeout: undefined, retries: 0, catchUp: "none" },
       leader,
       leader,
     );

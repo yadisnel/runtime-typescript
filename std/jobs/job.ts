@@ -61,6 +61,12 @@ export class Job {
   #running: i32 = 0;
   /** The run that another process does and this one waits for. */
   #awaited: i64 | undefined = undefined;
+  /** Whether the process ends, so no run begins. */
+  #isClosed = false;
+  /** Aborted when the process waits for the runs no more. */
+  readonly #ending = new AbortController();
+  /** Called when the last run ends. */
+  #onIdle: () => void = () => {};
   /** The end of the last run, for those that wait for it. */
   #last: Promise<void> = Promise.resolve();
 
@@ -86,7 +92,7 @@ export class Job {
     let last = (await this.#opened()) ?? Timestamp.now().epochSeconds;
     for (;;) {
       const next = this.#cron.after(last);
-      if (next === undefined) {
+      if (next === undefined || this.#isClosed) {
         return;
       }
       const now = Timestamp.now();
@@ -116,6 +122,21 @@ export class Job {
       running: this.#running,
       last: last === undefined ? null : json.value(last),
     };
+  }
+
+  /** Begins no more runs, and waits for the end of those that there are. */
+  async close(): Promise<void> {
+    this.#isClosed = true;
+    if (this.#running > 0) {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      this.#onIdle = resolve;
+      await promise;
+    }
+  }
+
+  /** Tells the runs to stop. */
+  abort(): void {
+    this.#ending.abort();
   }
 
   /** Does a run whose time is now, as one of the schedule, and waits until it ends. */
@@ -188,6 +209,9 @@ export class Job {
 
   /** Does a run, unless another process does it. */
   async #attempts(second: i64): Promise<void> {
+    if (this.#isClosed) {
+      return;
+    }
     this.#running += 1;
     if (this.#leader === undefined) {
       await this.#tries(second, undefined);
@@ -203,13 +227,16 @@ export class Job {
       }
     }
     this.#running -= 1;
+    if (this.#running === 0) {
+      this.#onIdle();
+    }
   }
 
   /** Runs the job until an attempt ends well, there are no more, or another process may do the run. */
   async #tries(second: i64, lost: AbortSignal | undefined): Promise<void> {
     let delay = FIRST_DELAY;
     for (let attempt: i32 = 1; !(await this.#attempt(second, attempt, lost)); attempt += 1) {
-      if (attempt > this.#policy.retries) {
+      if (attempt > this.#policy.retries || this.#isClosed) {
         break;
       }
       await sleep(Duration.seconds(delay));
@@ -227,7 +254,8 @@ export class Job {
     const startedAt = Timestamp.now();
     const { timeout } = this.#policy;
     const run = (own: AbortSignal): Promise<void> => {
-      const signal = lost === undefined ? own : AbortSignal.any([own, lost]);
+      const ending = this.#ending.signal;
+      const signal = AbortSignal.any(lost === undefined ? [own, ending] : [own, ending, lost]);
       return this.#run({ scheduledAt, attempt, signal, log });
     };
     let wrong: string | undefined = undefined;

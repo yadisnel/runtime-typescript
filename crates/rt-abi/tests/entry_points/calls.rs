@@ -241,6 +241,29 @@ fn an_operation_that_would_end_after_its_call_is_dropped_before() {
 }
 
 #[test]
+fn an_operation_without_a_core_ends_when_it_can() {
+    thread_local! {
+        static IS_OPEN: Cell<bool> = const { Cell::new(false) };
+    }
+    let _core = start_calls();
+    let operation = |number| {
+        poll_fn(move |_| if IS_OPEN.get() { Poll::Ready(Ok(Answer::of_numbers(vec![number]))) } else { Poll::Pending })
+    };
+    let [first, second, last] = [(); 3].map(|()| new_call());
+    let [one, two, three] = [first, second, last].map(started);
+    calls::finish_later(first, operation(1));
+    calls::finish_later(second, operation(2));
+    assert!(!calls::go_on());
+    rt_call_cancel(second);
+    assert_eq!(take_ended(), [two]);
+    IS_OPEN.set(true);
+    assert!(calls::go_on() && !calls::go_on());
+    assert_eq!((take_ended(), rt_call_number(first, 0)), (vec![one], 1));
+    calls::finish_later(last, operation(3));
+    assert_eq!((take_ended(), rt_call_number(last, 0)), (vec![three], 3));
+}
+
+#[test]
 fn the_calls_of_a_request_end_with_it() {
     let _core = start_calls();
     let request = Owner::request();

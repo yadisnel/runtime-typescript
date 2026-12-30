@@ -1,7 +1,8 @@
 // `cachedComponent` (066): the HTML of a component by its props.
+import { within } from "../ui/around.ts";
 import { writeComponent } from "../ui/component.ts";
 import type { Component } from "../ui/control.ts";
-import { type Element, Html, Output, Page } from "../ui/html.ts";
+import { type Child, type Element, Html, Output, Page, waiting } from "../ui/html.ts";
 import { cached, type Serializable } from "./data.ts";
 import type { CacheLife } from "./life.ts";
 
@@ -17,12 +18,17 @@ export interface CachedComponentOptions<P extends Serializable> {
   tags?: string[] | ((props: P) => string[]);
 }
 
+/** Where nothing is around. */
+const ALONE = { block: null, choice: null, boundary: null };
+
 /** Its page is one of its own: what is around the component is not among its props, so it does not see it. */
-async function rendered(component: () => Element): Promise<Written> {
+async function rendered(component: () => Child): Promise<Written> {
   const page = new Page(true);
-  const output = new Output(page, null, null);
-  writeComponent(output, component);
-  await output.settled();
+  const output = new Output(page, ALONE);
+  within(null, () => writeComponent(output, () => waiting(component())));
+  if (output.waiting !== null) {
+    await output.waiting.settled();
+  }
   return {
     html: output.text(),
     title: page.title === null ? null : page.title.text(),
@@ -31,7 +37,7 @@ async function rendered(component: () => Element): Promise<Written> {
 }
 
 function raw(to: Output, html: string): Output {
-  const content = to.inner(null);
+  const content = to.inner(ALONE);
   content.raw(html);
   return content;
 }
