@@ -1,0 +1,9 @@
+error[route::unknown-href]: no route of the program has the address "/blgo"
+ --> src/routes/index.tsx:4:16
+  |
+4 |   return <Link href="/blgo">Blog</Link>;
+  |                ^^^^
+  |
+  = help: Correct the address, or add the file of the route. With parameters, write it with `href(pattern, params)`; for another site or a file of `assets/`, use `<a>`.
+
+1 error

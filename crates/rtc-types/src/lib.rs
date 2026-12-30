@@ -86,6 +86,7 @@ mod given_parameters;
 mod grammar;
 mod hashable;
 mod heritage;
+mod hrefs;
 mod import_types;
 mod imports;
 mod index_errors;

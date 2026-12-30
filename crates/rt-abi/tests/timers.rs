@@ -21,8 +21,8 @@ mod cases {
 
     const CASE_VAR: &str = "RT_TIMERS_CASE";
     const VOID_PROMISE: u32 = 310;
-    /// One type: its number, its size and its two pointers.
-    static TYPES: &[u32] = &[1, VOID_PROMISE, 32, 2, 16, 24];
+    /// One type: its number, its size, its two pointers and no places.
+    static TYPES: &[u32] = &[1, VOID_PROMISE, 32, 2, 16, 24, 0];
     const HEAP: u8 = 0;
 
     struct Set {

@@ -23,6 +23,8 @@ rt-tls = { path = "../crates/rt-tls" }
 rt-x509 = { path = "../crates/rt-x509" }
 
 [dev-dependencies]
+rt-crypto = { path = "../crates/rt-crypto" }
+rt-std-encoding = { path = "../crates/rt-std-encoding" }
 rt-std-http = { path = "../crates/rt-std-http" }
 
 [features]
@@ -82,6 +84,11 @@ required-features = ["databases"]
 [[test]]
 name = "services"
 path = "tests/services.rs"
+required-features = ["services"]
+
+[[test]]
+name = "autobahn"
+path = "tests/autobahn.rs"
 required-features = ["services"]
 
 [[test]]

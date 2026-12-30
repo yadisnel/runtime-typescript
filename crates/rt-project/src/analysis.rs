@@ -23,6 +23,7 @@ use rtc_types::{Checked, File, Linked, QueryRows, SCRIPT, check_queried};
 
 use crate::assets::{self, Assets, Loaded, Making};
 use crate::disk::Once;
+use crate::links::WithRoutes;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
@@ -139,6 +140,7 @@ pub(crate) fn built(
     imported: Imported,
 ) -> Result<Analysis, ProjectError> {
     let start = Instant::now();
+    let files = &WithRoutes::new(files, context, &roots.routes, project.manifest.text("routing.base_path"));
     let mut graph = build_with(files, context, roots, &threads);
     let parsing = start.elapsed();
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();

@@ -86,6 +86,33 @@ fn curl_reads_and_writes_with_each_protocol_and_follows_the_way_to_https() {
     assert_eq!(server.stop().code, Some(0));
 }
 
+/// The command of `h2spec`, which exists for x86-64 alone: another machine runs it through QEMU, with the C library of the
+/// cross compiler.
+fn h2spec() -> Command {
+    const PROGRAM: &str = "/usr/local/bin/h2spec";
+    if cfg!(target_arch = "x86_64") {
+        return Command::new(PROGRAM);
+    }
+    let mut command = Command::new("qemu-x86_64-static");
+    command.args(["-L", "/usr/x86_64-linux-gnu", PROGRAM]);
+    command
+}
+
+// covers 033/FR-004, 033/SC-001
+#[test]
+fn http2_passes_every_case_of_h2spec() {
+    let program = program("https-h2spec", 0);
+    let folder = program.parent().expect("a folder");
+    certify(folder);
+    let server = started(&program, folder);
+    let port = server.address.port().to_string();
+    let mut command = h2spec();
+    command.args(["--host", "localhost", "--port", &port, "--tls", "--insecure", "--strict"]);
+    let output = command.output().expect("h2spec runs");
+    let told = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success() && told.contains(" 0 skipped, 0 failed"), "{told}");
+}
+
 // covers 032/FR-004
 #[test]
 fn a_certificate_that_changes_leaves_the_open_connections() {

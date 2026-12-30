@@ -6,6 +6,7 @@ import { sqlite } from "rt:sqlite";
 
 import { left, sleeps } from "./left.ts";
 import { copies, listens } from "./postgres.ts";
+import { sessions } from "./sessions.ts";
 import { errors, migrations, pool, queries, streams, transactions, types } from "./shared.ts";
 
 const ACCOUNT = "test";
@@ -22,6 +23,14 @@ function open(name: string): Database {
     default:
       return sqlite.open(":memory:");
   }
+}
+
+/** The check of the sessions, and its table away. */
+async function withoutRecords(db: Database): Promise<string[]> {
+  await db.sql`drop table if exists rt_records`;
+  const lines = await sessions(db);
+  await db.sql`drop table rt_records`;
+  return lines;
 }
 
 async function answer(name: string, check: string, db: Database): Promise<string[]> {
@@ -46,6 +55,8 @@ async function answer(name: string, check: string, db: Database): Promise<string
       return await left(db, name);
     case "copies":
       return await copies(db);
+    case "sessions":
+      return await withoutRecords(db);
     case "listens":
       return await listens(db);
     default:

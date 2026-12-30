@@ -1,4 +1,5 @@
 // The client of `rt:redis` (037 FR-001, FR-002).
+import type { RecordStore } from "../auth/records.ts";
 import type { Bytes } from "../bytes/bytes.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { TaskStore } from "../http/task_store.ts";
@@ -26,6 +27,7 @@ import * as commands from "./commands.ts";
 import type { AddOptions, RangeOptions, ReadOptions, ScanOptions, SetOptions } from "./commands.ts";
 import { observed } from "./observed.ts";
 import { type ConnectOptions, putOptions } from "./options.ts";
+import { RedisRecords } from "./records.ts";
 import * as replies from "./replies.ts";
 import type { StreamEntries } from "./replies.ts";
 import { heard, heardByPattern, heardData } from "./subscriptions.ts";
@@ -275,6 +277,10 @@ export class Redis {
 
   tasks$(name: string): TaskStore {
     return new RedisTasks(this, name);
+  }
+
+  records$(use: string): RecordStore {
+    return new RedisRecords(this, use);
   }
 
   script(source: string): RedisScript {

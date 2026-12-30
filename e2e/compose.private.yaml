@@ -23,3 +23,5 @@ services:
     ports: !reset []
   pebble:
     ports: !reset []
+  mailpit:
+    ports: !reset []

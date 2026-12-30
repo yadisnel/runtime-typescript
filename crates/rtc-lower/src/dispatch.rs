@@ -201,6 +201,8 @@ impl FunctionCx<'_, '_> {
             return Ok(true);
         }
         let calls = |value: &Value, param: &Type| match (self.ty(*value), self.cx.closure_in(param)) {
+            // Nobody calls what is `unknown`, as the `S` of the `delete<S>` of a set when the call does not tell it.
+            _ if self.cx.is_unknown(param) => true,
             (Type::Closure(given), Some(called)) => {
                 // A method with a parameter of type `never` calls it with nothing: it has no value for it.
                 let is_taken = |a: &Type, b: &Type| *a == Type::Undefined || self.meets(a, b);

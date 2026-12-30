@@ -93,13 +93,16 @@ fn read(library: &Path, out: &Path, found: &mut BTreeMap<PathBuf, String>) -> io
     Ok(())
 }
 
+/// The declarations of the module with the routes of a program, in [`TYPES`].
+const ROUTES: &str = "rt/ui/routes.d.ts";
+
 /// Writes in `project` the declarations of `library`, the `std/` of a toolchain: only those that are not there, and
-/// without the ones of another toolchain. The program that calls it has a deep stack ([`crate::pool::deep`]).
+/// without the ones of another toolchain. `routes` is the module of the program with its routes ([`crate::links::of`]). The program that calls it has a deep stack ([`crate::pool::deep`]).
 ///
 /// # Errors
 ///
 /// A file that cannot be read or written.
-pub fn write(project: &Path, library: &Path) -> io::Result<()> {
+pub fn write(project: &Path, library: &Path, routes: Option<&str>) -> io::Result<()> {
     let folder = project.join(TYPES);
     let mut wanted = BTreeMap::new();
     for (modules, name) in [(library.to_path_buf(), STABLE), (library.join(EXPERIMENTAL), EXPERIMENTAL)] {
@@ -115,6 +118,9 @@ pub fn write(project: &Path, library: &Path) -> io::Result<()> {
                 fs::remove_file(old)?;
             }
         }
+    }
+    if let Some(own) = wanted.get_mut(&folder.join(ROUTES)) {
+        *own = routes.and_then(|text| declarations(text, FileKind::Ts)).unwrap_or_else(|| std::mem::take(own));
     }
     for (path, text) in wanted {
         if fs::read(&path).is_ok_and(|given| given == text.as_bytes()) {

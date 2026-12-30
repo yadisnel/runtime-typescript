@@ -8587,12 +8587,11 @@ impl Smp {
         const STORAGE_IOCBS: u32 = Reactor::MAX_AIO;
         const PREEMPT_IOCBS: u32 = crate::engine::core::reactor_backend::PREEMPTING_EVENTS as u32;
 
-        let aio_max_nr = crate::engine::util::read_first_line::read_first_line_as::<u32>(
-            std::path::Path::new("/proc/sys/fs/aio-max-nr"),
-        )?;
-        let aio_nr = crate::engine::util::read_first_line::read_first_line_as::<u32>(
-            std::path::Path::new("/proc/sys/fs/aio-nr"),
-        )?;
+        let Some((aio_max_nr, aio_nr)) = crate::engine::core::linux_aio::aio_events_of_machine(
+            std::path::Path::new("/proc/sys"),
+        ) else {
+            return Ok(network_iocbs);
+        };
         let available_aio = aio_max_nr.wrapping_sub(aio_nr);
         let requested_aio_network = network_iocbs * Smp::count();
         let requested_aio_other = reserve_iocbs + (STORAGE_IOCBS + PREEMPT_IOCBS) * Smp::count();

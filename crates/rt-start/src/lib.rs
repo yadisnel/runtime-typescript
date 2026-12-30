@@ -121,7 +121,7 @@ fn heaps() -> Later<Vec<u8>> {
 fn configured(settings: Settings, asked: Option<IpAddr>) -> SocketAddr {
     let host = asked.or_else(|| settings.value("server.hostname")).unwrap_or(address::DEFAULT.ip());
     // A domain with a certificate from an authority needs no other setting.
-    let has_authority = !is_development(settings) && settings.text("tls.mode") == Some("auto");
+    let has_authority = !is_of_dev(settings) && settings.text("tls.mode") == Some("auto");
     let usual = if has_authority { HTTPS_PORT } else { address::DEFAULT.port() };
     SocketAddr::new(host, settings.value("server.port").unwrap_or(usual))
 }
@@ -135,9 +135,14 @@ fn variable_of_dev(settings: Settings, name: &str) -> Option<String> {
     if is_development(settings) { std::env::var(name).ok() } else { None }
 }
 
+/// Whether `rt dev` started this process. An executable of `rt build` for development is one like any other.
+fn is_of_dev(settings: Settings) -> bool {
+    variable_of_dev(settings, dev::SOCKET_VARIABLE).is_some_and(|socket| !socket.is_empty())
+}
+
 /// The certificate of the server; `rt dev` serves plain HTTP.
 fn https(settings: Settings) -> Result<Option<&'static Served>, String> {
-    if is_development(settings) { Ok(None) } else { https::served(|key| settings.text(key)) }
+    if is_of_dev(settings) { Ok(None) } else { https::served(|key| settings.text(key)) }
 }
 
 /// The files that the program serves. Those that are not in the executable are in the folder with its name.

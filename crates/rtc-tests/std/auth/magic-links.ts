@@ -1,9 +1,13 @@
 // @std: auth/magic_link
+// @std: auth/process_links
+// @std: auth/sealed
 // @std: auth/session
 // The magic links (047 T011): one works once, in the browser that asked for it, and what looks at it does not use it up.
-import type { Duration } from "rt:time";
+import { Duration } from "rt:time";
 
 import { type LinkStore, MagicLinks } from "rt:auth/magic_link";
+import { processLinks } from "rt:auth/process_links";
+import { Sealer } from "rt:auth/sealed";
 import type { CookieJar, SessionContext } from "rt:auth/session";
 
 const lines: string[] = [];
@@ -55,28 +59,55 @@ class Memory implements LinkStore {
   }
 }
 
+const PAGE = "https://example.com/enter?lang=en";
+
+function tokenOf(link: string): string {
+  return new URL(link).searchParams.get("token") ?? "";
+}
+
+async function emailOf(links: MagicLinks, browser: Browser, link: string): Promise<string> {
+  const opened = await links.verify(browser, tokenOf(link));
+  return opened === null ? "null" : opened.redirectTo === undefined ? opened.email : `${opened.email} to ${opened.redirectTo}`;
+}
+
 export async function run(): Promise<string> {
+  lines.length = 0;
   const store = new Memory();
-  const links = new MagicLinks(store, ["a secret"]);
+  const sealer = new Sealer(["a secret"], "magic link");
+  const links = new MagicLinks(store, () => sealer);
   const browser = new Browser();
-  const token = await links.begin(browser, "ana@example.com");
+  const begin = async (redirectTo?: string): Promise<string> =>
+    await links.begin(browser, "ana@example.com", redirectTo === undefined ? { url: PAGE } : { url: PAGE, redirectTo });
+  const link = await begin();
+  const token = tokenOf(link);
+  show("link", link.replace(token, "…"));
+  show("bytes of the token", Uint8Array.fromBase64(token, { alphabet: "base64url" }).length);
   show("minutes", store.minutes);
   show("the store has the token", [...store.records].join(" ").includes(token));
   show("the cookie has the token", [...browser.cookies.values.values()].join(" ").includes(token));
-  show("another browser", await links.verify(new Browser(), token));
+  show("another browser", await emailOf(links, new Browser(), link));
   show("another token", await links.verify(browser, "another"));
-  show("the browser", await links.verify(browser, token));
-  show("again", await links.verify(browser, token));
-  const first = await links.begin(browser, "ana@example.com");
+  show("the browser", await emailOf(links, browser, link));
+  show("again", await emailOf(links, browser, link));
+  const first = await begin();
   const cookie = browser.cookies.get("__Host-magic-link") ?? "";
-  const second = await links.begin(browser, "ana@example.com");
-  show("the one before", await links.verify(browser, first));
-  show("the last", await links.verify(browser, second));
+  const second = await begin("/orders?page=2#last");
+  show("the one before", await emailOf(links, browser, first));
+  show("the last", await emailOf(links, browser, second));
   browser.cookies.set("__Host-magic-link", cookie);
-  const both = await Promise.all([links.verify(browser, first), links.verify(browser, first)]);
-  show("two at once", both.filter((email) => email !== null).length);
-  const old = await links.begin(browser, "ana@example.com");
+  const both = await Promise.all([emailOf(links, browser, first), emailOf(links, browser, first)]);
+  show("two at once", both.filter((email) => email !== "null").length);
+  const old = await begin();
   store.age();
-  show("old", await links.verify(browser, old));
+  show("old", await emailOf(links, browser, old));
+  for (const path of ["https://evil.example/", "//evil.example/", "/\\evil.example"]) {
+    show(path, await begin(path).then(() => "sent", (error: unknown) => String(error)));
+  }
+
+  await processLinks.save("a", "one", Duration.minutes(1));
+  await processLinks.save("b", "two", Duration.millis(-1));
+  show("ended", await processLinks.take("b"));
+  show("in the process", await processLinks.take("a"));
+  show("taken", await processLinks.take("a"));
   return lines.join("\n");
 }

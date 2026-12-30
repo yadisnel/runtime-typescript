@@ -5,3 +5,4 @@ mod messages;
 mod reader;
 mod server;
 mod signature;
+mod verifier;

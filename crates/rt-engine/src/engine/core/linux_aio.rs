@@ -528,8 +528,13 @@ pub mod internal {
                         std::path::Path::new(path),
                     )
                 };
-                let (in_use, max) =
-                    (read("/proc/sys/fs/aio-nr")?, read("/proc/sys/fs/aio-max-nr")?);
+                let (Ok(in_use), Ok(max)) =
+                    (read("/proc/sys/fs/aio-nr"), read("/proc/sys/fs/aio-max-nr"))
+                else {
+                    return Err(ExceptionPtr::new(RuntimeError::new(format!(
+                        "Could not setup Async I/O: {msg}. It needs {nr} events, over the limit of the machine."
+                    ))));
+                };
                 return Err(ExceptionPtr::new(RuntimeError::new(
                     crate::engine::core::linux_aio::aio_setup_eagain_message(
                         &msg, nr as u64, in_use, max,
@@ -553,6 +558,16 @@ pub mod internal {
 /// `linux-aio-nowait` option).
 pub use crate::engine::core::reactor::aio_nowait_supported;
 
+/// How many events the processes of the machine may ask for together (`fs/aio-max-nr`) and how many they have
+/// (`fs/aio-nr`), in the folder `sys` of `/proc`. `None` where it is not mounted, as in an empty root: nobody
+/// knows then, and `io_setup(2)` says whether there is room.
+pub(crate) fn aio_events_of_machine(sys: &std::path::Path) -> Option<(u32, u32)> {
+    let read = |name: &str| {
+        crate::engine::util::read_first_line::read_first_line_as::<u32>(&sys.join(name)).ok()
+    };
+    Some((read("fs/aio-max-nr")?, read("fs/aio-nr")?))
+}
+
 /// The error of `io_setup(2)` failing with `EAGAIN`: the events asked for do not fit next to the
 /// ones every process of the machine already holds (`/proc/sys/fs/aio-nr`) under the limit
 /// (`/proc/sys/fs/aio-max-nr`). The message gives the three numbers and the limit that would fit.
@@ -562,4 +577,21 @@ pub fn aio_setup_eagain_message(reason: &str, asked: u64, in_use: u64, max: u64)
          of /proc/sys/fs/aio-max-nr are in use. Set /proc/sys/fs/aio-max-nr to at least {}.",
         in_use + asked
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::aio_events_of_machine;
+
+    #[test]
+    fn the_events_of_the_machine_are_not_known_without_proc() {
+        let sys = std::env::temp_dir().join(format!("rt-aio-{}", std::process::id()));
+        std::fs::create_dir_all(sys.join("fs")).expect("a folder");
+        assert_eq!(aio_events_of_machine(&sys), None);
+        std::fs::write(sys.join("fs/aio-max-nr"), "65536\n").expect("the limit");
+        assert_eq!(aio_events_of_machine(&sys), None);
+        std::fs::write(sys.join("fs/aio-nr"), "11\n").expect("the use");
+        assert_eq!(aio_events_of_machine(&sys), Some((65536, 11)));
+        std::fs::remove_dir_all(&sys).expect("the folder goes");
+    }
 }
