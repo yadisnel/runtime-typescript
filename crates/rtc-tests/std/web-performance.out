@@ -1,0 +1,14 @@
+true true true
+one mark 5 0 {"a":[1]}
+true true {"name":"one","entryType":"mark","startTime":5,"duration":0,"detail":{"a":[1]}}
+true null
+7 2 null true
+true 0
+9
+one:mark:5:0,one:mark:7:0 true
+one:mark:5:0,one:mark:7:0,two:mark:9:0
+b:measure:1:3,a:measure:7:2,c:measure:9:2,d:measure:15:5
+one:mark:5:0,one:mark:7:0 0
+SyntaxError TypeError
+TypeError
+TypeError

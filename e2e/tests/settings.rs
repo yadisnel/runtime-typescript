@@ -19,7 +19,7 @@ fn post(client: &mut Client, body: &str) -> u16 {
     client.answer().status
 }
 
-// covers 033/FR-003 033/FR-013 033/FR-015 002/FR-008
+// covers 033/FR-003, 033/FR-013, 033/FR-015, 002/FR-008, 056/FR-009
 #[test]
 fn the_program_runs_with_what_its_project_sets() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
@@ -49,4 +49,5 @@ fn the_program_runs_with_what_its_project_sets() {
         assert_eq!((answer.status, answer.header("location")), (308, Some(location)), "{path}");
     }
     assert_eq!(client.get("/shown/one?x=1").body, "?name=one&x=1", "a rewrite");
+    assert_eq!(client.get("/search").body, "ERR_REGEX_STEPS");
 }

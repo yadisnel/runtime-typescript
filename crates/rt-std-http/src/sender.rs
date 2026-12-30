@@ -5,46 +5,17 @@ use std::net::{IpAddr, SocketAddr};
 
 use rt_http_proto::http1::Request;
 
+use crate::blocks::Blocks;
+
 const FORWARDED: &str = "forwarded";
 const FORWARDED_FOR: &str = "x-forwarded-for";
 const FORWARDED_PROTO: &str = "x-forwarded-proto";
 const FORWARDED_HOST: &str = "x-forwarded-host";
 const SCHEMES: [&str; 2] = ["http", "https"];
 
-/// The addresses that start with the same bits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Block {
-    start: IpAddr,
-    bits: u32,
-}
-
-impl Block {
-    /// `10.0.0.0/8`, or an address alone.
-    fn read(text: &str) -> Option<Self> {
-        let (start, bits) = text.split_once('/').map_or((text, None), |(start, bits)| (start, Some(bits)));
-        let start: IpAddr = start.parse().ok()?;
-        let most = if start.is_ipv4() { u32::BITS } else { u128::BITS };
-        let bits = bits.map_or(Some(most), |bits| bits.parse().ok())?;
-        (bits <= most).then_some(Self { start, bits })
-    }
-
-    fn has(&self, address: IpAddr) -> bool {
-        // A shift of all the bits leaves nothing to compare.
-        match (self.start, address) {
-            (IpAddr::V4(start), IpAddr::V4(address)) => {
-                (start.to_bits() ^ address.to_bits()).checked_shr(u32::BITS - self.bits).unwrap_or(0) == 0
-            }
-            (IpAddr::V6(start), IpAddr::V6(address)) => {
-                (start.to_bits() ^ address.to_bits()).checked_shr(u128::BITS - self.bits).unwrap_or(0) == 0
-            }
-            _ => false,
-        }
-    }
-}
-
 /// The proxies that the project trusts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Proxies(Vec<Block>);
+pub struct Proxies(Blocks);
 
 /// Who sent a request, and the URL that it wrote.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,12 +48,12 @@ impl Proxies {
     /// The blocks of `text`, between commas. The manifest has checked them.
     #[must_use]
     pub fn read(text: &str) -> Self {
-        Self(text.split(',').filter_map(|block| Block::read(block.trim())).collect())
+        Self(Blocks::read(text))
     }
 
     /// Whether one of the blocks has `address`.
     pub(crate) fn has(&self, address: IpAddr) -> bool {
-        self.0.iter().any(|block| block.has(address))
+        self.0.has(address)
     }
 
     /// Who sent `request`, which came from `peer`. Each proxy adds what it saw at the end, so the lists are read from

@@ -2,7 +2,7 @@
 
 use crate::support::{Project, Ran};
 use crate::toolchain::install;
-use rt_pkg_test::{Registry, manifest};
+use rt_pkg_test::{Registry, VERIFIED, manifest};
 
 /// A project that asks this registry, with a main module.
 fn shop(registry: &Registry, needs: &str, main: &str) -> Project {
@@ -182,6 +182,26 @@ fn an_advisory_of_a_locked_version_fails_from_a_severity_up() {
     let ran = rt(&project, "audit --json --offline");
     let start = "[{\"id\":\"RT-1\",\"package\":\"dates\",\"version\":\"2.0.0\",\"severity\":\"medium\"";
     assert!(ran.code == 0 && ran.out.starts_with(start), "the downloaded feed is used: {ran:?}");
+}
+
+#[test]
+fn the_audit_tells_where_the_packages_were_built() {
+    let registry = Registry::new();
+    registry.publish("dates", "2.0.0", "");
+    registry.publish_with("words", "1.0.0", "", VERIFIED);
+    let project = shop(&registry, "dates = \"2\"\nwords = \"1\"", USES_DATES);
+    assert_eq!(
+        rt(&project, "audit --provenance"),
+        Ran::new(0, "unverified  dates 2.0.0\nverified    words 1.0.0\n", "")
+    );
+    let ran = rt(&project, "audit --provenance --json");
+    let start = "[{\"name\":\"dates\",\"version\":\"2.0.0\",\"provenance\":\"unverified\",\"signer\":\"ed25519:";
+    assert!(ran.code == 0 && ran.out.starts_with(start), "{ran:?}");
+    // What somebody writes in the lock is not what the registry signed.
+    let lock = read(&project, "app/rt.lock").replacen("\nsigner", "\nprovenance = \"verified\"\nsigner", 1);
+    project.write("app/rt.lock", lock.as_bytes());
+    let ran = rt(&project, "audit --provenance");
+    assert!(ran.code == 1 && ran.err.starts_with("error[dep::signature]: "), "{ran:?}");
 }
 
 #[test]

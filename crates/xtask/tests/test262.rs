@@ -326,7 +326,7 @@ fn the_tests_kept_are_built_and_run() {
 
 #[test]
 fn the_options_of_the_command() {
-    let read = |args: &[&str]| options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>());
+    let read = |args: &[&str]| options("test262", &args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>());
     assert_eq!(read(&[]), Ok(Options::default()));
     let all = Options { select: true, release: true, filter: "Array".to_owned() };
     assert_eq!(read(&["--select", "--release", "--filter", "Array"]), Ok(all));

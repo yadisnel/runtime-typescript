@@ -1,6 +1,6 @@
 //! Signals (002 FR-016). The first `SIGTERM` or `SIGINT` starts a graceful shutdown on every core: after the delay that
-//! the project sets, the listeners stop accepting, so the program's accept loops end, and the hooks of [`on_shutdown`] run. A second one ends the process at
-//! once with code 130. `SIGHUP` runs the hooks of [`on_reload`] on every core. `SIGPIPE` is ignored, as the standard
+//! the project sets, the listeners stop accepting, so the program's accept loops end, and the hooks of [`on_shutdown`]
+//! run. A second one ends the process at once with code 130. `SIGHUP` runs the hooks of [`on_reload`] on every core. `SIGPIPE` is ignored, as the standard
 //! library already sets for Rust programs: a write to a closed peer fails with `EPIPE`.
 
 use std::io::Write as _;
@@ -32,6 +32,7 @@ static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 pub fn exit(code: i32) -> ! {
     // A closed output loses it.
     let _ = std::io::stdout().flush();
+    crate::log::flush();
     exit_immediately(code)
 }
 

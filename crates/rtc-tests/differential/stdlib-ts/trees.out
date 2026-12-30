@@ -1,0 +1,20 @@
+{"b":[1,{"c":null}],"a":{"x/y":true,"~":"tilde"},"n":-15}
+: {"b":[1,{"c":null}],"a":{"x/y":true,"~":"tilde"},"n":-15}
+/b/1/c: "nothing"
+/a/x~1y: true
+/a/~0: "tilde"
+/n: -15
+/b/2: "nothing"
+/b/01: "nothing"
+a: "nothing"
+{"a":{"x/y":true,"new":[{}]},"n":{}}
+{"b":[1,{"c":null}],"a":{"x/y":true,"~":"tilde"},"n":-15}
+true
+false
+{
+ "a": "é",
+ "b": [
+  1,
+  {}
+ ]
+}

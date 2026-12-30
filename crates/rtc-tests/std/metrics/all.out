@@ -1,0 +1,39 @@
+given
+TypeError
+TypeError ERR_METRIC
+TypeError ERR_METRIC
+TypeError ERR_METRIC
+TypeError ERR_METRIC
+TypeError ERR_METRIC
+TypeError ERR_METRIC
+nothing
+RangeError ERR_OUT_OF_RANGE
+TypeError ERR_METRIC
+TypeError ERR_METRIC
+TypeError ERR_METRIC
+# HELP least The least one.
+# TYPE least gauge
+least -2.5
+# HELP most The greatest one.
+# TYPE most gauge
+most +Inf
+# HELP open Those of every core.
+# TYPE open gauge
+open 14
+# HELP plain_total Without labels.
+# TYPE plain_total counter
+plain_total 0
+# HELP sizes Sizes.
+# TYPE sizes histogram
+sizes_bucket{of="x",le="1"} 4
+sizes_bucket{of="x",le="2.5"} 6
+sizes_bucket{of="x",le="+Inf"} 10
+sizes_sum{of="x"} 213
+sizes_count{of="x"} 10
+# HELP times_seconds Times.
+# TYPE times_seconds histogram
+times_seconds_count 4
+# HELP visits_total Visits.\nOf \\ each page.
+# TYPE visits_total counter
+visits_total{page="/a\"b\\\n",kind="new"} 2
+visits_total{page="/",kind="new"} 10

@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod analyze;
 pub mod args;
 mod assets;
 pub mod bill;

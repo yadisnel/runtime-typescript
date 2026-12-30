@@ -126,6 +126,7 @@ const BUILD: &[OptionSpec] = &[
     OptionSpec { name: "--explain", value: Some("file:line"), help: "print what the compiler decides there, and stop" },
     OptionSpec { name: "--explain-comptime", value: None, help: "print the calls of `comptime` and what they read" },
     OptionSpec { name: "--timings", value: None, help: "print the time of each stage and of each module" },
+    OptionSpec { name: "--analyze", value: None, help: "write what takes the room of the program to `analyze.html`" },
     OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
 ];
 
@@ -184,6 +185,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::new::init,
     },
     CommandSpec {
+        name: "migrate",
+        usage: "<folder>",
+        summary: "Convert a project of another framework into a new project.",
+        options: &[
+            OptionSpec { name: "--from", value: Some("express"), help: "the framework of the project" },
+            OptionSpec { name: "--out", value: Some("folder"), help: "the folder of the new project" },
+            OptionSpec { name: "--report", value: Some("file"), help: "where the report goes" },
+        ],
+        max_arguments: 1,
+        run: cmd::migrate::run,
+    },
+    CommandSpec {
         name: "check",
         usage: "[paths…]",
         summary: "Find the errors of the project without building it.",
@@ -193,6 +206,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             OptionSpec { name: "--graph", value: None, help: "print the modules and their imports" },
             OptionSpec { name: "--watch", value: None, help: "check again after each change" },
             OptionSpec { name: "--boundaries", value: None, help: "check only what the modules import" },
+            OptionSpec { name: "--security", value: None, help: "print the settings that protect the program" },
             OptionSpec {
                 name: "--explain",
                 value: Some("file"),
@@ -287,6 +301,11 @@ pub const COMMANDS: &[CommandSpec] = &[
                 value: Some("low|medium|high|critical"),
                 help: "fail from this severity up, instead of `high`",
             },
+            OptionSpec {
+                name: "--provenance",
+                value: None,
+                help: "say instead where each package was built, when it is known",
+            },
         ],
         max_arguments: 0,
         run: cmd::deps::audit,
@@ -356,6 +375,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         ],
         max_arguments: 2,
         run: cmd::module::run,
+    },
+    CommandSpec {
+        name: "jobs",
+        usage: "history <name>",
+        summary: "Show the last runs of a scheduled job.",
+        options: &[JSON],
+        max_arguments: 2,
+        run: cmd::jobs::run,
     },
     CommandSpec {
         name: "test",

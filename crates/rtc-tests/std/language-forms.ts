@@ -56,6 +56,11 @@ export function run(): string {
   out.push(`${x} ${others.y} ${others.z} ${Object.keys(others)}`);
   const { deep: { list: [first = 8, second = note("second", 9)] = [] } = {} }: { deep?: { list?: number[] } } = { deep: { list: [1] } };
   out.push(`${first} ${second}`);
+  const lists: { names?: string[]; sizes?: readonly number[] }[] = [{ names: ["x", "y"], sizes: [1] }, {}];
+  for (const { names = [], sizes = [] } of lists) {
+    names.push("z");
+    out.push(`${names.flatMap((name) => [name, name])} ${sizes.map((size) => size + 1)} ${sizes.length}`);
+  }
   let total = 0;
   for (const [key, { n = 10 }] of [["a", { n: 1 }], ["b", {}]] as [string, { n?: number }][]) total += n + key.length;
   out.push(`${total}`);

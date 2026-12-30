@@ -16,12 +16,32 @@ use rtc_types::numeric::Native;
 use crate::called::chosen;
 use crate::model::Model;
 use crate::subst::{Env, open};
+use crate::uses::Uses;
 
 /// The native of `std/web/native.ts` that makes an object of values without checking them.
 pub const FROM_VALUES: &str = "fromValues";
 
+/// The interface of the library whose objects are instants.
+pub const DATE: &str = "Date";
+/// The native of `std/web/native.ts` that makes an object of texts.
+pub const FROM_TEXTS: &str = "fromTexts";
+
 /// The natives of `std/validate/native.ts` and of `std/web/native.ts` that take a type argument to validate.
-pub const NATIVES: [&str; 5] = ["fromTexts", "isValid", "issuesOf", "madeOf", "schemaText"];
+pub const NATIVES: [&str; 5] = [FROM_TEXTS, "isValid", "issuesOf", "madeOf", "schemaText"];
+
+/// The natives of `std/json/native.ts` that read a text as a type argument, or tell the names of its fields.
+pub const JSON_NATIVES: [&str; 3] = ["decoded", "decodedAs", "fieldNames"];
+
+/// Whether `name` is one of the functions of the library that take a type.
+#[must_use]
+pub fn takes_type(name: &str) -> bool {
+    NATIVES.contains(&name) || JSON_NATIVES.contains(&name)
+}
+
+/// The only property of the type that `std/num/native.ts` gives to the bits of a `decimal`.
+pub const DIGITS_KEY: &str = "digits$";
+/// The class of `decimal`, by its module and its name.
+const DECIMAL: (&str, &str) = ("rt:num/decimal.ts", "decimal");
 
 /// What a value has to be.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,6 +58,8 @@ pub enum Kind {
     Number,
     /// A number that a native type holds.
     Native(Native),
+    /// A `decimal`, which only a text writes: `JSON.parse` rounds a number.
+    Decimal,
     /// Any string.
     Text,
     /// This string.
@@ -54,6 +76,8 @@ pub enum Kind {
     Object(Vec<Property>),
     /// A value of one of the types.
     Union(Vec<TypeId>),
+    /// An object of the class whose instances have this type.
+    Instance(TypeId),
 }
 
 impl Kind {
@@ -93,6 +117,15 @@ pub struct Refinements {
     pub custom: Vec<String>,
 }
 
+/// What to do with a type of the objects of a class.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Classes {
+    /// No value of `JSON.parse` is one.
+    Refused,
+    /// The value may be one.
+    Taken,
+}
+
 /// What a type asks of a value.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Asked {
@@ -110,9 +143,29 @@ pub struct Asked {
 ///
 /// The type that no value can be validated against.
 pub fn asked(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Asked, TypeId> {
+    asked_with(program, types, ty, Classes::Refused)
+}
+
+/// The same for a value that may be an object of a class.
+///
+/// # Errors
+///
+/// The type that no value can be validated against.
+pub fn asked_with(program: &Program, types: &mut Interner, ty: TypeId, classes: Classes) -> Result<Asked, TypeId> {
     let ty = open(types, ty);
     let mut refinements = Refinements::default();
     let mut kinds = Vec::new();
+    // Before the program is linked, a `Date` is an interface.
+    let is_instance = |types: &Interner| {
+        program.class_of_instance(ty).is_some()
+            || program.library_interface_in(types, ty).is_some_and(|(name, _)| name == DATE)
+    };
+    if program.class_of_instance(ty).is_some_and(|class| is_decimal(program, class)) {
+        return Ok(Asked { ty, kind: Kind::Decimal, refinements });
+    }
+    if classes == Classes::Taken && is_instance(types) {
+        return Ok(Asked { ty, kind: Kind::Instance(ty), refinements });
+    }
     for part in types.conjuncts(ty) {
         let part = open(types, part);
         let kind = kind_of(program, types, part, &mut refinements)?;
@@ -149,8 +202,9 @@ fn kind_of(program: &Program, types: &mut Interner, ty: TypeId, refinements: &mu
         Type::Tuple { elements, shape, .. } if shape.is_fixed() => Kind::Tuple(elements),
         Type::Union(members) => Kind::Union(types.in_display_order(&members)),
         Type::Object { properties, calls } if calls.is_empty() && !properties.is_empty() => {
-            if program.class_of_instance(ty).is_some() {
-                return Err(ty);
+            if let Some(class) = program.class_of_instance(ty) {
+                // A branded `decimal` is one too.
+                return if is_decimal(program, class) { Ok(Kind::Decimal) } else { Err(ty) };
             }
             let (brands, own): (Vec<Property>, Vec<Property>) = types
                 .declared_properties(ty)
@@ -166,6 +220,12 @@ fn kind_of(program: &Program, types: &mut Interner, ty: TypeId, refinements: &mu
         }
         _ => return Err(ty),
     })
+}
+
+fn is_decimal(program: &Program, class: usize) -> bool {
+    let class = &program.classes[class];
+    let module = program.modules.iter().find(|module| module.file == class.file);
+    module.is_some_and(|module| (module.name.as_str(), class.name.as_str()) == DECIMAL)
 }
 
 /// Whether `name` is the property of a brand of `rt:validate`.
@@ -233,6 +293,20 @@ impl Refinements {
 ///
 /// The type that no value can be validated against.
 pub fn reached(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Vec<Asked>, TypeId> {
+    reached_with(program, types, ty, Classes::Refused)
+}
+
+/// The same for a value that may have objects of classes.
+///
+/// # Errors
+///
+/// The type that no value can be validated against.
+pub fn reached_with(
+    program: &Program,
+    types: &mut Interner,
+    ty: TypeId,
+    classes: Classes,
+) -> Result<Vec<Asked>, TypeId> {
     let mut found = Vec::new();
     let mut seen = BTreeSet::new();
     let mut pending = vec![ty];
@@ -241,7 +315,7 @@ pub fn reached(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Ve
         if !seen.insert(next) {
             continue;
         }
-        let asked = asked(program, types, next)?;
+        let asked = asked_with(program, types, next, classes)?;
         match &asked.kind {
             Kind::List(element) => pending.push(*element),
             Kind::Tuple(inside) | Kind::Union(inside) => pending.extend(inside.iter().rev()),
@@ -276,6 +350,37 @@ pub fn guarded_argument(model: &Model<'_>, file: usize, callee: &Expr) -> Option
     let PredicateTarget::Param(at) = predicate.target else { return None };
     let told = predicate.ty?;
     (!is_loose(types, told)).then_some((at, told))
+}
+
+/// The names of the properties of the types that the type guards called in `uses` tell of, and of the types inside: the
+/// code that makes a value of such a type reads them of any object.
+#[must_use]
+pub fn told_names<'m>(model: &'m Model<'_>, uses: &Uses<'_>) -> BTreeSet<&'m str> {
+    let types = &model.program.types;
+    let guards = uses.calls.iter().filter_map(|call| guarded_argument(model, call.node.file, call.callee()?));
+    let mut pending: Vec<TypeId> = guards.map(|(_, told)| told).collect();
+    let (mut names, mut seen) = (BTreeSet::new(), BTreeSet::new());
+    while let Some(next) = pending.pop() {
+        if !seen.insert(next) {
+            continue;
+        }
+        for member in types.members(next) {
+            match types.get(member) {
+                Type::Object { properties, .. } => {
+                    names.extend(properties.iter().map(|property| property.name.as_str()));
+                    pending.extend(properties.iter().map(|property| property.ty));
+                }
+                Type::Array { element, .. } => pending.push(*element),
+                Type::Tuple { elements, .. } | Type::Intersection(elements) => pending.extend(elements),
+                Type::Instance { generic, args } => {
+                    pending.push(types.generic_body(*generic));
+                    pending.extend(args);
+                }
+                _ => {}
+            }
+        }
+    }
+    names
 }
 
 /// What a call of a function of type `ty` tells, when it is a type guard, and the type of the argument it asks about.

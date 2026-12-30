@@ -8,6 +8,7 @@ import { SqlError } from "./errors.ts";
 import type { Rendered, SqlFragment } from "./fragment.ts";
 import { fieldsOf, packed, Rows } from "./packed.ts";
 import { inTurn, type Runner, runnerOf, withConnection } from "./runner.ts";
+import { observed } from "./telemetry.ts";
 import type { Transaction } from "./transaction.ts";
 
 const AFFECTED: i64 = 0;
@@ -107,7 +108,8 @@ export class SqlQuery<Row> {
     const { text } = fieldsOf<Row>();
     const session = await runner.session();
     const cursor = await inTurn(session, async () => {
-      const call = await answered(questionOf(START, session.connection, asked, text));
+      const call = await observed(runner.dialect, runner.database, asked.text, () =>
+        answered(questionOf(START, session.connection, asked, text)));
       const id = call.numberAt(0);
       call.end();
       return id;
@@ -144,6 +146,7 @@ export class SqlQuery<Row> {
     const runner = this.#runner();
     const asked = this.#fragment.render(runner.dialect);
     return await withConnection(runner, (connection) =>
-      answered(questionOf(QUERY, connection, asked, fields)));
+      observed(runner.dialect, runner.database, asked.text, () =>
+        answered(questionOf(QUERY, connection, asked, fields))));
   }
 }

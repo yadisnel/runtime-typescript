@@ -279,10 +279,10 @@ impl FunctionCx<'_, '_> {
 
     /// Whether the object `value` has a shape that the object type `ty` admits, and the literals its properties ask for.
     fn has_shape_of(&mut self, value: Value, ty: TypeId, span: Span) -> Lower<Value> {
-        let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), &[ty]);
+        let shapes = self.cx.admitted(&[ty]);
         let properties = self.cx.shared.types.borrow_mut().declared_properties(ty);
         let (join, out) = self.join(Type::I1);
-        for shape in shapes {
+        for &shape in shapes.iter() {
             let Type::Struct(shape) = self.cx.shape_type(shape, &properties, span)? else { continue };
             let (yes, next) = (self.body.block(), self.body.block());
             let held = self.body.emit(Op::InstanceOf { value, shape }, Type::I1);

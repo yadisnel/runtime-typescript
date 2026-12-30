@@ -17,7 +17,10 @@ fn ids(found: &[Incoming]) -> Vec<u32> {
     found
         .iter()
         .map(|i| match i {
-            Incoming::Request { id, .. } | Incoming::Cancelled { id } => *id,
+            Incoming::Request { id, .. }
+            | Incoming::Large { id, .. }
+            | Incoming::Body { id, .. }
+            | Incoming::Cancelled { id } => *id,
         })
         .collect()
 }

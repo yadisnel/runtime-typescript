@@ -15,6 +15,8 @@ fn package(name: &str, source: &str, dependencies: &[&str]) -> Package {
         version: "1.2.0".to_owned(),
         source: source.to_owned(),
         checksum: (!source.starts_with("path+")).then(|| sum('a')),
+        signer: source.starts_with("registry+").then(|| "ed25519:0123456789abcdef0123456789abcdef".to_owned()),
+        is_proven: source.starts_with("registry+"),
         dependencies: dependencies.iter().map(|&name| name.to_owned()).collect(),
     }
 }
@@ -97,10 +99,14 @@ fn each_value_has_its_form() {
         assert_eq!(with(&sum('a'), &wrong), [checksum], "{wrong}");
     }
     assert_eq!(with(&format!("checksum = \"{}\"\n", sum('a')), ""), ["4: this table has no `checksum`"]);
-    assert_eq!(with("dependencies = []", "dependencies = [1]"), ["9: `dependencies` is a list of names"]);
-    assert_eq!(with("dependencies = []", "dependencies = 1"), ["9: `dependencies` is a list of names"]);
+    let signer = "9: `signer` is `ed25519:` and 32 hexadecimal digits";
+    assert_eq!(with("\"ed25519:0123", "\"ed25519:"), [signer]);
+    let provenance = "10: `provenance` is \"verified\", or it is absent";
+    assert_eq!(with("provenance = \"verified\"", "provenance = \"unverified\""), [provenance]);
+    assert_eq!(with("dependencies = []", "dependencies = [1]"), ["11: `dependencies` is a list of names"]);
+    assert_eq!(with("dependencies = []", "dependencies = 1"), ["11: `dependencies` is a list of names"]);
     assert_eq!(with("dependencies = []\n", ""), ["4: this table has no `dependencies`"]);
-    assert_eq!(with("dependencies = []", "dependencies = []\nsize = 1"), ["10: `[[package]]` has no key `size`"]);
+    assert_eq!(with("dependencies = []", "dependencies = []\nsize = 1"), ["12: `[[package]]` has no key `size`"]);
 }
 
 #[test]
@@ -109,7 +115,7 @@ fn a_package_is_once_and_its_dependencies_are_there() {
     let mut again = twice.packages[0].clone();
     again.version = "2.0.0".to_owned();
     twice.packages.push(again);
-    assert_eq!(wrong(&twice.text()), ["11: `@a/dates` is twice in the file"]);
+    assert_eq!(wrong(&twice.text()), ["13: `@a/dates` is twice in the file"]);
     let mut missing = lock();
     missing.packages.remove(0);
     let expected = [
@@ -118,7 +124,7 @@ fn a_package_is_once_and_its_dependencies_are_there() {
     ];
     assert_eq!(wrong(&missing.text()), expected);
     let text = lock().text().replace("0.5.0", "0.4.0");
-    assert_eq!(wrong(&text), ["29: the crate `image` 0.4.0 is twice in the file"]);
+    assert_eq!(wrong(&text), ["31: the crate `image` 0.4.0 is twice in the file"]);
 }
 
 #[test]

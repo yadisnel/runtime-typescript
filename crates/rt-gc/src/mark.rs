@@ -112,6 +112,11 @@ impl Marker {
         (self.kind, self.bytes, self.conservative) = (kind, 0, 0);
     }
 
+    /// The objects that are still to be read: right after the roots, those that they hold.
+    pub(crate) fn waiting(&self) -> impl Iterator<Item = NonNull<u8>> {
+        self.stack.iter().map(|work| work.0)
+    }
+
     pub(crate) fn kind(&self) -> CollectKind {
         self.kind
     }

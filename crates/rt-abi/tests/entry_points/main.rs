@@ -11,6 +11,7 @@ mod console;
 mod constants;
 mod crypto;
 mod decimals;
+mod encodings;
 #[cfg(not(miri))]
 mod exceptions;
 #[cfg(not(miri))]
@@ -20,7 +21,9 @@ mod frames;
 mod hashes;
 mod intl;
 mod json;
+mod json_read;
 mod lifecycle;
+mod logs;
 mod numbers;
 #[cfg(not(miri))]
 mod process;
@@ -29,6 +32,7 @@ mod regexes;
 mod requests;
 mod settled;
 mod shared_bytes;
+mod strays;
 mod strings;
 mod symbol_values;
 mod timers;
@@ -37,3 +41,4 @@ mod turns;
 mod urls;
 mod values;
 mod weak;
+mod web;

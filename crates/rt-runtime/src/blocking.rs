@@ -85,6 +85,11 @@ pub(crate) fn start(threads: u32, queue_per_core: u32) -> std::io::Result<()> {
     Ok(())
 }
 
+/// How many calls wait for a thread.
+pub(crate) fn waiting() -> u64 {
+    POOL.get().map_or(0, |pool| pool.jobs.lock().unwrap_or_else(PoisonError::into_inner).len() as u64)
+}
+
 /// The loop of a pool thread.
 fn serve(pool: &'static Pool, name: &str) {
     // The builder already named the thread; the nice value applies to this thread only.

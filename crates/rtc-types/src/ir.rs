@@ -245,6 +245,11 @@ impl Tables {
         self.keep(before.map(|symbol| Replaced::Reference(key, symbol)));
     }
 
+    /// The symbol that the name at `span` in `file` resolves to.
+    pub(crate) fn reference_at(&self, file: usize, span: Span) -> Option<SymbolId> {
+        self.references.get(&(file, span)).copied()
+    }
+
     /// Records the name as a key of the symbol that the constant `symbol` holds.
     pub(crate) fn record_unique_key(&mut self, symbol: SymbolId, key: String) {
         self.unique_keys.insert(symbol, key);
@@ -426,6 +431,8 @@ pub struct Program {
     pub enums: Vec<crate::enum_objects::EnumIr>,
     /// The properties that the program gives to its functions.
     pub(crate) function_properties: Vec<crate::function_properties::FunctionProperty>,
+    /// The calls that take the place of each element of JSX, by its file and its place.
+    pub(crate) elements: HashMap<(usize, Span), Expr>,
     /// The interfaces of the library that `std/lang/` has a class for, by their name.
     pub(crate) library_generics: HashMap<String, u32>,
     /// The functions that make promises of the objects with a `then`, in a program that has one.
@@ -441,7 +448,75 @@ pub struct Program {
     pub rewritten: std::collections::BTreeMap<usize, crate::decorated::Rewritten>,
     /// Why the program still has its decorators, when it has.
     pub refused: Option<String>,
+    /// The server functions (044), in a program that serves some or may serve them.
+    pub functions: Option<ServerFunctions>,
     tables: Tables,
+}
+
+/// The server functions of a program.
+#[derive(Clone, Debug, Default)]
+pub struct ServerFunctions {
+    /// The text of [`FUNCTIONS`](crate::FUNCTIONS), the module that gives them to the server.
+    pub text: String,
+    /// Each one, in the order of the files and of their names.
+    pub all: Vec<ServerFunction>,
+}
+
+/// What a `*.server.ts` file exports that `query`, `action` or `stream` of `rt:http` made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerFunction {
+    /// The index of the file in the program.
+    pub file: usize,
+    /// The name of the export.
+    pub export: String,
+    /// Its name in the URL (D-013).
+    pub name: String,
+    /// What made it.
+    pub kind: FunctionKind,
+    /// The type of its input.
+    pub input: TypeId,
+    /// The type of its output, or of each value of a stream.
+    pub output: TypeId,
+}
+
+/// The kinds of server functions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FunctionKind {
+    /// It reads.
+    Query,
+    /// It changes something.
+    Action,
+    /// It gives values one after the other.
+    Stream,
+    /// It changes something with the fields of a form.
+    Form,
+}
+
+impl FunctionKind {
+    /// All of them.
+    pub const ALL: [Self; 4] = [Self::Query, Self::Action, Self::Stream, Self::Form];
+
+    /// Its name in `rt:http`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Query => "query",
+            Self::Action => "action",
+            Self::Stream => "stream",
+            Self::Form => "formAction",
+        }
+    }
+
+    /// The class of `std/http/fn/` of its objects.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::Query => "Query",
+            Self::Action => "Action",
+            Self::Stream => "Stream",
+            Self::Form => "FormAction",
+        }
+    }
 }
 
 impl Program {
@@ -479,7 +554,9 @@ impl Program {
             template_texts: None,
             enums: Vec::new(),
             function_properties: Vec::new(),
+            elements: HashMap::new(),
             library_generics: HashMap::new(),
+            functions: None,
             thenables: None,
             generators: None,
             router: None,
@@ -743,7 +820,13 @@ impl Program {
     /// arguments. Linking makes it that class, so this is for the program as it was written.
     #[must_use]
     pub fn library_interface(&self, ty: TypeId) -> Option<(&str, Vec<TypeId>)> {
-        self.types.interface_among(&self.library_generics, ty)
+        self.library_interface_in(&self.types, ty)
+    }
+
+    /// The same for a type of `types`, which holds the types of the program and the ones that an analysis made.
+    #[must_use]
+    pub fn library_interface_in(&self, types: &Interner, ty: TypeId) -> Option<(&str, Vec<TypeId>)> {
+        types.interface_among(&self.library_generics, ty)
     }
 
     /// Whether the instances of class `class` are instances of class `ancestor`: the same class or a subclass.

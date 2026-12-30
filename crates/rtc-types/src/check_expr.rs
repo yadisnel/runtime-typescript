@@ -134,8 +134,7 @@ impl Checker {
             }
             // A target of the error type (an auto-typed `let`) types nothing.
             Expr::Yield(value) => self.yield_expr(value, expected.filter(|e| *e != well_known::ERROR)),
-            Expr::JSXElement(element) => self.jsx_element(element),
-            Expr::JSXFragment(fragment) => self.jsx_fragment(fragment),
+            Expr::JSXElement(_) | Expr::JSXFragment(_) => self.jsx(expr),
             Expr::TsAs(assertion) => self.assertion(assertion),
             Expr::TsTypeAssertion(assertion) => self.cast(&assertion.expr, &assertion.type_ann, assertion.span),
             Expr::TsConstAssertion(assertion) => {

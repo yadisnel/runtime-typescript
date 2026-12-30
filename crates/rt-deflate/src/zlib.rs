@@ -212,6 +212,12 @@ impl ZlibEncoder {
         self.def.feed(data, out);
     }
 
+    /// Writes everything it has, up to a whole byte, so that a decoder can give all the input so far.
+    pub fn flush(&mut self, out: &mut Vec<u8>) {
+        self.header(out);
+        self.def.flush(out);
+    }
+
     /// Finishes the stream.
     pub fn finish(&mut self, out: &mut Vec<u8>) {
         self.header(out);

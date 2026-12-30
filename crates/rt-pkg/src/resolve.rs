@@ -14,6 +14,7 @@ use crate::pubgrub::{Conflict, Failure, Provider, solve};
 use crate::range::Requirement;
 use crate::registry::{Registries, Release};
 use crate::trouble::Trouble;
+use crate::verify::Provenance;
 use crate::version::Version;
 
 /// What may leave the versions of the lock.
@@ -105,13 +106,16 @@ impl Source<'_> {
         if let Some(Fixed { version, needs, source, checksum }) = self.gathered.fixed.get(name) {
             let (source, checksum) = (source.clone(), checksum.clone());
             let (name, version) = (name.to_owned(), version.to_string());
-            return Some(Package { name, version, source, checksum, dependencies: dependencies(needs) });
+            let dependencies = dependencies(needs);
+            return Some(Package { name, version, source, checksum, signer: None, is_proven: false, dependencies });
         }
         if let Shelf::Locked(lock) = &self.shelf {
             let entry = lock.packages.iter().find(|package| package.name == name)?;
             let registry = self.gathered.registries.get(name);
             let is_same = registry.is_none_or(|address| entry.source == format!("registry+{address}"));
-            return is_same.then(|| entry.clone());
+            // One without the key that signed it is asked for again.
+            let is_signed = entry.signer.is_some() || !entry.source.starts_with("registry+");
+            return (is_same && is_signed).then(|| entry.clone());
         }
         let release = self.release(name, version)?;
         Some(Package {
@@ -119,8 +123,23 @@ impl Source<'_> {
             version: release.version.to_string(),
             source: format!("registry+{}", self.registry(name)),
             checksum: Some(release.checksum.clone()),
+            signer: release.seal.as_ref().map(|seal| seal.signer.clone()),
+            is_proven: release.seal.as_ref().is_some_and(|seal| seal.provenance == Provenance::Verified),
             dependencies: dependencies(&release.needs),
         })
+    }
+
+    /// Checks the signatures of the versions that were chosen in the registries.
+    fn verify(&mut self, versions: &BTreeMap<String, Version>) -> Result<(), Trouble> {
+        let Shelf::Open(registries) = &mut self.shelf else { return Ok(()) };
+        for (name, version) in versions {
+            let release = self.releases.get(name).and_then(|all| all.iter().find(|one| one.version == *version));
+            let registry = self.gathered.registries.get(name);
+            if let (Some(release), Some(registry), None) = (release, registry, self.gathered.fixed.get(name)) {
+                registries.verify(registry, name, release)?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -198,6 +217,7 @@ fn chosen(mut source: Source<'_>, more: Option<(String, Requirement)>) -> Result
         Err(Failure::Provider(trouble)) => return Err(trouble),
         Err(Failure::Conflict(conflict)) => return Err(explained(&conflict, &source).into()),
     };
+    source.verify(&versions)?;
     let packages: Option<Vec<Package>> = versions.iter().map(|(name, version)| source.entry(name, version)).collect();
     Ok(packages.map(|packages| Lock { packages, crates: Vec::new() }))
 }

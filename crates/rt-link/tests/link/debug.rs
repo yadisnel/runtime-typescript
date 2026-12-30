@@ -157,3 +157,24 @@ fn damaged_information() {
         "0.o: .debug_info+0x4: the use of _start: the place is outside its section"
     );
 }
+
+#[test]
+fn a_link_says_what_is_left_of_each_object() {
+    let output = link(Debug::Strip);
+    let image = Image::new(output.executable);
+    let sizes = output.sizes;
+    // The code of 16 bytes that nothing calls is out, and so is the space of 64, which the file does not hold.
+    assert_eq!(sizes.objects, [("a.o".to_owned(), 32)]);
+    let of = |name: &str| {
+        sizes
+            .sections
+            .iter()
+            .find(|section| section.0 == name)
+            .map(|section| section.1)
+    };
+    assert_eq!(
+        (of(".text"), of(".tdata"), of(".bss")),
+        (Some(16), Some(16), None)
+    );
+    assert_eq!(of(".text"), Some(image.contents(".text").len() as u64));
+}

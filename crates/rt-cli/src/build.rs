@@ -1,6 +1,7 @@
 //! From a checked project to its executable (040 FR-008): its objects, which the cache keeps (018), the link and the
 //! files of `dist/` (013).
 
+use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
@@ -22,11 +23,12 @@ use rtc_driver::{BuildError, Built, Driver, Lowered, Shared, Stage, Timings};
 use rtc_link::dist::{DebugInfo, Dist};
 use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::licenses;
-use rtc_link::link::Link;
+use rtc_link::link::{Link, Linked};
 use rtc_link::manifest::{Backend, Manifest, Mode};
 use rtc_link::sbom::{self, Contents, Package};
 use rtc_link::sections::Sections;
 
+use crate::analyze::{History, Kind, Sizes};
 use crate::assets::{Files, Placing};
 use crate::bill::{self, Parts};
 use crate::cmd::test::coverage;
@@ -178,9 +180,13 @@ fn trim(project: &Project, settings: &Settings) {
 /// What the executable knows of its project when it runs (012 `contracts/program-object.md`).
 fn settings_of(project: &Project, lowered: &Lowered, settings: &Settings) -> String {
     let mode = if settings.code.mode == BuildMode::Development { "build.mode=development\n" } else { "" };
+    let version = project.manifest.text("package.version");
+    let (rt, target) = (env!("CARGO_PKG_VERSION"), settings.target.name);
+    // For the metric `rt_build_info` (053).
+    let build = format!("package.version={version}\nbuild.rt={rt}\nbuild.target={target}\n");
     // The runtime takes the first line of each key.
     let config = if defines_settings(lowered) { "config.defined=true\n" } else { "" };
-    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + config
+    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + &build + config
 }
 
 /// Whether a program has settings of its own, those of `defineConfig` (039), which its executable reads to check its
@@ -214,6 +220,7 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
     let zones = rtc_driver::zones::section(&lowered.program, lowered.zones.as_ref()).map_err(Failure::Other)?;
     let parts = bill::parts(project)?;
     let shared = settings.user_cache.as_ref().map_or_else(Vec::new, |folder| shared(folder, &parts));
+    let functions = std::mem::take(&mut lowered.functions);
     let version = record::version();
     let driver = Driver { store: Some(&store), shared: &shared, ..driver(settings, &version) };
     let (built, served) = thread::scope(|scope| {
@@ -239,13 +246,21 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
     };
     let Settings { debug, out, native, .. } = settings;
     let (out, served_as) = (out.display(), served.described());
-    let described = format!("{manifest:?} {parts:?} {debug:?} {out} {locales:?} {zones:?} {native:?} {served_as}");
+    let described =
+        format!("{manifest:?} {parts:?} {debug:?} {out} {locales:?} {zones:?} {functions:?} {native:?} {served_as}");
     let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
     if let Some(files) = record.unchanged() {
         return done(files);
     }
-    let made =
-        Made { built: &built, parts: &parts, served: &served, manifest: &manifest, locales: &locales, zones: &zones };
+    let made = Made {
+        built: &built,
+        parts: &parts,
+        served: &served,
+        manifest: &manifest,
+        functions: &functions,
+        locales: &locales,
+        zones: &zones,
+    };
     let files = link(settings, &made, (&store, &dist))?;
     record.keep(&files);
     done(files)
@@ -257,6 +272,7 @@ struct Made<'a> {
     parts: &'a Parts,
     served: &'a Files,
     manifest: &'a Manifest,
+    functions: &'a str,
     locales: &'a [u8],
     zones: &'a [u8],
 }
@@ -277,6 +293,7 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
         assets: &assets,
         sbom: &bill,
         licenses: &licenses,
+        functions: made.functions.as_bytes(),
         locales: made.locales,
         zones: made.zones,
         ..Sections::default()
@@ -286,7 +303,32 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
     let written = dist.write(&linked, &bill).and_then(|()| made.served.write(dist));
     files.extend(written.map_err(|error| Failure::Other(error.to_string()))?);
     files.extend(dist.written());
+    let sizes = sizes(made, &linked, &folder);
+    History::new(&folder).keep(&sizes).map_err(|error| Failure::io(&folder, &error))?;
     Ok(files)
+}
+
+/// What takes the room of the executable (053 FR-014).
+fn sizes(made: &Made<'_>, linked: &Linked, folder: &Path) -> Sizes {
+    let mut sizes = Sizes::default();
+    sizes.add(Kind::Executable, &made.manifest.name, linked.executable.len() as u64);
+    for (name, bytes) in &linked.sizes.sections {
+        sizes.add(Kind::Section, name, *bytes);
+    }
+    for (name, bytes) in &linked.sizes.objects {
+        // An object of the program has its place as its name, and one of a library that of the library before its own.
+        let place = Path::new(name).strip_prefix(folder).ok().and_then(Path::file_stem).and_then(OsStr::to_str);
+        if let Some(object) = place.and_then(|place| made.built.objects.get(place.parse::<usize>().ok()?)) {
+            sizes.add(Kind::Module, &object.name, *bytes);
+        } else {
+            let library = name.split('(').next().unwrap_or(name);
+            sizes.add(Kind::Library, library.rsplit('/').next().unwrap_or(library), *bytes);
+        }
+    }
+    for (name, bytes) in made.served.sizes() {
+        sizes.add(Kind::Asset, name, bytes);
+    }
+    sizes
 }
 
 /// The name of the files of a build: that of the package, without its scope.

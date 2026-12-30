@@ -1,5 +1,5 @@
-//! RSA signatures (RFC 8017): RSASSA-PKCS1-v1_5 and RSASSA-PSS with MGF1, both for signing and
-//! verification. Signing exponentiates with the private exponent in constant time and checks
+//! RSA (RFC 8017): the signatures RSASSA-PKCS1-v1_5 and RSASSA-PSS with MGF1, both for signing and
+//! verification, and the encryption RSAES-OAEP. Signing exponentiates with the private exponent in constant time and checks
 //! the result with the public exponent before releasing it.
 
 use crate::bigint::{self, MAX_LIMBS, Mont, add_assign, cmov, ct_is_zero, ct_lt, sub_assign};
@@ -7,8 +7,10 @@ use crate::ct::ct_eq;
 use crate::digest::HashAlgorithm;
 
 mod generate;
+mod oaep;
 
 pub use generate::{GenerateError, KeyParts, KeySize, generate, is_prime};
+pub use oaep::Oaep;
 
 /// Smallest accepted modulus, in bits.
 pub const MIN_MODULUS_BITS: usize = 1024;

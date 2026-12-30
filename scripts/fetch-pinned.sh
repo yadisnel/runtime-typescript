@@ -24,6 +24,8 @@ PINNED=(
   "node|24.24.0|aarch64|1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31|https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.xz"
   "test262|022c08cbd30ff8936afc56e4dca5862fba8388af|x86_64|52314c6e1953738e36de3e59d51de675a8a25c71d69ce1223919bed5a93307af|https://codeload.github.com/tc39/test262/tar.gz/022c08cbd30ff8936afc56e4dca5862fba8388af"
   "test262|022c08cbd30ff8936afc56e4dca5862fba8388af|aarch64|52314c6e1953738e36de3e59d51de675a8a25c71d69ce1223919bed5a93307af|https://codeload.github.com/tc39/test262/tar.gz/022c08cbd30ff8936afc56e4dca5862fba8388af"
+  "html5lib-tests|c5495c539ca8a79c3c5107f5f14010bcff9a35d5|x86_64|b900a3c3c4b942498a8d272aebef3c113b81b2f5c4ba36eb0333a642e937f622|https://codeload.github.com/html5lib/html5lib-tests/tar.gz/c5495c539ca8a79c3c5107f5f14010bcff9a35d5"
+  "html5lib-tests|c5495c539ca8a79c3c5107f5f14010bcff9a35d5|aarch64|b900a3c3c4b942498a8d272aebef3c113b81b2f5c4ba36eb0333a642e937f622|https://codeload.github.com/html5lib/html5lib-tests/tar.gz/c5495c539ca8a79c3c5107f5f14010bcff9a35d5"
   "typescript-tests|1e4744d68260a7cb91b62b12edc3f6a2187faaf1|x86_64|be1332d444bf5fcd8ed78f36ceefa2885ef0fba104af0bfe083e15336830b07b|https://codeload.github.com/microsoft/TypeScript/tar.gz/1e4744d68260a7cb91b62b12edc3f6a2187faaf1"
   "typescript-tests|1e4744d68260a7cb91b62b12edc3f6a2187faaf1|aarch64|be1332d444bf5fcd8ed78f36ceefa2885ef0fba104af0bfe083e15336830b07b|https://codeload.github.com/microsoft/TypeScript/tar.gz/1e4744d68260a7cb91b62b12edc3f6a2187faaf1"
   "swc|da796772031ea404ba32940a8e03e7b8d12aa43c|x86_64|27f911edbe5f52569bb0d6c8d5ed0b82d90d6f3d9bac224872b70b51292f1e88|https://codeload.github.com/swc-project/swc/tar.gz/da796772031ea404ba32940a8e03e7b8d12aa43c"
@@ -80,6 +82,10 @@ PINNED=(
   "axe-core|4.14.1|aarch64|e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745|https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
   "commonmark-spec|0.31.2|x86_64|d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20|https://spec.commonmark.org/0.31.2/spec.json"
   "commonmark-spec|0.31.2|aarch64|d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20|https://spec.commonmark.org/0.31.2/spec.json"
+  "oha|1.17.0|x86_64|85c6eb98066b8c8bd513b2dd96fafd8f9863249ea653606bae1ca2e3a75c43d2|https://github.com/hatoo/oha/releases/download/v1.17.0/oha-linux-amd64"
+  "oha|1.17.0|aarch64|0b360c858f6277a5fca691d38adbd2dbc8c344d049ddf1a12fee8a762351ea24|https://github.com/hatoo/oha/releases/download/v1.17.0/oha-linux-arm64"
+  "bun|1.5.0|x86_64|a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e|https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64.zip"
+  "bun|1.5.0|aarch64|24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159|https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-aarch64.zip"
   "tzdata|2026f|x86_64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
   "tzdata|2026f|aarch64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
   "tzcode|2026f|x86_64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"
@@ -88,6 +94,8 @@ PINNED=(
   "ajv-dist|8.21.0|aarch64|0c6688233c05095f7d8f05fe12f53e03ca96ecdd104c900f169b8b7282e8f1d5|https://registry.npmjs.org/ajv-dist/-/ajv-dist-8.21.0.tgz"
   "ajv-formats|3.0.1|x86_64|f4d6980fd367381fd29199066911e863db8d97496613b6c2c5b91563a150acc5|https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz"
   "ajv-formats|3.0.1|aarch64|f4d6980fd367381fd29199066911e863db8d97496613b6c2c5b91563a150acc5|https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz"
+  "observatory|1.7.2|x86_64|538d00277f2a6a807d7bf9b22424702b669ddbd47ce6adc92a9b6ea236c73867|https://registry.npmjs.org/@mdn/mdn-http-observatory/-/mdn-http-observatory-1.7.2.tgz"
+  "observatory|1.7.2|aarch64|538d00277f2a6a807d7bf9b22424702b669ddbd47ce6adc92a9b6ea236c73867|https://registry.npmjs.org/@mdn/mdn-http-observatory/-/mdn-http-observatory-1.7.2.tgz"
 )
 
 usage() {

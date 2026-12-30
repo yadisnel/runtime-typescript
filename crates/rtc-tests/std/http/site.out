@@ -1,0 +1,51 @@
+/sitemap.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+<url><loc>https://a.test/</loc></url>
+<url><loc>https://a.test/a?b=1&amp;c=%27%C3%B1%27</loc><lastmod>1970-01-01T00:00:00.000Z</lastmod><changefreq>daily</changefreq><priority>0.00</priority><xhtml:link rel="alternate" hreflang="es" href="https://a.test/es/a"/><image:image><image:loc>https://a.test/i.png</image:loc></image:image><image:image><image:loc>https://cdn.test/j.png</image:loc></image:image></url>
+<url><loc>https://a.test/b</loc><lastmod>1970-01-01T00:00:01Z</lastmod><priority>0.50</priority></url>
+</urlset>
+/sitemap.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<sitemap><loc>https://a.test/sitemap-1.xml</loc></sitemap>
+<sitemap><loc>https://a.test/sitemap-2.xml</loc></sitemap>
+</sitemapindex>
+/sitemap-1.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+<url><loc>https://a.test/</loc></url>
+<url><loc>https://a.test/a?b=1&amp;c=%27%C3%B1%27</loc><lastmod>1970-01-01T00:00:00.000Z</lastmod><changefreq>daily</changefreq><priority>0.00</priority><xhtml:link rel="alternate" hreflang="es" href="https://a.test/es/a"/><image:image><image:loc>https://a.test/i.png</image:loc></image:image><image:image><image:loc>https://cdn.test/j.png</image:loc></image:image></url>
+</urlset>
+/sitemap-2.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+<url><loc>https://a.test/b</loc><lastmod>1970-01-01T00:00:01Z</lastmod><priority>0.50</priority></url>
+</urlset>
+/sitemap.xml /sitemap-1.xml /sitemap-2.xml /sitemap-3.xml
+1
+RangeError: The priority of a page is from 0 to 1, and this one is 1.1
+TypeError: https://b.test/ is not a page of https://a.test
+TypeError: "mailto:a@a.test" is not a URL of HTTP
+User-agent: *
+Disallow:
+--
+User-agent: GPTBot
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: *
+Allow: /a/b
+Disallow: /a/
+Disallow: /*.pdf$
+Crawl-delay: 2
+
+Sitemap: https://a.test/sitemap.xml
+Sitemap: https://cdn.test/map.xml
+--
+TypeError: "/a\nAllow: /" is not a path of robots.txt
+TypeError: "a" is not a path of robots.txt
+TypeError: "a b" is not the name of a robot of robots.txt
+RangeError: -1 is not a number of seconds between two requests
+application/manifest+json
+{"name":"A","short_name":"a","display":"standalone","icons":[{"src":"/i.png","sizes":"192x192"}]}

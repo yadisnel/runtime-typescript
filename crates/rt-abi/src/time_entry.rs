@@ -186,14 +186,27 @@ pub extern "C" fn rt_zone_next(place: i32, second: i64) -> i64 {
     zones().next(at(place), second)
 }
 
+/// The second of the first run after another second of the cron schedule `text` on the clocks of a zone, the greatest
+/// number when it does not run again, or the least one when it is not a schedule.
+///
+/// # Safety
+///
+/// `text` is a live string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_zone_cron(place: i32, text: *mut u8, second: i64) -> i64 {
+    // SAFETY: the contract of this function.
+    zones().cron(at(place), unsafe { self::text(text) }, second)
+}
+
 /// The functions of this module.
-pub(crate) fn time_entry_points() -> [EntryPoint; 11] {
+pub(crate) fn time_entry_points() -> [EntryPoint; 12] {
     named![
         rt_time_duration,
         rt_time_monotonic,
         rt_time_name,
         rt_time_now,
         rt_zone_count,
+        rt_zone_cron,
         rt_zone_find,
         rt_zone_instant,
         rt_zone_name,

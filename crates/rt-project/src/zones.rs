@@ -12,10 +12,13 @@ use rtc_syntax::walk::{Visit, walk_expr, walk_module};
 use rtc_types::Checked;
 use rtc_types::intern::{Type, TypeId};
 
+use crate::schedules::{self, Timezone};
 use crate::text_names::{Misfit, Names};
 
 /// The folder of the module: the name that a program imports is an export of `mod.ts`.
 const MODULE: &str = "rt:time/";
+/// The folders whose own use of the zones is of no interest: they take them from the program.
+const LIBRARY: [&str; 2] = [MODULE, schedules::JOBS];
 /// The static methods that take a zone or that may give any.
 const STATIC: [(&str, &str); 6] = [
     ("PlainDate", "today"),
@@ -52,7 +55,8 @@ struct Found {
 fn search(checked: &Checked) -> Found {
     let program = &checked.program;
     let mut found = Found::default();
-    for module in program.modules.iter().filter(|module| !module.name.starts_with(MODULE)) {
+    for module in program.modules.iter().filter(|module| !LIBRARY.iter().any(|folder| module.name.starts_with(folder)))
+    {
         let is_own = !module.name.starts_with("rt:");
         let mut finder = Finder { names: Names { program, file: module.file }, is_own, found: &mut found };
         walk_module(&mut finder, &module.ast);
@@ -70,7 +74,8 @@ struct Finder<'p, 'f> {
 impl<'a> Visit<'a> for Finder<'_, '_> {
     fn expr(&mut self, expr: &'a Expr) {
         match expr {
-            Expr::Call(call) if self.call(call) => {}
+            Expr::Call(call) if self.schedule(call) || self.call(call) => {}
+            _ if schedules::is_schedule(self.names, expr) => self.found.is_any = true,
             Expr::Member(member) => self.member(member, expr),
             Expr::OptChain(chain) => {
                 if let OptChainBase::Member(member) = &*chain.base {
@@ -92,6 +97,22 @@ impl<'a> Visit<'a> for Finder<'_, '_> {
 }
 
 impl Finder<'_, '_> {
+    /// Reads the zone of a call of `schedule`; `false` for another one.
+    fn schedule(&mut self, call: &CallExpr) -> bool {
+        if !schedules::is_call(self.names, call) {
+            return false;
+        }
+        match schedules::timezone(call) {
+            Timezone::Usual => {}
+            Timezone::Written(zone) => self.zone(zone, false, true),
+            Timezone::Unknown => self.found.is_any = true,
+        }
+        for argument in &call.args {
+            self.expr(&argument.expr);
+        }
+        true
+    }
+
     /// Reads the call of a method that takes a zone; `false` for another one.
     fn call(&mut self, call: &CallExpr) -> bool {
         let Callee::Expr(callee) = &call.callee else { return false };
@@ -128,8 +149,15 @@ impl Finder<'_, '_> {
     /// Reads the zone of `argument`, or the text that has it in brackets. `is_known` says that a zone is what the method
     /// called takes.
     fn argument(&mut self, argument: Option<&ExprOrSpread>, in_brackets: bool, is_known: bool) {
-        let written = argument.filter(|argument| argument.spread.is_none());
-        let Some((argument, texts)) = written.and_then(|written| Some((written, self.texts(&written.expr)?))) else {
+        match argument.filter(|argument| argument.spread.is_none()) {
+            Some(argument) => self.zone(&argument.expr, in_brackets, is_known),
+            None => self.found.is_any = true,
+        }
+    }
+
+    /// The same for an argument that is there.
+    fn zone(&mut self, written: &Expr, in_brackets: bool, is_known: bool) {
+        let Some(texts) = self.texts(written) else {
             self.found.is_any = true;
             return;
         };
@@ -139,7 +167,7 @@ impl Finder<'_, '_> {
                 self.found.names.insert(name.to_owned());
             } else if is_known && self.is_own {
                 let message = format!("`{name}` is not a time zone of the IANA database");
-                let at = Misfit::at(Code::TimeUnknownZone, self.names.file, argument.expr.span());
+                let at = Misfit::at(Code::TimeUnknownZone, self.names.file, written.span());
                 self.found.misfits.push(Misfit { message, ..at });
             }
         }

@@ -216,7 +216,7 @@ impl FunctionCx<'_, '_> {
             return Ok((placed.into_iter().collect(), absent));
         }
         let names = [name, &format!("{accessor}{name}")];
-        let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, &names);
+        let (places, absent) = shapes.places(&self.cx.admitted(receivers), &names);
         let mut properties = self.cx.properties(receivers, name);
         if name == "value" && self.cx.may_be_last_step(receivers) {
             let types = &mut *self.cx.shared.types.borrow_mut();
@@ -322,11 +322,9 @@ impl FunctionCx<'_, '_> {
         };
         let classes = self.holders(object, receivers, other).classes;
         let is_half_class = classes.into_iter().any(|class| self.cx.owner(class, member).is_none());
-        let types = self.cx.shared.types.borrow();
         let has = |shape: &ShapeId, name: &str| self.cx.shapes().shapes[*shape].layout.field(name).is_some();
         let is_half = |shape: &ShapeId| has(shape, &field) && !has(shape, &format!("{wanted}{name}"));
-        let is_half_literal = self.cx.shapes().admitted(&types, receivers).iter().any(is_half);
-        drop(types);
+        let is_half_literal = self.cx.admitted(receivers).iter().any(is_half);
         if is_half_class || is_half_literal {
             self.wrong_property(name);
         }
@@ -488,7 +486,7 @@ impl FunctionCx<'_, '_> {
 
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
     /// setter.
-    fn held_in(&mut self, slot: &Slot) -> Value {
+    pub fn held_in(&mut self, slot: &Slot) -> Value {
         match slot.at {
             At::Field => {}
             At::Dynamic(at) => return self.dynamic_value(slot, at),
@@ -656,6 +654,10 @@ impl FunctionCx<'_, '_> {
         let takes =
             |m: &Type| self.cx.fits(m, ty) || self.cx.is_match_as_texts(m, ty) || self.cx.is_group_as_text(&from, ty);
         if !self.cx.members(&from).iter().all(takes) {
+            // A literal that nothing else has yet, such as an `[]` beside a spread.
+            if let Some(made) = self.fresh_as(value, ty, span)? {
+                return self.convert(made, ty, span);
+            }
             let (from, ty) = (self.cx.identity(&from), self.cx.identity(ty));
             return self.fail(span, format!("a write of {from} where a {ty} is kept"));
         }
@@ -782,7 +784,9 @@ impl FunctionCx<'_, '_> {
         let Some(position) = building.fields.iter().position(|(n, ..)| n == name) else {
             return self.fail(span, format!("the field `{name}`"));
         };
-        let value = self.fitted(value, &building.fields[position].1, span)?;
+        let ty = &building.fields[position].1;
+        let value = self.fresh_as(value, ty, span)?.unwrap_or(value);
+        let value = self.fitted(value, ty, span)?;
         self.store_field(building.object, index(position), value);
         Ok(())
     }

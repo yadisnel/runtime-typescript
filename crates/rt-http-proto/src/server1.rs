@@ -63,7 +63,15 @@ impl Incoming {
 #[derive(Debug)]
 enum State {
     Head,
-    Body { incoming: Incoming, framing: Framing },
+    Body {
+        incoming: Incoming,
+        framing: Framing,
+    },
+    /// The body passes its limit, and the server has not said whether it takes it.
+    Large {
+        incoming: Incoming,
+        framing: Framing,
+    },
     Failed(Refused),
 }
 
@@ -83,6 +91,10 @@ pub struct RequestReader {
     state: State,
     /// The client waits for a `100` before it sends the body, and nobody has asked yet.
     expecting: bool,
+    /// Whether a body past its limit waits for the server to take it.
+    holds_large: bool,
+    /// The most bytes of the body that is arriving, once the server has said it.
+    allowed: Option<usize>,
 }
 
 impl Default for RequestReader {
@@ -95,7 +107,50 @@ impl RequestReader {
     /// A reader with `limits`.
     #[must_use]
     pub fn new(limits: Limits) -> RequestReader {
-        RequestReader { limits, input: Input::default(), state: State::Head, expecting: false }
+        RequestReader {
+            limits,
+            input: Input::default(),
+            state: State::Head,
+            expecting: false,
+            holds_large: false,
+            allowed: None,
+        }
+    }
+
+    /// Makes a request whose body passes its limit wait for [`allow`](Self::allow) instead of failing.
+    pub fn hold_large(&mut self) {
+        self.holds_large = true;
+    }
+
+    /// The request that waits for [`allow`](Self::allow), without its body.
+    #[must_use]
+    pub fn large(&self) -> Option<Incoming> {
+        let State::Large { incoming, .. } = &self.state else {
+            return None;
+        };
+        let Request { method, target, headers, .. } = &incoming.request;
+        let (method, target, headers) = (method.clone(), target.clone(), headers.clone());
+        let request = Request { method, target, headers, body: Vec::new() };
+        Some(Incoming { request, ..*incoming })
+    }
+
+    /// Takes up to `max_body` bytes of the body that waits; with more, the request is refused.
+    pub fn allow(&mut self, max_body: usize) {
+        self.state = match std::mem::replace(&mut self.state, State::Head) {
+            State::Large { incoming, framing } => {
+                let known = match framing {
+                    Framing::Length(left) => left,
+                    Framing::Chunked(chunks) => incoming.request.body.len() + chunks.left(),
+                };
+                self.allowed = Some(max_body);
+                if known > max_body {
+                    State::Failed(CONTENT_TOO_LARGE)
+                } else {
+                    State::Body { incoming, framing }
+                }
+            }
+            other => other,
+        };
     }
 
     /// Adds `bytes` to what has arrived.
@@ -165,16 +220,34 @@ impl RequestReader {
                     let Some(incoming) = self.head()? else {
                         return Ok(None);
                     };
-                    let framing = body_framing(&incoming, self.limits)?;
+                    let framing = body_framing(&incoming)?;
+                    self.allowed = None;
                     self.expecting = !incoming.http10
                         && lists(&incoming.request.headers, "expect", "100-continue");
-                    self.state = State::Body { incoming, framing };
+                    let is_large =
+                        matches!(framing, Framing::Length(n) if n > self.limits.max_body);
+                    if is_large && !self.holds_large {
+                        return Err(CONTENT_TOO_LARGE);
+                    }
+                    self.state = if is_large {
+                        State::Large { incoming, framing }
+                    } else {
+                        State::Body { incoming, framing }
+                    };
                 }
                 State::Body { mut incoming, mut framing } => {
-                    if self.body(&mut incoming.request.body, &mut framing)? {
-                        return Ok(Some(incoming));
-                    }
-                    self.state = State::Body { incoming, framing };
+                    let read = self.body(&mut incoming.request.body, &mut framing);
+                    let may_grow = self.holds_large && self.allowed.is_none();
+                    self.state = match read {
+                        Ok(true) => return Ok(Some(incoming)),
+                        Ok(false) => State::Body { incoming, framing },
+                        Err(CONTENT_TOO_LARGE) if may_grow => State::Large { incoming, framing },
+                        Err(refused) => return Err(refused),
+                    };
+                    return Ok(None);
+                }
+                large @ State::Large { .. } => {
+                    self.state = large;
                     return Ok(None);
                 }
                 State::Failed(e) => return Err(e),
@@ -205,7 +278,9 @@ impl RequestReader {
                 Ok(*left == 0)
             }
             Framing::Chunked(chunks) => {
-                chunks.read(&mut self.input, body, self.limits).map_err(|e| match e {
+                let max_body = self.allowed.unwrap_or(self.limits.max_body);
+                let limits = Limits { max_body, ..self.limits };
+                chunks.read(&mut self.input, body, limits).map_err(|e| match e {
                     HttpError::TooLarge("body") => CONTENT_TOO_LARGE,
                     HttpError::TooLarge(_) => FIELDS_TOO_LARGE,
                     _ => refused(400, "malformed chunk"),
@@ -216,7 +291,7 @@ impl RequestReader {
 }
 
 /// How the body of a request ends (RFC 9112, section 6.3): in chunks, by its length, or at once.
-fn body_framing(incoming: &Incoming, limits: Limits) -> Result<Framing, Refused> {
+fn body_framing(incoming: &Incoming) -> Result<Framing, Refused> {
     let headers = &incoming.request.headers;
     let codings: Vec<&str> =
         values(headers, TRANSFER_ENCODING).flat_map(|v| v.split(',')).map(str::trim).collect();
@@ -226,7 +301,6 @@ fn body_framing(incoming: &Incoming, limits: Limits) -> Result<Framing, Refused>
         return match length.map_or(Some(0), fields::decimal) {
             None => Err(refused(400, "content length")),
             Some(_) if lengths.next().is_some() => Err(refused(400, "two content lengths")),
-            Some(n) if n > limits.max_body => Err(CONTENT_TOO_LARGE),
             Some(n) => Ok(Framing::Length(n)),
         };
     };

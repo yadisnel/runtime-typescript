@@ -1,0 +1,17 @@
+error[i18n::placeholder]: the message `hello` of the base locale has no placeholder `nombre`
+ --> src/main.ts:3:74
+  |
+3 | const texts = defineMessages({ hello: "Hello, {name}!" }, { es: { hello: "¡Hola, {nombre}!" } });
+  |                                                                          ^^^^^^^^^^^^^^^^^^
+  |
+  = help: Give the call every placeholder of the message, and write the ones of the base locale in each translation.
+
+error[i18n::placeholder]: the message has the placeholder `nombre`, and the call does not give it
+ --> src/main.ts:6:27
+  |
+6 |   return texts.t("hello", { name });
+  |                           ^^^^^^^^
+  |
+  = help: Give the call every placeholder of the message, and write the ones of the base locale in each translation.
+
+2 errors

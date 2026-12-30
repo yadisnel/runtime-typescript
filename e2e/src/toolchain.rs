@@ -143,7 +143,7 @@ impl Toolchain {
     /// When it does not build.
     #[must_use]
     pub fn example_with(&self, name: &str, folder: &Path, options: &[&str]) -> PathBuf {
-        self.project(&root().join("examples"), name, folder, options)
+        self.project(&root().join("examples"), name, folder, options, "")
     }
 
     /// Builds a copy of `e2e/programs/<name>` in `folder` and gives its executable.
@@ -163,12 +163,25 @@ impl Toolchain {
     /// When it does not build.
     #[must_use]
     pub fn program_with(&self, name: &str, folder: &Path, options: &[&str]) -> PathBuf {
-        self.project(&root().join("e2e/programs"), name, folder, options)
+        self.project(&root().join("e2e/programs"), name, folder, options, "")
     }
 
-    fn project(&self, from: &Path, name: &str, folder: &Path, options: &[&str]) -> PathBuf {
+    /// Does what [`Self::program`] does, with `settings` at the end of its `rt.toml`.
+    ///
+    /// # Panics
+    ///
+    /// When it does not build.
+    #[must_use]
+    pub fn program_set(&self, name: &str, folder: &Path, settings: &str) -> PathBuf {
+        self.project(&root().join("e2e/programs"), name, folder, &[], settings)
+    }
+
+    fn project(&self, from: &Path, name: &str, folder: &Path, options: &[&str], settings: &str) -> PathBuf {
         let project = folder.join(name);
         copy_folder(&from.join(name), &project);
+        let manifest = project.join("rt.toml");
+        let own = fs::read_to_string(&manifest).expect("the manifest");
+        fs::write(&manifest, own + settings).expect("the manifest");
         done(self.rt().arg("build").args(options).current_dir(&project));
         project.join("dist").join(name)
     }

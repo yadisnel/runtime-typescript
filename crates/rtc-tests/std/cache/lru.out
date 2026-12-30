@@ -1,0 +1,24 @@
+acd adf 7 3 4 1 3 0
+true false 2
+1 undefined 1
+2 8, 2 10 false true, 1 4 false 0 0 1 0
+ten false 1
+undefined false 0 1 1 0 2
+false 0
+A,A,B A 2 1 3 0 0
+undefined is a value: 3 true
+SET mine
+GONE false 0
+Error: no data,Error: no data 1 BAD
+false true
+6,6,8 6 2
+6 3
+3 3 3 5
+one false
+Ada true
+Error: There is another cache with the name `users`
+RangeError: `maxEntries` is 0, and the least is 1
+RangeError: `maxBytes` needs `sizeOf`
+RangeError: A value cannot last 0s
+RangeError: `sizeOf` gave -1
+RangeError: A value cannot last -1s

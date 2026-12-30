@@ -186,6 +186,7 @@ pub fn run(image: Image, program: Program) -> i32 {
             return CONFIGURATION_EXIT_CODE;
         }
     }
+    crate::log::set_settings(program.settings);
     crate::use_collector();
     crate::on_core_start(|_| {
         if let Some(&roots) = ROOTS.get() {
@@ -194,13 +195,15 @@ pub fn run(image: Image, program: Program) -> i32 {
     });
     crate::signals::set_delay(program.settings.time("shutdown.delay").unwrap_or_default());
     app::follow_reloads();
-    match program.settings.runtime(crate::Runtime::builder()).build() {
+    let code = match program.settings.runtime(crate::Runtime::builder()).build() {
         Ok(runtime) => runtime.run(move |core| on_core(core, program)),
         Err(error) => {
             eprintln!("error: {error}");
             CONFIGURATION_EXIT_CODE
         }
-    }
+    };
+    crate::log::flush();
+    code
 }
 
 /// What each core does with the program, from the initialization of its modules to the hooks of its end, and its exit code.
@@ -215,7 +218,7 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
         Ok(None) => {}
         Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
     }
-    let code = if let Some(serve) = program.serve {
+    let status = if let Some(serve) = program.serve {
         app::configure(program.settings.migrations()).await;
         serve().await
     } else {
@@ -227,21 +230,23 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
     if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
         write_stats(core);
     }
-    if code == 0 && !went_well { HOOK_EXIT_CODE } else { code }
+    if status == 0 && !went_well { HOOK_EXIT_CODE } else { status }
 }
 
-/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation of a
-/// native module and no job of a crate.
+/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation
+/// of a native module, no job of a crate and no answer to come from another core.
 #[cfg(target_os = "linux")]
 async fn work_ends() {
-    use rt_abi::{calls, ffi_entry, jobs, timers};
-    let is_idle = || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle();
+    use rt_abi::{calls, ffi_entry, jobs, smp_entry, timers};
+    let is_idle =
+        || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle() && smp_entry::is_idle();
     // What goes on after any of them may start another one, and so may a callback that yielded.
     while !is_idle() || crate::Owner::CORE.is_parked() {
         timers::Idle.await;
         jobs::Idle.await;
         calls::Idle.await;
         ffi_entry::Idle.await;
+        smp_entry::Idle.await;
         crate::Owner::CORE.free().await;
     }
 }

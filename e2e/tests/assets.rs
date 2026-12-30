@@ -21,7 +21,7 @@ fn names(folder: &Path, end: &str) -> Vec<String> {
     names.filter(|name| name.ends_with(end)).collect()
 }
 
-// covers 045/FR-007 045/FR-008 045/FR-009
+// covers 045/FR-007, 045/FR-008, 045/FR-009
 #[test]
 fn the_server_answers_the_files_that_the_program_imports() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));

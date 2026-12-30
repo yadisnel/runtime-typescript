@@ -83,9 +83,9 @@ pub(super) fn parse(text: &str, base: Option<&Url>) -> Option<Url> {
     is_right.then_some(url)
 }
 
-/// Reads `text` as the part of `url` that begins with `state`.
-pub(super) fn change(url: &mut Url, text: &str, state: State) {
-    Parser::new(text, None, url, Some(state)).run();
+/// Reads `text` as the part of `url` that begins with `state`. Whether it was right.
+pub(super) fn change(url: &mut Url, text: &str, state: State) -> bool {
+    Parser::new(text, None, url, Some(state)).run()
 }
 
 fn is_drive_letter(text: &str) -> bool {

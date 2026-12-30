@@ -408,7 +408,7 @@ fn an_object_has_the_property_asked_for_when_its_number_fits() {
     );
     let program = native_program(text);
     let (_, types, shapes) = shapes(&program);
-    let places = |name| shapes.places(&types, &[type_of(&program, name)], &["length"]).0.len();
+    let places = |name| shapes.places(&shapes.admitted(&types, &[type_of(&program, name)]), &["length"]).0.len();
     assert_eq!(["short", "long", "any"].map(places), [1, 2, 1]);
 }
 

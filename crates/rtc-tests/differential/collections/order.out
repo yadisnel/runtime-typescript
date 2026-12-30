@@ -1,0 +1,17 @@
+number 1=a,string 1=b,number NaN=e,number 0=f,number 2=g
+1,NaN,0,2,1
+b,e,f,g,again
+5 true undefined
+1,NaN,0,1,new
+1,NaN,0,1,new,NaNe,0f,1again,newn
+0
+3,1,2,5
+3,2
+1
+1,5
+false,true,true
+3,1,2,6,3,4,12,8
+1,2,6,3,4,12,8
+228 k119:3,k146:3,k113:3,k140:3,k107:3,k167:3,k134:3,k194:3,k161:3,k221:3,k128:3,k188:3
+2 one undefined true false
+false:1+3+5,true:2+4

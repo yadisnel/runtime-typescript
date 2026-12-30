@@ -41,6 +41,36 @@ fn the_tests_run_and_the_one_that_fails_says_why() {
     assert!(!out.contains("snapshot"), "{out}");
 }
 
+/// A test that writes the order of the keys of a table, which its seed decides. It fails, so that its text is shown.
+const ORDER: &str = r#"import { HashMap } from "rt:collections";
+import { expect, test } from "rt:test";
+
+test("shows the order", () => {
+  const table = new HashMap<i32, i32>();
+  for (let key: i32 = 0; key < 100; key += 1) {
+    table.set(key, key);
+  }
+  console.log([...table.keys()].join("-"));
+  expect(table.size).toBe(0);
+});
+"#;
+
+// covers 023/FR-002, 055/FR-006
+#[test]
+fn a_seed_fixes_the_order_of_a_table() {
+    let project = project("seeded");
+    fs::write(project.join("tests/order.ts"), ORDER).expect("the test of the order");
+    let order = |line: &str| {
+        let (code, out, err) = rt(&project, line);
+        assert_eq!(code, Some(1), "{out}{err}");
+        let written = out.lines().map(str::trim).find(|text| text.split('-').count() == 100);
+        written.unwrap_or_else(|| panic!("no order in\n{out}{err}")).to_owned()
+    };
+    let seventh = order("test tests/order.ts --seed 7");
+    assert_eq!(order("test tests/order.ts --seed 7"), seventh);
+    assert_ne!(order("test tests/order.ts --seed 8"), seventh);
+}
+
 // covers 055/FR-007
 #[test]
 fn the_coverage_is_the_one_counted_by_hand() {

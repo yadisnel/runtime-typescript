@@ -49,6 +49,8 @@ pub struct Linked {
     pub debug: Option<Vec<u8>>,
     /// The text of the manifest inside the executable.
     pub manifest: String,
+    /// What takes the room of the executable.
+    pub sizes: rt_link::Sizes,
 }
 
 impl<'a> Link<'a> {
@@ -127,7 +129,7 @@ impl<'a> Link<'a> {
         let interpreter = (self.manifest.libc == Libc::Gnu).then(|| loader(target));
         let options = rt_link::Options { interpreter, build_id: &build_id, debug };
         match rt_link::link(&options, &inputs) {
-            Ok(rt_link::Output { executable, debug }) => Ok(Linked { executable, debug, manifest }),
+            Ok(rt_link::Output { executable, debug, sizes }) => Ok(Linked { executable, debug, manifest, sizes }),
             Err(error) => Err(error.to_string().lines().map(|line| Code::BuildLink.diagnostic(line)).collect()),
         }
     }

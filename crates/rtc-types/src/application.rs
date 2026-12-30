@@ -7,6 +7,7 @@ use rtc_swc::ast::{ExportSpecifier, Module, ModuleDecl, ModuleExportName, Module
 use rtc_swc::common::{BytePos, Span, Spanned as _};
 
 use crate::binder::{Checker, offset};
+use crate::functions::{SERVE, SERVE_SPECIFIER};
 use crate::intern::Type;
 use crate::{Diagnostic, File};
 
@@ -21,7 +22,6 @@ const MAIN: &str = "main.ts";
 const MAIN_SPECIFIER: &str = "rt:main";
 /// The folder of the modules that the application imports, and the one that calls it.
 const WEB: &str = "rt:web/";
-const SERVE: &str = "rt:web/serve.ts";
 /// The property of the default export that makes it an application.
 const FETCH: &str = "fetch";
 const DEFAULT: &str = "default";
@@ -126,13 +126,14 @@ impl<'r> Application<'r> {
         self.router.map_or(TEXT, |router| &router.text)
     }
 
-    /// The modules that its imports lead to.
-    pub fn imports(&self, files: &[File<'_>]) -> HashMap<String, usize> {
+    /// The modules that its imports lead to. The one of the server functions, `functions`, is between it and the server.
+    pub fn imports(&self, files: &[File<'_>], functions: Option<usize>) -> HashMap<String, usize> {
         let web = files.iter().enumerate().filter(|(_, file)| file.name.starts_with(WEB));
         let web = web.filter_map(|(at, file)| Some((file.name.strip_suffix(".ts")?.to_owned(), at)));
         let main = self.main.map(|main| (MAIN_SPECIFIER.to_owned(), main.file));
         let routes = self.router.into_iter().flat_map(|router| router.modules.clone());
-        web.chain(main).chain(routes).collect()
+        let between = functions.map(|at| (SERVE_SPECIFIER.to_owned(), at));
+        web.chain(main).chain(routes).chain(between).collect()
     }
 
     /// The file of `src/main.ts`, when its default export is what the server calls.

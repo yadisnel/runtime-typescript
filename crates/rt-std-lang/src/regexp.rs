@@ -14,15 +14,24 @@
 
 use std::fmt::{self, Write as _};
 use std::ops::{BitOr, Range};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use rt_regex::{Assertion, Match, Shape};
 use rt_regex::{BudgetedMatch, Regex};
 
 use crate::wtf8::{code_points, from_units, units};
 
-/// The steps every search has, and those it has besides for each unit of the text it may read (056 FR-009).
-const MAX_STEPS: u64 = 1_000_000;
+/// The steps every search has when the project sets nothing (056 FR-009).
+const DEFAULT_STEPS: u64 = 1_000_000;
+/// Those that a search has besides for each unit of the text it may read.
 const STEPS_PER_UNIT: u64 = 16;
+
+static MAX_STEPS: AtomicU64 = AtomicU64::new(DEFAULT_STEPS);
+
+/// Gives every search of the program `steps` steps, which `limits.regex_max_steps` of the project says.
+pub fn limit_steps(steps: u64) {
+    MAX_STEPS.store(steps, Ordering::Relaxed);
+}
 
 /// The longest string (004).
 const MAX_LENGTH: usize = u32::MAX as usize;
@@ -274,7 +283,7 @@ impl Pattern {
 
     fn search(&self, text: &Text<'_>, at: usize, only_there: bool) -> Result<Option<Match>, Failure> {
         let Some(left) = text.len().checked_sub(at) else { return Ok(None) };
-        let steps = MAX_STEPS.saturating_add(STEPS_PER_UNIT.saturating_mul(left as u64));
+        let steps = MAX_STEPS.load(Ordering::Relaxed).saturating_add(STEPS_PER_UNIT.saturating_mul(left as u64));
         let regex = &self.regex;
         let found = match (&text.0, self.flags.by_code_points(), only_there) {
             (Form::Ascii(text), _, false) => regex.find_from_budgeted(text, at, steps),

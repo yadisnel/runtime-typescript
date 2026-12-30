@@ -59,7 +59,7 @@ fn text(c: &mut Conn) -> String {
 #[test]
 fn a_body_apart_of_http1_waits_for_its_turn_and_holds_the_next_answers() {
     let mut c = h1("GET /a|GET /b|GET /c|");
-    c.respond_apart(2, 200, &[("X-A".to_owned(), "1".to_owned())], LENGTH);
+    assert!(c.respond_apart(2, 200, &[("X-A".to_owned(), "1".to_owned())], LENGTH));
     c.respond_apart(3, 200, &[], 5);
     assert_eq!((c.part(), c.take_output()), (None, Vec::new()));
     c.respond_apart(1, 200, &[], 0);
@@ -81,20 +81,20 @@ fn a_body_apart_of_http1_waits_for_its_turn_and_holds_the_next_answers() {
 #[test]
 fn an_answer_without_body_asks_for_nothing() {
     let mut c = h1("HEAD /a|GET /b|");
-    c.respond_apart(1, 200, &[], LENGTH);
+    assert!(!c.respond_apart(1, 200, &[], LENGTH));
     assert!(text(&mut c).contains(&format!("Content-Length: {LENGTH}\r\n")));
     assert_eq!(c.part(), None);
-    c.respond_apart(2, 304, &[], LENGTH);
+    assert!(!c.respond_apart(2, 304, &[], LENGTH));
     assert!(text(&mut c).starts_with("HTTP/1.1 304 "));
     assert_eq!(c.part(), None);
     // An answer that began, or that nobody waits for, is not given again.
-    c.respond_apart(2, 200, &[], LENGTH);
+    assert!(!c.respond_apart(2, 200, &[], LENGTH));
     c.written(9, 1);
     assert_eq!((c.part(), c.take_output()), (None, Vec::new()));
 
     let mut c = h2(&["HEAD", "GET"], 1000);
-    c.respond_apart(1, 200, &[], LENGTH);
-    c.respond_apart(3, 200, &[], 0);
+    assert!(!c.respond_apart(1, 200, &[], LENGTH));
+    assert!(!c.respond_apart(3, 200, &[], 0));
     assert_eq!(c.part(), None);
     let ends = flag::END_HEADERS | flag::END_STREAM;
     let out: Vec<_> = frames(&c.take_output())
@@ -107,8 +107,8 @@ fn an_answer_without_body_asks_for_nothing() {
 #[test]
 fn http2_asks_for_more_when_the_client_has_taken_what_there_was() {
     let mut c = h2(&["GET", "GET"], 60_000);
-    c.respond_apart(1, 200, &[], LENGTH);
-    c.respond_apart(3, 200, &[], 10);
+    assert!(c.respond_apart(1, 200, &[], LENGTH));
+    assert!(c.respond_apart(3, 200, &[], 10));
     let first = c.part().expect("a part");
     assert_eq!(first, Part { id: 1, offset: 0, length: PIECE, is_raw: false });
     c.give(1, &vec![7; 65_536]);
@@ -163,4 +163,38 @@ fn a_body_that_ends_before_its_length_is_seen_by_the_client() {
     c.written(1, 7);
     c.cut(1);
     assert_eq!((c.part(), c.is_closed()), (None, true));
+}
+
+#[test]
+fn a_stream_of_http1_takes_more_once_its_bytes_are_written() {
+    let mut c = h1("GET /a|HEAD /b|");
+    c.start_stream(1, 200, &[]);
+    c.start_stream(2, 200, &[]);
+    assert_eq!((c.takes_more(1), c.takes_more(2), c.takes_more(3)), (Some(false), None, None));
+    c.take_output();
+    assert_eq!(c.takes_more(1), Some(true));
+    c.stream(1, b"x");
+    assert_eq!(c.takes_more(1), Some(false));
+    c.take_output();
+    c.end_stream(1);
+    assert_eq!(c.takes_more(1), None);
+}
+
+#[test]
+fn a_stream_of_http2_takes_more_once_the_client_has_room() {
+    let mut c = h2(&["GET", "HEAD"], 10);
+    c.start_stream(1, 200, &[]);
+    c.start_stream(3, 200, &[]);
+    c.take_output();
+    assert_eq!((c.takes_more(1), c.takes_more(3), c.takes_more(5)), (Some(true), None, None));
+    c.stream(1, &[0; 15]);
+    c.take_output();
+    assert_eq!(c.takes_more(1), Some(false));
+    let mut update = Vec::new();
+    frame(&mut update, kind::WINDOW_UPDATE, 0, 1, &5_u32.to_be_bytes());
+    c.feed(&update, 1);
+    c.take_output();
+    assert_eq!(c.takes_more(1), Some(true));
+    c.cut(1);
+    assert_eq!(c.takes_more(1), None);
 }

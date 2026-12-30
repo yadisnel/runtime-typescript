@@ -1,0 +1,6 @@
+a,b
+a0,b0,sync,a1,b1,a2
+sync,v1,micro,then,w3,final,p2,last,timer 0,timer end
+TypeError: one,s,RangeError: two,Error: first,finally any
+fast
+s0,timer any,timer late,timer fast,timer slow,timer all

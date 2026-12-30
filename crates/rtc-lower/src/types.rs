@@ -3,6 +3,7 @@
 use rtc_analysis::called::{implementing, standing};
 use rtc_analysis::model::FunctionId;
 use rtc_analysis::subst::{Env, apply, open};
+use rtc_analysis::validated::DIGITS_KEY;
 use rtc_ir::Type;
 use rtc_swc::common::Span;
 use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as Checked, TypeId, well_known};
@@ -11,9 +12,6 @@ use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
 use crate::receivers::has_receiver;
 use crate::ssa::index;
-
-/// The only property of the type that `std/num/native.ts` gives to the bits of a `decimal`.
-const DIGITS_KEY: &str = "digits$";
 
 /// The last `own` type arguments of `env`.
 fn own_arguments(env: &Env, own: usize) -> Vec<TypeId> {

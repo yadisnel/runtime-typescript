@@ -27,6 +27,30 @@ impl Shared {
     }
 }
 
+/// The bits of the word of an entry that have its length; the others say its stream.
+const LENGTH_BITS: u32 = 56;
+
+/// Where an entry goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stream {
+    /// The output of the log.
+    #[default]
+    Log,
+    /// The standard output of the process, for `console`.
+    Stdout,
+    /// Its standard error.
+    Stderr,
+}
+
+impl Stream {
+    const ALL: [Self; 3] = [Self::Log, Self::Stdout, Self::Stderr];
+
+    /// The stream of the word of an entry.
+    fn of(word: u64) -> Self {
+        Self::ALL.into_iter().find(|&stream| stream as u64 == word >> LENGTH_BITS).unwrap_or_default()
+    }
+}
+
 /// Entries taken out of the buffers.
 #[derive(Debug, Default)]
 pub struct Batch {
@@ -34,6 +58,8 @@ pub struct Batch {
     pub bytes: Vec<u8>,
     /// Where each one ends.
     pub ends: Vec<usize>,
+    /// Where each one goes.
+    pub streams: Vec<Stream>,
 }
 
 impl Batch {
@@ -41,6 +67,7 @@ impl Batch {
     pub fn clear(&mut self) {
         self.bytes.clear();
         self.ends.clear();
+        self.streams.clear();
     }
 }
 
@@ -69,7 +96,7 @@ pub fn ring(bytes: usize) -> (Producer, Consumer) {
 
 impl Producer {
     /// Puts an entry in the buffer. Without room for it, it is counted as dropped and `false` is given.
-    pub fn push(&mut self, entry: &[u8]) -> bool {
+    pub fn push(&mut self, stream: Stream, entry: &[u8]) -> bool {
         let shared = &*self.shared;
         let start = shared.written.0.load(Ordering::Relaxed);
         let end = start + 1 + entry.len().div_ceil(WORD);
@@ -80,7 +107,7 @@ impl Producer {
                 return false;
             }
         }
-        shared.word(start).store(entry.len() as u64, Ordering::Relaxed);
+        shared.word(start).store((stream as u64) << LENGTH_BITS | entry.len() as u64, Ordering::Relaxed);
         let (whole, rest) = entry.as_chunks::<WORD>();
         for (at, chunk) in whole.iter().enumerate() {
             shared.word(start + 1 + at).store(u64::from_le_bytes(*chunk), Ordering::Relaxed);
@@ -115,8 +142,9 @@ impl Consumer {
         let end = shared.written.0.load(Ordering::Acquire);
         let mut at = shared.read.0.load(Ordering::Relaxed);
         while at < end {
+            let head = shared.word(at).load(Ordering::Relaxed);
             // The length was a `usize` of this process.
-            let length = usize::try_from(shared.word(at).load(Ordering::Relaxed)).unwrap_or(0);
+            let length = usize::try_from(head & ((1 << LENGTH_BITS) - 1)).unwrap_or(0);
             let words = length.div_ceil(WORD);
             let stop = batch.bytes.len() + length;
             for word in at + 1..=at + words {
@@ -124,6 +152,7 @@ impl Consumer {
             }
             batch.bytes.truncate(stop);
             batch.ends.push(stop);
+            batch.streams.push(Stream::of(head));
             at += 1 + words;
         }
         shared.read.0.store(end, Ordering::Release);

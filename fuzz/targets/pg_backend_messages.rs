@@ -22,7 +22,8 @@ fn ask(session: &mut Session, kinds: u8) -> u64 {
 /// Reads the input as what a server sends.
 pub fn fuzz(data: &[u8]) {
     let [kinds, piece, data @ ..] = data else { return };
-    let config = Config { user: "a".into(), password: Some("hidden".into()), database: None, parameters: vec![], tls: Tls::Off };
+    let config =
+        Config { user: "a".into(), password: Some("hidden".into()), database: None, parameters: vec![], tls: Tls::Off };
     let mut session = Session::new(config, "n");
     let last = ask(&mut session, *kinds);
     let mut ended = Vec::new();
@@ -39,7 +40,9 @@ pub fn fuzz(data: &[u8]) {
                 Ok(None) => break,
                 Ok(Some(event)) => match event {
                     Event::StartTls => panic!("nobody asked for it"),
-                    Event::Started(_, statement) => kinds = statement.columns.iter().map(|column| column.kind).collect(),
+                    Event::Started(_, statement) => {
+                        kinds = statement.columns.iter().map(|column| column.kind).collect()
+                    }
                     Event::Row(_, row) => {
                         assert_eq!(row.len(), kinds.len());
                         for (at, kind) in kinds.iter().enumerate() {

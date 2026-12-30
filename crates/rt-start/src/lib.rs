@@ -5,7 +5,9 @@
 
 #![cfg(target_os = "linux")]
 
+mod heap;
 mod process;
+mod profile;
 
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int, c_void};
 use std::net::{IpAddr, SocketAddr};
@@ -22,16 +24,20 @@ use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::dev::{self, Dev};
-use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
+use rt_std_http::fetch_bridge::{self, Inspectors, Later, Limits, Options, Protocol};
 use rt_std_http::health::Health;
+use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
+use rt_std_lang::regexp;
 
 rt_runtime::use_engine_allocator!();
 
 /// The exit code when the server cannot listen (`EX_CONFIG` of `sysexits.h`).
 const CONFIGURATION_EXIT_CODE: i32 = 78;
+/// The variable with the levels of the log (038 FR-005).
+const LEVELS_VARIABLE: &str = "RT_LOG";
 /// The option that checks the configuration and starts nothing (054 FR-001).
 const CHECK: &str = "--check-config";
 /// `SIGPIPE` of `<signal.h>`.
@@ -104,6 +110,11 @@ fn settings() -> Settings {
     Settings(text.to_str().unwrap_or_default())
 }
 
+/// What the heaps of the cores hold.
+fn heaps() -> Later<Vec<u8>> {
+    heap::heaps(settings())
+}
+
 /// Where the project says that the server listens, or `rt dev` with `--host`.
 fn configured(settings: Settings, asked: Option<IpAddr>) -> SocketAddr {
     let host = asked.or_else(|| settings.value("server.hostname")).unwrap_or(address::DEFAULT.ip());
@@ -143,6 +154,10 @@ fn serve() -> Serving {
         for key in security.disabled() {
             eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
         }
+        let levels = std::env::var(LEVELS_VARIABLE).unwrap_or_default();
+        if !levels.is_empty() && !are_levels(&levels) {
+            eprintln!("warning: `{LEVELS_VARIABLE}` has a word that is no level of the log: {levels}");
+        }
         let options = Options {
             handler: handle,
             protocol,
@@ -152,8 +167,10 @@ fn serve() -> Serving {
             routing,
             proxies,
             health,
+            inspectors: Inspectors { profile: profile::profile, heap: heaps },
             dev,
             security,
+            log: RequestLog::of(|key| settings.text(key), Some(&levels)),
         };
         let variable = std::env::var(address::PORT_VARIABLE).ok();
         let error = match address::choose(configured(settings, asked), variable.as_deref()) {
@@ -276,6 +293,18 @@ pub extern "C" fn rt_mail_module() -> i64 {
     rt_std_mail::calls::MODULE.address()
 }
 
+/// The operations of `rt:nats` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_nats_module() -> i64 {
+    rt_std_nats::calls::MODULE.address()
+}
+
+/// The operations of `rt:trace` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_telemetry_module() -> i64 {
+    rt_std_telemetry::calls::MODULE.address()
+}
+
 /// The operations of `rt:net` (010 `contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_net_module() -> i64 {
@@ -286,6 +315,12 @@ pub extern "C" fn rt_net_module() -> i64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_request_module() -> i64 {
     rt_std_http::request::MODULE.address()
+}
+
+/// The operations of `rt:redis` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_redis_module() -> i64 {
+    rt_std_redis::calls::MODULE.address()
 }
 
 /// The function that `_start` of the C library calls.
@@ -334,5 +369,12 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     };
     process::install(settings());
     let serve: Option<fn() -> Serving> = if is_check { Some(is_right) } else { serves.then_some(serve) };
-    start::run(image, Program { initialize, roots: bindings, serve, settings: settings() })
+    let settings = settings();
+    if let Some(steps) = settings.value("limits.regex_max_steps") {
+        regexp::limit_steps(steps);
+    }
+    if is_development(settings) {
+        rt_std_net::allow_unchecked();
+    }
+    start::run(image, Program { initialize, roots: bindings, serve, settings })
 }

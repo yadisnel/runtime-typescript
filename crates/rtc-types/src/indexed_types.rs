@@ -49,7 +49,7 @@ impl Checker {
         }
         if !self.types.waits(object) && !self.types.waits(index) {
             let found = self.properties_at(object, index);
-            return if found.is_empty() { well_known::ERROR } else { self.types.union(&found) };
+            return if found.is_empty() { well_known::ERROR } else { self.types.union_in_order(&found) };
         }
         let ty = self.types.intern(Type::Utility { name: INDEXED.to_owned(), args: args.to_vec() });
         if self.types.bounds(ty).is_none() {

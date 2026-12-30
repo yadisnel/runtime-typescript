@@ -29,6 +29,8 @@ export interface Place {
 }
 
 export interface Route {
+  /** The path that it is for, such as `/users/:id`. */
+  readonly pattern: string;
   /** The methods that it exports. */
   readonly methods: readonly string[];
   /** The middleware around its handlers. */
@@ -179,7 +181,9 @@ export function routed(
   within: Within,
 ): Application {
   return {
+    takesBodies$: true,
     async fetch(req: Request, ctx: Ctx): Promise<Response> {
+      ctx.kind$ = "middleware";
       const segments = segmentsOf(ctx.url.pathname);
       const root = hosts.find(({ name }) => name === ctx.url.hostname)?.root ?? 0;
       const own = find(tree, segments, root);
@@ -189,12 +193,14 @@ export function routed(
           throw new HttpError(NOT_FOUND, "Not Found");
         });
       }
-      const { methods, scope } = elementAt(routes, found.route);
+      const { pattern, methods, scope } = elementAt(routes, found.route);
+      ctx.route$(pattern);
       const method = methodFor(methods, req.method);
       return method === undefined
         ? await within(ctx, scope, async () => withoutHandler(methods, req.method))
         : await answer(ctx, found.route, method, found.values);
     },
+    around: (ctx, inner) => within(ctx, scopeOf(tree, []), inner),
   };
 }
 
@@ -213,7 +219,18 @@ export async function called<P extends object, S extends object>(
   names: readonly string[],
   values: readonly string[],
 ): Promise<Response> {
-  return await handler(ctx.with$(parametersOf<P>(names, values)));
+  const last = names.length - 1;
+  ctx.rest$ = names.at(last)?.startsWith("*") === true ? values.slice(last) : undefined;
+  const params = parametersOf<P>(names, values);
+  const arriving = ctx.whole$();
+  if (arriving !== undefined) {
+    await arriving;
+  }
+  ctx.kind$ = "endpoint";
+  const response = await handler(ctx.with$(params));
+  // An error that comes now is of the middleware around it.
+  ctx.kind$ = "middleware";
+  return response;
 }
 
 /** A text that is no value of its type is an address that does not exist. */

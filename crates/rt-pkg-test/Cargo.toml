@@ -15,5 +15,7 @@ io = true
 workspace = true
 
 [dependencies]
+rt-crypto = { path = "../rt-crypto" }
+rt-encoding-core = { path = "../rt-encoding-core" }
 rt-pkg = { path = "../rt-pkg" }
 rtc-diag = { path = "../rtc-diag" }

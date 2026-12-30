@@ -1,0 +1,26 @@
+"" 0 undefined [] [] [] [] undefined none 0 
+089601 08ffffffffffffffffff01 1200
+0801120774657374696e671a050a016110031a002210000000000000f03f000000000000e03f2803288e02320a0a017812050a0179100242004807520208025a02ff00
+1 testing [a=-2,=0] [1,0.5] [3,270] [x:y=1] undefined =0 7 ff00 (2 undefined [] [] [] [] undefined none 0 )
+0880808080f8ffffffff01108080808080808080800118ffffffff0f20ffffffffffffffffff0128ffffffff0f30ffffffffffffffffff013dffffffff41ffffffffffffffff4d000000805100000000000000805d0000003f6100000000000000806801
+-2147483648 -9223372036854775808 4294967295 18446744073709551615 -2147483648 -9223372036854775808 4294967295 18446744073709551615 -2147483648 -9223372036854775808 0.5 true true
+0 undefined [] [] [270,414,6] [] undefined none 0  2 undefined [] [1] [] [] undefined none 0 
+0 undefined [] [] [] [] undefined a=2 0  0 undefined [] [] [] [] b none 0 
+0 undefined [] [] [] [x:c=2,:b=0] undefined none 0 
+1 undefined [a=0] [] [] [x:y=0] undefined none 0  (0 undefined [] [] [] [] undefined none 0 ) 08011a060a0161d80601320b0a017812060a0179f806025204a2060178a206016ba3060801a406
+1a060a0161d80601 08011a060a0161d80601320b0a017812060a0179f806025204a2060178
+SyntaxError ERR_PROTOBUF: The bytes end inside a value, at position 1
+SyntaxError ERR_PROTOBUF: There is no field with this number, at position 0
+SyntaxError ERR_PROTOBUF: A field has no type that Protocol Buffers knows, at position 1
+SyntaxError ERR_PROTOBUF: A field has no type that Protocol Buffers knows, at position 1
+SyntaxError ERR_PROTOBUF: The bytes end inside a value, at position 3
+SyntaxError ERR_PROTOBUF: A group ends with the number of another, at position 1
+SyntaxError ERR_PROTOBUF: A value is longer than the bytes left, at position 1
+SyntaxError ERR_PROTOBUF: The bytes end inside a value, at position 1
+SyntaxError ERR_PROTOBUF: A text is not UTF-8, at position 2
+SyntaxError ERR_PROTOBUF: A text is not UTF-8, at position 2
+SyntaxError ERR_PROTOBUF: An integer has more than ten bytes, at position 1
+SyntaxError ERR_PROTOBUF: A value is longer than the bytes left, at position 1
+TypeError ERR_PROTOBUF_VALUE: The fields "card" and "cash" are of one oneof
+TypeError ERR_PROTOBUF_VALUE: The value of "id" is no int32
+TypeError ERR_PROTOBUF_VALUE: The value of "id" is no int32

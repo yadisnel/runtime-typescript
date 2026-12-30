@@ -25,6 +25,7 @@ fn an_object_is_in_its_headers() {
         etag: "fba9dede5f27731c9771645a39863328".into(),
         last_modified: Some(1_136_116_800),
         content_type: Some("text/plain".into()),
+        cache_control: None,
         metadata: vec![("owner".into(), "ana".into())],
     };
     assert_eq!(info, expected);

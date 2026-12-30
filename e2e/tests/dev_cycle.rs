@@ -122,13 +122,13 @@ fn load(address: SocketAddr, keeps: bool, ends: &AtomicBool) -> usize {
         let answer = client.get("/");
         assert_eq!(answer.status, 200, "{answer:?}");
         answered += 1;
-        kept = Some(client).filter(|_| keeps && answer.header("connection") != Some("close"));
+        kept = (keeps && answer.header("connection") != Some("close")).then_some(client);
         thread::sleep(REQUEST_PERIOD * 2);
     }
     answered
 }
 
-// covers 041/FR-001 041/FR-004 041/SC-002
+// covers 041/FR-001, 041/FR-004, 041/SC-002
 #[test]
 fn no_request_fails_while_the_project_changes() {
     let project = Project::start(&program(), "dev-load");
@@ -198,7 +198,7 @@ fn the_program_ends_with_rt_dev() {
     }
 }
 
-// covers 041/FR-003 041/SC-001
+// covers 041/FR-003, 041/SC-001
 #[test]
 fn a_save_in_a_large_project_is_soon_served() {
     let from = root().join("examples/modules-200");

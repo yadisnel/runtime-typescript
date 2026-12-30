@@ -34,7 +34,7 @@ fn wait_until_ready(server: &Server) {
     }
 }
 
-// covers 054/FR-001 054/FR-002 054/FR-012
+// covers 054/FR-001, 054/FR-002, 054/FR-012
 #[test]
 fn the_process_is_ready_after_its_hooks() {
     let begin = Instant::now();
@@ -66,7 +66,7 @@ fn a_reload_runs_its_hooks_and_the_process_goes_on() {
     assert_eq!((ended.code, ended.errors.matches("reloaded").count()), (Some(0), 2), "{}", ended.errors);
 }
 
-// covers 054/FR-001 054/FR-002
+// covers 054/FR-001, 054/FR-002
 #[test]
 fn a_wrong_configuration_starts_nothing() {
     let program = program("lifecycle");
@@ -83,7 +83,7 @@ fn a_wrong_configuration_starts_nothing() {
     }
 }
 
-// covers 054/FR-003 054/SC-001
+// covers 054/FR-003, 054/SC-001
 #[test]
 fn a_server_is_soon_ready() {
     let program = program("dev");

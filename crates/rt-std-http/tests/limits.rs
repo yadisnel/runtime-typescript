@@ -1,6 +1,6 @@
 //! The limits that the project sets for its server (033 FR-003, FR-015).
 
-use rt_std_http::limits::Limits;
+use rt_std_http::limits::{BodyLimits, Limits};
 
 #[test]
 fn a_project_without_limits_has_those_of_the_decision() {
@@ -11,6 +11,7 @@ fn a_project_without_limits_has_those_of_the_decision() {
     assert_eq!((connections.http1.max_fields, connections.http2.max_concurrent_streams), (100, 100));
     let times = (connections.timeouts.header_ms, connections.timeouts.idle_ms, limits.request_ms);
     assert_eq!(times, (5_000, 75_000, 30_000));
+    assert_eq!(limits.bodies, BodyLimits { body: 1 << 20, parts: 100, files: 10, part: 1 << 20 });
     assert_eq!(limits.drain_ms, 30_000);
 }
 
@@ -30,6 +31,9 @@ fn each_key_changes_its_limit() {
         "h2.window_updates_per_second",
         "h2.other_frames_per_second",
         "h2.hpack_table",
+        "multipart_parts",
+        "multipart_files",
+        "multipart_part",
     ];
     // The place of the key, in thousands, so that the times are whole milliseconds.
     let value = |key: &str| {
@@ -46,6 +50,13 @@ fn each_key_changes_its_limit() {
     let rates = http2.rates;
     assert_eq!((rates.resets, rates.pings, rates.settings), (8_000, 9_000, 10_000));
     assert_eq!((rates.window_updates, rates.others, http2.header_table), (11_000, 12_000, 13_000));
+    assert_eq!(limits.bodies, BodyLimits { body: 1_000, parts: 14_000, files: 15_000, part: 16_000 });
+}
+
+#[test]
+fn a_part_of_a_form_may_be_all_of_the_body() {
+    let limits = Limits::of(|key| (key == "limits.body").then_some(5_000));
+    assert_eq!((limits.bodies.body, limits.bodies.part), (5_000, 5_000));
 }
 
 #[test]

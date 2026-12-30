@@ -113,6 +113,8 @@ impl<'p> Lower<'_, 'p> {
         // What settles the promise is in its value, so the promise may live longer than the state.
         let given = self.site(info.node, AllocationKind::Promise);
         self.push(Op::Flow(given, result));
+        // The promise that rejects holds the error.
+        self.push(Op::Hold(self.thrown, given));
         if self.model.program.thenables.is_some() {
             // An object with a `then` that the function returns settles the promise when it is settled.
             self.push(Op::Raise(given, Level::Core, Reason::Native, true));

@@ -87,6 +87,7 @@ dependencies = [
  "rt-lint",
  "rt-lsp",
  "rt-mcp",
+ "rt-migrate",
  "rt-names",
  "rt-object",
  "rt-pkg",
@@ -117,6 +118,7 @@ dependencies = [
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+ "xtask",
 ]
 
 [[package]]
@@ -177,6 +179,7 @@ version = "0.1.0"
 name = "rt-e2e"
 version = "0.1.0"
 dependencies = [
+ "rt-deflate",
  "rt-names",
 ]
 
@@ -332,6 +335,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-migrate"
+version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-swc",
+ "rtc-syntax",
+]
+
+[[package]]
 name = "rt-names"
 version = "0.1.0"
 
@@ -345,6 +357,7 @@ version = "0.1.0"
 dependencies = [
  "rt-compress",
  "rt-crypto",
+ "rt-encoding-core",
  "rt-hash",
  "rt-http-proto",
  "rt-json-core",
@@ -363,6 +376,8 @@ dependencies = [
 name = "rt-pkg-test"
 version = "0.1.0"
 dependencies = [
+ "rt-crypto",
+ "rt-encoding-core",
  "rt-pkg",
  "rtc-diag",
 ]
@@ -372,6 +387,7 @@ name = "rt-project"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-cron",
  "rt-font",
  "rt-json-core",
  "rt-lint",
@@ -416,6 +432,7 @@ dependencies = [
  "rt-engine",
  "rt-gc",
  "rt-names",
+ "rt-std-log",
 ]
 
 [[package]]
@@ -439,10 +456,14 @@ dependencies = [
  "rt-std-cli",
  "rt-std-fs",
  "rt-std-http",
+ "rt-std-lang",
  "rt-std-mail",
+ "rt-std-nats",
  "rt-std-net",
+ "rt-std-redis",
  "rt-std-sql",
  "rt-std-storage",
+ "rt-std-telemetry",
 ]
 
 [[package]]
@@ -503,6 +524,8 @@ name = "rt-std-http"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-brotli",
+ "rt-compress",
  "rt-crypto",
  "rt-deflate",
  "rt-engine",
@@ -512,6 +535,8 @@ dependencies = [
  "rt-runtime",
  "rt-std-assets",
  "rt-std-encoding",
+ "rt-std-fs",
+ "rt-std-log",
  "rt-std-net",
  "rt-std-web",
  "rt-tls",
@@ -541,6 +566,10 @@ dependencies = [
 [[package]]
 name = "rt-std-log"
 version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rt-x509",
+]
 
 [[package]]
 name = "rt-std-mail"
@@ -559,9 +588,13 @@ dependencies = [
 name = "rt-std-nats"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-crypto",
+ "rt-engine",
  "rt-json-core",
+ "rt-runtime",
  "rt-std-encoding",
+ "rt-std-net",
 ]
 
 [[package]]
@@ -585,6 +618,13 @@ dependencies = [
 [[package]]
 name = "rt-std-redis"
 version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-engine",
+ "rt-hash",
+ "rt-runtime",
+ "rt-std-net",
+]
 
 [[package]]
 name = "rt-std-sql"
@@ -612,8 +652,23 @@ dependencies = [
  "rt-image",
  "rt-json-core",
  "rt-runtime",
+ "rt-std-crypto",
  "rt-std-encoding",
+ "rt-std-http",
+ "rt-std-net",
  "rt-x509",
+]
+
+[[package]]
+name = "rt-std-telemetry"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-deflate",
+ "rt-gc",
+ "rt-json-core",
+ "rt-std-http",
+ "rt-std-net",
 ]
 
 [[package]]
@@ -629,6 +684,7 @@ name = "rt-std-time"
 version = "0.1.0"
 dependencies = [
  "rt-cldr",
+ "rt-cron",
  "rt-tz",
 ]
 
@@ -640,8 +696,11 @@ version = "0.1.0"
 name = "rt-std-web"
 version = "0.1.0"
 dependencies = [
+ "rt-brotli",
  "rt-cldr",
+ "rt-deflate",
  "rt-json-core",
+ "rt-regex",
 ]
 
 [[package]]
@@ -764,9 +823,12 @@ dependencies = [
  "rt-std-fs",
  "rt-std-http",
  "rt-std-mail",
+ "rt-std-nats",
  "rt-std-net",
+ "rt-std-redis",
  "rt-std-sql",
  "rt-std-storage",
+ "rt-std-telemetry",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
@@ -894,6 +956,7 @@ dependencies = [
  "rt-jsnum",
  "rt-std-text",
  "rt-std-time",
+ "rt-std-web",
  "rtc-analysis",
  "rtc-ir",
  "rtc-swc",
@@ -970,6 +1033,7 @@ dependencies = [
  "rt-pkg",
  "rt-project",
  "rt-random",
+ "rt-toml",
  "rt-x509",
  "rtc-syntax",
  "rtc-types",

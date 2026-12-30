@@ -2,6 +2,7 @@
 //! [`flusher`] writes those of every core to the [`output`], so a core never waits for a file.
 #![forbid(unsafe_code)]
 
+pub mod entry;
 pub mod flusher;
 pub mod output;
 pub mod ring;

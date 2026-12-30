@@ -116,6 +116,11 @@ export class HashMap<K, V> extends Table<K> {
     return out;
   }
 
+  /** The entries, as the constructor takes them, for `JSON.stringify` and `rt:json`. */
+  toJSON(): [K, V][] {
+    return [...this];
+  }
+
   [Symbol.iterator](): Iterator<[K, V]> {
     return this.walk();
   }

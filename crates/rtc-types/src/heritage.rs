@@ -71,13 +71,16 @@ impl Checker {
             let array = self.types.intern(array);
             return Some(self.array_as_object(array));
         }
+        let arguments: Vec<&rtc_swc::ast::TsType> =
+            clause.type_args.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
+        if self.is_utility(&ident.sym) {
+            return self.extended_utility(&ident.sym, &arguments, clause.span);
+        }
         // An unknown name is TS2304, as in any other type reference.
         let body = self.named_type(ident);
         if body == crate::intern::well_known::ERROR {
             return None;
         }
-        let arguments: Vec<&rtc_swc::ast::TsType> =
-            clause.type_args.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
         let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
         let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
         match self.lookup_generic(&ident.sym).or_else(|| self.undeclared_generic(&ident.sym)) {
@@ -102,6 +105,14 @@ impl Checker {
                 Some(ty)
             }
         }
+    }
+
+    /// The type of the utility type `name` that the clause at `span` gives `arguments`.
+    fn extended_utility(&mut self, name: &str, arguments: &[&rtc_swc::ast::TsType], span: Span) -> Option<TypeId> {
+        let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
+        let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
+        let ty = self.written_utility(name, &args, &spans, span);
+        (ty != crate::intern::well_known::ERROR).then(|| self.types.expand(ty))
     }
 
     /// TS2430: a member of the interface that does not fit the member of an interface it extends.
@@ -205,7 +216,12 @@ impl Checker {
         let Some(Expr::Ident(base)) = class.super_class.as_deref() else {
             return self.check_computed_base_arguments(class);
         };
-        let library = self.lookup_type_name(&base.sym).is_none();
+        let declared = self.lookup_type_name(&base.sym);
+        // The import of a name that no module gives has its own error.
+        if declared == Some(crate::intern::well_known::ERROR) {
+            return;
+        }
+        let library = declared.is_none();
         if library {
             // TS2508 says when no constructor takes them.
             let base = class.super_type_params.as_ref().and_then(|_| self.library_base(&base.sym));
