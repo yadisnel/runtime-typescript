@@ -55,6 +55,7 @@ ALL = {
     "startup": Scenario({}, startup=True),
     "slow-clients": Scenario({}),
     "size": Scenario({}, programs=("fullstack",)),
+    "dev-cycle": Scenario({}, programs=("modules-200",)),
     "client": Scenario({}, programs=("rt client", "reqwest"), helpers=("axum",)),
     "reference": Scenario(
         {"plaintext": PLAINTEXT["256 connections"], "json": JSON},

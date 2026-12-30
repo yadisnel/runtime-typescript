@@ -46,7 +46,7 @@ use gates::{Shell, System};
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
 fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, wpt, check-workflows, check-pinned, check-rtx,
 api-diff [<tag>], agent-eval, e2e-coverage, roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
-release --version <v>, release-key <name> <first day> <last day>";
+release --version <v>, release-key <name> <first day> <last day>, advisory <file.json>";
 
 /// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
 pub const COMMANDS: &[&str] = &[

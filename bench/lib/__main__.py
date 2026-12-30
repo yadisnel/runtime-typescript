@@ -1,5 +1,6 @@
 """Measures a scenario of 057: `bench/run.sh <scenario>`, which prepares the applications before."""
 
+import dataclasses
 import datetime
 import json
 import os
@@ -49,6 +50,10 @@ def measured(name: str, target: servers.Target, client, cpus: list[int], made: d
             upstream = servers.Target("axum", tuple(made["axum"]["command"]))
             with servers.running(upstream, client.cpus, LOG):
                 return special.client_rate(list(target.command), cpus, f"http://127.0.0.1:{servers.PORT}/json")
+        if name == "dev-cycle":
+            developed = dataclasses.replace(target, ready=special.ROUTE, seconds=special.BUILD_SECONDS)
+            with servers.running(developed, cpus, LOG):
+                return special.dev_cycle(pathlib.Path(target.command[-1]), servers.PORT)
         with servers.running(target, cpus, LOG) as (process, startup_ms):
             if name == "slow-clients":
                 return special.slow_clients(process.pid, servers.PORT)

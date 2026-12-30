@@ -8,6 +8,8 @@ import subprocess
 import tarfile
 import zipfile
 
+import special
+
 ONLINE = {"CARGO_NET_OFFLINE": "false"}
 
 
@@ -73,8 +75,8 @@ def crate(root: pathlib.Path, folder: str) -> dict:
     return {"command": [str(target / "release" / f"bench-{folder}")], "version": version}
 
 
-def project(root: pathlib.Path, folder: str) -> dict:
-    """A project of rt, built for release with the toolchain of the end-to-end tests."""
+def copied(root: pathlib.Path, folder: str) -> tuple[pathlib.Path, pathlib.Path]:
+    """The toolchain of the end-to-end tests, and a new copy of a project."""
     rt = root / "target/tmp/toolchain/bin/rt"
     if not rt.is_file():
         raise NotReady("run 'cargo test --release -p rt-e2e --test m0_hello' first, which installs the toolchain")
@@ -84,8 +86,21 @@ def project(root: pathlib.Path, folder: str) -> dict:
     copy = root / "target/bench" / source.name
     shutil.rmtree(copy, ignore_errors=True)
     shutil.copytree(source, copy)
+    return rt, copy
+
+
+def project(root: pathlib.Path, folder: str) -> dict:
+    """A project of rt, built for release."""
+    rt, copy = copied(root, folder)
     output([rt, "build", "--release", "-C", copy], root)
-    return {"command": [str(copy / "dist" / source.name)], "version": output([rt, "--version"], root)}
+    return {"command": [str(copy / "dist" / copy.name)], "version": output([rt, "--version"], root)}
+
+
+def development(root: pathlib.Path, folder: str) -> dict:
+    """A project of rt under `rt dev`, with the route that `dev-cycle` saves."""
+    rt, copy = copied(root, folder)
+    special.save_route(copy, 0)
+    return {"command": [str(rt), "dev", "-C", str(copy)], "version": output([rt, "--version"], root)}
 
 
 MAKERS = {
@@ -96,6 +111,7 @@ MAKERS = {
     "axum": lambda root: crate(root, "axum"),
     "reqwest": lambda root: crate(root, "reqwest"),
     "rt client": lambda root: project(root, "bench/apps/client"),
+    "modules-200": lambda root: development(root, "examples/modules-200"),
     "fullstack": lambda root: project(root, "examples/fullstack"),
 }
 
