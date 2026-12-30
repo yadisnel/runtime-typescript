@@ -481,6 +481,9 @@ impl Checker {
                     let message = self.not_assignable(element, target, false);
                     self.report(crate::codes::NOT_ASSIGNABLE, arg.span(), message);
                 }
+                if let Some(target) = target {
+                    self.record_lost(arg.span(), element, target);
+                }
                 let returned = self.record_delegation(source, (value.span.lo, arg.span()), kind.is_async);
                 result = returned.unwrap_or(well_known::ERROR);
                 element

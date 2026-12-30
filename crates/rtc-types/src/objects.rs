@@ -469,6 +469,7 @@ impl Checker {
                 Type::Object { calls, .. } => calls.first().map(|call| call.ret),
                 _ => None,
             };
+            self.record_lost(member.key, member.ty, wanted.ty);
             // What the parameters break was reported from the declaration.
             let known = returns(member.ty, self).is_none_or(|ret| ret != well_known::ERROR);
             let at_key = |d: &crate::Diagnostic| d.start == crate::binder::offset(member.key.lo);

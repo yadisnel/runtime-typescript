@@ -1,10 +1,12 @@
 // `Ctx` (033): a request with what its route, its middleware and its answer add to it.
 import { retyped } from "../lang/native.ts";
+import { used } from "./body.ts";
 import type { ContentEncoding } from "./coding.ts";
 import { Cookies } from "./cookies.ts";
 import { HttpError } from "./http_error.ts";
 import type { HandlerKind } from "./insights.ts";
 import { InputError } from "./problem.ts";
+import { ReadableStream as Stream } from "./readable.ts";
 import { Response as Answer } from "./response.ts";
 import { Served } from "./served.ts";
 import { madeOfTexts, madeOfValues, ValidationError } from "./texts.ts";
@@ -52,10 +54,16 @@ function attachment(name: string): string {
 }
 
 /** The bytes of each value of `source`, with the texts in UTF-8. */
-async function* encoded(source: AsyncIterable<string | Bytes>): AsyncGenerator<Uint8Array> {
+async function* encoded(source: AsyncIterable<string | Bytes | Uint8Array>): AsyncGenerator<
+  Uint8Array
+> {
   const encoder = new TextEncoder();
   for await (const value of source) {
-    yield typeof value === "string" ? encoder.encode(value) : value.toUint8Array();
+    if (typeof value === "string") {
+      yield encoder.encode(value);
+    } else {
+      yield value instanceof Uint8Array ? value : value.toUint8Array();
+    }
   }
 }
 
@@ -451,8 +459,12 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     source: ReadableStream<Uint8Array> | AsyncIterable<string | Bytes>,
     init: ResponseInit = {},
   ): Response {
-    const body = source instanceof ReadableStream ? source : ReadableStream.from(encoded(source));
-    return new Response(body, init);
+    const given: unknown = source;
+    if (given instanceof Stream && (given.isDisturbed$ || given.locked)) {
+      throw used();
+    }
+    // A stream does not say whether its chunks are texts.
+    return new Response(ReadableStream.from(encoded(source)), init);
   }
 
   /**

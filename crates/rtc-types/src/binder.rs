@@ -63,6 +63,8 @@ pub(crate) struct DeclaredState {
     /// The type parameters of generic functions given to the call being read that the function it returns takes
     /// (`generic_values.rs`).
     pub composed: Vec<u32>,
+    /// The type parameters of the call being read with a default that a value of type `any` was given for.
+    pub given_any: Vec<u32>,
     /// The type parameters of the call being read whose type a parameter of a function given to it took already.
     pub fixed: Vec<(u32, TypeId)>,
     /// The type parameters of the call being read that only a mapped type has told of.
@@ -275,7 +277,7 @@ pub(crate) struct AutoLets {
     /// Each such `let`, with whether its body assigns it.
     pub typed: HashMap<usize, bool>,
     /// The types of what each one is given.
-    pub held: std::collections::BTreeMap<usize, Vec<TypeId>>,
+    pub held: BTreeMap<usize, Vec<TypeId>>,
 }
 
 /// What `this` is where it is read: a method's, a class's or an annotated `this` parameter's type, or nothing a

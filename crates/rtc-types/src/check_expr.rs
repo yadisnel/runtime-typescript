@@ -1388,6 +1388,9 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
         inferring: &[bool],
     ) {
+        if inferring.contains(&true) {
+            self.record_inferred(args);
+        }
         let mut failed = false;
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last());
@@ -1405,7 +1408,9 @@ impl Checker {
                 let ty = self.check_expr(&arg.expr, Some(target));
                 if self.told_by_others(&arg.expr, ty, target) {
                     self.check_against(&arg.expr, target, arg.expr.span(), true);
-                } else if !self.assignable(ty, target) {
+                } else if self.assignable(ty, target) {
+                    self.record_any(&arg.expr, ty, target);
+                } else {
                     self.report_misfit(&arg.expr, ty, target, arg.expr.span(), true);
                 }
             } else {
@@ -1539,6 +1544,7 @@ impl Checker {
         }
         if self.assignable(ty, target) {
             self.record_function_value(expr, ty, target);
+            self.record_any(expr, ty, target);
             self.record_iterated_tuples(expr, target);
             return ty;
         }
@@ -1873,7 +1879,9 @@ impl Checker {
         let ty = match value {
             // The type of an optional property is a union with `undefined`, whose misfit is the whole function.
             Supplied::Value(value) if wanted.optional && matches!(value, Expr::Arrow(_)) => {
-                self.check_expr(value, Some(wanted.ty))
+                let ty = self.check_expr(value, Some(wanted.ty));
+                self.record_any(value, ty, wanted.ty);
+                ty
             }
             Supplied::Value(value) => {
                 self.check_against(value, wanted.ty, key_span, false);
@@ -1889,11 +1897,14 @@ impl Checker {
                     );
                     self.report_numbered(codes::NOT_ASSIGNABLE, 2418, key_span, message);
                 }
+                self.record_any(value, ty, wanted.ty);
                 return true;
             }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
-                self.shorthand_type(&ident)
+                let ty = self.shorthand_type(&ident);
+                self.record_any(&Expr::Ident(ident), ty, wanted.ty);
+                ty
             }
         };
         if !self.assignable(ty, wanted.ty) {
@@ -2464,6 +2475,7 @@ impl Checker {
         };
         self.push_facts(facts);
         let value = self.on_operand(&assign.right, &[], |c| c.check_expr(&assign.right, Some(target)));
+        self.record_any(&assign.right, value, target);
         self.pop_facts();
         if matches!(crate::flow::unparenthesized(&assign.right), Expr::Array(array) if array.elems.is_empty()) {
             // `list &&= []` gives a list that holds nothing, whatever the target may hold.
@@ -2507,6 +2519,7 @@ impl Checker {
     fn assign_optional(&mut self, value: &Expr, own: TypeId, at: Span) -> TypeId {
         let ty = self.check_expr(value, Some(own));
         if self.assignable(ty, own) {
+            self.record_any(value, ty, own);
             return ty;
         }
         let with_undefined = self.types.union(&[own, well_known::UNDEFINED]);

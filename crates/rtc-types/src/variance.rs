@@ -72,6 +72,14 @@ impl Relations {
         variances.get(index).is_some_and(|variance| variance.contravariant && !variance.covariant)
     }
 
+    /// The same, whether or not its methods take their parameters either way: `TNext` of an iterator.
+    pub(crate) fn never_gives(&mut self, types: &mut Interner, generic: u32, index: usize) -> bool {
+        let (Measured::Known(variances) | Measured::Structural(variances)) = self.measured(types, generic) else {
+            return false;
+        };
+        variances.get(index).is_some_and(|variance| variance.contravariant)
+    }
+
     /// The variance of `generic`, measured the first time its instances are compared.
     fn measured(&mut self, types: &mut Interner, generic: u32) -> Measured {
         let body = types.generic_body(generic);

@@ -270,6 +270,150 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
         17,
     ),
     ("const mark = new PerformanceMark(\"a\");\nexport const a: number = mark.detail;\n", "", 0, 0),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst lost = Promise.resolve(new Box()).catch((error) => error);\nexport const p: Promise<Box> = lost;\n",
+        "strict::any",
+        6,
+        32,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst lost = Promise.resolve(new Box()).catch((error) => error);\nexport const p = lost as Promise<Box>;\n",
+        "strict::any",
+        6,
+        18,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst lost = Promise.resolve(new Box()).catch((error) => error);\nexport async function read(): Promise<Box> {\n  return lost;\n}\n",
+        "strict::any",
+        7,
+        10,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst held = [mark.detail];\nexport const list: Box[] = held;\n",
+        "strict::any",
+        6,
+        28,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst held = [mark.detail];\nexport const list: Box[] = [...held, new Box()];\n",
+        "strict::any",
+        6,
+        32,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst held = { box: mark.detail };\nexport const whole: { box: Box } = held;\n",
+        "strict::any",
+        6,
+        36,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst held: unknown = mark.detail;\nexport const map: Map<string, Box> | null = held instanceof Map ? held : null;\n",
+        "strict::any",
+        6,
+        45,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst make = () => mark.detail;\nexport const made: () => Box = make;\n",
+        "strict::any",
+        6,
+        32,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const list: Box[] = mark.detail;\n",
+        "strict::any",
+        5,
+        28,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const map: Map<string, number> = mark.detail;\n",
+        "strict::any",
+        5,
+        41,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\ninterface Held {\n  box: Box;\n}\nexport const whole: Held = mark.detail;\n",
+        "strict::any",
+        8,
+        28,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const told = Promise.resolve(1).catch((all: Box[]) => all.length);\n",
+        "strict::any",
+        5,
+        46,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nfunction widest<T extends Box>(box: T): number {\n  return box.width;\n}\nexport const w: number = widest(mark.detail);\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst lost = Promise.resolve(1).catch(async (error) => error);\nexport const p: Promise<number | Box> = lost;\n",
+        "strict::any",
+        6,
+        41,
+    ),
+    (
+        "export function next<T>(given: T | ((before: T) => T), value: T): T {\n  return typeof given === \"function\" ? (given as (before: T) => T)(value) : given;\n}\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nlet count = 1;\ncount += mark.detail;\nexport { count };\n",
+        "strict::any",
+        6,
+        10,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nconst lost = Promise.resolve(new Box()).catch((error) => error);\nexport const p: Promise<unknown> = lost;\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const box: Box = mark.detail;\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const box = mark.detail as Box;\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const told = Promise.resolve(1).catch((box: Box) => box.width);\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const none: Map<string, Box> = new Map();\nexport const list: Box[] = [];\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const names: string[] = mark.detail;\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const at: Date = mark.detail;\nexport const bytes: Uint8Array = mark.detail;\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Box {\n  width = 1;\n}\nconst mark = new PerformanceMark(\"a\");\nexport const whole: { name: string } | undefined = mark.detail;\n",
+        "",
+        0,
+        0,
+    ),
     ("export const r: unknown = (0, eval)(\"1\");\n", "strict::eval", 1, 27),
     ("export const r: unknown = globalThis.eval(\"1\");\n", "strict::eval", 1, 27),
     ("function copy(u: unknown): object {\n  return { ...u };\n}\nexport { copy };\n", "strict::object-spread", 2, 12),
@@ -496,6 +640,18 @@ fn each_form_of_a_rule_reports_where_its_construct_is() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn the_stream_of_a_body_has_bytes() {
+    let codes = |made: &str| {
+        let text = format!("const stream = {made};\nexport const answer = new Response(stream);\n");
+        diagnostics(&[("main.ts".to_owned(), text)]).into_iter().map(|d| d.0).collect::<Vec<_>>()
+    };
+    assert_eq!(codes("new ReadableStream<Uint8Array>()"), Vec::<String>::new());
+    assert_eq!(codes("new ReadableStream()"), ["strict::any"]);
+    let texts = codes("new ReadableStream<string>()");
+    assert!(!texts.is_empty() && !texts.contains(&"strict::any".to_owned()), "{texts:?}");
 }
 
 #[test]

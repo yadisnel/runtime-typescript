@@ -582,11 +582,17 @@ function isList<T>(source: readonly T[] | Iterable<T>): source is readonly T[] {
   return isArrayValue(source);
 }
 
+function isTyped<T extends number | bigint>(
+  source: TypedArray<number, T> | readonly T[] | Iterable<T>,
+): source is TypedArray<number, T> {
+  return source instanceof TypedArray;
+}
+
 /** The elements of `source`, read now when an iterator gives them. */
 function elementsOf<T extends number | bigint>(
   source: TypedArray<number, T> | readonly T[] | Iterable<T>,
 ): TypedArray<number, T> | readonly T[] {
-  if (source instanceof TypedArray || isList<T>(source)) {
+  if (isTyped<T>(source) || isList<T>(source)) {
     return source;
   }
   return [...source];

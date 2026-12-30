@@ -113,7 +113,7 @@ interface Body {
   json(): Promise<unknown>;
   text(): Promise<string>;
 }
-type BodyInit = ReadableStream | XMLHttpRequestBodyInit;
+type BodyInit = ReadableStream<Uint8Array> | XMLHttpRequestBodyInit;
 type XMLHttpRequestBodyInit = Blob | BufferSource | FormData | URLSearchParams | string;
 type BufferSource = ArrayBufferView<ArrayBuffer> | ArrayBuffer;
 type AllowSharedBufferSource = ArrayBufferLike | ArrayBufferView<ArrayBufferLike>;

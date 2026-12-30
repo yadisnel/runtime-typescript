@@ -334,7 +334,7 @@ impl FunctionCx<'_, '_> {
             }
             if let Some(init) = &declarator.init {
                 let value = self.at(declarator.span, |f| f.initial(vars.kind, declarator, init))?;
-                let types = [self.checked(init)?];
+                let types = [self.taken_type(init)?];
                 self.bind(&declarator.name, value, &types, Mode::Declare)?;
                 if vars.kind == VarDeclKind::Const {
                     self.keep_class(&declarator.name, value)?;

@@ -1,4 +1,5 @@
 // The contexts (042 FR-001).
+import { retyped } from "../lang/native.ts";
 import { Around, around, within } from "./around.ts";
 import { given } from "./component.ts";
 import { type Element, Html } from "./html.ts";
@@ -67,5 +68,7 @@ export function createContext<T>(defaultValue: T): Context<T> {
  */
 export function useContext<T>(context: Context<T>): T {
   const found = given(context);
-  return found instanceof Given ? found.value as T : context.defaultValue;
+  return found instanceof Given
+    ? retyped<typeof found.value, T>(found.value)
+    : context.defaultValue;
 }

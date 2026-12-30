@@ -34,7 +34,8 @@ impl FunctionCx<'_, '_> {
                 let ty = f.type_at(expr)?;
                 return Ok(f.never(ty));
             }
-            f.out_of_holder(value?, expr)
+            let value = f.any_taken(value?, expr)?;
+            f.out_of_holder(value, expr)
         })
     }
 

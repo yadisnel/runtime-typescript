@@ -221,6 +221,7 @@ impl Checker {
                 let wanted = ending.get(after.unwrap_or(0)).copied().unwrap_or(elements[named]);
                 let ty = self.check_expr(&item.expr, Some(wanted));
                 misfit |= !self.assignable(ty, wanted);
+                self.record_any(&item.expr, ty, wanted);
             }
         }
         !misfit || self.diagnostics.len() > reported
@@ -288,6 +289,7 @@ impl Checker {
         let reported = self.diagnostics.len();
         for ((item, given), wanted) in array.elems.iter().flatten().zip(given).zip(wanted) {
             if self.assignable(given, *wanted) {
+                self.record_lost(item.expr.span(), given, *wanted);
                 continue;
             }
             let own = self.ir.type_of(self.file, &item.expr).unwrap_or(given);
@@ -330,7 +332,9 @@ impl Checker {
             let before = self.diagnostics.len();
             types.push(if item.spread.is_some() {
                 let iterated = self.check_expr(&item.expr, None);
-                if self.iterable(iterated) { self.element_of(iterated) } else { well_known::ERROR }
+                let element = if self.iterable(iterated) { self.element_of(iterated) } else { well_known::ERROR };
+                self.record_lost(item.expr.span(), element, target);
+                element
             } else {
                 self.check_against(&item.expr, target, item.expr.span(), false)
             });
