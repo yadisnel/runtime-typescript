@@ -5,6 +5,7 @@ mod convert;
 mod elements;
 mod island;
 pub mod names;
+pub mod pages;
 mod parts;
 pub mod places;
 mod remix;
@@ -23,14 +24,19 @@ use convert::Converter;
 use names::{Directive, Framework, Names, directive};
 use places::Place;
 
-/// Converts the TypeScript files of a project, by their paths from its root. `place_of` says where each one goes.
-pub fn migrate(files: &[File], framework: &Framework, place_of: impl Fn(&Read<'_>) -> Place) -> Migrated {
+/// Converts the TypeScript files of a project, by their paths from its root. `framework_of` says how the one at a path is
+/// written, and `place_of` where each one goes.
+pub fn migrate<'f>(
+    files: &[File],
+    framework_of: impl Fn(&str) -> &'f Framework,
+    place_of: impl Fn(&Read<'_>) -> Place,
+) -> Migrated {
     let modules: Vec<Read<'_>> = files.iter().filter_map(read).collect();
     let paths: HashMap<&str, usize> = modules.iter().enumerate().map(|(at, module)| (module.path, at)).collect();
     let is_server = |module: &Read<'_>| matches!(directive(&module.ast), Some((Directive::Server, _)));
     let places: Vec<Place> = modules.iter().map(place_of).collect();
     let names: Vec<Names> =
-        modules.iter().map(|module| Names::of(module.path, &module.ast, &paths, framework)).collect();
+        modules.iter().map(|module| Names::of(module.path, &module.ast, &paths, framework_of(module.path))).collect();
     let mut report = Report::default();
     let mut out: Vec<File> = Vec::new();
     for (at, module) in modules.iter().enumerate() {

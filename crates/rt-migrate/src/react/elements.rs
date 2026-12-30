@@ -12,6 +12,7 @@ use crate::edits::range;
 
 const HTML: Left = "an element with `dangerouslySetInnerHTML` has no children";
 const FORM: &str = "Form";
+const META: &str = "Meta";
 
 /// The attributes of `next/link` that say how the browser goes to the page.
 const OF_LINK: [&str; 6] = ["prefetch", "replace", "scroll", "shallow", "passHref", "locale"];
@@ -112,6 +113,10 @@ impl Code<'_> {
             }
             JSXElementName::JSXNamespacedName(_) => (String::new(), None),
         };
+        if self.heads > 0 && ["title", "meta"].contains(&name.as_str()) {
+            let own = if name == "title" { "Title" } else { META };
+            return self.of_ui(own);
+        }
         let as_it_is = self.text.get(range(&element.opening.name)).unwrap_or_default().to_owned();
         let plain = |name: String| Tag { name, dropped: &[], refused: &[], address: None };
         match package.as_deref() {
@@ -127,21 +132,23 @@ impl Code<'_> {
                 self.stop(CURRENT);
                 plain(as_it_is)
             }
+            Some("next/document.Html") => plain("html".to_owned()),
+            Some("next/script") => self.of_ui("Script"),
             Some("react.Fragment") => plain(String::new()),
-            Some("react.Suspense") => {
-                self.import(UI, "Suspense");
-                plain("Suspense".to_owned())
-            }
+            Some("react.Suspense") => self.of_ui("Suspense"),
             Some(package) if is_framework(package) => {
                 self.stop(OTHER);
                 plain(as_it_is)
             }
-            _ if name == "form" && self.has_action(element) => {
-                self.import(UI, FORM);
-                plain(FORM.to_owned())
-            }
+            _ if name == "form" && self.has_action(element) => self.of_ui(FORM),
             _ => plain(as_it_is),
         }
+    }
+
+    /// A component of rt.
+    fn of_ui(&mut self, name: &str) -> Tag {
+        self.import(UI, name);
+        Tag { name: name.to_owned(), dropped: &[], refused: &[], address: None }
     }
 
     /// Whether a form gives its data to an action of the server.
@@ -194,7 +201,7 @@ impl Code<'_> {
 
     /// Writes the name of HTML of the attribute called `name`, and looks at what only some of them may say.
     fn renamed(&mut self, attr: &JSXAttr, name: &str, tag: &Tag) {
-        let is_html = tag.name.starts_with(|c: char| c.is_ascii_lowercase());
+        let is_html = tag.name == META || tag.name.starts_with(|c: char| c.is_ascii_lowercase());
         if is_html && let Some(own) = of_html(name) {
             self.edits.replace(range(&attr.name), own);
         }
@@ -243,7 +250,7 @@ impl Code<'_> {
         }
     }
 
-    fn child(&mut self, child: &JSXElementChild) {
+    pub fn child(&mut self, child: &JSXElementChild) {
         match child {
             JSXElementChild::JSXText(_) => {}
             JSXElementChild::JSXExprContainer(own) => {
@@ -264,6 +271,9 @@ impl Code<'_> {
     /// Converts an element of Remix for a part of the document: the page inside a layout, and what goes in the head and at
     /// the end of the body.
     pub fn of_document(&mut self, element: &JSXElement, is_child: bool) -> bool {
+        if self.of_next(element, is_child) {
+            return true;
+        }
         let JSXElementName::Ident(name) = &element.opening.name else { return false };
         let package = self.names.package(&name.sym).and_then(|name| name.strip_prefix("@remix-run/react."));
         let at = range(element);
@@ -292,7 +302,7 @@ impl Code<'_> {
         true
     }
 
-    fn fragment(&mut self, fragment: &JSXFragment) {
+    pub fn fragment(&mut self, fragment: &JSXFragment) {
         fragment.children.iter().for_each(|child| self.child(child));
     }
 }

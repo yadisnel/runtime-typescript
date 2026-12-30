@@ -37,6 +37,8 @@ pub struct Part<'a> {
     pub named: Option<Range<usize>>,
     /// The type written for a variable.
     pub annotation: Option<&'a TsTypeAnn>,
+    /// The place of a function and of the type that `satisfies` gives it.
+    pub checked: Option<Range<usize>>,
     pub export: Export,
     pub value: Value<'a>,
     /// Whether the file exports it by default, there or in a line of its own.
@@ -86,7 +88,16 @@ fn part(item: &ModuleItem) -> Option<Part<'_>> {
 }
 
 fn other(item: &ModuleItem, export: Export) -> Part<'_> {
-    Part { item, name: String::new(), named: None, annotation: None, export, value: Value::Other, is_default: false }
+    Part {
+        item,
+        name: String::new(),
+        named: None,
+        annotation: None,
+        checked: None,
+        export,
+        value: Value::Other,
+        is_default: false,
+    }
 }
 
 fn of_expr(value: &Expr) -> Value<'_> {
@@ -113,12 +124,18 @@ fn declared<'a>(item: &'a ModuleItem, decl: &'a Decl, export: Export) -> Part<'a
 fn variable<'a>(var: &'a VarDecl, whole: Part<'a>) -> Part<'a> {
     let [declarator] = var.decls.as_slice() else { return whole };
     let (Pat::Ident(name), Some(value)) = (&declarator.name, declarator.init.as_deref()) else { return whole };
+    let checked = if let Expr::TsSatisfies(own) = peeled(value) { Some(peeled(&own.expr)) } else { None };
+    let checked = checked.filter(|own| matches!(own, Expr::Arrow(_)));
     Part {
         name: name.sym.to_string(),
         // The pattern of a variable has its type too.
         named: Some(range(&declarator.name).start..range(&declarator.name).start + name.sym.len()),
         annotation: name.type_ann.as_deref(),
-        value: if var.kind == VarDeclKind::Const { of_expr(peeled(value)) } else { Value::Other },
+        checked: checked.map(|_| range(value)),
+        value: match var.kind {
+            VarDeclKind::Const => of_expr(checked.unwrap_or_else(|| peeled(value))),
+            _ => Value::Other,
+        },
         ..whole
     }
 }

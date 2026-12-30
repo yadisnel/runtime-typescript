@@ -214,7 +214,7 @@ impl Code<'_> {
                 let made = self.first(call);
                 self.edits.replace(range(value), made);
             }
-            ("next/navigation.useRouter", Pat::Ident(name)) => {
+            ("next/navigation.useRouter" | "next/router.useRouter", Pat::Ident(name)) => {
                 self.routers.insert(name.sym.to_string());
                 self.edits.remove(self.text, range(stmt));
             }
@@ -321,6 +321,7 @@ impl Code<'_> {
     }
 
     pub fn is_router(&self, expr: &Expr) -> bool {
-        matches!(expr, Expr::Ident(name) if self.routers.contains(&*name.sym))
+        matches!(expr, Expr::Ident(name)
+            if self.routers.contains(&*name.sym) || self.names.package(&name.sym) == Some("next/router"))
     }
 }

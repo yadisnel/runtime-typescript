@@ -6,7 +6,8 @@ use rtc_swc::ast::{ImportSpecifier, ModuleDecl, ModuleItem, Stmt};
 use rtc_syntax::walk::Visit as _;
 
 use super::island::{declared_names, is_component, live};
-use super::names::{Directive, Names, directive};
+use super::names::{Directive, Names, Style, directive};
+use super::pages::{PATHS, is_loader};
 use super::parts::{Export, Part, Value, parts};
 use super::places::{Place, Role};
 use super::server::{Code, Data, Func, Gets, HTTP, Kind, Left, UI};
@@ -102,11 +103,12 @@ impl<'t> Converter<'t> {
     /// Converts the parts of the file.
     pub fn convert(&mut self, report: &mut Report) {
         let mut all = parts(&self.read.ast);
-        if !self.names.says_client {
+        let style = self.names.style;
+        if style != Style::App {
             self.live = live(&all, self.names, self.read.text);
-            self.has_shell = self.place.role == Role::Layout && all.iter().any(is_shell);
+            self.has_shell = style == Style::Remix && self.place.role == Role::Layout && all.iter().any(is_shell);
             // The page has what these give.
-            all.sort_by_key(|part| !["loader", "links"].contains(&part.name.as_str()));
+            all.sort_by_key(|part| !is_loader(&part.name) && !["loader", "links"].contains(&part.name.as_str()));
         }
         let is_static = all.iter().any(|part| ["revalidate", "dynamic"].contains(&part.name.as_str()));
         let has_matcher = all.iter().any(|part| part.name == "config");
@@ -140,6 +142,10 @@ impl<'t> Converter<'t> {
         let is_exported = part.export != Export::No;
         match self.place.role {
             Role::Layout if self.has_shell && is_shell(part) => Kind::Layout,
+            Role::Page if is_exported && self.names.style == Style::Pages && is_loader(&part.name) => Kind::Loader,
+            Role::Page if is_exported && self.names.style == Style::Pages && part.name == "getStaticPaths" => {
+                Kind::Paths
+            }
             Role::Page if part.is_default => Kind::Page,
             Role::Layout if part.is_default => Kind::Layout,
             Role::Page | Role::Layout if is_exported && part.name == "loader" => Kind::Loader,
@@ -163,8 +169,9 @@ impl<'t> Converter<'t> {
         is_static: bool,
     ) -> Result<Option<String>, Left> {
         let is_of_routes = matches!(self.place.role, Role::Page | Role::Layout | Role::Route);
-        if is_of_routes && !self.names.says_client {
-            if let Some(what) = self.of_route(part)? {
+        if is_of_routes && self.names.style != Style::App {
+            let is_remix = self.names.style == Style::Remix;
+            if let Some(what) = if is_remix { self.of_route(part)? } else { self.of_pages(part)? } {
                 return Ok(Some(what));
             }
             if self.has_shell && part.is_default {
@@ -278,12 +285,20 @@ impl<'t> Converter<'t> {
             code.item(part.item);
             return Ok(None);
         }
+        if code.kind == Kind::Page && self.names.style == Style::Pages {
+            code.read_own(func, part.annotation);
+        }
         code.convert(func, params);
         if part.name == "action" && matches!(code.kind, Kind::Answer | Kind::Posted) {
             code.check_method(func);
         }
         if code.gets == Gets::Waited && !func.is_async {
             waits(self.read.text, part, func, code);
+        }
+        if let (Some(whole), Value::Arrow(own)) = (&part.checked, &part.value) {
+            let own = range(*own);
+            code.edits.replace(whole.start..own.start, "");
+            code.edits.replace(own.end..whole.end, "");
         }
         if let Some(annotation) = part.annotation {
             code.edits.replace(range(annotation), "");
@@ -312,6 +327,12 @@ impl<'t> Converter<'t> {
                     code.edits.replace(start..end, format!("{EXPORT}default "));
                 }
                 to("the layout")
+            }
+            Kind::Loader if is_loader(&part.name) => read_by(part, code),
+            Kind::Paths if !code.lists => return Err(PATHS),
+            Kind::Paths => {
+                code.edits.replace(part.named.clone().unwrap_or_default(), "paths");
+                "which is `paths`".to_owned()
             }
             Kind::Loader => {
                 if self.place.role == Role::Layout {
@@ -393,6 +414,18 @@ impl<'t> Converter<'t> {
         }
         self.edits.join(edits);
     }
+}
+
+/// Writes the name of a function that reads the data of a page of the Pages Router, and when it does.
+fn read_by(part: &Part<'_>, code: &mut Code<'_>) -> String {
+    code.edits.replace(part.named.clone().unwrap_or_default(), "loader");
+    if part.name == "getStaticProps" {
+        let setting = code.seconds.as_ref().map(|seconds| format!("revalidate = \"{seconds}s\""));
+        let setting = setting.unwrap_or_else(|| "prerender = true".to_owned());
+        let start = part.at().start;
+        code.edits.replace(start..start, format!("export const {setting};\n\n"));
+    }
+    "which is the `loader` of the page".to_owned()
 }
 
 /// Converts `generateStaticParams`.

@@ -11,12 +11,14 @@ use crate::edits::range;
 impl Code<'_> {
     /// Converts a statement.
     pub fn statement(&mut self, stmt: &Stmt) {
-        if self.is_known(stmt) {
+        if self.is_known(stmt) || self.names_router(stmt) {
             return self.edits.remove(self.text, range(stmt));
         }
         let ended = match stmt {
             Stmt::Expr(own) => self.ending(&own.expr),
-            Stmt::Return(ReturnStmt { arg: Some(value), .. }) => self.ending(value).or_else(|| self.posted(value)),
+            Stmt::Return(ReturnStmt { arg: Some(value), .. }) => {
+                self.ending(value).or_else(|| self.posted(value)).or_else(|| self.data_of(value))
+            }
             Stmt::Throw(own) => self.thrown(&own.arg),
             Stmt::Decl(Decl::Var(var)) => self.search(var).or_else(|| self.variables(var)),
             _ => None,
@@ -55,7 +57,9 @@ impl Code<'_> {
         let value = declarator.init.as_deref()?;
         let word = if var.kind == VarDeclKind::Const { "const" } else { "let" };
         let annotation = match &declarator.name {
-            Pat::Object(object) if self.is_prop(awaited(value), "searchParams") => return self.queries(object, word),
+            Pat::Object(object) if self.is_prop(awaited(value), "searchParams") || self.has_query(value) => {
+                return self.queries(object, word);
+            }
             Pat::Object(object) => object.type_ann.as_deref(),
             Pat::Ident(name) => {
                 if self.called(awaited(value)).is_some_and(|(own, _)| own == COOKIES) {
@@ -83,6 +87,10 @@ impl Code<'_> {
                 },
                 ObjectPatProp::Rest(_) => return self.odd_query(),
             };
+            if let Some(own) = self.asked(&field) {
+                out.push(format!("{word} {name} = {own};"));
+                continue;
+            }
             let default = default.map_or_else(|| "undefined".to_owned(), |default| self.rendered(default));
             out.push(format!("{word} {name} = {} ?? {default};", self.query(&field)));
         }

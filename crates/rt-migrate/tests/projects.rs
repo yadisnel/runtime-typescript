@@ -59,6 +59,11 @@ fn the_notes_of_next_become_a_project_with_pages_actions_and_islands() {
 }
 
 #[test]
+fn the_journal_of_next_becomes_a_project_with_loaders_and_endpoints() {
+    assert_eq!(converts("next/journal", next::migrate).port, None);
+}
+
+#[test]
 fn the_library_of_remix_becomes_a_project_with_layouts_loaders_and_islands() {
     assert_eq!(converts("remix/library", remix::migrate).port, None);
 }

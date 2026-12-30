@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, Prop, PropName, PropOrSpread};
 
-use super::handler::{Handler, Kind, Left, Source, convert};
+use super::handler::{Dialect, Handler, Kind, Left, Source, convert};
 use super::modules::{Facts, Use, declared};
 use super::paths::{folder, joined, route};
 use crate::edits::{Edits, range, text_of};
@@ -405,7 +405,7 @@ impl<'a> Plan<'a> {
         if let Some(done) = self.functions.get(&key) {
             return done.clone();
         }
-        let done = convert(self.modules[file].text, &source, kind).and_then(|handler| {
+        let done = convert(self.modules[file].text, &source, kind, &Dialect::default()).and_then(|handler| {
             is_possible(&handler, kind)?;
             let base = name();
             let others = (2..).map(|count| format!("{base}{count}"));
@@ -440,7 +440,7 @@ impl<'a> Plan<'a> {
         let done = if self.is_called(&key) {
             Err("other code calls its function too")
         } else {
-            convert(self.modules[file].text, &named.source, kind).and_then(|handler| {
+            convert(self.modules[file].text, &named.source, kind, &Dialect::default()).and_then(|handler| {
                 is_possible(&handler, kind)?;
                 self.edits[file].replace(named.at.clone(), written(&name, &handler, kind, params.as_deref()));
                 self.with_ctx.insert(file);

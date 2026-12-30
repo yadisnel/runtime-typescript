@@ -40,6 +40,8 @@ pub enum Kind {
     Action,
     /// The `loader` of a page or of a layout of Remix, which gives their data.
     Loader,
+    /// The `getStaticPaths` of a page of Next.js.
+    Paths,
     /// The `loader` and the `action` of a route without a page.
     Answer,
     /// The `action` of a page.
@@ -158,6 +160,16 @@ pub struct Code<'t> {
     pub links: Vec<String>,
     /// The names whose declaration is not there any more.
     pub freed: HashSet<String>,
+    /// The type of the parameters of the route.
+    pub route: Option<String>,
+    /// The props of a page of the Pages Router, which are its data: how it names them, and their type.
+    pub given: Option<(String, String)>,
+    /// How long a page of `getStaticProps` is right.
+    pub seconds: Option<String>,
+    /// Whether `getStaticPaths` says there the parameters of each address.
+    pub lists: bool,
+    /// How many `Head` of `next/head` are around.
+    pub heads: usize,
     pub waits: bool,
     /// How many functions are around, inside the one that is converted.
     pub depth: usize,
@@ -185,6 +197,11 @@ impl<'t> Code<'t> {
             gets: Gets::Nothing,
             links: Vec::new(),
             freed: HashSet::new(),
+            route: None,
+            given: None,
+            seconds: None,
+            lists: false,
+            heads: 0,
             waits: false,
             depth: 0,
             edits: Edits::default(),
@@ -241,6 +258,11 @@ impl<'t> Code<'t> {
         }
     }
 
+    /// The name that the prop `field` has in the function.
+    pub fn prop_name(&self, field: &str) -> Option<&str> {
+        if let Props::Fields(fields) = &self.props { fields.get(field).map(String::as_str) } else { None }
+    }
+
     /// Whether `expr` is all the props together.
     pub fn is_props(&self, expr: &Expr) -> bool {
         matches!((&self.props, expr), (Props::Whole(object), Expr::Ident(name)) if **object == *name.sym)
@@ -249,17 +271,20 @@ impl<'t> Code<'t> {
     /// Converts a function whose route has parameters of the type `params`. Its parameters change with its body.
     pub fn convert(&mut self, func: &Func<'_>, params: Option<&str>) {
         self.waits = func.is_async;
+        self.route = params.map(str::to_owned);
         self.read(func);
         if self.left.is_some() {
             return;
         }
         let mut names = crate::source::names(self.text.get(func.list.start..end(func)).unwrap_or_default());
-        if self.kind != Kind::Other && names.any(|name| name == "ctx") {
+        // The context of a page of Next.js has that name by custom, and each use of it changes.
+        let is_own = matches!(&self.props, Props::Whole(name) if name == "ctx");
+        if self.kind != Kind::Other && !is_own && names.any(|name| name == "ctx") {
             return self.stop(TAKEN);
         }
         func.body.iter().for_each(|stmt| self.stmt(stmt));
         if let Some(value) = func.value {
-            self.expr(value);
+            self.whole_value(value);
         }
         self.check_data(func);
         self.signature(func, params);
@@ -269,6 +294,8 @@ impl<'t> Code<'t> {
     pub fn read(&mut self, func: &Func<'_>) {
         match (self.kind, func.params.as_slice()) {
             (Kind::Other, _) | (_, []) => {}
+            (Kind::Page, _) if self.is_of_pages() => {}
+            (Kind::Loader | Kind::Layout, [context]) if self.is_of_pages() => self.read_context(context),
             (Kind::Route, [request]) | (Kind::Step, [request] | [request, _]) => self.read_request(request),
             (Kind::Route, [request, context]) => {
                 self.read_request(request);
@@ -290,12 +317,12 @@ impl<'t> Code<'t> {
         }
     }
 
-    fn read_props(&mut self, param: &Pat, known: &[&str]) {
+    pub fn read_props(&mut self, param: &Pat, known: &[&str]) {
         self.props = match param {
             Pat::Ident(name) if self.kind != Kind::Layout => Props::Whole(name.sym.to_string()),
             Pat::Object(object) => match fields(object) {
                 Some(fields) if fields.keys().all(|field| known.contains(&field.as_str())) => Props::Fields(fields),
-                Some(fields) if self.kind == Kind::Layout => {
+                Some(fields) if self.kind == Kind::Layout && !self.is_of_pages() => {
                     let is_right = |(field, name): (&String, &String)| known.contains(&field.as_str()) || field == name;
                     if !fields.iter().all(is_right) {
                         return self.stop(SLOTS);
@@ -336,7 +363,9 @@ impl<'t> Code<'t> {
             }
             (Kind::Step, true) => "(ctx: Ctx, next: () => Promise<Response>)".to_owned(),
             (Kind::Step, false) => "(_: Ctx, next: () => Promise<Response>)".to_owned(),
-            (Kind::Page, uses) if uses || self.gets != Gets::Nothing => self.page(uses.then_some(of_ctx.as_str())),
+            (Kind::Page, uses) if uses || self.given.is_some() || self.gets != Gets::Nothing => {
+                self.page(uses.then_some(of_ctx.as_str()))
+            }
             (Kind::Layout, uses) => self.layout(uses.then_some(of_ctx.as_str())),
             (Kind::Action, uses) => self.action(func, if uses { "ctx" } else { "_" }),
             (_, true) => format!("(ctx: {of_ctx})"),
@@ -351,24 +380,40 @@ impl<'t> Code<'t> {
         let returns = match (self.kind, func.returns) {
             (Kind::Page | Kind::Layout, None) => self.promised(func, "JSX.Element"),
             (Kind::Route | Kind::Step, None) => self.promised(func, "Response"),
+            (Kind::Paths, _) => self.promised(func, &format!("{}[]", params.unwrap_or("object"))),
             _ => String::new(),
         };
         self.edits.replace(func.list.clone(), format!("{list}{returns}"));
-        self.returned(func);
+        match func.returns {
+            Some(own) if self.is_of_pages() && matches!(self.kind, Kind::Loader | Kind::Paths) => {
+                self.edits.replace(range(own), "");
+            }
+            _ => self.returned(func),
+        }
     }
 
     /// The props of a page: its data, and `ctx` with the type `of_ctx`, those that it uses.
     fn page(&self, of_ctx: Option<&str>) -> String {
-        let data = self.data.as_ref().filter(|_| self.gets != Gets::Nothing).map(|data| ("data", data.ty.as_str()));
-        let props = data.into_iter().chain(of_ctx.map(|ty| ("ctx", ty)));
-        let (names, types): (Vec<&str>, Vec<String>) = props.map(|(name, ty)| (name, format!("{name}: {ty}"))).unzip();
+        let data = match &self.given {
+            Some((pattern, ty)) if pattern == "data" => Some(("data".to_owned(), ty.as_str())),
+            Some((pattern, ty)) => Some((format!("data: {pattern}"), ty.as_str())),
+            None => self
+                .data
+                .as_ref()
+                .filter(|_| self.gets != Gets::Nothing)
+                .map(|data| ("data".to_owned(), data.ty.as_str())),
+        };
+        let types = [data.as_ref().map(|(_, ty)| format!("data: {ty}")), of_ctx.map(|ty| format!("ctx: {ty}"))];
+        let types: Vec<String> = types.into_iter().flatten().collect();
+        let names: Vec<String> =
+            data.map(|(name, _)| name).into_iter().chain(of_ctx.map(|_| "ctx".to_owned())).collect();
         format!("({{ {} }}: {{ {} }})", names.join(", "), types.join("; "))
     }
 
     /// The props of a layout: `children`, its slots, and `ctx` with the type `of_ctx` when it uses it.
     fn layout(&self, of_ctx: Option<&str>) -> String {
         let mut names = vec!["children"];
-        if let Props::Fields(fields) = &self.props {
+        if let (Props::Fields(fields), false) = (&self.props, self.is_of_pages()) {
             names.extend(fields.keys().map(String::as_str).filter(|name| !["children", "params"].contains(name)));
         }
         names[1..].sort_unstable();

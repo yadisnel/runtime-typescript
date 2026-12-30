@@ -1,7 +1,7 @@
 //! The conversion of an Express project. Each route goes to its file of `src/routes/`, which calls the function that its
 //! handler becomes in the file where it was; each middleware goes to the `middleware.ts` of its folder.
 
-mod handler;
+pub mod handler;
 mod modules;
 mod paths;
 mod plan;

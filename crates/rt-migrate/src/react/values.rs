@@ -68,7 +68,7 @@ pub fn member(expr: &Expr) -> Option<(&Expr, String)> {
 }
 
 /// The object, the method and the arguments of a call of a method.
-fn method(expr: &Expr) -> Option<(&Expr, String, Vec<&Expr>)> {
+pub fn method(expr: &Expr) -> Option<(&Expr, String, Vec<&Expr>)> {
     let Expr::Call(call) = expr else { return None };
     let Callee::Expr(callee) = &call.callee else { return None };
     let (object, name) = member(callee)?;
@@ -100,7 +100,11 @@ impl Code<'_> {
 
     /// The expression that takes the place of `expr`; nothing when only its parts may change.
     fn value(&mut self, expr: &Expr) -> Option<String> {
+        if let Some(text) = self.of_context(expr) {
+            return Some(text);
+        }
         match expr {
+            Expr::Object(_) => self.address(expr),
             Expr::Paren(inner) => {
                 let text = self.value(&inner.expr)?;
                 Some(if text.contains(' ') && !text.starts_with('(') { format!("({text})") } else { text })
@@ -149,7 +153,11 @@ impl Code<'_> {
             self.stop(OTHER);
         } else if name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase())) {
             self.stop(HOOK);
-        } else if self.is_prop(expr, "searchParams") || self.is_props(expr) || self.is_form(expr) {
+        } else if self.is_whole_context(expr)
+            || self.is_prop(expr, "searchParams")
+            || self.is_props(expr)
+            || self.is_form(expr)
+        {
             self.stop(WHOLE);
         }
         None
@@ -173,7 +181,7 @@ impl Code<'_> {
     }
 
     /// `text` in the place of `expr`, between brackets when it has none there.
-    fn apart(&self, expr: &Expr, text: String) -> String {
+    pub fn apart(&self, expr: &Expr, text: String) -> String {
         let at = range(expr);
         let is_inside = self.text[..at.start].ends_with('(') && self.text[at.end..].starts_with(')');
         if is_inside { text } else { format!("({text})") }
@@ -439,6 +447,9 @@ impl<'a> Visit<'a> for Code<'_> {
         if let Some(text) = self.value(expr) {
             self.edits.replace(range(expr), text);
             return;
+        }
+        if let Expr::JSXFragment(own) = expr {
+            return self.fragment(own);
         }
         if let Expr::Object(object) = expr {
             self.short(object);

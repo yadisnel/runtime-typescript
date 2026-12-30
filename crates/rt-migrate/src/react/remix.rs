@@ -4,6 +4,7 @@ use rtc_swc::ast::{Expr, Lit, ObjectLit, ObjectPatProp, Pat, Prop, PropName, Pro
 
 use super::convert::Converter;
 use super::island::times_declared;
+use super::names::Style;
 use super::parts::{Export, Part};
 use super::places::Role;
 use super::server::{Code, Func, Gets, HTTP, Kind, Left, WHOLE};
@@ -342,7 +343,11 @@ impl Converter<'_> {
     /// The type of what the `loader` of the file gives to its page.
     pub fn loaded(&self, part: &Part<'_>) -> Result<String, Left> {
         let mut words = crate::source::names(&self.read.text[part.at()]);
-        let is_answer = |name: &str| name == "Response" || self.names.package(name).and_then(own) == Some("redirect");
+        let is_answer = |name: &str| {
+            name == "Response"
+                || name == "redirect" && self.names.style == Style::Pages
+                || self.names.package(name).and_then(own) == Some("redirect")
+        };
         let data = "Awaited<ReturnType<typeof loader>>";
         match (words.any(is_answer), self.place.role) {
             (true, Role::Layout) => Err(AROUND),

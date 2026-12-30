@@ -48,19 +48,29 @@ impl Alias {
     }
 }
 
+/// How a framework arranges its routes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Style {
+    /// The App Router of Next.js, where a file says that its components run in the browser. In the others those with a
+    /// state or with handlers do.
+    #[default]
+    App,
+    /// The Pages Router of Next.js.
+    Pages,
+    Remix,
+}
+
 /// What tells the conversion of a framework from that of the others.
 pub struct Framework {
     pub alias: Alias,
-    /// Whether a file says that its components run in the browser. Without it, those with state or with handlers do.
-    pub says_client: bool,
+    pub style: Style,
 }
 
 /// The names of a file.
 #[derive(Debug, Default)]
 pub struct Names {
     pub directive: Option<Directive>,
-    /// As in its framework.
-    pub says_client: bool,
+    pub style: Style,
     /// Those of a package, as `next/link` for what it exports by default and as `react.useState`.
     packages: HashMap<String, String>,
     /// Those of other files, with the place of each file.
@@ -100,9 +110,9 @@ fn whole(package: &str, name: Option<&str>) -> String {
 impl Names {
     /// Those of the file at `path`, among the `places` of all.
     pub fn of(path: &str, ast: &Module, places: &HashMap<&str, usize>, framework: &Framework) -> Self {
-        let Framework { alias, says_client } = framework;
+        let Framework { alias, style } = framework;
         let directive = directive(ast).map(|(directive, _)| directive);
-        let mut names = Self { directive, says_client: *says_client, ..Self::default() };
+        let mut names = Self { directive, style: *style, ..Self::default() };
         for item in &ast.body {
             let source = match item {
                 ModuleItem::ModuleDecl(ModuleDecl::Import(own)) => own.src.as_ref(),
