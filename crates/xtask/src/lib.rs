@@ -4,6 +4,7 @@
 
 pub mod agent_eval;
 pub mod api_diff;
+pub mod audit;
 pub mod check_deps;
 pub mod check_pinned;
 pub mod check_rtx;
