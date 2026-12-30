@@ -4,12 +4,17 @@ use std::io::{self, Write as _};
 use std::net::{SocketAddr, TcpListener};
 
 use rt_json_core::{Value, parse};
+use rt_lsp::message::object;
 use rt_mcp::http::{self, PATH, is_local};
-use rt_mcp::project::{Asked, Built, Host};
+use rt_mcp::project::{Asked, Built, Host, RouteCall, why};
 use rt_mcp::server::{Server, serve};
+use rt_pkg::registry::Registries;
+use rt_pkg::store::user_cache;
 use rt_project::project::toolchain;
 
-use crate::args::{Invocation, UsageError};
+use crate::args::{self, Invocation, UsageError};
+use crate::cmd::login::{Stopped, registry};
+use crate::cmd::test::route;
 use crate::commands::{self, Output, exit};
 
 /// Serves until the client goes away, or until the program is stopped with `--http`.
@@ -55,8 +60,37 @@ fn host(invocation: &Invocation) -> Host {
         words.iter().copied().chain(manifest).map(str::to_owned).chain(place).collect()
     };
     let (build, test) = (command(&["build", "--format", "json"]), command(&["test", "--json"]));
-    let (build, test) = (Box::new(move || built(&build)), Box::new(move |asked: &Asked| tested(&test, asked)));
-    Host { folder, manifest, toolchain: toolchain(), build, test }
+    let (build, test) =
+        (Box::new(move |release| built(&build, release)), Box::new(move |asked: &Asked| tested(&test, asked)));
+    let route = command(&["test"]);
+    let route = Box::new(move |call: &RouteCall| {
+        let invocation = args::parse(&route).map_err(|error| error.message)?;
+        route::call(&invocation, call)
+    });
+    let asking = command(if invocation.offline() { &["mcp", "--offline"] } else { &["mcp"] });
+    let search = Box::new(move |words: &str| {
+        let invocation = args::parse(&asking).map_err(|error| error.message)?;
+        found(&invocation, words)
+    });
+    Host { folder, manifest, toolchain: toolchain(), build, test, route, search }
+}
+
+/// The packages that the registry of the project finds.
+fn found(invocation: &Invocation, words: &str) -> Result<Value, String> {
+    let address = registry(invocation).map_err(|stopped| match stopped {
+        Stopped::Project(error) => why(&error),
+        Stopped::Usage(message) | Stopped::Refused(message) | Stopped::Machine(message) => message,
+    })?;
+    let cache = user_cache().ok_or("`HOME` is not set")?;
+    let found = Registries::new(cache, invocation.offline()).search(&address, words).map_err(|error| why(&error))?;
+    let shown = found.into_iter().map(|package| {
+        object([
+            ("name", package.name.into()),
+            ("version", package.version.into()),
+            ("description", package.description.into()),
+        ])
+    });
+    Ok(object([("packages", Value::Array(shown.collect()))]))
 }
 
 /// The report of `rt test`, run in this process; without one, what the command says.
@@ -70,8 +104,9 @@ fn tested(command: &[String], asked: &Asked) -> Result<Value, String> {
 }
 
 /// What `rt build` gives, run in this process.
-fn built(arguments: &[String]) -> Built {
-    let output = commands::run(arguments);
+fn built(command: &[String], release: bool) -> Built {
+    let release = release.then(|| "--release".to_owned());
+    let output = commands::run(&command.iter().cloned().chain(release).collect::<Vec<_>>());
     let diagnostics = output.out.lines().filter_map(|line| parse(line.as_bytes()).ok()).collect();
     Built { ok: output.code == exit::SUCCESS, diagnostics, said: output.err }
 }

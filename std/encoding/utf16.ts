@@ -6,7 +6,13 @@ import { malformed } from "./errors.ts";
 
 type Order = "le" | "be";
 
-/** The code units of a text, two bytes each. A surrogate without its pair is written as it is. */
+/**
+ * The code units of a text, two bytes each. A surrogate without its pair is written as it is.
+ * @example
+ * ```ts
+ * console.log(utf16.encode("hi").toHex()); // 68006900
+ * ```
+ */
 export function encode(s: string, order: Order = "le"): Bytes {
   const length = wholeOf(s.length) * 2;
   const bytes = zeros(length);
@@ -23,6 +29,13 @@ export function encode(s: string, order: Order = "le"): Bytes {
   return bytesOver({ bytes, start: 0, length });
 }
 
+/**
+ * The text of some bytes in UTF-16.
+ * @example
+ * ```ts
+ * console.log(utf16.decode(new Uint8Array([104, 0, 105, 0]))); // hi
+ * ```
+ */
 export function decode(b: Bytes | Uint8Array, order: Order = "le"): string {
   const { bytes, start, length } = partOfAny(b);
   if (length % 2 !== 0) {

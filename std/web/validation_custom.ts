@@ -22,6 +22,14 @@ export const refine: Refine = (name, value) => {
   return check(value);
 };
 
+/**
+ * A rule of your own: `check` gives `null`, or what is wrong.
+ * @example
+ * ```ts
+ * const even = custom<number>("even", (value) => (value % 2 === 0 ? null : "It has to be even."));
+ * console.log(even.check(3)); // It has to be even.
+ * ```
+ */
 export function custom<T>(name: string, check: (v: T) => string | null): Refinement<T> {
   declared.set(name, (value) =>
     isValid<T>(value, refine)

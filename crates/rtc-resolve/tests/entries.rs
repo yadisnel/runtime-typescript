@@ -2,7 +2,7 @@
 //! their order, and two files with one pattern.
 
 use rtc_resolve::codes::{ROUTE_HOST, ROUTE_RESERVED};
-use rtc_resolve::entries::entries;
+use rtc_resolve::entries::{entries, text_of};
 use rtc_resolve::provider::MemoryProvider;
 use rtc_resolve::routes::DUPLICATE;
 
@@ -25,6 +25,19 @@ fn listed(files: &[&str]) -> Vec<String> {
         .collect();
     lines.sort();
     lines
+}
+
+#[test]
+fn a_text_of_the_routes_is_a_page() {
+    let mut provider = MemoryProvider::default();
+    for path in ["index.mdx", "docs/start.md", "docs/mdx-components.tsx", "notes.txt"] {
+        provider.insert_file(&format!("/p/src/routes/{path}"), Vec::new());
+    }
+    let found = entries(&provider, "/p");
+    let routes: Vec<_> = found.routes.iter().map(|route| (&*route.pattern, &*route.file)).collect();
+    assert_eq!(routes, [("/", "src/routes/index.mdx.tsx"), ("/docs/start", "src/routes/docs/start.md.tsx")]);
+    assert_eq!(text_of("src/routes/index.mdx.tsx"), Some("src/routes/index.mdx"));
+    assert_eq!((text_of("src/routes/index.tsx"), found.entries.len()), (None, 2));
 }
 
 #[test]

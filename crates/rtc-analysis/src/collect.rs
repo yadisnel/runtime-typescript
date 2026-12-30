@@ -5,11 +5,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rtc_swc::ast::{
     ArrowExpr, ArrowFunctionBody, AssignPat, AssignTarget, AssignTargetPat, BinaryOp, BindingIdent, Class, ClassMember,
-    Decl, DefaultDecl, Expr, ForHead, Function, Ident, JSXElement, JSXElementName, JSXObject, MemberExpr, MethodKind,
-    ModuleDecl, ModuleItem, ObjectLit, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropName,
-    PropOrSpread, SimpleAssignTarget, Stmt, TsParamPropParam, TsType, VarDecl, VarDeclOrExpr, VarDeclarator,
+    Decl, DefaultDecl, Expr, ForHead, Function, Ident, JSXElement, JSXElementName, JSXObject, MemberExpr, MetaPropKind,
+    MethodKind, ModuleDecl, ModuleItem, ObjectLit, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat,
+    Prop, PropName, PropOrSpread, SimpleAssignTarget, Stmt, TsParamPropParam, TsType, VarDecl, VarDeclOrExpr,
+    VarDeclarator,
 };
 use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::{Program, SymbolId};
 use rtc_types::walk::{Visit, walk_decl, walk_expr, walk_item, walk_jsx, walk_pat, walk_stmt};
 
@@ -327,8 +329,15 @@ impl<'p> Collector<'p> {
                 ObjectPatProp::Rest(_) => Vec::new(),
             };
             for name in names {
-                let read =
-                    MemberUse { node, name, receiver: None, kind: MemberUseKind::Read, on_super: false, export: None };
+                let read = MemberUse {
+                    node,
+                    name,
+                    receiver: None,
+                    kind: MemberUseKind::Read,
+                    on_super: false,
+                    on_instance: false,
+                    export: None,
+                };
                 self.uses().members.push(read);
             }
         }
@@ -341,9 +350,16 @@ impl<'p> Collector<'p> {
             Some(Named::Namespace(module)) => Some(module),
             _ => None,
         };
-        for name in self.model.member_names(self.file, &member.prop) {
+        let is_this = matches!(peel(&member.obj), Expr::This(_));
+        let on_instance =
+            is_this && receiver.is_some_and(|ty| self.model.program.classes.iter().any(|c| c.instance == ty));
+        let names = self.model.member_names(self.file, &member.prop);
+        if kind == MemberUseKind::Written && names.is_empty() && !self.is_element(member, receiver) {
+            self.uses().writes_any = true;
+        }
+        for name in names {
             let export = namespace.and_then(|module| self.model.export(module, &name));
-            self.uses().members.push(MemberUse { node, name, receiver, kind, on_super: false, export });
+            self.uses().members.push(MemberUse { node, name, receiver, kind, on_super: false, on_instance, export });
         }
         match peel(&member.obj) {
             Expr::Ident(ident) => self.name(ident, NameUse::Object),
@@ -352,6 +368,16 @@ impl<'p> Collector<'p> {
         if let rtc_swc::ast::MemberProp::Computed(computed) = &member.prop {
             self.expr(&computed.expr);
         }
+    }
+
+    /// Whether `member`, read from a value of the type `receiver`, is an element at a position.
+    fn is_element(&self, member: &MemberExpr, receiver: Option<TypeId>) -> bool {
+        let types = &self.model.program.types;
+        let is_list = |ty| matches!(types.get(ty), Type::Array { .. } | Type::Tuple { .. });
+        let is_number = |ty| matches!(types.get(ty), Type::Number | Type::Native(_) | Type::NumberLiteral(_));
+        let rtc_swc::ast::MemberProp::Computed(computed) = &member.prop else { return false };
+        let key = self.model.program.type_of(self.file, &computed.expr);
+        receiver.is_some_and(is_list) || key.is_some_and(is_number)
     }
 
     fn callee(&mut self, callee: &'p Expr) {
@@ -379,7 +405,15 @@ impl<'p> Collector<'p> {
         let class = around.into_iter().find_map(|f| functions[f].class);
         let receiver = class.map(|c| self.model.program.classes[c].instance);
         if let Some(name) = self.model.super_name(self.file, &property.prop) {
-            self.uses().members.push(MemberUse { node, name, receiver, kind, on_super: true, export: None });
+            self.uses().members.push(MemberUse {
+                node,
+                name,
+                receiver,
+                kind,
+                on_super: true,
+                on_instance: true,
+                export: None,
+            });
         }
     }
 
@@ -740,6 +774,8 @@ impl<'p> Visit<'p> for Collector<'p> {
         match expr {
             Expr::Ident(ident) => self.name(ident, NameUse::Value),
             Expr::This(_) => self.uses().uses_this = true,
+            // The object says its class.
+            Expr::MetaProp(meta) if meta.kind == MetaPropKind::NewTarget => self.uses().uses_this = true,
             Expr::Lit(rtc_swc::ast::Lit::Str(text)) => {
                 let node = Node::new(self.file, text.span);
                 self.uses().strings.push((node, text.value.to_string_lossy().into_owned()));

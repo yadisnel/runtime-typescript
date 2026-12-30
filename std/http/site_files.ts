@@ -1,8 +1,11 @@
 // What answers for `sitemap.ts`, `robots.ts` and `manifest.ts` of `src/routes/` (068 FR-004). Only the router uses it.
+// @internal
+
 import { cached } from "../cache/data.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";
 import { MANIFEST_TYPE, manifestText, type WebAppManifest } from "../web/manifest.ts";
+import type { Metadata } from "../web/metadata.ts";
 import { type RobotsRules, robotsText } from "../web/robots.ts";
 import { type SitemapEntry, sitemapFiles } from "../web/sitemap.ts";
 
@@ -20,10 +23,28 @@ function answer(text: string, type: string): Response {
   });
 }
 
+/** A page of Markdown or MDX, which the sitemap has when its function does not give it (069 FR-005). */
+export interface TextPage {
+  readonly path: string;
+  readonly metadata?: Metadata;
+}
+
+function withPages(entries: SitemapEntry[], pages: readonly TextPage[], site: URL): SitemapEntry[] {
+  const pathOf = (url: string) => new URL(url, site).pathname;
+  const given = new Set(entries.map(({ url }) => pathOf(url)));
+  const others = pages.filter(({ path, metadata }) =>
+    metadata?.robots?.index !== false && !given.has(pathOf(path)));
+  return [...entries, ...others.map(({ path }): SitemapEntry => ({ url: path }))];
+}
+
 /** The default export of `sitemap.ts` as a handler of `/sitemap.xml` and of its parts. */
-export function sitemap(make: () => Promise<SitemapEntry[]> | SitemapEntry[]): Handler {
+export function sitemap(
+  make: () => Promise<SitemapEntry[]> | SitemapEntry[],
+  pages: readonly TextPage[] = [],
+): Handler {
   const files = cached(async (site: string) => {
-    const made = sitemapFiles(await make(), new URL(site));
+    const address = new URL(site);
+    const made = sitemapFiles(withPages(await make(), pages, address), address);
     return made.map(({ path, xml }): [string, string] => [path, xml]);
   });
   return async ({ url }) => {

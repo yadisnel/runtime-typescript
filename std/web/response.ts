@@ -49,6 +49,15 @@ function reasonOf(given: string): string {
   return given;
 }
 
+/**
+ * An answer of HTTP.
+ * @example
+ * ```ts
+ * const response = Response.json({ name: "Ada" }, { status: 201 });
+ * console.log(response.status); // 201
+ * console.log(await response.text()); // {"name":"Ada"}
+ * ```
+ */
 export class Response extends Message {
   override readonly headers: Headers;
   #status: number;
@@ -74,6 +83,7 @@ export class Response extends Message {
     const response = new Response();
     response.#status = 0;
     response.#type = "error";
+    response.headers.fix$();
     return response;
   }
 
@@ -89,12 +99,14 @@ export class Response extends Message {
     return new Response(text, { ...init, headers });
   }
 
-  static redirect(url: string | URL, status = FOUND): Response {
+  static redirect(url: string | URL, status: number = FOUND): Response {
     const { href } = new URL(url);
     if (!REDIRECTS.includes(status)) {
       throw new RangeError(`The status ${status} is not one of a redirect`);
     }
-    return new Response(null, { status, headers: [["location", href]] });
+    const response = new Response(null, { status, headers: [["location", href]] });
+    response.headers.fix$();
+    return response;
   }
 
   /** The answer that a server gave to a request that ended at `url`, by a redirect when it began at `first`. */
@@ -106,6 +118,7 @@ export class Response extends Message {
     response.#redirected = first !== undefined;
     const { hash, href } = url;
     response.#url = href.slice(0, href.length - hash.length);
+    response.headers.fix$();
     return response;
   }
 
@@ -163,6 +176,9 @@ export class Response extends Message {
     copy.#type = this.#type;
     copy.#redirected = this.#redirected;
     copy.#url = this.#url;
+    if (this.headers.isFixed$) {
+      copy.headers.fix$();
+    }
     return copy;
   }
 }

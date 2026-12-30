@@ -1,4 +1,5 @@
-// `rt:i18n` (049).
+// `rt:i18n` (049): the messages of an application in several languages, and numbers, dates and lists as each one writes them.
+export { useT } from "./component.ts";
 export {
   compare,
   displayName,

@@ -22,6 +22,7 @@ const OF_THE_FILE = ["range", "if-match", "if-unmodified-since"];
 const TYPES =
   /^(?:text\/|image\/(?:svg\+xml|x-icon|bmp)|font\/(?:otf|ttf)|application\/(?:json|javascript|xml|wasm|x-ndjson|[^;\s]+\+(?:json|xml)))/i;
 
+/** Which answers are compressed, and how much. */
 export interface CompressOptions {
   /** The codings that a client may get, the preferred one first: brotli, gzip and zstd by default. */
   encodings?: ContentEncoding[];
@@ -168,7 +169,13 @@ function compressed(
   return answerWith(response, headers, other);
 }
 
-/** Compresses the answers of a folder that are of text, for the clients that take it. */
+/**
+ * Compresses the answers of a folder that are of text, for the clients that take it.
+ * @example
+ * ```ts
+ * export const texts = compress({ encodings: ["br", "gzip"], minSize: 512 });
+ * ```
+ */
 export function compress(options: CompressOptions = {}): Middleware {
   const { level = LEVEL } = options;
   if (level < 1 || level > LAST_LEVEL) {

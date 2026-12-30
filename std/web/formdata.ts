@@ -1,5 +1,5 @@
-import { ArrayBuffer } from "../lang/array_buffer.ts";
 // `FormData` (021 FR-008), with the two ways in which a body has it: `multipart/form-data` and that of a URL.
+import { ArrayBuffer } from "../lang/array_buffer.ts";
 import { Iterator } from "../lang/iterator.ts";
 import { elementAt } from "../lang/native.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
@@ -8,6 +8,7 @@ import { TextDecoder } from "./encoding.ts";
 import { FormCount, type FormLimits } from "./form_limits.ts";
 import { formPairs, formParts } from "./native.ts";
 
+/** The value of a field of a form: a text or a file. */
 export type FormDataEntryValue = File | string;
 
 interface Entry {
@@ -21,6 +22,7 @@ const ANY_TYPE = "application/octet-stream";
 export const PART_TEXTS = 6;
 /** The random numbers of a boundary, and the digits of each one: no value has them all by chance. */
 const BOUNDARY_PARTS = 2;
+/** The digits of each part: every boundary has one length, so equal forms have bodies of one size. */
 const PART_DIGITS = 17;
 const LINE_END = /\r\n|\r|\n/g;
 
@@ -78,6 +80,15 @@ class Values extends Listed<FormDataEntryValue> {
   }
 }
 
+/**
+ * The fields and the files of a form.
+ * @example
+ * ```ts
+ * const form = new FormData();
+ * form.append("name", "Ada");
+ * console.log(form.get("name")); // Ada
+ * ```
+ */
 export class FormData {
   #entries: Entry[] = [];
 
@@ -160,7 +171,6 @@ function lines(text: string): string {
 function newBoundary(): string {
   let digits = "";
   for (let part = 0; part < BOUNDARY_PARTS; part += 1) {
-    // A number under 0.1 has more digits than the others.
     digits += Math.random().toString().slice(2).padStart(PART_DIGITS, "0").slice(-PART_DIGITS);
   }
   return `----rt-form-${digits}`;

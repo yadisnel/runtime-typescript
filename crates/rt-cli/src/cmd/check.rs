@@ -6,6 +6,7 @@ use std::{fs, io};
 
 use rt_project::analysis::{Packages, analyse, packages};
 use rt_project::disk::Disk;
+use rt_project::links;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::templates::{RT_ENV, RT_ENV_FILE};
@@ -51,7 +52,9 @@ pub(super) fn whole(invocation: &Invocation, members: &[Member]) -> Result<Outpu
     for member in members {
         // A path is written from the folder the command runs in.
         let analysis = deep(|| analyse(&member.project, &member.paths, threads, &Disk))?;
-        modules += analysis.graph.modules.len();
+        // With paths, the errors of the other modules are not told, so those are not in the count either.
+        let graph = &analysis.graph;
+        modules += if member.paths.is_empty() { graph.modules.len() } else { graph.entries.len() };
         if invocation.has("--graph") {
             graphs.extend(member.path.iter().map(|path| format!("# {path}\n")));
             graphs.push_str(&analysis.graph_text());
@@ -127,7 +130,12 @@ pub(super) fn in_folder(invocation: &Invocation, path: &str) -> PathBuf {
 
 /// Writes the declarations of the library for the editors and the official compiler. The library itself has its modules.
 fn types_of(project: &Project, root: &Path) -> io::Result<()> {
-    if project.is_library() { Ok(()) } else { types::write(root, &toolchain().join("std")) }
+    if project.is_library() {
+        return Ok(());
+    }
+    // What is wrong with the manifest of a dependency is said by the check.
+    let routes = links::of(project, &Disk).unwrap_or_default();
+    types::write(root, &toolchain().join("std"), routes.as_deref())
 }
 
 /// Writes again the global declarations that another version of rt left (003 `contracts/api-rt-env.md`).

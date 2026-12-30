@@ -156,7 +156,7 @@ block15:
     v22 = cast.ptr v3
     jump block13(v22)
 block16(v23: ptr):
-    v24 = cast.struct<1> v23 span(23:35)
+    v24 = cast.struct<1> v23 span(23:42)
     v25 = load_field v24, 1
     jump block12(v25) span(23:10)
 block17:
@@ -1011,7 +1011,7 @@ block0:
 fn @main.ts#Pair.next(v0: struct<1>) -> ptr span(main.ts:10:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(11:12)
+    v1 = load_field v0, 0 span(11:17)
     v2 = fconst.f64 2.0 span(11:22)
     v3 = fcmp.lt v1, v2 span(11:12)
     branch v3, block1, block2

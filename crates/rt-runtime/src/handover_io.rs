@@ -9,6 +9,7 @@ use std::os::fd::AsFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use rt_engine::engine::net::fd_passing::{MAX_FDS, recv_fds, send_fds};
 
@@ -17,6 +18,8 @@ use crate::inherit;
 
 /// The largest body a handover message carries: a line of a name and an address per descriptor.
 const MAX_BODY: usize = MAX_FDS * 256;
+/// How long the cores of a process that leaves may take to stop accepting: one that is in a long turn does it after it.
+const LEAVING: Duration = Duration::from_secs(1);
 
 /// The listeners of a predecessor, which waits for the answer: it goes on serving if this value is dropped or the process
 /// ends.
@@ -28,12 +31,13 @@ pub struct Taken {
 }
 
 impl Taken {
-    /// Answers `ok` and waits until the predecessor has left its path and is about to stop accepting.
+    /// Answers `ok` and waits until the predecessor has left its path and no core of it accepts connections.
     ///
     /// # Errors
     ///
-    /// The error of the socket, when the predecessor ended before.
+    /// The error of the socket, when the predecessor ended before or does not leave.
     pub fn confirm(mut self) -> io::Result<Vec<Entry>> {
+        self.stream.set_read_timeout(Some(LEAVING * 2))?;
         self.stream.write_all(&encode_reply(&Reply::Ok))?;
         self.stream.shutdown(Shutdown::Write)?;
         io::copy(&mut self.stream, &mut io::sink())?;
@@ -148,6 +152,12 @@ fn serve_one(mut stream: &UnixStream) -> io::Result<Option<Vec<Entry>>> {
 ///
 /// The error of binding the socket, or another process already serving at `path`.
 pub fn handover_listen(path: &Path) -> io::Result<HandoverServer> {
+    handover_listen_and(path, || {})
+}
+
+/// Does what [`handover_listen`] does, and calls `leaves` before the cores stop accepting, which the successor waits
+/// for.
+pub(crate) fn handover_listen_and(path: &Path, leaves: impl FnOnce() + Send + 'static) -> io::Result<HandoverServer> {
     let listener = bind(path)?;
     let owned_path = path.to_path_buf();
     let thread_path = owned_path.clone();
@@ -157,7 +167,8 @@ pub fn handover_listen(path: &Path) -> io::Result<HandoverServer> {
             match serve_one(&stream) {
                 Ok(Some(entries)) => {
                     std::fs::remove_file(&thread_path)?;
-                    crate::listen::stop_accepting_everywhere();
+                    leaves();
+                    crate::listen::stop_accepting_everywhere(LEAVING);
                     return Ok(entries);
                 }
                 Ok(None) => {}

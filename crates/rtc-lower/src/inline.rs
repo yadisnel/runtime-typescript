@@ -38,6 +38,8 @@ pub struct Marks {
     once: BTreeSet<String>,
     /// The functions of the closures.
     closures: BTreeSet<String>,
+    /// Whether the objects that a variable of the program names stay, as a development build wants.
+    keeps_named: bool,
 }
 
 impl Marks {
@@ -46,6 +48,12 @@ impl Marks {
         self.calls.extend(next.calls);
         self.once.extend(next.once);
         self.closures.extend(next.closures);
+        self.keeps_named |= next.keeps_named;
+    }
+
+    /// No marks yet, for a release build or for one of development.
+    pub(crate) fn of_build(release: bool) -> Self {
+        Self { keeps_named: !release, ..Self::default() }
     }
 
     /// Whether nothing is inlined.
@@ -171,7 +179,7 @@ impl Pass<'_> {
     }
 
     /// Whether the code of the function at `place` goes where it is called: the sizes of 008 do not count the code that
-    /// a small function takes of others, which grows at each level.
+    /// a small function, or a closure with several calls, takes of others, which grows at each level.
     fn fits(&self, (module, at): Place, why: Why) -> bool {
         why != Why::Small || insts(&self.program.modules[module].functions[at]).nth(MAX_WITH_CALLS).is_none()
     }
@@ -215,7 +223,7 @@ impl Pass<'_> {
     /// Inlines the first call of a closure that `caller` makes itself, after giving the reads of the environments it
     /// makes what they hold; whether it changed something.
     fn closures(&mut self, module: usize, caller: &mut Function) -> bool {
-        environments::forward(caller);
+        environments::forward(caller, self.marks.keeps_named);
         let made: HashMap<Value, (&String, Option<Value>)> = insts(caller)
             .filter_map(|inst| match &inst.op {
                 Op::MakeClosure { function, env } => Some((inst.result?, (function, *env))),
@@ -227,11 +235,23 @@ impl Pass<'_> {
         let calls = caller.blocks.iter().enumerate().flat_map(|(block, data)| {
             data.insts.iter().enumerate().map(move |(position, inst)| (block, position, inst))
         });
+        let written = |closure: &Value| std::iter::successors(Some(*closure), |value| casts.get(value).copied()).last();
+        let mut times: HashMap<Value, usize> = HashMap::new();
+        for inst in insts(caller) {
+            if let Op::CallIndirect { closure, .. } = &inst.op {
+                *times.entry(written(closure).unwrap_or(*closure)).or_default() += 1;
+            }
+        }
         let found = calls.into_iter().find_map(|(block, position, inst)| {
             let Op::CallIndirect { closure, args } = &inst.op else { return None };
-            let written = std::iter::successors(Some(*closure), |value| casts.get(value).copied()).last()?;
+            let written = written(closure)?;
             let (function, env) = made.get(&written)?;
             let place = self.callee(function, &caller.name).filter(|_| self.marks.is_closure(function))?;
+            // Each call of the closure takes a copy, and a closure written in this one is in each of them.
+            let why = if times[&written] == 1 { Why::CalledOnce } else { Why::Small };
+            if !self.fits(place, why) {
+                return None;
+            }
             // Without an environment nothing reads the parameter.
             let args = [env.unwrap_or(*closure)].into_iter().chain(args.iter().copied()).collect::<Vec<_>>();
             let reads = env.is_some() || !self.reads_environment(place);

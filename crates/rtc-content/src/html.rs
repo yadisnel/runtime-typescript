@@ -1,9 +1,9 @@
 //! The events of a document as HTML, and those of a text of MDX as JSX.
 
-use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use crate::characters::address;
+use crate::headings::{Ids, heading_at, plain};
 use crate::{Align, Event, Options, Tag, Tags, highlight};
 
 /// `text` for the inside of an element or of an attribute.
@@ -45,6 +45,9 @@ pub fn to_html(events: &[Event], options: Options) -> String {
     writer.out
 }
 
+/// The function that writes the tags of a text as they are, in a module.
+pub(crate) const RAW: &str = "mdxTags";
+
 /// The elements that components of a folder write.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Overrides<'o> {
@@ -76,7 +79,7 @@ struct Writer<'e> {
     /// How many images what is written is the text of.
     images: usize,
     /// How many headings have had each `id`.
-    slugs: HashMap<String, usize>,
+    ids: Ids,
     /// The footnotes that are written.
     notes: usize,
     /// What is written is JSX.
@@ -84,20 +87,10 @@ struct Writer<'e> {
     marks: Vec<(usize, usize)>,
 }
 
-/// The text of some events, without their tags.
-fn plain(events: &[Event]) -> String {
-    let text = events.iter().map(|event| match event {
-        Event::Text(text) | Event::Code(text) => text.as_str(),
-        Event::SoftBreak | Event::HardBreak => " ",
-        _ => "",
-    });
-    text.collect()
-}
-
 impl<'e> Writer<'e> {
     fn new(events: &'e [Event], options: Options, jsx: Option<Overrides<'e>>) -> Self {
-        let slugs = HashMap::new();
-        Self { events, options, out: String::new(), images: 0, slugs, notes: 0, jsx, marks: Vec::new() }
+        let ids = Ids::default();
+        Self { events, options, out: String::new(), images: 0, ids, notes: 0, jsx, marks: Vec::new() }
     }
 
     fn write_all(&mut self) {
@@ -231,6 +224,15 @@ impl<'e> Writer<'e> {
     }
 
     fn html(&mut self, html: &str) {
+        if self.jsx.is_some() {
+            // The tags of a text of Markdown are no code.
+            if self.options.tags == Tags::Html {
+                let _ = write!(self.out, "{{{RAW}({})}}", quoted(html));
+            } else {
+                self.text(html);
+            }
+            return;
+        }
         let is_block = html.ends_with('\n');
         if is_block {
             self.line();
@@ -362,13 +364,8 @@ impl<'e> Writer<'e> {
         if !self.options.heading_ids {
             return String::new();
         }
-        let rest = &self.events[at..];
-        let end = rest.iter().position(|event| matches!(event, Event::End(Tag::Heading(_)))).unwrap_or(rest.len());
-        let slug = slug(&plain(&rest[..end]));
-        let times = self.slugs.entry(slug.clone()).or_default();
-        let suffix = if *times == 0 { String::new() } else { format!("-{times}") };
-        *times += 1;
-        format!(" id=\"{}\"", escaped(&format!("{slug}{suffix}")))
+        let id = self.ids.next(&plain(heading_at(self.events, at)));
+        format!(" id=\"{}\"", escaped(&id))
     }
 }
 

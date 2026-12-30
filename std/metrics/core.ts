@@ -54,9 +54,10 @@ function set(
   kind: "counter" | "gauge",
   labels: readonly [string, string][],
   value: f64,
+  aggregate: "sum" | "max" = "sum",
 ): void {
   const names = labels.map(([label]) => label);
-  const series = declared({ name, help, kind, labels: names, aggregate: "sum", buckets: [] }).of(
+  const series = declared({ name, help, kind, labels: names, aggregate, buckets: [] }).of(
     new HashMap(labels),
   );
   series.total = value;
@@ -131,6 +132,13 @@ function read(from: Reader): void {
   readPowers(from, size, PAUSES, [["kind", "major"]]);
   readPowers(from, size, ARENAS, []);
   readPowers(from, size, OBJECTS, []);
+  const domains = from.number();
+  const ends = from.number();
+  const help = "When the certificate of the domain ends, in seconds since 1970";
+  for (let at = 0; at < domains; at += 1) {
+    const domain: [string, string] = ["domain", from.text()];
+    set("rt_tls_cert_expiry_seconds", help, "gauge", [domain], ends, "max");
+  }
 }
 
 /** Says which program this is. One that `rt build` did not make has no version. */

@@ -389,7 +389,7 @@ impl Checker {
 
     /// TS2322 at `at` for a value that does not fit the prop it is given to.
     fn check_jsx_fit(&mut self, value: TypeId, wanted: TypeId, at: Span) {
-        if !self.assignable(value, wanted) {
+        if !self.assignable(value, wanted) && !self.report_unknown_href(value, wanted, at) {
             let message = self.not_assignable(value, wanted, false);
             self.report(codes::NOT_ASSIGNABLE, at, message);
         }

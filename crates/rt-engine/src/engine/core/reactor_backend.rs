@@ -56,7 +56,6 @@ use crate::engine::net::node_ptr::NodePtr;
 use crate::engine::net::packet::Packet;
 use crate::engine::util::internal::iovec_utils::iovec_len;
 use crate::engine::util::log::{DisplayExceptionPtr, FormatInfo};
-use crate::engine::util::read_first_line::read_first_line_as;
 
 // Linux constants and system calls used by the backends.
 
@@ -5405,8 +5404,11 @@ fn detect_aio_poll() -> Result<bool, ExceptionPtr> {
 
 impl ReactorBackendSelector {
     fn has_enough_aio_nr() -> Result<bool, ExceptionPtr> {
-        let aio_max_nr = read_first_line_as::<u32>(Path::new("/proc/sys/fs/aio-max-nr"))?;
-        let aio_nr = read_first_line_as::<u32>(Path::new("/proc/sys/fs/aio-nr"))?;
+        let Some((aio_max_nr, aio_nr)) =
+            crate::engine::core::linux_aio::aio_events_of_machine(Path::new("/proc/sys"))
+        else {
+            return Ok(true);
+        };
         // `available()` runs early, before any `io_setup` and not per CPU, so it checks the
         // AIO capacity left on the system against the per-CPU request times the CPU count.
         if aio_max_nr.wrapping_sub(aio_nr)

@@ -9,12 +9,19 @@ repository.workspace = true
 publish.workspace = true
 
 [package.metadata.rt]
-io = false
+io = true
 
 [lints]
 workspace = true
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rt-cldr = { path = "../rt-cldr" }
+rt-font = { path = "../rt-font" }
 rt-image = { path = "../rt-image" }
 rt-raster = { path = "../rt-raster" }
+rt-std-encoding = { path = "../rt-std-encoding" }
+rt-std-net = { path = "../rt-std-net" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rt-runtime = { path = "../rt-runtime" }

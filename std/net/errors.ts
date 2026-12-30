@@ -2,7 +2,21 @@
 
 import type { Call } from "../lang/calls.ts";
 
-/** An operation of the network that failed. */
+/**
+ * An operation of the network that failed.
+ * @example
+ * ```ts
+ * async function isOpen(host: string, port: i32): Promise<boolean> {
+ *   try {
+ *     await using _stream = await tcp.connect(host, port);
+ *     return true;
+ *   } catch (error) {
+ *     if (error instanceof NetError) return false;
+ *     throw error;
+ *   }
+ * }
+ * ```
+ */
 export class NetError extends Error {
   override readonly code: string;
   readonly syscall: string;

@@ -1,11 +1,17 @@
-//! `rt check --security` (056 FR-004): the settings of a project that protect its program, and the ones that are off.
+//! `rt check --security` (056 FR-004): the settings of a project that protect its program, the ones that are off, its
+//! native code and what the rules about security find in it.
 
 use std::fmt::Write as _;
 
+use rt_project::disk::Disk;
+use rt_project::linted::linted;
 use rt_project::manifest::Manifest;
+use rt_project::pool::{Threads, deep};
 use rt_project::project::ProjectError;
 use rt_project::schema::{DEFAULTS, SCHEMA};
 use rt_toml::tree::Value;
+use rtc_diag::source_map::LineIndex;
+use rtc_diag::{Code, Report};
 
 use crate::args::{Invocation, UsageError};
 use crate::cmd::members::Member;
@@ -21,6 +27,17 @@ const PROTECTIONS: &str = "security.";
 /// The keys that are listed when the project gives them: the usual limits, and to believe no proxy, are safe.
 const OWN: [&str; 2] = ["limits.", "server.trust_proxy"];
 const USUAL_POLICY: &str = "the policy of rt";
+/// The rules of `rt lint` about what an attacker may use.
+const RULES: [Code; 8] = [
+    Code::LintCsrfOff,
+    Code::LintDraftModeUnprotected,
+    Code::LintRegexRedos,
+    Code::LintSecretLiteral,
+    Code::LintSqlUnchecked,
+    Code::LintStaticNonce,
+    Code::LintUnauthorizedAction,
+    Code::LintUnsafeHtml,
+];
 
 /// A value as `rt.toml` writes it.
 fn text(value: &Value) -> String {
@@ -68,7 +85,22 @@ fn line(manifest: &Manifest, key: &str) -> Option<String> {
     Some(format!("{key} = {value}{note}\n"))
 }
 
-/// The settings of the projects with their native code, each one under its path when the command chose among the members
+/// The places of the code of a project where one of [`RULES`] finds something.
+fn places(member: &Member, threads: Threads) -> Result<String, ProjectError> {
+    let linted = deep(|| linted(&member.project, &member.paths, threads, &Disk))?;
+    let mut found = linted.findings();
+    found.retain(|one| RULES.iter().any(|rule| rule.name() == one.code));
+    let mut out = String::new();
+    for one in Report::new(found).diagnostics {
+        let Some(span) = one.primary.map(|primary| primary.span) else { continue };
+        let source = &linted.analysis.sources[span.file];
+        let at = LineIndex::new(&source.text).position(span.start);
+        let _ = writeln!(out, "{} {}:{}:{}", one.code, source.path, at.line, at.column);
+    }
+    Ok(out)
+}
+
+/// The settings of the projects with their native code and the places that the rules find, each one under its path when the command chose among the members
 /// of a workspace.
 pub(super) fn listed(invocation: &Invocation, members: &[Member]) -> Result<Output, ProjectError> {
     if let Some(other) = ["--format", "--graph", "--boundaries"].into_iter().find(|name| invocation.has(name)) {
@@ -84,6 +116,7 @@ pub(super) fn listed(invocation: &Invocation, members: &[Member]) -> Result<Outp
         for one in unsafety::listed(&member.project, network(invocation))? {
             let _ = writeln!(out, "{one}");
         }
+        out.push_str(&places(member, Threads::of(invocation.value("--jobs")))?);
     }
     Ok(Output::text(out))
 }

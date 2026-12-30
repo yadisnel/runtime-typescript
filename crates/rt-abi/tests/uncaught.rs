@@ -18,7 +18,7 @@ mod cases {
     use rt_gc::header::Region;
     use rt_gc::object::kind;
     use rt_gc::{Heap, TypeInfo};
-    use rt_runtime::{CoreId, Runtime, use_collector};
+    use rt_runtime::{CoreId, Runtime, spawn, use_collector};
 
     const CASE_VAR: &str = "RT_UNCAUGHT_CASE";
     /// The type id of a promise without value, its size and its pointers.
@@ -35,8 +35,8 @@ mod cases {
         MICROTASKS.fetch_add(1, Ordering::SeqCst);
     }
 
-    /// Queues a microtask and rejects a promise that nothing handles. Both are done when the next task runs.
-    async fn rejected(core: CoreId) -> i32 {
+    /// Queues a microtask and rejects a promise that nothing handles.
+    fn reject_one(core: CoreId) {
         let promise = new_promise(PROMISE, Region::Heap).expect("memory");
         let kept = Heap::root(promise);
         let error = new_error(ErrorClass::Range, "ERR_TEST", &format!("of core {}", core.0)).expect("memory");
@@ -46,6 +46,11 @@ mod cases {
             microtasks::enqueue(microtask, std::ptr::null_mut());
         }
         drop(kept);
+    }
+
+    /// The end of a task runs its microtasks and reports its rejections. The code of `main` is no task of `spawn`.
+    async fn rejected(core: CoreId) -> i32 {
+        spawn(async move { reject_one(core) });
         let _ = rt_engine::engine::core::sleep::sleep_steady(Duration::from_millis(5)).await;
         i32::from(MICROTASKS.load(Ordering::SeqCst) == 0)
     }

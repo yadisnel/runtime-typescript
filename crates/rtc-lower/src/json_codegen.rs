@@ -127,7 +127,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let mut name = vec![format!("{}#@json.{what}.{}", self.cx.out.name, self.cx.identity(ty))];
         if name[0].contains("ptr") {
             // The objects of two interfaces have one type here.
-            name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
+            name.extend(self.cx.names_of(ty, types));
         }
         name.join(".")
     }

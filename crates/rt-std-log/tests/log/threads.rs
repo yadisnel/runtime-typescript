@@ -90,3 +90,21 @@ fn what_does_not_fit_is_counted() {
     assert_eq!(flusher.dropped(), 1);
     assert_eq!(fs::read_to_string(path).expect("the file"), "");
 }
+
+#[test]
+fn the_entry_that_ends_the_process_goes_after_those_of_every_core() {
+    let path = folder("last").join("app.log");
+    let flusher = Flusher::start(to_file(&path)).expect("a thread");
+    let (mut first, mut second) = (flusher.core(BUFFER), flusher.core(BUFFER));
+    assert!(second.write(b"two\n") && first.write(b"one\n"));
+    flusher.end_with(b"the end\n");
+    assert!(first.write(b"late\n"));
+    flusher.end_with(b"another end\n");
+    flusher.flush();
+    drop(flusher);
+    let text = fs::read_to_string(path).expect("the file");
+    let mut lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.pop(), Some("the end"));
+    lines.sort_unstable();
+    assert_eq!(lines, ["one", "two"]);
+}

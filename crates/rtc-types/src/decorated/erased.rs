@@ -34,12 +34,10 @@ impl Rewriter<'_, '_> {
     pub(super) fn erased_types(&self, class: &Class, called: &str) -> Erased {
         let mut names = self.erased_names(class.type_params.as_deref(), &[]);
         let given: Vec<&str> = names.iter().map(|(_, ty)| ty.as_str()).collect();
-        if given.is_empty() {
-            return Erased { names, instance: called.to_owned(), is_generic: false };
-        }
-        let instance = format!("{called}<{}>", given.join(", "));
+        let is_generic = !given.is_empty();
+        let instance = if is_generic { format!("{called}<{}>", given.join(", ")) } else { called.to_owned() };
         names.push(("this".to_owned(), instance.clone()));
-        Erased { names, instance, is_generic: true }
+        Erased { names, instance, is_generic }
     }
 
     /// The types of the class for its member `function`, which may have type parameters of its own.

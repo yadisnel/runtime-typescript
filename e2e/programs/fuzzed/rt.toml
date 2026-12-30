@@ -1,0 +1,7 @@
+[package]
+name = "fuzzed"
+version = "0.1.0"
+
+# The servers of the test are in a private network, where `ws.connect` does not go by itself.
+[http.client]
+allow = ["10.0.0.0/8", "127.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]

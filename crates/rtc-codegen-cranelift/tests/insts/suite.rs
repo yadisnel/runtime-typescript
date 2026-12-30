@@ -1,18 +1,21 @@
 //! What compiled code does (012 SC-001): the functions of each `.ir` file of this folder, whose first lines say what
 //! some calls give, and the programs of `crates/rtc-tests/lower` and `crates/rtc-tests/std`, which give what they give
-//! in Node, those of `crates/rtc-tests/overflow`, lowered for each build, and those of `crates/rtc-tests/differential`; the ones
+//! in Node, those of `crates/rtc-tests/overflow`, lowered for each build, those of `crates/rtc-tests/differential` and
+//! those that `crates/rtc-tests/strict` and `crates/rtc-tests/lang` accept; the ones
 //! of its folder `numbers` also run with every `number` in a double (004 FR-008). Each file runs in a process of its own,
 //! this same executable with its path, on the architecture of the machine; both architectures compile it. The programs of
 //! `aborts` end the process, with the message their first line says, and those of `stacks` give stacks in the form of
 //! 005 `contracts/stack-format.md`. `// @tz: <zone>` in the first line is the time zone of the process, which is UTC in
 //! the others, `process.rs` says how a program gets arguments, an environment and an input, and `// @http` and `// @smtp`
-//! ask for the servers of `http_server.rs` and `smtp_server.rs`.
+//! ask for the servers of `http_server.rs` and `smtp_server.rs`. The examples of the comments of `std/` run too.
 
 mod cases;
 mod covered;
+mod examples;
 mod http_server;
 mod process;
 mod programs;
+mod scripts;
 mod smtp_server;
 
 use std::cell::RefCell;
@@ -25,7 +28,7 @@ use rtc_codegen_common::backend::{Backend, BuildMode, CodegenOptions, ObjectFile
 use rtc_codegen_harness::Program;
 use rtc_ir::Initializers;
 
-use programs::Build;
+pub use programs::Build;
 
 /// What a test runs: the IR of a program, and the text that each of its functions `@case.<N>` gives.
 pub struct Test {
@@ -44,8 +47,9 @@ const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
 /// The architecture of this machine.
 const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
 
-fn compile(backend: &dyn Backend, test: &Test, target: Target) -> Vec<ObjectFile> {
-    let options = CodegenOptions::new(target, BuildMode::Development);
+fn compile(backend: &dyn Backend, test: &Test, target: Target, build: Build) -> Vec<ObjectFile> {
+    let mode = if build == Build::Release { BuildMode::Release } else { BuildMode::Development };
+    let options = CodegenOptions::new(target, mode);
     let compiled = backend.compile_program(&test.program, &options);
     compiled.unwrap_or_else(|error| panic!("{target:?}: {error}"))
 }
@@ -78,20 +82,40 @@ thread_local! {
 /// Keeps the lines of `console`, those of the standard error after a `!`, without what is never the same twice: the
 /// frames of a trace and the times.
 fn keep_written(text: &str, to_error: bool) {
+    let mark = if to_error { "!" } else { "" };
+    WRITTEN.with_borrow_mut(|written| written.push_str(&comparable(text, mark)));
+}
+
+/// The lines of `text` that are the same every time, after `mark`.
+fn comparable(text: &str, mark: &str) -> String {
     let is_time = |word: &str| {
         let number = word.strip_suffix("ms").or_else(|| word.strip_suffix('s'));
         number.is_some_and(|number| number.parse::<f64>().is_ok())
     };
-    for line in text.lines().filter(|line| !line.trim_start().starts_with("at ")) {
+    let line = |line: &str| {
         let words: Vec<&str> = line.split(' ').map(|word| if is_time(word) { "<time>" } else { word }).collect();
-        let mark = if to_error { "!" } else { "" };
-        WRITTEN.with_borrow_mut(|written| written.extend([mark, &words.join(" "), "\n"]));
+        format!("{mark}{}\n", words.join(" "))
+    };
+    text.lines().filter(|line| !line.trim_start().starts_with("at ")).map(line).collect()
+}
+
+/// What the program at `path` wrote: a suite of 003 only says what goes to the standard output.
+fn written(path: &Path) -> String {
+    let all = WRITTEN.take();
+    if !scripts::is_script(path) {
+        return all;
     }
+    all.split_inclusive('\n').filter(|line| !line.starts_with('!')).collect()
+}
+
+/// The text of the test at `path`.
+fn source(path: &Path) -> String {
+    if scripts::is_script(path) { scripts::text(path) } else { std::fs::read_to_string(path).expect("a test") }
 }
 
 /// Runs the test of a file in this process and gives how many calls it checked.
 fn run(backend: &dyn Backend, path: &Path, build: Build) -> usize {
-    let source = std::fs::read_to_string(path).expect("a test");
+    let source = source(path);
     let source = process::with_folder(&smtp_server::with_server(http_server::with_server(source)));
     let test = if path.extension().is_some_and(|e| e == "ir") {
         cases::read(&source)
@@ -101,7 +125,7 @@ fn run(backend: &dyn Backend, path: &Path, build: Build) -> usize {
     for module in &test.program.modules {
         assert_eq!(rtc_ir::verify::verify(module), Ok(()), "{}", rtc_ir::printer::print(module));
     }
-    let objects = TARGETS.map(|target| (target, compile(backend, &test, target)));
+    let objects = TARGETS.map(|target| (target, compile(backend, &test, target, build)));
     let (_, own) = objects.into_iter().find(|(target, _)| *target == HOST).expect("this architecture");
     let files: Vec<&[u8]> = own.iter().map(|object| &*object.bytes).collect();
     let program = Program::load(&files);
@@ -127,7 +151,7 @@ fn run(backend: &dyn Backend, path: &Path, build: Build) -> usize {
         } else {
             program.call(&case)
         };
-        let given = given + &WRITTEN.take() + &covered::counted(&test.places);
+        let given = given + &written(path) + &covered::counted(&test.places);
         if given != *expected {
             wrong.push(format!("{what} gives {given:?}, expected {expected:?}"));
         }
@@ -180,8 +204,8 @@ fn open_log(to: log_entry::Destination) -> Result<(), String> {
     }
 }
 
-/// Runs with `backend` the files that the arguments name, or all of them.
-pub fn main(backend: &dyn Backend) {
+/// Runs with `backend` the files that the arguments name, or all of them. `usual` is how the programs are lowered.
+pub fn main(backend: &dyn Backend, usual: Build) {
     let argument = std::env::args().nth(1).unwrap_or_default();
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
@@ -195,7 +219,7 @@ pub fn main(backend: &dyn Backend) {
         rt_abi::intl_entry::set_data(LOCALES);
         let named = std::env::args().nth(2).unwrap_or_default();
         let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");
-        let source = std::fs::read_to_string(&argument).expect("a test");
+        let source = source(Path::new(&argument));
         process::install(&process::with_folder(&source));
         // What ends the process never gives what is kept: its lines go to the streams.
         if !process::ends(&source) {
@@ -209,12 +233,16 @@ pub fn main(backend: &dyn Backend) {
     let folders =
         ["../rtc-tests/lower", "../rtc-tests/std", "../rtc-tests/overflow", "tests/insts/aborts", "tests/insts/stacks"];
     let programs = folders.map(|folder| files(&root.join(folder), "ts"));
-    let builds = |path: PathBuf| programs::builds(&path).into_iter().map(move |build| (path.clone(), build.name()));
+    let builds =
+        |path: PathBuf| programs::builds(&path, usual).into_iter().map(move |build| (path.clone(), build.name()));
     let areas = folders_of(&root.join("../rtc-tests/differential"));
     let areas = areas.iter().flat_map(|folder| files(folder, "ts")).filter(|path| !programs::is_refused(path));
     let modules = of_modules(&root.join("../rtc-tests/std"));
-    let all = all.chain(programs.into_iter().flatten()).chain(areas).chain(modules).flat_map(builds);
+    let accepted = scripts::FOLDERS.into_iter().flat_map(|folder| scripts::all(&root.join(folder)));
     let names: Vec<String> = std::env::args().skip(1).filter(|argument| !argument.starts_with('-')).collect();
+    let examples = if examples::are_asked(&names) { examples::files(&root) } else { Vec::new() };
+    let programs = programs.into_iter().flatten().chain(areas).chain(modules).chain(accepted).chain(examples);
+    let all = all.chain(programs).flat_map(builds);
     let is_asked =
         |path: &Path| names.is_empty() || names.iter().any(|name| path.to_string_lossy().contains(name.as_str()));
     let asked: Vec<(PathBuf, &str)> = all.filter(|(path, _)| is_asked(path)).collect();
@@ -245,7 +273,7 @@ fn run_each(asked: &[(PathBuf, &str)]) -> usize {
 /// Whether a file gives what it says with a build; it prints which.
 fn passes(path: &Path, build: &str) -> bool {
     let name = format!("{}{build}", path.file_name().unwrap_or_default().to_string_lossy());
-    let source = std::fs::read_to_string(path).expect("a test");
+    let source = source(path);
     let zone = source.lines().next().and_then(|line| line.strip_prefix("// @tz: ")).unwrap_or("UTC");
     let this = std::env::current_exe().expect("this executable");
     let mut command = Command::new(this);

@@ -10,6 +10,7 @@ const USUAL_TIME = 2_000_000_000;
 /** How many times a benchmark is measured. */
 const SAMPLES = 100;
 
+/** How long a benchmark runs. */
 export interface BenchOptions {
   /** How long the function runs before it is measured. */
   warmup?: Duration;
@@ -17,7 +18,8 @@ export interface BenchOptions {
   time?: Duration;
 }
 
-type Body = () => void | Promise<void>;
+/** What it gives is of no use, but for a promise, which is awaited. */
+type Body = () => unknown;
 
 /** The times of one call of `iter`: the nanoseconds of each run of a batch, by how many calls it has. */
 interface Measure {
@@ -60,7 +62,18 @@ async function timed(f: Body, count: number): Promise<number> {
   return testTime() - start;
 }
 
-/** What a benchmark measures with. */
+/**
+ * What a benchmark measures with.
+ * @example
+ * ```ts
+ * bench("a sort", async (b: Bencher) => {
+ *   const numbers = [3, 1, 2];
+ *   await b.iter(() => {
+ *     numbers.toSorted((x, y) => x - y);
+ *   });
+ * });
+ * ```
+ */
 export class Bencher {
   readonly #measures: Measure[] = [];
   readonly #warmup: number;
@@ -93,7 +106,18 @@ export class Bencher {
   }
 }
 
-/** Registers a benchmark, which calls `iter` of what it is given. */
+/**
+ * Registers a benchmark, which calls `iter` of what it is given.
+ * @example
+ * ```ts
+ * import { Bencher } from "rt:test";
+ * bench("join", async (b: Bencher) => {
+ *   await b.iter(() => {
+ *     ["a", "b", "c"].join(",");
+ *   });
+ * });
+ * ```
+ */
 export function bench(
   name: string,
   f: (b: Bencher) => void | Promise<void>,

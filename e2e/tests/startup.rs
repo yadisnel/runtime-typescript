@@ -2,6 +2,7 @@
 
 #![cfg(target_os = "linux")]
 
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
@@ -9,7 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use rt_e2e::client::Client;
-use rt_e2e::server::Server;
+use rt_e2e::server::{Server, free_port};
 use rt_e2e::toolchain::Toolchain;
 
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -38,7 +39,8 @@ fn wait_until_ready(server: &Server) {
 #[test]
 fn the_process_is_ready_after_its_hooks() {
     let begin = Instant::now();
-    let server = Server::start(&program("lifecycle"), &[("RT_CORES", "2")]);
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, free_port()));
+    let server = Server::listening(&mut Command::new(program("lifecycle")), &[("RT_CORES", "2")], address);
     let mut client = Client::connect(server.address);
     let early = client.get("/_rt/health");
     assert_eq!((early.status, early.body.as_str()), (503, "starting\n"));
@@ -56,7 +58,6 @@ fn the_process_is_ready_after_its_hooks() {
 #[test]
 fn a_reload_runs_its_hooks_and_the_process_goes_on() {
     let server = Server::start(&program("lifecycle"), &[("RT_CORES", "1")]);
-    wait_until_ready(&server);
     for _ in 0..2 {
         server.signal("HUP");
         thread::sleep(Duration::from_millis(100));
@@ -90,8 +91,9 @@ fn a_server_is_soon_ready() {
     let start = || {
         let begin = Instant::now();
         let server = Server::start(&program, &[("RT_CORES", "2")]);
-        wait_until_ready(&server);
-        begin.elapsed()
+        let taken = begin.elapsed();
+        drop(server);
+        taken
     };
     start();
     let mut times: Vec<Duration> = (0..MEASURED).map(|_| start()).collect();

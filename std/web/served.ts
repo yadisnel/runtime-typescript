@@ -30,6 +30,7 @@ const FINISH: i64 = 11;
 const LOG: i64 = 19;
 const ROUTE: i64 = 20;
 const DRAIN: i64 = 24;
+const HINT: i64 = 33;
 /** The number of a request that is of no server. */
 const NONE = 0;
 /** The places of what the server says of a file. */
@@ -113,6 +114,21 @@ export class Served {
     if (this.#id !== NONE) {
       done(this.call(ROUTE).text(pattern));
     }
+  }
+
+  /**
+   * Tells its client what the page needs, before the answer: each text is the value of a `Link`. It goes if the program has
+   * to wait before it answers.
+   */
+  hint(links: readonly string[]): void {
+    if (this.#id === NONE || links.length === 0) {
+      return;
+    }
+    const call = this.call(HINT);
+    for (const link of links) {
+      call.text(link);
+    }
+    done(call);
   }
 
   /** Gives it so many milliseconds from when it came. */
@@ -247,6 +263,7 @@ export class Served {
       this.#works.push(this.#stop(reader));
     });
     let isWhole = false;
+    let failure: unknown = undefined;
     try {
       let result = await reader.read();
       while (!result.done && await this.#write(place, chunkOf(result.value))) {
@@ -254,11 +271,12 @@ export class Served {
       }
       isWhole = result.done;
     } catch (error) {
+      failure = error;
       this.#failed(error);
     }
     forget();
     if (!isWhole) {
-      await this.#stop(reader);
+      await this.#stop(reader, failure);
     }
     this.#finish(place, isWhole);
   }
@@ -269,12 +287,19 @@ export class Served {
     this.#finish(place, true);
   }
 
-  /** Tells the source of `reader` that nobody reads it. */
-  async #stop(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  /**
+   * Tells the source of `reader` that nobody reads it. A stream that has failed gives its error again, which is `known` and
+   * goes to the log once.
+   */
+  async #stop(reader: ReadableStreamDefaultReader<Uint8Array>, known: unknown = undefined): Promise<
+    void
+  > {
     try {
       await reader.cancel();
     } catch (error) {
-      this.#failed(error);
+      if (error !== known) {
+        this.#failed(error);
+      }
     }
   }
 

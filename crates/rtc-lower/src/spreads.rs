@@ -119,7 +119,9 @@ impl FunctionCx<'_, '_> {
         if field.is_none_or(|field| fits(self, field).len() == members.len()) {
             return Ok(Some(value));
         }
-        let mut declared = vec![Type::Undefined];
+        // An `undefined` that nobody declares goes only where the place takes one.
+        let takes_undefined = field.is_some_and(|field| self.cx.members(field).contains(&Type::Undefined));
+        let mut declared = if takes_undefined { vec![Type::Undefined] } else { Vec::new() };
         for property in self.cx.properties(receivers, name) {
             declared.push(self.cx.value_type(property.ty, span)?);
         }
@@ -163,6 +165,15 @@ impl FunctionCx<'_, '_> {
                     f.spread(building, inner, receivers, span)?;
                     Ok(Some(f.undefined()))
                 })?;
+                Ok(())
+            }
+            // The properties that the program gave to a function.
+            Type::Closure(_) => {
+                let copied = |f: &mut Self, object| {
+                    f.copy(building, object, receivers, span)?;
+                    Ok(f.undefined())
+                };
+                self.with_properties(source, (&Type::Undefined, span), copied, |f| Ok(f.undefined()))?;
                 Ok(())
             }
             ty => self.fail(span, format!("a spread of a value of type {ty}")),

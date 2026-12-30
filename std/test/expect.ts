@@ -33,7 +33,16 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** A value of a test, and what can be asked of it. */
+/**
+ * A value of a test, and what can be asked of it.
+ * @example
+ * ```ts
+ * test("a text", () => {
+ *   expect("hello").toMatch(/^h/);
+ *   expect("hello").not.toBe("bye");
+ * });
+ * ```
+ */
 export class Expectation<T> {
   readonly #value: T;
   readonly #isNot: boolean;
@@ -284,7 +293,15 @@ function checkCode(thrown: Thrown, code: string, isNot: boolean): void {
   }
 }
 
-/** The questions about a value that is not there yet. Each one gives a promise, which the test awaits. */
+/**
+ * The questions about a value that is not there yet. Each one gives a promise, which the test awaits.
+ * @example
+ * ```ts
+ * test("what a promise gives", async () => {
+ *   await expect(Promise.resolve(3)).resolves.toBe(3);
+ * });
+ * ```
+ */
 export class AsyncExpectation<T> {
   readonly #settled: () => Promise<Expectation<T>>;
 
@@ -317,7 +334,15 @@ export class AsyncExpectation<T> {
   }
 }
 
-/** The questions about the reason of a promise that is rejected. */
+/**
+ * The questions about the reason of a promise that is rejected.
+ * @example
+ * ```ts
+ * test("why a promise fails", async () => {
+ *   await expect(Promise.reject(new Error("no user"))).rejects.toThrow("no user");
+ * });
+ * ```
+ */
 export class RejectedExpectation {
   readonly #settled: () => Promise<Thrown>;
   readonly #isNot: boolean;
@@ -338,6 +363,16 @@ export class RejectedExpectation {
   }
 }
 
+/**
+ * Says what a value has to be; the test fails when it is not.
+ * @example
+ * ```ts
+ * test("a sum", () => {
+ *   expect(1 + 2).toBe(3);
+ *   expect([1, 2]).toEqual([1, 2]);
+ * });
+ * ```
+ */
 export function expect<T>(value: T): Expectation<T> {
   return new Expectation(value);
 }

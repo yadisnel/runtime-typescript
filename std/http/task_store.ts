@@ -2,7 +2,7 @@
 import { Duration } from "../time/duration.ts";
 
 /** How long the server waits for a word of the process that does a run before it gives the run to another one. */
-export const LEASE = Duration.seconds(30);
+export const LEASE: Duration = Duration.seconds(30);
 
 /** A run that this process does. */
 export interface TakenRun {

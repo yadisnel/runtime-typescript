@@ -101,6 +101,7 @@ pub fn install(source: &str) {
     process_entry::set_host(Host {
         arguments: || ARGUMENTS.get().cloned().unwrap_or_default(),
         exit: |code| std::process::exit(code),
+        flush: || {},
         settings,
         is_terminal: |stream| COLUMNS.get().is_some() && (0..3).contains(&stream),
         columns: |_| COLUMNS.get(),

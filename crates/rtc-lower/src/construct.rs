@@ -16,12 +16,23 @@ use crate::classes::Callable;
 use crate::context::{FunctionCx, Lower, Receiver};
 use crate::exprs::bare;
 use crate::instances::ClassKey;
+use crate::new_target::is_new_target;
 use crate::types::generic_class;
 
-/// The object whose `constructor` the expression reads.
-fn constructed(expr: &Expr) -> Option<&Expr> {
+/// What an expression that gives the class of an object reads it of.
+enum Constructed<'e> {
+    /// `value.constructor`.
+    Of(&'e Expr),
+    /// `new.target`: the object of the constructor.
+    Here(Span),
+}
+
+fn constructed(expr: &Expr) -> Option<Constructed<'_>> {
     match bare(expr) {
-        Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) if &*name.sym == "constructor" => Some(obj),
+        Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) if &*name.sym == "constructor" => {
+            Some(Constructed::Of(obj))
+        }
+        expr if is_new_target(expr) => Some(Constructed::Here(expr.span())),
         _ => None,
     }
 }
@@ -101,6 +112,16 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The class whose code this is, with its environment, in any member.
+    pub fn class_around(&mut self, span: Span) -> Lower<ClassRef> {
+        let Some(scope) = self.scope else { return self.fail(span, "a private name here") };
+        if !scope.is_static {
+            return Ok(self.own_class(scope.home, span)?.0);
+        }
+        let of = ClassRef { class: scope.class, environment: self.this_object() };
+        self.ancestor(of, scope.home, span)
+    }
+
     /// `super(…)`, after which the fields of the class get their values.
     pub fn super_constructor(&mut self, arguments: &Arguments<'_>) -> Lower<Value> {
         let key = self.scope.and_then(|s| s.key);
@@ -154,8 +175,8 @@ impl FunctionCx<'_, '_> {
         self.instance_of_class(value, of, class.span())
     }
 
-    /// `value.constructor === C`, or `!==`: whether the object is of `C` itself and of no class that extends it. None
-    /// for any other expression.
+    /// `value.constructor === C`, `new.target === C`, or `!==`: whether the object is of `C` itself
+    /// and of no class that extends it. None for any other expression.
     pub fn constructor_test(&mut self, bin: &BinExpr) -> Lower<Option<Value>> {
         let is_negated = match bin.op {
             BinaryOp::EqEqEq => false,
@@ -168,7 +189,10 @@ impl FunctionCx<'_, '_> {
             _ => return Ok(None),
         };
         let Some(of) = self.class_value(class)? else { return Ok(None) };
-        let value = self.expr(object)?;
+        let value = match object {
+            Constructed::Of(object) => self.expr(object)?,
+            Constructed::Here(span) => self.constructed_here(span)?,
+        };
         let classes = &self.cx.program().classes;
         let derived: Vec<ClassId> = (0..classes.len()).filter(|id| classes[*id].base == Some(of.class)).collect();
         let (join, out) = self.join(Type::I1);
@@ -187,7 +211,7 @@ impl FunctionCx<'_, '_> {
         Ok(Some(if is_negated { self.not(out) } else { out }))
     }
 
-    fn instance_of_class(&mut self, value: Value, of: ClassRef, span: Span) -> Lower<Value> {
+    pub fn instance_of_class(&mut self, value: Value, of: ClassRef, span: Span) -> Lower<Value> {
         let classes = &self.cx.shared.instances.classes;
         // The program may make no object of the class, or of several instantiations of it.
         let keys: Vec<ClassKey> = (0..classes.len()).filter(|key| classes[*key].class == of.class).collect();
@@ -254,8 +278,7 @@ impl FunctionCx<'_, '_> {
             let (own, _) = self.own_class(scope.home, span)?;
             return Ok((self.base_of(own, span)?, false));
         }
-        let of = ClassRef { class: scope.class, environment: self.this_object() };
-        let home = self.ancestor(of, scope.home, span)?;
+        let home = self.class_around(span)?;
         Ok((self.base_of(home, span)?, true))
     }
 

@@ -123,7 +123,18 @@ function outside(code: string, message: string): Error {
   return error;
 }
 
-/** Adds tags to the result that the running cached function is making. */
+/**
+ * Adds tags to the result that the running cached function is making.
+ * @example
+ * ```ts
+ * const profile = cached(async (id: number) => {
+ *   cacheTag(`user-${id}`);
+ *   return { id, name: "Ada" };
+ * });
+ * const user = await profile(1);
+ * console.log(user.id); // 1
+ * ```
+ */
 export function cacheTag(...tags: string[]): void {
   const own = making.value;
   if (own === undefined) {
@@ -134,12 +145,24 @@ export function cacheTag(...tags: string[]): void {
   }
 }
 
-/** Makes the results with `tag` old on every core: the next read gets the old one, and a new one is made meanwhile. */
+/**
+ * Makes the results with `tag` old on every core: the next read gets the old one, and a new one is made meanwhile.
+ * @example
+ * ```ts
+ * await revalidateTag("users");
+ * ```
+ */
 export async function revalidateTag(tag: string, profile?: CacheLife): Promise<void> {
   await changeEverywhere(tag, profile === undefined ? NEVER : lifeOf(profile).expire);
 }
 
-/** Takes out the results with `tag` on every core, so that the next read waits for a new one. */
+/**
+ * Takes out the results with `tag` on every core, so that the next read waits for a new one.
+ * @example
+ * ```ts
+ * await updateTag("users");
+ * ```
+ */
 export async function updateTag(tag: string): Promise<void> {
   if (inAction.value !== true) {
     throw outside("ERR_UPDATE_TAG_CONTEXT", "`updateTag` is for the code of a server action");

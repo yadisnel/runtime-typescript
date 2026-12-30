@@ -21,3 +21,7 @@ services:
     ports: !reset []
   redis-sentinel:
     ports: !reset []
+  pebble:
+    ports: !reset []
+  mailpit:
+    ports: !reset []

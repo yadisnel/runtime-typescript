@@ -73,6 +73,7 @@ pub fn install(set: runtime::Settings) {
     process_entry::set_host(Host {
         arguments,
         exit: rt_runtime::exit,
+        flush: rt_runtime::log::flush,
         settings,
         is_terminal: terminal::is_terminal,
         columns: terminal::columns,

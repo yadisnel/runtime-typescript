@@ -2,6 +2,7 @@
 //! property reads its texts as an `unknown`, which the validators of its type check, and is made after.
 
 use rtc_analysis::escape::Region as Decision;
+use rtc_analysis::json_schema::literal_text;
 use rtc_analysis::subst::open;
 use rtc_analysis::text_forms::{TextForms, named_properties, required_names, text_forms};
 use rtc_analysis::validated::{Asked, FROM_VALUES, Kind, NATIVES};
@@ -18,8 +19,8 @@ use crate::integers::{ir_type, is_unsigned};
 use crate::objects::Made;
 use crate::ssa::index;
 use crate::types::any_closure;
+use crate::validate_gen::pointer;
 use crate::validate_gen::{Issue, Walk};
-use crate::validate_schema::{literal_text, pointer};
 use crate::validate_wide::wide;
 
 /// The greatest `number` that an `i64` and a `u64` hold.

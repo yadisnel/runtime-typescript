@@ -24,11 +24,12 @@ class NoServer(Exception):
 
 @dataclasses.dataclass(frozen=True)
 class Target:
-    """An application of the comparison: the command that starts it and the address that says that it is ready."""
+    """An application: the command that starts it, the address that says that it is ready and how long that may take."""
 
     name: str
     command: tuple[str, ...]
     ready: str = "/plaintext"
+    seconds: float | None = None
 
 
 def answers(path: str) -> bool:
@@ -39,13 +40,13 @@ def answers(path: str) -> bool:
         return False
 
 
-def wait(process: subprocess.Popen, path: str) -> None:
-    end = time.monotonic() + READY_SECONDS
+def wait(process: subprocess.Popen, path: str, seconds: float) -> None:
+    end = time.monotonic() + seconds
     while not answers(path):
         if process.poll() is not None:
             raise NoServer(f"it ended with {process.returncode} before its first answer")
         if time.monotonic() > end:
-            raise NoServer(f"no answer in {READY_SECONDS:.0f} s")
+            raise NoServer(f"no answer in {seconds:.0f} s")
         time.sleep(STEP_SECONDS)
 
 
@@ -70,7 +71,7 @@ def running(target: Target, cpus: list[int], log: pathlib.Path):
         command = ["taskset", "-c", machine.text_of(cpus), *target.command]
         process = subprocess.Popen(command, env=environment, stdout=out, stderr=out)
         try:
-            wait(process, target.ready)
+            wait(process, target.ready, target.seconds or READY_SECONDS)
             yield process, (time.monotonic() - begin) * 1000
         finally:
             stop(process)

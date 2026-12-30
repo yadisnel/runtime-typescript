@@ -25,7 +25,7 @@ pub struct Ran {
     pub millis: f64,
     /// What is wrong with it; nothing when it passed.
     pub problems: Vec<Problem>,
-    /// What it wrote to the standard output.
+    /// What it wrote.
     pub output: String,
 }
 
@@ -136,7 +136,10 @@ impl Reader for Follower {
                 }
                 self.results.tests.push(Ran { name, millis, problems, output });
             }
-            Record::Hook { name, problems } => {
+            Record::Hook { name, mut problems } => {
+                if let Some(last) = problems.last_mut() {
+                    add(&mut last.stack, &output);
+                }
                 self.results.others.extend(problems.into_iter().map(|problem| (name.clone(), problem)));
             }
             Record::Done { cover } => {
@@ -154,9 +157,9 @@ impl Reader for Follower {
 }
 
 impl Follower {
-    /// What the file gave, once its process ended; `errors` is what it wrote to the standard error.
+    /// What the file gave, once its process ended.
     #[must_use]
-    pub fn finish(mut self, end: &End, errors: &str) -> Results {
+    pub fn finish(mut self, end: &End) -> Results {
         if self.is_done {
             return self.results;
         }
@@ -165,15 +168,23 @@ impl Follower {
         } else {
             format!("{end}; the tests after it did not run")
         };
-        let problem = Problem { text, stack: errors.trim_end().to_owned() };
-        match self.current.take() {
-            Some((name, _)) => {
-                self.results.tests.push(Ran { name, millis: 0.0, problems: vec![problem], output: self.output });
-            }
-            None => self.results.others.push((FILE.to_owned(), problem)),
+        if let Some((name, _)) = self.current.take() {
+            let problems = vec![Problem { text, ..Problem::default() }];
+            self.results.tests.push(Ran { name, millis: 0.0, problems, output: self.output });
+        } else {
+            let stack = self.output.trim_end().to_owned();
+            self.results.others.push((FILE.to_owned(), Problem { text, stack }));
         }
         self.results
     }
+}
+
+/// Adds what a hook wrote under where it failed: the report of a hook has no other place for it.
+fn add(stack: &mut String, output: &str) {
+    if !stack.is_empty() && !output.is_empty() {
+        stack.push('\n');
+    }
+    stack.push_str(output.trim_end());
 }
 
 #[cfg(test)]
@@ -183,12 +194,12 @@ mod tests {
     use super::{End, Follower, MARGIN, OUTSIDE, Problem, Results};
     use crate::cmd::test::runs::Reader as _;
 
-    fn follow(lines: &[&str], end: &End, errors: &str) -> Results {
+    fn follow(lines: &[&str], end: &End) -> Results {
         let mut follower = Follower::default();
         for line in lines {
             follower.line(&line.replace('@', "\u{1e}rt-test "));
         }
-        follower.finish(end, errors)
+        follower.finish(end)
     }
 
     #[test]
@@ -210,7 +221,7 @@ mod tests {
             "",
             r#"@{"kind":"done"}"#,
         ];
-        let results = follow(&lines, &End::Code(0), "");
+        let results = follow(&lines, &End::Code(0));
         assert_eq!(results.failures(), 0);
         assert_eq!((results.tests[0].output.as_str(), results.tests[0].millis), ("one\ntwo\n", 2.0));
     }
@@ -222,7 +233,7 @@ mod tests {
         let taken = |key: &str| format!(r#"@{{"kind":"snapshot","key":"{key}","text":"t"}}"#);
         let last = r#"@{"kind":"end","name":"a","again":false,"ms":3,"problems":[]}"#;
         let lines = [start, &taken("x"), first, start, &taken("y"), last, r#"@{"kind":"done"}"#];
-        let results = follow(&lines, &End::Code(0), "");
+        let results = follow(&lines, &End::Code(0));
         assert_eq!((results.tests.len(), results.failures()), (1, 0));
         assert_eq!(results.snapshots.keys().collect::<Vec<_>>(), ["y"]);
     }
@@ -230,20 +241,22 @@ mod tests {
     #[test]
     fn a_process_that_ends_in_a_test_fails_that_test() {
         let lines = [r#"@{"kind":"start","name":"a","timeout":1}"#, "last words"];
-        let results = follow(&lines, &End::Signal(6), "fatal\n");
+        let results = follow(&lines, &End::Signal(6));
         let text = "the process ended by the signal 6; the tests after it did not run".to_owned();
-        assert_eq!(results.tests[0].problems, [Problem { text, stack: "fatal".to_owned() }]);
+        assert_eq!(results.tests[0].problems, [Problem { text, ..Problem::default() }]);
         assert_eq!(results.tests[0].output, "last words\n");
-        let results = follow(&lines, &End::Silent, "");
+        let results = follow(&lines, &End::Silent);
         assert!(results.tests[0].problems[0].text.starts_with("the test did not end"));
     }
 
     #[test]
     fn a_file_that_does_not_start_and_a_hook_that_fails_are_told() {
-        let results = follow(&[], &End::Code(70), "ERR");
-        assert_eq!(results.others[0].1.text, "the process ended with the code 70");
+        let results = follow(&["ERR"], &End::Code(70));
+        let stack = "ERR".to_owned();
+        assert_eq!(results.others[0].1, Problem { text: "the process ended with the code 70".to_owned(), stack });
         let hook = r#"@{"kind":"hook","name":"s > afterAll","problems":[{"text":"no"}]}"#;
-        let results = follow(&[hook, r#"@{"kind":"done"}"#], &End::Code(1), "");
+        let results = follow(&["why", "", hook, r#"@{"kind":"done"}"#], &End::Code(1));
         assert_eq!((results.failures(), results.others[0].0.as_str()), (1, "s > afterAll"));
+        assert_eq!(results.others[0].1.stack, "why");
     }
 }

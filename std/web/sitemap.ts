@@ -6,6 +6,7 @@ import { escapeHtml } from "../text/html.ts";
 import { Timestamp } from "../time/timestamp.ts";
 import { byName, siteUrl } from "./site_url.ts";
 
+/** How often a page of a sitemap changes. */
 export type ChangeFrequency =
   | "always"
   | "hourly"
@@ -15,7 +16,15 @@ export type ChangeFrequency =
   | "yearly"
   | "never";
 
-/** A page of the site. */
+/**
+ * A page of the site.
+ * @example
+ * ```ts
+ * export default function sitemap(): SitemapEntry[] {
+ *   return [{ url: "/" }, { url: "/news", changeFrequency: "daily" }];
+ * }
+ * ```
+ */
 export interface SitemapEntry {
   /** A whole URL, or a path of the site. */
   url: string;

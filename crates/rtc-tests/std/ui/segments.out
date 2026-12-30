@@ -1,0 +1,34 @@
+/red/one with []: 200 - -
+<!DOCTYPE html><html><body><nav>/red/one</nav><aside><!--rt-s:root@side:menu/red/one--><i>menu of /red/one</i><!--/rt-s:root@side:menu/red/one--></aside><!--rt-s:root--><section><!--rt-s:team/red--><p>page /red/one</p><!--/rt-s:team/red--></section><!--/rt-s:root--></body></html>
+/red/one with [root]: 200 root private, no-store
+<template data-rt-head></template><!--rt-s:root@side:menu/red/one--><i>menu of /red/one</i><!--/rt-s:root@side:menu/red/one--><!--rt-s:root--><section><!--rt-s:team/red--><p>page /red/one</p><!--/rt-s:team/red--></section><!--/rt-s:root-->
+/red/one?x=1&y=%20 with [root,team/red]: 200 team/red private, no-store
+<template data-rt-head></template><!--rt-s:root@side:menu/red/one?%3Fx%3D1%26y%3D%2520--><i>menu of /red/one?x=1&amp;y=%20</i><!--/rt-s:root@side:menu/red/one?%3Fx%3D1%26y%3D%2520--><!--rt-s:team/red--><p>page /red/one</p><!--/rt-s:team/red-->
+/blue/one with [root,team/red]: 200 root private, no-store
+<template data-rt-head></template><!--rt-s:root@side:menu/blue/one--><i>menu of /blue/one</i><!--/rt-s:root@side:menu/blue/one--><!--rt-s:root--><section><!--rt-s:team/blue--><p>page /blue/one</p><!--/rt-s:team/blue--></section><!--/rt-s:root-->
+/red/one with [other,team/red]: 200 - -
+<!DOCTYPE html><html><body><nav>/red/one</nav><aside><!--rt-s:root@side:menu/red/one--><i>menu of /red/one</i><!--/rt-s:root@side:menu/red/one--></aside><!--rt-s:root--><section><!--rt-s:team/red--><p>page /red/one</p><!--/rt-s:team/red--></section><!--/rt-s:root--></body></html>
+/red/one with [root,team/red,root@side:menu/red/one]: 200 team/red private, no-store
+<template data-rt-head></template><!--rt-s:team/red--><p>page /red/one</p><!--/rt-s:team/red-->
+/red/two with [root,team/red,root@side:menu/red/one]: 200 team/red private, no-store
+<template data-rt-head></template><!--rt-s:root@side:menu/red/two--><i>menu of /red/two</i><!--/rt-s:root@side:menu/red/two--><!--rt-s:team/red--><p>page /red/two</p><!--/rt-s:team/red-->
+/red/one?x=1 with [root,team/red,root@side:menu/red/one]: 200 team/red private, no-store
+<template data-rt-head></template><!--rt-s:root@side:menu/red/one?%3Fx%3D1--><i>menu of /red/one?x=1</i><!--/rt-s:root@side:menu/red/one?%3Fx%3D1--><!--rt-s:team/red--><p>page /red/one</p><!--/rt-s:team/red-->
+/red/fails with [root,team/red,root@side:menu/red/fails]: 500 root private, no-store
+<template data-rt-head></template><!--rt-s:root--><h1>wrong 500 no page</h1><!--/rt-s:root-->
+/red/missing with [root,root@side:menu/red/missing]: 404 root private, no-store
+<template data-rt-head></template><!--rt-s:root--><section><!--rt-s:team/red--><h1>missing 404</h1><!--/rt-s:team/red--></section><!--/rt-s:root-->
+/red/breaks with [root]: 500 - -
+<!DOCTYPE html><html><body>global no menu</body></html>
+/red/slow with [root]: 200 root private, no-store
+<template data-rt-head></template><!--rt-s:root@side:menu/red/slow--><i>menu of /red/slow</i><!--/rt-s:root@side:menu/red/slow--><!--rt-s:root--><template id="s0"></template>wait<!--/s0--><!--/rt-s:root--><template id="t0"><section><!--rt-s:team/red--><p>loaded</p><!--/rt-s:team/red--></section></template>
+/red/slow with [root,team/red,root@side:menu/red/slow]: 200 team/red private, no-store
+<template data-rt-head></template><!--rt-s:team/red--><p>loaded</p><!--/rt-s:team/red-->
+/red/holes with [root,team/red,root@side:menu/red/holes]: 200 team/red private, no-store
+<template data-rt-head><title>Holes</title></template><!--rt-s:team/red--><p><template id="s1"></template>one<!--/s1--><template id="s2"></template>two<!--/s2--></p><!--/rt-s:team/red--><template id="t2"><b>second</b></template><template id="t1"><b>first</b></template>
+/red/late with [root,team/red,root@side:menu/red/late]: 200 team/red private, no-store
+<template data-rt-head></template><!--rt-s:team/red--><p>page /red/late</p><!--/rt-s:team/red--><template data-rt-head><title>Late</title><meta name="description" content="late"></template>
+/a%2Fb%2C--%3E/one with [root,team/a%2Fb%2C--%3E]: 200 team/a%2Fb%2C--%3E private, no-store
+<template data-rt-head></template><!--rt-s:root@side:menu/a%2Fb%2C--%3E/one--><i>menu of /a%2Fb%2C--%3E/one</i><!--/rt-s:root@side:menu/a%2Fb%2C--%3E/one--><!--rt-s:team/a%2Fb%2C--%3E--><p>page /a%2Fb%2C--%3E/one</p><!--/rt-s:team/a%2Fb%2C--%3E-->
+null!Error: no page
+!Error: no menu

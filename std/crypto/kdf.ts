@@ -4,8 +4,10 @@ import type { Bytes } from "../bytes/bytes.ts";
 import { numberIn, run, runApart } from "./call.ts";
 import { ARGON2ID, HKDF, PBKDF2 } from "./native.ts";
 
+/** The hashes that a key derivation may use. */
 export type KdfHash = "sha256" | "sha512";
 
+/** The work of Argon2: the memory, the passes and the lanes. */
 export interface Argon2Options {
   memoryKiB?: i32;
   iterations?: i32;
@@ -21,6 +23,15 @@ const ITERATIONS: i32 = 3;
 const PARALLELISM: i32 = 4;
 const KEY_LENGTH: i32 = 32;
 
+/**
+ * Makes a key from another secret with HKDF. For a password, use `argon2id`.
+ * @example
+ * ```ts
+ * const secret = random.bytes(32);
+ * const key = kdf.hkdf("sha256", secret, random.bytes(16), "session keys", 32);
+ * console.log(key.length); // 32
+ * ```
+ */
 export function hkdf(
   hash: KdfHash,
   ikm: Bytes,
@@ -31,6 +42,14 @@ export function hkdf(
   return run(HKDF, [ikm, salt, info], [numberIn(HASHES, hash), length]);
 }
 
+/**
+ * Makes a key from a password with PBKDF2, when another system asks for it.
+ * @example
+ * ```ts
+ * const key = await kdf.pbkdf2("sha256", "a password", random.bytes(16), 1_000, 32);
+ * console.log(key.length); // 32
+ * ```
+ */
 export function pbkdf2(
   hash: KdfHash,
   password: string | Bytes,
@@ -41,6 +60,14 @@ export function pbkdf2(
   return runApart(PBKDF2, [password, salt], [numberIn(HASHES, hash), iterations, length]);
 }
 
+/**
+ * Makes a key from a password with Argon2id. To keep passwords, use `password` of `rt:auth`.
+ * @example
+ * ```ts
+ * const key = await kdf.argon2id("a password", random.bytes(16));
+ * console.log(key.length); // 32
+ * ```
+ */
 export function argon2id(
   password: string | Bytes,
   salt: Bytes,

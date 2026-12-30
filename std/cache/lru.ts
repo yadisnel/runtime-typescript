@@ -8,6 +8,7 @@ const USUAL_ENTRIES: i64 = 10_000;
 /** The time of an entry that does not expire. */
 const NEVER: i64 = -1;
 
+/** The limits of an `LruCache`. */
 export interface LruOptions<V> {
   /** How many entries it keeps. It is 10,000 when there is no `maxBytes` either. */
   maxEntries?: i64;
@@ -19,6 +20,7 @@ export interface LruOptions<V> {
   sizeOf?: (v: V) => i64;
 }
 
+/** What an `LruCache` has counted since it was made. */
 export interface LruStats {
   readonly hits: i64;
   readonly misses: i64;
@@ -67,7 +69,16 @@ function endOf(ttl: Duration | undefined): i64 {
   return monotonicNanos() + ttl.totalNanos;
 }
 
-/** The values that somebody used last. Each core has its own. */
+/**
+ * The values that somebody used last. Each core has its own.
+ * @example
+ * ```ts
+ * const names = new LruCache<number, string>({ maxEntries: 100 });
+ * names.set(1, "Ada");
+ * console.log(names.get(1)); // Ada
+ * console.log(names.get(2)); // undefined
+ * ```
+ */
 export class LruCache<K, V> {
   readonly #entries = new HashMap<K, Entry<K, V>>();
   /** The loads that have not ended. */

@@ -52,11 +52,14 @@ export class Block {
   readonly id: i32;
   /** The block that it is inside of. */
   readonly parent: Block | null;
+  /** Whether it is no block, but a part of the page that may go without the rest (067). */
+  readonly isPart: boolean;
   content: Promise<Output> | null = null;
 
-  constructor(id: i32, parent: Block | null) {
+  constructor(id: i32, parent: Block | null, isPart = false) {
     this.id = id;
     this.parent = parent;
+    this.isPart = isPart;
   }
 }
 
@@ -73,6 +76,8 @@ export class Page {
   readonly isWhole: boolean;
   /** That of the request, for a page of a route. */
   readonly ctx: Ctx | null;
+  /** Whether the headers of the answer have gone. */
+  hasBegun = false;
   title: Output | null = null;
   /** The elements of the head by what each one is; a later one takes the place of an earlier one. */
   head: [key: string, content: Output][] = [];

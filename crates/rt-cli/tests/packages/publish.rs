@@ -52,15 +52,81 @@ impl Desk {
 
 /// Runs `rt` with a home of the test, and the programs of its folder `programs` before the others.
 fn rt(project: &Project, line: &str, token: Option<&str>) -> Ran {
+    let token: Vec<_> = token.into_iter().map(|token| ("RT_REGISTRY_TOKEN", token)).collect();
+    rt_with(project, line, &token)
+}
+
+/// The same with these variables of the environment.
+fn rt_with(project: &Project, line: &str, variables: &[(&str, &str)]) -> Ran {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rt"));
     let path = std::env::var("PATH").expect("PATH");
-    command.args(line.split(' ')).current_dir(&project.0).env_remove("RT_REGISTRY_TOKEN");
+    command.args(line.split(' ')).current_dir(&project.0);
+    for name in ["RT_REGISTRY_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN"] {
+        command.env_remove(name);
+    }
     command.env("XDG_CACHE_HOME", project.0.join("user-cache")).env("HOME", project.0.join("home"));
     command.env("PATH", format!("{}:{path}", project.0.join("programs").display()));
-    if let Some(token) = token {
-        command.env("RT_REGISTRY_TOKEN", token);
-    }
+    command.envs(variables.iter().copied());
     Ran::of(&command.output().expect("rt runs"))
+}
+
+#[test]
+fn a_workflow_publishes_with_its_identity() {
+    let desk = desk(vec![json(200, "{\"value\":\"a.b.c\"}"), json(200, "{\"access_token\":\"secret-3\"}")]);
+    let project = desk.package("@acme/dates", "");
+    let address = format!("{}/identity?version=1", desk.address);
+    let workflow = [("ACTIONS_ID_TOKEN_REQUEST_URL", address.as_str()), ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "github-1")];
+    let ran = rt_with(&project, "publish", &workflow);
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let asked = desk.asked();
+    assert_eq!(asked.len(), 3);
+    let audience = desk.address.replace(':', "%3A").replace('/', "%2F");
+    assert_eq!(asked[0].line, format!("GET /identity?version=1&audience={audience} HTTP/1.1"));
+    assert_eq!(asked[0].field("authorization"), Some("Bearer github-1"));
+    assert_eq!((asked[1].line.as_str(), asked[1].field("authorization")), ("POST /api/v1/oidc/token HTTP/1.1", None));
+    let form = "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&subject_token=a.b.c&\
+                subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt&resource=%40acme%2Fdates";
+    assert_eq!(String::from_utf8_lossy(&asked[1].body), form);
+    assert_eq!(asked[2].field("authorization"), Some("Bearer secret-3"));
+
+    // A token that somebody gives is the one that is used.
+    let both = [workflow[0], workflow[1], ("RT_REGISTRY_TOKEN", "secret-1")];
+    assert_eq!(rt_with(&project, "publish", &both).code, 0);
+    let asked = desk.asked();
+    assert_eq!((asked.len(), asked[3].field("authorization")), (4, Some("Bearer secret-1")));
+}
+
+#[test]
+fn a_workflow_that_may_not_publish_hears_why() {
+    let why = "{\"error\":\"invalid_target\",\"error_description\":\"`release.yml` does not publish `@acme/dates`\"}";
+    let desk = desk(vec![json(200, "{\"value\":\"a.b.c\"}"), json(400, why), json(403, "{}")]);
+    let project = desk.package("@acme/dates", "");
+    let workflow =
+        [("ACTIONS_ID_TOKEN_REQUEST_URL", desk.address.as_str()), ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "github-1")];
+    let run = || rt_with(&project, "publish", &workflow);
+    assert_eq!(run(), Ran::new(1, "", "error: `release.yml` does not publish `@acme/dates`\n"));
+    let message = "error: GitHub does not say which workflow this is: it answers with the status 403\n";
+    assert_eq!(run(), Ran::new(1, "", message));
+    let open = [("ACTIONS_ID_TOKEN_REQUEST_URL", "http://github.example/x"), workflow[1]];
+    let ran = rt_with(&project, "publish", &open);
+    assert!(ran.code == 1 && ran.err.contains("does not start with https://"), "{}", ran.err);
+}
+
+#[test]
+fn an_archive_is_checked_and_opened() {
+    let desk = desk(Vec::new());
+    let project = desk.package("@acme/dates", "");
+    assert_eq!(rt(&project, "publish --dry-run", None).code, 0);
+    let ran = rt(&project, "unpack .rt/publish/dates-1.2.0.tar.zst --out copy", None);
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.starts_with("{\"name\":\"@acme/dates\",\"version\":\"1.2.0\","), "{}", ran.out);
+    assert_eq!(fs::read(project.0.join("copy/src/mod.ts")).expect("the file"), b"export const day = 1;\n");
+    let ran = rt(&project, "unpack .rt/publish/dates-1.2.0.tar.zst --out copy", None);
+    assert!(ran.code == 1 && ran.err.starts_with("error: `copy` exists"), "{}", ran.err);
+    let ran = rt(&project, "unpack rt.toml", None);
+    assert!(ran.code == 1 && ran.err.starts_with("error: the package has a wrong archive: "), "{}", ran.err);
+    assert_eq!(rt(&project, "unpack nothing", None).code, 3);
+    assert_eq!(rt(&project, "unpack", None).code, 2);
 }
 
 /// A `secret-tool` that does what this script says.

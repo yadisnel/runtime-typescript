@@ -1,0 +1,12 @@
+block 1
+add(3)
+add(1)
+add(2)
+Ana Low 6
+saver Luis High 86.25
+2 first,Ana,Luis
+true false
+RangeError: Ana has no -5
+5 Middle blue red,blue
+owner,level,rate
+{"owner":"Luis","level":5,"rate":0.5}

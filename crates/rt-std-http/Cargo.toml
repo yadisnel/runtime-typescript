@@ -27,9 +27,9 @@ rt-std-fs = { path = "../rt-std-fs" }
 rt-std-log = { path = "../rt-std-log" }
 rt-std-net = { path = "../rt-std-net" }
 rt-std-web = { path = "../rt-std-web" }
+rt-tls = { path = "../rt-tls" }
 
 [dev-dependencies]
-rt-tls = { path = "../rt-tls" }
 rtc-assets = { path = "../rtc-assets" }
 
 [lints]

@@ -6,15 +6,18 @@
 pub mod analysis;
 pub mod assets;
 mod comptime_calls;
+pub mod content;
 pub mod declarations;
 pub mod disk;
 mod durations;
 pub mod fix;
 pub mod hosted;
 pub mod jsonc;
+pub mod links;
 pub mod linted;
 pub mod manifest;
 mod messages;
+pub mod operations;
 pub mod pool;
 pub mod project;
 pub mod proto_types;

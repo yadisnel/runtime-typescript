@@ -1,5 +1,6 @@
 //! Who keeps the certificate of a site (032 FR-009, FR-010, FR-011): it reads the stored one, renews it before its end and
-//! asks for its OCSP response. Every time is in seconds since 1970.
+//! asks for its OCSP response. The processes with the same folder ask for one certificate between them, and any of them
+//! shows the proofs, because the authority may reach any. Every time is in seconds since 1970.
 
 use std::fmt;
 use std::sync::Arc;
@@ -10,15 +11,22 @@ use rt_tls::CertifiedKey;
 use rt_x509::pem::{encode, label};
 use rt_x509::{Certificate, PrivateKey, verify_hostname};
 
+use super::challenges::{Kind, Proof, from_text, to_text};
 use super::jose::new_key;
 use super::renew::{Validity, retry};
 use super::site::Site;
-use super::store::{self, Folder};
-use super::{AccountKey, Client, External, Host};
+use super::store::{self, Claim, Folder};
+use super::{AccountKey, Client, External, Host, Solver};
 use crate::tls::{self, Stapler};
 
 /// The record with the key of the account.
 const ACCOUNT: &str = "account.key";
+/// The record with the proofs of the process that asks for a certificate.
+const PROOFS: &str = "proofs";
+/// How often a process reads what the others left in the folder, in seconds.
+pub const LOOK: i64 = 5;
+/// How long the proofs are in the folder before the authority looks for them, so that every process has read them.
+const PROOFS_WAIT: Duration = Duration::from_secs(7);
 
 /// What the program says of its certificates.
 #[derive(Clone, Debug)]
@@ -91,6 +99,40 @@ pub enum Happened {
     },
 }
 
+/// Who shows the proofs in every process with the folder.
+struct Everywhere<'a, H> {
+    host: &'a H,
+    folder: &'a Folder,
+    site: &'a Site,
+}
+
+impl<H> Everywhere<'_, H> {
+    /// Leaves the proofs of this process to the others.
+    async fn leave(&self) -> Result<(), Error> {
+        let (folder, text) = (self.folder.clone(), to_text(&self.site.proofs()));
+        blocking(move || folder.write(PROOFS, text.as_bytes(), &mut Pool::new())).await
+    }
+}
+
+impl<H: Host> Solver for Everywhere<'_, H> {
+    fn kinds(&self) -> &[Kind] {
+        self.site.kinds()
+    }
+
+    async fn show(&self, proof: &Proof) -> Result<(), String> {
+        self.site.show(proof).await?;
+        self.leave().await.map_err(|error| error.to_string())?;
+        self.host.sleep(PROOFS_WAIT).await;
+        Ok(())
+    }
+
+    async fn hide(&self, proof: &Proof) {
+        self.site.hide(proof).await;
+        // A proof that stays in the folder is of a request that has ended: it proves nothing to anybody else.
+        let _ = self.leave().await;
+    }
+}
+
 /// The certificate that the site serves.
 #[derive(Debug)]
 struct Current {
@@ -140,11 +182,45 @@ fn pem_of(key: &PrivateKey) -> String {
     encode(label::PRIVATE_KEY, &rt_std_crypto::Secret::from(key.to_pkcs8()))
 }
 
+/// The name of the record with the certificate of `domains`.
+fn record_of(domains: &[String]) -> String {
+    format!("{}.pem", domains.first().map_or("", String::as_str))
+}
+
+/// The certificate of `domains` that a process left in `folder`, if it is of all of them. It blocks.
+///
+/// # Errors
+///
+/// Why the record is not read.
+pub fn stored(folder: &Folder, domains: &[String]) -> Result<Option<CertifiedKey>, store::Error> {
+    let Some(record) = folder.read(&record_of(domains))? else { return Ok(None) };
+    let Ok(text) = std::str::from_utf8(&record) else { return Ok(None) };
+    let (Ok(chain), Ok(key)) = (Certificate::from_pem_all(text), PrivateKey::from_pem(text, None)) else {
+        return Ok(None);
+    };
+    let is_of_all = chain.first().is_some_and(|first| {
+        first.public_key == key.public_key() && domains.iter().all(|domain| verify_hostname(first, domain).is_ok())
+    });
+    Ok(is_of_all.then(|| CertifiedKey::new(chain, key)))
+}
+
 impl<H: Host + Clone> Keeper<H> {
     /// The keeper of `site`, whose first step is due at once.
     #[must_use]
     pub fn new(host: H, settings: Settings, folder: Folder, site: Arc<Site>) -> Self {
         Self { host, settings, folder, site, current: None, failures: 0, renews: i64::MIN, staples: i64::MAX }
+    }
+
+    /// Shows the proofs that another process left in the folder. It is called every [`LOOK`] seconds.
+    ///
+    /// # Errors
+    ///
+    /// Why they are not read or shown.
+    pub async fn look(&self) -> Result<(), Error> {
+        let folder = self.folder.clone();
+        let left = blocking(move || folder.read(PROOFS)).await?;
+        let proofs = left.map(|text| from_text(&String::from_utf8_lossy(&text))).unwrap_or_default();
+        Ok(self.site.show_of_others(&proofs)?)
     }
 
     /// Does what is due at `now`, and gives the time of the next step. `ask` is that of [`Stapler::refresh`].
@@ -155,12 +231,12 @@ impl<H: Host + Clone> Keeper<H> {
     ) -> (i64, Vec<Happened>) {
         let mut happened = Vec::new();
         if now >= self.renews {
-            happened.push(match Box::pin(self.renew(now)).await {
+            happened.extend(match Box::pin(self.renew(now)).await {
                 Ok(done) => {
                     self.failures = 0;
                     done
                 }
-                Err(error) => self.put_off(now, error),
+                Err(error) => Some(self.put_off(now, error)),
             });
         }
         if now >= self.staples {
@@ -179,46 +255,53 @@ impl<H: Host + Clone> Keeper<H> {
         Happened::Failed { error, is_error: next.is_error }
     }
 
-    /// Serves the stored certificate when it is good for long, as after another process renewed it, or a new one.
-    async fn renew(&mut self, now: i64) -> Result<Happened, Error> {
+    /// Serves the stored certificate when it is good for long, as after another process renewed it, or a new one. While
+    /// another process asks for it, there is nothing to say.
+    async fn renew(&mut self, now: i64) -> Result<Option<Happened>, Error> {
+        if let Some(loaded) = self.load(now).await? {
+            return Ok(Some(loaded));
+        }
+        let folder = self.folder.clone();
+        let Some(claim) = blocking(move || folder.claim()).await? else {
+            self.renews = now + LOOK;
+            return Ok(None);
+        };
+        // The process that had the claim may have left the certificate just before.
+        if let Some(loaded) = self.load(now).await? {
+            return Ok(Some(loaded));
+        }
+        self.issue(now, claim).await.map(Some)
+    }
+
+    /// Serves the stored certificate, and says so when its renewal is not due.
+    async fn load(&mut self, now: i64) -> Result<Option<Happened>, Error> {
         let revoked = self.current.as_ref().filter(|current| current.is_revoked);
         let revoked = revoked.map(|current| current.identity.key.public_key());
-        if let Some((chain, key)) = self.stored().await?.filter(|(_, key)| Some(key.public_key()) != revoked) {
+        let (folder, domains) = (self.folder.clone(), self.settings.domains.clone());
+        let kept = blocking(move || stored(&folder, &domains)).await?;
+        if let Some(CertifiedKey { chain, key, .. }) = kept.filter(|kept| Some(kept.key.public_key()) != revoked) {
             let end = self.serve(chain, key, now)?;
             if self.renews > now {
-                return Ok(Happened::Loaded(end));
+                return Ok(Some(Happened::Loaded(end)));
             }
         }
+        Ok(None)
+    }
+
+    /// Asks the authority for a certificate, stores it and serves it.
+    async fn issue(&mut self, now: i64, _claim: Claim) -> Result<Happened, Error> {
         let account = self.account().await?;
         let Settings { directory, email, external, domains } = &self.settings;
         let client = Client::open(self.host.clone(), directory, account, email.as_deref(), external.as_ref()).await?;
         let key = new_key(&mut Pool::new())?;
-        let issued = client.obtain(domains, &key, &*self.site).await?;
+        let solver = Everywhere { host: &self.host, folder: &self.folder, site: &self.site };
+        let issued = client.obtain(domains, &key, &solver).await?;
         let record = rt_std_crypto::Secret::from((pem_of(&key) + &issued.chain).into_bytes());
-        let (folder, name) = (self.folder.clone(), self.record());
+        let (folder, name) = (self.folder.clone(), record_of(domains));
         // A certificate that is not stored would be asked for again after each start, until the authority refuses.
         blocking(move || folder.write(&name, &record, &mut Pool::new())).await?;
         let chain = Certificate::from_pem_all(&issued.chain).map_err(|_| super::Error::Response("is not a chain"))?;
         self.serve(chain, key, now).map(Happened::Issued)
-    }
-
-    fn record(&self) -> String {
-        format!("{}.pem", self.settings.domains.first().map_or("", String::as_str))
-    }
-
-    /// The stored certificate, if it is of all the domains.
-    async fn stored(&self) -> Result<Option<(Vec<Certificate>, PrivateKey)>, Error> {
-        let (folder, name) = (self.folder.clone(), self.record());
-        let Some(record) = blocking(move || folder.read(&name)).await? else { return Ok(None) };
-        let Ok(text) = std::str::from_utf8(&record) else { return Ok(None) };
-        let (Ok(chain), Ok(key)) = (Certificate::from_pem_all(text), PrivateKey::from_pem(text, None)) else {
-            return Ok(None);
-        };
-        let is_of_all = chain.first().is_some_and(|first| {
-            first.public_key == key.public_key()
-                && self.settings.domains.iter().all(|domain| verify_hostname(first, domain).is_ok())
-        });
-        Ok(is_of_all.then_some((chain, key)))
     }
 
     /// The account of the storage, or a new one.

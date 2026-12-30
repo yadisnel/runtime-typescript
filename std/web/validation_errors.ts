@@ -19,7 +19,17 @@ function lineOf(issue: ValidationIssue): string {
   return issue.path === "" ? issue.message : `${issue.path}: ${issue.message}`;
 }
 
-/** The error of a value that is not of the type asked for. */
+/**
+ * The error of a value that is not of the type asked for.
+ * @example
+ * ```ts
+ * try {
+ *   validate<{ age: number }>({ age: "x" });
+ * } catch (error) {
+ *   console.log(error instanceof ValidationError && error.issues[0]?.path); // /age
+ * }
+ * ```
+ */
 export class ValidationError extends Error {
   override readonly code = "ERR_VALIDATION";
   readonly issues: readonly ValidationIssue[];

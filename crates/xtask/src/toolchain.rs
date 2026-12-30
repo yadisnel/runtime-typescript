@@ -25,6 +25,8 @@ const PROFILE: (&str, &str) = ("libprofiler_builtins-", "librt_profile.a");
 const PROFDATA: &str = "llvm-profdata";
 /// The variable of `rtc-llvm-sys` with the folder of the static LLVM.
 pub const LLVM: &str = "RT_LLVM_DIR";
+/// The variable that `crates/rt-cli/src/record.rs` reads when it is compiled.
+pub const COMMIT: &str = "RT_COMMIT";
 
 /// Where the parts of an archive are built and found.
 #[derive(Clone, Debug)]
@@ -37,14 +39,25 @@ pub struct Place {
     pub sysroot: PathBuf,
     /// Where cargo keeps its own files.
     pub cargo_home: PathBuf,
-    /// Where `scripts/build-llvm.sh` left LLVM.
+    /// Where `scripts/build-llvm.sh` leaves LLVM.
     pub llvm: PathBuf,
+    /// The commit that is built, when no file differs from it.
+    pub commit: Option<String>,
 }
 
 /// The two builds of the runtime for a target: the folder of the archive and the triple of Rust.
 fn runtimes(target: Target) -> [(String, &'static str); 2] {
     [("musl", target.musl_triple), ("gnu", target.gnu_triple)]
         .map(|(libc, triple)| (format!("lib/rt/{}-{libc}", target.name), triple))
+}
+
+/// The build of the LLVM that `rt` has inside, when nobody has made it: it takes long, and its sources are pinned.
+fn llvm(place: &Place, host: Target) -> Option<Step> {
+    let is_there = place.llvm.join("bin").join(PROFDATA).is_file();
+    // As the C compilers write a triple.
+    let triple = host.musl_triple.replace("-unknown-", "-");
+    let folder = place.llvm.display().to_string();
+    (!is_there).then(|| Step::new("scripts/build-llvm.sh", &[&folder, &triple], &place.root))
 }
 
 /// The builds that an archive needs: `rt` for its host, which runs on any distribution, and the runtime for each target.
@@ -70,6 +83,9 @@ pub fn steps(place: &Place, host: Target) -> Vec<Step> {
     program
         .env
         .extend([(LLVM.to_owned(), place.llvm.display().to_string()), ("RT_LLVM_CXX".to_owned(), "c++".to_owned())]);
+    // The toolchains of a commit, one for each machine, compile the same: the code of a package that the registry
+    // compiled with one is for all (018 FR-007).
+    program.env.extend(place.commit.iter().map(|commit| (COMMIT.to_owned(), commit.clone())));
     let triples = TARGETS.iter().flat_map(|target| [target.musl_triple, target.gnu_triple]);
     let runtimes = triples.map(|triple| {
         let mut step = step("rustc", &["--release", "--package", "rt-start", "--target", triple]);
@@ -78,7 +94,7 @@ pub fn steps(place: &Place, host: Target) -> Vec<Step> {
         step.args.extend(["--".to_owned(), format!("--emit=llvm-bc={}", bitcode.display())]);
         step
     });
-    [program].into_iter().chain(runtimes).collect()
+    llvm(place, host).into_iter().chain([program]).chain(runtimes).collect()
 }
 
 /// The library of `rustc` that writes the profile of a program for `triple`.

@@ -155,6 +155,9 @@ fn the_paths_choose_what_is_checked() {
     assert_eq!(places("check src/unused.ts"), ["src/unused.ts:2:14"], "what it imports is read and not reported");
     assert_eq!(places("check src/lib src/unused.ts src/lib/a.ts"), ["src/lib/a.ts:1:14", "src/unused.ts:2:14"]);
     assert_eq!(places("-C src check unused.ts"), ["src/unused.ts:2:14"], "a path is relative to the folder of -C");
+    project.write("src/unused.ts", b"import { a } from \"./lib/a\";\nexport const u: number = a;\n");
+    let told = "checked 1 module: no errors\n";
+    assert_eq!(project.rt("check src/unused.ts"), Ran::new(0, "", told), "the one that has an error is not counted");
     let missing = |line: &str| {
         let ran = project.rt(line);
         assert_eq!((ran.code, ran.out.as_str()), (78, ""));

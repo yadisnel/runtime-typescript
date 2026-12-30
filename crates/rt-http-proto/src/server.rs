@@ -8,6 +8,8 @@
 
 #[path = "server_apart.rs"]
 mod apart;
+#[path = "server_hints.rs"]
+mod hints;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
@@ -215,7 +217,12 @@ impl Http1 {
             let Some(s) = self.slots.get_mut(id) else {
                 break;
             };
-            out.append(&mut s.bytes);
+            if out.is_empty() {
+                // A large answer does not need room for one more copy.
+                std::mem::swap(out, &mut s.bytes);
+            } else {
+                out.append(&mut s.bytes);
+            }
             if s.progress != Progress::Done {
                 break;
             }
@@ -685,6 +692,13 @@ impl Conn {
         match &self.wire {
             Wire::Http2(h2) => h2.abuse(),
             Wire::Http1(_) | Wire::Undecided(_) | Wire::Switched(_) => None,
+        }
+    }
+
+    /// Says what time it is, before what the server gives the connection at it.
+    pub fn set_time(&mut self, now_ms: u64) {
+        if let Wire::Http2(h2) = &mut self.wire {
+            h2.set_time(now_ms);
         }
     }
 

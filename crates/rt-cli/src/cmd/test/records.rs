@@ -6,7 +6,7 @@ use rt_json_core::{Value, parse};
 use super::pages::Screenshot;
 
 /// What starts a line of the report.
-const MARK: &str = "\u{1e}rt-test ";
+pub(super) const MARK: &str = "\u{1e}rt-test ";
 
 /// What is wrong with a test, and the calls that led to it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

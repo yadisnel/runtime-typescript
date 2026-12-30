@@ -29,7 +29,7 @@ fn check(databases: &[&str], name: &str, expected: &str) {
 }
 
 /// All in one test, because the tables of a check are those of the others.
-// covers 036/FR-001, 036/FR-003, 036/FR-004, 036/FR-005, 036/FR-006, 036/FR-007, 036/FR-008, 036/FR-009
+// covers 036/FR-001, 036/FR-003, 036/FR-004, 036/FR-005, 036/FR-006, 036/FR-007, 036/FR-008, 036/FR-009, 047/FR-002
 #[test]
 fn every_database_answers_alike() {
     let queries = "inserted 1\ninserted 2\n1 Ana 1.5\n2 Eva'; -- null\n3 日本 🎉 null\npieces 日本 🎉\nupdated 1\n\
@@ -45,6 +45,8 @@ fn every_database_answers_alike() {
     check(&DATABASES, "pool", "1 1 0 1\nERR_SQL_CLOSED");
     let migrations = "2\n0001_homes=true 0002_street=true\n0002_street 0001_homes\n0001_homes\nERR_MIGRATION_CHANGED";
     check(&DATABASES, "migrations", migrations);
+    let sessions = "nobody\nñ '\\\nnobody ñ '\\\nnobody\nfirst\nnull null";
+    check(&DATABASES, "sessions", sessions);
     check(&["postgres"], "copies", "in 5000\nout 5000 5000 null\nERR_SQL_QUERY 23505 items_pkey\nleft 5000");
     check(&["postgres"], "listens", "orders it's 1\norders end");
 }

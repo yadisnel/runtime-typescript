@@ -6,13 +6,16 @@ import { TextDecoder, TextEncoder } from "./encoding.ts";
 import { ReadableStream } from "./readable.ts";
 import { type ReadableByteStreamController } from "./readable_bytes.ts";
 
+/** What a `Blob` can be made of. */
 export type BlobPart = ArrayBuffer | View | Blob | string;
 
+/** The type of a `Blob`, and what is done with the ends of its lines. */
 export interface BlobPropertyBag {
   endings?: "native" | "transparent";
   type?: string;
 }
 
+/** The type of a `File` and its date, in milliseconds. */
 export interface FilePropertyBag extends BlobPropertyBag {
   lastModified?: number;
 }
@@ -47,6 +50,15 @@ export function joined(parts: readonly Uint8Array[]): Uint8Array {
   return all;
 }
 
+/**
+ * Some bytes that do not change, with their type.
+ * @example
+ * ```ts
+ * const blob = new Blob(["hello, ", "world"], { type: "text/plain" });
+ * console.log(blob.size); // 12
+ * console.log(await blob.slice(0, 5).text()); // hello
+ * ```
+ */
 export class Blob {
   #bytes: Uint8Array;
   #type: string;
@@ -130,6 +142,14 @@ export function streamOfBytes(bytes: Uint8Array): ReadableStream<Uint8Array> {
   });
 }
 
+/**
+ * A `Blob` with a name and a date, as a form sends it.
+ * @example
+ * ```ts
+ * const file = new File(["a,b\n"], "data.csv", { type: "text/csv" });
+ * console.log(file.name); // data.csv
+ * ```
+ */
 export class File extends Blob {
   readonly name: string;
   readonly lastModified: number;

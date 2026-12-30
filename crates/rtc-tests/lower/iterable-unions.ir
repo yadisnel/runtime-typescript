@@ -495,7 +495,7 @@ block20:
     v65 = strconst "undefined"
     jump block21(v65)
 block21(v66: str):
-    v67 = array_len v34 span(27:17)
+    v67 = array_len v34 span(27:22)
     v68 = sitof.f64 v67
     v69 = iconst.i32 10 span(27:10)
     v70 = iconst.i8 1
@@ -547,7 +547,7 @@ block6:
     v19 = iadd.wrapping v14, v18
     jump block4(v19)
 block7:
-    v20 = array_len v2
+    v20 = array_len v2 span(31:30)
     v21 = sitof.f64 v20
     return v21 span(31:3)
 }
@@ -766,7 +766,7 @@ block0:
 fn @main.ts#Letters.next(v0: struct<4>) -> ptr span(main.ts:8:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(9:12)
+    v1 = load_field v0, 0 span(9:17)
     v2 = fconst.f64 2.0 span(9:22)
     v3 = fcmp.lt v1, v2 span(9:12)
     branch v3, block1, block2
@@ -779,7 +779,7 @@ block1:
     v8 = fconst.f64 1.0
     v9 = fadd v7, v8
     store_field v0, 0, v9
-    v10 = call_runtime rt_string_length(v6) span(9:48)
+    v10 = call_runtime rt_string_length(v6) span(9:52)
     v11 = ftosi.i64 v7
     v12 = sitof.f64 v11
     v13 = fcmp.eq v12, v7
@@ -800,7 +800,7 @@ block4(v19: union<7>):
     v22 = icmp.eq v20, v21
     branch v22, block8, block9
 block5:
-    v23 = icmp.ult v11, v10
+    v23 = icmp.ult v11, v10 span(9:52)
     branch v23, block6, block7
 block6:
     v24 = iconst.i8 0
@@ -812,7 +812,7 @@ block7:
     v28 = make_union 7, 1, v27
     jump block4(v28)
 block8:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(9:48)
     unreachable
 block9:
     v29 = union_payload v19, 0

@@ -3,7 +3,7 @@
 import { elementAt, retyped } from "../lang/native.ts";
 import { Ctx } from "./context.ts";
 import { drafts } from "./drafts.ts";
-import { HttpError } from "./http_error.ts";
+import { HttpError, statusOf } from "./http_error.ts";
 import { tell } from "./insights.ts";
 import {
   requestAnswer,
@@ -112,23 +112,23 @@ function texts(headers: Iterable<[string, string]>): string[] {
 }
 
 function fail(id: number, ctx: Ctx, served: Served, error: unknown): void {
-  served.status = error instanceof HttpError ? Number(error.status) : INTERNAL_ERROR;
-  if (served.status >= INTERNAL_ERROR) {
+  const status = Number(statusOf(error));
+  served.status = status;
+  if (status >= INTERNAL_ERROR) {
     served.failure = error instanceof Error ? error : new Error("No error was thrown");
   }
   if (!(error instanceof HttpError)) {
     const stack = error instanceof Error ? error.stack ?? error.message : "No error was thrown";
-    requestFail(id, INTERNAL_ERROR, "", texts(ctx.refused(new Headers())), stack);
+    requestFail(id, status, "", texts(ctx.refused(new Headers())), stack);
     tell(ctx, error);
     return;
   }
   if (error instanceof InputError) {
     const typed = ctx.refused(error.headers);
     typed.set("content-type", PROBLEM_TYPE);
-    requestAnswer(id, error.status, "", texts(typed), error.document());
+    requestAnswer(id, status, "", texts(typed), error.document());
     return;
   }
-  const status = Number(error.status);
   const logged = status < INTERNAL_ERROR ? "" : error.stack ?? error.message;
   const headers = texts(ctx.refused(error.headers));
   requestFail(id, status, error.expose ? error.message : "", headers, logged);
@@ -157,8 +157,8 @@ async function answerOwn(
 }
 
 /**
- * Answers the request that the server has just given. What `app` throws goes to the log, and the client gets a 500. An
- * `HttpError` is an answer with its status (033 FR-011), and one of the client goes to no log.
+ * Answers the request that the server has just given. What `app` throws goes to the log, and the client gets a 500, or a 503
+ * when the core has no memory (011 FR-012). An `HttpError` is an answer with its status (033 FR-011), and one of the client goes to no log.
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();

@@ -5,28 +5,35 @@ import type { AbortSignal } from "./abort.ts";
 import { performanceNow } from "./clock.ts";
 import { DOMException } from "./dom_exception.ts";
 
+/** How an `Event` goes through its targets. */
 export interface EventInit {
   bubbles?: boolean;
   cancelable?: boolean;
   composed?: boolean;
 }
 
+/** How a `CustomEvent` goes through its targets, and what it brings. */
 export interface CustomEventInit<T> extends EventInit {
   detail?: T;
 }
 
+/** A function that hears an event. */
 export type EventListener = (event: Event) => void;
 
+/** An object that hears an event. */
 export interface EventListenerObject {
   handleEvent(event: Event): void;
 }
 
+/** What `addEventListener` takes: a function, or an object with `handleEvent`. */
 export type EventListenerOrEventListenerObject = EventListener | EventListenerObject;
 
+/** Whether a listener hears an event on its way to the target. */
 export interface EventListenerOptions {
   capture?: boolean;
 }
 
+/** How long a listener is there, and whether it hears an event on its way to the target. */
 export interface AddEventListenerOptions extends EventListenerOptions {
   once?: boolean;
   passive?: boolean;
@@ -43,6 +50,14 @@ interface Listener {
   isRemoved: boolean;
 }
 
+/**
+ * Something that happened, for those who listen to an `EventTarget`.
+ * @example
+ * ```ts
+ * const event = new Event("saved", { cancelable: true });
+ * console.log(event.type); // saved
+ * ```
+ */
 export class Event {
   readonly type: string;
   readonly bubbles: boolean;
@@ -153,6 +168,14 @@ async function call(callback: EventListenerOrEventListenerObject, event: Event):
   }
 }
 
+/**
+ * An event with data of your own in `detail`.
+ * @example
+ * ```ts
+ * const event = new CustomEvent("saved", { detail: { id: 7 } });
+ * console.log(event.detail?.id); // 7
+ * ```
+ */
 export class CustomEvent<T = unknown> extends Event {
   readonly detail: T | null;
 
@@ -162,6 +185,15 @@ export class CustomEvent<T = unknown> extends Event {
   }
 }
 
+/**
+ * What others can listen to.
+ * @example
+ * ```ts
+ * const orders = new EventTarget();
+ * orders.addEventListener("placed", (event) => console.log(event.type));
+ * orders.dispatchEvent(new Event("placed"));
+ * ```
+ */
 export class EventTarget {
   /** A new list replaces it on each change, so an event goes on with the one it began with. */
   #listeners: readonly Listener[] = [];

@@ -1,6 +1,9 @@
 // `httpClient` (034 FR-001, FR-004, FR-005, FR-007).
+import { i32 } from "rt:num";
+
 import { Bytes } from "../../bytes/bytes.ts";
 import type { HashMap } from "../../collections/structures/hashmap.ts";
+import { json } from "../../json/mod.ts";
 import { retyped } from "../../lang/native.ts";
 import type { Uint8Array as Octets } from "../../lang/typed_arrays.ts";
 import { waitUnless } from "../../net/aborts.ts";
@@ -16,11 +19,13 @@ import { Response as Answer } from "../../web/response.ts";
 import { URL as Address } from "../../web/url.ts";
 import { replacement } from "../replaced.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
+import { HttpClientError } from "./errors.ts";
 import { bodyOf, bodyWithin, open, type Opened, type Outgoing } from "./exchange.ts";
 import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
 import { Attempts } from "./retry.ts";
 
+/** What a request of an `HttpClient` sends, and how long it may take. */
 export interface ClientRequestInit {
   headers?: [string, string][] | Fields | Headers;
   /** A stream is read before the request goes, so that a retry and a redirect can send it again. */
@@ -155,10 +160,28 @@ interface Final {
   first: string | undefined;
 }
 
+/** The value in the JSON of an answer. */
+async function valueOf<T>(answer: Response): Promise<T> {
+  const text = await answer.text();
+  if (!answer.ok) {
+    throw new HttpClientError(i32(answer.status), answer.url, text);
+  }
+  return json.parse<T>(text);
+}
+
 let made: (options: ClientOptions) => HttpClient;
 let openedBy: (client: HttpClient, url: URL, init: ClientRequestInit) => Promise<Final>;
 
-/** A client with its connections in each core. */
+/**
+ * A client with its connections in each core.
+ * @example
+ * ```ts
+ * async function userName(client: HttpClient, id: i32): Promise<string> {
+ *   const answer = await client.get(`/users/${id}`);
+ *   return await answer.text();
+ * }
+ * ```
+ */
 export class HttpClient {
   readonly #id: i64;
   readonly #options: ClientOptions;
@@ -247,6 +270,21 @@ export class HttpClient {
     return this.request("HEAD", url, init);
   }
 
+  /** The value of the answer to a GET. A status that is not of success is an `HttpClientError`. */
+  async getJson<T>(url: string | URL, init?: ClientRequestInit): Promise<T> {
+    return await valueOf<T>(await this.request("GET", url, init));
+  }
+
+  /** Sends `body` as JSON in a POST and gives the value of the answer, as `getJson` does. */
+  async postJson<B, T>(url: string | URL, body: B, init: ClientRequestInit = {}): Promise<T> {
+    const headers = new Headers(init.headers ?? []);
+    if (!headers.has(CONTENT_TYPE)) {
+      headers.set(CONTENT_TYPE, JSON_TYPE);
+    }
+    const sent = { ...init, headers, body: json.stringify(body), json: undefined };
+    return await valueOf<T>(await this.request("POST", url, sent));
+  }
+
   stats(): ClientStats {
     const call = answeredNow(clientCall(COUNT).number(this.#id));
     const [open, idle] = [wrapped<i64, i32>(call.numberAt(0)), wrapped<i64, i32>(call.numberAt(1))];
@@ -332,6 +370,17 @@ function hasTime(end: Instant | undefined, millis: number): boolean {
   return end === undefined || end.since(Instant.now()).totalMillis() > millis;
 }
 
+/**
+ * A client for the requests to one service, with its address, headers, time limit and retries.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * const api = httpClient({ baseUrl: "https://api.example.com", timeout: Duration.seconds(5) });
+ * async function status(): Promise<number> {
+ *   return (await api.get("/status")).status;
+ * }
+ * ```
+ */
 export function httpClient(options: ClientOptions = {}): HttpClient {
   return made(options);
 }

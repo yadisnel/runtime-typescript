@@ -6,21 +6,21 @@
 //! before its value, and the library asks for the paths once the text ends.
 
 use rtc_analysis::escape::Region as Decision;
+use rtc_analysis::json_schema::{literal_text, shown};
 use rtc_analysis::validated::{Asked, JSON_NATIVES, Kind};
 use rtc_ir::inst::IntCond;
 use rtc_ir::{BlockId, Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
-use rtc_types::intern::{Property, TypeId};
+use rtc_types::intern::{Property, TypeId, well_known};
 
 mod parts;
 
 use crate::alloc::REGION_HEAP;
-use crate::context::{FunctionCx, Lower};
+use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
 use crate::integers::ir_type;
-use crate::validate_gen::{MOST_ISSUES, PARTS_OF_ISSUE, Walk};
-use crate::validate_schema::{literal_text, shown};
+use crate::validate_gen::{MOST_ISSUES, PARTS_OF_ISSUE, Walk, expected_of};
 
 /// The words of a reader (026 `contracts/api-rt-abi-json.md`): the marks before the next token, the open containers and
 /// the last value read.
@@ -48,7 +48,7 @@ const LIST: i64 = 5;
 const OBJECT: i64 = 6;
 
 /// What the code of a decoder has at hand: the text, its reader, where the issues go and the function that runs the
-/// refinements of the program, with the one that makes a `decimal` from its text.
+/// refinements of the program, with the ones that make a `decimal` and an object of a class from their texts.
 #[derive(Clone, Copy)]
 struct Reading {
     text: Value,
@@ -56,6 +56,22 @@ struct Reading {
     parts: Value,
     refine: Value,
     decimal: Value,
+    object: Value,
+}
+
+impl Reading {
+    /// The first of `values`, and the ones after it.
+    fn of(values: &[Value]) -> Option<(Self, &[Value])> {
+        let ([text, reader, parts, refine, decimal, object], rest) = values.split_first_chunk()?;
+        let reading =
+            Self { text: *text, reader: *reader, parts: *parts, refine: *refine, decimal: *decimal, object: *object };
+        Some((reading, rest))
+    }
+
+    /// The values that [`Self::of`] takes.
+    fn values(self) -> [Value; 6] {
+        [self.text, self.reader, self.parts, self.refine, self.decimal, self.object]
+    }
 }
 
 /// The names of the fields of an object in the text.
@@ -93,10 +109,11 @@ fn kind_in_text(kind: &Kind) -> Option<i64> {
         Kind::Null => NULL,
         Kind::Boolean | Kind::BooleanLiteral(_) => BOOLEAN,
         Kind::Number | Kind::NumberLiteral(_) | Kind::Native(_) | Kind::Decimal => NUMBER,
-        Kind::Text | Kind::TextLiteral(_) => TEXT,
+        // The commands refuse the classes that no text writes.
+        Kind::Text | Kind::TextLiteral(_) | Kind::Instance(_) => TEXT,
         Kind::List(_) | Kind::Tuple(_) => LIST,
         Kind::Object(_) => OBJECT,
-        Kind::Unknown | Kind::Undefined | Kind::Union(_) | Kind::Instance(_) => return None,
+        Kind::Unknown | Kind::Undefined | Kind::Union(_) => return None,
     })
 }
 
@@ -104,6 +121,15 @@ fn kind_in_text(kind: &Kind) -> Option<i64> {
 fn lines_of(properties: &[Property]) -> String {
     let names = properties.iter().map(|property| property.name.replace('\\', "\\\\").replace('\n', "\\n"));
     names.collect::<Vec<_>>().join("\n")
+}
+
+impl ModuleCx<'_> {
+    /// The word for what `asked` asks of a text: the name of the class for an object of one.
+    fn word_in_text(&self, asked: &Asked) -> String {
+        let Kind::Instance(ty) = asked.kind else { return expected_of(std::slice::from_ref(asked)) };
+        let program = self.program();
+        program.class_of_instance(ty).map_or_else(String::new, |class| program.classes[class].name.clone())
+    }
 }
 
 impl FunctionCx<'_, '_> {
@@ -126,14 +152,8 @@ impl FunctionCx<'_, '_> {
                     if let Kind::Object(properties) = &asked.kind { lines_of(properties) } else { String::new() };
                 Ok(self.string(&names))
             }
-            ("decoded", [text, reader, parts, refine, decimal]) => {
-                let reading =
-                    Reading { text: *text, reader: *reader, parts: *parts, refine: *refine, decimal: *decimal };
-                self.decoded(ty, reading, span)
-            }
-            ("decodedAs", [text, reader, parts, refine, decimal, names, is_strict]) => {
-                let reading =
-                    Reading { text: *text, reader: *reader, parts: *parts, refine: *refine, decimal: *decimal };
+            ("decoded", given) if let Some((reading, [])) = Reading::of(given) => self.decoded(ty, reading, span),
+            ("decodedAs", given) if let Some((reading, [names, is_strict])) = Reading::of(given) => {
                 let asked = self.cx.asked(ty, span)?;
                 if !matches!(asked.kind, Kind::Object(_)) {
                     return self.decoded(ty, reading, span);
@@ -160,7 +180,7 @@ impl FunctionCx<'_, '_> {
         let what = if matches!(names, Names::Own) { "read" } else { "read_as" };
         let short = self.cx.short_name(asked.ty);
         let name = format!("{}#@{what}.{short}", self.cx.out.name);
-        let mut args = vec![reading.text, reading.reader, reading.parts, reading.refine, reading.decimal];
+        let mut args = reading.values().to_vec();
         if let Names::Given { names, is_strict } = names {
             args.extend([names, is_strict]);
         }
@@ -168,12 +188,11 @@ impl FunctionCx<'_, '_> {
             let params = args.iter().map(|arg| self.ty(*arg)).collect();
             let signature = Signature::new(params, target.clone());
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
-                let [text, reader, parts, refine, decimal] = params[..5] else {
+                let Some((reading, rest)) = Reading::of(params) else {
                     return f.fail(span, "a decoder without its text");
                 };
-                let reading = Reading { text, reader, parts, refine, decimal };
-                let names = match params.get(5..) {
-                    Some([names, is_strict]) => Names::Given { names: *names, is_strict: *is_strict },
+                let names = match rest {
+                    [names, is_strict] => Names::Given { names: *names, is_strict: *is_strict },
                     _ => Names::Own,
                 };
                 let goal = Goal { asked, target: &target, span };
@@ -333,7 +352,8 @@ impl FunctionCx<'_, '_> {
         } else {
             self.when_equal(kind, kind_in_text(&asked.kind).unwrap_or(NO_VALUE))
         };
-        let found = Found { mark, end: "", code: "type", expected: shown(&asked.kind), kind };
+        let word = self.cx.word_in_text(asked);
+        let found = Found { mark, end: "", code: "type", expected: &word, kind };
         let value = self.read_right_kind(goal, reading, (found, done))?;
         let value = self.convert(value, target, span)?;
         self.body.set(out, value);
@@ -391,6 +411,7 @@ impl FunctionCx<'_, '_> {
                 };
                 Ok(self.call_op(Op::CallIndirect { closure: reading.decimal, args: vec![text] }, signature.ret.clone()))
             }
+            Kind::Instance(ty) => self.read_object_of_class(*ty, goal, reading, to),
             Kind::Text => {
                 let text = self.read_literal(Some(TEXT), reading);
                 self.refined_in_text(goal, text, reading, to.0.mark)
@@ -405,6 +426,28 @@ impl FunctionCx<'_, '_> {
                 Ok(value)
             }
         }
+    }
+
+    /// Reads the text of an object of the class whose instances have the type `ty`.
+    fn read_object_of_class(
+        &mut self,
+        ty: TypeId,
+        goal: Goal<'_>,
+        reading: Reading,
+        (found, done): (Found<'_>, BlockId),
+    ) -> Lower<Value> {
+        let class = self.cx.word_in_text(goal.asked);
+        let Type::Closure(signature) = self.ty(reading.object) else {
+            return self.fail(goal.span, "the maker of the objects of a class");
+        };
+        let text = self.read_literal(Some(TEXT), reading);
+        let args = vec![self.string(&class), text];
+        let made = self.call_op(Op::CallIndirect { closure: reading.object, args }, signature.ret.clone());
+        let is_one = self.is_a(made, (well_known::UNKNOWN, ty), goal.span)?;
+        let wrong = self.go_on_when(is_one);
+        self.leave_from(wrong, reading, (Found { code: "format", expected: &class, ..found }, done), false)?;
+        let object = self.payload(made, &Type::Ptr);
+        Ok(self.cast(object, goal.target))
     }
 
     /// Reads a number as a `ty`, `f64` or `f32`.

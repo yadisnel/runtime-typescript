@@ -22,7 +22,9 @@ use rtc_sql::records::Records;
 use rtc_types::{Checked, File, Linked, QueryRows, SCRIPT, check_queried};
 
 use crate::assets::{self, Assets, Loaded, Making};
+use crate::content::{self, Content, Places};
 use crate::disk::Once;
+use crate::links::WithRoutes;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
@@ -58,6 +60,8 @@ pub struct Analysis {
     pub times: Times,
     /// The files that the program serves, when it is built.
     pub assets: Assets,
+    /// Where the code that the compiler writes for the collections is.
+    pub content: Places,
 }
 
 /// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
@@ -139,7 +143,10 @@ pub(crate) fn built(
     imported: Imported,
 ) -> Result<Analysis, ProjectError> {
     let start = Instant::now();
-    let mut graph = build_with(files, context, roots, &threads);
+    let files = &WithRoutes::new(files, context, &roots.routes, project.manifest.text("routing.base_path"));
+    let written = &Content::new(files, &context.project, &project.manifest);
+    let mut graph = build_with(written, context, roots, &threads);
+    let places = content::joined(&mut graph, written);
     let parsing = start.elapsed();
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let Loaded { assets, broken, found: of_assets } =
@@ -179,8 +186,10 @@ pub(crate) fn built(
         found.extend(drift);
         sources.push(file);
     }
-    let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed, times: Times::default(), assets };
+    let times = Times::default();
+    let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed, times, assets, content: places };
     found.extend(sql::problems(&records, &analysis));
+    let found = content::placed(found, written, (&analysis.graph, &mut analysis.content), &mut analysis.sources);
     analysis.found = complete(found, &analysis.sources);
     analysis.times = Times { parsing, types: start.elapsed().saturating_sub(parsing) };
     Ok(analysis)
@@ -211,7 +220,8 @@ pub fn packages(
 ) -> Result<Packages, ProjectError> {
     let (context, boundaries, files) = (project.context()?, project.boundaries()?, &Once::new(files));
     let roots = project.entries(files, &context);
-    let graph = build_with(files, &context, &roots, &threads);
+    let seen = &Content::new(files, &context.project, &project.manifest);
+    let graph = build_with(seen, &context, &roots, &threads);
     let sources = graph.modules.iter().map(source).collect();
     let mut found = of_packages(&graph, &boundaries);
     found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
@@ -409,6 +419,7 @@ fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>
         typed: ids,
         times: Times::default(),
         assets: Assets::default(),
+        content: Places::default(),
     };
     let rows = sql::rows(records, &analysis);
     let Analysis { sources: read, mut graph, checked, typed: ids, .. } = analysis;

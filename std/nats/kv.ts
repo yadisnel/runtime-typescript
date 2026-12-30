@@ -56,7 +56,17 @@ async function* changes(client: i64, bucket: string, key: string | undefined): A
   }
 }
 
-/** A bucket, which keeps the last value of each key. */
+/**
+ * A bucket, which keeps the last value of each key.
+ * @example
+ * ```ts
+ * async function theme(client: NatsClient): Promise<string | undefined> {
+ *   const settings = await client.jetstream().kv("settings");
+ *   await settings.put("theme", "dark");
+ *   return (await settings.get("theme"))?.value.toText();
+ * }
+ * ```
+ */
 export class KvBucket {
   readonly #client: i64;
   readonly name: string;

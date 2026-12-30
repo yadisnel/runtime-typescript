@@ -13,8 +13,8 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
  && apt-get -o Acquire::Retries=5 update \
  && apt-get install -y --no-install-recommends \
       bash ca-certificates curl git xz-utils \
-      build-essential cmake pkg-config \
-      gcc-x86-64-linux-gnu gcc-aarch64-linux-gnu \
+      build-essential cmake ninja-build musl-dev pkg-config \
+      gcc-x86-64-linux-gnu gcc-aarch64-linux-gnu libc6-dev-amd64-cross libc6-dev-arm64-cross \
       shellcheck qemu-user-static python3 python3-yaml wrk nghttp2-client \
       gdb lldb linux-perf openssl zstd \
       unzip fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 \
@@ -46,6 +46,11 @@ RUN set -eu; \
     archive=$(fetch-pinned.sh firefox /opt/pinned/firefox); \
     tar -xJf "$archive" -C /opt; rm "$archive"; \
     ln -s /opt/firefox/firefox /usr/local/bin/firefox
+
+# The conformance suite of HTTP/2. The other machines run it through QEMU, with the C library of the cross compiler.
+RUN set -eu; \
+    archive=$(fetch-pinned.sh h2spec /opt/pinned/h2spec); \
+    tar -xzf "$archive" -C /usr/local/bin h2spec; rm "$archive"
 
 ENV SCCACHE_DIR=/sccache
 WORKDIR /work

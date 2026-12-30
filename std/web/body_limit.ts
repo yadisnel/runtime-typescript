@@ -9,7 +9,13 @@ export function checkedLimit(bytes: i64): i64 {
   return bytes;
 }
 
-/** Lets the requests of a folder have a body of up to `bytes`, in place of `limits.body`. */
+/**
+ * Lets the requests of a folder have a body of up to `bytes`, in place of `limits.body`.
+ * @example
+ * ```ts
+ * export const uploads = bodyLimit(50 * 1024 * 1024);
+ * ```
+ */
 export function bodyLimit(bytes: i64): Middleware {
   checkedLimit(bytes);
   return middleware((ctx, next) => {

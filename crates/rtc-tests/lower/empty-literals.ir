@@ -48,7 +48,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -59,7 +59,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -92,29 +92,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -354,7 +354,7 @@ block6:
     v16 = union_tag v8 span(282:61)
     switch v16, block10 [0: block9]
 block7(v17: str):
-    array_push.barrier v3, v17 span(282:5)
+    array_push.barrier v3, v17 span(282:11)
     v18 = array_len v3
     v19 = sitof.f64 v18
     jump block3 span(281:3)
@@ -405,11 +405,11 @@ runtime rt_property_type_fail(str) -> void safepoint
 fn @"rt:lang/object.ts#keys<Options>"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.t0.arena"(v0) span(56:10)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.o0.arena"(v0) span(56:10)
     return v1 span(56:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.t0.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":56:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.o0.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":56:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_arena array<str>, v1
@@ -524,15 +524,15 @@ runtime rt_cast_fail(str) -> void safepoint
 fn @main.ts#shown(v0: ptr) -> str span(main.ts:7:1) {
     local options v0
 block0:
-    v1 = instance_of v0, struct<0> span(8:13)
+    v1 = instance_of v0, struct<0> span(8:21)
     branch v1, block2, block3
 block1(v2: union<0>):
-    v3 = union_tag v2
+    v3 = union_tag v2 span(8:13)
     v4 = iconst.i32 1
     v5 = icmp.eq v3, v4
     branch v5, block8, block9
 block2:
-    v6 = cast.struct<0> v0
+    v6 = cast.struct<0> v0 span(8:21)
     v7 = load_field v6, 0
     v8 = make_union 0, 0, v7
     jump block1(v8)
@@ -565,15 +565,15 @@ block10(v20: str):
     v21 = strconst " " span(8:10)
     v22 = iconst.i8 1
     v23 = call_runtime rt_string_concat(v20, v21, v22)
-    v24 = instance_of v0, struct<1> span(8:39)
+    v24 = instance_of v0, struct<1> span(8:47)
     branch v24, block12, block13
 block11(v25: union<2>):
-    v26 = union_tag v25
+    v26 = union_tag v25 span(8:39)
     v27 = iconst.i32 1
     v28 = icmp.eq v26, v27
     branch v28, block19, block20
 block12:
-    v29 = cast.struct<1> v0
+    v29 = cast.struct<1> v0 span(8:47)
     v30 = has_field v29, 1
     branch v30, block15, block16
 block13:
@@ -616,8 +616,8 @@ block21(v44: f64):
 fn @main.ts#count(v0: union<3>) -> f64 span(main.ts:11:1) {
     local given v0
 block0:
-    v1 = call @"rt:lang/array.ts#isArray<string[] | Options>"(v0) span(12:10)
-    branch v1, block1, block2
+    v1 = call @"rt:lang/array.ts#isArray<string[] | Options>"(v0) span(12:16)
+    branch v1, block1, block2 span(12:10)
 block1:
     v2 = union_tag v0 span(12:33)
     v3 = iconst.i32 1
@@ -634,7 +634,7 @@ block4:
     unreachable
 block5:
     v8 = union_payload v0, 0
-    v9 = array_len v8
+    v9 = array_len v8 span(12:39)
     v10 = sitof.f64 v9
     jump block3(v10) span(12:10)
 block6:
@@ -645,8 +645,8 @@ block7:
     v13 = union_payload v0, 1
     jump block8(v13)
 block8(v14: ptr):
-    v15 = call @"rt:lang/object.ts#keys<Options>"(v14) span(12:48)
-    v16 = array_len v15
+    v15 = call @"rt:lang/object.ts#keys<Options>"(v14) span(12:55)
+    v16 = array_len v15 span(12:67)
     v17 = sitof.f64 v16
     jump block3(v17) span(12:10)
 }
@@ -687,7 +687,7 @@ block0:
     v0 = strconst "a" span(20:44)
     v1 = make_union 4, 0, v0 span(20:38)
     v2 = call @main.ts#named(v1)
-    v3 = instance_of v2, struct<0>
+    v3 = instance_of v2, struct<0> span(20:49)
     branch v3, block5, block6
 block1:
     v4 = alloc_arena struct<3> span(20:64)
@@ -711,7 +711,7 @@ block4(v15: union<0>):
     v17 = union_tag v15 span(20:38)
     switch v17, block12 [0: block11]
 block5:
-    v18 = cast.struct<0> v2
+    v18 = cast.struct<0> v2 span(20:49)
     v19 = load_field v18, 0
     v20 = make_union 0, 0, v19
     jump block4(v20)
@@ -735,7 +735,7 @@ block10:
     v29 = make_union 0, 1, v28
     jump block4(v29)
 block11:
-    v30 = union_payload v15, 0
+    v30 = union_payload v15, 0 span(20:38)
     v31 = streq v30, v16
     jump block13(v31)
 block12:
@@ -772,7 +772,7 @@ block16(v39: ptr):
     v53 = call @main.ts#shown(v52) span(25:5)
     v54 = make_union 5, 1, v53 span(23:10)
     array_push v44, v54
-    v55 = cast.struct<4> v40 span(26:11)
+    v55 = cast.struct<4> v40 span(26:16)
     v56 = load_field v55, 0
     v57 = call @main.ts#shown(v56) span(26:5)
     v58 = make_union 5, 1, v57 span(23:10)
@@ -821,7 +821,7 @@ block22(v83: ptr):
     v85 = call @main.ts#count(v84)
     v86 = make_union 5, 0, v85 span(23:10)
     array_push v44, v86
-    v87 = undefined
+    v87 = undefined span(29:5)
     v88 = make_union 0, 1, v87
     v89 = call @"rt:lang/array.ts#join<string | number>"(v44, v88)
     return v89 span(23:3)

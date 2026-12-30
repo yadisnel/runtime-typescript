@@ -1,6 +1,23 @@
 import { naturalOrder } from "../native.ts";
 
-/** What a class has to have a natural order. */
+/**
+ * What a class has to have a natural order.
+ * @example
+ * ```ts
+ * class Version implements Comparable {
+ *   readonly major: i32;
+ *
+ *   constructor(major: i32) {
+ *     this.major = major;
+ *   }
+ *
+ *   compareTo(other: Version): i32 {
+ *     return this.major - other.major;
+ *   }
+ * }
+ * console.log(new Version(1).compareTo(new Version(2))); // -1
+ * ```
+ */
 export interface Comparable {
   /** Less than 0 when this one comes before `other`, 0 when they are equal and more than 0 when it comes after. */
   compareTo(other: this): i32;

@@ -10,7 +10,7 @@ use rtc_types::ir::SymbolId;
 use rtc_types::lang_kinds::KindCall;
 use rtc_types::relate::Relations;
 
-use crate::called::{chosen, function_arguments, is_of_another, method_arguments};
+use crate::called::{chosen, function_arguments, is_of_another, key_owners, method_arguments};
 use crate::compat::admits;
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
@@ -633,7 +633,7 @@ impl Maker<'_, '_> {
         let mut relations = Relations::default();
         wanted.into_iter().any(|this| {
             let this = apply(types, this, env);
-            relations.assignable(types, object, this)
+            relations.would_fit(types, object, this)
         })
     }
 
@@ -672,6 +672,13 @@ impl Maker<'_, '_> {
     }
 }
 
+/// The class whose constructor is `function`.
+fn made_by(model: &Model<'_>, function: FunctionId) -> Option<ClassId> {
+    let is_constructor =
+        |class: &ClassId| model.classes[*class].as_ref().is_some_and(|info| info.constructor == function);
+    (0..model.classes.len()).find(is_constructor)
+}
+
 /// The names of the generic methods of the classes of `model`.
 fn generic_methods(model: &Model<'_>) -> HashSet<String> {
     let methods = model.classes.iter().flatten().flat_map(|class| &class.methods);
@@ -691,7 +698,11 @@ fn merge(model: &Model<'_>, mono: &mut Mono, edges: &[Vec<InstanceId>]) {
     let mut classes: Vec<usize> = Vec::with_capacity(mono.instances.len());
     let Mono { instances, types, .. } = mono;
     for instance in instances.iter() {
-        let looked = looked.entry(instance.function).or_insert_with(|| inspected(model, instance.function));
+        let looked = looked.entry(instance.function).or_insert_with(|| {
+            // What makes the objects of a class is apart for each list of keys that their methods take.
+            let keys = made_by(model, instance.function).map(|class| key_owners(model, class));
+            inspected(model, instance.function).into_iter().chain(keys.unwrap_or_default()).collect()
+        });
         let arguments =
             instance.env.iter().map(|(name, ty)| (Repr::held(types, *ty), looked.contains(name).then_some(*ty)));
         let next = keys.len();

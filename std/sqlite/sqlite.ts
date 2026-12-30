@@ -11,7 +11,15 @@ import { Duration } from "../time/duration.ts";
 
 const BUSY_TIMEOUT = Duration.seconds(5);
 
-/** The file opens with the first query. */
+/**
+ * The file opens with the first query.
+ * @example
+ * ```ts
+ * const db = sqlite.open(":memory:");
+ * const row = await db.sql<{ total: i64 }>`select 1 + 1 as total`.one();
+ * console.log(row.total); // 2
+ * ```
+ */
 export function open(
   path: string,
   options: {
@@ -35,7 +43,17 @@ export function open(
   return new Database(new Connections("sqlite", id));
 }
 
-/** Copies a database to a file while others use it. */
+/**
+ * Copies a database to a file while others use it.
+ * @example
+ * ```ts
+ * async function backup(path: string): Promise<void> {
+ *   const db = sqlite.open("shop.db");
+ *   await sqlite.backup(db, path);
+ *   await db.close();
+ * }
+ * ```
+ */
 export async function backup(db: Database, toPath: string): Promise<void> {
   const runner = runnerOf(db);
   if (runner.dialect !== "sqlite") {

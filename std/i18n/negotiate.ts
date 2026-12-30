@@ -45,6 +45,13 @@ export function lookup(range: string, available: readonly string[]): string | un
   return undefined;
 }
 
+/**
+ * The best of the languages you have for an `Accept-Language` header.
+ * @example
+ * ```ts
+ * console.log(negotiate("es-ES,es;q=0.9,en;q=0.5", ["en", "es"], "en")); // es
+ * ```
+ */
 export function negotiate(
   acceptLanguage: string,
   available: readonly string[],

@@ -201,6 +201,8 @@ impl FunctionCx<'_, '_> {
             return Ok(true);
         }
         let calls = |value: &Value, param: &Type| match (self.ty(*value), self.cx.closure_in(param)) {
+            // Nobody calls what is `unknown`, as the `S` of the `delete<S>` of a set when the call does not tell it.
+            _ if self.cx.is_unknown(param) => true,
             (Type::Closure(given), Some(called)) => {
                 // A method with a parameter of type `never` calls it with nothing: it has no value for it.
                 let is_taken = |a: &Type, b: &Type| *a == Type::Undefined || self.meets(a, b);
@@ -511,6 +513,22 @@ impl FunctionCx<'_, '_> {
             return self.fail(prop.span, format!("the member `{name}`"));
         };
         self.method_closure(this, owner, &name, prop.span)
+    }
+
+    /// `super.name = value`: the setter of the superclass, on the object of this function, or its static member.
+    pub fn write_super(&mut self, prop: &SuperPropExpr, value: Value) -> Lower<()> {
+        let name = self.super_name(prop)?;
+        let (base, is_static) = self.super_class(prop.span)?;
+        if is_static {
+            return self.write_static(base, &name, value, prop.span);
+        }
+        let Some((setter, this)) = self.super_function(Member::setter(&name), prop.span)? else {
+            return self.fail(prop.span, format!("a write of the member `{name}`"));
+        };
+        let args = self.passed(&[value], setter.own_params(), prop.span)?;
+        let args = [this].into_iter().chain(args).collect();
+        self.call_op(Op::Call { function: setter.name, args }, setter.signature.ret);
+        Ok(())
     }
 
     /// The method `name` of `object`, which some of its classes have, as a value of type `ty`.

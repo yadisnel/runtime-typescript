@@ -1,7 +1,16 @@
 import { elementAt } from "../native.ts";
 import { FromLast, Table } from "./table.ts";
 
-/** A set by the value of what it has: two objects with the same properties are one. */
+/**
+ * A set by the value of what it has: two objects with the same properties are one.
+ * @example
+ * ```ts
+ * const left = new HashSet(["a", "b"]);
+ * const right = new HashSet(["b", "c"]);
+ * console.log(left.intersection(right).has("b")); // true
+ * console.log(left.union(right).size); // 3
+ * ```
+ */
 export class HashSet<T> extends Table<T> {
   constructor(values?: Iterable<T>) {
     super();

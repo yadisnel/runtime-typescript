@@ -16,9 +16,9 @@ block0:
     v2 = fconst.f64 3.0 span(18:16)
     v3 = cast.struct<0> v1 span(18:3)
     store_field v3, 0, v2
-    v4 = cast.struct<0> v1 span(19:10)
+    v4 = cast.struct<0> v1 span(19:16)
     v5 = call @main.ts#Shape.area(v4)
-    v6 = cast.struct<0> v1 span(19:25)
+    v6 = cast.struct<0> v1 span(19:31)
     v7 = load_field v6, 0
     v8 = fadd v5, v7 span(19:10)
     return v8 span(19:3)
@@ -34,7 +34,7 @@ block0:
     v2 = alloc_stack struct<1> span(24:11)
     call @main.ts#Tall.@constructor(v2)
     v3 = cast.ptr v2
-    v4 = cast.struct<0> v3 span(25:10)
+    v4 = cast.struct<0> v3 span(25:16)
     v5 = call_virtual v4, 0()
     return v5 span(25:3)
 }
@@ -68,8 +68,8 @@ block0:
 fn @main.ts#Shape.area(v0: struct<0>) -> f64 span(main.ts:5:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(6:12)
-    v2 = load_field v0, 0 span(6:24)
+    v1 = load_field v0, 0 span(6:17)
+    v2 = load_field v0, 0 span(6:29)
     v3 = fmul v1, v2 span(6:12)
     return v3 span(6:5)
 }
@@ -85,7 +85,7 @@ block0:
 fn @main.ts#Tall.area(v0: struct<1>) -> f64 span(main.ts:11:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(12:12)
+    v1 = load_field v0, 0 span(12:17)
     v2 = fconst.f64 10.0 span(12:24)
     v3 = fmul v1, v2 span(12:12)
     return v3 span(12:5)

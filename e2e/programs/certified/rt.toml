@@ -1,0 +1,13 @@
+[package]
+name = "certified"
+version = "0.1.0"
+
+[tls]
+mode = "auto"
+domains = ["site.test"]
+email = "ops@site.test"
+ca = "https://pebble:14000/dir"
+ca_roots = "pebble.pem"
+storage = "dir:acme"
+storage_key = "ACME_STORAGE_KEY"
+http_port = 0

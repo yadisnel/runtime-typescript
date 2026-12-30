@@ -17,6 +17,7 @@ import { pathOf } from "./file.ts";
 import { FILE_KINDS, type FileKind } from "./info.ts";
 import { numberOf, wholeOf } from "./native.ts";
 
+/** A file or a folder inside another folder. */
 export interface DirEntry {
   name: string;
   path: string;
@@ -25,6 +26,7 @@ export interface DirEntry {
 
 type WatchKind = "create" | "modify" | "remove" | "rename" | "overflow";
 
+/** A change in a folder that `watch` looks at. `from` is the old path of what has a new one. */
 export interface WatchEvent {
   kind: WatchKind;
   path: string;
@@ -47,6 +49,17 @@ async function nextEntries(walk: i64): Promise<DirEntry[]> {
   return entries;
 }
 
+/**
+ * The entries of a folder, one by one.
+ * @example
+ * ```ts
+ * await using folder = await tempDir();
+ * await writeText(`${folder.path}/notes.txt`, "hello");
+ * for await (const entry of readDir(folder.path)) {
+ *   console.log(entry.name);
+ * }
+ * ```
+ */
 export async function* readDir(
   path: string | URL,
   options: { recursive?: boolean } = {},
@@ -77,6 +90,17 @@ async function nextEvent(watch: i64): Promise<WatchEvent | undefined> {
   return from === "" ? { kind, path } : { kind, path, from };
 }
 
+/**
+ * What changes in a file or a folder, until you leave the loop.
+ * @example
+ * ```ts
+ * async function follow(folder: string): Promise<void> {
+ *   for await (const change of watch(folder, { recursive: true })) {
+ *     console.log(change.path);
+ *   }
+ * }
+ * ```
+ */
 export async function* watch(
   path: string | URL,
   options: { recursive?: boolean } = {},

@@ -36,7 +36,7 @@ mod jobs;
 #[cfg(target_os = "linux")]
 mod listen;
 #[cfg(target_os = "linux")]
-mod log;
+pub mod log;
 #[cfg(target_os = "linux")]
 mod memory;
 #[cfg(target_os = "linux")]
@@ -240,6 +240,7 @@ pub struct Builder {
     blocking_queue: Option<u32>,
     task_quota: Option<Duration>,
     stall_threshold: Option<Duration>,
+    is_quiet: bool,
 }
 
 impl Builder {
@@ -293,6 +294,14 @@ impl Builder {
         self
     }
 
+    /// Logs only warnings and errors of the runtime: a program that checks its configuration has nothing else to say
+    /// (054 FR-001).
+    #[must_use]
+    pub fn quiet(mut self, on: bool) -> Self {
+        self.is_quiet = on;
+        self
+    }
+
     /// Plans the runtime on `machine` in `environment`.
     ///
     /// # Errors
@@ -311,6 +320,7 @@ impl Builder {
             blocking_queue: self.blocking_queue.unwrap_or(DEFAULT_BLOCKING_QUEUE),
             task_quota: self.task_quota.unwrap_or(DEFAULT_TASK_QUOTA),
             stall_threshold: self.stall_threshold.unwrap_or(DEFAULT_STALL_THRESHOLD),
+            is_quiet: self.is_quiet,
         })
     }
 }
@@ -336,6 +346,7 @@ pub struct Runtime {
     blocking_queue: u32,
     task_quota: Duration,
     stall_threshold: Duration,
+    is_quiet: bool,
 }
 
 impl Runtime {
@@ -388,7 +399,9 @@ impl Runtime {
     }
 
     /// The command line the engine starts with, after `program`: the core count, the CPUs or no pinning, the memory
-    /// of all cores, the task quota, the stall threshold and the reactor backend.
+    /// of all cores, the task quota, the stall threshold, the reactor backend and what is logged: the engine logs its
+    /// warnings and errors, and the runtime also its notes. With one NUMA node every page is near every core, so the
+    /// engine does not bind the memory, which a container has no permission for.
     #[must_use]
     pub fn engine_args(&self, program: &str) -> Vec<String> {
         let mut args = vec![program.to_owned(), format!("--smp={}", self.plan.cores)];
@@ -402,6 +415,12 @@ impl Runtime {
         args.push(format!("--task-quota-ms={}", self.task_quota.as_secs_f64() * 1000.0));
         args.push(format!("--blocked-reactor-notify-ms={}", self.stall_threshold.as_millis()));
         args.push(format!("--reactor-backend={}", self.backend.backend.name()));
+        if self.plan.nodes.iter().all(Option::is_none) {
+            args.push("--mbind=false".to_owned());
+        }
+        args.push("--default-log-level=warn".to_owned());
+        let level = if self.is_quiet { "warn" } else { "info" };
+        args.push(format!("--logger-log-level={}={level}", rt_names::PRODUCT));
         args
     }
 }

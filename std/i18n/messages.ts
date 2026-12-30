@@ -193,6 +193,14 @@ class Table {
   }
 }
 
+/**
+ * The texts of an application, from which you ask for those of a language.
+ * @example
+ * ```ts
+ * const messages = defineMessages({ hello: "Hello {name}" }, { es: { hello: "Hola {name}" } });
+ * console.log(messages.t("hello", { name: "Ada" }, "es")); // Hola Ada
+ * ```
+ */
 export class Messages<M> {
   readonly #base: Table;
   readonly #tables = new Map<string, Table>();
@@ -233,6 +241,17 @@ export class Messages<M> {
   }
 }
 
+/**
+ * The texts of an application in each of its languages, checked against one of them.
+ * @example
+ * ```ts
+ * const messages = defineMessages(
+ *   { cart: { items: "{n, plural, one {# item} other {# items}}" } },
+ *   { es: { cart: { items: "{n, plural, one {# artículo} other {# artículos}}" } } },
+ * );
+ * console.log(messages.t("cart.items", { n: 2 }, "es")); // 2 artículos
+ * ```
+ */
 export function defineMessages<M extends MessageTree<M>, L extends string>(
   base: M,
   translations: Record<L, DeepPartial<M>>,

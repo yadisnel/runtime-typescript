@@ -1,5 +1,6 @@
 //! The style sheets of the page of a route (045 FR-005): the rules that what its modules write can match go in the page,
-//! and the sheets are loaded after what it draws. Under `rt dev` the page waits for its sheets.
+//! and the sheets are loaded after what it draws. Under `rt dev` the page waits for its sheets. The client may hear
+//! of the sheets and the fonts before the page (068 FR-008).
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -10,13 +11,15 @@ use rtc_assets::module::quoted;
 use rtc_resolve::graph::Graph;
 use rtc_syntax::imports::ImportKind;
 
-use super::SheetFile;
 use super::written::Written;
+use super::{Assets, SheetFile};
 
 /// The sheets of a program, for the pages of its routes.
 pub(crate) struct Styles<'s> {
     graph: &'s Graph,
     files: &'s BTreeMap<usize, SheetFile>,
+    /// Where each font is served.
+    fonts: &'s BTreeMap<usize, String>,
     /// The rules of each sheet and the names of its classes.
     sheets: BTreeMap<usize, (Sheet<'s>, BTreeSet<String>)>,
     /// Whether a page waits for its sheets.
@@ -26,19 +29,20 @@ pub(crate) struct Styles<'s> {
 }
 
 impl<'s> Styles<'s> {
-    /// Those of `graph`, whose sheets are `files`.
-    pub fn new(graph: &'s Graph, files: &'s BTreeMap<usize, SheetFile>, is_whole: bool) -> Self {
+    /// Those of `graph`, whose files are `assets`.
+    pub fn new(graph: &'s Graph, assets: &'s Assets, is_whole: bool) -> Self {
+        let Assets { sheets: files, fonts, .. } = assets;
         let parsed = files.iter().filter(|_| !is_whole).filter_map(|(id, file)| {
             let sheet = parse(&file.text).ok()?;
             let names = class_names(&sheet);
             Some((*id, (sheet, names)))
         });
-        Self { graph, files, sheets: parsed.collect(), is_whole, written: RefCell::default() }
+        Self { graph, files, fonts, sheets: parsed.collect(), is_whole, written: RefCell::default() }
     }
 
-    /// The sheets of a page of the modules `roots`, as the router writes them; none when it has none.
+    /// The sheets and the fonts of a page of the modules `roots`, as the router writes them; none when it has none.
     pub fn of(&self, roots: &[usize]) -> Option<String> {
-        if self.files.is_empty() {
+        if self.files.is_empty() && self.fonts.is_empty() {
             return None;
         }
         let mut modules = Vec::new();
@@ -47,18 +51,26 @@ impl<'s> Styles<'s> {
             self.reach(*root, &mut seen, &mut modules);
         }
         let sheets: Vec<usize> = modules.iter().copied().filter(|id| self.files.contains_key(id)).collect();
-        if sheets.is_empty() {
+        let of_sheets = sheets.iter().map(|id| hint(&self.files[id].address, "style"));
+        let fonts = modules.iter().filter_map(|id| self.fonts.get(id));
+        // A browser asks for a font without the cookies, also from the same site.
+        let hints = of_sheets.chain(fonts.map(|address| hint(address, "font; crossorigin")));
+        let hints = hints.map(|hint| quoted(&hint)).collect::<Vec<_>>().join(", ");
+        if hints.is_empty() {
             return None;
         }
         let links: String = sheets.iter().map(|id| link(&self.files[id].address)).collect();
-        let written: Vec<Rc<Written>> =
-            if self.is_whole { Vec::new() } else { modules.iter().map(|id| self.written(*id)).collect() };
+        let written: Vec<Rc<Written>> = if self.is_whole || sheets.is_empty() {
+            Vec::new()
+        } else {
+            modules.iter().map(|id| self.written(*id)).collect()
+        };
         // Nobody knows what a text that is not in the program has.
         if self.is_whole || written.iter().any(|one| one.has_html) {
-            return Some(format!("{{ css: [], head: {}, end: \"\" }}", quoted(&links)));
+            return Some(format!("{{ hints: [{hints}], css: [], head: {}, end: \"\" }}", quoted(&links)));
         }
         let css: Vec<String> = self.needed(&sheets, &written).iter().map(|rules| quoted(rules)).collect();
-        Some(format!("{{ css: [{}], head: \"\", end: {} }}", css.join(", "), quoted(&links)))
+        Some(format!("{{ hints: [{hints}], css: [{}], head: \"\", end: {} }}", css.join(", "), quoted(&links)))
     }
 
     /// Adds to `modules` the module `id` after those that it imports, which is the order in which they run.
@@ -100,6 +112,11 @@ impl<'s> Styles<'s> {
         let rules = own.map(|(sheet, _)| print(&critical(sheet, &used)).replace("</", "<\\/"));
         rules.filter(|rules| !rules.is_empty()).collect()
     }
+}
+
+/// What a client is told of a file before the page: the value of a `Link` (068 FR-008), where `kind` is what it is for.
+fn hint(address: &str, kind: &str) -> String {
+    format!("<{address}>; rel=preload; as={kind}")
 }
 
 fn link(address: &str) -> String {

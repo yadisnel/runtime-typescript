@@ -13,6 +13,7 @@ export const WAIT: i64 = 0;
 export const FLUSH: i64 = 1;
 export const END: i64 = 2;
 
+/** The codings that compress a body. */
 export type ContentEncoding = "br" | "gzip" | "zstd";
 
 /** The calls of the module have the number of a request first. An encoder is of none. */

@@ -12,6 +12,7 @@ import {
   jsonReadText,
 } from "./native.ts";
 
+/** Any value of JSON. */
 export type JsonValue = null | boolean | f64 | string | JsonValue[] | JsonObject;
 
 /** The kinds that `jsonReadNext` tells. */
@@ -23,7 +24,15 @@ export const OBJECT: i64 = 6;
 /** What `jsonReadMore` says when there is another entry. */
 export const HAS_MORE: i64 = 1;
 
-/** An object of a JSON text, with its keys in the order they are written. */
+/**
+ * An object of a JSON text, with its keys in the order they are written.
+ * @example
+ * ```ts
+ * const value = new JsonObject(new Map<string, JsonValue>([["id", 1], ["name", "Ada"]]));
+ * console.log(value.keys().join()); // id,name
+ * console.log(value.has("age")); // false
+ * ```
+ */
 export class JsonObject {
   readonly #members: Map<string, JsonValue>;
 

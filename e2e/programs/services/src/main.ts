@@ -3,9 +3,11 @@
 import type { NatsClient } from "rt:nats";
 import type { Redis } from "rt:redis";
 
+import * as mailing from "./mail.ts";
 import * as messaging from "./nats.ts";
 import * as data from "./redis.ts";
 import * as servers from "./redis_servers.ts";
+import { sessions } from "./sessions.ts";
 import * as storage from "./storage.ts";
 
 const STORAGE = new Map<string, (endpoint: string) => Promise<string[]>>([
@@ -23,6 +25,7 @@ const REDIS = new Map<string, (db: Redis) => Promise<string[]>>([
   ["published", data.published],
   ["errors", data.errors],
   ["figures", data.figures],
+  ["sessions", sessions],
 ]);
 const NATS = new Map<string, (client: NatsClient) => Promise<string[]>>([
   ["messages", messaging.messages],
@@ -33,6 +36,14 @@ const NATS = new Map<string, (client: NatsClient) => Promise<string[]>>([
   ["figures", messaging.figures],
 ]);
 
+const MAIL = new Map<string, (host: string) => Promise<string[]>>([
+  ["plain", mailing.plain],
+  ["many", mailing.many],
+  ["queued", mailing.queued],
+  ["starttls", (host) => mailing.secured(host, "starttls")],
+  ["tls", (host) => mailing.secured(host, "tls")],
+]);
+
 /** What `check` sees in `service`; none when there is no such check. `hosts` gives the address of a server. */
 export async function answer(
   service: string,
@@ -41,6 +52,9 @@ export async function answer(
 ): Promise<string[] | undefined> {
   if (service === "minio") {
     return await STORAGE.get(check)?.(`http://${host(service, "9000")}`);
+  }
+  if (service.startsWith("mailpit")) {
+    return await MAIL.get(check)?.(service);
   }
   if (service === "nats") {
     const run = NATS.get(check);

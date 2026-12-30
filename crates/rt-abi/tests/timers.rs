@@ -21,8 +21,8 @@ mod cases {
 
     const CASE_VAR: &str = "RT_TIMERS_CASE";
     const VOID_PROMISE: u32 = 310;
-    /// One type: its number, its size and its two pointers.
-    static TYPES: &[u32] = &[1, VOID_PROMISE, 32, 2, 16, 24];
+    /// One type: its number, its size, its two pointers and no places.
+    static TYPES: &[u32] = &[1, VOID_PROMISE, 32, 2, 16, 24, 0];
     const HEAP: u8 = 0;
 
     struct Set {
@@ -76,7 +76,8 @@ mod cases {
     pub fn main() {
         if std::env::var_os(CASE_VAR).is_some() {
             let image = Image { manifest: &[], types: TYPES, locales: &[], zones: &[] };
-            let program = Program { initialize, roots: |_| {}, serve: None, settings: Settings::default() };
+            let settings = Settings::default();
+            let program = Program { initialize, roots: |_| {}, serve: None, settings, is_check: false };
             std::process::exit(run(image, program));
         }
         let child = Command::new(std::env::current_exe().expect("this program")).env(CASE_VAR, "1").output();

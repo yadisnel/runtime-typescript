@@ -25,7 +25,15 @@ export {
 } from "./oauth.ts";
 export { type IdTokenClaims, OAuthError, type OAuthTokens } from "./oauth_flow.ts";
 export * as oauth from "./oauth_client.ts";
+export * as passkey from "./passkey.ts";
+export {
+  type AuthenticationResponseJSON,
+  PasskeyError,
+  type RegistrationResponseJSON,
+  type StoredCredential,
+} from "./passkey_ceremony.ts";
 export * as password from "./password.ts";
+export type { RecordServer, RecordStore } from "./records.ts";
 export {
   type CookieJar,
   session,
@@ -38,3 +46,4 @@ export {
 export type { Secret } from "./signed.ts";
 export * as signedCookie from "./signed.ts";
 export * as totp from "./totp.ts";
+export { authorize, can, Policy, policy } from "./policy.ts";

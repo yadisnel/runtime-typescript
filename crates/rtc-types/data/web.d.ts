@@ -313,7 +313,7 @@ interface URLSearchParams {
 }
 declare var URLSearchParams: {
   prototype: URLSearchParams;
-  new(init?: string[][] | Record<string, string> | string | URLSearchParams): URLSearchParams;
+  new(init?: string[][] | [string, string][] | Record<string, string> | string | URLSearchParams): URLSearchParams;
 };
 interface URLSearchParamsIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
   [Symbol.iterator](): URLSearchParamsIterator<T>;

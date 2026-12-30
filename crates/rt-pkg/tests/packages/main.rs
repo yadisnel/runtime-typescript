@@ -10,4 +10,5 @@ mod registry;
 mod releases;
 mod resolve;
 mod signatures;
+mod unpacked;
 mod workspaces;

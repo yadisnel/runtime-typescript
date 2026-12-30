@@ -7,6 +7,7 @@ use std::path::{Component, Path, PathBuf};
 
 use rt_json_core::{Object, Value as Json, to_string};
 use rt_names::MANIFEST_FILE;
+use rt_names::{DEFAULT_REGISTRY, PRODUCT};
 use rt_pkg::edit;
 use rt_pkg::lock::{Lock, quoted};
 use rt_pkg::manifest::POLICY;
@@ -26,7 +27,7 @@ use crate::cmd::check::{in_folder, without_project};
 use crate::cmd::project;
 use crate::cmd::session::{lines, network, open};
 use crate::commands::{Output, exit};
-use crate::crates::versions;
+use crate::crates::{unsafety, versions};
 
 /// The tables with the packages that a project needs.
 const NEEDS: &str = "dependencies";
@@ -345,7 +346,8 @@ pub fn audit(invocation: &Invocation) -> Output {
     shown(invocation, audited(invocation))
 }
 
-/// The advisories of the versions of a lock, the most serious first, each with the version that has it.
+/// The advisories of the versions of a lock and of this version of rt, the most serious first, each with the version that
+/// has it.
 fn affecting(session: &mut Session, lock: &Lock) -> Result<Vec<(String, Advisory)>, ProjectError> {
     let mut by_registry: BTreeMap<&str, Vec<(&str, Version)>> = BTreeMap::new();
     for package in &lock.packages {
@@ -354,6 +356,11 @@ fn affecting(session: &mut Session, lock: &Lock) -> Result<Vec<(String, Advisory
         {
             by_registry.entry(registry).or_default().push((&package.name, version));
         }
+    }
+    // What a registry says of rt counts when it is the one that the project uses by default (056 FR-008).
+    let default = session.place.registries().registry(None).unwrap_or(DEFAULT_REGISTRY).to_owned();
+    if let Some(version) = Version::parse(env!("CARGO_PKG_VERSION")) {
+        by_registry.entry(&default).or_default().push((PRODUCT, version));
     }
     let mut found = Vec::new();
     for (registry, packages) in by_registry {
@@ -400,12 +407,12 @@ fn audited(invocation: &Invocation) -> Done {
         };
         json(&Json::Array(found.iter().map(one).collect()))
     } else {
-        Output::text(found.iter().map(told).collect())
+        Output::text(found.iter().map(told).collect::<String>() + &native(invocation, &session)?)
     };
     if !invocation.has("--quiet") {
         let count = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
         let (advisories, packages) = (count(found.len(), "advisory", "advisories"), lock.packages.len());
-        output.err = format!("{advisories} in {}\n", count(packages, "package", "packages"));
+        output.err = format!("{advisories} in {PRODUCT} and {}\n", count(packages, "package", "packages"));
     }
     if found.iter().any(|(_, advisory)| advisory.severity >= limit) {
         output.code = exit::FAILURE;
@@ -438,6 +445,16 @@ fn origins(invocation: &Invocation, lock: &Lock) -> Output {
         let _ = writeln!(text, "{state:width$}  {name} {version}");
     }
     Output::text(text)
+}
+
+/// The crates and the C libraries of the packages of this machine, a line for each one (056 FR-010).
+fn native(invocation: &Invocation, session: &Session) -> Result<String, ProjectError> {
+    let mut found = BTreeSet::new();
+    for local in &session.place.roots {
+        let project = Project::find(&local.folder, Some(MANIFEST_FILE))?;
+        found.extend(unsafety::listed(&project, network(invocation))?);
+    }
+    Ok(found.iter().flat_map(|line| [line.as_str(), "\n"]).collect())
 }
 
 fn told((version, advisory): &(String, Advisory)) -> String {

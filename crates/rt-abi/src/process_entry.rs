@@ -31,6 +31,8 @@ pub struct Host {
     pub arguments: fn() -> Vec<String>,
     /// Ends the process with a code.
     pub exit: fn(i32) -> !,
+    /// Writes the lines of `console` and of the log that wait in their buffers.
+    pub flush: fn(),
     /// The settings file at a path, after so many reloads: nothing when there is none, `=` and its JSON, or `!` and what
     /// is wrong with it.
     pub settings: fn(&str, i64) -> String,
@@ -201,8 +203,8 @@ pub extern "C" fn rt_terminal_columns(stream: i64) -> i64 {
     (host().columns)(stream).map_or(0, i64::from)
 }
 
-/// Writes `text` to the standard output, or to the standard error when `stream` is 2, at once. A stream that is closed
-/// loses it.
+/// Writes `text` to the standard output, or to the standard error when `stream` is 2, at once, after the lines of
+/// `console` and of the log that came before it. A stream that is closed loses it.
 ///
 /// # Safety
 ///
@@ -211,6 +213,7 @@ pub extern "C" fn rt_terminal_columns(stream: i64) -> i64 {
 pub unsafe extern "C" fn rt_terminal_write(stream: i64, text: *mut u8) {
     // SAFETY: the caller's contract.
     let text = unsafe { self::text(text) };
+    (host().flush)();
     let _ = if stream == terminal::STDERR {
         std::io::stderr().lock().write_all(text.as_bytes())
     } else {

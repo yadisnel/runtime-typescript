@@ -12,6 +12,7 @@ mod cursor;
 mod document;
 mod emphasis;
 pub mod frontmatter;
+mod headings;
 pub mod highlight;
 mod html;
 mod inlines;
@@ -23,6 +24,7 @@ mod tables;
 mod tags;
 
 pub use document::parse;
+pub use headings::{Heading, headings, words};
 pub use html::{escaped, slug, to_html};
 pub use scan::JsxTag;
 

@@ -134,6 +134,18 @@ export default query((id: i32) => id);";
 }
 
 #[test]
+fn the_types_of_a_function_have_no_names_that_the_program_does_not_write() {
+    let text = "import { query } from 'rt:http/functions';
+        export const total = query((input: { after: i64; all: i64[] }) => ({ sum: input.after }));
+";
+    let checked = check_program(MAIN, "likes.server.ts", text);
+    let program = checked.program;
+    let [total] = &program.functions.expect("functions").all[..] else { panic!("one function") };
+    let shown = [total.input, total.output].map(|ty| program.types.display(ty));
+    assert_eq!(shown, ["{ after: i64; all: i64[]; }", "{ sum: i64; }"]);
+}
+
+#[test]
 fn only_the_files_of_the_server_have_functions() {
     let server = "export const list = query((text: string) => text);";
     assert_eq!(functions("likes.server.ts", server).len(), 1);

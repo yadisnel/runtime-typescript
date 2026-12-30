@@ -5,6 +5,7 @@ import { readDir } from "../fs/dir.ts";
 import { exists, readText } from "../fs/file.ts";
 import { join } from "../fs/path.ts";
 import { Database, database, hasDatabase } from "./database.ts";
+import { SqlError } from "./errors.ts";
 import type { Dialect } from "./fragment.ts";
 import { type Applied, type Migration, migrationsOf, type Step, stepsTo } from "./migrations.ts";
 import { runnerOf } from "./runner.ts";
@@ -15,7 +16,10 @@ const STDERR: i64 = 2;
 // The numbers of `Migrations` in `crates/rt-abi/src/lifecycle.rs`.
 const ALWAYS: i64 = 1;
 const IF_ANY: i64 = 2;
+/** A year. MariaDB takes no negative time as an endless one, as MySQL does: it answers null and gives no lock. */
+const LOCK_SECONDS: i64 = 31_536_000;
 
+/** What `migrate` did. */
 export interface MigrationReport {
   /** The names of those that ran, in their order. */
   applied: string[];
@@ -23,6 +27,7 @@ export interface MigrationReport {
   undone: string[];
 }
 
+/** A migration, and whether the database has it. */
 export interface MigrationInfo {
   /** `0001_users` */
   name: string;
@@ -31,6 +36,10 @@ export interface MigrationInfo {
 
 interface Counted {
   count: i64;
+}
+
+interface Locked {
+  locked: i64 | null;
 }
 
 function nameOf(migration: Migration): string {
@@ -53,7 +62,12 @@ async function lock(tx: Transaction, dialect: Dialect): Promise<void> {
     await tx.sql`select pg_advisory_xact_lock(hashtext('rt_migrations'))`;
   } else if (dialect === "mysql") {
     // It belongs to the connection: a statement of the schema ends a transaction in MySQL.
-    await tx.sql`select get_lock('rt_migrations', -1)`;
+    const { locked } = await tx.sql<
+      Locked
+    >`select get_lock('rt_migrations', ${LOCK_SECONDS}) as locked`.one();
+    if (locked !== 1) {
+      throw new SqlError("the database gives no lock for its migrations", "ERR_SQL_QUERY");
+    }
   }
 }
 
@@ -138,6 +152,15 @@ function chosen(given: string | Database | undefined): Database {
   return given instanceof Database ? given : database(given);
 }
 
+/**
+ * Applies the migrations of a folder that the database does not have yet.
+ * @example
+ * ```ts
+ * async function prepare(): Promise<void> {
+ *   await migrate({ dir: "migrations" });
+ * }
+ * ```
+ */
 export async function migrate(
   options: { dir?: string; database?: string | Database; target?: string; dryRun?: boolean } = {},
 ): Promise<MigrationReport> {
@@ -157,6 +180,15 @@ export async function migrate(
   }
 }
 
+/**
+ * Each migration of a folder, and whether the database has it.
+ * @example
+ * ```ts
+ * async function howMany(): Promise<number> {
+ *   return (await migrationStatus()).length;
+ * }
+ * ```
+ */
 export async function migrationStatus(
   options: { dir?: string; database?: string | Database } = {},
 ): Promise<MigrationInfo[]> {

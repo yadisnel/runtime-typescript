@@ -56,7 +56,15 @@ async function deliver(mailer: Mailer, message: MailMessage): Promise<void> {
   }
 }
 
-/** Sends messages outside the request that asks for them. */
+/**
+ * Sends messages outside the request that asks for them.
+ * @example
+ * ```ts
+ * async function remind(queue: MailQueue, to: string): Promise<void> {
+ *   await queue.enqueue({ from: "shop@example.com", to, subject: "Your cart", text: "It waits for you." });
+ * }
+ * ```
+ */
 export class MailQueue {
   readonly #task: Task<Waiting>;
 
@@ -73,6 +81,16 @@ export class MailQueue {
   }
 }
 
+/**
+ * A queue that sends the emails after the answer and tries again when the server fails.
+ * @example
+ * ```ts
+ * const queue = mail.queue(mail.test(), { retries: 5 });
+ * async function confirm(to: string): Promise<void> {
+ *   await queue.enqueue({ from: "shop@example.com", to, subject: "Your order", text: "It is on its way." });
+ * }
+ * ```
+ */
 export function queue(mailer: Mailer, options: QueueOptions = {}): MailQueue {
   return new MailQueue(mailer, options);
 }

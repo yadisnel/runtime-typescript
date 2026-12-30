@@ -21,11 +21,13 @@ use crate::alloc::Held;
 use crate::assign::written_name;
 use crate::body::{Body, Var};
 use crate::captures::Captures;
+use crate::constants::Written;
 use crate::exceptions::Cleanup;
 use crate::inline::Marks;
 use crate::instances::{ClassKey, Instances};
 use crate::iterable_views::Views;
 use crate::places::Place;
+use crate::shape_walk::Objects;
 use crate::told::Told;
 use crate::tuple_lists::TupleLists;
 use crate::unset::Unset;
@@ -58,6 +60,8 @@ pub(crate) struct Facts<'a> {
     pub functions: HashMap<SymbolId, FunctionId>,
     /// The names of the static fields the program writes.
     pub written_statics: HashSet<String>,
+    /// The properties that the program writes and that a literal may have.
+    pub written: Written,
     /// What the program asks its type guards about.
     pub told: Told,
     /// The module bindings that something may read before their declaration runs.
@@ -97,7 +101,7 @@ impl<'a> Shared<'a> {
             views: RefCell::default(),
             tuple_lists: RefCell::default(),
             lists: RefCell::default(),
-            marks: RefCell::default(),
+            marks: RefCell::new(Marks::of_build(facts.options.release)),
             admitted: RefCell::default(),
         }
     }
@@ -146,6 +150,8 @@ impl Notes {
 pub(crate) struct ModuleCx<'a> {
     pub shared: &'a Shared<'a>,
     pub file: usize,
+    /// The path of its source from the folder of the project.
+    pub path: &'a str,
     pub index: LineIndex<'a>,
     pub captures: Captures,
     pub out: Module,
@@ -160,6 +166,8 @@ pub(crate) struct ModuleCx<'a> {
     pub made: HashSet<String>,
     /// The place of each type in the names of those functions.
     pub short_names: HashMap<TypeId, usize>,
+    /// The place in those names of what is known of the objects of some types.
+    pub object_names: HashMap<Objects, usize>,
     /// The functions that call one of a signature through another, by both.
     pub adapters: HashMap<String, String>,
     /// The types whose IR type is being found, outermost first.
@@ -365,6 +373,18 @@ impl<'a> ModuleCx<'a> {
     pub fn short_name(&mut self, ty: TypeId) -> String {
         let next = self.short_names.len();
         format!("t{}", self.short_names.entry(ty).or_insert(next))
+    }
+
+    /// The names of `types` for a function that goes through a value of type `ty`. The code for an object of a type that the
+    /// IR does not tell is in what is known of it, so the types that say the same share one function: with the shapes of
+    /// a whole program in it, one for each type was most of the code of the program.
+    pub fn names_of(&mut self, ty: &Type, types: &[TypeId]) -> Vec<String> {
+        if *ty != Type::Ptr {
+            return types.iter().map(|ty| self.short_name(*ty)).collect();
+        }
+        let objects = self.objects_of(types);
+        let next = self.object_names.len();
+        vec![format!("o{}", self.object_names.entry(objects).or_insert(next))]
     }
 
     /// A name for a function that no other function of the module has.

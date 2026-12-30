@@ -200,9 +200,19 @@ impl<T: FutureTuple> std::future::Future for All<T> {
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         // Skip the available futures, wait on the first pending one.
         let idx = self._futures.first_pending_from(self.next);
-        if self.suspended.is_some() && idx == self.next {
-            // Polled again before the awaited future resolved: the task is still registered.
-            return Poll::Pending;
+        if let Some(before) = self.suspended
+            && idx == self.next
+        {
+            // Polled again before the awaited future resolved: the task is still registered,
+            // unless another coroutine polls now, to which the code around has moved.
+            if before == current_coroutine(cx) {
+                return Poll::Pending;
+            }
+            if self._futures.take_coroutine_at(idx) {
+                // SAFETY: the coroutine is alive: its hand-out is counted until it runs or is
+                // given back here.
+                unsafe { CoroutineCore::give_back_task(before) };
+            }
         }
         self.suspended = None;
         self.next = idx;

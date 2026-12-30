@@ -97,7 +97,7 @@ impl Output {
 
 /// The option of the commands that write a project.
 const TEMPLATE: OptionSpec =
-    OptionSpec { name: "--template", value: Some("name"), help: "what the project starts with: minimal" };
+    OptionSpec { name: "--template", value: Some("name"), help: "what the project starts with: minimal, api" };
 
 /// The options of the commands that work on the members of a workspace (059 FR-017).
 const MEMBER: OptionSpec = OptionSpec { name: "-p", value: Some("member"), help: "the member of the workspace to use" };
@@ -164,13 +164,18 @@ const BENCH: &[OptionSpec] = &[
 
 const DOC: &[OptionSpec] = &[
     OptionSpec { name: "--open", value: None, help: "open the first page" },
-    OptionSpec { name: "--out", value: Some("dir"), help: "the folder of the pages, instead of `.rt/doc`" },
+    OptionSpec {
+        name: "--out",
+        value: Some("path"),
+        help: "the folder of the pages, instead of `.rt/doc`, or the file of `--openapi`",
+    },
     OptionSpec {
         name: "--json",
         value: None,
         help: "print it as one JSON value, or write it in the folder of `--out`",
     },
     OptionSpec { name: "--llms", value: None, help: "write `llms.txt` and `llms-full.txt` for coding agents" },
+    OptionSpec { name: "--openapi", value: None, help: "write the OpenAPI document of the routes and the functions" },
     OptionSpec { name: "--private", value: None, help: "document what is not exported too" },
 ];
 
@@ -345,6 +350,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         ],
         max_arguments: 0,
         run: cmd::publish::publish,
+    },
+    CommandSpec {
+        name: "unpack",
+        usage: "<archive>",
+        summary: "Check the archive of a package and print what its manifest says.",
+        options: &[OptionSpec { name: "--out", value: Some("dir"), help: "write its files in that new folder" }],
+        max_arguments: 1,
+        run: cmd::unpack::run,
     },
     CommandSpec {
         name: "yank",
@@ -562,6 +575,22 @@ pub const COMMANDS: &[CommandSpec] = &[
         options: &[JSON],
         max_arguments: 0,
         run: cmd::info::run,
+    },
+    CommandSpec {
+        name: "tls",
+        usage: "status",
+        summary: "Print the certificate of the server: its domains, its end and its last renewal.",
+        options: &[
+            JSON,
+            OptionSpec {
+                name: "--cert",
+                value: Some("path"),
+                help: "the certificate, in place of that of the project",
+            },
+            OptionSpec { name: "--storage", value: Some("path"), help: "the folder where the server keeps it" },
+        ],
+        max_arguments: 1,
+        run: cmd::tls::run,
     },
     CommandSpec {
         name: "agents",

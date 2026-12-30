@@ -1,11 +1,15 @@
-"""The scenarios that do not load a server: the memory of a request, the size of an executable and the HTTP client."""
+"""The scenarios that do not load a server: the memory of a request, the size of an executable, the
+HTTP client and the time from a save to its answer under `rt dev`."""
 
 import os
 import pathlib
 import resource
 import socket
+import statistics
 import subprocess
 import time
+import urllib.error
+import urllib.request
 
 import loads
 import machine
@@ -20,6 +24,13 @@ SPARE_FILES = 100
 PROCESSES = pathlib.Path("/proc")
 CLIENT_SECONDS = 15
 CLIENT_WORKERS = 256
+ROUTE = "/bench"
+ROUTE_FILE = pathlib.Path("src/routes/bench.ts")
+# The first build of the project, with nothing in its cache.
+BUILD_SECONDS = 300.0
+SAVES = 10
+SAVE_SECONDS = 30.0
+STEP_SECONDS = 0.001
 
 
 def family(process: int, folder: pathlib.Path = PROCESSES) -> list[int]:
@@ -95,3 +106,37 @@ def client_rate(command: list[str], cpus: list[int], upstream: str) -> dict[str,
         if ran.returncode != 0:
             raise loads.FailedLoad(f"the client ended with {ran.returncode}: {ran.stderr.strip()[:300]}")
     return {"requests_per_second": float(ran.stdout)}
+
+
+def save_route(project: pathlib.Path, number: int) -> None:
+    """Writes the route of `ROUTE`, whose answer is `number`."""
+    text = f"export const GET = (): Response => new Response(\"{number}\");\n"
+    (project / ROUTE_FILE).write_text(text, encoding="utf-8")
+
+
+def answer(port: int) -> str:
+    """What the route answers, or nothing while no program does."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{ROUTE}", timeout=1) as given:
+            return given.read().decode()
+    except (urllib.error.URLError, OSError):
+        return ""
+
+
+def save_ms(project: pathlib.Path, port: int, number: int) -> float:
+    """The milliseconds from a save of the route to its new answer."""
+    begin = time.monotonic()
+    save_route(project, number)
+    while answer(port) != str(number):
+        if time.monotonic() - begin > SAVE_SECONDS:
+            raise loads.FailedLoad(f"the save {number} is not served in {SAVE_SECONDS:.0f} s")
+        time.sleep(STEP_SECONDS)
+    return (time.monotonic() - begin) * 1000
+
+
+def dev_cycle(project: pathlib.Path, port: int) -> dict[str, float]:
+    """The median of the saves of a round. The first one, whose build has less in its cache, does not count."""
+    # The rounds before have left a number in the file, and the first save has to change it.
+    last = int(answer(port) or 0)
+    save_ms(project, port, last + 1)
+    return {"save_to_answer_ms": statistics.median(save_ms(project, port, last + 2 + turn) for turn in range(SAVES))}

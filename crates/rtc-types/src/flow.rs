@@ -517,6 +517,9 @@ impl Checker {
     /// `"key" in name`, as the official compiler narrows it: the members of a union that have the key (or that do
     /// not, where it does not hold); an object without the key, or `unknown`, gains it with the type `unknown`.
     fn in_test(&mut self, key: &Expr, operand: &Expr, truthy: bool) -> Option<Fact> {
+        if let Expr::PrivateName(name) = key {
+            return self.private_test(name, operand, truthy);
+        }
         let key = self.member_key_name(key, true)?;
         let (symbol, ty) = self.reference(operand)?;
         if ty == well_known::ERROR {

@@ -7,7 +7,14 @@ import { environment } from "./process.ts";
 export const STDOUT: i64 = 1;
 export const STDERR: i64 = 2;
 
-/** Whether what is written to a stream may have colours: it is a terminal and `NO_COLOR` is empty or not set. */
+/**
+ * Whether what is written to a stream may have colours: it is a terminal and `NO_COLOR` is empty or not set.
+ * @example
+ * ```ts
+ * const mark = supportsColor() ? style.red("x") : "x";
+ * console.log(mark.includes("x")); // true
+ * ```
+ */
 export function supportsColor(stream: "stdout" | "stderr" = "stdout"): boolean {
   if ((environment().get("NO_COLOR") ?? "") !== "" || environment().get("TERM") === "dumb") {
     return false;
@@ -27,6 +34,13 @@ function styled(text: string, start: number, end: number): string {
 const USUAL_WEIGHT = 22;
 const USUAL_COLOR = 39;
 
+/**
+ * Colours and weights for the texts of a terminal.
+ * @example
+ * ```ts
+ * console.log(style.green("done"));
+ * ```
+ */
 export const style = {
   bold: (text: string): string => styled(text, 1, USUAL_WEIGHT),
   dim: (text: string): string => styled(text, 2, USUAL_WEIGHT),

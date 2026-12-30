@@ -31,7 +31,7 @@ mod cases {
         let size = u32::try_from(TABLE.len()).expect("a small table");
         let words = [size, 1, 1, start, SIZE, 51, 36];
         let words: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        let bytes = [b"RTLN\x01\0\0\0", &words[..], b"\x0asrc/app.ts\x03GET", &[0, 47, 1, 0, 21, 8]].concat();
+        let bytes = [b"RTLN\x02\0\0\0", &words[..], b"\x0asrc/app.ts\x03GET", &[0, 47, 0, 1, 0, 21, 8]].concat();
         for (to, from) in TABLE.iter().zip(bytes) {
             to.store(from, Ordering::Relaxed);
         }

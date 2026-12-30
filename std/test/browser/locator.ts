@@ -61,7 +61,16 @@ function agrees(value: string, expected: string | RegExp): boolean {
 const shownExpected = (expected: string | RegExp): string =>
   typeof expected === "string" ? JSON.stringify(expected) : String(expected);
 
-/** The elements that a query finds when it is used. */
+/**
+ * The elements that a query finds when it is used.
+ * @example
+ * ```ts
+ * async function signIn(page: Page): Promise<void> {
+ *   await page.getByLabel("Email").fill("ada@example.com");
+ *   await page.getByRole("button", { name: "Sign in" }).click();
+ * }
+ * ```
+ */
 export class Locator {
   readonly #sheet: Sheet;
   readonly #query: Query;
@@ -109,7 +118,15 @@ export class Locator {
 /** What an element is like when a question looks at it, or what is missing. */
 type Look = (state: JsonValue) => string;
 
-/** The questions of a test about an element. */
+/**
+ * The questions of a test about an element.
+ * @example
+ * ```ts
+ * async function check(page: Page): Promise<void> {
+ *   await page.getByRole("listitem").expect().toHaveCount(3);
+ * }
+ * ```
+ */
 export class LocatorExpectation {
   readonly #sheet: Sheet;
   readonly #query: Query;

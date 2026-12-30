@@ -4,5 +4,5 @@
 mod suite;
 
 fn main() {
-    suite::main(&rtc_codegen_cranelift::Cranelift);
+    suite::main(&rtc_codegen_cranelift::Cranelift, suite::Build::Development);
 }

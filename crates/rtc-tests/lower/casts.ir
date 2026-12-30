@@ -18,7 +18,7 @@ runtime rt_string_length(str) -> i64 nothrow
 fn @main.ts#bark(v0: ptr) -> str span(main.ts:17:1) {
     local dog v0
 block0:
-    v1 = cast.struct<0> v0 span(18:10)
+    v1 = cast.struct<0> v0 span(18:25)
     v2 = call_virtual v1, 0()
     return v2 span(18:3)
 }
@@ -79,7 +79,7 @@ block0:
     store_field v2, 0, v3 span(27:19)
     v4 = strconst "b" span(27:25)
     store_field v2, 1, v4 span(27:19)
-    v5 = fconst.f64 2.0 span(28:26)
+    v5 = fconst.f64 2.0 span(28:34)
     v6 = fconst.f64 1.0 span(28:43)
     v7 = fcmp.gt v5, v6 span(28:26)
     branch v7, block1, block2
@@ -135,7 +135,7 @@ block6(v40: str):
     v43 = strconst " "
     v44 = iconst.i8 1
     v45 = call_runtime rt_string_concat(v42, v43, v44)
-    v46 = load_field v2, 1 span(29:57)
+    v46 = load_field v2, 1 span(29:64)
     v47 = iconst.i8 1 span(29:13)
     v48 = call_runtime rt_string_concat(v45, v46, v47)
     v49 = strconst " " span(30:10)
@@ -173,7 +173,7 @@ block16:
     call_runtime rt_cast_fail(v63)
     unreachable
 block17:
-    v64 = cast.struct<2> v16 span(30:14)
+    v64 = cast.struct<2> v16 span(30:61)
     v65 = load_field v64, 1
     v66 = iconst.i32 10 span(30:10)
     v67 = iconst.i8 1
@@ -182,7 +182,7 @@ block17:
     v70 = call_runtime rt_string_concat(v49, v68, v69)
     v71 = iconst.i8 1 span(30:3)
     v72 = call_runtime rt_string_concat(v48, v70, v71)
-    v73 = call_runtime rt_string_length(v72) span(31:18)
+    v73 = call_runtime rt_string_length(v72) span(31:22)
     v74 = sitof.f64 v73
     v75 = fconst.f64 3.0 span(31:31)
     v76 = iconst.i64 3 span(31:18)

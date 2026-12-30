@@ -173,13 +173,13 @@ impl Project {
         if self.is_library() {
             return Vec::new();
         }
-        let has_metrics = self.manifest.get("observability.metrics") != Some(&Value::Boolean(false));
+        let is_kept = |path: &str| self.manifest.get(path) != Some(&Value::Boolean(false));
         let reports = self.manifest.get("observability.errors.endpoint").is_some();
         let backend = self.manifest.text("cache.backend");
         let leader = self.manifest.text("jobs.leader");
         let all = [
-            ("rt:metrics", has_metrics),
-            ("rt:trace/server", self.manifest.on("observability.traces")),
+            ("rt:metrics", is_kept("observability.metrics")),
+            ("rt:trace/server", is_kept("observability.traces")),
             ("rt:trace/report", reports),
             ("rt:cache/redis", backend == "redis"),
             ("rt:cache/nats", backend == "nats"),

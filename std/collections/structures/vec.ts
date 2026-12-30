@@ -8,7 +8,17 @@ import { Walk } from "./walk.ts";
 /** The room that the first element makes in a list without any. */
 const FIRST_ROOM: i64 = 4;
 
-/** A growable list of elements of one type. */
+/**
+ * A growable list of elements of one type.
+ * @example
+ * ```ts
+ * const words = Vec.from(["pear", "apple", "plum"]);
+ * words.sort();
+ * console.log(words.at(0)); // apple
+ * console.log(words.pop()); // plum
+ * console.log(words.length); // 2
+ * ```
+ */
 export class Vec<T> {
   private items: T[];
   private room: i64;

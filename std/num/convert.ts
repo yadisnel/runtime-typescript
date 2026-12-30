@@ -97,6 +97,15 @@ function tryParse<T extends IntType>(text: string, radix: i32, type: string): Re
 const I32_MIN: i32 = -2_147_483_648;
 const I32_MAX: i32 = 2_147_483_647;
 
+/**
+ * The whole part of a value as a signed integer of 32 bits. Throws a `RangeError` when it does not fit.
+ * @example
+ * ```ts
+ * const page: i32 = i32(7.9);
+ * console.log(page); // 7
+ * console.log(i32.parse("42")); // 42
+ * ```
+ */
 export function i32(value: NumSource): i32 {
   return converted<i32>(value, "i32");
 }
@@ -111,6 +120,14 @@ i32.tryParse = (s: string, radix: i32 = TEN): Result<i32, NumError> =>
 const I64_MIN: i64 = -9_223_372_036_854_775_808;
 const I64_MAX: i64 = 9_223_372_036_854_775_807;
 
+/**
+ * The whole part of a value as a signed integer of 64 bits. Throws a `RangeError` when it does not fit.
+ * @example
+ * ```ts
+ * const size: i64 = i64(1_099_511_627_776);
+ * console.log(size / 1024); // 1073741824
+ * ```
+ */
 export function i64(value: NumSource): i64 {
   return converted<i64>(value, "i64");
 }
@@ -125,6 +142,15 @@ i64.tryParse = (s: string, radix: i32 = TEN): Result<i64, NumError> =>
 const U8_MIN: u8 = 0;
 const U8_MAX: u8 = 255;
 
+/**
+ * The whole part of a value as an integer from 0 to 255. Throws a `RangeError` when it does not fit.
+ * @example
+ * ```ts
+ * const byte: u8 = u8(255);
+ * console.log(byte); // 255
+ * console.log(u8.wrapping(256)); // 0
+ * ```
+ */
 export function u8(value: NumSource): u8 {
   return converted<u8>(value, "u8");
 }
@@ -138,6 +164,14 @@ u8.tryParse = (s: string, radix: i32 = TEN): Result<u8, NumError> => tryParse<u8
 const U32_MIN: u32 = 0;
 const U32_MAX: u32 = 4_294_967_295;
 
+/**
+ * The whole part of a value as an unsigned integer of 32 bits. Throws a `RangeError` when it does not fit.
+ * @example
+ * ```ts
+ * console.log(u32(7)); // 7
+ * console.log(u32.MAX); // 4294967295
+ * ```
+ */
 export function u32(value: NumSource): u32 {
   return converted<u32>(value, "u32");
 }
@@ -152,6 +186,14 @@ u32.tryParse = (s: string, radix: i32 = TEN): Result<u32, NumError> =>
 const U64_MIN: u64 = 0;
 const U64_MAX: u64 = 18_446_744_073_709_551_615;
 
+/**
+ * The whole part of a value as an unsigned integer of 64 bits. Throws a `RangeError` when it does not fit.
+ * @example
+ * ```ts
+ * console.log(u64(7)); // 7
+ * console.log(u64.MIN); // 0
+ * ```
+ */
 export function u64(value: NumSource): u64 {
   return converted<u64>(value, "u64");
 }
@@ -168,10 +210,26 @@ function float(value: NumSource): Plain {
   return typeof value === "string" || typeof value === "bigint" ? Number(value) : value;
 }
 
+/**
+ * The nearest number of 32 bits.
+ * @example
+ * ```ts
+ * const half: f32 = f32(0.5);
+ * console.log(half * f32(4)); // 2
+ * ```
+ */
 export function f32(value: NumSource): f32 {
   return nearest<Plain, f32>(float(value));
 }
 
+/**
+ * The nearest number of 64 bits, the type of `number`.
+ * @example
+ * ```ts
+ * const count: i64 = 3;
+ * console.log(f64(count) / 2); // 1.5
+ * ```
+ */
 export function f64(value: NumSource): f64 {
   return nearest<Plain, f64>(float(value));
 }

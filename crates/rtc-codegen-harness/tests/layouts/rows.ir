@@ -7,10 +7,13 @@ shape 3 Thrown { vtable: i64, name: str, message: str, cause: ptr, code: str }
 shape 4 Empty { }
 shape 5 Texts { name: str, message: str, code: str }
 shape 6 Big { small: bigint, large: bigint }
+shape 7 Prices { a: i8, b: decimal, c: i8, d: union<3> }
 union 0 = i8 | i16 | i32 | f32 | i64 | f64 | str | bigint
 union 1 = i32 | null | undefined
 union 2 = i8 | undefined
+union 3 = str | decimal
 runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_decimal_parse(str) -> decimal safepoint
 
 fn @scalars() -> ptr span(rows:1:1) {
 block0:
@@ -127,4 +130,34 @@ block0:
     store_field.barrier v0, 1, v2
     v3 = cast.ptr v0
     return v3
+}
+
+fn @decimals() -> ptr span(rows:11:1) {
+block0:
+    v0 = alloc_heap struct<7>
+    v1 = iconst.i8 1
+    store_field v0, 0, v1
+    v2 = strconst "-12.50"
+    v3 = call_runtime rt_decimal_parse(v2)
+    store_field v0, 1, v3
+    store_field v0, 2, v1
+    v4 = strconst "-0.0"
+    v5 = call_runtime rt_decimal_parse(v4)
+    v6 = make_union 3, 1, v5
+    store_field.barrier v0, 3, v6
+    v7 = cast.ptr v0
+    return v7
+}
+
+fn @decimal_list() -> array<decimal> span(rows:12:1) {
+block0:
+    v0 = iconst.i64 2
+    v1 = alloc_heap array<decimal>, v0
+    v2 = strconst "9999999999999999999999999.999"
+    v3 = call_runtime rt_decimal_parse(v2)
+    array_push v1, v3
+    v4 = strconst "3"
+    v5 = call_runtime rt_decimal_parse(v4)
+    array_push v1, v5
+    return v1
 }

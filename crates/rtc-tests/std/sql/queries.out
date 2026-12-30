@@ -29,12 +29,14 @@ nested: [1 null] []
 prices: 0.10
 address: Mayor 1 2.5
 absent: null
+limited: 9007199254740993 tea 10 0.5
 no row: ERR_SQL_NO_ROWS the query gave no row
 many rows: ERR_SQL_TOO_MANY_ROWS the query gave 3 rows
 missing column: ERR_SQL_DECODE the result has no column "state"
 null: ERR_SQL_DECODE the column "a" is null, and its field is not
 type: ERR_SQL_DECODE the value of the column "a" is not of the type of its field
 literal: ERR_SQL_DECODE the value of the column "state" is not of the type of its field
+limit: ERR_SQL_DECODE the value of the column "units" is not of the type of its field
 object: ERR_SQL_DECODE the value of the column "a" is not of the type of its field
 no JSON: ERR_SQL_DECODE the value of the column "a" is not of the type of its field
 syntax: ERR_SQL_QUERY near "selec": syntax error

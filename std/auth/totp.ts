@@ -9,6 +9,7 @@ import { CryptoError } from "../crypto/errors.ts";
 import { HMAC_SHA1 } from "../crypto/native.ts";
 import { toBase32 } from "./encoding.ts";
 
+/** The digits of a code of a single use and how long it lasts. */
 export interface TotpOptions {
   digits?: 6 | 8;
   /** The seconds that a code lasts: 30 by default. */
@@ -49,7 +50,16 @@ function checkSecret(secret: Bytes): void {
   }
 }
 
-/** The code of now. */
+/**
+ * The code of now.
+ * @example
+ * ```ts
+ * import { random } from "rt:crypto";
+ * const secret = random.bytes(20);
+ * const code = totp.generate(secret);
+ * console.log(code.length); // 6
+ * ```
+ */
 export function generate(secret: Bytes, options: TotpOptions = {}): string {
   const period = options.period ?? PERIOD;
   checkSecret(secret);
@@ -57,7 +67,15 @@ export function generate(secret: Bytes, options: TotpOptions = {}): string {
   return codeOf(secret, stepOf(period), options.digits ?? DIGITS);
 }
 
-/** Whether `code`, of six or eight digits, is the one of now or of a step near it. */
+/**
+ * Whether `code`, of six or eight digits, is the one of now or of a step near it.
+ * @example
+ * ```ts
+ * import { random } from "rt:crypto";
+ * const secret = random.bytes(20);
+ * console.log(totp.verify(secret, totp.generate(secret))); // true
+ * ```
+ */
 export function verify(secret: Bytes, code: string, options: { window?: i32 } = {}): boolean {
   const window = options.window ?? WINDOW;
   checkSecret(secret);
@@ -76,7 +94,15 @@ export function verify(secret: Bytes, code: string, options: { window?: i32 } = 
   return isRight;
 }
 
-/** What an authenticator app reads, usually from a QR code, to have the codes of `account`. */
+/**
+ * What an authenticator app reads, usually from a QR code, to have the codes of `account`.
+ * @example
+ * ```ts
+ * import { random } from "rt:crypto";
+ * const uri = totp.uri(random.bytes(20), "ada@example.com", "Shop");
+ * console.log(uri.startsWith("otpauth://totp/")); // true
+ * ```
+ */
 export function uri(secret: Bytes, account: string, issuer: string): string {
   checkSecret(secret);
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`;

@@ -136,6 +136,14 @@ class Programs(unittest.TestCase):
         self.assertEqual(made, {"command": [str(copy / "dist/techempower")], "version": "rt 0.1.0"})
         self.assertEqual([file.name for file in copy.iterdir()], ["rt.toml"])
 
+    def test_a_project_in_development_has_the_route_that_is_saved(self):
+        rt = write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))
+        write(self.root / "examples/modules-200/src/routes/index.tsx", "")
+        made = prepare.make(self.root, ["modules-200"])["modules-200"]
+        copy = self.root / "target/bench/modules-200"
+        self.assertEqual(made, {"command": [str(rt), "dev", "-C", str(copy)], "version": "rt 0.1.0"})
+        self.assertIn("new Response(\"0\")", (copy / special.ROUTE_FILE).read_text(encoding="utf-8"))
+
     def test_what_is_missing_has_its_reason(self):
         with self.assertRaisesRegex(prepare.NotReady, "m0_hello"):
             prepare.make(self.root, ["rt"])

@@ -1,4 +1,5 @@
 // The clock that every function of the module reads (028 FR-008).
+// @internal
 
 import { type Instant, instantOf } from "./instant.ts";
 import { timeMonotonic, timeNow } from "./native.ts";
@@ -26,6 +27,13 @@ export function monotonicNanos(): i64 {
   return source === null ? timeMonotonic() : source.monotonic();
 }
 
+/**
+ * The clocks of the machine: the time of now, and one that never goes back.
+ * @example
+ * ```ts
+ * console.log(clock.now().epochSeconds > 0); // true
+ * ```
+ */
 export const clock: { now(): Timestamp; monotonic(): Instant } = {
   now(): Timestamp {
     return timestampOf(0, realNanos());

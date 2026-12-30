@@ -17,6 +17,7 @@ use crate::classes::prop_name;
 use crate::codes;
 use crate::function_members::is_fixed_in_functions;
 use crate::intern::{Interner, Place, Property, Signature, Type, TypeId, well_known};
+use crate::library_classes::PROTOTYPE;
 use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
 use crate::tuples::TupleShape;
@@ -155,6 +156,7 @@ impl Checker {
                 ty
             }
             Expr::This(this) => self.this_value(this.span),
+            Expr::MetaProp(meta) => self.meta_property(meta),
             Expr::SuperProp(prop) => {
                 let declared = self.super_member(prop);
                 self.narrowed_super(prop).unwrap_or(declared)
@@ -923,11 +925,20 @@ impl Checker {
     pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let object = self.types.expand(object);
         let declared = self.declared_property(object, name);
+        if name == PROTOTYPE && declared == Some(well_known::ERROR) && self.is_object_constructor(object) {
+            // `Object` says nothing of its members: those of any object.
+            return Some(well_known::NON_PRIMITIVE);
+        }
         // A member without a type written has the one its body gives.
         if declared.is_some_and(|ty| !self.has_error(ty)) {
             return declared;
         }
         self.inferred_member(object, name).or_else(|| self.type_late_property(object, name)).or(declared)
+    }
+
+    /// Whether `ty`, without its name, is the type of the global `Object`.
+    fn is_object_constructor(&mut self, ty: TypeId) -> bool {
+        self.library_value("Object").is_some_and(|constructor| self.types.expand(constructor) == ty)
     }
 
     /// The member `name` of the interface `interface` of the library.
@@ -1416,11 +1427,21 @@ impl Checker {
         signature: &Signature,
         arg_types: &[TypeId],
     ) -> Option<(usize, TypeId, TypeId)> {
+        self.misfit_by(signature, arg_types, Self::assignable)
+    }
+
+    /// The first argument that `fits` says that does not fit its parameter of `signature`.
+    pub(crate) fn misfit_by(
+        &mut self,
+        signature: &Signature,
+        arg_types: &[TypeId],
+        fits: fn(&mut Self, TypeId, TypeId) -> bool,
+    ) -> Option<(usize, TypeId, TypeId)> {
         let signature = self.types.spread_params(signature);
         arg_types.iter().enumerate().find_map(|(i, ty)| {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest))?;
             let target = if param.rest { self.element_of(param.ty) } else { self.argument_type(param) };
-            (!self.assignable(*ty, target)).then_some((i, *ty, target))
+            (!fits(self, *ty, target)).then_some((i, *ty, target))
         })
     }
 
@@ -1570,7 +1591,7 @@ impl Checker {
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
     /// expected, TS2820 for a string literal close to one of the union the target is, TS2322 or TS2345 otherwise.
     pub(crate) fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
-        if self.report_narrowing(ty, target, at) {
+        if self.report_narrowing(ty, target, at) || self.report_unknown_href(ty, target, at) {
             return;
         }
         if !argument && self.only_readonly_differs(ty, target) {
@@ -2331,6 +2352,9 @@ impl Checker {
                 self.ir.expression(self.file, &Expr::Ident(binding.id.clone()), ty);
             }
             SimpleAssignTarget::Member(member) => self.ir.expression(self.file, &Expr::Member(member.clone()), ty),
+            SimpleAssignTarget::SuperProp(prop) => {
+                self.ir.expression(self.file, &Expr::SuperProp(prop.clone()), ty);
+            }
             SimpleAssignTarget::Paren(paren) => self.ir.expression(self.file, &paren.expr, ty),
             SimpleAssignTarget::TsNonNull(inner) => self.ir.expression(self.file, &inner.expr, ty),
             _ => {}

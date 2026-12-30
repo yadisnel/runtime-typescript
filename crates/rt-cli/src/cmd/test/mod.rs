@@ -21,6 +21,7 @@ pub mod program;
 pub mod records;
 pub mod report;
 pub mod results;
+pub mod route;
 pub mod runs;
 pub mod snapshots;
 
@@ -147,7 +148,7 @@ fn file(project: &Project, (program, service): (&Program, &Service), path: &str,
     let mut command = runs::command(&program.executable, &project.folder, &arguments);
     command.env(service::VARIABLE, service.place());
     let mut results = match runs::run(command, &mut follower) {
-        Ok((end, errors)) => follower.finish(&end, &errors),
+        Ok(end) => follower.finish(&end),
         Err(error) => {
             let text = format!("cannot run `{}`: {error}", program.executable.display());
             of_file(Problem { text, ..Problem::default() })

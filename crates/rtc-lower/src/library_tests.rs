@@ -50,7 +50,7 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn is_promise(&mut self, value: Value) -> Lower<Value> {
+    pub fn is_promise(&mut self, value: Value) -> Lower<Value> {
         let ty = self.ty(value);
         if let Type::Union(_) = ty {
             return self.per_member(value, &Type::I1, |f, inner, _| f.is_promise(inner).map(Some));

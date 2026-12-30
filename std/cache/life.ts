@@ -3,6 +3,7 @@ import { i64 } from "../num/convert.ts";
 import { Duration } from "../time/duration.ts";
 import { programSetting } from "./native.ts";
 
+/** How long a cached result is good: a profile by its name, or its three times. */
 export type CacheLife =
   | "seconds"
   | "minutes"

@@ -600,6 +600,7 @@ fn the_table_of_hpack_is_the_one_announced() {
         failed(&c.conn.feed(&raw(kind::HEADERS, flag::END_HEADERS, 1, &[0x3f, 0xe1, 0x1f]))),
         code::COMPRESSION_ERROR
     );
+    assert_eq!(c.conn.abuse(), Some(Abuse::Fields));
 }
 
 #[test]

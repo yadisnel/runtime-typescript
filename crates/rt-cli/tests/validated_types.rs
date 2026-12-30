@@ -78,6 +78,34 @@ fn a_type_without_a_decoder_is_reported_and_a_decimal_has_one() {
     }
 }
 
+const TIMES: &str = r#"import { json } from "rt:json";
+import { Duration, Instant, PlainDate, PlainDateTime, PlainTime, Timestamp, TimeZone, ZonedDateTime } from "rt:time";
+import { validate } from "rt:validate";
+interface Written { a: Duration; b: PlainDate; c: PlainDateTime; d: PlainTime; e: Timestamp | null; f?: ZonedDateTime[] }
+class Timestamps {
+  x = 1;
+}
+export function read(text: string): unknown[] {
+  return [
+    json.parse<Written>(text),
+    json.parse<Instant>(text),
+    json.parse<TimeZone>(text),
+    json.parse<Timestamps>(text),
+    json.parse<Date>(text),
+    validate<Timestamp>(text),
+  ];
+}
+"#;
+
+#[test]
+fn a_text_of_json_writes_the_objects_of_time_that_have_one() {
+    let (codes, shown) = checked(&[("src/main.ts".to_owned(), TIMES.to_owned())]);
+    assert_eq!(codes, ["validate::type"; 5], "{shown}");
+    for wrong in ["Instant", "TimeZone", "Timestamps", "Date", "Timestamp"] {
+        assert!(shown.contains(&format!("no value can be validated as a `{wrong}`\n")), "no `{wrong}` in\n{shown}");
+    }
+}
+
 const PACKED: &str = r#"import { Bytes } from "rt:bytes";
 import { msgpack } from "rt:encoding";
 class Point {

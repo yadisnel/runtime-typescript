@@ -9,7 +9,16 @@ const GROUP: i32 = 7;
 /** The place of the only bit of a `u64` that the tenth byte of LEB128 has. */
 const LAST_SHIFT: i32 = 63;
 
-/** Reads the values of a binary format from a `Bytes`. */
+/**
+ * Reads the values of a binary format from a `Bytes`.
+ * @example
+ * ```ts
+ * const reader = new Reader(Bytes.from([0, 3, 97, 98, 99]));
+ * const length = reader.u16be();
+ * console.log(reader.text(length)); // abc
+ * console.log(reader.remaining); // 0
+ * ```
+ */
 export class Reader {
   readonly #bytes: Handle;
   readonly #start: i64;

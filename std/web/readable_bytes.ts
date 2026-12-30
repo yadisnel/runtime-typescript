@@ -9,7 +9,7 @@ import {
   ReadableController,
   type ReadRequest,
 } from "./readable_controller.ts";
-import { invalidState, Line, promised } from "./stream_parts.ts";
+import { begun, invalidState, Line, promised } from "./stream_parts.ts";
 
 export interface ByteSource {
   autoAllocateChunkSize?: number;
@@ -70,6 +70,18 @@ function invalidView(message: string): TypeError {
   return error;
 }
 
+/**
+ * The memory that a reader gave, for the source to fill.
+ * @example
+ * ```ts
+ * function fill(request: ReadableStreamBYOBRequest): void {
+ *   const { view } = request;
+ *   if (view === null) return;
+ *   new Uint8Array(view.buffer, view.byteOffset, view.byteLength).fill(7);
+ *   request.respond(view.byteLength);
+ * }
+ * ```
+ */
 export class ReadableStreamBYOBRequest {
   #controller: ReadableByteStreamController | undefined;
   #view: Uint8Array | null;
@@ -116,6 +128,20 @@ export class ReadableStreamBYOBRequest {
   }
 }
 
+/**
+ * What the source of a stream of bytes uses to give them.
+ * @example
+ * ```ts
+ * const bytes = new ReadableStream<Uint8Array>({
+ *   type: "bytes",
+ *   start(controller) {
+ *     controller.enqueue(new Uint8Array([104, 105]));
+ *     controller.close();
+ *   },
+ * });
+ * console.log(await new Response(bytes).text()); // hi
+ * ```
+ */
 export class ReadableByteStreamController extends ReadableController<Uint8Array> {
   readonly #stream: ByteStream;
   #source: ByteSource | undefined;
@@ -382,7 +408,7 @@ export class ReadableByteStreamController extends ReadableController<Uint8Array>
 
   async #started(started: unknown): Promise<void> {
     try {
-      await started;
+      await begun(started);
     } catch (error) {
       this.fail$(error);
       return;

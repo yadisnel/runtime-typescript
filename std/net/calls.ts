@@ -38,6 +38,7 @@ export const RELOAD: i64 = 27;
 /** What the operations take for a number that was not given. */
 export const NONE: i64 = -1;
 
+/** An end of a connection. */
 export interface SocketAddr {
   address: string;
   port: i32;

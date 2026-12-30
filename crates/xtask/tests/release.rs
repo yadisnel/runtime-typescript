@@ -67,6 +67,7 @@ fn place(root: &Path) -> Place {
         sysroot: root.join("rust"),
         cargo_home: root.join("cargo"),
         llvm: root.join("llvm"),
+        commit: Some("0a1b".to_owned()),
     }
 }
 
@@ -151,6 +152,7 @@ fn the_builds_take_the_paths_of_the_machine_out() {
     let line = list[0].line();
     assert!(line.contains("--profile toolchain --package rt-cli --target x86_64-unknown-linux-musl"), "{line}");
     assert!(list[0].env.contains(&("RT_LLVM_DIR".to_owned(), place.llvm.display().to_string())));
+    assert!(list[0].env.contains(&("RT_COMMIT".to_owned(), "0a1b".to_owned())));
     let line = list[1].line();
     assert!(line.contains("-- --emit=llvm-bc=") && line.ends_with("/release/librt_runtime.bc"), "{line}");
     for step in &list {
@@ -160,6 +162,17 @@ fn the_builds_take_the_paths_of_the_machine_out() {
         assert_eq!(maps, ["/rt", "/cargo", "/rust"]);
         assert_eq!(value("SOURCE_DATE_EPOCH"), Some("0"));
     }
+}
+
+#[test]
+fn llvm_is_built_once() {
+    let folder = TempDir::new("llvm").expect("a folder");
+    let mut place = place(&folder);
+    let there = steps(&place, LINUX_X64).len();
+    place.llvm = folder.join("target/llvm/x64");
+    let list = steps(&place, LINUX_X64);
+    assert_eq!(list.len(), there + 1);
+    assert_eq!(list[0].line(), format!("scripts/build-llvm.sh {} x86_64-linux-musl", place.llvm.display()));
 }
 
 #[test]
@@ -389,6 +402,8 @@ fn a_new_key_goes_to_vault_and_only_its_public_part_is_told() {
 /// Publishes `version` with an answer and a `gh` with this text; gives the result, the question and what `gh` was told.
 fn published(version: &str, answer: &str, text: &str) -> (Result<(), String>, String, String) {
     let folder = TempDir::new("publish").expect("a folder");
+    write(&folder, "docs/audits/external-scope.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
+    write(&folder, "docs/audits/2027-01-01-external-tls.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
     let told = folder.join("told");
     let text = format!("echo \"$*\" >> '{}'\n{text}", told.display());
     let program = program(&folder, "gh", &text);
@@ -419,6 +434,16 @@ fn nothing_is_published_without_the_word_of_the_owner() {
     assert!(told.ends_with(" a.tar.zst manifest.json manifest.json.sig\n") && told.lines().count() == 1, "{told}");
     let (done, _, _) = published("0.2.0", "0.2.0", "exit 1");
     assert!(done.is_err_and(|why| why.ends_with("did not publish v0.2.0")));
+}
+
+#[test]
+fn nothing_is_published_before_the_external_audit_ends() {
+    // The repository of rt itself, whose audit has no report.
+    let root = repository();
+    let plan = Plan { root: &root, folder: &root, version: "0.2.0", commit: "c0ffee", keys: &[] };
+    let mut ask = |_: &str| -> Result<String, String> { panic!("nobody is asked") };
+    let done = publish(&plan, &[], &mut Publisher { program: "gh".to_owned(), ask: &mut ask });
+    assert!(done.is_err_and(|why| why.starts_with("a release waits for the external audit: ")));
 }
 
 #[test]

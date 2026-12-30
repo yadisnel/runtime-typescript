@@ -31,6 +31,7 @@ pub const DRAIN_MS: u64 = 5_000;
 const CLIENT: &str = include_str!("client.js");
 const HTML: &str = "text/html";
 const BODY_END: &[u8] = b"</body>";
+const TEMPORARY_REDIRECT: u16 = 307;
 const FORBIDDEN: u16 = 403;
 const BAD_REQUEST: u16 = 400;
 const UPGRADE_REQUIRED: u16 = 426;
@@ -79,6 +80,24 @@ impl Dev {
             return Some(Answer::Whole(Response::problem(FORBIDDEN)));
         }
         Some(if path == CLIENT_PATH { Answer::Whole(client()) } else { socket(request) })
+    }
+
+    /// The answer to a `request` of a browser that comes when another process serves, on a connection that was open before:
+    /// to ask again, on a new connection. This process would give a page of the build before, which would load twice.
+    /// Nothing for any other client, whose request this process answers.
+    #[must_use]
+    pub fn moved(request: &Request) -> Option<Answer> {
+        let has = |name| field(&request.headers, name).is_some();
+        let asks_for_page = || field(&request.headers, "accept").is_some_and(|kinds| kinds.contains(HTML));
+        // A target that starts with two bars would lead to another site.
+        let is_path = request.target.starts_with('/') && !request.target.starts_with("//");
+        let goes = is_path
+            && ["GET", "HEAD"].contains(&&*request.method)
+            && !has("upgrade")
+            && (has("sec-fetch-mode") || asks_for_page());
+        let headers = [("Location", &*request.target), ("Cache-Control", "no-store")];
+        let headers = headers.map(|(name, value)| (name.to_owned(), value.to_owned())).to_vec();
+        goes.then(|| Answer::Whole(Response { status: TEMPORARY_REDIRECT, headers, body: Vec::new() }))
     }
 
     /// `answer` with the client, when it is a page.

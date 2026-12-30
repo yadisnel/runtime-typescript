@@ -17,7 +17,15 @@ type OAuthErrorCode =
   | "ERR_OAUTH_PROVIDER"
   | "ERR_OAUTH_ID_TOKEN";
 
-/** The error of a sign-in. No message has a code, a token or a secret. */
+/**
+ * The error of a sign-in. No message has a code, a token or a secret.
+ * @example
+ * ```ts
+ * function reasonOf(error: unknown): string {
+ *   return error instanceof OAuthError ? error.reason ?? error.code : "";
+ * }
+ * ```
+ */
 export class OAuthError extends Error {
   override code: string;
   /** The `error` of the provider, such as `access_denied`. */
@@ -31,6 +39,7 @@ export class OAuthError extends Error {
   }
 }
 
+/** The tokens that a provider gives. */
 export interface OAuthTokens {
   accessToken: string;
   refreshToken?: string;
@@ -39,6 +48,7 @@ export interface OAuthTokens {
   scope?: string;
 }
 
+/** The claims of an ID token of OpenID Connect. */
 export interface IdTokenClaims extends JwtClaims {
   iss: string;
   sub: string;

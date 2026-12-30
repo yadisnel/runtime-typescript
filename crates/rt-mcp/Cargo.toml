@@ -25,5 +25,7 @@ rt-names = { path = "../rt-names" }
 rt-project = { path = "../rt-project" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-resolve = { path = "../rtc-resolve" }
+rtc-sql = { path = "../rtc-sql" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-syntax = { path = "../rtc-syntax" }
+rtc-types = { path = "../rtc-types" }

@@ -2,6 +2,8 @@
 
 #[path = "routes/editor.rs"]
 mod editor;
+#[path = "routes/links.rs"]
+mod links;
 mod support;
 
 use std::fs;

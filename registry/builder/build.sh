@@ -1,0 +1,40 @@
+#!/bin/sh
+# The reference build of PACKAGE at VERSION: /work/out/ir.tar.zst with the IR that the cache of `rt` keeps for it, and its
+# documentation. The tests are in test.sh, so that no code of the package runs before the files of this one are taken.
+. /opt/registry/common.sh
+
+# 128 MiB. The registry holds the file in memory while it stores it.
+MOST=134217728
+
+open_package > /dev/null
+
+# A package that exports nothing has no documentation, and it is no error.
+if rt doc -C "$SPACE/package" --json --out "$SPACE/doc"; then
+  rt doc -C "$SPACE/package" --llms --out "$SPACE/doc"
+  cp "$SPACE/doc/doc.json" "$SPACE/doc/llms.txt" "$SPACE/doc/llms-full.txt" "$OUT/"
+fi
+
+# The IR is that of a program which has the package from the registry, as it will be for everybody. A release build
+# compiles the whole program as one and leaves nothing for a package.
+mkdir -p "$HOME/user/src"
+cd "$HOME/user" || exit 1
+printf '[package]\nname = "reference-build"\nversion = "0.0.0"\n\n[dependencies]\n"%s" = "=%s"\n\n[registries]\ndefault = "%s"\n' \
+  "$PACKAGE" "$VERSION" "$REGISTRY" > rt.toml
+printf 'import * as used from "%s";\n\nconsole.log(Object.keys(used).length);\n' "$PACKAGE" > src/main.ts
+rt build
+
+# A package with a scope has its folder in that of the scope.
+kept="$HOME/.cache/rt/deps/$PACKAGE@$VERSION"
+if [ ! -d "$kept" ]; then
+  echo "the build left no IR of $PACKAGE $VERSION" >&2
+  exit 1
+fi
+# Without what the build notes of its own questions to the registry.
+tar --create --directory "$kept" --format=ustar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+  --exclude=./asked --transform='s,^[.]/,,' . \
+  | zstd --quiet -19 -o "$SPACE/ir.tar.zst"
+if [ "$(stat --format=%s "$SPACE/ir.tar.zst")" -gt "$MOST" ]; then
+  echo "the IR of $PACKAGE $VERSION is larger than 128 MiB" >&2
+  exit 1
+fi
+mv "$SPACE/ir.tar.zst" "$OUT/ir.tar.zst"

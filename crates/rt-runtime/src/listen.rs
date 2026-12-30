@@ -214,9 +214,17 @@ pub(crate) fn stop_accepting_on_this_core() {
     }
 }
 
-/// Stops accepting on every core (after a successor took the listeners); callable from any thread.
-pub(crate) fn stop_accepting_everywhere() {
-    rt_engine::engine::core::alien::run_on_every_shard(stop_accepting_on_this_core);
+/// Stops accepting on every core (after a successor took the listeners) and waits until all of them have, up to `limit`;
+/// callable from any thread that is not of a core.
+pub(crate) fn stop_accepting_everywhere(limit: Duration) {
+    let (sender, cores) = std::sync::mpsc::channel();
+    rt_engine::engine::core::alien::run_on_every_shard(move || {
+        stop_accepting_on_this_core();
+        let _ = sender.send(());
+    });
+    let end = Instant::now() + limit;
+    // The channel closes with the last core.
+    while cores.recv_timeout(end.saturating_duration_since(Instant::now())).is_ok() {}
 }
 
 impl Listener {

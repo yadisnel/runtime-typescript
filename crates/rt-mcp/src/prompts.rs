@@ -3,6 +3,7 @@
 use rt_json_core::{Object, Value};
 use rt_lsp::message::object;
 use rtc_resolve::routes::patterns;
+use rtc_sql::migrations;
 
 use crate::project::{Host, why};
 use crate::shape::{Field, Shape};
@@ -27,6 +28,20 @@ pub const PROMPTS: &[Prompt] = &[
         description: "The file and the steps of a new route of the server.",
         arguments: &[Field::needed("path", Shape::Text, "The path of its URL, with its parameters, as `/users/:id`.")],
         steps: route,
+    },
+    Prompt {
+        name: "add-server-function",
+        title: "Add a server function",
+        description: "The file and the steps of a new query or action that the browser calls.",
+        arguments: &[Field::needed("name", Shape::Text, "Its name, as `addToCart`.")],
+        steps: server_function,
+    },
+    Prompt {
+        name: "add-migration",
+        title: "Add a migration",
+        description: "The files and the steps of a new migration of the database.",
+        arguments: &[Field::needed("name", Shape::Text, "What it does, as `add_users`.")],
+        steps: migration,
     },
     Prompt {
         name: "add-module",
@@ -126,6 +141,51 @@ fn route(host: &Host, path: &str) -> Result<String, String> {
          4. Call `rt_check` and correct what it finds. `rt_fix` makes the rewrites that the diagnostics propose, and \
          `rt_explain` explains a code.\n\
          5. Call `rt_routes` and see that `{path}` is there with its methods.\n"
+    ))
+}
+
+fn server_function(host: &Host, name: &str) -> Result<String, String> {
+    let is_first = |c: char| c.is_alphabetic() || "_$".contains(c);
+    let is_name = name.starts_with(is_first) && name.chars().all(|c| is_first(c) || c.is_alphanumeric());
+    if !is_name {
+        return Err(format!("`{name}` is not the name of a function: it is written as `addToCart`"));
+    }
+    host.project().map_err(|error| why(&error))?;
+    Ok(format!(
+        "Add the server function `{name}` to this rt project.\n\n\
+         1. Read the resource `rt://server-functions`. The project may have one that does it, or a file for it.\n\
+         2. Write it in a `*.server.ts` file of `src/`, whose code never goes to the browser: \
+         `export const {name} = query(async (ctx: Ctx, input: Input): Promise<Output> => …)`, with `query` of \
+         `rt:http` when it only reads, `action` when it changes something and `stream` when it gives values one after \
+         another.\n\
+         3. Declare the types of the input and of the output. rt checks the input against its type before the function \
+         runs, so the brands of `rt:validate` are where its limits go.\n\
+         4. Anybody can call it: check in it who asks.\n\
+         5. Call `rt_check` and correct what it finds, and see with `rt_server_functions` that `{name}` is there.\n"
+    ))
+}
+
+fn migration(host: &Host, name: &str) -> Result<String, String> {
+    if !migrations::is_name(name) {
+        return Err(format!("`{name}` is not the name of a migration: it has letters, digits, `_` and `-`"));
+    }
+    let project = host.project().map_err(|error| why(&error))?;
+    let folder = migrations::FOLDER;
+    let all = migrations::read(&project.folder.join(folder)).map_err(|error| error.to_string())?;
+    let last = all.last().map_or_else(
+        || "The project has no migrations yet.".to_owned(),
+        |last| format!("The last one is `{folder}/{}`.", last.file),
+    );
+    Ok(format!(
+        "Add the migration `{name}` to this rt project. {last}\n\n\
+         1. Run `rt sql new {name}`. It writes two files in `{folder}/` with the next number: the `.sql` with the \
+         change and the `.down.sql` that undoes it. When the change is already made in a database, \
+         `rt sql diff {name}` writes the statements too.\n\
+         2. Write the statements in the two files. Do not change a migration that has already run in a database: write \
+         another one.\n\
+         3. Run `rt sql prepare`, which checks the queries of the project against the new schema, and commit what it \
+         writes.\n\
+         4. Call `rt_check` and correct the queries that do not fit any more.\n"
     ))
 }
 

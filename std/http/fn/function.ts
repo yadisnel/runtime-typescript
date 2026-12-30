@@ -1,13 +1,29 @@
 // What the queries, the actions and the streams have in common (044).
+import type { HashMap } from "../../collections/structures/hashmap.ts";
 import type { Ctx } from "../../web/context.ts";
 import { HttpError } from "../../web/http_error.ts";
 
 /** The path of every function, before its name. */
 export const PATH = "/_rt/fn";
 
+/** The names of the fields whose values the page does not get back, which `Field` adds for `type="password"`. */
+export const SECRET_FIELD = "rt-secret";
+/** The `id` of the form that was sent, for a page with several of the same action. */
+export const FORM_FIELD = "rt-form";
+
 const NOT_ALLOWED = 405;
 const NO_CONTENT = 204;
 
+/**
+ * What a function of the server is: it reads, it changes something, or it gives values as it has them.
+ * @example
+ * ```ts
+ * function isRead(kind: FunctionKind): boolean {
+ *   return kind === "query";
+ * }
+ * console.log(isRead("action")); // false
+ * ```
+ */
 export type FunctionKind = "query" | "action" | "stream";
 
 export abstract class ServerFunction {
@@ -29,13 +45,55 @@ export abstract class ServerFunction {
   abstract answer$(ctx: Ctx): Promise<Response>;
 }
 
-/** An action of any types. */
+/** What was wrong with a form. */
+export interface FormFailure {
+  /** What is wrong with each field. */
+  readonly fieldErrors: HashMap<string, string[]>;
+  /** What is wrong with the form as a whole. */
+  readonly formError?: string | undefined;
+  /** What the person wrote, without the passwords and the secrets. */
+  readonly values: HashMap<string, string>;
+}
+
+/**
+ * An action of any types.
+ * @example
+ * ```ts
+ * function count(actions: readonly AnyAction[]): number {
+ *   return actions.length;
+ * }
+ * ```
+ */
 export abstract class AnyAction extends ServerFunction {
   /** The queries that say that this action invalidates them. */
   readonly invalidates$: AnyQuery[] = [];
+  /** Whether a request needs the CSRF token. */
+  readonly isProtected$: boolean;
+
+  constructor(isProtected: boolean) {
+    super();
+    this.isProtected$ = isProtected;
+  }
+
+  /** Whether it leaves its result for the page, as one of `formAction` does. */
+  get hasResult$(): boolean {
+    return false;
+  }
+
+  /** Takes what was wrong with the form with this `id` that brought to the page of `ctx`. */
+  failureOf$(_ctx: Ctx, _id: string | undefined): FormFailure | undefined {
+    return undefined;
+  }
 }
 
-/** A query of any types. */
+/**
+ * A query of any types.
+ * @example
+ * ```ts
+ * const users = query(async (_ctx, input: { page: i32 }) => [`page ${input.page}`]);
+ * const shown: AnyQuery[] = [users];
+ * ```
+ */
 export abstract class AnyQuery extends ServerFunction {
   /** The actions after which its outputs are old. */
   readonly invalidatedBy$: readonly AnyAction[];

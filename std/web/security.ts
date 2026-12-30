@@ -44,7 +44,13 @@ function headersOf(options: SecurityHeaderOptions): [string, string][] {
   return headers;
 }
 
-/** Changes the headers that protect the answers of a folder. What a handler writes itself comes before. */
+/**
+ * Changes the headers that protect the answers of a folder. What a handler writes itself comes before.
+ * @example
+ * ```ts
+ * export const embedded = securityHeaders({ frame: "sameorigin", referrerPolicy: "no-referrer" });
+ * ```
+ */
 export function securityHeaders(options: SecurityHeaderOptions): Middleware {
   // A value that no header takes is an error here, and not in each request.
   const headers = [...new Headers(headersOf(options))];

@@ -14,6 +14,8 @@
 ; @beside(3.5) = 3.5
 ; @replaced(3.5) = 3.5
 ; @truncated(9) = 12
+; @of_type_nobody_makes() = 0
+; @promise_nobody_makes() = 0
 module "arrays.ts"
 file "arrays.ts"
 shape 0 Point { x: f64 }
@@ -425,4 +427,22 @@ block0:
     v5 = load_elem v4, v1
     v6 = load_field v5, 0
     return v6
+}
+
+fn @of_type_nobody_makes() -> i64 span(arrays.ts:1:1) {
+block0:
+    v0 = iconst.i64 0
+    v1 = alloc_heap array<f64>, v0
+    v2 = cast.ptr v1
+    v3 = array_of v2, f32
+    v4 = uext.i64 v3
+    return v4
+}
+
+fn @promise_nobody_makes() -> i64 span(arrays.ts:1:1) {
+block0:
+    v0 = promise_new.heap f64
+    v1 = promise_of v0, i32
+    v2 = uext.i64 v1
+    return v2
 }

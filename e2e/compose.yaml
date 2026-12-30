@@ -3,9 +3,29 @@ services:
   # ACME test server: its directory is https://localhost:14000/dir (032).
   pebble:
     image: ghcr.io/letsencrypt/pebble:2.10.3@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+    command: ["-config", "/rt/pebble.json"]
+    environment:
+      # Without the random waits of an authority with work.
+      PEBBLE_VA_NOSLEEP: "1"
+    volumes:
+      - ./pebble.json:/rt/pebble.json:ro
     ports:
       - "127.0.0.1:14000:14000"
       - "127.0.0.1:15000:15000"
+  # The test suite of Autobahn (035): the client of its cases runs once the server of the test listens, and the other one
+  # waits for the client of the test.
+  autobahn-client:
+    image: crossbario/autobahn-testsuite:25.10.1@sha256:519915fb568b04c9383f70a1c405ae3ff44ab9e35835b085239c258b6fac3074
+    platform: linux/amd64
+    command: ["/rt/client.sh"]
+    volumes:
+      - ./autobahn:/rt:ro
+  autobahn-server:
+    image: crossbario/autobahn-testsuite:25.10.1@sha256:519915fb568b04c9383f70a1c405ae3ff44ab9e35835b085239c258b6fac3074
+    platform: linux/amd64
+    command: ["wstest", "--mode", "fuzzingserver", "--spec", "/rt/server.json", "--webport", "0"]
+    volumes:
+      - ./autobahn:/rt:ro
   # The three stores of leases and queues (030, 037, 044, 066).
   redis:
     image: redis:7.4.12@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
@@ -99,6 +119,33 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+  # The same with TLS (050): one begins it with STARTTLS, has a password and refuses recipients; the other has it from the
+  # start.
+  mailpit-starttls:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    environment:
+      MP_SMTP_TLS_CERT: /rt/cert.pem
+      MP_SMTP_TLS_KEY: /rt/key.pem
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      MP_SMTP_AUTH: "me:secret"
+      MP_SMTP_ALLOWED_RECIPIENTS: "@b\\.example$$"
+    volumes:
+      - ./mailpit:/rt:ro
+  mailpit-tls:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    environment:
+      MP_SMTP_TLS_CERT: /rt/cert.pem
+      MP_SMTP_TLS_KEY: /rt/key.pem
+      MP_SMTP_REQUIRE_TLS: "true"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+    volumes:
+      - ./mailpit:/rt:ro
+  # It sends what it takes to the container of the tests (053).
+  otel-collector:
+    image: otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83
+    command: ["--config", "/rt/otel.yaml"]
+    volumes:
+      - ./otel.yaml:/rt/otel.yaml:ro
   # OpenID Connect provider: http://127.0.0.1:5556/dex (047).
   dex:
     image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab

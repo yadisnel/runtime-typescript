@@ -15,7 +15,6 @@ use rt_e2e::toolchain::Toolchain;
 const CONNECTIONS: usize = 16;
 /// `shutdown.drain` of the program.
 const DRAIN: Duration = Duration::from_secs(2);
-const PATIENCE: Duration = Duration::from_secs(10);
 /// Enough for the server to read what was sent.
 const MOMENT: Duration = Duration::from_millis(150);
 
@@ -28,13 +27,7 @@ fn program() -> &'static Path {
 }
 
 fn started(cores: &str) -> Server {
-    let server = Server::start(program(), &[("RT_CORES", cores)]);
-    let start = Instant::now();
-    while Client::connect(server.address).get("/_rt/health").status != 200 {
-        assert!(start.elapsed() < PATIENCE, "it is never ready");
-        thread::sleep(Duration::from_millis(5));
-    }
-    server
+    Server::start(program(), &[("RT_CORES", cores)])
 }
 
 /// Stops the server after a request of `path`, on one core.

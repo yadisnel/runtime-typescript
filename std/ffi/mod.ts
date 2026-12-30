@@ -1,4 +1,5 @@
 // `rt:ffi` (060): what the modules that `rt check` writes for the crates of a project import. A program has no use for it.
+// @internal
 
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { type Handle, wholeOf, wrapped } from "../bytes/native.ts";

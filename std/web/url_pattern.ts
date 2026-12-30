@@ -4,6 +4,7 @@ import { named } from "../lang/regexp.ts";
 import { urlPattern, urlPatternInput } from "./native.ts";
 import type { URL } from "./url.ts";
 
+/** The parts of a `URLPattern`, each one a pattern. */
 export interface URLPatternInit {
   baseURL?: string;
   hash?: string;
@@ -16,8 +17,10 @@ export interface URLPatternInit {
   username?: string;
 }
 
+/** What a `URLPattern` is made of and compared with. */
 export type URLPatternInput = string | URLPatternInit;
 
+/** Whether a `URLPattern` takes upper and lower case as the same. */
 export interface URLPatternOptions {
   ignoreCase?: boolean;
 }
@@ -25,11 +28,13 @@ export interface URLPatternOptions {
 /** The text of each group, nothing for one that took no part. */
 export type PatternGroups = Partial<NonNullable<RegExpExecArray["groups"]>>;
 
+/** What a part of an address has for each group of its pattern. */
 export interface URLPatternComponentResult {
   input: string;
   groups: PatternGroups;
 }
 
+/** What `exec` finds in each part of an address. */
 export interface URLPatternResult {
   hash: URLPatternComponentResult;
   hostname: URLPatternComponentResult;
@@ -114,6 +119,15 @@ class Part {
   }
 }
 
+/**
+ * Tells whether an address has a form, and takes its parts.
+ * @example
+ * ```ts
+ * const users = new URLPattern({ pathname: "/users/:id" });
+ * const found = users.exec("https://example.com/users/7");
+ * console.log(found?.pathname.groups["id"]); // 7
+ * ```
+ */
 export class URLPattern {
   readonly #parts: Part[] = [];
   readonly hasRegExpGroups: boolean;

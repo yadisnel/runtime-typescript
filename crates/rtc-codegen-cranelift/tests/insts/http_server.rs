@@ -57,6 +57,11 @@ fn events(request: &Request) -> (String, String, String) {
     ("200".to_owned(), "Content-Type: text/event-stream; charset=utf-8\r\n".to_owned(), body.to_owned())
 }
 
+/// What a request says, which the answer gives back.
+fn said(request: &Request) -> String {
+    format!("{} [{}] {}", request.line, request.fields.join(", "), request.body)
+}
+
 /// The status, the fields and the body of the answer to a request.
 fn answer(request: &Request) -> (String, String, String) {
     let (_, target) = request.line.split_once(' ').expect("a target");
@@ -75,14 +80,13 @@ fn answer(request: &Request) -> (String, String, String) {
             ("200".to_owned(), "Content-Type: text/event-stream\r\n".to_owned(), body)
         }
         ["json"] => ("200".to_owned(), "Content-Type: application/json\r\n".to_owned(), "{\"a\":[1,2]}".to_owned()),
-        _ => {
-            let fields = request.fields.join(", ");
-            ("200".to_owned(), String::new(), format!("{} [{fields}] {}", request.line, request.body))
-        }
+        ["refuses"] => ("400".to_owned(), String::new(), said(request)),
+        _ => ("200".to_owned(), String::new(), said(request)),
     }
 }
 
-/// Speaks WebSocket and gives back each message, with another one after `two`. It ends after `end`, and leaves without a word after `leave`.
+/// Speaks WebSocket and gives back each message, with another one after `two`. It ends after `end`, and leaves without a
+/// word after `leave`.
 fn echo(stream: &mut BufReader<TcpStream>, request: &Request) -> Option<()> {
     let named = |field: &String| field.split_once(": ").map(|(name, value)| (name.to_owned(), value.to_owned()));
     let fields: Vec<(String, String)> = request.fields.iter().filter_map(named).collect();

@@ -2,7 +2,9 @@
 //! `llms-full.txt`, with every symbol.
 
 use crate::comment::Comment;
+use crate::examples::extension;
 use crate::package::{Item, ModuleDoc, Package};
+use crate::shown::Shown;
 use std::fmt::Write as _;
 
 /// The name of the file with every symbol.
@@ -22,17 +24,18 @@ pub fn index(package: &Package) -> String {
     out
 }
 
-/// Every symbol, with its signature, its first paragraph and one example.
+/// Every symbol, with its signature, its first paragraph and one example, or the symbol whose example shows it.
 #[must_use]
 pub fn full(package: &Package) -> String {
     let mut out = opening(package);
+    let shown = Shown::of(package);
     for module in &package.modules {
         let _ = writeln!(out, "## {}\n", module.name);
         if !module.text.is_empty() {
             let _ = writeln!(out, "{}\n", module.text);
         }
         for item in &module.items {
-            symbol(item, &mut out);
+            symbol(module, item, &shown, &mut out);
         }
     }
     out.truncate(out.trim_end().len());
@@ -56,7 +59,17 @@ fn about(module: &ModuleDoc) -> String {
     names.join(", ")
 }
 
-fn symbol(item: &Item, out: &mut String) {
+/// Writes the example of a symbol, or where there is one that shows it.
+fn example<'p>(module: &ModuleDoc, item: &'p Item, shown: &Shown<'p>, out: &mut String) {
+    if let Some(code) = item.comment.examples.first() {
+        let _ = writeln!(out, "```{}\n{code}\n```\n", extension(code));
+    } else if let Some((of, user)) = shown.example_of(module, item) {
+        let place = if of.name == module.name { String::new() } else { format!(" of `{}`", of.name) };
+        let _ = writeln!(out, "The example of `{}`{place} shows it.\n", user.name);
+    }
+}
+
+fn symbol<'p>(module: &ModuleDoc, item: &'p Item, shown: &Shown<'p>, out: &mut String) {
     let _ = writeln!(out, "### {}\n\n```ts\n{}\n```\n", item.name, item.signature);
     if let Some(from) = &item.from {
         let _ = writeln!(out, "See `{from}`.\n");
@@ -69,9 +82,7 @@ fn symbol(item: &Item, out: &mut String) {
     if !paragraph.is_empty() {
         let _ = writeln!(out, "{paragraph}\n");
     }
-    if let Some(code) = item.comment.examples.first() {
-        let _ = writeln!(out, "```ts\n{code}\n```\n");
-    }
+    example(module, item, shown, out);
     for member in &item.members {
         let said = member.comment.summary();
         let said = if said.is_empty() { said } else { format!(": {said}") };

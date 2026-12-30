@@ -43,10 +43,10 @@ fn add_files(provider: &mut MemoryProvider, folder: &Path, at: &Path) {
 }
 
 /// The project of `files`, made as `making` says.
-fn built(files: &[(&str, &str)], making: Making<'_>) -> Analysis {
+fn built(files: &[(&str, impl AsRef<[u8]>)], making: Making<'_>) -> Analysis {
     let mut provider = MemoryProvider::default();
     for (path, text) in files {
-        provider.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
+        provider.insert_file(&format!("/p/{path}"), text.as_ref().to_vec());
     }
     let std = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
     add_files(&mut provider, &std, &project::toolchain().join("std"));
@@ -81,7 +81,7 @@ impl<'a> Visit<'a> for Lists {
 }
 
 /// Those of the pages of `files`. What the names of the classes and of the files end with is left out.
-fn lists(files: &[(&str, &str)], making: Making<'_>) -> Vec<Vec<String>> {
+fn lists(files: &[(&str, impl AsRef<[u8]>)], making: Making<'_>) -> Vec<Vec<String>> {
     let analysis = built(files, making);
     let router = analysis.checked.program.modules.iter().find(|module| module.name == APPLICATION).expect("a router");
     let mut lists = Lists::default();
@@ -93,6 +93,10 @@ fn lists(files: &[(&str, &str)], making: Making<'_>) -> Vec<Vec<String>> {
             let own = (name.to_owned(), name.split('.').next().unwrap_or_default().to_owned());
             sheet.classes.iter().map(|(own, long)| (long.clone(), own.clone())).chain([own])
         })
+        .chain(analysis.assets.fonts.values().map(|address| {
+            let name = address.trim_start_matches("/_a/");
+            (name.to_owned(), name.split('.').next().unwrap_or_default().to_owned())
+        }))
         .collect();
     let plain = |text: String| names.iter().fold(text, |text, (long, own)| text.replace(long, own));
     lists.0.into_iter().map(|list| list.into_iter().map(plain).collect()).collect()
@@ -102,6 +106,26 @@ const FILES: Making<'static> = Making::Files { kept: &Nothing, cdn: None };
 
 fn link(name: &str) -> String {
     format!("<link rel=\"stylesheet\" href=\"/_a/{name}\">")
+}
+
+/// What a client is told of the sheet `name` before the page.
+fn hint(name: &str) -> String {
+    format!("</_a/{name}>; rel=preload; as=style")
+}
+
+#[test]
+fn a_client_hears_of_the_fonts_of_a_page() {
+    let page = "import inter from \"./inter.ttf\";\nimport { Font } from \"rt:ui\";\n\
+                export default () => <h1><Font font={inter} />a</h1>;\n";
+    let font = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rt-font/tests/fonts/positions.ttf");
+    let font = fs::read(font).expect("a font");
+    let files: [(&str, &[u8]); 3] = [
+        ("src/routes/index.tsx", page.as_bytes()),
+        ("src/routes/inter.ttf", &font),
+        ("src/routes/plain.tsx", b"export default () => <h2>a</h2>;\n"),
+    ];
+    let told = "</_a/inter>; rel=preload; as=font; crossorigin".to_owned();
+    assert_eq!(lists(&files, FILES), [[told, String::new(), String::new()]]);
 }
 
 #[test]
@@ -121,7 +145,7 @@ fn a_page_has_the_rules_that_its_components_can_match() {
     );
     let card = ".card{top:6px}.card p{top:8px}".to_owned();
     let global = "h1{top:1px}.btn-big{top:3px}.late{top:5px}".to_owned();
-    assert_eq!(lists, [[card, global, String::new(), link("card") + &link("global")]]);
+    assert_eq!(lists, [[hint("card"), hint("global"), card, global, String::new(), link("card") + &link("global")]]);
 }
 
 #[test]
@@ -141,8 +165,9 @@ fn the_sheets_of_the_layout_go_first_and_each_page_has_its_own() {
         FILES,
     );
     let [first, second] = &lists[..] else { panic!("{lists:?}") };
-    let of_index = ["body{top:0}h1{top:1px}", "h1{top:2px}", "", &(link("a") + &link("b"))].map(str::to_owned);
-    let of_others = ["body{top:0}", "", &link("a")].map(str::to_owned);
+    let links = link("a") + &link("b");
+    let of_index = [&*hint("a"), &hint("b"), "body{top:0}h1{top:1px}", "h1{top:2px}", "", &links].map(str::to_owned);
+    let of_others = [&*hint("a"), "body{top:0}", "", &link("a")].map(str::to_owned);
     assert!((*first == of_index && *second == of_others) || (*first == of_others && *second == of_index), "{lists:?}");
 }
 
@@ -151,14 +176,14 @@ fn a_page_with_any_html_waits_for_its_sheets() {
     let page = "import { unsafeHTML } from \"rt:ui\";\nimport \"./a.css\";\n\
                 export default ({ ctx }: { ctx: { url: URL } }) => <p>{unsafeHTML(ctx.url.search)}</p>;\n";
     let files = [("src/routes/index.tsx", page), ("src/routes/a.css", "h1 { top: 0 }")];
-    assert_eq!(lists(&files, FILES), [[link("a"), String::new()]]);
+    assert_eq!(lists(&files, FILES), [[hint("a"), link("a"), String::new()]]);
 }
 
 #[test]
 fn a_page_waits_for_its_sheets_under_rt_dev() {
     let page = "import \"./a.css\";\nexport default () => <h1>a</h1>;\n";
     let files = [("src/routes/index.tsx", page), ("src/routes/a.css", "h1 { top: 0 }")];
-    assert_eq!(lists(&files, Making::Whole { kept: &Nothing }), [[link("a"), String::new()]]);
+    assert_eq!(lists(&files, Making::Whole { kept: &Nothing }), [[hint("a"), link("a"), String::new()]]);
     assert_eq!(lists(&files, Making::Types), Vec::<Vec<String>>::new());
 }
 
@@ -183,7 +208,7 @@ fn a_sheet_whose_names_go_elsewhere_has_all_of_them() {
     for (page, rest) in uses {
         let files = [("src/routes/index.tsx", page), ("src/ui/rest.ts", rest), ("src/routes/card.module.css", CARD)];
         let lists = lists(&files, FILES);
-        assert_eq!(lists[0][0], ".card{top:6px}.other{top:7px}", "{page}");
+        assert_eq!(lists[0][1], ".card{top:6px}.other{top:7px}", "{page}");
     }
 }
 
@@ -192,5 +217,5 @@ fn a_text_of_a_sheet_does_not_end_the_style() {
     let page = "import \"./a.css\";\nexport default () => <p>{\"some <i>text</i>\"}</p>;\n";
     let files =
         [("src/routes/index.tsx", page), ("src/routes/a.css", "p::before { content: \"</style>\" } i { top: 0 }")];
-    assert_eq!(lists(&files, FILES)[0][0], "p::before{content:\"<\\/style>\"}i{top:0}");
+    assert_eq!(lists(&files, FILES)[0][1], "p::before{content:\"<\\/style>\"}i{top:0}");
 }

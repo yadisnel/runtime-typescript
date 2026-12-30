@@ -1,5 +1,6 @@
 // `Timestamp` (028): a point in real time, to the nanosecond.
 
+import { readAsText } from "../json/classes.ts";
 import {
   civilOf,
   daysOf,
@@ -48,6 +49,14 @@ function moved(second: i64, nanos: i64, by: i64): Timestamp {
   return timestampOf(second + whole, nanos + floorMod(by, NANOS_PER_SECOND));
 }
 
+/**
+ * A moment, the same in every zone, exact to the nanosecond.
+ * @example
+ * ```ts
+ * const created = Timestamp.parse("2026-03-10T09:30:00Z");
+ * console.log(created.add(Duration.hours(1)).toString()); // 2026-03-10T10:30:00Z
+ * ```
+ */
 export class Timestamp {
   readonly epochSeconds: i64;
   readonly #nanos: i64;
@@ -155,3 +164,5 @@ export class Timestamp {
     return new Date(numberOf(this.epochMillis));
   }
 }
+
+readAsText("Timestamp", (text) => Timestamp.parse(text));

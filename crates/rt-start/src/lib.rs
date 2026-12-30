@@ -14,6 +14,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::PathBuf;
 use std::ptr::NonNull;
+use std::sync::Once;
 
 use rt_abi::fail::end_uncaught;
 use rt_abi::settled::Settled;
@@ -21,11 +22,13 @@ use rt_gc::roots::Roots;
 use rt_runtime::app;
 use rt_runtime::settings::Settings;
 use rt_runtime::start::{self, Image, Program, Serving};
+use rt_std_assets::embedded::{Assets, Content};
 use rt_std_http::address;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::dev::{self, Dev};
 use rt_std_http::fetch_bridge::{self, Inspectors, Later, Limits, Options, Protocol};
 use rt_std_http::health::Health;
+use rt_std_http::https::{self, HTTPS_PORT, Https, Served};
 use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
@@ -118,7 +121,10 @@ fn heaps() -> Later<Vec<u8>> {
 /// Where the project says that the server listens, or `rt dev` with `--host`.
 fn configured(settings: Settings, asked: Option<IpAddr>) -> SocketAddr {
     let host = asked.or_else(|| settings.value("server.hostname")).unwrap_or(address::DEFAULT.ip());
-    SocketAddr::new(host, settings.value("server.port").unwrap_or(address::DEFAULT.port()))
+    // A domain with a certificate from an authority needs no other setting.
+    let has_authority = !is_of_dev(settings) && settings.text("tls.mode") == Some("auto");
+    let usual = if has_authority { HTTPS_PORT } else { address::DEFAULT.port() };
+    SocketAddr::new(host, settings.value("server.port").unwrap_or(usual))
 }
 
 fn is_development(settings: Settings) -> bool {
@@ -130,13 +136,39 @@ fn variable_of_dev(settings: Settings, name: &str) -> Option<String> {
     if is_development(settings) { std::env::var(name).ok() } else { None }
 }
 
-/// The files that the program serves. Those that are not in the executable are in the folder with its name.
-fn assets() -> ServedAssets {
+/// Whether `rt dev` started this process. An executable of `rt build` for development is one like any other.
+fn is_of_dev(settings: Settings) -> bool {
+    variable_of_dev(settings, dev::SOCKET_VARIABLE).is_some_and(|socket| !socket.is_empty())
+}
+
+/// The certificate of the server; `rt dev` serves plain HTTP.
+fn https(settings: Settings) -> Result<Option<&'static Served>, String> {
+    if is_of_dev(settings) { Ok(None) } else { https::served(|key| settings.text(key)) }
+}
+
+/// The section with the files that the program serves, and the folder with those that are not in the executable.
+fn files() -> (&'static [u8], PathBuf) {
     // SAFETY: the linker defines both as the limits of a read-only section, or as the same address when there is none.
     let section = unsafe { between(&raw const ASSETS_START, &raw const ASSETS_STOP) };
     let mut folder = std::env::current_exe().unwrap_or_default().into_os_string();
     folder.push(".assets");
-    ServedAssets::new(section, folder.into())
+    (section, folder.into())
+}
+
+fn assets() -> ServedAssets {
+    let (section, folder) = files();
+    ServedAssets::new(section, folder)
+}
+
+/// The bytes of a file of the program by the address that its import gives.
+fn own_file(address: &str) -> Option<Vec<u8>> {
+    let (_, name) = address.split_once(rt_std_assets::serve::FOLDER)?;
+    let (section, folder) = files();
+    let asset = Assets::of(section)?.find(name)?;
+    match asset.plain {
+        Content::Held(bytes) => Some(bytes.to_vec()),
+        Content::OnDisk(_) => std::fs::read(folder.join(asset.name)).ok(),
+    }
 }
 
 fn serve() -> Serving {
@@ -149,18 +181,14 @@ fn serve() -> Serving {
         let dev = Dev::of(|name| variable_of_dev(settings, name));
         let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
         let health = Health::of(|key| settings.text(key));
-        let protocol = Some(Protocol::Http1);
         let security = Security::of(|key| settings.text(key));
-        for key in security.disabled() {
-            eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
-        }
         let levels = std::env::var(LEVELS_VARIABLE).unwrap_or_default();
-        if !levels.is_empty() && !are_levels(&levels) {
-            eprintln!("warning: `{LEVELS_VARIABLE}` has a word that is no level of the log: {levels}");
-        }
+        WARNED.call_once(|| warn(&security, &levels));
         let options = Options {
             handler: handle,
-            protocol,
+            protocol: Some(Protocol::Http1),
+            https: None,
+            redirects: None,
             limits,
             shows_errors: is_development,
             assets: assets(),
@@ -172,17 +200,37 @@ fn serve() -> Serving {
             security,
             log: RequestLog::of(|key| settings.text(key), Some(&levels)),
         };
-        let variable = std::env::var(address::PORT_VARIABLE).ok();
-        let error = match address::choose(configured(settings, asked), variable.as_deref()) {
-            Ok(address) => match fetch_bridge::serve(address, options).await {
+        let place = https(settings).and_then(|https| Ok((address_of(settings, asked)?, https)));
+        let error = match place {
+            Ok((address, https)) => match fetch_bridge::serve(address, Options { https, ..options }).await {
                 Ok(()) => return 0,
                 Err(error) => format!("the server cannot listen on {address}: {error}"),
             },
-            Err(error) => error.to_string(),
+            Err(error) => error,
         };
-        eprintln!("error: {error}");
+        FAILED.call_once(|| eprintln!("error: {error}"));
         CONFIGURATION_EXIT_CODE
     })
+}
+
+/// Every core reads the same settings, so one of them says what is wrong for all.
+static WARNED: Once = Once::new();
+static FAILED: Once = Once::new();
+
+/// Tells of the protections that the project turns off and of the `levels` that are none.
+fn warn(security: &Security, levels: &str) {
+    for key in security.disabled() {
+        eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
+    }
+    if !levels.is_empty() && !are_levels(levels) {
+        eprintln!("warning: `{LEVELS_VARIABLE}` has a word that is no level of the log: {levels}");
+    }
+}
+
+/// Where the server listens, with the port of the environment when it has one.
+fn address_of(settings: Settings, asked: Option<IpAddr>) -> Result<SocketAddr, String> {
+    let variable = std::env::var(address::PORT_VARIABLE).ok();
+    address::choose(configured(settings, asked), variable.as_deref()).map_err(|error| error.to_string())
 }
 
 extern "C" fn report(visit: extern "C" fn(*mut c_void, *mut c_void, u8), context: *mut c_void) {
@@ -227,11 +275,11 @@ unsafe fn arguments(count: c_int, values: *const *const c_char) -> Vec<OsString>
 
 /// Says what is wrong in what the project and the environment set, all of it, and starts nothing.
 fn check(settings: Settings, serves: bool) -> c_int {
-    let port = || address::choose(configured(settings, None), std::env::var(address::PORT_VARIABLE).ok().as_deref());
     let wrong = [
         settings.heap().err().map(|error| error.to_string()),
         settings.runtime(rt_runtime::Runtime::builder()).build().err().map(|error| error.to_string()),
-        serves.then(port).and_then(|port| port.err().map(|error| error.to_string())),
+        serves.then(|| address_of(settings, None)).and_then(Result::err),
+        serves.then(|| Https::of(|key| settings.text(key))).and_then(Result::err),
     ];
     let wrong: Vec<String> = wrong.into_iter().flatten().collect();
     for error in &wrong {
@@ -293,6 +341,13 @@ pub extern "C" fn rt_mail_module() -> i64 {
     rt_std_mail::calls::MODULE.address()
 }
 
+/// The operation of `ImageResponse`, of `rt:ui` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_social_module() -> i64 {
+    rt_std_og::calls::set_files(own_file);
+    rt_std_og::calls::MODULE.address()
+}
+
 /// The operations of `rt:nats` (010 `contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_nats_module() -> i64 {
@@ -348,7 +403,9 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
         // SAFETY: no other thread exists yet.
         unsafe { std::env::set_var("RT_CORES", "1") };
     }
-    if let Err(error) = place(given, serves) {
+    // Before the listeners of another process are taken and before the modules run.
+    let address = if serves { address_of(settings(), None).map(drop) } else { Ok(()) };
+    if let Err(error) = address.and_then(|()| place(given, serves)) {
         eprintln!("error: {error}");
         return CONFIGURATION_EXIT_CODE;
     }
@@ -376,5 +433,5 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     if is_development(settings) {
         rt_std_net::allow_unchecked();
     }
-    start::run(image, Program { initialize, roots: bindings, serve, settings })
+    start::run(image, Program { initialize, roots: bindings, serve, settings, is_check })
 }

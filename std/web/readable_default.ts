@@ -1,12 +1,12 @@
-import { detached } from "../lang/native.ts";
 // `ReadableStreamDefaultController` (021 FR-005): the chunks that a source gives wait here for the readers.
+import { detached } from "../lang/native.ts";
 import {
   type ControlledStream,
   Puller,
   ReadableController,
   type ReadRequest,
 } from "./readable_controller.ts";
-import { ChunkQueue, invalidState, promised, type Size } from "./stream_parts.ts";
+import { begun, ChunkQueue, invalidState, promised, type Size } from "./stream_parts.ts";
 
 /** What gives the chunks. */
 export interface DefaultSource<R> {
@@ -15,6 +15,21 @@ export interface DefaultSource<R> {
   start?: (controller: ReadableStreamDefaultController<R>) => unknown;
 }
 
+/**
+ * What the source of a stream uses to give its parts.
+ * @example
+ * ```ts
+ * const letters = new ReadableStream<string>({
+ *   start(controller) {
+ *     controller.enqueue("a");
+ *     controller.close();
+ *   },
+ * });
+ * for await (const letter of letters) {
+ *   console.log(letter);
+ * }
+ * ```
+ */
 export class ReadableStreamDefaultController<R = unknown> extends ReadableController<R> {
   readonly #stream: ControlledStream<R>;
   /** What the program gave, until nothing calls it any more. */
@@ -135,7 +150,7 @@ export class ReadableStreamDefaultController<R = unknown> extends ReadableContro
 
   async #started(started: unknown): Promise<void> {
     try {
-      await started;
+      await begun(started);
     } catch (error) {
       this.fail$(error);
       return;

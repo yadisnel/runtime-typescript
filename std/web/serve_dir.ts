@@ -15,6 +15,7 @@ const IS_A_FOLDER = "EISDIR";
 const FOREVER = "public, max-age=31536000, immutable";
 const ASK_EACH_TIME = "no-cache";
 
+/** How the files of a folder are served. */
 export interface ServeDirOptions {
   /** The file that a folder gives: `index.html` by default. */
   index?: string;
@@ -62,7 +63,13 @@ async function listed(ctx: Ctx, path: string): Promise<Response> {
   );
 }
 
-/** Gives the files of `dir`: that of the parameter `[...name]` of the route, or that of the path of the URL. */
+/**
+ * Gives the files of `dir`: that of the parameter `[...name]` of the route, or that of the path of the URL.
+ * @example
+ * ```ts
+ * export const GET = serveDir("public", { immutable: true });
+ * ```
+ */
 export function serveDir(
   dir: string,
   { index = "index.html", immutable = false, listing = false }: ServeDirOptions = {},

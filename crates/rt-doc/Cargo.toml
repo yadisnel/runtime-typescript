@@ -15,10 +15,13 @@ io = true
 workspace = true
 
 [dependencies]
+rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }
 rt-lint = { path = "../rt-lint" }
 rt-lsp = { path = "../rt-lsp" }
 rt-project = { path = "../rt-project" }
+rtc-analysis = { path = "../rtc-analysis" }
 rtc-content = { path = "../rtc-content" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-syntax = { path = "../rtc-syntax" }
+rtc-types = { path = "../rtc-types" }

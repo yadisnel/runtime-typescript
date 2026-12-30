@@ -34,49 +34,49 @@ block0:
     v13 = strconst "c" span(41:43)
     call @main.ts#Named.@constructor(v10, v13) span(41:33)
     v14 = cast.ptr v10
-    v15 = cast.struct<0> v9 span(41:13)
+    v15 = cast.struct<0> v9 span(41:28)
     v16 = call @main.ts#Node1.link(v15, v14)
-    v17 = cast.struct<0> v4 span(42:3)
+    v17 = cast.struct<0> v4 span(42:5)
     v18 = call @main.ts#Node1.link(v17, v16)
     v19 = alloc_stack struct<2> span(43:15)
     v20 = strconst "in" span(43:23)
     call @"main.ts#Box<string>.@constructor"(v19, v20) span(43:15)
     v21 = cast.ptr v19
-    v22 = cast.struct<2> v21
+    v22 = cast.struct<2> v21 span(43:29)
     v23 = call @"main.ts#Box<string>.same"(v22)
-    v24 = cast.struct<0> v4 span(44:13)
+    v24 = cast.struct<0> v4 span(44:15)
     v25 = call @main.ts#Node1.last(v24)
-    v26 = cast.struct<1> v25
+    v26 = cast.struct<1> v25 span(44:22)
     v27 = call @main.ts#Named.shout(v26)
-    v28 = cast.struct<0> v4 span(44:32)
+    v28 = cast.struct<0> v4 span(44:34)
     v29 = call @main.ts#Node1.all(v28)
-    v30 = array_len v29
+    v30 = array_len v29 span(44:40)
     v31 = sitof.f64 v30
     v32 = iconst.i32 10 span(44:10)
     v33 = iconst.i8 1
     v34 = call_runtime rt_number_to_string(v31, v32, v33)
     v35 = iconst.i8 1
     v36 = call_runtime rt_string_concat(v27, v34, v35)
-    v37 = cast.struct<1> v16 span(44:49)
+    v37 = cast.struct<1> v16 span(44:51)
     v38 = load_field v37, 1
     v39 = iconst.i32 10 span(44:10)
     v40 = iconst.i8 1
     v41 = call_runtime rt_number_to_string(v38, v39, v40)
     v42 = iconst.i8 1
     v43 = call_runtime rt_string_concat(v36, v41, v42)
-    v44 = cast.struct<1> v16 span(44:59)
+    v44 = cast.struct<1> v16 span(44:61)
     v45 = load_field v44, 0
-    v46 = union_tag v45
+    v46 = union_tag v45 span(44:67)
     v47 = iconst.i32 1
     v48 = icmp.eq v46, v47
     branch v48, block2, block3
 block1(v49: union<1>):
-    v50 = union_tag v49
+    v50 = union_tag v49 span(44:59)
     v51 = iconst.i32 1
     v52 = icmp.eq v50, v51
     branch v52, block4, block5
 block2:
-    v53 = undefined
+    v53 = undefined span(44:67)
     v54 = make_union 1, 1, v53
     jump block1(v54)
 block3:
@@ -94,12 +94,12 @@ block5:
 block6(v61: str):
     v62 = iconst.i8 1 span(44:10)
     v63 = call_runtime rt_string_concat(v43, v61, v62)
-    v64 = cast.struct<2> v23 span(44:80)
+    v64 = cast.struct<2> v23 span(44:84)
     v65 = load_field v64, 0
     v66 = iconst.i8 1 span(44:10)
     v67 = call_runtime rt_string_concat(v63, v65, v66)
     v68 = make_closure @main.ts#run.@arrow span(44:100)
-    v69 = cast.struct<2> v23 span(44:91)
+    v69 = cast.struct<2> v23 span(44:95)
     v70 = call @"main.ts#Box<string>.pick"(v69, v68)
     v71 = iconst.i8 1 span(44:10)
     v72 = call_runtime rt_string_concat(v67, v70, v71)
@@ -109,7 +109,7 @@ block6(v61: str):
 fn @main.ts#run.@arrow(v0: ptr, v1: ptr) -> str span(main.ts:44:100) {
     local x v1
 block0:
-    v2 = cast.struct<2> v1 span(44:107)
+    v2 = cast.struct<2> v1 span(44:109)
     v3 = load_field v2, 0
     return v3 span(44:100)
 }
@@ -132,7 +132,7 @@ block0:
     v3 = cast.ptr v0 span(7:18)
     v4 = cast.struct<1> v1 span(8:5)
     v5 = load_field v4, 1
-    v6 = cast.struct<1> v3 span(8:20)
+    v6 = cast.struct<1> v3 span(8:25)
     v7 = load_field v6, 1
     v8 = fadd v5, v7 span(8:5)
     v9 = cast.struct<1> v1
@@ -149,15 +149,15 @@ block0:
     v1 = cast.ptr v0 span(12:20)
     jump block1(v1) span(13:5)
 block1(v2: ptr):
-    v3 = cast.struct<1> v2 span(13:12)
+    v3 = cast.struct<1> v2 span(13:15)
     v4 = load_field v3, 0
-    v5 = union_tag v4
+    v5 = union_tag v4 span(13:12)
     v6 = iconst.i32 1
     v7 = icmp.eq v5, v6
     v8 = bnot v7
     branch v8, block2, block3 span(13:5)
 block2:
-    v9 = cast.struct<1> v2 span(14:12)
+    v9 = cast.struct<1> v2 span(14:15)
     v10 = load_field v9, 0
     v11 = union_payload v10, 0
     jump block1(v11) span(13:5)
@@ -168,8 +168,8 @@ block3:
 fn @main.ts#Node1.all(v0: struct<0>) -> array<ptr> span(main.ts:18:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(19:12)
-    v2 = union_tag v1
+    v1 = load_field v0, 0 span(19:17)
+    v2 = union_tag v1 span(19:12)
     v3 = iconst.i32 1
     v4 = icmp.eq v2, v3
     branch v4, block1, block2
@@ -184,9 +184,9 @@ block2:
     v9 = alloc_arena array<ptr>, v8
     v10 = cast.ptr v0 span(19:48)
     array_push v9, v10 span(19:47)
-    v11 = load_field v0, 0 span(19:57)
+    v11 = load_field v0, 0 span(19:62)
     v12 = union_payload v11, 0
-    v13 = cast.struct<0> v12
+    v13 = cast.struct<0> v12 span(19:67)
     v14 = call @main.ts#Node1.all(v13)
     v15 = iconst.i64 0 span(19:47)
     jump block4(v15)
@@ -221,7 +221,7 @@ block0:
 fn @main.ts#Named.shout(v0: struct<1>) -> str span(main.ts:26:3) {
     local this v0
 block0:
-    v1 = load_field v0, 2 span(27:15)
+    v1 = load_field v0, 2 span(27:20)
     v2 = strconst "!" span(27:12)
     v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v1, v2, v3)

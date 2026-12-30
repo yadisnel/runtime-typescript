@@ -5,6 +5,8 @@ import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { Application } from "../web/serve.ts";
 import { answerOf } from "./answers.ts";
 import { serverError } from "./errors.ts";
+import { onClose } from "./mocks.ts";
+import { isInTest } from "./report.ts";
 
 /** Where the routes are when nobody says another folder. */
 const ROUTES = "src/routes";
@@ -34,6 +36,7 @@ interface Hosted {
 /** What the program of the tests has. The modules that `rt test` adds to it fill it before the first test. */
 export const hosted: Hosted = { application: undefined, databases: new Map() };
 
+/** The routes, the environment and the database of a server for the tests. */
 export interface TestServerOptions {
   /** The folder of the route files that answer, from that of the project: by default `src/routes`. */
   routes?: string;
@@ -82,7 +85,15 @@ async function closeAll(steps: readonly Close[]): Promise<void> {
   }
 }
 
-/** The application of the project, open for the requests of a test. */
+/**
+ * The application of the project, open for the requests of a test.
+ * @example
+ * ```ts
+ * async function statusOf(server: TestServer, path: string): Promise<number> {
+ *   return (await server.fetch(path)).status;
+ * }
+ * ```
+ */
 export class TestServer {
   readonly #application: Application;
   readonly #steps: readonly Close[];
@@ -121,7 +132,18 @@ export class TestServer {
   }
 }
 
-/** Opens the application of the project in this process. One server at a time is open. */
+/**
+ * Opens the application of the project in this process. One server at a time is open.
+ * @example
+ * ```ts
+ * async function home(): Promise<string> {
+ *   const server = await testServer({ database: "memory" });
+ *   const answer = await server.fetch("/");
+ *   await server.close();
+ *   return await answer.text();
+ * }
+ * ```
+ */
 export async function testServer(options: TestServerOptions = {}): Promise<TestServer> {
   const { application } = hosted;
   if (application === undefined) {
@@ -148,5 +170,8 @@ export async function testServer(options: TestServerOptions = {}): Promise<TestS
   }
   const server = new TestServer(served, steps);
   current = server;
+  if (isInTest()) {
+    onClose(async () => await server.close());
+  }
   return server;
 }

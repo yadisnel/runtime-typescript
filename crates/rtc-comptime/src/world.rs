@@ -7,10 +7,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
+use rt_abi::calls::{Asked, Module, set_guard};
 use rt_abi::comptime_entry::{Form, set_comptime_read};
 use rt_abi::date_entry::set_clock;
 use rt_abi::math_entry::set_random_seed;
 use rt_abi::time_entry::{Clocks, set_clocks};
+use rtc_codegen_harness::is_of_files;
 
 use crate::declared::{is_declared, is_listed, names};
 use crate::worker::{Reason, stop};
@@ -19,6 +21,9 @@ use crate::worker::{Reason, stop};
 const SEED: u64 = 0;
 /// The nanoseconds of a millisecond.
 const NANOSECONDS: i64 = 1_000_000;
+/// The operations of `rt:fs` that change nothing, by their numbers in `std/fs/calls.ts`: the folder of the process, the
+/// reads, the walks of a folder and what is known of a path.
+const FILE_READS: [i64; 10] = [0, 1, 3, 4, 5, 6, 7, 8, 14, 15];
 /// What separates the names of a folder, which no name has.
 const SEPARATOR: &str = "/";
 
@@ -75,6 +80,7 @@ pub(crate) fn enter(world: World) {
     set_clock(clock);
     set_clocks(Clocks { now: nanoseconds, monotonic: nanoseconds });
     set_comptime_read(read);
+    set_guard(guard);
 }
 
 /// Starts the random numbers again, so those of a call do not depend on the calls before it.
@@ -98,6 +104,22 @@ fn clock() -> i64 {
 /// The clock in nanoseconds, as `rt:time` reads it.
 fn nanoseconds() -> i64 {
     clock().saturating_mul(NANOSECONDS)
+}
+
+/// Stops the build at an operation of the library that a worker does not have. One that reads a declared path goes on: it
+/// gives a promise, for which no closure can wait.
+fn guard(module: &'static Module, asked: &Asked) {
+    if !is_of_files(module) {
+        stop(Reason::Denied(Denied::Network));
+    }
+    if !FILE_READS.contains(&asked.operation) {
+        stop(Reason::Denied(Denied::Write));
+    }
+    let path = asked.texts.first().map_or(".", String::as_str);
+    let declares = |world: &World| is_declared(&world.patterns, path) || is_listed(&world.patterns, path);
+    if !WORLD.get().is_some_and(declares) {
+        stop(Reason::Denied(Denied::Read(path.to_owned())));
+    }
 }
 
 fn read(path: &str, form: Form) -> io::Result<Vec<u8>> {

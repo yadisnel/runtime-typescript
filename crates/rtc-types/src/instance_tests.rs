@@ -2,19 +2,38 @@
 //! when `Class` has one. The linked program calls that method.
 
 use rtc_swc::ast::{
-    BinExpr, BinaryOp, CallExpr, Callee, ComputedPropName, Expr, ExprOrSpread, Ident, IdentName, MemberExpr, MemberProp,
+    BinExpr, BinaryOp, CallExpr, Callee, ComputedPropName, Expr, ExprOrSpread, Ident, IdentName, MemberExpr,
+    MemberProp, PrivateName,
 };
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::flow::Fact;
-use crate::intern::{PredicateTarget, Signature, Type, TypeId, well_known};
+use crate::intern::{Access, PredicateTarget, Property, Signature, Type, TypeId, well_known};
 use crate::ir::Program;
 
 /// The method that says whether a value is an instance of the object that has it.
 const HAS_INSTANCE: &str = "[Symbol.hasInstance]";
 
 impl Checker {
+    /// What `#name in operand` tells: the operand is an object of the class around that declares the name, or it is not.
+    pub(crate) fn private_test(&mut self, name: &PrivateName, operand: &Expr, truthy: bool) -> Option<Fact> {
+        let name = format!("#{}", name.name);
+        let (symbol, ty) = self.reference(operand)?;
+        let around: Vec<u32> = self.class_stack.iter().rev().copied().collect();
+        let (class, is_static) = around.into_iter().find_map(|class| {
+            let is_own = |p: &Property| p.name == name && p.access == Access::Private(class);
+            let info = &self.classes[class as usize];
+            let is_static = info.statics.iter().any(is_own);
+            let is_of_objects = self.types.declared_properties(info.instance).iter().any(is_own);
+            (is_static || is_of_objects).then_some((class, is_static))
+        })?;
+        let info = &self.classes[class as usize];
+        let asked = if is_static { info.value } else { info.instance };
+        let kept = if truthy { self.narrowed_to(ty, asked, true) } else { self.narrowed_from(ty, asked, true) };
+        Some((symbol, kept))
+    }
+
     /// The operands of the `instanceof` of `binary`: TS2358 for a primitive on the left, which is no object, TS2359 for
     /// one on the right, which has no instances, and TS2860 and TS2861 for what `[Symbol.hasInstance]` cannot take or
     /// give.

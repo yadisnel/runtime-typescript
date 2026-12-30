@@ -342,12 +342,20 @@ impl<Func> std::future::Future for ParallelForEach<Func> {
         if self._waiting_task.is_none() && self.await_ready() {
             return Poll::Ready(Ok(()));
         }
-        if self._suspended.is_some()
+        if let Some(before) = self._suspended
             && !self._futures.is_empty()
             && !self._futures.back().available()
         {
-            // Polled again before the back future resolved: the task is still registered.
-            return Poll::Pending;
+            // Polled again before the back future resolved: the task is still registered,
+            // unless another coroutine polls now, to which the code around has moved.
+            if before == current_coroutine(cx) {
+                return Poll::Pending;
+            }
+            if self._futures.back().take_coroutine() {
+                // SAFETY: the coroutine is alive: its hand-out is counted until it runs or is
+                // given back here.
+                unsafe { CoroutineCore::give_back_task(before) };
+            }
         }
         self._suspended = None;
         // Consume from the back; register on the first pending future.

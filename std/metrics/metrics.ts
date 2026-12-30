@@ -22,7 +22,14 @@ let madeCounter: (metric: Metric) => Counter;
 let madeGauge: (metric: Metric) => Gauge;
 let madeHistogram: (metric: Metric) => Histogram;
 
-/** A number that only goes up. */
+/**
+ * A number that only goes up.
+ * @example
+ * ```ts
+ * const orders = metrics.counter("example_orders_total", "The orders placed.");
+ * orders.inc();
+ * ```
+ */
 export class Counter {
   readonly #metric: Metric;
 
@@ -42,7 +49,14 @@ export class Counter {
   }
 }
 
-/** A number that goes up and down. */
+/**
+ * A number that goes up and down.
+ * @example
+ * ```ts
+ * const waiting = metrics.gauge("example_waiting", "The jobs that wait.");
+ * waiting.set(3);
+ * ```
+ */
 export class Gauge {
   readonly #metric: Metric;
 
@@ -61,7 +75,14 @@ export class Gauge {
   }
 }
 
-/** How many times something had each size. */
+/**
+ * How many times something had each size.
+ * @example
+ * ```ts
+ * const sizes = metrics.histogram("example_sizes_bytes", "The sizes of the files.", { buckets: [100, 1000] });
+ * sizes.observe(250);
+ * ```
+ */
 export class Histogram {
   readonly #metric: Metric;
 
@@ -133,4 +154,14 @@ async function collect(): Promise<string> {
 
 scrape.collect = collect;
 
+/**
+ * The counters, gauges and histograms that Prometheus reads.
+ * @example
+ * ```ts
+ * import { HashMap } from "rt:collections";
+ * const hits = metrics.counter("example_hits_total", "The hits.", { labels: ["page"] });
+ * hits.inc(1, new HashMap([["page", "home"]]));
+ * console.log((await metrics.collect()).includes("example_hits_total")); // true
+ * ```
+ */
 export const metrics = { counter, gauge, histogram, collect };

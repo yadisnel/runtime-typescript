@@ -54,6 +54,18 @@ function copied(attributes: Attributes | undefined): Map<string, AttributeValue>
   return attributes === undefined ? new Map() : attributes.toMap();
 }
 
+/**
+ * One of the operations of a trace, with its attributes and its events.
+ * @example
+ * ```ts
+ * async function load(): Promise<string> {
+ *   return await trace.span("load", async (span) => {
+ *     span.addEvent("cache.miss");
+ *     return "loaded";
+ *   });
+ * }
+ * ```
+ */
 export class Span {
   readonly #context: SpanContext;
   readonly #parentId: string;

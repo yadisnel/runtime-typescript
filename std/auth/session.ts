@@ -6,6 +6,7 @@ import { Duration } from "../time/duration.ts";
 import { is } from "../validate/mod.ts";
 import { type Middleware, middleware } from "../web/middleware.ts";
 import { programSealer } from "./program_sealer.ts";
+import type { RecordServer } from "./records.ts";
 import { Sealer } from "./sealed.ts";
 import type { Secret } from "./signed.ts";
 
@@ -28,6 +29,7 @@ export interface SessionStore {
   remove(name: string): Promise<void>;
 }
 
+/** How a session is kept: its cookie, its secret and how long it lasts. */
 export interface SessionOptions {
   /**
    * The secret, or those of a rotation: the first one seals and all of them open. By default it is the one of the
@@ -40,7 +42,8 @@ export interface SessionOptions {
   ttl?: Duration;
   /** Whether a session that is read lasts `ttl` more. */
   rolling?: boolean;
-  store?: "cookie" | SessionStore;
+  /** Where the sessions are: in their cookies by default, or in a server of Redis, a database or another store. */
+  store?: "cookie" | SessionStore | RecordServer;
 }
 
 const COOKIE = "__Host-session";
@@ -50,7 +53,15 @@ const LARGEST_COOKIE = 4096;
 /** The room for `Path`, `Expires`, `HttpOnly`, `Secure` and `SameSite`. */
 const ATTRIBUTES = 96;
 
-/** The error of a session that does not fit in a cookie. */
+/**
+ * The error of a session that does not fit in a cookie.
+ * @example
+ * ```ts
+ * function isTooLarge(error: unknown): boolean {
+ *   return error instanceof SessionError;
+ * }
+ * ```
+ */
 export class SessionError extends Error {
   override code: string;
 
@@ -83,6 +94,24 @@ function sealerOf(secret: Secret | Secret[] | undefined, use: string): () => Sea
   return () => sealer;
 }
 
+function storeOf(given: "cookie" | SessionStore | RecordServer): SessionStore | null {
+  if (given === "cookie") {
+    return null;
+  }
+  return "records$" in given ? given.records$("session") : given;
+}
+
+/**
+ * Reads, starts and ends the session of a request.
+ * @example
+ * ```ts
+ * interface Account { userId: number }
+ * const accounts = session<Account>({ secret: "a secret of thirty-two characters" });
+ * async function signOut(ctx: SessionContext): Promise<void> {
+ *   await accounts.destroy(ctx);
+ * }
+ * ```
+ */
 export class SessionManager<S> {
   readonly #sealer: () => Sealer;
   readonly #cookie: string;
@@ -95,8 +124,7 @@ export class SessionManager<S> {
     this.#sealer = sealerOf(options.secret, `session ${this.#cookie}`);
     this.#ttl = options.ttl ?? Duration.days(DAYS);
     this.#isRolling = options.rolling ?? false;
-    const store = options.store ?? "cookie";
-    this.#store = store === "cookie" ? null : store;
+    this.#store = storeOf(options.store ?? "cookie");
   }
 
   /** The session of the request; null when it has none, and when it ended. */
@@ -183,6 +211,17 @@ function nameOf(id: string): string {
   return hash.sha256(id).toBase64(true);
 }
 
+/**
+ * The sessions of an application, kept in a signed cookie or in a store.
+ * @example
+ * ```ts
+ * interface Account { userId: number }
+ * const accounts = session<Account>({ secret: "a secret of thirty-two characters" });
+ * async function signIn(ctx: SessionContext, userId: number): Promise<void> {
+ *   await accounts.write(ctx, { userId });
+ * }
+ * ```
+ */
 export function session<S>(options: SessionOptions = {}): SessionManager<S> {
   return new SessionManager<S>(options);
 }

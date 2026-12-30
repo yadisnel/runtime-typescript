@@ -14,15 +14,17 @@ use rtc_diag::{Diagnostic, Origin, Report, terminal};
 use rtc_resolve::provider::MemoryProvider;
 
 /// Without the metrics of a server, whose module would be in every program.
-const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\n";
+const MANIFEST: &str =
+    "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\ntraces = false\n";
 
 /// The declarations of the modules, as their contracts write them.
 const DECLARED: &str = "crates/rtc-tests/std";
 /// The modules of `std/` that have declarations too. A program is checked with the module itself, whose bodies say more
 /// than its signatures: which type parameters are of keys, for one. Those that they import are here too.
-const OWN: [&str; 14] = [
+const OWN: [&str; 15] = [
     "bytes",
     "collections",
+    "content",
     "core",
     "encoding",
     "i18n",
@@ -36,9 +38,6 @@ const OWN: [&str; 14] = [
     "time",
     "trace",
 ];
-
-/// The symbols of a contract that their module does not have: a program that names one is checked with the declarations.
-const MISSING: [(&str, &str); 1] = [("i18n", "useT")];
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -63,11 +62,9 @@ pub fn declared_folder(name: &str) -> PathBuf {
 
 /// The folder of the module that the program of `files` imports.
 fn module_folder(name: &str, files: &[(String, String)]) -> PathBuf {
-    let is_missing = |(module, symbol): &(&str, &str)| *module == name && files.iter().any(|(_, t)| t.contains(symbol));
     // The router calls what the files of `src/routes/` export, with functions that no contract has.
     let has_routes = files.iter().any(|(path, _)| path.starts_with("src/routes/"));
-    let is_own = (OWN.contains(&name) || has_routes) && !MISSING.iter().any(is_missing);
-    if is_own { root().join("std").join(name) } else { declared_folder(name) }
+    if OWN.contains(&name) || has_routes { root().join("std").join(name) } else { declared_folder(name) }
 }
 
 /// The folders of `std/` that are no module, whose files the modules import.
@@ -92,7 +89,8 @@ fn is_jsx(path: &str) -> bool {
 }
 
 /// Checks the files of a project, by their path in it. The library is there for a project that imports one of its
-/// modules or has a page, which the router renders with them: without it, what an example of the catalogue gives does not change when the library grows.
+/// modules or has a page, which the router renders with them: without it, what an example of the catalogue gives does not
+/// change when the library grows.
 pub fn check(files: &[(String, String)]) -> Analysis {
     let mut provider = MemoryProvider::default();
     for (path, text) in files {

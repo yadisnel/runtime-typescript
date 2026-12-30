@@ -7,7 +7,15 @@ interface SqlErrorDetails {
   position?: i32 | undefined;
 }
 
-/** What a database, its connection or a query did not do. No message has a value of a query. */
+/**
+ * What a database, its connection or a query did not do. No message has a value of a query.
+ * @example
+ * ```ts
+ * function isTaken(error: unknown): boolean {
+ *   return error instanceof SqlError && error.constraint === "users_email_key";
+ * }
+ * ```
+ */
 export class SqlError extends Error {
   override code: string;
   /** The code of the database: `23505` for a value that is there already. */

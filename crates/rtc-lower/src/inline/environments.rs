@@ -1,6 +1,7 @@
 //! The objects that only their own function reads once its calls are inlined, as the environment of a closure whose code
 //! runs where it is made and a literal given to an inlined function: the reads of a field take what was stored in it,
-//! and then the object and the closure go.
+//! and then the object and the closure go. In a development build an object that a variable of the program names stays,
+//! for the debugger (017 FR-002).
 
 use std::collections::{HashMap, HashSet};
 
@@ -13,8 +14,9 @@ use super::splice::replace;
 /// The value of each field of some objects.
 type Own = HashMap<Value, HashMap<u32, Value>>;
 
-/// Removes from `function` the closures that nothing uses and the objects that only its own code reads.
-pub(super) fn forward(function: &mut Function) {
+/// Removes from `function` the closures that nothing uses and the objects that only its own code reads, except those that
+/// a variable of the program names when `keeps_named`. Of these only the reads of closures go, whose code is inlined.
+pub(super) fn forward(function: &mut Function, keeps_named: bool) {
     loop {
         let used: HashSet<Value> = insts(function).flat_map(Inst::uses).collect();
         let before = insts(function).count();
@@ -24,22 +26,32 @@ pub(super) fn forward(function: &mut Function) {
         });
         let names = names_of_objects(function);
         let own = own_objects(function, &names);
-        let is_own = |value: &Value| names.get(value).is_some_and(|object| own.contains_key(object));
+        let kept = if keeps_named { named_objects(function, &names) } else { HashSet::new() };
+        let goes =
+            |value: &Value| names.get(value).is_some_and(|object| own.contains_key(object) && !kept.contains(object));
+        let closures: HashSet<Value> = insts(function)
+            .filter(|inst| matches!(inst.op, Op::MakeClosure { .. }) || cast_of_closure(inst).is_some())
+            .filter_map(|inst| inst.result)
+            .collect();
         let mut reads = HashMap::new();
         for inst in insts(function) {
             if let Op::LoadField { object, field } = &inst.op
                 && let Some(value) = names.get(object).and_then(|object| own.get(object)?.get(field))
+                && (goes(object) || closures.contains(value))
             {
                 reads.extend(inst.result.map(|result| (result, *value)));
             }
         }
         remove(function, |inst| match &inst.op {
-            Op::Alloc { .. } | Op::Convert { .. } => inst.result.as_ref().is_some_and(is_own),
-            Op::LoadField { object, .. } | Op::StoreField { object, .. } => is_own(object),
+            Op::Alloc { .. } | Op::Convert { .. } => inst.result.as_ref().is_some_and(goes),
+            Op::LoadField { .. } => inst.result.is_some_and(|result| reads.contains_key(&result)),
+            Op::StoreField { object, .. } => goes(object),
             _ => false,
         });
         let locals = std::mem::take(&mut function.locals).into_iter();
-        function.locals = locals.filter_map(|local| moved(local, &names, &own)).collect();
+        function.locals = locals
+            .filter_map(|local| if goes(&local.value) { moved(local, &names, &own) } else { Some(local) })
+            .collect();
         replace(function, &reads);
         if insts(function).count() == before {
             return;
@@ -53,6 +65,15 @@ pub(super) fn cast_of_closure(inst: &Inst) -> Option<Value> {
         Op::Convert { op: ConvertOp::Cast, ty: Type::Closure(_), arg } => Some(*arg),
         _ => None,
     }
+}
+
+/// The objects of `names` that a variable of the program is. Those of the library are not for its user.
+fn named_objects(function: &Function, names: &HashMap<Value, Value>) -> HashSet<Value> {
+    let of_program = |local: &&Local| {
+        let around = (local.call as usize).checked_sub(1).map(|call| &function.inlined[call].function);
+        local.path.is_empty() && !around.unwrap_or(&function.name).starts_with("rt:")
+    };
+    function.locals.iter().filter(of_program).filter_map(|local| names.get(&local.value).copied()).collect()
 }
 
 /// The variable `local` without the object that led to it.

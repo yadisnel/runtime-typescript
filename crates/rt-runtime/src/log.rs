@@ -61,16 +61,30 @@ fn write(line: &str) {
     give(Stream::Log, line);
 }
 
-/// Writes what the cores gave until now. Called before the process ends.
-pub(crate) fn flush() {
+/// Writes what the cores gave until now: before the process ends, and before a text that does not go through the log.
+pub fn flush() {
     if let Some(Some(flusher)) = FLUSHER.get() {
         flusher.flush();
     }
 }
 
-fn end(line: &str) {
-    write(line);
+/// Writes what the cores gave until now, at the end of the program, and says how many lines were lost.
+#[cfg(target_os = "linux")]
+pub(crate) fn finish() {
     flush();
+    let lost = dropped();
+    if lost > 0 {
+        let failure = FLUSHER.get().and_then(Option::as_ref).and_then(Flusher::failure);
+        let why = failure.unwrap_or_else(|| "the buffer of a core was full".to_owned());
+        eprintln!("warning: {lost} lines of the log or of `console` were not written: {why}");
+    }
+}
+
+fn end(line: &str) {
+    match flusher() {
+        Some(flusher) => flusher.end_with(line.as_bytes()),
+        None => write(line),
+    }
     exit_immediately(FATAL_EXIT_CODE);
 }
 

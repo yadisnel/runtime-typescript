@@ -3,7 +3,7 @@
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
@@ -126,16 +126,23 @@ impl Store {
     ///
     /// A folder or a file that cannot be written. The build goes on without the entry.
     pub fn put(&self, kind: Kind<'_>, key: &Key, content: &[u8]) -> io::Result<()> {
-        let folder = self.version().join(kind.folder());
-        fs::create_dir_all(&folder)?;
-        let number = WRITTEN.fetch_add(1, Ordering::Relaxed);
-        let writing = folder.join(format!("{WRITING}{}-{number}-{key}", std::process::id()));
-        let written = write(&writing, content).and_then(|()| fs::rename(&writing, self.path(kind, key)));
-        if written.is_err() {
-            // The error of the write is the one to tell.
-            let _ = fs::remove_file(&writing);
+        appear(&self.path(kind, key), &[content, &rt_blake3::hash(content)])
+    }
+
+    /// Takes a file of another cache, with its path in the folder of that one. Gives whether it is an entry of this
+    /// version of the layout that is whole and was not here.
+    ///
+    /// # Errors
+    ///
+    /// A folder or a file that cannot be written.
+    pub fn take(&self, path: &str, bytes: &[u8]) -> io::Result<bool> {
+        let (own, place) = (self.version(), self.root.join(path));
+        let is_inside = Path::new(path).components().all(|part| matches!(part, Component::Normal(_)));
+        let is_entry = is_inside && place.starts_with(own) && is_whole(bytes);
+        if !is_entry || place.exists() {
+            return Ok(false);
         }
-        written
+        appear(&place, &[bytes]).map(|()| true)
     }
 
     /// The folder of the files that only the link of a kind of build reads. The build that holds
@@ -179,14 +186,30 @@ fn read(path: PathBuf) -> Found {
     Found::Entry(content)
 }
 
-fn write(path: &Path, content: &[u8]) -> io::Result<()> {
-    let mut file = File::create_new(path)?;
-    file.write_all(content)?;
-    file.write_all(&rt_blake3::hash(content))
+/// Writes a file with these parts, which appears whole in its place.
+fn appear(place: &Path, parts: &[&[u8]]) -> io::Result<()> {
+    let folder = place.parent().unwrap_or(place);
+    fs::create_dir_all(folder)?;
+    let number = WRITTEN.fetch_add(1, Ordering::Relaxed);
+    let name = place.file_name().unwrap_or_default().to_string_lossy();
+    let writing = folder.join(format!("{WRITING}{}-{number}-{name}", std::process::id()));
+    let write = |mut file: File| parts.iter().try_for_each(|part| file.write_all(part));
+    let written = File::create_new(&writing).and_then(write).and_then(|()| fs::rename(&writing, place));
+    if written.is_err() {
+        // The error of the write is the one to tell.
+        let _ = fs::remove_file(&writing);
+    }
+    written
+}
+
+/// Whether some bytes end with the checksum of the others.
+fn is_whole(bytes: &[u8]) -> bool {
+    bytes.split_last_chunk::<CHECKSUM>().is_some_and(|(content, checksum)| rt_blake3::hash(content)[..] == checksum[..])
 }
 
 /// The content of a file, without its checksum, when it is right.
 fn content(mut bytes: Vec<u8>) -> Option<Vec<u8>> {
-    let checksum = bytes.split_off(bytes.len().checked_sub(CHECKSUM)?);
-    (rt_blake3::hash(&bytes)[..] == checksum[..]).then_some(bytes)
+    let is_whole = is_whole(&bytes);
+    bytes.truncate(bytes.len().saturating_sub(CHECKSUM));
+    is_whole.then_some(bytes)
 }

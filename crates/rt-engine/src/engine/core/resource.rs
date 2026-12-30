@@ -424,7 +424,7 @@ const _SC_PHYS_PAGES: std::ffi::c_int = 200;
 const _SC_NPROCESSORS_ONLN: std::ffi::c_int = 58;
 
 /// Returns the physical memory of the machine in bytes, from `sysconf(3)`.
-fn get_machine_memory_from_sysconf() -> u64 {
+pub fn get_machine_memory_from_sysconf() -> u64 {
     // SAFETY: sysconf has no preconditions.
     unsafe { sysconf(_SC_PAGESIZE) as u64 * sysconf(_SC_PHYS_PAGES) as usize as u64 }
 }

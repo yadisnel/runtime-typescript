@@ -26,7 +26,15 @@ function bytesOf(point: number): i64 {
   return point < TWO_BYTES ? 1 : point < THREE_BYTES ? 2 : point < FOUR_BYTES ? 3 : 4;
 }
 
-/** A text made of parts, which are joined once. */
+/**
+ * A text made of parts, which are joined once.
+ * @example
+ * ```ts
+ * const text = new StringBuilder();
+ * text.append("total: ").append(3).appendLine();
+ * console.log(text.toString().trim()); // total: 3
+ * ```
+ */
 export class StringBuilder {
   private parts: string[] = [];
   private units: i64 = 0;

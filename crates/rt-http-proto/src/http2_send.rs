@@ -59,7 +59,26 @@ impl Connection {
         if let Some(length) = answer.length {
             fields.push(Field::new(CONTENT_LENGTH, length));
         }
-        let block = self.encoder.encode(&fields);
+        self.write_fields(stream, &fields, end);
+        if end {
+            self.finish(stream);
+        }
+        Ok(())
+    }
+
+    /// Sends the values `links` of the field `name` of a `103`, before the answer on `stream` (RFC 8297).
+    pub(crate) fn hint(&mut self, stream: u32, name: &str, links: &[&str]) {
+        if self.streams.get(&stream).is_some_and(|s| !s.local_done && !s.answered) {
+            let status = Field::new(":status", "103");
+            let links = links.iter().map(|link| Field::new(name, *link));
+            let fields: Vec<Field> = std::iter::once(status).chain(links).collect();
+            self.write_fields(stream, &fields, false);
+        }
+    }
+
+    /// Writes `fields`, in as many frames as the client needs; with `end`, nothing goes after them.
+    fn write_fields(&mut self, stream: u32, fields: &[Field], end: bool) {
+        let block = self.encoder.encode(fields);
         let max = self.peer_frame_size as usize;
         let mut chunks = block.chunks(max).peekable();
         let mut first = true;
@@ -78,10 +97,6 @@ impl Connection {
                 break;
             }
         }
-        if end {
-            self.finish(stream);
-        }
-        Ok(())
     }
 
     /// Sends `data` of the body of the answer on `stream`, as the windows allow; with `end`, the

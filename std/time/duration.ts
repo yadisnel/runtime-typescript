@@ -1,5 +1,6 @@
 // `Duration` (028): a whole number of nanoseconds, up to 292 years.
 
+import { readAsText } from "../json/classes.ts";
 import { fractionText, NANOS_PER_SECOND, order, SECONDS_PER_DAY } from "./calendar.ts";
 import { notA, outOfRange } from "./errors.ts";
 import {
@@ -86,6 +87,15 @@ function secondsText(nanos: i64): string {
   return nanos >= NANOS_PER_MICRO ? `${decimalText(nanos, NANOS_PER_MICRO)}us` : `${nanos}ns`;
 }
 
+/**
+ * A length of time, exact to the nanosecond.
+ * @example
+ * ```ts
+ * const wait = Duration.minutes(1).add(Duration.seconds(30));
+ * console.log(wait.totalSeconds()); // 90
+ * console.log(wait.toISO()); // PT1M30S
+ * ```
+ */
 export class Duration {
   readonly totalNanos: i64;
 
@@ -219,3 +229,5 @@ export class Duration {
     return this.toISO();
   }
 }
+
+readAsText("Duration", (text) => Duration.parse(text));

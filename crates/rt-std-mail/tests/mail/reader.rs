@@ -1,6 +1,6 @@
 //! What a mail program does with a message: it reads the headers, the words of RFC 2047 and the parts.
 
-use rt_std_encoding::{Base64, base64};
+use crate::verifier::unbase64;
 
 /// A part of a message.
 #[derive(Debug)]
@@ -8,10 +8,6 @@ pub struct Part {
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     pub parts: Vec<Part>,
-}
-
-pub fn unbase64(text: &str) -> Vec<u8> {
-    base64::decode(text.as_bytes(), Base64 { url: false, strict: true }).expect("base64")
 }
 
 /// The text of a header with its encoded words read.

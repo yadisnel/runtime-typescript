@@ -12,8 +12,19 @@ const MICROSECONDS = 1_000_000;
 const CLASSES: readonly string[] = ["1xx", "2xx", "3xx", "4xx", "5xx"];
 /** The names of the protocols of the connections, as ALPN has them, in the order of their numbers. */
 const PROTOCOLS: readonly string[] = ["http/1.1", "h2"];
-/** After the limits of the buckets: the connections of each protocol, the streams and the rows. */
-const AFTER_LIMITS: readonly i64[] = [1, 2, 3, 4];
+/** What a client of HTTP/2 does that ends its connection or its stream, in the order of `Abuse` in `rt-http-proto`. */
+const ABUSES: readonly string[] = [
+  "resets",
+  "pings",
+  "settings",
+  "window_updates",
+  "others",
+  "continuations",
+  "fields",
+  "stalls",
+];
+/** After the limits of the buckets: the connections of each protocol, the streams, the abuses and the rows. */
+const AFTER_LIMITS: readonly i64[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 function counter(name: string, help: string, labels: readonly string[]): Metric {
   return declared({ name, help, kind: "counter", labels, aggregate: "sum", buckets: [] });
@@ -43,6 +54,17 @@ function readOpen(from: Reader): void {
   }).of(undefined);
   streams.total = from.number();
   streams.count = 1;
+}
+
+function readAbuses(from: Reader): void {
+  const abuses = counter(
+    "rt_http2_abuse_total",
+    "Connections and streams of HTTP/2 that the server ended for what their client did",
+    ["kind"],
+  );
+  for (const kind of ABUSES) {
+    abuses.of(new HashMap([["kind", kind]])).total = from.number();
+  }
 }
 
 /** Reads the numbers of the requests of a route with a method. Gives the bytes of their answers. */
@@ -78,6 +100,7 @@ function read(from: Reader): void {
     buckets.push(from.number() / MICROSECONDS);
   }
   readOpen(from);
+  readAbuses(from);
   const times = declared({
     name: "rt_http_request_duration_seconds",
     help: "Time from the last byte of a request to the last one of its answer",

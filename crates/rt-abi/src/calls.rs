@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::future::poll_fn;
 use std::pin::{Pin, pin};
 use std::ptr::NonNull;
+use std::sync::OnceLock;
 use std::task::{Context, Poll, Waker};
 
 use rt_gc::header::Region;
@@ -247,6 +248,27 @@ impl Calls {
 
 /// An operation of a thread without a core, which gives nothing when its call is cancelled.
 type Waiting = Pin<Box<dyn Future<Output = Option<Ended>>>>;
+
+/// What looks at each operation before it runs.
+pub type Guard = fn(&'static Module, &Asked);
+
+static GUARD: OnceLock<Guard> = OnceLock::new();
+
+/// Sets what looks at each operation before it runs, in the worker of a build, which ends there for one that it does not
+/// have.
+///
+/// # Panics
+///
+/// When it is set already.
+pub fn set_guard(guard: Guard) {
+    assert!(GUARD.set(guard).is_ok(), "the guard of the calls is set twice");
+}
+
+fn guarded(module: &'static Module, asked: &Asked) {
+    if let Some(guard) = GUARD.get() {
+        guard(module, asked);
+    }
+}
 
 thread_local! {
     /// The operations that wait, by their calls.
@@ -545,6 +567,7 @@ fn ruled(id: i64, at_end: AtEnd) -> Option<Left> {
 pub unsafe extern "C" fn rt_call_start(promise: *mut u8, id: i64) {
     let kept = Heap::root(object(promise));
     let Some((module, asked)) = taken(id, || State::Started(kept, None)) else { return };
+    guarded(module, &asked);
     let at_end = (module.at_end)(&asked);
     match ruled(id, at_end) {
         Some(left) => _ = finish(id, Err(left.answer())),
@@ -556,6 +579,7 @@ pub unsafe extern "C" fn rt_call_start(promise: *mut u8, id: i64) {
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_call_now(id: i64) {
     let Some((module, asked)) = taken(id, || State::Ended(Err(Answer::default()))) else { return };
+    guarded(module, &asked);
     let ended = (module.now)(asked);
     CALLS.with_borrow_mut(|calls| {
         if let Some(call) = calls.all.get_mut(&id) {

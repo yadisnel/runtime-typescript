@@ -62,6 +62,16 @@ class Pending<A extends unknown[]> {
   }
 }
 
+/**
+ * Calls `f` when no call has come for `d`, with the arguments of the last one.
+ * @example
+ * ```ts
+ * const save = debounce((text: string) => console.log(text), 10);
+ * save("a");
+ * save("ab");
+ * await sleep(50);
+ * ```
+ */
 export function debounce<A extends unknown[]>(f: (...a: A) => void, d: Duration | i64): Debounced<
   A
 > {
@@ -81,6 +91,16 @@ export function debounce<A extends unknown[]>(f: (...a: A) => void, d: Duration 
   return debounced;
 }
 
+/**
+ * Calls `f` at once, and then at most once every `d` with the arguments of the last call.
+ * @example
+ * ```ts
+ * const report = throttle((done: number) => console.log(done), 1_000);
+ * report(1);
+ * report(2);
+ * report.cancel();
+ * ```
+ */
 export function throttle<A extends unknown[]>(f: (...a: A) => void, d: Duration | i64): Throttled<
   A
 > {

@@ -23,6 +23,9 @@ use names::{Object, Place, Reads, Uses, called, insts};
 
 /// What the name of the version of a function that makes its result in a place of its caller ends in.
 const PLACED: &str = ".@placed";
+/// The most instructions of a function that has that version: the code of a longer one, twice in the program, costs more
+/// than the memory of its result.
+const MAX_PLACED_SIZE: usize = 5_000;
 /// The most fields of an object that goes in a frame.
 const MAX_FIELDS: usize = 8;
 
@@ -89,25 +92,28 @@ fn found_in(module: &Module, function: &Function, uses: &Uses, returns_object: &
         return found;
     }
     let (reads, life) = (Reads::new(function), Life::new(function));
+    let has_version = insts(function).nth(MAX_PLACED_SIZE).is_none();
     let mut results = Vec::new();
-    for (block, data) in function.blocks.iter().enumerate() {
-        for (position, inst) in data.insts.iter().enumerate().filter(|(_, inst)| is_asked(inst)) {
-            let Some(result) = inst.result else { continue };
+    for (block, _) in function.blocks.iter().enumerate().rev().filter(|(_, data)| data.insts.iter().any(is_asked)) {
+        life.backwards(function, block, |at, inst, before| {
+            let Some(result) = inst.result.filter(|_| is_asked(inst)) else { return };
             let Object { names, kept, returned } = reads.object(function, result, uses);
-            let at = (block, position);
-            let before = life.before(function, at);
-            if kept || before.iter().any(|value| names.contains(value)) {
-                continue;
+            if kept || (returned && !has_version) || names.iter().any(|value| before.contains(value)) {
+                return;
             }
             match (returned, is_made(inst)) {
                 (false, true) => found.own.push(at),
                 (false, false) => found.calls.push(at),
-                (true, true) => found.returned.push(Made { at, names, before }),
-                (true, false) => results.push(Made { at, names, before }),
+                (true, true) => found.returned.push(Made { at, names, before: before.clone() }),
+                (true, false) => results.push(Made { at, names, before: before.clone() }),
             }
-        }
+        });
     }
-    found.returned.extend(results);
+    // The places were seen from the last one, and the passes that read them go from the first one.
+    found.own.reverse();
+    found.calls.reverse();
+    found.returned.reverse();
+    found.returned.extend(results.into_iter().rev());
     found
 }
 

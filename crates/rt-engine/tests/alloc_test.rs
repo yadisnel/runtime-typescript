@@ -1106,8 +1106,8 @@ mod engine_allocator_tests {
 
         /// `malloc(size)`, kept by the compiler (see [`with_next_point_failing`]).
         fn kept_malloc(size: usize) -> *mut c_void {
-            // SAFETY: malloc has no preconditions.
-            std::hint::black_box(unsafe { malloc(std::hint::black_box(size)) })
+            // Malloc has no preconditions.
+            std::hint::black_box(malloc(std::hint::black_box(size)))
         }
 
         /// Runs `f` with the injector set to fail the next allocation point, and checks that
@@ -1200,15 +1200,15 @@ mod engine_allocator_tests {
             }
             let p = memory::allocate_aligned_buffer_impl(4096, 4096).expect("no injection");
             assert!((p as usize).is_multiple_of(4096));
-            // SAFETY: a live block from posix_memalign, freed once.
-            unsafe { free(p) };
+            // A live block from posix_memalign, freed once.
+            free(p);
             make_ready_future(())
         });
 
         engine_test_case!(test_injected_failure_in_realloc_keeps_the_block, {
             for (old, new) in [(16usize, 64usize), (64, 16), (40000, 80000), (80000, 100)] {
-                // SAFETY: malloc has no preconditions; the block is written within its size.
-                let p = unsafe { malloc(old) } as *mut u8;
+                // Malloc has no preconditions; the block is written within its size.
+                let p = malloc(old) as *mut u8;
                 assert!(!p.is_null());
                 // SAFETY: `p` holds `old` bytes.
                 unsafe { std::ptr::write_bytes(p, 0x3c, old) };
@@ -1228,8 +1228,8 @@ mod engine_allocator_tests {
                     memory::__libc_realloc(p as *mut c_void, new)
                 });
                 assert!(q.is_null());
-                // SAFETY: `p` is still live; freed once.
-                unsafe { free(p as *mut c_void) };
+                // `p` is still live; freed once.
+                free(p as *mut c_void);
             }
             make_ready_future(())
         });
@@ -1279,8 +1279,8 @@ mod engine_allocator_tests {
             assert!(q.is_null());
             assert!(local_failure_injector().failed());
             drop(disarm);
-            // SAFETY: `p` is live; freed once.
-            unsafe { free(p) };
+            // `p` is live; freed once.
+            free(p);
             make_ready_future(())
         });
 
@@ -1307,8 +1307,8 @@ mod engine_allocator_tests {
             // points too, so only the points before it are counted exactly.)
             assert_eq!(counted_before_failure, 5, "allocation points counted");
             for p in ptrs {
-                // SAFETY: each pointer is null or a live block, freed once.
-                unsafe { free(p) };
+                // Each pointer is null or a live block, freed once.
+                free(p);
             }
             make_ready_future(())
         });

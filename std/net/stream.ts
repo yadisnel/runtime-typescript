@@ -13,17 +13,30 @@ import {
   netCall,
   type SocketAddr,
 } from "./calls.ts";
+import { readableOf, writableOf } from "./streams.ts";
 import { type Side, Wire } from "./wire.ts";
 
 let connected: (id: i64, localAddr: SocketAddr, remoteAddr: SocketAddr) => TcpStream;
 let listening: (id: i64, localAddr: SocketAddr) => TcpListener;
 let numberOf: (stream: TcpStream) => i64;
 
-/** A connection. */
+/**
+ * A connection.
+ * @example
+ * ```ts
+ * using listener = tcp.listen("127.0.0.1", 0);
+ * await using client = await tcp.connect("127.0.0.1", listener.localAddr.port);
+ * await using served = await listener.accept();
+ * await served.write("bye");
+ * console.log((await client.read())?.toText()); // bye
+ * ```
+ */
 export class TcpStream {
   readonly localAddr: SocketAddr;
   readonly remoteAddr: SocketAddr;
   readonly #wire: Wire;
+  #readable: ReadableStream<Uint8Array> | undefined = undefined;
+  #writable: WritableStream<Uint8Array> | undefined = undefined;
 
   static {
     connected = (id, localAddr, remoteAddr) => new TcpStream(id, localAddr, remoteAddr);
@@ -42,6 +55,18 @@ export class TcpStream {
 
   async write(data: Bytes | Uint8Array | string): Promise<void> {
     await this.#wire.write(data);
+  }
+
+  /** What arrives, as a stream that ends when the other side sends no more. */
+  get readable(): ReadableStream<Uint8Array> {
+    this.#readable ??= readableOf(this.#wire);
+    return this.#readable;
+  }
+
+  /** What goes to the other side, as a stream whose end is that of what this one sends. */
+  get writable(): WritableStream<Uint8Array> {
+    this.#writable ??= writableOf(this.#wire);
+    return this.#writable;
   }
 
   setNoDelay(on: boolean): void {
@@ -78,7 +103,17 @@ export async function streamFrom(call: Call): Promise<TcpStream> {
   return stream;
 }
 
-/** What takes the connections to an address. */
+/**
+ * What takes the connections to an address.
+ * @example
+ * ```ts
+ * using listener = tcp.listen("127.0.0.1", 0);
+ * await using client = await tcp.connect("127.0.0.1", listener.localAddr.port);
+ * await using served = await listener.accept();
+ * await client.write("hello");
+ * console.log((await served.read())?.toText()); // hello
+ * ```
+ */
 export class TcpListener {
   readonly localAddr: SocketAddr;
   readonly #id: i64;

@@ -673,8 +673,11 @@ impl FunctionCx<'_, '_> {
         let value = self.group_as(value, ty);
         // A primitive where only objects are kept throws in `convert`.
         let refused = self.primitives_beside(&from, ty);
+        // Only a `{}`, which never holds `null` or `undefined`, is laid out as `unknown` and goes there.
+        let is_empty_object = !refused.is_empty() && self.cx.is_unknown(&from);
         let takes = |m: &Type| {
             refused.contains(m)
+                || (is_empty_object && matches!(m, Type::Null | Type::Undefined))
                 || self.cx.fits(m, ty)
                 || self.cx.is_match_as_texts(m, ty)
                 || self.cx.is_group_as_text(&from, ty)

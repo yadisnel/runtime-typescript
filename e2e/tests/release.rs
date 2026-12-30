@@ -69,7 +69,7 @@ fn a_stack_of_a_release_has_the_lines_of_the_program() {
         let own: Vec<&str> = own.filter(|line| line.contains("src/main.ts:")).collect();
         let expected = [
             "check (src/main.ts:5:11)",
-            "<anonymous> (src/main.ts:12:27)",
+            "<anonymous> (src/main.ts:12:26)",
             "load (src/main.ts:12:14)",
             "async fetch (src/main.ts:18:21)",
         ];

@@ -4,6 +4,7 @@ import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { answered, answeredNow, CANCEL, FINISH, storageCall, WRITE } from "./calls.ts";
 import { StorageError } from "./errors.ts";
 
+/** What a bucket can keep. */
 export type ObjectBody = Bytes | Uint8Array | string | ReadableStream<Uint8Array>;
 
 /** How many bytes go at once to the runtime, which copies them. */

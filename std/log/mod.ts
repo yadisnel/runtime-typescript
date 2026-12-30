@@ -1,4 +1,4 @@
-// `rt:log` (038 `contracts/api-rt-log.md`).
+// `rt:log` (038): lines with a level, a message and its fields.
 
 export { configureLog } from "./config.ts";
 export type { LogLevel } from "./levels.ts";

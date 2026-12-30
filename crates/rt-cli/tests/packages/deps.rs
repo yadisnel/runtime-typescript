@@ -170,18 +170,35 @@ fn an_advisory_of_a_locked_version_fails_from_a_severity_up() {
     let registry = Registry::new();
     registry.publish("dates", "2.0.0", "");
     let project = shop(&registry, "dates = \"2\"", USES_DATES);
-    assert_eq!(rt(&project, "audit"), Ran::new(0, "", "0 advisories in 1 package\n"));
+    assert_eq!(rt(&project, "audit"), Ran::new(0, "", "0 advisories in rt and 1 package\n"));
     registry.warn(
         "{\"id\":\"RT-1\",\"package\":\"dates\",\"affected\":\">=2.0.0 <2.0.3\",\"fixed\":\"2.0.3\",\"severity\":\"medium\",\
          \"description\":\"It reads a date twice.\"},{\"id\":\"RT-2\",\"package\":\"dates\",\"affected\":\"<1\",\
          \"severity\":\"critical\",\"description\":\"Another.\"}",
     );
     let told = "RT-1 medium: `dates` 2.0.0: It reads a date twice.\n  affects >=2.0.0 <2.0.3; corrected in 2.0.3\n";
-    assert_eq!(rt(&project, "audit"), Ran::new(0, told, "1 advisory in 1 package\n"));
+    assert_eq!(rt(&project, "audit"), Ran::new(0, told, "1 advisory in rt and 1 package\n"));
     assert_eq!(rt(&project, "audit --deny medium --quiet"), Ran::new(1, told, ""));
     let ran = rt(&project, "audit --json --offline");
     let start = "[{\"id\":\"RT-1\",\"package\":\"dates\",\"version\":\"2.0.0\",\"severity\":\"medium\"";
     assert!(ran.code == 0 && ran.out.starts_with(start), "the downloaded feed is used: {ran:?}");
+}
+
+#[test]
+fn an_advisory_of_rt_fails_in_a_project_without_packages() {
+    let registry = Registry::new();
+    let project = shop(&registry, "", "console.log(1);\n");
+    let warn = |affected: &str| {
+        let (start, end) =
+            ("{\"id\":\"RT-1\",\"package\":\"rt\"", "\"severity\":\"high\",\"description\":\"A leak.\"}");
+        registry.warn(&format!("{start},\"affected\":\"{affected}\",{end}"));
+    };
+    warn("<0.0.1");
+    assert_eq!(rt(&project, "audit"), Ran::new(0, "", "0 advisories in rt and 0 packages\n"));
+    let version = env!("CARGO_PKG_VERSION");
+    warn(&format!("<={version}"));
+    let told = format!("RT-1 high: `rt` {version}: A leak.\n  affects <={version}; no version corrects it\n");
+    assert_eq!(rt(&project, "audit"), Ran::new(1, &told, "1 advisory in rt and 0 packages\n"));
 }
 
 #[test]

@@ -27,6 +27,18 @@ function pause(attempt: i32, options: RetryOptions): Duration {
   return Duration.millis(millis);
 }
 
+/**
+ * Calls `f` again when it fails, with a longer wait each time.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * const answer = await retry(async (attempt) => {
+ *   if (attempt < 2) throw new Error("busy");
+ *   return "done";
+ * }, { base: Duration.millis(1) });
+ * console.log(answer); // done
+ * ```
+ */
 export async function retry<T>(
   f: (attempt: i32) => Promise<T>,
   options: RetryOptions = {},

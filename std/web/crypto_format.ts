@@ -27,8 +27,10 @@ import {
   usagesOf,
 } from "./crypto_key.ts";
 
+/** The formats in which a key is read and written. */
 export type KeyFormat = "jwk" | "pkcs8" | "raw" | "spki";
 
+/** A key in JSON (RFC 7517). */
 export interface JsonWebKey {
   alg?: string;
   crv?: string;
@@ -50,6 +52,7 @@ export interface JsonWebKey {
   y?: string;
 }
 
+/** Another prime of an RSA key that has more than two. */
 export interface RsaOtherPrimesInfo {
   d?: string;
   r?: string;

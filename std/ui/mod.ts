@@ -26,13 +26,17 @@ export {
   Switch,
   unsafeHTML,
 } from "./control.ts";
+export { Field, type FieldProps, Form, type FormProps } from "./form.tsx";
 export { Head, Meta, Title } from "./head.ts";
+export { href, type TypedHref } from "./href.ts";
 export type { JSX } from "./jsx-runtime.ts";
+export { Link, type LinkPrefetch, type LinkProps } from "./link.tsx";
 export type { ErrorPageProps, Layout, Loader, Page } from "./page.ts";
 export { forbidden, notFound, unauthorized } from "./refusals.ts";
 export { render, type RenderOptions, renderToString } from "./render.ts";
 export { jsonLd, Script, type ScriptProps, type ScriptStrategy } from "./script.ts";
 export { type Resource, resource, type ResourceState } from "./resource.ts";
+export { ImageResponse, type ImageResponseOptions } from "./social.ts";
 export {
   batch,
   computed,
@@ -45,4 +49,5 @@ export {
   store,
   untrack,
 } from "./signals.ts";
+export type { ParamsOf, RoutePath, RoutePattern, RouteValue } from "./routes.ts";
 export type { SchemaOrgThing } from "../web/schema_org.ts";

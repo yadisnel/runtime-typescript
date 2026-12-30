@@ -308,16 +308,16 @@ impl Checker {
         for (i, arg) in args.iter().enumerate().filter(|(_, arg)| arg.spread.is_none() && is_literal(&arg.expr)) {
             let Some(wanted) = self.overload_parameter(signature, i) else { continue };
             let is_settled =
-                types[i] == well_known::ERROR || self.relations.assignable(&mut self.types, types[i], wanted);
+                types[i] == well_known::ERROR || self.relations.would_fit(&mut self.types, types[i], wanted);
             if !is_settled && self.settle_literal(&arg.expr, wanted) {
                 types[i] = wanted;
             }
         }
     }
 
-    /// The first argument whose type `signature` does not take.
+    /// The first argument whose type `signature`, which is being tried, does not take.
     fn type_misfit(&mut self, signature: &Signature, types: &[TypeId]) -> Option<Misfit> {
-        let (argument, ty, wanted) = self.first_misfit(signature, types)?;
+        let (argument, ty, wanted) = self.misfit_by(signature, types, Self::would_fit)?;
         Some(Misfit { argument, ty, wanted, excess: None })
     }
 
@@ -345,8 +345,10 @@ impl Checker {
     }
 
     /// Records what the parameters of `signature`, the one chosen, make of `args`, of types `types`: the type
-    /// arguments of the generic functions, and the types of the literals, which are made as the parameters ask.
+    /// arguments of the generic functions, the types of the literals, which are made as the parameters ask, and the
+    /// tuples given as arrays.
     fn record_arguments(&mut self, args: &[ExprOrSpread], types: &[TypeId], signature: &Signature) {
+        self.first_misfit(signature, types);
         for (i, (arg, ty)) in args.iter().zip(types).enumerate() {
             let Some(expected) = self.overload_parameter(signature, i) else { continue };
             self.record_function_value(&arg.expr, *ty, expected);

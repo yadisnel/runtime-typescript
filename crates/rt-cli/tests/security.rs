@@ -57,6 +57,18 @@ fn the_headers_have_no_effect_when_all_are_off() {
 }
 
 #[test]
+fn the_places_that_the_rules_find_are_listed() {
+    let main = "import { unsafeHTML } from \"rt:ui\";\n\nexport const unused = 1;\n\
+                export const show = (name: string): string => unsafeHTML(`<b>${name}</b>`);\n";
+    let project = project("");
+    project.write("src/main.ts", main.as_bytes());
+    let ran = project.rt(COMMAND);
+    assert_eq!((ran.code, ran.err.as_str()), (0, ""));
+    let end = "security.frame = \"sameorigin\"\nlint::unsafe-html src/main.ts:4:58\n";
+    assert!(ran.out.ends_with(end), "{}", ran.out);
+}
+
+#[test]
 fn each_member_of_a_workspace_has_its_settings() {
     let project = Project::new(&[
         ("rt.toml", "[workspace]\nmembers = [\"apps/*\"]\n"),

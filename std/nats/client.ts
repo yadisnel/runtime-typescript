@@ -121,7 +121,17 @@ function endOf(client: i64, id: i64): void {
   call.end();
 }
 
-/** A client, whose connection is of its core. */
+/**
+ * A client, whose connection is of its core.
+ * @example
+ * ```ts
+ * async function told(client: NatsClient): Promise<string | undefined> {
+ *   for await (const message of client.subscribe("orders.*")) {
+ *     return message.text();
+ *   }
+ * }
+ * ```
+ */
 export class NatsClient {
   readonly #client: i64;
 
@@ -183,7 +193,17 @@ export class NatsClient {
   }
 }
 
-/** Connects to the first server that answers. */
+/**
+ * Connects to the first server that answers.
+ * @example
+ * ```ts
+ * async function announce(): Promise<void> {
+ *   await using client = await nats.connect("nats://localhost:4222");
+ *   client.publish("orders.new", "order 7");
+ *   await client.flush();
+ * }
+ * ```
+ */
 export async function connect(servers: string | string[], options: ConnectOptions = {}): Promise<
   NatsClient
 > {

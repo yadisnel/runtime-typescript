@@ -43,7 +43,7 @@ export interface PoolStats {
 
 /** Someone who waits for a connection with a call, which whoever has something for it cancels. */
 class Waiter {
-  readonly call = sqlCall(WAIT);
+  readonly call: Call = sqlCall(WAIT);
   /** Without a connection, there is a place to open one. */
   given: { readonly connection: i64 | null } | undefined;
 

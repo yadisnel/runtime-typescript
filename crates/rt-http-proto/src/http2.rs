@@ -634,7 +634,10 @@ impl Connection {
         let fields = match self.decoder.decode(block) {
             Ok(fields) => Some(fields),
             Err(HpackError::ListTooLarge) => None,
-            Err(_) => return Err(code::COMPRESSION_ERROR),
+            Err(_) => {
+                self.budget.abuse = Some(Abuse::Fields);
+                return Err(code::COMPRESSION_ERROR);
+            }
         };
         let stream = list.stream;
         if self.streams.contains_key(&stream) {

@@ -41,6 +41,7 @@ export const EXPORT_FIELDS = 16;
 /** The number of the error of a key that is malformed. */
 const MALFORMED = 2;
 
+/** Bytes, as Web Crypto takes them. */
 export type BufferSource = ArrayBuffer | View;
 
 /** Some bytes where they are. */

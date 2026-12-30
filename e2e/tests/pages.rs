@@ -31,7 +31,7 @@ fn pages(client: &mut Client) {
         }
     }
     let moved = client.get("/books/2");
-    assert_eq!(moved.header("location"), Some("/books/1"), "{moved:?}");
+    assert_eq!(moved.header("location"), Some("http://localhost/books/1"), "{moved:?}");
     client.send(b"POST /books/7 HTTP/1.1\r\nhost: localhost\r\ncontent-length: 0\r\n\r\n");
     assert_eq!(client.answer().body, "bought 7");
 }
@@ -81,8 +81,8 @@ fn images_and_fonts(client: &mut Client) {
     let links = page.body.split(['"', ' ', ',']).filter(|part| part.starts_with("/_a/"));
     let mut kinds: Vec<String> = Vec::new();
     for link in links {
-        let file = client.get(link);
-        assert_eq!(file.status, 200, "{link}");
+        let (file, bytes) = client.get_bytes(link);
+        assert_eq!((file.status, bytes.is_empty()), (200, false), "{link}");
         kinds.extend(file.header("content-type").map(str::to_owned));
     }
     kinds.sort();

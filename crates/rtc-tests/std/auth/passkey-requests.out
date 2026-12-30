@@ -1,0 +1,30 @@
+site: example.org -7 -8 -257
+selection: required required
+the cookie shows the challenge: false
+credential: EdDSA true 1
+the same answer again: ERR_PASSKEY_CEREMONY
+asks for: true
+count: 2
+site: example.org -7 -8 -257
+selection: required required
+the cookie shows the challenge: false
+credential: EdDSA true 1
+the same answer again: ERR_PASSKEY_CEREMONY
+asks for: true
+count: 2
+site: localhost -7 -8 -257
+selection: required required
+the cookie shows the challenge: false
+credential: EdDSA true 1
+the same answer again: ERR_PASSKEY_CEREMONY
+asks for: true
+count: 2
+without its cookie: ERR_PASSKEY_CEREMONY
+another challenge: ERR_PASSKEY_CEREMONY
+the cookie of the other ceremony: ERR_PASSKEY_CEREMONY
+a changed cookie: ERR_PASSKEY_CEREMONY
+without the person: ERR_PASSKEY_CEREMONY
+which is only preferred: count 7
+in a field: conditional 3600000 0
+an id of 0 bytes: RangeError: The id of a user has from 1 to 64 bytes
+an id of 65 bytes: RangeError: The id of a user has from 1 to 64 bytes

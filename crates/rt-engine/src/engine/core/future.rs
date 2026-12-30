@@ -3754,6 +3754,23 @@ impl<T: 'static> Future<T> {
         }
     }
 
+    /// Gives the promise of an awaiter the task of another coroutine, `coroutine`. Returns whether
+    /// one was registered, which it gives up.
+    ///
+    /// # Safety
+    /// As [`Future::unlink_awaiter`].
+    pub(crate) unsafe fn move_awaiter(
+        p: *mut internal::PromiseNode<T>,
+        coroutine: TaskPtr,
+    ) -> bool {
+        // SAFETY: guaranteed by the caller.
+        unsafe {
+            let had_one = (*p).task.take().is_some();
+            (*p).set_task(Some(coroutine));
+            had_one
+        }
+    }
+
     pub(crate) fn set_task(&mut self, t: TaskPtr) {
         assert!(!self.promise.is_null());
         // SAFETY: the future holds a reference on its linked node.

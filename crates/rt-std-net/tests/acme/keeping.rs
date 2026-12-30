@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rt_std_net::acme::challenges::{ALPN, Kind, Proof, ROUTE};
-use rt_std_net::acme::keeper::{Error, Happened, Keeper, Settings};
+use rt_std_net::acme::keeper::{Error, Happened, Keeper, LOOK, Settings};
 use rt_std_net::acme::site::Site;
 use rt_std_net::acme::store::Folder;
 use rt_std_net::acme::{Error as Refusal, Solver};
@@ -88,6 +88,48 @@ fn the_first_process_asks_for_the_certificate_and_the_others_read_it() {
     let (other, mut second) = process(&authority, &place);
     assert_eq!(step(&mut second, NOW).1, [Happened::Loaded(NOW + VALIDITY)]);
     assert_eq!((served(&other), authority.log.borrow().len()), (issued, asked));
+}
+
+#[test]
+fn a_process_waits_while_another_asks_for_the_certificate() {
+    let (authority, place) = (Authority::default(), Place::new());
+    let (site, mut keeper) = process(&authority, &place);
+    authority.site.replace(Some(site));
+    let folder = Folder::open(&place.0, storage_key('A')).expect("a folder");
+    let claim = folder.claim().expect("a file").expect("nobody asks");
+    assert!(folder.claim().expect("a file").is_none(), "one at a time");
+    assert_eq!(step(&mut keeper, NOW), (NOW + LOOK, Vec::new()));
+    assert!(authority.log.borrow().is_empty());
+    drop(claim);
+    assert_eq!(step(&mut keeper, NOW + LOOK).1, [Happened::Issued(NOW + VALIDITY)]);
+}
+
+#[test]
+fn every_process_shows_the_proofs() {
+    let (authority, place) = (Authority::default(), Place::new());
+    let (_, mut keeper) = process(&authority, &place);
+    let (other, replica) = process(&authority, &place);
+    // The authority reaches the process that does not ask.
+    authority.site.replace(Some(Arc::clone(&other)));
+    authority.replica.replace(Some(replica));
+    assert_eq!(step(&mut keeper, NOW).1, [Happened::Issued(NOW + VALIDITY)]);
+    let replica = authority.replica.take().expect("the other process");
+    run(replica.look()).expect("the folder is read");
+    assert!(leaf_of(&other, ALPN, DOMAIN).is_none(), "the proofs went away with the request");
+}
+
+#[test]
+fn the_proofs_of_http_are_shared_and_a_line_of_another_form_is_none() {
+    let (authority, place) = (Authority::default(), Place::new());
+    let (site, keeper) = process(&authority, &place);
+    let folder = Folder::open(&place.0, storage_key('A')).expect("a folder");
+    let text = "http-01 shop.example abc abc.def\nhttp-01 shop.example\ndns-01 shop.example ghi ghi.def\n";
+    folder.write("proofs", text.as_bytes(), &mut pool()).expect("written");
+    for _ in 0..2 {
+        run(keeper.look()).expect("the folder is read");
+        assert_eq!(site.answer(&format!("{ROUTE}abc")).as_deref(), Some("abc.def"));
+        assert_eq!(site.answer(&format!("{ROUTE}ghi")), None);
+    }
 }
 
 #[test]

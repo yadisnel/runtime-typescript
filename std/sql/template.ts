@@ -5,7 +5,15 @@ import { SqlFragment, type SqlValue } from "./fragment.ts";
 import { SqlQuery } from "./query.ts";
 import { runnerOf } from "./runner.ts";
 
-/** A query on the database of the project. Every value between its texts is a parameter. */
+/**
+ * A query on the database of the project. Every value between its texts is a parameter.
+ * @example
+ * ```ts
+ * async function userOf(email: string): Promise<{ id: i64; name: string } | undefined> {
+ *   return await sql<{ id: i64; name: string }>`select id, name from users where email = ${email}`.maybeOne();
+ * }
+ * ```
+ */
 export function sql<Row = void>(strings: TemplateStringsArray, ...values: SqlValue[]): SqlQuery<
   Row
 > {

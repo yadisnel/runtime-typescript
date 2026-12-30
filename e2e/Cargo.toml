@@ -19,8 +19,13 @@ path = "src/lib.rs"
 [dependencies]
 rt-deflate = { path = "../crates/rt-deflate" }
 rt-names = { path = "../crates/rt-names" }
+rt-tls = { path = "../crates/rt-tls" }
+rt-x509 = { path = "../crates/rt-x509" }
 
 [dev-dependencies]
+rt-crypto = { path = "../crates/rt-crypto" }
+rt-json-core = { path = "../crates/rt-json-core" }
+rt-std-encoding = { path = "../crates/rt-std-encoding" }
 rt-std-http = { path = "../crates/rt-std-http" }
 
 [features]
@@ -43,6 +48,10 @@ path = "tests/uncaught.rs"
 [[test]]
 name = "stacks"
 path = "tests/stacks.rs"
+
+[[test]]
+name = "debugger"
+path = "tests/debugger.rs"
 
 [[test]]
 name = "errors_under_load"
@@ -80,6 +89,20 @@ required-features = ["databases"]
 [[test]]
 name = "services"
 path = "tests/services.rs"
+required-features = ["services"]
+
+[[test]]
+name = "autobahn"
+path = "tests/autobahn.rs"
+required-features = ["services"]
+
+[[test]]
+name = "https"
+path = "tests/https.rs"
+
+[[test]]
+name = "certificates"
+path = "tests/certificates.rs"
 required-features = ["services"]
 
 [[test]]
@@ -191,6 +214,14 @@ name = "every_example"
 path = "examples/every_example.rs"
 
 [[test]]
+name = "fullstack"
+path = "examples/fullstack.rs"
+
+[[test]]
+name = "agent_session"
+path = "examples/agent_session.rs"
+
+[[test]]
 name = "attacks"
 path = "security/attacks.rs"
 
@@ -199,8 +230,14 @@ name = "warnings"
 path = "security/warnings.rs"
 
 [[test]]
+name = "collected"
+path = "tests/collected.rs"
+required-features = ["services"]
+
+[[test]]
 name = "tasks"
 path = "tests/tasks.rs"
+required-features = ["services"]
 
 [[test]]
 name = "browser"

@@ -23,7 +23,14 @@ const version = middleware((ctx, next) => {
   return next();
 });
 
+const WITHOUT_MEMORY: i32 = 8;
+
 function user(ctx: Ctx<{ id: i32 }>): Response {
+  if (ctx.params.id === WITHOUT_MEMORY) {
+    const error = new RangeError("The core has no memory");
+    error.code = "ERR_OUT_OF_MEMORY";
+    throw error;
+  }
   if (ctx.params.id > 9) {
     throw new HttpError(404, `There is no user ${ctx.params.id}`);
   }
@@ -108,6 +115,7 @@ export async function run(): Promise<string> {
   await tell("a user", server.fetch("/users/7"));
   await tell("of a host", server.fetch("https://api.test/users/7"));
   await tell("no user", server.fetch("/users/10"));
+  await tell("no memory", server.fetch(`/users/${WITHOUT_MEMORY}`));
   await tell("no number", server.fetch("/users/x"));
   await tell("no route", server.fetch("/other"));
   await tell("no method", server.fetch("/users/7", { method: "PUT" }));

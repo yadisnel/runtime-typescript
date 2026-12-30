@@ -233,3 +233,28 @@ fn a_key_changes_with_each_input() {
     assert_ne!(cut("ab", b"c"), cut("a", b"bc"));
     assert_eq!(key(0xab).to_string(), "ab".repeat(32));
 }
+
+#[test]
+fn a_cache_takes_the_entries_of_another() {
+    let (from, to) = (Folder::new(), Folder::new());
+    let (old, new) = (from.store(), to.store());
+    old.put(OBJECT, &key(1), b"object").expect("written");
+    let place = old.path(OBJECT, &key(1));
+    let path = place.strip_prefix(old.root()).expect("inside").to_str().expect("UTF-8");
+    let bytes = fs::read(&place).expect("the entry");
+    assert!(new.take(path, &bytes).expect("written"));
+    assert_eq!(new.get(OBJECT, &key(1)), entry(b"object"));
+    assert!(!new.take(path, &bytes).expect("read"), "it is there");
+    let mut cut = bytes.clone();
+    cut[0] ^= 1;
+    for (path, bytes) in [
+        ("v0/obj/a.o", &bytes),
+        ("../v1/obj/a.o", &bytes),
+        ("/v1/obj/a.o", &bytes),
+        ("v1/obj/a.o", &cut),
+        ("v1/obj/a.o", &Vec::new()),
+    ] {
+        assert!(!new.take(path, bytes).expect("nothing to write"), "{path}");
+    }
+    assert!(!to.0.join("v1/obj/a.o").exists());
+}

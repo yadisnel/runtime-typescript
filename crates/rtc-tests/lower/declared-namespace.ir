@@ -10,12 +10,12 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 fn @main.ts#run() -> str span(main.ts:17:8) {
 block0:
     v0 = load_global 0 span(18:13)
-    v1 = load_field v0, 0
+    v1 = load_field v0, 0 span(18:17)
     v2 = strconst " " span(18:10)
     v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v1, v2, v3)
     v5 = load_global 0 span(18:24)
-    v6 = load_field v5, 1
+    v6 = load_field v5, 1 span(18:28)
     v7 = iconst.i32 10 span(18:10)
     v8 = iconst.i8 1
     v9 = call_runtime rt_number_to_string(v6, v7, v8)
@@ -37,10 +37,10 @@ block0:
     v5 = strconst "b" span(15:27)
     store_field.barrier v4, 0, v5 span(15:26)
     v6 = load_global 1 span(15:32)
-    v7 = cast.struct<1> v6
+    v7 = cast.struct<1> v6 span(15:38)
     v8 = load_field v7, 0
     v9 = load_global 1 span(15:42)
-    v10 = cast.struct<1> v9
+    v10 = cast.struct<1> v9 span(15:48)
     v11 = load_field v10, 1
     v12 = fadd v8, v11 span(15:32)
     store_field v4, 1, v12 span(15:26)

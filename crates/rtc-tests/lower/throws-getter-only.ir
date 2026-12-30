@@ -31,7 +31,7 @@ block4:
 block5:
     unreachable
 block6(v12: undefined):
-    v13 = instance_of v0, struct<0> span(8:10)
+    v13 = instance_of v0, struct<0> span(8:16)
     branch v13, block10, block11
 block7:
     v14 = cast.struct<0> v0 span(7:3)
@@ -45,7 +45,7 @@ block8:
 block9(v17: f64):
     return v17 span(8:3)
 block10:
-    v18 = cast.struct<0> v0 span(8:10)
+    v18 = cast.struct<0> v0 span(8:16)
     v19 = load_field v18, 0
     jump block9(v19)
 block11:

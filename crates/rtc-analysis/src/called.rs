@@ -11,7 +11,7 @@ use rtc_types::intern::{Interner, Parameter, Signature, Type, TypeId, well_known
 use crate::matching::matched;
 use crate::model::{ClassId, FunctionId, Model, Param};
 use crate::mono::given;
-use crate::subst::{Env, apply, open};
+use crate::subst::{Env, apply, open, parameters};
 
 /// The signature that the call at `span` of `callee`, both of `file`, goes through in code where the type arguments of
 /// `env` are in force, with its own type arguments; none when it is not known.
@@ -157,6 +157,21 @@ pub fn is_of_another(
         let is_known = constraint == well_known::NEVER || keys.iter().all(is_literal);
         is_known && types.members(*argument).iter().any(|given| is_literal(given) && !keys.contains(given))
     })
+}
+
+/// The names of the type parameters in the constraints of those of the methods of `class`: `T` when it has a
+/// `set<K extends keyof T>`. [`is_of_another`] asks what they are.
+pub fn key_owners(model: &Model<'_>, class: ClassId) -> Vec<String> {
+    let types = &model.program.types;
+    let mut out = Vec::new();
+    for property in types.declared_properties(model.program.classes[class].instance) {
+        let Type::Object { calls, .. } = types.get(property.ty) else { continue };
+        for param in calls.iter().flat_map(|call| &call.type_params) {
+            let owners = types.constraint(*param).map(|constraint| parameters(types, constraint));
+            out.extend(owners.unwrap_or_default().into_iter().map(|(_, name)| name));
+        }
+    }
+    out
 }
 
 /// Whether the type written for `param` is the type parameter `name`.

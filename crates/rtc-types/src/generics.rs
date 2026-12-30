@@ -94,12 +94,12 @@ impl Checker {
         for (param, id) in decl.params.iter().zip(ids) {
             let circular = |ty: &TsType| self.declared.circular_constraints.contains(&(self.file, ty.span().lo));
             if let Some(constraint) = param.constraint.as_deref().filter(|ty| !circular(ty)) {
-                let compared = self.relations.cache.len();
+                let compared = self.relations.compared();
                 let constraint = self.resolve(constraint);
                 let changed = self.types.constraint(*id) != Some(constraint);
                 self.types.set_constraint(*id, constraint);
                 // Reading it compared types whose parameters had other constraints, or none.
-                if changed && self.relations.cache.len() != compared {
+                if changed && self.relations.compared() != compared {
                     self.relations.forget();
                 }
             }
