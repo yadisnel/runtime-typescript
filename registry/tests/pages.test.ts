@@ -2,10 +2,12 @@
 import { totp } from "rt:auth";
 import { Bytes } from "rt:bytes";
 import { base32 } from "rt:encoding";
+import { mail } from "rt:mail";
 import { sql } from "rt:sql";
 import { expect, test } from "rt:test";
 import { validate } from "rt:validate";
 
+import { useMailer } from "../src/server/links.tsx";
 import { keep } from "../src/server/objects.ts";
 import { begin, check } from "../src/server/second_factor.ts";
 import { next } from "../src/workers/builds.ts";
@@ -157,6 +159,46 @@ test("somebody sets up their second factor and makes a scope", async () => {
     expect(scope.path).toBe("/account/scopes/acme");
     has(scope, "ann@example.com (You)", "Owner");
     has(await visitor.send(account, "Create the scope", [["name", "acme"]]), "This name is taken");
+  });
+});
+
+test("somebody signs in with a link that works once and in their browser", async () => {
+  await withRegistry(async (registry) => {
+    const mailer = mail.test();
+    useMailer(mailer);
+    const link = (): string => {
+      const text = mailer.sent.at(-1)?.text ?? "";
+      return /https:\/\/registry\.test(\/account\/link\/open\?token=[\w-]+)/.exec(text)?.[1] ?? "";
+    };
+    await person("ann@example.com");
+    const [ann, eve] = [new Visitor(registry), new Visitor(registry)];
+    const gate = await ann.open("/device");
+    const known = await ann.send(gate, "Send me a link", [["email", "Ann@example.com"]]);
+    has(known, "Check your email");
+    const first = link();
+    // The page is the same for an address without an account.
+    const unknown = await eve.send(await eve.open("/account"), "Send me a link", [
+      ["email", "eve@example.com"],
+    ]);
+    expect(unknown.text.replace(/nonce="[^"]*"/g, "")).toBe(
+      known.text.replace(/nonce="[^"]*"/g, ""),
+    );
+
+    has(await eve.open(first), "This link does not work");
+    const page = await ann.open(first);
+    expect(page.path).toBe("/device");
+    has(page, "Set up two-step verification");
+    has(await new Visitor(registry, "es").open(first), "Este enlace no funciona");
+    has(await ann.open(first), "This link does not work");
+    const rows = await sql<{ email: string }>`select email from accounts order by email`;
+    expect(rows.map(({ email }) => email)).toEqual(["ann@example.com"]);
+    has(await eve.open(link()), "Set up two-step verification");
+
+    const other = new Visitor(registry);
+    const form = await other.open("/account");
+    const wrong = await other.send(form, "Send me a link", [["email", "a@b.example, c@d.example"]]);
+    expect(wrong.text.includes("Check your email")).toBe(false);
+    expect(mailer.sent.length).toBe(2);
   });
 });
 

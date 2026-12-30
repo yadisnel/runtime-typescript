@@ -24,6 +24,7 @@ export {
   type SignedIn,
 } from "./oauth.ts";
 export { type IdTokenClaims, OAuthError, type OAuthTokens } from "./oauth_flow.ts";
+export * as magicLink from "./magic.ts";
 export * as oauth from "./oauth_client.ts";
 export * as passkey from "./passkey.ts";
 export {

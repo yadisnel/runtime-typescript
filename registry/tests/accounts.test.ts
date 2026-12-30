@@ -4,7 +4,7 @@ import { sql } from "rt:sql";
 import { expect, test } from "rt:test";
 import { validate } from "rt:validate";
 
-import { accountOf, verifiedEmail } from "../src/server/accounts.ts";
+import { accountOf, accountOfEmail, verifiedEmail } from "../src/server/accounts.ts";
 import { allow, deny, isWaiting } from "../src/server/devices.ts";
 import { removeMember, scopesOf, setMember } from "../src/server/scopes.ts";
 import { begin, check, isConfirmed } from "../src/server/second_factor.ts";
@@ -215,5 +215,21 @@ test("a person of GitHub is found by the address that GitHub has verified", asyn
     await setMember("acme", owner, "ann@example.com", "publisher");
     expect(await scopesOf(bob)).toEqual([{ scope: "acme", role: "publisher" }]);
     expect(await scopesOf(ann)).toEqual([{ scope: "acme", role: "owner" }]);
+  });
+});
+
+test("GitHub and a link to the same address are one account", async () => {
+  await withRegistry(async () => {
+    const ann = await accountOfEmail("Ann@example.com");
+    expect(await accountOfEmail("ann@example.com")).toBe(ann);
+    expect(await accountOf({ id: "7", login: "ann" }, "ann@example.com")).toBe(ann);
+    expect(await accountOf({ id: "7", login: "ann" }, null)).toBe(ann);
+    expect(await accountOfEmail("ann@example.com")).toBe(ann);
+
+    // Somebody of GitHub who already has an account does not take the one of an address.
+    const bob = await accountOfEmail("bob@example.com");
+    expect(await accountOf({ id: "7", login: "ann" }, "bob@example.com")).toBe(ann);
+    expect(await accountOfEmail("bob@example.com")).toBe(bob);
+    expect(await accountOfEmail("ann@example.com")).toBe(ann);
   });
 });

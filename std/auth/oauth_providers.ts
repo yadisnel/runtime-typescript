@@ -86,10 +86,14 @@ interface Metadata {
   authorization_response_iss_parameter_supported?: boolean;
 }
 
-/** Whether `url` goes over TLS, or to this machine. */
-function isSafe(url: string): boolean {
-  const { protocol, hostname } = new URL(url);
-  return protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+/** Whether `text` is an address over TLS, or one of HTTP in this machine. */
+export function isSafe(text: string): boolean {
+  const url = URL.parse(text);
+  if (url === null) {
+    return false;
+  }
+  const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  return url.protocol === "https:" || (url.protocol === "http:" && isLocal);
 }
 
 /** The provider of the discovery document `text` of `issuer`; null when it is not of that issuer or is no such document. */

@@ -5,13 +5,14 @@ import { sha256 } from "../crypto/hash.ts";
 import { token as randomToken } from "../crypto/random.ts";
 import { Duration } from "../time/duration.ts";
 import { is } from "../validate/mod.ts";
+import type { Email } from "../validate/refinements.ts";
 import type { LinkStore } from "./link_store.ts";
 import type { Sealer } from "./sealed.ts";
 import type { SessionContext } from "./session.ts";
 
 /** What a link says of who opened it. */
 export interface Opened {
-  email: string;
+  email: Email;
   /** The path of the site that `send` gave for after the sign-in. */
   redirectTo?: string;
 }
@@ -20,7 +21,7 @@ interface Link extends Opened {
   until: number;
 }
 
-export interface LinkPlace {
+interface LinkPlace {
   /** The page of the program that verifies the token, which it gets in its parameter `token`. */
   url: string;
   redirectTo?: string;
@@ -36,10 +37,13 @@ function nameOf(token: string): string {
   return sha256(token).toBase64(true);
 }
 
-/** `path` in the site of `page`. Another site in a link that the program sends would have its trust. */
+/**
+ * `path` in the site of `page`. Another site in a link that the program sends would have its trust, and a path that starts
+ * with `//`, as that of `/.//evil.example`, is another site for who redirects to it.
+ */
 function pathIn(page: URL, path: string): string {
   const { origin, pathname, search, hash } = new URL(path, page);
-  if (origin !== page.origin) {
+  if (origin !== page.origin || pathname.startsWith("//")) {
     throw new TypeError(`${JSON.stringify(path)} is not a path of ${page.origin}`);
   }
   return pathname + search + hash;
@@ -55,7 +59,7 @@ export class MagicLinks {
   }
 
   /** The URL of a new link for `email`. */
-  async begin(ctx: SessionContext, email: string, place: LinkPlace): Promise<string> {
+  async begin(ctx: SessionContext, email: Email, place: LinkPlace): Promise<string> {
     const url = new URL(place.url);
     const { redirectTo } = place;
     const token = randomToken();

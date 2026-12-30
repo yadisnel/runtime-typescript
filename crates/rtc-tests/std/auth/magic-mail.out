@@ -1,0 +1,18 @@
+shop@example.com "ana@example.com" Your link
+Open it in the same browser.
+
+Sign in (https://example.com/enter?lang=en&token=…)
+the HTML has the link: true
+another browser: null
+the browser: ana@example.com -
+again: null
+with a path: ana@example.com /orders
+uses: link
+a shared store: luis@example.com -
+https://evil.example/: TypeError
+/.//evil.example/: TypeError
+"ana@example.com, eve@evil.example": ValidationError
+"Ana <ana@example.com>": ValidationError
+"ana@example.com\r\nBcc: eve@evil.example": ValidationError
+emails of the wrong ones: 0
+the cookie is the same: true

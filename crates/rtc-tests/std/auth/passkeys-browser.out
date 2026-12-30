@@ -1,0 +1,20 @@
+internal: ES256 internal 1 false false
+signed in: 2 3 false
+the first one again: ERR_PASSKEY_COUNTER
+another challenge: ERR_PASSKEY_CEREMONY
+verified: 3
+RS256: RS256 internal 1 false false
+signed in: 2 3 false
+the first one again: ERR_PASSKEY_COUNTER
+another challenge: ERR_PASSKEY_CEREMONY
+verified: 3
+synced: ES256 internal 1 true true
+signed in: 2 3 true
+the first one again: ERR_PASSKEY_COUNTER
+another challenge: ERR_PASSKEY_CEREMONY
+verified: 3
+key without verification: ES256 usb 1 false false
+signed in: 2 3 false
+the first one again: ERR_PASSKEY_COUNTER
+another challenge: ERR_PASSKEY_CEREMONY
+verified: ERR_PASSKEY_CEREMONY

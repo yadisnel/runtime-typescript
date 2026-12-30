@@ -1,9 +1,10 @@
 //! The libraries that speak to a service, against the servers of `compose.yaml`: Redis, Valkey, a cluster, a Sentinel and
-//! NATS (037), storage that speaks S3 (051), and a server of mail (050).
+//! NATS (037), storage that speaks S3 (051), a server of mail (050), and an issuer of `OpenID` Connect (047).
 
 #![cfg(target_os = "linux")]
 
-use std::net::{SocketAddr, ToSocketAddrs as _};
+use std::io;
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs as _};
 use std::path::Path;
 use std::sync::LazyLock;
 use std::thread::sleep;
@@ -198,4 +199,32 @@ fn without_tls_only_when_asked_and_a_thousand_messages_at_once() {
         }),
         "the message of the queue"
     );
+}
+
+/// Takes the connections of `port` in this machine to the same port of `host`, until the test ends.
+fn forward(port: u16, host: &'static str) {
+    let listener = TcpListener::bind(("127.0.0.1", port)).expect("the port is free");
+    std::thread::spawn(move || {
+        for client in listener.incoming().flatten() {
+            let server = TcpStream::connect((host, port)).expect("the server takes the connection");
+            let ends = [(&client, &server), (&server, &client)];
+            for (from, to) in ends.map(|(from, to)| (from.try_clone(), to.try_clone())) {
+                let (mut from, mut to) = (from.expect("a copy"), to.expect("a copy"));
+                std::thread::spawn(move || {
+                    // Either end may leave when it likes; the other one gets to know it.
+                    let _ = io::copy(&mut from, &mut to);
+                    let _ = to.shutdown(Shutdown::Write);
+                });
+            }
+        }
+    });
+}
+
+// covers 047/FR-005, 047/SC-001
+#[test]
+fn somebody_signs_in_with_an_issuer_of_openid_connect() {
+    forward(5556, "dex");
+    let expected = "ana@example.com ana rt true\ntrue true\nERR_OAUTH_PROVIDER invalid_grant\nnull\n\
+                    ERR_OAUTH_STATE -\nERR_OAUTH_PROVIDER invalid_client";
+    check("dex", &[("all", expected)]);
 }

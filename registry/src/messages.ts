@@ -127,8 +127,17 @@ export const texts = defineMessages(
     account: {
       title: "Account",
       signIn: "Sign in",
-      signInText: "Use your GitHub account to publish packages and manage your scopes.",
+      signInText: "Sign in to publish packages and manage your scopes.",
       gitHub: "Continue with GitHub",
+      email: "Email address",
+      sendLink: "Send me a link",
+      linkSent: "Check your email",
+      linkSentText:
+        "We have sent you a link. Open it in this browser within 15 minutes. If it does not come, look in your spam.",
+      linkOld: "This link does not work",
+      linkOldText:
+        "It works once, for 15 minutes, and only in the browser where you asked for it. Ask for another one.",
+      linkAgain: "Ask for another link",
       signOut: "Sign out",
       setUp: "Set up two-step verification",
       setUpText:
@@ -141,6 +150,12 @@ export const texts = defineMessages(
       check: "Check the code",
       wrongCode: "The code is wrong, or you have used it before. Wait for the next one.",
       blocked: "You have tried too many codes. Try again in 15 minutes.",
+    },
+    mail: {
+      subject: "Sign in to the rt registry",
+      lead: "Open this link in the browser where you asked for it. It works once, for 15 minutes.",
+      open: "Sign in",
+      ignore: "If you did not ask for it, delete this message. Nobody signs in without the link.",
     },
     scopes: {
       title: "Scopes",
@@ -158,7 +173,7 @@ export const texts = defineMessages(
       members: "Members",
       you: "You",
       add: "Add a member",
-      email: "Email address of their GitHub account",
+      email: "Email address of their account",
       role: "Role",
       roleHelp: "An owner also decides who is in the scope.",
       save: "Add",
@@ -332,8 +347,17 @@ export const texts = defineMessages(
       account: {
         title: "Cuenta",
         signIn: "Entrar",
-        signInText: "Usa tu cuenta de GitHub para publicar paquetes y gestionar tus ámbitos.",
+        signInText: "Entra para publicar paquetes y gestionar tus ámbitos.",
         gitHub: "Continuar con GitHub",
+        email: "Correo electrónico",
+        sendLink: "Enviarme un enlace",
+        linkSent: "Mira tu correo",
+        linkSentText:
+          "Te hemos enviado un enlace. Ábrelo en este navegador antes de 15 minutos. Si no llega, mira en el correo no deseado.",
+        linkOld: "Este enlace no funciona",
+        linkOldText:
+          "Vale una vez, durante 15 minutos y solo en el navegador donde lo pediste. Pide otro.",
+        linkAgain: "Pedir otro enlace",
         signOut: "Salir",
         setUp: "Activa la verificación en dos pasos",
         setUpText:
@@ -346,6 +370,13 @@ export const texts = defineMessages(
         check: "Comprobar el código",
         wrongCode: "El código no es correcto o ya lo has usado. Espera al siguiente.",
         blocked: "Has probado demasiados códigos. Vuelve a intentarlo dentro de 15 minutos.",
+      },
+      mail: {
+        subject: "Entra en el registro de rt",
+        lead:
+          "Abre este enlace en el navegador donde lo pediste. Vale una vez, durante 15 minutos.",
+        open: "Entrar",
+        ignore: "Si no lo has pedido, borra este mensaje. Nadie entra sin el enlace.",
       },
       scopes: {
         title: "Ámbitos",
@@ -363,7 +394,7 @@ export const texts = defineMessages(
         members: "Miembros",
         you: "Tú",
         add: "Añadir un miembro",
-        email: "Correo de su cuenta de GitHub",
+        email: "Correo de su cuenta",
         role: "Papel",
         roleHelp: "Un propietario también decide quién está en el ámbito.",
         save: "Añadir",

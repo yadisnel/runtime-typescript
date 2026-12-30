@@ -8,6 +8,7 @@ import * as messaging from "./nats.ts";
 import * as data from "./redis.ts";
 import * as servers from "./redis_servers.ts";
 import { sessions } from "./sessions.ts";
+import { signIns } from "./sign_in.ts";
 import * as storage from "./storage.ts";
 
 const STORAGE = new Map<string, (endpoint: string) => Promise<string[]>>([
@@ -67,6 +68,10 @@ export async function answer(
   }
   if (service === "redis-sentinel") {
     return await servers.sentinel(host(service, "26379").split(":")[0] ?? "");
+  }
+  if (service === "dex") {
+    // An issuer has one address, the same for its clients and for the browsers: the test takes it to the server.
+    return await signIns("http://127.0.0.1:5556/dex");
   }
   const url = `redis://${host(service, "6379")}`;
   if (check === "users") {

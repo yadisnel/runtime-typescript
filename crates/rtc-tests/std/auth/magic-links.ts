@@ -102,7 +102,7 @@ export async function run(): Promise<string> {
   const old = await begin();
   store.age();
   show("old", await emailOf(links, browser, old));
-  for (const path of ["https://evil.example/", "//evil.example/", "/\\evil.example"]) {
+  for (const path of ["https://evil.example/", "//evil.example/", "/\\evil.example", "/.//evil.example/", "/a/..//evil.example"]) {
     show(path, await begin(path).then(() => "sent", (error: unknown) => String(error)));
   }
 

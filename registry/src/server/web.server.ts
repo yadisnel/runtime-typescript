@@ -1,4 +1,4 @@
-// What the forms of the web pages do (061 FR-009, FR-012). Each one needs the second factor, except the one that shows it.
+// What the forms of the web pages do (061 FR-009, FR-012). Each one needs the second factor, except those that sign in.
 import { type Ctx, FnError, formAction, HttpError, redirect } from "rt:http";
 import { locale } from "rt:i18n";
 import type { Email, Max, MaxLength, Min, MinLength } from "rt:validate";
@@ -7,6 +7,7 @@ import { texts } from "../messages.ts";
 import { type Gated, prove, type Visitor, visitor } from "./accounts.ts";
 import { add, change, type Severity } from "./advisories.ts";
 import { allow, deny, isWaiting } from "./devices.ts";
+import { hasMail, sendLink } from "./links.tsx";
 import { create, removeMember, type Role, setMember } from "./scopes.ts";
 import { check } from "./second_factor.ts";
 import { type Action, cancelOwn } from "./tokens.ts";
@@ -67,6 +68,17 @@ async function administrator(ctx: Ctx): Promise<Visitor> {
   }
   return person;
 }
+
+/** Sends a link to an address. The page after it is the same for an address with an account and for any other. */
+export const requestLink = formAction(
+  async (ctx, { email, page }: { email: string & Email; page: Gated }): Promise<void> => {
+    if (!hasMail()) {
+      throw new HttpError(NOT_FOUND, "this registry has no server of mail");
+    }
+    await sendLink(ctx, email, page, locale(ctx));
+    redirect("/account/link");
+  },
+);
 
 export const showCode = formAction(
   async (ctx, { code, page }: { code: string & MaxLength<20>; page: Gated }): Promise<void> => {
