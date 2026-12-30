@@ -20,6 +20,9 @@ use rtc_types::intern::{Interner, Signature, Type, TypeId};
 use rtc_types::ir::Program;
 use rtc_types::numeric::{Literal, Native, literal_of, number_of};
 
+use crate::emit::UI;
+use crate::{props, tree};
+
 /// The numbers that a value may be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Numeric {
@@ -65,6 +68,8 @@ pub(crate) struct Facts {
     pub spreads: HashMap<Span, Vec<String>>,
     /// The value of each literal that is written in another way in the browser.
     pub literals: HashMap<Node, Constant>,
+    /// What the calls that ask for the address of the page get, by their places: the fields of their type (067 FR-006).
+    pub addresses: HashMap<Span, Vec<Expr>>,
 }
 
 /// The value of a literal of a native type.
@@ -92,6 +97,18 @@ pub(crate) fn read(program: &Program, types: &mut Interner, file: usize) -> Fact
     };
     walk_module(&mut reader, &module.ast);
     reader.facts
+}
+
+/// The functions of `rt:ui` that give a part of the address of the page as a type of the program.
+const ADDRESSES: [&str; 2] = ["useParams", "useSearchParams"];
+
+/// Whether `call` is one of a function of `rt:ui` with one of these names.
+pub(crate) fn is_of_ui(program: &Program, file: usize, call: &CallExpr, names: &[&str]) -> bool {
+    let Callee::Expr(callee) = &call.callee else { return false };
+    let Expr::Ident(name) = callee.as_ref() else { return false };
+    let Some(symbol) = program.symbol_of(file, name) else { return false };
+    let of = &program.symbols[program.target_of(symbol)];
+    names.contains(&of.name.as_str()) && program.module(of.file).is_some_and(|module| module.name.starts_with(UI))
 }
 
 struct Reader<'p> {
@@ -228,7 +245,15 @@ impl<'a> Visit<'a> for Reader<'_> {
                 self.facts.operands.insert(update.span, Operands { left, right: None });
             }
             Expr::Assign(assign) => self.assignment(assign),
-            Expr::Call(call) => self.call(call),
+            Expr::Call(call) => {
+                if is_of_ui(self.program, self.file, call, &ADDRESSES)
+                    && let Some(ty) = self.type_of(expr).and_then(|ty| self.result(ty))
+                {
+                    let (kinds, read) = props::fields(self.program, self.types, ty);
+                    self.facts.addresses.insert(call.span, vec![kinds, read.unwrap_or_else(tree::null)]);
+                }
+                self.call(call);
+            }
             Expr::New(new) => self.new_object(new),
             Expr::TsAs(as_type) => {
                 if let Some(ty) = self.type_of(expr) {

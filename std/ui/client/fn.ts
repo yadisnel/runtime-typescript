@@ -3,6 +3,7 @@
 import { document, EventSource, location } from "./dom.ts";
 import { type Resource, resource } from "./resource.ts";
 import { batch, effect, onCleanup, signal, untrack } from "./signals.ts";
+import { soft } from "./soft.ts";
 
 /** What makes of a value what JSON has, or the value again; `null` when it is the same. */
 type Change = ((value: unknown) => unknown) | null;
@@ -69,6 +70,9 @@ const asked = new Map<string, Set<() => void>>();
 /** Asks again for the queries that `header` names. */
 function invalidate(header: string | null): void {
   const names = (header ?? "").split(",").map((name) => name.trim());
+  if (names.includes(PAGE)) {
+    soft.router?.refresh();
+  }
   for (const [url, all] of asked) {
     if (names.includes(PAGE) || names.includes(url.slice(url.lastIndexOf("/") + 1))) {
       all.forEach((again) => again());
@@ -87,14 +91,15 @@ interface Document {
 class FnError extends Error {
   override readonly name = "FnError";
   readonly status: number;
-  readonly code: string | undefined;
   readonly fields: Record<string, string[]> | undefined;
 
   constructor(known: Document, status: number) {
     super(known.detail ?? `The server answered ${status}`);
     this.status = status;
-    this.code = known.code;
     this.fields = known.fields;
+    if (known.code !== undefined) {
+      this.code = known.code;
+    }
   }
 }
 
@@ -109,7 +114,11 @@ async function call<I, O>(of: ServerFunction<I, O>, url: string, options: Reques
   invalidate(headers.get("x-rt-invalidate"));
   const next = headers.get("x-rt-redirect");
   if (next !== null) {
-    location.assign(next);
+    if (soft.router === null) {
+      location.assign(next);
+    } else {
+      soft.router.go(next);
+    }
     return await leaving();
   }
   if (status === CONFLICT && headers.has("x-rt-reload")) {

@@ -2,6 +2,7 @@
 import type { Ctx } from "../web/context.ts";
 import { type Around, around, outward, within } from "./around.ts";
 import { escapedText } from "./escape.ts";
+import { BASE_PATH } from "./routes.ts";
 
 export type Element =
   | Html
@@ -56,22 +57,15 @@ export class Handler {
 /** The content of a `Suspense` that waits. */
 export class Block {
   readonly id: i32;
-  /** The block that it is inside of. */
-  readonly parent: Block | null;
-  /** Whether it is no block, but a part of the page that may go without the rest (067). */
-  readonly isPart: boolean;
   content: Promise<Output> | null = null;
 
-  constructor(id: i32, parent: Block | null, isPart = false) {
+  constructor(id: i32) {
     this.id = id;
-    this.parent = parent;
-    this.isPart = isPart;
   }
 }
 
 /** The components around an output. */
 interface Scope {
-  readonly block: Block | null;
   readonly choice: Choice | null;
   readonly boundary: Handler | null;
 }
@@ -115,11 +109,19 @@ export class Page {
     this.head.push([key, content]);
   }
 
-  /** Runs the module `url`, which starts the islands. */
+  /** Puts `html` in the head, in the place of what `key` had. */
+  write(key: string, html: string): void {
+    const output = new Output(this, { choice: null, boundary: null });
+    output.raw(html);
+    this.keep(key, output);
+  }
+
+  /** Runs the module `url`, which starts the islands and follows the links. */
   script(url: string): void {
     if (this.#script === "") {
       this.#script = url;
-      this.keep("", scriptOf(this, url));
+      const base = BASE_PATH === "" ? "" : ` data-b="${BASE_PATH}"`;
+      this.write("", `<script type="module" src="${url}"${base}></script>`);
     }
   }
 
@@ -142,12 +144,6 @@ export class Page {
     this.head = [];
     return all;
   }
-}
-
-function scriptOf(page: Page, url: string): Output {
-  const output = new Output(page, { block: null, choice: null, boundary: null });
-  output.raw(`<script type="module" src="${url}"></script>`);
-  return output;
 }
 
 export function errorOf(thrown: unknown): Error {
@@ -218,11 +214,11 @@ async function contentOf(
     }
     return content;
   } catch (error) {
-    const { block, choice, boundary } = content.scope;
+    const { choice, boundary } = content.scope;
     if (boundary === null) {
       throw error;
     }
-    const instead = content.inner({ block, choice, boundary: boundary.outer });
+    const instead = content.inner({ choice, boundary: boundary.outer });
     const outer = outward(values, boundary.depth);
     // What it renders may throw too, which is for the one around it.
     return await contentOf(instead, outer, () =>

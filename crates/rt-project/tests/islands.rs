@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rt_project::analysis::{Analysis, analyse_with};
 use rt_project::assets::Making;
+use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::{manifest, project};
 use rtc_assets::image::Kept;
@@ -14,6 +15,8 @@ use rtc_resolve::provider::MemoryProvider;
 
 /// What the runtime of the browser may weigh with brotli (D-028).
 const RUNTIME_LIMIT: usize = 6 * 1024;
+/// What the client router may add to it (067 FR-002).
+const ROUTER_LIMIT: usize = 4 * 1024;
 const MANIFEST: &str = "[package]\nname = \"p\"\nversion = \"0.1.0\"\n";
 const ISLAND: &str = "import { island, signal } from \"rt:ui\";\n";
 
@@ -70,6 +73,28 @@ fn page(text: &str) -> Analysis {
     built(provider, true)
 }
 
+/// The bytes with brotli of the modules that are not of the islands.
+fn runtime_size(analysis: &Analysis) -> usize {
+    let modules = analysis.assets.outputs.iter().filter(|output| output.name.starts_with("rt."));
+    modules.map(|output| output.brotli.as_ref().unwrap_or(&output.plain).len()).sum()
+}
+
+/// The text of the only module of the browser whose name starts with `name`.
+fn module<'a>(analysis: &'a Analysis, name: &str) -> &'a str {
+    let mut all = analysis.assets.outputs.iter().filter(|output| output.name.starts_with(name));
+    let (Some(only), None) = (all.next(), all.next()) else { panic!("one module {name}") };
+    std::str::from_utf8(&only.plain).expect("a text")
+}
+
+/// The project of `src/page.tsx`, which is `text`.
+fn whole_page(text: &str, is_release: bool) -> Analysis {
+    let mut provider = MemoryProvider::default();
+    let main = b"import \"./page.tsx\";\nexport default { fetch: () => new Response(\"\") };\n".to_vec();
+    provider.insert_file("/p/src/main.ts", main);
+    provider.insert_file("/p/src/page.tsx", text.as_bytes().to_vec());
+    built(provider, is_release)
+}
+
 fn found(analysis: &Analysis) -> Vec<(&str, &str)> {
     analysis.found.iter().map(|one| (one.code, one.message.as_str())).collect()
 }
@@ -91,9 +116,8 @@ fn the_browser_gets_a_module_for_the_islands_and_the_runtime() {
             analysis.assets.outputs.iter().filter_map(|output| output.name.split('.').next()).collect();
         stems.sort_unstable();
         assert!(stems.contains(&"likes"), "{stems:?}");
-        let sizes = analysis.assets.outputs.iter().filter(|output| !output.name.starts_with("likes"));
-        let sizes: Vec<usize> = sizes.map(|output| output.brotli.as_ref().unwrap_or(&output.plain).len()).collect();
-        assert!(!is_release || sizes.iter().sum::<usize>() < RUNTIME_LIMIT, "{stems:?} {sizes:?}");
+        let size = runtime_size(&analysis);
+        assert!(!is_release || size < RUNTIME_LIMIT, "{stems:?} {size}");
     }
 }
 
@@ -135,4 +159,63 @@ fn what_only_the_browser_runs_is_an_error_outside_an_island() {
     let island = "export const A = island(() => <p>{signal(1)[0]()}<Button /></p>);\n";
     let some = page(&format!("{imports}{parts}{island}export const all = [Page];\n"));
     assert_eq!(code(&some), of_page, "an island has the button and what it uses");
+}
+
+const ISLANDS: &str = "import { island, signal, Suspense, For, Show, useAction, type JSX } from \"rt:ui\";\n\
+    export const A = island(() => { const [n, set] = signal(1); return <p onClick={() => set(2)}>{n()}</p>; });\n";
+
+#[test]
+fn a_page_with_a_link_has_what_follows_it() {
+    let text =
+        "import { Link, type JSX } from \"rt:ui\";\nexport const go = (): JSX.Element => <Link href=\"/a\">a</Link>;\n";
+    let analysis = whole_page(text, true);
+    assert_eq!(found(&analysis), []);
+    let runtime = module(&analysis, "rt.");
+    assert!(runtime.contains("popstate") && runtime.contains("data-rt-link"), "{runtime}");
+    let routes = analysis.checked.program.modules.iter().find(|module| module.name.starts_with("rt:ui/routes"));
+    let written = format!("{:?}", routes.expect("the routes").ast);
+    assert!(written.contains("/rt."), "the page knows where the module is: {written}");
+}
+
+#[test]
+fn the_router_is_small_and_only_for_the_programs_with_links() {
+    let without = whole_page(ISLANDS, true);
+    assert_eq!(found(&without), []);
+    assert!(!module(&without, "rt.").contains("popstate"));
+    let link = "import { useRouter } from \"rt:ui\";\n\
+        export const B = island(() => <p onClick={() => { useRouter().back(); }}>b</p>);\n";
+    let with = whole_page(&format!("{link}{ISLANDS}"), true);
+    assert_eq!(found(&with), []);
+    let (before, after) = (runtime_size(&without), runtime_size(&with));
+    assert!(after - before < ROUTER_LIMIT, "{before} and {after} with the router");
+}
+
+#[test]
+fn an_island_asks_for_the_address_by_its_type() {
+    let text = "import { island, useParams, useSearchParams } from \"rt:ui\";\n\
+        interface Query { page?: i64; tags: string[]; near: number; isOpen: boolean; sort: \"a\" | \"b\" }\n\
+        export const A = island(() => {\n\
+          const query = useSearchParams<Query>();\n\
+          const path = useParams<{ slug: string }>();\n\
+          return <p>{query().page}{query().tags.length}{path().slug}</p>;\n\
+        });\n";
+    let analysis = whole_page(text, false);
+    assert_eq!(found(&analysis), []);
+    let page = module(&analysis, "page.");
+    for part in ["page: \"t\"", "tags: \"t*\"", "near: \"n\"", "isOpen: \"b\"", "sort: \"t\"", "slug: \"t\"", "null"] {
+        assert!(page.contains(part), "{part} in {page}");
+    }
+}
+
+/// What the browser runs is not compiled, so only the rules of the compiled code are not for it.
+#[test]
+fn the_code_of_the_browser_has_no_type_error() {
+    let folder = root().join("std");
+    let project = project::Project::find(&folder, None).expect("the library");
+    let client = fs::read_dir(folder.join("ui/client")).expect("the folder");
+    let files: Vec<PathBuf> = client.map(|entry| entry.expect("a file").path()).collect();
+    let making = (Threads(2), Making::Types);
+    let analysis = deep(|| analyse_with(&project, &files, making, &Disk).expect("the modules"));
+    let of_types: Vec<_> = analysis.found.iter().filter(|one| !one.code.starts_with("strict::")).collect();
+    assert!(of_types.is_empty(), "{of_types:#?}");
 }

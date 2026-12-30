@@ -31,6 +31,15 @@ export interface DomElement extends DomNode {
   hasAttribute(name: string): boolean;
   querySelector(selectors: string): DomElement | null;
   querySelectorAll(selectors: string): Iterable<DomElement>;
+  closest(selectors: string): DomElement | null;
+  matches(selectors: string): boolean;
+  cloneNode(isDeep: boolean): DomElement;
+  scrollIntoView(): void;
+  readonly style: { cssText: string };
+  readonly children: Iterable<DomElement>;
+  readonly attributes: Iterable<{ readonly name: string; readonly value: string }>;
+  /** The `nonce` that its attribute no longer shows. */
+  readonly nonce?: string;
 }
 
 /** The elements whose state is not in their attributes. */
@@ -41,7 +50,21 @@ export interface DomField extends DomElement {
 
 export interface DomDocument extends DomElement {
   readonly body: DomElement;
+  readonly head: DomElement;
+  readonly title: string;
   readonly cookie: string;
+  readonly readyState: string;
+  readonly implementation: { createHTMLDocument(title: string): DomDocument };
+  /** Runs a change of the page as a transition, in the browsers that have them. */
+  readonly startViewTransition?: (change: () => void) => {
+    readonly updateCallbackDone: Promise<void>;
+  };
+  getElementById(id: string): DomElement | null;
+  createDocumentFragment(): DomElement;
+  /** Every comment, in the order of the page. */
+  createTreeWalker(root: DomNode, what: number): { nextNode(): DomNode | null };
+  write(html: string): void;
+  close(): void;
   createElement(tag: string): DomElement;
   createElementNS(namespace: string | null, tag: string): DomElement;
   createTextNode(data: string): DomText;
@@ -55,6 +78,7 @@ export interface Seen {
 
 export interface Observer {
   observe(target: DomElement): void;
+  unobserve(target: DomElement): void;
   disconnect(): void;
 }
 
@@ -69,7 +93,34 @@ export interface Source {
 }
 
 export declare const document: DomDocument;
-export declare const location: { assign(url: string): void; reload(): void };
+export declare const location: {
+  readonly href: string;
+  assign(url: string): void;
+  replace(url: string): void;
+  reload(): void;
+};
+export declare const history: {
+  readonly state: unknown;
+  scrollRestoration: "auto" | "manual";
+  pushState(state: unknown, unused: string, url: string): void;
+  replaceState(state: unknown, unused: string, url: string): void;
+  go(delta: number): void;
+};
+export declare const navigator: {
+  readonly connection?: { readonly saveData?: boolean; readonly effectiveType?: string };
+};
+/** What lasts as long as the tab. */
+export declare const sessionStorage: {
+  getItem(name: string): string | null;
+  setItem(name: string, value: string): void;
+};
+/** The window, whose properties are globals. */
+export declare const self: EventTarget & {
+    readonly scrollX: number;
+    readonly scrollY: number;
+    scrollTo(x: number, y: number): void;
+    matchMedia(query: string): { readonly matches: boolean };
+  };
 export declare const EventSource: new (url: string) => Source;
 export declare const IntersectionObserver: new (seen: (all: readonly Seen[]) => void) => Observer;
 /** What reads and writes of an object do. */

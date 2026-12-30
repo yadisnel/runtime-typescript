@@ -204,7 +204,7 @@ impl Checker {
             && let Expr::Ident(name) = crate::flow::unparenthesized(&assertion.expr)
             && let Some(index) = self.lookup(&name.sym)
         {
-            return self.non_null(self.symbols[index].ty);
+            return self.non_null(self.declared_type(index));
         }
         there
     }
@@ -491,7 +491,8 @@ impl Checker {
         }
         if let Some(target) = self.symbols[index].alias {
             self.type_late(target);
-            return self.untyped_import(index, target, ident).unwrap_or(self.symbols[target].ty);
+            let ty = self.untyped_import(index, target, ident).or_else(|| self.narrowed(index));
+            return ty.unwrap_or(self.symbols[target].ty);
         }
         self.type_late(index);
         let symbol = &self.symbols[index];
@@ -558,10 +559,15 @@ impl Checker {
             && !self.declared.auto_lets.typed.contains_key(&index)
     }
 
+    /// The type that symbol `index` was declared with; an import has that of what it is of.
+    pub(crate) fn declared_type(&self, index: usize) -> TypeId {
+        self.symbols[self.symbols[index].alias.unwrap_or(index)].ty
+    }
+
     /// The type symbol `index` holds here: narrowed, or declared, with `undefined` while it is not assigned.
     pub(crate) fn type_here(&mut self, index: usize) -> TypeId {
         let ty = self.narrowed(index);
-        let declared = self.symbols[index].ty;
+        let declared = self.declared_type(index);
         let ty = match ty {
             Some(ty) => ty,
             None if self.needs_assignment(index) => self.types.union(&[declared, well_known::UNDEFINED]),
@@ -2100,7 +2106,8 @@ impl Checker {
     /// primitive has that type too.
     fn may_be_primitive(&mut self, ty: TypeId, operand: &Expr) -> bool {
         let empty = self.empty_object();
-        ty == empty && self.reference(operand).is_some_and(|(symbol, _)| self.symbols[symbol].ty == well_known::UNKNOWN)
+        ty == empty
+            && self.reference(operand).is_some_and(|(symbol, _)| self.declared_type(symbol) == well_known::UNKNOWN)
     }
 
     /// Whether every value of type `ty` is an object: an object type, an array, a tuple or a class, or a type

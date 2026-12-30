@@ -2,6 +2,7 @@
 import { writeComponent } from "./component.ts";
 import { escapedValue } from "./escape.ts";
 import { type Element, Html } from "./html.ts";
+import { tellParams } from "./navigation.ts";
 import { wired } from "./wire.ts";
 
 /** When the browser loads the code of an island. */
@@ -40,6 +41,7 @@ export function island<P extends object>(
         return;
       }
       to.page.script(runtime);
+      tellParams(to.page);
       if (load === "load") {
         to.page.preload(file);
       }

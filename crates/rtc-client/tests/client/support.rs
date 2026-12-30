@@ -67,8 +67,13 @@ pub fn client(files: &[(&str, &str)], wanted: &[&str], is_release: bool) -> Clie
     let checked = checked(files);
     let wanted: Vec<Wanted> =
         wanted.iter().map(|name| Wanted { file: 0, export: (*name).to_owned(), props: None }).collect();
-    let settings =
-        Settings { is_release, library: &library_text, stubs: &NoStubs, served: &|name, _| format!("{name}.js") };
+    let settings = Settings {
+        is_release,
+        library: &library_text,
+        stubs: &NoStubs,
+        has_links: false,
+        served: &|name, _| format!("{name}.js"),
+    };
     write(&checked.program, &wanted, &settings)
 }
 

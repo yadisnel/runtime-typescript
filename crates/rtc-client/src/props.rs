@@ -41,6 +41,17 @@ pub fn writer(program: &Program, types: &mut Interner, ty: TypeId) -> Option<Exp
     Codec::new(program, types, Way::Write).function(ty)
 }
 
+/// What each field of `ty` is in a text of the browser, for `std/ui/client/fields.ts`, and the function that makes the rest
+/// of the value, if it needs one.
+#[must_use]
+pub fn fields(program: &Program, types: &mut Interner, ty: TypeId) -> (Expr, Option<Expr>) {
+    let properties = types.object_properties(ty).unwrap_or_default();
+    let mut codec = Codec::new(program, types, Way::Read);
+    let kinds = properties.iter().map(|property| tree::property(&property.name, tree::text(&codec.field(property.ty))));
+    let kinds = tree::object(kinds.collect());
+    (kinds, reader(program, types, ty))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Way {
     Read,
@@ -320,6 +331,31 @@ impl<'p> Codec<'p> {
             Type::Union(members) => members.iter().flat_map(|member| self.kinds(*member)).collect(),
             _ => vec![Kind::Object],
         }
+    }
+
+    /// What the text of a field of type `ty` is.
+    fn field(&mut self, ty: TypeId) -> String {
+        let mut members = self.types.members(ty);
+        let list = members.iter().position(|member| {
+            let opened = self.types.expand(*member);
+            matches!(self.types.get(opened), Type::Array { .. })
+        });
+        if let Some(at) = list {
+            let opened = self.types.expand(members.swap_remove(at));
+            let Type::Array { element, .. } = *self.types.get(opened) else { return "t*".to_owned() };
+            return self.field(element) + "*";
+        }
+        let kinds = self.kinds(ty);
+        let has = |kind: Kind| kinds.contains(&kind);
+        // An integer of 64 bits comes as a text, whose digits the reader takes.
+        let kind = if has(Kind::Text) || !has(Kind::Number) && !has(Kind::Boolean) {
+            "t"
+        } else if has(Kind::Number) {
+            "n"
+        } else {
+            "b"
+        };
+        kind.to_owned()
     }
 
     fn has(&mut self, ty: TypeId, kind: Kind) -> bool {

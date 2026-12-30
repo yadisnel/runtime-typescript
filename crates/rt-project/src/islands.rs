@@ -2,7 +2,7 @@
 
 use rtc_assets::manifest::address;
 use rtc_assets::output::{Output, hashed};
-use rtc_client::islands::{Island, found, mark, place};
+use rtc_client::islands::{Island, follow, found, has_links, mark, place};
 use rtc_client::props::{NotSerializable, check};
 use rtc_client::{Client, Functions, Live, Problem, Settings, Wanted, misplaced, write};
 use rtc_diag::Code;
@@ -50,7 +50,8 @@ pub(crate) fn browser(
     }
     let mut types = checked.program.types.clone();
     let islands = found(&checked.program, &mut types);
-    if islands.is_empty() {
+    let has_links = has_links(&checked.program);
+    if islands.is_empty() && !has_links {
         return Browser { misfits: outside(checked, own, &Live::default()), ..Browser::default() };
     }
     let mut misfits: Vec<Misfit> = islands.iter().filter_map(|island| wrong(checked, &mut types, island)).collect();
@@ -64,7 +65,7 @@ pub(crate) fn browser(
     };
     let served = |name: &str, bytes: &[u8]| hashed(&format!("{name}.js"), bytes);
     let stubs = Functions { all: checked.program.functions.as_ref(), base: base_path };
-    let settings = Settings { is_release, library: &library, stubs: &stubs, served: &served };
+    let settings = Settings { is_release, library: &library, stubs: &stubs, has_links, served: &served };
     let exported: Vec<(&Island, Wanted)> =
         islands.iter().filter_map(|island| Some((island, wanted(island)?))).collect();
     let all: Vec<Wanted> = exported.iter().map(|(_, wanted)| wanted.clone()).collect();
@@ -79,6 +80,9 @@ pub(crate) fn browser(
             if let Some(text) = at.as_ref().and_then(|at| place_of(&client, at, base)) {
                 place(&mut checked.program, island.file, island.span, &text);
             }
+        }
+        if let Some(runtime) = client.runtime.filter(|_| has_links).and_then(|at| client.modules.get(at)) {
+            follow(&mut checked.program, &address(&runtime.name, base));
         }
         client.modules.into_iter().map(|module| Output::named(module.name, module.text.into_bytes())).collect()
     } else {

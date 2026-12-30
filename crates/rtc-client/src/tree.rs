@@ -40,7 +40,7 @@ pub(crate) fn long(value: i128) -> Expr {
     Expr::Lit(Lit::BigInt(BigInt { span: DUMMY_SP, value: Box::new(value), raw: None }))
 }
 
-fn given(args: Vec<Expr>) -> Vec<ExprOrSpread> {
+pub(crate) fn given(args: Vec<Expr>) -> Vec<ExprOrSpread> {
     args.into_iter().map(|expr| ExprOrSpread { spread: None, expr: Box::new(expr) }).collect()
 }
 

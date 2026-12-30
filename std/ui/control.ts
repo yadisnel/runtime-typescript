@@ -72,8 +72,8 @@ export function For<T>(props: ForProps<T>): Element {
 export function Switch(props: { fallback?: Element; children: Element }): Element {
   return new Html((to) => {
     const choice = new Choice();
-    const { block, boundary } = to.scope;
-    const content = to.inner({ block, choice, boundary });
+    const { boundary } = to.scope;
+    const content = to.inner({ choice, boundary });
     content.element(props.children);
     to.join(content);
     to.open();
@@ -99,7 +99,7 @@ export function Switch(props: { fallback?: Element; children: Element }): Elemen
  */
 export function Match<T>(props: { when: T; children: Element }): Element {
   return new Html((to) => {
-    const { block, choice, boundary } = to.scope;
+    const { choice, boundary } = to.scope;
     if (!props.when || (choice !== null && choice.isMade)) {
       return;
     }
@@ -107,7 +107,7 @@ export function Match<T>(props: { when: T; children: Element }): Element {
       choice.isMade = true;
     }
     // A `Match` inside this one is not of the same `Switch`.
-    const content = to.inner({ block, choice: null, boundary });
+    const content = to.inner({ choice: null, boundary });
     content.element(props.children);
     to.join(content);
   });
@@ -176,9 +176,9 @@ export interface ErrorBoundaryProps {
  */
 export function ErrorBoundary(props: ErrorBoundaryProps): Element {
   return new Html((to) => {
-    const { block, choice, boundary } = to.scope;
+    const { choice, boundary } = to.scope;
     const handler = new Handler((error) => props.fallback(error, () => {}), boundary, depth());
-    const content = to.inner({ block, choice, boundary: handler });
+    const content = to.inner({ choice, boundary: handler });
     to.open();
     try {
       content.element(props.children);
@@ -220,9 +220,9 @@ export function Suspense(props: { fallback: Element; children: Element }): Eleme
       to.close();
       return;
     }
-    const { block: parent, choice, boundary } = to.scope;
-    const block = new Block(page.newId(), parent);
-    const content = to.inner({ block, choice, boundary });
+    const { choice, boundary } = to.scope;
+    const block = new Block(page.newId());
+    const content = to.inner({ choice, boundary });
     content.element(props.children);
     if (content.waiting === null) {
       to.join(content);

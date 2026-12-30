@@ -32,6 +32,8 @@ use unit::{Key, Loader, RUNTIME};
 
 /// What runs on each page with an island.
 const START: &str = "start.ts";
+/// What runs on the pages of a program with links, whether they have islands or not (067).
+const PAGES: &str = "pages.ts";
 /// The name of the module with the runtime.
 const RUNTIME_NAME: &str = "rt";
 
@@ -54,6 +56,8 @@ pub struct Settings<'a> {
     pub library: &'a dyn Fn(&str) -> Option<String>,
     /// What the imports of the modules that run only on the server are.
     pub stubs: &'a dyn Stubs,
+    /// Whether the runtime follows the links of the pages: the program has some.
+    pub has_links: bool,
     /// The name that the file `<name>.js` with these bytes is served by.
     pub served: &'a dyn Fn(&str, &[u8]) -> String,
 }
@@ -77,7 +81,7 @@ pub struct Client {
     /// The module of each thing wanted, by its index, and its name there; none when its file exports nothing with that
     /// name.
     pub wanted: Vec<Option<(usize, String)>>,
-    /// The index of the module that each page with an island runs.
+    /// The index of the module that each page with an island or a link runs.
     pub runtime: Option<usize>,
     /// What the browser cannot run.
     pub problems: Vec<Problem>,
@@ -89,8 +93,9 @@ pub struct Client {
 #[must_use]
 pub fn write(program: &Program, wanted: &[Wanted], settings: &Settings<'_>) -> Client {
     let runtime = |path: &str| (settings.library)(path).and_then(|text| print::parse(&text));
+    let start = if settings.has_links { PAGES } else { START };
     let mut linker = Linker::new(Loader::new(program, settings.stubs, settings.is_release), &runtime);
-    let found = linker.link(wanted, &[Key::Runtime(format!("{RUNTIME}{START}"))]);
+    let found = linker.link(wanted, &[Key::Runtime(format!("{RUNTIME}{start}"))]);
     let problems = std::mem::take(&mut linker.loader.problems);
     let live = linker.live();
     Client { problems, live, ..written(program, found, settings) }

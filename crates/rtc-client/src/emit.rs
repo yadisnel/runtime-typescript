@@ -11,7 +11,7 @@ use rtc_syntax::walk_mut::{Change, change_module};
 use rtc_types::intern::Interner;
 use rtc_types::ir::Program;
 
-use crate::facts::{Facts, Numeric, Operands, node, operator_of};
+use crate::facts::{Facts, Numeric, Operands, is_of_ui, node, operator_of};
 use crate::jsx::Elements;
 use crate::numbers::{self, Numbers};
 use crate::{enums, tree};
@@ -209,11 +209,7 @@ impl Emit<'_> {
 
     /// Whether `call` is one of `island` of `rt:ui`.
     fn makes_island(&self, call: &CallExpr) -> bool {
-        let (Some(program), Callee::Expr(callee)) = (self.program, &call.callee) else { return false };
-        let Expr::Ident(name) = callee.as_ref() else { return false };
-        let Some(symbol) = program.symbol_of(self.file, name) else { return false };
-        let of = &program.symbols[program.target_of(symbol)];
-        of.name == ISLAND && program.module(of.file).is_some_and(|module| module.name.starts_with(UI))
+        self.program.is_some_and(|program| is_of_ui(program, self.file, call, &[ISLAND]))
     }
 
     /// Takes the types out of `expr`.
@@ -230,6 +226,9 @@ impl Emit<'_> {
             }
             Expr::Call(call) => {
                 call.type_args = None;
+                if let Some(given) = self.facts.addresses.get(&call.span) {
+                    call.args = tree::given(given.clone());
+                }
                 return;
             }
             Expr::New(new) => {

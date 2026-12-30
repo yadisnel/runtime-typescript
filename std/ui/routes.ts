@@ -15,3 +15,6 @@ export type RoutePath = string;
 
 /** The `routing.base_path` of `rt.toml`, which is before every address that the browser sees. */
 export const BASE_PATH: string = "";
+
+/** The module that follows the links in the browser. The compiler writes it for a program with a `Link`. */
+export const ROUTER: string = "";

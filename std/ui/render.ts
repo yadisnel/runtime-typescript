@@ -1,7 +1,6 @@
 // The page that an element is: whole, or in the chunks in which it is sent (042 FR-004, FR-005).
 // @internal
 
-import { detached } from "../core/native.ts";
 import type { Ctx } from "../web/context.ts";
 import { type Block, type Element, Output, Page } from "./html.ts";
 import type { Segments } from "./segments.ts";
@@ -67,7 +66,7 @@ export interface RenderOptions {
 }
 
 function started(element: Element, page: Page): Output {
-  const output = new Output(page, { block: null, choice: null, boundary: null });
+  const output = new Output(page, { choice: null, boundary: null });
   output.element(element);
   return output;
 }
@@ -88,9 +87,10 @@ function headOfStyles({ css, head }: Styles, ctx: Ctx | null): string {
   return head + css.map((rules) => `${open}${rules}</style>`).join("");
 }
 
-function shellOf(output: Output, last: string, end: string): string {
+function shellOf(output: Output, last: string, end: string, isShared: boolean): string {
   const html = withEnd(output.text(), end);
-  const head = output.page.takeHead() + last;
+  const given = output.page.takeHead() + last;
+  const head = isShared ? ofPage(given) : given;
   const start = html.startsWith("<html") ? DOCTYPE : "";
   const place = html.indexOf("</head>");
   // Without a `<head>`, a browser puts there the elements of one that are at the start.
@@ -117,7 +117,7 @@ export async function renderToString(element: Element): Promise<string> {
   if (output.waiting !== null) {
     await output.waiting.settled();
   }
-  return shellOf(output, "", "");
+  return shellOf(output, "", "", false);
 }
 
 /** A block whose content is known. */
@@ -137,35 +137,12 @@ interface Following {
   readonly late: Promise<string> | null;
   /** The tag that starts a script; none for the client router, which puts each chunk in its place itself. */
   readonly open: string | null;
-  /** What goes, by the blocks around it; none for the whole page. */
-  readonly parts: readonly Block[] | null;
-}
-
-/** The block that has the place of `block`, if it is not in the first chunk. */
-function around(block: Block): Block | null {
-  let outer = block.parent;
-  while (outer !== null && outer.isPart) {
-    outer = outer.parent;
-  }
-  return outer;
-}
-
-/** Whether `block` is inside one of `parts`. */
-function isInside(block: Block, parts: readonly Block[] | null): boolean {
-  let outer = parts === null ? null : block.parent;
-  while (outer !== null && parts?.includes(outer) === false) {
-    outer = outer.parent;
-  }
-  return parts === null || outer !== null;
-}
-
-/** Waits for what nobody reads. */
-async function left(content: Promise<Output>): Promise<void> {
-  await Promise.allSettled([content]);
+  /** Whether the client router has to know what the page gave the head. */
+  readonly isShared: boolean;
 }
 
 /** The chunks after the first one. */
-async function* restOf(page: Page, { late, open, parts }: Following): AsyncGenerator<
+async function* restOf(page: Page, { late, open, isShared }: Following): AsyncGenerator<
   string,
   void,
   void
@@ -174,19 +151,11 @@ async function* restOf(page: Page, { late, open, parts }: Following): AsyncGener
   if (late !== null) {
     waiting.set(null, late);
   }
-  const sent = new Set<Block>();
-  const held: Ready[] = [];
-  const isPlaced = ({ block }: Ready): boolean => {
-    const outer = around(block);
-    return outer === null || sent.has(outer);
-  };
   let script = SWAP;
   while (page.blocks.length > 0 || waiting.size > 0) {
     for (const block of page.blocks.splice(0)) {
-      if (block.content !== null && isInside(block, parts)) {
+      if (block.content !== null) {
         waiting.set(block, block.content.then((content) => ({ block, content })));
-      } else if (block.content !== null) {
-        detached(left(block.content));
       }
     }
     if (waiting.size === 0) {
@@ -195,39 +164,37 @@ async function* restOf(page: Page, { late, open, parts }: Following): AsyncGener
     const ready = await Promise.race(waiting.values());
     if (typeof ready === "string") {
       waiting.delete(null);
-      yield ready === "" ? "" : lateOf(ready, open);
+      yield ready === "" ? "" : lateOf(isShared ? ofPage(ready) : ready, open);
       continue;
     }
     waiting.delete(ready.block);
-    held.push(ready);
-    // The place of a block is in the content of the one around it.
-    let next = held.findIndex(isPlaced);
-    while (next >= 0) {
-      for (const { block, content } of held.splice(next, 1)) {
-        sent.add(block);
-        yield chunkOf(block, content, open === null ? null : open + script);
-        script = "";
-      }
-      next = held.findIndex(isPlaced);
-    }
+    // The places of the blocks inside it are in its text, so they are sent after it.
+    yield chunkOf(ready.block, ready.content, open === null ? null : open + script, isShared);
+    script = "";
   }
 }
 
-/** The part of the head `html`, which goes after the others. */
 function lateOf(html: string, open: string | null): string {
   return open === null ? headPart(html) : `<template>${html}</template>${open}${ADD}</script>`;
 }
 
 /** A part of the head for the client router. */
 function headPart(html: string): string {
-  return `<template data-rt-head>${html}</template>`;
+  return `<template data-rt-head>${html}</template>\n`;
 }
 
-function chunkOf(block: Block, content: Output, start: string | null): string {
+/** What a page of a route gives the head: the client router takes it out with the page, and leaves that of the layouts. */
+function ofPage(html: string): string {
+  return html === "" ? "" : `<!--rt-h-->${html}<!--/rt-h-->`;
+}
+
+function chunkOf(block: Block, content: Output, start: string | null, isShared: boolean): string {
   const { id } = block;
-  const head = content.page.takeHead();
+  const taken = content.page.takeHead();
+  const head = isShared ? ofPage(taken) : taken;
   const added = head === "" ? "" : `<template id="h${id}">${head}</template>`;
-  const swap = start === null ? "" : `${start}$rs(${id})</script>`;
+  // The router knows that the parser has ended an element by what is behind it.
+  const swap = start === null ? "\n" : `${start}$rs(${id})</script>`;
   return `<template id="t${id}">${content.text()}</template>${added}${swap}`;
 }
 
@@ -237,6 +204,11 @@ async function soon(late: Late): Promise<string | null> {
     setTimeout(() => resolve(null), 0);
   });
   return await Promise.race([late.whole, turn]);
+}
+
+/** Whether nothing comes after the first chunk, whose text says which blocks wait. */
+function isWhole(page: Page, late: Promise<string> | null): boolean {
+  return late === null && page.blocks.length === 0;
 }
 
 /** Renders the page up to where it waits, which is what its answer begins with. */
@@ -252,18 +224,19 @@ export async function opened(element: Element, { head, styles, ctx, segments }: 
   const last = (known ?? "") + headOfStyles(styles, ctx);
   const late = typeof head !== "string" && known === null ? head.whole : null;
   const taken = segments?.keeps(0) === true ? await segments.taken() : null;
-  const isWhole = late === null && page.blocks.length === 0;
   page.hasBegun = true;
   if (taken !== null) {
     return {
-      shell: headPart(page.takeHead() + last + styles.end) + taken.html,
-      rest: isWhole ? null : restOf(page, { late, open: null, parts: taken.blocks }),
+      shell: `${headPart(page.takeHead() + last + styles.end)}<template data-rt-parts>${taken.html}</template>\n`,
+      rest: isWhole(page, late) ? null : restOf(page, { late, open: null, isShared: false }),
       segment: taken.mark,
     };
   }
-  const shell = shellOf(output, last, styles.end);
-  const following: Following = { late, open: scriptOf(ctx?.cspNonce ?? ""), parts: null };
-  return { shell, rest: isWhole ? null : restOf(page, following), segment: "" };
+  const isShared = segments?.isShared === true;
+  const shell = shellOf(output, last, styles.end, isShared);
+  const open = scriptOf(ctx?.cspNonce ?? "");
+  const following: Following = { late, open, isShared };
+  return { shell, rest: isWhole(page, late) ? null : restOf(page, following), segment: "" };
 }
 
 /** The chunks of a page: what is around the blocks that wait, and each one when it is ready, in any order. */

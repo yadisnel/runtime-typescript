@@ -16,6 +16,11 @@ use crate::tree;
 const UI: &str = "rt:ui";
 const ISLAND: &str = "island";
 const DEFAULT: &str = "default";
+/// What goes to another page.
+const NAVIGATION: [&str; 2] = ["Link", "useRouter"];
+/// The module with the routes of the program, and its constant with the address of what follows the links.
+const ROUTES: &str = "rt:ui/routes.ts";
+const ROUTER: &str = "ROUTER";
 /// How many arguments a program gives at most: the component and the options.
 const GIVEN: usize = 2;
 
@@ -48,6 +53,34 @@ pub fn mark(module: &mut Module) {
         }
         call.args.push(argument(Expr::Lit(Lit::Str(Str { span: at(1), ..tree::string("") }))));
     });
+}
+
+/// Whether a module of `program` that is not of the library imports a link, or what goes to another page (067).
+#[must_use]
+pub fn has_links(program: &Program) -> bool {
+    let is_own = |name: &str| !name.starts_with("rt:");
+    program
+        .modules
+        .iter()
+        .filter(|module| is_own(&module.name))
+        .any(|module| NAVIGATION.iter().any(|name| imported_as(&module.ast, name).is_some()))
+}
+
+/// Writes in the module `rt:ui/routes` that the module at `address` follows the links.
+pub fn follow(program: &mut Program, address: &str) {
+    let Some(module) = program.modules.iter_mut().find(|module| module.name == ROUTES) else { return };
+    for item in &mut module.ast.body {
+        let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item else { continue };
+        let Decl::Var(var) = &mut export.decl else { continue };
+        for declarator in &mut var.decls {
+            if let (Pat::Ident(name), Some(Expr::Lit(Lit::Str(text)))) =
+                (&declarator.name, declarator.init.as_deref_mut())
+                && &*name.id.sym == ROUTER
+            {
+                text.value = address.into();
+            }
+        }
+    }
 }
 
 /// The islands of `program`.
@@ -92,6 +125,11 @@ fn props_of(types: &mut Interner, component: TypeId) -> Option<TypeId> {
 
 /// The name that `island` has in `module`.
 fn imported(module: &Module) -> Option<String> {
+    imported_as(module, ISLAND)
+}
+
+/// The name that the export `wanted` of `rt:ui` has in `module`.
+fn imported_as(module: &Module, wanted: &str) -> Option<String> {
     let imports = module.body.iter().filter_map(|item| match item {
         ModuleItem::ModuleDecl(ModuleDecl::Import(import)) if import.src.value.to_string_lossy() == UI => Some(import),
         _ => None,
@@ -99,8 +137,8 @@ fn imported(module: &Module) -> Option<String> {
     imports.flat_map(|import| &import.specifiers).find_map(|specifier| {
         let ImportSpecifier::Named(named) = specifier else { return None };
         let is_it = match &named.imported {
-            None => &*named.local.sym == ISLAND,
-            Some(ModuleExportName::Ident(name)) => &*name.sym == ISLAND,
+            None => &*named.local.sym == wanted,
+            Some(ModuleExportName::Ident(name)) => &*name.sym == wanted,
             Some(ModuleExportName::Str(_)) => false,
         };
         is_it.then(|| named.local.sym.to_string())

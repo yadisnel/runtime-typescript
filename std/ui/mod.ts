@@ -33,6 +33,14 @@ export { href, type TypedHref } from "./href.ts";
 export { island, type IslandOptions, type Load } from "./island.ts";
 export type { JSX } from "./jsx-runtime.ts";
 export { Link, type LinkPrefetch, type LinkProps } from "./link.tsx";
+export {
+  type NavigateOptions,
+  type Router,
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "./navigation.ts";
 export type { ErrorPageProps, Layout, Loader, Page } from "./page.ts";
 export { forbidden, notFound, unauthorized } from "./refusals.ts";
 export { render, type RenderOptions, renderToString } from "./render.ts";

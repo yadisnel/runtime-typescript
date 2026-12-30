@@ -18,6 +18,8 @@ export {
 } from "./control.ts";
 export { type ActionCall, type ActionState, useAction, useQuery, useStream } from "./fn.ts";
 export { claim, hydrate, release, scan } from "./hydrate.ts";
+export { href } from "./href.ts";
+export { Link, type LinkProps } from "./link.ts";
 export { type Resource, resource, type ResourceState } from "./resource.ts";
 export {
   batch,
@@ -31,4 +33,12 @@ export {
   type SignalOptions,
   untrack,
 } from "./signals.ts";
+export {
+  type NavigateOptions,
+  type Router,
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "./router.ts";
 export { type SetStoreFunction, store } from "./store.ts";

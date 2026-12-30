@@ -81,17 +81,6 @@ pub enum Callback {
     ArgumentElementToResult,
 }
 
-impl Callback {
-    /// Whether the argument at `position` is a function native code calls.
-    pub(crate) fn takes(self, position: usize) -> bool {
-        match self {
-            Callback::ArgumentElementToResult => position == 1,
-            Callback::Settled => position < 2,
-            _ => position == 0,
-        }
-    }
-}
-
 const fn native(arguments: Arguments, result: Returned) -> Native {
     Native { arguments, result, callback: None, pure: true, calls_none: false }
 }

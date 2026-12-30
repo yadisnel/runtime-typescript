@@ -62,7 +62,9 @@ export type RoutePath =
   | `/users/${string}/orders`;
 ";
     assert!(text.contains(expected), "{text}");
-    assert!(text.ends_with("export const BASE_PATH: string = \"/app\";\n"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|line| line.starts_with("export const ")).collect();
+    let constants = ["export const BASE_PATH: string = \"/app\";", "export const ROUTER: string = \"\";"];
+    assert_eq!(lines, constants, "{text}");
 }
 
 #[test]
@@ -78,6 +80,7 @@ fn a_program_without_routes_has_its_base_path_and_any_address() {
         "export type ParamsOf<P extends RoutePattern> = P extends string ? object : never;",
         "export type RoutePath = string;",
         "export const BASE_PATH: string = \"/app\";",
+        "export const ROUTER: string = \"\";",
     ] {
         assert!(text.lines().any(|one| one == line), "{line}: {text}");
     }
