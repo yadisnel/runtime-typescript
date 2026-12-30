@@ -940,12 +940,12 @@ block1(v3: ptr):
 block2:
     v5 = promise_new.arena void span(12:3)
     promise_resolve v5
-    suspend v5, block12
+    suspend v5, block16
 block3:
     suspend v1, block5
 block4:
     v6 = call @main.ts#@thenable(v0)
-    branch v6, block8, block2
+    branch v6, block10, block2
 block5(v7: union<0>):
     v8 = union_tag v7
     v9 = iconst.i32 0
@@ -983,52 +983,106 @@ block6:
     call_runtime rt_cast_fail(v38)
     unreachable
 block7:
-    v39 = union_payload v7, 5
-    jump block1(v39)
+    v39 = union_tag v7
+    v40 = iconst.i32 0
+    v41 = icmp.eq v39, v40
+    v42 = iconst.i32 2
+    v43 = icmp.eq v39, v42
+    v44 = bor v41, v43
+    v45 = iconst.i32 3
+    v46 = icmp.eq v39, v45
+    v47 = bor v44, v46
+    v48 = iconst.i32 4
+    v49 = icmp.eq v39, v48
+    v50 = bor v47, v49
+    v51 = iconst.i32 6
+    v52 = icmp.eq v39, v51
+    v53 = bor v50, v52
+    v54 = iconst.i32 7
+    v55 = icmp.eq v39, v54
+    v56 = bor v53, v55
+    v57 = iconst.i32 8
+    v58 = icmp.eq v39, v57
+    v59 = bor v56, v58
+    branch v59, block8, block9
 block8:
-    v40 = make_closure @main.ts#@then, v0
-    v41 = call @"rt:lang/promise.ts#adopted"(v40)
-    suspend v41, block9
-block9(v42: union<0>):
-    v43 = union_tag v42
-    v44 = iconst.i32 0
-    v45 = icmp.eq v43, v44
-    v46 = iconst.i32 1
-    v47 = icmp.eq v43, v46
-    v48 = bor v45, v47
-    v49 = iconst.i32 2
-    v50 = icmp.eq v43, v49
-    v51 = bor v48, v50
-    v52 = iconst.i32 3
-    v53 = icmp.eq v43, v52
-    v54 = bor v51, v53
-    v55 = iconst.i32 4
-    v56 = icmp.eq v43, v55
-    v57 = bor v54, v56
-    v58 = iconst.i32 6
-    v59 = icmp.eq v43, v58
-    v60 = bor v57, v59
-    v61 = iconst.i32 7
-    v62 = icmp.eq v43, v61
-    v63 = bor v60, v62
-    v64 = iconst.i32 8
-    v65 = icmp.eq v43, v64
-    v66 = bor v63, v65
-    v67 = iconst.i32 9
-    v68 = icmp.eq v43, v67
-    v69 = bor v66, v68
-    v70 = iconst.i32 10
-    v71 = icmp.eq v43, v70
-    v72 = bor v69, v71
-    branch v72, block10, block11
-block10:
-    v73 = strconst "object"
-    call_runtime rt_cast_fail(v73)
+    v60 = strconst "object"
+    call_runtime rt_cast_fail(v60)
     unreachable
-block11:
-    v74 = union_payload v42, 5
-    jump block1(v74)
+block9:
+    v61 = union_payload v7, 5
+    jump block1(v61)
+block10:
+    v62 = make_closure @main.ts#@then, v0
+    v63 = call @"rt:lang/promise.ts#adopted"(v62)
+    suspend v63, block11
+block11(v64: union<0>):
+    v65 = union_tag v64
+    v66 = iconst.i32 0
+    v67 = icmp.eq v65, v66
+    v68 = iconst.i32 1
+    v69 = icmp.eq v65, v68
+    v70 = bor v67, v69
+    v71 = iconst.i32 2
+    v72 = icmp.eq v65, v71
+    v73 = bor v70, v72
+    v74 = iconst.i32 3
+    v75 = icmp.eq v65, v74
+    v76 = bor v73, v75
+    v77 = iconst.i32 4
+    v78 = icmp.eq v65, v77
+    v79 = bor v76, v78
+    v80 = iconst.i32 6
+    v81 = icmp.eq v65, v80
+    v82 = bor v79, v81
+    v83 = iconst.i32 7
+    v84 = icmp.eq v65, v83
+    v85 = bor v82, v84
+    v86 = iconst.i32 8
+    v87 = icmp.eq v65, v86
+    v88 = bor v85, v87
+    v89 = iconst.i32 9
+    v90 = icmp.eq v65, v89
+    v91 = bor v88, v90
+    v92 = iconst.i32 10
+    v93 = icmp.eq v65, v92
+    v94 = bor v91, v93
+    branch v94, block12, block13
 block12:
+    v95 = strconst "object"
+    call_runtime rt_cast_fail(v95)
+    unreachable
+block13:
+    v96 = union_tag v64
+    v97 = iconst.i32 0
+    v98 = icmp.eq v96, v97
+    v99 = iconst.i32 2
+    v100 = icmp.eq v96, v99
+    v101 = bor v98, v100
+    v102 = iconst.i32 3
+    v103 = icmp.eq v96, v102
+    v104 = bor v101, v103
+    v105 = iconst.i32 4
+    v106 = icmp.eq v96, v105
+    v107 = bor v104, v106
+    v108 = iconst.i32 6
+    v109 = icmp.eq v96, v108
+    v110 = bor v107, v109
+    v111 = iconst.i32 7
+    v112 = icmp.eq v96, v111
+    v113 = bor v110, v112
+    v114 = iconst.i32 8
+    v115 = icmp.eq v96, v114
+    v116 = bor v113, v115
+    branch v116, block14, block15
+block14:
+    v117 = strconst "object"
+    call_runtime rt_cast_fail(v117)
+    unreachable
+block15:
+    v118 = union_payload v64, 5
+    jump block1(v118)
+block16:
     jump block1(v0)
 }
 

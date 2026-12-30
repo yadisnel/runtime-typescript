@@ -483,6 +483,7 @@ impl Checker {
     /// TS2745 at the tag when only a list fits. Several are a list: each against its elements, or TS2746 at the tag
     /// when no list fits.
     fn check_jsx_children(&mut self, children: &[&JSXElementChild], types: &[TypeId], wanted: TypeId, tag: Span) {
+        let types = &self.converted_children(types, wanted)[..];
         let (value, is_alone) = match types {
             [] => return,
             [one] => (*one, true),
@@ -500,7 +501,7 @@ impl Checker {
                 Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::Template { .. } | Type::StringLiteral(_)
             )
         };
-        let members = self.types.members(wanted);
+        let members = self.child_members(wanted);
         let nullish = [well_known::NULL, well_known::UNDEFINED];
         let (lists, others): (Vec<_>, Vec<_>) =
             members.into_iter().filter(|m| !nullish.contains(m)).partition(|m| is_list(self, *m));
@@ -517,10 +518,43 @@ impl Checker {
             );
             return self.report_official(2746, tag, message);
         }
-        let wanted = if is_alone { wanted } else { self.element_of(lists[0]) };
+        let wanted = if is_alone { wanted } else { self.elements_of(&lists) };
         for (child, ty) in children.iter().zip(types) {
             self.check_jsx_child(child, *ty, wanted, tag);
         }
+    }
+
+    /// The members of the type of `children`, with every name of a type opened.
+    fn child_members(&mut self, wanted: TypeId) -> Vec<TypeId> {
+        let mut found = Vec::new();
+        let mut waiting = vec![wanted];
+        while let Some(next) = waiting.pop() {
+            match self.context_members(next)[..] {
+                [same] if same == next => found.push(next),
+                ref opened => waiting.extend(opened.iter().rev().filter(|member| !found.contains(member))),
+            }
+        }
+        found
+    }
+
+    /// What the lists hold.
+    fn elements_of(&mut self, lists: &[TypeId]) -> TypeId {
+        let elements: Vec<TypeId> = lists.iter().map(|list| self.element_of(*list)).collect();
+        self.types.union(&elements)
+    }
+
+    /// The types of the children, where one with a number that rt converts on its own is already of the type it is given to.
+    fn converted_children(&mut self, types: &[TypeId], wanted: TypeId) -> Vec<TypeId> {
+        let target = if types.len() == 1 {
+            wanted
+        } else {
+            let mut lists = self.child_members(wanted);
+            lists.retain(|member| matches!(self.types.get(*member), Type::Array { .. }));
+            self.elements_of(&lists)
+        };
+        let members = self.child_members(target);
+        let opened = self.types.union(&members);
+        types.iter().map(|ty| if self.converts(*ty, opened) == Some(true) { target } else { *ty }).collect()
     }
 
     /// One child against the type it is given to.
@@ -535,7 +569,7 @@ impl Checker {
             }
             JSXElementChild::JSXExprContainer(container) => match &container.expr {
                 JSXExpr::Expr(expr) => {
-                    self.check_jsx_expression(expr, ty, wanted, expr.span());
+                    self.check_jsx_expression(expr, ty, wanted, container.span);
                 }
                 JSXExpr::JSXEmptyExpr(_) => {}
             },

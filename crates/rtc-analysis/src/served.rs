@@ -12,8 +12,9 @@ use crate::uses::Uses;
 
 /// The member of the application that the server calls.
 pub const FETCH: &str = "fetch";
-/// The module that calls it.
-const SERVE: &str = "rt:web/serve.ts";
+/// The module that calls it. The steps that it gives its functions to, such as the one of the traces, call them before the
+/// answer of the request.
+pub const SERVE: &str = "rt:web/serve.ts";
 const DEFAULT: &str = "default";
 /// The function of [`ANSWERS`] that gives the application with the server functions.
 const WITH_FUNCTIONS: &str = "withFunctions";
@@ -35,7 +36,8 @@ pub fn find(model: &Model<'_>) -> Vec<Served> {
     of_functions(model).into_iter().chain(of_application(model, caller)).collect()
 }
 
-fn file_of(model: &Model<'_>, name: &str) -> Option<usize> {
+/// The module called `name` of a program.
+pub(crate) fn file_of(model: &Model<'_>, name: &str) -> Option<usize> {
     model.program.modules.iter().find(|module| module.name == name).map(|module| module.file)
 }
 

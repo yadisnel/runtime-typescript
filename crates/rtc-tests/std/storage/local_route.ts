@@ -19,7 +19,7 @@ export async function run(): Promise<string> {
     ctx.rest$ = ctx.url.pathname.split("/").slice(2).map(decodeURIComponent);
     try {
       const response = await route(ctx);
-      const names = ["content-type", "content-length", "content-security-policy", "cache-control"];
+      const names = ["content-type", "content-length", "content-security-policy", "content-disposition"];
       const headers = names.map((one) => response.headers.get(one) ?? "-");
       lines.push(`${name}: ${response.status} ${headers.join(" | ")} ${await response.text()}`);
     } catch (error) {
@@ -73,5 +73,9 @@ export async function run(): Promise<string> {
   await send("a form with another policy", "png", [["policy", "e30"]]);
   await send("a form without a file", "", []);
   await ask("the photo", await bucket.presignGet("photo", TIME));
+  await bucket.put("drawing", "<svg/>", { contentType: "image/svg+xml" });
+  await ask("a drawing, which may have code", await bucket.presignGet("drawing", TIME));
+  await bucket.put("other", "jpg", { contentType: "Image/JPEG; q=1" });
+  await ask("a type with a parameter", await bucket.presignGet("other", TIME));
   return lines.join("\n");
 }

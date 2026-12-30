@@ -1,6 +1,7 @@
 // The exports of `rt:nats` as its contracts declare them, for the programs of the suites until `std/nats` exists.
 
 import type { Bytes } from "rt:bytes";
+import type { ChannelBackend } from "rt:core";
 import type { TlsClientOptions } from "rt:net";
 import type { Duration } from "rt:time";
 
@@ -53,6 +54,7 @@ export interface KvEntry { key: string; value: Bytes | null; revision: i64 }
 export declare class NatsError extends Error { code: string }
 
 export declare const nats: {
+  channels<T>(client: NatsClient): ChannelBackend<T>;
   connect(servers: string | string[], options?: { name?: string; token?: string; user?: string; password?: string; nkey?: string; creds?: string; tls?: TlsClientOptions; reconnect?: boolean }): Promise<NatsClient>;
 };
 

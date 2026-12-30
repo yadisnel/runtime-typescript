@@ -11,7 +11,7 @@ import type {
   Twitter,
   Verification,
 } from "./metadata.ts";
-import { siteUrl } from "./site_url.ts";
+import { byName, siteUrl } from "./site_url.ts";
 
 /** An attribute of an element; one without a value is left out. */
 type Attribute = readonly [name: string, value: string | undefined];
@@ -60,10 +60,8 @@ function robotsOf(robots: RobotsMetadata): string {
 
 function alternatesOf({ canonical, languages }: Alternates, site: URL): string[] {
   const out = canonical === undefined ? [] : [link("canonical", siteUrl(canonical, site).href)];
-  if (languages !== undefined) {
-    for (const [language, url] of languages.entries()) {
-      out.push(link("alternate", siteUrl(url, site).href, [["hreflang", language]]));
-    }
+  for (const [language, url] of byName(languages)) {
+    out.push(link("alternate", siteUrl(url, site).href, [["hreflang", language]]));
   }
   return out;
 }
@@ -141,6 +139,6 @@ export function metadataHead(page: ResolvedMetadata, site: URL): string {
     ...(openGraph === undefined ? [] : graphOf(openGraph, page, site)),
     ...(twitter === undefined ? [] : twitterOf(twitter, site)),
     ...(verification === undefined ? [] : verificationOf(verification)),
-    ...(other === undefined ? [] : [...other.entries()].map(([name, value]) => named(name, value))),
+    ...byName(other).map(([name, value]) => named(name, value)),
   ].join("");
 }

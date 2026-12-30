@@ -32,6 +32,15 @@ impl Edits {
         self.0.push(Edit { span: Span { file: 0, start: offset(at.start), end: offset(at.end) }, text: text.into() });
     }
 
+    /// Adds the changes of another part of the same text.
+    pub fn join(&mut self, other: Self) {
+        self.0.extend(other.0);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Takes out `at`, with its lines when nothing else is in them.
     pub fn remove(&mut self, whole: &str, at: Range<usize>) {
         let (before, rest) = (whole.get(..at.start).unwrap_or_default(), whole.get(at.end..).unwrap_or_default());

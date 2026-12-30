@@ -34,6 +34,16 @@ pub(crate) fn kind_name(ty: &Type) -> &'static str {
     }
 }
 
+/// What `typeof` says of the values of each of `members`.
+fn kinds_of(members: &[Type]) -> String {
+    members.iter().map(kind_name).collect::<Vec<_>>().join(" | ")
+}
+
+/// Whether the values of `ty` are primitives other than `null` and `undefined`.
+fn is_primitive(ty: &Type) -> bool {
+    matches!(kind_name(ty), "boolean" | "number" | "string" | "bigint" | "symbol")
+}
+
 impl ModuleCx<'_> {
     /// The types a value of type `from` is asked for when it is cast to `to`; none when it needs no question.
     fn cast_parts(&self, from: TypeId, to: TypeId) -> Option<Vec<TypeId>> {
@@ -122,22 +132,51 @@ impl FunctionCx<'_, '_> {
         if wrong.is_empty() || self.body.is_dead() {
             return value;
         }
-        let shown: Vec<&str> = targets.iter().map(kind_name).collect();
-        let shown = shown.join(" | ");
         if wrong.len() == members.len() {
-            self.is_no(&shown);
+            self.is_no(&kinds_of(&targets));
             return self.never(ty.clone());
         }
+        self.refuse(value, &wrong, ty);
+        value
+    }
+
+    /// `value`, which goes where a `ty` is asked for: it throws when it holds a primitive and `ty` has only objects.
+    pub fn without_primitives(&mut self, value: Value, ty: &Type) -> Value {
+        let wrong = self.primitives_beside(&self.ty(value), ty);
+        if !wrong.is_empty() {
+            self.refuse(value, &wrong, ty);
+        }
+        value
+    }
+
+    /// The primitives of the union `source` that a `ty`, which has only objects, does not hold.
+    pub fn primitives_beside(&self, source: &Type, ty: &Type) -> Vec<Type> {
+        let targets = self.cx.members(ty);
+        if !matches!(source, Type::Union(_)) || !targets.contains(&Type::Ptr) {
+            return Vec::new();
+        }
+        let is_held = |member: &Type| {
+            self.cx.fits(member, ty)
+                || self.cx.is_match_as_texts(member, ty)
+                || targets.iter().any(|to| same_kind(member, to))
+        };
+        let mut wrong = self.cx.members(source);
+        wrong.retain(|member| is_primitive(member) && !is_held(member));
+        wrong
+    }
+
+    /// Throws when `value`, given for a `ty`, holds one of the members `wrong` of its type.
+    fn refuse(&mut self, value: Value, wrong: &[Type], ty: &Type) {
+        let source = self.ty(value);
         let (refused, next) = (self.body.block(), self.body.block());
         let is_refused = self.holds(value, |member| wrong.contains(member));
         self.body.branch(is_refused, refused, next);
         self.body.go_to(refused);
         match self.groups.get(&value).copied() {
             Some(at) if self.cx.is_group_as_text(&source, ty) => self.is_no_group(at),
-            _ => self.is_no(&shown),
+            _ => self.is_no(&kinds_of(&self.cx.members(ty))),
         }
         self.body.go_to(next);
-        value
     }
 
     /// The types among `members` of the values of a kind that `ty` does not have.

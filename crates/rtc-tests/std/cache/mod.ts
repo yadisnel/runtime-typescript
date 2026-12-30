@@ -4,28 +4,11 @@ import type { Ctx } from "rt:http";
 import type { Duration } from "rt:time";
 import type { Component } from "rt:ui";
 
-export declare function cached<A extends Sendable[], R extends Serializable>(
-  f: (...args: A) => Promise<R> | R,
-  options?: {
-    life?: CacheLife;
-    tags?: string[] | ((...args: A) => string[]);
-    key?: (...args: A) => string;
-  },
-): (...args: A) => Promise<R>;
+export declare function cached<A extends Sendable[], R extends Serializable>(f: (...args: A) => Promise<R> | R, options?: { life?: CacheLife; tags?: string[] | ((...args: A) => string[]); key?: (...args: A) => string }): (...args: A) => Promise<R>;
 
-export declare function cachedComponent<P extends Serializable>(
-  component: Component<P>,
-  options?: { life?: CacheLife; tags?: string[] | ((props: P) => string[]) },
-): Component<P>;
+export declare function cachedComponent<P extends Serializable>(component: Component<P>, options?: { life?: CacheLife; tags?: string[] | ((props: P) => string[]) }): Component<P>;
 
-export type CacheLife =
-  | "seconds"
-  | "minutes"
-  | "hours"
-  | "days"
-  | "weeks"
-  | "max"
-  | { stale?: Duration; revalidate?: Duration; expire?: Duration };
+export type CacheLife = "seconds" | "minutes" | "hours" | "days" | "weeks" | "max" | { stale?: Duration; revalidate?: Duration; expire?: Duration } | { profile: string };
 
 export declare function cacheTag(...tags: string[]): void;
 
@@ -37,16 +20,10 @@ export declare function revalidatePath(path: string, kind?: "page" | "layout"): 
 
 export declare function connection(): Promise<void>;
 
-export declare function draftMode(ctx: Ctx): {
-  isEnabled: boolean;
-  enable(): void;
-  disable(): void;
-};
+export declare function draftMode(ctx: Ctx): { isEnabled: boolean; enable(): void; disable(): void };
 
 export declare class LruCache<K, V> {
-  constructor(
-    options: { maxEntries?: i64; maxBytes?: i64; ttl?: Duration; sizeOf?: (v: V) => i64 },
-  );
+  constructor(options: { maxEntries?: i64; maxBytes?: i64; ttl?: Duration; sizeOf?: (v: V) => i64 });
   get(key: K): V | undefined;
   set(key: K, value: V, ttl?: Duration): void;
   has(key: K): boolean;
@@ -67,10 +44,7 @@ export declare class RemoteCache<V> {
 
 export declare const cache: {
   local<K, V>(name: string, options: LruOptions<V>): () => LruCache<K, V>;
-  memo<A extends unknown[], R, K = A>(
-    f: (...args: A) => Promise<R>,
-    options: { ttl: Duration; maxEntries?: i64; key?: (...args: A) => K },
-  ): (...args: A) => Promise<R>;
+  memo<A extends unknown[], R, K = A>(f: (...args: A) => Promise<R>, options: { ttl: Duration; maxEntries?: i64; key?: (...args: A) => K }): (...args: A) => Promise<R>;
   redis<V>(client: Redis, options: { prefix: string; ttl: Duration }): RemoteCache<V>;
 };
 

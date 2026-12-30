@@ -76,7 +76,7 @@ fn a_module_that_the_settings_ask_for_and_is_not_there_is_an_error() {
         Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), of_application, ..Context::default() };
     let graph = build(&provider, &context, &entries(&provider, "/p"));
     let codes: Vec<&str> = graph.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
-    assert_eq!(codes, [rtc_resolve::codes::UNKNOWN_STD]);
+    assert_eq!(codes, [codes::UNKNOWN_STD]);
 }
 
 #[test]

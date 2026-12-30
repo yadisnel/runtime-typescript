@@ -6,11 +6,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module, Table};
-#[cfg(target_os = "linux")]
-use rt_engine::engine::core::reactor::engine_is_ready;
 
 use crate::error::NetError;
-use crate::socket::{Datagrams, Listener, Stream, patiently};
+use crate::socket::{Datagrams, Listener, Stream};
 use crate::tls::options;
 use crate::tls::shared::Server;
 use crate::{asks, datagrams, names, secured, streams};
@@ -145,11 +143,7 @@ fn failed(error: &NetError) -> Answer {
 }
 
 fn start(asked: Asked) {
-    #[cfg(target_os = "linux")]
-    if engine_is_ready() {
-        return rt_runtime::calls::run(asked.id, serve(asked));
-    }
-    rt_abi::calls::finish_later(asked.id, patiently(serve(asked)));
+    crate::link::answer(asked.id, serve(asked));
 }
 
 /// Ends what the program left open.

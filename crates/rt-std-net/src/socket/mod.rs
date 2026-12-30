@@ -17,7 +17,7 @@ use std::time::Duration;
 #[cfg(target_os = "linux")]
 use rt_engine::engine::core::reactor::engine_is_ready;
 
-pub(crate) use direct::patiently;
+pub(crate) use direct::{at_once, patiently};
 pub(crate) use secured::Stream as Secured;
 pub(crate) use udp::{Datagrams, interface_number};
 

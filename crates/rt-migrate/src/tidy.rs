@@ -5,9 +5,9 @@ use std::collections::{HashMap, HashSet};
 
 use rtc_swc::ast::{Decl, Expr, ImportDecl, ImportSpecifier, ModuleDecl, ModuleItem, Pat, Stmt};
 
-use super::modules::{read, words};
 use crate::File;
 use crate::edits::{Edits, range, text_of};
+use crate::source::{read, words};
 
 /// How many times removing something may leave something else without use.
 const PASSES: usize = 8;
@@ -20,7 +20,7 @@ pub fn tidy(file: File, spare: &HashSet<String>, unused: &HashSet<String>) -> Fi
         let Some(text) = pass(&file, spare, unused) else { break };
         file = File { path: file.path, text };
     }
-    let text = format!("{}\n", file.text.trim_matches('\n'));
+    let text = format!("{}\n", closed_up(file.text.trim_matches('\n')));
     File { path: file.path, text }
 }
 
@@ -75,7 +75,7 @@ fn pass(file: &File, spare: &HashSet<String>, unused: &HashSet<String>) -> Optio
             edits.remove(read.text, range(item));
         }
     }
-    has_change.then(|| edits.made(read.text, 0..read.text.len())).flatten().map(|text| closed_up(&text))
+    has_change.then(|| edits.made(read.text, 0..read.text.len())).flatten()
 }
 
 /// At most one empty line together.
@@ -96,8 +96,11 @@ fn exported_by_default(item: &ModuleItem) -> Option<String> {
     if let Expr::Ident(name) = export.expr.as_ref() { Some(name.sym.to_string()) } else { None }
 }
 
-/// The name of a declaration of one variable.
+/// The name of a declaration of one variable, or of a type that the file does not export.
 fn declared_name(item: &ModuleItem) -> Option<String> {
+    if let Some(name) = own_type(item) {
+        return Some(name);
+    }
     let (ModuleItem::Stmt(Stmt::Decl(Decl::Var(own)))
     | ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(rtc_swc::ast::ExportDecl { decl: Decl::Var(own), .. }))) = item
     else {
@@ -107,8 +110,17 @@ fn declared_name(item: &ModuleItem) -> Option<String> {
     if let Pat::Ident(name) = &declarator.name { Some(name.sym.to_string()) } else { None }
 }
 
+/// The name of a type that the file declares and does not export.
+pub fn own_type(item: &ModuleItem) -> Option<String> {
+    match item {
+        ModuleItem::Stmt(Stmt::Decl(Decl::TsTypeAlias(own))) => Some(own.id.sym.to_string()),
+        ModuleItem::Stmt(Stmt::Decl(Decl::TsInterface(own))) => Some(own.id.sym.to_string()),
+        _ => None,
+    }
+}
+
 /// The import with only what the file uses, with no text when it is none of it; nothing when it does not change.
-fn import_left(
+pub fn import_left(
     import: &ImportDecl,
     words: &HashMap<String, usize>,
     unused: &HashSet<String>,

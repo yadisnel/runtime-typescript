@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use rt_fmt::{FileKind, format};
-use rt_migrate::{File, Migrated, express};
+use rt_migrate::{File, Migrated, express, next};
 use rt_names::MANIFEST_FILE;
 use rt_project::analysis::{readable, source_files};
 use rt_project::pool::deep;
@@ -15,8 +15,11 @@ use crate::args::{Invocation, UsageError};
 use crate::cmd::new::{name_of, write};
 use crate::commands::{Output, exit};
 
+/// What converts the files of a project.
+type Convert = fn(&[File]) -> Migrated;
+
 /// The frameworks that it reads.
-const FRAMEWORKS: [&str; 1] = ["express"];
+const FRAMEWORKS: [(&str, Convert); 2] = [("express", express::migrate), ("next", next::migrate)];
 /// The folders of what a build gives, which no project is written in.
 const BUILT: [&str; 3] = ["dist/", "build/", "coverage/"];
 const REPORT: &str = "migrate-report.md";
@@ -33,6 +36,7 @@ pub fn run(invocation: &Invocation) -> Output {
 
 struct Asked {
     from: PathBuf,
+    convert: Convert,
     /// The new folder, as the command names it, and from the one of the process.
     given: String,
     to: PathBuf,
@@ -45,18 +49,17 @@ fn asked(invocation: &Invocation) -> Result<Asked, String> {
     if !from.is_dir() {
         return Err(format!("`{given}` is not a folder"));
     }
-    let known = FRAMEWORKS.join(", ");
+    let known = FRAMEWORKS.map(|(name, _)| name).join(", ");
     let framework = invocation.value("--from").ok_or_else(|| format!("`--from` says the framework: {known}"))?;
-    if !FRAMEWORKS.contains(&framework) {
-        return Err(format!("`--from` is one of {known}, not `{framework}`"));
-    }
+    let found = FRAMEWORKS.iter().find(|(name, _)| *name == framework);
+    let (_, convert) = *found.ok_or_else(|| format!("`--from` is one of {known}, not `{framework}`"))?;
     let out = invocation.value("--out").map_or_else(|| format!("{}-rt", given.trim_end_matches('/')), str::to_owned);
     let to = invocation.folder().join(&out);
     if to.exists() && fs::read_dir(&to).is_ok_and(|mut entries| entries.next().is_some()) {
         return Err(format!("the folder `{out}` is not empty"));
     }
     let report = invocation.value("--report").map_or_else(|| to.join(REPORT), |path| invocation.folder().join(path));
-    Ok(Asked { from, given: out, to, report })
+    Ok(Asked { from, convert, given: out, to, report })
 }
 
 impl Asked {
@@ -65,7 +68,7 @@ impl Asked {
             Ok(files) => files,
             Err((path, error)) => return cannot("read", &path, &error),
         };
-        let migrated = deep(|| migrated(&files));
+        let migrated = deep(|| migrated(self.convert, &files));
         let (done, left) = migrated.report.counts();
         if let Err((path, error)) = self.written(&migrated) {
             return cannot("write", &path, &error);
@@ -81,6 +84,16 @@ impl Asked {
         ))
     }
 
+    /// Copies a file that the program imports, when the old project has it.
+    fn copy(&self, from: &str, to: &str) -> Result<(), (PathBuf, io::Error)> {
+        let (from, to) = (self.from.join(from), self.to.join(to));
+        if !from.is_file() {
+            return Ok(());
+        }
+        let folder = to.parent().map_or(Ok(()), fs::create_dir_all);
+        folder.and_then(|()| fs::copy(&from, &to)).map(drop).map_err(|error| (from, error))
+    }
+
     /// Writes the new project: the files of a template, the converted ones, those of `public/` and the report.
     fn written(&self, migrated: &Migrated) -> Result<(), (PathBuf, io::Error)> {
         // There is an example in the template only for a project without code.
@@ -91,6 +104,9 @@ impl Asked {
         files.extend(migrated.files.iter().map(|file| (file.path.as_str(), file.text.clone())));
         write(&self.to, &files)?;
         copied(&self.from.join(PUBLIC), &self.to.join(PUBLIC))?;
+        for (from, to) in &migrated.copies {
+            self.copy(from, to)?;
+        }
         fs::write(&self.report, migrated.report.markdown()).map_err(|error| (self.report.clone(), error))
     }
 }
@@ -108,15 +124,15 @@ fn sources(folder: &Path) -> Result<Vec<File>, (PathBuf, io::Error)> {
 }
 
 /// The project converted, in the style of `rt fmt`.
-fn migrated(files: &[File]) -> Migrated {
-    let Migrated { files, port, report } = express::migrate(files);
+fn migrated(convert: Convert, files: &[File]) -> Migrated {
+    let Migrated { files, port, copies, report } = convert(files);
     let formatted = |file: File| {
         let kind = if file.path.ends_with('x') { FileKind::Tsx } else { FileKind::Ts };
         // One with a syntax error stays as it was, and the report has it.
         let text = format(&file.text, kind).unwrap_or(file.text);
         File { path: file.path, text }
     };
-    Migrated { files: files.into_iter().map(formatted).collect(), port, report }
+    Migrated { files: files.into_iter().map(formatted).collect(), port, copies, report }
 }
 
 /// Copies a folder with what it has, when there is one.

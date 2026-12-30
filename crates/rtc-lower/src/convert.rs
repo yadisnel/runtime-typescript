@@ -14,7 +14,8 @@ use crate::types::{any_closure, is_unit};
 
 impl FunctionCx<'_, '_> {
     /// `value` as a `target`. The checker accepted the move, so a member of a union that `target` does not have is
-    /// one the value cannot hold here.
+    /// one the value cannot hold here, but for a primitive behind an object type: a `{ toString(): string }` may be one,
+    /// and passes for a type of optional properties, whose values are objects. That throws.
     pub fn convert(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         let source = self.ty(value);
         if source == *target {
@@ -28,6 +29,7 @@ impl FunctionCx<'_, '_> {
             return self.convert(list, target, span);
         }
         if let Type::Union(_) = source {
+            let value = self.without_primitives(value, target);
             return self.convert_member(value, target, span);
         }
         if let Some(value) = self.number_as_unknown(value, target) {
@@ -62,6 +64,15 @@ impl FunctionCx<'_, '_> {
             return self.convert(adapted, target, span);
         }
         self.convert_object(value, target, span)
+    }
+
+    /// The same where the checker has seen which members of its union `value` may hold here.
+    pub fn convert_narrowed(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+        let source = self.ty(value);
+        if matches!(source, Type::Union(_)) && source != *target && !self.body.is_dead() {
+            return self.convert_member(value, target, span);
+        }
+        self.convert(value, target, span)
     }
 
     /// The same for an object that `target` takes in another form.

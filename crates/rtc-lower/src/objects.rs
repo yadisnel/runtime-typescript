@@ -654,8 +654,14 @@ impl FunctionCx<'_, '_> {
     pub fn fitted(&mut self, value: Value, ty: &Type, span: Span) -> Lower<Value> {
         let from = self.ty(value);
         let value = self.group_as(value, ty);
-        let takes =
-            |m: &Type| self.cx.fits(m, ty) || self.cx.is_match_as_texts(m, ty) || self.cx.is_group_as_text(&from, ty);
+        // A primitive where only objects are kept throws in `convert`.
+        let refused = self.primitives_beside(&from, ty);
+        let takes = |m: &Type| {
+            refused.contains(m)
+                || self.cx.fits(m, ty)
+                || self.cx.is_match_as_texts(m, ty)
+                || self.cx.is_group_as_text(&from, ty)
+        };
         if !self.cx.members(&from).iter().all(takes) {
             // A literal that nothing else has yet, such as an `[]` beside a spread.
             if let Some(made) = self.fresh_as(value, ty, span)? {

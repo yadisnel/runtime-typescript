@@ -36,6 +36,12 @@ function Pair<T extends string | number>(props: { first: T; second: T }): JSX.El
   return <i>{props.first}{props.second}</i>;
 }
 
+/** A number of each width alone in its tag, and with others. */
+function Numbers(props: { page: i32; last?: i32; bytes: i64 }): JSX.Element {
+  const { page, last, bytes } = props;
+  return <p><b>{page}</b><b>{last}</b><b>{bytes}</b>{page} of {last ?? page}, {bytes}</p>;
+}
+
 export function pages(): JSX.Element[] {
   const is = true;
   const none: string | undefined = undefined;
@@ -71,5 +77,7 @@ export function pages(): JSX.Element[] {
     <button onClick={() => {}}>go</button>,
     <img src="a.png" alt="" />,
     <a href="https://example.com/?a=1&b=2">&copy; &lt;</a>,
+    <Numbers page={2} bytes={9007199254740993} />,
+    <Numbers page={2} last={3} bytes={0} />,
   ];
 }

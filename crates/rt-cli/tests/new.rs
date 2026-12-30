@@ -17,12 +17,16 @@ use rt_project::templates::SKILLS;
 use support::{Project, Ran};
 
 /// The files of the template `minimal`, with the skills.
-const FILES: [&str; 17] = [
+const FILES: [&str; 21] = [
+    ".agents/skills/rt-add-migration/SKILL.md",
     ".agents/skills/rt-add-module/SKILL.md",
     ".agents/skills/rt-add-route/SKILL.md",
+    ".agents/skills/rt-add-server-function/SKILL.md",
     ".agents/skills/rt-fix-diagnostics/SKILL.md",
+    ".claude/skills/rt-add-migration/SKILL.md",
     ".claude/skills/rt-add-module/SKILL.md",
     ".claude/skills/rt-add-route/SKILL.md",
+    ".claude/skills/rt-add-server-function/SKILL.md",
     ".claude/skills/rt-fix-diagnostics/SKILL.md",
     ".gitignore",
     ".mcp.json",
@@ -73,7 +77,7 @@ fn read(project: &Project, path: &str) -> String {
 
 #[test]
 fn new_writes_a_project_that_checks() {
-    let project = Project::new(&[("keep", "")]);
+    let project = installed(&[("keep", "")]);
     let ran = project.rt("new shop");
     assert_eq!((ran.code, ran.out.as_str()), (0, ""), "{}", ran.err);
     assert_eq!(ran.err, "created `shop` with the template `minimal`\n\nTo check it:\n\n  cd shop\n  rt check src\n");
@@ -84,7 +88,9 @@ fn new_writes_a_project_that_checks() {
     assert!(
         read(&project, "shop/Dockerfile").ends_with("\nFROM scratch\nCOPY dist/shop /app\nENTRYPOINT [\"/app\"]\n")
     );
-    assert_eq!(project.rt_in("shop", "check src"), Ran::new(0, "", "checked 1 module: no errors\n"));
+    let ran = project.rt_in("shop", "check src");
+    // The library brings modules of its own.
+    assert!(ran.code == 0 && ran.out.is_empty() && ran.err.ends_with(" modules: no errors\n"), "{}", ran.err);
     assert_eq!(project.rt_in("shop", "fmt --check"), Ran::new(0, "", "2 files are formatted\n"));
     assert_eq!(project.rt_in("shop", "lint src --deny-warnings"), Ran::new(0, "", "linted 1 module: nothing found\n"));
 }
@@ -128,7 +134,7 @@ fn new_refuses_what_it_cannot_make() {
 
 #[test]
 fn new_writes_the_registry_it_is_given() {
-    let project = Project::new(&[("keep", "")]);
+    let project = installed(&[("keep", "")]);
     assert_eq!(project.rt("new shop --no-git --registry https://packages.example").code, 0);
     assert!(read(&project, "shop/rt.toml").ends_with("\n[registries]\ndefault = \"https://packages.example\"\n"));
     assert_eq!(project.rt_in("shop", "check src").code, 0);

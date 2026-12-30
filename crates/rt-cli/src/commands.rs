@@ -189,7 +189,7 @@ pub const COMMANDS: &[CommandSpec] = &[
         usage: "<folder>",
         summary: "Convert a project of another framework into a new project.",
         options: &[
-            OptionSpec { name: "--from", value: Some("express"), help: "the framework of the project" },
+            OptionSpec { name: "--from", value: Some("name"), help: "the framework of the project: express or next" },
             OptionSpec { name: "--out", value: Some("folder"), help: "the folder of the new project" },
             OptionSpec { name: "--report", value: Some("file"), help: "where the report goes" },
         ],

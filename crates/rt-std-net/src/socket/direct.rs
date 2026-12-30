@@ -25,11 +25,20 @@ thread_local! {
 /// Does `operation` without keeping the thread while the other side says nothing or nobody connects: it waits, and
 /// whoever polls it does so again.
 pub(crate) async fn patiently<T>(operation: impl Future<Output = T>) -> T {
+    with_patience(true, operation).await
+}
+
+/// Does `operation` keeping the thread, also inside of a patient one: nobody will poll it again.
+pub(crate) async fn at_once<T>(operation: impl Future<Output = T>) -> T {
+    with_patience(false, operation).await
+}
+
+async fn with_patience<T>(is_patient: bool, operation: impl Future<Output = T>) -> T {
     let mut operation = pin!(operation);
     poll_fn(|context| {
-        IS_PATIENT.set(true);
+        let before = IS_PATIENT.replace(is_patient);
         let polled = operation.as_mut().poll(context);
-        IS_PATIENT.set(false);
+        IS_PATIENT.set(before);
         polled
     })
     .await

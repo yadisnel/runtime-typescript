@@ -128,11 +128,7 @@ fn failed(error: &Error) -> Answer {
 }
 
 fn start(asked: Asked) {
-    #[cfg(target_os = "linux")]
-    if rt_engine::engine::core::reactor::engine_is_ready() {
-        return rt_runtime::calls::run(asked.id, serve(asked));
-    }
-    rt_abi::calls::finish_now(asked.id, serve(asked));
+    rt_std_net::link::answer(asked.id, serve(asked));
 }
 
 fn stop() {

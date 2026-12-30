@@ -1,0 +1,351 @@
+//! A function of Next.js as one of rt: what it takes, and the state of its conversion. It is converted whole or not at
+//! all, as those of Express.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::ops::Range;
+
+use rtc_swc::ast::{
+    ArrowExpr, ArrowFunctionBody, Expr, Function, MemberProp, ObjectPat, ObjectPatProp, Pat, PropName, Stmt, TsTypeAnn,
+};
+use rtc_syntax::walk::Visit;
+
+use super::names::Names;
+use crate::edits::{Edits, range, text_of};
+use crate::place::Imports;
+
+/// Why a part stays as it was.
+pub type Left = &'static str;
+
+pub const WHOLE: Left = "it uses its parameters in a way that `ctx` does not have";
+const PARAMETERS: Left = "its parameters are not the ones that Next.js gives";
+const TAKEN: Left = "it has something called `ctx`";
+const ARGUMENTS: Left = "an action of rt takes one argument: put them in an object";
+const SLOTS: Left = "a layout of rt gets only `children` and `ctx`";
+
+pub const HTTP: &str = "rt:http";
+pub const UI: &str = "rt:ui";
+
+/// What a function is for Next.js.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A method of a `route.ts`.
+    Route,
+    /// The middleware.
+    Step,
+    Page,
+    Layout,
+    /// The `generateMetadata` of a page.
+    Metadata,
+    /// A function of a file `"use server"`.
+    Action,
+    /// Any other code.
+    Other,
+}
+
+/// The second parameter of a route, or the props of a page.
+#[derive(Debug, Default)]
+enum Props {
+    #[default]
+    None,
+    /// The name of each one.
+    Fields(HashMap<String, String>),
+    /// The name of the object with all.
+    Whole(String),
+}
+
+/// The parts of a function that the conversion changes.
+pub struct Func<'a> {
+    pub params: Vec<&'a Pat>,
+    pub returns: Option<&'a TsTypeAnn>,
+    pub body: &'a [Stmt],
+    /// The value of a function that is only an expression.
+    pub value: Option<&'a Expr>,
+    pub is_async: bool,
+    /// The parameters, with their brackets.
+    pub list: Range<usize>,
+}
+
+impl<'a> Func<'a> {
+    /// The function of a declaration that starts at `start`.
+    pub fn declared(text: &str, function: &'a Function, start: usize) -> Option<Self> {
+        let params: Vec<&Pat> = function.params.iter().map(|param| &param.pat).collect();
+        Some(Self {
+            list: list(text, &params, start)?,
+            params,
+            returns: function.return_type.as_deref(),
+            body: &function.body.as_ref()?.stmts,
+            value: None,
+            is_async: function.is_async,
+        })
+    }
+
+    pub fn arrow(text: &str, arrow: &'a ArrowExpr) -> Option<Self> {
+        let params: Vec<&Pat> = arrow.params.iter().collect();
+        let (body, value) = match arrow.body.as_ref() {
+            ArrowFunctionBody::FunctionBody(body) => (body.stmts.as_slice(), None),
+            ArrowFunctionBody::Expr(value) => (&[] as &[Stmt], Some(value.as_ref())),
+        };
+        let list = list(text, &params, range(arrow).start)?;
+        Some(Self { list, params, returns: arrow.return_type.as_deref(), body, value, is_async: arrow.is_async })
+    }
+}
+
+/// The place of the parameters of the function that starts at `start`, with their brackets when they have them.
+fn list(text: &str, params: &[&Pat], start: usize) -> Option<Range<usize>> {
+    let (Some(first), Some(last)) = (params.first(), params.last()) else {
+        let open = start + text.get(start..)?.find('(')?;
+        return Some(open..open + text.get(open..)?.find(')')? + 1);
+    };
+    let (first, last) = (range(*first), range(*last));
+    let before = text.get(..first.start)?.trim_end();
+    if !before.ends_with('(') {
+        return Some(first.start..last.end);
+    }
+    Some(before.len() - 1..last.end + text.get(last.end..)?.find(')')? + 1)
+}
+
+/// The conversion of a part of a file.
+pub struct Code<'t> {
+    pub text: &'t str,
+    pub names: &'t Names,
+    /// The names of the actions that the file imports.
+    pub actions: &'t HashSet<String>,
+    pub kind: Kind,
+    request: Option<String>,
+    props: Props,
+    /// The name of the `FormData` of an action.
+    pub form: Option<String>,
+    /// The fields that it reads from it.
+    pub fields: BTreeSet<String>,
+    /// The variables that hold the cookies.
+    pub stores: HashSet<String>,
+    /// The values of the state of an island, which are functions in rt.
+    pub state: HashSet<String>,
+    /// The variables that hold the router of the browser.
+    pub routers: HashSet<String>,
+    pub uses_ctx: bool,
+    pub waits: bool,
+    /// How many functions are around, inside the one that is converted.
+    pub depth: usize,
+    pub edits: Edits,
+    pub imports: Imports,
+    pub left: Option<Left>,
+}
+
+impl<'t> Code<'t> {
+    pub fn new(text: &'t str, names: &'t Names, actions: &'t HashSet<String>, kind: Kind) -> Self {
+        Self {
+            text,
+            names,
+            actions,
+            kind,
+            request: None,
+            props: Props::None,
+            form: None,
+            fields: BTreeSet::new(),
+            stores: HashSet::new(),
+            state: HashSet::new(),
+            routers: HashSet::new(),
+            uses_ctx: false,
+            waits: false,
+            depth: 0,
+            edits: Edits::default(),
+            imports: Imports::new(),
+            left: None,
+        }
+    }
+
+    pub fn stop(&mut self, why: Left) {
+        self.left.get_or_insert(why);
+    }
+
+    pub fn import(&mut self, module: &str, name: &str) {
+        self.imports.entry(module.to_owned()).or_default().insert(name.to_owned());
+    }
+
+    /// A text of `ctx`, which only some functions get.
+    pub fn ctx(&mut self, text: &str) -> String {
+        if self.kind == Kind::Other {
+            self.stop("it reads the request, which only a route, a page and an action get: give it `ctx`");
+        }
+        self.uses_ctx = true;
+        text.to_owned()
+    }
+
+    /// An expression with its changes made.
+    pub fn rendered(&mut self, expr: &Expr) -> String {
+        let around = std::mem::take(&mut self.edits);
+        self.expr(expr);
+        let own = std::mem::replace(&mut self.edits, around);
+        own.made(self.text, range(expr)).unwrap_or_else(|| {
+            self.stop(WHOLE);
+            String::new()
+        })
+    }
+
+    pub fn is_request(&self, expr: &Expr) -> bool {
+        matches!(expr, Expr::Ident(name) if self.request.as_deref() == Some(&*name.sym))
+    }
+
+    pub fn is_form(&self, expr: &Expr) -> bool {
+        matches!(expr, Expr::Ident(name) if self.form.as_deref() == Some(&*name.sym))
+    }
+
+    /// Whether `expr` is the prop `field`, such as `params`.
+    pub fn is_prop(&self, expr: &Expr, field: &str) -> bool {
+        match (&self.props, expr) {
+            (Props::Fields(fields), Expr::Ident(name)) => fields.get(field).is_some_and(|own| **own == *name.sym),
+            (Props::Whole(object), Expr::Member(member)) => {
+                matches!(member.obj.as_ref(), Expr::Ident(name) if **object == *name.sym)
+                    && matches!(&member.prop, MemberProp::Ident(name) if &*name.sym == field)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `expr` is all the props together.
+    pub fn is_props(&self, expr: &Expr) -> bool {
+        matches!((&self.props, expr), (Props::Whole(object), Expr::Ident(name)) if **object == *name.sym)
+    }
+
+    /// Converts a function whose route has parameters of the type `params`. Its parameters change with its body.
+    pub fn convert(&mut self, func: &Func<'_>, params: Option<&str>) {
+        self.waits = func.is_async;
+        self.read(func);
+        if self.left.is_some() {
+            return;
+        }
+        let mut names = crate::source::names(self.text.get(func.list.start..end(func)).unwrap_or_default());
+        if self.kind != Kind::Other && names.any(|name| name == "ctx") {
+            return self.stop(TAKEN);
+        }
+        func.body.iter().for_each(|stmt| self.stmt(stmt));
+        if let Some(value) = func.value {
+            self.expr(value);
+        }
+        self.signature(func, params);
+    }
+
+    /// Notes the names of the parameters.
+    fn read(&mut self, func: &Func<'_>) {
+        match (self.kind, func.params.as_slice()) {
+            (Kind::Other, _) | (_, []) => {}
+            (Kind::Route, [request]) | (Kind::Step, [request] | [request, _]) => self.read_request(request),
+            (Kind::Route, [request, context]) => {
+                self.read_request(request);
+                self.read_props(context, &["params"]);
+            }
+            (Kind::Page | Kind::Metadata, [props]) => self.read_props(props, &["params", "searchParams"]),
+            (Kind::Layout, [props]) => self.read_props(props, &["children", "params"]),
+            (Kind::Action, [input]) => self.read_input(input),
+            (Kind::Action, _) => self.stop(ARGUMENTS),
+            _ => self.stop(PARAMETERS),
+        }
+    }
+
+    fn read_request(&mut self, param: &Pat) {
+        match param {
+            Pat::Ident(name) => self.request = Some(name.sym.to_string()),
+            _ => self.stop(PARAMETERS),
+        }
+    }
+
+    fn read_props(&mut self, param: &Pat, known: &[&str]) {
+        self.props = match param {
+            Pat::Ident(name) if self.kind != Kind::Layout => Props::Whole(name.sym.to_string()),
+            Pat::Object(object) => match fields(object) {
+                Some(fields) if fields.keys().all(|field| known.contains(&field.as_str())) => Props::Fields(fields),
+                Some(_) if self.kind == Kind::Layout => return self.stop(SLOTS),
+                _ => return self.stop(PARAMETERS),
+            },
+            _ => return self.stop(PARAMETERS),
+        };
+    }
+
+    fn read_input(&mut self, param: &Pat) {
+        let Pat::Ident(name) = param else { return };
+        let is_form = name.type_ann.as_ref().is_some_and(|own| text_of(self.text, &own.type_ann) == "FormData");
+        self.form = is_form.then(|| name.sym.to_string());
+    }
+
+    /// Writes the parameters of rt, and what the function returns when it does not say it.
+    pub fn signature(&mut self, func: &Func<'_>, params: Option<&str>) {
+        let of_ctx = params.map_or_else(|| "Ctx".to_owned(), |params| format!("Ctx<{params}>"));
+        let list = match (self.kind, self.uses_ctx) {
+            (Kind::Other, _) => {
+                func.params.iter().for_each(|param| self.pat(param));
+                return self.returned(func);
+            }
+            (Kind::Route | Kind::Metadata, true) => format!("(ctx: {of_ctx})"),
+            (Kind::Step, true) => "(ctx: Ctx, next: () => Promise<Response>)".to_owned(),
+            (Kind::Step, false) => "(_: Ctx, next: () => Promise<Response>)".to_owned(),
+            (Kind::Page, true) => format!("({{ ctx }}: {{ ctx: {of_ctx} }})"),
+            (Kind::Layout, true) => format!("({{ children, ctx }}: {{ children: JSX.Element; ctx: {of_ctx} }})"),
+            (Kind::Layout, false) => "({ children }: { children: JSX.Element })".to_owned(),
+            (Kind::Route | Kind::Page | Kind::Metadata, false) => "()".to_owned(),
+            (Kind::Action, uses) => self.action(func, if uses { "ctx" } else { "_" }),
+        };
+        if self.uses_ctx || matches!(self.kind, Kind::Step | Kind::Action) {
+            self.import(HTTP, "type Ctx");
+        }
+        if matches!(self.kind, Kind::Page | Kind::Layout) {
+            self.import(UI, "type JSX");
+        }
+        let returns = match (self.kind, func.returns) {
+            (Kind::Action | Kind::Metadata, _) | (_, Some(_)) => String::new(),
+            (Kind::Page | Kind::Layout, None) => self.promised(func, "JSX.Element"),
+            _ => self.promised(func, "Response"),
+        };
+        self.edits.replace(func.list.clone(), format!("{list}{returns}"));
+        self.returned(func);
+    }
+
+    /// The type written after the parameters.
+    fn promised(&self, func: &Func<'_>, ty: &str) -> String {
+        let is_async = func.is_async || self.kind == Kind::Step;
+        if is_async { format!(": Promise<{ty}>") } else { format!(": {ty}") }
+    }
+
+    fn returned(&mut self, func: &Func<'_>) {
+        if let Some(returns) = func.returns {
+            self.ts_type(&returns.type_ann);
+        }
+    }
+
+    /// The parameters of an action.
+    fn action(&mut self, func: &Func<'_>, ctx: &str) -> String {
+        let input = match func.params.first() {
+            None => String::new(),
+            Some(_) if self.form.is_some() => {
+                let fields: Vec<String> = self.fields.iter().map(|field| format!("{field}: string")).collect();
+                format!(", input: {{ {} }}", fields.join("; "))
+            }
+            Some(param) => {
+                let around = std::mem::take(&mut self.edits);
+                self.pat(param);
+                let own = std::mem::replace(&mut self.edits, around);
+                format!(", {}", own.made(self.text, range(*param)).unwrap_or_default())
+            }
+        };
+        format!("({ctx}: Ctx{input})")
+    }
+}
+
+/// Where the body of a function ends.
+fn end(func: &Func<'_>) -> usize {
+    let last = func.body.last().map(|stmt| range(stmt).end);
+    last.or_else(|| func.value.map(|value| range(value).end)).unwrap_or(func.list.end)
+}
+
+/// The name that each property has in a pattern; nothing when one is not only a name.
+fn fields(object: &ObjectPat) -> Option<HashMap<String, String>> {
+    let of = |prop: &ObjectPatProp| match prop {
+        ObjectPatProp::Assign(own) if own.value.is_none() => Some((own.key.sym.to_string(), own.key.sym.to_string())),
+        ObjectPatProp::KeyValue(own) => match (&own.key, own.value.as_ref()) {
+            (PropName::Ident(key), Pat::Ident(name)) => Some((key.sym.to_string(), name.sym.to_string())),
+            _ => None,
+        },
+        _ => None,
+    };
+    object.props.iter().map(of).collect()
+}

@@ -4,6 +4,7 @@ import type { HashMap } from "rt:collections";
 
 export declare namespace JSX {
   type Element = { readonly html: string } | string | number | boolean | null | undefined | Element[];
+  type Child = Element | Promise<Element> | readonly Child[];
 
   interface HTMLAttributes {
     id?: string;

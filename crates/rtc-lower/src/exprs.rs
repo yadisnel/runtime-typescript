@@ -186,7 +186,7 @@ impl FunctionCx<'_, '_> {
         if self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr) {
             self.read_told(expr, value, &ty)?;
         }
-        self.convert(value, &ty, expr.span())
+        self.convert_narrowed(value, &ty, expr.span())
     }
 
     /// `expr!`: throws `ERR_NULL_ASSERTION` when the value is `null` or `undefined`.

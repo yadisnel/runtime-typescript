@@ -1,8 +1,6 @@
 //! The operations that `std/storage/` asks for (010 `contracts/api-rt-abi-calls.md`), numbered as in its `calls.ts`.
 
 use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module};
-#[cfg(target_os = "linux")]
-use rt_engine::engine::core::reactor::engine_is_ready;
 
 use crate::buckets;
 use crate::image::{Error, Fit, Format, MOST_PIXELS, Options, probe, transform};
@@ -143,11 +141,7 @@ fn answered(made: Result<Vec<u8>, Error>) -> Ended {
 }
 
 fn start(asked: Asked) {
-    #[cfg(target_os = "linux")]
-    if engine_is_ready() {
-        return rt_runtime::calls::run(asked.id, serve(asked));
-    }
-    rt_abi::calls::finish_now(asked.id, serve(asked));
+    rt_std_net::link::answer(asked.id, serve(asked));
 }
 
 /// Runs an operation that waits. What would keep the core for long runs in the blocking pool.

@@ -10,7 +10,7 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 15] = [
+const TABLES: [&str; 16] = [
     "server.",
     "limits.",
     "gc.",
@@ -26,6 +26,7 @@ const TABLES: [&str; 15] = [
     "security.csp",
     "security.hsts",
     "security.frame",
+    "storage.inline_types",
 ];
 
 /// The value as the runtime reads it. The manifest has checked it against the schema.
@@ -33,7 +34,9 @@ fn text(kind: Kind, value: &Value) -> Option<String> {
     match (kind, value) {
         (Kind::Size, Value::String(text)) => size(text).map(|bytes| bytes.to_string()),
         (Kind::Duration | Kind::DurationOrOff, Value::String(text)) => duration(text).map(|time| time.to_string()),
-        (Kind::Blocks, Value::Array(items)) => Some(between_commas(items)),
+        // An empty list is not the same as none, which leaves the usual types.
+        (Kind::MediaTypes, Value::Array(items)) if items.is_empty() => Some(",".to_owned()),
+        (Kind::Blocks | Kind::MediaTypes, Value::Array(items)) => Some(between_commas(items)),
         (Kind::Host, Value::String(text)) => host(text).map(|host| host.to_string()),
         (_, Value::String(text)) => Some(text.clone()),
         (_, Value::Integer(number)) => Some(number.to_string()),
@@ -132,6 +135,14 @@ mod tests {
         let text = "[shutdown]\ndelay = \"5s\"\ndrain = \"1m\"";
         let expected = "shutdown.delay=5000000\nshutdown.drain=60000000\n";
         assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn no_type_that_a_browser_shows_is_not_the_usual_types() {
+        assert_eq!(settings("[storage]"), "");
+        let types = "[storage]\ninline_types = [\"image/png\", \"application/pdf\"]";
+        assert_eq!(settings(types), "storage.inline_types=image/png,application/pdf\n");
+        assert_eq!(settings("[storage]\ninline_types = []"), "storage.inline_types=,\n");
     }
 
     #[test]

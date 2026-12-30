@@ -46,6 +46,8 @@ pub enum Kind {
     Texts,
     /// A list of address blocks: `"10.0.0.0/8"`.
     Blocks,
+    /// A list of types of content: `"image/png"`.
+    MediaTypes,
     /// A list of ranges of characters: `"U+0020-007E"`.
     CharacterRanges,
     /// The rules of `[[redirects]]` or, with `true`, of `[[rewrites]]`.
@@ -186,7 +188,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("security.csp", Kind::PolicyOrOff),
     ("security.hsts", Kind::DurationOrOff),
     ("security.frame", Kind::WordOrOff(&["deny", "sameorigin"])),
-    ("storage.inline_types", Kind::Texts),
+    ("storage.inline_types", Kind::MediaTypes),
     ("content.allow_html", Kind::Switch),
     ("workspace.members", Kind::Texts),
     ("workspace.exclude", Kind::Texts),
@@ -281,6 +283,7 @@ impl Kind {
             Self::WordOrOff(words) => format!("one of {}, or false to turn it off", quoted(words)),
             Self::Texts => "a list of texts".to_owned(),
             Self::CharacterRanges => "a list of ranges of characters such as \"U+0020-007E\"".to_owned(),
+            Self::MediaTypes => "a list of types of content such as \"image/png\"".to_owned(),
             Self::Blocks => "a list of address blocks such as \"10.0.0.0/8\"".to_owned(),
             Self::Rules(_) => "a list of tables".to_owned(),
             Self::BasePath => "a path".to_owned(),
@@ -311,7 +314,7 @@ impl Kind {
             }
             (Self::Size, Value::Integer(n)) => reason(*n >= 0, || format!("is {n}; a size is not negative")),
             (kind, Value::String(text)) => kind.check_text(text),
-            (Self::Texts | Self::Blocks | Self::CharacterRanges, Value::Array(items)) => {
+            (Self::Texts | Self::Blocks | Self::MediaTypes | Self::CharacterRanges, Value::Array(items)) => {
                 ok(items.iter().all(|item| matches!(item.value, Value::String(_))))?;
                 let texts = items.iter().filter_map(|item| match &item.value {
                     Value::String(text) => Some(text.as_str()),
@@ -361,6 +364,7 @@ impl Kind {
     fn check_items<'t>(self, mut texts: impl Iterator<Item = &'t str>) -> Result<(), Option<String>> {
         let (is_right, what): (fn(&str) -> bool, _) = match self {
             Self::Blocks => (is_block, "a block is an address and its prefix"),
+            Self::MediaTypes => (is_media_type, "a type of content is such as \"image/png\", in lower case"),
             Self::CharacterRanges => (
                 |text| character_range(text).is_some(),
                 "a range is a character such as \"U+20AC\", or two with a hyphen",
@@ -370,6 +374,15 @@ impl Kind {
         let wrong = texts.find(|text| !is_right(text));
         wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; {what}"))))
     }
+}
+
+/// Whether a text is a type of content without parameters (RFC 6838, 4.2).
+fn is_media_type(text: &str) -> bool {
+    let is_name = |name: &str| {
+        name.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+            && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"!#$&-^_.+".contains(&b))
+    };
+    text.split_once('/').is_some_and(|(kind, name)| is_name(kind) && is_name(name))
 }
 
 /// What is wrong with the levels of the log, as `RT_LOG` has them (038).
