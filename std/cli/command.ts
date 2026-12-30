@@ -23,6 +23,7 @@ import { STDERR, STDOUT } from "./style.ts";
 /** The exit code of arguments that are wrong. */
 const USAGE_EXIT_CODE = 2;
 
+/** What a command is: its name, its arguments, its options, its subcommands and what it runs. */
 export interface CommandDefinition<A, O> {
   name: string;
   description: string;

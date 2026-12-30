@@ -25,6 +25,7 @@ import {
 } from "./native.ts";
 import type { NumError } from "./types.ts";
 
+/** Where a `Decimal` goes when it has more digits than those asked for. */
 export type RoundingMode = "half-even" | "half-up" | "half-down" | "up" | "down" | "ceil" | "floor";
 
 /** The number that the runtime has for a mode. */

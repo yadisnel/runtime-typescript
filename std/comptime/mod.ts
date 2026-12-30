@@ -1,7 +1,6 @@
-import { comptimeRead } from "./native.ts";
-
 // `rt:comptime` (015): what a closure of `comptime` can read during the build. The paths start at the folder of the
 // `rt.toml` of the code that has the call, and its `[comptime] read` declares them.
+import { comptimeRead } from "./native.ts";
 
 const TEXT = 0;
 const NAMES = 1;

@@ -1,5 +1,5 @@
-import { detached } from "../lang/native.ts";
 // `ReadableStreamDefaultController` (021 FR-005): the chunks that a source gives wait here for the readers.
+import { detached } from "../lang/native.ts";
 import {
   type ControlledStream,
   Puller,

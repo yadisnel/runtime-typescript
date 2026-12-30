@@ -165,6 +165,7 @@ class Results<R> {
   }
 }
 
+/** How long the results of a function are kept, their tags and their keys. */
 export interface CachedOptions<A extends Sendable[]> {
   life?: CacheLife;
   /** The tags of the results, which `revalidateTag` and `updateTag` make old. */

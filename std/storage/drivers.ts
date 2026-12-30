@@ -6,6 +6,7 @@ import { answeredNow, NONE, OPEN_LOCAL, OPEN_REMOTE, storageCall } from "./calls
 /** The path of the server that takes the signed addresses of a folder. */
 const LOCAL_URL = "/_rt/storage";
 
+/** The bucket of an S3 server and its keys. */
 export interface S3Options {
   bucket: string;
   region?: string;

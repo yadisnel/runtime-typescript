@@ -5,6 +5,7 @@ import type { Redis } from "../redis/client.ts";
 import { Duration } from "../time/duration.ts";
 import { LruCache } from "./lru.ts";
 
+/** The prefix of the keys of a cache in Redis, and how long a value lasts there. */
 export interface RemoteOptions {
   /** What the keys start with in the server. */
   prefix: string;

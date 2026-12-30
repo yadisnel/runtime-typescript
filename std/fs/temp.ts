@@ -22,10 +22,12 @@ class Temporary {
   }
 }
 
+/** A temporary folder, which `await using` removes at the end of the block. */
 export interface TempDir extends AsyncDisposable {
   readonly path: string;
 }
 
+/** A temporary file, which `await using` removes at the end of the block. */
 export interface TempFile extends AsyncDisposable {
   readonly path: string;
 }

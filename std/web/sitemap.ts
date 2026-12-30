@@ -6,6 +6,7 @@ import { escapeHtml } from "../text/html.ts";
 import { Timestamp } from "../time/timestamp.ts";
 import { byName, siteUrl } from "./site_url.ts";
 
+/** How often a page of a sitemap changes. */
 export type ChangeFrequency =
   | "always"
   | "hourly"

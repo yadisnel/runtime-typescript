@@ -4,8 +4,10 @@ import type { Bytes } from "../bytes/bytes.ts";
 import { numberIn, run, runApart } from "./call.ts";
 import { ARGON2ID, HKDF, PBKDF2 } from "./native.ts";
 
+/** The hashes that a key derivation may use. */
 export type KdfHash = "sha256" | "sha512";
 
+/** The work of Argon2: the memory, the passes and the lanes. */
 export interface Argon2Options {
   memoryKiB?: i32;
   iterations?: i32;

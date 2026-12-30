@@ -12,6 +12,7 @@ const OK = 200;
 /** The most bytes of the body of an answer that is an error. */
 const ERROR_BODY: i64 = 65_536;
 
+/** The headers of a connection to a server of events, and where it goes on from. */
 export interface SseClientOptions {
   headers?: [string, string][] | Fields | Headers;
   /** Ends the connection with its reason. */

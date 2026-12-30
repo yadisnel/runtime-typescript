@@ -52,6 +52,7 @@ interface Around {
   readonly ctx: Ctx | null;
 }
 
+/** The status and the headers of an answer with a page. */
 export interface RenderOptions {
   status?: i32;
   headers?: HeadersInit;

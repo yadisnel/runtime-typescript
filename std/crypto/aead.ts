@@ -5,12 +5,14 @@ import { type Data, numberIn, run } from "./call.ts";
 import { AEAD_DECRYPT, AEAD_ENCRYPT, AEAD_OPEN, AEAD_SEAL } from "./native.ts";
 import { bytes as randomBytes } from "./random.ts";
 
+/** The ciphers of `aead`, which also detect a change in the text. */
 export type AeadAlgorithm =
   | "aes-256-gcm"
   | "aes-128-gcm"
   | "chacha20-poly1305"
   | "xchacha20-poly1305";
 
+/** The nonce and the data that go with an encrypted text. */
 export interface EncryptOptions {
   /** Only for a protocol that says which it is: the same key and nonce never go with two messages. */
   nonce?: Bytes;

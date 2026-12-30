@@ -16,6 +16,7 @@ const STDERR: i64 = 2;
 const ALWAYS: i64 = 1;
 const IF_ANY: i64 = 2;
 
+/** What `migrate` did. */
 export interface MigrationReport {
   /** The names of those that ran, in their order. */
   applied: string[];
@@ -23,6 +24,7 @@ export interface MigrationReport {
   undone: string[];
 }
 
+/** A migration, and whether the database has it. */
 export interface MigrationInfo {
   /** `0001_users` */
   name: string;

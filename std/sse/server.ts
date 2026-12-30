@@ -20,6 +20,7 @@ export interface SseEvent<T> {
   retry?: Duration;
 }
 
+/** How an answer sends its events. */
 export interface SseOptions<T> {
   /** How long the client waits before it connects again. */
   retry?: Duration;

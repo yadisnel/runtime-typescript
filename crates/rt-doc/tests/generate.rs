@@ -30,7 +30,8 @@ fn every_export_has_an_entry_and_nothing_else_has() {
         .map(|module| (module.name.as_str(), module.items.iter().map(|item| item.name.as_str()).collect()))
         .collect();
     let first = vec!["metres", "join", "Rectangle", "area", "unit", "Total", "Square"];
-    assert_eq!(names, [("shapes", first), ("shapes/units", vec!["Metres", "metres"])]);
+    let values = vec!["reader", "part", "ruler", "Length", "Listed"];
+    assert_eq!(names, [("shapes", first), ("shapes/units", vec!["Metres", "metres"]), ("shapes/values", values)]);
     assert_eq!(package.modules[0].text, "The shapes and their areas. Each area is in square metres.");
     let members: Vec<&str> = item(&package, "shapes", "Total").members.iter().map(Item::own_name).collect();
     assert_eq!(members, ["add", "value"]);
@@ -96,7 +97,10 @@ fn a_page_links_the_types_and_shows_what_the_comment_says() {
 fn the_pages_are_whole_without_a_script_and_the_search_has_every_name() {
     let package = package(false);
     let names: Vec<String> = html::pages(&package).into_iter().map(|(name, _)| name).collect();
-    assert_eq!(names, ["index.html", "style.css", "search.js", "shapes.html", "shapes-units.html"]);
+    assert_eq!(
+        names,
+        ["index.html", "style.css", "search.js", "shapes.html", "shapes-units.html", "shapes-values.html"]
+    );
     assert!(page(&package, "index.html").contains("Areas of <code>flat</code> shapes."));
     let search = page(&package, "search.js");
     assert!(search.contains(r#"["Total.add","method","shapes.html#Total.add","Adds an area."]"#), "{search}");
@@ -146,10 +150,60 @@ fn a_symbol_has_the_members_of_what_nothing_can_import() {
     assert_eq!(square.members[1].comment.text, "What it is called.");
 }
 
+/// The members of a symbol, as they are written.
+fn members(package: &Package, module: &str, name: &str) -> Vec<String> {
+    item(package, module, name).members.iter().map(|member| member.signature.clone()).collect()
+}
+
+#[test]
+fn a_value_has_the_functions_that_are_put_in_it() {
+    let package = package(false);
+    let reader = item(&package, "shapes/values", "reader");
+    assert_eq!(
+        reader.signature,
+        "const reader = class {
+  static read(text: string): number;
+}"
+    );
+    assert_eq!(reader.members[0].comment.text, "The length that a text has.");
+    let part = members(&package, "shapes/values", "part");
+    assert_eq!(part, ["MOST: number", "of(values: number[], at: number): number"]);
+    assert_eq!(item(&package, "shapes/values", "part").members[0].comment.text, "The highest one.");
+}
+
+#[test]
+fn a_value_has_the_members_of_its_class_when_nothing_can_import_it() {
+    let package = package(false);
+    let ruler = item(&package, "shapes/values", "ruler");
+    assert_eq!(ruler.signature, "const ruler: Ruler");
+    assert_eq!(members(&package, "shapes/values", "ruler"), ["reaches(length: number): boolean"]);
+}
+
+#[test]
+fn a_type_and_a_value_with_its_name_are_one_symbol() {
+    let package = package(false);
+    let length = item(&package, "shapes/values", "Length");
+    let signature = "type Length = number | undefined
+const Length = class {
+  static none(): Length;
+}";
+    assert_eq!((length.signature.as_str(), length.kind()), (signature, Some("const")));
+    assert_eq!((length.comment.text.as_str(), length.comment.examples.len()), ("A length, or nothing.", 1));
+}
+
+#[test]
+fn a_class_has_the_members_of_the_classes_of_other_files_that_nothing_can_import() {
+    let listed = members(&package(false), "shapes/values", "Listed");
+    assert_eq!(
+        listed,
+        ["static of(first: string): Listed", "readonly first: string", "clear(): void", "get size(): number"]
+    );
+}
+
 #[test]
 fn each_example_is_a_program_that_imports_its_module() {
     let all = examples(&package(false), &|module| Some(format!("../../{}", module.path)));
-    assert_eq!(all.len(), 1);
+    assert_eq!(all.len(), 2);
     assert_eq!((all[0].path.as_str(), all[0].programs.len()), ("src/mod.ts", 1));
     let program = &all[0].programs[0].code;
     assert!(program.contains("import { area } from \"../../src/mod.ts\";\n"), "{program}");

@@ -10,6 +10,7 @@ const USUAL_TIME = 2_000_000_000;
 /** How many times a benchmark is measured. */
 const SAMPLES = 100;
 
+/** How long a benchmark runs. */
 export interface BenchOptions {
   /** How long the function runs before it is measured. */
   warmup?: Duration;

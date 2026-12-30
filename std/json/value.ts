@@ -12,6 +12,7 @@ import {
   jsonReadText,
 } from "./native.ts";
 
+/** Any value of JSON. */
 export type JsonValue = null | boolean | f64 | string | JsonValue[] | JsonObject;
 
 /** The kinds that `jsonReadNext` tells. */

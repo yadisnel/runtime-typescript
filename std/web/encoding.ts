@@ -24,15 +24,18 @@ const KEEPS_MARK = 2;
 const IS_PARTIAL = 4;
 const HIGH = /[\ud800-\udbff]$/;
 
+/** What a `TextDecoder` does with the bytes that are no text, and with the byte order mark. */
 export interface TextDecoderOptions {
   fatal?: boolean;
   ignoreBOM?: boolean;
 }
 
+/** Whether more bytes of the same text come after these. */
 export interface TextDecodeOptions {
   stream?: boolean;
 }
 
+/** How many UTF-16 units `encodeInto` read, and how many bytes it wrote. */
 export interface TextEncoderEncodeIntoResult {
   read: number;
   written: number;

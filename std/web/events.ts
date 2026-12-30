@@ -5,28 +5,35 @@ import type { AbortSignal } from "./abort.ts";
 import { performanceNow } from "./clock.ts";
 import { DOMException } from "./dom_exception.ts";
 
+/** How an `Event` goes through its targets. */
 export interface EventInit {
   bubbles?: boolean;
   cancelable?: boolean;
   composed?: boolean;
 }
 
+/** How a `CustomEvent` goes through its targets, and what it brings. */
 export interface CustomEventInit<T> extends EventInit {
   detail?: T;
 }
 
+/** A function that hears an event. */
 export type EventListener = (event: Event) => void;
 
+/** An object that hears an event. */
 export interface EventListenerObject {
   handleEvent(event: Event): void;
 }
 
+/** What `addEventListener` takes: a function, or an object with `handleEvent`. */
 export type EventListenerOrEventListenerObject = EventListener | EventListenerObject;
 
+/** Whether a listener hears an event on its way to the target. */
 export interface EventListenerOptions {
   capture?: boolean;
 }
 
+/** How long a listener is there, and whether it hears an event on its way to the target. */
 export interface AddEventListenerOptions extends EventListenerOptions {
   once?: boolean;
   passive?: boolean;

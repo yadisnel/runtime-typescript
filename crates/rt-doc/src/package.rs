@@ -12,8 +12,9 @@ use rt_project::disk::Disk;
 use rt_project::pool::Threads;
 use rt_project::project::Project;
 
-use crate::comment::Comment;
+use crate::comment::{Comment, for_readers};
 use crate::declared::{Declared, documented};
+use crate::inherited::{Named, inherited, named};
 use crate::reader::{Exported, Reader};
 
 /// The modules of the standard library that no program imports: those that the compiler does.
@@ -77,6 +78,11 @@ impl Item {
         self.what.map(|what| what.word().trim_matches(['(', ')']))
     }
 
+    /// Whether it is only a type.
+    fn is_type(&self) -> bool {
+        matches!(self.what, Some(What::Interface | What::Alias))
+    }
+
     /// Its name without that of what it is inside of.
     #[must_use]
     pub fn own_name(&self) -> &str {
@@ -94,6 +100,7 @@ impl Package {
             checker: Checker { project, analysis: OnceCell::new() },
             reader: Reader::new(is_private),
             origins: HashMap::new(),
+            named: Named::new(),
             globals: rtc_types::web_names().collect(),
             is_private,
             warnings: Vec::new(),
@@ -101,6 +108,7 @@ impl Package {
         let mut files = files(project);
         files.retain(|(_, path)| gather.is_told(&project.folder.join(path)));
         gather.origins = files.iter().map(|(name, path)| (project.folder.join(path), name.clone())).collect();
+        gather.named = named(&mut gather.reader, gather.origins.keys());
         let modules = files.into_iter().filter_map(|(name, path)| gather.module(name, path)).collect();
         let (name, version) = (text("package.name"), text("package.version"));
         Self { name, version, description: text("package.description"), modules, warnings: gather.warnings }
@@ -152,6 +160,8 @@ struct Gather<'p> {
     reader: Reader,
     /// The modules of the documentation, by their files.
     origins: HashMap<PathBuf, String>,
+    /// What the modules of the documentation export.
+    named: Named,
     /// The names that the web standards give to every module.
     globals: HashSet<&'static str>,
     is_private: bool,
@@ -187,10 +197,12 @@ impl Gather<'_> {
     fn module(&mut self, name: String, path: String) -> Option<ModuleDoc> {
         let file = self.project.folder.join(&path);
         let text = opening(&self.reader.read(&file)?.text);
+        let text = if self.project.is_library() { for_readers(&text, &name) } else { text };
         let mut items = Vec::new();
         for (exported_name, exported) in self.reader.exports(&file) {
             self.add(&file, exported_name, exported, &mut items);
         }
+        let items = together(items);
         // A file that exports nothing, as the start of an application, has no page.
         (!items.is_empty()).then_some(ModuleDoc { name, path, text, items })
     }
@@ -215,9 +227,13 @@ impl Gather<'_> {
                 let is_there = file != module && own == name && self.has_name(&file, &own);
                 let from = self.origins.get(&file).filter(|_| is_there).cloned();
                 let mut item = self.item(&file, name, &declared, from.is_none());
-                let of_all: Vec<&Declared> =
-                    declared.members.iter().filter(|one| !self.is_internal(&file, one)).collect();
-                item.members = of_all.into_iter().map(|one| self.member(&file, &item.name, one)).collect();
+                let own = declared.members.iter().map(|one| (file.clone(), one.clone()));
+                let all: Vec<_> = own.chain(inherited(&mut self.reader, &self.named, &file, &declared)).collect();
+                for (file, one) in all {
+                    if !self.is_internal(&file, &one) {
+                        item.members.push(self.member(&file, &item.name, &one));
+                    }
+                }
                 item.from = from;
                 out.push(item);
             }
@@ -256,6 +272,28 @@ impl Gather<'_> {
         }
         comment
     }
+}
+
+/// The items of a module with each type and the value that has its name as one, which is what an import brings.
+fn together(items: Vec<Item>) -> Vec<Item> {
+    let mut out: Vec<Item> = Vec::new();
+    for item in items {
+        let Some(first) = out.iter_mut().find(|one| one.name == item.name) else {
+            out.push(item);
+            continue;
+        };
+        first.what = if first.is_type() { item.what } else { first.what };
+        first.signature = format!(
+            "{}
+{}",
+            first.signature, item.signature
+        );
+        first.members.extend(item.members);
+        if first.comment.examples.is_empty() {
+            first.comment.examples = item.comment.examples;
+        }
+    }
+    out
 }
 
 /// What the comment at the start of a module says of it: one with `//`, or one of documentation with `@module`.

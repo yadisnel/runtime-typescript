@@ -10,6 +10,7 @@ import { SqlQuery } from "./query.ts";
 import { type Runner, runnerOf, type Session, setRunner, withConnection } from "./runner.ts";
 import { observed } from "./telemetry.ts";
 
+/** The isolation of a transaction, and how many times it starts again. */
 export interface TransactionOptions {
   isolation?: "read committed" | "repeatable read" | "serializable";
   readOnly?: boolean;

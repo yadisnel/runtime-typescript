@@ -21,6 +21,7 @@ import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
 import { Attempts } from "./retry.ts";
 
+/** What a request of an `HttpClient` sends, and how long it may take. */
 export interface ClientRequestInit {
   headers?: [string, string][] | Fields | Headers;
   /** A stream is read before the request goes, so that a retry and a redirect can send it again. */

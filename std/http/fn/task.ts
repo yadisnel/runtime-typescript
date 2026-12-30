@@ -31,6 +31,7 @@ export type RedisBackend = Redis;
  */
 export type NatsBackend = NatsClient;
 
+/** How a `task` runs: its attempts, how many at once and how long each one may take. */
 export interface TaskOptions {
   /** How many times a run that fails is tried again: 3 by default. */
   retries?: i32;
@@ -44,6 +45,7 @@ export interface TaskOptions {
   name?: string;
 }
 
+/** When a run of a task starts, and the key that keeps it from being there twice. */
 export interface EnqueueOptions {
   delay?: Duration;
   /** While a run with this key waits to start, another one with it is not added. */

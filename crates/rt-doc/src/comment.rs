@@ -25,6 +25,30 @@ pub struct Comment {
     pub others: Vec<(String, String)>,
 }
 
+/// The text of a module of the standard library for those who use it: without the specifications that it cites, as
+/// `(033 FR-001)`, and without its own name at the start.
+#[must_use]
+pub fn for_readers(text: &str, name: &str) -> String {
+    let (mut out, mut rest) = (String::new(), text);
+    while let Some((before, after)) = rest.split_once(" (") {
+        out.push_str(before);
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        match after.split_once(')') {
+            Some((_, after)) if digits == DIGITS => rest = after,
+            _ => {
+                out.push_str(" (");
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    let Some(said) = out.strip_prefix(&format!("`{name}`: ")) else { return out };
+    let mut letters = said.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+}
+
+/// How many digits the number of a specification has.
+const DIGITS: usize = 3;
 /// What a comment writes to link a name.
 const LINK: &str = "{@link ";
 /// The tags whose text goes on with that of the comment.
@@ -197,6 +221,14 @@ mod tests {
         assert_eq!(comment.answer_example.as_deref(), Some("{\"id\":1}"));
         assert_eq!(comment.body_example.as_deref(), Some("[2]"));
         assert_eq!(comment.examples, ["one();"]);
+    }
+
+    #[test]
+    fn the_text_of_a_module_of_the_library_cites_no_specification() {
+        let text = "`rt:a` (033 FR-001): the `b` (044 `c.md`), one (or two) and (2 or 30).";
+        assert_eq!(for_readers(text, "rt:a"), "The `b`, one (or two) and (2 or 30).");
+        assert_eq!(for_readers("`URL` (021 FR-004). It is", "rt:web/url"), "`URL`. It is");
+        assert_eq!(for_readers("left (033", "rt:a"), "left (033");
     }
 
     #[test]

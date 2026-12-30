@@ -19,6 +19,7 @@ import { Wire } from "./wire.ts";
 const PASSWORD = /passw|pwd/i;
 const SERVER_ERROR = 500;
 
+/** What a form action gives to its page: its value, or what is wrong with each field. */
 export type ActionResult<O> = { ok: true; value: O } | {
     ok: false;
     /** What is wrong with each field. */
@@ -29,6 +30,7 @@ export type ActionResult<O> = { ok: true; value: O } | {
     values: HashMap<string, string>;
   };
 
+/** What is old after a form action, and the fields that never go back to the page. */
 export interface FormActionOptions {
   /** The queries whose outputs are old after the action, or `page` for all those of the page. */
   invalidates?: AnyQuery[] | "page";

@@ -1,7 +1,9 @@
 // The types that the functions of `rt:num` name.
 
+/** The integer types. */
 export type IntType = i32 | i64 | u8 | u32 | u64;
 
+/** The number types. */
 export type NumType = IntType | f32 | f64;
 
 /** What a conversion to a type of number takes. */

@@ -5,6 +5,7 @@ import type { ReadableStreamDefaultController } from "./readable_default.ts";
 import { highWaterMarkOf, invalidState, promised, type QueuingStrategy } from "./stream_parts.ts";
 import { WritableStream } from "./writable.ts";
 
+/** What a `TransformStream` does with each chunk. */
 export interface Transformer<I, O> {
   cancel?: (reason: unknown) => void | PromiseLike<void>;
   flush?: (controller: TransformStreamDefaultController<O>) => void | PromiseLike<void>;

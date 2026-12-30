@@ -18,6 +18,7 @@ export function shorten(s: string, maxGraphemes: i64, ellipsis: string = "…"):
   return parts.slice(0, most - end.length).join("") + end.join("");
 }
 
+/** How `wrap` starts the lines and breaks the words. */
 export interface WrapOptions {
   /** What starts each line, and counts in its width. */
   indent?: string;

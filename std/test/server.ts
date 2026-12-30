@@ -34,6 +34,7 @@ interface Hosted {
 /** What the program of the tests has. The modules that `rt test` adds to it fill it before the first test. */
 export const hosted: Hosted = { application: undefined, databases: new Map() };
 
+/** The routes, the environment and the database of a server for the tests. */
 export interface TestServerOptions {
   /** The folder of the route files that answer, from that of the project: by default `src/routes`. */
   routes?: string;

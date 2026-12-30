@@ -13,6 +13,7 @@ interface Written {
   head: [key: string, html: string][];
 }
 
+/** How long the HTML of a component is kept, and its tags. */
 export interface CachedComponentOptions<P extends Serializable> {
   life?: CacheLife;
   tags?: string[] | ((props: P) => string[]);

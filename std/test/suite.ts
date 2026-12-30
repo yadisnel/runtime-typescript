@@ -32,6 +32,7 @@ export class TestContext {
   }
 }
 
+/** How long a test may take, how many times it is tried and its tags. */
 export interface TestOptions {
   /** How long the test may take: 5 seconds when nobody says it. */
   timeout?: Duration;
@@ -41,7 +42,9 @@ export interface TestOptions {
   tags?: string[];
 }
 
+/** What runs once before or after the tests of a file or of a group. */
 export type Hook = () => void | Promise<void>;
+/** What a test runs, and what runs before or after each one. */
 export type TestHook = (t: TestContext) => void | Promise<void>;
 
 export interface Test {

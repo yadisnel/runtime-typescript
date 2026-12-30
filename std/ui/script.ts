@@ -8,6 +8,7 @@ import { type Element, Html, type Output } from "./html.ts";
 /** When a script runs. */
 export type ScriptStrategy = "beforeInteractive" | "afterInteractive" | "lazyOnload" | "idle";
 
+/** A script of a page, and when it runs. */
 export interface ScriptProps {
   readonly src?: string;
   /** By default, `afterInteractive`. */

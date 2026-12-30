@@ -26,6 +26,7 @@ import {
   timeNow,
 } from "./native.ts";
 
+/** The fields that go with the message of a line. */
 export type LogFields = object;
 
 /** The module of the entries of `log`. */

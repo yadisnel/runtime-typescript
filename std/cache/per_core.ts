@@ -32,6 +32,7 @@ export function local<K, V>(name: string, options: LruOptions<V>): () => LruCach
   };
 }
 
+/** How long `cache.memo` keeps the results of a function, and how many. */
 export interface MemoOptions<A extends unknown[], K> {
   /** How long a result is good. */
   ttl: Duration;

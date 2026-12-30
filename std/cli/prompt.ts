@@ -24,6 +24,7 @@ async function ask(question: string, message: string, isHidden: boolean): Promis
   return line.replace(/\r?\n$/, "");
 }
 
+/** The default answer to a question, and the check of the answers. */
 export interface TextOptions {
   default?: string;
   /** What is wrong with an answer, or `null`. The question is asked again. */

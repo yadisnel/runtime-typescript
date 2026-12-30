@@ -38,6 +38,7 @@ const STATUS = new Map<string, i32>([
   ["ERR_STORAGE_KEY", BAD_REQUEST],
 ]);
 
+/** Which images a route of images makes, and where it keeps them. */
 export interface ImageRouteOptions {
   source: Bucket;
   /** The widths that a request may ask for. */

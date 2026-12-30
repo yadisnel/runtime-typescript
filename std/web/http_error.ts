@@ -5,6 +5,7 @@ const FIRST = 400;
 const FIRST_OF_SERVER = 500;
 const LAST = 599;
 
+/** The headers and the cause of an `HttpError`, and whether the client reads its message. */
 export interface HttpErrorOptions {
   /** Whether the client reads the message: by default, that of an error of its own. */
   expose?: boolean;

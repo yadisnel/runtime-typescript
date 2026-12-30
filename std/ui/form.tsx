@@ -17,6 +17,7 @@ const CHOICES: readonly string[] = ["checkbox", "radio"];
 /** The value that a browser sends for a chosen `input` without one. */
 const CHOSEN = "on";
 
+/** The attributes of a `Form` and the action that it sends its fields to. */
 export interface FormProps extends Omit<JSX.FormHTMLAttributes, "action" | "method"> {
   action: AnyAction;
 }
@@ -86,6 +87,7 @@ export function Form({ action, children, ...rest }: FormProps): Element {
   });
 }
 
+/** The attributes of a `Field`: those of its `input`, with its name and its label. */
 export interface FieldProps extends JSX.InputHTMLAttributes {
   name: string;
   label: string;

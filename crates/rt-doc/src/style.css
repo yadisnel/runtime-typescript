@@ -46,6 +46,7 @@ nav [aria-current] { font-weight: 600; color: var(--text); }
 summary { cursor: pointer; font-weight: 600; }
 main { min-width: 0; padding: 24px; }
 .names { padding: 0; list-style: none; }
+.names li:last-child { border-bottom: 0; }
 .names li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .names div { font-size: 13px; color: var(--soft); }
 .names p { margin: 0; }

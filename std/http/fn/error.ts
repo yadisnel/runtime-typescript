@@ -6,6 +6,7 @@ import type { ValidationError } from "../../web/texts.ts";
 const BAD_REQUEST = 400;
 const PROBLEM_TYPE = "application/problem+json";
 
+/** What an `FnError` says besides its message. */
 export interface FnErrorOptions extends HttpErrorOptions {
   /** What is wrong with each field of the input. */
   fields?: HashMap<string, string[]>;

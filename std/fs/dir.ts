@@ -17,6 +17,7 @@ import { pathOf } from "./file.ts";
 import { FILE_KINDS, type FileKind } from "./info.ts";
 import { numberOf, wholeOf } from "./native.ts";
 
+/** A file or a folder inside another folder. */
 export interface DirEntry {
   name: string;
   path: string;
@@ -25,6 +26,7 @@ export interface DirEntry {
 
 type WatchKind = "create" | "modify" | "remove" | "rename" | "overflow";
 
+/** A change in a folder that `watch` looks at. `from` is the old path of what has a new one. */
 export interface WatchEvent {
   kind: WatchKind;
   path: string;

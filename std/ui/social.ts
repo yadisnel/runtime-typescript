@@ -8,6 +8,7 @@ import type { Element } from "./html.ts";
 import { socialModule } from "./native.ts";
 import { renderToString } from "./render.ts";
 
+/** The size of the image of an `ImageResponse`, and the fonts of its text. */
 export interface ImageResponseOptions {
   width: i32;
   height: i32;

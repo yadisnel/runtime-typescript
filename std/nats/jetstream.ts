@@ -42,6 +42,7 @@ export interface StreamConfig {
   duplicateWindow?: Duration;
 }
 
+/** What a JetStream stream has. */
 export interface StreamInfo {
   name: string;
   messages: i64;
@@ -51,6 +52,7 @@ export interface StreamInfo {
   consumers: i64;
 }
 
+/** Which messages of a stream a consumer gets, and how it acknowledges them. */
 export interface ConsumerConfig {
   filterSubject?: string;
   /** The first message: that of the stream, its last one, or the next one that comes. */

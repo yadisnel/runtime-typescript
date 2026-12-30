@@ -8,6 +8,7 @@ const USUAL_ENTRIES: i64 = 10_000;
 /** The time of an entry that does not expire. */
 const NEVER: i64 = -1;
 
+/** The limits of an `LruCache`. */
 export interface LruOptions<V> {
   /** How many entries it keeps. It is 10,000 when there is no `maxBytes` either. */
   maxEntries?: i64;
@@ -19,6 +20,7 @@ export interface LruOptions<V> {
   sizeOf?: (v: V) => i64;
 }
 
+/** What an `LruCache` has counted since it was made. */
 export interface LruStats {
   readonly hits: i64;
   readonly misses: i64;

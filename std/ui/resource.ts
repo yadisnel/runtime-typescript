@@ -1,12 +1,14 @@
 // The data that a component waits for (042 R5).
 import { requests, Suspended } from "./component.ts";
 
+/** How the reading of a resource goes. */
 export interface ResourceState {
   loading: () => boolean;
   error: () => Error | undefined;
   refetch: () => Promise<void>;
 }
 
+/** The function that gives the value of a resource, and its state. */
 export type Resource<T> = [get: () => T, state: ResourceState];
 
 /** What a call of `resource` asked for. */

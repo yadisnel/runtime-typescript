@@ -9,6 +9,7 @@ import { type Fields, fieldsOfBody, textOfBody } from "./input.ts";
 import { back, invalidateAfter, Redirection } from "./redirect.ts";
 import { Wire } from "./wire.ts";
 
+/** The limits of an `action`, and what is old after it. */
 export interface ActionOptions {
   /** The queries whose outputs are old after the action, or `page` for all those of the page. */
   invalidates?: AnyQuery[] | "page";

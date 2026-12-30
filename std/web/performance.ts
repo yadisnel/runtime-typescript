@@ -6,11 +6,13 @@ import { EventTarget } from "./events.ts";
 const MARK = "mark";
 const MEASURE = "measure";
 
+/** The time of a mark, and what goes with it. */
 export interface PerformanceMarkOptions {
   detail?: unknown;
   startTime?: number;
 }
 
+/** Where a measure starts and ends, and what goes with it. */
 export interface PerformanceMeasureOptions {
   detail?: unknown;
   duration?: number;

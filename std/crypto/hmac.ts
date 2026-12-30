@@ -4,6 +4,7 @@ import type { Bytes } from "../bytes/bytes.ts";
 import { check, type Data, numberIn, run } from "./call.ts";
 import { HMAC_SIGN, HMAC_VERIFY } from "./native.ts";
 
+/** The hashes that an HMAC may use. */
 export type HmacAlgorithm = "sha256" | "sha384" | "sha512";
 
 const ALGORITHMS: readonly HmacAlgorithm[] = ["sha256", "sha384", "sha512"];

@@ -9,6 +9,7 @@ import { CryptoError } from "../crypto/errors.ts";
 import { HMAC_SHA1 } from "../crypto/native.ts";
 import { toBase32 } from "./encoding.ts";
 
+/** The digits of a code of a single use and how long it lasts. */
 export interface TotpOptions {
   digits?: 6 | 8;
   /** The seconds that a code lasts: 30 by default. */

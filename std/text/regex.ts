@@ -23,6 +23,7 @@ const MATCHES = 2;
 const ENDS = 2;
 const FLAGS = "dgimsuvy";
 
+/** Where a pattern is in a text, with its groups. */
 export interface RegexMatch<Groups> {
   readonly text: string;
   /** The UTF-16 unit of the text where the match starts. */

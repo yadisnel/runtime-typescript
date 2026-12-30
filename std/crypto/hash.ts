@@ -5,8 +5,10 @@ import { bytesNew, type Handle } from "../bytes/native.ts";
 import { answerOf, type Data, partOf, run } from "./call.ts";
 import { BLAKE3, cryptoHasherDigest, cryptoHasherNew, cryptoHasherUpdate, HASH } from "./native.ts";
 
+/** The algorithms of `hash`. */
 export type HashAlgorithm = "sha256" | "sha384" | "sha512" | "blake3";
 
+/** The key and the length of a BLAKE3 hash. */
 export interface Blake3Options {
   /** The 32 bytes of the keyed mode. */
   key?: Bytes;

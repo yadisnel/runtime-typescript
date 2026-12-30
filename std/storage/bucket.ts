@@ -27,6 +27,7 @@ import { type ObjectBody, sent, sizeOf } from "./upload.ts";
 
 const NANOS_PER_SECOND: i64 = 1000000000;
 
+/** What a bucket keeps with an object. */
 export interface PutOptions {
   contentType?: string;
   cacheControl?: string;
@@ -35,11 +36,13 @@ export interface PutOptions {
   size?: i64;
 }
 
+/** Which objects of a bucket a list has. `delimiter` groups the keys that are equal up to it. */
 export interface ListOptions {
   prefix?: string;
   delimiter?: string;
 }
 
+/** The address and the fields of a form that uploads a file to a bucket. */
 export interface PresignedForm {
   url: string;
   fields: HashMap<string, string>;

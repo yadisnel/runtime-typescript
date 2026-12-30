@@ -3,6 +3,7 @@
 import { SqlError } from "./errors.ts";
 import { ListValue, type Parameter, parameterOf, type SqlScalar } from "./parameter.ts";
 
+/** What a query takes as a parameter. */
 export type SqlValue = SqlScalar | SqlValue[] | SqlFragment;
 
 /** What makes a query. */

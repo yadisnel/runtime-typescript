@@ -12,6 +12,7 @@ import { OBJECT } from "./value.ts";
 
 type Case = "camel" | "snake" | "kebab" | "pascal";
 
+/** How the fields of a type are written in JSON. */
 export interface CodecOptions<T> {
   /** The names of some fields in the text. They come before `case`. */
   readonly rename?: Partial<Record<keyof T & string, string>>;

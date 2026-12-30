@@ -6,13 +6,16 @@ import { TextDecoder, TextEncoder } from "./encoding.ts";
 import { ReadableStream } from "./readable.ts";
 import { type ReadableByteStreamController } from "./readable_bytes.ts";
 
+/** What a `Blob` can be made of. */
 export type BlobPart = ArrayBuffer | View | Blob | string;
 
+/** The type of a `Blob`, and what is done with the ends of its lines. */
 export interface BlobPropertyBag {
   endings?: "native" | "transparent";
   type?: string;
 }
 
+/** The type of a `File` and its date, in milliseconds. */
 export interface FilePropertyBag extends BlobPropertyBag {
   lastModified?: number;
 }

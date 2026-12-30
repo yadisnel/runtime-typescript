@@ -10,6 +10,7 @@ import {
 /** The size of a chunk by the strategy of its stream. */
 export type Size<T> = (chunk: T) => number;
 
+/** How much a stream keeps, and how each chunk is measured. */
 export interface QueuingStrategy<T> {
   highWaterMark?: number;
   size?: Size<T>;

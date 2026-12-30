@@ -1,7 +1,6 @@
-import { listOf, retyped, textOf } from "./native.ts";
-
 // `rt:result` (029): a value or the error that took its place, and a value that may not be there. Each case is a class,
 // so a call of a method goes to the code of its case.
+import { listOf, retyped, textOf } from "./native.ts";
 
 /** What `Result` has in its two cases (`contracts/api-rt-result.md`). */
 interface ResultMethods<T, E> {
@@ -32,8 +31,10 @@ interface OptionMethods<T> {
   toNullable(): T | undefined;
 }
 
+/** A value, or the error that there is in its place. The value `Result` has functions that make them. */
 export type Result<T, E = Error> = Ok<T> | Err<E>;
 
+/** A value, or nothing. The value `Option` has a function that makes one. */
 export type Option<T> = Some<T> | None;
 
 type OkType<R> = R extends Ok<infer T> ? T : never;

@@ -30,6 +30,7 @@ export interface RedirectOptions {
   readonly hosts?: readonly string[];
 }
 
+/** How the browser takes a file that a route answers with. */
 export interface FileOptions {
   /** The type of the file, in place of the one of its extension. */
   readonly contentType?: string;

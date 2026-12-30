@@ -47,6 +47,25 @@ fn the_library_shows_what_a_program_can_name() {
 }
 
 #[test]
+fn every_symbol_of_the_library_says_what_it_is() {
+    let wrong = library().warnings;
+    assert!(wrong.is_empty(), "{} comments to write:
+{}", wrong.len(), wrong.join("
+"));
+}
+
+#[test]
+fn every_module_of_the_library_says_what_it_has() {
+    let package = library();
+    let is_wrong = |module: &&ModuleDoc| {
+        let cites = module.text.contains(" (0");
+        cites || module.text.is_empty() || module.text.starts_with(&format!("`{}`", module.name))
+    };
+    let wrong: Vec<&str> = package.modules.iter().filter(is_wrong).map(|module| module.name.as_str()).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
 fn every_value_of_the_library_has_an_example() {
     let bare: Vec<String> = library().modules.iter().flat_map(without_example).collect();
     assert!(bare.is_empty(), "{} values have no example:\n{}", bare.len(), bare.join("\n"));

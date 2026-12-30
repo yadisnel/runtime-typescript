@@ -22,6 +22,7 @@ const CLOSED = 1;
 const ERRORING = 2;
 const ERRORED = 3;
 
+/** Where a `WritableStream` writes its chunks. */
 export interface UnderlyingSink<W> {
   abort?: (reason?: unknown) => void | PromiseLike<void>;
   close?: () => void | PromiseLike<void>;

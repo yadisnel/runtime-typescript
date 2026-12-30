@@ -7,6 +7,7 @@ import type { Duration } from "../time/duration.ts";
 export { copyFrom, copyTo } from "./copy.ts";
 export { listen, type Notification } from "./listen.ts";
 
+/** The options of a PostgreSQL database: those of any server, and its own. */
 export interface PgOptions extends ServerOptions {
   /** How long the server lets a statement run. */
   statementTimeout?: Duration;

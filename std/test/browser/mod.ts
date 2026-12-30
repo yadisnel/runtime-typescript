@@ -26,6 +26,7 @@ export type { AriaRole } from "./roles.ts";
 
 const USUAL_VIEWPORT = { width: i32(1280), height: i32(720) };
 
+/** Which browser a test opens, and what its pages see of it. */
 export interface BrowserOptions {
   /** `chromium` by default. */
   engine?: "chromium" | "firefox";

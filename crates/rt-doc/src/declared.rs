@@ -14,7 +14,7 @@ use rtc_swc::ast::{
 };
 use rtc_syntax::docs::documentation;
 
-use crate::members;
+use crate::{assigned, members};
 
 /// A name that a module exports, or a member of one.
 #[derive(Clone, Debug)]
@@ -33,15 +33,32 @@ pub struct Declared {
     pub untyped: Option<Declaration>,
     /// What can be used of a class or of an interface from outside.
     pub members: Vec<Self>,
+    /// What it extends that is not in its own file, or that something can import.
+    pub parents: Vec<String>,
     /// The byte where its statement starts, after the documentation.
     pub start: u32,
 }
 
 impl Declared {
+    /// Whether it makes a class, which a value of that class cannot do.
+    pub(crate) fn is_constructor(&self) -> bool {
+        matches!(self.what, What::Constructor)
+    }
+
     /// A symbol without documentation.
     #[must_use]
     pub const fn plain(name: String, what: What, signature: String) -> Self {
-        Self { name, what, signature, doc: String::new(), example: None, untyped: None, members: Vec::new(), start: 0 }
+        Self {
+            name,
+            what,
+            signature,
+            doc: String::new(),
+            example: None,
+            untyped: None,
+            members: Vec::new(),
+            parents: Vec::new(),
+            start: 0,
+        }
     }
 }
 
@@ -59,28 +76,34 @@ pub fn declarations(text: &str, module: &Module, every: bool) -> Vec<Declared> {
     for item in &all {
         let (doc, example) = documented(text, item.start);
         for Written { name, what, signature, untyped, mut members } in written(text, item.decl) {
+            members.extend(assigned::to(text, module, &name));
             let Some(name) = item.outside(&name).or_else(|| every.then_some(name)) else { continue };
             let (doc, example, start) = (doc.clone(), example.clone(), item.start);
-            if !every {
-                inherit(text, &all, item.decl, &mut members);
-            }
-            out.push(Declared { name, what, signature, doc, example, untyped, members, start });
+            let parents = if every { Vec::new() } else { inherit(text, &all, item.decl, &mut members) };
+            out.push(Declared { name, what, signature, doc, example, untyped, members, parents, start });
         }
     }
     out
 }
 
 /// Adds to the members of a declaration those that it has from what nothing can import, which has no entry of its own.
-fn inherit(text: &str, all: &[Statement<'_>], decl: &Decl, members: &mut Vec<Declared>) {
+/// Gives the names of the others that it extends.
+fn inherit(text: &str, all: &[Statement<'_>], decl: &Decl, members: &mut Vec<Declared>) -> Vec<String> {
     let mut known: HashSet<String> = members.iter().map(|member| member.name.clone()).collect();
     let mut seen = HashSet::new();
-    let mut parents = members::parents(decl);
+    let is_value = matches!(decl, Decl::Var(_));
+    let (mut parents, mut others) = (members::parents(decl), Vec::new());
     while let Some(name) = parents.pop() {
         let is_hidden = |one: &&Statement<'_>| own_name(one.decl) == Some(name) && one.outside(name).is_none();
-        let Some(parent) = all.iter().find(is_hidden).filter(|_| seen.insert(name)) else { continue };
-        members.extend(members::of(text, parent.decl).into_iter().filter(|member| known.insert(member.name.clone())));
+        let Some(parent) = all.iter().find(is_hidden).filter(|_| seen.insert(name)) else {
+            others.push(name.to_owned());
+            continue;
+        };
+        let of_parent = members::of(text, parent.decl).into_iter().filter(|one| !(is_value && one.is_constructor()));
+        members.extend(of_parent.filter(|member| known.insert(member.name.clone())));
         parents.extend(members::parents(parent.decl));
     }
+    others
 }
 
 /// The name of a class or of an interface.
@@ -151,11 +174,20 @@ struct Written {
     members: Vec<Declared>,
 }
 
-/// The text of some nodes, in one line.
+/// The text of some nodes, in one line. What is broken inside its brackets has no space next to them.
 #[must_use]
 pub fn line(text: &str, bytes: Range<usize>) -> String {
-    let text = text.get(bytes).unwrap_or_default();
-    text.trim().trim_end_matches(';').split_whitespace().collect::<Vec<_>>().join(" ")
+    let text = text.get(bytes).unwrap_or_default().trim().trim_end_matches(';');
+    let mut out = String::new();
+    for part in text.lines().map(str::trim).filter(|part| !part.is_empty()) {
+        if part.starts_with(['>', ')', ']']) {
+            out.truncate(out.trim_end_matches(',').len());
+        } else if !out.is_empty() && !out.ends_with(['<', '(', '[']) {
+            out.push(' ');
+        }
+        out.push_str(part);
+    }
+    out
 }
 
 /// The text of a declaration as it is, without what says how it is exported.
@@ -214,6 +246,11 @@ fn of_variable(text: &str, var: &VarDecl, declarator: &VarDeclarator) -> Option<
         VarDeclKind::Var => (What::Var, "var"),
     };
     let bytes = bytes_of(declarator);
+    if let (None, Some(Expr::Class(value))) = (&ident.type_ann, declarator.init.as_deref()) {
+        let name = ident.id.sym.to_string();
+        let signature = format!("{word} {name} = {}", of_body(text, "class", &value.class));
+        return Some(Written { name, what, signature, untyped: None, members: members::of_class(text, &value.class) });
+    }
     let end = match (&ident.type_ann, declarator.init.as_deref()) {
         (Some(ty), _) => bytes_of(ty.as_ref()).end,
         (None, Some(Expr::Arrow(arrow))) => bytes_of(arrow.body.as_ref()).start,
@@ -242,14 +279,20 @@ fn of_class(text: &str, declared: &ClassDecl) -> String {
         class.implements.last().map(|last| bytes_of(last).end),
     ];
     let start = bytes_of(declared).start;
-    let head = line(text, start..ends.into_iter().flatten().max().unwrap_or(start));
+    of_body(text, &line(text, start..ends.into_iter().flatten().max().unwrap_or(start)), class)
+}
+
+fn of_body(text: &str, head: &str, class: &Class) -> String {
     let members: Vec<String> =
         class.body.iter().filter_map(|member| of_member(text, member)).map(|member| format!("  {member};\n")).collect();
     format!("{head} {{\n{}}}", members.concat())
 }
 
+pub(crate) fn is_hidden(access: Option<Accessibility>) -> bool {
+    access == Some(Accessibility::Private)
+}
+
 pub(crate) fn of_member(text: &str, member: &ClassMember) -> Option<String> {
-    let is_hidden = |access: Option<Accessibility>| access == Some(Accessibility::Private);
     let bytes = bytes_of(member);
     let end = match member {
         ClassMember::Constructor(made) if !is_hidden(made.accessibility) => {

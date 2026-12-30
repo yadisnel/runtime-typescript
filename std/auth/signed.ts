@@ -5,6 +5,7 @@ import { CryptoError } from "../crypto/errors.ts";
 import { sign as macOf, verify as isMacOf } from "../crypto/hmac.ts";
 import { fromBase64Url } from "./encoding.ts";
 
+/** A secret, as text or as bytes. */
 export type Secret = string | Bytes;
 
 /**

@@ -2,6 +2,7 @@
 import { depth } from "./around.ts";
 import { Block, type Child, Choice, type Element, errorOf, Handler, Html } from "./html.ts";
 
+/** The condition of a `Show`, and what it shows with it and without it. */
 export interface ShowProps<T> {
   when: T | undefined | null | false;
   fallback?: Element;
@@ -24,6 +25,7 @@ export function Show<T>(props: ShowProps<T>): Element {
   return typeof children === "function" ? children(when as NonNullable<T>) : children;
 }
 
+/** The values of a `For`, and what it shows for each one. */
 export interface ForProps<T> {
   each: readonly T[];
   fallback?: Element;
@@ -109,6 +111,7 @@ export function Match<T>(props: { when: T; children: Element }): Element {
   });
 }
 
+/** A function that shows something with its properties. */
 export type Component<P> = (props: P) => Child;
 
 /**
@@ -149,6 +152,7 @@ export function unsafeHTML(html: string): Element {
   return new Html((to) => to.raw(html));
 }
 
+/** What an `ErrorBoundary` shows when something inside it throws. */
 export interface ErrorBoundaryProps {
   fallback: (error: Error, reset: () => void) => Element;
   children: Element;

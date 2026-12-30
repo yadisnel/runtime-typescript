@@ -10,6 +10,7 @@ import { Wire } from "./wire.ts";
 
 const INTERNAL = 500;
 
+/** The ids of the values of a `stream`, for the clients that connect again. */
 export interface StreamOptions<O> {
   /**
    * The id of a value. The client that connects again sends the one of the last value that it got in `Last-Event-ID`, from

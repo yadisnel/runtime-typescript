@@ -3,6 +3,7 @@ import { Around, around, within } from "./around.ts";
 import { given } from "./component.ts";
 import { type Element, Html } from "./html.ts";
 
+/** The value that a context has for what is inside its provider. */
 export interface ProviderProps<T> {
   value: T;
   children?: Element;

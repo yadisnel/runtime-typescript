@@ -28,6 +28,7 @@ export interface SessionStore {
   remove(name: string): Promise<void>;
 }
 
+/** How a session is kept: its cookie, its secret and how long it lasts. */
 export interface SessionOptions {
   /**
    * The secret, or those of a rotation: the first one seals and all of them open. By default it is the one of the

@@ -10,6 +10,7 @@ const LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", 
 /** The number of no line. */
 const NONE = -1;
 
+/** Which requests leave a line in the log. */
 export interface RequestLogOptions {
   /** The level of the lines; `info` when it is not given. */
   readonly level?: LogLevel;

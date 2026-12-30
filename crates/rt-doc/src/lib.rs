@@ -3,10 +3,12 @@
 
 #![forbid(unsafe_code)]
 
+mod assigned;
 pub mod comment;
 pub mod declared;
 pub mod examples;
 pub mod html;
+mod inherited;
 pub mod json;
 pub mod llms;
 mod members;

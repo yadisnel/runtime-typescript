@@ -12,8 +12,10 @@ const FIRST_VISIBLE = 0x21;
 const LAST_VISIBLE = 0x7e;
 const SPACE = 0x20;
 
+/** Whether a cookie goes with the requests that come from other sites. */
 export type SameSite = "strict" | "lax" | "none";
 
+/** Where a cookie goes, and how long it lasts. */
 export interface CookieOptions {
   domain?: string;
   /** `/` by default. */

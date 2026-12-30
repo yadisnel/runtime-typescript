@@ -13,6 +13,7 @@ import { type Result, type RunRecords, textOf } from "./record.ts";
 export type Overlap = "skip" | "queue" | "allow";
 export type CatchUp = "none" | "latest" | "all";
 
+/** What a scheduled job knows of its run. */
 export interface JobContext {
   readonly scheduledAt: Timestamp;
   readonly attempt: i32;

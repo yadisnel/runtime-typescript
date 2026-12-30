@@ -47,6 +47,7 @@ export interface UnderlyingSource<R> {
   type?: "bytes";
 }
 
+/** What `pipeTo` does with one stream when the other ends or fails. */
 export interface StreamPipeOptions {
   preventAbort?: boolean;
   preventCancel?: boolean;
@@ -54,11 +55,13 @@ export interface StreamPipeOptions {
   signal?: AbortSignal;
 }
 
+/** The two ends of a transformation, which `pipeThrough` takes. */
 export interface ReadableWritablePair<R, W> {
   readable: ReadableStream<R>;
   writable: WritableStream<W>;
 }
 
+/** Whether a stream goes on after the loop that reads it ends. */
 export interface ReadableStreamIteratorOptions {
   preventCancel?: boolean;
 }

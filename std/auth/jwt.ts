@@ -36,6 +36,7 @@ export interface JwksSource {
   find(kid: string | undefined): Promise<JwtKey[]>;
 }
 
+/** The claims and the algorithm of a token that `jwt.sign` makes. */
 export interface SignOptions {
   algorithm?: JwtAlgorithm;
   expiresIn?: Duration;
@@ -45,6 +46,7 @@ export interface SignOptions {
   kid?: string;
 }
 
+/** What `jwt.verify` asks of a token besides its signature. */
 export interface VerifyOptions {
   issuer?: string;
   audience?: string;

@@ -3,6 +3,7 @@
 type Getter<T> = () => T;
 type Setter<T> = (value: T | ((previous: T) => T)) => void;
 
+/** When a new value of a signal counts as a change. */
 export interface SignalOptions<T> {
   equals?: (a: T, b: T) => boolean;
 }
@@ -31,6 +32,7 @@ export function signal<T>(initial: T, options: SignalOptions<T> = {}): [
   return [() => value, set];
 }
 
+/** What changes the state of a store. */
 export type SetStoreFunction<T extends object> = (change: (state: T) => void) => void;
 
 /**

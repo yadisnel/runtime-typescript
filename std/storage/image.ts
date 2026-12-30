@@ -4,13 +4,16 @@ import { type Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { i32, i64 } from "../num/convert.ts";
 import { answered, NONE, PROBE, storageCall, TRANSFORM } from "./calls.ts";
 
+/** How an image goes in a size with other proportions. */
 export type Fit = "cover" | "contain" | "inside";
+/** The formats that an image can be written in. */
 export type Format = "avif" | "webp" | "jpeg" | "png";
 
 /** The number of each one is its place, as in `crates/rt-std-storage/src/image.rs`. */
 const FITS: readonly Fit[] = ["cover", "contain", "inside"];
 const FORMATS: readonly Format[] = ["avif", "webp", "jpeg", "png"];
 
+/** The size, the format and the quality of an image that is written again. */
 export interface TransformOptions {
   width?: i32;
   height?: i32;
@@ -19,6 +22,7 @@ export interface TransformOptions {
   quality?: i32;
 }
 
+/** The format and the size of an image. */
 export interface ImageInfo {
   format: string;
   width: i32;

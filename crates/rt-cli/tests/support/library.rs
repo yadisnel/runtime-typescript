@@ -20,9 +20,10 @@ const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[obser
 const DECLARED: &str = "crates/rtc-tests/std";
 /// The modules of `std/` that have declarations too. A program is checked with the module itself, whose bodies say more
 /// than its signatures: which type parameters are of keys, for one. Those that they import are here too.
-const OWN: [&str; 14] = [
+const OWN: [&str; 15] = [
     "bytes",
     "collections",
+    "content",
     "core",
     "encoding",
     "i18n",

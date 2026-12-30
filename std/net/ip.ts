@@ -26,6 +26,7 @@ const PRIVATE_BLOCKS = [
   "fe80::/10",
 ];
 
+/** An IP address with its family. */
 export interface IpAddr {
   readonly address: string;
   readonly family: 4 | 6;

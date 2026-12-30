@@ -7,6 +7,7 @@ import type { SessionManager } from "./session.ts";
 
 const UNAUTHORIZED = 401;
 
+/** What `auth` needs: the sessions, and the function that reads a user. */
 export interface AuthOptions<U> {
   readonly session: SessionManager<{ userId: string }>;
   /** The user with an id; null for one that there is not any more. */

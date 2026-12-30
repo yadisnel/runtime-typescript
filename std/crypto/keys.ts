@@ -7,6 +7,7 @@ import { numberIn, run, runApart } from "./call.ts";
 import { type Curve, CURVES } from "./ecdsa.ts";
 import { GENERATE_ECDSA, GENERATE_RSA, PARSE_PEM } from "./native.ts";
 
+/** A pair of keys in PEM. */
 export interface PemPair {
   privateKeyPem: string;
   publicKeyPem: string;

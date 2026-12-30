@@ -11,6 +11,7 @@ const NOT_MODIFIED = 304;
 const TAG_BYTES = 16;
 const NO_STORE = "no-store";
 
+/** How long the client keeps the outputs of a `query`. */
 export interface QueryOptions {
   /** How long the browser uses an output without asking again; `no-store` when it keeps none. */
   cache?: Duration | "no-store";

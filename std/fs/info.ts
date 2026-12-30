@@ -26,6 +26,7 @@ const INODE: i64 = 14;
 const DEVICE: i64 = 15;
 const LINKS: i64 = 16;
 
+/** What the system knows of a file: its size, its kind, its permissions and its dates. */
 export interface FileInfo {
   size: i64;
   kind: FileKind;

@@ -7,6 +7,7 @@ import { type Part, type Row, rowAt } from "./csv_rows.ts";
 import { malformed } from "./errors.ts";
 import { fieldKeys, fieldValues } from "./native.ts";
 
+/** How the rows and the columns of a CSV text are written. */
 export interface CsvOptions<T> {
   /** The character between two fields, a comma unless it is given. */
   delimiter?: string;

@@ -6,6 +6,7 @@ import { type Database, database } from "../sql/database.ts";
 import { SqlError } from "../sql/errors.ts";
 import { poolOf, quoted } from "./pool.ts";
 
+/** A message that `NOTIFY` sends to a channel. */
 export interface Notification {
   channel: string;
   payload: string;

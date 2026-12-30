@@ -14,6 +14,7 @@ const MOST_CLIENTS = 100_000;
 const NETWORK_GROUPS = 4;
 const GROUPS = 8;
 
+/** How many requests a client may make, and how the clients are told apart. */
 export interface RateLimitOptions {
   /** How many requests a client may make in `window`. */
   limit: i32;

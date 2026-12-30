@@ -15,6 +15,7 @@ const IS_A_FOLDER = "EISDIR";
 const FOREVER = "public, max-age=31536000, immutable";
 const ASK_EACH_TIME = "no-cache";
 
+/** How the files of a folder are served. */
 export interface ServeDirOptions {
   /** The file that a folder gives: `index.html` by default. */
   index?: string;

@@ -3,6 +3,7 @@
 import type { Database } from "../sql/database.ts";
 import { openServer, type ServerOptions } from "../sql/server.ts";
 
+/** The options of a MySQL database: those of any server. */
 export interface MySqlOptions extends ServerOptions {}
 
 /**

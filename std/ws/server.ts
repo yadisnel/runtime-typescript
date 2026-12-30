@@ -52,6 +52,7 @@ export interface SocketHandlers<D> {
   error?: (s: ServerSocket<D>, e: Error) => void;
 }
 
+/** The protocols and the limits of a `WebSocket` that the server accepts. */
 export interface UpgradeOptions<D> {
   /** The protocols that the program speaks, the preferred one first. */
   protocols?: string[];

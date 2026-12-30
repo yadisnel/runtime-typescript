@@ -47,6 +47,7 @@ type Entry<T> = [T] extends [Simple]
   ? ConfigSpec<T>
   : ConfigField<T>;
 
+/** Where each field of a configuration comes from. */
 export type ConfigSpec<T> = { readonly [K in keyof T]?: Entry<NonNullable<T[K]>> };
 
 /** A setting. */

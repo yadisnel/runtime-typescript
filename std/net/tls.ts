@@ -23,6 +23,7 @@ import { secureFrom, type TlsStream } from "./tls-stream.ts";
 
 type Pem = string | Bytes;
 
+/** How a client checks the server of a TLS connection, and the certificate that it shows. */
 export interface TlsClientOptions {
   ca?: Pem;
   cert?: Pem;

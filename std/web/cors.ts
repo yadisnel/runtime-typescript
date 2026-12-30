@@ -7,6 +7,7 @@ const ANY = "*";
 const NO_CONTENT = 204;
 const METHODS = ["GET", "HEAD", "PUT", "POST", "DELETE", "PATCH"];
 
+/** Which pages of other origins may use the answers. */
 export interface CorsOptions {
   /** The origins whose pages may read the answers, such as `https://app.example.com`: any of them by default. */
   origin?: string | string[] | ((origin: string) => boolean);

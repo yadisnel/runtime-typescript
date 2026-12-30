@@ -39,6 +39,7 @@ export class OAuthError extends Error {
   }
 }
 
+/** The tokens that a provider gives. */
 export interface OAuthTokens {
   accessToken: string;
   refreshToken?: string;
@@ -47,6 +48,7 @@ export interface OAuthTokens {
   scope?: string;
 }
 
+/** The claims of an ID token of OpenID Connect. */
 export interface IdTokenClaims extends JwtClaims {
   iss: string;
   sub: string;

@@ -4,6 +4,7 @@ import type { Bytes } from "../bytes/bytes.ts";
 import { check, numberIn, run } from "./call.ts";
 import { ECDSA_SIGN, ECDSA_VERIFY } from "./native.ts";
 
+/** The curves of the ECDSA keys. */
 export type Curve = "p256" | "p384";
 
 /**

@@ -4,6 +4,7 @@ import type { Bytes } from "../bytes/bytes.ts";
 import { check, numberIn, run } from "./call.ts";
 import { RSA_SIGN, RSA_VERIFY } from "./native.ts";
 
+/** How RSA signs: PKCS #1 v1.5, or PSS. */
 export type RsaScheme = "pkcs1-sha256" | "pss-sha256";
 
 const SCHEMES: readonly RsaScheme[] = ["pkcs1-sha256", "pss-sha256"];

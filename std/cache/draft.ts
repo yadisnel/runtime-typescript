@@ -10,6 +10,7 @@ const ON = "draft";
 const sealer = programSealer("draft");
 const drafting = new TaskLocal<boolean>();
 
+/** Whether a request sees the drafts, and how to change it. */
 export interface DraftMode {
   readonly isEnabled: boolean;
   /** The browser of the request sees the drafts from its next request on, until it closes. */

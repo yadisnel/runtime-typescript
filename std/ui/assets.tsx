@@ -37,6 +37,7 @@ export interface AssetRef {
   readonly type: string;
 }
 
+/** The attributes of an `Image`. */
 export interface ImageProps extends Omit<JSX.ImgHTMLAttributes, "alt" | "src" | "srcSet"> {
   readonly src: ImageAsset;
   /** What the image shows, for who does not see it; empty when it only decorates. */
@@ -185,6 +186,7 @@ function quoted(text: string): string {
   return `"${text.replace(/["\\<\n\r\f]/g, (one) => `\\${one.charCodeAt(0).toString(16)} `)}"`;
 }
 
+/** The font that a `Font` brings, and what the page shows until it comes. */
 export interface FontProps {
   readonly font: FontAsset;
   /** What the page shows while the font comes. By default, `swap`: another font. */

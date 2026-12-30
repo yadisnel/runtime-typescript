@@ -32,6 +32,7 @@ export function strictPolicy(): OutboundPolicy {
   return { allowPrivate: false, allow: [], deny: [], strict: true };
 }
 
+/** What all the requests of an `HttpClient` share. */
 export interface ClientOptions {
   baseUrl?: string;
   headers?: [string, string][] | Fields | Headers;

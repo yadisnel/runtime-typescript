@@ -14,6 +14,7 @@ const IN_ASCII = (
 const SILENT = "-";
 const MARK = 4;
 
+/** How `slugify` writes a text. */
 export interface SlugOptions {
   /** What goes between two words: `-` when it is not given. */
   separator?: string;
