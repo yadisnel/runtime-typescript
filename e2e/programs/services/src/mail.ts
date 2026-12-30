@@ -1,11 +1,14 @@
 // `rt:mail` against a server of mail, without TLS, with STARTTLS and with TLS from the start (050 FR-002, FR-003, FR-005).
 import { Bytes } from "rt:bytes";
 import { env } from "rt:config";
+import { log } from "rt:log";
 import { mail, MailError, type Mailer, type MailMessage } from "rt:mail";
 import type { i32 } from "rt:num";
 
 const PORT: i32 = 1025;
 const MANY = 1000;
+/** How long the many messages may take. */
+const MOST_MS = 5000;
 const BYTES = 256;
 
 const MESSAGE: MailMessage = {
@@ -79,23 +82,28 @@ export async function plain(host: string): Promise<string[]> {
   ];
 }
 
-/** Many messages at once through the connections of a mailer. */
+/** Many messages at once through the four connections of a mailer, and whether they took less than what 050 SC-003 says. */
 export async function many(host: string): Promise<string[]> {
   const mailer = mail.smtp({ host, port: PORT, secure: "none" });
   const message = { from: "ops@a.example", to: "ana@b.example", text: "Hello." };
+  const begin = performance.now();
   const lines = await Promise.all(
     Array.from({ length: MANY }, (_, at) => sent(mailer, { ...message, subject: `number ${at}` })),
   );
+  const taken = performance.now() - begin;
   await mailer.close();
-  return [`${lines.filter((line) => line === "[ana@b.example] []").length} sent`];
+  log.info("messages sent", { count: MANY, ms: taken });
+  return [
+    `${lines.filter((line) => line === "[ana@b.example] []").length} sent`,
+    taken < MOST_MS ? "in time" : `in ${taken} ms`,
+  ];
 }
 
 const waiting = new Map<string, ReturnType<typeof mail.queue>>();
 
 /** A message that a queue sends after the answer. */
 export async function queued(host: string): Promise<string[]> {
-  const queue =
-    waiting.get(host) ?? mail.queue(mail.smtp({ host, port: PORT, secure: "none" }));
+  const queue = waiting.get(host) ?? mail.queue(mail.smtp({ host, port: PORT, secure: "none" }));
   waiting.set(host, queue);
   await queue.enqueue({
     from: "ops@a.example",
