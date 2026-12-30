@@ -416,6 +416,16 @@ name = "rt-random"
 version = "0.1.0"
 
 [[package]]
+name = "rt-raster"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-deflate",
+ "rt-encoding-core",
+ "rt-image",
+]
+
+[[package]]
 name = "rt-regex"
 version = "0.1.0"
 
@@ -579,8 +589,6 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-crypto",
- "rt-engine",
- "rt-runtime",
  "rt-std-encoding",
  "rt-std-net",
  "rt-x509",
@@ -592,9 +600,7 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-crypto",
- "rt-engine",
  "rt-json-core",
- "rt-runtime",
  "rt-std-encoding",
  "rt-std-net",
 ]
@@ -618,13 +624,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-og"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-image",
+ "rt-raster",
+]
+
+[[package]]
 name = "rt-std-redis"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
- "rt-engine",
  "rt-hash",
- "rt-runtime",
  "rt-std-net",
 ]
 

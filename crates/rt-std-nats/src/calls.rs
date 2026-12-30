@@ -70,10 +70,13 @@ pub enum Operation {
     EndLoop,
     /// Takes nothing.
     Close,
+    /// Takes the number of the change that it replaces, or -1 when the key has no value, a bucket, a key and the value.
+    /// Gives 1 and the number of the change; or 0 when the key has another one.
+    Replace,
 }
 
 impl Operation {
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 21] = [
         Self::Connect,
         Self::Request,
         Self::Next,
@@ -94,6 +97,7 @@ impl Operation {
         Self::Loop,
         Self::EndLoop,
         Self::Close,
+        Self::Replace,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -124,11 +128,7 @@ fn failed(error: &Error) -> Answer {
 }
 
 fn start(asked: Asked) {
-    #[cfg(target_os = "linux")]
-    if rt_engine::engine::core::reactor::engine_is_ready() {
-        return rt_runtime::calls::run(asked.id, serve(asked));
-    }
-    rt_abi::calls::finish_now(asked.id, serve(asked));
+    rt_std_net::link::answer(asked.id, serve(asked));
 }
 
 fn stop() {
@@ -163,6 +163,7 @@ pub async fn serve(asked: Asked) -> Ended {
         Some(Operation::Bucket) => open_bucket(given).await,
         Some(Operation::Get) => get(given).await,
         Some(Operation::Put) => put(given).await,
+        Some(Operation::Replace) => replace(given).await,
         Some(Operation::Watch) => watch(given).await,
         Some(Operation::Change) => change(given).await,
         _ => Err(Error::Closed),
@@ -425,6 +426,16 @@ async fn put(given: &mut Arguments) -> Given {
     let (key, value) = (given.text(), has_value.then(|| given.data()));
     let revision = consumer::put(&client, &bucket, &key, value.as_deref()).await?;
     Ok(Answer::of_numbers(vec![signed(revision)]))
+}
+
+async fn replace(given: &mut Arguments) -> Given {
+    let (client, revision, bucket) = (client(given)?, given.given::<u64>(), bucket(given)?);
+    let (key, value) = (given.text(), given.data());
+    let written = match revision {
+        Some(revision) => consumer::replace(&client, &bucket, &key, &value, revision).await?,
+        None => consumer::create(&client, &bucket, &key, &value).await?,
+    };
+    Ok(written.map_or_else(none, |revision| Answer::of_numbers(vec![1, signed(revision)])))
 }
 
 async fn watch(given: &mut Arguments) -> Given {

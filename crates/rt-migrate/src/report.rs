@@ -26,6 +26,11 @@ impl Report {
         self.files.entry(file.to_owned()).or_default().left.push(format!("{part}: {why}"));
     }
 
+    /// Adds the whole of `file` as a part that stays as it was, and why.
+    pub fn left_whole(&mut self, file: &str, why: &str) {
+        self.left(file, &format!("`{file}`"), why);
+    }
+
     /// How many parts are converted, and how many are left.
     #[must_use]
     pub fn counts(&self) -> (usize, usize) {

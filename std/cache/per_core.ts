@@ -3,6 +3,8 @@ import { retyped } from "../lang/native.ts";
 import type { Duration } from "../time/duration.ts";
 import { LruCache, type LruOptions, type LruStats } from "./lru.ts";
 
+export { redis } from "./remote.ts";
+
 /** What each named cache of this core has done, for the metrics of the program. */
 export const stats$: Map<string, () => LruStats> = new Map();
 

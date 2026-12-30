@@ -1,0 +1,11 @@
+failed
+middleware GET /users/0 /users/:id [] RangeError: before the handler
+the second one: before the handler
+failed
+endpoint GET /users/1 /users/:id [] TypeError: in the handler
+the second one: in the handler
+failed
+middleware GET /users/2 /users/:id [] RangeError: after the handler
+the second one: after the handler
+failed
+3

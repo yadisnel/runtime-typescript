@@ -3,8 +3,8 @@ import { Bytes, bytesOver, MAX_BYTES, partOfAny } from "../../bytes/bytes.ts";
 import type { Call } from "../../lang/calls.ts";
 import { answered } from "../../net/calls.ts";
 import { wholeOf, wrapped } from "../../net/native.ts";
+import { openReplaced, replacement, takeReplaced } from "../replaced.ts";
 import { clientCall, LEAVE, READ, SEND } from "./calls.ts";
-import { openReplaced, replacement, takeReplaced } from "./replaced.ts";
 
 /** What goes to a server. */
 export interface Outgoing {

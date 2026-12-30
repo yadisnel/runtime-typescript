@@ -2,7 +2,7 @@
 
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { Outgoing } from "../http/client/exchange.ts";
-import { replaceServers } from "../http/client/replaced.ts";
+import { replaceServers } from "../http/replaced.ts";
 import { onEnd } from "./mocks.ts";
 
 /** Answers a request in place of its server. */

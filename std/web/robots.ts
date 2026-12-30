@@ -1,6 +1,6 @@
 // `robots.ts`: the text of `/robots.txt` (068 FR-004, RFC 9309).
 
-import { several, siteUrl } from "./site_url.ts";
+import { siteUrl } from "./site_url.ts";
 
 /** What some robots may read. */
 export interface RobotsRule {
@@ -21,6 +21,18 @@ export interface RobotsRules {
 const NAME = /^(?:\*|[\w-]+)$/;
 /** A path with a `#` would end in a comment, and one with a space or a control character is cut or starts a line. */
 const PATH = /^\/[^#\s\u0000-\u001f\u007f]*$/;
+
+function isList<T>(given: T | readonly T[]): given is readonly T[] {
+  return Array.isArray(given);
+}
+
+/** The items of a field that takes one or several. */
+function several<T>(given: T | readonly T[] | undefined): readonly T[] {
+  if (given === undefined) {
+    return [];
+  }
+  return isList(given) ? given : [given];
+}
 
 function checked(text: string, form: RegExp, what: string): string {
   if (!form.test(text)) {

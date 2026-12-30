@@ -17,7 +17,7 @@ use rtc_cache::Store;
 use rtc_cache::trim::DEFAULT_MAX_SIZE;
 use rtc_codegen_common::backend::{self, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
-use rtc_codegen_llvm::{LlvmBackend, Profile, UNIT};
+use rtc_codegen_llvm::{LlvmBackend, Profile};
 use rtc_diag::{Code, Diagnostic, Span};
 use rtc_driver::locales::Locales;
 use rtc_driver::{BuildError, Built, Driver, Lowered, Shared, Stage, Timings};
@@ -334,14 +334,19 @@ fn sizes(made: &Made<'_>, linked: &Linked, folder: &Path) -> Sizes {
         // An object of the program has its place as its name, and one of a library that of the library before its own.
         let place = Path::new(name).strip_prefix(folder).ok().and_then(Path::file_stem).and_then(OsStr::to_str);
         if let Some(object) = place.and_then(|place| made.built.objects.get(place.parse::<usize>().ok()?)) {
-            // The code of a release build is not by modules, but the tables of its lines are.
-            if !object.name.starts_with(UNIT) {
-                let code: u32 = object.lines.functions.iter().map(|function| function.size).sum();
-                sizes.add(Kind::Module, &object.name, if is_release { u64::from(code) } else { *bytes });
+            if !is_release {
+                sizes.add(Kind::Module, &object.name, *bytes);
             }
         } else {
             let library = name.split('(').next().unwrap_or(name);
             sizes.add(Kind::Library, library.rsplit('/').next().unwrap_or(library), *bytes);
+        }
+    }
+    // The code of a release build is not by modules, but the tables of its lines are.
+    for object in made.built.objects.iter().filter(|_| is_release) {
+        let code: u32 = object.lines.functions.iter().map(|function| function.size).sum();
+        if code > 0 {
+            sizes.add(Kind::Module, &object.name, u64::from(code));
         }
     }
     for (name, bytes) in made.served.sizes() {

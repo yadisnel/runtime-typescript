@@ -18,16 +18,22 @@ pub const CLAUDE: &str = include_str!("../templates/agents/CLAUDE.md");
 /// The servers of the Model Context Protocol, with `rt mcp`.
 pub const SERVERS: &str = include_str!("../templates/agents/mcp.json");
 
+const ADD_MIGRATION: &str = include_str!("../templates/skills/rt-add-migration.md");
 const ADD_MODULE: &str = include_str!("../templates/skills/rt-add-module.md");
 const ADD_ROUTE: &str = include_str!("../templates/skills/rt-add-route.md");
+const ADD_SERVER_FUNCTION: &str = include_str!("../templates/skills/rt-add-server-function.md");
 const FIX_DIAGNOSTICS: &str = include_str!("../templates/skills/rt-fix-diagnostics.md");
 /// The skills for coding agents (070 FR-003), in the folders where they look for them. rt owns these files.
-pub const SKILLS: [(&str, &str); 6] = [
+pub const SKILLS: [(&str, &str); 10] = [
+    (".agents/skills/rt-add-migration/SKILL.md", ADD_MIGRATION),
     (".agents/skills/rt-add-module/SKILL.md", ADD_MODULE),
     (".agents/skills/rt-add-route/SKILL.md", ADD_ROUTE),
+    (".agents/skills/rt-add-server-function/SKILL.md", ADD_SERVER_FUNCTION),
     (".agents/skills/rt-fix-diagnostics/SKILL.md", FIX_DIAGNOSTICS),
+    (".claude/skills/rt-add-migration/SKILL.md", ADD_MIGRATION),
     (".claude/skills/rt-add-module/SKILL.md", ADD_MODULE),
     (".claude/skills/rt-add-route/SKILL.md", ADD_ROUTE),
+    (".claude/skills/rt-add-server-function/SKILL.md", ADD_SERVER_FUNCTION),
     (".claude/skills/rt-fix-diagnostics/SKILL.md", FIX_DIAGNOSTICS),
 ];
 

@@ -38,16 +38,16 @@ struct Collector<'p> {
     /// The functions declared without a body so far, by the function they are in and their name: overloads.
     overloads: HashMap<(FunctionId, String), Vec<SymbolId>>,
     /// The functions, classes and objects a binding is declared with.
-    literals: Vec<(SymbolId, Literal)>,
+    literals: Vec<(SymbolId, Literal<'p>)>,
 }
 
-enum Literal {
+enum Literal<'p> {
     Function(FunctionId),
     Class(ClassId),
     /// An object made by `new` of what this symbol names.
     Instance(SymbolId),
-    /// The object of a literal.
-    Object,
+    /// The object of a literal of a file.
+    Object(usize, &'p Expr),
 }
 
 /// The model of `program`.
@@ -67,7 +67,7 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
         by_symbol: HashMap::new(),
         class_symbols: HashMap::new(),
         made: HashMap::new(),
-        objects: HashSet::new(),
+        objects: HashMap::new(),
         by_decl,
         owners: HashMap::new(),
         assigned: HashSet::new(),
@@ -189,7 +189,7 @@ impl<'p> Collector<'p> {
                 Literal::Function(id) => drop(self.model.by_symbol.insert(symbol, id)),
                 Literal::Class(id) => drop(self.model.class_symbols.insert(symbol, id)),
                 Literal::Instance(class) => made.push((symbol, class)),
-                Literal::Object => drop(self.model.objects.insert(symbol)),
+                Literal::Object(file, literal) => drop(self.model.objects.insert(symbol, (file, literal))),
             }
         }
         // A class may be declared after what makes its objects.
@@ -266,7 +266,7 @@ impl<'p> Collector<'p> {
     }
 
     /// A function or a class written as a value, called `name` by what holds it; whether `expr` is one.
-    fn literal(&mut self, expr: &'p Expr, name: &str) -> Option<Literal> {
+    fn literal(&mut self, expr: &'p Expr, name: &str) -> Option<Literal<'p>> {
         match peel(expr) {
             Expr::Arrow(arrow) => {
                 let id = self.arrow(arrow, name.to_owned());
@@ -438,7 +438,7 @@ impl<'p> Collector<'p> {
     }
 
     /// `expr`, a value held under `name`.
-    fn value(&mut self, expr: &'p Expr, name: &str) -> Option<Literal> {
+    fn value(&mut self, expr: &'p Expr, name: &str) -> Option<Literal<'p>> {
         if matches!(peel(expr), Expr::Arrow(_) | Expr::Fn(_) | Expr::Class(_)) {
             self.size(1);
             return self.literal(expr, name);
@@ -466,7 +466,7 @@ impl<'p> Collector<'p> {
             self.literals.push((symbol, Literal::Instance(class)));
         }
         if matches!(peel(init), Expr::Object(_)) {
-            self.literals.push((symbol, Literal::Object));
+            self.literals.push((symbol, Literal::Object(self.file, peel(init))));
         }
         self.literals.extend(literal.map(|l| (symbol, l)));
     }

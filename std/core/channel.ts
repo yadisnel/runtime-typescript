@@ -1,6 +1,7 @@
 import { declared } from "../metrics/registry.ts";
 import { Notify } from "../sync/notify.ts";
-import { channelClosed, otherType } from "./errors.ts";
+import { type ChannelBackend, listen } from "./backend.ts";
+import { channelClosed, otherBackend, otherType } from "./errors.ts";
 import { coreKind, detached, retyped } from "./native.ts";
 import type { Sendable } from "./sendable.ts";
 import { mapCores } from "./smp.ts";
@@ -18,9 +19,9 @@ const lost = declared({
   buckets: [],
 }).of(undefined);
 
-interface ChannelOptions {
-  /** Where the messages go: `"local"`, every core of this process. */
-  backend?: "local";
+interface ChannelOptions<T> {
+  /** Where the messages go: `"local"`, every core of this process, or the processes that share a server. */
+  backend?: "local" | ChannelBackend<T>;
   /** How many messages wait for each reader of `messages()` on a core. It is 1024 if you say nothing. */
   capacity?: i32;
 }
@@ -28,6 +29,8 @@ interface ChannelOptions {
 /** Who gets the messages of a channel on one core. */
 class Room<T> {
   readonly takers: Set<(message: T) => void> = new Set();
+  /** Where the messages of its channels go; none until one is open on this core. */
+  backend: "local" | ChannelBackend<T> | undefined;
   constructor(readonly kind: i32) {}
 }
 
@@ -47,6 +50,20 @@ function roomOf<T>(name: string): Room<T> {
     throw otherType(name);
   }
   return retyped<Room<unknown>, Room<T>>(known);
+}
+
+/** The room of a channel that opens. The first one with a server listens to it, for all those of its name on this core. */
+function opened<T>(name: string, backend: "local" | ChannelBackend<T>): Room<T> {
+  const room = roomOf<T>(name);
+  if (room.backend === undefined) {
+    room.backend = backend;
+    if (backend !== "local") {
+      detached(listen(backend, name, (message) => deliver(name, message)));
+    }
+  } else if ((room.backend === "local") !== (backend === "local")) {
+    throw otherBackend(name);
+  }
+  return room;
 }
 
 /** What stops a handler from getting more messages. */
@@ -72,21 +89,33 @@ export class BroadcastChannel<T> {
   private readonly own: Set<() => void> = new Set();
   private isClosed: boolean = false;
 
-  private constructor(name: string, capacity: i32) {
+  private constructor(name: string, capacity: i32, backend: "local" | ChannelBackend<T>) {
     this.name = name;
     this.capacity = capacity;
-    this.room = roomOf<T>(name);
+    this.room = opened(name, backend);
   }
 
   /** @internal */
-  static open$<T>(name: string, capacity: i32): BroadcastChannel<T> {
-    return new BroadcastChannel<T>(name, capacity);
+  static open$<T>(
+    name: string,
+    capacity: i32,
+    backend: "local" | ChannelBackend<T>,
+  ): BroadcastChannel<T> {
+    return new BroadcastChannel<T>(name, capacity, backend);
   }
 
-  /** Gives a copy of `message` to the subscribers of every core, this one included, and waits until they have it. */
+  /**
+   * Gives a copy of `message` to the subscribers of every core, this one included, and waits until they have it. With a
+   * server, it waits until the server has it.
+   */
   async publish(message: T): Promise<void> {
     this.check();
     const name = this.name;
+    const { backend = "local" } = this.room;
+    if (backend !== "local") {
+      await backend.publish(name, message);
+      return;
+    }
     // The sender may change its message when this returns.
     const copy = structuredClone(message);
     await mapCores(() => deliver(name, copy));
@@ -182,10 +211,10 @@ function deliver<T>(name: string, message: T): void {
   }
 }
 
-/** The channel `name`, whose messages reach every core of the process. */
+/** The channel `name`, whose messages reach every core of the process, or of all those that share its server. */
 export function channel<T extends Sendable>(
   name: string,
-  options?: ChannelOptions,
+  options?: ChannelOptions<T>,
 ): BroadcastChannel<T> {
   const capacity = options?.capacity ?? CAPACITY;
   if (capacity < 1) {
@@ -193,5 +222,5 @@ export function channel<T extends Sendable>(
     error.code = "ERR_OUT_OF_RANGE";
     throw error;
   }
-  return BroadcastChannel.open$<T>(name, capacity);
+  return BroadcastChannel.open$<T>(name, capacity, options?.backend ?? "local");
 }

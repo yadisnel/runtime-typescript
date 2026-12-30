@@ -47,7 +47,7 @@ module "store.ts"
 file "store.ts"
 shape 0 "@object.0" { #store: ptr, #place: f64 }
 shape 1 "@object.1" { #size: f64 }
-union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 global 0 extern @part.ts#Part.@ready: i1
 global 1 @store.ts#Store.@ready: i1
 declare @part.ts#Part.@constructor(struct<0>, ptr, f64) -> void
@@ -64,43 +64,51 @@ block1:
     unreachable
 block2:
     v3 = union_tag v0
-    switch v3, block11 [0: block3, 1: block4, 2: block5, 3: block6, 4: block7, 5: block8, 6: block9, 7: block10]
+    switch v3, block13 [0: block3, 1: block4, 2: block5, 3: block6, 4: block7, 5: block8, 6: block9, 7: block10, 8: block11, 9: block12]
 block3:
     v4 = union_payload v0, 0
     v5 = iconst.i1 0
-    jump block12(v5)
+    jump block14(v5)
 block4:
     v6 = union_payload v0, 1
     v7 = iconst.i1 0
-    jump block12(v7)
+    jump block14(v7)
 block5:
     v8 = union_payload v0, 2
     v9 = iconst.i1 0
-    jump block12(v9)
+    jump block14(v9)
 block6:
     v10 = union_payload v0, 3
     v11 = iconst.i1 0
-    jump block12(v11)
+    jump block14(v11)
 block7:
     v12 = union_payload v0, 4
-    v13 = instance_of v12, struct<0>
-    jump block12(v13)
+    v13 = iconst.i1 0
+    jump block14(v13)
 block8:
     v14 = union_payload v0, 5
-    v15 = iconst.i1 0
-    jump block12(v15)
+    v15 = instance_of v14, struct<0>
+    jump block14(v15)
 block9:
     v16 = union_payload v0, 6
     v17 = iconst.i1 0
-    jump block12(v17)
+    jump block14(v17)
 block10:
-    v18 = iconst.i1 0
-    jump block12(v18)
-block11:
+    v18 = union_payload v0, 7
     v19 = iconst.i1 0
-    jump block12(v19)
-block12(v20: i1):
-    return v20 span(6:44)
+    jump block14(v19)
+block11:
+    v20 = union_payload v0, 8
+    v21 = iconst.i1 0
+    jump block14(v21)
+block12:
+    v22 = iconst.i1 0
+    jump block14(v22)
+block13:
+    v23 = iconst.i1 0
+    jump block14(v23)
+block14(v24: i1):
+    return v24 span(6:44)
 }
 
 fn @store.ts#Store.@constructor(v0: struct<1>, v1: f64) -> void span(store.ts:2:8) {
@@ -158,7 +166,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.1" { #size: f64 }
 shape 1 "@object.0" { #store: ptr, #place: f64 }
-union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 global 0 extern @store.ts#Store.@ready: i1
 declare @store.ts#Store.@constructor(struct<0>, f64) -> void
 declare @store.ts#Store.slice(struct<0>, f64) -> ptr
@@ -216,7 +224,7 @@ block3:
 block4:
     v30 = cast.struct<0> v4 span(4:71)
     v31 = call @store.ts#Store.first(v30)
-    v32 = make_union 0, 4, v31 span(4:58)
+    v32 = make_union 0, 5, v31 span(4:58)
     v33 = call @store.ts#Store.@static.isPart(v32)
     branch v33, block6, block7 span(4:10)
 block5(v34: str):

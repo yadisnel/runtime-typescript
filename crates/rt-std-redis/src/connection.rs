@@ -1,7 +1,10 @@
 //! A connection of a core: the commands of a tick go out in one write, and a task reads the replies (037 FR-002).
 
 use std::cell::{Cell, RefCell};
+use std::future::poll_fn;
+use std::pin::pin;
 use std::rc::Rc;
+use std::task::Poll;
 
 use rt_std_net::NetError;
 use rt_std_net::link::{Link, detach, has_core};
@@ -26,13 +29,29 @@ pub enum Outcome {
 }
 
 /// The outcome of a command that is on its way.
-#[derive(Debug)]
-pub struct Pending(Rc<Slot<Outcome>>);
+pub struct Pending {
+    slot: Rc<Slot<Outcome>>,
+    connection: Rc<Connection>,
+}
 
 impl Pending {
     /// Waits for the outcome.
     pub async fn outcome(self) -> Outcome {
-        self.0.wait().await
+        let mut settled = pin!(self.slot.wait());
+        if has_core() {
+            return settled.await;
+        }
+        // Without a core there is no task that reads: who waits does it, and gives the others their replies.
+        let mut read = pin!(Rc::clone(&self.connection).read());
+        let mut has_read = false;
+        poll_fn(|context| {
+            if let Poll::Ready(outcome) = settled.as_mut().poll(context) {
+                return Poll::Ready(outcome);
+            }
+            has_read = has_read || read.as_mut().poll(context).is_ready();
+            settled.as_mut().poll(context)
+        })
+        .await
     }
 }
 
@@ -77,14 +96,15 @@ impl Connection {
         let mut replies = Vec::new();
         login.add_to(&mut connection.pipeline.borrow_mut(), || {
             let slot = Rc::new(Slot::default());
-            replies.push(Pending(Rc::clone(&slot)));
+            replies.push(Rc::clone(&slot));
             slot
         });
         connection.write_later();
         if has_core() {
             detach(Rc::clone(&connection).read());
         }
-        for reply in replies {
+        for slot in replies {
+            let reply = Pending { slot, connection: Rc::clone(&connection) };
             let error = match reply.outcome().await {
                 Outcome::Reply(Value::Error(error)) => Error::Server(error),
                 Outcome::Reply(_) => continue,
@@ -107,7 +127,7 @@ impl Connection {
             } else {
                 slot.settle(Outcome::Unsent);
             }
-            Pending(slot)
+            Pending { slot, connection: Rc::clone(self) }
         });
         let pending = pending.collect();
         self.write_later();
@@ -123,7 +143,7 @@ impl Connection {
             slot.settle(Outcome::Unsent);
         }
         self.write_later();
-        Pending(slot)
+        Pending { slot, connection: Rc::clone(self) }
     }
 
     /// Whether commands can use it.
@@ -152,11 +172,7 @@ impl Connection {
         self.has_output.set(false);
         let output = self.pipeline.borrow_mut().take_output();
         if let Err(error) = self.link.write(output).await {
-            return self.end(&error.into());
-        }
-        // Without a core there is no task that reads.
-        if !has_core() {
-            self.read().await;
+            self.end(&error.into());
         }
     }
 

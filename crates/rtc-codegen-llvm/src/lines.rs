@@ -330,7 +330,7 @@ fn rows_of(function: &Symbol, rows: &[(Place, u32)], calls: &[Inlined]) -> Vec<R
 
 /// What a section of code has: the places of its instructions and the calls that LLVM inlined in it.
 #[derive(Default)]
-struct Section {
+struct Contents {
     rows: Vec<(Place, u32)>,
     calls: Vec<Inlined>,
 }
@@ -341,20 +341,20 @@ struct Section {
 ///
 /// When the object has something that this version of LLVM does not write.
 pub(crate) fn read(object: &Object<'_>) -> Result<Vec<Code>, String> {
-    let mut by_section: HashMap<usize, Section> = HashMap::new();
+    let mut by_section: HashMap<usize, Contents> = HashMap::new();
     for row in rows(&object.section(".debug_line")) {
         by_section.entry(row.0.section).or_default().rows.push(row);
     }
     for call in inlined(object)? {
         by_section.entry(call.start.section).or_default().calls.push(call);
     }
-    for Section { rows, calls } in by_section.values_mut() {
+    for Contents { rows, calls } in by_section.values_mut() {
         rows.sort_by_key(|(place, _)| place.offset);
         calls.sort_by_key(|call| (call.start.offset, call.depth));
     }
     let functions = object.defined.iter().filter(|symbol| symbol.is_function);
     let codes = functions.filter_map(|function| {
-        let Section { rows, calls } = by_section.get(&function.place.section)?;
+        let Contents { rows, calls } = by_section.get(&function.place.section)?;
         let rows = rows_of(function, rows, calls);
         let size = u32::try_from(function.size).unwrap_or(u32::MAX);
         (!rows.is_empty()).then(|| Code { symbol: function.name.clone(), size, rows })

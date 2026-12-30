@@ -1,5 +1,5 @@
 // @environment
-// Maps and sets whose keys are integers of 64 bits, which a value of an unknown type has no place for.
+// Maps and sets whose keys are integers of 64 bits, past those that a `number` has one by one.
 const LARGE: i64 = 9_007_199_254_740_993;
 
 function names(): Map<i64, string> {

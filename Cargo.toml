@@ -82,7 +82,14 @@ opt-level = 3
 opt-level = 3
 
 # The compiler: its tests check and lower the library once or twice for each program. The corpus of `rtc-lower` takes a
-# fifth of the time.
+# fifth of the time. The first two and `rtc-diag` are here because Rust shares the generic code of `std` that a crate
+# has with those above it: without them, the compiler runs their copies, which no optimization went through.
+[profile.dev.package.rt-json-core]
+opt-level = 1
+
+[profile.dev.package.rt-names]
+opt-level = 1
+
 [profile.dev.package.rtc-analysis]
 opt-level = 1
 
@@ -92,7 +99,13 @@ opt-level = 1
 [profile.dev.package.rtc-codegen-cranelift]
 opt-level = 1
 
+[profile.dev.package.rtc-codegen-llvm]
+opt-level = 1
+
 [profile.dev.package.rtc-cranelift]
+opt-level = 1
+
+[profile.dev.package.rtc-diag]
 opt-level = 1
 
 [profile.dev.package.rtc-ir]

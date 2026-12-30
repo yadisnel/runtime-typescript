@@ -1,6 +1,7 @@
 // The contexts (042 FR-001).
+import { Around, around, within } from "./around.ts";
 import { given } from "./component.ts";
-import { Around, type Element, Html } from "./html.ts";
+import { type Element, Html } from "./html.ts";
 
 export interface ProviderProps<T> {
   value: T;
@@ -15,9 +16,8 @@ export class Context<T> {
   constructor(defaultValue: T) {
     this.defaultValue = defaultValue;
     this.Provider = (props) => new Html((to) => {
-        const content = to.inner(new Around(this, new Given(props.value), to.around));
-        content.element(props.children);
-        to.join(content);
+        const inside = new Around(this, new Given(props.value), around());
+        within(inside, () => to.element(props.children));
       });
   }
 }

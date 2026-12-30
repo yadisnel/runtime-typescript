@@ -18,10 +18,6 @@ rt-json-core = { path = "../rt-json-core" }
 rt-std-encoding = { path = "../rt-std-encoding" }
 rt-std-net = { path = "../rt-std-net" }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-rt-engine = { path = "../rt-engine" }
-rt-runtime = { path = "../rt-runtime" }
-
 [[test]]
 name = "client"
 path = "tests/client/main.rs"

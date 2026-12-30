@@ -14,11 +14,11 @@ import { Headers as AnswerHeaders } from "../../web/headers.ts";
 import type { Fields } from "../../web/native.ts";
 import { Response as Answer } from "../../web/response.ts";
 import { URL as Address } from "../../web/url.ts";
+import { replacement } from "../replaced.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { bodyOf, bodyWithin, open, type Opened, type Outgoing } from "./exchange.ts";
 import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
-import { replacement } from "./replaced.ts";
 import { Attempts } from "./retry.ts";
 
 export interface ClientRequestInit {

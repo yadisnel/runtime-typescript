@@ -85,7 +85,7 @@ impl Checker {
     }
 
     /// The members of a type a context gives, aliases opened and a type parameter read as its constraint.
-    fn context_members(&mut self, expected: TypeId) -> Vec<TypeId> {
+    pub(crate) fn context_members(&mut self, expected: TypeId) -> Vec<TypeId> {
         let mut members = Vec::new();
         for member in self.types.members(expected) {
             let opened = self.unaliased(member);

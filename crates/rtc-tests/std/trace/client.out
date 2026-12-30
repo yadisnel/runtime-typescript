@@ -1,0 +1,5 @@
+outside a span: false 0
+client GET child true url.full=http://127.0.0.1/a server.address=127.0.0.1 http.request.method=GET http.response.status_code=200
+the header is of the request: true true
+client GET child true url.full=http://127.0.0.1/status/404 server.address=127.0.0.1 http.request.method=GET http.response.status_code=404 error.type=404
+internal outer child false 

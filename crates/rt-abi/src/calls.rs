@@ -212,7 +212,12 @@ impl Calls {
     }
 }
 
+/// An operation of a thread without a core, which gives nothing when its call is cancelled.
+type Waiting = Pin<Box<dyn Future<Output = Option<Ended>>>>;
+
 thread_local! {
+    /// The operations that wait, by their calls.
+    static WAITING: RefCell<Vec<(i64, Waiting)>> = const { RefCell::new(Vec::new()) };
     static CALLS: RefCell<Calls> = RefCell::default();
     /// The number of the last call. None is used twice.
     static LAST: Cell<i64> = const { Cell::new(0) };
@@ -233,6 +238,35 @@ pub fn finish(id: i64, ended: Ended) -> bool {
 pub fn finish_now(id: i64, operation: impl Future<Output = Ended>) {
     let ended = pin!(operation).poll(&mut Context::from_waker(Waker::noop()));
     finish(id, if let Poll::Ready(ended) = ended { ended } else { Err(Answer::default()) });
+}
+
+/// Runs an operation of a thread without a core that may wait, and ends its call as soon as it can: now, or in one of the
+/// calls of [`go_on`].
+pub fn finish_later(id: i64, operation: impl Future<Output = Ended> + 'static) {
+    let mut operation: Waiting = Box::pin(unless_cancelled(id, operation));
+    match operation.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(ended) => {
+            _ = ended.map(|ended| finish(id, ended));
+        }
+        Poll::Pending => WAITING.with_borrow_mut(|all| all.push((id, operation))),
+    }
+}
+
+/// Goes on with what [`finish_later`] left waiting, and says whether any of it has ended. The microtasks are for the caller
+/// to run.
+pub fn go_on() -> bool {
+    let (mut has_ended, mut left) = (false, Vec::new());
+    for (id, mut operation) in WAITING.take() {
+        match operation.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(ended) => {
+                has_ended = true;
+                _ = ended.map(|ended| finish(id, ended));
+            }
+            Poll::Pending => left.push((id, operation)),
+        }
+    }
+    WAITING.with_borrow_mut(|all| all.append(&mut left));
+    has_ended
 }
 
 /// Makes the call `id`, which has started, of the core, and lets the program end while it waits.

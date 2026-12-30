@@ -64,6 +64,28 @@ fn other_parameters_are_errors_at_the_handler() {
 }
 
 #[test]
+fn a_layout_does_without_the_parameters_that_some_page_lacks() {
+    let layout = |params: &str| {
+        format!(
+            "import type {{ Ctx, Metadata }} from \"rt:http\";\nimport type {{ JSX }} from \"rt:ui\";\n\
+             export function generateMetadata(ctx: Ctx<{params}>): Metadata {{\n  \
+             return {{ title: ctx.params.id ?? \"none\" }};\n}}\n\
+             export default ({{ children }}: {{ children: JSX.Element }}): JSX.Element => <main>{{children}}</main>;\n"
+        )
+    };
+    let page = "import type { JSX } from \"rt:ui\";\nexport default (): JSX.Element => <p>Text</p>;\n";
+    let of = |params: &str, other: &str| {
+        let layout = layout(params);
+        found(&[("src/routes/_layout.tsx", layout.as_str()), ("src/routes/[id].tsx", page), (other, page)])
+    };
+    assert_eq!(of("{ id?: string }", "src/routes/a/b.tsx"), [""; 0]);
+    assert_eq!(of("{ id: string }", "src/routes/a/[id].tsx"), [""; 0]);
+    let expected = "error[route::parameter]: not every route that it is for has the parameter `id`, so it is optional, \
+                    such as `id?: string` src/routes/_layout.tsx:3:17";
+    assert_eq!(of("{ id: string }", "src/routes/a/b.tsx"), [expected]);
+}
+
+#[test]
 fn a_type_that_no_text_gives_is_an_error_in_a_path_and_in_a_query() {
     let user = route("{ id: { a: string } }");
     let query = "import type { Ctx } from \"rt:http\";\n\
@@ -138,5 +160,97 @@ fn a_default_export_that_is_no_middleware_is_an_error() {
     for (text, place) in [("export default 1;\n", "1:16"), ("export const step = 1;\n", "1:1")] {
         let project = [("src/routes/middleware.ts", text), ("src/routes/index.ts", OUTSIDE)];
         assert_eq!(codes(&project), [format!("route::middleware src/routes/middleware.ts:{place}")], "{text}");
+    }
+}
+
+/// A page that shows a book, whose props are `props`.
+fn page(loader: &str, props: &str) -> String {
+    format!(
+        "import {{ type Ctx, HttpError, type Metadata }} from \"rt:http\";\n\
+         import type {{ JSX }} from \"rt:ui\";\n\
+         export const known = new HttpError(404).status;\n\
+         {loader}\
+         export const metadata: Metadata = {{ title: \"Book\" }};\n\
+         export default function Book({props}): JSX.Element {{\n  return <p>{{String(known)}}</p>;\n}}\n"
+    )
+}
+
+const LOADER: &str = "export async function loader(ctx: Ctx<{ id: i64 }>): Promise<{ title: string } | Response> {\n  \
+    return ctx.params.id === 1 ? { title: \"Kindred\" } : ctx.redirect(\"/\");\n}\n";
+
+const LAYOUT: &str = "import type { ErrorPageProps, JSX } from \"rt:ui\";\nimport type { Ctx } from \"rt:http\";\n\
+    export default function Around(props: { children: JSX.Element; ctx: Ctx }): JSX.Element {\n  \
+    return <main>{props.children}</main>;\n}\n\
+    export const none = (props: ErrorPageProps): string => props.error.message;\n";
+
+const ERROR: &str = "import type { ErrorPageProps, JSX } from \"rt:ui\";\n\
+    export default function Wrong({ error, status }: ErrorPageProps): JSX.Element {\n  \
+    return <p>{status} {error.message}</p>;\n}\n";
+
+#[test]
+fn a_page_gets_what_its_loader_gives() {
+    let props = [
+        "{ data, ctx }: { data: { title: string }; ctx: Ctx<{ id: string }> }",
+        "{ data }: { data: { title: string } }",
+        "_props: { ctx: Ctx }",
+        "",
+    ];
+    for props in props {
+        let book = page(LOADER, props);
+        let project = [
+            ("src/routes/_layout.tsx", LAYOUT),
+            ("src/routes/_error.tsx", ERROR),
+            ("src/routes/books/[id].tsx", book.as_str()),
+        ];
+        assert_eq!(found(&project), [""; 0], "{props}");
+    }
+}
+
+#[test]
+fn a_page_that_wants_something_else_is_an_error() {
+    let wrong = [
+        (LOADER, "_: { data: { author: string } }"),
+        ("", "_: { data: { title: string } }"),
+        (LOADER, "_: { title: string }"),
+        (LOADER, "_: { ctx: Ctx<object, { user: string }> }"),
+    ];
+    for (loader, props) in wrong {
+        let book = page(loader, props);
+        let line = 6 + loader.lines().count() - 1;
+        let place = format!("route::page src/routes/books/[id].tsx:{line}:");
+        let found = codes(&[("src/routes/books/[id].tsx", book.as_str())]);
+        assert!(found.len() == 1 && found[0].starts_with(&place), "{props}: {found:?}");
+    }
+    let named = page(&LOADER.replace("id", "book"), "");
+    let expected = ["route::parameter src/routes/books/[id].tsx:4:23"];
+    assert_eq!(codes(&[("src/routes/books/[id].tsx", named.as_str())]), expected);
+}
+
+#[test]
+fn a_layout_and_an_error_page_get_their_own_props() {
+    let book = page("", "");
+    for (file, text) in [("_layout.tsx", ERROR), ("_error.tsx", LAYOUT)] {
+        let path = format!("src/routes/{file}");
+        let found = codes(&[(path.as_str(), text), ("src/routes/index.tsx", book.as_str())]);
+        assert!(found.len() == 1 && found[0].starts_with(&format!("route::page {path}:")), "{file}: {found:?}");
+    }
+}
+
+#[test]
+fn the_files_of_a_site_give_what_their_address_needs() {
+    let header = "import type { RobotsRules, SitemapEntry, WebAppManifest } from \"rt:http\";\n";
+    let right = [
+        (
+            "sitemap",
+            "export default async function sitemap(): Promise<SitemapEntry[]> {\n  return [{ url: \"/\" }];\n}\n",
+        ),
+        ("robots", "export default (): RobotsRules => ({ rules: { disallow: \"/admin\" } });\n"),
+        ("manifest", "export default function manifest(): WebAppManifest {\n  return { name: \"A\" };\n}\n"),
+    ];
+    for (name, text) in right {
+        let path = format!("src/routes/{name}.ts");
+        assert_eq!(found(&[(path.as_str(), format!("{header}{text}").as_str())]), [""; 0], "{name}");
+        let wrong = codes(&[(path.as_str(), "export default (): string => \"/\";\n")]);
+        assert_eq!(wrong, [format!("route::site-file {path}:1:16")], "{name}");
     }
 }

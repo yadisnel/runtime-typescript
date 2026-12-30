@@ -5,6 +5,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::{Checker, DeferredAlias};
 use crate::intern::{Type, TypeId, well_known};
+use crate::type_order::Declared;
 
 /// How many of them are read one inside another before the official compiler gives up (TS2589).
 const MAX_DEPTH: usize = 50;
@@ -88,6 +89,7 @@ impl Checker {
         let shown = if shown.is_empty() { String::new() } else { format!("<{}>", shown.join(", ")) };
         let whole = format!("{}{shown}", alias.name);
         let generic = self.types.new_generic(if params.is_empty() { &whole } else { &alias.name }, params);
+        self.types.places.derive(Declared::Generic(generic), &alias.name, (None, args));
         let reference = self.types.intern(Type::Instance { generic, args: own });
         self.types.set_name(reference, &whole);
         (reference, generic)

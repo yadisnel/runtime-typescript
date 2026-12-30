@@ -159,19 +159,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -356,14 +356,14 @@ shape 0 "@object.8" { 1: str, "get last": closure<() -> str>, first: str }
 shape 1 "@object.2" { "get value": closure<() -> str>, "set value": closure<(str) -> void>, "get calls": closure<() -> f64> }
 runtime rt_property_type_fail(str) -> void safepoint
 
-fn @"rt:lang/object.ts#keys<{ 1: string; first: string; readonly last: string; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":54:8) {
+fn @"rt:lang/object.ts#keys<{ 1: string; first: string; readonly last: string; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.t0.arena"(v0) span(55:10)
-    return v1 span(55:3)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.t0.arena"(v0) span(56:10)
+    return v1 span(56:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.t0.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.t0.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":56:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_arena array<str>, v1
@@ -388,14 +388,14 @@ block3:
     unreachable
 }
 
-fn @"rt:lang/object.ts#keys<{ readonly calls: number; value: string; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":54:8) {
+fn @"rt:lang/object.ts#keys<{ readonly calls: number; value: string; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.t1.arena"(v0) span(55:10)
-    return v1 span(55:3)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.t1.arena"(v0) span(56:10)
+    return v1 span(56:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.t1.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.t1.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":56:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_arena array<str>, v1
@@ -417,14 +417,14 @@ block3:
     unreachable
 }
 
-fn @"rt:lang/object.ts#values<{ 1: string; first: string; readonly last: string; }, string>"(v0: ptr) -> array<str> span("rt:lang/object.ts":58:8) {
+fn @"rt:lang/object.ts#values<{ 1: string; first: string; readonly last: string; }, string>"(v0: ptr) -> array<str> span("rt:lang/object.ts":59:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@values.ptr.str.t0.arena"(v0) span(59:10)
-    return v1 span(59:3)
+    v1 = call @"rt:lang/object.ts#@values.ptr.str.t0.arena"(v0) span(60:10)
+    return v1 span(60:3)
 }
 
-fn @"rt:lang/object.ts#@values.ptr.str.t0.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":59:10) {
+fn @"rt:lang/object.ts#@values.ptr.str.t0.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":60:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_arena array<str>, v1

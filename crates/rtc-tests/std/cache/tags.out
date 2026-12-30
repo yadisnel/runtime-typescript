@@ -1,0 +1,5 @@
+1 v1, 2 v1, 1 v1, 1 v2, 2 v1, 1 v3, 2 v3
+page of 1 v3, page of 1 v4, page of 3 v4, page of 3 v5
+meanwhile: 6 in 2 runs, 6 in 2
+profile: 1 1 2 3 4
+RangeError ERR_CACHE_PROFILE, RangeError ERR_OUT_OF_RANGE, RangeError ERR_OUT_OF_RANGE, Error ERR_CACHE_TAG_CONTEXT, Error ERR_UPDATE_TAG_CONTEXT

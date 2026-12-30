@@ -29,12 +29,12 @@ script:alert(1) 2x"><form action="about:blank"></form><svg><animate to="about:bl
 <a href="about:blank">a</a><img src="about:blank" srcset="about:blank 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
 <a href="//example.com/javascript:x">a</a><img src="//example.com/javascript:x" srcset="//example.com/javascript:x 2x"><form action="//example.com/javascript:x"></form><svg><animate to="//example.com/javascript:x"></animate></svg>
 <a href="?javascript:x">a</a><img src="?javascript:x" srcset="?javascript:x 2x"><form action="?javascript:x"></form><svg><animate to="?javascript:x"></animate></svg>
-<i style="background-color:red;color:red;">a</i>
+<i style="color:red;background-color:red;">a</i>
 <i>a</i>
 <i>a</i>
 <i>a</i>
 <i>a</i>
-<i style="background-color:&quot;x&quot;;color:&quot;x&quot;;">a</i>
+<i style="color:&quot;x&quot;;background-color:&quot;x&quot;;">a</i>
 <script><\/script><\!--<script>;</script>
 <script><\/script><b>;</script>
 <script><\!--;</script>

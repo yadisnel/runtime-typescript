@@ -11,6 +11,7 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 use crate::binder::Checker;
 use crate::intern::{OWN_RESULT, Signature, Type, TypeId, well_known};
 use crate::late_returns::Inferred;
+use crate::type_order::Declared;
 
 /// How many times a body is checked for a type that names itself.
 const ROUNDS: usize = 4;
@@ -62,6 +63,22 @@ enum Round {
 }
 
 impl Checker {
+    /// Records where the types that name `generic`, the result of the body of `what`, go in a union.
+    fn place_result(&mut self, generic: u32, what: &Inferred) {
+        let (name, at) = match what {
+            Inferred::Function(symbol) => {
+                let symbol = &self.symbols[*symbol];
+                (symbol.name.clone(), (symbol.file, symbol.decl.lo))
+            }
+            Inferred::Member(class, is_static, name) => {
+                let class = &self.classes[*class as usize];
+                (format!("{}.{name}.{is_static}", class.name), (class.file, class.decl.lo))
+            }
+            Inferred::Property(file, start, name) => (name.clone(), (*file, *start)),
+        };
+        self.place_declared(Declared::Generic(generic), &name, at);
+    }
+
     /// The type that stands for what the body of `what` gives.
     fn own_result(&mut self, what: &Inferred, params: &[u32]) -> TypeId {
         if let Some((_, instance)) = self.declared.recursive_returns.named.get(what) {
@@ -79,6 +96,7 @@ impl Checker {
         all.sort_unstable();
         all.dedup();
         let generic = self.types.new_generic(OWN_RESULT, all.clone());
+        self.place_result(generic, what);
         let args = all.into_iter().map(|param| self.types.intern(Type::Param(param))).collect();
         let instance = self.types.intern(Type::Instance { generic, args });
         self.declared.recursive_returns.named.insert(what.clone(), (generic, instance));

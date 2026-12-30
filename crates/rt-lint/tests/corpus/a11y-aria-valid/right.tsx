@@ -1,4 +1,4 @@
-export function page(open: boolean, role: string, type: string, rest: { role: string }) {
+export function page(open: boolean, role: string, type: string, rest: { role?: string }) {
   return (
     <main aria-busy={open}>
       <button type="button" aria-expanded={open} aria-pressed="mixed">

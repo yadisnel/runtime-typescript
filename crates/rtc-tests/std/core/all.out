@@ -12,7 +12,7 @@ cores 0 1 2 0
 every core 1 2
 numbers 0 0 1
 heard one one | one
-read three three | one one
+read three three | one one | rt_channel_dropped_total 4
 Error ERR_CHANNEL_CLOSED
 TypeError ERR_CHANNEL_TYPE
 RangeError ERR_OUT_OF_RANGE

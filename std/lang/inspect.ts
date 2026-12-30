@@ -79,10 +79,7 @@ export function scalarText(value: unknown): string {
   if (typeof value === "bigint") {
     return `${value}n`;
   }
-  if (typeof value === "number") {
-    return Object.is(value, -0) ? "-0" : `${value}`;
-  }
-  return String(value);
+  return Object.is(value, -0) ? "-0" : String(value);
 }
 
 /** Whether nothing is written inside an object. */

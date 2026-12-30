@@ -186,6 +186,11 @@ fn a_value_of_another_kind_says_what_the_key_of_another_table_takes() {
             "keep = [\"U+41\", \"latin\"]",
             "`build.fonts.keep` has \"latin\"; a range is a character such as \"U+20AC\", or two with a hyphen",
         ),
+        (
+            "storage",
+            "inline_types = 1",
+            "`storage.inline_types` is a list of types of content such as \"image/png\", and this is an integer",
+        ),
         ("i18n", "locales = [1]", "`i18n.locales` is a list of texts, and this is an array"),
         ("dependencies", "a = 1", "`dependencies.a` is a version or a table, and this is an integer"),
     ]);
@@ -203,6 +208,16 @@ fn an_address_block_has_an_address_and_a_prefix_it_can_have() {
     for block in ["10.0.0.0", "10.0.0.0/33", "::1/129", "10.0.0.0/x", "x/8"] {
         let expected = format!("`observability.allow` has \"{block}\"; a block is an address and its prefix");
         assert_eq!(only(&format!("[observability]\nallow = [\"{block}\"]\n")).0, expected);
+    }
+}
+
+#[test]
+fn a_type_of_content_has_two_names() {
+    for wrong in ["image", "image/", "/png", "image/*", "Image/png", "image/png; q=1", "image/png,"] {
+        let expected = format!(
+            "`storage.inline_types` has \"{wrong}\"; a type of content is such as \"image/png\", in lower case"
+        );
+        assert_eq!(only(&format!("[storage]\ninline_types = [\"{wrong}\"]\n")).0, expected);
     }
 }
 

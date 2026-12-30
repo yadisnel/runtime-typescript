@@ -6,7 +6,7 @@ use std::time::Duration;
 use rt_abi::lifecycle::Phase;
 use rt_http_proto::http1::Request;
 use rt_http_proto::server::Response;
-use rt_std_http::health::{Health, NoProfile, Told, counted, profiled, starting};
+use rt_std_http::health::{Health, JOBS, NoProfile, SCRAPE, Told, counted, is_own, profiled, starting};
 
 const PEER: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 7));
 
@@ -104,6 +104,19 @@ fn the_metrics_are_those_of_the_program() {
     assert_eq!(refused(told(&Health::default(), "POST")), Some(405));
     assert_eq!(refused(told(&with("observability.allow", "192.168.0.0/16"), "GET")), Some(403));
     assert_eq!(told(&with("observability.metrics", "false"), "GET"), None);
+}
+
+#[test]
+fn the_jobs_are_those_of_the_program() {
+    let told = |own: &Health, method: &str| own.answer(&asked(method, "/_rt/jobs"), PEER, Phase::Ready);
+    assert_eq!(told(&Health::default(), "GET"), Some(Told::Jobs));
+    let status = |told| match told {
+        Some(Told::Answer(answer)) => Some(answer.status),
+        _ => None,
+    };
+    assert_eq!(status(told(&Health::default(), "DELETE")), Some(405));
+    assert_eq!(status(told(&with("observability.allow", "192.168.0.0/16"), "GET")), Some(403));
+    assert!(is_own(JOBS) && is_own(SCRAPE) && !is_own("GET"));
 }
 
 #[test]

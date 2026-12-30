@@ -49,11 +49,15 @@ function isObjectOfColumn(value: unknown): value is Exclude<SqlScalar, null | un
 
 /** The parameter of a value whose type nobody checked, as that of a property of a row. */
 export function parameterOf(value: unknown, name: string): Parameter {
+  const held = value;
+  if (typeof value === "number") {
+    // An integer of 64 bits may have digits that a `number` does not.
+    return value === held ? value : BigInt(String(held));
+  }
   if (
     value === null ||
     value === undefined ||
     typeof value === "string" ||
-    typeof value === "number" ||
     typeof value === "boolean" ||
     typeof value === "bigint"
   ) {

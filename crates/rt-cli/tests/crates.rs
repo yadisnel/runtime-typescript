@@ -1,6 +1,7 @@
 //! The Rust crates of a project (060): the modules that `rt check` writes, the errors at their places and an executable
 //! with a crate inside. The Rust of the machine compiles them, without the network.
 
+mod program;
 mod support;
 
 use std::collections::BTreeSet;
@@ -8,6 +9,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use program::{install_start, undefined};
 use rt_pkg::archive::{CHECKSUM, checksum};
 use support::{MANIFEST, Project, Ran};
 
@@ -50,9 +52,6 @@ export default {
 };
 ";
 
-/// What the start of a program calls: without it, the linker leaves out the code of the program.
-const PROGRAM: &[&str] = &["rt_program_init", "rt_program_handler"];
-
 /// Copies a folder of the repository, without what cargo makes.
 fn copy(project: &Project, from: &str, to: &str) {
     for entry in fs::read_dir(Path::new(REPOSITORY).join(from)).expect("a folder") {
@@ -76,7 +75,7 @@ fn app(main: &str, library: &str) -> Project {
     let manifest = format!("{MANIFEST}\n[crates]\nimage-tools = {{ path = \"native/image\" }}\n");
     project.write("rt.toml", manifest.as_bytes());
     toolchain::install(&project);
-    toolchain::runtime(&project, &[], PROGRAM);
+    install_start(&project, &BTreeSet::new());
     copy(&project, "std", "toolchain/std");
     for name in ["rt-native", "rt-export", "rt-export-syn"] {
         copy(&project, &format!("crates/{name}"), &format!("toolchain/crates/{name}"));
@@ -88,12 +87,6 @@ fn app(main: &str, library: &str) -> Project {
 
 fn read(project: &Project, path: &str) -> String {
     fs::read_to_string(project.0.join(path)).unwrap_or_else(|error| panic!("{path}: {error}"))
-}
-
-/// The names that a link says that nobody defines.
-fn undefined(ran: &Ran) -> BTreeSet<String> {
-    let names = ran.err.lines().filter_map(|line| line.split_once(" is not defined"));
-    names.filter_map(|(before, _)| before.rsplit(' ').next()).map(|name| name.trim_matches('`').to_owned()).collect()
 }
 
 #[test]
@@ -115,7 +108,7 @@ fn a_program_imports_a_crate() {
     // The crate has its own standard library of Rust: what it lacks is of the C library and of the runtime.
     let is_of_rust = |name: &&String| name.starts_with("_ZN") || name.starts_with("_R") || name.starts_with("__rust");
     assert_eq!(missing.iter().find(is_of_rust), None);
-    toolchain::runtime(&project, &missing.iter().map(String::as_str).collect::<Vec<_>>(), PROGRAM);
+    install_start(&project, &missing);
     let ran = project.rt("build --offline --target linux-arm64");
     assert_eq!(ran.code, 0, "{}", ran.err);
     assert!(ran.err.contains("built `dist/app`"), "{}", ran.err);
@@ -326,7 +319,7 @@ fn a_program_calls_a_c_library() {
     project.write("native/linux-arm64/libsums.a", &toolchain::empty_archive());
     let missing = undefined(&project.rt("build --offline --target linux-arm64"));
     assert!(missing.contains("adler32") && missing.contains("named"), "{missing:?}");
-    toolchain::runtime(&project, &missing.iter().map(String::as_str).collect::<Vec<_>>(), PROGRAM);
+    install_start(&project, &missing);
     let ran = project.rt("build --offline --target linux-arm64");
     assert_eq!(ran.code, 0, "{}", ran.err);
 

@@ -240,7 +240,7 @@ impl FunctionCx<'_, '_> {
             Type::Closure(_) => Some(Family::Function),
             Type::Struct(shape) if self.is_tuple(*shape) => Some(Family::Tuple),
             ty if ty.is_object() => Some(Family::Object),
-            Type::F64 | Type::F32 | Type::I64 | Type::I32 | Type::I16 | Type::I8 => Some(Family::Number),
+            ty if is_number(ty) => Some(Family::Number),
             _ => None,
         };
         // No tuple is told from the other objects when the program runs.

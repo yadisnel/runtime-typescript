@@ -4,6 +4,8 @@ import { declaration, escapedValue, isAttribute, safeUrl } from "./escape.ts";
 import { type Element, Html, type Output } from "./html.ts";
 import type { StyleProperties } from "./style.ts";
 
+export { waiting } from "./html.ts";
+
 export type AttributeValue = string | number | bigint | i64 | u64 | boolean | null | undefined;
 
 /** What ends a `script` or a `style`, or starts it when an element comes after the text. */
@@ -38,7 +40,7 @@ function rawTexts(to: Output, value: Element, texts: readonly string[]): readonl
   if (value === null || value === undefined || typeof value === "boolean") {
     return texts;
   }
-  if (value instanceof Html || value instanceof Promise) {
+  if (value instanceof Html) {
     writeTexts(to, texts);
     to.element(value);
     return [];

@@ -5,7 +5,7 @@
 // The length is read once, before the first call of a callback. An array that a callback makes shorter has no holes to
 // visit, so the walk ends with it.
 
-import { numberText } from "./intl.ts";
+import { digitsText, numberText } from "./intl.ts";
 import {
   elementsLike,
   type Iterator,
@@ -605,11 +605,17 @@ type LocalOptions = Intl.NumberFormatOptions & Intl.DateTimeFormatOptions;
 type Inner = string | number | bigint | boolean | symbol | object | null | undefined;
 
 function localText<T>(value: T, locales: Intl.LocalesArgument, options?: LocalOptions): string {
+  // The value before `typeof` makes a `number` of it: an integer of 64 bits may have digits that a `number` does not.
+  const held = value;
   if (value === undefined || value === null) {
     return "";
   }
   if (typeof value === "number") {
-    return numberText(toNumber(value), locales, options);
+    const number = toNumber(value);
+    const digits = textOf(held);
+    return digits === textOf(number)
+      ? numberText(number, locales, options)
+      : digitsText(digits, locales, options);
   }
   if (typeof value === "bigint") {
     return numberText(value, locales, options);

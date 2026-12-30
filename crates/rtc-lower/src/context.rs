@@ -103,6 +103,11 @@ pub(crate) struct ModuleCx<'a> {
     pub adapters: HashMap<String, String>,
     /// The types whose IR type is being found, outermost first.
     pub open_types: Vec<TypeId>,
+    /// The IR type of each concrete type that was asked for while none of those was open. A type with many properties
+    /// is asked for by each function that reads one of its objects.
+    pub value_types: HashMap<TypeId, Type>,
+    /// The IR type of each shape with the types of its own properties, when no type argument in force changes them.
+    pub shape_types: HashMap<ShapeId, Type>,
     /// The shape that holds a value of each type that names itself.
     pub holders: HashMap<TypeId, u32>,
     /// The types of those shapes that have no field yet.

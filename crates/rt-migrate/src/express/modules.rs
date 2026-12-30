@@ -3,39 +3,21 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
-use std::path::Path;
 
 use rtc_swc::ast::{
-    CallExpr, Callee, Decl, DefaultDecl, ExportSpecifier, Expr, ExprOrSpread, FnDecl, ImportSpecifier, Lit, MemberProp,
-    Module, ModuleDecl, ModuleExportName, ModuleItem, Pat, Prop, PropOrSpread, Stmt, VarDecl,
+    CallExpr, Callee, Decl, DefaultDecl, ExportSpecifier, Expr, ExprOrSpread, FnDecl, ImportSpecifier, MemberProp,
+    ModuleDecl, ModuleExportName, ModuleItem, Pat, Prop, PropOrSpread, Stmt, VarDecl,
 };
-use rtc_syntax::parse::{Comment, FileKind, parse_file};
 use rtc_syntax::walk::{Visit, walk_expr, walk_item, walk_module};
 
 use super::handler::Source;
-use super::paths::{placed, resolved};
-use crate::File;
+use super::paths::placed;
 use crate::edits::range;
+use crate::place::{asset, resolved};
+use crate::source::Read;
 
 const DEFAULT: &str = "default";
 const EXPRESS: &str = "express";
-
-/// A file and its syntax tree.
-pub struct Read<'f> {
-    pub path: &'f str,
-    pub text: &'f str,
-    pub ast: Module,
-    pub comments: Vec<Comment>,
-}
-
-/// Reads a file; nothing when it has a syntax error.
-pub fn read(file: &File) -> Option<Read<'_>> {
-    let kind =
-        if Path::new(&file.path).extension().is_some_and(|end| end == "tsx") { FileKind::Tsx } else { FileKind::Ts };
-    let parsed = parse_file(file.text.as_bytes(), kind);
-    let ast = parsed.program.filter(|_| parsed.diagnostics.is_empty())?;
-    Some(Read { path: &file.path, text: &file.text, ast, comments: parsed.comments })
-}
 
 /// Something that a module does with a router: `router.method(…)`, at its top level.
 #[derive(Clone)]
@@ -78,6 +60,8 @@ pub struct Facts<'a> {
     pub exports: HashMap<String, String>,
     /// The specifiers of its imports of other files, with the module of each one.
     pub specifiers: Vec<(Range<usize>, usize)>,
+    /// The specifiers of the files without code that it imports, with the path of each one.
+    pub assets: Vec<(Range<usize>, String)>,
     /// How many times each name is a value in its code.
     pub values: HashMap<String, usize>,
 }
@@ -129,7 +113,13 @@ impl<'a> Finder<'a, '_> {
     fn file(&mut self, specifier: &rtc_swc::ast::Str) -> Option<usize> {
         let name = specifier.value.to_string_lossy();
         let is_there = |path: &str| self.places.contains_key(path);
-        let path = name.starts_with('.').then(|| resolved(self.module.path, &name, is_there)).flatten()?;
+        if !name.starts_with('.') {
+            return None;
+        }
+        let Some(path) = resolved(self.module.path, &name, is_there) else {
+            self.facts.assets.extend(asset(self.module.path, &name).map(|path| (range(specifier), path)));
+            return None;
+        };
         let file = self.places[path.as_str()];
         self.facts.specifiers.push((range(specifier), file));
         Some(file)
@@ -339,47 +329,4 @@ impl<'a> Visit<'a> for Values {
         }
         walk_item(self, item);
     }
-}
-
-/// The places of the texts of a module, which say no name of its code.
-#[derive(Default)]
-struct Texts(Vec<Range<usize>>);
-
-impl<'a> Visit<'a> for Texts {
-    fn expr(&mut self, expr: &'a Expr) {
-        if let Expr::Lit(Lit::Str(text)) = expr {
-            self.0.push(range(text));
-        }
-        walk_expr(self, expr);
-    }
-
-    fn item(&mut self, item: &'a ModuleItem) {
-        let source = match item {
-            ModuleItem::ModuleDecl(ModuleDecl::Import(own)) => Some(&own.src),
-            ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(own)) => own.src.as_ref(),
-            ModuleItem::ModuleDecl(ModuleDecl::ExportAll(own)) => Some(&own.src),
-            _ => None,
-        };
-        self.0.extend(source.map(|source| range(source.as_ref())));
-        walk_item(self, item);
-    }
-}
-
-/// How many times the code of a module says each name.
-pub fn words(text: &str, ast: &Module, comments: &[Comment]) -> HashMap<String, usize> {
-    let mut texts = Texts::default();
-    walk_module(&mut texts, ast);
-    let offset = |at: u32| usize::try_from(at).unwrap_or(usize::MAX);
-    texts.0.extend(comments.iter().map(|comment| offset(comment.start)..offset(comment.end)));
-    texts.0.sort_unstable_by_key(|at| at.start);
-    let mut out = HashMap::new();
-    let mut start = 0;
-    let end = text.len()..text.len();
-    for at in texts.0.into_iter().chain(std::iter::once(end)) {
-        for word in super::handler::words(text.get(start..at.start).unwrap_or_default()) {
-            *out.entry(word.to_owned()).or_default() += 1;
-        }
-        start = start.max(at.end);
-    }
-    out
 }

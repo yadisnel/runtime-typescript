@@ -97,6 +97,16 @@ fn a_route_is_added() {
 }
 
 #[test]
+fn a_server_function_is_added() {
+    follow(&project(), "rt-add-server-function");
+}
+
+#[test]
+fn a_migration_is_added() {
+    follow(&project(), "rt-add-migration");
+}
+
+#[test]
 fn a_module_is_added() {
     follow(&project(), "rt-add-module");
 }

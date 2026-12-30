@@ -101,6 +101,10 @@ name = "faults"
 path = "tests/faults.rs"
 
 [[test]]
+name = "functions"
+path = "tests/functions.rs"
+
+[[test]]
 name = "assets"
 path = "tests/assets.rs"
 
@@ -111,6 +115,10 @@ path = "tests/request_life.rs"
 [[test]]
 name = "testing"
 path = "tests/testing.rs"
+
+[[test]]
+name = "pages"
+path = "tests/pages.rs"
 
 [[test]]
 name = "routes"
@@ -125,12 +133,24 @@ name = "smp"
 path = "tests/smp.rs"
 
 [[test]]
+name = "language_cores"
+path = "tests/language_cores.rs"
+
+[[test]]
 name = "logs"
 path = "tests/logs.rs"
 
 [[test]]
+name = "jobs"
+path = "tests/jobs.rs"
+
+[[test]]
 name = "metrics"
 path = "tests/metrics.rs"
+
+[[test]]
+name = "release"
+path = "tests/release.rs"
 
 [[test]]
 name = "profile"

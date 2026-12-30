@@ -64,9 +64,11 @@ fn a_remainder_by_zero_throws_in_every_build() {
 }
 
 #[test]
-fn an_integer_of_64_bits_does_not_become_an_unknown_value() {
-    let text = "function show(value: unknown): string {\n  return typeof value;\n}\n\
-        export function run(): string {\n  const long: i64 = 1;\n  return show(long);\n}\n";
-    let what: Vec<String> = lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
-    assert_eq!(what, ["a value of type `i64` where its type is not known"]);
+fn an_integer_of_64_bits_keeps_its_digits_as_an_unknown_value() {
+    let text = "function show(value: unknown): string {\n  return `${typeof value} ${String(value)}`;\n}\n\
+        export function run(): string {\n  const long: i64 = 9007199254740993;\n\
+        const past: u64 = 18446744073709551615;\n  const short: i64 = 1;\n\
+        return [show(long), show(past), show(short)].join(\" \");\n}\n";
+    let expected = "number 9007199254740993 number 18446744073709551615 number 1";
+    assert_eq!(given(text, false), Ok(expected.to_owned()));
 }

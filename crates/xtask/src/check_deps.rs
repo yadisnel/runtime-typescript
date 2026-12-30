@@ -28,7 +28,7 @@ pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thr
 pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
 /// Crates that may use `unsafe` in some folders or files of their sources only (D-067, D-070, D-076 to D-078, D-082, D-083,
-/// D-089), with a row for each path.
+/// D-092), with a row for each path.
 pub const UNSAFE_MODULES: &[(&str, &str)] = &[
     ("rt-avif", "src/rav1e"),
     ("rt-blake3", "src/arch"),

@@ -9,20 +9,20 @@ const KEYS = ["charset", "name", "property"];
 /** Puts what is inside in the head of the document. */
 export function Head(props: { children: Element }): Element {
   return new Html((to) => {
-    const content = to.inner(to.around);
+    const content = to.inner(to.scope);
     content.element(props.children);
     to.page.keep("", content);
-    to.wait(content);
+    to.wait(content.waiting);
   });
 }
 
 /** The title of the document: that of the last one that is rendered. */
 export function Title(props: { children: Element }): Element {
   return new Html((to) => {
-    const content = to.inner(to.around);
+    const content = to.inner(to.scope);
     content.element(props.children);
     to.page.title = content;
-    to.wait(content);
+    to.wait(content.waiting);
   });
 }
 
@@ -43,7 +43,7 @@ export function Meta(props: JSX.MetaHTMLAttributes): Element {
 /** A `meta` of the head with these attributes. */
 function metaOf(attributes: readonly [name: string, value: AttributeValue][]): Element {
   return new Html((to) => {
-    const content = to.inner(to.around);
+    const content = to.inner(to.scope);
     content.raw("<meta");
     for (const [name, value] of attributes) {
       attribute(content, name, value);

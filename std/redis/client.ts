@@ -27,7 +27,7 @@ import { observed } from "./observed.ts";
 import { type ConnectOptions, putOptions } from "./options.ts";
 import * as replies from "./replies.ts";
 import type { StreamEntries } from "./replies.ts";
-import { heard, heardByPattern } from "./subscriptions.ts";
+import { heard, heardByPattern, heardData } from "./subscriptions.ts";
 
 const DEFAULT_URL = "redis://127.0.0.1:6379";
 
@@ -265,6 +265,10 @@ export class Redis {
     { channel: string; pattern: string; message: string }
   > {
     return heardByPattern(this.#client, patterns);
+  }
+
+  data$(channel: string): AsyncIterable<Bytes> {
+    return heardData(this.#client, channel);
   }
 
   script(source: string): RedisScript {

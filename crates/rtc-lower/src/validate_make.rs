@@ -27,8 +27,8 @@ impl FunctionCx<'_, '_> {
             Kind::Null => self.payload(value, &Type::Null),
             Kind::Undefined => self.payload(value, &Type::Undefined),
             Kind::Boolean | Kind::BooleanLiteral(_) => self.payload(value, &Type::I1),
-            Kind::Number | Kind::NumberLiteral(_) => self.payload(value, &Type::F64),
-            Kind::Native(native) if wide(&asked).is_some() => self.wide_integer(value, *native),
+            Kind::Number | Kind::NumberLiteral(_) => self.number_held(value),
+            Kind::Native(native) if wide(&asked).is_some() => self.wide_integer(value, *native, span)?,
             Kind::Instance(_) | Kind::Decimal => {
                 let object = self.payload(value, &Type::Ptr);
                 self.cast(object, &target)

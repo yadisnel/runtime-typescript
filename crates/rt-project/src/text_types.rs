@@ -50,7 +50,7 @@ pub(crate) fn misfits(checked: &Checked, origins: &[Origin]) -> Vec<Misfit> {
 /// The parameters that each handler declares, at its name.
 fn handlers(program: &Program, origins: &[Origin]) -> Vec<Asked> {
     let Some(application) = program.modules.iter().find(|module| module.name == APPLICATION) else { return Vec::new() };
-    let asked = origins.iter().filter(|origin| origin.method.is_some()).filter_map(|origin| {
+    let asked = origins.iter().filter(|origin| origin.parameters.is_some()).filter_map(|origin| {
         let call = Span { lo: BytePos(origin.call.start + 1), hi: BytePos(origin.call.end + 1) };
         let ty = *program.type_arguments_at(application.file, call)?.arguments.first()?;
         let misfit = Misfit {
