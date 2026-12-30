@@ -58,8 +58,8 @@ export function shown(value: unknown, around: readonly object[] = []): string {
   if (typeof value === "bigint") {
     return `${value}n`;
   }
-  if (typeof value === "number") {
-    return Object.is(value, -0) ? "-0" : String(value);
+  if (Object.is(value, -0)) {
+    return "-0";
   }
   if (typeof value === "function") {
     return "[Function]";

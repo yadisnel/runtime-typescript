@@ -10,7 +10,9 @@ use rtc_types::relate::Relations;
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::instances::ClassKey;
+use crate::integers::is_number;
 use crate::types::any_closure;
+use crate::unknown_numbers::is_long;
 
 /// Whether values of the types `one` and `other` are told apart by nothing but what they hold.
 fn same_kind(one: &Type, other: &Type) -> bool {
@@ -21,7 +23,7 @@ fn same_kind(one: &Type, other: &Type) -> bool {
 pub(crate) fn kind_name(ty: &Type) -> &'static str {
     match ty {
         Type::I1 => "boolean",
-        Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
+        ty if is_number(ty) => "number",
         Type::Str => "string",
         Type::BigInt => "bigint",
         Type::Symbol => "symbol",
@@ -197,17 +199,25 @@ impl FunctionCx<'_, '_> {
             wanted.push((*part, self.cx.value_type(*part, span)?));
         }
         if !matches!(self.ty(value), Type::Union(_)) {
-            return self.is_one_of_kind(value, &wanted, span);
+            return self.is_one_of_kind((value, false), &wanted, span);
         }
-        self.per_member(value, &Type::I1, |f, inner, _| f.is_one_of_kind(inner, &wanted, span).map(Some))
+        let is_any = self.cx.takes_any_number(&self.ty(value));
+        let is_one = |f: &mut Self, inner, _: &Type| f.is_one_of_kind((inner, is_any), &wanted, span).map(Some);
+        self.per_member(value, &Type::I1, is_one)
     }
 
-    /// The same for a value that is held in one way.
-    fn is_one_of_kind(&mut self, value: Value, wanted: &[(TypeId, Type)], span: Span) -> Lower<Value> {
+    /// The same for a value that is held in one way, a member of an `unknown` when `is_any` says so.
+    fn is_one_of_kind(
+        &mut self,
+        (value, is_any): (Value, bool),
+        wanted: &[(TypeId, Type)],
+        span: Span,
+    ) -> Lower<Value> {
         let kind = self.ty(value);
         let (join, out) = self.join(Type::I1);
         for (part, ty) in wanted {
-            if let Some(is_one) = self.is_list_of(value, &kind, ty) {
+            let is_list = self.is_list_of(value, &kind, ty);
+            if let Some(is_one) = is_list.or_else(|| self.is_native(value, ty).filter(|_| is_any)) {
                 let (yes, next) = (self.body.block(), self.body.block());
                 self.body.branch(is_one, yes, next);
                 self.body.go_to(yes);
@@ -219,7 +229,8 @@ impl FunctionCx<'_, '_> {
             // Nothing in a function or a promise says what it gives: whoever asks for it checks that.
             let is_told_later = matches!(kind, Type::Closure(_) | Type::Promise(_)) && self.cx.fits(&kind, ty);
             let is_view = self.cx.is_view(&kind) || self.cx.members(ty).iter().any(|member| self.cx.is_view(member));
-            if !(self.cx.members(ty).contains(&kind) || is_told_later || is_view && self.cx.fits(&kind, ty)) {
+            let is_held = self.cx.members(ty).contains(&kind) || is_any && is_long(&kind) && *ty == Type::F64;
+            if !(is_held || is_told_later || is_view && self.cx.fits(&kind, ty)) {
                 continue;
             }
             let (yes, next) = (self.body.block(), self.body.block());

@@ -10,6 +10,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Place, Property, TypeId};
 
 use crate::context::{FunctionCx, Lower};
+use crate::integers::is_number;
 use crate::objects::Building;
 
 /// The names that what follows a spread in its literal writes.
@@ -152,7 +153,8 @@ impl FunctionCx<'_, '_> {
     fn spread(&mut self, building: (&Building, &Later), source: Value, receivers: &[TypeId], span: Span) -> Lower<()> {
         match self.ty(source) {
             Type::Ptr => self.copy(building, source, receivers, span),
-            Type::Null | Type::Undefined | Type::I1 | Type::F64 => Ok(()),
+            Type::Null | Type::Undefined | Type::I1 => Ok(()),
+            ty if is_number(&ty) => Ok(()),
             Type::Union(_) => {
                 self.per_member(source, &Type::Undefined, |f, inner, _| {
                     f.spread(building, inner, receivers, span)?;

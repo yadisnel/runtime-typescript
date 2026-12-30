@@ -30,6 +30,9 @@ impl FunctionCx<'_, '_> {
         if let Type::Union(_) = source {
             return self.convert_member(value, target, span);
         }
+        if let Some(value) = self.number_as_unknown(value, target) {
+            return Ok(value);
+        }
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
         }
@@ -176,8 +179,7 @@ impl FunctionCx<'_, '_> {
             if self.cx.narrows_to_list(target) || self.cx.takes_unknown_list_or_object(target) {
                 return self.per_member(value, target, |f, inner, member| match member {
                     Type::Ptr => f.convert_unknown(inner, target, span).map(Some),
-                    _ if shared.contains(member) => f.convert(inner, target, span).map(Some),
-                    _ => Ok(None),
+                    _ => f.member_as((inner, member), (target, &shared), span),
                 });
             }
         }
@@ -187,11 +189,19 @@ impl FunctionCx<'_, '_> {
         if let Some(promise) = self.cx.promise_in(target).filter(|_| others.contains(&Type::Ptr)) {
             return self.told_promise(value, (&promise, target), span);
         }
+        let is_any = self.cx.takes_any_number(&source);
         match shared.as_slice() {
+            [Type::F64] if is_any && self.cx.members(target).contains(&Type::F64) => {
+                let number = self.number_held(value);
+                self.convert(number, target, span)
+            }
             [] => self.fail(span, format!("a conversion from {source} to {target}")),
-            [only] => {
+            [only] if !is_any || *only != Type::F64 => {
                 let inner = self.payload(value, only);
                 self.convert(inner, target, span)
+            }
+            _ if is_any => {
+                self.per_member(value, target, |f, inner, member| f.member_as((inner, member), (target, &shared), span))
             }
             _ => self.per_member(value, target, |f, inner, member| {
                 if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }

@@ -1,6 +1,7 @@
 //! The values that have the members of a global of the library (019 FR-017).
 
 use crate::intern::{Interner, Type, TypeId};
+use crate::numeric::Native;
 
 /// The global whose members a value of type `ty` has, with the type arguments of that value.
 pub(crate) fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str, Vec<TypeId>)> {
@@ -29,6 +30,22 @@ pub(crate) fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str
         }
         _ => None,
     }
+}
+
+/// The function for `name`, a member of a number, over a value of type `ty` when it is an integer of 64 bits: a `number`
+/// does not hold all of them. It comes with the type of the integer. None when the function for a `number` will do.
+pub(crate) fn of_long(types: &mut Interner, ty: TypeId, name: &str) -> Option<(&'static str, TypeId)> {
+    let function = match name {
+        "toFixed" => "toFixed$long",
+        "toLocaleString" => "toLocaleString$long",
+        "toString" => "toString$long",
+        _ => return None,
+    };
+    let ty = types.expand(ty);
+    let members = present(types, ty);
+    let is_long = |ty: &TypeId| matches!(types.get(*ty), Type::Native(Native::I64 | Native::U64));
+    let is_it = !members.is_empty() && members.iter().all(is_long);
+    is_it.then(|| (function, types.union(&members)))
 }
 
 /// The types of the elements of each array that a value of type `ty` may be; none when it may be anything else that is
