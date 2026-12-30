@@ -13,6 +13,7 @@ mod cases;
 mod covered;
 mod examples;
 mod http_server;
+mod printing;
 mod process;
 mod programs;
 mod scripts;
@@ -47,10 +48,10 @@ const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
 /// The architecture of this machine.
 const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
 
-fn compile(backend: &dyn Backend, test: &Test, target: Target, build: Build) -> Vec<ObjectFile> {
+fn compile(backend: &dyn Backend, program: &rtc_ir::Program, target: Target, build: Build) -> Vec<ObjectFile> {
     let mode = if build == Build::Release { BuildMode::Release } else { BuildMode::Development };
     let options = CodegenOptions::new(target, mode);
-    let compiled = backend.compile_program(&test.program, &options);
+    let compiled = backend.compile_program(program, &options);
     compiled.unwrap_or_else(|error| panic!("{target:?}: {error}"))
 }
 
@@ -125,7 +126,7 @@ fn run(backend: &dyn Backend, path: &Path, build: Build) -> usize {
     for module in &test.program.modules {
         assert_eq!(rtc_ir::verify::verify(module), Ok(()), "{}", rtc_ir::printer::print(module));
     }
-    let objects = TARGETS.map(|target| (target, compile(backend, &test, target, build)));
+    let objects = TARGETS.map(|target| (target, compile(backend, &test.program, target, build)));
     let (_, own) = objects.into_iter().find(|(target, _)| *target == HOST).expect("this architecture");
     let files: Vec<&[u8]> = own.iter().map(|object| &*object.bytes).collect();
     let program = Program::load(&files);
@@ -204,23 +205,43 @@ fn open_log(to: log_entry::Destination) -> Result<(), String> {
     }
 }
 
+/// Gives this process what a program finds around it: the clocks, the zones, the locales, `log`, the timers, and the
+/// process that `source` says.
+fn host(log: log_entry::Host, source: &str) {
+    rt_abi::date_entry::set_clock(clock);
+    rt_abi::time_entry::set_clocks(CLOCKS);
+    let zones: Vec<&str> = rt_tz::names().collect();
+    rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
+    log_entry::set_host(log);
+    rtc_codegen_harness::use_timers();
+    rtc_codegen_harness::use_jobs();
+    rtc_codegen_harness::use_cores();
+    rt_abi::intl_entry::set_data(LOCALES);
+    process::install(source);
+}
+
+/// The build that the argument at `position` names.
+fn build_at(position: usize) -> Build {
+    let named = std::env::args().nth(position).unwrap_or_default();
+    Build::ALL.into_iter().find(|build| build.name() == named).expect("a build")
+}
+
 /// Runs with `backend` the files that the arguments name, or all of them. `usual` is how the programs are lowered.
 pub fn main(backend: &dyn Backend, usual: Build) {
     let argument = std::env::args().nth(1).unwrap_or_default();
+    if argument == printing::PRINT {
+        let path = std::env::args().nth(2).expect("the program");
+        return printing::main(backend, Path::new(&path), build_at(3));
+    }
+    if argument == printing::LOWER {
+        let path = std::env::args().nth(2).expect("the program");
+        printing::lowered(Path::new(&path), build_at(3));
+        return;
+    }
     if Path::new(&argument).is_file() {
-        rt_abi::date_entry::set_clock(clock);
-        rt_abi::time_entry::set_clocks(CLOCKS);
-        let zones: Vec<&str> = rt_tz::names().collect();
-        rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
-        log_entry::set_host(LOG);
-        rtc_codegen_harness::use_timers();
-        rtc_codegen_harness::use_jobs();
-        rtc_codegen_harness::use_cores();
-        rt_abi::intl_entry::set_data(LOCALES);
-        let named = std::env::args().nth(2).unwrap_or_default();
-        let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");
+        let build = build_at(2);
         let source = source(Path::new(&argument));
-        process::install(&process::with_folder(&source));
+        host(LOG, &process::with_folder(&source));
         // What ends the process never gives what is kept: its lines go to the streams.
         if !process::ends(&source) {
             rt_abi::console_entry::set_writer(keep_written);

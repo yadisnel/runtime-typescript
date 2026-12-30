@@ -32,7 +32,7 @@ pub enum Operation {
     Dropped,
     /// Takes the same as `Configure`, for the reports.
     ConfigureReports,
-    /// Takes an error that nobody caught: its time; its stack, its kind, the method, the path, the route and the trace of
+    /// Takes an error that nobody caught: its time; its stack, its kind, its island, the method, the path, the route and the trace of
     /// its request, and the address of its client.
     Report,
 }
@@ -224,6 +224,7 @@ fn report(id_of_report: [u8; 16], given: &mut Arguments) -> Report {
         time: given.given().unwrap_or_default(),
         stack: given.text(),
         kind: given.text(),
+        island: given.text(),
         method: given.text(),
         path: given.text(),
         route: given.text(),

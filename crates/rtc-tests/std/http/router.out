@@ -13,7 +13,10 @@
 /es none
 /es/about/us none
 //about none
-/users/ /users/*rest [""]
+/users/ /users []
+/users/7/ /users/:id ["7"]
+/files/a/ /files/*path ["a",""]
+/es/ none
 /files/a//b /files/*path ["a","","b"]
 /users/a%2Fb /users/:id ["a/b"]
 /users/%C3%B1 /users/:id ["ñ"]

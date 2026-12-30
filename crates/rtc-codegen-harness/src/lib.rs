@@ -307,7 +307,7 @@ impl Program {
     ///
     /// # Panics
     ///
-    /// When no microtask or timer settles the promise of the initialization, or it is rejected.
+    /// When nothing that the program waits for settles the promise of the initialization, or it is rejected.
     pub fn start(&self) {
         // SAFETY: the function of the program object, with the signature of its contract.
         let function = unsafe {
@@ -316,7 +316,7 @@ impl Program {
         let promise = NonNull::new(function()).expect("modules that wait give a promise");
         let kept = Heap::root(promise);
         microtasks::run();
-        while is_pending(kept.object()) && run_timers() {
+        while is_pending(kept.object()) && (run_cores() || run_jobs() || run_calls() || run_timers()) {
             collect();
         }
         // SAFETY: the handle keeps the promise.

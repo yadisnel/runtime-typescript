@@ -113,6 +113,10 @@ impl Routing {
 
     /// The form that `path` should have, when it has another.
     fn canonical(&self, path: &str) -> Option<String> {
+        // The program chooses no form for the paths of the runtime.
+        if path.starts_with(RESERVED) {
+            return None;
+        }
         let last = path.rsplit('/').next().unwrap_or_default();
         match self.trailing_slash {
             TrailingSlash::Never if path.len() > 1 && last.is_empty() => Some(own_path(path.trim_end_matches('/'))),
@@ -121,6 +125,9 @@ impl Routing {
         }
     }
 }
+
+/// How the paths of the runtime begin (`contracts/reserved-paths.md`).
+const RESERVED: &str = "/_rt/";
 
 /// Between two rules, two fields of a rule and two parts of a condition: no value of `rt.toml` has them.
 const RECORD: char = '\u{1e}';

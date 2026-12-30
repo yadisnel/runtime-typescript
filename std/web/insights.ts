@@ -12,7 +12,7 @@ const STRAY: i64 = 23;
 const FRAME = "\n    at ";
 
 /** What was running when the error came. */
-export type HandlerKind = "page" | "endpoint" | "function" | "middleware";
+export type HandlerKind = "page" | "endpoint" | "function" | "middleware" | "island";
 
 /** What an observer knows of the request: nothing that its client wrote besides its path. */
 export interface FailedRequest {
@@ -29,6 +29,8 @@ export interface Failure {
   readonly error: Error;
   readonly request: FailedRequest;
   readonly kind: HandlerKind;
+  /** The island that the error came from, when it is one of the browser. */
+  readonly island?: string;
   /** The address of the client. */
   readonly ip: string;
 }
@@ -39,8 +41,8 @@ const observers: Observer[] = [];
 /** Whether something waits for the errors of nobody, which it does for as long as the program runs. */
 let isFollowing = false;
 
-/** The error of a promise that nobody awaits, by its stack, which begins with its name and its message. */
-class StrayError extends Error {
+/** An error that the program gets by its stack, which begins with its name and its message. */
+export class StackError extends Error {
   readonly #stack: string;
 
   constructor(stack: string) {
@@ -65,17 +67,21 @@ async function stray(): Promise<Failure> {
   call.end();
   const path = url === "" ? "" : new URL(url).pathname;
   return {
-    error: new StrayError(stack),
+    error: new StackError(stack),
     request: { method, path, route, traceId },
     kind: "endpoint",
     ip,
   };
 }
 
+/** Tells every observer of an error that came outside of the handler of a request. */
+export async function tellAll(failure: Failure): Promise<void> {
+  await Promise.all(observers.map((observer) => told(observer, failure)));
+}
+
 async function followStrays(): Promise<void> {
   while (true) {
-    const failure = await stray();
-    await Promise.all(observers.map((observer) => told(observer, failure)));
+    await tellAll(await stray());
   }
 }
 
@@ -100,9 +106,12 @@ export function observe(f: Observer): void {
  * ```
  */
 export function onRequestError(
-  f: (error: Error, request: FailedRequest, ctx: { kind: HandlerKind }) => void | Promise<void>,
+  f: (error: Error, request: FailedRequest, ctx: { kind: HandlerKind; island?: string }) =>
+    | void
+    | Promise<void>,
 ): void {
-  observe(({ error, request, kind }) => f(error, request, { kind }));
+  observe(({ error, request, kind, island }) =>
+    f(error, request, island === undefined ? { kind } : { kind, island }));
 }
 
 async function told(observer: Observer, failure: Failure): Promise<void> {

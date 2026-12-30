@@ -167,20 +167,24 @@ impl Project {
     }
 
     /// The modules that an application of the project imports without a word: the metrics that the server gives,
-    /// the span of each request, the reports of errors, and who else hears of the tags of the
-    /// cache that change, and the server that says which process does a job.
+    /// the span of each request, the reports of errors, the Web Vitals, who
+    /// else hears of the tags of the cache that change, and the server that says which process does a
+    /// job.
     fn of_application(&self) -> Vec<&'static str> {
         if self.is_library() {
             return Vec::new();
         }
         let is_kept = |path: &str| self.manifest.get(path) != Some(&Value::Boolean(false));
         let reports = self.manifest.get("observability.errors.endpoint").is_some();
+        let vitals = self.manifest.get("observability.rum").is_some_and(|value| *value != Value::Boolean(false));
         let backend = self.manifest.text("cache.backend");
         let leader = self.manifest.text("jobs.leader");
         let all = [
             ("rt:metrics", is_kept("observability.metrics")),
             ("rt:trace/server", is_kept("observability.traces")),
             ("rt:trace/report", reports),
+            ("rt:trace/client_errors", reports),
+            ("rt:metrics/vitals", vitals),
             ("rt:cache/redis", backend == "redis"),
             ("rt:cache/nats", backend == "nats"),
             ("rt:cache/purge", self.manifest.get("cache.cdn_purge").is_some()),

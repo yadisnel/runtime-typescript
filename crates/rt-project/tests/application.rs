@@ -10,27 +10,29 @@ use rtc_resolve::rules::{Context, ModuleRef, Root, resolve};
 const PACKAGE: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
 
 /// What the settings make an application import, with the metrics and the traces that every one has.
-const ASKED: [(&str, &str); 9] = [
-    ("", ""),
-    ("[observability.errors]\nendpoint = \"https://errors.example\"\n", "rt:trace/report"),
-    ("[cache]\nbackend = \"redis\"\n", "rt:cache/redis"),
-    ("[cache]\nbackend = \"nats\"\n", "rt:cache/nats"),
-    ("[cache]\ncdn_purge = \"https://cdn.example\"\n", "rt:cache/purge"),
-    ("[jobs]\nleader = \"database\"\n", "rt:http/jobs_database"),
-    ("[jobs]\nleader = \"redis\"\n", "rt:http/jobs_redis"),
-    ("[jobs]\nleader = \"nats\"\n", "rt:http/jobs_nats"),
-    ("[jobs]\nleader = \"local\"\n", ""),
+const ASKED: [(&str, &[&str]); 12] = [
+    ("", &[]),
+    ("[observability.errors]\nendpoint = \"https://errors.example\"\n", &["rt:trace/report", "rt:trace/client_errors"]),
+    ("[observability]\nrum = true\n", &["rt:metrics/vitals"]),
+    ("[observability]\nrum = false\n", &[]),
+    ("[observability.rum]\nsample = 0.5\n", &["rt:metrics/vitals"]),
+    ("[cache]\nbackend = \"redis\"\n", &["rt:cache/redis"]),
+    ("[cache]\nbackend = \"nats\"\n", &["rt:cache/nats"]),
+    ("[cache]\ncdn_purge = \"https://cdn.example\"\n", &["rt:cache/purge"]),
+    ("[jobs]\nleader = \"database\"\n", &["rt:http/jobs_database"]),
+    ("[jobs]\nleader = \"redis\"\n", &["rt:http/jobs_redis"]),
+    ("[jobs]\nleader = \"nats\"\n", &["rt:http/jobs_nats"]),
+    ("[jobs]\nleader = \"local\"\n", &[]),
 ];
 
 #[test]
 fn the_settings_bring_modules_that_the_library_has() {
     let toolchain = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let from = ModuleRef { root: Root::Project, path: "src/main.ts".to_owned() };
-    for (settings, module) in ASKED {
+    for (settings, modules) in ASKED {
         let project = Project::of(Path::new("/app/rt.toml"), &format!("{PACKAGE}{settings}")).expect(settings);
         let context = project.context().expect(settings);
-        let all = ["rt:metrics", "rt:trace/server", module];
-        let wanted: Vec<&str> = all.into_iter().filter(|module| !module.is_empty()).collect();
+        let wanted = [&["rt:metrics", "rt:trace/server"], modules].concat();
         assert_eq!(context.of_application, wanted, "{settings}");
         let context = Context { toolchain: toolchain.display().to_string(), ..context };
         for module in wanted {

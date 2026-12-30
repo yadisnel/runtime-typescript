@@ -109,6 +109,15 @@ pub fn builds(path: &Path, usual: Build) -> Vec<Build> {
     builds
 }
 
+/// What a program is.
+#[derive(Clone, Copy)]
+pub struct Kind {
+    /// It writes as it loads, and its modules are resolved as those of a project.
+    pub is_script: bool,
+    /// It has the native types without asking for them.
+    pub is_native: bool,
+}
+
 /// The program of `files` with the types of the environment.
 fn check_native(files: &[File<'_>]) -> Checked {
     let names = files.iter().enumerate().map(|(at, file)| (format!("./{}", file.name), at));
@@ -229,11 +238,23 @@ const PRINTED: [&str; 2] = ["\nconsole.log(run());\n", "\nconsole.log(await run(
 
 pub fn read(text: &str, path: &Path, build: Build) -> Test {
     let text = PRINTED.iter().find_map(|line| text.strip_suffix(line)).unwrap_or(text);
+    let is_script = super::scripts::is_script(path);
+    let is_native = path.parent().is_some_and(|folder| folder.ends_with("overflow"));
+    let lowered = lowered(text, build, Kind { is_script, is_native });
+    let (program, places) = lowered.unwrap_or_else(|parts| panic!("the build cannot compile {parts:?}"));
+    Test { program, expected: vec![("the program".to_owned(), expected(text, path, build == Build::Release))], places }
+}
+
+/// A program and the places that its code counts, by their numbers.
+type Lowered = (Program, Vec<(String, u32)>);
+
+/// The program of `text` with the function that runs it, and the places that its code counts; or what the build cannot
+/// compile.
+pub fn lowered(text: &str, build: Build, kind: Kind) -> Result<Lowered, Vec<String>> {
     let release = build == Build::Release;
-    let (parts, modules) = parts(text, super::scripts::is_script(path));
+    let (parts, modules) = parts(text, kind.is_script);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let is_native = path.parent().is_some_and(|folder| folder.ends_with("overflow"))
-        || text.lines().any(|line| line.starts_with("// @environment"));
+    let is_native = kind.is_native || text.lines().any(|line| line.starts_with("// @environment"));
     let checked = match modules {
         Some(modules) => check_modules(modules, &inputs),
         None if is_native => check_native(&inputs),
@@ -260,7 +281,10 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
     let name = |file| checked.program.module(file).map_or("", |module| module.name.as_str());
     let unsupported =
         lowered.unsupported.iter().map(|part| format!("{} {:?}: {}", name(part.file), part.place(), part.what));
-    assert_eq!(unsupported.collect::<Vec<_>>(), Vec::<String>::new());
+    let unsupported: Vec<String> = unsupported.collect();
+    if !unsupported.is_empty() {
+        return Err(unsupported);
+    }
     let mut program = lowered.program;
     has_what_it_says(text, &program);
     inline::run(&mut program, &lowered.inlined);
@@ -270,7 +294,7 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
     stack_check::add(&mut program);
     let main = program.modules.iter().find_map(|module| module.signature_of("main.ts#run")).expect("a `run`");
     program.modules.push(cases::runner(&main.ret, &program.initializers));
-    Test { program, expected: vec![("the program".to_owned(), expected(text, path, release))], places }
+    Ok((program, places))
 }
 
 /// What the program gives, or how it ends.

@@ -18,6 +18,7 @@ pub const FULL: &[(&str, &[&str])] = &[
     ("strict-suite", &["--suite", "lang", "--release"]),
     ("test262", &["--release"]),
     ("differential", &[]),
+    ("differential", &["--generate", "10000"]),
     ("bench-reference", &[]),
 ];
 
@@ -93,6 +94,13 @@ pub fn json(outcomes: &[Outcome]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{FULL, QUICK_LEN, json, run, summary};
+
+    #[test]
+    fn the_differential_gate_runs_the_corpora_and_the_generated_programs() {
+        let gates = FULL.iter().filter(|(name, _)| *name == "differential");
+        let arguments: Vec<&[&str]> = gates.map(|(_, arguments)| *arguments).collect();
+        assert_eq!(arguments, [&[][..], &["--generate", "10000"]]);
+    }
 
     #[test]
     fn stops_after_the_first_failure_and_reports_it() {

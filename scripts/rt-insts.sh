@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# What `cargo xtask differential` needs of `rt build` on a machine that is not Linux: `rt check` looks at the
+# types, and the executable is a script that runs the program with the test `insts` of the back end.
+#
+#   RT_COMPILER=scripts/rt-insts.sh RT_INSTS=<the test insts> RT_TSC=<tsc> RT_NODE=<node> cargo xtask differential ...
+#
+# RT_INSTS is the executable that `cargo test --no-run -p rtc-codegen-cranelift --test insts` names. RT_CHECK is the `rt`
+# that checks, `target/debug/rt` without it.
+#
+#   scripts/rt-insts.sh build --out <dir> [--release]      from the folder of the project
+set -euo pipefail
+
+usage() {
+  sed -n '2,11p' "$0" >&2
+  exit 2
+}
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+[[ ${1:-} == build && ${2:-} == --out && $# -ge 3 && $# -le 4 && -n ${RT_INSTS:-} ]] || usage
+out=$3
+mode=${4:-}
+# `rt` looks for the library beside the folder of its executable.
+[[ -e $root/target/std ]] || ln -sn ../std "$root/target/std" 2>/dev/null || [[ -e $root/target/std ]]
+[[ -z $mode || $mode == --release ]] || usage
+"${RT_CHECK:-$root/target/debug/rt}" check >&2
+# The types are right in what the back end does not compile.
+"$RT_INSTS" --lower "$PWD/src/main.ts" ${mode:+"$mode"} >&2
+mkdir -p "$out"
+printf '#!/bin/sh\nexec "%s" --print "%s/src/main.ts" %s\n' "$RT_INSTS" "$PWD" "$mode" >"$out/program"
+chmod 755 "$out/program"

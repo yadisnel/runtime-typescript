@@ -1,6 +1,7 @@
 // The part of the router of `src/routes/` that is the same in every project (`contracts/router.md`). The compiler
 // writes the rest, with the tree and the handlers.
 import { elementAt } from "../lang/native.ts";
+import { beacons } from "./beacons.ts";
 import type { Ctx } from "./context.ts";
 import { HttpError } from "./http_error.ts";
 import type { Application } from "./serve.ts";
@@ -118,6 +119,10 @@ function findFrom(tree: readonly Place[], at: number, segments: readonly string[
     return place.route === NONE ? undefined : { route: place.route, values: [] };
   }
   const segment = elementAt(segments, from);
+  // `/about/` is `/about`: the server has redirected the one that `routing.trailing_slash` does not want.
+  if (segment === "" && from === segments.length - 1 && place.route !== NONE) {
+    return { route: place.route, values: [] };
+  }
   const fixed = placeAfter(place, segment);
   const found = fixed === NONE ? undefined : findFrom(tree, fixed, segments, from + 1);
   if (found !== undefined) {
@@ -246,14 +251,27 @@ export function routed(
     inner: () => Promise<Response>,
   ): Promise<Response> =>
     refusals === undefined ? inner() : guarded(ctx, refusals, covers(refusals), inner);
+  const rootOf = (ctx: Ctx): number =>
+    hosts.find(({ name }) => name === ctx.url.hostname)?.root ?? 0;
+  const foundIn = (segments: readonly string[], root: number): Found | undefined => {
+    const own = find(tree, segments, root);
+    return own === undefined && root !== 0 ? find(tree, segments) : own;
+  };
   return {
     takesBodies$: true,
     async fetch(req: Request, ctx: Ctx): Promise<Response> {
       ctx.kind$ = "middleware";
-      const segments = segmentsOf(ctx.url.pathname);
-      const root = hosts.find(({ name }) => name === ctx.url.hostname)?.root ?? 0;
-      const own = find(tree, segments, root);
-      const found = own === undefined && root !== 0 ? find(tree, segments) : own;
+      const { pathname } = ctx.url;
+      const root = rootOf(ctx);
+      const beacon = beacons.get(pathname);
+      if (beacon !== undefined) {
+        return await beacon(ctx, (path) => {
+          const page = foundIn(segmentsOf(path), root);
+          return page === undefined ? "" : elementAt(routes, page.route).pattern;
+        });
+      }
+      const segments = segmentsOf(pathname);
+      const found = foundIn(segments, root);
       if (found === undefined) {
         const place = nearest(tree, segments, root);
         const covers = (own: Refusals): number => elementAt(own.places, place);

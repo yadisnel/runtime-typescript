@@ -127,7 +127,11 @@ impl Checker {
     fn table(&mut self, table: &Table, path: &[&str]) {
         for (key, item) in table.iter() {
             let full: Vec<&str> = path.iter().copied().chain([key.name.as_str()]).collect();
-            let rules = rules_of(&full);
+            let mut rules = rules_of(&full);
+            // A key may be a value or a table, as `observability.rum`.
+            if matches!(item.value, Value::Table(_)) && rules.iter().any(|(rest, _)| !rest.is_empty()) {
+                rules.retain(|(rest, _)| !rest.is_empty());
+            }
             match (rules.iter().find(|(rest, _)| rest.is_empty()), rules.is_empty()) {
                 (Some((_, kind)), _) => self.value(&full, item, *kind),
                 (None, false) => self.section(&full, item),

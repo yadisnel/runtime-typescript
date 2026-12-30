@@ -42,9 +42,11 @@ impl Writer {
             return format!("({test} ? {yes} : {no})");
         }
         let next = depth + 1;
+        if let Some(limit) = kind.limit() {
+            return self.integer(kind, limit, next);
+        }
         match kind {
             Kind::Number => self.number(next),
-            Kind::Integer => self.integer(next),
             Kind::Text => self.text(next),
             Kind::Boolean => self.test(next),
             Kind::Numbers => self.numbers(next),
@@ -60,11 +62,16 @@ impl Writer {
         if !names.is_empty() && !self.random.one_in(4) {
             return names[self.random.below(u32::try_from(names.len()).unwrap_or(1)) as usize].clone();
         }
+        if let Some((limit, is_signed)) = kind.limit() {
+            let value = i64::from(self.random.below(limit));
+            return if is_signed && self.random.one_in(2) { format!("{}", -value) } else { format!("{value}") };
+        }
         // Past the last level nothing has parts.
         let next = depth.max(MAX_DEPTH - 1) + 1;
         match kind {
-            Kind::Number => (*self.random.one(&NUMBERS.each_ref())).to_owned(),
-            Kind::Integer => format!("{}", i64::from(self.random.below(2000)) - 1000),
+            Kind::Number | Kind::Byte | Kind::Integer | Kind::Word | Kind::Long | Kind::Size => {
+                (*self.random.one(&NUMBERS.each_ref())).to_owned()
+            }
             Kind::Text => (*self.random.one(&TEXTS.each_ref())).to_owned(),
             Kind::Boolean => format!("b({})", self.random.one_in(2)),
             Kind::Numbers => format!("[{}, {}]", self.leaf_number(), self.leaf_number()),
@@ -162,11 +169,12 @@ impl Writer {
         }
     }
 
-    /// An `i32` that its operations cannot take out of its range.
-    fn integer(&mut self, depth: u32) -> String {
-        let (one, other) = (self.leaf(Kind::Integer, depth), self.leaf(Kind::Integer, depth));
-        let operator = self.random.one(&["+", "-", "*"]);
-        format!("((({one}) {operator} ({other})) % 1000)")
+    /// An integer that its operations cannot take out of its range. A type without sign has no subtraction.
+    fn integer(&mut self, kind: Kind, (limit, is_signed): (u32, bool), depth: u32) -> String {
+        let (one, other) = (self.leaf(kind, depth), self.leaf(kind, depth));
+        let operators: &[&str] = if is_signed { &["+", "*", "-"] } else { &["+", "*"] };
+        let operator = self.random.one(operators);
+        format!("((({one}) {operator} ({other})) % {limit})")
     }
 
     fn text(&mut self, depth: u32) -> String {
@@ -227,7 +235,7 @@ impl Writer {
             0 => format!("[...{list}, {}]", self.expression(Kind::Number, depth)),
             1 => format!("{list}.map({})", self.leaf(Kind::Function, depth)),
             2 => format!("{list}.filter((value) => value > {})", self.parenthesized()),
-            3 => format!("[...{list}].sort((x, y) => x - y)"),
+            3 => format!("[...{list}].sort(ascending)"),
             4 => format!("{list}.slice({})", self.random.below(3)),
             5 => format!("{list}.concat({})", self.expression(Kind::Numbers, depth)),
             _ => format!("[...{}.values()]", self.leaf(Kind::Table, depth)),
@@ -259,7 +267,14 @@ impl Writer {
     /// The text that shows `value`, an expression of type `kind`.
     pub(super) fn text_of(value: &str, kind: Kind) -> String {
         match kind {
-            Kind::Number | Kind::Integer | Kind::Boolean | Kind::Either => format!("String({value})"),
+            Kind::Number
+            | Kind::Byte
+            | Kind::Integer
+            | Kind::Word
+            | Kind::Long
+            | Kind::Size
+            | Kind::Boolean
+            | Kind::Either => format!("String({value})"),
             Kind::Text | Kind::Numbers | Kind::Texts | Kind::Pair | Kind::Point => format!("shown({value})"),
             Kind::Shape => format!("{value}.label"),
             Kind::Table | Kind::Marks => format!("shown([...{value}])"),

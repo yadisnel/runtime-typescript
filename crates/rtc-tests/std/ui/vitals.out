@@ -1,0 +1,13 @@
+0.00
+0.30
+0.30
+0.60
+300
+58
+40
+undefined 200 100 100
+{"path":"/a","lcp":300,"fcp":90,"inp":48,"cls":0.25,"ttfb":20}
+{"path":"/a","lcp":200,"fcp":0,"inp":48,"cls":0.25,"ttfb":0}
+{"path":"/a","inp":48}
+RangeError 1000 true
+{"path":"/b","island":"","name":"Error","message":"a text","stack":""}

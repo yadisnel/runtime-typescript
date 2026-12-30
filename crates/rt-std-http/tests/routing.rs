@@ -69,6 +69,8 @@ fn a_path_has_one_form_at_its_end() {
     let to = |target| found(&always, target, &[]);
     assert_eq!([to("/a"), to("/a?x=1"), to("/a/"), to("/")], ["308 /a/", "308 /a/?x=1", "/a/", "/"]);
     assert_eq!(to("/style.css"), "/style.css");
+    // The program chooses no form for the paths of the runtime.
+    assert_eq!([to("/_rt/vitals"), to("/_rt")], ["/_rt/vitals", "308 /_rt/"]);
 }
 
 #[test]

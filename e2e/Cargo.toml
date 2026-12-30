@@ -206,6 +206,10 @@ name = "traces"
 path = "tests/traces.rs"
 
 [[test]]
+name = "beacons"
+path = "tests/beacons.rs"
+
+[[test]]
 name = "reports"
 path = "tests/reports.rs"
 

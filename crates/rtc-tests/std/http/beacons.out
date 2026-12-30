@@ -1,0 +1,41 @@
+204 no-store []
+204 no-store []
+204 no-store []
+204 no-store []
+400 The beacon has a number out of its range -
+400 The beacon has a number out of its range -
+400 The beacon has another form -
+400 The beacon has another form -
+400 The beacon has another form -
+413 The body is too large -
+405 POST only POST
+rt_web_vitals_cls_sum{route="/items/:id"} 0.04
+rt_web_vitals_cls_count{route="/items/:id"} 2
+rt_web_vitals_cls_sum{route=""} 0
+rt_web_vitals_cls_count{route=""} 2
+rt_web_vitals_fcp_seconds_sum{route="/items/:id"} 1.801
+rt_web_vitals_fcp_seconds_count{route="/items/:id"} 2
+rt_web_vitals_inp_seconds_sum{route="/items/:id"} 0.24
+rt_web_vitals_inp_seconds_count{route="/items/:id"} 2
+rt_web_vitals_lcp_seconds_bucket{route="/items/:id",le="2.5"} 2
+rt_web_vitals_lcp_seconds_sum{route="/items/:id"} 18.2
+rt_web_vitals_lcp_seconds_count{route="/items/:id"} 4
+rt_web_vitals_ttfb_seconds_sum{route="/items/:id"} 0.18
+rt_web_vitals_ttfb_seconds_count{route="/items/:id"} 2
+rt_web_vitals_ttfb_seconds_sum{route=""} 0
+rt_web_vitals_ttfb_seconds_count{route=""} 2
+island cart GET /items/7 /items/:id
+TypeError: no price
+    at price (/_a/cart.js:1:20)
+    at <anonymous> (https://cdn.example/lib.js:3:4)
+204 no-store []
+island cart GET /items/7 /items/:id
+TypeError: no price
+    at price (/_a/cart.js:1:20)
+    at <anonymous> (/_a/rt.js:2:7)
+204 no-store []
+island cart GET /items/7 /items/:id
+TypeError: no price
+204 no-store []
+400 The beacon has another form -
+204 429

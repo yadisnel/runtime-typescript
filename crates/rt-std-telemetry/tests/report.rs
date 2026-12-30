@@ -30,6 +30,7 @@ fn report(id: u8, message: &str) -> Report {
         time: 1_700_000_000_000_000_000,
         stack: format!("TypeError: {message}\n    at price (src/shop.ts:12:3)"),
         kind: "endpoint".to_owned(),
+        island: String::new(),
         method: "GET".to_owned(),
         path: "/items/7".to_owned(),
         route: "/items/:id".to_owned(),

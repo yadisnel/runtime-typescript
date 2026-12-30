@@ -4,6 +4,9 @@ use std::path::PathBuf;
 
 use rtc_analysis::natives::{OPAQUE, function};
 
+/// The modules that declare what the browser has.
+const OF_THE_BROWSER: [&str; 2] = ["ui/client/dom.ts", "ui/client/measures.ts"];
+
 /// The names a `native.ts` declares.
 fn declared(text: &str) -> Vec<&str> {
     let names = text.lines().filter_map(|line| line.strip_prefix("export declare function "));
@@ -21,9 +24,9 @@ fn modules() -> Vec<(String, bool, String)> {
         for path in entries(&folder) {
             if path.is_dir() {
                 folders.push(path);
-            } else if path.ends_with("ui/client/dom.ts") {
-                // Its declarations are of the browser, which has them.
-            } else if path.extension().is_some_and(|extension| extension == "ts") {
+            } else if path.extension().is_some_and(|extension| extension == "ts")
+                && !OF_THE_BROWSER.iter().any(|module| path.ends_with(module))
+            {
                 let text = std::fs::read_to_string(&path).expect("a file");
                 found.push((name.clone(), path.ends_with("native.ts"), text));
             }

@@ -105,11 +105,12 @@ export function configureReports(to: Destination): void {
 }
 
 /** Leaves an error for the thread that sends them. */
-export function report({ error, request, kind, ip }: Failure): void {
+export function report({ error, request, kind, island = "", ip }: Failure): void {
   const call = new Call(telemetryModule(), REPORT)
     .number(timeNow())
     .text(error.stack)
     .text(kind)
+    .text(island)
     .text(request.method)
     .text(request.path)
     .text(request.route)

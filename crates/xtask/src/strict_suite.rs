@@ -50,18 +50,26 @@ pub fn make_project(dir: &Path, source: &Path) -> Result<PathBuf, String> {
     std::fs::write(project.join("rt.toml"), PROJECT_MANIFEST).map_err(at(&project))?;
     let row = source.parent().filter(|_| source.file_name().is_some_and(|name| name == ROW_MAIN));
     match row {
-        Some(row) => {
-            let modules = std::fs::read_dir(row).map_err(at(row))?;
-            for module in modules.flatten().filter(|entry| entry.path().is_file()) {
-                let path = module.path();
-                std::fs::copy(&path, project.join("src").join(module.file_name())).map_err(at(&path))?;
-            }
-        }
+        Some(row) => copy_folder(row, &project.join("src"))?,
         None => {
             std::fs::copy(source, project.join("src/main.ts")).map_err(at(source))?;
         }
     }
     Ok(project)
+}
+
+/// Copies the files of `from`, and those of its folders, to `to`.
+fn copy_folder(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(at(to))?;
+    for entry in std::fs::read_dir(from).map_err(at(from))?.flatten() {
+        let (path, target) = (entry.path(), to.join(entry.file_name()));
+        if path.is_dir() {
+            copy_folder(&path, &target)?;
+        } else {
+            std::fs::copy(&path, &target).map_err(at(&path))?;
+        }
+    }
+    Ok(())
 }
 
 /// The compiler `rt`: each program becomes `src/main.ts` of a project made by [`make_project`], built with

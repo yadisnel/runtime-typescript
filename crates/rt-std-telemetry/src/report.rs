@@ -44,8 +44,10 @@ pub struct Report {
     pub time: u64,
     /// The stack, which begins with the name and the message, with those of its causes.
     pub stack: String,
-    /// What was running: `endpoint`, `middleware`, `page` or `function`.
+    /// What was running: `endpoint`, `middleware`, `page`, `function` or, in the browser, `island`.
     pub kind: String,
+    /// The island of an error of the browser; empty when it is of none.
+    pub island: String,
     /// The method of the request; empty when the error is of none.
     pub method: String,
     /// The path, without the query.
@@ -209,6 +211,9 @@ fn event(program: &Attributes, report: &Report) -> String {
     json_request(&mut out, report);
     out.push_str(",\"tags\":{\"kind\":");
     write_string(&report.kind, &mut out);
+    if !report.island.is_empty() {
+        field(&mut out, "island", &report.island);
+    }
     // The first one is the last cause.
     let errors: Vec<Thrown<'_>> = thrown(&report.stack).into_iter().rev().collect();
     out.push_str("},\"exception\":{\"values\":");
@@ -239,6 +244,7 @@ fn described(report: &Report) -> (Attributes, String) {
         ("http.route", report.route.as_str()),
         ("client.address", client.as_str()),
         ("rt.handler.kind", report.kind.as_str()),
+        ("rt.island", report.island.as_str()),
     ];
     let known = facts.into_iter().filter(|(_, value)| !value.is_empty());
     let attributes = known.map(|(key, value)| (key.to_owned(), Value::Text(value.to_owned()))).collect();
@@ -288,6 +294,7 @@ mod tests {
             time: 1_700_000_000_012_345_678,
             stack: STACK.to_owned(),
             kind: "endpoint".to_owned(),
+            island: String::new(),
             method: "GET".to_owned(),
             path: "/items/7".to_owned(),
             route: "/items/:id".to_owned(),
@@ -345,6 +352,15 @@ mod tests {
         let name_only = program()[..1].to_vec();
         let sentry = text(Format::Sentry, &name_only, Report { route: String::new(), ..report() });
         assert!(sentry.contains(r#""release":"shop","transaction":"GET /items/7""#), "{sentry}");
+    }
+
+    #[test]
+    fn an_error_of_the_browser_says_its_island() {
+        let own = || Report { kind: "island".to_owned(), island: "cart".to_owned(), ..report() };
+        let sentry = text(Format::Sentry, &Vec::new(), own());
+        assert!(sentry.contains(r#""tags":{"kind":"island","island":"cart"},"#), "{sentry}");
+        let line = text(JSON, &Vec::new(), own());
+        assert!(line.contains(r#"{"key":"rt.island","value":{"stringValue":"cart"}}"#), "{line}");
     }
 
     #[test]

@@ -197,6 +197,22 @@ fn a_seed_gives_always_the_same_program() {
 }
 
 #[test]
+fn the_programs_have_every_type_of_the_grammar() {
+    let all: String = (0..100).map(generator::program).collect();
+    for kind in ["u8", "i32", "u32", "i64", "u64", "number", "[number, string]", "Map<string, number>", "Set<number>"] {
+        assert!(all.contains(&format!(": {kind} = ")), "{kind}");
+    }
+}
+
+#[test]
+fn a_list_with_nan_is_sorted_with_a_comparator_that_has_one_order() {
+    // With `x - y`, which gives NaN for NaN, ECMAScript leaves the order to each engine.
+    let all: String = (0..100).map(generator::program).collect();
+    assert!(all.contains(".sort(ascending)"));
+    assert!(!all.contains(".sort((x, y) => x - y)"));
+}
+
+#[test]
 fn a_program_is_made_as_small_as_it_can_be() {
     let text = concat!(
         "const a = 1;\nif (a > 0) {\n  const b = (a * n((2 + bad(a)) * 3));\n  print(b);\n} else {\n  print(2);\n}\n",

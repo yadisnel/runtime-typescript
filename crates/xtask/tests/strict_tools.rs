@@ -73,8 +73,10 @@ fn a_project_of_several_modules_copies_them_all() {
     std::fs::create_dir_all(&row).expect("folder");
     std::fs::write(row.join("main.ts"), "import { a } from \"./a\";\n").expect("write");
     std::fs::write(row.join("a.ts"), "export const a = 1;\n").expect("write");
+    std::fs::create_dir(row.join("shapes")).expect("folder");
+    std::fs::write(row.join("shapes/index.ts"), "export const b = 1;\n").expect("write");
     let project = make_project(&dir.join("work"), &row.join("main.ts")).expect("a project");
-    for file in ["src/main.ts", "src/a.ts", "rt.toml", "tsconfig.json", "rt-env.d.ts"] {
+    for file in ["src/main.ts", "src/a.ts", "src/shapes/index.ts", "rt.toml", "tsconfig.json", "rt-env.d.ts"] {
         assert!(project.join(file).is_file(), "{file}");
     }
     assert!(make_project(&dir.join("work-2"), &dir.join("absent.ts")).unwrap_err().contains("absent.ts"));

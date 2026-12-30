@@ -32,19 +32,30 @@ pub fn all(folder: &Path) -> Vec<PathBuf> {
     super::files(folder, "ts").into_iter().chain(mains).collect()
 }
 
+/// The files of TypeScript of `folder` and of the folders in it.
+fn modules(folder: &Path) -> Vec<PathBuf> {
+    let inner = super::folders_of(folder).into_iter().flat_map(|folder| modules(&folder));
+    super::files(folder, "ts").into_iter().chain(inner).collect()
+}
+
 /// The program at `path`, with its other files and its `run`.
 pub fn text(path: &Path) -> String {
     let read = |path: &Path| std::fs::read_to_string(path).expect("a file of the program");
     let mut main = read(path);
+    // A program of the differential corpora has one, and prints what it gives.
+    if main.contains("function run(") {
+        return main;
+    }
     let is_waiting = ["Promise", "await", "setTimeout"].iter().any(|word| main.contains(word));
     main.push_str(if is_waiting { RUN } else { PLAIN_RUN });
     if !path.ends_with(MAIN) {
         return main;
     }
     let folder = path.parent().expect("the folder of the program");
-    let others = super::files(folder, "ts").into_iter().filter(|other| other != path);
+    let others = modules(folder).into_iter().filter(|other| other != path);
     let part = |name: &str, text: &str| format!("// @filename: {name}\n{text}\n");
-    let others = others.map(|other| part(&other.file_name().expect("a name").to_string_lossy(), &read(&other)));
+    let name = |other: &Path| other.strip_prefix(folder).expect("a file of the folder").to_string_lossy().into_owned();
+    let others = others.map(|other| part(&name(&other), &read(&other)));
     others.fold(part(MAIN, &main), |all, other| all + &other)
 }
 

@@ -55,8 +55,16 @@ fn a_path_without_a_route_has_none() {
 #[test]
 fn an_empty_segment_is_no_parameter() {
     assert_eq!(found("//about"), None);
-    serves("/users/", "/users/*rest", "");
+    serves("/files/", "/files/*path", "");
     serves("/files/a//b", "/files/*path", "a//b");
+}
+
+#[test]
+fn a_slash_at_the_end_changes_no_route() {
+    serves("/users/", "/users", "");
+    serves("/users/7/", "/users/:id", "7");
+    serves("/files/a/", "/files/*path", "a/");
+    assert_eq!(found("/es/"), None);
 }
 
 #[test]

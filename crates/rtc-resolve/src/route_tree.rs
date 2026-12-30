@@ -123,6 +123,10 @@ impl Tree {
 
     fn find_from(&self, at: usize, segments: &[&str], values: &mut Vec<String>) -> Option<usize> {
         let node = &self.nodes[at];
+        // `/about/` is `/about`, as in `std/web/router.ts`.
+        if *segments == [""] && node.route.is_some() {
+            return node.route;
+        }
         let Some((segment, after)) = segments.split_first() else { return node.route };
         let fixed = node.fixed.binary_search_by(|(own, _)| own.as_str().cmp(segment)).ok();
         if let Some(found) = fixed.and_then(|place| self.find_from(node.fixed[place].1, after, values)) {

@@ -32,6 +32,13 @@ function b(value: boolean): boolean {
   return value;
 }
 
+function ascending(x: number, y: number): number {
+  if (Number.isNaN(x) || Number.isNaN(y)) {
+    return Number(Number.isNaN(x)) - Number(Number.isNaN(y));
+  }
+  return x - y;
+}
+
 function either(first: boolean, value: number, text: string): number | string {
   return first ? value : text;
 }
@@ -101,7 +108,11 @@ function isSquare(value: Shape): boolean {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Number,
+    Byte,
     Integer,
+    Word,
+    Long,
+    Size,
     Text,
     Boolean,
     Numbers,
@@ -116,9 +127,13 @@ enum Kind {
 }
 
 impl Kind {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 17] = [
         Self::Number,
+        Self::Byte,
         Self::Integer,
+        Self::Word,
+        Self::Long,
+        Self::Size,
         Self::Text,
         Self::Boolean,
         Self::Numbers,
@@ -136,7 +151,11 @@ impl Kind {
     const fn name(self) -> &'static str {
         match self {
             Self::Number => "number",
+            Self::Byte => "u8",
             Self::Integer => "i32",
+            Self::Word => "u32",
+            Self::Long => "i64",
+            Self::Size => "u64",
             Self::Text => "string",
             Self::Boolean => "boolean",
             Self::Numbers => "number[]",
@@ -148,6 +167,19 @@ impl Kind {
             Self::Table => "Map<string, number>",
             Self::Marks => "Set<number>",
             Self::Function => "(value: number) => number",
+        }
+    }
+
+    /// For an integer type, a limit that its values stay under, and whether they may be under 0. The product of two
+    /// values is in the range of the type, and under 2^53, where the numbers of JavaScript are exact.
+    const fn limit(self) -> Option<(u32, bool)> {
+        match self {
+            Self::Byte => Some((12, false)),
+            Self::Integer => Some((1000, true)),
+            Self::Word => Some((60_000, false)),
+            Self::Long => Some((90_000_000, true)),
+            Self::Size => Some((90_000_000, false)),
+            _ => None,
         }
     }
 }
