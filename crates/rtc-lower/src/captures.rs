@@ -292,6 +292,7 @@ impl Walk<'_> {
         let at = assign.span.hi.0;
         match &assign.left {
             AssignTarget::Simple(SimpleAssignTarget::Ident(target)) => self.use_of(&target.id, Kind::Write, at),
+            AssignTarget::Simple(SimpleAssignTarget::SuperProp(_)) => self.use_this(),
             AssignTarget::Pat(AssignTargetPat::Array(array)) => self.written(&Pat::Array(array.clone()), at),
             AssignTarget::Pat(AssignTargetPat::Object(object)) => self.written(&Pat::Object(object.clone()), at),
             AssignTarget::Simple(_) | AssignTarget::Pat(AssignTargetPat::Invalid(_)) => {}

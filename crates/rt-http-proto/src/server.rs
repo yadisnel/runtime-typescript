@@ -217,7 +217,12 @@ impl Http1 {
             let Some(s) = self.slots.get_mut(id) else {
                 break;
             };
-            out.append(&mut s.bytes);
+            if out.is_empty() {
+                // A large answer does not need room for one more copy.
+                std::mem::swap(out, &mut s.bytes);
+            } else {
+                out.append(&mut s.bytes);
+            }
             if s.progress != Progress::Done {
                 break;
             }

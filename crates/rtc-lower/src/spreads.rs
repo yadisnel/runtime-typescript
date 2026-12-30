@@ -167,6 +167,15 @@ impl FunctionCx<'_, '_> {
                 })?;
                 Ok(())
             }
+            // The properties that the program gave to a function.
+            Type::Closure(_) => {
+                let copied = |f: &mut Self, object| {
+                    f.copy(building, object, receivers, span)?;
+                    Ok(f.undefined())
+                };
+                self.with_properties(source, (&Type::Undefined, span), copied, |f| Ok(f.undefined()))?;
+                Ok(())
+            }
             ty => self.fail(span, format!("a spread of a value of type {ty}")),
         }
     }

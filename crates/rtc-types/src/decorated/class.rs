@@ -113,7 +113,8 @@ impl Rewriter<'_, '_> {
         let text = format!(
             " {fields}static {{ {evaluated}{applied}{whole}}} static {{ $extra({called}, {called}.{OF_CLASS}); }}"
         );
-        self.edits.insert(body, &text, at);
+        // The body may be empty, or its first member be right after the brace.
+        self.edits.insert_first(body, &text, at);
     }
 
     /// The members of `class`, and what goes after them.

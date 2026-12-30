@@ -1,6 +1,6 @@
 //! A client of HTTP/1.1 that sends the bytes it is given.
 
-use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
@@ -8,8 +8,8 @@ const PATIENCE: Duration = Duration::from_secs(10);
 
 /// A connection.
 #[derive(Debug)]
-pub struct Client {
-    stream: BufReader<TcpStream>,
+pub struct Client<S = TcpStream> {
+    stream: BufReader<S>,
 }
 
 /// An answer.
@@ -41,6 +41,14 @@ impl Client {
     pub fn connect(address: SocketAddr) -> Self {
         let stream = TcpStream::connect(address).expect("the server takes the connection");
         stream.set_read_timeout(Some(PATIENCE)).expect("a limit for the wait");
+        Self::over(stream)
+    }
+}
+
+impl<S: Read + Write> Client<S> {
+    /// The client over a connection that is open.
+    #[must_use]
+    pub fn over(stream: S) -> Self {
         Self { stream: BufReader::new(stream) }
     }
 

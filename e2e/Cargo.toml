@@ -19,6 +19,8 @@ path = "src/lib.rs"
 [dependencies]
 rt-deflate = { path = "../crates/rt-deflate" }
 rt-names = { path = "../crates/rt-names" }
+rt-tls = { path = "../crates/rt-tls" }
+rt-x509 = { path = "../crates/rt-x509" }
 
 [dev-dependencies]
 rt-std-http = { path = "../crates/rt-std-http" }
@@ -80,6 +82,11 @@ required-features = ["databases"]
 [[test]]
 name = "services"
 path = "tests/services.rs"
+required-features = ["services"]
+
+[[test]]
+name = "certificates"
+path = "tests/certificates.rs"
 required-features = ["services"]
 
 [[test]]

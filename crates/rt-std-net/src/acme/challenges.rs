@@ -49,6 +49,26 @@ pub struct Proof {
     pub authorization: String,
 }
 
+/// The proofs as the text of a record, which other processes read.
+pub(super) fn to_text(proofs: &[Proof]) -> String {
+    let line = |proof: &Proof| {
+        let Proof { kind, domain, token, authorization } = proof;
+        format!("{} {domain} {token} {authorization}\n", kind.name())
+    };
+    proofs.iter().map(line).collect::<Vec<_>>().concat()
+}
+
+/// The proofs of the text of [`to_text`]. A line of another form has none.
+pub(super) fn from_text(text: &str) -> Vec<Proof> {
+    let proof = |line: &str| {
+        let [kind, domain, token, authorization] = line.split(' ').collect::<Vec<_>>().try_into().ok()?;
+        let kind = [Kind::TlsAlpn01, Kind::Http01].into_iter().find(|known| known.name() == kind)?;
+        let [domain, token, authorization] = [domain, token, authorization].map(str::to_owned);
+        Some(Proof { kind, domain, token, authorization })
+    };
+    text.lines().filter_map(proof).collect()
+}
+
 /// The body of the response to `path`, a route under [`ROUTE`].
 #[must_use]
 pub fn answer<'a>(path: &str, proofs: &'a [Proof]) -> Option<&'a str> {

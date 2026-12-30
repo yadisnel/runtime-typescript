@@ -204,7 +204,7 @@ pub fn run(image: Image, program: Program) -> i32 {
             CONFIGURATION_EXIT_CODE
         }
     };
-    crate::log::flush();
+    crate::log::finish();
     code
 }
 

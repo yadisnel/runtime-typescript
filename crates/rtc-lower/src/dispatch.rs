@@ -513,6 +513,22 @@ impl FunctionCx<'_, '_> {
         self.method_closure(this, owner, &name, prop.span)
     }
 
+    /// `super.name = value`: the setter of the superclass, on the object of this function, or its static member.
+    pub fn write_super(&mut self, prop: &SuperPropExpr, value: Value) -> Lower<()> {
+        let name = self.super_name(prop)?;
+        let (base, is_static) = self.super_class(prop.span)?;
+        if is_static {
+            return self.write_static(base, &name, value, prop.span);
+        }
+        let Some((setter, this)) = self.super_function(Member::setter(&name), prop.span)? else {
+            return self.fail(prop.span, format!("a write of the member `{name}`"));
+        };
+        let args = self.passed(&[value], setter.own_params(), prop.span)?;
+        let args = [this].into_iter().chain(args).collect();
+        self.call_op(Op::Call { function: setter.name, args }, setter.signature.ret);
+        Ok(())
+    }
+
     /// The method `name` of `object`, which some of its classes have, as a value of type `ty`.
     pub fn method_value(
         &mut self,

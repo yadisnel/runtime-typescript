@@ -130,20 +130,21 @@ impl LogFile {
 
 impl Output {
     /// Writes the entries of `batch`, those of `console` to their streams, in their order. Gives how many were lost: those
-    /// of a stretch that its output did not take.
-    pub fn write(&mut self, batch: &Batch) -> u64 {
-        let (mut first, mut lost) = (0, 0);
+    /// of a stretch that its output did not take, with the first error.
+    pub fn write(&mut self, batch: &Batch) -> (u64, Option<io::Error>) {
+        let (mut first, mut lost, mut failure) = (0, 0, None);
         for stretch in batch.streams.chunk_by(PartialEq::eq) {
             let end = first + stretch.len();
             let start = first.checked_sub(1).map_or(0, |before| batch.ends[before]);
             let entries =
                 Entries { bytes: &batch.bytes[start..batch.ends[end - 1]], start, ends: &batch.ends[first..end] };
-            if self.write_entries(stretch[0], &entries).is_err() {
+            if let Err(error) = self.write_entries(stretch[0], &entries) {
                 lost += stretch.len() as u64;
+                failure = failure.or(Some(error));
             }
             first = end;
         }
-        lost
+        (lost, failure)
     }
 
     /// Writes one entry to a stream now.

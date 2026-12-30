@@ -68,6 +68,18 @@ pub(crate) fn flush() {
     }
 }
 
+/// Writes what the cores gave until now, at the end of the program, and says how many lines were lost.
+#[cfg(target_os = "linux")]
+pub(crate) fn finish() {
+    flush();
+    let lost = dropped();
+    if lost > 0 {
+        let failure = FLUSHER.get().and_then(Option::as_ref).and_then(Flusher::failure);
+        let why = failure.unwrap_or_else(|| "the buffer of a core was full".to_owned());
+        eprintln!("warning: {lost} lines of the log or of `console` were not written: {why}");
+    }
+}
+
 fn end(line: &str) {
     write(line);
     flush();

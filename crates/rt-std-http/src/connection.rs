@@ -116,8 +116,10 @@ pub(crate) struct Asking {
 
 /// What goes to the socket.
 enum Next {
-    /// What the protocol wrote.
+    /// What the protocol wrote, still open when the connection has TLS.
     Bytes(Vec<u8>),
+    /// What TLS says of its own.
+    Sealed(Vec<u8>),
     /// A part of a file.
     Part(Part),
     /// Nothing more.
@@ -658,12 +660,13 @@ impl Connection {
     /// What the client gets next, when there is something.
     fn next(&self) -> Option<Next> {
         let mut protocol = self.protocol.borrow_mut();
-        let mut output = protocol.take_output();
-        if let Some(tls) = &self.tls {
-            output = self.seal(&mut tls.borrow_mut(), &output);
-        }
+        let output = protocol.take_output();
         if !output.is_empty() {
             return Some(Next::Bytes(output));
+        }
+        let sealed = self.tls.as_ref().map(|tls| tls.borrow_mut().take_output()).unwrap_or_default();
+        if !sealed.is_empty() {
+            return Some(Next::Sealed(sealed));
         }
         if self.is_cut.get() {
             return Some(Next::End);
@@ -730,7 +733,7 @@ impl Connection {
     /// Writes what there is until the connection ends.
     async fn write_all(&self, mut writer: Writer<'_>) {
         loop {
-            let output = match self.when(|| self.next()).await {
+            let (output, is_sealed) = match self.when(|| self.next()).await {
                 Next::End => {
                     if let Some(tls) = &self.tls {
                         tls.borrow_mut().close();
@@ -740,7 +743,8 @@ impl Connection {
                     }
                     return;
                 }
-                Next::Bytes(output) => output,
+                Next::Bytes(output) => (output, false),
+                Next::Sealed(output) => (output, true),
                 Next::Part(part) => {
                     self.writing_since_ms.set(Some(self.shared.now_ms()));
                     self.has_moved.set(true);
@@ -756,7 +760,10 @@ impl Connection {
             for piece in output.chunks(PIECE) {
                 self.writing_since_ms.set(Some(self.shared.now_ms()));
                 self.has_moved.set(true);
-                if writer.write_all(piece).await.is_err() {
+                // One by one: a large body does not need room for all of it once more.
+                let sealed =
+                    self.tls.as_ref().filter(|_| !is_sealed).map(|tls| self.seal(&mut tls.borrow_mut(), piece));
+                if writer.write_all(sealed.as_deref().unwrap_or(piece)).await.is_err() {
                     return;
                 }
                 self.protocol.borrow_mut().touch(self.shared.now_ms());

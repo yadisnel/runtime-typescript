@@ -1427,11 +1427,21 @@ impl Checker {
         signature: &Signature,
         arg_types: &[TypeId],
     ) -> Option<(usize, TypeId, TypeId)> {
+        self.misfit_by(signature, arg_types, Self::assignable)
+    }
+
+    /// The first argument that `fits` says that does not fit its parameter of `signature`.
+    pub(crate) fn misfit_by(
+        &mut self,
+        signature: &Signature,
+        arg_types: &[TypeId],
+        fits: fn(&mut Self, TypeId, TypeId) -> bool,
+    ) -> Option<(usize, TypeId, TypeId)> {
         let signature = self.types.spread_params(signature);
         arg_types.iter().enumerate().find_map(|(i, ty)| {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest))?;
             let target = if param.rest { self.element_of(param.ty) } else { self.argument_type(param) };
-            (!self.assignable(*ty, target)).then_some((i, *ty, target))
+            (!fits(self, *ty, target)).then_some((i, *ty, target))
         })
     }
 
@@ -2342,6 +2352,9 @@ impl Checker {
                 self.ir.expression(self.file, &Expr::Ident(binding.id.clone()), ty);
             }
             SimpleAssignTarget::Member(member) => self.ir.expression(self.file, &Expr::Member(member.clone()), ty),
+            SimpleAssignTarget::SuperProp(prop) => {
+                self.ir.expression(self.file, &Expr::SuperProp(prop.clone()), ty);
+            }
             SimpleAssignTarget::Paren(paren) => self.ir.expression(self.file, &paren.expr, ty),
             SimpleAssignTarget::TsNonNull(inner) => self.ir.expression(self.file, &inner.expr, ty),
             _ => {}

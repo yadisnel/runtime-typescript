@@ -889,8 +889,9 @@ impl Frame<'_, '_> {
                 let [name, message] = ["name", "message"].map(|field| text_in(&fields[field]));
                 Data::Text(if message.is_empty() { name } else { format!("{name}: {message}") })
             }
-            // There is only one place for the objects here.
-            "rt_array_kept" => self.get(args[0]),
+            // There is only one place for the objects here, and no program writes into an array that is locked.
+            "rt_array_kept" | "rt_array_write_check" => self.get(args[0]),
+            "rt_array_lock" => Data::Unit,
             "rt_list_length" => Data::Int(match self.get(args[0]) {
                 Data::Array(items) => int_of(items.borrow().len()),
                 Data::Object(object) if object.shapes.iter().any(|shape| shape.starts_with("@tuple.")) => {

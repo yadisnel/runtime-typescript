@@ -114,6 +114,7 @@ pub mod lang_kinds;
 mod lang_receivers;
 mod lang_regexps;
 mod lang_thenables;
+mod lang_values;
 mod last_assigned;
 mod late;
 mod late_returns;

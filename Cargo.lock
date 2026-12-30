@@ -190,6 +190,8 @@ dependencies = [
  "rt-deflate",
  "rt-names",
  "rt-std-http",
+ "rt-tls",
+ "rt-x509",
 ]
 
 [[package]]

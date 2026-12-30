@@ -112,6 +112,16 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The class whose code this is, with its environment, in any member.
+    pub fn class_around(&mut self, span: Span) -> Lower<ClassRef> {
+        let Some(scope) = self.scope else { return self.fail(span, "a private name here") };
+        if !scope.is_static {
+            return Ok(self.own_class(scope.home, span)?.0);
+        }
+        let of = ClassRef { class: scope.class, environment: self.this_object() };
+        self.ancestor(of, scope.home, span)
+    }
+
     /// `super(…)`, after which the fields of the class get their values.
     pub fn super_constructor(&mut self, arguments: &Arguments<'_>) -> Lower<Value> {
         let key = self.scope.and_then(|s| s.key);
@@ -268,8 +278,7 @@ impl FunctionCx<'_, '_> {
             let (own, _) = self.own_class(scope.home, span)?;
             return Ok((self.base_of(own, span)?, false));
         }
-        let of = ClassRef { class: scope.class, environment: self.this_object() };
-        let home = self.ancestor(of, scope.home, span)?;
+        let home = self.class_around(span)?;
         Ok((self.base_of(home, span)?, true))
     }
 
