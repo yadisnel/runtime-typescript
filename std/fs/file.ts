@@ -1,6 +1,7 @@
 // Whole files and their names (031 FR-001 to FR-003).
 
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
+import { json } from "../json/mod.ts";
 import type { Call } from "../lang/calls.ts";
 import {
   answered,
@@ -89,7 +90,38 @@ export async function readText(path: string | URL): Promise<string> {
 }
 
 /**
- * Writes a whole file, in place of what it had.
+ * The value of a file of JSON, which is checked against the type that you give.
+ * @example
+ * ```ts
+ * interface Settings { port: i32 }
+ * await using file = await tempFile();
+ * await writeText(file.path, '{"port":8080}');
+ * console.log((await readJson<Settings>(file.path)).port); // 8080
+ * ```
+ */
+export async function readJson<T>(path: string | URL): Promise<T> {
+  return json.parse<T>(await readText(path));
+}
+
+/** Writes the parts of a stream as they come. */
+async function writeParts(
+  path: string | URL,
+  parts: ReadableStream<Uint8Array>,
+  options: WriteOptions,
+): Promise<void> {
+  const { sync = false, ...first } = options;
+  let append = first.append ?? false;
+  for await (const part of parts) {
+    await writeFile(path, part, { ...first, append });
+    append = true;
+  }
+  // The last one is empty: it makes the file of a stream without parts, and sends all of it to the disk.
+  await writeFile(path, Bytes.empty(), { ...first, append, sync });
+}
+
+/**
+ * Writes a whole file, in place of what it had. The parts of a stream go to the file as they come. With `atomic` they are
+ * kept in memory until the last one.
  * @example
  * ```ts
  * await using file = await tempFile();
@@ -99,9 +131,17 @@ export async function readText(path: string | URL): Promise<string> {
  */
 export async function writeFile(
   path: string | URL,
-  data: Bytes | Uint8Array | string,
+  data: Bytes | Uint8Array | string | ReadableStream<Uint8Array>,
   options: WriteOptions = {},
 ): Promise<void> {
+  if (data instanceof ReadableStream) {
+    if (options.atomic !== true) {
+      await writeParts(path, data, options);
+      return;
+    }
+    await writeFile(path, await new Response(data).bytes(), options);
+    return;
+  }
   const call = pathCall(WRITE, pathOf(path))
     .number(modeOf(options.mode))
     .flag(options.append ?? false)

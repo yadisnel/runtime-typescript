@@ -10,6 +10,7 @@ import {
   path,
   readDir,
   readFile,
+  readJson,
   readLink,
   readText,
   realPath,
@@ -124,6 +125,80 @@ async function handles(root: string): Promise<void> {
   await tried("direct", root, () => open("/dev/null", "r", { direct: true }));
 }
 
+async function streams(root: string): Promise<void> {
+  const file = path.join(root, "streams");
+  await using made = await open(file, "w+");
+  const writer = made.writable().getWriter();
+  await writer.write(new TextEncoder().encode("one two "));
+  await writer.write(new TextEncoder().encode("three"));
+  await writer.close();
+  await tried("a part", root, () => new Response(made.readable({ start: 4, end: 7 })).text());
+  await tried("from a place", root, () => new Response(made.readable({ start: 8 })).text());
+  await tried("past the end", root, () => new Response(made.readable({ start: 9, end: 99 })).text());
+  await tried("nothing", root, () => new Response(made.readable({ start: 5, end: 5 })).text());
+  await tried("still open", root, async () => (await made.stat()).size);
+  await using again = await open(file, "r");
+  await again.read(new Uint8Array(4));
+  await tried("what is left", root, () => new Response(again.readable()).text());
+  await writeFile(file, new Uint8Array(70_000));
+  const sizes: number[] = [];
+  for await (const part of made.readable({ start: 0 })) {
+    sizes.push(part.length);
+  }
+  lines.push(`sizes: ${sizes}`);
+  await using closed = await open(file, "r");
+  await closed.close();
+  await tried("a stream of a closed file", root, () => new Response(closed.readable()).text());
+}
+
+function partsOf(...parts: string[]): ReadableStream<Uint8Array> {
+  return ReadableStream.from(parts.map((part) => new TextEncoder().encode(part)));
+}
+
+async function streamed(root: string): Promise<void> {
+  const file = path.join(root, "streamed");
+  await writeText(file, "what there was before");
+  await tried("from a stream", root, async () => {
+    await writeFile(file, partsOf("one ", "two"), { sync: true });
+    return await readText(file);
+  });
+  await tried("added from a stream", root, async () => {
+    await writeFile(file, partsOf(" three", " four"), { append: true });
+    return await readText(file);
+  });
+  await tried("at once", root, async () => {
+    await writeFile(file, partsOf("a", "b"), { atomic: true });
+    return await readText(file);
+  });
+  await tried("no parts", root, async () => {
+    await writeFile(file, partsOf());
+    return (await readFile(file)).length;
+  });
+  const broken = new ReadableStream<Uint8Array>({ pull: (controller) => controller.error(new TypeError("broken")) });
+  await writeText(file, "kept");
+  await tried("a stream that fails", root, () => writeFile(file, broken, { atomic: true }));
+  await tried("what is there", root, () => readText(file));
+}
+
+interface Settings {
+  port: i32;
+  names: string[];
+}
+
+async function values(root: string): Promise<void> {
+  const file = path.join(root, "settings.json");
+  await writeText(file, '\ufeff{"port":8080,"names":["a","b"]}');
+  await tried("json", root, async () => {
+    const { port, names } = await readJson<Settings>(file);
+    return `${port + 1} ${names}`;
+  });
+  await writeText(file, '{"port":"8080","names":[]}');
+  await tried("another type", root, () => readJson<Settings>(file));
+  await writeText(file, "{");
+  await tried("no json", root, () => readJson<Settings>(file));
+  await tried("no file", root, () => readJson<Settings>(path.join(root, "none")));
+}
+
 async function temporaries(root: string): Promise<void> {
   let folder = "";
   let file = "";
@@ -145,6 +220,9 @@ export async function run(): Promise<string> {
   await wholeFiles(folder.path);
   await names(folder.path);
   await handles(folder.path);
+  await streams(folder.path);
+  await streamed(folder.path);
+  await values(folder.path);
   await temporaries(folder.path);
   return lines.join("\n");
 }

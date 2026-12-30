@@ -70,11 +70,8 @@ const CONTRACTS: [(&str, &[&str]); 49] = [
 ];
 
 /// The contracts with symbols that the library does not have yet: those of the specifications with tasks to do.
-const NOT_WHOLE: [&str; 11] = [
-    "031-rt-fs/contracts/api-rt-fs.md",
-    "032-rt-net/contracts/api-rt-net.md",
+const NOT_WHOLE: [&str; 8] = [
     "033-rt-http-server/contracts/api-rt-http-server.md",
-    "034-rt-http-client/contracts/api-rt-http-client.md",
     "042-rt-ui-ssr/contracts/api-rt-ui.md",
     "043-islands-and-static-pages/contracts/api-islands.md",
     "044-server-functions/contracts/api-forms.md",

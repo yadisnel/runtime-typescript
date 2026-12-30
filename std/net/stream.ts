@@ -13,6 +13,7 @@ import {
   netCall,
   type SocketAddr,
 } from "./calls.ts";
+import { readableOf, writableOf } from "./streams.ts";
 import { type Side, Wire } from "./wire.ts";
 
 let connected: (id: i64, localAddr: SocketAddr, remoteAddr: SocketAddr) => TcpStream;
@@ -34,6 +35,8 @@ export class TcpStream {
   readonly localAddr: SocketAddr;
   readonly remoteAddr: SocketAddr;
   readonly #wire: Wire;
+  #readable: ReadableStream<Uint8Array> | undefined = undefined;
+  #writable: WritableStream<Uint8Array> | undefined = undefined;
 
   static {
     connected = (id, localAddr, remoteAddr) => new TcpStream(id, localAddr, remoteAddr);
@@ -52,6 +55,18 @@ export class TcpStream {
 
   async write(data: Bytes | Uint8Array | string): Promise<void> {
     await this.#wire.write(data);
+  }
+
+  /** What arrives, as a stream that ends when the other side sends no more. */
+  get readable(): ReadableStream<Uint8Array> {
+    this.#readable ??= readableOf(this.#wire);
+    return this.#readable;
+  }
+
+  /** What goes to the other side, as a stream whose end is that of what this one sends. */
+  get writable(): WritableStream<Uint8Array> {
+    this.#writable ??= writableOf(this.#wire);
+    return this.#writable;
   }
 
   setNoDelay(on: boolean): void {

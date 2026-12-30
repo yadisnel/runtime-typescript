@@ -1,6 +1,6 @@
 // @http
 // The client of `rt:http` (034 FR-001, FR-004, FR-005, FR-009), against the server of the test.
-import { type ClientOptions, CookieJar, type HttpClient, httpClient, strictPolicy } from "rt:http";
+import { type ClientOptions, CookieJar, type HttpClient, httpClient, HttpClientError, strictPolicy } from "rt:http";
 import { NetError } from "rt:net";
 import { HashMap } from "rt:collections";
 import { Duration } from "rt:time";
@@ -54,6 +54,36 @@ async function requests(): Promise<void> {
   lines.push(`${open} ${idle} ${count} ${reused}`);
   await client.close();
   lines.push(`${client.stats().open}`);
+}
+
+interface Answer {
+  a: i32[];
+}
+
+/** The kind of an error and what it says. */
+async function wrong(name: string, asked: Promise<unknown>): Promise<void> {
+  try {
+    await asked;
+    lines.push(`${name}: no error`);
+  } catch (error) {
+    if (error instanceof HttpClientError) {
+      lines.push(`${name}: ${error.status} ${shown(error.url)} [${error.body}]`);
+      return;
+    }
+    lines.push(`${name}: ${error instanceof Error ? error.name : "another error"}`);
+  }
+}
+
+async function values(): Promise<void> {
+  const client = local();
+  const got = await client.getJson<Answer>("/json");
+  lines.push(`a value: ${JSON.stringify(got)}`);
+  const posted = await client.postJson<string[], Answer>("/json", ["x"]);
+  lines.push(`after a post: ${posted.a.length}`);
+  await wrong("another type", client.getJson<{ missing: string }>("/json"));
+  await wrong("no json", client.getJson<Answer>("/a"));
+  await wrong("no success", client.getJson<Answer>("/status/404"));
+  await wrong("what a post sends", client.postJson<string[], Answer>("/refuses", ["x"]));
 }
 
 async function redirects(): Promise<void> {
@@ -120,6 +150,7 @@ async function policies(): Promise<void> {
 
 export async function run(): Promise<string> {
   await requests();
+  await values();
   await redirects();
   await retries();
   await cookies();

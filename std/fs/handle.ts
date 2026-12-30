@@ -41,6 +41,15 @@ const EMPTIES: i64 = 16;
 const IS_NEW: i64 = 32;
 const IS_DIRECT: i64 = 64;
 
+/** The most bytes of a part of `readable`. */
+const PART: i64 = 65_536;
+
+/** What `readable` reads: from `start` on, without the byte of `end`. */
+interface ReadRange {
+  readonly start?: i64;
+  readonly end?: i64;
+}
+
 function bitsOf(flags: OpenFlags): i64 {
   switch (flags) {
     case "r":
@@ -103,6 +112,40 @@ export class FileHandle {
 
   async readAll(): Promise<Bytes> {
     return await bytesFrom(this.#call(HANDLE_READ_ALL));
+  }
+
+  /**
+   * The bytes of the file as a stream, which leaves the file open. With `start` or `end` it reads those positions, and
+   * without them it goes on from the last read.
+   */
+  readable({ start, end }: ReadRange = {}): ReadableStream<Uint8Array> {
+    const hasRange = start !== undefined || end !== undefined;
+    let next = start ?? 0;
+    return new ReadableStream<Uint8Array>(
+      {
+        pull: async (controller) => {
+          const most = end === undefined || end - next > PART ? PART : end - next;
+          const part = new Uint8Array(most > 0 ? Number(most) : 0);
+          const count = part.length === 0 ? 0 : await this.read(part, hasRange ? next : NONE);
+          if (count === 0) {
+            controller.close();
+            return;
+          }
+          next += count;
+          controller.enqueue(part.subarray(0, Number(count)));
+        },
+      },
+      { highWaterMark: 0 },
+    );
+  }
+
+  /** A stream that writes in the file where the last write ended, and leaves it open. */
+  writable(): WritableStream<Uint8Array> {
+    return new WritableStream<Uint8Array>({
+      write: async (part) => {
+        await this.write(part);
+      },
+    });
   }
 
   async stat(): Promise<FileInfo> {
