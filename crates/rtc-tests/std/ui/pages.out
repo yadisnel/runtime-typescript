@@ -15,5 +15,10 @@ thrown 503: Later
 <title>Mine</title><div><template id="s0"></template>...<!--/s0--><template id="s1"></template>...<!--/s1--></div><template id="t0"><b>slow</b></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script><template id="t1"><p>500 broken GET</p></template><template id="h1"><meta name="robots" content="noindex"></template><script>$rs(1)</script>
 200 text/html; charset=utf-8 - -
 <h1>About</h1><template><title>Late</title></template><script>{let s=document.currentScript,t=s.previousSibling;document.head.append(t.content);t.remove();s.remove()}</script>
+200 text/html; charset=utf-8 - -
+<main><h1>About</h1><aside><h1 id="1">Kindred &lt;1&gt;, 1979</h1></aside><footer></footer></main>
+500 text/html; charset=utf-8 - -
+<main><h1>About</h1><aside><p>500 The loader of a slot or of a page with a `_loading.tsx` gave a `Response`, and the answer is of the page GET</p></aside><footer></footer></main>
 !HttpError: Later
 !Error: broken
+!TypeError: The loader of a slot or of a page with a `_loading.tsx` gave a `Response`, and the answer is of the page

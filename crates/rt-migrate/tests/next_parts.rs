@@ -306,3 +306,18 @@ fn a_file_without_code_goes_with_the_one_that_imports_it() {
     assert_eq!(copies, all);
     assert!(made.report.markdown().contains("it has a syntax error"));
 }
+
+#[test]
+fn a_layout_keeps_its_slots() {
+    let layout = |props: &str| {
+        let code =
+            format!("export default function Layout({props}) {{\n  return <main>{{children}}{{team}}</main>;\n}}");
+        made("app/a/layout.tsx", "src/routes/a/_layout.tsx", "", &code)
+    };
+    let (text, report) = layout("{ team, children }: { children: React.ReactNode; team: React.ReactNode }");
+    assert!(!report.contains("to finish"), "{report}");
+    let own = "Layout({ children, team }: { children: JSX.Element; team: JSX.Element }): JSX.Element {";
+    assert!(text.contains(own), "{text}");
+    let (_, report) = layout("{ staff: team, children }: Props");
+    assert!(report.contains("the props of a layout keep their names in rt"), "{report}");
+}

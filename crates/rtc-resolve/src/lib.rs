@@ -22,5 +22,6 @@ pub mod routes;
 pub mod rules;
 mod scopes;
 pub mod scripts;
+pub mod slots;
 mod specifier;
 mod tdz;

@@ -462,6 +462,24 @@ pub mod well_known {
     pub const NON_PRIMITIVE: TypeId = TypeId(13);
 }
 
+/// The types with a number of their own, in its order (`well_known`).
+const WELL_KNOWN: [Type; 14] = [
+    Type::Error,
+    Type::Unknown,
+    Type::Never,
+    Type::Void,
+    Type::Undefined,
+    Type::Null,
+    Type::Boolean,
+    Type::Number,
+    Type::String,
+    Type::BigInt,
+    Type::BooleanLiteral(true),
+    Type::BooleanLiteral(false),
+    Type::Symbol,
+    Type::NonPrimitive,
+];
+
 impl Default for Interner {
     fn default() -> Self {
         let mut interner = Interner {
@@ -496,22 +514,7 @@ impl Default for Interner {
             name_orders: HashMap::new(),
             reader: None,
         };
-        for ty in [
-            Type::Error,
-            Type::Unknown,
-            Type::Never,
-            Type::Void,
-            Type::Undefined,
-            Type::Null,
-            Type::Boolean,
-            Type::Number,
-            Type::String,
-            Type::BigInt,
-            Type::BooleanLiteral(true),
-            Type::BooleanLiteral(false),
-            Type::Symbol,
-            Type::NonPrimitive,
-        ] {
+        for ty in WELL_KNOWN {
             interner.intern(ty);
         }
         interner

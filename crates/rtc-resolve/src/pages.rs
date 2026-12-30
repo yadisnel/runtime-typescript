@@ -7,11 +7,11 @@ use std::fmt::Write as _;
 use crate::codes;
 use crate::covers::{Cover, Kind, around, wrapped};
 use crate::graph::{Graph, GraphDiagnostic, offset};
-use crate::router::{DEFAULT, Export, GET, METHODS, Router, What, at_start, exports};
+use crate::router::{DEFAULT, Export, GET, METHODS, Router, What, at_start, exports, parameters};
+use crate::slots::Slots;
 
 /// What the router imports for the pages.
-pub(crate) const HEAD: &str =
-    "import { drawn, Failing, generated, generatedWithout, Loaded, loaded, paged, seen, Shown } from \"rt:ui/page\";\n";
+pub(crate) const HEAD: &str = "import { drawn, Failing, generated, generatedWithout, Loaded, loaded, paged, seen, Shown, Slotted } from \"rt:ui/page\";\n";
 /// What it imports too when a page shows something while it waits.
 pub(crate) const LOADING: &str = "import { Arriving, begun, Suspense } from \"rt:ui/page\";\n";
 
@@ -107,6 +107,17 @@ impl Page {
         let own = std::iter::once(format!("{DEFAULT} as PAGE${at}")).chain(loader);
         own.chain(self.head.imported("", at)).collect()
     }
+
+    /// Writes its element, for a page without a loader.
+    fn write_alone(&self, router: &mut Router, at: usize, names: &str, parameters: &[String]) {
+        let start = router.text.len();
+        router.text.push_str("<Loaded from={() => ");
+        let seen = format!("seen(ctx, PAGE${at}, {names}, values)");
+        router.named(&seen, NO_PAGE, self.component, Some(parameters));
+        let close = format!("}}>{{(ctx) => <Shown component={{PAGE${at}}} props={{{{ ctx }}}} />}}</Loaded>");
+        router.text.push_str(&close);
+        router.origin(start, NO_PAGE, self.component, None);
+    }
 }
 
 /// A page where the router calls it.
@@ -118,6 +129,35 @@ pub(crate) struct Call<'r> {
     /// The parameters of its pattern, and the list of them as a program writes it.
     pub parameters: &'r [String],
     pub names: &'r str,
+    pub slots: Slots<'r>,
+}
+
+/// A page in a slot of a layout.
+pub(crate) struct Slotted<'r> {
+    pub page: &'r Page,
+    /// Its place among the files of the router.
+    pub at: usize,
+    /// Its pattern, whose parameters are those of the route in the same places.
+    pub pattern: &'r str,
+}
+
+impl Slotted<'_> {
+    /// Writes its element. Its loader starts when the layout shows it.
+    pub fn write(&self, router: &mut Router) {
+        let (page, at) = (self.page, self.at);
+        let (parameters, names) = parameters(self.pattern);
+        if let Some(loader) = page.loader {
+            let start = router.text.len();
+            router.text.push_str("<Slotted from={() => ");
+            router.named(&format!("loaded(ctx, LOADER${at}, {names}, values)"), NO_LOADER, loader, Some(&parameters));
+            let _ = write!(router.text, "}}>{{(data) => <Shown component={{PAGE${at}}} props={{{{ ctx: ");
+            router.named(&format!("seen(ctx, PAGE${at}, {names}, values)"), NO_PAGE, page.component, Some(&parameters));
+            router.text.push_str(", data }} />}</Slotted>");
+            router.origin(start, NO_PAGE, page.component, None);
+        } else {
+            page.write_alone(router, at, &names, &parameters);
+        }
+    }
 }
 
 impl Call<'_> {
@@ -135,7 +175,7 @@ impl Call<'_> {
         } else {
             router.text.push_str("drawn(ctx, (answer) => ");
         }
-        wrapped(router, &around, &[], &mut |router| self.component(router, waits));
+        wrapped(router, &around, &[], &self.slots, &mut |router| self.component(router, waits));
         router.text.push_str(", [");
         for (number, cover) in &around {
             cover.head.write(router, "COVER_", *number, given);
@@ -156,10 +196,8 @@ impl Call<'_> {
             router.named(&seen, NO_PAGE, page.component, Some(parameters));
             let _ = write!(router.text, ", data }}}} />}}</{given}>");
         } else {
-            router.text.push_str("<Loaded from={() => ");
-            router.named(&seen, NO_PAGE, page.component, Some(parameters));
-            let close = format!("}}>{{(ctx) => <Shown component={{PAGE${at}}} props={{{{ ctx }}}} />}}</Loaded>");
-            router.text.push_str(&close);
+            page.write_alone(router, at, names, parameters);
+            return;
         }
         router.origin(start, NO_PAGE, page.component, None);
     }

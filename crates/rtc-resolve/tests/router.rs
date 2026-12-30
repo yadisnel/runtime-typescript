@@ -16,7 +16,7 @@ fn routed(files: &[(&str, &str)]) -> (Graph, Option<Router>) {
     let found = entries(&provider, "/p");
     let graph = build(&provider, &context, &found);
     assert_eq!(graph.diagnostics, []);
-    let router = router(&graph, &found.routes);
+    let router = router(&graph, &found.routes, &found.slots);
     (graph, router)
 }
 

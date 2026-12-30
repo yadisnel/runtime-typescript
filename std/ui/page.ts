@@ -78,10 +78,17 @@ export async function Arriving<D>(
   const given = await props.from;
   if (given instanceof Response) {
     throw new TypeError(
-      "The loader of a page with a `_loading.tsx` gave a `Response`, and the answer has begun",
+      "The loader of a slot or of a page with a `_loading.tsx` gave a `Response`, and the answer is of the page",
     );
   }
   return props.children(given);
+}
+
+/** The page of a slot of a layout, whose loader starts when the layout shows it. */
+export function Slotted<D>(
+  props: { from: () => Promise<D | Response>; children: (data: D) => Element },
+): Promise<Element> {
+  return Arriving({ from: props.from(), children: props.children });
 }
 
 /** Throws the error whose page is to be rendered. */

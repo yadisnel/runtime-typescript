@@ -45,5 +45,7 @@ pub const ROUTE_MIDDLEWARE: &str = "route::middleware";
 pub const ROUTE_HOST: &str = "route::host";
 /// A route whose address is of the runtime (054 FR-012).
 pub const ROUTE_RESERVED: &str = "route::reserved";
+/// A folder `@name` that no layout can get.
+pub const ROUTE_SLOT: &str = "route::slot";
 /// A `Script` with `beforeInteractive` outside the first layout (068 FR-007).
 pub const UI_SCRIPT_PLACE: &str = "ui::script-place";

@@ -9,7 +9,7 @@ use rtc_swc::ast::{Decl, ExportSpecifier, ModuleDecl, ModuleItem, ObjectPatProp,
 use rtc_swc::common::{Span, Spanned as _};
 
 use crate::codes;
-use crate::covers::{Cover, Kind, covers};
+use crate::covers::{Kind, covers};
 use crate::entries::{EntryKind, site_file};
 use crate::graph::{Graph, GraphDiagnostic, GraphModule, offset};
 use crate::pages::{self, Call, Page};
@@ -17,6 +17,7 @@ use crate::refusals::Refusals;
 use crate::route_tree::{Node, Tree};
 use crate::routes::Route;
 use crate::scopes::{Scopes, Step};
+use crate::slots::{Slot, Slots};
 use crate::tdz::name;
 
 /// The methods that a route file exports, in the order in which `Allow` names them.
@@ -101,10 +102,10 @@ pub(crate) type What<'t> = (&'static str, &'t str);
 
 /// A route file, with the place of each method that it exports. The `GET` of a page is its component, and that of a site
 /// file its default export.
-struct File {
+pub(crate) struct File {
     module: usize,
     methods: Vec<(&'static str, Export)>,
-    page: Option<Page>,
+    pub page: Option<Page>,
     /// The function that makes a handler of a site file.
     site: Option<&'static str>,
 }
@@ -141,33 +142,54 @@ struct Served<'r> {
     file: usize,
 }
 
-/// The router of `routes`, the ones of a project with the graph `graph`; none without one.
+/// The files of the router, the place of each one by its path, and what is wrong with them.
+#[derive(Default)]
+struct Files<'r> {
+    all: Vec<File>,
+    places: BTreeMap<&'r str, usize>,
+    diagnostics: Vec<GraphDiagnostic>,
+}
+
+impl<'r> Files<'r> {
+    /// The place of the file of `route`; none when the graph does not have it.
+    fn place(&mut self, graph: &Graph, route: &'r Route) -> Option<usize> {
+        if let Some(file) = self.places.get(route.file.as_str()) {
+            return Some(*file);
+        }
+        let module = graph.entries.iter().copied().find(|id| graph.modules[*id].path == route.file)?;
+        self.all.push(File::of(graph, module, route, &mut self.diagnostics));
+        self.places.insert(&route.file, self.all.len() - 1);
+        Some(self.all.len() - 1)
+    }
+}
+
+/// The router of `routes`, the ones of a project with the graph `graph`, whose layouts have `slots`; none without a route.
 #[must_use]
-pub fn router(graph: &Graph, routes: &[Route]) -> Option<Router> {
-    let mut diagnostics = Vec::new();
-    let mut places: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut files: Vec<File> = Vec::new();
+pub fn router(graph: &Graph, routes: &[Route], slots: &[Slot]) -> Option<Router> {
+    let mut files = Files::default();
     let mut served: Vec<Served<'_>> = Vec::new();
     for route in routes {
-        let file = if let Some(file) = places.get(route.file.as_str()) {
-            *file
-        } else {
-            let mut entries = graph.entries.iter().copied();
-            let module = entries.find(|id| graph.modules[*id].path == route.file)?;
-            files.push(File::of(graph, module, route, &mut diagnostics));
-            places.insert(&route.file, files.len() - 1);
-            files.len() - 1
-        };
+        let file = files.place(graph, route)?;
         served.push(Served { host: route.host.as_deref(), pattern: &route.pattern, file });
     }
+    let defaults: Vec<Route> = slots.iter().filter_map(Slot::default_page).collect();
+    for page in slots.iter().flat_map(|slot| &slot.pages).chain(&defaults) {
+        files.place(graph, page)?;
+    }
+    let Files { all, places, diagnostics } = files;
     (!served.is_empty()).then(|| {
-        let mut own = written(graph, &files, &served);
+        let mut own = written(graph, (&all, &places), &served, slots);
         own.diagnostics.splice(0..0, diagnostics);
         own
     })
 }
 
-fn written(graph: &Graph, files: &[File], served: &[Served<'_>]) -> Router {
+fn written(
+    graph: &Graph,
+    (files, places): (&[File], &BTreeMap<&str, usize>),
+    served: &[Served<'_>],
+    slots: &[Slot],
+) -> Router {
     let mut router = Router { text: HEAD.to_owned(), ..Default::default() };
     let is_cover = |id: &usize| graph.modules[*id].entry == Some(EntryKind::Layout);
     let has_pages = files.iter().any(|file| file.page.is_some()) || graph.entries.iter().any(is_cover);
@@ -177,7 +199,8 @@ fn written(graph: &Graph, files: &[File], served: &[Served<'_>]) -> Router {
     let covers = covers(graph, &mut router);
     router.text.push_str(if covers.iter().any(|cover| cover.kind == Kind::Loading) { pages::LOADING } else { "" });
     let paths = served.iter().map(|route| graph.modules[files[route.file].module].path.as_str());
-    let mut refusals = Refusals::of(&covers, paths);
+    let slots = Slots { all: slots, files, places, covers: &covers, host: None, pattern: None };
+    let mut refusals = Refusals::of(slots, paths);
     router.text.push_str(if refusals.is_some() { REFUSALS } else { "" });
     for (at, file) in files.iter().enumerate() {
         handlers(&mut router, at, file);
@@ -188,8 +211,8 @@ fn written(graph: &Graph, files: &[File], served: &[Served<'_>]) -> Router {
     if let Some(refusals) = &refusals {
         refusals.reserve(&mut tree);
     }
-    let places = scopes.places(&mut tree);
-    write_tree(&mut router.text, &tree, &places);
+    let middleware = scopes.places(&mut tree);
+    write_tree(&mut router.text, &tree, &middleware);
     write_hosts(&mut router.text, &tree);
     if let Some(refusals) = &mut refusals {
         refusals.write(&mut router, &mut tree);
@@ -203,12 +226,13 @@ fn written(graph: &Graph, files: &[File], served: &[Served<'_>]) -> Router {
         router.text.push_str(";\n");
     }
     router.text.push_str(ANSWER);
-    for (at, Served { pattern, file, .. }) in served.iter().enumerate() {
+    for (at, Served { host, pattern, file }) in served.iter().enumerate() {
         let label = if at + 1 == served.len() { "default".to_owned() } else { format!("case {at}") };
         let chain = own[*file].map_or(&[][..], |scope| &scopes.chains[scope]);
         let path = &graph.modules[files[*file].module].path;
         let refusal = refusals.as_ref().and_then(|refusals| refusals.of_route(at));
-        let own = Around { chain, steps: &steps, covers: &covers, refusal };
+        let slots = Slots { host: *host, pattern: Some(pattern), ..slots };
+        let own = Around { chain, steps: &steps, slots, refusal };
         case(&mut router, &label, (pattern, path), (*file, &files[*file]), &own);
     }
     let refusals = if refusals.is_some() { ", REFUSALS" } else { "" };
@@ -364,7 +388,8 @@ struct Around<'a> {
     /// The middleware of its file, among all of `steps`.
     chain: &'a [usize],
     steps: &'a [Middleware],
-    covers: &'a [Cover],
+    /// The layouts and the error pages, with what goes in their slots.
+    slots: Slots<'a>,
     /// The list of the pages for its errors 401, 403 and 404.
     refusal: Option<usize>,
 }
@@ -378,13 +403,7 @@ fn case(
     (number, file): (usize, &File),
     own: &Around<'_>,
 ) {
-    let is_parameter = |segment: &&str| segment.starts_with([':', '*']);
-    let parameters: Vec<String> = pattern
-        .split('/')
-        .filter(is_parameter)
-        .map(|segment| segment.strip_prefix(':').unwrap_or(segment).to_owned())
-        .collect();
-    let names = list(parameters.iter().map(String::as_str));
+    let (parameters, names) = parameters(pattern);
     line(&mut router.text, format_args!("    {label}:"));
     for (place, (method, export)) in file.methods.iter().enumerate() {
         // `routed` gives no method that the route does not export, so the last one needs no question.
@@ -397,7 +416,8 @@ fn case(
             router.text.push_str(if own.chain.is_empty() { "" } else { "(ctx) => " });
             if let Some(page) = file.page.as_ref().filter(|_| *method == GET) {
                 let (at, parameters, names) = (number, parameters.as_slice(), names.as_str());
-                return Call { page, at, path, parameters, names }.write(router, own.covers);
+                let call = Call { page, at, path, parameters, names, slots: own.slots };
+                return call.write(router, own.slots.covers);
             }
             let call = format!("called(ctx, {method}${number}, {names}, values)");
             if let Some(refusal) = own.refusal {
@@ -408,6 +428,15 @@ fn case(
         });
         router.text.push_str(if is_last { ";\n" } else { ";\n      }\n" });
     }
+}
+
+/// The parameters of `pattern`, and the list of them as a program writes it.
+pub(crate) fn parameters(pattern: &str) -> (Vec<String>, String) {
+    let is_parameter = |segment: &&str| segment.starts_with([':', '*']);
+    let own = pattern.split('/').filter(is_parameter);
+    let own: Vec<String> = own.map(|segment| segment.strip_prefix(':').unwrap_or(segment).to_owned()).collect();
+    let names = list(own.iter().map(String::as_str));
+    (own, names)
 }
 
 /// Writes the list of the routes, whose files have the scopes `own`.

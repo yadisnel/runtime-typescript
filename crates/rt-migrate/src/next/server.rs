@@ -20,7 +20,7 @@ pub const WHOLE: Left = "it uses its parameters in a way that `ctx` does not hav
 const PARAMETERS: Left = "its parameters are not the ones that Next.js gives";
 const TAKEN: Left = "it has something called `ctx`";
 const ARGUMENTS: Left = "an action of rt takes one argument: put them in an object";
-const SLOTS: Left = "a layout of rt gets only `children` and `ctx`";
+const SLOTS: Left = "the props of a layout keep their names in rt: `children`, and the one of each folder `@name`";
 
 pub const HTTP: &str = "rt:http";
 pub const UI: &str = "rt:ui";
@@ -255,7 +255,13 @@ impl<'t> Code<'t> {
             Pat::Ident(name) if self.kind != Kind::Layout => Props::Whole(name.sym.to_string()),
             Pat::Object(object) => match fields(object) {
                 Some(fields) if fields.keys().all(|field| known.contains(&field.as_str())) => Props::Fields(fields),
-                Some(_) if self.kind == Kind::Layout => return self.stop(SLOTS),
+                Some(fields) if self.kind == Kind::Layout => {
+                    let is_right = |(field, name): (&String, &String)| known.contains(&field.as_str()) || field == name;
+                    if !fields.iter().all(is_right) {
+                        return self.stop(SLOTS);
+                    }
+                    Props::Fields(fields)
+                }
                 _ => return self.stop(PARAMETERS),
             },
             _ => return self.stop(PARAMETERS),
@@ -280,8 +286,7 @@ impl<'t> Code<'t> {
             (Kind::Step, true) => "(ctx: Ctx, next: () => Promise<Response>)".to_owned(),
             (Kind::Step, false) => "(_: Ctx, next: () => Promise<Response>)".to_owned(),
             (Kind::Page, true) => format!("({{ ctx }}: {{ ctx: {of_ctx} }})"),
-            (Kind::Layout, true) => format!("({{ children, ctx }}: {{ children: JSX.Element; ctx: {of_ctx} }})"),
-            (Kind::Layout, false) => "({ children }: { children: JSX.Element })".to_owned(),
+            (Kind::Layout, uses) => self.layout(uses.then_some(of_ctx.as_str())),
             (Kind::Route | Kind::Page | Kind::Metadata, false) => "()".to_owned(),
             (Kind::Action, uses) => self.action(func, if uses { "ctx" } else { "_" }),
         };
@@ -298,6 +303,21 @@ impl<'t> Code<'t> {
         };
         self.edits.replace(func.list.clone(), format!("{list}{returns}"));
         self.returned(func);
+    }
+
+    /// The props of a layout: `children`, its slots, and `ctx` with the type `of_ctx` when it uses it.
+    fn layout(&self, of_ctx: Option<&str>) -> String {
+        let mut names = vec!["children"];
+        if let Props::Fields(fields) = &self.props {
+            names.extend(fields.keys().map(String::as_str).filter(|name| !["children", "params"].contains(name)));
+        }
+        names[1..].sort_unstable();
+        let mut types: Vec<String> = names.iter().map(|name| format!("{name}: JSX.Element")).collect();
+        if let Some(of_ctx) = of_ctx {
+            names.push("ctx");
+            types.push(format!("ctx: {of_ctx}"));
+        }
+        format!("({{ {} }}: {{ {} }})", names.join(", "), types.join("; "))
     }
 
     /// The type written after the parameters.

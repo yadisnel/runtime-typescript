@@ -6,6 +6,7 @@ use crate::pages::Given;
 use crate::route_tree::Tree;
 use crate::router::{Router, line, number};
 use crate::scopes::Scopes;
+use crate::slots::Slots;
 
 /// What goes around such a page has no parameters to read.
 const NOTHING: Given<'static> = Given { names: "[]", parameters: None };
@@ -16,15 +17,18 @@ pub(crate) struct Refusals<'c> {
     scopes: Scopes,
     /// The place of the list of each route.
     routes: Vec<Option<usize>>,
+    /// The slots of the layouts, which have their `_default.tsx` there.
+    slots: Slots<'c>,
 }
 
 impl<'c> Refusals<'c> {
     /// Those of the routes of the files `paths`; none when `covers` has no page for those errors.
-    pub fn of<'p>(covers: &'c [Cover], paths: impl Iterator<Item = &'p str>) -> Option<Self> {
+    pub fn of<'p>(slots: Slots<'c>, paths: impl Iterator<Item = &'p str>) -> Option<Self> {
+        let covers = slots.covers;
         covers.iter().any(|cover| matches!(cover.kind, Kind::Status(_))).then(|| {
             let mut scopes = Scopes::new(covers.iter().map(|cover| cover.step.clone()).collect());
             let routes = paths.map(|path| scopes.of(path)).collect();
-            Self { covers, scopes, routes }
+            Self { covers, scopes, routes, slots }
         })
     }
 
@@ -68,12 +72,16 @@ impl<'c> Refusals<'c> {
         line(&mut router.text, format_args!("  statuses: [{}],", statuses.join(", ")));
         line(&mut router.text, format_args!("  answer: refused,\n}};\n"));
         router.text.push_str("function refused(ctx: Ctx, covers: number, error: Error): Promise<Response> {\n");
+        if self.slots.all.iter().any(|slot| slot.default.is_some()) {
+            // The path has no route, so the page of a slot has no parameters to read.
+            line(&mut router.text, format_args!("  const values: readonly string[] = [];"));
+        }
         router.text.push_str("  switch (covers) {\n");
         for at in (0..self.scopes.chains.len()).filter(|at| !self.statuses(*at).is_empty()) {
             let chain = self.chain(at);
             line(&mut router.text, format_args!("    case {at}:"));
             router.text.push_str("      return drawn(ctx, (answer) => ");
-            wrapped(router, &chain, &[], &mut |router| router.text.push_str("<Thrown error={error} />"));
+            wrapped(router, &chain, &[], &self.slots, &mut |router| router.text.push_str("<Thrown error={error} />"));
             router.text.push_str(", [");
             for (place, cover) in &chain {
                 cover.head.write(router, "COVER_", *place, NOTHING);

@@ -4,7 +4,7 @@
 // @filename: main.ts
 import { Ctx, HttpError } from "rt:http";
 import { observe } from "rt:web/insights";
-import { about, book, late, slow } from "./app.tsx";
+import { about, book, dash, late, slow } from "./app.tsx";
 
 async function shown(answer: Promise<Response>): Promise<string> {
   try {
@@ -33,13 +33,15 @@ export async function run(): Promise<string> {
     await shown(book(ctx("/books/3"), ["3"], false)),
     await shown(slow(ctx("/slow"))),
     await shown(late(ctx("/late"))),
+    await shown(dash(ctx("/dash/1"), ["1"])),
+    await shown(dash(ctx("/dash/2"), ["2"])),
   ];
   return [...lines, told.join(", ")].join("\n");
 }
 // @filename: app.tsx
 import { type Ctx, HttpError, type Metadata, type ResolvedMetadata } from "rt:http";
 import { type ErrorPageProps, type JSX, Suspense, Title } from "rt:ui";
-import { drawn, Failing, generated, Loaded, loaded, paged, seen, Shown } from "rt:ui/page";
+import { drawn, Failing, generated, Loaded, loaded, paged, seen, Shown, Slotted } from "rt:ui/page";
 
 interface Book {
   title: string;
@@ -138,4 +140,22 @@ export function late(ctx: Ctx): Promise<Response> {
   return drawn(ctx, () => <Shown component={About} props={{ ctx }} />, [
     (parent) => generated(ctx, lateMetadata, [], [], parent),
   ]);
+}
+
+function Dash(props: { children: JSX.Element; team: JSX.Element; notes: JSX.Element }): JSX.Element {
+  return <main>{props.children}<aside>{props.team}</aside><footer>{props.notes}</footer></main>;
+}
+
+/** A layout with two slots: one whose page has a loader, and one without a page for the address (067 FR-008). */
+export function dash(ctx: Ctx, values: readonly string[]): Promise<Response> {
+  return drawn(ctx, (answer) => {
+    const team = (
+      <Failing component={Wrong} answer={answer}>
+        <Slotted from={() => loaded(ctx, loader, ["id"], values)}>
+          {(data) => <Shown component={BookPage} props={{ ctx: seen(ctx, BookPage, ["id"], values), data }} />}
+        </Slotted>
+      </Failing>
+    );
+    return <Shown component={Dash} props={{ ctx, team, notes: null, children: <Shown component={About} props={{ ctx }} /> }} />;
+  }, []);
 }
