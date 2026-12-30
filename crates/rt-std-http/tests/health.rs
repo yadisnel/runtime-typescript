@@ -148,6 +148,33 @@ fn what_the_program_answers_is_asked_with_a_method_of_the_server() {
     assert_eq!(Told::Heap.method(), None);
 }
 
+/// The rows of the contract: a path, its default and who may ask.
+fn reserved() -> Vec<[&'static str; 3]> {
+    let contract = include_str!("../../../specs/054-production-lifecycle/contracts/reserved-paths.md");
+    let cells = |line: &'static str| {
+        let mut cells = line.trim_matches('|').split('|').map(|cell| cell.trim().trim_matches('`'));
+        Some([cells.next()?, cells.nth(1)?, cells.next()?])
+    };
+    contract.lines().filter(|line| line.starts_with("| `/")).filter_map(cells).collect()
+}
+
+#[test]
+fn each_restricted_path_of_the_contract_has_its_default_and_its_addresses() {
+    let far = Health::of(|key| match key {
+        "observability.config" | "observability.profiling" => Some("true"),
+        "observability.allow" => Some("192.168.0.0/16"),
+        _ => None,
+    });
+    let restricted: Vec<_> = reserved().into_iter().filter(|[_, _, access]| access.starts_with("restricted")).collect();
+    assert_eq!(restricted.len(), 7, "{restricted:?}");
+    for [path, default, _] in restricted {
+        let asked = asked("GET", path);
+        let is_on = Health::default().answer(&asked, PEER, Phase::Ready).is_some();
+        assert_eq!(is_on, default == "on", "{path}");
+        assert_eq!(answered(&far, &asked, PEER, Phase::Ready).map(|answer| answer.status), Some(403), "{path}");
+    }
+}
+
 #[test]
 fn only_reads_have_an_answer() {
     let answer = answered(&Health::default(), &asked("POST", "/_rt/health"), PEER, Phase::Ready).expect("an answer");
