@@ -16,10 +16,18 @@ export {
   Switch,
   unsafeHTML,
 } from "./control.ts";
-export { type ActionCall, type ActionState, useAction, useQuery, useStream } from "./fn.ts";
+export {
+  type ActionCall,
+  type ActionState,
+  useAction,
+  useActionState,
+  useQuery,
+  useStream,
+} from "./fn.ts";
 export { claim, hydrate, release, scan } from "./hydrate.ts";
 export { href } from "./href.ts";
 export { Link, type LinkProps } from "./link.ts";
+export { useOptimistic } from "./optimistic.ts";
 export { type Resource, resource, type ResourceState } from "./resource.ts";
 export {
   batch,
@@ -41,4 +49,5 @@ export {
   useRouter,
   useSearchParams,
 } from "./router.ts";
+export { type FormStatus, useFormStatus } from "./status.ts";
 export { type SetStoreFunction, store } from "./store.ts";

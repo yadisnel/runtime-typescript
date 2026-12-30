@@ -30,7 +30,8 @@ export interface Router {
   prefetch(href: TypedHref): void;
 }
 
-function request(): Ctx {
+/** The request of the page of the component that runs. */
+export function request(): Ctx {
   const ctx = requestOfComponent();
   if (ctx === null) {
     const error = new Error(

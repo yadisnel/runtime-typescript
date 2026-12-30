@@ -39,8 +39,8 @@ fn the_modules_that_join_a_program_have_what_they_import() {
     let mut count = 0;
     for name in modules {
         let (folder, _) = name.rsplit_once('/').expect("a folder");
-        // The examples of the documentation import too.
-        let code = text_of(name).lines().filter(|line| !line.starts_with(" *"));
+        // The example of a comment imports from the modules of the library, not from its files.
+        let code = text_of(name).lines().filter(|line| !line.trim_start().starts_with("* "));
         for (_, rest) in code.filter_map(|line| line.split_once(" from \"")) {
             let (path, _) = rest.split_once('"').expect("the end of the path");
             let imported = match path.strip_prefix("./") {

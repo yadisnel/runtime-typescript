@@ -167,10 +167,22 @@ struct NodeKey {
     kind: Discriminant<Expr>,
 }
 
+/// What an expression takes from the type `any` of the library to another one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AnyTaken {
+    /// It is an `any`, given where this type is asked for.
+    Value(TypeId),
+    /// It is a function given where one that takes `any` is: the places of those parameters, and the type of each.
+    Parameters(Vec<(usize, TypeId)>),
+}
+
 /// What the checker records while it checks.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Tables {
     expr_types: HashMap<NodeKey, TypeId>,
+    any_taken: HashMap<NodeKey, AnyTaken>,
+    /// Where a value with an `any` inside goes to a type that has another one there: the two types.
+    lost_any: HashMap<(usize, Span), (TypeId, TypeId)>,
     references: HashMap<(usize, Span), SymbolId>,
     /// The names as keys of the constants that hold a symbol of their own.
     unique_keys: HashMap<SymbolId, String>,
@@ -209,6 +221,8 @@ pub(crate) struct Tables {
 #[derive(Clone, Debug)]
 enum Replaced {
     Expression(NodeKey, TypeId),
+    AnyTaken(NodeKey, AnyTaken),
+    LostAny((usize, Span), (TypeId, TypeId)),
     Reference((usize, Span), SymbolId),
     Call((usize, Span), Callee),
     ArrayPattern((usize, Span), TypeId),
@@ -237,6 +251,27 @@ impl Tables {
         let key = NodeKey { file, span: expr.span(), kind: std::mem::discriminant(expr) };
         let before = self.expr_types.insert(key, ty);
         self.keep(before.map(|ty| Replaced::Expression(key, ty)));
+    }
+
+    /// Records what `expr` in `file` takes from `any` to another type, or that it takes nothing: the last check of a
+    /// node counts.
+    pub fn any_taken(&mut self, file: usize, expr: &Expr, taken: Option<AnyTaken>) {
+        let key = NodeKey { file, span: expr.span(), kind: std::mem::discriminant(expr) };
+        let before = match taken {
+            Some(taken) => self.any_taken.insert(key, taken),
+            None => self.any_taken.remove(&key),
+        };
+        self.keep(before.map(|taken| Replaced::AnyTaken(key, taken)));
+    }
+
+    /// Records the types that lose an `any` at `span` in `file`, or that nothing loses one there.
+    pub(crate) fn lost_any(&mut self, file: usize, span: Span, lost: Option<(TypeId, TypeId)>) {
+        let key = (file, span);
+        let before = match lost {
+            Some(lost) => self.lost_any.insert(key, lost),
+            None => self.lost_any.remove(&key),
+        };
+        self.keep(before.map(|lost| Replaced::LostAny(key, lost)));
     }
 
     /// Records the symbol a name reference in `file` resolves to.
@@ -353,6 +388,12 @@ impl Tables {
                 Replaced::Expression(key, ty) => {
                     self.expr_types.insert(key, ty);
                 }
+                Replaced::AnyTaken(key, taken) => {
+                    self.any_taken.insert(key, taken);
+                }
+                Replaced::LostAny(key, lost) => {
+                    self.lost_any.insert(key, lost);
+                }
                 Replaced::Reference(key, symbol) => {
                     self.references.insert(key, symbol);
                 }
@@ -384,6 +425,12 @@ impl Tables {
         let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
         let receivers = self.receivers.values_mut().flatten();
         instantiated.chain(given).chain(receivers).for_each(|ty| *ty = f(*ty));
+        for taken in self.any_taken.values_mut() {
+            match taken {
+                AnyTaken::Value(ty) => *ty = f(*ty),
+                AnyTaken::Parameters(asked) => asked.iter_mut().for_each(|(_, ty)| *ty = f(*ty)),
+            }
+        }
         for of in self.delegations.values_mut() {
             of.arguments.iter_mut().chain(&mut of.iterator).for_each(|ty| *ty = f(*ty));
         }
@@ -714,6 +761,22 @@ impl Program {
     #[must_use]
     pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {
         self.tables.type_of(file, expr)
+    }
+
+    /// Each place where a value with an `any` inside goes to a type that has another one there, in the order of the
+    /// files and of the places: the file, the span and the two types.
+    pub(crate) fn lost_any(&self) -> Vec<(usize, Span, TypeId, TypeId)> {
+        let lost = self.tables.lost_any.iter().map(|((file, span), (from, to))| (*file, *span, *from, *to));
+        let mut lost: Vec<_> = lost.collect();
+        lost.sort_unstable_by_key(|(file, span, ..)| (*file, span.lo, span.hi));
+        lost
+    }
+
+    /// What `expr`, an expression of the module of `file`, takes from the type `any` to another one.
+    #[must_use]
+    pub fn any_taken_at(&self, file: usize, expr: &Expr) -> Option<&AnyTaken> {
+        let key = NodeKey { file, span: expr.span(), kind: std::mem::discriminant(expr) };
+        self.tables.any_taken.get(&key)
     }
 
     /// Whether the function expression at `span` in the module of `file` takes the type of its `this` from the function

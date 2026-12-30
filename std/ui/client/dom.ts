@@ -120,6 +120,8 @@ export declare const self: EventTarget & {
     readonly scrollY: number;
     scrollTo(x: number, y: number): void;
     matchMedia(query: string): { readonly matches: boolean };
+    /** The fields of a form, with the button that sent it. */
+    readonly FormData: new (form: DomElement, submitter: unknown) => FormData;
   };
 export declare const EventSource: new (url: string) => Source;
 export declare const IntersectionObserver: new (seen: (all: readonly Seen[]) => void) => Observer;

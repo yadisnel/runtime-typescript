@@ -121,14 +121,25 @@ impl FunctionCx<'_, '_> {
     /// The same for `closure` with the object `properties`, which goes with it.
     pub fn adapted_with(
         &mut self,
-        (closure, properties): (Value, Option<Value>),
+        given: (Value, Option<Value>),
         from: &Signature,
         to: &Signature,
         span: Span,
     ) -> Lower<Value> {
+        self.adapted_asking(given, (from, to), &[], span)
+    }
+
+    /// The same, which asks the argument at each place of `asks` whether it is of that type.
+    pub fn adapted_asking(
+        &mut self,
+        (closure, properties): (Value, Option<Value>),
+        (from, to): (&Signature, &Signature),
+        asks: &[(usize, TypeId)],
+        span: Span,
+    ) -> Lower<Value> {
         let ty = self.ty(closure);
         let env = self.cx.adapter_env();
-        let key = format!("{} to {}", ty, Type::Closure(Box::new(to.clone())));
+        let key = format!("{} to {} asks {asks:?}", ty, Type::Closure(Box::new(to.clone())));
         let name = if let Some(name) = self.cx.adapters.get(&key) {
             name.clone()
         } else {
@@ -149,21 +160,14 @@ impl FunctionCx<'_, '_> {
                     inner = f.with_receiver(inner, *this)?;
                 }
                 f.read_by_member(params);
+                for (at, ty) in asks {
+                    f.only_shape(params[*at], *ty, span)?;
+                }
                 let given = f.rearranged(params, (&given, &own), span)?;
                 let args = f.passed(&given, &own.params, span)?;
                 let args = f.after_receiver(this.first().copied(), from, args, span)?;
                 let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());
-                let ret = f.ret.clone();
-                if from.ret == Type::Void && ret != Type::Void && !f.cx.fits(&Type::Undefined, &ret) {
-                    // A function that never returns goes where a value is asked for, and the ones that settle a promise
-                    // are given to a `then` whose callbacks may have to give one.
-                    let shown = f.string(crate::casts::kind_name(&f.cx.members(&ret)[0]));
-                    f.call_runtime("rt_cast_fail", vec![shown]);
-                    f.body.end(Op::Unreachable);
-                    return Ok(());
-                }
-                let value = if ret == Type::Void { value } else { f.taken(value, &ret, true) };
-                f.return_value(value, span)
+                f.return_adapted(value, &from.ret, span)
             })?;
             name
         };
@@ -175,6 +179,19 @@ impl FunctionCx<'_, '_> {
         }
         let ty = Type::Closure(Box::new(to.clone()));
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
+    }
+
+    /// Returns `value`, the result of type `from` of the function that an adapter calls.
+    fn return_adapted(&mut self, value: Value, from: &Type, span: Span) -> Lower<()> {
+        let ret = self.ret.clone();
+        if *from == Type::Void && ret != Type::Void && !self.cx.fits(&Type::Undefined, &ret) {
+            // A function that never returns goes where a value is asked for, and the ones that settle a promise are given
+            // to a `then` whose callbacks may have to give one.
+            self.is_no(crate::casts::kind_name(&self.cx.members(&ret)[0]));
+            return Ok(());
+        }
+        let value = if ret == Type::Void { value } else { self.taken(value, &ret, true) };
+        self.return_value(value, span)
     }
 
     /// Whether a function with the signature `own` cannot be called through the one `given`, which passes it nothing it

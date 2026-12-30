@@ -154,7 +154,7 @@ impl FunctionCx<'_, '_> {
         let (join, out) = self.join(target.clone());
         self.body.branch(has_it, same, other);
         self.body.go_to(same);
-        let held = self.convert(value, &target, span)?;
+        let held = self.convert_narrowed(value, &target, span)?;
         self.body.jump_with(join, held);
         self.body.go_to(other);
         if is_made.is_some() {

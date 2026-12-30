@@ -26,7 +26,17 @@ export {
   Switch,
   unsafeHTML,
 } from "./control.ts";
-export { type ActionCall, type ActionState, useAction, useStream } from "./calls.ts";
+export {
+  type ActionCall,
+  type ActionState,
+  type FormStatus,
+  useAction,
+  useActionState,
+  useFormStatus,
+  useOptimistic,
+  useQuery,
+  useStream,
+} from "./calls.ts";
 export { Field, type FieldProps, Form, type FormProps } from "./form.tsx";
 export { Head, Meta, Title } from "./head.ts";
 export { href, type TypedHref } from "./href.ts";

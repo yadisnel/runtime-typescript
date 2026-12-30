@@ -6,6 +6,11 @@ import type { Logger, LogLevel } from "rt:log";
 import type { NatsClient } from "rt:nats";
 import type { Redis } from "rt:redis";
 import type { Duration, Timestamp } from "rt:time";
+import type { Ctx as OwnCtx } from "../web/context.ts";
+// What the forms of `rt:ui` take.
+import { AnyAction, AnyQuery, ServerFunction } from "./fn/function.ts";
+
+export { AnyAction, AnyQuery, ServerFunction };
 
 export declare function serve(app: FetchApp | Router, options?: ServeOptions): Server;
 
@@ -154,28 +159,31 @@ export declare class Task<I> {
   enqueue(input: I, options?: { delay?: Duration; key?: string }): Promise<void>;
 }
 
-export declare abstract class ServerFunction {
-  get url(): string;
-}
-
-export declare abstract class AnyQuery extends ServerFunction { readonly kind: "query" }
-
-export declare abstract class AnyAction extends ServerFunction { readonly kind: "action" }
-
 export declare class Query<I, O> extends AnyQuery {
+  readonly kind: "query";
+  get url(): string;
+  answer$(ctx: OwnCtx): Promise<Response>;
+  // The request of a page of `rt:ui`.
+  call(ctx: OwnCtx, input: I): Promise<O>;
   call(ctx: Ctx, input: I): Promise<O>;
 }
 
 export declare class Action<I, O> extends AnyAction {
+  readonly kind: "action";
+  answer$(ctx: OwnCtx): Promise<Response>;
   call(ctx: Ctx, input: I): Promise<O>;
 }
 
 export declare class Stream<I, O> extends ServerFunction {
+  readonly kind: "stream";
+  answer$(ctx: OwnCtx): Promise<Response>;
   readonly takes?: I;
   readonly gives?: O;
 }
 
 export declare class FormAction<I, O> extends AnyAction {
+  readonly kind: "action";
+  answer$(ctx: OwnCtx): Promise<Response>;
   call(ctx: Ctx, input: I | FormData): Promise<ActionResult<O>>;
   resultOf(ctx: Ctx): ActionResult<O> | undefined;
 }

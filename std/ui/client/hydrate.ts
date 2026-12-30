@@ -8,7 +8,7 @@ import {
   reportError,
   requestIdleCallback,
 } from "./dom.ts";
-import { close, type Element, Place, put } from "./elements.ts";
+import { close, type Element, inside, Place, put } from "./elements.ts";
 import { Mismatch, onError, root, untrack } from "./signals.ts";
 
 const TAG = "rt-island";
@@ -45,9 +45,9 @@ function mount(node: DomElement, render: () => Element, isWritten: boolean): () 
     root((dispose) => {
       end = dispose;
       onError(reportError);
-      const inside = new Place(node, isWritten ? node.firstChild : null, isWritten);
-      untrack(() => put(inside, render()));
-      close(inside);
+      const place = new Place(node, isWritten ? node.firstChild : null, isWritten);
+      untrack(() => put(place, inside(node, render)));
+      close(place);
     });
   } catch (error) {
     end();

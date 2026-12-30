@@ -280,9 +280,7 @@ export function start(): void {
       const to = new URL(url, location.href);
       go({ to, replace: false, scroll: true, transition: false }).catch(reportError);
     },
-    refresh: () => {
-      refresh().catch(reportError);
-    },
+    refresh: () => refresh().catch(reportError),
   };
   watch(document);
   watchPointer();

@@ -1,3 +1,4 @@
+// @std: auth/link_store
 // @std: auth/magic_link
 // @std: auth/process_links
 // @std: auth/sealed
@@ -5,7 +6,8 @@
 // The magic links (047 T011): one works once, in the browser that asked for it, and what looks at it does not use it up.
 import { Duration } from "rt:time";
 
-import { type LinkStore, MagicLinks } from "rt:auth/magic_link";
+import type { LinkStore } from "rt:auth/link_store";
+import { MagicLinks } from "rt:auth/magic_link";
 import { processLinks } from "rt:auth/process_links";
 import { Sealer } from "rt:auth/sealed";
 import type { CookieJar, SessionContext } from "rt:auth/session";

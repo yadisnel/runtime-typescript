@@ -7,11 +7,17 @@ const BLANK = /^[ \t\r]*$/;
 /** What a syntax error of the text of one line says of its place. */
 const FIRST_LINE = "at line 1,";
 
+function isBytes(
+  source: ReadableStream<Uint8Array> | AsyncIterable<string>,
+): source is ReadableStream<Uint8Array> {
+  return source instanceof ReadableStream;
+}
+
 /** The values of the lines of `source`. */
 export async function* valuesOf<T>(
   source: ReadableStream<Uint8Array> | AsyncIterable<string>,
 ): AsyncGenerator<T, void, void> {
-  const chunks = source instanceof ReadableStream ? textsOf(source) : source;
+  const chunks = isBytes(source) ? textsOf(source) : source;
   let line = 0;
   /** The start of a line whose end is in another chunk. */
   let open = "";

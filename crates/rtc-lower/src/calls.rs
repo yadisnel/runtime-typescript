@@ -238,7 +238,7 @@ impl FunctionCx<'_, '_> {
         if !source.iter().any(|member| self.cx.fits(member, &target)) {
             return Ok(self.never(target));
         }
-        self.convert(value, &target, span)
+        self.convert_narrowed(value, &target, span)
     }
 
     /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is
@@ -460,7 +460,7 @@ impl FunctionCx<'_, '_> {
             return self.fail(arguments.span, format!("the method `{name}` of an array"));
         }
         let mut values = Vec::new();
-        for arg in arguments.args {
+        for arg in arguments.args.iter().flat_map(spread_elements) {
             let value = self.expr(&arg.expr)?;
             if arg.spread.is_none() {
                 values.push((value, None));

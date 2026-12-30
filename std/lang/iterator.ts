@@ -24,7 +24,9 @@ export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
     const source = typeof given === "string"
       ? iteratorOf(retyped<typeof value, Iterable<Made>>(value))
       : sourceOf(value);
-    return source instanceof Iterator ? source : new Wrapped<Made>(source);
+    return source instanceof Iterator
+      ? retyped<typeof source, Iterator<Made>>(source)
+      : new Wrapped<Made>(source);
   }
 
   get [Symbol.toStringTag](): string {

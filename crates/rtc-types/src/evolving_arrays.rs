@@ -9,6 +9,17 @@ use crate::binder::Checker;
 use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
 
+/// What an array that began empty and without a type has held.
+#[derive(Clone, Debug, Default)]
+pub struct Followed {
+    /// The elements put in it so far.
+    now: Vec<TypeId>,
+    /// The elements put in all the arrays that the variable has had.
+    ever: Vec<TypeId>,
+    /// The other arrays that the variable was assigned.
+    assigned: Vec<TypeId>,
+}
+
 /// The methods that add elements to an array.
 const GROWING_METHODS: [&str; 2] = ["push", "unshift"];
 
@@ -31,7 +42,7 @@ impl Checker {
 
     /// Follows the elements of symbol `index` from here on; its declared type.
     pub(crate) fn follow_elements(&mut self, index: usize) -> TypeId {
-        self.declared.evolving.insert(index, Vec::new());
+        self.declared.evolving.insert(index, Followed::default());
         self.open_array()
     }
 
@@ -50,7 +61,7 @@ impl Checker {
 
     /// The type a read of symbol `index` sees when its elements are followed.
     pub(crate) fn evolving_read(&mut self, index: usize, ident: &Ident, deferred: bool) -> Option<TypeId> {
-        let elements = self.declared.evolving.get(&index)?.clone();
+        let elements = self.declared.evolving.get(&index)?.now.clone();
         let grows = self.declared.growing_read.take_if(|at: &mut BytePos| *at == ident.span.lo).is_some();
         let open = self.open_array();
         // Assigned another array, it has that one's type.
@@ -86,12 +97,16 @@ impl Checker {
         given.map(|(index, types)| (index, self.types.union(&types))).collect()
     }
 
+    /// The symbol that `symbol` is in the module that declares it: a module may export what it imports. Two that import
+    /// one name from each other never reach a declaration.
+    pub(crate) fn declared_symbol(&self, symbol: usize) -> usize {
+        let next = |at: &usize| self.symbols[*at].alias;
+        std::iter::successors(Some(symbol), next).take(self.modules.len() + 1).last().unwrap_or(symbol)
+    }
+
     /// What a read of the import `index` sees when the assignments that give `target` its type are followed in its own
     /// module alone.
     pub(crate) fn untyped_import(&mut self, index: usize, target: usize, ident: &Ident) -> Option<TypeId> {
-        // A module may export what it imports; two that import one name from each other never reach a variable.
-        let next = |at: &usize| self.symbols[*at].alias;
-        let target = std::iter::successors(Some(target), next).take(self.modules.len()).last()?;
         if self.declared.evolving.contains_key(&target) {
             self.report_unfollowed(index, ident, "any[]");
             return Some(self.open_array());
@@ -149,9 +164,12 @@ impl Checker {
 
     fn add_element(&mut self, index: usize, ty: TypeId) {
         let widened = self.types.widen(ty);
-        if let Some(elements) = self.declared.evolving.get_mut(&index) {
-            elements.push(widened);
-            if elements.len() == MAX_ADDITIONS {
+        if let Some(followed) = self.declared.evolving.get_mut(&index) {
+            followed.now.push(widened);
+            if !followed.ever.contains(&widened) {
+                followed.ever.push(widened);
+            }
+            if followed.now.len() == MAX_ADDITIONS {
                 self.report_too_large();
             }
         }
@@ -181,10 +199,21 @@ impl Checker {
         }
         let Some(index) = self.followed(&member.obj) else { return };
         for argument in arguments {
-            let ty = self.ir.type_of(self.file, &argument.expr).unwrap_or(well_known::ERROR);
-            let ty = if argument.spread.is_some() { self.element_of(ty) } else { ty };
-            self.add_element(index, ty);
+            for ty in self.added(argument) {
+                self.add_element(index, ty);
+            }
         }
+    }
+
+    /// The types of the elements that `argument` adds: `...[a, b]` those of its values, which are arguments themselves.
+    fn added(&mut self, argument: &ExprOrSpread) -> Vec<TypeId> {
+        if argument.spread.is_some()
+            && let Expr::Array(array) = crate::flow::unparenthesized(&argument.expr)
+        {
+            return array.elems.iter().flatten().flat_map(|element| self.added(element)).collect();
+        }
+        let ty = self.ir.type_of(self.file, &argument.expr).unwrap_or(well_known::ERROR);
+        vec![if argument.spread.is_some() { self.element_of(ty) } else { ty }]
     }
 
     /// After `r[i] = value`, with a numeric `i`: the element it adds.
@@ -197,17 +226,49 @@ impl Checker {
         }
     }
 
+    /// Whether `target` is a variable whose elements are followed.
+    pub(crate) fn follows(&self, target: &AssignTarget) -> bool {
+        let AssignTarget::Simple(SimpleAssignTarget::Ident(name)) = target else { return false };
+        self.lookup(&name.id.sym).is_some_and(|index| self.declared.evolving.contains_key(&index))
+    }
+
+    /// The type of `value`, assigned to a followed variable: any array fits, with the elements that it writes.
+    pub(crate) fn assign_followed(&mut self, value: &Expr, open: TypeId, at: rtc_swc::common::Span) -> TypeId {
+        let ty = self.check_expr(value, None);
+        if !self.assignable(ty, open) {
+            self.report_not_fitting(ty, open, at, false);
+        }
+        ty
+    }
+
     /// After `r = value`: an empty array begins again; whether `value` is one and `index` follows its elements.
     pub(crate) fn begin_again(&mut self, index: usize, value: TypeId) -> bool {
         let open = self.open_array();
-        let Some(elements) = self.declared.evolving.get_mut(&index) else { return false };
+        let Some(followed) = self.declared.evolving.get_mut(&index) else { return false };
         let empty = matches!(self.types.get(value), Type::Array { element, .. } if *element == well_known::NEVER);
         if empty {
-            elements.clear();
+            followed.now.clear();
         }
         let ty = if empty { open } else { self.types.widen(value) };
+        if !empty {
+            followed.assigned.push(ty);
+        }
         self.narrow_to(index, ty);
         true
+    }
+
+    /// Once the program is read: gives each followed variable the type of all that it holds, which is the one that its
+    /// place in memory has.
+    pub(crate) fn settle_elements(&mut self) {
+        for (index, Followed { ever, mut assigned, .. }) in std::mem::take(&mut self.declared.evolving) {
+            if !ever.is_empty() {
+                let element = self.types.union(&ever);
+                assigned.push(self.types.intern(Type::Array { element, readonly: false }));
+            }
+            if !assigned.is_empty() {
+                self.symbols[index].ty = self.types.union(&assigned);
+            }
+        }
     }
 }
 

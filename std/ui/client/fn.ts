@@ -1,5 +1,6 @@
 // The server functions in the browser (044 `contracts/wire.md`): `crates/rtc-client/src/unit.rs` writes `query`, `action`
 // or `stream` in place of the import of each one.
+import { called } from "./called.ts";
 import { document, EventSource, location } from "./dom.ts";
 import { type Resource, resource } from "./resource.ts";
 import { batch, effect, onCleanup, signal, untrack } from "./signals.ts";
@@ -65,19 +66,21 @@ export function stream(url: string, write: Change, read: Change): Stream<unknown
 }
 
 /** The queries of the page, by their URL, with what asks for each one again. */
-const asked = new Map<string, Set<() => void>>();
+const asked = new Map<string, Set<() => Promise<void>>>();
 
-/** Asks again for the queries that `header` names. */
-function invalidate(header: string | null): void {
+/** Asks again for the queries that `header` names; ends when they are there. */
+function invalidate(header: string | null): Promise<unknown> {
   const names = (header ?? "").split(",").map((name) => name.trim());
-  if (names.includes(PAGE)) {
-    soft.router?.refresh();
+  const all: Promise<void>[] = [];
+  if (names.includes(PAGE) && soft.router !== null) {
+    all.push(soft.router.refresh());
   }
-  for (const [url, all] of asked) {
+  for (const [url, queries] of asked) {
     if (names.includes(PAGE) || names.includes(url.slice(url.lastIndexOf("/") + 1))) {
-      all.forEach((again) => again());
+      queries.forEach((again) => all.push(again()));
     }
   }
+  return Promise.all(all);
 }
 
 /** The document of an error. */
@@ -108,10 +111,18 @@ function leaving(): Promise<never> {
   return new Promise(() => {});
 }
 
-async function call<I, O>(of: ServerFunction<I, O>, url: string, options: RequestInit): Promise<O> {
+/** What a function gave, and the end of what the page asks for again after it. */
+interface Given<O> {
+  readonly value: O;
+  readonly fresh: Promise<unknown>;
+}
+
+async function call<I, O>(of: ServerFunction<I, O>, url: string, options: RequestInit): Promise<
+  Given<O>
+> {
   const response = await fetch(url, options);
   const { headers, status } = response;
-  invalidate(headers.get("x-rt-invalidate"));
+  const fresh = invalidate(headers.get("x-rt-invalidate"));
   const next = headers.get("x-rt-redirect");
   if (next !== null) {
     if (soft.router === null) {
@@ -129,28 +140,40 @@ async function call<I, O>(of: ServerFunction<I, O>, url: string, options: Reques
     const isKnown = (headers.get("content-type") ?? "").startsWith("application/problem+json");
     throw new FnError(isKnown ? await response.json() as Document : {}, status);
   }
-  return status === NO_CONTENT ? undefined as O : of.valueOf$(await response.text());
+  const value = status === NO_CONTENT ? undefined as O : of.valueOf$(await response.text());
+  return { value, fresh };
 }
 
-function posted(text: string | undefined): RequestInit {
+function posted(input: string | FormData | undefined): RequestInit {
   const token = CSRF.exec(document.cookie)?.[1];
   const headers: [string, string][] = [["accept", JSON_TYPE]];
   if (token !== undefined) {
     headers.push(["x-rt-csrf", token]);
   }
-  if (text === undefined) {
+  if (input === undefined) {
     return { method: "POST", headers };
   }
-  return { method: "POST", headers: [...headers, ["content-type", JSON_TYPE]], body: text };
+  if (typeof input === "string") {
+    headers.push(["content-type", JSON_TYPE]);
+  }
+  return { method: "POST", headers, body: input };
 }
 
-function ask<I, O>(of: Query<I, O>, input: I): Promise<O> {
+/** Calls an action with its input, or with the fields of a form. */
+function send<I, O>(of: Action<I, O>, input: I | FormData): Promise<Given<O>> {
+  return call(of, of.url, posted(input instanceof FormData ? input : of.textOf(input)));
+}
+
+async function ask<I, O>(of: Query<I, O>, input: I): Promise<O> {
   const text = of.textOf(input);
   const url = of.urlOf(text);
   // The cache of the browser sends the `ETag` of the output that it has.
-  return url.length > LONGEST
-    ? call(of, of.url, posted(text))
-    : call(of, url, { headers: [["accept", JSON_TYPE]] });
+  const { value } = await (
+    url.length > LONGEST
+      ? call(of, of.url, posted(text))
+      : call(of, url, { headers: [["accept", JSON_TYPE]] })
+  );
+  return value;
 }
 
 export interface ActionState<O> {
@@ -171,7 +194,9 @@ export function useAction<I, O>(of: Action<I, O>): ActionCall<I, O> {
       setError(undefined);
     });
     try {
-      const value = await call(of, of.url, posted(of.textOf(input)));
+      const given = send(of, input);
+      called(given);
+      const { value } = await given;
       setResult({ value });
       return value;
     } catch (thrown) {
@@ -184,11 +209,37 @@ export function useAction<I, O>(of: Action<I, O>): ActionCall<I, O> {
   return [run, { pending: () => count() > 0, error, result: () => result().value }];
 }
 
+export function useActionState<I, O, S>(
+  of: Action<I, O>,
+  initial: S,
+  reduce: (state: S, result: O) => S = (_, result) => result as unknown as S,
+): [state: () => S, submit: (input: I | FormData) => Promise<void>, pending: () => boolean] {
+  const [state, setState] = signal(initial);
+  const [count, setCount] = signal(0);
+  /** The end of the submissions before the next one. */
+  let queue: Promise<void> = Promise.resolve();
+  const submit = async (input: I | FormData): Promise<void> => {
+    setCount((before) => before + 1);
+    // One that fails ends the ones that wait for it.
+    const given = queue.then(() => send(of, input));
+    called(given);
+    const own = given.then(({ value }) => setState((before) => reduce(before, value)));
+    queue = own;
+    try {
+      await own;
+    } catch (error) {
+      queue = Promise.resolve();
+      throw error;
+    } finally {
+      setCount((before) => before - 1);
+    }
+  };
+  return [state, submit, () => count() > 0];
+}
+
 export function useQuery<I, O>(of: Query<I, O>, input: () => I): Resource<O> {
   const made = resource(input, (value) => ask(of, value));
-  const again = (): void => {
-    made[1].refetch();
-  };
+  const again = made[1].refetch;
   const all = asked.get(of.url) ?? new Set();
   asked.set(of.url, all);
   all.add(again);

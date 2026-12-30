@@ -352,6 +352,9 @@ impl Checker {
                 JSXAttrOrSpread::SpreadElement(spread) => {
                     let ty = self.jsx_expression(&spread.expr, None, known);
                     self.report_replaced(&mut written, ty);
+                    if let Some(props) = props {
+                        self.record_lost(spread.expr.span(), ty, props);
+                    }
                     given.extend(self.jsx_spread(ty, props, element.opening.name.span()));
                     continue;
                 }
@@ -407,6 +410,7 @@ impl Checker {
         if !self.assignable(ty, wanted) {
             self.report_misfit(expr, ty, wanted, at, false);
         }
+        self.record_any(expr, ty, wanted);
         ty
     }
 
@@ -499,6 +503,7 @@ impl Checker {
             }
         };
         if self.assignable(value, wanted) {
+            self.record_children(children, types, (wanted, is_alone));
             return;
         }
         let is_list = |checker: &Self, ty: TypeId| {
@@ -527,6 +532,24 @@ impl Checker {
         let wanted = if is_alone { wanted } else { self.elements_of(&lists) };
         for (child, ty) in children.iter().zip(types) {
             self.check_jsx_child(child, *ty, wanted, tag);
+        }
+    }
+
+    /// Records what the children of `types` take from `any` to `wanted`, the type of `children`.
+    fn record_children(&mut self, children: &[&JSXElementChild], types: &[TypeId], (wanted, is_alone): (TypeId, bool)) {
+        let wanted = if is_alone {
+            wanted
+        } else {
+            let mut lists = self.child_members(wanted);
+            lists.retain(|member| matches!(self.types.get(*member), Type::Array { .. }));
+            self.elements_of(&lists)
+        };
+        for (child, ty) in children.iter().zip(types) {
+            if let JSXElementChild::JSXExprContainer(container) = child
+                && let JSXExpr::Expr(expr) = &container.expr
+            {
+                self.record_any(expr, *ty, wanted);
+            }
         }
     }
 

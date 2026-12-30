@@ -5,15 +5,9 @@ import { sha256 } from "../crypto/hash.ts";
 import { token as randomToken } from "../crypto/random.ts";
 import { Duration } from "../time/duration.ts";
 import { is } from "../validate/mod.ts";
+import type { LinkStore } from "./link_store.ts";
 import type { Sealer } from "./sealed.ts";
 import type { SessionContext } from "./session.ts";
-
-/** Where the server keeps the links that wait for their click. */
-export interface LinkStore {
-  save(name: string, record: string, ttl: Duration): Promise<void>;
-  /** The record named `name`, which is no longer there afterwards. Of two that ask at once only one has it. */
-  take(name: string): Promise<string | null>;
-}
 
 /** What a link says of who opened it. */
 export interface Opened {

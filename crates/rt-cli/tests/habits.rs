@@ -297,7 +297,7 @@ fn an_event_handler_is_a_habit_only_in_a_module_of_react_without_islands() {
     let react = format!("import React from \"react\";\n{button}");
     assert_eq!(codes("save.tsx", &react), ["habit::react-event-handler"]);
     let rt = format!("import {{ signal }} from \"rt:ui\";\nexport const [n] = signal(0);\n{button}");
-    assert_eq!(codes("save.tsx", &rt), Vec::<&str>::new());
+    assert_eq!(codes("save.tsx", &rt), ["ui::client-only"]);
     let both = format!("import {{ island }} from \"rt:ui\";\n{react}export const Other = island(Save);\n");
     assert_eq!(codes("save.tsx", &both), ["module::not-declared"]);
 }

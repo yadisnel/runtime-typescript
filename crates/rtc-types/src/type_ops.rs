@@ -336,13 +336,16 @@ impl Checker {
                     self.declared.early_queries += 1;
                     return well_known::ERROR;
                 };
-                let target = self.symbols[s].alias;
+                let target = self.symbols[s].alias.map(|target| self.declared_symbol(target));
                 self.type_late(target.unwrap_or(s));
                 if let Some(ty) = target.and_then(|target| self.untyped_import(s, target, ident)) {
                     return ty;
                 }
                 let narrowed = if self.declared.type_literal_depth == 0 { self.narrowed(s) } else { None };
-                narrowed.unwrap_or(self.symbols[s].ty)
+                // An import may be bound before the module that declares it is checked.
+                let bound = self.symbols[s].ty;
+                let of_declared = target.filter(|_| bound == well_known::ERROR).map(|target| self.symbols[target].ty);
+                narrowed.unwrap_or(of_declared.unwrap_or(bound))
             }
             TsEntityName::TsQualifiedName(qualified) => {
                 let object = self.entity_value(&qualified.left);

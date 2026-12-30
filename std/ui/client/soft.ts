@@ -3,7 +3,8 @@
 /** What the server functions ask of the router. */
 interface Soft {
   go(url: string): void;
-  refresh(): void;
+  /** Ends when the page is there. */
+  refresh(): Promise<void>;
 }
 
 export const soft: { router: Soft | null } = { router: null };

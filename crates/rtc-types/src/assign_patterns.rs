@@ -25,6 +25,9 @@ impl Checker {
         if !untyped && !self.assignable(value, own) {
             self.report_not_fitting(value, own, target.span(), false);
         }
+        if !untyped {
+            self.record_lost(target.span(), value, own);
+        }
         if let Expr::Ident(ident) = unparenthesized(target)
             && let Some(index) = self.lookup(&ident.sym)
         {

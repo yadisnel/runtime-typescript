@@ -1,12 +1,20 @@
 """Adds to `rt:collections` of a toolchain a `StringMap`: the text of `HashMap` and of its table with `string` and `i64`
-written in place of their type parameters (008 SC-002).
+written in place of their type parameters (008 SC-002). Writes the module of the program that makes one.
 
-Usage: specialize.py <toolchain>/std/collections
+Usage: specialize.py <toolchain>/std/collections <project>/src/by_hand.ts
 """
 
 import pathlib
 import re
 import sys
+
+
+BY_HAND = """import { StringMap } from "rt:collections";
+
+export function stringMap(): StringMap {
+  return new StringMap();
+}
+"""
 
 
 def replaced(text: str, changes: list[tuple[str, str]]) -> str:
@@ -41,6 +49,7 @@ def main() -> None:
     if export not in index.read_text(encoding="utf-8"):
         with index.open("a", encoding="utf-8") as file:
             file.write(export)
+    pathlib.Path(sys.argv[2]).write_text(BY_HAND, encoding="utf-8")
 
 
 if __name__ == "__main__":

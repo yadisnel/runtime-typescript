@@ -1,6 +1,7 @@
 // 008 SC-002: `HashMap<string, i64>` against the map that `specialize.py` writes for those types alone. It prints the
 // milliseconds of each round.
-import { HashMap, StringMap } from "rt:collections";
+import { HashMap } from "rt:collections";
+import { stringMap } from "./by_hand.ts";
 
 const KEYS = 100_000;
 const TIMES = 20;
@@ -23,7 +24,7 @@ function generic(): i64 {
 }
 
 function byHand(): i64 {
-  const map = new StringMap();
+  const map = stringMap();
   let sum: i64 = 0;
   for (let time = 0; time < TIMES; time += 1) {
     for (const key of keys) {

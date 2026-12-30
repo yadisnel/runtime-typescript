@@ -628,7 +628,7 @@ fn is_same_method(types: &Interner, source: &Signature, target: &Signature) -> b
 /// What each type parameter of a generic `source` stands for in a call through `target`: what the target's parameters
 /// give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its constraint, or
 /// `unknown`, when neither does.
-fn given_by(types: &mut Interner, source: &Signature, target: &Signature) -> Vec<(u32, TypeId)> {
+pub(crate) fn given_by(types: &mut Interner, source: &Signature, target: &Signature) -> Vec<(u32, TypeId)> {
     let mut map: Vec<(u32, TypeId)> = Vec::new();
     for (i, param) in source.params.iter().enumerate() {
         if let Some(given) = param_at(types, target, i) {

@@ -63,7 +63,7 @@ pub struct Habits {
     /// The constructs, in the order of the file.
     pub found: Vec<Habit>,
     /// The places whose other errors the constructs explain: the specifiers of their imports, the names of Node's
-    /// globals and the `any` of a response.
+    /// globals, the `any` of a response and the names of the event handlers.
     pub explained: Vec<Range<u32>>,
 }
 
@@ -380,9 +380,9 @@ impl<'a> Visit<'a> for Finder {
         let opening = &element.opening;
         let is_html = matches!(&opening.name, JSXElementName::Ident(tag) if tag.sym.starts_with(|c: char| c.is_ascii_lowercase()));
         if let (true, Some(react)) = (is_html, self.events.clone()) {
-            for attribute in opening.attrs.iter().filter_map(event_handler) {
+            for (attribute, name) in opening.attrs.iter().filter_map(event_handler) {
                 self.add(Code::HabitReactEventHandler, attribute);
-                self.out.explained.push(react.clone());
+                self.out.explained.extend([react.clone(), name]);
             }
         }
         walk_jsx(self, element);
@@ -482,12 +482,13 @@ fn loose_body(declarator: &VarDeclarator) -> Option<Range<u32>> {
     (is_any(ty) && is_response_body(declarator.init.as_ref()?)).then(|| range(ty))
 }
 
-/// The place of an attribute that is an event handler of React.
-fn event_handler(attribute: &JSXAttrOrSpread) -> Option<Range<u32>> {
+/// The place of an attribute that is an event handler of React, and the one of its name.
+fn event_handler(attribute: &JSXAttrOrSpread) -> Option<(Range<u32>, Range<u32>)> {
     let JSXAttrOrSpread::JSXAttr(attribute) = attribute else { return None };
     let JSXAttrName::Ident(name) = &attribute.name else { return None };
     let is_event = name.sym.strip_prefix("on").is_some_and(|event| event.starts_with(|c: char| c.is_ascii_uppercase()));
-    (is_event && matches!(attribute.value, Some(JSXAttrValue::JSXExprContainer(_)))).then(|| range(attribute))
+    (is_event && matches!(attribute.value, Some(JSXAttrValue::JSXExprContainer(_))))
+        .then(|| (range(attribute), range(name)))
 }
 
 fn exported_name(name: &ModuleExportName) -> String {

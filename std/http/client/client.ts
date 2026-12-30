@@ -12,7 +12,7 @@ import { NetError } from "../../net/errors.ts";
 import { wrapped } from "../../net/native.ts";
 import { Duration } from "../../time/duration.ts";
 import { Instant } from "../../time/instant.ts";
-import { Body } from "../../web/body.ts";
+import { Body, chunkOf } from "../../web/body.ts";
 import { Headers as AnswerHeaders } from "../../web/headers.ts";
 import type { Fields } from "../../web/native.ts";
 import { Response as Answer } from "../../web/response.ts";
@@ -99,17 +99,15 @@ async function givenBody(init: ClientRequestInit, headers: Headers, limits: Limi
 }
 
 /** Reads a stream of the program within the time of the request. */
-async function readWithin(body: ReadableStream<Uint8Array>, { end, signal }: Limits): Promise<
-  Bytes
-> {
+async function readWithin(body: ReadableStream<unknown>, { end, signal }: Limits): Promise<Bytes> {
   const over = new AbortController();
   const time = end === undefined
     ? undefined
     : setTimeout(() => over.abort(late()), end.since(Instant.now()).totalMillis());
   const stops = signal === undefined ? over.signal : AbortSignal.any([over.signal, signal]);
   const parts: Bytes[] = [];
-  const kept = new WritableStream<Uint8Array>({
-    write: (part) => void parts.push(Bytes.from(part)),
+  const kept = new WritableStream<unknown>({
+    write: (part) => void parts.push(Bytes.from(retyped<Octets, Uint8Array>(chunkOf(part)))),
   });
   try {
     await body.pipeTo(kept, { signal: stops });

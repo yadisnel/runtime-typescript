@@ -324,6 +324,10 @@ impl FunctionCx<'_, '_> {
             let Type::Struct(shape) = self.cx.class_type(class, span)? else { return Ok(self.boolean(false)) };
             return Ok(self.body.emit(Op::InstanceOf { value, shape }, Type::I1));
         }
+        // No object is of a class that the program never makes.
+        if self.cx.program().class_of_instance(ty).is_some() {
+            return Ok(self.boolean(false));
+        }
         self.has_shape_of(value, ty, span)
     }
 

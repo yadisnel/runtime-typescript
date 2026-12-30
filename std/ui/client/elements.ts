@@ -95,6 +95,24 @@ export class Place {
   }
 }
 
+/** The node that what runs now goes in: the calls of the components and the values of an island. */
+let around: DomNode | null = null;
+
+export function host(): DomNode | null {
+  return around;
+}
+
+/** Runs `f`, whose components go in `node`. */
+export function inside<T>(node: DomNode | null, f: () => T): T {
+  const outer = around;
+  around = node;
+  try {
+    return f();
+  } finally {
+    around = outer;
+  }
+}
+
 export function element(mount: (to: Place) => void): View {
   return new View(mount);
 }
@@ -201,9 +219,9 @@ export function child(to: Place, read: () => Element): void {
   let end = to.isWritten ? null : to.mark(END);
   let hadText = false;
   effect(() => {
-    const value = read();
-    const isPlain = isText(value);
     const { nextSibling, parentNode } = start;
+    const value = inside(parentNode, read);
+    const isPlain = isText(value);
     if (end === null) {
       take(to, value);
       end = to.mark(END);
@@ -243,7 +261,7 @@ export function texts(inside: Place, read: () => Element): void {
 
 /** What a component gives. Its own reads do not run it again: the ones of its elements do. */
 export function component(to: Place, call: () => Element): void {
-  const given = untrack(call);
+  const given = inside(to.parent, () => untrack(call));
   if (given instanceof Live) {
     put(to, given);
     return;

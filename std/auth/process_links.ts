@@ -2,7 +2,7 @@
 // answers each request.
 import { submitTo } from "../core/smp.ts";
 import type { Duration } from "../time/duration.ts";
-import type { LinkStore } from "./magic_link.ts";
+import type { LinkStore } from "./link_store.ts";
 
 interface Kept {
   readonly record: string;
