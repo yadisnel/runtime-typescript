@@ -77,6 +77,10 @@ impl Project {
     }
 }
 
+/// How the message starts with the build that serves, and the one that tells a page to load again.
+const READY: &str = r#"{"type":"ready","build":"#;
+const RELOAD: &str = r#"{"type":"reload"}"#;
+
 /// The WebSocket of a page with `rt dev`. The texts of the server have no mask, so they are read as they come.
 struct Socket(TcpStream, String);
 
@@ -92,19 +96,41 @@ impl Socket {
         );
         stream.write_all(head.as_bytes()).expect("sent");
         let mut socket = Self(stream, String::new());
-        socket.wait_for("101 ");
+        socket.read_until("101 ");
         socket
     }
 
     /// Reads until `text` comes, and gives what came with it.
     fn wait_for(&mut self, text: &str) -> String {
+        self.read_until(text);
+        std::mem::take(&mut self.1)
+    }
+
+    fn read_until(&mut self, text: &str) {
         let mut buffer = [0; 1 << 14];
         while !self.1.contains(text) {
             let length = self.0.read(&mut buffer).expect("a message");
             assert!(length > 0, "the connection ended without {text}: {}", self.1);
             self.1.push_str(&String::from_utf8_lossy(&buffer[..length]));
         }
-        std::mem::take(&mut self.1)
+    }
+
+    /// Reads as the client does until the page of the build `ready` has to reload: because `rt dev` says so, or because
+    /// the process that answers after the connection ended is of another build.
+    fn wait_for_reload(mut self, address: SocketAddr, ready: &str) {
+        let start = Instant::now();
+        let mut buffer = [0; 1 << 14];
+        loop {
+            assert!(start.elapsed() < PATIENCE, "the page of {ready} is not told to reload: {}", self.1);
+            match self.0.read(&mut buffer) {
+                Ok(length @ 1..) => self.1.push_str(&String::from_utf8_lossy(&buffer[..length])),
+                _ => self = Self::open(address),
+            }
+            let is_of_another = self.1.contains(READY) && !self.1.contains(ready);
+            if self.1.contains(RELOAD) || is_of_another {
+                return;
+            }
+        }
     }
 }
 
@@ -165,13 +191,14 @@ fn a_build_that_fails_leaves_the_one_before() {
     let project = Project::start(&program(), "dev-failure");
     project.wait_for("0");
     let mut page = Socket::open(project.server.address);
-    page.wait_for(r#""type":"ready""#);
+    let first = page.wait_for(READY);
+    let ready = first[first.find(READY).expect("a build")..].split_inclusive('}').next().expect("a message");
     project.save("src/answer.ts", "export const answer: string = 1;\n");
     let error = page.wait_for("type::not-assignable");
     assert!(error.contains(r#""type":"error""#), "{error}");
     assert_eq!(Client::connect(project.server.address).get("/").body, "0");
     project.save("src/answer.ts", "export const answer = \"1\";\n");
-    page.wait_for(r#""type":"reload""#);
+    page.wait_for_reload(project.server.address, ready);
     project.wait_for("1");
 }
 

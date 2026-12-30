@@ -167,13 +167,12 @@ impl Backend for LlvmBackend {
         let content = program::text(program, &fragments, cpu.attributes())?.into_bytes();
         texts.push(Input { name: NAME.to_owned(), content });
         self.read_profile(llvm);
-        let mut prepared = link::prepare(tools, &texts, self)?;
+        let prepared = link::prepare(tools, &texts, self)?;
         let units = if self.lto == Lto::Thin {
             thin::emit(tools, &prepared)?
         } else {
-            let runtime = self.runtime.iter().map(|runtime| runtime.bitcode.clone());
-            prepared.extend(runtime.map(|content| Input { name: "@runtime".to_owned(), content }));
-            link::whole(tools, &prepared, &self.roots(program))?.emit(tools)?
+            let runtime = self.runtime.as_ref().map(|runtime| &*runtime.bitcode);
+            link::whole(tools, (&prepared, runtime), &self.roots(program))?.emit(tools)?
         };
 
         let (mut objects, mut codes, mut names) = (Vec::new(), Vec::new(), HashSet::new());

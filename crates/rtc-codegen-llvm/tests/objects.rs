@@ -6,9 +6,10 @@ use std::process::Command;
 
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, ObjectFile, Target};
 use rtc_codegen_harness::elf::Object;
-use rtc_codegen_llvm::{LlvmBackend, Lto, Profile, tool};
+use rtc_codegen_llvm::{LlvmBackend, Lto, Profile, Runtime, tool};
 use rtc_ir::parser::parse;
 use rtc_ir::{Initializers, Program};
+use rtc_llvm_sys::{Context, Llvm};
 
 const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
 /// `EM_X86_64` and `EM_AARCH64`.
@@ -100,6 +101,40 @@ fn a_function_that_was_inlined_keeps_its_place_and_those_of_its_calls() {
             call = inlined.at.call;
         }
         assert_eq!(around, [("lib.ts#half", "lib.ts", 8, 10), ("lib.ts#total", "main.ts", 2, 9)], "{target:?}");
+    }
+}
+
+/// A runtime whose Rust was compiled with its lines. The first places of the program have the same numbers.
+const RUNTIME: &str = r#"define void @helper(ptr %at) noinline !dbg !4 {
+  store volatile i64 1, ptr %at, align 8, !dbg !5
+  ret void, !dbg !6
+}
+!llvm.dbg.cu = !{!0}
+!llvm.module.flags = !{!2}
+!0 = distinct !DICompileUnit(language: DW_LANG_Rust, file: !1, isOptimized: true, runtimeVersion: 0, emissionKind: LineTablesOnly)
+!1 = !DIFile(filename: "helper.rs", directory: "/")
+!2 = !{i32 2, !"Debug Info Version", i32 3}
+!3 = !DISubroutineType(types: !{})
+!4 = distinct !DISubprogram(name: "helper", scope: !1, file: !1, line: 1, scopeLine: 1, type: !3, spFlags: DISPFlagDefinition, unit: !0)
+!5 = !DILocation(line: 1, scope: !4)
+!6 = !DILocation(line: 2, scope: !4)
+"#;
+
+#[test]
+fn the_lines_of_the_runtime_are_not_places_of_the_program() {
+    let context = Context::new(Llvm::load().expect("LLVM"));
+    let bitcode = context.parse("helper", RUNTIME).unwrap_or_else(|error| panic!("{error}")).bitcode();
+    let runtime = Some(Runtime { bitcode, needed: vec!["helper".to_owned()] });
+    let backend = LlvmBackend { runtime, ..LlvmBackend::default() };
+    for target in TARGETS {
+        let objects = compile_with(&backend, &program(), target, 1);
+        let has = |object: &ObjectFile| {
+            Object::read(&object.bytes).symbols.iter().any(|s| s.name == "helper" && s.section != 0)
+        };
+        let is_there = objects.iter().any(has);
+        assert!(is_there, "{target:?}: the runtime is in the program");
+        let functions = objects.iter().flat_map(|object| &object.lines.functions);
+        assert_eq!(functions.map(|function| &*function.symbol).collect::<Vec<_>>(), ["main.ts#@init"], "{target:?}");
     }
 }
 
