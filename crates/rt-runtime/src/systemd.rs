@@ -43,14 +43,20 @@ fn abstract_address(name: &str) -> io::Result<SocketAddr> {
 }
 
 /// Tells `state` to whoever started the process, if it asked for it. One that has gone changes nothing for the program,
-/// so the log says it.
+/// so the log says it, unless the process ends too, as with `rt dev` when somebody interrupts both.
 pub fn notify(state: &str) {
     let address = std::env::var(SOCKET_VARIABLE).unwrap_or_default();
     if !address.is_empty()
         && let Err(error) = send(&address, state)
+        && !(state == STOPPING && has_gone(&error))
     {
         eprintln!("warning: `{state}` was not told to {SOCKET_VARIABLE}: {error}");
     }
+}
+
+/// Whether nobody listens at the socket any more.
+fn has_gone(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused)
 }
 
 /// How often the process says that it is alive: half of the time that systemd waits, as `sd_watchdog_enabled(3)`

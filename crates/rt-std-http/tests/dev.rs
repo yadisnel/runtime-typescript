@@ -91,6 +91,26 @@ fn other_machines_get_nothing_unless_a_host_was_asked_for() {
 }
 
 #[test]
+fn a_process_that_leaves_sends_a_browser_to_the_next_one() {
+    let mode = ("Sec-Fetch-Mode", "navigate");
+    let page = ("Accept", "text/html,application/xhtml+xml");
+    for request in [get("/a?b=1", &[mode]), get("/a?b=1", &[page]), get("/_rt/dev/client.js", &[mode])] {
+        let Some(Answer::Whole(answer)) = Dev::moved(&request) else { panic!("{request:?} is not sent") };
+        assert_eq!((answer.status, answer.body.len()), (307, 0));
+        assert_eq!(answer.headers, fields(&[("Location", &request.target), ("Cache-Control", "no-store")]));
+    }
+    // Another client, a WebSocket, a target that is another site and a request with a body.
+    let post = Request { headers: fields(&[mode]), ..Request::new("POST", "/a") };
+    let others = [get("/a", &[("Accept", "*/*")]), handshake("Accept", None), get("//evil.example/", &[mode]), post];
+    for request in others {
+        assert_eq!(Dev::moved(&request), None, "{request:?}");
+    }
+    let socket =
+        Request { headers: [fields(&[mode]), fields(&HANDSHAKE)].concat(), ..Request::new("GET", SOCKET_PATH) };
+    assert_eq!(Dev::moved(&socket), None);
+}
+
+#[test]
 fn a_web_socket_starts_with_the_answer_of_its_key() {
     let answer = dev().answer(&handshake("", None), HERE);
     let expected = fields(&[

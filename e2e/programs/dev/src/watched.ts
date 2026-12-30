@@ -1,22 +1,25 @@
 const COUNT = `const loads = Number(sessionStorage.getItem("loads") ?? 0) + 1;
 sessionStorage.setItem("loads", String(loads));
-let last = "";
 `;
 
-/** The script that tells the program each text of `shown` that is not the last one. */
+/** The script that tells the program the text of `shown` again and again: the next process does not know the last one. */
 function telling(shown: string): string {
   return `${COUNT}setInterval(() => {
   ${shown}
-  if (text === last) return;
-  fetch("/seen", { method: "POST", body: text }).then(() => { last = text; }, () => {});
+  fetch("/seen", { method: "POST", body: text }).catch(() => {});
 }, 20);
 `;
 }
 
 /** The scripts of the pages, by their path: the policy of the answers of `rt` lets no script be inside a page. */
 export const scripts: ReadonlyMap<string, string> = new Map([
-  ["/watched.js", telling(`const cover = document.querySelector("rt-dev-overlay")?.shadowRoot.querySelector(".cover");
-  const text = loads + " " + (cover?.innerText ?? "nothing");`)],
+  [
+    "/watched.js",
+    telling(
+      `const cover = document.querySelector("rt-dev-overlay")?.shadowRoot.querySelector(".cover");
+  const text = loads + " " + (cover?.innerText ?? "nothing");`,
+    ),
+  ],
   ["/styled.js", telling(`const color = getComputedStyle(document.body).color;
   const text = loads + " " + color + " " + document.styleSheets.length;`)],
 ]);

@@ -21,7 +21,7 @@ use rt_runtime::{Alarm, Reader, TcpStream, Writer, spawn, spawn_blocking};
 use crate::accepted::Accepted;
 use crate::accepted_link;
 use crate::assets::FileBody;
-use crate::dev::Answer;
+use crate::dev::{Answer, Dev};
 use crate::dev_link;
 use crate::drain::Entered;
 use crate::fetch_bridge::{Answered, Apart, Options, answer};
@@ -423,9 +423,9 @@ impl Connection {
 
     /// Answers a request that is for `rt dev`; whether it was.
     fn answer_of_dev(&self, id: u32, request: &Request) -> bool {
-        let Some(answer) = self.shared.options.dev.as_ref().and_then(|dev| dev.answer(request, self.peer)) else {
-            return false;
-        };
+        let Some(dev) = &self.shared.options.dev else { return false };
+        let moved = if self.is_ending() { Dev::moved(request) } else { None };
+        let Some(answer) = moved.or_else(|| dev.answer(request, self.peer)) else { return false };
         let mut protocol = self.protocol.borrow_mut();
         match answer {
             Answer::Whole(answer) => protocol.respond(id, &answer),
