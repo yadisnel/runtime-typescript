@@ -55,6 +55,12 @@ extern "C" fn fs_module() -> i64 {
     rt_std_fs::calls::MODULE.address()
 }
 
+/// Whether `module` is that of `rt:fs`.
+#[must_use]
+pub fn is_of_files(module: &'static calls::Module) -> bool {
+    std::ptr::eq(module, &raw const rt_std_fs::calls::MODULE)
+}
+
 extern "C" fn sql_module() -> i64 {
     rt_std_sql::calls::MODULE.address()
 }

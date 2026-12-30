@@ -31,6 +31,9 @@ const MEMORY: &str = "out of memory";
 /// That of a program that asks for the time without a date, and the start of that of one that reads what is not declared.
 const CLOCK: &str = "no clock";
 const DENIED: &str = "denied ";
+/// Those of a program that changes a file, and of one that uses the network.
+const WRITE: &str = "write";
+const NETWORK: &str = "network";
 /// The memory of the objects of an evaluation.
 const HEAP: u64 = 64 << 20;
 /// The line of a program whose build has a date, and that date.
@@ -130,6 +133,8 @@ fn check(path: &Path) -> Option<Result<(), String>> {
                 Reason::Threw(stack) => stack.starts_with(thrown) && stack.contains("main.ts:3:"),
                 Reason::Memory => thrown == MEMORY,
                 Reason::Denied(Denied::Clock) => thrown == CLOCK,
+                Reason::Denied(Denied::Write) => thrown == WRITE,
+                Reason::Denied(Denied::Network) => thrown == NETWORK,
                 Reason::Denied(Denied::Read(path)) => thrown.strip_prefix(DENIED) == Some(path),
                 _ => false,
             },
