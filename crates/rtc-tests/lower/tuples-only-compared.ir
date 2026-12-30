@@ -187,7 +187,7 @@ shape 0 "@object.7" vtable 0 {  }
 shape 1 "@object.6" extends 0 vtable 1 {  }
 shape 2 "@object.5" extends 1 vtable 2 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64 }
 shape 3 "@object.4" extends 2 vtable 3 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64, held: array<str> }
-shape 4 "@recursive.0" { value: array<union<2>> }
+shape 4 "@recursive.96680ded49fb9421" { value: array<union<2>> }
 shape 5 "@object.8" extends 2 vtable 4 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64, held: array<union<3>> }
 shape 6 "@object.12" vtable 5 {  }
 shape 7 "@tuple.str.str" { 0: str, 1: str }
@@ -198,7 +198,7 @@ shape 11 "@object.16" vtable 7 {  }
 shape 12 "@object.15" extends 11 vtable 8 { from: f64, keys: ptr }
 shape 13 "@object.25" { value: str, done: i1 }
 shape 14 "@object.20" vtable 9 {  }
-shape 15 "@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { 0: str, 1: union<3> }
+shape 15 "@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { 0: str, 1: union<3> }
 shape 16 "@object.19" extends 14 vtable 10 { from: f64, keys: ptr }
 shape 17 "@object.27" { value: struct<15>, done: i1 }
 shape 18 "@object.24" vtable 11 {  }
@@ -216,7 +216,7 @@ shape 29 "@iterable.@tuple.str.str" { object: ptr, list: ptr, length: closure<(p
 shape 30 "@object.2" { #names: ptr }
 shape 31 "@object.3" { #names: ptr }
 shape 32 "@object.25" { value: union<9>, done: i1 }
-shape 33 "@iterable.@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<15>> }
+shape 33 "@iterable.@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<15>> }
 union 0 = array<f64> | undefined
 union 1 = f64 | undefined
 union 2 = struct<4> | f64 | i1 | ptr | str | null
@@ -2763,8 +2763,8 @@ shape 0 "@object.12" vtable 0 {  }
 shape 1 "@tuple.str.str" { 0: str, 1: str }
 shape 2 "@object.16" vtable 1 {  }
 shape 3 "@object.20" vtable 2 {  }
-shape 4 "@recursive.0" { value: array<union<3>> }
-shape 5 "@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { 0: str, 1: union<4> }
+shape 4 "@recursive.96680ded49fb9421" { value: array<union<3>> }
+shape 5 "@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { 0: str, 1: union<4> }
 shape 6 "@object.24" vtable 3 {  }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = ptr | undefined
@@ -2997,7 +2997,7 @@ block0:
 }
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
-shape 0 "@recursive.0" { value: array<union<0>> }
+shape 0 "@recursive.96680ded49fb9421" { value: array<union<0>> }
 shape 1 "@tuple.str.str" { 0: str, 1: str }
 union 0 = struct<0> | f64 | i1 | ptr | str | null
 union 1 = array<union<0>> | f64 | i1 | ptr | str | null
@@ -3100,8 +3100,8 @@ shape 1 "@object.2" { #names: ptr }
 shape 2 "@iterable.@tuple.str.str" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<0>> }
 shape 3 "@object.12" vtable 0 {  }
 shape 4 "@object.20" vtable 1 {  }
-shape 5 "@recursive.0" { value: array<union<8>> }
-shape 6 "@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { 0: str, 1: union<9> }
+shape 5 "@recursive.96680ded49fb9421" { value: array<union<8>> }
+shape 6 "@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { 0: str, 1: union<9> }
 shape 7 "@object.24" vtable 2 {  }
 shape 8 "@object.25" { value: union<3>, done: i1 }
 shape 9 "@object.26" { value: struct<0>, done: i1 }
@@ -3109,7 +3109,7 @@ shape 10 "@object.27" { value: struct<6>, done: i1 }
 shape 11 "@object.28" { value: union<9>, done: i1 }
 shape 12 "@object.1" { #members: ptr }
 shape 13 "@object.3" { #names: ptr }
-shape 14 "@iterable.@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<6>> }
+shape 14 "@iterable.@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<6>> }
 shape 15 "@object.16" vtable 3 {  }
 union 0 = struct<0> | str
 union 1 = struct<0> | array<str>
@@ -3447,8 +3447,8 @@ block42:
     v119 = make_union 9, 5, v118 span(42:70)
     store_field v116, 1, v119
     array_push v104, v116 span(42:45)
-    v120 = make_closure @"main.ts#@length.array<@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)>" span(42:23)
-    v121 = make_closure @"main.ts#@element.array<@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)>.@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)"
+    v120 = make_closure @"main.ts#@length.array<@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)>" span(42:23)
+    v121 = make_closure @"main.ts#@element.array<@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)>.@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)"
     v122 = cast.ptr v104
     v123 = cast.ptr v104
     v124 = alloc_beside struct<14>, v104
@@ -3565,14 +3565,14 @@ block7(v13: str):
     return
 }
 
-fn @"main.ts#@length.array<@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)>"(v0: ptr, v1: ptr) -> i64 span(main.ts:42:23) {
+fn @"main.ts#@length.array<@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)>"(v0: ptr, v1: ptr) -> i64 span(main.ts:42:23) {
 block0:
     v2 = cast.array<struct<6>> v1
     v3 = array_len v2
     return v3
 }
 
-fn @"main.ts#@element.array<@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)>.@tuple.str.(array<(@recursive.0|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)"(v0: ptr, v1: ptr, v2: i64) -> struct<6> span(main.ts:42:23) {
+fn @"main.ts#@element.array<@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)>.@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)"(v0: ptr, v1: ptr, v2: i64) -> struct<6> span(main.ts:42:23) {
 block0:
     v3 = cast.array<struct<6>> v1
     v4 = load_elem v3, v2
