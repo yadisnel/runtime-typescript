@@ -25,12 +25,17 @@ export declare const mail: {
   render<P>(template: Component<P>, props: P): Promise<{ html: string; text: string }>;
   Email(props: { lang?: string; children: JSX.Element }): JSX.Element;
   Section(props: { children: JSX.Element } & EmailStyle): JSX.Element;
+  Row(props: { children: JSX.Element } & EmailStyle): JSX.Element;
+  Column(props: { children: JSX.Element; width?: string } & EmailStyle): JSX.Element;
+  Text(props: { children: JSX.Element } & EmailStyle): JSX.Element;
+  Heading(props: { children: JSX.Element; level?: 1 | 2 | 3 } & EmailStyle): JSX.Element;
   Button(props: { href: string; children: string } & EmailStyle): JSX.Element;
+  Link(props: { href: string; children: JSX.Element } & EmailStyle): JSX.Element;
+  Img(props: { src: string; alt: string; width?: i32; height?: i32 }): JSX.Element;
+  Hr(props: { color?: string }): JSX.Element;
   Preview(props: { children: string }): JSX.Element;
   queue(mailer: Mailer, options?: { retries?: i32; backend?: "core" | RedisBackend | NatsBackend; name?: string }): MailQueue;
   test(): Mailer & { readonly sent: MailMessage[] };
 };
-
-// What the contracts name and do not declare.
 
 export interface EmailStyle { color?: string; background?: string; padding?: string; align?: "left" | "center" | "right" }

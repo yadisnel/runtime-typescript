@@ -1,0 +1,71 @@
+== reset
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"></head><body style="margin:0;padding:0;width:100%;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tbody><tr><td align="center"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;"><tbody><tr><td style="color:#1f2937;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;text-align:left;"><div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;mso-hide:all;">Choose a new password</div><h1 style="margin:0 0 16px;font-size:28px;line-height:36px;font-weight:700;">Your password</h1><p style="margin:0 0 16px;">Somebody asked for a new one.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tbody><tr><td align="center" bgcolor="#1f2937" style="background-color:#1f2937;border-radius:4px;"><a href="https://example.com/reset?a=1&amp;b=2" target="_blank" style="display:inline-block;color:#ffffff;padding:12px 24px;font-weight:700;text-decoration:none;">Choose a password</a></td></tr></tbody></table><hr style="margin:24px 0;border:0;border-top:1px solid #e5e7eb;"><p style="margin:0 0 16px;color:#6b7280;text-align:center;">Or write to <a href="mailto:help@example.com" target="_blank" style="text-decoration:underline;">help@example.com</a>.</p></td></tr></tbody></table></td></tr></tbody></table></body></html>
+--
+Your password
+
+Somebody asked for a new one.
+
+Choose a password (https://example.com/reset?a=1&b=2)
+
+----------
+
+Or write to help@example.com.
+== order
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"></head><body style="margin:0;padding:0;width:100%;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tbody><tr><td align="center"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;"><tbody><tr><td style="color:#1f2937;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;text-align:left;"><img src="cid:logo" alt="Acme" width="120" height="32" style="display:block;border:0;max-width:100%;height:32px;"><h2 style="margin:0 0 16px;font-size:22px;line-height:30px;font-weight:700;">Thanks, Ada</h2><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tbody><tr><td bgcolor="#f3f4f6" style="background-color:#f3f4f6;padding:16px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tbody><tr><td valign="top" width="70%" style="width:70%;">&lt;b&gt;Lamp&lt;/b&gt; &amp; "co"</td><td valign="top" width="30%" align="right" style="width:30%;text-align:right;">12 €</td></tr></tbody></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tbody><tr><td valign="top" width="70%" style="width:70%;">Pen</td><td valign="top" width="30%" align="right" style="width:30%;text-align:right;">3 €</td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table></body></html>
+--
+Acme
+
+Thanks, Ada
+
+<b>Lamp</b> & "co" 12 €
+Pen 3 €
+== sheet
+<!DOCTYPE html><html><head><title>Sheet</title><style>a:hover{color: black}@media (max-width: 600px){p { font-size: 20px !important }}</style></head><body><div><h1>Title</h1><p title="a style=&quot;b&quot;" style="color:red;margin:0;margin-top:4px;">first</p><p class="big note" id="one" style="margin:0;font-weight:700;margin-top:4px;background:url(&quot;data:image/png;base64,AA==&quot;), #fff;color:gold;font-size:9px;padding:1px;">second</p></div><section data-kind="x"><b style="color:green;">third</b><br><a href="#top">up</a></section></body></html>
+--
+Title
+
+first
+
+second
+
+third
+up
+== texts
+<div><p>One   <b>bold</b>, <i>it</i>alic<br>and a line</p><ul><li>first</li><li>second<ol><li>inner</li><li>last</li></ol></li></ul><pre>
+a  b
+  c</pre><p hidden>not this</p><div style="display: none"><div>nor</div> this</div><p><a href="https://example.com">https://example.com</a> <a href="tel:+34600">call</a></p><a href="https://example.com/a"><img src="/a.png" alt="A picture"></a><hr><p>&copy; 2026 &mdash; caf&eacute;&nbsp;&#8364; <!-- no --> 1 < 2</p></div>
+--
+One bold, italic
+and a line
+
+- first
+- second
+  1. inner
+  2. last
+
+a  b
+  c
+
+https://example.com call (+34600)
+
+A picture (https://example.com/a)
+
+----------
+
+© 2026 — café € 1 < 2
+== unsafe
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"></head><body style="margin:0;padding:0;width:100%;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tbody><tr><td align="center"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;"><tbody><tr><td style="color:#1f2937;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;text-align:left;"><div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;mso-hide:all;">Choose a new password</div><h1 style="margin:0 0 16px;font-size:28px;line-height:36px;font-weight:700;">Your password</h1><p style="margin:0 0 16px;">Somebody asked for a new one.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tbody><tr><td align="center" bgcolor="#1f2937" style="background-color:#1f2937;border-radius:4px;"><a href="about:blank" target="_blank" style="display:inline-block;color:#ffffff;padding:12px 24px;font-weight:700;text-decoration:none;">Choose a password</a></td></tr></tbody></table><hr style="margin:24px 0;border:0;border-top:1px solid #e5e7eb;"><p style="margin:0 0 16px;color:#6b7280;text-align:center;">Or write to <a href="mailto:help@example.com" target="_blank" style="text-decoration:underline;">help@example.com</a>.</p></td></tr></tbody></table></td></tr></tbody></table></body></html>
+--
+Your password
+
+Somebody asked for a new one.
+
+Choose a password (about:blank)
+
+----------
+
+Or write to help@example.com.
+== no table
+<p>a &lt; b</p>
+--
+a < b
