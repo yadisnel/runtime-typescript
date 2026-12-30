@@ -260,11 +260,19 @@ impl Walk<'_> {
 
     /// The statements of a block, whose variables are of a scope of their own.
     fn block(&mut self, stmts: &mut [Stmt]) {
-        let mut declared = Vec::new();
+        self.scope(stmts, Vec::new(), &[]);
+    }
+
+    /// The scope of `stmts`, which has the variables `declared` besides theirs. JavaScript lets none of them have the name of
+    /// one of `params`, so the scope names those too.
+    fn scope(&mut self, stmts: &mut [Stmt], mut declared: Vec<Ident>, params: &[Ident]) {
         for stmt in &*stmts {
             lexical(stmt, &mut declared);
         }
         self.names.open(&declared);
+        for param in params {
+            self.names.ident(&mut param.clone());
+        }
         for stmt in stmts {
             self.stmt(stmt);
         }
@@ -280,14 +288,7 @@ impl Walk<'_> {
         // A `var` with the name of a parameter is that parameter.
         let known: HashSet<&str> = params.iter().map(|param| &*param.sym).collect();
         declared.retain(|name| !known.contains(&*name.sym));
-        for stmt in &*stmts {
-            lexical(stmt, &mut declared);
-        }
-        self.names.open(&declared);
-        for stmt in stmts {
-            self.stmt(stmt);
-        }
-        self.names.close();
+        self.scope(stmts, declared, params);
     }
 
     fn stmt(&mut self, stmt: &mut Stmt) {
@@ -321,7 +322,7 @@ impl Walk<'_> {
                     handler.param.iter().for_each(|param| of_pat(param, &mut declared));
                     self.names.open(&declared);
                     handler.param.iter_mut().for_each(|param| self.pat(param));
-                    self.block(&mut handler.body.stmts);
+                    self.scope(&mut handler.body.stmts, Vec::new(), &declared);
                     self.names.close();
                 }
                 attempt.finalizer.iter_mut().for_each(|BlockStmt { stmts, .. }| self.block(stmts));
@@ -365,7 +366,6 @@ impl Walk<'_> {
     }
 
     fn each_value(&mut self, head: &mut ForHead, of: &mut Expr, body: &mut Stmt) {
-        self.expr(of);
         let mut declared = Vec::new();
         if let ForHead::VarDecl(var) = &*head
             && var.kind != VarDeclKind::Var
@@ -373,6 +373,8 @@ impl Walk<'_> {
             of_vars(var, &mut declared);
         }
         self.names.open(&declared);
+        // The variables of the head are there already, without a value, when `of` runs.
+        self.expr(of);
         match head {
             ForHead::VarDecl(var) => self.vars(var),
             ForHead::Pat(pat) => self.pat(pat),

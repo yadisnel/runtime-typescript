@@ -21,3 +21,4 @@ rtc-types = { path = "../rtc-types" }
 
 [dev-dependencies]
 rtc-resolve = { path = "../rtc-resolve" }
+xtask = { path = "../xtask" }

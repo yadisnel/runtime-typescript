@@ -126,3 +126,18 @@ fn an_island_claims_the_nodes_of_the_server() {
         assert!(likes.contains(part), "{part}: {likes}");
     }
 }
+
+#[test]
+fn the_variable_of_a_loop_does_not_hide_what_the_loop_goes_through() {
+    let code = "export function f(all: string[]): void { for (const one of all) { console.log(one); } }\n";
+    assert_eq!(body(code, true), "function e(e){for(const t of e){console.log(t);}}");
+}
+
+#[test]
+fn a_variable_has_another_name_than_a_parameter_that_nothing_uses() {
+    let code = "export function f(unused: string): string { const text = String(1); return text; }\n";
+    assert_eq!(body(code, true), "function e(e){const t=String(1);return t;}");
+    let code = "export function f(): string {\n\
+                \x20 try { return String(1); } catch (unused) { const text = String(2); return text; }\n}\n";
+    assert_eq!(body(code, true), "function e(){try{return String(1);}catch(e){const t=String(2);return t;}}");
+}
