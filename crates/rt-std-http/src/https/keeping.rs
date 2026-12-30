@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rt_std_net::acme::keeper::{Happened, Keeper, Settings};
+use rt_std_net::acme::keeper::{Happened, Keeper, LOOK, Settings};
 use rt_std_net::acme::site::Site;
 use rt_std_net::acme::store::Folder;
 use rt_std_net::tls::identity;
@@ -13,9 +13,6 @@ use super::read;
 use super::status::{Attempt, Status};
 use crate::authority;
 use crate::date;
-
-/// The longest wait between two steps: the clock of the system may change during a longer one.
-const LONGEST_WAIT: i64 = 3_600;
 
 /// The certificate of two files, which are read again when they change.
 #[derive(Debug)]
@@ -134,6 +131,8 @@ impl Renewing {
     /// Does what is due at `now`: how long to wait for the next step, and the lines for the log. The status is another
     /// when there are lines.
     pub async fn step(&mut self, now: i64) -> (Duration, Vec<String>) {
+        // A folder that is not read is an error of the step that needs it.
+        let _ = self.keeper.look().await;
         let ask = async |url: &str, body: Vec<u8>| self.authority.ask_ocsp(url, body).await;
         let (next, happened) = Box::pin(self.keeper.step(now, ask)).await;
         let status = after(std::mem::take(&mut self.status), &happened, now);
@@ -143,7 +142,7 @@ impl Renewing {
         };
         let domain = self.domains.first().map_or("", String::as_str);
         let lines = happened.iter().filter_map(|happened| line(domain, happened)).collect();
-        let wait = next.saturating_sub(now).clamp(1, LONGEST_WAIT);
+        let wait = next.saturating_sub(now).clamp(1, LOOK);
         (Duration::from_secs(wait.unsigned_abs()), lines)
     }
 }

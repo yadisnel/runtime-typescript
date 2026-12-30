@@ -102,6 +102,19 @@ impl Stream {
         }
     }
 
+    /// Writes before what is asked for afterwards, and nobody waits for it nor for its error.
+    fn write_alone(&self, data: &[u8]) {
+        match self {
+            Self::Direct(stream) => drop(stream.write(data)),
+            #[cfg(target_os = "linux")]
+            Self::Core(stream) => {
+                let (stream, data) = (Rc::clone(stream), data.to_vec());
+                rt_runtime::spawn(async move { drop(stream.write(data).await) });
+            }
+            Self::Secured(stream) => stream.write_alone(data),
+        }
+    }
+
     pub(crate) fn shutdown(&self, how: Shutdown) -> io::Result<()> {
         match self {
             Self::Direct(stream) => stream.shutdown(how),
