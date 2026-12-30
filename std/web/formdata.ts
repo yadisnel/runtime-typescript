@@ -19,7 +19,7 @@ const FILE_NAME = "blob";
 const ANY_TYPE = "application/octet-stream";
 /** What `formParts` gives of each part: name, whether it is a file, name of the file, type, and the ends of its bytes. */
 export const PART_TEXTS = 6;
-/** The digits of a boundary, which no value has by chance. */
+/** The random numbers of a boundary, and the digits of each one: no value has them all by chance. */
 const BOUNDARY_PARTS = 2;
 /** The digits of each part: every boundary has one length, so equal forms have bodies of one size. */
 const PART_DIGITS = 17;

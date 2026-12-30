@@ -12,3 +12,4 @@ command `cargo xtask tsc-agree` reads the first column.
 | `compiler/promiseTry` | No comment turns the checker off (063, `contracts/api-fmt-lint.md`), so the error on the line below a `@ts-expect-error` is reported. |
 | `compiler/unusedImportWithSpread` | No comment turns the checker off (063, `contracts/api-fmt-lint.md`), so the error on the line below a `@ts-ignore` is reported. |
 | `m1/optional-element-compound` | `held["count"] *= 2` reads a property that may be missing, which gives `NaN`. The official compiler rejects `held.count *= 2` and a read of `held["count"]`, but takes this form under `exactOptionalPropertyTypes`; rt rejects the three (TS2532). |
+| `m1/growing-lets` | `let list;` assigned `{ list }` in a loop has a longer type at each turn. The official compiler gives it `{ list: undefined } \| undefined`, which is wrong from the second turn on; rt reports its declaration (TS7034, 007 FR-003). |

@@ -1208,13 +1208,14 @@ impl Checker {
         }
     }
 
-    /// `let x;` with neither a type nor a value: its type comes from what its body assigns to it.
+    /// `let x;` without a type, or `let x = null;`: its type comes from what its body assigns to it.
     fn record_auto_let(&mut self, declarator: &rtc_swc::ast::VarDeclarator, name: &str, index: usize) {
-        if declarator.init.is_some() || declarator.definite {
+        let init = declarator.init.as_deref();
+        if !crate::flow::gives_no_type(init) || declarator.definite {
             return;
         }
-        let assigned =
-            self.declared.auto_lets.assigned_names.last().is_some_and(|names| names.iter().any(|n| n == name));
+        let assigned = init.is_some()
+            || self.declared.auto_lets.assigned_names.last().is_some_and(|names| names.iter().any(|n| n == name));
         self.declared.auto_lets.typed.insert(index, assigned);
     }
 
@@ -1262,6 +1263,11 @@ impl Checker {
                 } else if var.kind == VarDeclKind::Let && declared.is_none() {
                     self.record_auto_let(declarator, &binding.id.sym, index);
                 }
+                // It has no type of its own, and starts with its value.
+                let is_followed = self.declared.auto_lets.typed.contains_key(&index);
+                let first = if declarator.init.is_some() { ty } else { well_known::UNDEFINED };
+                let given = if is_followed { Some(first) } else { given };
+                let ty = if is_followed { well_known::ERROR } else { ty };
                 self.record_alias(var.kind, declarator, index);
                 let ty = if declared.is_none() { self.with_expandos(index, ty) } else { ty };
                 let symbol = &mut self.symbols[index];
@@ -1307,10 +1313,12 @@ impl Checker {
         (widened, (widened == well_known::BOOLEAN).then_some(ty))
     }
 
-    /// A variable declared with a union type starts as the members of it that `value`, its initializer's, fits.
+    /// A variable declared with a union type starts as the members of it that `value`, its initializer's, fits, and one
+    /// that takes its type from its assignments as `value`.
     fn narrow_initialized(&mut self, value: Option<TypeId>, index: usize) {
         let is_union = matches!(self.types.get(self.symbols[index].ty), Type::Union(_) | Type::Boolean);
-        if let Some(value) = value.filter(|v| *v != well_known::ERROR && is_union) {
+        let narrows = is_union || self.declared.auto_lets.typed.contains_key(&index);
+        if let Some(value) = value.filter(|v| *v != well_known::ERROR && narrows) {
             self.narrow_assigned(index, value);
         }
     }

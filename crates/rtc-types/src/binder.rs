@@ -265,16 +265,17 @@ pub(crate) struct DeclaredState {
     pub cycle_symbols: Option<crate::module_cycles::CycleSymbols>,
 }
 
-/// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
-/// assignments before a read left (TS7005 and TS7034 where that cannot be followed).
+/// The `let`s without a type, and without a value or with `null` or `undefined`, which counts as an assignment: one its
+/// body never assigns is `undefined`; one it assigns holds what the assignments before a read left (TS7005 and TS7034
+/// where that cannot be followed).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct AutoLets {
     /// The names each body being checked assigns anywhere, innermost last.
     pub assigned_names: Vec<Vec<String>>,
     /// Each such `let`, with whether its body assigns it.
     pub typed: HashMap<usize, bool>,
-    /// Those already reported at their declaration (TS7034).
-    pub reported: HashSet<usize>,
+    /// The types of what each one is given.
+    pub held: std::collections::BTreeMap<usize, Vec<TypeId>>,
 }
 
 /// What `this` is where it is read: a method's, a class's or an annotated `this` parameter's type, or nothing a

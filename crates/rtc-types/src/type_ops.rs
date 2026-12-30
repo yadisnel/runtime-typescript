@@ -336,7 +336,11 @@ impl Checker {
                     self.declared.early_queries += 1;
                     return well_known::ERROR;
                 };
-                self.type_late(self.symbols[s].alias.unwrap_or(s));
+                let target = self.symbols[s].alias;
+                self.type_late(target.unwrap_or(s));
+                if let Some(ty) = target.and_then(|target| self.untyped_import(s, target, ident)) {
+                    return ty;
+                }
                 let narrowed = if self.declared.type_literal_depth == 0 { self.narrowed(s) } else { None };
                 narrowed.unwrap_or(self.symbols[s].ty)
             }
