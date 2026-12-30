@@ -7,8 +7,10 @@ use std::fmt::Write as _;
 
 use crate::File;
 use crate::binder::Checker;
+use crate::codes;
 use crate::ir::{FunctionKind, ServerFunction};
 use crate::signature::Signatures;
+use crate::wire::{Coder, PARTS};
 
 /// The name of the module.
 pub const FUNCTIONS: &str = "rt:functions.ts";
@@ -105,13 +107,44 @@ fn name_of(path: &str, export: &str, signature: &str) -> String {
     (0..LENGTH).map(|place| char::from(DIGITS[usize::from(digit(place))])).collect()
 }
 
-/// The text of [`FUNCTIONS`].
-pub(crate) fn text(files: &[File<'_>], found: &[ServerFunction]) -> String {
+/// What reads the inputs of the functions `found` and writes their outputs. A type that has no form in JSON is reported at
+/// the function.
+pub(crate) fn code(checker: &mut Checker, found: &[ServerFunction]) -> String {
+    let mut coder = Coder::new(checker);
+    let mut wrong = Vec::new();
+    for (at, function) in found.iter().enumerate() {
+        if let Err((is_output, refused)) = coder.function(&format!("f{at}"), function) {
+            wrong.push((function, is_output, refused));
+        }
+    }
+    let code = coder.finish();
+    for (function, is_output, refused) in wrong {
+        let whose = if is_output { "output" } else { "input" };
+        let place = if refused.path.is_empty() { String::new() } else { format!("'{}' in the ", refused.path) };
+        let shown = checker.types.display(refused.ty);
+        let start = if place.is_empty() { "The " } else { "" };
+        let message =
+            format!("{start}{place}{whose} of '{}' has no form in JSON: its type is '{shown}'.", function.export);
+        let symbols = checker.export_symbols(function.file);
+        let Some((_, symbol)) = symbols.into_iter().find(|(name, _)| *name == function.export) else { continue };
+        let (file, at) = (checker.symbols[symbol].file, checker.symbols[symbol].decl);
+        let outer = std::mem::replace(&mut checker.file, file);
+        checker.report(codes::FN_NOT_SERIALIZABLE, at, message);
+        checker.file = outer;
+    }
+    code
+}
+
+/// The text of [`FUNCTIONS`], with the `code` of the values of each function.
+pub(crate) fn text(files: &[File<'_>], found: &[ServerFunction], code: &str) -> String {
     let mut out = HEAD.to_owned();
     for (at, function) in found.iter().enumerate() {
         let (export, from) = (&function.export, specifier(function.file));
         writeln!(out, "import {{ {export} as f{at} }} from {from:?};").expect("a text takes what is written in it");
     }
+    out.push_str(PARTS);
+    out.push('\n');
+    out.push_str(code);
     out.push_str("\nconst ALL: readonly Exported[] = [\n");
     for (at, function) in found.iter().enumerate() {
         let label = format!("{}#{}", files[function.file].name, function.export);

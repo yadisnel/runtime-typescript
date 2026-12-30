@@ -1,44 +1,15 @@
-// The input of a server function, checked against its type before the function runs (044 FR-005).
+// What a request brings for the input of a server function (044 FR-005).
 import type { Ctx } from "../../web/context.ts";
 import { HttpError } from "../../web/http_error.ts";
-import { isValid } from "../../web/native.ts";
-import { madeOfTexts, ValidationError } from "../../web/texts.ts";
-import { validate } from "../../web/validated.ts";
-import { refine } from "../../web/validation_custom.ts";
-import { invalid } from "./error.ts";
 
-const BAD_REQUEST = 400;
 const UNSUPPORTED = 415;
 const INPUT = "i";
 const JSON_TYPE = "application/json";
 const FORM_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data"];
 
-function checked<I>(make: () => I): I {
-  try {
-    return make();
-  } catch (error) {
-    throw error instanceof ValidationError ? invalid(error) : error;
-  }
-}
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    const options = error instanceof Error ? { cause: error } : {};
-    throw new HttpError(BAD_REQUEST, "The input is not JSON", options);
-  }
-}
-
-/** The input that `text` has in JSON; an empty text is `undefined`. */
-function inputOf<I>(text: string): I {
-  const value = text === "" ? undefined : parsed(text);
-  return checked(() => validate<I>(value));
-}
-
-/** The input in the URL. */
-export function inputOfUrl<I>(ctx: Ctx): I {
-  return inputOf<I>(ctx.url.searchParams.get(INPUT) ?? "");
+/** The text of the input in the URL; empty when there is none. */
+export function textOfUrl(ctx: Ctx): string {
+  return ctx.url.searchParams.get(INPUT) ?? "";
 }
 
 /** The type of the body of a request without its parameters. */
@@ -47,8 +18,8 @@ function kindOf(ctx: Ctx): string {
   return kind.trim().toLowerCase();
 }
 
-/** The input in a body of JSON. */
-export async function inputOfBody<I>(ctx: Ctx): Promise<I> {
+/** The text of the input in a body of JSON; empty when there is none. */
+export async function textOfBody(ctx: Ctx): Promise<string> {
   await ctx.whole$();
   const text = await ctx.req.text();
   const kind = kindOf(ctx);
@@ -56,7 +27,7 @@ export async function inputOfBody<I>(ctx: Ctx): Promise<I> {
   if (kind !== JSON_TYPE && text !== "") {
     throw new HttpError(UNSUPPORTED, `The input is JSON or a form, and not '${kind}'`);
   }
-  return inputOf<I>(text);
+  return text;
 }
 
 /** Some fields of a form that are not files. */
@@ -103,13 +74,4 @@ export function fieldsOfForm(form: FormData): Fields {
     }
   }
   return new Fields(pairs);
-}
-
-/** The input that the fields of a form are. */
-export function inputOfFields<I>({ names, values }: Fields): I {
-  // The form of an action without an input has a button alone.
-  if (names.length === 0 && isValid<I>(undefined, refine)) {
-    return validate<I>(undefined);
-  }
-  return checked(() => madeOfTexts<I>(names, values));
 }

@@ -1,18 +1,17 @@
 // The streams that a page listens to (044 FR-009): the events of the values, the end, the errors, a client that connects
 // again with the id of the last value that it got, and one that leaves.
+// @filename: a.server.ts
 import { HashMap } from "rt:collections";
-import { Ctx, FnError, stream } from "rt:http";
-import { withFunctions } from "rt:http/functions";
+import { type Ctx, FnError, stream } from "rt:http";
 
 interface Tick {
   at: i32;
   text?: string;
 }
 
-const seen: string[] = [];
-const HOST = "https://a.example";
+export const seen: string[] = [];
 
-const ticks = stream(async function* (ctx, { to }: { to: i32 }): AsyncGenerator<Tick> {
+export const ticks = stream(async function* (ctx, { to }: { to: i32 }): AsyncGenerator<Tick> {
   const last = ctx.headers.get("last-event-id");
   let from: i32 = 1;
   while (last !== null && `${from - 1}` !== last) {
@@ -27,12 +26,12 @@ const ticks = stream(async function* (ctx, { to }: { to: i32 }): AsyncGenerator<
   }
 }, { id: ({ at }) => `${at}` });
 
-const texts = stream(async function* (_: Ctx, input: string): AsyncGenerator<string | undefined> {
+export const texts = stream(async function* (_: Ctx, input: string): AsyncGenerator<string | undefined> {
   yield input;
   yield undefined;
 });
 
-const broken = stream(async function* (_: Ctx, isKnown: boolean): AsyncGenerator<i32> {
+export const broken = stream(async function* (_: Ctx, isKnown: boolean): AsyncGenerator<i32> {
   yield 1;
   if (isKnown) {
     throw new FnError(410, "ERR_OVER", "It is over", { fields: new HashMap([["a", ["b"]]]) });
@@ -40,11 +39,21 @@ const broken = stream(async function* (_: Ctx, isKnown: boolean): AsyncGenerator
   throw new TypeError("a secret");
 });
 
+// @filename: main.ts
+import { Ctx } from "rt:http";
+import { withFunctions } from "rt:http/functions";
+import { broken, seen, texts, ticks } from "./a.server.ts";
+
+const HOST = "https://a.example";
+
 const app = withFunctions([
   { name: "ticks", label: "a.server.ts#ticks", of: ticks },
   { name: "texts", label: "a.server.ts#texts", of: texts },
   { name: "broken", label: "a.server.ts#broken", of: broken },
 ], { fetch: () => new Response("page") });
+
+// The compiler writes the code of the inputs and the outputs for an application.
+export default app;
 
 async function asked(path: string, init: RequestInit = {}): Promise<Response> {
   const ctx = Ctx.of(new Request(HOST + path, init), {});

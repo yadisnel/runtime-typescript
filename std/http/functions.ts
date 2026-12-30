@@ -6,6 +6,46 @@ import { refusal } from "./fn/error.ts";
 import { AnyQuery, checkMethod, PATH, type ServerFunction } from "./fn/function.ts";
 import { observed } from "./fn/observed.ts";
 
+// What the code that the compiler writes for each function calls.
+export { HashMap } from "../collections/structures/hashmap.ts";
+export { HashSet } from "../collections/structures/hashset.ts";
+export { decimal } from "../num/decimal.ts";
+export { madeOfTexts } from "../web/texts.ts";
+export {
+  type BigText,
+  type BytesText,
+  type DecimalText,
+  held,
+  heldLong,
+  isList,
+  type LongText,
+  readBig,
+  readBytes,
+  readDate,
+  readDecimal,
+  readLong,
+  readNumber,
+  readSingle,
+  readUnsigned,
+  readUrl,
+  same,
+  type Special,
+  textIn,
+  type UnsignedText,
+  type UrlText,
+  wireOf,
+  writeBytes,
+  writeDate,
+  writeDecimal,
+  writeNumber,
+  writeSingle,
+  writeUrl,
+  writeLong,
+  writeUnsigned,
+  writeBig,
+  absent,
+} from "./fn/wire.ts";
+
 const CONFLICT = 409;
 
 /** A function that a `*.server.ts` file exports. */
