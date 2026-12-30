@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module, Table};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Ended, Module, Table};
 use rt_std_net::ClientOptions;
 use rt_x509::PrivateKey;
 
@@ -15,7 +15,7 @@ use crate::mime::{Attachment, Message};
 use crate::smtp::{self, Login, Security};
 
 /// The module that `rt_mail_module` gives.
-pub static MODULE: Module = Module { start, now, stop };
+pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 
 /// An operation; its number is its place. The comments say what each one takes and what it gives. A text that the program
 /// did not give is empty, and its presence is a flag where an empty one says something.

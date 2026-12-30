@@ -106,6 +106,14 @@ fn mysql_failure(failure: &mysql::session::Failure) -> Failure {
     }
 }
 
+/// What stops the query of a connection, for another connection to the same server.
+pub(crate) enum Halt {
+    /// All that a connection to PostgreSQL says.
+    Request(Vec<u8>),
+    /// A query for MySQL.
+    Query(String),
+}
+
 /// The failure of a connection that is of no use any more.
 fn lost(failure: Failure) -> Failure {
     Failure { code: code::CONNECTION, ..failure }
@@ -167,6 +175,15 @@ impl Session {
         match self {
             Self::Postgres(session) => session.close(),
             Self::MySql(session) => session.close(),
+        }
+    }
+
+    /// How to stop what the connection runs from another one, when it runs something.
+    pub(crate) fn halt(&self) -> Option<Halt> {
+        match self {
+            Self::Postgres(session) if session.pending() > 0 => session.cancel_request().map(Halt::Request),
+            Self::MySql(session) if session.pending() > 0 => Some(Halt::Query(session.cancel_query())),
+            _ => None,
         }
     }
 

@@ -7,8 +7,8 @@ import type { Uint8Array } from "../lang/typed_arrays.ts";
 import { AbortSignal as Signal } from "./abort.ts";
 import { Body, chunkOf } from "./body.ts";
 import { bytesFrom, done, withBytes } from "./call_bytes.ts";
-import { DOMException } from "./dom_exception.ts";
 import { errorOf, invalidPath } from "./fs_error.ts";
+import { leftError } from "./left.ts";
 import { numberOf, requestModule, requestPart, wholeOf } from "./native.ts";
 import { ReadableStream, type ReadableStreamDefaultReader } from "./readable.ts";
 import { type ReadableByteStreamController } from "./readable_bytes.ts";
@@ -38,9 +38,6 @@ const TAG: i64 = 0;
 const MODIFIED: i64 = 1;
 const TYPE: i64 = 2;
 const NUL = "\0";
-/** Why nobody waits for the answer. */
-const CLIENT: i64 = 1;
-const TIME: i64 = 2;
 /** The nonce among the parts of a request. */
 const NONCE = 4;
 /** The id of its trace among them. */
@@ -66,10 +63,9 @@ interface ServedFile {
 }
 
 function abort(signal: Signal, left: i64): void {
-  if (left === CLIENT) {
-    signal.abort$(new DOMException("The client has left", "AbortError"));
-  } else if (left === TIME) {
-    signal.abort$(new DOMException("The time of the request is over", "TimeoutError"));
+  const reason = leftError(left);
+  if (reason !== undefined) {
+    signal.abort$(reason);
   }
 }
 

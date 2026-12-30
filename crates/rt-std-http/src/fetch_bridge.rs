@@ -38,6 +38,8 @@ use crate::sending::Sending;
 const UNAVAILABLE: u16 = 503;
 const HTTPS: &str = "https";
 const ACCEPT: &str = "accept";
+/// How long a request that has ended may take to give back what it holds, such as a connection with a transaction.
+const GRACE: Duration = Duration::from_secs(5);
 /// How long a core waits after an error of the system before it accepts again.
 const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
 
@@ -334,6 +336,7 @@ async fn run(exchange: Rc<Exchange>, owner: Owner, shared: Rc<Shared>, since_ms:
         exchange.leave(Left::Time);
         exchange.told().await;
     }
+    exchange.settle(async { _ = sleep_steady(GRACE).await }).await;
     // The arena of the request ends with the task, so the task ends after its code.
     while owner.is_parked() {
         owner.free().await;

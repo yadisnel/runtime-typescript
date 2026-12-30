@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::LocalKey;
 use std::time::Duration;
 
-use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module, finish_now};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Ended, Module, finish_now};
 use rt_std_net::link::random;
 
 use crate::exporter::{Exporter, Item, Options, Outbox};
@@ -15,7 +15,7 @@ use crate::report::{Format, Report, network};
 use crate::spans::{Attributes, Event, Span, Value, id};
 
 /// The module that `rt_telemetry_module` gives.
-pub static MODULE: Module = Module { start, now, stop };
+pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 
 /// An operation; its number is its place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

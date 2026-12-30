@@ -3,7 +3,7 @@
 use std::ptr::NonNull;
 
 use rt_abi::calls::{
-    self, Answer, Asked, Ended, Module, rt_call_end, rt_call_failed, rt_call_new, rt_call_start, rt_call_text,
+    self, Answer, Asked, AtEnd, Ended, Module, rt_call_end, rt_call_failed, rt_call_new, rt_call_start, rt_call_text,
 };
 use rt_abi::entry::rt_promise_new;
 use rt_abi::request_entry::{Exchange, Received, set_route};
@@ -18,7 +18,7 @@ const HEAP: u8 = 0;
 /// The type of a promise without a value.
 const VOID_PROMISE: u32 = 313;
 
-static MODULE: Module = Module { start: |asked| listen(asked.id), now, stop: || {} };
+static MODULE: Module = Module { start: |asked| listen(asked.id), now, stop: || {}, at_end: AtEnd::stops };
 
 fn now(_: Asked) -> Ended {
     Err(Answer::default())

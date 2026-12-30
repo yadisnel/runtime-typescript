@@ -2,6 +2,7 @@
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { Call } from "../lang/calls.ts";
 import { wholeOf } from "../net/native.ts";
+import { throwIfLeft } from "../web/left.ts";
 import { NatsError } from "./errors.ts";
 import { natsModule } from "./native.ts";
 
@@ -41,6 +42,7 @@ export function natsCall(operation: i64): Call {
 /** Throws the error of a call that failed, which ends it. */
 function succeed(call: Call): void {
   if (call.hasFailed) {
+    throwIfLeft(call);
     const error = new NatsError(call.textAt(0), call.textAt(1));
     call.end();
     throw error;

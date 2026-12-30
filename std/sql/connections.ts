@@ -3,16 +3,19 @@
 
 import type { Call } from "../lang/calls.ts";
 import { i32 } from "../num/convert.ts";
+import { throwIfLeft } from "../web/left.ts";
 import {
   ACQUIRE,
   answered,
   answeredNow,
+  CANCEL,
   CLOSE,
   CONNECT,
   DISCARD,
   RELEASE,
   sqlCall,
   STATS,
+  WAIT,
 } from "./calls.ts";
 import { SqlError } from "./errors.ts";
 import type { Dialect } from "./fragment.ts";
@@ -38,11 +41,16 @@ export interface PoolStats {
   acquired: i64;
 }
 
-/** Someone who waits for a connection. */
-interface Waiter {
+/** Someone who waits for a connection with a call, which whoever has something for it cancels. */
+class Waiter {
+  readonly call = sqlCall(WAIT);
   /** Without a connection, there is a place to open one. */
-  readonly give: (connection: i64 | null) => void;
-  readonly refuse: (error: SqlError) => void;
+  given: { readonly connection: i64 | null } | undefined;
+
+  give(connection: i64 | null): void {
+    this.given = { connection };
+    this.call.cancel();
+  }
 }
 
 function closedError(): SqlError {
@@ -105,10 +113,20 @@ export class Connections implements Runner {
   }
 
   async #waited(ticket: i64): Promise<i64> {
-    const connection = await new Promise<i64 | null>((give, refuse) => {
-      this.#waiters.set(ticket, { give, refuse });
-    });
-    return connection ?? await this.#connect();
+    const waiter = new Waiter();
+    this.#waiters.set(ticket, waiter);
+    await waiter.call.start();
+    const { call, given } = waiter;
+    if (given === undefined) {
+      // The database is closed, or nobody waits for the request any more.
+      this.#waiters.delete(ticket);
+      answeredNow(sqlCall(CANCEL).number(this.#id).number(ticket)).end();
+      throwIfLeft(call);
+      call.end();
+      throw closedError();
+    }
+    call.end();
+    return given.connection ?? await this.#connect();
   }
 
   /** Runs a call that frees a connection or a place, which goes to the one who waited the longest. */
@@ -129,7 +147,7 @@ export class Connections implements Runner {
     const waiters = [...this.#waiters.values()];
     this.#waiters.clear();
     for (const waiter of waiters) {
-      waiter.refuse(closedError());
+      waiter.call.cancel();
     }
   }
 
