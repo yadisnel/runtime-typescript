@@ -146,7 +146,7 @@ fn @main.ts#total(v0: struct<5>) -> f64 span(main.ts:38:1) {
     local chain v0
     local rest v8
 block0:
-    v1 = load_field v0, 1 span(39:16)
+    v1 = load_field v0, 1 span(39:21)
     v2 = union_tag v1
     switch v2, block2 [0: block1]
 block1:
@@ -164,10 +164,10 @@ block3(v8: union<3>):
     v11 = icmp.eq v9, v10
     branch v11, block4, block5
 block4:
-    v12 = load_field v0, 0 span(40:31)
+    v12 = load_field v0, 0 span(40:36)
     jump block6(v12) span(40:10)
 block5:
-    v13 = load_field v0, 0 span(40:42)
+    v13 = load_field v0, 0 span(40:47)
     v14 = union_payload v8, 0 span(40:59)
     v15 = call @main.ts#total(v14) span(40:53)
     v16 = fadd v13, v15 span(40:42)
@@ -297,9 +297,9 @@ fn @main.ts#run() -> str span(main.ts:50:8) {
     local inner v74
 block0:
     v0 = call @main.ts#lazy() span(51:17)
-    v1 = call_indirect v0()
+    v1 = call_indirect v0() span(51:23)
     v2 = load_field v1, 0
-    v3 = call_indirect v2()
+    v3 = call_indirect v2() span(51:25)
     v4 = load_field v3, 0
     v5 = call_indirect v4() span(52:22)
     v6 = load_field v5, 0
@@ -308,7 +308,7 @@ block0:
     v9 = fconst.f64 1.0 span(54:22)
     v10 = call @main.ts#step(v9) span(54:17)
     v11 = fconst.f64 2.0 span(54:25)
-    v12 = call_indirect v10(v11) span(54:17)
+    v12 = call_indirect v10(v11) span(54:24)
     v13 = union_tag v12
     switch v13, block2 [0: block1]
 block1:
@@ -364,7 +364,7 @@ block6(v29: union<1>):
     store_field.barrier v46, 0, v36
     array_push v31, v46
     v47 = fconst.f64 1.0 span(57:24)
-    v48 = array_len v31 span(57:17)
+    v48 = array_len v31 span(57:23)
     v49 = iconst.i64 1
     v50 = sitof.f64 v49
     v51 = fcmp.eq v50, v47
@@ -381,7 +381,7 @@ block8:
 block9(v57: union<1>):
     jump block6(v57) span(55:16)
 block10(v58: union<4>):
-    v59 = union_tag v58 span(57:17)
+    v59 = union_tag v58 span(57:23)
     switch v59, block15 [0: block14]
 block11:
     v60 = icmp.ult v49, v48
@@ -404,7 +404,7 @@ block15:
     v69 = make_union 5, 1, v68
     jump block16(v69)
 block16(v70: union<5>):
-    v71 = union_tag v70
+    v71 = union_tag v70 span(57:17)
     v72 = iconst.i32 1
     v73 = icmp.eq v71, v72
     branch v73, block17, block18
@@ -416,9 +416,9 @@ block18:
     v75 = fconst.f64 10.0 span(58:8)
     v76 = call @main.ts#ping(v75) span(58:3)
     v77 = fconst.f64 20.0 span(58:12)
-    v78 = call_indirect v76(v77) span(58:3)
+    v78 = call_indirect v76(v77) span(58:11)
     v79 = fconst.f64 30.0 span(58:16)
-    v80 = call_indirect v78(v79) span(58:3)
+    v80 = call_indirect v78(v79) span(58:15)
     v81 = load_field v80, 0
     v82 = load_global 0 span(59:13)
     v83 = iconst.i32 10 span(59:10)
@@ -446,7 +446,7 @@ block19(v92: str):
     v104 = strconst " "
     v105 = iconst.i8 1
     v106 = call_runtime rt_string_concat(v103, v104, v105)
-    v107 = array_len v74 span(59:61)
+    v107 = array_len v74 span(59:67)
     v108 = sitof.f64 v107
     v109 = iconst.i32 10 span(59:10)
     v110 = iconst.i8 1

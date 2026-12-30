@@ -85,7 +85,7 @@ block0:
     v17 = strconst " "
     v18 = iconst.i8 1
     v19 = call_runtime rt_string_concat(v16, v17, v18)
-    v20 = cast.struct<0> v2 span(7:35)
+    v20 = cast.struct<0> v2 span(7:39)
     v21 = call @named.ts#Box.grow(v20)
     v22 = iconst.i32 10 span(7:10)
     v23 = iconst.i8 1
@@ -95,7 +95,7 @@ block0:
     v27 = strconst " "
     v28 = iconst.i8 1
     v29 = call_runtime rt_string_concat(v26, v27, v28)
-    v30 = cast.struct<0> v2 span(7:49)
+    v30 = cast.struct<0> v2 span(7:53)
     v31 = load_field v30, 0
     v32 = iconst.i32 10 span(7:10)
     v33 = iconst.i8 1

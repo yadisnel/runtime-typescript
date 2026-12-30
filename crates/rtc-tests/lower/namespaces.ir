@@ -93,7 +93,7 @@ block6:
     v28 = fconst.f64 1.0 span(12:67)
     v29 = call_indirect v3(v27, v28) span(12:57)
     store_field v25, 1, v29 span(12:45)
-    v30 = cast.struct<2> v24 span(12:4)
+    v30 = cast.struct<2> v24 span(12:11)
     v31 = load_field v30, 0
     v32 = strconst "t" span(12:18)
     v33 = fconst.f64 0.0 span(12:23)
@@ -135,7 +135,7 @@ block15:
     v49 = iconst.i8 1
     v50 = call_runtime rt_string_concat(v47, v48, v49)
     v51 = fconst.f64 0.0 span(13:26)
-    v52 = array_len v5 span(13:20)
+    v52 = array_len v5 span(13:25)
     v53 = iconst.i64 0
     v54 = sitof.f64 v53
     v55 = fcmp.eq v54, v51
@@ -144,7 +144,7 @@ block16(v56: union<0>):
     v57 = union_tag v56 span(13:10)
     switch v57, block21 [0: block20]
 block17:
-    v58 = icmp.ult v53, v52 span(13:20)
+    v58 = icmp.ult v53, v52 span(13:25)
     branch v58, block18, block19
 block18:
     v59 = load_elem v5, v53
@@ -169,10 +169,10 @@ block22(v68: str):
     v71 = strconst " "
     v72 = iconst.i8 1
     v73 = call_runtime rt_string_concat(v70, v71, v72)
-    v74 = cast.struct<2> v24 span(13:32)
+    v74 = cast.struct<2> v24 span(13:39)
     v75 = load_field v74, 0
     v76 = fconst.f64 0.0 span(13:41)
-    v77 = array_len v75 span(13:32)
+    v77 = array_len v75 span(13:40)
     v78 = iconst.i64 0
     v79 = sitof.f64 v78
     v80 = fcmp.eq v79, v76
@@ -181,7 +181,7 @@ block23(v81: union<0>):
     v82 = union_tag v81 span(13:10)
     switch v82, block28 [0: block27]
 block24:
-    v83 = icmp.ult v78, v77 span(13:32)
+    v83 = icmp.ult v78, v77 span(13:40)
     branch v83, block25, block26
 block25:
     v84 = load_elem v75, v78
@@ -295,15 +295,15 @@ fn @main.ts#run() -> str span(main.ts:27:8) {
     local before v0
     local call v1
 block0:
-    v0 = load_global 0 span(28:18)
-    v1 = make_closure @lib.ts#next.@value span(29:16)
+    v0 = load_global 0 span(28:22)
+    v1 = make_closure @lib.ts#next.@value span(29:20)
     v2 = iconst.i32 10 span(30:10)
     v3 = iconst.i8 1
     v4 = call_runtime rt_number_to_string(v0, v2, v3)
     v5 = strconst " "
     v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v4, v5, v6)
-    v8 = call @lib.ts#next() span(30:23)
+    v8 = call @lib.ts#next() span(30:27)
     v9 = iconst.i32 10 span(30:10)
     v10 = iconst.i8 1
     v11 = call_runtime rt_number_to_string(v8, v9, v10)
@@ -321,7 +321,7 @@ block0:
     v23 = strconst " "
     v24 = iconst.i8 1
     v25 = call_runtime rt_string_concat(v22, v23, v24)
-    v26 = load_global 0 span(30:47)
+    v26 = load_global 0 span(30:51)
     v27 = iconst.i32 10 span(30:10)
     v28 = iconst.i8 1
     v29 = call_runtime rt_number_to_string(v26, v27, v28)
@@ -342,7 +342,7 @@ block0:
     return v43 span(30:3)
 }
 
-fn @lib.ts#next.@value(v0: ptr) -> f64 span(main.ts:29:16) {
+fn @lib.ts#next.@value(v0: ptr) -> f64 span(main.ts:29:20) {
 block0:
     v1 = call @lib.ts#next()
     return v1

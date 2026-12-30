@@ -27,7 +27,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -38,7 +38,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -71,29 +71,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 0 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -167,7 +167,7 @@ block1:
     v17 = strconst "m:" span(58:24)
     call @main.ts#Middle.@constructor(v16, v17) span(58:13)
     v18 = cast.ptr v16
-    v19 = cast.struct<1> v18
+    v19 = cast.struct<1> v18 span(58:30)
     v20 = load_field v19, 2
     v21 = strconst " " span(58:10)
     v22 = iconst.i8 1
@@ -175,7 +175,7 @@ block1:
     v24 = alloc_stack struct<2> span(58:37)
     call @main.ts#Last.@constructor(v24)
     v25 = cast.ptr v24
-    v26 = cast.struct<2> v25
+    v26 = cast.struct<2> v25 span(58:48)
     v27 = load_field v26, 2
     v28 = iconst.i8 1 span(58:10)
     v29 = call_runtime rt_string_concat(v23, v27, v28)
@@ -185,7 +185,7 @@ block1:
     v33 = alloc_stack struct<5> span(58:55)
     call @main.ts#Square.@constructor(v33)
     v34 = cast.ptr v33
-    v35 = cast.struct<5> v34
+    v35 = cast.struct<5> v34 span(58:68)
     v36 = load_field v35, 0
     v37 = iconst.i32 10 span(58:10)
     v38 = iconst.i8 1
@@ -210,12 +210,12 @@ block3(v51: ptr, v52: i64):
     branch v54, block4, block6
 block4:
     v55 = load_elem v1, v52
-    v56 = cast.struct<0> v55 span(56:15)
+    v56 = cast.struct<0> v55 span(56:19)
     v57 = load_field v56, 0
     v58 = strconst " " span(56:12)
     v59 = iconst.i8 1
     v60 = call_runtime rt_string_concat(v57, v58, v59) unwind block2
-    v61 = cast.struct<0> v55 span(56:27)
+    v61 = cast.struct<0> v55 span(56:31)
     v62 = load_field v61, 1
     branch v62, block8, block9 span(56:12)
 block5:
@@ -248,7 +248,7 @@ block10(v75: str):
     v81 = fconst.f64 2.0 span(64:33)
     call @main.ts#Alone.@constructor(v79, v80, v81) span(64:20)
     v82 = cast.ptr v79
-    v83 = cast.struct<7> v82
+    v83 = cast.struct<7> v82 span(64:36)
     v84 = load_field v83, 1
     v85 = iconst.i8 1 span(64:10)
     v86 = call_runtime rt_string_concat(v78, v84, v85)
@@ -259,7 +259,7 @@ block11(v87: ptr):
     switch v89, block25 [0: block15, 1: block16, 2: block17, 3: block18, 4: block19, 5: block20, 6: block21, 7: block22, 8: block23, 9: block24]
 block12:
     v90 = union_payload v88, 5 span(62:37)
-    v91 = cast.struct<6> v90
+    v91 = cast.struct<6> v90 span(62:43)
     v92 = load_field v91, 1
     jump block14(v92) span(62:12)
 block13:
@@ -319,7 +319,7 @@ fn @main.ts#Base.@constructor(v0: struct<0>) -> void span(main.ts:3:1) {
     local test v5
     local this v0
 block0:
-    v1 = cast.ptr v0 span(7:17)
+    v1 = cast.ptr v0 span(7:28)
     v2 = instance_of v1, struct<2>
     branch v2, block2, block3
 block1(v3: str):
@@ -331,7 +331,7 @@ block1(v3: str):
     store_field v0, 1, v6 span(9:5)
     return span(3:1)
 block2:
-    v7 = strconst "Last" span(7:17)
+    v7 = strconst "Last" span(7:28)
     jump block1(v7)
 block3:
     v8 = instance_of v1, struct<3>
@@ -378,7 +378,7 @@ fn @main.ts#Middle.@constructor(v0: struct<1>, v1: str) -> void span(main.ts:13:
     local before v4
     local this v0
 block0:
-    v2 = cast.ptr v0 span(16:20)
+    v2 = cast.ptr v0 span(16:31)
     v3 = instance_of v2, struct<2>
     branch v3, block2, block3
 block1(v4: str):
@@ -389,7 +389,7 @@ block1(v4: str):
     store_field.barrier v0, 2, v7 span(18:5)
     return span(13:1)
 block2:
-    v8 = strconst "Last" span(16:20)
+    v8 = strconst "Last" span(16:31)
     jump block1(v8)
 block3:
     v9 = strconst "Middle"
@@ -466,11 +466,11 @@ fn @main.ts#Alone.@constructor(v0: struct<7>, v1: f64, v2: f64) -> void span(mai
 block0:
     v3 = strconst "x" span(45:19)
     store_field.barrier v0, 0, v3 span(44:1)
-    v4 = cast.ptr v0 span(48:21)
+    v4 = cast.ptr v0 span(48:32)
     v5 = strconst "Alone"
     jump block1(v5)
 block1(v6: str):
-    v7 = cast.ptr v0 span(48:39)
+    v7 = cast.ptr v0 span(48:50)
     v8 = fconst.f64 2.0
     jump block2(v8)
 block2(v9: f64):

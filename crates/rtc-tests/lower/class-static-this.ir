@@ -31,14 +31,14 @@ block0:
     v4 = alloc_heap struct<1> span(41:3)
     store_field.barrier v4, 0, v2
     v5 = cast.ptr v4
-    v6 = call @main.ts#local.Base.@static.grow.@of.main.ts#local.Sub(v5) span(42:17)
+    v6 = call @main.ts#local.Base.@static.grow.@of.main.ts#local.Sub(v5) span(42:21)
     v7 = iconst.i32 10 span(43:10)
     v8 = iconst.i8 1
     v9 = call_runtime rt_number_to_string(v6, v7, v8)
     v10 = strconst " "
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = call @main.ts#local.Base.@static.grow.@of.main.ts#local.Sub(v5) span(43:22)
+    v13 = call @main.ts#local.Base.@static.grow.@of.main.ts#local.Sub(v5) span(43:26)
     v14 = iconst.i32 10 span(43:10)
     v15 = iconst.i8 1
     v16 = call_runtime rt_number_to_string(v13, v14, v15)
@@ -47,7 +47,7 @@ block0:
     v19 = strconst " "
     v20 = iconst.i8 1
     v21 = call_runtime rt_string_concat(v18, v19, v20)
-    v22 = cast.struct<0> v2 span(43:36)
+    v22 = cast.struct<0> v2 span(43:41)
     v23 = load_field v22, 1
     v24 = iconst.i32 10 span(43:10)
     v25 = iconst.i8 1
@@ -57,7 +57,7 @@ block0:
     v29 = strconst " "
     v30 = iconst.i8 1
     v31 = call_runtime rt_string_concat(v28, v29, v30)
-    v32 = call @main.ts#local.Base.@static.grow(v2) span(43:46)
+    v32 = call @main.ts#local.Base.@static.grow(v2) span(43:51)
     v33 = iconst.i32 10 span(43:10)
     v34 = iconst.i8 1
     v35 = call_runtime rt_number_to_string(v32, v33, v34)
@@ -66,7 +66,7 @@ block0:
     v38 = strconst " "
     v39 = iconst.i8 1
     v40 = call_runtime rt_string_concat(v37, v38, v39)
-    v41 = cast.struct<1> v5 span(43:61)
+    v41 = cast.struct<1> v5 span(43:65)
     v42 = cast.struct<1> v5
     v43 = load_field v42, 2
     branch v43, block1, block2
@@ -92,42 +92,42 @@ fn @main.ts#run() -> str span(main.ts:46:8) {
     local out v27
     local out v66
 block0:
-    v0 = call @main.ts#Model.@static.add() span(47:16)
+    v0 = call @main.ts#Model.@static.add() span(47:22)
     v1 = strconst " " span(47:13)
     v2 = iconst.i8 1
     v3 = call_runtime rt_string_concat(v0, v1, v2)
-    v4 = call @main.ts#Model.@static.add.@of.main.ts#User() span(47:31)
+    v4 = call @main.ts#Model.@static.add.@of.main.ts#User() span(47:36)
     v5 = iconst.i8 1 span(47:13)
     v6 = call_runtime rt_string_concat(v3, v4, v5)
     v7 = strconst " "
     v8 = iconst.i8 1
     v9 = call_runtime rt_string_concat(v6, v7, v8)
-    v10 = call @main.ts#Model.@static.add.@of.main.ts#User() span(47:45)
+    v10 = call @main.ts#Model.@static.add.@of.main.ts#User() span(47:50)
     v11 = iconst.i8 1 span(47:13)
     v12 = call_runtime rt_string_concat(v9, v10, v11)
     v13 = strconst " "
     v14 = iconst.i8 1
     v15 = call_runtime rt_string_concat(v12, v13, v14)
-    v16 = call @main.ts#Model.@static.add.@of.main.ts#Admin() span(47:59)
+    v16 = call @main.ts#Model.@static.add.@of.main.ts#Admin() span(47:65)
     v17 = iconst.i8 1 span(47:13)
     v18 = call_runtime rt_string_concat(v15, v16, v17)
     v19 = strconst " "
     v20 = iconst.i8 1
     v21 = call_runtime rt_string_concat(v18, v19, v20)
-    v22 = call @main.ts#Model.@static.add() span(47:74)
+    v22 = call @main.ts#Model.@static.add() span(47:80)
     v23 = iconst.i8 1 span(47:13)
     v24 = call_runtime rt_string_concat(v21, v22, v23)
     v25 = strconst "\n"
     v26 = iconst.i8 1
     v27 = call_runtime rt_string_concat(v24, v25, v26)
-    v28 = load_global 0 span(48:13)
+    v28 = load_global 0 span(48:19)
     v29 = iconst.i32 10 span(48:10)
     v30 = iconst.i8 1
     v31 = call_runtime rt_number_to_string(v28, v29, v30)
     v32 = strconst " "
     v33 = iconst.i8 1
     v34 = call_runtime rt_string_concat(v31, v32, v33)
-    v35 = load_global 2 span(48:28)
+    v35 = load_global 2 span(48:33)
     branch v35, block1, block2
 block1:
     v36 = load_global 1
@@ -144,7 +144,7 @@ block3(v38: f64):
     v44 = strconst " "
     v45 = iconst.i8 1
     v46 = call_runtime rt_string_concat(v43, v44, v45)
-    v47 = load_global 4 span(48:42)
+    v47 = load_global 4 span(48:48)
     branch v47, block4, block5
 block4:
     v48 = load_global 3
@@ -161,7 +161,7 @@ block6(v50: f64):
     v56 = strconst " "
     v57 = iconst.i8 1
     v58 = call_runtime rt_string_concat(v55, v56, v57)
-    v59 = call @main.ts#Model.@static.@get.label.@of.main.ts#User() span(48:57)
+    v59 = call @main.ts#Model.@static.@get.label.@of.main.ts#User() span(48:62)
     v60 = iconst.i8 1 span(48:10)
     v61 = call_runtime rt_string_concat(v58, v59, v60)
     v62 = strconst "\n"
@@ -171,22 +171,22 @@ block6(v50: f64):
     v66 = call_runtime rt_string_concat(v27, v64, v65)
     v67 = strconst "people" span(49:16)
     call @main.ts#Model.@static.@set.label.@of.main.ts#User(v67) span(49:3)
-    v68 = load_global 5 span(50:19)
+    v68 = load_global 5 span(50:25)
     v69 = iconst.i8 1 span(50:10)
     v70 = call_runtime rt_string_concat(v66, v68, v69)
     v71 = strconst " "
     v72 = iconst.i8 1
     v73 = call_runtime rt_string_concat(v70, v71, v72)
-    v74 = load_global 6 span(50:34)
+    v74 = load_global 6 span(50:39)
     v75 = iconst.i8 1 span(50:10)
     v76 = call_runtime rt_string_concat(v73, v74, v75)
     v77 = strconst " "
     v78 = iconst.i8 1
     v79 = call_runtime rt_string_concat(v76, v77, v78)
-    v80 = load_global 8 span(50:48)
+    v80 = load_global 8 span(50:54)
     branch v80, block10, block11
 block7:
-    v81 = load_global 1 span(48:42)
+    v81 = load_global 1 span(48:48)
     jump block9(v81)
 block8:
     v82 = load_global 0
@@ -194,7 +194,7 @@ block8:
 block9(v83: f64):
     jump block6(v83)
 block10:
-    v84 = load_global 7 span(50:48)
+    v84 = load_global 7 span(50:54)
     jump block12(v84)
 block11:
     v85 = load_global 6
@@ -205,7 +205,7 @@ block12(v86: str):
     v89 = strconst " "
     v90 = iconst.i8 1
     v91 = call_runtime rt_string_concat(v88, v89, v90)
-    v92 = call @main.ts#Model.@static.@get.label.@of.main.ts#Admin() span(50:63)
+    v92 = call @main.ts#Model.@static.@get.label.@of.main.ts#Admin() span(50:69)
     v93 = iconst.i8 1 span(50:10)
     v94 = call_runtime rt_string_concat(v91, v92, v93)
     v95 = strconst "\n"
@@ -220,11 +220,11 @@ block12(v86: str):
 
 fn @main.ts#Model.@static.describe() -> str span(main.ts:7:3) {
 block0:
-    v0 = load_global 5 span(8:15)
+    v0 = load_global 5 span(8:20)
     v1 = strconst ":" span(8:12)
     v2 = iconst.i8 0
     v3 = call_runtime rt_string_concat(v0, v1, v2)
-    v4 = load_global 0 span(8:29)
+    v4 = load_global 0 span(8:34)
     v5 = iconst.i32 10 span(8:12)
     v6 = iconst.i8 0
     v7 = call_runtime rt_number_to_string(v4, v5, v6)
@@ -235,11 +235,11 @@ block0:
 
 fn @main.ts#Model.@static.describe.@of.main.ts#User() -> str span(main.ts:7:3) {
 block0:
-    v0 = load_global 6 span(8:15)
+    v0 = load_global 6 span(8:20)
     v1 = strconst ":" span(8:12)
     v2 = iconst.i8 0
     v3 = call_runtime rt_string_concat(v0, v1, v2)
-    v4 = load_global 2 span(8:29)
+    v4 = load_global 2 span(8:34)
     branch v4, block1, block2
 block1:
     v5 = load_global 1
@@ -258,7 +258,7 @@ block3(v7: f64):
 
 fn @main.ts#Model.@static.describe.@of.main.ts#Admin() -> str span(main.ts:7:3) {
 block0:
-    v0 = load_global 8 span(8:15)
+    v0 = load_global 8 span(8:20)
     branch v0, block1, block2
 block1:
     v1 = load_global 7
@@ -270,7 +270,7 @@ block3(v3: str):
     v4 = strconst ":" span(8:12)
     v5 = iconst.i8 0
     v6 = call_runtime rt_string_concat(v3, v4, v5)
-    v7 = load_global 4 span(8:29)
+    v7 = load_global 4 span(8:34)
     branch v7, block4, block5
 block4:
     v8 = load_global 3
@@ -286,7 +286,7 @@ block6(v10: f64):
     v15 = call_runtime rt_string_concat(v6, v13, v14)
     return v15 span(8:5)
 block7:
-    v16 = load_global 1 span(8:29)
+    v16 = load_global 1 span(8:34)
     jump block9(v16)
 block8:
     v17 = load_global 0
@@ -305,8 +305,8 @@ block0:
     v4 = fconst.f64 1.0 span(12:20)
     v5 = fadd v3, v4 span(12:5)
     store_global 9, v5
-    v6 = call @main.ts#Model.@static.describe() span(13:12)
-    v7 = load_global 9 span(13:30)
+    v6 = call @main.ts#Model.@static.describe() span(13:17)
+    v7 = load_global 9 span(13:36)
     v8 = iconst.i32 10 span(13:12)
     v9 = iconst.i8 1
     v10 = call_runtime rt_number_to_string(v7, v8, v9)
@@ -335,8 +335,8 @@ block3(v3: f64):
     v8 = fconst.f64 1.0 span(12:20)
     v9 = fadd v7, v8 span(12:5)
     store_global 9, v9
-    v10 = call @main.ts#Model.@static.describe.@of.main.ts#User() span(13:12)
-    v11 = load_global 9 span(13:30)
+    v10 = call @main.ts#Model.@static.describe.@of.main.ts#User() span(13:17)
+    v11 = load_global 9 span(13:36)
     v12 = iconst.i32 10 span(13:12)
     v13 = iconst.i8 1
     v14 = call_runtime rt_number_to_string(v11, v12, v13)
@@ -365,8 +365,8 @@ block3(v3: f64):
     v8 = fconst.f64 1.0 span(12:20)
     v9 = fadd v7, v8 span(12:5)
     store_global 9, v9
-    v10 = call @main.ts#Admin.@static.describe() span(13:12)
-    v11 = load_global 9 span(13:30)
+    v10 = call @main.ts#Admin.@static.describe() span(13:17)
+    v11 = load_global 9 span(13:36)
     v12 = iconst.i32 10 span(13:12)
     v13 = iconst.i8 1
     v14 = call_runtime rt_number_to_string(v11, v12, v13)
@@ -386,7 +386,7 @@ block6(v19: f64):
 fn @main.ts#Model.@static.@get.label() -> str span(main.ts:15:3) {
 block0:
     v0 = strconst "[" span(16:12)
-    v1 = load_global 5 span(16:16)
+    v1 = load_global 5 span(16:21)
     v2 = iconst.i8 0 span(16:12)
     v3 = call_runtime rt_string_concat(v0, v1, v2)
     v4 = strconst "]"
@@ -398,7 +398,7 @@ block0:
 fn @main.ts#Model.@static.@get.label.@of.main.ts#User() -> str span(main.ts:15:3) {
 block0:
     v0 = strconst "[" span(16:12)
-    v1 = load_global 6 span(16:16)
+    v1 = load_global 6 span(16:21)
     v2 = iconst.i8 0 span(16:12)
     v3 = call_runtime rt_string_concat(v0, v1, v2)
     v4 = strconst "]"
@@ -410,7 +410,7 @@ block0:
 fn @main.ts#Model.@static.@get.label.@of.main.ts#Admin() -> str span(main.ts:15:3) {
 block0:
     v0 = strconst "[" span(16:12)
-    v1 = load_global 8 span(16:16)
+    v1 = load_global 8 span(16:21)
     branch v1, block1, block2
 block1:
     v2 = load_global 7
@@ -453,7 +453,7 @@ block0:
 fn @main.ts#Admin.@static.describe() -> str span(main.ts:28:3) {
 block0:
     v0 = strconst "admin " span(29:12)
-    v1 = call @main.ts#Model.@static.describe.@of.main.ts#Admin() span(29:21)
+    v1 = call @main.ts#Model.@static.describe.@of.main.ts#Admin() span(29:27)
     v2 = iconst.i8 0 span(29:12)
     v3 = call_runtime rt_string_concat(v0, v1, v2)
     return v3 span(29:5)
@@ -470,7 +470,7 @@ block0:
     v5 = fadd v3, v4 span(37:7)
     v6 = cast.struct<0> v0
     store_field v6, 1, v5
-    v7 = cast.struct<0> v0 span(38:14)
+    v7 = cast.struct<0> v0 span(38:19)
     v8 = load_field v7, 1
     return v8 span(38:7)
 }
@@ -503,7 +503,7 @@ block3(v12: f64):
     store_field v15, 1, v14
     v17 = iconst.i1 1
     store_field v16, 2, v17
-    v18 = cast.struct<1> v0 span(38:14)
+    v18 = cast.struct<1> v0 span(38:19)
     v19 = cast.struct<1> v0
     v20 = load_field v19, 2
     branch v20, block4, block5

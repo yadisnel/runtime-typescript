@@ -47,7 +47,7 @@ block10:
     call_runtime rt_cast_fail(v11)
     unreachable
 block11:
-    v12 = cast.struct<0> v0 span(19:10)
+    v12 = cast.struct<0> v0 span(19:27)
     v13 = load_field v12, 0
     return v13 span(19:3)
 }
@@ -120,7 +120,7 @@ block20:
     v28 = union_payload v0, 2
     jump block21(v28)
 block21(v29: ptr):
-    v30 = cast.struct<2> v29 span(23:10)
+    v30 = cast.struct<2> v29 span(23:49)
     v31 = load_field v30, 1
     return v31 span(23:3)
 }
@@ -172,18 +172,18 @@ block12:
 block13:
     v19 = union_payload v0, 0
     v20 = fconst.f64 0.0 span(27:30)
-    v21 = array_len v19 span(27:10)
+    v21 = array_len v19 span(27:29)
     v22 = iconst.i64 0
     v23 = sitof.f64 v22
     v24 = fcmp.eq v23, v20
     branch v24, block15, block17
 block14(v25: union<1>):
-    v26 = union_tag v25
+    v26 = union_tag v25 span(27:10)
     v27 = iconst.i32 1
     v28 = icmp.eq v26, v27
     branch v28, block18, block19
 block15:
-    v29 = icmp.ult v22, v21
+    v29 = icmp.ult v22, v21 span(27:29)
     branch v29, block16, block17
 block16:
     v30 = load_elem v19, v22
@@ -194,7 +194,7 @@ block17:
     v33 = make_union 1, 1, v32
     jump block14(v33)
 block18:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(27:10)
     unreachable
 block19:
     v34 = union_payload v25, 0
@@ -241,7 +241,7 @@ block31:
     unreachable
 block32:
     v53 = union_payload v0, 0
-    v54 = array_len v53 span(27:36)
+    v54 = array_len v53 span(27:56)
     v55 = sitof.f64 v54
     v56 = fadd v34, v55 span(27:10)
     return v56 span(27:3)
@@ -284,7 +284,7 @@ block10:
     unreachable
 block11:
     v15 = union_payload v0, 1
-    v16 = call_indirect v15() span(31:10)
+    v16 = call_indirect v15() span(31:33)
     return v16 span(31:3)
 }
 
@@ -448,13 +448,13 @@ block9(v81: str):
     v88 = strconst "x" span(41:52)
     call @main.ts#City.@constructor(v87, v88) span(41:43)
     v89 = cast.ptr v87
-    v90 = cast.struct<0> v89 span(41:41)
+    v90 = cast.struct<0> v89 span(41:76)
     v91 = load_field v90, 0
     v92 = iconst.i8 1 span(41:10)
     v93 = call_runtime rt_string_concat(v86, v91, v92)
     v94 = iconst.i8 1 span(41:3)
     v95 = call_runtime rt_string_concat(v52, v93, v94)
-    v96 = call_runtime rt_string_length(v95) span(42:37)
+    v96 = call_runtime rt_string_length(v95) span(42:41)
     v97 = sitof.f64 v96
     v98 = fconst.f64 0.0 span(42:50)
     v99 = iconst.i64 0 span(42:37)
@@ -507,7 +507,7 @@ block23:
     unreachable
 block24:
     v122 = union_payload v108, 0
-    v123 = call_runtime rt_string_length(v122) span(43:20)
+    v123 = call_runtime rt_string_length(v122) span(43:38)
     v124 = sitof.f64 v123
     v125 = iconst.i32 10 span(43:10)
     v126 = iconst.i8 1

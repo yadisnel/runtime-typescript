@@ -48,7 +48,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -59,7 +59,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -92,29 +92,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -330,7 +330,7 @@ block6:
     v16 = union_tag v8 span(282:61)
     switch v16, block10 [0: block9]
 block7(v17: str):
-    array_push.barrier v3, v17 span(282:5)
+    array_push.barrier v3, v17 span(282:11)
     v18 = array_len v3
     v19 = sitof.f64 v18
     jump block3 span(281:3)
@@ -408,12 +408,12 @@ block0:
     array_push v22, v24
     v25 = make_union 0, 1, v19
     array_push v22, v25
-    v26 = call_runtime rt_string_length(v20) span(8:31)
+    v26 = call_runtime rt_string_length(v20) span(8:39)
     v27 = sitof.f64 v26
     v28 = make_union 0, 0, v27 span(8:10)
     array_push v22, v28
     v29 = strconst "|" span(8:52)
-    v30 = make_union 1, 0, v29 span(8:10)
+    v30 = make_union 1, 0, v29 span(8:47)
     v31 = call @"rt:lang/array.ts#join<string | number>"(v22, v30)
     return v31 span(8:3)
 }

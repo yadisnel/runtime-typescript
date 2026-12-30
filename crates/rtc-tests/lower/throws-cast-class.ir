@@ -23,7 +23,7 @@ block4:
     call_runtime rt_cast_fail(v5)
     unreachable
 block5:
-    v6 = cast.struct<1> v0 span(13:10)
+    v6 = cast.struct<1> v0 span(13:25)
     v7 = call @main.ts#Puppy.bark(v6)
     return v7 span(13:3)
 }

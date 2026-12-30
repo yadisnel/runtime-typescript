@@ -1,0 +1,8 @@
+3 3 6 true
+a 2 b+c null true -4
+1 9 true
+text 3 0
+5 5
+2 5 false
+{"NAMES":{"first":"a","deep":{"size":2,"list":["b","c"]},"none":null,"isOn":true,"less":-4},"TABLE":[1,2,3],"CHOICES":[{"kind":"text"},{"kind":"number","digits":3}]}
+first deep none isOn less c

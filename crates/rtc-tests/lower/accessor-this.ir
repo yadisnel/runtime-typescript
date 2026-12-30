@@ -48,7 +48,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -59,7 +59,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -92,29 +92,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -331,7 +331,7 @@ block6:
     v18 = call_runtime rt_number_to_string(v8, v16, v17)
     jump block7(v18) span(282:16)
 block7(v19: str):
-    array_push.barrier v3, v19 span(282:5)
+    array_push.barrier v3, v19 span(282:11)
     v20 = array_len v3
     v21 = sitof.f64 v20
     jump block3 span(281:3)
@@ -361,7 +361,7 @@ fn @"rt:lang/array.ts#map<number, number>"(v0: array<f64>, v1: closure<(f64, f64
 block0:
     v2 = iconst.i64 0 span(310:21)
     v3 = alloc_heap array<f64>, v2
-    v4 = array_len v0 span(311:18)
+    v4 = array_len v0 span(311:23)
     v5 = sitof.f64 v4
     v6 = fconst.f64 0.0 span(312:20)
     v7 = iconst.i64 0 span(312:3)
@@ -376,7 +376,7 @@ block2:
     v13 = load_elem v0, v8 span(313:24)
     v14 = sitof.f64 v8 span(313:48)
     v15 = call_indirect v1(v13, v14, v0) span(313:15)
-    array_push v3, v15 span(313:5)
+    array_push v3, v15 span(313:10)
     v16 = array_len v3
     v17 = sitof.f64 v16
     jump block3 span(312:3)
@@ -391,7 +391,7 @@ block4:
     return v3 span(315:3)
 block5:
     v23 = sitof.f64 v8 span(312:41)
-    v24 = array_len v0 span(312:49)
+    v24 = array_len v0 span(312:54)
     v25 = sitof.f64 v24
     v26 = icmp.slt v8, v24 span(312:41)
     branch v26, block2, block4 span(312:3)
@@ -455,7 +455,7 @@ block0:
 fn @"main.ts#makeCounter.get doubled"(v0: struct<2>) -> f64 span(main.ts:17:5) {
     local this v0, 0
 block0:
-    v1 = load_field v0, 0 span(18:14)
+    v1 = load_field v0, 0 span(18:19)
     v2 = load_field v1, 0
     v3 = fconst.f64 2.0 span(18:27)
     v4 = fmul v2, v3 span(18:14)
@@ -476,7 +476,7 @@ block1:
 block2:
     v4 = load_field v0, 0
     v5 = load_field v4, 0
-    v6 = load_field v0, 1 span(21:25)
+    v6 = load_field v0, 1 span(21:30)
     v7 = load_field v6, 0
     v8 = iconst.i32 10 span(21:14)
     v9 = iconst.i8 0
@@ -518,12 +518,12 @@ block2:
 fn @main.ts#doubled(v0: ptr) -> f64 span(main.ts:46:1) {
     local value v0
 block0:
-    v1 = instance_of v0, struct<1> span(47:10)
+    v1 = instance_of v0, struct<1> span(47:16)
     branch v1, block2, block3
 block1(v2: f64):
     return v2 span(47:3)
 block2:
-    v3 = cast.struct<1> v0 span(47:10)
+    v3 = cast.struct<1> v0 span(47:16)
     v4 = load_field v3, 1
     v5 = call_indirect v4()
     jump block1(v5)
@@ -557,7 +557,7 @@ block0:
     v5 = fadd v3, v4 span(52:3)
     v6 = cast.struct<1> v1
     store_field v6, 0, v5
-    v7 = instance_of v1, struct<1> span(53:16)
+    v7 = instance_of v1, struct<1> span(53:18)
     branch v7, block2, block3
 block1(v8: f64):
     v9 = iconst.i32 10 span(53:13)
@@ -566,10 +566,10 @@ block1(v8: f64):
     v12 = strconst " "
     v13 = iconst.i8 1
     v14 = call_runtime rt_string_concat(v11, v12, v13)
-    v15 = instance_of v1, struct<1> span(53:29)
+    v15 = instance_of v1, struct<1> span(53:31)
     branch v15, block7, block8
 block2:
-    v16 = cast.struct<1> v1 span(53:16)
+    v16 = cast.struct<1> v1 span(53:18)
     v17 = load_field v16, 1
     v18 = call_indirect v17()
     jump block1(v18)
@@ -589,7 +589,7 @@ block6(v22: str):
     v26 = instance_of v1, struct<1> span(54:3)
     branch v26, block12, block13
 block7:
-    v27 = cast.struct<1> v1 span(53:29)
+    v27 = cast.struct<1> v1 span(53:31)
     v28 = load_field v27, 2
     v29 = call_indirect v28()
     jump block6(v29)
@@ -604,7 +604,7 @@ block10:
     unreachable
 block11(v33: undefined):
     v34 = strconst ";" span(55:10)
-    v35 = cast.struct<1> v1 span(55:14)
+    v35 = cast.struct<1> v1 span(55:16)
     v36 = load_field v35, 0
     v37 = iconst.i32 10 span(55:10)
     v38 = iconst.i8 1
@@ -614,7 +614,7 @@ block11(v33: undefined):
     v42 = strconst " "
     v43 = iconst.i8 1
     v44 = call_runtime rt_string_concat(v41, v42, v43)
-    v45 = instance_of v1, struct<1> span(55:25)
+    v45 = instance_of v1, struct<1> span(55:27)
     branch v45, block17, block18
 block12:
     v46 = cast.struct<1> v1 span(54:3)
@@ -641,10 +641,10 @@ block16(v52: f64):
     v58 = strconst " "
     v59 = iconst.i8 1
     v60 = call_runtime rt_string_concat(v57, v58, v59)
-    v61 = instance_of v1, struct<1> span(55:38)
+    v61 = instance_of v1, struct<1> span(55:40)
     branch v61, block22, block23
 block17:
-    v62 = cast.struct<1> v1 span(55:25)
+    v62 = cast.struct<1> v1 span(55:27)
     v63 = load_field v62, 1
     v64 = call_indirect v63()
     jump block16(v64)
@@ -674,16 +674,16 @@ block21(v68: str):
     v82 = alloc_stack struct<6> span(56:16)
     call @main.ts#Box.@constructor(v82)
     v83 = cast.ptr v82
-    v84 = cast.struct<6> v83
+    v84 = cast.struct<6> v83 span(56:26)
     v85 = call @main.ts#Box.make(v84)
     v86 = fconst.f64 4.0 span(57:15)
     v87 = cast.struct<7> v85 span(57:3)
     store_field v87, 0, v86
     v88 = strconst ";" span(58:10)
-    v89 = cast.struct<7> v85 span(58:14)
+    v89 = cast.struct<7> v85 span(58:19)
     v90 = load_field v89, 1
     v91 = call_indirect v90()
-    v92 = undefined
+    v92 = undefined span(58:23)
     v93 = make_union 0, 1, v92
     v94 = call @"rt:lang/array.ts#join<number>"(v91, v93)
     v95 = iconst.i8 1 span(58:10)
@@ -691,7 +691,7 @@ block21(v68: str):
     v97 = strconst " "
     v98 = iconst.i8 1
     v99 = call_runtime rt_string_concat(v96, v97, v98)
-    v100 = cast.struct<7> v85 span(58:33)
+    v100 = cast.struct<7> v85 span(58:38)
     v101 = load_field v100, 2
     v102 = call_indirect v101()
     v103 = iconst.i32 10 span(58:10)
@@ -707,10 +707,10 @@ block21(v68: str):
     v113 = cast.struct<1> v111 span(60:3)
     store_field v113, 0, v112
     v114 = strconst ";" span(61:10)
-    v115 = instance_of v111, struct<1> span(61:14)
+    v115 = instance_of v111, struct<1> span(61:20)
     branch v115, block27, block28
 block22:
-    v116 = cast.struct<1> v1 span(55:38)
+    v116 = cast.struct<1> v1 span(55:40)
     v117 = load_field v116, 2
     v118 = call_indirect v117()
     jump block21(v118)
@@ -732,10 +732,10 @@ block26(v122: f64):
     v128 = strconst " "
     v129 = iconst.i8 1
     v130 = call_runtime rt_string_concat(v127, v128, v129)
-    v131 = instance_of v1, struct<1> span(61:31)
+    v131 = instance_of v1, struct<1> span(61:33)
     branch v131, block32, block33
 block27:
-    v132 = cast.struct<1> v111 span(61:14)
+    v132 = cast.struct<1> v111 span(61:20)
     v133 = load_field v132, 1
     v134 = call_indirect v133()
     jump block26(v134)
@@ -763,7 +763,7 @@ block31(v138: f64):
     v149 = instance_of v111, struct<1>
     branch v149, block37, block38
 block32:
-    v150 = cast.struct<1> v1 span(61:31)
+    v150 = cast.struct<1> v1 span(61:33)
     v151 = load_field v150, 1
     v152 = call_indirect v151()
     jump block31(v152)
@@ -803,7 +803,7 @@ block41(v166: undefined):
     v169 = cast.struct<1> v111 span(63:3)
     store_field v169, 0, v168
     v170 = strconst ";" span(64:10)
-    v171 = instance_of v167, struct<1> span(64:14)
+    v171 = instance_of v167, struct<1> span(64:19)
     branch v171, block47, block48
 block42:
     v172 = cast.struct<1> v111 span(62:16)
@@ -832,10 +832,10 @@ block46(v180: f64):
     v186 = strconst " "
     v187 = iconst.i8 1
     v188 = call_runtime rt_string_concat(v185, v186, v187)
-    v189 = instance_of v111, struct<1> span(64:30)
+    v189 = instance_of v111, struct<1> span(64:36)
     branch v189, block52, block53
 block47:
-    v190 = cast.struct<1> v167 span(64:14)
+    v190 = cast.struct<1> v167 span(64:19)
     v191 = load_field v190, 1
     v192 = call_indirect v191()
     jump block46(v192)
@@ -858,7 +858,7 @@ block51(v196: f64):
     v203 = call_runtime rt_string_concat(v145, v201, v202)
     return v203 span(65:3)
 block52:
-    v204 = cast.struct<1> v111 span(64:30)
+    v204 = cast.struct<1> v111 span(64:36)
     v205 = load_field v204, 1
     v206 = call_indirect v205()
     jump block51(v206)
@@ -886,7 +886,7 @@ fn @main.ts#Box.make(v0: struct<6>) -> ptr span(main.ts:32:3) {
     local this v0
 block0:
     v1 = alloc_heap struct<8>
-    v2 = load_field v0, 0 span(33:19)
+    v2 = load_field v0, 0 span(33:24)
     store_field v1, 0, v2 span(33:5)
     v3 = iconst.i1 1
     store_field v1, 1, v3
@@ -919,7 +919,7 @@ block0:
     v6 = alloc_arena struct<10>
     store_field.barrier v6, 0, v5
     v7 = make_closure @"main.ts#Box.make.get all.@arrow", v6
-    v8 = cast.closure<(rawptr) -> void> v7 span(37:16)
+    v8 = cast.closure<(rawptr) -> void> v7 span(37:23)
     v9 = alloc_beside struct<11>, v7
     store_field.barrier v9, 0, v8
     v10 = make_closure @main.ts#@adapter.0, v9
@@ -931,7 +931,7 @@ fn @"main.ts#Box.make.get all.@arrow"(v0: struct<10>, v1: f64) -> f64 span(main.
     local n v1
     local this v0, 0
 block0:
-    v2 = load_field v0, 0 span(37:38)
+    v2 = load_field v0, 0 span(37:43)
     v3 = load_field v2, 0
     v4 = fmul v1, v3 span(37:34)
     return v4 span(37:27)
@@ -949,7 +949,7 @@ fn @"main.ts#Box.make.get own"(v0: struct<12>) -> f64 span(main.ts:39:7) {
     local outer v0, 0, 0
     local this v0, 1
 block0:
-    v1 = load_field v0, 1 span(40:16)
+    v1 = load_field v0, 1 span(40:21)
     v2 = load_field v1, 0
     v3 = load_field v0, 0 span(40:28)
     v4 = load_field v3, 1

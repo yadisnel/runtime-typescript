@@ -51,7 +51,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -62,7 +62,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block7, block8 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -94,29 +94,29 @@ block0:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 0 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -173,9 +173,9 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 fn @main.ts#stackOf(v0: ptr) -> str span(main.ts:9:1) {
     local error v0
 block0:
-    v1 = cast.struct<0> v0 span(10:10)
+    v1 = cast.struct<0> v0 span(10:16)
     v2 = call @"rt:errors.ts#Error.@get.stack"(v1)
-    v3 = iconst.i1 0
+    v3 = iconst.i1 0 span(10:10)
     branch v3, block1, block2
 block1:
     unreachable span(10:25)
@@ -194,7 +194,7 @@ fn @main.ts#run() -> str span(main.ts:13:8) {
     local added v39
     local missing v46
 block0:
-    v0 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(14:18)
+    v0 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(14:24)
     v1 = fconst.f64 0.0 span(15:27)
     call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v1) span(15:3)
     v2 = alloc_stack struct<0> span(16:25)
@@ -239,12 +239,12 @@ block0:
     call @"rt:errors.ts#RangeError.@constructor"(v24, v31, v32)
     v33 = cast.ptr v24
     v34 = call @main.ts#stackOf(v33) span(18:17)
-    v35 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(19:17)
+    v35 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(19:23)
     v36 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(20:3)
     v37 = fconst.f64 5.0 span(20:28)
     v38 = fadd v36, v37 span(20:3)
     call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v38)
-    v39 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(21:17)
+    v39 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(21:23)
     call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v0) span(22:3)
     v40 = alloc_stack struct<3> span(23:19)
     v41 = undefined
@@ -285,8 +285,8 @@ block0:
     v73 = strconst "|"
     v74 = iconst.i8 1
     v75 = call_runtime rt_string_concat(v72, v73, v74)
-    v76 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(24:58)
-    v77 = fcmp.eq v76, v0
+    v76 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(24:64)
+    v77 = fcmp.eq v76, v0 span(24:58)
     branch v77, block2, block3 span(24:10)
 block1(v78: str):
     v79 = iconst.i8 1
@@ -294,7 +294,7 @@ block1(v78: str):
     v81 = strconst "|"
     v82 = iconst.i8 1
     v83 = call_runtime rt_string_concat(v80, v81, v82)
-    v84 = cast.struct<3> v46 span(24:94)
+    v84 = cast.struct<3> v46 span(24:102)
     v85 = load_field v84, 0
     v86 = iconst.i8 1 span(24:10)
     v87 = call_runtime rt_string_concat(v83, v85, v86)

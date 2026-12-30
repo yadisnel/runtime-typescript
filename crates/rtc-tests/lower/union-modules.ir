@@ -44,7 +44,7 @@ block1:
     jump block3(v4) span(10:10)
 block2:
     v5 = union_payload v0, 0 span(10:47)
-    v6 = load_field v5, 0
+    v6 = load_field v5, 0 span(10:51)
     v7 = union_tag v6 span(10:44)
     switch v7, block5 [0: block4]
 block3(v8: str):
@@ -60,7 +60,7 @@ block6(v11: str):
     v13 = iconst.i8 1
     v14 = call_runtime rt_string_concat(v11, v12, v13)
     v15 = union_payload v0, 0 span(10:58)
-    v16 = load_field v15, 1
+    v16 = load_field v15, 1 span(10:62)
     v17 = iconst.i32 10 span(10:44)
     v18 = iconst.i8 1
     v19 = call_runtime rt_number_to_string(v16, v17, v18)
@@ -91,11 +91,11 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 fn @main.ts#last(v0: array<union<0>>) -> union<1> span(main.ts:3:1) {
     local values v0
 block0:
-    v1 = array_len v0 span(4:17)
+    v1 = array_len v0 span(4:24)
     v2 = sitof.f64 v1
     v3 = fconst.f64 1.0 span(4:33)
     v4 = fsub v2, v3 span(4:17)
-    v5 = array_len v0 span(4:10)
+    v5 = array_len v0 span(4:16)
     v6 = ftosi.i64 v4
     v7 = sitof.f64 v6
     v8 = fcmp.eq v7, v4
@@ -103,7 +103,7 @@ block0:
 block1(v9: union<1>):
     return v9 span(4:3)
 block2:
-    v10 = icmp.ult v6, v5 span(4:10)
+    v10 = icmp.ult v6, v5 span(4:16)
     branch v10, block3, block4
 block3:
     v11 = load_elem v0, v6
