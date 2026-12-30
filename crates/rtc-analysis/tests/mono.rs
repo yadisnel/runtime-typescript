@@ -123,6 +123,20 @@ fn a_function_that_calls_two_kinds_of_code_is_not_merged() {
 }
 
 #[test]
+fn what_makes_objects_that_take_other_keys_is_not_merged() {
+    let program = |member: &str| {
+        format!(
+            "class Box<T> {{ {member} }}\nfunction made<T>(): Box<T> {{ return new Box<T>(); }}\n\
+             show(made<{{ a: string }}>(), made<{{ b: string }}>());\n"
+        )
+    };
+    let keyed = program("put<K extends keyof T>(key: K, value: T[K]): void { show(key, value); }");
+    assert_eq!(instances(&keyed, "made"), ["T={ a: string; } =0", "T={ b: string; } =1"]);
+    let plain = program("put(value: T): void { show(value); }");
+    assert_eq!(instances(&plain, "made"), ["T={ a: string; } =0", "T={ b: string; } =0"]);
+}
+
+#[test]
 fn every_way_of_looking_into_a_value_keeps_the_instantiations_apart() {
     for body in [
         "if (a) { return 1; } return 2;",

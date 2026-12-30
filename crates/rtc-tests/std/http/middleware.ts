@@ -33,6 +33,12 @@ const twice = middleware(async (_, next) => {
   return next();
 });
 
+/** A step that adds what no other one does, in a list. */
+const pages = middleware<object, { page: number }>((ctx, next) => {
+  ctx.set("page", 7);
+  return next();
+});
+
 const caught = middleware(async (_, next) => {
   try {
     return await next();
@@ -59,6 +65,8 @@ export async function run(): Promise<string> {
   const out = [await answered("Ana"), await answered()];
   const again = await through(asked(), caught, (ctx) => through(ctx, twice, async () => new Response("one")));
   out.push(await again.text());
+  const listed = await through(asked(), [user, pages], async () => new Response("after a list"));
+  out.push(await listed.text());
   const failed = await through(asked(), caught, () => {
     throw new Error("the handler failed");
   });

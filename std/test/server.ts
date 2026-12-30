@@ -5,6 +5,8 @@ import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { Application } from "../web/serve.ts";
 import { answerOf } from "./answers.ts";
 import { serverError } from "./errors.ts";
+import { onClose } from "./mocks.ts";
+import { isInTest } from "./report.ts";
 
 /** Where the routes are when nobody says another folder. */
 const ROUTES = "src/routes";
@@ -148,5 +150,8 @@ export async function testServer(options: TestServerOptions = {}): Promise<TestS
   }
   const server = new TestServer(served, steps);
   current = server;
+  if (isInTest()) {
+    onClose(async () => await server.close());
+  }
   return server;
 }

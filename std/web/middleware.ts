@@ -17,7 +17,8 @@ export interface Middleware<In extends object = object, Out extends object = obj
 export function middleware<In extends object = object, Out extends object = object>(
   f: Step<In, Out>,
 ): Middleware<In, Out> {
-  return { step: f, adds: requiredNames<Out>() };
+  // A list of steps does not say what each one adds: the context that `f` takes is made here, where it is known.
+  return { step: (ctx, next) => f(ctx.step$<In, Out>(), next), adds: requiredNames<Out>() };
 }
 
 async function around<S extends object, Out extends object>(
