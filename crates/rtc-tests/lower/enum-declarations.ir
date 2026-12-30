@@ -359,11 +359,11 @@ runtime rt_property_type_fail(str) -> void safepoint
 fn @"rt:lang/object.ts#keys<{ readonly Again: Step.Again; readonly One: Step.One; readonly Three: Step.Three; readonly Two: Step.Two; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.t0.arena"(v0) span(56:10)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.o0.arena"(v0) span(56:10)
     return v1 span(56:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.t0.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":56:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.o0.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":56:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_arena array<str>, v1
@@ -403,11 +403,11 @@ block3:
 fn @"rt:lang/object.ts#values<{ readonly Green: Color.Green; readonly Red: Color.Red; }, Color>"(v0: ptr) -> array<str> span("rt:lang/object.ts":59:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@values.ptr.str.t1.arena"(v0) span(60:10)
+    v1 = call @"rt:lang/object.ts#@values.ptr.str.o1.arena"(v0) span(60:10)
     return v1 span(60:3)
 }
 
-fn @"rt:lang/object.ts#@values.ptr.str.t1.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":60:10) {
+fn @"rt:lang/object.ts#@values.ptr.str.o1.arena"(v0: ptr) -> array<str> span("rt:lang/object.ts":60:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_arena array<str>, v1

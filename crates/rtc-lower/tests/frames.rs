@@ -94,6 +94,24 @@ fn a_result_that_its_caller_reads_is_in_the_frame_of_the_caller() {
 }
 
 #[test]
+fn a_long_function_has_no_second_version() {
+    let steps: Vec<String> =
+        (0..1_500).map(|i| format!("  if (at === {i}) {{ value += text.length * {i}; }}\n")).collect();
+    let steps = steps.concat();
+    let text = format!(
+        "function long(text: string, at: number): Outcome {{\n  let value = 0;\n{steps}  return value > 9 ? new Bad(text) : new Good(value);\n}}
+export function run(): string {{
+  const one = long(\"ab\", 3);
+  const two = long(\"ab\", 8);
+  return `${{one.ok ? one.value : one.error}};${{two.ok ? two.value : two.error}}`;
+}}
+"
+    );
+    let (_, after) = programs(&text);
+    assert_eq!(calls(function(&after, "main.ts#run")), ["main.ts#long"; 2]);
+}
+
+#[test]
 fn a_result_that_a_list_keeps_stays_where_it_was() {
     let text = "export function run(): string {
   const all: Outcome[] = [];

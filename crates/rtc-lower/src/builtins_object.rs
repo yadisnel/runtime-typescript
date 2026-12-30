@@ -111,7 +111,7 @@ impl FunctionCx<'_, '_> {
         let mut name = vec![format!("{}#@{what}.{}.{to}", self.cx.out.name, self.cx.identity(&from))];
         if name[0].contains("ptr") {
             // The objects of two interfaces have one type here.
-            name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
+            name.extend(self.cx.names_of(&from, types));
         }
         // The list holds the values themselves, so it goes where the analysis says for this call. It leaves the function
         // that makes it, whose frame cannot keep it.
