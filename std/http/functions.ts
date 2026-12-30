@@ -1,4 +1,6 @@
 // The URLs of the server functions of a program (044 FR-002, FR-004). The compiler writes the list of them.
+// @internal
+
 import { inAction } from "../cache/tags.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";

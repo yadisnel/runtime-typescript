@@ -5,6 +5,7 @@ use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
 
 use rt_lint::names::{export_name, str_text};
+use rt_lsp::outline::What;
 use rtc_swc::ast::{ExportSpecifier, ImportSpecifier, Module, ModuleDecl, ModuleExportName, ModuleItem};
 use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::parse_file;
@@ -21,11 +22,18 @@ pub(crate) struct Parsed {
 #[derive(Clone, Debug)]
 pub(crate) enum Exported {
     /// A declaration of a file, by the name that it has there.
-    Here { file: PathBuf, own: String, declared: Declared },
+    Here { file: PathBuf, own: String, declared: Box<Declared> },
     /// Everything that a module exports, under a name.
     Group(Vec<(String, Self)>),
     /// A name of a module that is not of the project.
     Outside { module: String, own: String },
+}
+
+impl Exported {
+    /// Whether it is only a type.
+    fn is_type(&self) -> bool {
+        matches!(self, Self::Here { declared, .. } if matches!(declared.what, What::Interface | What::Alias))
+    }
 }
 
 /// The files of a project, each read once.
@@ -66,7 +74,7 @@ impl Reader {
             .into_iter()
             .map(|declared| {
                 let (start, name) = (declared.start, declared.name.clone());
-                (start, name.clone(), Exported::Here { file: file.to_owned(), own: name, declared })
+                (start, name.clone(), Exported::Here { file: file.to_owned(), own: name, declared: Box::new(declared) })
             })
             .collect();
         for item in &parsed.module.body {
@@ -78,7 +86,8 @@ impl Reader {
         found.sort_by_key(|(start, ..)| *start);
         let mut out: Vec<(String, Exported)> = Vec::new();
         for (_, name, exported) in found {
-            if !out.iter().any(|(known, _)| *known == name) {
+            // A type and a value may have the same name, and an import of it brings the two.
+            if !out.iter().any(|(known, other)| *known == name && other.is_type() == exported.is_type()) {
                 out.push((name, exported));
             }
         }
@@ -108,23 +117,37 @@ impl Reader {
                         None => imported(module, own?)?,
                     };
                     let own = own.map(str::to_owned);
-                    Some((outside.to_owned(), self.of(file, from, own.as_deref(), depth)?))
+                    let all = self.of(file, from, own.as_deref(), depth).into_iter();
+                    Some(all.map(|exported| (outside.to_owned(), exported)).collect::<Vec<_>>())
                 };
-                export.specifiers.iter().filter_map(one).collect()
+                export.specifiers.iter().filter_map(one).flatten().collect()
             }
             _ => Vec::new(),
         }
     }
 
-    /// The export `own` of the module that `file` calls `from`, or all of them.
-    fn of(&mut self, file: &Path, from: &str, own: Option<&str>, depth: usize) -> Option<Exported> {
+    /// What `file` calls `name` in what a class or an interface of it extends.
+    pub fn parent(&mut self, file: &Path, name: &str) -> Option<(PathBuf, Declared)> {
+        let parsed = self.read(file)?;
+        let found = match imported(&parsed.module, name) {
+            Some((from, own)) => self.of(file, from, Some(own?), 0),
+            None => self.exports(file).into_iter().filter(|(own, _)| own == name).map(|(_, one)| one).collect(),
+        };
+        found.into_iter().find_map(|exported| match exported {
+            Exported::Here { file, declared, .. } => Some((file, *declared)),
+            _ => None,
+        })
+    }
+
+    /// The export `own` of the module that `file` calls `from`, or all of them. A type and a value may share a name.
+    fn of(&mut self, file: &Path, from: &str, own: Option<&str>, depth: usize) -> Vec<Exported> {
         let Some(target) = inside(file, from) else {
-            return Some(Exported::Outside { module: from.to_owned(), own: own.unwrap_or("*").to_owned() });
+            return vec![Exported::Outside { module: from.to_owned(), own: own.unwrap_or("*").to_owned() }];
         };
         let exports = self.exports_at(&target, depth + 1);
         match own {
-            None => Some(Exported::Group(exports)),
-            Some(own) => exports.into_iter().find(|(name, _)| name == own).map(|(_, exported)| exported),
+            None => vec![Exported::Group(exports)],
+            Some(own) => exports.into_iter().filter(|(name, _)| name == own).map(|(_, one)| one).collect(),
         }
     }
 }

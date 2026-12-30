@@ -1,5 +1,8 @@
 //! The router that the compiler writes for the files of `src/routes/` (033 FR-005, FR-006).
 
+mod marked;
+
+use marked::lettered;
 use rtc_resolve::entries::entries;
 use rtc_resolve::graph::{Graph, build};
 use rtc_resolve::provider::MemoryProvider;
@@ -270,7 +273,7 @@ fn pages(files: &[(&str, &str)]) -> Vec<String> {
     let is_about = |line: &&str| {
         line.contains("rt:route/") || line.contains("rt:cover/") || line.contains("paged(") || line.contains("drawn(")
     };
-    text.lines().filter(is_about).map(|line| line.trim().to_owned()).collect()
+    lettered(&text).lines().filter(is_about).map(|line| line.trim().to_owned()).collect()
 }
 
 #[test]
@@ -301,11 +304,13 @@ fn a_page_goes_inside_the_layouts_and_the_error_pages_of_its_folders() {
         "import { default as COVER$2 } from \"rt:cover/2\";",
         "import { default as COVER$3 } from \"rt:cover/3\";",
         "import { default as PAGE$0, loader as LOADER$0, metadata as METADATA$0 } from \"rt:route/0\";",
-        "return paged(ctx, () => loaded(ctx, LOADER$0, [], values), (from, answer) => \
-         <Shown component={COVER$0} props={{ ctx, children: <Failing component={COVER$1} answer={answer}>\
-         <Shown component={COVER$3} props={{ ctx, children: <Loaded from={from}>{(data) => \
-         <Shown component={PAGE$0} props={{ ctx: seen(ctx, PAGE$0, [], values), data }} />}</Loaded> }} />\
-         </Failing> }} />, [(parent) => generated(ctx, COVER_GENERATE$0, [], values, parent), () => METADATA$0, ]);",
+        "return paged(ctx, () => loaded(ctx, LOADER$0, [], values), (from, answer) => among(answer, [[\"A\", \
+         0], [\"B\", 0]], 2, values, <Layered answer={answer} at={0} layout={(children) => <Shown \
+         component={COVER$0} props={{ ctx, children }} />}><Failing component={COVER$1} answer={answer} \
+         within={1}><Layered answer={answer} at={1} layout={(children) => <Shown component={COVER$3} \
+         props={{ ctx, children }} />}><Loaded from={from}>{(data) => <Shown component={PAGE$0} props={{ \
+         ctx: seen(ctx, PAGE$0, [], values), data }} />}</Loaded></Layered></Failing></Layered>), [(parent) \
+         => generated(ctx, COVER_GENERATE$0, [], values, parent), () => METADATA$0, ]);",
     ];
     assert_eq!(found, expected);
 }

@@ -10,10 +10,28 @@ const RETRIES: i32 = 3;
 const BACKOFF = Duration.seconds(1);
 const CONCURRENCY: i32 = 10;
 
-/** The server of a queue that the processes share: a client of `rt:redis` or of `rt:nats`. */
+/**
+ * A queue that the processes share in a server of Redis.
+ * @example
+ * ```ts
+ * function reminders(redis: RedisBackend): Task<string> {
+ *   return task(async (name: string) => console.log(name), { queue: redis });
+ * }
+ * ```
+ */
 export type RedisBackend = Redis;
+/**
+ * A queue that the processes share in a server of NATS.
+ * @example
+ * ```ts
+ * function reminders(nats: NatsBackend): Task<string> {
+ *   return task(async (name: string) => console.log(name), { queue: nats });
+ * }
+ * ```
+ */
 export type NatsBackend = NatsClient;
 
+/** How a `task` runs: its attempts, how many at once and how long each one may take. */
 export interface TaskOptions {
   /** How many times a run that fails is tried again: 3 by default. */
   retries?: i32;
@@ -27,6 +45,7 @@ export interface TaskOptions {
   name?: string;
 }
 
+/** When a run of a task starts, and the key that keeps it from being there twice. */
 export interface EnqueueOptions {
   delay?: Duration;
   /** While a run with this key waits to start, another one with it is not added. */
@@ -37,6 +56,18 @@ interface Runs<I> {
   add(input: I, delay: Duration | undefined, key: string | undefined): Promise<void>;
 }
 
+/**
+ * Work that is done after the answer, in a queue.
+ * @example
+ * ```ts
+ * const welcome = task(async (input: { email: string }) => {
+ *   console.log(`welcome ${input.email}`);
+ * });
+ * async function signedUp(email: string): Promise<void> {
+ *   await welcome.enqueue({ email }, { key: email });
+ * }
+ * ```
+ */
 export class Task<I> {
   readonly #runs: Runs<I>;
 
@@ -61,6 +92,16 @@ export class Task<I> {
   }
 }
 
+/**
+ * Makes work that is done after the answer, in a queue, and tried again when it fails.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * const resize = task(async (input: { photo: string }) => {
+ *   console.log(input.photo);
+ * }, { retries: 5, backoff: Duration.seconds(2), concurrency: 2 });
+ * ```
+ */
 export function task<I>(f: (input: I) => Promise<void>, options: TaskOptions = {}): Task<I> {
   return new Task(f, options);
 }

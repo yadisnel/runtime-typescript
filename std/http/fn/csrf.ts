@@ -25,7 +25,15 @@ function knownToken(ctx: Ctx): string | undefined {
   return known !== undefined && TOKEN.test(known) ? known : undefined;
 }
 
-/** The token of the browser of `ctx`. One that has none gets it with the answer. */
+/**
+ * The token of the browser of `ctx`. One that has none gets it with the answer.
+ * @example
+ * ```ts
+ * function hidden(ctx: Ctx): string {
+ *   return `<input type="hidden" name="csrf" value="${csrfToken(ctx)}">`;
+ * }
+ * ```
+ */
 export function csrfToken(ctx: Ctx): string {
   const known = knownToken(ctx);
   if (known !== undefined) {

@@ -20,6 +20,7 @@ export interface SseEvent<T> {
   retry?: Duration;
 }
 
+/** How an answer sends its events. */
 export interface SseOptions<T> {
   /** How long the client waits before it connects again. */
   retry?: Duration;
@@ -60,7 +61,20 @@ function failure(error: unknown): string {
   return eventOf({ event: "error", data: isKnown ? error.message : "" });
 }
 
-/** An answer with an event for each value of `source`. The events stop when the client leaves. */
+/**
+ * An answer with an event for each value of `source`. The events stop when the client leaves.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * async function* ticks(): AsyncGenerator<{ tick: number }> {
+ *   yield { tick: 1 };
+ *   yield { tick: 2 };
+ * }
+ * export function GET(ctx: Ctx): Response {
+ *   return sse(ctx, ticks());
+ * }
+ * ```
+ */
 export function sse<T>(
   ctx: Ctx,
   source: AsyncIterable<SseEvent<T> | T>,

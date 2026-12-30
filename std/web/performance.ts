@@ -6,11 +6,13 @@ import { EventTarget } from "./events.ts";
 const MARK = "mark";
 const MEASURE = "measure";
 
+/** The time of a mark, and what goes with it. */
 export interface PerformanceMarkOptions {
   detail?: unknown;
   startTime?: number;
 }
 
+/** Where a measure starts and ends, and what goes with it. */
 export interface PerformanceMeasureOptions {
   detail?: unknown;
   duration?: number;
@@ -36,6 +38,16 @@ function detailOf(given: unknown): unknown {
   return given === undefined || given === null ? null : structuredClone(given);
 }
 
+/**
+ * A mark or a measure of `performance`.
+ * @example
+ * ```ts
+ * performance.mark("start");
+ * for (const entry of performance.getEntriesByName("start")) {
+ *   console.log(entry.entryType);
+ * }
+ * ```
+ */
 export abstract class PerformanceEntry {
   constructor(
     readonly name: string,
@@ -54,6 +66,14 @@ export abstract class PerformanceEntry {
   }
 }
 
+/**
+ * A moment with a name.
+ * @example
+ * ```ts
+ * const mark = performance.mark("start");
+ * console.log(mark.name); // start
+ * ```
+ */
 export class PerformanceMark extends PerformanceEntry {
   readonly detail: unknown;
 
@@ -72,6 +92,15 @@ export class PerformanceMark extends PerformanceEntry {
   }
 }
 
+/**
+ * The time between two marks.
+ * @example
+ * ```ts
+ * performance.mark("start");
+ * const spent = performance.measure("load", "start");
+ * console.log(spent.duration >= 0); // true
+ * ```
+ */
 export class PerformanceMeasure extends PerformanceEntry {
   readonly detail: unknown;
 
@@ -90,6 +119,13 @@ export class PerformanceMeasure extends PerformanceEntry {
   }
 }
 
+/**
+ * The type of `performance`: a clock, and the marks and measures of a program.
+ * @example
+ * ```ts
+ * console.log(performance.timeOrigin > 0); // true
+ * ```
+ */
 export class Performance extends EventTarget {
   /** In the order of their start. */
   #entries: PerformanceEntry[] = [];
@@ -203,5 +239,12 @@ export class Performance extends EventTarget {
   }
 }
 
-/** The one of the core. */
+/**
+ * The one of the core.
+ * @example
+ * ```ts
+ * const start = performance.now();
+ * console.log(performance.now() >= start); // true
+ * ```
+ */
 export const performance: Performance = new Performance();

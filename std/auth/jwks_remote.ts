@@ -16,7 +16,17 @@ async function loaded(url: string): Promise<string> {
   return text;
 }
 
-/** The keys of an issuer, which come with the first token. */
+/**
+ * The keys of an issuer, which come with the first token.
+ * @example
+ * ```ts
+ * const issuer = jwks.remote("https://accounts.example.com/.well-known/jwks.json");
+ * async function check(token: string): Promise<string | undefined> {
+ *   const claims = await jwt.verify<object>(token, issuer, { audience: "shop" });
+ *   return claims.sub;
+ * }
+ * ```
+ */
 export function remote(url: string, options: { cacheTtl?: Duration } = {}): JwksSource {
   return new KeyCache(url, (options.cacheTtl ?? TTL).totalMillis(), loaded);
 }

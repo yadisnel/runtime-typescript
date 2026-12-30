@@ -26,6 +26,7 @@ const PRIVATE_BLOCKS = [
   "fe80::/10",
 ];
 
+/** An IP address with its family. */
 export interface IpAddr {
   readonly address: string;
   readonly family: 4 | 6;
@@ -160,6 +161,14 @@ function textOf6(groups: readonly number[]): string {
   return `${texts.slice(0, start).join(COLON)}${GAP}${texts.slice(start + length).join(COLON)}`;
 }
 
+/**
+ * 4 or 6 when a text is an address of that version, and 0 when it is none.
+ * @example
+ * ```ts
+ * console.log(ip.isIP("192.168.1.10")); // 4
+ * console.log(ip.isIP("example.com")); // 0
+ * ```
+ */
 export function isIP(s: string): 0 | 4 | 6 {
   const groups = groupsOf(s);
   if (groups === null) {
@@ -168,6 +177,13 @@ export function isIP(s: string): 0 | 4 | 6 {
   return groups.length === IPV4_GROUPS ? 4 : 6;
 }
 
+/**
+ * The address of a text. Throws when it is none.
+ * @example
+ * ```ts
+ * console.log(ip.parse("::1").family); // 6
+ * ```
+ */
 export function parse(s: string): IpAddr {
   const groups = needed(s);
   if (groups.length === IPV4_GROUPS) {
@@ -176,6 +192,13 @@ export function parse(s: string): IpAddr {
   return { address: textOf6(groups) + zoned(s)[1], family: 6 };
 }
 
+/**
+ * Whether an address is in a network such as `10.0.0.0/8`.
+ * @example
+ * ```ts
+ * console.log(ip.inCidr("10.1.2.3", "10.0.0.0/8")); // true
+ * ```
+ */
 export function inCidr(addr: string, cidr: string): boolean {
   const address = mapped(needed(addr));
   const slash = cidr.indexOf("/");
@@ -192,6 +215,13 @@ export function inCidr(addr: string, cidr: string): boolean {
   });
 }
 
+/**
+ * Whether an address is of a private network, and not of the Internet.
+ * @example
+ * ```ts
+ * console.log(ip.isPrivate("192.168.1.10")); // true
+ * ```
+ */
 export function isPrivate(addr: string): boolean {
   return PRIVATE_BLOCKS.some((block) => inCidr(addr, block));
 }

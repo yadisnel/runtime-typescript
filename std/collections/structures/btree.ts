@@ -203,7 +203,20 @@ class Entries<K, V, R> extends Iterator<R> {
   }
 }
 
-/** A map in the order of its keys, kept in a B-tree. */
+/**
+ * A map in the order of its keys, kept in a B-tree.
+ * @example
+ * ```ts
+ * const prices = new BTreeMap<string, number>();
+ * prices.set("pear", 2);
+ * prices.set("apple", 1);
+ * prices.set("plum", 3);
+ * console.log(prices.first()?.[0]); // apple
+ * for (const [name, price] of prices.range("p")) {
+ *   console.log(`${name} ${price}`);
+ * }
+ * ```
+ */
 export class BTreeMap<K, V> {
   private root: Node<K, V> = new Node<K, V>([], [], []);
   private entriesHeld: i64 = 0;

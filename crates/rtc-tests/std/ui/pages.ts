@@ -75,8 +75,8 @@ export function styled(ctx: Ctx, waits: boolean): Promise<Response> {
   const page = (): JSX.Element => <Shown component={About} props={{ ctx }} />;
   const link = "<link rel=\"stylesheet\" href=\"/_a/a.css\">";
   const styles = waits
-    ? { css: [], head: link, end: "" }
-    : { css: ["h1{top:0}", "p{top:0}"], head: "", end: link };
+    ? { hints: [], css: [], head: link, end: "" }
+    : { hints: [], css: ["h1{top:0}", "p{top:0}"], head: "", end: link };
   return drawn(ctx, waits ? page : () => <Shown component={Layout} props={{ ctx, children: page() }} />, [], styles);
 }
 

@@ -21,7 +21,7 @@ use rt_runtime::{Alarm, Reader, TcpStream, Writer, spawn, spawn_blocking};
 use crate::accepted::Accepted;
 use crate::accepted_link;
 use crate::assets::FileBody;
-use crate::dev::Answer;
+use crate::dev::{Answer, Dev};
 use crate::dev_link;
 use crate::drain::Entered;
 use crate::fetch_bridge::{Answered, Apart, Options, answer};
@@ -423,9 +423,9 @@ impl Connection {
 
     /// Answers a request that is for `rt dev`; whether it was.
     fn answer_of_dev(&self, id: u32, request: &Request) -> bool {
-        let Some(answer) = self.shared.options.dev.as_ref().and_then(|dev| dev.answer(request, self.peer)) else {
-            return false;
-        };
+        let Some(dev) = &self.shared.options.dev else { return false };
+        let moved = if self.is_ending() { Dev::moved(request) } else { None };
+        let Some(answer) = moved.or_else(|| dev.answer(request, self.peer)) else { return false };
         let mut protocol = self.protocol.borrow_mut();
         match answer {
             Answer::Whole(answer) => protocol.respond(id, &answer),
@@ -564,13 +564,25 @@ impl Connection {
         }
     }
 
+    /// Tells the client the links that the program of `asked` has said, which now waits for something.
+    fn hint(&self, asked: &Asked) {
+        let links = asked.exchange.get().map(|exchange| exchange.take_hints()).unwrap_or_default();
+        if !links.is_empty() {
+            self.protocol.borrow_mut().hint(asked.id, &links);
+            self.has_moved.set(true);
+        }
+    }
+
     /// Lets the programs go on, and gives the protocol the answers that they made.
     fn poll_answers(&self, context: &mut Context<'_>) {
         let mut answers = Vec::new();
         let mut answered = Vec::new();
         for mut asked in self.answers.take() {
             match asked.answer.as_mut().poll(context) {
-                Poll::Pending => answers.push(asked),
+                Poll::Pending => {
+                    self.hint(&asked);
+                    answers.push(asked);
+                }
                 Poll::Ready(given) => {
                     self.give(asked.id, given, asked.record);
                     answered.push(asked.id);

@@ -23,6 +23,7 @@ import { secureFrom, type TlsStream } from "./tls-stream.ts";
 
 type Pem = string | Bytes;
 
+/** How a client checks the server of a TLS connection, and the certificate that it shows. */
 export interface TlsClientOptions {
   ca?: Pem;
   cert?: Pem;
@@ -54,7 +55,10 @@ interface ServerOptions extends ReloadOptions {
   minVersion?: "1.2" | "1.3";
 }
 
-/** The text of a certificate or of a key, empty for none. */
+/**
+ * The text of a certificate or of a key, empty for none.
+ * @internal
+ */
 export function pemOf(pem: Pem | undefined): string {
   if (pem === undefined) {
     return "";
@@ -62,7 +66,10 @@ export function pemOf(pem: Pem | undefined): string {
   return typeof pem === "string" ? pem : pem.toText();
 }
 
-/** What to do with the OCSP response, as the crate numbers it. */
+/**
+ * What to do with the OCSP response, as the crate numbers it.
+ * @internal
+ */
 export function numberOfStaples(ocsp: "stapled" | "required" | "off"): i64 {
   switch (ocsp) {
     case "stapled":
@@ -83,7 +90,10 @@ function withProtocols(call: Call, alpn: string[]): Call {
   return call;
 }
 
-/** Adds the options of a client, as `client_options` of `crates/rt-std-net` reads them. */
+/**
+ * Adds the options of a client, as `client_options` of `crates/rt-std-net` reads them.
+ * @internal
+ */
 export function withOptions(call: Call, options: TlsClientOptions): Call {
   call
     .text(pemOf(options.ca))
@@ -96,6 +106,16 @@ export function withOptions(call: Call, options: TlsClientOptions): Call {
   return withProtocols(call, options.alpn ?? []);
 }
 
+/**
+ * Opens a TLS connection and checks the certificate of the server.
+ * @example
+ * ```ts
+ * async function expiry(host: string): Promise<string | undefined> {
+ *   await using stream = await tls.connect(host, 443, { alpn: ["http/1.1"] });
+ *   return stream.peerCertificate?.validTo.toString();
+ * }
+ * ```
+ */
 export async function connect(host: string, port: i32, options: TlsClientOptions = {}): Promise<
   TlsStream
 > {
@@ -110,6 +130,16 @@ export async function connect(host: string, port: i32, options: TlsClientOptions
   return await secureFrom(withOptions(call, options));
 }
 
+/**
+ * Starts TLS on a connection that is already open.
+ * @example
+ * ```ts
+ * async function secured(host: string): Promise<TlsStream> {
+ *   const plain = await tcp.connect(host, 5432);
+ *   return await tls.upgrade(plain, { servername: host });
+ * }
+ * ```
+ */
 export async function upgrade(stream: TcpStream, options: TlsClientOptions = {}): Promise<
   TlsStream
 > {
@@ -123,6 +153,16 @@ export async function upgrade(stream: TcpStream, options: TlsClientOptions = {})
 let numberOfConfig: (config: TlsServerConfig) => i64;
 let configured: (id: i64) => TlsServerConfig;
 
+/**
+ * Starts TLS as the server of a connection that was accepted.
+ * @example
+ * ```ts
+ * async function greet(listener: TcpListener, config: TlsServerConfig): Promise<void> {
+ *   await using stream = await tls.accept(await listener.accept(), config);
+ *   await stream.write("hello");
+ * }
+ * ```
+ */
 export async function accept(
   stream: TcpStream,
   config: TlsServerConfig,
@@ -135,7 +175,15 @@ export async function accept(
   return await secureFrom(call);
 }
 
-/** What a server says of itself to its clients. */
+/**
+ * What a server says of itself to its clients.
+ * @example
+ * ```ts
+ * async function renew(config: TlsServerConfig, cert: string, key: string): Promise<void> {
+ *   config.reload({ cert, key });
+ * }
+ * ```
+ */
 export class TlsServerConfig {
   readonly #id: i64;
 
@@ -158,6 +206,15 @@ export class TlsServerConfig {
   }
 }
 
+/**
+ * The certificate and the options of a TLS server.
+ * @example
+ * ```ts
+ * function configOf(cert: string, key: string): TlsServerConfig {
+ *   return tls.serverConfig({ cert, key, alpn: ["h2", "http/1.1"] });
+ * }
+ * ```
+ */
 export function serverConfig(options: ServerOptions): TlsServerConfig {
   const call = netCall(NEW_SERVER)
     .text(pemOf(options.cert))

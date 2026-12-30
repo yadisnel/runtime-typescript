@@ -5,15 +5,16 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::codes;
-use crate::covers::{Cover, Kind, around, wrapped};
+use crate::covers::{Cover, Kind, around, wrapped, write_layouts};
 use crate::graph::{Graph, GraphDiagnostic, offset};
+use crate::pictures::Pictures;
 use crate::router::{DEFAULT, Export, GET, METHODS, Router, What, at_start, exports, parameters};
 use crate::slots::Slots;
 
 /// What the router imports for the pages.
-pub(crate) const HEAD: &str = "import { drawn, Failing, generated, generatedWithout, Loaded, loaded, paged, seen, Shown, Slotted } from \"rt:ui/page\";\n";
+pub(crate) const HEAD: &str = "import { among, drawn, Failing, generated, generatedWithout, Layered, Loaded, loaded, paged, pictured, seen, Shown, Slotted } from \"rt:ui/page\";\n";
 /// What it imports too when a page shows something while it waits.
-pub(crate) const LOADING: &str = "import { Arriving, begun, Suspense } from \"rt:ui/page\";\n";
+pub(crate) const LOADING: &str = "import { Arriving, begun, Loading } from \"rt:ui/page\";\n";
 
 const LOADER: &str = "loader";
 const METADATA: &str = "metadata";
@@ -33,16 +34,28 @@ pub(crate) struct Given<'g> {
     pub parameters: Option<&'g [String]>,
 }
 
+/// How many of the values of a path are those of the folder with `pattern`, which are the first ones; -1 when it takes all.
+pub(crate) fn count(pattern: &str) -> i64 {
+    let (names, _) = parameters(pattern);
+    let takes_all = names.iter().any(|name| name.starts_with('*'));
+    if takes_all { -1 } else { i64::try_from(names.len()).unwrap_or(-1) }
+}
+
 /// What a page or a layout exports for the head of the document.
 #[derive(Debug, Default)]
 pub(crate) struct Head {
     fixed: Option<Export>,
     made: Option<Export>,
+    pub pictures: Option<Pictures>,
 }
 
 impl Head {
+    pub fn of_pictures(pictures: Pictures) -> Self {
+        Self { pictures: Some(pictures), ..Self::default() }
+    }
+
     pub fn of(found: &BTreeMap<String, Export>) -> Self {
-        Self { fixed: found.get(METADATA).copied(), made: found.get(GENERATE).copied() }
+        Self { fixed: found.get(METADATA).copied(), made: found.get(GENERATE).copied(), pictures: None }
     }
 
     /// What the router imports of it, with names that start with `prefix` and end with `number`.
@@ -68,6 +81,7 @@ impl Head {
             router.named(&call, NOTHING_GENERATED, export, given.parameters);
             router.text.push_str(", ");
         }
+        self.write_pictures(router, number, given);
     }
 }
 
@@ -101,6 +115,11 @@ pub(crate) fn page(
 }
 
 impl Page {
+    /// Whether it exports `metadata`.
+    pub fn has_metadata(&self) -> bool {
+        self.head.fixed.is_some()
+    }
+
     /// What the router imports from the page `at` besides its methods.
     pub fn imported(&self, at: usize) -> Vec<String> {
         let loader = self.loader.map(|_| format!("{LOADER} as LOADER${at}"));
@@ -175,7 +194,10 @@ impl Call<'_> {
         } else {
             router.text.push_str("drawn(ctx, (answer) => ");
         }
-        wrapped(router, &around, &[], &self.slots, &mut |router| self.component(router, waits));
+        let end = write_layouts(router, &around, "values");
+        let layouts = (!end.is_empty()).then_some(0);
+        wrapped(router, &around, &[], layouts, &self.slots, &mut |router| self.component(router, waits));
+        router.text.push_str(end);
         router.text.push_str(", [");
         for (number, cover) in &around {
             cover.head.write(router, "COVER_", *number, given);

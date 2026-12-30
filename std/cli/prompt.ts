@@ -24,13 +24,22 @@ async function ask(question: string, message: string, isHidden: boolean): Promis
   return line.replace(/\r?\n$/, "");
 }
 
+/** The default answer to a question, and the check of the answers. */
 export interface TextOptions {
   default?: string;
   /** What is wrong with an answer, or `null`. The question is asked again. */
   validate?: (s: string) => string | null;
 }
 
-/** A text of a line. */
+/**
+ * A text of a line.
+ * @example
+ * ```ts
+ * async function askName(): Promise<string> {
+ *   return await prompt.text("Your name");
+ * }
+ * ```
+ */
 export async function text(message: string, options: TextOptions = {}): Promise<string> {
   const usual = options.default;
   const question = usual === undefined ? `${message}: ` : `${message} (${usual}): `;
@@ -45,12 +54,28 @@ export async function text(message: string, options: TextOptions = {}): Promise<
   }
 }
 
-/** A text that the terminal does not show. */
+/**
+ * A text that the terminal does not show.
+ * @example
+ * ```ts
+ * async function askPassword(): Promise<string> {
+ *   return await prompt.password("Password");
+ * }
+ * ```
+ */
 export function password(message: string): Promise<string> {
   return ask(`${message}: `, message, true);
 }
 
-/** Yes or no. */
+/**
+ * Yes or no.
+ * @example
+ * ```ts
+ * async function mayDelete(): Promise<boolean> {
+ *   return await prompt.confirm("Delete the folder?", { default: false });
+ * }
+ * ```
+ */
 export async function confirm(message: string, options: { default?: boolean } = {}): Promise<
   boolean
 > {
@@ -71,7 +96,15 @@ export async function confirm(message: string, options: { default?: boolean } = 
   }
 }
 
-/** One of some texts, by its number or as it is written. */
+/**
+ * One of some texts, by its number or as it is written.
+ * @example
+ * ```ts
+ * async function askSize(): Promise<"small" | "large"> {
+ *   return await prompt.select("Size", ["small", "large"], { default: "small" });
+ * }
+ * ```
+ */
 export async function select<T extends string>(
   message: string,
   choices: readonly T[],

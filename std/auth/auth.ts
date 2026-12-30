@@ -7,6 +7,7 @@ import type { SessionManager } from "./session.ts";
 
 const UNAUTHORIZED = 401;
 
+/** What `auth` needs: the sessions, and the function that reads a user. */
 export interface AuthOptions<U> {
   readonly session: SessionManager<{ userId: string }>;
   /** The user with an id; null for one that there is not any more. */
@@ -19,6 +20,22 @@ export interface Auth<U> extends Middleware<object, { user: U | null }> {
   require(ctx: Ctx): U;
 }
 
+/**
+ * A step that loads the user of each request from its session.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * interface User { id: string; name: string }
+ * const users: User[] = [{ id: "1", name: "Ada" }];
+ * const signedIn = auth({
+ *   session: session<{ userId: string }>({ secret: "a secret with at least 32 characters" }),
+ *   load: async (id) => users.find((user) => user.id === id) ?? null,
+ * });
+ * export function GET(ctx: Ctx): string {
+ *   return signedIn.require(ctx).name;
+ * }
+ * ```
+ */
 export function auth<U>(options: AuthOptions<U>): Auth<U> {
   const { session, load } = options;
   const users = new WeakMap<Request, { user: U }>();

@@ -1,0 +1,16 @@
+main.ts:1:5 TS7034
+main.ts:4:3 TS7005
+main.ts:6:5 TS7034
+main.ts:9:3 TS7005
+main.ts:11:5 TS7034
+main.ts:16:11 TS2322
+main.ts:18:10 TS7005
+main.ts:20:5 TS7034
+main.ts:26:10 TS7005
+main.ts:28:5 TS7034
+main.ts:32:10 TS7005
+main.ts:38:3 TS2322
+main.ts:48:3 TS2322
+main.ts:50:5 TS7034
+main.ts:59:10 TS7005
+main.ts:69:3 TS2322

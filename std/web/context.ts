@@ -30,6 +30,7 @@ export interface RedirectOptions {
   readonly hosts?: readonly string[];
 }
 
+/** How the browser takes a file that a route answers with. */
 export interface FileOptions {
   /** The type of the file, in place of the one of its extension. */
   readonly contentType?: string;
@@ -121,6 +122,39 @@ function kindOf(type: string): string {
   return kind.trim().toLowerCase();
 }
 
+/** The name in a query of the parts of the page that the browser has. */
+const SEGMENTS = "_rt_segments=";
+
+/** The address of a request as the program sees it, and the parts of the page that the client router said in it. */
+interface Address {
+  readonly url: URL;
+  readonly segments: readonly string[];
+}
+
+function addressOf(url: string): Address {
+  const start = url.indexOf("?");
+  if (start < 0 || !url.includes(SEGMENTS, start)) {
+    return { url: new URL(url), segments: [] };
+  }
+  const fields = url.slice(start + 1).split("&");
+  const own = fields.find((field) => field.startsWith(SEGMENTS)) ?? SEGMENTS;
+  const others = fields.filter((field) => !field.startsWith(SEGMENTS)).join("&");
+  const path = url.slice(0, start);
+  return {
+    url: new URL(others === "" ? path : `${path}?${others}`),
+    segments: listOf(own.slice(SEGMENTS.length)),
+  };
+}
+
+/** The list that `text`, a value of a query, has; empty when it encodes nothing. */
+function listOf(text: string): readonly string[] {
+  try {
+    return decodeURIComponent(text).split(",");
+  } catch {
+    return [];
+  }
+}
+
 /** What is of a request and not of one of its contexts. */
 class Shared {
   /** The headers that go with the answer besides its own. */
@@ -136,7 +170,7 @@ class Shared {
   readonly ip: string;
   /** The segments that the `[...name]` of its route took. */
   rest: readonly string[] | undefined;
-  url: URL | undefined;
+  address: Address | undefined;
   cookies: Cookies | undefined;
   /** The pattern of its route, and what runs now. */
   pattern = "";
@@ -151,6 +185,14 @@ class Shared {
 /**
  * The context of a request for one of its steps: `P` has the parameters of its route, `S` what the steps before have set,
  * and `A` what this one may set.
+ * @example
+ * ```ts
+ * import { type Ctx } from "rt:http";
+ * export async function POST(ctx: Ctx): Promise<Response> {
+ *   const { name } = await ctx.body<{ name: string }>();
+ *   return ctx.json({ name }, { status: 201 });
+ * }
+ * ```
  */
 export class Ctx<P extends object = object, S extends object = object, A extends object = object> {
   readonly req: Request;
@@ -216,8 +258,17 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   get url(): URL {
-    this.#shared.url ??= new URL(this.req.url);
-    return this.#shared.url;
+    return this.#address().url;
+  }
+
+  /** The parts of the page that the browser has, which the client router says in the address (067). */
+  get segments$(): readonly string[] {
+    return this.#address().segments;
+  }
+
+  #address(): Address {
+    this.#shared.address ??= addressOf(this.req.url);
+    return this.#shared.address;
   }
 
   get method(): string {

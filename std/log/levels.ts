@@ -2,6 +2,7 @@
 
 import { badLevel } from "./errors.ts";
 
+/** The levels of a line of the log, from the least important to the most serious. */
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal";
 
 const NAMES: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];

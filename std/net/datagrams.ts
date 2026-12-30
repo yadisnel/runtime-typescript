@@ -28,7 +28,17 @@ interface Datagram {
 
 let bound: (id: i64, localAddr: SocketAddr) => UdpSocket;
 
-/** A socket that sends and gets datagrams. */
+/**
+ * A socket that sends and gets datagrams.
+ * @example
+ * ```ts
+ * import { Bytes } from "rt:bytes";
+ * using socket = udp.bind("127.0.0.1", 0);
+ * await socket.send(Bytes.from("hello"), "127.0.0.1", socket.localAddr.port);
+ * const { data } = await socket.recv();
+ * console.log(data.toText()); // hello
+ * ```
+ */
 export class UdpSocket {
   readonly localAddr: SocketAddr;
   readonly #id: i64;

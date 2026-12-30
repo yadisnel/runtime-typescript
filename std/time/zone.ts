@@ -70,6 +70,14 @@ export function dayStart(zone: TimeZone, local: i64): i64 {
   return before === found ? found : zoneNext(place, before);
 }
 
+/**
+ * A time zone, by its name in the IANA database.
+ * @example
+ * ```ts
+ * const madrid = TimeZone.of("Europe/Madrid");
+ * console.log(madrid.offsetAt(Timestamp.parse("2026-01-10T00:00:00Z"))); // 3600
+ * ```
+ */
 export class TimeZone {
   readonly #place: i32;
   readonly id: string;

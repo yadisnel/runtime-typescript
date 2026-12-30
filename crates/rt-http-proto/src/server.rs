@@ -8,6 +8,8 @@
 
 #[path = "server_apart.rs"]
 mod apart;
+#[path = "server_hints.rs"]
+mod hints;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};

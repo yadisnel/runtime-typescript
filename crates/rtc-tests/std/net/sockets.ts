@@ -59,6 +59,19 @@ export async function run(): Promise<string> {
     await failure("gone", () => unix.connect(file));
   }
 
+  {
+    using taking = tcp.listen("127.0.0.1", 0);
+    await using from = await tcp.connect("127.0.0.1", taking.localAddr.port);
+    await using to = await taking.accept();
+    const echoed = to.readable.pipeTo(to.writable);
+    const writer = from.writable.getWriter();
+    await writer.write(new TextEncoder().encode("through "));
+    await writer.write(new TextEncoder().encode("streams"));
+    await writer.close();
+    lines.push(`${await new Response(from.readable).text()} ${from.readable === from.readable}`);
+    await echoed;
+  }
+
   const one = udp.bind("127.0.0.1", 0);
   const other = udp.bind("127.0.0.1", 0, { broadcast: true });
   await one.send(Bytes.from("datagram"), "127.0.0.1", other.localAddr.port);

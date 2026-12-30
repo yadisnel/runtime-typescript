@@ -12,6 +12,7 @@ const OK = 200;
 /** The most bytes of the body of an answer that is an error. */
 const ERROR_BODY: i64 = 65_536;
 
+/** The headers of a connection to a server of events, and where it goes on from. */
 export interface SseClientOptions {
   headers?: [string, string][] | Fields | Headers;
   /** Ends the connection with its reason. */
@@ -61,6 +62,14 @@ async function opened(url: URL, options: SseClientOptions): Promise<Incoming> {
 /**
  * The events of one answer of `url`, which is asked for when the program asks for the first event. They end with the answer:
  * `lastEventId` goes on from the last one in another call.
+ * @example
+ * ```ts
+ * async function follow(url: string): Promise<void> {
+ *   for await (const event of sseClient<{ price: number }>(url)) {
+ *     console.log(event.data.price);
+ *   }
+ * }
+ * ```
  */
 export async function* sseClient<T>(
   url: string | URL,

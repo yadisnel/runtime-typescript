@@ -1,5 +1,5 @@
-import { ArrayBuffer } from "../lang/array_buffer.ts";
 // `FormData` (021 FR-008), with the two ways in which a body has it: `multipart/form-data` and that of a URL.
+import { ArrayBuffer } from "../lang/array_buffer.ts";
 import { Iterator } from "../lang/iterator.ts";
 import { elementAt } from "../lang/native.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
@@ -8,6 +8,7 @@ import { TextDecoder } from "./encoding.ts";
 import { FormCount, type FormLimits } from "./form_limits.ts";
 import { formPairs, formParts } from "./native.ts";
 
+/** The value of a field of a form: a text or a file. */
 export type FormDataEntryValue = File | string;
 
 interface Entry {
@@ -19,7 +20,7 @@ const FILE_NAME = "blob";
 const ANY_TYPE = "application/octet-stream";
 /** What `formParts` gives of each part: name, whether it is a file, name of the file, type, and the ends of its bytes. */
 export const PART_TEXTS = 6;
-/** The digits of a boundary, which no value has by chance. */
+/** The random numbers of a boundary, and the digits of each one: no value has them all by chance. */
 const BOUNDARY_PARTS = 2;
 /** The digits of each part: every boundary has one length, so equal forms have bodies of one size. */
 const PART_DIGITS = 17;
@@ -79,6 +80,15 @@ class Values extends Listed<FormDataEntryValue> {
   }
 }
 
+/**
+ * The fields and the files of a form.
+ * @example
+ * ```ts
+ * const form = new FormData();
+ * form.append("name", "Ada");
+ * console.log(form.get("name")); // Ada
+ * ```
+ */
 export class FormData {
   #entries: Entry[] = [];
 

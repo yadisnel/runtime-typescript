@@ -10,6 +10,15 @@ export function failure<T>(value: unknown): ValidationError {
   return errorOf(parts);
 }
 
+/**
+ * The value with its type. Throws a `ValidationError` that says everything that is wrong.
+ * @example
+ * ```ts
+ * interface User { name: string; age: number }
+ * const user = validate<User>({ name: "Ada", age: 36 });
+ * console.log(user.name); // Ada
+ * ```
+ */
 export function validate<T>(value: unknown): T {
   if (isValid<T>(value, refine)) {
     return madeOf<T>(value, refine);

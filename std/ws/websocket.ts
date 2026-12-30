@@ -81,6 +81,17 @@ function checkEnd(code: number | undefined, reason: string): void {
   }
 }
 
+/**
+ * The client of WebSocket that browsers have.
+ * @example
+ * ```ts
+ * function listen(url: string): WebSocket {
+ *   const socket = new WebSocket(url);
+ *   socket.onmessage = (event) => console.log(event.data);
+ *   return socket;
+ * }
+ * ```
+ */
 export class WebSocket extends EventTarget {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;

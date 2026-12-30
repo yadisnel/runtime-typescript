@@ -27,6 +27,7 @@ import { type ObjectBody, sent, sizeOf } from "./upload.ts";
 
 const NANOS_PER_SECOND: i64 = 1000000000;
 
+/** What a bucket keeps with an object. */
 export interface PutOptions {
   contentType?: string;
   cacheControl?: string;
@@ -35,11 +36,13 @@ export interface PutOptions {
   size?: i64;
 }
 
+/** Which objects of a bucket a list has. `delimiter` groups the keys that are equal up to it. */
 export interface ListOptions {
   prefix?: string;
   delimiter?: string;
 }
 
+/** The address and the fields of a form that uploads a file to a bucket. */
 export interface PresignedForm {
   url: string;
   fields: HashMap<string, string>;
@@ -106,7 +109,17 @@ function pageOf(call: Call): ObjectInfo[] {
   return page;
 }
 
-/** The objects of a server or of a folder. Each core has its own connections. */
+/**
+ * The objects of a server or of a folder. Each core has its own connections.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * async function save(bucket: Bucket, photo: Uint8Array): Promise<string> {
+ *   await bucket.put("photos/1.png", photo, { contentType: "image/png" });
+ *   return await bucket.presignGet("photos/1.png", Duration.minutes(10));
+ * }
+ * ```
+ */
 export class Bucket {
   readonly #id: i64;
   /** The name of the bucket in its server; empty for a folder. */

@@ -1,5 +1,6 @@
 // The span of each request that the server answers (053 FR-004, FR-008), with the names of OpenTelemetry for HTTP. An
 // application imports it without a word, unless `observability.traces` is off.
+// @internal
 
 import { HashMap } from "../collections/mod.ts";
 import type { Ctx } from "../web/context.ts";

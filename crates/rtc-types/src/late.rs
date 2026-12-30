@@ -2,7 +2,6 @@
 //! `typeof` in a type, or by a module of an import cycle. The declaration is checked then for its type alone; its
 //! errors are reported when the checker reaches it.
 
-use std::collections::HashSet;
 use std::mem::take;
 use std::sync::Arc;
 
@@ -41,18 +40,28 @@ impl Checker {
         // Taken out, so a variable whose value reads itself ends there.
         let Some(late) = self.declared.late.remove(&index) else { return };
         let declarator = &late.declaration.decls[0];
-        if declarator.init.is_none() && crate::check_decl::pattern_annotation(&declarator.name).is_none() {
-            self.record_late_auto(index);
+        let init = declarator.init.as_deref();
+        let is_untyped = matches!(&declarator.name, rtc_swc::ast::Pat::Ident(name) if name.type_ann.is_none());
+        let is_followed = init.is_none()
+            || (late.declaration.kind == rtc_swc::ast::VarDeclKind::Let
+                && crate::flow::gives_no_type(init)
+                && !self.declared.exported_names.contains(&(late.module, self.symbols[index].decl.lo)));
+        if is_untyped && is_followed {
+            self.record_late_auto(index, init.is_some());
         } else {
             self.check_late(index, late.module, &late.declaration);
         }
     }
 
-    /// A `let x;` that a function above it reads: its assignments cannot be followed (TS7034).
-    fn record_late_auto(&mut self, index: usize) {
+    /// A `let x;` that a function above it reads, or one that begins as `null` or `undefined`: its assignments cannot be
+    /// followed (TS7034).
+    fn record_late_auto(&mut self, index: usize, begins: bool) {
         let name = &self.symbols[index].name;
         let assigned = self.declared.auto_lets.assigned_names.iter().flatten().any(|assigned| assigned == name);
-        self.declared.auto_lets.typed.insert(index, assigned);
+        self.declared.auto_lets.typed.insert(index, begins || assigned);
+        if !begins {
+            self.hold(index, crate::intern::well_known::UNDEFINED);
+        }
     }
 
     /// Checks a declaration in the scopes that enclose it, keeping only the types it gives.
@@ -119,7 +128,6 @@ impl Checker {
         Surroundings {
             classes,
             diagnostics: take(&mut self.diagnostics),
-            reported: self.declared.auto_lets.reported.clone(),
             exits: take(&mut self.exits),
             uninitialized_fields: take(&mut self.uninitialized_fields),
             super_pending: take(&mut self.super_pending),
@@ -138,7 +146,6 @@ impl Checker {
             self.constructors = constructors;
         }
         self.diagnostics = around.diagnostics;
-        self.declared.auto_lets.reported = around.reported;
         self.exits = around.exits;
         self.uninitialized_fields = around.uninitialized_fields;
         self.super_pending = around.super_pending;
@@ -156,7 +163,6 @@ type Classes = (Vec<ThisContext>, Vec<Option<usize>>, Vec<u32>, Vec<u32>);
 struct Surroundings {
     classes: Option<Classes>,
     diagnostics: Vec<Diagnostic>,
-    reported: HashSet<usize>,
     exits: crate::control_flow::Exits,
     uninitialized_fields: Vec<String>,
     super_pending: bool,

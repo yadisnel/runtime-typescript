@@ -23,6 +23,7 @@ import { STDERR, STDOUT } from "./style.ts";
 /** The exit code of arguments that are wrong. */
 const USAGE_EXIT_CODE = 2;
 
+/** What a command is: its name, its arguments, its options, its subcommands and what it runs. */
 export interface CommandDefinition<A, O> {
   name: string;
   description: string;
@@ -44,7 +45,20 @@ function named<S extends OptionSpec<S>>(fields: S | undefined): NamedField[] {
     : Object.entries<Field>(fields).map(([name, field]) => ({ name, field }));
 }
 
-/** A command with its arguments, its options and what it does with them. */
+/**
+ * A command with its arguments, its options and what it does with them.
+ * @example
+ * ```ts
+ * const greet = cli.command({
+ *   name: "greet",
+ *   description: "Says hello.",
+ *   args: { who: { type: "string", required: true } },
+ *   options: { loud: { type: "boolean", default: false } },
+ *   run: ({ args, options }) => console.log(options.loud ? args.who.toUpperCase() : args.who),
+ * });
+ * console.log(greet.name); // greet
+ * ```
+ */
 export function command<const A extends ArgSpec<A> = None, const O extends OptionSpec<O> = None>(
   definition: CommandDefinition<A, O>,
 ): Command<A, O> {
@@ -66,7 +80,20 @@ export function command<const A extends ArgSpec<A> = None, const O extends Optio
   };
 }
 
-/** Reads the arguments of a command without running it. Those of a subcommand are read with the subcommand. */
+/**
+ * Reads the arguments of a command without running it. Those of a subcommand are read with the subcommand.
+ * @example
+ * ```ts
+ * const greet = cli.command({
+ *   name: "greet",
+ *   description: "Says hello.",
+ *   args: { who: { type: "string", required: true } },
+ *   run: ({ args }) => console.log(args.who),
+ * });
+ * const read = cli.parse(greet, ["Ada"]);
+ * console.log(read.isOk()); // true
+ * ```
+ */
 export function parse<A, O>(cmd: Command<A, O>, argv: readonly string[]): Result<
   Invocation<A, O>,
   CliError
@@ -85,7 +112,14 @@ export function parse<A, O>(cmd: Command<A, O>, argv: readonly string[]): Result
     : new Ok(cmd.read(asked.json));
 }
 
-/** The help of a command, or of the one that `path` names inside of it. */
+/**
+ * The help of a command, or of the one that `path` names inside of it.
+ * @example
+ * ```ts
+ * const greet = cli.command({ name: "greet", description: "Says hello.", run: () => {} });
+ * console.log(cli.help(greet).includes("Says hello.")); // true
+ * ```
+ */
 export function help(cmd: AnyCommand, path: readonly string[] = []): string {
   const commands = [cmd];
   for (const name of path) {
@@ -103,7 +137,16 @@ function textOf(error: unknown): string {
   return error instanceof Error ? error.stack ?? error.message : String(error);
 }
 
-/** Runs the command that the arguments ask for, and ends the process: 0, 1 after an error, 2 for wrong arguments. */
+/**
+ * Runs the command that the arguments ask for, and ends the process: 0, 1 after an error, 2 for wrong arguments.
+ * @example
+ * ```ts
+ * const greet = cli.command({ name: "greet", description: "Says hello.", run: () => console.log("hello") });
+ * async function main(): Promise<void> {
+ *   await cli.run(greet);
+ * }
+ * ```
+ */
 export async function run(cmd: AnyCommand, argv: readonly string[] = processArgs()): Promise<
   never
 > {

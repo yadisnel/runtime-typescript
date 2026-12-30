@@ -29,6 +29,7 @@ export interface SessionStore {
   remove(name: string): Promise<void>;
 }
 
+/** How a session is kept: its cookie, its secret and how long it lasts. */
 export interface SessionOptions {
   /**
    * The secret, or those of a rotation: the first one seals and all of them open. By default it is the one of the
@@ -52,7 +53,15 @@ const LARGEST_COOKIE = 4096;
 /** The room for `Path`, `Expires`, `HttpOnly`, `Secure` and `SameSite`. */
 const ATTRIBUTES = 96;
 
-/** The error of a session that does not fit in a cookie. */
+/**
+ * The error of a session that does not fit in a cookie.
+ * @example
+ * ```ts
+ * function isTooLarge(error: unknown): boolean {
+ *   return error instanceof SessionError;
+ * }
+ * ```
+ */
 export class SessionError extends Error {
   override code: string;
 
@@ -92,6 +101,17 @@ function storeOf(given: "cookie" | SessionStore | RecordServer): SessionStore | 
   return "records$" in given ? given.records$("session") : given;
 }
 
+/**
+ * Reads, starts and ends the session of a request.
+ * @example
+ * ```ts
+ * interface Account { userId: number }
+ * const accounts = session<Account>({ secret: "a secret of thirty-two characters" });
+ * async function signOut(ctx: SessionContext): Promise<void> {
+ *   await accounts.destroy(ctx);
+ * }
+ * ```
+ */
 export class SessionManager<S> {
   readonly #sealer: () => Sealer;
   readonly #cookie: string;
@@ -191,6 +211,17 @@ function nameOf(id: string): string {
   return hash.sha256(id).toBase64(true);
 }
 
+/**
+ * The sessions of an application, kept in a signed cookie or in a store.
+ * @example
+ * ```ts
+ * interface Account { userId: number }
+ * const accounts = session<Account>({ secret: "a secret of thirty-two characters" });
+ * async function signIn(ctx: SessionContext, userId: number): Promise<void> {
+ *   await accounts.write(ctx, { userId });
+ * }
+ * ```
+ */
 export function session<S>(options: SessionOptions = {}): SessionManager<S> {
   return new SessionManager<S>(options);
 }

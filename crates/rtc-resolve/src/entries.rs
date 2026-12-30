@@ -1,6 +1,8 @@
 //! The entry points of a project (006 FR-010, FR-011): `src/main.ts`, the files under `src/routes/`, the middleware,
 //! `src/config.ts`, the `*.server.ts` files of server functions (044), the tests and the exports of a package (059).
 
+use std::path::Path;
+
 use rtc_syntax::ext::{ModuleKind, classify as classify_file};
 use rtc_syntax::parse::FileKind;
 
@@ -21,6 +23,10 @@ pub enum EntryKind {
     Endpoint,
     /// `sitemap.ts`, `robots.ts` or `manifest.ts` in `src/routes/` (068).
     SiteFile,
+    /// An `opengraph-image.tsx` under `src/routes/` (068).
+    SocialImage,
+    /// An icon of the site in `src/routes/`: `icon.png`, `icon.svg`, `apple-icon.png` or `favicon.ico` (068).
+    Icon,
     /// `src/middleware.ts` or a `middleware.ts` under `src/routes/`.
     Middleware,
     /// `_layout.tsx`, `_error.tsx` or another file under `src/routes/` that goes around the pages (042, 067).
@@ -83,6 +89,22 @@ const SITE_FILES: [(&str, &[&str]); 3] = [
     ("manifest", &["/manifest.webmanifest"]),
 ];
 
+/// The names of the icons of a site, which are for the root of a host.
+const ICONS: [&str; 4] = ["apple-icon.png", "favicon.ico", "icon.png", "icon.svg"];
+/// The file that draws the social image of a folder, and the name that the image has in its URL.
+const SOCIAL_IMAGE: (&str, &str) = ("opengraph-image.tsx", "opengraph-image.png");
+
+/// Whether the file at `path` draws a social image.
+pub(crate) fn is_social_image(path: &str) -> bool {
+    path.starts_with(ROUTES) && path.rsplit('/').next() == Some(SOCIAL_IMAGE.0)
+}
+
+fn is_icon(path: &str) -> bool {
+    let Some(own) = path.strip_prefix(ROUTES) else { return false };
+    let (folder, name) = own.rsplit_once('/').unwrap_or(("", own));
+    ICONS.contains(&name) && folder_pattern(folder) == "/"
+}
+
 /// The name and the patterns of the file at `path` when it is one of those, which are for the root of a host.
 pub(crate) fn site_file(path: &str) -> Option<(&'static str, &'static [&'static str])> {
     let stem = path.strip_prefix(ROUTES)?.strip_suffix(".ts")?;
@@ -91,18 +113,39 @@ pub(crate) fn site_file(path: &str) -> Option<(&'static str, &'static [&'static 
     (folder_pattern(folder) == "/").then_some(found)
 }
 
+/// What the name of the module of a text of Markdown or MDX has after that of the text (069).
+const MADE: &str = ".tsx";
+/// The components that write the elements of the texts of a folder, which are no page.
+const COMPONENTS: &str = "mdx-components.tsx";
+
+/// Whether the file at `path` is a text of Markdown or MDX.
+fn is_text(path: &str) -> bool {
+    matches!(extension(path), Some("md" | "mdx"))
+}
+
+pub(crate) fn extension(path: &str) -> Option<&str> {
+    Path::new(path).extension()?.to_str()
+}
+
+/// The text of Markdown or MDX that the module at `path` is made from; none when it is made from none.
+#[must_use]
+pub fn text_of(path: &str) -> Option<&str> {
+    path.strip_suffix(MADE).filter(|text| is_text(text))
+}
+
 /// The entry points of the project in `project`.
 #[must_use]
 pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
     let mut found = Entries::default();
     let mut slotted: Vec<Route> = Vec::new();
     for path in files(provider, project, "src") {
+        let path = if path.starts_with(ROUTES) && is_text(&path) { path + MADE } else { path };
         if let Some(entry) = classify(&path) {
             let own = path.strip_prefix(ROUTES).unwrap_or_default();
             if let Some(message) = problem_of_host(own) {
                 found.diagnostics.push(Diagnostic { code: ROUTE_HOST, message, file: path.clone() });
             }
-            if matches!(entry.kind, EntryKind::Page | EntryKind::Endpoint | EntryKind::SiteFile) {
+            if let EntryKind::Page | EntryKind::Endpoint | EntryKind::SiteFile | EntryKind::SocialImage = entry.kind {
                 let host = host(own).map(str::to_owned);
                 let route = |pattern: &String| Route {
                     pattern: pattern.clone(),
@@ -183,6 +226,9 @@ fn is_source(path: &str) -> bool {
 
 /// The entry a file under `src/` is, if any.
 fn classify(path: &str) -> Option<Entry> {
+    if is_icon(path) {
+        return Some(Entry { path: path.to_owned(), kind: EntryKind::Icon, patterns: Vec::new() });
+    }
     if !is_source(path) {
         return None;
     }
@@ -207,9 +253,15 @@ fn classify(path: &str) -> Option<Entry> {
     let folder = under.rsplit_once('/').map_or("", |(folder, _)| folder);
     match name {
         "middleware.ts" => entry(EntryKind::Middleware, vec![folder_pattern(folder)]),
+        COMPONENTS => None,
+        _ if name == SOCIAL_IMAGE.0 => {
+            let folder = &under[..under.len() - name.len()];
+            entry(EntryKind::SocialImage, patterns(&format!("{folder}{}", SOCIAL_IMAGE.1)))
+        }
         _ if is_cover(name) => entry(EntryKind::Layout, vec![folder_pattern(folder)]),
         _ if classify_file(name) == ModuleKind::Source(FileKind::Tsx) => {
-            entry(EntryKind::Page, patterns(&under[..under.len() - 4]))
+            let stem = text_of(under).and_then(|text| Some(text.rsplit_once('.')?.0));
+            entry(EntryKind::Page, patterns(stem.unwrap_or(&under[..under.len() - 4])))
         }
         _ => entry(EntryKind::Endpoint, patterns(&under[..under.len() - 3])),
     }

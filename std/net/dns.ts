@@ -54,23 +54,70 @@ async function addresses(host: string, kind: i64): Promise<AddressRecord[]> {
   return records;
 }
 
+/**
+ * The addresses of a host, as the system finds them.
+ * @example
+ * ```ts
+ * async function addresses(host: string): Promise<string[]> {
+ *   return await dns.lookup(host);
+ * }
+ * ```
+ */
 export async function lookup(host: string, options: LookupOptions = {}): Promise<string[]> {
   const found = await textsFrom(netCall(LOOKUP).text(host).number(whole(options.family ?? 0)));
   return (options.all ?? true) ? found : found.slice(0, 1);
 }
 
+/**
+ * The IPv4 addresses of a host in the DNS, with how long each one lasts.
+ * @example
+ * ```ts
+ * async function first(host: string): Promise<string | undefined> {
+ *   const [record] = await dns.resolve4(host);
+ *   return record?.address;
+ * }
+ * ```
+ */
 export async function resolve4(host: string): Promise<AddressRecord[]> {
   return await addresses(host, A);
 }
 
+/**
+ * The IPv6 addresses of a host in the DNS, with how long each one lasts.
+ * @example
+ * ```ts
+ * async function count(host: string): Promise<number> {
+ *   return (await dns.resolve6(host)).length;
+ * }
+ * ```
+ */
 export async function resolve6(host: string): Promise<AddressRecord[]> {
   return await addresses(host, AAAA);
 }
 
+/**
+ * The names that a host is an alias of.
+ * @example
+ * ```ts
+ * async function alias(host: string): Promise<string | undefined> {
+ *   const [name] = await dns.resolveCname(host);
+ *   return name;
+ * }
+ * ```
+ */
 export async function resolveCname(host: string): Promise<string[]> {
   return await textsFrom(netCall(RESOLVE).text(host).number(CNAME));
 }
 
+/**
+ * The servers that receive the mail of a domain.
+ * @example
+ * ```ts
+ * async function hasMail(domain: string): Promise<boolean> {
+ *   return (await dns.resolveMx(domain)).length > 0;
+ * }
+ * ```
+ */
 export async function resolveMx(host: string): Promise<MailRecord[]> {
   const call = await resolve(host, MX);
   const records: MailRecord[] = [];
@@ -83,6 +130,16 @@ export async function resolveMx(host: string): Promise<MailRecord[]> {
   return records;
 }
 
+/**
+ * The texts of a domain in the DNS, each one in its parts.
+ * @example
+ * ```ts
+ * async function hasSpf(domain: string): Promise<boolean> {
+ *   const records = await dns.resolveTxt(domain);
+ *   return records.some((parts) => parts.join("").startsWith("v=spf1"));
+ * }
+ * ```
+ */
 export async function resolveTxt(host: string): Promise<string[][]> {
   const call = await resolve(host, TXT);
   const texts = call.texts();
@@ -97,6 +154,15 @@ export async function resolveTxt(host: string): Promise<string[][]> {
   return records;
 }
 
+/**
+ * The hosts and ports of a service.
+ * @example
+ * ```ts
+ * async function servers(): Promise<number> {
+ *   return (await dns.resolveSrv("_nats._tcp.example.com")).length;
+ * }
+ * ```
+ */
 export async function resolveSrv(name: string): Promise<ServiceRecord[]> {
   const call = await resolve(name, SRV);
   const records: ServiceRecord[] = [];
@@ -110,6 +176,16 @@ export async function resolveSrv(name: string): Promise<ServiceRecord[]> {
   return records;
 }
 
+/**
+ * The names of an address.
+ * @example
+ * ```ts
+ * async function nameOf(address: string): Promise<string | undefined> {
+ *   const [name] = await dns.reverse(address);
+ *   return name;
+ * }
+ * ```
+ */
 export async function reverse(ip: string): Promise<string[]> {
   return await textsFrom(netCall(REVERSE).text(ip));
 }

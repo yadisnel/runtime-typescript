@@ -21,6 +21,7 @@ pub mod program;
 pub mod records;
 pub mod report;
 pub mod results;
+pub mod route;
 pub mod runs;
 pub mod snapshots;
 

@@ -41,7 +41,7 @@ impl FunctionCx<'_, '_> {
                 let size =
                     |ty: &Type| if let Type::Struct(shape) = ty { self.cx.shapes[*shape as usize].size } else { 0 };
                 let size = types.iter().map(size).max().unwrap_or_default();
-                Ok(vec![self.slot(size)])
+                Ok(vec![self.slot(size).1])
             }
             Op::LoadField { object, field } => {
                 let (object, field) = (self.one(*object), self.field(*object, *field)?);
@@ -244,13 +244,16 @@ impl FunctionCx<'_, '_> {
         let id = self.type_id(&key)?;
         let object = match region {
             Region::Stack => {
-                let place = self.slot(size);
-                self.frame_object(place, id, size)
+                let (slot, place) = self.slot(size);
+                let header = self.frame_object(place, id, size);
+                self.in_frame.insert(place, (slot, header));
+                place
             }
             Region::Place => {
                 let place = capacity.ok_or_else(|| self.error("`alloc_place` without a place"))?;
                 let place = self.one(place);
-                self.frame_object(place, id, size)
+                self.frame_object(place, id, size);
+                place
             }
             Region::Arena | Region::Heap => {
                 let size = self.int(types::I32, i64::from(size));
@@ -273,6 +276,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// An object at `object`, in a frame: its header says that no collector manages it, and its fields are zero.
+    /// Gives the header.
     fn frame_object(&mut self, object: ir::Value, id: ir::Value, size: u32) -> ir::Value {
         let id = self.b.ins().uextend(types::I64, id);
         let header = self.b.ins().bor_imm_s(id, frame_header().cast_signed());
@@ -281,7 +285,7 @@ impl FunctionCx<'_, '_> {
         for at in (WORD..size).step_by(WORD as usize) {
             self.b.ins().store(MemFlagsData::trusted(), zero, object, offset(at));
         }
-        object
+        header
     }
 
     /// The type id of the elements of an array and their size, as the runtime takes them.

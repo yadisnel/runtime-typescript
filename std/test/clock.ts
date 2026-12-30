@@ -29,6 +29,16 @@ function sinceEpoch(time: Timestamp): i64 {
   return time.epochSeconds * NANOS_PER_SECOND + nanosOf(time);
 }
 
+/**
+ * The clock of a test, which moves only when the test says so.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * async function skipDay(clock: MockClock): Promise<void> {
+ *   await clock.advance(Duration.days(1));
+ * }
+ * ```
+ */
 export class MockClock {
   /** The time of the clock, in nanoseconds since the epoch. */
   #nanos: i64;
@@ -103,7 +113,20 @@ export class MockClock {
   }
 }
 
-/** Stops the clock of the test that runs, at a time or at the one that it is. It goes on when the test ends. */
+/**
+ * Stops the clock of the test that runs, at a time or at the one that it is. It goes on when the test ends.
+ * @example
+ * ```ts
+ * import { sleep } from "rt:timer";
+ * import { Duration } from "rt:time";
+ * test("an hour goes by at once", async () => {
+ *   const clock = mockClock();
+ *   const waiting = sleep(Duration.hours(1));
+ *   await clock.advance(Duration.hours(1));
+ *   await waiting;
+ * });
+ * ```
+ */
 export function mockClock(start?: Timestamp): MockClock {
   if (running !== null) {
     throw new Error("the clock of this test is stopped already");

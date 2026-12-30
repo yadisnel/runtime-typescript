@@ -55,7 +55,8 @@ fn is_context(program: &mut Program, object: TypeId) -> bool {
     class.name == CONTEXT && is_of(program, class.file, &WEB)
 }
 
-fn is_of(program: &Program, file: usize, folders: &[&str]) -> bool {
+/// Whether the module of the file `file` is in one of `folders`.
+pub(crate) fn is_of(program: &Program, file: usize, folders: &[&str]) -> bool {
     program.module(file).is_some_and(|module| folders.iter().any(|folder| module.name.starts_with(folder)))
 }
 
@@ -92,7 +93,7 @@ fn of_uses(program: &Program, uses: &Uses<'_>) -> Vec<Read> {
 }
 
 /// The functions `first`, those written in them and those of the project that they call.
-fn reached(model: &Model<'_>, first: Vec<FunctionId>) -> BTreeSet<FunctionId> {
+pub(crate) fn reached(model: &Model<'_>, first: Vec<FunctionId>) -> BTreeSet<FunctionId> {
     let mut found = BTreeSet::new();
     let mut waiting = first;
     while let Some(id) = waiting.pop() {
@@ -110,7 +111,7 @@ fn reached(model: &Model<'_>, first: Vec<FunctionId>) -> BTreeSet<FunctionId> {
 }
 
 /// The function that `expr`, an expression of `file`, always is.
-fn function_of(model: &Model<'_>, file: usize, expr: &Expr) -> Option<FunctionId> {
+pub(crate) fn function_of(model: &Model<'_>, file: usize, expr: &Expr) -> Option<FunctionId> {
     match peel(expr) {
         Expr::Arrow(arrow) => model.function_at(Node::new(file, arrow.span)),
         Expr::Fn(function) => model.function_at(Node::new(file, function.function.span)),

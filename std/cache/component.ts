@@ -13,6 +13,7 @@ interface Written {
   head: [key: string, html: string][];
 }
 
+/** How long the HTML of a component is kept, and its tags. */
 export interface CachedComponentOptions<P extends Serializable> {
   life?: CacheLife;
   tags?: string[] | ((props: P) => string[]);
@@ -54,7 +55,17 @@ function element({ html, title, head }: Written): Html {
   });
 }
 
-/** `component` with its HTML kept by its props. */
+/**
+ * `component` with its HTML kept by its props.
+ * @example
+ * ```ts
+ * function Card(props: { name: string }) {
+ *   return <p>{props.name}</p>;
+ * }
+ * const KeptCard = cachedComponent(Card, { tags: ["cards"] });
+ * const page = <KeptCard name="Ada" />;
+ * ```
+ */
 export function cachedComponent<P extends Serializable>(
   component: Component<P>,
   { life, tags = [] }: CachedComponentOptions<P> = {},

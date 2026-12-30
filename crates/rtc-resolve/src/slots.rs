@@ -7,6 +7,8 @@ use std::fmt::Write;
 use crate::codes::ROUTE_SLOT;
 use crate::covers::{Cover, Kind, around, wrapped};
 use crate::entries::{Diagnostic, EntryKind};
+use crate::graph::Graph;
+use crate::marks::mark;
 use crate::pages::Slotted;
 use crate::router::{File, Router, StylesOf};
 use crate::routes::{Route, is_same, order};
@@ -56,6 +58,19 @@ pub(crate) fn slot_of(path: &str) -> Option<(&str, &str)> {
     let start = path.rfind("/@")? + 1;
     let (name, _) = path[start + 1..].split_once('/')?;
     Some((&path[..start], name))
+}
+
+/// The marks of the pages among `files` that are in a slot.
+pub(crate) fn marks(
+    graph: &Graph,
+    files: &[File],
+    slots: &[Slot],
+    places: &BTreeMap<&str, usize>,
+) -> BTreeMap<usize, String> {
+    let own =
+        slots.iter().flat_map(|slot| slot.pages.iter().map(|page| page.file.as_str()).chain(slot.default.as_deref()));
+    let modules = own.filter_map(|file| Some(files[*places.get(file)?].module));
+    modules.map(|module| (module, mark(graph, module))).collect()
 }
 
 /// Whether `path` is a `_default.tsx`.
@@ -135,6 +150,8 @@ pub(crate) struct Slots<'s> {
     /// The files of the router, and the place of each one.
     pub files: &'s [File],
     pub places: &'s BTreeMap<&'s str, usize>,
+    /// The marks of the pages of the slots, by their modules.
+    pub marks: &'s BTreeMap<usize, String>,
     pub covers: &'s [Cover],
     pub host: Option<&'s str>,
     /// Its address; none for a path without a route.
@@ -184,21 +201,42 @@ impl Slots<'_> {
         around(self.covers, file).into_iter().filter(|(_, cover)| cover.step.is_under(&folder)).collect()
     }
 
-    /// Writes the props of the layout of the folder `parent` for its slots, inside the pages of the errors `statuses`.
+    /// Writes the parts of the layout of the folder `parent` for its slots, inside the pages of the errors `statuses`. Gives the
+    /// props that the layout takes them with; nothing without slots.
+    pub fn write_parts(&self, router: &mut Router, parent: &str, statuses: &[u16]) -> String {
+        let mut props = String::new();
+        for (place, slot) in self.all.iter().filter(|slot| slot.parent == parent).enumerate() {
+            router.text.push_str(if place == 0 { " slots={[" } else { ", " });
+            let page = self.page(slot).map(|(.., at)| self.marks[&self.files[at].module].as_str());
+            let _ = write!(router.text, "{{ name: {:?}, page: {:?}, content: ", slot.name, page.unwrap_or_default());
+            self.write_page(router, slot, statuses);
+            router.text.push_str(" }");
+            let _ = write!(props, "{}: slots[{place}], ", slot.name);
+        }
+        router.text.push_str(if props.is_empty() { "" } else { "]}" });
+        props
+    }
+
+    /// Writes the props of the layout of the folder `parent`, which is in a slot, for its slots.
     pub fn write(&self, router: &mut Router, parent: &str, statuses: &[u16]) {
         for slot in self.all.iter().filter(|slot| slot.parent == parent) {
             router.text.push_str(&slot.name);
             router.text.push_str(": ");
-            if let Some((file, pattern, at)) = self.page(slot)
-                && let Some(page) = &self.files[at].page
-            {
-                let inside = self.inside(slot, file);
-                let page = Slotted { page, at, pattern };
-                wrapped(router, &inside, statuses, self, &mut |router| page.write(router));
-            } else {
-                router.text.push_str("null");
-            }
+            self.write_page(router, slot, statuses);
             router.text.push_str(", ");
+        }
+    }
+
+    /// Writes the page of `slot` with what is around it there.
+    fn write_page(&self, router: &mut Router, slot: &Slot, statuses: &[u16]) {
+        if let Some((file, pattern, at)) = self.page(slot)
+            && let Some(page) = &self.files[at].page
+        {
+            let inside = self.inside(slot, file);
+            let page = Slotted { page, at, pattern };
+            wrapped(router, &inside, statuses, None, self, &mut |router| page.write(router));
+        } else {
+            router.text.push_str("null");
         }
     }
 }

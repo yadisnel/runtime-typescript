@@ -14,6 +14,7 @@ use rt_e2e::toolchain::{Toolchain, copy_folder, root};
 const DONE: i32 = 0;
 const FAILED: i32 = 1;
 const USAGE: i32 = 2;
+const ENVIRONMENT: i32 = 3;
 const CONFIGURATION: i32 = 78;
 
 /// What a person writes after `rt`, the exit code, and a text that the output has.
@@ -46,6 +47,7 @@ const ANYWHERE: &[Step] = &[
     ("new Wrong!", USAGE, "Wrong!"),
     ("run hello.ts -- a b", DONE, "a b"),
     ("run missing.ts", USAGE, "missing.ts"),
+    ("unpack missing.rtpkg", ENVIRONMENT, "cannot read `missing.rtpkg`"),
 ];
 
 /// The commands in a project with nothing wrong, one after another.
@@ -69,6 +71,8 @@ const PROJECT: &[Step] = &[
     ("build --timings --out other", DONE, "other/site"),
     ("build --target windows-x64", USAGE, "windows-x64"),
     ("doc", FAILED, "nothing to document"),
+    ("tls status", FAILED, "no table `[tls]`"),
+    ("unpack rt.toml", FAILED, "wrong archive"),
     ("tree", DONE, "site"),
     ("info", DONE, "site"),
     ("agents update", DONE, "nothing to update"),

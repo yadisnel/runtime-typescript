@@ -93,7 +93,8 @@ function graphOf(graph: OpenGraph, page: ResolvedMetadata, site: URL): string[] 
 function twitterOf(twitter: Twitter, site: URL): string[] {
   const { images = [] } = twitter;
   return [
-    named("twitter:card", twitter.card),
+    // Without a card, the image is not shown.
+    named("twitter:card", twitter.card ?? (images.length > 0 ? "summary_large_image" : undefined)),
     named("twitter:site", twitter.site),
     named("twitter:creator", twitter.creator),
     named("twitter:title", twitter.title),

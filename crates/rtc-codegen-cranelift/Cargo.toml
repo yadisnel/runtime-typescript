@@ -23,7 +23,9 @@ rtc-ir = { path = "../rtc-ir" }
 [dev-dependencies]
 rt-abi = { path = "../rt-abi" }
 rt-cldr = { path = "../rt-cldr" }
+rt-doc = { path = "../rt-doc" }
 rt-gc = { path = "../rt-gc" }
+rt-project = { path = "../rt-project" }
 rt-std-cli = { path = "../rt-std-cli" }
 rt-std-http = { path = "../rt-std-http" }
 rt-std-lang = { path = "../rt-std-lang" }

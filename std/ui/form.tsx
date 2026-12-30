@@ -18,6 +18,7 @@ const CHOICES: readonly string[] = ["checkbox", "radio"];
 /** The value that a browser sends for a chosen `input` without one. */
 const CHOSEN = "on";
 
+/** The attributes of a `Form` and the action that it sends its fields to. */
 export interface FormProps extends Omit<JSX.FormHTMLAttributes, "action" | "method"> {
   action: AnyAction;
 }
@@ -55,7 +56,17 @@ function Token(): Element {
   });
 }
 
-/** A form that posts its fields to `action`. */
+/**
+ * A form that posts its fields to `action`.
+ * @example
+ * ```ts
+ * import { type Ctx, formAction } from "rt:http";
+ * const signUp = formAction(async (_ctx: Ctx, input: { email: string }) => input.email);
+ * function Join(rest: Omit<FormProps, "action">) {
+ *   return <Form {...rest} action={signUp}><button>Join</button></Form>;
+ * }
+ * ```
+ */
 export function Form({ action, children, ...rest }: FormProps): Element {
   return new Html((to) => {
     const hasResult = action.hasResult$;
@@ -77,6 +88,7 @@ export function Form({ action, children, ...rest }: FormProps): Element {
   });
 }
 
+/** The attributes of a `Field`: those of its `input`, with its name and its label. */
 export interface FieldProps extends JSX.InputHTMLAttributes {
   name: string;
   label: string;
@@ -105,7 +117,14 @@ function described(about: readonly string[], isWrong: boolean): JSX.InputHTMLAtt
   return isWrong ? { ...texts, "aria-invalid": "true" } : texts;
 }
 
-/** An input with its label, what is wrong with it and, inside, what helps to fill it in. */
+/**
+ * An input with its label, what is wrong with it and, inside, what helps to fill it in.
+ * @example
+ * ```ts
+ * const email: FieldProps = { name: "email", label: "Email", type: "email", required: true };
+ * const page = <Field {...email}>We write to you once a month.</Field>;
+ * ```
+ */
 export function Field(props: FieldProps): Element {
   const { hasResult, failure } = useContext(FORM);
   const { label, children, ...rest } = props;

@@ -1,5 +1,8 @@
 //! The slots of the layouts: the pages of the folders `@name` (067 FR-008).
 
+mod marked;
+
+use marked::lettered;
 use rtc_resolve::entries::{Entries, entries};
 use rtc_resolve::graph::build;
 use rtc_resolve::provider::MemoryProvider;
@@ -26,7 +29,8 @@ fn answers(files: &[(&str, &str)]) -> Vec<String> {
     let graph = build(&provider, &context, &found);
     let router = router(&graph, &found.routes, &found.slots).expect("a router");
     assert_eq!(router.diagnostics, []);
-    let calls = router.text.lines().filter(|line| line.contains("COVER$") && line.contains("PAGE$"));
+    let text = lettered(&router.text);
+    let calls = text.lines().filter(|line| line.contains("COVER$") && line.contains("PAGE$"));
     let calls = calls.filter(|line| !line.starts_with("import")).map(str::trim);
     found.routes.iter().zip(calls).map(|(route, call)| format!("{} {call}", route.pattern)).collect()
 }
@@ -51,16 +55,21 @@ fn a_layout_gets_the_page_of_each_slot_with_the_address() {
     assert_eq!(
         found,
         [
-            "/dash return drawn(ctx, (answer) => <Shown component={COVER$0} props={{ ctx, notes: <Loaded \
-         from={() => seen(ctx, PAGE$2, [], values)}>{(ctx) => <Shown component={PAGE$2} props={{ ctx }} \
-         />}</Loaded>, team: <Loaded from={() => seen(ctx, PAGE$4, [], values)}>{(ctx) => <Shown \
-         component={PAGE$4} props={{ ctx }} />}</Loaded>, children: <Loaded from={() => seen(ctx, PAGE$0, \
-         [], values)}>{(ctx) => <Shown component={PAGE$0} props={{ ctx }} />}</Loaded> }} />, []);",
-            "/dash/:id return drawn(ctx, (answer) => <Shown component={COVER$0} props={{ ctx, notes: null, \
-         team: <Slotted from={() => loaded(ctx, LOADER$3, [\"member\"], values)}>{(data) => <Shown \
-         component={PAGE$3} props={{ ctx: seen(ctx, PAGE$3, [\"member\"], values), data }} />}</Slotted>, \
-         children: <Loaded from={() => seen(ctx, PAGE$1, [\"id\"], values)}>{(ctx) => <Shown \
-         component={PAGE$1} props={{ ctx }} />}</Loaded> }} />, []);",
+            "/dash return drawn(ctx, (answer) => among(answer, [[\"A\", 0]], 1, values, <Layered \
+         answer={answer} at={0} slots={[{ name: \"notes\", page: \"B\", content: <Loaded from={() => \
+         seen(ctx, PAGE$2, [], values)}>{(ctx) => <Shown component={PAGE$2} props={{ ctx }} />}</Loaded> }, \
+         { name: \"team\", page: \"C\", content: <Loaded from={() => seen(ctx, PAGE$4, [], values)}>{(ctx) \
+         => <Shown component={PAGE$4} props={{ ctx }} />}</Loaded> }]} layout={(children, slots) => <Shown \
+         component={COVER$0} props={{ ctx, notes: slots[0], team: slots[1], children }} />}><Loaded from={() \
+         => seen(ctx, PAGE$0, [], values)}>{(ctx) => <Shown component={PAGE$0} props={{ ctx }} \
+         />}</Loaded></Layered>), []);",
+            "/dash/:id return drawn(ctx, (answer) => among(answer, [[\"A\", 0]], 1, values, <Layered \
+         answer={answer} at={0} slots={[{ name: \"notes\", page: \"\", content: null }, { name: \"team\", \
+         page: \"D\", content: <Slotted from={() => loaded(ctx, LOADER$3, [\"member\"], values)}>{(data) => \
+         <Shown component={PAGE$3} props={{ ctx: seen(ctx, PAGE$3, [\"member\"], values), data }} \
+         />}</Slotted> }]} layout={(children, slots) => <Shown component={COVER$0} props={{ ctx, notes: \
+         slots[0], team: slots[1], children }} />}><Loaded from={() => seen(ctx, PAGE$1, [\"id\"], \
+         values)}>{(ctx) => <Shown component={PAGE$1} props={{ ctx }} />}</Loaded></Layered>), []);",
         ]
     );
 }
@@ -79,15 +88,17 @@ fn a_slot_has_its_own_layouts_and_error_pages() {
     ]);
     assert_eq!(
         found,
-        ["/ return drawn(ctx, (answer) => <Shown component={COVER$0} props={{ ctx, side: <Shown \
-         component={COVER$2} props={{ ctx, inner: <Loaded from={() => seen(ctx, PAGE$2, [], \
-         values)}>{(ctx) => <Shown component={PAGE$2} props={{ ctx }} />}</Loaded>, children: <Failing \
-         component={COVER$3} answer={answer}><Suspense fallback={<Shown component={COVER$4} props={{ ctx \
-         }} />}><Slotted from={() => loaded(ctx, LOADER$1, [], values)}>{(data) => <Shown \
-         component={PAGE$1} props={{ ctx: seen(ctx, PAGE$1, [], values), data }} \
-         />}</Slotted></Suspense></Failing> }} />, children: <Failing component={COVER$1} answer={answer} \
-         status={404}><Loaded from={() => seen(ctx, PAGE$0, [], values)}>{(ctx) => <Shown \
-         component={PAGE$0} props={{ ctx }} />}</Loaded></Failing> }} />, []);",]
+        ["/ return drawn(ctx, (answer) => among(answer, [[\"A\", 0]], 1, values, <Layered answer={answer} \
+         at={0} slots={[{ name: \"side\", page: \"B\", content: <Shown component={COVER$2} props={{ ctx, \
+         inner: <Loaded from={() => seen(ctx, PAGE$2, [], values)}>{(ctx) => <Shown component={PAGE$2} \
+         props={{ ctx }} />}</Loaded>, children: <Failing component={COVER$3} answer={answer}><Loading \
+         answer={answer} fallback={<Shown component={COVER$4} props={{ ctx }} />}><Slotted from={() => \
+         loaded(ctx, LOADER$1, [], values)}>{(data) => <Shown component={PAGE$1} props={{ ctx: seen(ctx, \
+         PAGE$1, [], values), data }} />}</Slotted></Loading></Failing> }} /> }]} layout={(children, slots) \
+         => <Shown component={COVER$0} props={{ ctx, side: slots[0], children }} />}><Failing \
+         component={COVER$1} answer={answer} within={1} status={404}><Loaded from={() => seen(ctx, PAGE$0, \
+         [], values)}>{(ctx) => <Shown component={PAGE$0} props={{ ctx }} />}</Loaded></Failing></Layered>), \
+         []);"]
     );
 }
 
@@ -102,13 +113,17 @@ fn an_address_of_a_slot_alone_has_the_default_page_of_the_layout() {
     assert_eq!(
         found,
         [
-            "/ return drawn(ctx, (answer) => <Shown component={COVER$0} props={{ ctx, side: null, children: \
-         <Loaded from={() => seen(ctx, PAGE$0, [], values)}>{(ctx) => <Shown component={PAGE$0} props={{ \
-         ctx }} />}</Loaded> }} />, []);",
-            "/news return drawn(ctx, (answer) => <Shown component={COVER$0} props={{ ctx, side: <Loaded \
-         from={() => seen(ctx, PAGE$2, [], values)}>{(ctx) => <Shown component={PAGE$2} props={{ ctx }} \
-         />}</Loaded>, children: <Loaded from={() => seen(ctx, PAGE$1, [], values)}>{(ctx) => <Shown \
-         component={PAGE$1} props={{ ctx }} />}</Loaded> }} />, []);",
+            "/ return drawn(ctx, (answer) => among(answer, [[\"A\", 0]], 1, values, <Layered answer={answer} \
+         at={0} slots={[{ name: \"side\", page: \"\", content: null }]} layout={(children, slots) => <Shown \
+         component={COVER$0} props={{ ctx, side: slots[0], children }} />}><Loaded from={() => seen(ctx, \
+         PAGE$0, [], values)}>{(ctx) => <Shown component={PAGE$0} props={{ ctx }} />}</Loaded></Layered>), \
+         []);",
+            "/news return drawn(ctx, (answer) => among(answer, [[\"A\", 0]], 1, values, <Layered \
+         answer={answer} at={0} slots={[{ name: \"side\", page: \"B\", content: <Loaded from={() => \
+         seen(ctx, PAGE$2, [], values)}>{(ctx) => <Shown component={PAGE$2} props={{ ctx }} />}</Loaded> }]} \
+         layout={(children, slots) => <Shown component={COVER$0} props={{ ctx, side: slots[0], children }} \
+         />}><Loaded from={() => seen(ctx, PAGE$1, [], values)}>{(ctx) => <Shown component={PAGE$1} props={{ \
+         ctx }} />}</Loaded></Layered>), []);",
         ]
     );
 }
@@ -126,13 +141,16 @@ fn the_page_of_an_error_has_the_default_page_of_the_slots() {
     let graph = build(&provider, &context, &found);
     let text = router(&graph, &found.routes, &found.slots).expect("a router").text;
     assert!(text.contains("  const values: readonly string[] = [];\n  switch (covers) {"), "{text}");
+    let text = lettered(&text);
     let line = text.lines().find(|line| line.contains("<Thrown")).expect("the page of an error");
     assert_eq!(
         line.trim(),
-        "return drawn(ctx, (answer) => <Shown component={COVER$0} props={{ ctx, side: <Loaded from={() => \
-         seen(ctx, PAGE$2, [], values)}>{(ctx) => <Shown component={PAGE$2} props={{ ctx }} />}</Loaded>, \
-         children: <Failing component={COVER$1} answer={answer} status={404}><Thrown error={error} \
-         /></Failing> }} />, []);"
+        "return drawn(ctx, (answer) => among(answer, [[\"A\", 0]], 1, null, <Layered answer={answer} at={0} \
+         slots={[{ name: \"side\", page: \"B\", content: <Loaded from={() => seen(ctx, PAGE$2, [], \
+         values)}>{(ctx) => <Shown component={PAGE$2} props={{ ctx }} />}</Loaded> }]} layout={(children, \
+         slots) => <Shown component={COVER$0} props={{ ctx, side: slots[0], children }} />}><Failing \
+         component={COVER$1} answer={answer} within={1} status={404}><Thrown error={error} \
+         /></Failing></Layered>), []);"
     );
 }
 

@@ -1,7 +1,7 @@
 //! The pages of the errors 401, 403 and 404 that no page throws (067 FR-006, FR-007): those of the paths without a route,
 //! of the handlers and of the middleware.
 
-use crate::covers::{Cover, Kind, wrapped};
+use crate::covers::{Cover, Kind, wrapped, write_layouts};
 use crate::pages::Given;
 use crate::route_tree::Tree;
 use crate::router::{Router, line, number};
@@ -81,7 +81,11 @@ impl<'c> Refusals<'c> {
             let chain = self.chain(at);
             line(&mut router.text, format_args!("    case {at}:"));
             router.text.push_str("      return drawn(ctx, (answer) => ");
-            wrapped(router, &chain, &[], &self.slots, &mut |router| router.text.push_str("<Thrown error={error} />"));
+            let end = write_layouts(router, &chain, "null");
+            let layouts = (!end.is_empty()).then_some(0);
+            let thrown = &mut |router: &mut Router| router.text.push_str("<Thrown error={error} />");
+            wrapped(router, &chain, &[], layouts, &self.slots, thrown);
+            router.text.push_str(end);
             router.text.push_str(", [");
             for (place, cover) in &chain {
                 cover.head.write(router, "COVER_", *place, NOTHING);

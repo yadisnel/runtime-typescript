@@ -1,5 +1,6 @@
 // @environment
 // divergence: JD-122
+// @environment
 // The RSA keys of a size or an exponent that no program should use are not made.
 
 const USUAL = new Uint8Array([1, 0, 1]);

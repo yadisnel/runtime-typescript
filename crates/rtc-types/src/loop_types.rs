@@ -21,12 +21,14 @@ pub(crate) struct Turn<'a> {
     pub update: Option<&'a Expr>,
     /// Whether the body runs before the test, as in a `do…while`.
     pub is_body_first: bool,
+    /// Gives its value to what the head of a `for…of` or of a `for…in` names.
+    pub bind: &'a dyn Fn(&mut Checker),
 }
 
 impl<'a> Turn<'a> {
     /// A turn with a body alone.
     pub(crate) fn of(body: &'a Stmt) -> Self {
-        Self { body, test: None, update: None, is_body_first: false }
+        Self { body, test: None, update: None, is_body_first: false, bind: &|_| {} }
     }
 }
 

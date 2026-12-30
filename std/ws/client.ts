@@ -17,7 +17,19 @@ const BYTES = 1;
 
 let made: (id: i64, protocol: string) => ClientSocket;
 
-/** A WebSocket that this program started. */
+/**
+ * A WebSocket that this program started.
+ * @example
+ * ```ts
+ * async function echo(socket: ClientSocket): Promise<void> {
+ *   await socket.send("hello");
+ *   for await (const message of socket) {
+ *     console.log(message.toString());
+ *     break;
+ *   }
+ * }
+ * ```
+ */
 export class ClientSocket {
   /** The protocol that the server chose, empty for none. */
   readonly protocol: string;
@@ -105,7 +117,16 @@ function targetOf(url: string | URL): URL {
   return target;
 }
 
-/** Starts a WebSocket with a server. */
+/**
+ * Starts a WebSocket with a server.
+ * @example
+ * ```ts
+ * async function listen(): Promise<void> {
+ *   await using socket = await ws.connect("wss://example.com/prices");
+ *   await socket.send("subscribe");
+ * }
+ * ```
+ */
 export async function connect(url: string | URL, options: ConnectOptions = {}): Promise<
   ClientSocket
 > {

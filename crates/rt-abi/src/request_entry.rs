@@ -119,6 +119,8 @@ struct Open {
     trace: Option<String>,
     /// What the program says for the log.
     note: Note,
+    /// The links of its page that its client does not know yet.
+    hints: Vec<String>,
     reply: Option<Result<Reply, Failure>>,
     /// Whether it has had its reply, which the server may have taken already.
     is_ended: bool,
@@ -230,6 +232,12 @@ impl Exchange {
     #[must_use]
     pub fn trace(&self) -> String {
         with_request(self.0, Open::trace)
+    }
+
+    /// Takes the links of the page that the program has told since the last time (068 FR-008).
+    #[must_use]
+    pub fn take_hints(&self) -> Vec<String> {
+        with_request(self.0, |open| std::mem::take(&mut open.hints))
     }
 
     /// What the program has said for the log.
@@ -381,6 +389,11 @@ pub fn set_limit(id: i64, limit_ms: u64) {
 /// Says that the request `id` is of the route with the pattern `route`.
 pub fn set_route(id: i64, route: String) {
     with_request(id, |open| open.note.route = Some(route));
+}
+
+/// Tells the client of the request `id` the links of its page, before the answer.
+pub fn hint(id: i64, links: Vec<String>) {
+    with_request(id, |open| open.hints.extend(links));
 }
 
 /// Says whether the log has a line of the request `id`.

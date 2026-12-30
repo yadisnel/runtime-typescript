@@ -52,6 +52,7 @@ export interface SocketHandlers<D> {
   error?: (s: ServerSocket<D>, e: Error) => void;
 }
 
+/** The protocols and the limits of a `WebSocket` that the server accepts. */
 export interface UpgradeOptions<D> {
   /** The protocols that the program speaks, the preferred one first. */
   protocols?: string[];
@@ -76,7 +77,15 @@ interface Came {
   readonly reason: string;
 }
 
-/** A WebSocket that the program accepted. `D` is what the program keeps with it. */
+/**
+ * A WebSocket that the program accepted. `D` is what the program keeps with it.
+ * @example
+ * ```ts
+ * function greet(socket: ServerSocket<{ name: string }>): void {
+ *   socket.send(`hello ${socket.data.name}`);
+ * }
+ * ```
+ */
 export class ServerSocket<D = undefined> {
   /** The protocol that the two sides speak, empty for none. */
   readonly protocol: string;
@@ -326,6 +335,16 @@ function pairsOf(texts: readonly string[]): [string, string][] {
 /**
  * Answers a request that asks for a WebSocket, and gives its messages to `handlers`. Any other request is an `HttpError`
  * with the status 426 or 400, and one from the page of another origin that is not in `origins`, with 403.
+ * @example
+ * ```ts
+ * import type { Ctx } from "rt:http";
+ * export function GET(ctx: Ctx): Response {
+ *   return ws.upgrade(ctx, {
+ *     open: (socket) => socket.subscribe("room"),
+ *     message: (_socket, text) => ws.publish("room", text),
+ *   });
+ * }
+ * ```
  */
 export function upgrade<D = undefined>(
   ctx: Ctx,

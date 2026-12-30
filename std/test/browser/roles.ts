@@ -1,5 +1,6 @@
 // The roles that `getByRole` finds: those of WAI-ARIA 1.2 that a screen reader tells of.
 
+/** The roles of ARIA, by which a test finds the elements of a page. */
 export type AriaRole =
   | "alert"
   | "alertdialog"

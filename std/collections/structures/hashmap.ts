@@ -2,7 +2,17 @@ import { elementAt, firstPlaces, putAt } from "../native.ts";
 import { checkCount } from "./bounds.ts";
 import { FromLast, Table } from "./table.ts";
 
-/** A map by the value of its keys: two objects with the same properties are one key. */
+/**
+ * A map by the value of its keys: two objects with the same properties are one key.
+ * @example
+ * ```ts
+ * const visits = new HashMap<{ x: number; y: number }, number>();
+ * visits.update({ x: 1, y: 2 }, (count) => (count ?? 0) + 1);
+ * visits.update({ x: 1, y: 2 }, (count) => (count ?? 0) + 1);
+ * console.log(visits.get({ x: 1, y: 2 })); // 2
+ * console.log(visits.size); // 1
+ * ```
+ */
 export class HashMap<K, V> extends Table<K> {
   /** The value of the key at each place. */
   private readonly held: V[] = [];

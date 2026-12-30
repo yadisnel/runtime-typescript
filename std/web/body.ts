@@ -44,6 +44,7 @@ function used(): TypeError {
   return error;
 }
 
+/** @internal */
 export class Body {
   readonly #content: Content | null;
   #stream: ReadableStream<Uint8Array> | undefined;

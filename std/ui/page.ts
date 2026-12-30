@@ -1,9 +1,11 @@
 // The pages of `src/routes/` (042 FR-006): what the module of the application, which the compiler writes, calls for each
 // `.tsx` route, with the layouts and the error pages around it.
+// @internal
+
 import { detached } from "../core/native.ts";
 import { forgetFlash } from "../http/fn/flash_cookie.ts";
 import type { Ctx } from "../web/context.ts";
-import { HttpError } from "../web/http_error.ts";
+import { HttpError, statusOf } from "../web/http_error.ts";
 import type { Metadata, ResolvedMetadata } from "../web/metadata.ts";
 import { ofRoute } from "../web/router.ts";
 import { writeComponent } from "./component.ts";
@@ -12,25 +14,60 @@ import { Meta } from "./head.ts";
 import { type Child, type Element, errorOf, Html } from "./html.ts";
 import { headOf, type Step } from "./page_head.ts";
 import { type Late, NO_STYLES, opened, type Styles } from "./render.ts";
+import { type LayoutMark, Segments, type SlotPart } from "./segments.ts";
 
 const OK: i32 = 200;
+/** More layouts than a page has. */
+const INSIDE: i32 = 2_147_483_647;
 const SERVER_ERROR: i32 = 500;
 const TYPE = "content-type";
 const HTML_TYPE = "text/html; charset=utf-8";
+/** Says that the answer is a part of the page, and which layout it goes in. */
+const SEGMENT = "rt-segment";
 
-/** The default export of a `_layout.tsx`. */
+/**
+ * The default export of a `_layout.tsx`.
+ * @example
+ * ```ts
+ * const layout: Layout = (props) => (
+ *   <html>
+ *     <body>{props.children}</body>
+ *   </html>
+ * );
+ * export default layout;
+ * ```
+ */
 export type Layout = (props: { children: Element; ctx: Ctx }) => Child;
 
 /** The default export of a `.tsx` route, where `D` is what its `loader` gives. */
 export type Page<D> = (props: { data: D; ctx: Ctx }) => Child;
 
-/** The `loader` of a `.tsx` route. */
+/**
+ * The `loader` of a `.tsx` route.
+ * @example
+ * ```ts
+ * export const loader: Loader<{ id: string }, { name: string }> = (ctx) => ({
+ *   name: `User ${ctx.params.id}`,
+ * });
+ * ```
+ */
 export type Loader<P extends object, D> = (ctx: Ctx<P>) => D | Promise<D>;
 
-/** What an error page gets. */
+/**
+ * What an error page gets.
+ * @example
+ * ```ts
+ * export default function ErrorPage(props: ErrorPageProps) {
+ *   return <h1>{props.status === 404 ? "No such page" : "Something went wrong"}</h1>;
+ * }
+ * ```
+ */
 export interface ErrorPageProps {
   readonly error: Error;
-  /** The status of the answer, unless the page has already begun to go: 500 when `error` is no `HttpError`. */
+  /**
+   * The status of the answer, unless the page has already begun to go. An `error` that is no `HttpError` has 500, or 503 when the core
+   * has no memory.
+   */
   readonly status: i32;
   readonly ctx: Ctx;
 }
@@ -42,14 +79,17 @@ export class Answer {
   headers = new Headers();
   /** Whether its status and its headers have gone. */
   hasBegun = false;
+  /** The layouts of the page, and what the browser has of them. */
+  readonly segments: Segments;
 
   constructor(ctx: Ctx) {
     this.ctx = ctx;
+    this.segments = new Segments(ctx.segments$);
   }
 
   /** An error page takes the place of what threw `error`. Gives the status of the error. */
   failed(error: Error): i32 {
-    const status = error instanceof HttpError ? error.status : SERVER_ERROR;
+    const status = statusOf(error);
     this.status = status;
     this.headers = error instanceof HttpError ? new Headers(error.headers) : new Headers();
     if (status >= SERVER_ERROR) {
@@ -65,6 +105,41 @@ export function Shown<P extends object, E extends Child>({ component, props }: {
   props: P;
 }): E {
   return component(props);
+}
+
+/** Gives `page`, whose answer is `answer` and which has `layouts` around it, the first `fixed` of them outside any template. */
+export function among(
+  answer: Answer,
+  layouts: readonly LayoutMark[],
+  fixed: i32,
+  values: readonly string[] | null,
+  page: Element,
+): Element {
+  answer.segments.among(layouts, fixed, values, answer.ctx.url.search);
+  return page;
+}
+
+/** Renders `layout`, which has `at` others around it, with what it has inside. */
+export function Layered({ answer, at, slots = [], layout, children }: {
+  answer: Answer;
+  at: i32;
+  slots?: readonly SlotPart[];
+  layout: (children: Element, slots: readonly Element[]) => Element;
+  children: Element;
+}): Element {
+  const { segments } = answer;
+  return layout(segments.content(at, children), slots.map((slot) => segments.slot(at, slot)));
+}
+
+/** A page inside its `_loading.tsx`, which is shown while it waits, unless a layout inside stays on the screen. */
+export function Loading({ answer, within = INSIDE, fallback, children }: {
+  answer: Answer;
+  /** How many layouts are around it; without it, all of them. */
+  within?: i32;
+  fallback: Element;
+  children: Element;
+}): Element {
+  return answer.segments.keeps(within) ? children : Suspense({ fallback, children });
 }
 
 /** Renders what `children` gives for what the loader gave, or throws what the loader threw. */
@@ -104,6 +179,8 @@ export interface FailingProps {
   status?: number;
   /** The status of the errors that have a page of their own around this one. */
   except?: readonly number[];
+  /** How many layouts are around this one; without it, nothing outside changes with an error, as in a slot. */
+  within?: i32;
   children: Element;
 }
 
@@ -113,6 +190,7 @@ export function Failing({
   answer,
   status: own,
   except = [],
+  within = INSIDE,
   children,
 }: FailingProps): Element {
   const fallback = (error: Error): Element => {
@@ -126,6 +204,8 @@ export function Failing({
       if (answer.hasBegun) {
         // The status said that the page was right.
         to.element(Meta({ name: "robots", content: "noindex" }));
+      } else {
+        answer.segments.replaced(within);
       }
       writeComponent(to, () => component({ error, status, ctx }));
     });
@@ -195,10 +275,21 @@ async function answered(
   { head, styles }: { head: string | Late; styles: Styles },
 ): Promise<Response> {
   const answer = new Answer(ctx);
-  const { shell, rest } = await opened(body(answer), { head, styles, ctx });
+  const element = body(answer);
+  const { shell, rest, segment } = await opened(element, {
+    head,
+    styles,
+    ctx,
+    segments: answer.segments,
+  });
   const { status, headers } = answer;
   answer.hasBegun = true;
   headers.set(TYPE, HTML_TYPE);
+  if (segment !== "") {
+    headers.set(SEGMENT, segment);
+    // Its address is not the one of the page.
+    ctx.default$("cache-control", "private, no-store");
+  }
   if (rest !== null) {
     forgetFlash(ctx);
   }
@@ -215,6 +306,7 @@ export async function drawn(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const response = await answered(ctx, body, { head: headOf(ctx, steps), styles });
   // An error that comes now is of the middleware around it.
   ctx.kind$ = "middleware";
@@ -230,6 +322,7 @@ export async function paged<D>(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const head = headOf(ctx, steps);
   let from: () => D;
   try {
@@ -263,6 +356,7 @@ export async function begun<D>(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const head = headOf(ctx, steps);
   const from = load();
   // A layout that throws leaves nobody to wait for it.
@@ -273,3 +367,4 @@ export async function begun<D>(
 }
 
 export { Suspense };
+export { pictured } from "./page_head.ts";

@@ -11,7 +11,7 @@ use rtc_syntax::parse::{FileKind, Parsed, parse_file};
 
 use crate::assets;
 use crate::codes;
-use crate::entries::{Entries, EntryKind, site_file};
+use crate::entries::{Entries, EntryKind, is_social_image, site_file};
 use crate::provider::SourceProvider;
 use crate::rules::{Context, ModuleRef, ResolveError, Root, Target, TargetKind, resolve, root_folder};
 use crate::tdz::{Binding, exported_bindings, name, top_level_reads};
@@ -151,7 +151,8 @@ pub fn build_with<'a>(
     let mut ids: HashMap<(Root, String), usize> = HashMap::new();
     let mut queue = VecDeque::new();
     for entry in &found.entries {
-        let id = add(&mut graph, &mut ids, Root::Project, entry.path.clone(), TargetKind::Source, &mut queue);
+        let kind = if entry.kind == EntryKind::Icon { TargetKind::Asset } else { TargetKind::Source };
+        let id = add(&mut graph, &mut ids, Root::Project, entry.path.clone(), kind, &mut queue);
         graph.modules[id].entry = Some(entry.kind);
         graph.entries.push(id);
     }
@@ -211,6 +212,8 @@ const JSX_RUNTIME: &str = "rt:ui/jsx-runtime";
 const PAGES: &str = "rt:ui/page";
 /// The one that answers for `sitemap.ts`, `robots.ts` and `manifest.ts`, which only the router imports too.
 const SITE_FILES: &str = "rt:http/site_files";
+/// The one that answers with the images of `opengraph-image.tsx`.
+const SOCIAL_IMAGES: &str = "rt:ui/social_route";
 
 const MAIN: &str = "src/main.ts";
 const ROUTES: &str = "src/routes/";
@@ -256,7 +259,8 @@ fn load(
     let runtime = (is_page || has_elements(&path, &source)).then_some(JSX_RUNTIME);
     let is_site_file = root == Root::Project && site_file(&path).is_some();
     let of_router = is_page.then_some(PAGES).or_else(|| is_site_file.then_some(SITE_FILES));
-    let of_elements = runtime.into_iter().chain(of_router);
+    let of_image = (is_page && is_social_image(&path)).then_some(SOCIAL_IMAGES);
+    let of_elements = runtime.into_iter().chain(of_router).chain(of_image);
     let of_application = context.of_application.iter().copied().filter(|_| serves);
     let unwritten = |specifier: &str| Import {
         specifier: specifier.to_owned(),

@@ -18,6 +18,14 @@ function hasNoIntegers(array: View): boolean {
   );
 }
 
+/**
+ * The type of `crypto`.
+ * @example
+ * ```ts
+ * const bytes = crypto.getRandomValues(new Uint8Array(16));
+ * console.log(bytes.length); // 16
+ * ```
+ */
 export class Crypto {
   readonly subtle: SubtleCrypto = new SubtleCrypto();
 
@@ -45,4 +53,11 @@ export class Crypto {
   }
 }
 
+/**
+ * The Web Crypto API: random values and `subtle`.
+ * @example
+ * ```ts
+ * console.log(crypto.randomUUID().length); // 36
+ * ```
+ */
 export const crypto: Crypto = new Crypto();

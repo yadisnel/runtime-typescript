@@ -49,6 +49,14 @@ function fromBcrypt(text: string): Bytes {
   return Bytes.view(Uint8Array.fromBase64(standard));
 }
 
+/**
+ * What to keep in the database in place of a password.
+ * @example
+ * ```ts
+ * const stored = await password.hash("correct horse");
+ * console.log(await password.verify("correct horse", stored)); // true
+ * ```
+ */
 export async function hash(password: string): Promise<string> {
   const salt = randomBytes(SALT_LENGTH);
   const key = await argon2id(password, salt, {
@@ -105,6 +113,14 @@ function bcryptOf(phc: string): Stored | null {
   };
 }
 
+/**
+ * Whether a password is the one that `hash` was given.
+ * @example
+ * ```ts
+ * const stored = await password.hash("correct horse");
+ * console.log(await password.verify("wrong", stored)); // false
+ * ```
+ */
 export async function verify(password: string, phc: string): Promise<boolean> {
   const stored = argon2Of(phc) ?? bcryptOf(phc) ?? scryptOf(phc);
   if (stored === null) {
@@ -113,6 +129,14 @@ export async function verify(password: string, phc: string): Promise<boolean> {
   return constantTimeEquals(await stored.again(password), stored.expected);
 }
 
+/**
+ * Whether a kept hash was made with other costs than those of now: hash the password again when it signs in.
+ * @example
+ * ```ts
+ * const stored = await password.hash("correct horse");
+ * console.log(password.needsRehash(stored)); // false
+ * ```
+ */
 export function needsRehash(phc: string): boolean {
   const { expected } = argon2Of(phc) ?? {};
   return !phc.startsWith(CURRENT) || expected?.length !== HASH_LENGTH;

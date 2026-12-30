@@ -13,6 +13,7 @@ pub use application::{APPLICATION, HANDLE, Origin, Router};
 pub use functions::{ANSWERS, FUNCTIONS};
 pub use lang::text_of;
 use library::ERRORS;
+pub use library::web_names;
 use links::Links;
 pub use rtc_syntax::walk;
 pub use strict_calls::SCRIPT;
@@ -193,6 +194,7 @@ mod type_order;
 mod union_calls;
 mod unions;
 mod unknown_use;
+mod untyped_loops;
 mod unused_directives;
 mod using;
 mod utility_bounds;
@@ -655,7 +657,10 @@ pub(crate) fn interfaces_of<'n>(
 /// The symbols of a checked program.
 fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
     // What reads the program wants what a name of a class or of an interface stands for.
-    let types: Vec<intern::TypeId> = checker.symbols.iter().map(|symbol| symbol.ty).collect();
+    let held = checker.held_types();
+    let symbols = checker.symbols.iter().enumerate();
+    let types: Vec<intern::TypeId> =
+        symbols.map(|(index, symbol)| held.get(&index).copied().unwrap_or(symbol.ty)).collect();
     let types: Vec<intern::TypeId> = types
         .into_iter()
         .map(|ty| {

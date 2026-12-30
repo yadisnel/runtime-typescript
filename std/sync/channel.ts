@@ -17,6 +17,19 @@ interface Sender<T> {
   readonly refused: (error: Error) => void;
 }
 
+/**
+ * A queue between tasks of one core: some send values and others receive them in order.
+ * @example
+ * ```ts
+ * const jobs = new Channel<string>(2);
+ * await jobs.send("first");
+ * await jobs.send("second");
+ * jobs.close();
+ * for await (const job of jobs) {
+ *   console.log(job);
+ * }
+ * ```
+ */
 export class Channel<T> {
   private readonly capacity: i64;
   private readonly values: Deque<T> = new Deque<T>();

@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use rt_dwarf::Register as DwarfRegister;
+use rt_dwarf::constants as dw;
 use rt_dwarf::write::{Address, Expression, Location, LocationList};
 use rtc_ir::{Module, Type};
 
@@ -19,6 +20,8 @@ pub enum Whereabouts {
     Register(Register),
     /// In the frame, at this distance from its canonical address.
     Frame(i64),
+    /// Nowhere: it is the address of the place of the frame at this distance from its canonical address.
+    FrameAddress(i64),
 }
 
 /// Where a scalar is over a part of the code of its function.
@@ -91,6 +94,10 @@ fn add_place(out: &mut Expression, at: Whereabouts) {
     match at {
         Whereabouts::Register(register) => out.op_reg(dwarf(register)),
         Whereabouts::Frame(offset) => out.op_fbreg(offset),
+        Whereabouts::FrameAddress(offset) => {
+            out.op_fbreg(offset);
+            out.op(dw::DW_OP_stack_value);
+        }
     }
 }
 
@@ -151,6 +158,7 @@ fn follow(
             out.op_deref();
             out.op_plus_uconst(u64::from(*first));
         }
+        Whereabouts::FrameAddress(offset) => out.op_fbreg(offset + i64::from(*first)),
     }
     for offset in rest {
         out.op_deref();

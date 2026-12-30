@@ -16,6 +16,7 @@ const STDERR: i64 = 2;
 const ALWAYS: i64 = 1;
 const IF_ANY: i64 = 2;
 
+/** What `migrate` did. */
 export interface MigrationReport {
   /** The names of those that ran, in their order. */
   applied: string[];
@@ -23,6 +24,7 @@ export interface MigrationReport {
   undone: string[];
 }
 
+/** A migration, and whether the database has it. */
 export interface MigrationInfo {
   /** `0001_users` */
   name: string;
@@ -138,6 +140,15 @@ function chosen(given: string | Database | undefined): Database {
   return given instanceof Database ? given : database(given);
 }
 
+/**
+ * Applies the migrations of a folder that the database does not have yet.
+ * @example
+ * ```ts
+ * async function prepare(): Promise<void> {
+ *   await migrate({ dir: "migrations" });
+ * }
+ * ```
+ */
 export async function migrate(
   options: { dir?: string; database?: string | Database; target?: string; dryRun?: boolean } = {},
 ): Promise<MigrationReport> {
@@ -157,6 +168,15 @@ export async function migrate(
   }
 }
 
+/**
+ * Each migration of a folder, and whether the database has it.
+ * @example
+ * ```ts
+ * async function howMany(): Promise<number> {
+ *   return (await migrationStatus()).length;
+ * }
+ * ```
+ */
 export async function migrationStatus(
   options: { dir?: string; database?: string | Database } = {},
 ): Promise<MigrationInfo[]> {

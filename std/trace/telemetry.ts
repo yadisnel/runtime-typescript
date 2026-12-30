@@ -116,6 +116,13 @@ function isOff(): boolean {
     programSetting("OTEL_TRACES_EXPORTER") === "none";
 }
 
+/**
+ * Says where the traces go and under what name.
+ * @example
+ * ```ts
+ * configureTelemetry({ serviceName: "shop", otlpEndpoint: "http://localhost:4318" });
+ * ```
+ */
 export function configureTelemetry(options: TelemetryOptions): void {
   if (options.sampler !== undefined) {
     check(options.sampler);

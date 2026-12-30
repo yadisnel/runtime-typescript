@@ -106,6 +106,14 @@ class Values extends Listed<string> {
   }
 }
 
+/**
+ * The headers of a request or of an answer.
+ * @example
+ * ```ts
+ * const headers = new Headers({ "Content-Type": "text/plain" });
+ * console.log(headers.get("content-type")); // text/plain
+ * ```
+ */
 export class Headers {
   #names: string[] = [];
   #values: string[] = [];

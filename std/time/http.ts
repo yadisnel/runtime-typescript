@@ -42,6 +42,13 @@ function nameAt(names: readonly string[], place: i64): string {
   return names[small(place)] ?? "";
 }
 
+/**
+ * The date as the headers of HTTP write it.
+ * @example
+ * ```ts
+ * console.log(formatHttpDate(Timestamp.fromEpochSeconds(0))); // Thu, 01 Jan 1970 00:00:00 GMT
+ * ```
+ */
 export function formatHttpDate(t: Timestamp): string {
   const second = t.epochSeconds;
   if (second !== lastSecond) {
@@ -128,6 +135,14 @@ function httpDate(reader: Reader): Written | null {
   return reader.eat(" ") ? asctime(reader) : null;
 }
 
+/**
+ * Reads the date of a header of HTTP.
+ * @example
+ * ```ts
+ * const sent = parseHttpDate("Thu, 01 Jan 1970 00:01:00 GMT");
+ * console.log(sent.epochSeconds); // 60
+ * ```
+ */
 export function parseHttpDate(s: string): Timestamp {
   const reader = new Reader(s);
   const found = httpDate(reader);
@@ -211,6 +226,14 @@ function mailDate(reader: Reader): i64 | null {
   return daysOf(year, month + 1, day) * SECONDS_PER_DAY + time - offset;
 }
 
+/**
+ * Reads the date of an email.
+ * @example
+ * ```ts
+ * const sent = parseRfc2822("Thu, 01 Jan 1970 01:00:00 +0100");
+ * console.log(sent.epochSeconds); // 0
+ * ```
+ */
 export function parseRfc2822(s: string): Timestamp {
   const second = mailDate(new Reader(unfolded(s)));
   if (second === null) {

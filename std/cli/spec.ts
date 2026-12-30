@@ -24,7 +24,9 @@ export interface Field {
   readonly description?: string;
 }
 
+/** The arguments of a command, by their names. */
 export type ArgSpec<A> = { readonly [K in keyof A]: Field };
+/** The options of a command, by their names. */
 export type OptionSpec<O> = { readonly [K in keyof O]: Field };
 
 type Named<T> = T extends "string"
@@ -81,6 +83,7 @@ export interface AnyCommand {
   readonly start: (json: string) => Promise<void>;
 }
 
+/** A command that `cli.command` makes. */
 export interface Command<A, O> extends AnyCommand {
   /** The invocation of a JSON text. */
   readonly read: (json: string) => Invocation<A, O>;

@@ -4,7 +4,15 @@ import { keysOf } from "./jwk_set.ts";
 import type { JwksSource } from "./jwt.ts";
 import type { JwtKey, PemKey } from "./jwt_keys.ts";
 
-/** The error of a set that cannot be had. */
+/**
+ * The error of a set that cannot be had.
+ * @example
+ * ```ts
+ * function isDown(error: unknown): boolean {
+ *   return error instanceof JwksError;
+ * }
+ * ```
+ */
 export class JwksError extends Error {
   override code: string;
 

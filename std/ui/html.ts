@@ -52,11 +52,14 @@ export class Block {
   readonly id: i32;
   /** The block that it is inside of. */
   readonly parent: Block | null;
+  /** Whether it is no block, but a part of the page that may go without the rest (067). */
+  readonly isPart: boolean;
   content: Promise<Output> | null = null;
 
-  constructor(id: i32, parent: Block | null) {
+  constructor(id: i32, parent: Block | null, isPart = false) {
     this.id = id;
     this.parent = parent;
+    this.isPart = isPart;
   }
 }
 

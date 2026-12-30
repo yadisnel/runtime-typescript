@@ -1,4 +1,4 @@
-// `rt:test` (055).
+// `rt:test` (055): tests, checks, benchmarks and what they put in the place of the clock and of a server.
 
 export { bench, Bencher, type BenchOptions } from "./bench.ts";
 export { MockClock, mockClock } from "./clock.ts";

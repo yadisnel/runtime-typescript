@@ -9,6 +9,7 @@ import { answered, answeredNow, LEAVE, READ, storageCall } from "./calls.ts";
 /** The place of the first name of the metadata in the texts of an answer. */
 const METADATA = 4;
 
+/** What a bucket knows of an object. */
 export interface ObjectInfo {
   /** The key of the object, or how the keys of a group start. */
   key: string;
@@ -23,6 +24,7 @@ export interface ObjectInfo {
   isPrefix: boolean;
 }
 
+/** An object of a bucket with its bytes. */
 export interface StoredObject extends ObjectInfo {
   /** The bytes, or those of the range. Whoever does not read them all cancels the stream. */
   body: ReadableStream<Uint8Array>;

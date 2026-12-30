@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rt_json_core::{Value, parse, to_string};
 use rt_lsp::message::object;
-use rt_mcp::project::{Asked, Built, Host};
+use rt_mcp::project::{Asked, Built, Host, RouteCall};
 use rt_mcp::server::Server;
 
 const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
@@ -46,15 +46,25 @@ impl Project {
             folder: self.0.clone(),
             manifest: None,
             toolchain,
-            build: Box::new(move || built.clone()),
+            build: Box::new(move |_| built.clone()),
             test,
+            route: Box::new(|call| Ok(answer(call))),
+            search: Box::new(found),
         })
     }
 
     /// A server whose tests give what `test` does.
     pub fn testing(&self, test: rt_mcp::project::Test) -> Server {
-        let build = Box::new(Built::default);
-        Server::new(Host { folder: self.0.clone(), manifest: None, toolchain: self.0.join("toolchain"), build, test })
+        let build = Box::new(|_| Built::default());
+        Server::new(Host {
+            folder: self.0.clone(),
+            manifest: None,
+            toolchain: self.0.join("toolchain"),
+            build,
+            test,
+            route: Box::new(|call| Ok(answer(call))),
+            search: Box::new(found),
+        })
     }
 
     pub fn server(&self) -> Server {
@@ -65,6 +75,22 @@ impl Project {
     pub fn call(&self, tool: &str, arguments: &str) -> Result<Value, String> {
         called(&self.server(), tool, arguments)
     }
+}
+
+/// An application that answers with the request that it got.
+fn answer(call: &RouteCall) -> Value {
+    let headers = object(call.headers.iter().map(|(name, value)| (name.as_str(), value.as_str().into())));
+    let body = format!("{} {} {}", call.method, call.path, call.body.as_deref().unwrap_or("-"));
+    object([("status", 200_i64.into()), ("headers", headers), ("body", body.into())])
+}
+
+/// A registry with a package for any words but `none`.
+fn found(words: &str) -> Result<Value, String> {
+    if words == "none" {
+        return Err("the registry does not answer".to_owned());
+    }
+    let package = [("name", words.into()), ("version", "1.0.0".into()), ("description", "Dates.".into())];
+    Ok(object([("packages", Value::Array(vec![object(package)]))]))
 }
 
 impl Drop for Project {

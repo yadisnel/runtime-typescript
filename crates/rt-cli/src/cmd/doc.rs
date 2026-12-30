@@ -4,9 +4,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::{fs, io};
 
+use rt_doc::openapi::Document;
 use rt_doc::package::Package;
 use rt_doc::{html, json, llms};
+use rt_project::analysis::Analysis;
+use rt_project::operations::operations;
 use rt_project::project::Project;
+use rtc_diag::{Report, Severity, terminal};
 
 use crate::args::Invocation;
 use crate::cmd::check::without_project;
@@ -26,14 +30,45 @@ pub fn run(invocation: &Invocation) -> Output {
         Ok(project) => project,
         Err(error) => return without_project(invocation, error),
     };
+    if invocation.has("--openapi") {
+        return openapi(invocation, &project);
+    }
     let package = Package::of(&project, invocation.has("--private"));
-    let warnings = package.warnings.iter().map(|warning| format!("warning: {warning}\n")).collect::<Vec<_>>().concat();
+    let warnings = told(&package.warnings);
     if package.modules.is_empty() {
         let output = Output::error("the project exports nothing to document", exit::FAILURE);
         return Output { err: warnings + &output.err, ..output };
     }
     let output = made(invocation, &project, &package);
     Output { err: warnings + &output.err, ..output }
+}
+
+fn told(warnings: &[String]) -> String {
+    let lines: Vec<String> = warnings.iter().map(|warning| format!("warning: {warning}\n")).collect();
+    lines.concat()
+}
+
+/// Prints the `OpenAPI` document of the project, or writes it in the file of `--out`. Code with errors has no types to say.
+fn openapi(invocation: &Invocation, project: &Project) -> Output {
+    let operations = match operations(project) {
+        Ok(operations) => operations,
+        Err(error) => return without_project(invocation, error),
+    };
+    let Analysis { found, sources, .. } = &operations.analysis;
+    if found.iter().any(|one| one.severity == Severity::Error) {
+        let shown = terminal::render(&Report::new(found.clone()), sources, false);
+        return Output { err: shown, code: exit::FAILURE, ..Output::default() };
+    }
+    let Document { text, warnings } = rt_doc::openapi::openapi(project, &operations);
+    let text = text + "\n";
+    let output = match invocation.value("--out").map(|out| invocation.folder().join(out)) {
+        None => Output::text(text),
+        Some(file) => match fs::write(&file, text) {
+            Ok(()) => Output::note(format!("OpenAPI document in {}\n", file.display())),
+            Err(error) => Output::error(&format!("cannot write `{}`: {error}", file.display()), exit::ENVIRONMENT),
+        },
+    };
+    Output { err: told(&warnings) + &output.err, ..output }
 }
 
 fn made(invocation: &Invocation, project: &Project, package: &Package) -> Output {

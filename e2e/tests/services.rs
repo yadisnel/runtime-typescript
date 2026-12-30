@@ -182,11 +182,11 @@ fn a_message_goes_with_tls_from_the_start_and_its_signature_verifies() {
     a_signed_message_arrives("mailpit-tls", "tls", key, expected);
 }
 
-// covers 050/FR-002, 050/FR-005
+// covers 050/FR-002, 050/FR-005, 050/SC-003
 #[test]
 fn without_tls_only_when_asked_and_a_thousand_messages_at_once() {
     let host = "mailpit";
-    check(host, &[("plain", "ERR_SMTP_TLS_REQUIRED 0 false\nin"), ("many", "1000 sent")]);
+    check(host, &[("plain", "ERR_SMTP_TLS_REQUIRED 0 false\nin"), ("many", "1000 sent\nin time")]);
     let first = mail_api(host, "/api/v1/messages?limit=1");
     assert!(first.contains("\"total\":1000"), "{first}");
     check(host, &[("queued", "left")]);

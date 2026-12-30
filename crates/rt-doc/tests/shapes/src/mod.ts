@@ -54,4 +54,22 @@ export class Total {
   }
 }
 
+interface Measured {
+  unit?: string;
+  name: string;
+}
+
+interface Named extends Measured {
+  /** What it is called. */
+  name: string;
+}
+
+/** A shape with four sides that are the same. */
+export interface Square extends Named {
+  side: Metres;
+}
+
+/** @internal */
+export function ofTheProject(): void {}
+
 const hidden = 2;

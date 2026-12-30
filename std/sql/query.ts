@@ -52,6 +52,19 @@ function questionOf(operation: i64, connection: i64, asked: Rendered, fields: st
   return call.bytes(partOfAny(packed(asked.values)));
 }
 
+/**
+ * A query that runs when you ask for its rows.
+ * @example
+ * ```ts
+ * async function names(): Promise<string[]> {
+ *   const found: string[] = [];
+ *   for await (const row of sql<{ name: string }>`select name from users`.stream()) {
+ *     found.push(row.name);
+ *   }
+ *   return found;
+ * }
+ * ```
+ */
 export class SqlQuery<Row> {
   readonly #fragment: SqlFragment;
   readonly #runner: () => Runner;

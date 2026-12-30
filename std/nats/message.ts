@@ -27,7 +27,15 @@ function contentAs<T>(data: Bytes): T {
   return validate<T>(JSON.parse(data.toText()));
 }
 
-/** A message of a subject. */
+/**
+ * A message of a subject.
+ * @example
+ * ```ts
+ * function answer(message: NatsMessage): void {
+ *   message.respond(`you said ${message.text()}`);
+ * }
+ * ```
+ */
 export class NatsMessage {
   readonly subject: string;
   readonly data: Bytes;
@@ -66,7 +74,20 @@ interface Place {
   deliveries: i64;
 }
 
-/** A message of a consumer, which waits for its acknowledgement. */
+/**
+ * A message of a consumer, which waits for its acknowledgement.
+ * @example
+ * ```ts
+ * import { Duration } from "rt:time";
+ * function handle(message: JsMessage): void {
+ *   if (message.deliveries > 3) {
+ *     message.term();
+ *   } else {
+ *     message.nak(Duration.seconds(5));
+ *   }
+ * }
+ * ```
+ */
 export class JsMessage {
   readonly subject: string;
   readonly data: Bytes;

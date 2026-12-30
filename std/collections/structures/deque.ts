@@ -5,6 +5,14 @@ import { Walk } from "./walk.ts";
 /**
  * A queue with two ends. Each end is that of a list, so every place of a list has an element, held as its type says, and
  * an element that was taken is not kept alive.
+ * @example
+ * ```ts
+ * const queue = new Deque<string>();
+ * queue.pushBack("second");
+ * queue.pushFront("first");
+ * console.log(queue.popFront()); // first
+ * console.log(queue.length); // 1
+ * ```
  */
 export class Deque<T> {
   /** The elements of the front, from the middle of the queue to its first one. */

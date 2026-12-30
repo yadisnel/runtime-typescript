@@ -23,6 +23,7 @@ const CLOSED = 1;
 const ERRORING = 2;
 const ERRORED = 3;
 
+/** Where a `WritableStream` writes its chunks. */
 export interface UnderlyingSink<W> {
   abort?: (reason?: unknown) => void | PromiseLike<void>;
   close?: () => void | PromiseLike<void>;
@@ -31,6 +32,17 @@ export interface UnderlyingSink<W> {
   write?: (chunk: W, controller: WritableStreamDefaultController) => void | PromiseLike<void>;
 }
 
+/**
+ * What a sink uses to fail its stream.
+ * @example
+ * ```ts
+ * const sink = new WritableStream<string>({
+ *   write(chunk, controller) {
+ *     if (chunk === "") controller.error(new Error("nothing to write"));
+ *   },
+ * });
+ * ```
+ */
 export class WritableStreamDefaultController {
   readonly #signal: AbortSignal;
   readonly #fail: (reason: unknown) => void;
@@ -59,6 +71,20 @@ interface PendingAbort {
   readonly wasErroring: boolean;
 }
 
+/**
+ * Where you write data by parts.
+ * @example
+ * ```ts
+ * const seen: string[] = [];
+ * const sink = new WritableStream<string>({
+ *   write(chunk) {
+ *     seen.push(chunk);
+ *   },
+ * });
+ * await ReadableStream.from(["a", "b"]).pipeTo(sink);
+ * console.log(seen.join()); // a,b
+ * ```
+ */
 export class WritableStream<W = unknown> {
   #state = WRITABLE;
   #error: unknown = undefined;
@@ -426,6 +452,20 @@ export class WritableStream<W = unknown> {
   }
 }
 
+/**
+ * Writes the parts of a stream one by one; nobody else writes to it meanwhile.
+ * @example
+ * ```ts
+ * const sink = new WritableStream<string>({
+ *   write(chunk) {
+ *     console.log(chunk);
+ *   },
+ * });
+ * const writer = sink.getWriter();
+ * await writer.write("hello");
+ * await writer.close();
+ * ```
+ */
 export class WritableStreamDefaultWriter<W = unknown> {
   #stream: WritableStream<W> | undefined;
   #ready: Promise<void>;

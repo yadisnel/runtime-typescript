@@ -7,6 +7,7 @@ import { Timestamp } from "../time/timestamp.ts";
 import { addressAt, answered, type SocketAddr } from "./calls.ts";
 import { type Side, Wire } from "./wire.ts";
 
+/** The certificate of the other end of a TLS connection. */
 export interface Certificate {
   readonly subject: string;
   readonly issuer: string;
@@ -39,7 +40,16 @@ function certificateOf(call: Call): Certificate {
   };
 }
 
-/** A connection with TLS. */
+/**
+ * A connection with TLS.
+ * @example
+ * ```ts
+ * async function version(host: string): Promise<string> {
+ *   await using stream = await tls.connect(host, 443);
+ *   return stream.protocolVersion;
+ * }
+ * ```
+ */
 export class TlsStream {
   readonly localAddr: SocketAddr;
   readonly remoteAddr: SocketAddr;

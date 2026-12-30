@@ -21,11 +21,18 @@ export interface OutboundPolicy {
   readonly strict: boolean;
 }
 
-/** The policy for the URLs that come from outside, as those of webhooks. */
+/**
+ * The policy for the URLs that come from outside, as those of webhooks.
+ * @example
+ * ```ts
+ * const webhooks = httpClient({ policy: strictPolicy() });
+ * ```
+ */
 export function strictPolicy(): OutboundPolicy {
   return { allowPrivate: false, allow: [], deny: [], strict: true };
 }
 
+/** What all the requests of an `HttpClient` share. */
 export interface ClientOptions {
   baseUrl?: string;
   headers?: [string, string][] | Fields | Headers;

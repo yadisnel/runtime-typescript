@@ -1,5 +1,6 @@
 // The identity of a span and its form in the headers of a request: W3C Trace Context (053 FR-004).
 
+/** What tells a span from the others in every system of a trace. */
 export interface SpanContext {
   /** 32 hexadecimal digits. */
   readonly traceId: string;

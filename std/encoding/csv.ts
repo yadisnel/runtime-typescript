@@ -7,6 +7,7 @@ import { type Part, type Row, rowAt } from "./csv_rows.ts";
 import { malformed } from "./errors.ts";
 import { fieldKeys, fieldValues } from "./native.ts";
 
+/** How the rows and the columns of a CSV text are written. */
 export interface CsvOptions<T> {
   /** The character between two fields, a comma unless it is given. */
   delimiter?: string;
@@ -110,7 +111,16 @@ class Reader<T> {
   }
 }
 
-/** The values of the rows of a text. The error of the rows that are no `T` has the issues of all of them. */
+/**
+ * The values of the rows of a text. The error of the rows that are no `T` has the issues of all of them.
+ * @example
+ * ```ts
+ * interface Row { name: string; age: number }
+ * const rows = csv.parse<Row>("name,age\nAda,36\nGrace,45\n");
+ * console.log(rows.length); // 2
+ * console.log(rows[0]?.name); // Ada
+ * ```
+ */
 export function parse<T>(text: string | Bytes, options: CsvOptions<T> = {}): T[] {
   const source = typeof text === "string" ? text : text.toText(true);
   const part = { text: source, before: 0 };
@@ -142,7 +152,17 @@ export function parse<T>(text: string | Bytes, options: CsvOptions<T> = {}): T[]
   return values;
 }
 
-/** The values of the rows of `source`, whose bytes are UTF-8. Each one is read when it is asked for. */
+/**
+ * The values of the rows of `source`, whose bytes are UTF-8. Each one is read when it is asked for.
+ * @example
+ * ```ts
+ * interface Row { name: string }
+ * const source = new Blob(["name\nAda\nGrace\n"]).stream();
+ * for await (const row of csv.reader<Row>(source)) {
+ *   console.log(row.name);
+ * }
+ * ```
+ */
 export function reader<T>(
   source: ReadableStream<Uint8Array>,
   options: CsvOptions<T> = {},
@@ -225,7 +245,14 @@ class Writer<T> {
   }
 }
 
-/** The text of some rows, each with its end of line, after one with the names of the columns unless `header` is `false`. */
+/**
+ * The text of some rows, each with its end of line, after one with the names of the columns unless `header` is `false`.
+ * @example
+ * ```ts
+ * const text = csv.stringify([{ name: "Ada", age: 36 }]);
+ * console.log(text.startsWith("name,age")); // true
+ * ```
+ */
 export function stringify<T>(rows: Iterable<T>, options: CsvOptions<T> = {}): string {
   const writer = new Writer<T>(options);
   const lines = [writer.header()];
@@ -235,7 +262,16 @@ export function stringify<T>(rows: Iterable<T>, options: CsvOptions<T> = {}): st
   return lines.join("");
 }
 
-/** A stream that takes rows and gives the bytes of the text that `stringify` makes of them. */
+/**
+ * A stream that takes rows and gives the bytes of the text that `stringify` makes of them.
+ * @example
+ * ```ts
+ * interface Row { name: string }
+ * function download(rows: ReadableStream<Row>): Response {
+ *   return new Response(rows.pipeThrough(csv.writer<Row>()));
+ * }
+ * ```
+ */
 export function writer<T>(options: CsvOptions<T> = {}): TransformStream<T, Uint8Array> {
   const lines = new Writer<T>(options);
   const encoder = new TextEncoder();

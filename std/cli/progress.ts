@@ -13,6 +13,15 @@ const TURNS = ["|", "/", "-", "\\"];
 /** Goes to the start of the line and deletes it. */
 const CLEAR = "\r\u001b[2K";
 
+/**
+ * A bar in the terminal that fills as the work goes on.
+ * @example
+ * ```ts
+ * const bar = progress.bar({ total: 2, label: "files" });
+ * bar.update(1);
+ * bar.finish();
+ * ```
+ */
 export class ProgressBar {
   readonly #whole: number;
   readonly #isTerminal = terminalIs(STDERR);
@@ -80,6 +89,14 @@ export class ProgressBar {
   }
 }
 
+/**
+ * A line in the terminal that moves while something takes an unknown time.
+ * @example
+ * ```ts
+ * const spinner = progress.spinner("connecting");
+ * spinner.stop();
+ * ```
+ */
 export class Spinner {
   readonly #label: string;
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -110,12 +127,28 @@ export class Spinner {
   }
 }
 
-/** A bar for a task whose size is known. */
+/**
+ * A bar for a task whose size is known.
+ * @example
+ * ```ts
+ * const bar = progress.bar({ total: 3, label: "files" });
+ * bar.update(1);
+ * bar.update(2);
+ * bar.finish("done");
+ * ```
+ */
 export function bar(options: { total: i64; label?: string }): ProgressBar {
   return new ProgressBar(options.total, options.label);
 }
 
-/** Something that turns while a task goes on. */
+/**
+ * Something that turns while a task goes on.
+ * @example
+ * ```ts
+ * const spinner = progress.spinner("connecting");
+ * spinner.stop("connected");
+ * ```
+ */
 export function spinner(label: string): Spinner {
   return new Spinner(label);
 }

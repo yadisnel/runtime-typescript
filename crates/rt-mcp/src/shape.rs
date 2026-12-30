@@ -13,6 +13,8 @@ pub enum Shape {
     Flag,
     /// A whole number, from this one up.
     Whole(i64),
+    /// An object of strings, with any names.
+    Texts,
     /// A list.
     List(&'static Self),
     /// An object with these members and no other.
@@ -64,6 +66,7 @@ impl Shape {
         out.insert("type", self.kind());
         match self {
             Self::Text | Self::Flag => {}
+            Self::Texts => drop(out.insert("additionalProperties", Self::Text.schema())),
             Self::Whole(least) => drop(out.insert("minimum", *least)),
             Self::List(item) => drop(out.insert("items", item.schema())),
             Self::Record(fields) => {
@@ -82,7 +85,7 @@ impl Shape {
             Self::Flag => "boolean",
             Self::Whole(_) => "integer",
             Self::List(_) => "array",
-            Self::Record(_) => "object",
+            Self::Texts | Self::Record(_) => "object",
         }
     }
 
@@ -101,6 +104,10 @@ impl Shape {
             Self::Flag => has(value.as_bool().is_some(), "`true` or `false`"),
             Self::Whole(least) => {
                 has(value.as_i64().is_some_and(|n| n >= *least), &format!("a whole number from {least}"))
+            }
+            Self::Texts => {
+                let is_text = |given: &Object| given.iter().all(|(_, one)| one.as_str().is_some());
+                has(value.as_object().is_some_and(is_text), "an object of strings")
             }
             Self::List(item) => {
                 let Some(all) = value.as_array() else { return has(false, "a list") };

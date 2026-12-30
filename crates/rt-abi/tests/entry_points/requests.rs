@@ -9,9 +9,9 @@ use std::task::{Context, Poll, Wake, Waker};
 use crate::common::Core;
 use rt_abi::entry::{rt_string_from_utf8, rt_string_split};
 use rt_abi::request_entry::{
-    Exchange, Failure, Left, Logged, Note, Received, Reply, end_of, hold, left, left_now, release, rt_request_answer,
-    rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken, set_limit, set_logged,
-    set_route, take_body,
+    Exchange, Failure, Left, Logged, Note, Received, Reply, end_of, hint, hold, left, left_now, release,
+    rt_request_answer, rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken,
+    set_limit, set_logged, set_route, take_body,
 };
 use rt_abi::string_object::bytes;
 use rt_abi::turns::Owner;
@@ -153,6 +153,17 @@ fn the_program_says_the_route_of_a_request_and_whether_it_has_a_line() {
     assert_eq!(exchange.note(), Note { route: Some("/:n".to_owned()), logged: Logged::At(3) });
     set_logged(id, Logged::Never);
     assert_eq!(exchange.note().logged, Logged::Never);
+}
+
+#[test]
+fn the_server_takes_the_links_of_a_page_once() {
+    let _core = Core::start();
+    let (exchange, id) = exchange("http://a/1", b"");
+    hint(id, vec!["</a>".to_owned()]);
+    hint(id, vec!["</b>".to_owned()]);
+    hint(id + 1, vec!["</c>".to_owned()]);
+    assert_eq!(exchange.take_hints(), ["</a>", "</b>"]);
+    assert_eq!(exchange.take_hints(), Vec::<String>::new());
 }
 
 #[test]

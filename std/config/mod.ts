@@ -59,6 +59,11 @@ const listeners: Listener[] = [];
 /**
  * Says what settings the application has. Those defined last are the ones that `config` gives. With `--check-config` the
  * process says what is wrong with them and ends here, before the modules that use them.
+ * @example
+ * ```ts
+ * interface Settings { port: i32 }
+ * const settings = defineConfig<Settings>({ port: { env: "EXAMPLE_PORT", default: 3000 } });
+ * ```
  */
 export function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T> {
   const settings = settingsOf<T>(spec);
@@ -78,7 +83,17 @@ export function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T> {
   return { load: (sources, reloads) => load<T>(settings, sources, reloads), settings };
 }
 
-/** Reads some settings from the sources given, or from those of the process. */
+/**
+ * Reads some settings from the sources given, or from those of the process.
+ * @example
+ * ```ts
+ * import { HashMap } from "rt:collections";
+ * interface Settings { port: i32 }
+ * const settings = defineConfig<Settings>({ port: { env: "EXAMPLE_PORT", default: 3000 } });
+ * const read = loadConfig(settings, { env: new HashMap([["EXAMPLE_PORT", "8080"]]) });
+ * console.log(read.isOk() && read.value.port); // 8080
+ * ```
+ */
 export function loadConfig<T>(def: ConfigDef<T>, sources: ConfigSources = {}): Result<
   T,
   ValidationError
@@ -160,18 +175,44 @@ function definedOnce(): Defined {
   return defined;
 }
 
-/** The settings of the application, whose type is that of its `defineConfig`. */
+/**
+ * The settings of the application, whose type is that of its `defineConfig`.
+ * @example
+ * ```ts
+ * interface Settings { port: i32 }
+ * defineConfig<Settings>({ port: { env: "EXAMPLE_PORT", default: 3000 } });
+ * console.log(config<Settings>().port); // 3000
+ * ```
+ */
 export function config<T>(): Readonly<T> {
   return retyped<Settings, Readonly<T>>(loadedOnce(definedOnce()).value);
 }
 
-/** Calls `f` with the settings each time that they are read again, after `config` gives the new ones. */
+/**
+ * Calls `f` with the settings each time that they are read again, after `config` gives the new ones.
+ * @example
+ * ```ts
+ * interface Settings { port: i32 }
+ * defineConfig<Settings>({ port: { env: "EXAMPLE_PORT", default: 3000 } });
+ * onConfigReload<Settings>((next, previous) => {
+ *   if (next.port !== previous.port) console.log(`the port is ${next.port}`);
+ * });
+ * ```
+ */
 export function onConfigReload<T>(f: (next: Readonly<T>, previous: Readonly<T>) => void): void {
   listeners.push((next, previous) =>
     f(retyped<Settings, Readonly<T>>(next), retyped<Settings, Readonly<T>>(previous)));
 }
 
-/** The settings of the process as `/_rt/config` shows them: JSON, with `***` in the place of the secrets. */
+/**
+ * The settings of the process as `/_rt/config` shows them: JSON, with `***` in the place of the secrets.
+ * @example
+ * ```ts
+ * interface Settings { port: i32 }
+ * defineConfig<Settings>({ port: { env: "EXAMPLE_PORT", default: 3000 } });
+ * console.log(configJson().includes("port")); // true
+ * ```
+ */
 export function configJson(): string {
   const def = definedOnce();
   return shown(def.settings, loadedOnce(def).json);

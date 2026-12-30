@@ -7,7 +7,7 @@ use rtc_swc::ast::{Decl, DefaultDecl, ExportSpecifier, ModuleDecl, ModuleExportN
 use rtc_swc::common::Spanned;
 use rtc_syntax::parse::FIRST;
 
-use crate::html::{Overrides, to_jsx};
+use crate::html::{Overrides, RAW, quoted, to_jsx};
 use crate::scan::{self, JsxTag};
 use crate::{Event, Options, Tag, Tags, parse};
 
@@ -15,6 +15,12 @@ use crate::{Event, Options, Tag, Tags, parse};
 const CONTENT: &str = "MdxContent";
 /// The component that a text exports by default, which has the content inside.
 const LAYOUT: &str = "MdxLayout";
+
+/// The module of the library that the code of a text uses, as the code writes it.
+const MADE: &str = "\"rt:content/made\"";
+
+/// The name that the code gives the types of JSX, which the text may import with theirs.
+const TYPES: &str = "MdxJsx";
 
 /// The elements that a folder writes with components of its own.
 #[derive(Clone, Copy, Debug)]
@@ -91,22 +97,57 @@ pub fn module(text: &str, options: Options, components: Option<Components<'_>>) 
             made.add(&code, &[(0, *line)]);
         }
     }
-    if let Some(Components { module, .. }) = components {
-        made.add(&format!("import {{ components as mdxComponents }} from {};", crate::html::quoted(module)), &[]);
-    }
     let events = without_lone_paragraphs(&events);
-    let names = components.map_or(&[][..], |components| components.names);
-    let (body, marks) = to_jsx(&events, options, Overrides { object: "mdxComponents", names });
     // A text that says `props` gets them.
     let takes = if says_props(&events) { "props: object" } else { "" };
-    let (open, close) = if has_layout { (LAYOUT, LAYOUT) } else { ("", "") };
-    made.add(&format!("export default function {CONTENT}({takes}): JSX.Element {{\nreturn <{open}>"), &[]);
-    made.add(&body, &marks);
-    made.add(&format!("</{close}>;\n}}"), &[]);
+    made.add_content(&events, options, components, (takes, if has_layout { LAYOUT } else { "" }));
     Ok(made)
 }
 
+/// The module of a text of Markdown whose folder writes some elements with components.
+///
+/// ```
+/// use rtc_content::{Options, mdx::{Components, markdown}};
+///
+/// let names = ["em".to_owned()];
+/// let components = Components { module: "../mdx-components.tsx", names: &names };
+/// let made = markdown("a *b* {c}", Options::default(), Some(components));
+/// assert!(made.code.contains("<p>{\"a \"}<mdxComponents.em>{\"b\"}</mdxComponents.em>{\" {c}\"}</p>"));
+/// ```
+#[must_use]
+pub fn markdown(text: &str, options: Options, components: Option<Components<'_>>) -> Mdx {
+    let mut made = Mdx { code: String::new(), marks: Vec::new() };
+    if options.tags == Tags::Html {
+        made.add(&format!("import {{ unsafeHTML as {RAW} }} from \"rt:ui\";"), &[]);
+    }
+    made.add_content(&parse(text, options), options, components, ("", ""));
+    made
+}
+
 impl Mdx {
+    /// Adds the component of the content, which `takes` some parameters and has the component `layout` around it.
+    fn add_content(
+        &mut self,
+        events: &[Event],
+        options: Options,
+        components: Option<Components<'_>>,
+        (takes, layout): (&str, &str),
+    ) {
+        self.add(&format!("import type {{ JSX as {TYPES} }} from \"rt:ui\";"), &[]);
+        if let Some(Components { module, names }) = components {
+            self.add(&format!("import {{ components as mdxGiven }} from {};", quoted(module)), &[]);
+            self.add(&format!("import {{ given as mdxComponent }} from {MADE};"), &[]);
+            let one = |name: &String| format!("{name}: mdxComponent(mdxGiven.{name})");
+            let all: Vec<String> = names.iter().map(one).collect();
+            self.add(&format!("const mdxComponents = {{ {} }};", all.join(", ")), &[]);
+        }
+        let names = components.map_or(&[][..], |components| components.names);
+        let (body, marks) = to_jsx(events, options, Overrides { object: "mdxComponents", names });
+        self.add(&format!("export default function {CONTENT}({takes}): {TYPES}.Element {{\nreturn <{layout}>"), &[]);
+        self.add(&body, &marks);
+        self.add(&format!("</{layout}>;\n}}"), &[]);
+    }
+
     /// Adds some lines of code; `marks` are the lines of the code, from 0, that come from a line of the text.
     fn add(&mut self, code: &str, marks: &[(usize, usize)]) {
         let first = self.code.lines().count() + 1;
