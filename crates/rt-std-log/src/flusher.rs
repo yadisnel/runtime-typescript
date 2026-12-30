@@ -23,6 +23,8 @@ struct State {
     asked: u64,
     done: u64,
     is_ending: bool,
+    /// Why the output did not take the first of the entries that it lost.
+    failure: Option<String>,
 }
 
 #[derive(Debug)]
@@ -79,7 +81,7 @@ impl Flusher {
     ///
     /// When the system gives no thread.
     pub fn start(output: Output) -> io::Result<Self> {
-        let state = State { buffers: Vec::new(), output, asked: 0, done: 0, is_ending: false };
+        let state = State { buffers: Vec::new(), output, asked: 0, done: 0, is_ending: false, failure: None };
         let shared = Arc::new(Shared {
             state: Mutex::new(state),
             flushed: Condvar::new(),
@@ -133,6 +135,12 @@ impl Flusher {
         self.shared.failed.load(Ordering::Relaxed)
     }
 
+    /// Why the output did not take the first of the entries that it lost.
+    #[must_use]
+    pub fn failure(&self) -> Option<String> {
+        self.shared.state().failure.clone()
+    }
+
     fn wake(&self) {
         if let Some(thread) = &self.thread {
             thread.thread().unpark();
@@ -176,8 +184,11 @@ fn turn(shared: &Shared, batch: &mut Batch) -> (bool, bool) {
     }
     let is_idle = batch.ends.is_empty();
     if !is_idle {
-        let lost = state.output.write(batch);
+        let (lost, error) = state.output.write(batch);
         shared.failed.fetch_add(lost, Ordering::Relaxed);
+        if state.failure.is_none() {
+            state.failure = error.map(|error| error.to_string());
+        }
     }
     if state.done < state.asked {
         state.done = state.asked;
