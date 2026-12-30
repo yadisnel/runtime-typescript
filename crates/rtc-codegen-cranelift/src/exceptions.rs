@@ -1,10 +1,11 @@
 //! Calls that may throw to a block of the function (012 FR-002): each one has a landing pad of its own, which takes the
 //! error out of the exception and goes to the block of the unwind edge.
 
+use rtc_codegen_common::runtime::Runtime;
 use rtc_cranelift::ir;
 use rtc_cranelift::ir::{BlockArg, BlockCall, ExceptionTableData, ExceptionTableItem, InstBuilder, types};
 
-use crate::calls::{Callee, Runtime};
+use crate::calls::Callee;
 use crate::func::{Codegen, FunctionCx, Parts};
 
 impl FunctionCx<'_, '_> {

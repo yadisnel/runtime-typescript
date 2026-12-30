@@ -104,6 +104,7 @@ dependencies = [
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
  "rtc-codegen-harness",
+ "rtc-codegen-llvm",
  "rtc-comptime",
  "rtc-content",
  "rtc-diag",
@@ -112,6 +113,7 @@ dependencies = [
  "rtc-hints",
  "rtc-ir",
  "rtc-link",
+ "rtc-llvm-sys",
  "rtc-lower",
  "rtc-resolve",
  "rtc-sql",
@@ -838,6 +840,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-codegen-llvm"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-cldr",
+ "rt-gc",
+ "rt-object",
+ "rt-std-cli",
+ "rt-std-http",
+ "rt-std-lang",
+ "rt-tz",
+ "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-harness",
+ "rtc-ir",
+ "rtc-llvm-sys",
+ "rtc-lower",
+ "rtc-resolve",
+ "rtc-syntax",
+ "rtc-types",
+]
+
+[[package]]
 name = "rtc-comptime"
 version = "0.1.0"
 dependencies = [
@@ -948,6 +973,10 @@ dependencies = [
  "rt-std-lang",
  "rtc-diag",
 ]
+
+[[package]]
+name = "rtc-llvm-sys"
+version = "0.1.0"
 
 [[package]]
 name = "rtc-lower"

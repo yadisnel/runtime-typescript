@@ -2,13 +2,13 @@
 //! with its tag, or a tag with the words of a payload.
 
 use rtc_analysis::repr::Repr;
-use rtc_codegen_common::layout::{self, BuiltInLayout, PAYLOAD_OFFSET, Part, Scalar, WORD, is_unit, optional_tag};
+use rtc_codegen_common::layout::{BuiltInLayout, Part, Scalar, is_unit, optional_tag};
+use rtc_codegen_common::objects::{self, ANY_PROMISE, STRING, SYMBOL, UNDEFINED, word_of};
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
 use rtc_ir::{Type, Value};
 
 use crate::func::{Codegen, FunctionCx, Parts};
-use crate::insts::UNDEFINED;
 use crate::object::clif;
 
 /// The tags of an optional value.
@@ -24,14 +24,6 @@ pub fn null_when(is_null: ir::Value, value: ir::Value) -> Parts {
 fn tag_of(member: &Type) -> i64 {
     i64::from(optional_tag(member))
 }
-
-/// The name, after `rt.type.`, of the entry with the ids of every promise.
-pub(crate) const ANY_PROMISE: &str = "promise";
-
-/// The type id of a string.
-const STRING: i64 = 2;
-/// The id of a symbol.
-const SYMBOL: i64 = 12;
 
 impl<'m> FunctionCx<'_, 'm> {
     fn members(&self, union: u32) -> &'m [Type] {
@@ -49,8 +41,7 @@ impl<'m> FunctionCx<'_, 'm> {
 
     /// The place of the way a member is held among those of a general union.
     fn position(&self, reprs: &[Repr], member: &Type) -> Codegen<i64> {
-        let held = layout::repr(self.cx.ir, member);
-        let found = (0..).zip(reprs).find(|(_, repr)| held.as_ref() == Some(repr)).map(|(at, _)| at);
+        let found = objects::position(self.cx.ir, reprs, member);
         found.ok_or_else(|| self.error(format!("the union does not hold {member}")))
     }
 
@@ -179,7 +170,7 @@ impl<'m> FunctionCx<'_, 'm> {
     fn pointer_tag(&mut self, members: &[(i64, &Type)], word: ir::Value) -> Codegen<ir::Value> {
         let (units, mut objects): (Vec<_>, Vec<_>) = members.iter().copied().partition(|(_, member)| is_unit(member));
         // `ptr`, or else an `Iterable`, is any object the others are not, and a class is told from its superclass.
-        objects.sort_by_key(|(_, member)| self.depth(member));
+        objects.sort_by_key(|(_, member)| objects::depth(self.cx.ir, member));
         let (done, object) = (self.b.create_block(), self.b.create_block());
         let result = self.b.append_block_param(done, types::I32);
         if units.is_empty() {
@@ -234,23 +225,6 @@ impl<'m> FunctionCx<'_, 'm> {
         Ok(index)
     }
 
-    /// How many classes a member has above it, after `ptr` and `Iterable`.
-    fn depth(&self, member: &Type) -> u32 {
-        if *member == Type::Ptr {
-            return 0;
-        }
-        if self.cx.ir.is_iterable(member) {
-            return 1;
-        }
-        let mut depth = 2;
-        let mut shape = if let Type::Struct(shape) = member { Some(*shape) } else { None };
-        while let Some(id) = shape {
-            depth += 1;
-            shape = self.cx.ir.shapes[id as usize].extends;
-        }
-        depth
-    }
-
     fn zeros(&mut self, parts: &[Part]) -> Parts {
         let zeros = parts.iter().map(|part| match part.scalar {
             Scalar::F32 => self.b.ins().f32const(0.0),
@@ -283,9 +257,4 @@ impl<'m> FunctionCx<'_, 'm> {
             scalar => self.b.ins().ireduce(clif(scalar), word),
         }
     }
-}
-
-/// The place of a scalar of a member among the scalars of a general union: the tag is the first one.
-fn word_of(part: Part) -> usize {
-    ((PAYLOAD_OFFSET + part.offset) / WORD) as usize
 }

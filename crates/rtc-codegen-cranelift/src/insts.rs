@@ -3,20 +3,17 @@
 use rtc_codegen_common::constants::constant_symbol;
 use rtc_codegen_common::data::{self, BigIntImage};
 use rtc_codegen_common::layout::{PROMISE_REASON, PROMISE_STATE, PROMISE_VALUE};
+use rtc_codegen_common::objects::{NULL, UNDEFINED};
+use rtc_codegen_common::runtime::Runtime;
 use rtc_cranelift::ir::condcodes::{FloatCC, IntCC};
 use rtc_cranelift::ir::immediates::{Ieee32, Ieee64};
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
 use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{Op, Type, Value};
 
-use crate::calls::Runtime;
 use crate::func::{Codegen, FunctionCx, Parts, WORD_PART};
 use crate::object::clif;
 use crate::unions::null_when;
-
-/// The bits of `null` and of `undefined` where they are a value of a pointer type.
-const NULL: i64 = 0;
-pub(crate) const UNDEFINED: i64 = 8;
 
 /// An integer operation: what it does, whether it throws when the result does not fit, and whether it is unsigned.
 #[derive(Clone, Copy)]

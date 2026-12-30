@@ -14,6 +14,7 @@ pub mod config_file;
 pub mod crates;
 pub mod dev;
 pub mod record;
+pub mod release;
 pub mod sandbox;
 pub mod toolchain;
 pub mod watch;

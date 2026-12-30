@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use rtc_ir::parser::parse;
 use rtc_ir::{Initializers, Module, Program, Signature, Type};
 
-use crate::Test;
+use super::Test;
 
 /// The start of the module of the cases. `Thrown` is an error as `rt-abi` lays it out.
 const HEAD: &str = "module \"@cases\"\nfile \"cases\"\n\

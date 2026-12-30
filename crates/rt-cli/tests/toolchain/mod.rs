@@ -3,6 +3,7 @@
 use rt_object::elf::R_AARCH64_CALL26;
 use rt_object::write::{Object, Relocation, StandardSection, Symbol, SymbolSection};
 use rt_object::{Architecture, BinaryFormat, Endianness, RelocationFlags, SymbolFlags, SymbolKind, SymbolScope};
+use rtc_llvm_sys::{Context, Llvm};
 
 use crate::support::Project;
 
@@ -51,6 +52,10 @@ pub fn install(project: &Project) {
     {
         project.write(archive, &empty_archive());
     }
+    // The names of the runtime are in `crti.o`, so its bitcode has none.
+    let context = Context::new(Llvm::load().expect("LLVM"));
+    let runtime = context.parse("runtime", "").expect("a module").bitcode();
+    project.write("toolchain/lib/rt/linux-arm64-musl/librt_runtime.bc", &runtime);
 }
 
 /// Writes a runtime of the test that has `names` too, and whose start calls `program`.
