@@ -1,0 +1,117 @@
+//! The modules that a text of Markdown or MDX gives.
+
+use rtc_content::mdx::{Components, Mdx, Problem, markdown, module};
+use rtc_content::{Options, frontmatter};
+use rtc_diag::Code;
+use rtc_swc::ast::{Decl, Expr, Module, ModuleDecl, ModuleItem, Pat, Prop, PropName, PropOrSpread};
+use rtc_syntax::parse::{FileKind, parse_file};
+
+use super::{Content, MDX, Wrong, specifier};
+
+/// The module with the components that write the elements of the texts of its folder and of those inside it.
+const COMPONENTS: &str = "mdx-components.tsx";
+/// What that module exports.
+const EXPORTED: &str = "components";
+/// What stands for the component of a text that is wrong.
+const NOTHING: &str = "export default function MdxContent(): null {\n  return null;\n}\n";
+
+/// A module made from a text.
+#[derive(Clone, Debug)]
+pub(super) struct Page {
+    pub text: String,
+    pub code: Mdx,
+    /// The line of the file where the text starts, after its head.
+    pub first: usize,
+}
+
+/// The components of a folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Folder {
+    /// The path of their module in the project.
+    pub path: String,
+    /// The elements that they write.
+    pub names: Vec<String>,
+}
+
+impl Content<'_> {
+    /// The code of the module of the text at `path`; none when it does not exist.
+    pub(super) fn page(&self, path: &str) -> Option<String> {
+        let text = self.text(path)?;
+        // The head of a file is read with its collection, which tells what is wrong with it.
+        let Ok(content) = frontmatter::split(&text) else { return Some(NOTHING.to_owned()) };
+        let (body, first) = (content.body.to_owned(), content.line);
+        let folder = self.components(path);
+        let own = folder.as_ref().map(|folder| (specifier(path, &folder.path), folder.names.as_slice()));
+        let components = own.as_ref().map(|(module, names)| Components { module, names });
+        let made = if path.ends_with(MDX) {
+            module(&body, Options { colours: true, ..Options::mdx() }, components)
+        } else {
+            Ok(markdown(&body, self.options, components))
+        };
+        match made {
+            Ok(code) => {
+                let written = code.code.clone();
+                self.found(|found| {
+                    found.pages.insert(path.to_owned(), Page { text, code, first });
+                });
+                Some(written)
+            }
+            Err(Problem { message, line }) => {
+                let wrong = Wrong::in_line(Code::ContentMdx, &message, (path, &text), first + line - 1);
+                self.found(|found| found.wrong.push(wrong));
+                Some(NOTHING.to_owned())
+            }
+        }
+    }
+
+    /// The components of the nearest folder of `path`, from its own to that of the project, that has some.
+    pub(super) fn components(&self, path: &str) -> Option<Folder> {
+        let mut folder = path;
+        loop {
+            folder = folder.rsplit_once('/').map_or("", |(folder, _)| folder);
+            let own = if folder.is_empty() { COMPONENTS.to_owned() } else { format!("{folder}/{COMPONENTS}") };
+            if let Some(text) = self.text(&own) {
+                let module = parse_file(text.as_bytes(), FileKind::Tsx).program;
+                return Some(Folder { path: own, names: module.as_ref().map(names).unwrap_or_default() });
+            }
+            if folder.is_empty() {
+                return None;
+            }
+        }
+    }
+}
+
+/// The names in the object that a module exports as `components`.
+fn names(module: &Module) -> Vec<String> {
+    let exported = module.body.iter().find_map(|item| {
+        let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item else { return None };
+        let Decl::Var(variables) = &export.decl else { return None };
+        let own = variables.decls.iter().find(|one| matches!(&one.name, Pat::Ident(name) if name.id.sym == *EXPORTED));
+        own?.init.as_deref()
+    });
+    let Some(Expr::Object(object)) = exported.map(inner) else { return Vec::new() };
+    let name = |key: &PropName| match key {
+        PropName::Ident(name) => Some(name.sym.to_string()),
+        _ => None,
+    };
+    let names = object.props.iter().filter_map(|prop| {
+        let PropOrSpread::Prop(prop) = prop else { return None };
+        match &**prop {
+            Prop::Shorthand(own) => Some(own.sym.to_string()),
+            Prop::KeyValue(pair) => name(&pair.key),
+            Prop::Method(method) => name(&method.key),
+            _ => None,
+        }
+    });
+    names.collect()
+}
+
+/// An expression without the parentheses and the types around it.
+pub(super) fn inner(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Paren(e) => inner(&e.expr),
+        Expr::TsSatisfies(e) => inner(&e.expr),
+        Expr::TsAs(e) => inner(&e.expr),
+        _ => expr,
+    }
+}

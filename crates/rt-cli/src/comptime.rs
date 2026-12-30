@@ -120,8 +120,23 @@ fn read(manifest: &Manifest) -> Vec<String> {
     manifest.texts("comptime.read").into_iter().map(str::to_owned).collect()
 }
 
-/// What stops the build, at the call.
+/// What stops the build, at the call or at the file of content that its data comes from.
 fn diagnostic(refused: &Refused, analysis: &Analysis) -> Diagnostic {
+    let found = at_call(refused, analysis);
+    let moved = analysis.content.moved(found.clone());
+    let Why::Failed(Reason::Threw(stack)) = &refused.why else { return moved };
+    if moved.primary == found.primary {
+        return moved;
+    }
+    // The data of a collection is not of its type: each line of the error is a problem of a file.
+    let problems = stack.split("\n    at ").next().unwrap_or(stack);
+    let mut problems = problems.strip_prefix("TypeError: ").unwrap_or(problems).lines();
+    let first =
+        Diagnostic { primary: moved.primary, ..Code::ContentFrontmatter.diagnostic(problems.next().unwrap_or("")) };
+    problems.fold(first, Diagnostic::note)
+}
+
+fn at_call(refused: &Refused, analysis: &Analysis) -> Diagnostic {
     let (code, message, note) = match &refused.why {
         Why::Unknown(name) => (Code::ComptimeCapture, format!("the build does not know the value of `{name}`"), None),
         Why::Failed(reason) => failed(reason),

@@ -6,6 +6,7 @@
 pub mod analysis;
 pub mod assets;
 mod comptime_calls;
+pub mod content;
 pub mod declarations;
 pub mod disk;
 mod durations;

@@ -1,0 +1,9 @@
+error[content::frontmatter]: syntax error
+ --> src/posts/one.md:2:1
+  |
+2 | title: [One
+  | ^^^^^^^^^^^
+  |
+  = help: Correct the head of the file, between its two lines `---`.
+
+1 error

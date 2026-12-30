@@ -404,6 +404,7 @@ dependencies = [
  "rtc-analysis",
  "rtc-assets",
  "rtc-comptime",
+ "rtc-content",
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
