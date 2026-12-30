@@ -12,7 +12,7 @@ use rtc_analysis::shapes::is_read_as_made;
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
 use rtc_analysis::subst::apply;
 use rtc_ir::{Field, Op, Type, Value};
-use rtc_swc::ast::{Expr, Function, ObjectLit, Prop, PropName, RestPat};
+use rtc_swc::ast::{Expr, ObjectLit, Prop, RestPat};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Parameter, Property, Signature, Type as Checked, TypeId, well_known};
 
@@ -57,7 +57,7 @@ pub(crate) enum At {
 pub(crate) struct Building {
     pub object: Value,
     pub fields: Vec<(String, Type)>,
-    properties: Vec<Property>,
+    pub properties: Vec<Property>,
 }
 
 impl<'a> ModuleCx<'a> {
@@ -159,7 +159,7 @@ impl<'a> ModuleCx<'a> {
     }
 
     /// The checker's type of the getter, or the setter, of a property of type `ty`.
-    fn accessor(&self, ty: TypeId, is_getter: bool) -> TypeId {
+    pub fn accessor(&self, ty: TypeId, is_getter: bool) -> TypeId {
         let value = Parameter { name: "value".to_owned(), ty, optional: false, rest: false };
         let signature =
             if is_getter { Signature::new(Vec::new(), ty) } else { Signature::new(vec![value], well_known::VOID) };
@@ -844,26 +844,5 @@ impl FunctionCx<'_, '_> {
             Prop::Assign(_) => return self.fail(span, "a default outside a pattern"),
         };
         self.put(building, &name, value, span)
-    }
-
-    /// Puts in the new object the function `function` of an accessor, whose field starts with `prefix`.
-    fn accessor_property(
-        &mut self,
-        building: &Building,
-        (key, function): (&PropName, &Function),
-        prefix: &str,
-    ) -> Lower<()> {
-        let name = self.key_of(key)?;
-        if building.fields.iter().any(|(field, _)| *field == name) {
-            // A spread after it gives the property a value.
-            return Ok(());
-        }
-        let property = building.properties.iter().find(|p| p.name == name).map(|p| self.cx.concrete(p.ty));
-        let (Some(property), Some(source)) = (property, Source::function(function)) else {
-            return self.fail(function.span, "an accessor without a type");
-        };
-        let ty = self.cx.accessor(property, prefix == GETTER);
-        let value = self.closure(&format!("{}.{prefix}{name}", self.name), &source, ty)?;
-        self.put(building, &format!("{prefix}{name}"), value, function.span)
     }
 }
