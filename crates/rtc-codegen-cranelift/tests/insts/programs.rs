@@ -1,5 +1,5 @@
 //! The programs of `crates/rtc-tests/lower`, `crates/rtc-tests/std` and `crates/rtc-tests/overflow`, lowered and with
-//! their preemption points. Those of `overflow`, those whose first line starts with `// @environment` and those that
+//! their preemption points. Those of `overflow`, those with a line that starts with `// @environment` and those that
 //! import a module of the standard library see the native
 //! types of `rt-env.d.ts`.
 
@@ -232,8 +232,8 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
     let release = build == Build::Release;
     let (parts, modules) = parts(text, super::scripts::is_script(path));
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let is_native =
-        path.parent().is_some_and(|folder| folder.ends_with("overflow")) || text.starts_with("// @environment");
+    let is_native = path.parent().is_some_and(|folder| folder.ends_with("overflow"))
+        || text.lines().any(|line| line.starts_with("// @environment"));
     let checked = match modules {
         Some(modules) => check_modules(modules, &inputs),
         None if is_native => check_native(&inputs),

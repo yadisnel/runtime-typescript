@@ -17,7 +17,7 @@ use crate::refusals::Refusals;
 use crate::route_tree::{Node, Tree};
 use crate::routes::Route;
 use crate::scopes::{Scopes, Step};
-use crate::slots::{Slot, Slots};
+use crate::slots::{Slot, Slots, marks};
 use crate::tdz::name;
 
 /// The methods that a route file exports, in the order in which `Allow` names them.
@@ -208,7 +208,8 @@ fn written(
     let covers = covers(graph, &mut router);
     router.text.push_str(if covers.iter().any(|cover| cover.kind == Kind::Loading) { pages::LOADING } else { "" });
     let paths = served.iter().map(|route| graph.modules[files[route.file].module].path.as_str());
-    let slots = Slots { all: slots, files, places, covers: &covers, host: None, pattern: None, styles };
+    let marks = marks(graph, files, slots, places);
+    let slots = Slots { all: slots, files, places, marks: &marks, covers: &covers, host: None, pattern: None, styles };
     let mut refusals = Refusals::of(slots, paths);
     router.text.push_str(if refusals.is_some() { REFUSALS } else { "" });
     for (at, file) in files.iter().enumerate() {

@@ -12,11 +12,16 @@ import { Meta } from "./head.ts";
 import { type Child, type Element, errorOf, Html } from "./html.ts";
 import { headOf, type Step } from "./page_head.ts";
 import { type Late, NO_STYLES, opened, type Styles } from "./render.ts";
+import { type LayoutMark, Segments, type SlotPart } from "./segments.ts";
 
 const OK: i32 = 200;
+/** More layouts than a page has. */
+const INSIDE: i32 = 2_147_483_647;
 const SERVER_ERROR: i32 = 500;
 const TYPE = "content-type";
 const HTML_TYPE = "text/html; charset=utf-8";
+/** Says that the answer is a part of the page, and which layout it goes in. */
+const SEGMENT = "rt-segment";
 
 /** The default export of a `_layout.tsx`. */
 export type Layout = (props: { children: Element; ctx: Ctx }) => Child;
@@ -45,9 +50,12 @@ export class Answer {
   headers = new Headers();
   /** Whether its status and its headers have gone. */
   hasBegun = false;
+  /** The layouts of the page, and what the browser has of them. */
+  readonly segments: Segments;
 
   constructor(ctx: Ctx) {
     this.ctx = ctx;
+    this.segments = new Segments(ctx.segments$);
   }
 
   /** An error page takes the place of what threw `error`. Gives the status of the error. */
@@ -68,6 +76,41 @@ export function Shown<P extends object, E extends Child>({ component, props }: {
   props: P;
 }): E {
   return component(props);
+}
+
+/** Gives `page`, whose answer is `answer` and which has `layouts` around it, the first `fixed` of them outside any template. */
+export function among(
+  answer: Answer,
+  layouts: readonly LayoutMark[],
+  fixed: i32,
+  values: readonly string[] | null,
+  page: Element,
+): Element {
+  answer.segments.among(layouts, fixed, values, answer.ctx.url.search);
+  return page;
+}
+
+/** Renders `layout`, which has `at` others around it, with what it has inside. */
+export function Layered({ answer, at, slots = [], layout, children }: {
+  answer: Answer;
+  at: i32;
+  slots?: readonly SlotPart[];
+  layout: (children: Element, slots: readonly Element[]) => Element;
+  children: Element;
+}): Element {
+  const { segments } = answer;
+  return layout(segments.content(at, children), slots.map((slot) => segments.slot(at, slot)));
+}
+
+/** A page inside its `_loading.tsx`, which is shown while it waits, unless a layout inside stays on the screen. */
+export function Loading({ answer, within = INSIDE, fallback, children }: {
+  answer: Answer;
+  /** How many layouts are around it; without it, all of them. */
+  within?: i32;
+  fallback: Element;
+  children: Element;
+}): Element {
+  return answer.segments.keeps(within) ? children : Suspense({ fallback, children });
 }
 
 /** Renders what `children` gives for what the loader gave, or throws what the loader threw. */
@@ -107,6 +150,8 @@ export interface FailingProps {
   status?: number;
   /** The status of the errors that have a page of their own around this one. */
   except?: readonly number[];
+  /** How many layouts are around this one; without it, nothing outside changes with an error, as in a slot. */
+  within?: i32;
   children: Element;
 }
 
@@ -116,6 +161,7 @@ export function Failing({
   answer,
   status: own,
   except = [],
+  within = INSIDE,
   children,
 }: FailingProps): Element {
   const fallback = (error: Error): Element => {
@@ -129,6 +175,8 @@ export function Failing({
       if (answer.hasBegun) {
         // The status said that the page was right.
         to.element(Meta({ name: "robots", content: "noindex" }));
+      } else {
+        answer.segments.replaced(within);
       }
       writeComponent(to, () => component({ error, status, ctx }));
     });
@@ -198,10 +246,21 @@ async function answered(
   { head, styles }: { head: string | Late; styles: Styles },
 ): Promise<Response> {
   const answer = new Answer(ctx);
-  const { shell, rest } = await opened(body(answer), { head, styles, ctx });
+  const element = body(answer);
+  const { shell, rest, segment } = await opened(element, {
+    head,
+    styles,
+    ctx,
+    segments: answer.segments,
+  });
   const { status, headers } = answer;
   answer.hasBegun = true;
   headers.set(TYPE, HTML_TYPE);
+  if (segment !== "") {
+    headers.set(SEGMENT, segment);
+    // Its address is not the one of the page.
+    ctx.default$("cache-control", "private, no-store");
+  }
   if (rest !== null) {
     forgetFlash(ctx);
   }

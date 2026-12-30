@@ -2,11 +2,13 @@
 //! waits (042 FR-006, 067 FR-006).
 
 use std::collections::{BTreeMap, HashSet};
+use std::fmt::Write as _;
 
 use crate::codes;
 use crate::entries::EntryKind;
 use crate::graph::Graph;
-use crate::pages::Head;
+use crate::marks::mark;
+use crate::pages::{Head, count};
 use crate::router::{DEFAULT, Export, Router, What, at_start, exports, line};
 use crate::routes::folder_pattern;
 use crate::scopes::Step;
@@ -57,6 +59,8 @@ pub(crate) struct Cover {
     pub kind: Kind,
     component: Export,
     pub head: Head,
+    /// What the browser knows it by: the mark of the file and what [`count`] gives for its folder. Only a layout has it.
+    mark: Option<(String, i64)>,
 }
 
 impl Cover {
@@ -96,7 +100,8 @@ pub(crate) fn covers(graph: &Graph, router: &mut Router) -> Vec<Cover> {
         };
         let has_head = matches!(kind, Kind::Layout | Kind::Template);
         let head = if has_head { Head::of(&found) } else { Head::default() };
-        covers.push(Cover { step: Step::new(path), kind, component, head });
+        let mark = (kind == Kind::Layout).then(|| (mark(graph, module), count(&folder_pattern(folder))));
+        covers.push(Cover { step: Step::new(path), kind, component, head, mark });
     }
     covers.sort_by(|one, other| one.step.cmp(&other.step).then(one.kind.cmp(&other.kind)));
     for (at, Cover { component, head, .. }) in covers.iter().enumerate() {
@@ -108,31 +113,66 @@ pub(crate) fn covers(graph: &Graph, router: &mut Router) -> Vec<Cover> {
     covers
 }
 
+/// Writes the start of the call that says which layouts are among `around`, if there is any, and gives what ends it. The page
+/// has the parameters `values`. The layouts from the first template on are made again on each navigation.
+pub(crate) fn write_layouts(router: &mut Router, around: &[(usize, &Cover)], values: &str) -> &'static str {
+    let marks = around.iter().filter_map(|(_, cover)| cover.mark.as_ref());
+    let marks: Vec<String> = marks.map(|(mark, count)| format!("[{mark:?}, {count}]")).collect();
+    if marks.is_empty() {
+        return "";
+    }
+    let kept = around.iter().take_while(|(_, cover)| cover.kind != Kind::Template);
+    let kept = kept.filter(|(_, cover)| cover.kind == Kind::Layout).count();
+    let _ = write!(router.text, "among(answer, [{}], {kept}, {values}, ", marks.join(", "));
+    ")"
+}
+
 /// Writes the element that `inner` writes inside those of `around`, which are in order. An error with the status of a page
 /// among `statuses`, which are around all of them, goes to it. A layout gets those of `slots` that are of its folder.
+/// `layouts` is how many are around all of them; none inside a slot, whose layouts are parts of it.
 pub(crate) fn wrapped(
     router: &mut Router,
     around: &[(usize, &Cover)],
     statuses: &[u16],
+    layouts: Option<usize>,
     slots: &Slots<'_>,
     inner: &mut dyn FnMut(&mut Router),
 ) {
     let Some(((number, cover), inside)) = around.split_first() else { return inner(router) };
     let start = router.text.len();
     let mut known = statuses.to_vec();
+    let within = layouts.map_or_else(String::new, |layouts| format!(" within={{{layouts}}}"));
+    if let Some(at) = layouts.filter(|_| cover.kind == Kind::Layout) {
+        let _ = write!(router.text, "<Layered answer={{answer}} at={{{at}}}");
+        let props = slots.write_parts(router, cover.step.folder(), statuses);
+        let given = if props.is_empty() { "children" } else { "children, slots" };
+        let _ = write!(router.text, " layout={{({given}) => ");
+        router.named(
+            &format!("<Shown component={{COVER${number}}} props={{{{ ctx, {props}children }}}} />"),
+            what(cover.kind),
+            cover.component,
+            None,
+        );
+        router.text.push_str("}>");
+        wrapped(router, inside, &known, Some(at + 1), slots, inner);
+        return router.text.push_str("</Layered>");
+    }
     let (open, close) = match cover.kind {
         Kind::Layout | Kind::Template => (format!("<Shown component={{COVER${number}}} props={{{{ ctx, "), " }} />"),
         Kind::Loading => {
             let shown = format!("<Shown component={{COVER${number}}} props={{{{ ctx }}}} />");
-            (format!("<Suspense fallback={{{shown}}}>"), "</Suspense>")
+            (format!("<Loading answer={{answer}}{within} fallback={{{shown}}}>"), "</Loading>")
         }
         Kind::Status(status) => {
             known.push(status);
-            (format!("<Failing component={{COVER${number}}} answer={{answer}} status={{{status}}}>"), "</Failing>")
+            (
+                format!("<Failing component={{COVER${number}}} answer={{answer}}{within} status={{{status}}}>"),
+                "</Failing>",
+            )
         }
         Kind::Global | Kind::Error => {
             let except = if statuses.is_empty() { String::new() } else { format!(" except={{{statuses:?}}}") };
-            (format!("<Failing component={{COVER${number}}} answer={{answer}}{except}>"), "</Failing>")
+            (format!("<Failing component={{COVER${number}}} answer={{answer}}{within}{except}>"), "</Failing>")
         }
     };
     router.text.push_str(&open);
@@ -140,7 +180,7 @@ pub(crate) fn wrapped(
         slots.write(router, cover.step.folder(), statuses);
     }
     router.text.push_str(if matches!(cover.kind, Kind::Layout | Kind::Template) { "children: " } else { "" });
-    wrapped(router, inside, &known, slots, inner);
+    wrapped(router, inside, &known, layouts, slots, inner);
     router.text.push_str(close);
     router.origin(start, what(cover.kind), cover.component, None);
 }
