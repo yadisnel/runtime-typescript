@@ -93,8 +93,8 @@ impl Checker {
     /// `expr satisfies T`: the expression must fit `T`, part by part for a literal, and keeps its own type.
     pub fn satisfies(&mut self, satisfies: &TsSatisfiesExpr) -> TypeId {
         let target = self.resolve(&satisfies.type_ann);
-        let ty = self.check_expr(&satisfies.expr, Some(target));
         let literal = matches!(satisfies.expr.as_ref(), Expr::Object(_) | Expr::Array(_));
+        let mut ty = self.check_expr(&satisfies.expr, Some(target));
         if literal {
             // The elaboration names the part that does not fit; its diagnostics equal to those of the first walk
             // are dropped once the file is checked.
@@ -104,6 +104,9 @@ impl Checker {
             // A property it lacks is the error; whatever else is wrong with the whole is TS1360.
             let whole = crate::binder::offset(at.lo);
             let found = self.diagnostics.split_off(reported);
+            // The parts have now the types of `T`; the literal has its own.
+            ty = self.check_expr(&satisfies.expr, Some(target));
+            self.diagnostics.truncate(reported);
             let (unfit, kept): (Vec<_>, Vec<_>) =
                 found.into_iter().partition(|d| d.start == whole && !d.message.contains("is missing"));
             self.diagnostics.extend(kept);

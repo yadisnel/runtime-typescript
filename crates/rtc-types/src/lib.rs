@@ -135,6 +135,7 @@ mod mapped_templates;
 mod mapped_types;
 mod member_merges;
 mod merging;
+mod meta_properties;
 mod missing_names;
 mod module_aliases;
 mod module_cycles;

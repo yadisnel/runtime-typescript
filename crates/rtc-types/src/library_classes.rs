@@ -14,7 +14,7 @@ use crate::library::LIBRARY_FILE;
 const ABSTRACT_MEMBERS: [(&str, &str); 1] = [("Iterator", "next")];
 
 /// The static member that holds the methods of a class.
-const PROTOTYPE: &str = "prototype";
+pub(crate) const PROTOTYPE: &str = "prototype";
 
 impl Checker {
     /// What `new` gives with the construct signatures `construct`. The first one of `Map` gives a `Map<any, any>`, which

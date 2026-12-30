@@ -4,5 +4,5 @@
 mod suite;
 
 fn main() {
-    suite::main(&rtc_codegen_llvm::LlvmBackend { is_loaded: true, ..Default::default() });
+    suite::main(&rtc_codegen_llvm::LlvmBackend { is_loaded: true, ..Default::default() }, suite::Build::Release);
 }
