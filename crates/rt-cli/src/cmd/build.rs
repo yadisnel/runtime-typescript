@@ -17,6 +17,7 @@ use rt_project::tsconfig;
 use rtc_analysis::parallel::Here;
 use rtc_cache::Store;
 use rtc_codegen_common::backend::{BuildMode, CodegenOptions};
+use rtc_codegen_llvm::LlvmBackend;
 use rtc_diag::Report;
 use rtc_link::dist::DebugInfo;
 use rtc_link::inputs::Libc;
@@ -33,6 +34,7 @@ use crate::commands::{Output, exit};
 use crate::comptime;
 use crate::crates::{Native, native};
 use crate::record::Records;
+use crate::release;
 
 /// Builds the project, or writes or explains what the compiler makes of it. Of several members of a workspace, those
 /// that make no program are only checked.
@@ -74,7 +76,10 @@ fn only_checked(invocation: &Invocation, member: &Member) -> Output {
 /// Builds one project.
 fn built(invocation: &Invocation, project: &Project) -> Output {
     let start = Instant::now();
-    let settings = settings(invocation, project);
+    let settings = match release::asked(invocation, settings(invocation, project)) {
+        Ok(settings) => settings,
+        Err(output) => return output,
+    };
     if let Some(cdn) = settings.cdn.as_ref().filter(|cdn| !is_address(cdn)) {
         let message = format!("`{cdn}` is not the address of a CDN: write it whole, as in `https://cdn.example.com`");
         return Output::error(&message, exit::USAGE);
@@ -160,7 +165,10 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     let target = invocation.value("--target").and_then(Target::from_name).unwrap_or(HOST);
     let libc = if invocation.value("--libc") == Some("gnu") { Libc::Gnu } else { Libc::Musl };
     let cpu = invocation.value("--cpu").unwrap_or_else(|| project.manifest.text("build.cpu"));
-    let mut code = CodegenOptions::new(machine(target), BuildMode::Development);
+    let is_release = invocation.has("--release")
+        || invocation.value("--emit").and_then(Emit::from_name).is_some_and(Emit::is_release);
+    let mode = if is_release { BuildMode::Release } else { BuildMode::Development };
+    let mut code = CodegenOptions::new(machine(target), mode);
     code.workers = NonZeroUsize::new(Threads::of(invocation.value("--jobs")).0).unwrap_or(NonZeroUsize::MIN);
     if !cpu.is_empty() {
         cpu.clone_into(&mut code.cpu);
@@ -180,6 +188,7 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
         cdn,
         placing: Placing::Manifest,
         code,
+        llvm: LlvmBackend::default(),
         native: Native::default(),
         runtime: "",
         places: None,

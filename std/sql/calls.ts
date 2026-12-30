@@ -2,6 +2,7 @@
 
 import { Call } from "../lang/calls.ts";
 import { i32 } from "../num/convert.ts";
+import { throwIfLeft } from "../web/left.ts";
 import { SqlError } from "./errors.ts";
 import { sqlModule } from "./native.ts";
 
@@ -9,6 +10,7 @@ export const OPEN_FILE: i64 = 0;
 export const ACQUIRE: i64 = 1;
 export const RELEASE: i64 = 2;
 export const DISCARD: i64 = 3;
+export const CANCEL: i64 = 4;
 export const CLOSE: i64 = 5;
 export const STATS: i64 = 6;
 export const OPEN_SERVER: i64 = 7;
@@ -26,6 +28,7 @@ export const COPY_OUT: i64 = 30;
 export const COPIED_ROWS: i64 = 31;
 export const NOTIFIED: i64 = 32;
 export const LEAVE: i64 = 33;
+export const WAIT: i64 = 34;
 
 const CODE: i64 = 0;
 const MESSAGE: i64 = 1;
@@ -56,6 +59,7 @@ function errorOf(call: Call): SqlError {
 /** Throws the error of a call that failed, which ends it. */
 function succeed(call: Call): Call {
   if (call.hasFailed) {
+    throwIfLeft(call);
     const error = errorOf(call);
     call.end();
     throw error;

@@ -90,6 +90,21 @@ fn a_program_with_functions_is_lowered() {
     }
 }
 
+#[test]
+fn an_output_of_a_class_has_no_form_in_json() {
+    let page = "export default { fetch: (): Response => new Response(\"page\") };\n";
+    let made = "import { type Ctx, query } from \"rt:http\";\nclass Person { constructor(readonly name: string) {} }\n";
+    let given = "import { type Ctx, query } from \"rt:http\";\ninterface Person { readonly name: string }\n";
+    let codes = |server: &str| {
+        let found = check(&[("src/main.ts", page), ("src/people.server.ts", server)]).found;
+        found.iter().map(|one| one.code).collect::<Vec<_>>()
+    };
+    let class = format!("{made}export const first = query((_: Ctx) => new Person(\"Ana\"));\n");
+    let object = format!("{given}export const first = query((_: Ctx): Person => ({{ name: \"Ana\" }}));\n");
+    assert_eq!(codes(&class), ["fn::not-serializable"]);
+    assert_eq!(codes(&object), [""; 0]);
+}
+
 /// The functions are between the server and the application, whose `fetch` still has the arena of its request.
 #[test]
 fn what_a_request_of_the_application_makes_is_in_its_arena() {

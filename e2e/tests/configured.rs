@@ -71,6 +71,19 @@ fn the_configuration_is_checked_without_serving() {
     assert_eq!((right.status.code(), text.as_ref()), (Some(0), "the configuration is right\n"));
 }
 
+// covers 039/FR-003
+#[test]
+fn the_settings_are_shown_without_the_secrets() {
+    let server = Server::start(program(), &[("RT_CORES", "2"), ("APP_GREETING", "hello"), ("APP_TOKEN", "a secret")]);
+    for _ in 0..CONNECTIONS {
+        let answer = Client::connect(server.address).get("/_rt/config");
+        assert_eq!((answer.status, answer.header("content-type")), (200, Some("application/json")));
+        assert_eq!(answer.header("cache-control"), Some("no-store"));
+        assert_eq!(answer.body, r#"{"greeting":"hello","size":1,"token":"***"}"#);
+    }
+    server.stop();
+}
+
 // covers 039/FR-004
 #[test]
 fn a_reload_changes_the_settings_of_every_core() {

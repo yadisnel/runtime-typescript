@@ -411,6 +411,21 @@ impl FunctionCx<'_, '_> {
         if asserted { self.assert_present(value, span) } else { self.present(value, span) }
     }
 
+    /// `value` as the list of `place` when it is a new one without a type: what the assignment gives is the same list.
+    fn made_for(&mut self, value: Value, place: &Reference, span: Span) -> Lower<Value> {
+        if !self.fresh.contains_key(&value) {
+            return Ok(value);
+        }
+        let ty = match place {
+            Reference::Binding(symbol) => Some(self.cx.symbol_type(*symbol, span)?),
+            Reference::Property { receivers, name, .. } => self.property_type(receivers, name, span)?,
+            Reference::Element { element: ty, .. } | Reference::Position { ty, .. } => Some(ty.clone()),
+            _ => None,
+        };
+        let Some(ty) = ty else { return Ok(value) };
+        Ok(self.fresh_as(value, &ty, span)?.unwrap_or(value))
+    }
+
     pub fn assign(&mut self, expr: &Expr, assign: &AssignExpr) -> Lower<Value> {
         let simple = match &assign.left {
             AssignTarget::Simple(simple) => simple,
@@ -431,6 +446,7 @@ impl FunctionCx<'_, '_> {
         let op = match assign.op {
             AssignOp::Assign => {
                 let value = self.expr(&assign.right)?;
+                let value = self.made_for(value, &reference, span)?;
                 self.store(&reference, value, span)?;
                 self.fresh.remove(&value);
                 return Ok(value);

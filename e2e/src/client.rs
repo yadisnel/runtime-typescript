@@ -53,7 +53,7 @@ impl Client {
         self.stream.get_mut().write_all(bytes).expect("the server reads");
     }
 
-    /// Reads the next answer, whose body has a `content-length`.
+    /// Reads the next answer, whose body has a `content-length` or comes in chunks.
     ///
     /// # Panics
     ///
@@ -72,11 +72,33 @@ impl Client {
             headers.push((name.to_ascii_lowercase(), value.trim().to_owned()));
         }
         let mut answer = Answer { status, headers, body: String::new() };
-        let length = answer.header("content-length").map_or(0, |length| length.parse().expect("a length"));
-        let mut body = vec![0; length];
-        self.stream.read_exact(&mut body).expect("the whole body");
+        let body = if answer.header("transfer-encoding") == Some("chunked") {
+            self.chunks()
+        } else {
+            self.bytes(answer.header("content-length").map_or(0, |length| length.parse().expect("a length")))
+        };
         answer.body = String::from_utf8(body).expect("a text");
         answer
+    }
+
+    fn bytes(&mut self, length: usize) -> Vec<u8> {
+        let mut body = vec![0; length];
+        self.stream.read_exact(&mut body).expect("the whole body");
+        body
+    }
+
+    /// The chunks of a body up to the last one, which is empty.
+    fn chunks(&mut self) -> Vec<u8> {
+        let mut body = Vec::new();
+        loop {
+            let line = self.line();
+            let length = usize::from_str_radix(&line, 16).unwrap_or_else(|_| panic!("no length in {line:?}"));
+            body.extend(self.bytes(length));
+            assert_eq!(self.line(), "", "a chunk ends with its line");
+            if length == 0 {
+                return body;
+            }
+        }
     }
 
     /// Sends a `GET` of `path` and reads its answer.

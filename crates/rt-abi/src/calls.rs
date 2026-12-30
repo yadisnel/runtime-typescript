@@ -22,6 +22,7 @@ use crate::bytes::{bytes_of, resize};
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::{memory_error, string_error};
 use crate::promise::resolve;
+use crate::request_entry::Left;
 use crate::string_methods::{list_of, new_string};
 pub use crate::table::Table;
 use crate::turns::Owner;
@@ -30,6 +31,28 @@ use crate::url_entry::text;
 
 /// An element of an array of `u8`.
 const BYTE: (u32, u32) = (kind::RAW, 1);
+
+/// What happens to an operation when nobody waits for its request, or when the request ends.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AtEnd {
+    /// It goes on while the code of the request does, and is forgotten with the request.
+    #[default]
+    Stops,
+    /// It stops and fails with [`Left::answer`], so that the program gives back what it holds. The request waits for that.
+    Follows,
+    /// It cannot stop in the middle: the request waits for it.
+    Finishes,
+    /// It gives something back. As the one before, and it runs also when the request has no time for more.
+    Closes,
+}
+
+impl AtEnd {
+    /// The rule of a module whose operations all stop.
+    #[must_use]
+    pub fn stops(_: &Asked) -> Self {
+        Self::Stops
+    }
+}
 
 /// The operations of a native module.
 #[derive(Clone, Copy, Debug)]
@@ -40,6 +63,8 @@ pub struct Module {
     pub now: fn(Asked) -> Ended,
     /// Closes what the program left open in a core that ends.
     pub stop: fn(),
+    /// What happens to an operation that waits when its request ends.
+    pub at_end: fn(&Asked) -> AtEnd,
 }
 
 impl Module {
@@ -170,6 +195,9 @@ struct Call {
     state: State,
     /// Whether the program goes on until it ends.
     is_work: bool,
+    at_end: AtEnd,
+    /// Why it has to stop.
+    left: Option<Left>,
 }
 
 #[derive(Default)]
@@ -182,6 +210,10 @@ struct Calls {
     idle: Vec<Waker>,
     /// The modules that the program has called.
     modules: Vec<&'static Module>,
+    /// The requests that have no time for more operations, and why.
+    refused: Vec<(Owner, Left)>,
+    /// Who waits for the operations of a request.
+    settling: Vec<Waker>,
 }
 
 impl Calls {
@@ -200,6 +232,7 @@ impl Calls {
     fn stopped(&mut self, is_work: bool, waker: Option<Waker>) {
         self.started -= usize::from(is_work);
         waker.into_iter().for_each(Waker::wake);
+        self.settling.drain(..).for_each(Waker::wake);
         if self.started == 0 {
             self.idle.drain(..).for_each(Waker::wake);
         }
@@ -280,9 +313,49 @@ pub fn set_aside(id: i64) {
     });
 }
 
+/// Stops the operations of the request `owner` that follow it, because of `left`. Those that start later run: the program
+/// may have something to undo.
+pub fn leave(owner: Owner, left: Left) {
+    if owner == Owner::CORE {
+        return;
+    }
+    CALLS.with_borrow_mut(|calls| {
+        for call in calls.all.values_mut().filter(|call| call.owner == owner && call.at_end == AtEnd::Follows) {
+            if let State::Started(_, waker) = &mut call.state {
+                call.left.get_or_insert(left);
+                waker.take().into_iter().for_each(Waker::wake);
+            }
+        }
+    });
+}
+
+/// The same, and the operations that the request starts from now on fail too, but those that give something back.
+pub fn refuse(owner: Owner, left: Left) {
+    leave(owner, left);
+    CALLS.with_borrow_mut(|calls| calls.refused.push((owner, left)));
+}
+
+/// Waits until no operation of the request `owner` runs that it may not leave in the middle.
+pub async fn settled(owner: Owner) {
+    poll_fn(|context| {
+        CALLS.with_borrow_mut(|calls| {
+            let is_held = |call: &Call| {
+                call.owner == owner && call.at_end != AtEnd::Stops && matches!(call.state, State::Started(..))
+            };
+            if calls.all.values().any(is_held) {
+                calls.settling.push(context.waker().clone());
+                return Poll::Pending;
+            }
+            Poll::Ready(())
+        })
+    })
+    .await;
+}
+
 /// Forgets the calls of `owner`, a request that has ended, and stops their operations.
 pub fn end_of(owner: Owner) {
     CALLS.with_borrow_mut(|calls| {
+        calls.refused.retain(|(refused, _)| *refused != owner);
         let ids: Vec<i64> = calls.all.iter().filter(|(_, call)| call.owner == owner).map(|(id, _)| *id).collect();
         for id in ids {
             calls.remove(id);
@@ -322,12 +395,18 @@ impl Future for Cancelled {
 }
 
 /// What `operation` gives, or nothing when the call `id` is cancelled or its request ends, which drop the operation. It looks
-/// at the call first: an operation that ended after that would leave what it opened to nobody.
+/// at the call first: an operation that ended after that would leave what it opened to nobody. One that follows a request
+/// that nobody waits for fails with the reason.
 pub async fn unless_cancelled(id: i64, operation: impl Future<Output = Ended>) -> Option<Ended> {
     let (mut operation, mut cancelled) = (pin!(operation), pin!(Cancelled(id)));
-    poll_fn(|context| match cancelled.as_mut().poll(context) {
-        Poll::Ready(()) => Poll::Ready(None),
-        Poll::Pending => operation.as_mut().poll(context).map(Some),
+    poll_fn(|context| {
+        if cancelled.as_mut().poll(context).is_ready() {
+            return Poll::Ready(None);
+        }
+        match CALLS.with_borrow(|calls| calls.all.get(&id).and_then(|call| call.left)) {
+            Some(left) => Poll::Ready(Some(Err(left.answer()))),
+            None => operation.as_mut().poll(context).map(Some),
+        }
     })
     .await
 }
@@ -394,7 +473,7 @@ pub unsafe extern "C" fn rt_call_new(module: i64, operation: i64) -> i64 {
         if !calls.modules.iter().any(|known| std::ptr::eq(*known, module)) {
             calls.modules.push(module);
         }
-        calls.all.insert(id, Call { owner: Owner::current(), state, is_work: true });
+        calls.all.insert(id, Call { owner: Owner::current(), state, is_work: true, at_end: AtEnd::Stops, left: None });
     });
     id
 }
@@ -446,6 +525,17 @@ fn taken(id: i64, next: impl FnOnce() -> State) -> Option<(&'static Module, Aske
     })
 }
 
+/// Notes the rule of the call `id`, and says why it may not run when its request has no time for it.
+fn ruled(id: i64, at_end: AtEnd) -> Option<Left> {
+    CALLS.with_borrow_mut(|calls| {
+        let call = calls.all.get_mut(&id)?;
+        call.at_end = at_end;
+        let owner = call.owner;
+        let may_run = matches!(at_end, AtEnd::Stops | AtEnd::Closes);
+        calls.refused.iter().find(|(refused, _)| !may_run && *refused == owner).map(|(_, left)| *left)
+    })
+}
+
 /// Starts the call `id`, whose end settles `promise`.
 ///
 /// # Safety
@@ -454,8 +544,11 @@ fn taken(id: i64, next: impl FnOnce() -> State) -> Option<(&'static Module, Aske
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rt_call_start(promise: *mut u8, id: i64) {
     let kept = Heap::root(object(promise));
-    if let Some((module, asked)) = taken(id, || State::Started(kept, None)) {
-        (module.start)(asked);
+    let Some((module, asked)) = taken(id, || State::Started(kept, None)) else { return };
+    let at_end = (module.at_end)(&asked);
+    match ruled(id, at_end) {
+        Some(left) => _ = finish(id, Err(left.answer())),
+        None => (module.start)(asked),
     }
 }
 

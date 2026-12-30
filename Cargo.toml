@@ -99,6 +99,9 @@ opt-level = 1
 [profile.dev.package.rtc-codegen-cranelift]
 opt-level = 1
 
+[profile.dev.package.rtc-codegen-llvm]
+opt-level = 1
+
 [profile.dev.package.rtc-cranelift]
 opt-level = 1
 

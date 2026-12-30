@@ -1,0 +1,143 @@
+// The runs of a task in a stream of JetStream (044 FR-010), which keeps a message until a process says that its run ended.
+import { Bytes } from "../bytes/bytes.ts";
+import { LEASE, type TakenRun, type TaskStore } from "../http/task_store.ts";
+import { i32 as toI32 } from "../num/convert.ts";
+import { Duration } from "../time/duration.ts";
+import type { NatsClient } from "./client.ts";
+import type { Consumer } from "./jetstream.ts";
+import type { KvBucket } from "./kv.ts";
+import type { JsMessage } from "./message.ts";
+
+/** The keys of the runs that wait to start. */
+const BUCKET = "rt_task_keys";
+/** What a key has before its run is in the stream, with the time in milliseconds, and after. */
+const ADDING = "adding ";
+const ADDED = "added";
+/** After how long a key without its run is that of a process that ended in the middle. */
+const FORGOTTEN = 60_000;
+/** How long a pull waits for messages. */
+const PULL = Duration.seconds(1);
+/** The messages that wait for their time count too. */
+const PENDING: i64 = 1_000_000;
+
+/** A message of the stream. */
+interface Kept {
+  data: string;
+  /** Its key in the bucket. */
+  key?: string;
+  /** The milliseconds of the clock before which it does not start. */
+  due?: number;
+}
+
+export class NatsTasks implements TaskStore {
+  readonly #client: NatsClient;
+  readonly #name: string;
+  // Not their promises: one of a request that ends in the middle would never settle.
+  #consumer: Consumer | undefined = undefined;
+  #bucket: KvBucket | undefined = undefined;
+
+  constructor(client: NatsClient, name: string) {
+    this.#client = client;
+    this.#name = name;
+  }
+
+  get #subject(): string {
+    return `rt.task.${this.#name}`;
+  }
+
+  /** The consumer of all the processes. To make it twice changes nothing. */
+  async #workers(): Promise<Consumer> {
+    if (this.#consumer !== undefined) {
+      return this.#consumer;
+    }
+    const [streams, name] = [this.#client.jetstream(), `RT_TASK_${this.#name}`];
+    await streams.addStream({ name, subjects: [this.#subject], retention: "workqueue" });
+    const options = { ackWait: LEASE, maxAckPending: PENDING };
+    const consumer = await streams.consumer(name, "workers", options);
+    this.#consumer = consumer;
+    return consumer;
+  }
+
+  async #keys(): Promise<KvBucket> {
+    const bucket = this.#bucket ?? await this.#client.jetstream().kv(BUCKET);
+    this.#bucket = bucket;
+    return bucket;
+  }
+
+  async add(data: string, delay: Duration, key: string | undefined): Promise<void> {
+    await this.#workers();
+    const millis = Math.ceil(delay.totalMillis());
+    const kept: Kept = millis > 0 ? { data, due: Date.now() + millis } : { data };
+    if (key === undefined) {
+      await this.#publish(kept);
+      return;
+    }
+    const place = `${this.#name}.${Bytes.from(key).toBase64(true)}`;
+    const revision = await this.#claim(place);
+    if (revision !== null) {
+      const keys = await this.#keys();
+      try {
+        await this.#publish({ ...kept, key: place });
+        // It changes nothing when the run has already started, which takes the key away.
+        await keys.update(place, ADDED, revision);
+      } catch (error) {
+        await keys.delete(place);
+        throw error;
+      }
+    }
+  }
+
+  async #publish(kept: Kept): Promise<void> {
+    await this.#client.jetstream().publish(this.#subject, JSON.stringify(kept));
+  }
+
+  /** Takes the key at `place`, and gives the number of the change; `null` when a run with it waits to start. */
+  async #claim(place: string): Promise<i64 | null> {
+    const keys = await this.#keys();
+    const own = `${ADDING}${Date.now()}`;
+    const created = await keys.create(place, own);
+    if (created !== null) {
+      return created;
+    }
+    const found = await keys.get(place);
+    if (found === null) {
+      return await keys.create(place, own);
+    }
+    const text = found.value.toText();
+    const isForgotten =
+      text.startsWith(ADDING) && Date.now() - Number(text.slice(ADDING.length)) > FORGOTTEN;
+    return isForgotten ? await keys.update(place, own, found.revision) : null;
+  }
+
+  async *take(count: i32): AsyncIterable<TakenRun> {
+    const workers = await this.#workers();
+    for await (const message of workers.fetch({ max: count, expires: PULL })) {
+      const { data, due, key } = message.json<Kept>();
+      const left = due === undefined ? 0 : due - Date.now();
+      if (left > 0) {
+        message.nak(Duration.millis(left));
+        continue;
+      }
+      // The delivery before its time was no attempt.
+      const attempt = Math.max(Number(message.deliveries) - (due === undefined ? 0 : 1), 1);
+      if (key !== undefined && attempt === 1) {
+        await (await this.#keys()).delete(key);
+      }
+      yield this.#taken(message, data, toI32(attempt));
+    }
+  }
+
+  #taken(message: JsMessage, data: string, attempt: i32): TakenRun {
+    const told = async (tell: () => void): Promise<void> => {
+      tell();
+      await this.#client.flush();
+    };
+    return {
+      data,
+      attempt,
+      keep: () => told(() => message.working$()),
+      end: () => told(() => message.ack()),
+      again: (delay) => told(() => message.nak(delay)),
+    };
+  }
+}

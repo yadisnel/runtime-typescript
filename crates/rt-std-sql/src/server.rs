@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::io;
 
 use crate::decode::Plan;
-use crate::dialect::{Columns, Description, Happened, Session};
+use crate::dialect::{Columns, Description, Halt, Happened, Session};
 use crate::failure::{Failure, code};
 use crate::packed;
 use crate::question::{BATCH, Outcome, Question};
@@ -95,6 +95,16 @@ impl<T: Transport> Server<T> {
     #[must_use]
     pub fn is_idle(&self) -> bool {
         !self.is_lost && self.session.is_idle()
+    }
+
+    /// How to stop what the connection runs from another one, when it runs something.
+    pub(crate) fn halt(&self) -> Option<Halt> {
+        if self.is_lost { None } else { self.session.halt() }
+    }
+
+    /// The bytes between the client and the server.
+    pub(crate) fn transport(&self) -> &T {
+        &self.transport
     }
 
     /// Does the next thing that there is to do. After an error the connection is of no use.

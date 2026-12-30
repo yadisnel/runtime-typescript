@@ -5,7 +5,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module, Table};
+use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Ended, Module, Table};
 
 use crate::error::NetError;
 use crate::socket::{Datagrams, Listener, Stream};
@@ -14,7 +14,7 @@ use crate::tls::shared::Server;
 use crate::{asks, datagrams, names, secured, streams};
 
 /// The module that `rt_net_module` gives.
-pub static MODULE: Module = Module { start, now, stop };
+pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 
 /// An operation; its number is its place. The comments say what each one takes and what it gives. A number that the program
 /// did not give is -1 and a text is empty. A place is its port, its family (0 for a path) and its address.

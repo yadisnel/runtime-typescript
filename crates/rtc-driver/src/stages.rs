@@ -174,6 +174,9 @@ impl Driver<'_> {
     /// What the code generator refuses.
     pub fn compile(&self, lowered: Lowered) -> Result<Built, BuildError> {
         let Lowered { program, mut timings, .. } = lowered;
+        if let Some(settings) = self.backend.whole() {
+            return self.whole(&program, settings, timings).map_err(BuildError::Codegen);
+        }
         let made = timings.stage(Stage::Code, || self.objects(&program));
         let mut built = Built { objects: Vec::new(), timings, damaged: Vec::new(), unwritten: None };
         for made in made.map_err(BuildError::Codegen)? {
@@ -188,6 +191,26 @@ impl Driver<'_> {
         Ok(built)
     }
 
+    /// Compiles a program with a back end that takes it as one. The cache keeps its objects together; `settings` is what the
+    /// back end says of itself.
+    fn whole(&self, program: &rtc_ir::Program, settings: Vec<u8>, mut timings: Timings) -> Result<Built, CodegenError> {
+        const NAME: &str = "@whole";
+        let compile = || {
+            let objects = self.backend.compile_program(program, self.options)?;
+            let bytes = joined(objects.iter().map(ObjectFile::encode));
+            Ok(ObjectFile { name: NAME.to_owned(), bytes, ..ObjectFile::default() })
+        };
+        let made = timings.stage(Stage::Code, || {
+            let modules = program.modules.iter().map(|module| print(module).into_bytes());
+            let parts = modules.chain([settings, described(program)]);
+            self.object(NAME, self.key("whole", &joined(parts)), compile)
+        })?;
+        let objects = split(&made.object.bytes).and_then(|parts| parts.into_iter().map(ObjectFile::decode).collect());
+        let objects = objects.ok_or_else(|| CodegenError::new(NAME, "the objects in the cache are cut short"))?;
+        timings.modules.push(made.time);
+        Ok(Built { objects, timings, damaged: made.damaged.into_iter().collect(), unwritten: made.unwritten })
+    }
+
     /// The object of each module and the program object.
     fn objects(&self, program: &rtc_ir::Program) -> Result<Vec<Made>, CodegenError> {
         let modules = &program.modules;
@@ -198,11 +221,7 @@ impl Driver<'_> {
         });
         let mut made = made.into_iter().collect::<Result<Vec<_>, _>>()?;
         let types: Vec<_> = made.iter().map(|made| &made.object.types).collect();
-        let parts = types.iter().map(|types| types.encode()).chain([format!(
-            "{:?} {:?} {:?}",
-            program.initializers, program.handler, program.settings
-        )
-        .into_bytes()]);
+        let parts = types.iter().map(|types| types.encode()).chain([described(program)]);
         let compile = || self.backend.compile_program_object(&types, program, self.options);
         let last = self.object("@program", self.key("program", &joined(parts)), compile)?;
         made.push(last);
@@ -248,6 +267,22 @@ impl Driver<'_> {
         let unwritten = store.and_then(|store| store.put(kind, &key, &object.encode()).err());
         Ok(Made { object, time: time(false), damaged, unwritten })
     }
+}
+
+/// What a program has besides its modules.
+fn described(program: &rtc_ir::Program) -> Vec<u8> {
+    format!("{:?} {:?} {:?}", program.initializers, program.handler, program.settings).into_bytes()
+}
+
+/// The parts that [`joined`] put together; `None` when they are cut.
+fn split(mut bytes: &[u8]) -> Option<Vec<&[u8]>> {
+    let mut parts = Vec::new();
+    while let Some((size, rest)) = bytes.split_first_chunk() {
+        let (part, rest) = rest.split_at_checked(usize::try_from(u64::from_le_bytes(*size)).ok()?)?;
+        parts.push(part);
+        bytes = rest;
+    }
+    bytes.is_empty().then_some(parts)
 }
 
 /// The parts one after another, each with its length before it.

@@ -26,7 +26,7 @@ use crate::dev_link;
 use crate::drain::Drain;
 use crate::error_page;
 use crate::files::{Opened, marked, select};
-use crate::health::{self, Health, JOBS, NoProfile, SCRAPE, Told};
+use crate::health::{self, Health, NoProfile, Told};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::request_log::RequestLog;
@@ -38,6 +38,8 @@ use crate::sending::Sending;
 const UNAVAILABLE: u16 = 503;
 const HTTPS: &str = "https";
 const ACCEPT: &str = "accept";
+/// How long a request that has ended may take to give back what it holds, such as a connection with a transaction.
+const GRACE: Duration = Duration::from_secs(5);
 /// How long a core waits after an error of the system before it accepts again.
 const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
 
@@ -182,8 +184,8 @@ pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared
         Some(Told::Profile(time)) => Some(health::profiled((inspectors.profile)(time).await)),
         Some(Told::Heap) => Some(health::counted((inspectors.heap)().await)),
         told => {
-            if let Some(told) = told {
-                (if told == Told::Jobs { JOBS } else { SCRAPE }).clone_into(&mut request.method);
+            if let Some(method) = told.and_then(|told| told.method()) {
+                method.clone_into(&mut request.method);
             }
             (!app::is_ready()).then(health::starting)
         }
@@ -334,6 +336,7 @@ async fn run(exchange: Rc<Exchange>, owner: Owner, shared: Rc<Shared>, since_ms:
         exchange.leave(Left::Time);
         exchange.told().await;
     }
+    exchange.settle(async { _ = sleep_steady(GRACE).await }).await;
     // The arena of the request ends with the task, so the task ends after its code.
     while owner.is_parked() {
         owner.free().await;

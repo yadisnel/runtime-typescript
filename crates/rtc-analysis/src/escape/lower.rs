@@ -726,8 +726,8 @@ impl<'p> Lower<'_, 'p> {
                     Prop::KeyValue(kv) => self.expr(&kv.value),
                     Prop::Assign(assign) => self.expr(&assign.value),
                     Prop::Method(m) => self.function(self.node(m.function.as_ref())),
-                    Prop::Getter(g) => self.function(self.node(g.function.as_ref())),
-                    Prop::Setter(s) => self.function(self.node(s.function.as_ref())),
+                    Prop::Getter(g) => self.accessor(self.node(g.function.as_ref()), made),
+                    Prop::Setter(s) => self.accessor(self.node(s.function.as_ref()), made),
                 },
             };
             self.push_store(value, made);
@@ -737,6 +737,15 @@ impl<'p> Lower<'_, 'p> {
             self.push(Op::Raise(made, Level::Core, Reason::Native, true));
         }
         made
+    }
+
+    /// The function of an accessor of the literal `made`, which it holds when its code uses `this`.
+    fn accessor(&mut self, node: Node, made: Var) -> Option<Var> {
+        let function = self.function(node)?;
+        if self.model.function_at(node).is_some_and(|id| self.facts.captures_object(id)) {
+            self.push(Op::Hold(made, function));
+        }
+        Some(function)
     }
 
     /// The texts of values, whose `toString` may be a method of the program; none for one that holds no memory.

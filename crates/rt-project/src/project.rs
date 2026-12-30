@@ -151,9 +151,12 @@ impl Project {
         for (name, found) in reached.found {
             dependencies.insert(name, dependency(found)?);
         }
+        let real = |folder: &Path| folder.canonicalize().ok();
+        let std = real(&self.toolchain().join("std"));
         Ok(Context {
             project: disk::text(&self.folder).unwrap_or_default(),
             toolchain: disk::text(&self.toolchain()).unwrap_or_default(),
+            is_std: std.is_some() && std == real(&self.folder),
             of_application: self.of_application(),
             rtx: self.manifest.on("features.rtx"),
             dependencies,

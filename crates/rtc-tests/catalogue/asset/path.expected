@@ -1,0 +1,9 @@
+error[asset::path]: `asset` takes the path of a file in the folder `assets/`, written in the call
+ --> src/main.ts:4:29
+  |
+4 | export const robots = asset(name).url;
+  |                             ^^^^
+  |
+  = help: Write the path in the call, from the folder `assets/`: `asset("robots.txt")`.
+
+1 error

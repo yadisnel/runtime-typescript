@@ -19,8 +19,8 @@ pub(crate) fn may_show(element: &Type) -> bool {
 }
 
 impl ModuleCx<'_> {
-    /// The array type of `target` that an array of type `member` is shown as. The literal `[]`, an array of `undefined`,
-    /// has no room for anything.
+    /// The array type of `target` that an array of type `member` is shown as. The one of a literal `[]` without a type, an
+    /// array of `undefined` that has no element, is shown as any other.
     pub fn array_in(&self, member: &Type, target: &Type) -> Option<Type> {
         let Type::Array(made) = member else { return None };
         let made = self.members(made);
@@ -28,8 +28,10 @@ impl ModuleCx<'_> {
             let kept = self.members(shown);
             made.iter().all(|ty| kept.contains(ty) || (may_show(ty) && self.fits(ty, shown)))
         };
-        let shown = |ty: &Type| matches!(ty, Type::Array(shown) if made != [Type::Undefined] && takes(shown));
-        self.members(target).into_iter().find(shown)
+        let members = self.members(target);
+        let shown = members.iter().find(|ty| matches!(ty, Type::Array(shown) if takes(shown)));
+        let any = || members.iter().find(|ty| made == [Type::Undefined] && matches!(ty, Type::Array(_)));
+        shown.or_else(any).cloned()
     }
 }
 
@@ -49,8 +51,14 @@ impl FunctionCx<'_, '_> {
             let read = Signature::new(vec![made.clone(), Type::I64], shown.clone());
             emit(self.cx, named(READS, &module), span, &read, None, |f, params| {
                 let element = f.element(params[0], params[1], &kept);
-                let is_unknown = f.cx.is_unknown(&shown);
-                let element = if is_unknown { f.as_unknown(element, span)? } else { f.convert(element, &shown, span)? };
+                let is_empty = kept == Type::Undefined && !f.cx.fits(&kept, &shown);
+                let element = if is_empty {
+                    f.never(shown.clone())
+                } else if f.cx.is_unknown(&shown) {
+                    f.as_unknown(element, span)?
+                } else {
+                    f.convert(element, &shown, span)?
+                };
                 f.body.end(Op::Return(Some(element)));
                 Ok(())
             })?;

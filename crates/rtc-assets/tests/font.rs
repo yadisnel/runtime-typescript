@@ -3,7 +3,7 @@
 use std::ops::RangeInclusive;
 
 use rt_font::{Font, FontError};
-use rtc_assets::font::{Characters, font};
+use rtc_assets::font::{Characters, face, font};
 
 const BOXES: &[u8] = include_bytes!("../../rt-font/tests/fonts/boxes.ttf");
 
@@ -11,7 +11,9 @@ const BOXES: &[u8] = include_bytes!("../../rt-font/tests/fonts/boxes.ttf");
 fn left(texts: &[&str], keep: Option<&[RangeInclusive<char>]>) -> String {
     let characters = Characters::of(texts.iter().copied(), keep);
     let file = font(BOXES, &characters).expect("the font is right");
-    assert_eq!(file.family.as_deref(), Some("Boxes"));
+    assert_eq!(file.face.family.as_deref(), Some("Boxes"));
+    assert_eq!((file.face.weight.as_str(), file.face.style), ("400 900", "normal"));
+    assert_eq!(face(BOXES), Ok(file.face));
     let font = Font::read(&file.bytes).expect("the file is a font");
     "afiáz☀😀".chars().filter(|character| font.has(*character)).collect()
 }

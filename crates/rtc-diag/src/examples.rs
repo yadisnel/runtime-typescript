@@ -23,8 +23,8 @@ pub fn examples(text: &str) -> Vec<Example> {
     out
 }
 
-/// The folders of a project that have source files.
-const FOLDERS: [&str; 4] = ["src/", "native/", "scripts/", "tests/"];
+/// The folders of a project whose files an example may have.
+const FOLDERS: [&str; 5] = ["src/", "assets/", "native/", "scripts/", "tests/"];
 
 /// The files of an example.
 #[must_use]

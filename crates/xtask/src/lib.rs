@@ -196,6 +196,8 @@ fn run_engine_compare(root: &Path, args: &[String]) -> Result<(), Error> {
 
 /// `toolchain --version <v> --host <target>` (058): the archive of a version for a host, built inside the pinned image.
 fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
+    /// What a person does when there is no LLVM.
+    const BUILD_LLVM: &str = "`scripts/build-llvm.sh <dir>` builds the LLVM that `rt` has inside";
     let usage = || Error::Usage("toolchain takes --version <v> and --host linux-x64 or linux-arm64".to_owned());
     let (version, host) = match args {
         [one, version, two, host] if one == "--version" && two == "--host" => (version, host),
@@ -209,6 +211,7 @@ fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<
         return in_linux(root, &command);
     }
     let said = |program: &str, arguments: &[&str]| output(root, program, arguments).map_err(Error::Failed);
+    let llvm = std::env::var_os(toolchain::LLVM).map(PathBuf::from);
     let home = std::env::var_os("CARGO_HOME").map(PathBuf::from);
     let home = home.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cargo")));
     let place = toolchain::Place {
@@ -216,6 +219,7 @@ fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<
         target: root.join("target/toolchain"),
         sysroot: PathBuf::from(said("rustc", &["--print", "sysroot"])?),
         cargo_home: home.ok_or_else(|| Error::Failed("there is no HOME".to_owned()))?,
+        llvm: llvm.ok_or_else(|| Error::Failed(format!("{} is not set: {BUILD_LLVM}", toolchain::LLVM)))?,
     };
     // Of the commit, so that another build of it gives the same manifest.
     let date = said("git", &["-c", "safe.directory=*", "log", "-1", "--format=%cs"])?;
@@ -399,6 +403,11 @@ fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
 /// official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned ones by default, which are programs
 /// of Linux.
 fn run_test262(root: &Path, args: &[String]) -> Result<(), Error> {
+    let options = test262::options("test262", args).map_err(Error::Usage)?;
+    if !options.select && !root.join(test262::FOLDER).is_dir() {
+        println!("test262: no suite yet (019 adds it in `{}`)", test262::FOLDER);
+        return Ok(());
+    }
     run_conformance(root, args, "test262", test262::pinned, test262::write_selection, test262::command)
 }
 

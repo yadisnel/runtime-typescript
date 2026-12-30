@@ -139,6 +139,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("observability.errors.endpoint", Kind::Text),
     ("observability.errors.format", Kind::Word(&["sentry", "otlp"])),
     ("observability.profiling", Kind::Switch),
+    ("observability.config", Kind::Switch),
     ("telemetry.service_name", Kind::Text),
     ("telemetry.otlp_endpoint", Kind::Text),
     ("telemetry.protocol", Kind::Word(PROTOCOLS)),

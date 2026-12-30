@@ -2,12 +2,13 @@
 //! which is the page of the folder that has the address of the request.
 
 use std::collections::BTreeMap;
+use std::fmt::Write;
 
 use crate::codes::ROUTE_SLOT;
-use crate::covers::{Cover, around, wrapped};
+use crate::covers::{Cover, Kind, around, wrapped};
 use crate::entries::{Diagnostic, EntryKind};
 use crate::pages::Slotted;
-use crate::router::{File, Router};
+use crate::router::{File, Router, StylesOf};
 use crate::routes::{Route, is_same, order};
 
 /// The page of a slot for the addresses without one of their own, and that of the prop `children` of a layout when only a
@@ -138,22 +139,60 @@ pub(crate) struct Slots<'s> {
     pub host: Option<&'s str>,
     /// Its address; none for a path without a route.
     pub pattern: Option<&'s str>,
+    pub styles: &'s StylesOf<'s>,
 }
 
 impl Slots<'_> {
+    /// Adds the files of `around` to `modules`, with those of the pages in the slots of its layouts.
+    fn modules(&self, around: &[(usize, &Cover)], modules: &mut Vec<usize>) {
+        for (_, cover) in around {
+            modules.push(cover.module());
+            let is_own = |slot: &&Slot| cover.kind == Kind::Layout && slot.parent == cover.step.folder();
+            for slot in self.all.iter().filter(is_own) {
+                if let Some((file, _, at)) = self.page(slot) {
+                    self.modules(&self.inside(slot, file), modules);
+                    modules.push(self.files[at].module);
+                }
+            }
+        }
+    }
+
+    /// Writes the last argument of the call for the page of the file `page`, or of an error, inside `around`: its style
+    /// sheets, if it has any.
+    pub fn write_styles(&self, router: &mut Router, around: &[(usize, &Cover)], page: Option<usize>) {
+        let mut modules = Vec::new();
+        self.modules(around, &mut modules);
+        modules.extend(page.map(|at| self.files[at].module));
+        let Some(styles) = (self.styles)(&modules) else { return };
+        let known = router.styles.iter().position(|one| *one == styles);
+        let place = known.unwrap_or(router.styles.len());
+        if known.is_none() {
+            router.styles.push(styles);
+        }
+        let _ = write!(router.text, ", STYLES${place}");
+    }
+
+    /// The page of `slot` for the address: its file, its pattern and its place among those of the router.
+    fn page<'p>(&'p self, slot: &'p Slot) -> Option<(&'p str, &'p str, usize)> {
+        let (file, pattern) = slot.page(self.host, self.pattern)?;
+        Some((file, pattern, *self.places.get(file)?))
+    }
+
+    /// The covers of `slot` around its page `file`.
+    fn inside(&self, slot: &Slot, file: &str) -> Vec<(usize, &Cover)> {
+        let folder = slot.folder();
+        around(self.covers, file).into_iter().filter(|(_, cover)| cover.step.is_under(&folder)).collect()
+    }
+
     /// Writes the props of the layout of the folder `parent` for its slots, inside the pages of the errors `statuses`.
     pub fn write(&self, router: &mut Router, parent: &str, statuses: &[u16]) {
         for slot in self.all.iter().filter(|slot| slot.parent == parent) {
             router.text.push_str(&slot.name);
             router.text.push_str(": ");
-            let page = slot.page(self.host, self.pattern);
-            let page = page.and_then(|(file, pattern)| Some((file, pattern, *self.places.get(file)?)));
-            if let Some((file, pattern, at)) = page
+            if let Some((file, pattern, at)) = self.page(slot)
                 && let Some(page) = &self.files[at].page
             {
-                let folder = slot.folder();
-                let inside: Vec<_> =
-                    around(self.covers, file).into_iter().filter(|(_, cover)| cover.step.is_under(&folder)).collect();
+                let inside = self.inside(slot, file);
                 let page = Slotted { page, at, pattern };
                 wrapped(router, &inside, statuses, self, &mut |router| page.write(router));
             } else {

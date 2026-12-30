@@ -13,6 +13,13 @@ use crate::value::{Mismatch, Value};
 const PROTOCOL: u32 = 3 << 16;
 const SSL_REQUEST: u32 = 80_877_103;
 const CANCEL_REQUEST: u32 = 80_877_102;
+
+/// The bytes that ask a server for TLS before anything else.
+pub(crate) fn tls_request() -> Vec<u8> {
+    let mut out = Vec::new();
+    message(&mut out, None, |out| out.extend_from_slice(&SSL_REQUEST.to_be_bytes()));
+    out
+}
 /// How many statements a connection keeps ready.
 const MOST_STATEMENTS: usize = 256;
 /// The code of a statement that the server does not have any more, as after `DISCARD ALL`.
@@ -268,7 +275,7 @@ impl Session {
         if session.config.tls == Tls::Off {
             session.enter();
         } else {
-            message(&mut session.output, None, |out| out.extend_from_slice(&SSL_REQUEST.to_be_bytes()));
+            session.output = tls_request();
         }
         session
     }

@@ -27,7 +27,7 @@ export declare const mail: {
   Section(props: { children: JSX.Element } & EmailStyle): JSX.Element;
   Button(props: { href: string; children: string } & EmailStyle): JSX.Element;
   Preview(props: { children: string }): JSX.Element;
-  queue(mailer: Mailer, options?: { retries?: i32; backend?: "core" | RedisBackend | NatsBackend }): MailQueue;
+  queue(mailer: Mailer, options?: { retries?: i32; backend?: "core" | RedisBackend | NatsBackend; name?: string }): MailQueue;
   test(): Mailer & { readonly sent: MailMessage[] };
 };
 

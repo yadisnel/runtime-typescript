@@ -17,6 +17,14 @@ pub const FOLDER: &str = "dist/toolchain";
 const MUSL_FILES: [&str; 5] = ["rcrt1.o", "crti.o", "crtn.o", "libc.a", "libunwind.a"];
 /// The library that `rt-start` builds, and its name in the archive.
 const RUNTIME: (&str, &str) = ("librt_start.a", "librt_runtime.a");
+/// The same code as bitcode, which a release build optimizes with the program (052 FR-004).
+const BITCODE: &str = "librt_runtime.bc";
+/// How the name starts of the library of `rustc` that writes the profile of a program, and its name in the archive.
+const PROFILE: (&str, &str) = ("libprofiler_builtins-", "librt_profile.a");
+/// The program of LLVM that reads the profiles.
+const PROFDATA: &str = "llvm-profdata";
+/// The variable of `rtc-llvm-sys` with the folder of the static LLVM.
+pub const LLVM: &str = "RT_LLVM_DIR";
 
 /// Where the parts of an archive are built and found.
 #[derive(Clone, Debug)]
@@ -29,6 +37,8 @@ pub struct Place {
     pub sysroot: PathBuf,
     /// Where cargo keeps its own files.
     pub cargo_home: PathBuf,
+    /// Where `scripts/build-llvm.sh` left LLVM.
+    pub llvm: PathBuf,
 }
 
 /// The two builds of the runtime for a target: the folder of the archive and the triple of Rust.
@@ -43,8 +53,8 @@ pub fn steps(place: &Place, host: Target) -> Vec<Step> {
     let map = |from: &Path, to: &str| format!("--remap-path-prefix={}={to}", from.display());
     // The last one that matches a path is the one that counts, and the folder of cargo may be in the repository.
     let flags = [map(&place.root, "/rt"), map(&place.cargo_home, "/cargo"), map(&place.sysroot, "/rust")].join("\x1f");
-    let step = |arguments: &[&str]| {
-        let mut step = Step::new("cargo", &["build", "--locked"], &place.root);
+    let step = |command: &str, arguments: &[&str]| {
+        let mut step = Step::new("cargo", &[command, "--locked"], &place.root);
         step.args.extend(arguments.iter().map(|argument| (*argument).to_owned()));
         step.args.extend(["--target-dir".to_owned(), place.target.display().to_string()]);
         let variables = [
@@ -55,10 +65,31 @@ pub fn steps(place: &Place, host: Target) -> Vec<Step> {
         step.env.extend(variables.map(|(name, value)| (name.to_owned(), value.to_owned())));
         step
     };
-    let program = step(&["--profile", "toolchain", "--package", "rt-cli", "--target", host.musl_triple]);
+    let mut program = step("build", &["--profile", "toolchain", "--package", "rt-cli", "--target", host.musl_triple]);
+    // LLVM is C++, and the library of the system for it is not over musl.
+    program
+        .env
+        .extend([(LLVM.to_owned(), place.llvm.display().to_string()), ("RT_LLVM_CXX".to_owned(), "c++".to_owned())]);
     let triples = TARGETS.iter().flat_map(|target| [target.musl_triple, target.gnu_triple]);
-    let runtimes = triples.map(|triple| step(&["--release", "--package", "rt-start", "--target", triple]));
+    let runtimes = triples.map(|triple| {
+        let mut step = step("rustc", &["--release", "--package", "rt-start", "--target", triple]);
+        // The code of the library, once its crates are optimized as one.
+        let bitcode = place.target.join(triple).join("release").join(BITCODE);
+        step.args.extend(["--".to_owned(), format!("--emit=llvm-bc={}", bitcode.display())]);
+        step
+    });
     [program].into_iter().chain(runtimes).collect()
+}
+
+/// The library of `rustc` that writes the profile of a program for `triple`.
+fn profile(place: &Place, triple: &str) -> Result<PathBuf, String> {
+    let folder = place.sysroot.join("lib/rustlib").join(triple).join("lib");
+    let is_it = |path: &PathBuf| {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        name.starts_with(PROFILE.0) && name.ends_with(".rlib")
+    };
+    let found = ctx(std::fs::read_dir(&folder), folder.display())?.flatten().map(|file| file.path()).find(is_it);
+    found.ok_or_else(|| format!("{}: there is no {}*.rlib", folder.display(), PROFILE.0))
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -101,10 +132,13 @@ pub fn collect(place: &Place, host: Target) -> Result<Files, String> {
     let mut files = Files::new();
     let program = place.target.join(host.musl_triple).join("toolchain").join(CLI);
     files.insert(format!("bin/{CLI}"), read(&program)?);
+    files.insert(format!("bin/{PROFDATA}"), read(&place.llvm.join("bin").join(PROFDATA))?);
     for target in TARGETS {
         for (folder, triple) in runtimes(*target) {
             let built = place.target.join(triple).join("release").join(RUNTIME.0);
             files.insert(format!("{folder}/{}", RUNTIME.1), read(&built)?);
+            files.insert(format!("{folder}/{BITCODE}"), read(&built.with_file_name(BITCODE))?);
+            files.insert(format!("{folder}/{}", PROFILE.1), read(&profile(place, triple)?)?);
         }
         let musl = place.sysroot.join("lib/rustlib").join(target.musl_triple).join("lib/self-contained");
         for file in MUSL_FILES {

@@ -140,11 +140,20 @@ async function large(): Promise<void> {
   show("large in a store", (browser.cookies.get(COOKIE) ?? "").length < 200);
 }
 
+/** Without a secret, the sessions of a program are its own, and no other secret opens them. */
+async function ofProgram(): Promise<void> {
+  const browser = new Browser();
+  await session<User>().write(browser, { userId: "9" });
+  show("of the program", (await session<User>({}).read(browser))?.userId);
+  show("with a secret", await session<User>({ secret: "s" }).read(browser));
+}
+
 export async function run(): Promise<string> {
   await inCookie();
   await rotated();
   await inStore();
   await ended();
   await large();
+  await ofProgram();
   return lines.join("\n");
 }

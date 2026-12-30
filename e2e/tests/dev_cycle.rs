@@ -165,23 +165,27 @@ fn a_build_that_fails_leaves_the_one_before() {
     project.wait_for("1");
 }
 
-// covers 041/FR-001
+// covers 041/FR-001, 041/FR-010
 #[test]
 fn only_a_program_of_rt_dev_has_the_client() {
     let project = Project::start(&program(), "dev-client");
     let mut client = Client::connect(project.server.address);
     let page = client.get("/page").body;
     assert!(page.starts_with("<body>page<script src=\"/_rt/dev/client.js?build="), "{page}");
+    let streamed = client.get("/streamed").body;
+    assert!(streamed.starts_with("<body>streamed</body><script src=\"/_rt/dev/client.js?build="), "{streamed}");
     assert!(client.get("/_rt/dev/client.js").body.contains("/_rt/dev/ws"));
     client.send(b"GET /_rt/dev/client.js HTTP/1.1\r\nhost: other.example\r\n\r\n");
     assert_eq!(client.answer().status, 403);
 
     // Without `rt dev` the same program answers those paths itself.
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dev-alone");
-    let server = Server::start(&toolchain().program("dev", &folder), &[]);
-    let mut client = Client::connect(server.address);
-    assert_eq!(client.get("/page").body, "<body>page</body>");
-    assert_eq!(client.get("/_rt/dev/client.js").body, "0");
+    for (name, options) in [("dev-alone", &[][..]), ("dev-release", &["--release"])] {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let server = Server::start(&toolchain().program_with("dev", &folder, options), &[]);
+        let mut client = Client::connect(server.address);
+        let bodies = ["/page", "/streamed", "/_rt/dev/client.js"].map(|path| client.get(path).body);
+        assert_eq!(bodies, ["<body>page</body>", "<body>streamed</body>", "0"], "{name}");
+    }
 }
 
 // covers 041/FR-004

@@ -163,6 +163,10 @@ name = "metrics"
 path = "tests/metrics.rs"
 
 [[test]]
+name = "release"
+path = "tests/release.rs"
+
+[[test]]
 name = "profile"
 path = "tests/profile.rs"
 
@@ -193,6 +197,10 @@ path = "security/attacks.rs"
 [[test]]
 name = "warnings"
 path = "security/warnings.rs"
+
+[[test]]
+name = "tasks"
+path = "tests/tasks.rs"
 
 [[test]]
 name = "browser"

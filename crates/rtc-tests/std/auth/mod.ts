@@ -8,7 +8,7 @@ import type { Duration } from "rt:time";
 import type { Component, TypedHref } from "rt:ui";
 import type { Email } from "rt:validate";
 
-export declare function session<S extends Serializable>(options: { secret: string | Bytes | (string | Bytes)[]; cookie?: string; ttl?: Duration; rolling?: boolean; store?: "cookie" | RedisBackend | Database }): SessionManager<S>;
+export declare function session<S extends Serializable>(options?: { secret?: string | Bytes | (string | Bytes)[]; cookie?: string; ttl?: Duration; rolling?: boolean; store?: "cookie" | RedisBackend | Database }): SessionManager<S>;
 
 export declare function auth<U>(options: { session: SessionManager<{ userId: string }>; load: (id: string) => Promise<U | null> }): Middleware<object, { user: U | null }> & { require(ctx: Ctx): U };
 

@@ -19,6 +19,8 @@ pub struct Facts {
     captures: Vec<BTreeSet<SymbolId>>,
     /// The arrows that use the `this` of the function around them.
     captures_this: Vec<bool>,
+    /// The accessors of object literals that use `this`, which is the object.
+    captures_object: Vec<bool>,
     captured: BTreeSet<SymbolId>,
     /// The names object literals store values under.
     stored: BTreeSet<String>,
@@ -44,6 +46,7 @@ impl Facts {
         let mut facts = Facts {
             captures: vec![BTreeSet::new(); model.functions.len()],
             captures_this: arrows_with_this(model),
+            captures_object: accessors_with_this(model),
             instantiated: reach.instantiated.iter().map(|class| (*class, properties_of(model, *class))).collect(),
             served: served::find(model),
             nocapture,
@@ -140,10 +143,16 @@ impl Facts {
         self.captures_this[id]
     }
 
+    /// Whether the accessor `id` of an object literal uses the object.
+    #[must_use]
+    pub fn captures_object(&self, id: FunctionId) -> bool {
+        self.captures_object[id]
+    }
+
     /// Whether the function value of `id` needs an environment.
     #[must_use]
     pub fn has_environment(&self, id: FunctionId) -> bool {
-        !self.captures[id].is_empty() || self.captures_this[id]
+        !self.captures[id].is_empty() || self.captures_this[id] || self.captures_object[id]
     }
 
     /// Whether an object may hold a value under `name`.
@@ -261,6 +270,13 @@ fn properties_of(model: &Model<'_>, class: ClassId) -> Vec<Property> {
 fn arrows_with_this(model: &Model<'_>) -> Vec<bool> {
     let uses = model.functions.iter().zip(&model.uses);
     uses.map(|(info, uses)| uses.uses_this && info.kind == FunctionKind::Arrow).collect()
+}
+
+/// Which functions are accessors of object literals that use `this`, themselves or in an arrow.
+fn accessors_with_this(model: &Model<'_>) -> Vec<bool> {
+    let is_accessor = |kind| matches!(kind, FunctionKind::Getter | FunctionKind::Setter);
+    let infos = model.functions.iter().enumerate();
+    infos.map(|(id, info)| info.class.is_none() && is_accessor(info.kind) && model.uses_this(id)).collect()
 }
 
 /// Whether a value of type `ty` may be a string.
