@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use rtc_assets::font::Face;
 use rtc_assets::image::{Kept, picture};
 use rtc_assets::module::{ImageFacts, Kind, classes, file, font, kind};
 
@@ -65,8 +66,13 @@ fn the_classes_are_the_properties_of_an_object() {
 
 #[test]
 fn a_text_of_a_file_cannot_end_the_string_that_has_it() {
-    let text = font("A \"b\" \\ \n\u{2028}é", "/_a/a.woff2");
+    let face =
+        Face { family: Some("A \"b\" \\ \n\u{2028}é".to_owned()), weight: "100 900".to_owned(), style: "italic" };
+    let text = font(&face, "a", "/_a/a.woff2");
     let family = "\"A \\\"b\\\" \\\\ \\u{a}\\u{2028}é\"";
-    assert_eq!(text, format!("const font = {{ family: {family}, url: \"/_a/a.woff2\" }};\n\nexport default font;\n"));
+    let expected =
+        format!("  family: {family},\n  url: \"/_a/a.woff2\",\n  weight: \"100 900\",\n  style: \"italic\",\n");
+    assert_eq!(text, format!("const font = {{\n{expected}}};\n\nexport default font;\n"));
+    assert!(font(&Face { family: None, ..face }, "a", "").contains("family: \"a\""));
     assert!(file("/_a/a.txt", "text/plain").contains("{ url: \"/_a/a.txt\", type: \"text/plain\" }"));
 }

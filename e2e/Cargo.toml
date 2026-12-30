@@ -199,5 +199,9 @@ name = "warnings"
 path = "security/warnings.rs"
 
 [[test]]
+name = "tasks"
+path = "tests/tasks.rs"
+
+[[test]]
 name = "browser"
 path = "tests/browser.rs"

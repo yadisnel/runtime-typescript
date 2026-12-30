@@ -45,9 +45,9 @@ impl Summary {
             summary.unknown.push(graph.targets(*var).iter().any(own));
             let (flows, held) = (graph.reached(*var, false), graph.reached(*var, true));
             for (other, (_, to, held_there)) in nodes.iter().enumerate().filter(|(other, _)| *other != index) {
-                if to == var || flows.contains(to) {
+                if to == var || flows[*to] {
                     summary.flows.push((index, other, held_here == held_there));
-                } else if held.contains(to) {
+                } else if held[*to] {
                     summary.holds.push((index, other));
                 }
             }

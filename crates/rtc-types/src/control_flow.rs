@@ -574,20 +574,6 @@ impl Checker {
         self.leave(frames, &ends);
     }
 
-    /// Where the loop assigns last each variable its head declares.
-    fn record_head_assignments(&mut self, looping: &ForStmt) {
-        let Some(rtc_swc::ast::VarDeclOrExpr::VarDecl(var)) = &looping.init else { return };
-        let last = crate::flow::last_assignments_of_loop(looping);
-        for declarator in &var.decls {
-            if let Pat::Ident(name) = &declarator.name
-                && let Some(index) = self.lookup_local(&name.id.sym)
-                && let Some(at) = last.get(&*name.id.sym)
-            {
-                self.declared.last_assigned.insert(index, *at);
-            }
-        }
-    }
-
     /// A classic `for`: its declarations in their own scope, then the test, the body, which may not run, and the
     /// update.
     pub(crate) fn check_for(&mut self, looping: &ForStmt) {
@@ -606,7 +592,6 @@ impl Checker {
             }
             None => {}
         }
-        self.record_head_assignments(looping);
         let frames = self.open_frame();
         let entry = self.state_since(frames);
         let (test, update) = (looping.test.as_deref(), looping.update.as_deref());
@@ -772,12 +757,6 @@ impl Checker {
             let index = self.declare(&binding.id.sym, ty, SymbolKind::Let, binding.id.span);
             self.symbols[index].reached = true;
             self.mark_assigned(index);
-            if crate::check_decl::assigned_names(handler.body.stmts.iter()).iter().any(|n| *n == *binding.id.sym) {
-                self.declared.reassigned.insert(index);
-            }
-            if let Some(at) = crate::flow::last_assignments(&handler.body.stmts).get(&*binding.id.sym) {
-                self.declared.last_assigned.insert(index, *at);
-            }
         } else if let Some(pattern) = &handler.param {
             // A destructured binding reads what is thrown, of unknown type.
             self.bind_pattern(pattern, well_known::UNKNOWN, Binding::New(SymbolKind::Let));

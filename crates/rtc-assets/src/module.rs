@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use crate::font::Face;
 use crate::image::{Format, Picture};
 
 /// What an asset is, by the end of its path.
@@ -112,11 +113,15 @@ pub fn classes(names: &BTreeMap<String, String>) -> String {
 /// The module of a style sheet of the whole page, which gives nothing.
 pub const SHEET: &str = "export {};\n";
 
-/// The module of a font of the family `family` that is served at `url`.
+/// The module of the font `face` that is served at `url`; `name` is its family when it does not say it.
 #[must_use]
-pub fn font(family: &str, url: &str) -> String {
-    let (family, url) = (quoted(family), quoted(url));
-    format!("const font = {{ family: {family}, url: {url} }};\n\nexport default font;\n")
+pub fn font(face: &Face, name: &str, url: &str) -> String {
+    let family = quoted(face.family.as_deref().unwrap_or(name));
+    let (url, weight, style) = (quoted(url), quoted(&face.weight), quoted(face.style));
+    format!(
+        "const font = {{\n  family: {family},\n  url: {url},\n  weight: {weight},\n  style: {style},\n}};\n\n\
+         export default font;\n"
+    )
 }
 
 /// The module of any other file, of the type `media_type`, that is served at `url`.
@@ -127,7 +132,8 @@ pub fn file(url: &str, media_type: &str) -> String {
 }
 
 /// `text` as a string of TypeScript.
-fn quoted(text: &str) -> String {
+#[must_use]
+pub fn quoted(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
         match c {

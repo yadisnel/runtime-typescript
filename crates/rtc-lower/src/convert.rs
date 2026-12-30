@@ -120,7 +120,13 @@ impl FunctionCx<'_, '_> {
         if let Some(tuple) = self.cx.tuple_in(&source, target) {
             return self.shown_tuple(value, &tuple, span).map(Some);
         }
-        self.cx.array_in(&source, target).map(|array| self.shown_array(value, &array, span)).transpose()
+        // Nothing else has a new `[]` yet, so it is made as the array that it goes for.
+        let is_new = source == Type::array(Type::Undefined) && self.fresh.contains_key(&value);
+        self.cx
+            .array_in(&source, target)
+            .filter(|_| !is_new)
+            .map(|array| self.shown_array(value, &array, span))
+            .transpose()
     }
 
     /// `value`, an object or a function, as the member of `unknown` or `object` that holds it.
@@ -180,10 +186,6 @@ impl FunctionCx<'_, '_> {
         let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
             return self.fail(span, "a tuple as an array");
-        }
-        let is_empty_list = |m: &Type| *m == Type::array(Type::Undefined);
-        if takes_array && others.iter().any(is_empty_list) {
-            return self.fail(span, "an array of `undefined` as another array");
         }
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);

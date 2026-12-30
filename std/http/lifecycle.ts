@@ -22,6 +22,8 @@ type ConfigureHook = HookOf<i64>;
 const starts: Hook[] = [];
 const stops: Hook[] = [];
 const reloads: Hook[] = [];
+/** What the library does before the hooks of the end, which close what the program opened. */
+const drains: Hook[] = [];
 const configures: ConfigureHook[] = [];
 
 function shown(error: unknown): string {
@@ -74,9 +76,14 @@ async function followStart(): Promise<void> {
   ended(START, await run(starts, core, true));
 }
 
+/** The hooks of the end, in their order. Those of the program may leave work for those of the library. */
+function ending(): Hook[] {
+  return [...drains, ...stops.toReversed(), ...drains];
+}
+
 async function followStop(): Promise<void> {
   const core = await comes(STOP);
-  ended(STOP, await run(stops.toReversed(), core, false));
+  ended(STOP, await run(ending(), core, false));
 }
 
 async function followReloads(): Promise<void> {
@@ -121,6 +128,11 @@ export function onStop(f: (core: CoreId) => void | Promise<void>): void {
   stops.push(f);
 }
 
+/** Runs `f` when the requests have ended, before the hooks of `onStop` and after them. */
+export function beforeStops(f: () => Promise<void>): void {
+  drains.push(f);
+}
+
 /** Runs `f` on every core each time that the process gets `SIGHUP`. What it throws goes to the log. */
 export function onReload(f: () => void | Promise<void>): void {
   reloads.push(() => f());
@@ -139,7 +151,7 @@ export async function startHooks(core: CoreId): Promise<void> {
 
 /** Runs those of `onStop`, and throws the errors that they gave. */
 export async function stopHooks(core: CoreId): Promise<void> {
-  throwAll(await run(stops.toReversed(), core, false));
+  throwAll(await run(ending(), core, false));
 }
 
 const _following: Promise<void>[] = [

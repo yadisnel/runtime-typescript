@@ -71,7 +71,12 @@ pub struct Router {
     pub origins: Vec<Origin>,
     /// The route files without a handler, and the middleware files without a middleware.
     pub diagnostics: Vec<GraphDiagnostic>,
+    /// The style sheets of the pages, as [`Router::text`] writes them. Many pages have the same.
+    pub(crate) styles: Vec<String>,
 }
+
+/// The style sheets of a page of some modules, as the router gives them to `rt:ui/page`; none when it has no sheet.
+pub type StylesOf<'s> = dyn Fn(&[usize]) -> Option<String> + 's;
 
 /// The part of a text that imports or calls what a file exports, and the export.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -101,7 +106,7 @@ pub(crate) type What<'t> = (&'static str, &'t str);
 /// A route file, with the place of each method that it exports. The `GET` of a page is its component, and that of a site
 /// file its default export.
 pub(crate) struct File {
-    module: usize,
+    pub module: usize,
     methods: Vec<(&'static str, Export)>,
     pub page: Option<Page>,
     /// The function that makes a handler of a site file.
@@ -164,6 +169,12 @@ impl<'r> Files<'r> {
 /// The router of `routes`, the ones of a project with the graph `graph`, whose layouts have `slots`; none without a route.
 #[must_use]
 pub fn router(graph: &Graph, routes: &[Route], slots: &[Slot]) -> Option<Router> {
+    styled_router(graph, routes, slots, &|_| None)
+}
+
+/// The same, whose pages have the style sheets that `styles` gives.
+#[must_use]
+pub fn styled_router(graph: &Graph, routes: &[Route], slots: &[Slot], styles: &StylesOf<'_>) -> Option<Router> {
     let mut files = Files::default();
     let mut served: Vec<Served<'_>> = Vec::new();
     for route in routes {
@@ -176,7 +187,7 @@ pub fn router(graph: &Graph, routes: &[Route], slots: &[Slot]) -> Option<Router>
     }
     let Files { all, places, diagnostics } = files;
     (!served.is_empty()).then(|| {
-        let mut own = written(graph, (&all, &places), &served, slots);
+        let mut own = written(graph, (&all, &places), &served, (slots, styles));
         own.diagnostics.splice(0..0, diagnostics);
         own
     })
@@ -186,7 +197,7 @@ fn written(
     graph: &Graph,
     (files, places): (&[File], &BTreeMap<&str, usize>),
     served: &[Served<'_>],
-    slots: &[Slot],
+    (slots, styles): (&[Slot], &StylesOf<'_>),
 ) -> Router {
     let mut router = Router { text: HEAD.to_owned(), ..Default::default() };
     let is_cover = |id: &usize| graph.modules[*id].entry == Some(EntryKind::Layout);
@@ -197,7 +208,7 @@ fn written(
     let covers = covers(graph, &mut router);
     router.text.push_str(if covers.iter().any(|cover| cover.kind == Kind::Loading) { pages::LOADING } else { "" });
     let paths = served.iter().map(|route| graph.modules[files[route.file].module].path.as_str());
-    let slots = Slots { all: slots, files, places, covers: &covers, host: None, pattern: None };
+    let slots = Slots { all: slots, files, places, covers: &covers, host: None, pattern: None, styles };
     let mut refusals = Refusals::of(slots, paths);
     router.text.push_str(if refusals.is_some() { REFUSALS } else { "" });
     for (at, file) in files.iter().enumerate() {
@@ -234,9 +245,16 @@ fn written(
         case(&mut router, &label, (pattern, path), (*file, &files[*file]), &own);
     }
     router.text.push_str("  }\n}\n");
-    let refusals = if refusals.is_some() { ", REFUSALS" } else { "" };
-    router.text.push_str(&HANDLE.replace("{refusals}", refusals));
+    write_end(&mut router, if refusals.is_some() { ", REFUSALS" } else { "" });
     router
+}
+
+/// The style sheets of the pages and the function that answers a request.
+fn write_end(router: &mut Router, refusals: &str) {
+    for (at, styles) in std::mem::take(&mut router.styles).iter().enumerate() {
+        line(&mut router.text, format_args!("\nconst STYLES${at} = {styles};"));
+    }
+    router.text.push_str(&HANDLE.replace("{refusals}", refusals));
 }
 
 /// A middleware file: its folder, and the default export in its module.

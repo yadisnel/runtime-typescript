@@ -103,11 +103,17 @@ export function style(to: Output, value: string | StyleProperties | null | undef
     attribute(to, "style", value);
     return;
   }
+  const text = declarations(value);
+  attribute(to, "style", text === "" ? null : text);
+}
+
+/** The text of a `style` that is an object. */
+export function declarations(value: StyleProperties): string {
   let text = "";
   for (const [name, given] of Object.entries(value)) {
     if (given !== null && given !== undefined) {
       text += declaration(name, given);
     }
   }
-  attribute(to, "style", text === "" ? null : text);
+  return text;
 }

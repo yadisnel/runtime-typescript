@@ -4,16 +4,11 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::{
-    AssignTargetPat, BinaryOp, Decl, ExportSpecifier, Expr, Lit, ModuleDecl, ModuleExportName, ModuleItem,
-    ObjectPatProp, Pat, UnaryOp,
-};
-use rtc_swc::common::{BytePos, Spanned as _};
+use rtc_swc::ast::{AssignTargetPat, BinaryOp, Expr, Lit, ObjectPatProp, Pat, UnaryOp};
 
 use crate::binder::{BodyRuns, Checker, ReturnContext, Symbol, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
 use crate::optional_chains::{is_chain, property_read};
-use crate::walk::{Visit, walk_stmt};
 
 /// What a condition tells about one name: its symbol and its type where the condition has the value it was asked for.
 pub(crate) type Fact = (usize, TypeId);
@@ -62,13 +57,13 @@ impl Checker {
     /// called: what the code around tells holds in it only when the function is a value, and the name is a constant or
     /// nothing assigns it after the function is made. What is told around a field does not hold in its value.
     fn frames_that_reach(&self, symbol: usize) -> usize {
-        let Symbol { kind, depth, decl, file, .. } = &self.symbols[symbol];
-        let is_exported = *kind == SymbolKind::Let && self.declared.exported_names.contains(&(*file, decl.lo));
+        let Symbol { depth, .. } = &self.symbols[symbol];
+        let last = self.last_assigned(symbol);
         let stops = |function: &&ReturnContext| {
-            let assigned = self.declared.last_assigned.get(&symbol).is_some_and(|last| *last > function.start);
+            let assigned = last.is_some_and(|last| last > function.start);
             let is_told = match function.runs {
                 BodyRuns::Here => true,
-                BodyRuns::AsValue => !is_exported && !assigned,
+                BodyRuns::AsValue => !assigned,
                 BodyRuns::Later => false,
             };
             function.scope > *depth && !is_told
@@ -689,7 +684,7 @@ impl Checker {
         }
         let steady = match self.symbols[symbol].kind {
             SymbolKind::Const => true,
-            SymbolKind::Parameter | SymbolKind::Let => !self.declared.reassigned.contains(&symbol),
+            SymbolKind::Parameter | SymbolKind::Let => self.last_assigned(symbol).is_none(),
             _ => false,
         };
         steady.then(|| format!("[{symbol}: {name}]"))
@@ -1118,7 +1113,7 @@ fn assigned_in_loop(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
 }
 
 /// The names and the properties the pattern an assignment writes to gives a value.
-fn assigned_by_target(pattern: &AssignTargetPat, out: &mut Vec<String>) {
+pub(crate) fn assigned_by_target(pattern: &AssignTargetPat, out: &mut Vec<String>) {
     match pattern {
         AssignTargetPat::Array(array) => assigned_by(&Pat::Array(array.clone()), out),
         AssignTargetPat::Object(object) => assigned_by(&Pat::Object(object.clone()), out),
@@ -1127,7 +1122,7 @@ fn assigned_by_target(pattern: &AssignTargetPat, out: &mut Vec<String>) {
 }
 
 /// The names and the properties a pattern assigns.
-fn assigned_by(pat: &Pat, out: &mut Vec<String>) {
+pub(crate) fn assigned_by(pat: &Pat, out: &mut Vec<String>) {
     match pat {
         Pat::Ident(binding) => out.push(binding.id.sym.to_string()),
         Pat::Expr(target) => match without_assertions(target) {
@@ -1292,134 +1287,5 @@ fn written_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
             let (root, path) = written_path(property_read(inner)?)?;
             Some((root, format!("{path}.{name}")))
         }
-    }
-}
-
-/// Where each name the statements assign is assigned last, as the functions made after it see it: an assignment inside
-/// another statement counts at its end, and one inside a function at no known point.
-pub(crate) fn last_assignments(stmts: &[rtc_swc::ast::Stmt]) -> HashMap<String, BytePos> {
-    let mut found = LastAssignments::default();
-    for stmt in stmts {
-        found.stmt(stmt);
-    }
-    found.last
-}
-
-/// The same for the names a module assigns; what it exports by name another module may read at any time.
-pub(crate) fn last_assignments_of_module(module: &rtc_swc::ast::Module) -> HashMap<String, BytePos> {
-    let mut found = LastAssignments::default();
-    crate::walk::walk_module(&mut found, module);
-    for item in &module.body {
-        let ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(export)) = item else { continue };
-        for specifier in export.specifiers.iter().filter(|_| export.src.is_none()) {
-            if let ExportSpecifier::Named(named) = specifier
-                && let ModuleExportName::Ident(name) = &named.orig
-            {
-                found.last.insert(name.sym.to_string(), BytePos(u32::MAX));
-            }
-        }
-    }
-    found.last
-}
-
-/// The same for the names the test, the update and the body of a `for` assign.
-pub(crate) fn last_assignments_of_loop(looping: &rtc_swc::ast::ForStmt) -> HashMap<String, BytePos> {
-    let mut found = LastAssignments::default();
-    looping.test.iter().chain(&looping.update).for_each(|expr| found.expr(expr));
-    found.stmt(&looping.body);
-    found.last
-}
-
-/// The walk of [`last_assignments`].
-#[derive(Default)]
-struct LastAssignments {
-    last: HashMap<String, BytePos>,
-    /// Where the outermost statement being walked ends, or the end of time in a function.
-    end: Option<BytePos>,
-}
-
-impl LastAssignments {
-    /// Walks with every assignment at `end`, unless something around already counts further on.
-    fn until(&mut self, end: BytePos, walk: impl FnOnce(&mut Self)) {
-        let around = self.end;
-        self.end = Some(around.map_or(end, |around| around.max(end)));
-        walk(self);
-        self.end = around;
-    }
-
-    /// Walks a function, where what is assigned to its own variables, `own`, is not of the code around it.
-    fn inside(&mut self, own: &OwnNames, walk: impl FnOnce(&mut Self)) {
-        let mut inner = Self { last: HashMap::new(), end: Some(BytePos(u32::MAX)) };
-        walk(&mut inner);
-        self.last.extend(inner.last.into_iter().filter(|(name, _)| !own.0.contains(name)));
-    }
-}
-
-/// The names of the parameters and the variables of a function, those of the functions in it apart.
-#[derive(Default)]
-struct OwnNames(Vec<String>);
-
-impl OwnNames {
-    fn add(&mut self, pat: &Pat) {
-        let mut names = Vec::new();
-        crate::patterns::pattern_names(pat, &mut names);
-        self.0.extend(names.into_iter().map(|(name, _)| name));
-    }
-}
-
-impl<'a> Visit<'a> for OwnNames {
-    fn decl(&mut self, decl: &'a Decl) {
-        if let Decl::Var(var) = decl {
-            var.decls.iter().for_each(|declarator| self.add(&declarator.name));
-        }
-    }
-
-    fn expr(&mut self, _: &'a Expr) {}
-}
-
-impl<'a> Visit<'a> for LastAssignments {
-    fn stmt(&mut self, stmt: &'a rtc_swc::ast::Stmt) {
-        use rtc_swc::ast::Stmt;
-        match stmt {
-            Stmt::Block(_) | Stmt::Labeled(_) | Stmt::Return(_) | Stmt::Throw(_) => walk_stmt(self, stmt),
-            _ => self.until(stmt.span().hi, |found| walk_stmt(found, stmt)),
-        }
-    }
-
-    fn function(&mut self, function: &'a rtc_swc::ast::Function) {
-        let mut own = OwnNames::default();
-        function.params.iter().for_each(|param| own.add(&param.pat));
-        function.body.iter().flat_map(|body| &body.stmts).for_each(|stmt| own.stmt(stmt));
-        self.inside(&own, |found| crate::walk::walk_function(found, function));
-    }
-
-    fn expr(&mut self, expr: &'a Expr) {
-        use rtc_swc::ast::{AssignTarget, SimpleAssignTarget};
-        let assigned = match expr {
-            Expr::Arrow(arrow) => {
-                let mut own = OwnNames::default();
-                arrow.params.iter().for_each(|param| own.add(param));
-                if let rtc_swc::ast::ArrowFunctionBody::FunctionBody(body) = &*arrow.body {
-                    body.stmts.iter().for_each(|stmt| own.stmt(stmt));
-                }
-                self.inside(&own, |found| crate::walk::walk_expr(found, expr));
-                return;
-            }
-            Expr::Assign(assign) => match &assign.left {
-                AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => Some((&binding.id.sym, assign.span.lo)),
-                _ => None,
-            },
-            Expr::Update(update) => match update.arg.as_ref() {
-                Expr::Ident(name) => Some((&name.sym, update.span.lo)),
-                _ => None,
-            },
-            _ => None,
-        };
-        if let Some((name, at)) = assigned {
-            let at = self.end.unwrap_or(at);
-            let last = self.last.entry(name.to_string()).or_insert(at);
-            *last = (*last).max(at);
-        }
-        crate::walk::walk_expr(self, expr);
     }
 }

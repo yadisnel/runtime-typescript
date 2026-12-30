@@ -41,6 +41,22 @@ fn a_module_with_elements_imports_the_runtime_of_jsx_when_there_is_one() {
 }
 
 #[test]
+fn the_modules_of_rt_are_those_of_the_project_when_it_is_the_library() {
+    let mut provider = MemoryProvider::default();
+    for path in ["ui/mod.ts", "ui/jsx-runtime.ts"] {
+        provider.insert_file(&format!("/t/std/{path}"), b"export {};\n".to_vec());
+    }
+    provider.insert_file("/t/std/ui/a.tsx", b"import \"./jsx-runtime.ts\";\nexport const a = <p>a</p>;\n".to_vec());
+    provider.insert_file("/t/std/src/main.ts", b"import \"../ui/a.tsx\";\n".to_vec());
+    let context =
+        Context { project: "/t/std".to_owned(), toolchain: "/t".to_owned(), is_std: true, ..Context::default() };
+    let graph = build(&provider, &context, &entries(&provider, "/t/std"));
+    assert!(graph.diagnostics.is_empty(), "{:?}", graph.diagnostics);
+    let all: Vec<usize> = (0..graph.modules.len()).collect();
+    assert_eq!(paths(&graph, &all), ["src/main.ts", "ui/a.tsx", "ui/jsx-runtime.ts"]);
+}
+
+#[test]
 fn an_application_imports_what_its_settings_ask_for() {
     let imported = |path: &str, text: &str, of_application: &[&'static str]| {
         let mut provider = MemoryProvider::default();
@@ -285,4 +301,43 @@ fn reads_of_types_and_of_names_nobody_exports_are_not_reported() {
         ("src/types-only.ts", "export type Only = 1;\n"),
     ]);
     assert_eq!(tdz_names(&g), ["real"], "{:?}", g.diagnostics);
+}
+
+#[test]
+fn a_call_of_asset_is_an_import_of_the_file_in_the_folder_of_the_assets() {
+    let main = "import { asset as at } from \"rt:ui\";\nexport const all = [at(\"robots.txt\"), at(\n  `docs/a.json`,\n), $0];\n\
+        const $0 = 1;\nexport const after = 2;\n";
+    let g = graph(&[("src/main.ts", main), ("assets/robots.txt", "all"), ("assets/docs/a.json", "{}")]);
+    let found: Vec<&str> =
+        g.diagnostics.iter().map(|one| one.code).filter(|code| *code != codes::UNKNOWN_STD).collect();
+    assert!(found.is_empty(), "{:?}", g.diagnostics);
+    let targets: Vec<(&str, u32)> = g.modules[0]
+        .imports
+        .iter()
+        .filter_map(|edge| Some((g.modules[edge.target?].path.as_str(), edge.start)))
+        .collect();
+    let place = |text: &str| u32::try_from(main.find(text).expect("it is there")).expect("a short text");
+    assert_eq!(targets, [("assets/./robots.txt", place("\"robots")), ("assets/./docs/a.json", place("`docs"))]);
+    assert!(rtc_resolve::assets::is_named(targets[0].0) && !rtc_resolve::assets::is_named("assets/robots.txt"));
+    assert_eq!(g.modules[0].text(), main);
+}
+
+#[test]
+fn a_call_of_asset_names_a_file_that_the_build_can_find() {
+    let of_call = |call: &str| {
+        let main = format!("import {{ asset }} from \"rt:ui\";\nconst name = \"a.txt\";\nexport const one = {call};\n");
+        let g = graph(&[("src/main.ts", &main), ("assets/a.txt", ""), ("assets/b/c.txt", ""), ("secret.txt", "")]);
+        let found = g.diagnostics.iter().find(|one| one.code != codes::UNKNOWN_STD);
+        found.map(|one| (one.code, main[one.start as usize..one.end as usize].to_owned()))
+    };
+    assert_eq!(of_call("asset(\"a.txt\")"), None);
+    assert_eq!(of_call("asset(\"b/c.txt\")"), None);
+    for given in ["name", "`${name}`", "\"../secret.txt\"", "\"/a.txt\"", "\"\"", "\"./a.txt\"", "\"b//c.txt\""] {
+        assert_eq!(of_call(&format!("asset({given})")), Some((codes::ASSET_PATH, given.to_owned())), "{given}");
+    }
+    for given in ["\"none.txt\"", "\"b\"", "\"A.txt\""] {
+        assert_eq!(of_call(&format!("asset({given})")), Some((codes::NOT_FOUND, given.to_owned())), "{given}");
+    }
+    let other = graph(&[("src/main.ts", "import file from \"asset:a.txt\";\n"), ("assets/a.txt", "")]);
+    assert_eq!(other.diagnostics[0].code, codes::UNSUPPORTED_SCHEME);
 }

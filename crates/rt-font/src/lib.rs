@@ -11,6 +11,7 @@ mod closure;
 mod cmap;
 mod colors;
 mod data;
+mod face;
 mod glyf;
 mod layout;
 mod name;

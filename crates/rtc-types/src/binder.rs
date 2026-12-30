@@ -115,8 +115,6 @@ pub(crate) struct DeclaredState {
     pub type_literal_depth: usize,
     /// The names the imports of the program bind.
     pub imported: Vec<crate::imports::ImportedName>,
-    /// The `let`s, parameters and `catch` bindings their scope assigns again after their declaration.
-    pub reassigned: HashSet<usize>,
     /// The names destructured together from one value of a union type.
     pub groups: Vec<crate::aliases::DestructuredGroup>,
     /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
@@ -229,10 +227,9 @@ pub(crate) struct DeclaredState {
     pub exhaustive: HashSet<(usize, BytePos)>,
     /// The module each namespace of `import * as` holds the types of.
     pub namespace_modules: HashMap<usize, usize>,
-    /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
-    pub last_assigned: HashMap<usize, BytePos>,
-    /// For each block being checked, innermost last, where each name it assigns is assigned last.
-    pub block_assignments: Vec<HashMap<String, BytePos>>,
+    /// Where each `let`, parameter and `catch` binding that something assigns after its declaration is assigned last,
+    /// by its file and its place.
+    pub last_assigned: HashMap<(usize, BytePos), BytePos>,
     /// The variables whose declaration has not been reached (`late.rs`).
     pub late: HashMap<usize, crate::late::LateVariable>,
     /// The bodies whose type may be asked for before the checker reaches them (`late_returns.rs`).
