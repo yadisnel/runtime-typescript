@@ -2,7 +2,7 @@
 
 #![cfg(target_os = "linux")]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -17,14 +17,18 @@ const USUAL_BODY: usize = 1 << 20;
 /// `limits.headers`, the same.
 const USUAL_HEADERS: usize = 64 << 10;
 
-static SERVER: LazyLock<Server> = LazyLock::new(|| {
+static PROGRAM: LazyLock<PathBuf> = LazyLock::new(|| {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
-    let program = Toolchain::install(folder).program("attacked", &folder.join("attacked"));
-    Server::start(&program, &[])
+    Toolchain::install(folder).program("attacked", &folder.join("attacked"))
 });
 
+thread_local! {
+    /// The server of a test, which ends with the thread of the test.
+    static SERVER: Server = Server::start(&PROGRAM, &[]);
+}
+
 fn client() -> Client {
-    Client::connect(SERVER.address)
+    Client::connect(SERVER.with(|server| server.address))
 }
 
 fn get(path: &str) -> Answer {
