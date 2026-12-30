@@ -1,0 +1,9 @@
+[package]
+name = "led"
+version = "0.1.0"
+
+[server]
+port = 3000
+
+[shutdown]
+drain = "2s"

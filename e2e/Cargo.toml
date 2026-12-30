@@ -240,5 +240,10 @@ path = "tests/tasks.rs"
 required-features = ["services"]
 
 [[test]]
+name = "leaders"
+path = "tests/leaders.rs"
+required-features = ["services"]
+
+[[test]]
 name = "browser"
 path = "tests/browser.rs"
