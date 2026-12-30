@@ -30,7 +30,7 @@ const EMPTY: u32 = 0;
 const TABLE_COUNT: usize = 8;
 const TABLE_SLOTS: usize = 16;
 
-/// The tags of the ways to hold a value whose type is not known, in the order `contracts/layouts.md`.
+/// The tags of the ways to hold a value whose type is not known, in the order of `contracts/layouts.md`.
 mod tag {
     pub const BOOLEAN: u64 = 0;
     pub const I64: u64 = 1;

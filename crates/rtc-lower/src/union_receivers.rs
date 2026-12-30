@@ -1,5 +1,5 @@
-//! The calls of a member of a value that is one of several arrays, each with its elements held in its own way
-//!: `(number[] | string[]).map(f)` calls the `map` of the array it is.
+//! The calls of a member of a value that is one of several arrays, each with its elements held in its own way:
+//! `(number[] | string[]).map(f)` calls the `map` of the array it is.
 
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::{Span, Spanned};

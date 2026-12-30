@@ -1,7 +1,7 @@
 # Contract: the JSON reader of the runtime
 
 The functions of `crates/rt-abi/src/json_read.rs`, which the decoders of each type and `std/json` call. They
-follow the rules `contracts/api-rt-abi.md`: a text is a string of rt, and a function that throws leaves its
+follow the rules of `api-rt-abi.md`: a text is a string of rt, and a function that throws leaves its
 exception to the caller.
 
 `reader` is an array of `i64` that the program makes empty and `rt_json_read_open` fills. Its words are the state of the

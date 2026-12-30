@@ -47,7 +47,7 @@ pub(crate) struct Element {
     held: Held,
 }
 
-/// Those of each class, in the order `contracts/layouts.md`.
+/// Those of each class, in the order of `contracts/layouts.md`.
 const ELEMENTS: [Element; 12] = [
     Element { class: "Int8Array", ty: Type::I8, held: Held::Signed },
     Element { class: "Uint8Array", ty: Type::I8, held: Held::Unsigned },

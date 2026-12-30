@@ -1,6 +1,6 @@
 # Contract: `rt:http` server
 
-Exports of `rt:http` for serving. `query`, `action`, `stream` and `task` are.
+Exports of `rt:http` for serving. [Server functions](api-server-functions.md) have `query`, `action`, `stream` and `task`.
 
 ### `serve`
 
@@ -461,7 +461,7 @@ Every answer of the server has these headers, also a redirect of `rt.toml`, an e
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `X-Frame-Options` | `SAMEORIGIN` |
 | `Strict-Transport-Security` | `max-age=31536000`, only to a client that came through TLS |
-| `Content-Security-Policy` | the one |
+| `Content-Security-Policy` | the policy of the page |
 
 `[security]` in `rt.toml` changes them for the project, and `securityHeaders` for the answers of a folder. A header that a
 handler writes itself comes before both. One without a value does not go to the client, so a handler that answers with an

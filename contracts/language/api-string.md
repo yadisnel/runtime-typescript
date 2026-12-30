@@ -112,7 +112,7 @@ Two-way search on the bytes, result in UTF-16 units.
 isWellFormed(): boolean;
 ```
 
-False when the string has lone surrogates (flag).
+False when the string has lone surrogates.
 
 ### `String.prototype.lastIndexOf`
 

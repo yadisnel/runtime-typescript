@@ -100,9 +100,9 @@ pub use rt_engine::use_engine_allocator;
 use backend::{BackendError, Choice, Probe};
 use cores::{CoresError, Machine, Plan, Request};
 
-/// The default time after which a task should yield (data model).
+/// The default time after which a task should yield.
 const DEFAULT_TASK_QUOTA: Duration = Duration::from_micros(500);
-/// The default backlog of a listening socket (data model).
+/// The default backlog of a listening socket.
 const DEFAULT_BACKLOG: u32 = 4096;
 
 /// How the connections of a reuseport group reach the cores.
@@ -126,7 +126,7 @@ impl Steer {
     }
 }
 
-/// The options of [`listen`](crate::listen) (data model).
+/// The options of [`listen`](crate::listen).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListenOptions {
     /// The `listen` backlog.
@@ -143,7 +143,7 @@ impl Default for ListenOptions {
     }
 }
 
-/// The default time a task may hold its core before the stall detector reports it (data model).
+/// The default time a task may hold its core before the stall detector reports it.
 const DEFAULT_STALL_THRESHOLD: Duration = Duration::from_millis(50);
 /// The default length of each core's queue of blocking calls.
 const DEFAULT_BLOCKING_QUEUE: u32 = 1024;
@@ -350,7 +350,7 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    /// A builder with the defaults of the data model.
+    /// A builder with every default.
     #[must_use]
     pub fn builder() -> Builder {
         Builder::default()

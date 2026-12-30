@@ -11,7 +11,7 @@ rt test    # run the tests, each with an empty database in memory
 rt build   # make the executable
 ```
 
-`rt dev` serves the page in <http://localhost:8080>. Its form works without JavaScript.
+`rt dev` serves the page in <http://localhost:3000>. Its form works without JavaScript.
 
 The functions of `src/server/items.server.ts` read the items and add them. That file never goes to the browser.
 `src/routes/_layout.tsx` is what every page has around it, and the executable carries the files of `assets/` that the

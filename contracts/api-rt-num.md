@@ -549,7 +549,7 @@ bytes are 0.
 class decimal { private constructor(); }
 ```
 
-128-bit decimal: 28 significant digits, scale 0 to 28. Never `f64` for money (section 3.2).
+128-bit decimal: 28 significant digits, scale 0 to 28. Never `f64` for money.
 
 ### `decimal.from`
 

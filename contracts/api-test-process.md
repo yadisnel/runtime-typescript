@@ -1,6 +1,6 @@
 # Contract: the core under a test
 
-The entry points of `rt-abi` for `rt:test`, under the rules of the contract `api-rt-abi.md`. They
+The entry points of `rt-abi` for `rt:test`, under the rules of `api-rt-abi.md`. They
 change the core that calls them, and no other.
 
 ### `rt_test_seed`

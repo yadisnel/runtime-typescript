@@ -3,7 +3,7 @@
 #   rt build
 #   docker build -t {{name}} .
 #   mkdir data
-#   docker run --rm --user "$(id -u):$(id -g)" -p 8080:8080 \
+#   docker run --rm --user "$(id -u):$(id -g)" -p 3000:3000 \
 #     -v "$PWD/data:/data" -e APP_DATABASE=/data/{{name}}.db {{name}}
 FROM scratch
 COPY dist/{{name}} /app

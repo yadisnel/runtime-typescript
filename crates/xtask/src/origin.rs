@@ -143,17 +143,13 @@ pub fn refresh(root: &Path, blocks: &mut [Block]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Replaces the generated section of `doc` (or inserts it before `## Fix log`, or at the end) with `section`.
+/// Replaces the generated section of `doc` (or puts it at the end) with `section`.
 #[must_use]
 pub fn splice(doc: &str, section: &str) -> String {
     if let (Some(start), Some(end)) = (doc.find(START), doc.find(END)) {
         return format!("{}{section}{}", &doc[..start], &doc[end + END.len()..]);
     }
-    let insert = format!("## File inventory\n\n{section}\n\n");
-    match doc.find("## Fix log") {
-        Some(at) => format!("{}{insert}{}", &doc[..at], &doc[at..]),
-        None => format!("{}\n\n{insert}", doc.trim_end()),
-    }
+    format!("{}\n\n## File inventory\n\n{section}\n", doc.trim_end())
 }
 
 fn expected(root: &Path, extra: Option<Block>) -> Result<(String, String), String> {

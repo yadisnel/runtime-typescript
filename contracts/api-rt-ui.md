@@ -1,6 +1,6 @@
 # Contract: `rt:ui`
 
-Exports of `rt:ui` for server and shared code. Island functions are.
+Exports of `rt:ui` for server and shared code. [Islands](api-islands.md) have theirs.
 
 ### `JSX.Element`
 

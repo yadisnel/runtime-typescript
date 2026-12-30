@@ -1,5 +1,5 @@
-//! A program on the engine builds as a static musl executable with no dynamic section and runs
-//!: it starts its reactors, serves a TCP connection on the POSIX stack, and counts
+//! A program on the engine builds as a static musl executable with no dynamic section and runs:
+//! it starts its reactors, serves a TCP connection on the POSIX stack, and counts
 //! the unwinds of its reactors. The ELF program headers are read here, without a crate for it: a `PT_DYNAMIC`
 //! or `PT_INTERP` header means the executable needs a dynamic loader.
 

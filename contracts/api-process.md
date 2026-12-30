@@ -1,6 +1,6 @@
 # Contract: the process
 
-The entry points of `rt-abi` for `rt:cli` and `rt:config`, under the rules of the contract `api-rt-abi.md`
+The entry points of `rt-abi` for `rt:cli` and `rt:config`, under the rules of `api-rt-abi.md`
 of 010. A `stream` is 0, 1 or 2: the standard input, output and error. What touches files or threads, or ends the process,
 is done by the host that the runtime gives before the cores start (`rt_abi::process_entry::Host`).
 

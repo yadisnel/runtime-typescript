@@ -10,34 +10,81 @@
 | `server.port` | i32 | 3000 (`PORT` overrides) |
 | `server.hostname` | an IP address, or `localhost` for `127.0.0.1` | `0.0.0.0` |
 | `server.trust_proxy` | a list of address blocks | none: no proxy is trusted |
-| `server.cores`, `server.pin`, `server.steer`, `server.memory_per_core`, `server.task_quota`, `server.stall_threshold` | see 002 | see 002 |
-| `limits.body`, `limits.headers`, `limits.header_count`, `limits.request_timeout`, `limits.header_timeout`, `limits.idle_timeout`, `limits.h2_streams` | sizes and durations | D-035 |
+| `server.cores` | i32 | the CPUs that the process may use; `RT_CORES` overrides |
+| `server.pin` | bool: each thread stays on its CPU | true |
+| `server.steer` | `"hash" \| "cpu"`: how the kernel gives connections to the cores | `"hash"` |
+| `server.memory_per_core` | size | the memory of the machine or of its cgroup, less 10 %, over the cores |
+| `server.task_quota` | duration: how long a task runs before it yields | 500 µs |
+| `server.stall_threshold` | duration: from when a task that does not yield is reported | 50 ms |
+| `limits.body` | size | 1 MiB |
+| `limits.headers` | size of all the headers | 64 KiB |
+| `limits.header_count` | i32 | 100 |
+| `limits.request_timeout` | duration | 30 s |
+| `limits.header_timeout` | duration | 5 s |
+| `limits.idle_timeout` | duration | 75 s |
+| `limits.h2_streams` | i32, for each connection | 100 |
 | `build.inline_max`, `build.embed` | size, `"auto" \| "all" \| "none"` | 100 KiB, `"auto"` |
 | `build.cpu` | `"baseline" \| "x86-64-v3" \| "native" \| …` | `"baseline"` |
 | `build.deny_warnings` | bool | false |
 | `build.cache_size` | size of the cache of the user | 10 GiB |
 | `database.url`, `database.<name>.url` | string | none |
 | `database.migrate` | bool | false; in a development build, whether there are files in `migrations/` |
-| `log.level`, `log.format`, `log.output`, `log.redact` | see 038 | see 038 |
+| `log.level` | a level, `off`, or several with commas, as `"info,rt:sql=debug"` | `"info"`; `RT_LOG` overrides |
+| `log.format` | `"json" \| "text" \| "pretty"` | `"json"`; `"pretty"` in a development build |
+| `log.output` | `"stdout"`, `"stderr"` or the path of a file | `"stdout"` |
+| `log.redact` | list of names of fields whose value is hidden, besides those of passwords and tokens | none |
 | `log.requests` | bool: whether each request leaves a line in the log | true |
 | `i18n.locales`, `i18n.default` | list, string | `["en"]`, `"en"` |
 | `i18n.routing` | `"none" \| "prefix"`: whether the paths start with their locale | `"none"` |
-| `comptime.*` | see 015 | see 015 |
-| `observability.health`, `live`, `metrics`, `allow` | paths or `false`, CIDR list | D-037 |
+| `comptime.read` | list of the folders that `comptime` may read | none |
+| `comptime.timeout` | duration | 30 s |
+| `comptime.memory` | size | 2 GiB |
+| `observability.health` | path or `false` | `/_rt/health` |
+| `observability.live` | path or `false` | `/_rt/live` |
+| `observability.metrics` | path or `false` | `/_rt/metrics` |
+| `observability.allow` | list of address blocks that may ask those paths | every address |
 | `shutdown.delay`, `shutdown.drain` | durations | 0 s, 30 s |
-| `gc.*` | see 011 | see 011 |
-| `blocking.threads`, `blocking.queue` | i32 | see 002 |
+| `gc.heap_growth` | how much the heap grows between two whole collections, over what lives | 1.0 |
+| `gc.min_threshold` | size | 8 MiB |
+| `gc.slice` | duration: how long the collector works at a time | 1 ms |
+| `gc.arena_block` | size, a power of two from 32 KiB to 1 MiB | 64 KiB |
+| `blocking.threads` | i32 | twice the cores, and 4 at least |
+| `blocking.queue` | i32, for each core | 1,024 |
 | `features.rtx` | bool | false |
 | `dependencies`, `dev-dependencies` | tables | none |
-| `registries` | table; `default` is the address of the registry of the packages | D-014 |
+| `registries` | table; `default` is the address of the registry of the packages | the registry of rt |
 | `crates` | table | none |
-| `tls.mode`, `tls.cert`, `tls.key`, `tls.http_port`, `tls.domains`, `tls.email`, `tls.ca`, `tls.ca_roots`, `tls.storage`, `tls.storage_key`, `tls.ca_account`, `tls.ca_account_key` | see 032 | see 032 |
-| `limits.h2.resets_per_second`, `limits.h2.pings_per_second`, `limits.h2.settings_per_second`, `limits.h2.window_updates_per_second`, `limits.h2.other_frames_per_second`, `limits.h2.hpack_table` | i32 above 0; a size for the table | see 033 |
-| `limits.multipart_parts`, `limits.multipart_files`, `limits.multipart_part`, `limits.regex_max_steps` | see 033, 056 | see 033, 056 |
-| `routing.trailing_slash`, `routing.base_path`, `routing.hosts`, `[[redirects]]`, `[[rewrites]]` | see 033 | none |
+| `tls.mode` | `"auto" \| "files" \| "off"` | `"files"` with `tls.cert`, else `"off"` |
+| `tls.cert`, `tls.key` | paths of the certificate and its key, for `"files"` | none |
+| `tls.domains` | list of the domains of the certificate, for `"auto"` | none |
+| `tls.email` | address of the account of the authority | none |
+| `tls.ca` | name of the authority, or the URL of its ACME directory | `"letsencrypt"` |
+| `tls.ca_roots` | path of the roots that the authority itself is checked with | those of the system |
+| `tls.ca_account`, `tls.ca_account_key` | external account that some authorities ask for | none |
+| `tls.storage`, `tls.storage_key` | the folder of the certificates, and the key that seals them | none |
+| `tls.http_port` | port that redirects to HTTPS, or 0 | 80 with `"auto"`, else 0 |
+| `limits.h2.resets_per_second` | i32 above 0 | 100 |
+| `limits.h2.pings_per_second` | i32 above 0 | 10 |
+| `limits.h2.settings_per_second` | i32 above 0 | 10 |
+| `limits.h2.window_updates_per_second` | i32 above 0 | 1,000 |
+| `limits.h2.other_frames_per_second` | i32 above 0 | 100 |
+| `limits.h2.hpack_table` | size | 4 KiB |
+| `limits.multipart_parts` | i32 | 100 |
+| `limits.multipart_files` | i32 | 10 |
+| `limits.multipart_part` | size | that of `limits.body` |
+| `limits.regex_max_steps` | i32 | 1,000,000 |
+| `routing.trailing_slash` | `"never" \| "always"` | none: both paths are served |
+| `routing.base_path` | path before every route | none |
+| `routing.hosts` | list of the hosts that have folders of routes of their own | none |
+| `[[redirects]]`, `[[rewrites]]` | rules with `source` and `destination` | none |
 | `http.client.allow`, `http.client.deny` | CIDR lists | none |
-| `cache.backend`, `cache.max_bytes`, `cache.cdn_purge`, `cache.profiles.<name>` | see 066 | `"core"`, `"256MiB"` |
-| `jobs.leader`, `jobs.catch_up`, `jobs.storage` | see 044 | `"local"`, `"none"`, `".rt/jobs"` |
+| `cache.backend` | `"core" \| "redis" \| "nats"` | `"core"` |
+| `cache.max_bytes` | size | `"256MiB"` |
+| `cache.cdn_purge` | URL that is told which tags are no longer good | none |
+| `cache.profiles.<name>` | table with the durations `stale`, `revalidate` and `expire` | none |
+| `jobs.leader` | `"local" \| "database" \| "redis" \| "nats"` | `"local"` |
+| `jobs.catch_up` | `"none" \| "latest" \| "all"` | `"none"` |
+| `jobs.storage` | path of a folder | `".rt/jobs"` |
 | `telemetry.service_name`, `telemetry.otlp_endpoint` | text | none |
 | `telemetry.protocol` | `"http/protobuf"` or `"http/json"` | `"http/protobuf"` |
 | `telemetry.sampler` | `"always"`, `"never"`, `"parent"` or `"ratio"` | `"parent"` |
@@ -48,14 +95,22 @@
 | `observability.errors.format` | `"sentry"` or `"otlp"` | `"sentry"` |
 | `observability.profiling` | bool | false |
 | `observability.config` | bool | false |
-| `observability.rum` | see 053 | off |
-| `security.native`, `security.native_allow`, `security.headers`, `security.csp`, `security.hsts`, `security.frame` | see 056 | `"allow"`, true, see 056, `"8760h"`, `"sameorigin"` |
+| `observability.rum` | whether the pages send what they measure in the browser | off |
+| `security.native` | `"allow" \| "deny" \| "allow-list"`: which packages may have native code | `"allow"` |
+| `security.native_allow` | list of packages, for `"allow-list"` | none |
+| `security.headers` | bool: the security headers of the pages | true |
+| `security.csp` | policy of the pages, or `false` | none |
+| `security.hsts` | duration or `false` | `"8760h"` |
+| `security.frame` | `"deny" \| "sameorigin"` or `false` | `"sameorigin"` |
 | `storage.inline_types` | MIME list | AVIF, GIF, JPEG, PNG and WebP images |
 | `content.allow_html` | bool | false |
 | `test.database` | image of PostgreSQL, MySQL or MariaDB | none |
 | `build.fonts.keep` | list of ranges of characters | `["U+0020-007E"]` |
-| `build.assets.cdn` | see 045 | none |
-| `workspace.members`, `workspace.exclude`, `workspace.default-members`, `workspace.allow_cycles`, `[workspace.dependencies]`, `[workspace.boundaries]` | see 059 | none |
+| `build.assets.cdn` | URL where the assets are served from, instead of the program | none |
+| `workspace.members`, `workspace.exclude`, `workspace.default-members` | lists of folders | none |
+| `workspace.allow_cycles` | bool | false |
+| `[workspace.dependencies]` | table of dependencies that the members share | none |
+| `[workspace.boundaries]` | layers and rules between the members | none |
 | `[boundaries]` | layers and rules | none |
 | `package.exports` | entry map | `"." = "src/mod.ts"` |
 | `package.include` | patterns of the files that `rt publish` takes | `src/**`, `README.md`, `LICENSE*` |

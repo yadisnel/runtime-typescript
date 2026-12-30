@@ -12,7 +12,7 @@ use std::ffi::{c_int, c_void};
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 
-/// The most descriptors one message carries (the data model).
+/// The most descriptors one message carries.
 pub const MAX_FDS: usize = 64;
 
 const SOL_SOCKET: c_int = 1;

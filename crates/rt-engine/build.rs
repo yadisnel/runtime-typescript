@@ -1,5 +1,5 @@
-//! Declares the build configurations of the engine for `check-cfg`. The engine links no C library besides the libc
-//!: gnutls, c-ares, DPDK and hwloc left with their features.
+//! Declares the build configurations of the engine for `check-cfg`. The engine links no C library besides the libc:
+//! gnutls, c-ares, DPDK and hwloc left with their features.
 
 const BUILD_CONFIG_CFGS: &[&str] = &[
     "no_exception_intercept",

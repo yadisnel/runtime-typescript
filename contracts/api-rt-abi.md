@@ -522,7 +522,7 @@ The `SuppressedError` of `error`, which the end of a `using` threw while `suppre
 extern "C-unwind" fn rt_error_stack(error: *mut u8) -> *mut u8;
 ```
 
-`error.stack`: the string `contracts/stack-format.md`. The error keeps it from the first call on.
+`error.stack`: the string of `stack-format.md`. The error keeps it from the first call on.
 
 ### `rt_error_stack_limit`
 

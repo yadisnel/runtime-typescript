@@ -35,8 +35,8 @@ pub use engine::core::memory::EngineAllocator as GlobalAllocator;
 #[cfg(all(target_os = "linux", engine_default_allocator))]
 pub use std::alloc::System as GlobalAllocator;
 
-/// Installs the engine's allocator in the program that invokes it, at the root of an executable
-///: the Rust global allocator and, with glibc, the C `malloc` family under its C names
+/// Installs the engine's allocator in the program that invokes it, at the root of an executable:
+/// the Rust global allocator and, with glibc, the C `malloc` family under its C names
 /// and glibc's internal aliases, so that C callers allocate from the cores' memory too. With musl
 /// the C names stay musl's (a static executable has no loader to find the functions they would
 /// hide). The library installs nothing: a program that links the engine without this macro, such

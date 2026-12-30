@@ -85,7 +85,6 @@ fn import_copies_renames_strips_and_records() {
     assert!(doc.contains("| `src/lib.rs` | `crates/rt-math/src/lib.rs` |"));
     assert!(doc.contains("### `crates/rt-math` from `left-math` at `abc1234`"));
     assert!(doc.contains("| `Cargo.toml` | `crates/rt-math/Cargo.toml` |") && doc.contains("| adapted |"));
-    assert!(doc.find(origin::START).expect("start") < doc.find("## Fix log").expect("fix log"));
     assert_eq!(check_deps::check(root(&repo)).expect("check"), Vec::new());
     assert_eq!(origin::check(root(&repo)), Ok(()));
 }

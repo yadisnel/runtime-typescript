@@ -2,7 +2,7 @@
 #
 #   rt build
 #   docker build -t {{name}} .
-#   docker run --rm --user 65532:65532 -p 8080:8080 {{name}}
+#   docker run --rm --user 65532:65532 -p 3000:3000 {{name}}
 FROM scratch
 COPY dist/{{name}} /app
 ENTRYPOINT ["/app"]

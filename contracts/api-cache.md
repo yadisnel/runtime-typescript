@@ -1,6 +1,6 @@
 # Contract: the data cache and partial prerendering
 
-Exports of `rt:cache` added by this specification, route exports and configuration.
+Exports of `rt:cache`, route exports and configuration.
 
 ### `cached`
 

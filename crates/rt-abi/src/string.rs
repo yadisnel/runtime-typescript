@@ -1,6 +1,6 @@
 //! Strings as 004 defines them (`contracts/string-representation.md`): immutable WTF-8 bytes with
 //! the byte length, the UTF-16 length, the flags, a hash computed on first use and, for non-ASCII strings, an index
-//! built on the first indexed read. The functions `rt_string_*` wrap these on the collector's heap.
+//! built on the first indexed read. The functions `rt_string_*` of `rt-abi` wrap these on the collector's heap.
 //!
 //! WTF-8 is UTF-8 that also holds a lone surrogate, as the 3-byte sequence `ED A0..BF xx` UTF-8 forbids; a surrogate
 //! pair is always its 4-byte code point, so equal strings have equal bytes.

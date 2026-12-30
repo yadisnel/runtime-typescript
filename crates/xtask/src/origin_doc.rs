@@ -119,7 +119,7 @@ mod tests {
         let text = "## Imported code\n\n\
                     | Original | rt crate | License |\n| --- | --- | --- |\n| `regress` | `rt-regex` | MIT |\n\n\
                     | Source file | Destination file | SHA-256 at copy | State | Changes |\n| --- | --- | --- | --- | --- |\n\
-                    | `x` | `crates/rt-regex/src/lib.rs` | `ab` | kept | |\n\n## Fix log\n\n| rt crate |\n| --- |\n| `rt-zz` |\n";
+                    | `x` | `crates/rt-regex/src/lib.rs` | `ab` | kept | |\n\n## Notes\n\n| rt crate |\n| --- |\n| `rt-zz` |\n";
         let origin = parse(text);
         assert_eq!(origin.imported, ["rt-regex"]);
         let row = &origin.inventory["crates/rt-regex/src/lib.rs"];

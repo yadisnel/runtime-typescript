@@ -42,7 +42,7 @@ The status of a request whose client left before the answer is 499. `rt_http_res
 bodies. `protocol` is `http/1.1` or `h2`, and a connection counts from the bytes that say it. A stream is open from its
 request to the end of its answer. A program without a server has none of them.
 
-`rt_http2_abuse_total` counts the connections of HTTP/2 that the server ended for one of the abuses. `fields` is
+`rt_http2_abuse_total` counts the connections of HTTP/2 that the server ended for abusing it. `fields` is
 a list that HPACK cannot decode, and `others` the frames that change nothing. `stalls` counts streams: those whose client
 opened no window for the answer in `limits.idle_timeout`.
 

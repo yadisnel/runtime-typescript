@@ -22,7 +22,7 @@ function listen(address: string, port: i32, options?: { backlog?: i32; steer?: "
 
 One socket per core with `SO_REUSEPORT`; `accept` runs on each core. `address` is an IP address: `0.0.0.0` for every
 one of IPv4 and `::` for every one of both families. With port 0 the system chooses one, which `localAddr` has. `backlog` is
-how many connections wait for `accept`, 4096 unless it is given. `steer` is that.
+how many connections wait for `accept`, 4096 unless it is given.
 
 ### `TcpListener`
 

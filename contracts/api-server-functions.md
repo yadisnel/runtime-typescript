@@ -1,6 +1,6 @@
 # Contract: server functions
 
-Exports of `rt:http` for server functions; the island hooks `useAction`, `useQuery` and `useStream` are. What goes
+Exports of `rt:http` for server functions; the island hooks are `useAction`, `useQuery` and `useStream`. What goes
 through the network is in [wire.md](./wire.md). `AnyQuery` and `AnyAction` are the classes that every `Query` and every
 `Action` extends, whatever its types are.
 
