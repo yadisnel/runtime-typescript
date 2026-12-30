@@ -105,6 +105,27 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+  # The same with TLS (050): one begins it with STARTTLS, has a password and refuses recipients; the other has it from the
+  # start.
+  mailpit-starttls:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    environment:
+      MP_SMTP_TLS_CERT: /rt/cert.pem
+      MP_SMTP_TLS_KEY: /rt/key.pem
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      MP_SMTP_AUTH: "me:secret"
+      MP_SMTP_ALLOWED_RECIPIENTS: "@b\\.example$$"
+    volumes:
+      - ./mailpit:/rt:ro
+  mailpit-tls:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    environment:
+      MP_SMTP_TLS_CERT: /rt/cert.pem
+      MP_SMTP_TLS_KEY: /rt/key.pem
+      MP_SMTP_REQUIRE_TLS: "true"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+    volumes:
+      - ./mailpit:/rt:ro
   # OpenID Connect provider: http://127.0.0.1:5556/dex (047).
   dex:
     image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab

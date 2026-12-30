@@ -1,6 +1,6 @@
 import { answer } from "./answer.ts";
 import "./styled.css";
-import { styled, watched } from "./watched.ts";
+import { scripts, styled, watched } from "./watched.ts";
 
 const html = { headers: { "content-type": "text/html" } };
 /** A page whose length nobody knows when it starts. */
@@ -31,6 +31,10 @@ export default {
       return new Response(watched, html);
     }
     const { pathname, searchParams } = new URL(request.url);
+    const script = scripts.get(pathname);
+    if (script !== undefined) {
+      return new Response(script, { headers: { "content-type": "text/javascript" } });
+    }
     if (pathname === "/styled") {
       return new Response(styled(searchParams.get("sheet") ?? ""), html);
     }

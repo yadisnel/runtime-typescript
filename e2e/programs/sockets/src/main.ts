@@ -46,10 +46,14 @@ function echo(ctx: Ctx): Response {
 function flood(ctx: Ctx): Response {
   return ws.upgrade(ctx, {
     message: (s) => {
+      let most: i64 = 0;
       for (let count = 0; count < 2000; count += 1) {
         s.send("x".repeat(100_000));
+        // The system takes some while the loop runs, so the end is no place to look at it.
+        const waiting = s.bufferedAmount;
+        most = waiting > most ? waiting : most;
       }
-      console.error(`flooded ${s.bufferedAmount > 0}`);
+      console.error(`flooded ${most > 0}`);
     },
     close: (_, code) => console.error(`flood ${code}`),
   });

@@ -183,8 +183,10 @@ version = "0.1.0"
 name = "rt-e2e"
 version = "0.1.0"
 dependencies = [
+ "rt-crypto",
  "rt-deflate",
  "rt-names",
+ "rt-std-encoding",
  "rt-std-http",
  "rt-tls",
  "rt-x509",

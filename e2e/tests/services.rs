@@ -1,14 +1,21 @@
 //! The libraries that speak to a service, against the servers of `compose.yaml`: Redis, Valkey, a cluster, a Sentinel and
-//! NATS (037), and storage that speaks S3 (051).
+//! NATS (037), storage that speaks S3 (051), and a server of mail (050).
 
 #![cfg(target_os = "linux")]
 
+use std::net::{SocketAddr, ToSocketAddrs as _};
 use std::path::Path;
 use std::sync::LazyLock;
+use std::thread::sleep;
+use std::time::Duration;
 
 use rt_e2e::client::Client;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
+use rt_x509::PrivateKey;
+
+#[path = "../../crates/rt-std-mail/tests/mail/verifier.rs"]
+mod verifier;
 
 static PROGRAM: LazyLock<std::path::PathBuf> = LazyLock::new(|| {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
@@ -17,7 +24,12 @@ static PROGRAM: LazyLock<std::path::PathBuf> = LazyLock::new(|| {
 
 /// What the program saw in `service`, a check after another, against what it has to see.
 fn check(service: &str, checks: &[(&str, &str)]) {
-    let server = Server::start(&PROGRAM, &[("RT_CORES", "1")]);
+    check_with(&[], service, checks);
+}
+
+/// [`check`] with more variables of the environment.
+fn check_with(variables: &[(&str, &str)], service: &str, checks: &[(&str, &str)]) {
+    let server = Server::start(&PROGRAM, &[&[("RT_CORES", "1")], variables].concat());
     let differs = |(name, expected): &(&str, &str)| {
         let answer = Client::connect(server.address).get(&format!("/{service}/{name}"));
         let is_right = (answer.status, answer.body.as_str()) == (200, *expected);
@@ -112,4 +124,76 @@ fn storage_that_speaks_s3() {
         ("refused", "ERR_STORAGE_DENIED\nERR_STORAGE_NOT_FOUND\nERR_STORAGE_NOT_FOUND"),
     ];
     check("minio", &checks);
+}
+
+/// What the server of mail `host` answers in its API.
+fn mail_api(host: &str, path: &str) -> String {
+    let address: SocketAddr = (host, 8025).to_socket_addrs().expect("an address").next().expect("an address");
+    let answer = Client::connect(address).get(path);
+    assert_eq!(answer.status, 200, "{path}: {}", answer.body);
+    answer.body
+}
+
+/// Sends the message of the program with TLS, and reads what the server got.
+fn a_signed_message_arrives(host: &str, check: &str, key: &str, expected: &str) {
+    let variables = [("MAIL_CA", include_str!("../mailpit/cert.pem")), ("DKIM_KEY", key)];
+    check_with(&variables, host, &[(check, expected)]);
+    let summary = mail_api(host, "/api/v1/message/latest");
+    for part in [
+        "\"From\":{\"Name\":\"Ops Ñ\",\"Address\":\"ops@a.example\"}",
+        "{\"Name\":\"Ana\",\"Address\":\"ana@b.example\"},{\"Name\":\"\",\"Address\":\"nobody@c.example\"}",
+        "\"Cc\":[{\"Name\":\"\",\"Address\":\"eva@b.example\"}]",
+        "\"ReplyTo\":[{\"Name\":\"\",\"Address\":\"help@a.example\"}]",
+        "\"Subject\":\"Año nuevo, a subject that is long enough for more than one line of the headers: ☀☀☀\"",
+        "\"Text\":\"Hello, Ñ.\\r\\n.\\r\\n..two dots",
+        "\\u003cp\\u003eHello, \\u003cb\\u003eÑ\\u003c/b\\u003e\\u003cimg src=\\\"cid:logo\\\"\\u003e",
+        "\"FileName\":\"datos ñ.bin\",\"ContentType\":\"application/octet-stream\"",
+        // The digest of the bytes from 0 to 255.
+        "40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880",
+        "\"FileName\":\"logo.png\",\"ContentType\":\"image/png\",\"ContentID\":\"logo\",\"Size\":3",
+    ] {
+        assert!(summary.contains(part), "{part}\nis not in\n{summary}");
+    }
+    let raw = mail_api(host, "/api/v1/message/latest/raw");
+    let public = PrivateKey::from_pem(key, None).expect("a key").public_key();
+    assert!(verifier::verifies(&raw, 0, &public), "{raw}");
+    let head = raw.split_once("\r\n\r\n").expect("the headers").0;
+    let own = &head[head.find("DKIM-Signature").expect("the signature")..];
+    assert!(!own.contains("hidden@b.example"), "{own}");
+}
+
+// covers 050/FR-001, 050/FR-002, 050/FR-003, 050/SC-001
+#[test]
+fn a_message_goes_with_starttls_and_its_signature_verifies() {
+    let expected = "[ana@b.example eva@b.example hidden@b.example] [nobody@c.example]\nin\n\
+                    ERR_SMTP_REFUSED 535 false\nERR_TLS_CERT 0 false";
+    let key = include_str!("../../crates/rt-x509/tests/data/openssl/ed25519.pem");
+    a_signed_message_arrives("mailpit-starttls", "starttls", key, expected);
+}
+
+// covers 050/FR-002, 050/FR-003
+#[test]
+fn a_message_goes_with_tls_from_the_start_and_its_signature_verifies() {
+    // This server takes any password and any recipient.
+    let expected = "[ana@b.example nobody@c.example eva@b.example hidden@b.example] []\nin\nin\nERR_TLS_CERT 0 false";
+    let key = include_str!("../../crates/rt-std-mail/tests/mail/data/rfc8463_rsa.pem");
+    a_signed_message_arrives("mailpit-tls", "tls", key, expected);
+}
+
+// covers 050/FR-002, 050/FR-005
+#[test]
+fn without_tls_only_when_asked_and_a_thousand_messages_at_once() {
+    let host = "mailpit";
+    check(host, &[("plain", "ERR_SMTP_TLS_REQUIRED 0 false\nin"), ("many", "1000 sent")]);
+    let first = mail_api(host, "/api/v1/messages?limit=1");
+    assert!(first.contains("\"total\":1000"), "{first}");
+    check(host, &[("queued", "left")]);
+    let has_come = || mail_api(host, "/api/v1/message/latest").contains("\"Subject\":\"from the queue\"");
+    assert!(
+        (0..50).any(|_| has_come() || {
+            sleep(Duration::from_millis(100));
+            false
+        }),
+        "the message of the queue"
+    );
 }
