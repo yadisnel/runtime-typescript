@@ -18,6 +18,7 @@ impl ObjectFile {
         out.list(&self.lines.files, |out, file| out.text(file));
         out.list(&self.lines.functions, |out, function| {
             out.text(&function.symbol);
+            out.text(&function.copy);
             out.number(function.size);
             out.list(&function.inlined, |out, call| {
                 out.text(&call.function);
@@ -44,6 +45,7 @@ impl ObjectFile {
                 functions: from.list(|from| {
                     Some(FunctionLines {
                         symbol: from.text()?,
+                        copy: from.text()?,
                         size: from.number()?,
                         inlined: from.list(Reader::inlined)?,
                         rows: from.list(Reader::row)?,
@@ -247,7 +249,13 @@ mod tests {
             bytes: vec![0x7f, b'E', b'L', b'F'],
             lines: LineFragment {
                 files: vec!["src/año.ts".to_owned()],
-                functions: vec![FunctionLines { symbol: "f".to_owned(), size: 9, inlined, rows: vec![row, row] }],
+                functions: vec![FunctionLines {
+                    symbol: "f".to_owned(),
+                    copy: ".specialized.1".to_owned(),
+                    size: 9,
+                    inlined,
+                    rows: vec![row, row],
+                }],
             },
             types: TypeFragment {
                 types: vec![entry("A", None, None), entry("B", Some("A"), Some(vec![None, Some("m".to_owned())]))],

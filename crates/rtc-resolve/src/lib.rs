@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod assets;
 pub mod boundaries;
 pub mod codes;
 mod covers;

@@ -42,6 +42,8 @@ pub struct Symbol {
     pub value: u64,
     /// Whether only its file sees it.
     pub local: bool,
+    /// Whether several files may define it, all the same.
+    pub weak: bool,
 }
 
 /// A relocation of a section.
@@ -108,7 +110,11 @@ impl Reader<'_> {
         let name = self.text(names + self.index(header, 4));
         let range = self.range(index);
         let zeros = self.word(header + 4) == TYPE_NOBITS;
-        let data = if zeros { vec![0; range.len()] } else { self.0[range].to_vec() };
+        let mut data = if zeros { vec![0; range.len()] } else { self.0[range].to_vec() };
+        if name == ".eh_frame" {
+            // The unwinder reads up to a zero, which the linker of an executable adds.
+            data.extend([0; 4]);
+        }
         let align = self.index(header + 48, 8).max(1);
         Some(Section { index, name, data, align, tls: flags & FLAG_TLS != 0, relocations: Vec::new() })
     }
@@ -118,6 +124,7 @@ impl Reader<'_> {
         let read = |at: usize| Symbol {
             name: self.text(names + self.index(at, 4)),
             local: self.0[at + 4] >> 4 == 0,
+            weak: self.0[at + 4] >> 4 == 2,
             section: self.index(at + 6, 2),
             value: self.number(at + 8, 8),
         };

@@ -28,9 +28,22 @@ interface Opened {
   readonly rest: AsyncGenerator<string, void, void> | null;
 }
 
+/** The style sheets of a page of a route (045 FR-005). The compiler writes it. */
+export interface Styles {
+  /** The rules that the page may need for what it draws first, of each sheet. */
+  readonly css: readonly string[];
+  /** The links of the sheets that the page waits for. */
+  readonly head: string;
+  /** Those of the sheets that come after it. */
+  readonly end: string;
+}
+
+export const NO_STYLES: Styles = { css: [], head: "", end: "" };
+
 interface Around {
   /** What the head has after the elements that the components give. */
   readonly head: string | Late;
+  readonly styles: Styles;
   /** That of the request, for a page of a route. */
   readonly ctx: Ctx | null;
 }
@@ -48,15 +61,31 @@ function started(element: Element, page: Page): Output {
   return output;
 }
 
-function shellOf(output: Output, last: string): string {
-  const html = output.text();
+/** The document `html` with `end` after everything that it shows. */
+function withEnd(html: string, end: string): string {
+  const place = html.lastIndexOf("</body>");
+  return end === "" || place < 0 ? html + end : html.slice(0, place) + end + html.slice(place);
+}
+
+/** What `styles` put in the head of the page of `ctx`. */
+function headOfStyles({ css, head }: Styles, ctx: Ctx | null): string {
+  if (css.length === 0) {
+    return head;
+  }
+  const nonce = ctx?.cspNonce ?? "";
+  const open = nonce === "" ? "<style>" : `<style nonce="${nonce}">`;
+  return head + css.map((rules) => `${open}${rules}</style>`).join("");
+}
+
+function shellOf(output: Output, last: string, end: string): string {
+  const html = withEnd(output.text(), end);
   const head = output.page.takeHead() + last;
   const start = html.startsWith("<html") ? DOCTYPE : "";
-  const end = html.indexOf("</head>");
+  const place = html.indexOf("</head>");
   // Without a `<head>`, a browser puts there the elements of one that are at the start.
-  return end < 0
+  return place < 0
     ? start + (start === "" ? head + html : withHead(html, head))
-    : start + html.slice(0, end) + head + html.slice(end);
+    : start + html.slice(0, place) + head + html.slice(place);
 }
 
 /** The document `html`, which has no `<head>`, with one. */
@@ -71,7 +100,7 @@ export async function renderToString(element: Element): Promise<string> {
   if (output.waiting !== null) {
     await output.waiting.settled();
   }
-  return shellOf(output, "");
+  return shellOf(output, "", "");
 }
 
 /** A block whose content is known. */
@@ -141,14 +170,14 @@ async function soon(late: Late): Promise<string | null> {
 }
 
 /** Renders the page up to where it waits, which is what its answer begins with. */
-export async function opened(element: Element, { head, ctx }: Around): Promise<Opened> {
+export async function opened(element: Element, { head, styles, ctx }: Around): Promise<Opened> {
   const page = new Page(false, ctx);
   const output = started(element, page);
   if (output.waiting !== null) {
     await output.waiting.settled();
   }
   const known = typeof head === "string" ? head : await soon(head);
-  const shell = shellOf(output, known ?? "");
+  const shell = shellOf(output, (known ?? "") + headOfStyles(styles, ctx), styles.end);
   const late = typeof head !== "string" && known === null ? head.whole : null;
   const isWhole = late === null && page.blocks.length === 0;
   page.hasBegun = true;
@@ -157,7 +186,7 @@ export async function opened(element: Element, { head, ctx }: Around): Promise<O
 
 /** The chunks of a page: what is around the blocks that wait, and each one when it is ready, in any order. */
 export async function* chunksOf(element: Element): AsyncGenerator<string, void, void> {
-  const { shell, rest } = await opened(element, { head: "", ctx: null });
+  const { shell, rest } = await opened(element, { head: "", styles: NO_STYLES, ctx: null });
   yield shell;
   if (rest !== null) {
     yield* rest;

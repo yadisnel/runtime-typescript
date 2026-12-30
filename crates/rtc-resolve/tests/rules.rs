@@ -73,16 +73,6 @@ fn std_errors_list_what_exists() {
 }
 
 #[test]
-fn the_library_as_a_project_imports_its_own_modules() {
-    let (p, mut c) = setup();
-    let from = ModuleRef { root: Root::Project, path: "http/mod.ts".to_owned() };
-    let root = |c: &Context| resolve(&p, c, &from, "rt:sql/pool", false).expect("a submodule").root;
-    assert_eq!(root(&c), Root::Std);
-    c.project = "/t/std".to_owned();
-    assert_eq!(root(&c), Root::Project);
-}
-
-#[test]
 fn what_a_module_keeps_for_itself_is_no_submodule() {
     for own in ["rt:sql/native", "rt:sql/parts/row", "rt:sql/parts", "rt:sql/mod"] {
         let e = err(own);

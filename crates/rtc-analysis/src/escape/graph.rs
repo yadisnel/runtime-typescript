@@ -160,6 +160,21 @@ impl Graph {
         self.nodes.len() - 1
     }
 
+    /// How many nodes it has, the ones merged into others included.
+    pub(super) fn len(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// How long the values of each node must live whatever holds them.
+    pub(super) fn floors(&self) -> Vec<(Level, Reason)> {
+        self.nodes.iter().map(|node| node.floor).collect()
+    }
+
+    /// The node of what the values of `var` hold, if it has one.
+    pub(super) fn known_content(&self, var: Var) -> Option<Var> {
+        self.nodes[self.find(var)].content.map(|content| self.find(content))
+    }
+
     /// The node `var` is now.
     pub fn find(&self, var: Var) -> Var {
         let mut current = var;
@@ -302,28 +317,29 @@ impl Graph {
 
     /// The nodes that ask the values of `var` to live as long as theirs: the ones they flow to, and with `held` the
     /// ones that hold them otherwise.
-    fn outward(&self, var: Var, held: bool) -> Vec<Var> {
+    pub(super) fn outward(&self, var: Var, held: bool) -> impl Iterator<Item = Var> + '_ {
         let node = &self.nodes[var];
-        let other = node.held_by.iter().chain(&node.holders).filter(|_| held);
-        node.flows.iter().chain(other).map(|v| self.find(*v)).collect()
+        let other = node.held_by.iter().chain(&node.holders).filter(move |_| held);
+        node.flows.iter().chain(other).map(|v| self.find(*v))
     }
 
     /// Whether an object or a closure may hold the values of `var`.
     pub fn is_held(&self, var: Var) -> bool {
         let start = self.find(var);
         let holds =
-            |v: &Var| self.nodes[*v].content.map(|c| self.find(c)) == Some(*v) || !self.nodes[*v].held_by.is_empty();
-        holds(&start) || self.reached(start, false).iter().any(holds)
+            |v: Var| self.nodes[v].content.map(|c| self.find(c)) == Some(v) || !self.nodes[v].held_by.is_empty();
+        holds(start) || self.reached(start, false).iter().enumerate().any(|(var, reached)| *reached && holds(var))
     }
 
-    /// The nodes reached from `var` along flows, and with `held` along every way a value is held, `var` left out.
-    pub fn reached(&self, var: Var, held: bool) -> BTreeSet<Var> {
+    /// Whether each node is reached from `var` along flows, and with `held` along every way a value is held, `var` left
+    /// out.
+    pub fn reached(&self, var: Var, held: bool) -> Vec<bool> {
         let start = self.find(var);
-        let mut seen = BTreeSet::new();
+        let mut seen = vec![false; self.nodes.len()];
         let mut pending = vec![start];
         while let Some(current) = pending.pop() {
             for next in self.outward(current, held) {
-                if next != start && seen.insert(next) {
+                if next != start && !std::mem::replace(&mut seen[next], true) {
                     pending.push(next);
                 }
             }

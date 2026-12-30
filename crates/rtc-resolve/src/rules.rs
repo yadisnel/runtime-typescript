@@ -16,6 +16,8 @@ pub struct Context {
     pub project: String,
     /// The toolchain's folder, holding `std/`.
     pub toolchain: String,
+    /// Whether the project is the `std/` of the toolchain, whose modules are then those of the project.
+    pub is_std: bool,
     /// The modules that an application imports without a word, for what its settings ask for (053).
     pub of_application: Vec<&'static str>,
     /// `[features] rtx`.
@@ -171,8 +173,7 @@ pub fn root_folder(context: &Context, root: &Root) -> Result<String, ResolveErro
     }
 }
 
-/// Rules 1 and 2: `rt:<m>`, `rt:<m>/<sub>` and `rtx:<m>`. When the project is the library itself, they are its own modules:
-/// a second copy of a module would have other classes.
+/// Rules 1 and 2: `rt:<m>`, `rt:<m>/<sub>` and `rtx:<m>`.
 fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx: bool) -> Result<Target, ResolveError> {
     let std = format!("{}/std", context.toolchain);
     let (scheme, base) = if rtx { (RTX, format!("{std}/rtx")) } else { (RT, std.clone()) };
@@ -203,7 +204,7 @@ fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx:
     };
     match lookup(provider, &std, &path) {
         Lookup::File(_) => {
-            let root = if context.project == std { Root::Project } else { Root::Std };
+            let root = if context.is_std { Root::Project } else { Root::Std };
             Ok(Target { root, path, kind: TargetKind::Source })
         }
         _ => Err(ResolveError::new(codes::UNKNOWN_STD, format!("`{scheme}{name}` has no `{path}` in the toolchain"))),

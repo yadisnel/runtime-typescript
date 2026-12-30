@@ -126,7 +126,7 @@ fn defined(objects: &[Object], places: &Places) -> HashMap<String, u64> {
         for symbol in object.symbols.iter().filter(|symbol| symbol.section != 0 && !symbol.local) {
             let Some(place) = places.get(&(file, symbol.section)) else { continue };
             let before = out.insert(symbol.name.clone(), place + symbol.value);
-            assert!(before.is_none(), "two objects define {}", symbol.name);
+            assert!(before.is_none() || symbol.weak, "two objects define {}", symbol.name);
         }
     }
     out
@@ -162,6 +162,7 @@ impl Linker<'_> {
             let target = self.target(file, object, relocation);
             relocate::apply(&mut data, place, relocation, target);
         }
+        relocate::forget_thread(&mut data, &section.relocations);
         data
     }
 

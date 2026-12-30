@@ -81,14 +81,9 @@ fn a_list_without_a_rule_is_named() {
         ),
         ("p: [number, number]", "const a: number[] = p;", "a tuple as an array that can be written"),
         (
-            "",
-            "let a: number[] | string[]; let b: number[] | string[]; a = b = [];",
-            "a conversion from array<undefined> to union<0>",
-        ),
-        (
             "p: [number, number], c: boolean",
             "const a: number[] = c ? p : [];",
-            "an array of `undefined` as another array",
+            "a tuple as an array that can be written",
         ),
     ];
     assert_reasons(&cases);

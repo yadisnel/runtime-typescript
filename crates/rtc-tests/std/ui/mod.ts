@@ -100,6 +100,13 @@ export declare function jsonLd<T extends SchemaOrgThing>(data: T): JSX.Element;
 
 export declare function ImageResponse(element: JSX.Element, options: { width: i32; height: i32; fonts?: FontAsset[] }): Promise<Response>;
 
+export declare function Image(props: { src: ImageAsset; alt: string; sizes?: string; widths?: i32[]; loading?: "lazy" | "eager"; priority?: boolean; placeholder?: "blur" | "none" } & Omit<JSX.ImgHTMLAttributes, "alt" | "src" | "srcSet">): JSX.Element;
+
+export declare function Font(props: { font: FontAsset; display?: "swap" | "optional" }): JSX.Element;
+
+export declare function asset(path: string): AssetRef;
+export declare function asset(file: AssetRef): AssetRef;
+
 export declare function Script(props: { src?: string; strategy?: "beforeInteractive" | "afterInteractive" | "lazyOnload" | "idle"; integrity?: string; children?: string }): JSX.Element;
 
 export declare function useActionState<I, O, S>(action: Action<I, O>, initial: S, reduce?: (state: S, result: O) => S): [state: () => S, submit: (input: I | FormData) => Promise<void>, pending: () => boolean];
@@ -131,4 +138,6 @@ type RoutePath = string;
 type RoutePattern = string;
 type ParamsOf<P extends RoutePattern> = Record<P extends string ? string : never, string | i64>;
 interface SchemaOrgThing { readonly "@type": string }
-interface FontAsset { readonly family: string; readonly url: string }
+interface AssetRef { readonly url: string; readonly type: string }
+interface ImageAsset extends AssetRef { readonly width: i32; readonly height: i32; readonly blur: string | null; readonly sources: readonly { readonly type: string; readonly width: i32; readonly url: string }[] }
+interface FontAsset { readonly family: string; readonly url: string; readonly weight: string; readonly style: string }

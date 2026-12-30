@@ -102,6 +102,12 @@ impl FunctionCx<'_, '_> {
 
     /// Appends to `target` the values of `source`, of one of the checker's types `types`.
     pub fn append(&mut self, target: Value, source: Value, types: &[TypeId], span: Span) -> Lower<()> {
+        // The array of a `[]` without a type has no elements.
+        if self.ty(source) == Type::array(Type::Undefined)
+            && matches!(self.ty(target), Type::Array(element) if !self.cx.fits(&Type::Undefined, &element))
+        {
+            return Ok(());
+        }
         self.each(source, types, span, |f, value, _, _, _| f.append_value(target, value, span))
     }
 

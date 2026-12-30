@@ -10,7 +10,7 @@ mod tokens;
 mod urls;
 
 pub use bundle::{Fault, Texts, Wrong, bundled, texts};
-pub use critical::{Used, critical};
+pub use critical::{Used, class_names, critical};
 pub use names::{Scoped, scoped};
 pub use parser::{Body, Item, Problem, Rule, Sheet, parse};
 pub use printer::{print, printed};

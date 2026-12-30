@@ -32,11 +32,22 @@ fn an_answer_has_the_usual_ones() {
         ("strict-transport-security", "max-age=31536000"),
         (
             POLICY,
-            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; \
-             base-uri 'self'; frame-ancestors 'self'",
+            "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' \
+             data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
         ),
     ];
     assert_eq!(headers, expected.map(|(name, value)| (name.to_owned(), value.to_owned())));
+}
+
+#[test]
+fn the_assets_may_come_from_the_cdn() {
+    let security = Security::of(|key| (key == "build.assets.cdn").then_some("https://cdn.example.com"));
+    let policy = value(&protected(&security, &[], false, Some("Zm9v")), POLICY);
+    let expected = "default-src 'self'; script-src 'self' https://cdn.example.com 'nonce-Zm9v'; style-src 'self' \
+                    https://cdn.example.com 'nonce-Zm9v'; style-src-attr 'unsafe-inline'; img-src 'self' \
+                    https://cdn.example.com data:; font-src 'self' https://cdn.example.com; media-src 'self' https://cdn.example.com; object-src 'none'; base-uri 'self'; \
+                    frame-ancestors 'self'";
+    assert_eq!(policy.as_deref(), Some(expected));
 }
 
 #[test]

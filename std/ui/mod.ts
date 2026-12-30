@@ -1,4 +1,15 @@
 // `rt:ui`: components and their rendering on the server (042).
+export {
+  asset,
+  type AssetRef,
+  Font,
+  type FontAsset,
+  type FontProps,
+  Image,
+  type ImageAsset,
+  type ImageProps,
+  type ImageSource,
+} from "./assets.tsx";
 export { type Context, createContext, type ProviderProps, useContext } from "./context.ts";
 export {
   type Component,

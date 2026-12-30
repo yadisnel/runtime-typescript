@@ -124,6 +124,33 @@ fn each_import_has_its_type() {
 }
 
 #[test]
+fn a_file_that_asset_names_is_served_as_it_is() {
+    let main = "import { asset } from \"rt:ui\";\nimport logo from \"../assets/logo.png\";\n\
+        import data from \"../assets/a.json\" with { type: \"json\" };\n\
+        const all: { url: string; type: string }[] = [asset(\"a.json\"), asset(\"logo.png\"), asset(\"css/a.css\")];\n\
+        console.log(logo.width, data.b, all.length);\n";
+    let folder = Folder::new(
+        "named",
+        &[
+            ("src/main.ts", main.as_bytes()),
+            ("assets/logo.png", &vector("rt-image/tests/vectors/source-180x100.png")),
+            ("assets/a.json", b"{ \"b\": 1 }"),
+            ("assets/css/a.css", b"a { }"),
+            ("assets/unused.txt", b""),
+        ],
+    );
+    let built = folder.built();
+    // These tests have no toolchain, whose module only gives the name.
+    assert!(told(&built).iter().all(|one| one.starts_with(Code::ModuleUnknownStd.name())), "{:?}", told(&built));
+    let ends: Vec<_> = names(&built).iter().map(|name| name.split('.').next().unwrap_or_default()).collect();
+    assert_eq!(ends, ["a", "a", "logo"]);
+    let sheet = built.assets.outputs.iter().find(|one| one.media_type.starts_with("text/css")).expect("the sheet");
+    assert_eq!(sheet.plain, b"a { }");
+    assert!(built.assets.sheets.is_empty());
+    assert!(module(&built, "assets/./a.json").contains("type: \"application/json"));
+}
+
+#[test]
 fn a_type_of_an_asset_is_checked() {
     let main = "import logo from \"./logo.svg\";\nimport data from \"./data.json\" with { type: \"json\" };\n\
         export const wrong: string = logo.width;\nexport const other: string = data.age;\n";
@@ -181,8 +208,8 @@ fn a_cdn_goes_before_every_address() {
     let text = &built.assets.outputs.iter().find(|output| output.name.starts_with("b.")).expect("the text").name;
     let address = format!("https://cdn.example.com/x/_a/{text}");
     assert!(module(&built, "src/b.txt").contains(&address), "{}", module(&built, "src/b.txt"));
-    let sheets: Vec<&String> = built.assets.sheets.values().collect();
-    assert_eq!(sheets, [&format!("a{{background:url({address})}}")]);
+    let sheets: Vec<&str> = built.assets.sheets.values().map(|sheet| sheet.text.as_str()).collect();
+    assert_eq!(sheets, [format!("a{{background:url({address})}}")]);
 }
 
 #[test]

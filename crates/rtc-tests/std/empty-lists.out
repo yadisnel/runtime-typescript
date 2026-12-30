@@ -1,0 +1,6 @@
+0 head
+2 <a><b>
+00-false
+0 0 0 {"list":[],"deep":{"list":[]}}
+1 true
+ERR_BAD_CAST 0

@@ -113,6 +113,7 @@ pub mod lang_kinds;
 mod lang_receivers;
 mod lang_regexps;
 mod lang_thenables;
+mod last_assigned;
 mod late;
 mod late_returns;
 mod later_parameters;
@@ -613,6 +614,8 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let classes = checker.classes.iter().map(classes::ClassInfo::described).collect();
     let mut types = std::mem::take(&mut checker.types);
     types.open_array_interfaces();
+    // The analysis, the lowering and the project copy the table.
+    types.freeze();
     let instantiations = tables.take_instantiations();
     let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);

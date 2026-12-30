@@ -30,6 +30,26 @@ pub fn critical<'a>(sheet: &Sheet<'a>, used: &Used) -> Sheet<'a> {
     Sheet { items: with_what_is_named(items, &named) }
 }
 
+/// The classes that the selectors of `sheet` name.
+#[must_use]
+pub fn class_names(sheet: &Sheet<'_>) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    add_classes(&sheet.items, &mut names);
+    names
+}
+
+fn add_classes(body: &Body<'_>, names: &mut BTreeSet<String>) {
+    for item in body {
+        let Item::Rule(rule) = item else { continue };
+        let pairs = rule.prelude.windows(2).filter(|pair| {
+            let is_class = pair[0].kind == Kind::Delim(b'.') && pair[1].kind == Kind::Ident;
+            is_class && rule.at.is_none()
+        });
+        names.extend(pairs.map(|pair| name_of(&pair[1].text)));
+        rule.body.iter().for_each(|body| add_classes(body, names));
+    }
+}
+
 fn matched<'a>(body: &Body<'a>, used: &Used) -> Body<'a> {
     body.iter().filter_map(|item| matched_item(item, used)).collect()
 }

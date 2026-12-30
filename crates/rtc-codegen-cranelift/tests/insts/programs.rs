@@ -21,7 +21,7 @@ use rtc_resolve::rules::{Context, Root};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::{Checked, File, Linked, check, check_linked};
 
-use crate::{Test, cases, covered};
+use super::{Test, cases, covered};
 
 const ENVIRONMENT: &str = include_str!("../../../rt-project/templates/new/rt-env.d.ts");
 
