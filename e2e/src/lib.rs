@@ -5,5 +5,6 @@
 
 pub mod client;
 pub mod collector;
+pub mod secured;
 pub mod server;
 pub mod toolchain;
