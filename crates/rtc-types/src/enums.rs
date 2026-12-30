@@ -10,6 +10,7 @@ use crate::binder::Checker;
 use crate::enum_constants::{Constant, Earlier};
 use crate::enum_objects::EnumIr;
 use crate::intern::{Property, Type, TypeId, well_known};
+use crate::type_order::Declared;
 
 /// The enum whose initializers are being checked: a member is read by its bare name there, and one not yet
 /// initialized (the member itself or a later one) is TS2565.
@@ -207,7 +208,11 @@ impl Checker {
     /// The index of an enum by the span of its name.
     fn enum_id(&mut self, decl: &TsEnumDecl) -> u32 {
         let next = u32::try_from(self.enum_ids.len()).expect("fewer enums than u32::MAX");
-        *self.enum_ids.entry((self.file, decl.id.span)).or_insert(next)
+        let id = *self.enum_ids.entry((self.file, decl.id.span)).or_insert(next);
+        if id == next {
+            self.place_declared(Declared::Enum(id), &decl.id.sym, (self.file, decl.id.span.lo));
+        }
+        id
     }
 
     /// The object of an enum, its value.

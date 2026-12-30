@@ -14,6 +14,7 @@ use crate::Diagnostic;
 use crate::codes;
 use crate::intern::{Interner, Parameter, Predicate, Property, Signature, Type, TypeId, well_known};
 use crate::relate::Relations;
+use crate::type_order::Declared;
 
 /// The name of the value of an export without one, which no program can write.
 pub(crate) const UNNAMED: &str = "*default*";
@@ -861,6 +862,13 @@ impl Checker {
         self.scopes.last_mut().expect("a scope").generics.insert(name.to_owned(), (params, generic));
     }
 
+    /// Records where the types that name `declared`, called `name` and declared at `at` of `file`, go in a union.
+    pub(crate) fn place_declared(&mut self, declared: Declared, name: &str, (file, at): (usize, BytePos)) {
+        let library = || format!("lib{}", crate::library::LIBRARY_FILE - file);
+        let module = self.modules.get(file).map_or_else(library, |module| module.name.clone());
+        self.types.places.declare(declared, (&module, name), at.0);
+    }
+
     /// The interner's index of the generic type declared at `span`, added on first use.
     pub fn generic_id(&mut self, span: Span, name: &str, params: Vec<u32>) -> u32 {
         // A span is an offset within a file: two files may have declarations at the same one.
@@ -868,6 +876,7 @@ impl Checker {
             return *id;
         }
         let id = self.types.new_generic(self.shown_name(name), params);
+        self.place_declared(Declared::Generic(id), name, (self.file, span.lo));
         self.generic_ids.insert((self.file, span), id);
         self.note_option_type(name, id);
         id

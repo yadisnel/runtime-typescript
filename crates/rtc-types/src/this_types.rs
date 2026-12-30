@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use crate::binder::Checker;
 use crate::generics::TypeParamInfo;
 use crate::intern::{Type, TypeId, well_known};
+use crate::type_order::Declared;
 
 /// A class or an interface whose members name its `this` type.
 #[derive(Clone, Copy, Debug)]
@@ -25,6 +26,7 @@ impl Checker {
         }
         let param = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
         self.type_params.push(TypeParamInfo { name: "this".to_owned(), is_const: false, is_infer: false });
+        self.types.places.derive(Declared::Param(param), "this", (Some(Declared::Generic(generic)), &[]));
         let ty = self.types.intern(Type::Param(param));
         self.types.set_name(ty, "this");
         let args = self.types.generic_params(generic).into_iter().map(|p| self.types.intern(Type::Param(p))).collect();
@@ -139,6 +141,7 @@ impl Checker {
             self.add_params(*member, &mut params, &mut HashSet::new());
         }
         let generic = self.types.new_generic(&shown.join(" & "), params);
+        self.types.places.derive(Declared::Generic(generic), "&", (None, members));
         let this = self.this_type(generic);
         let parts: Vec<TypeId> = members.iter().map(|m| self.seen_from(*m, this)).collect();
         let open = self.types.intersect(&parts);
