@@ -82,6 +82,7 @@ mod locals;
 mod matches;
 mod math;
 mod modules;
+mod new_target;
 mod num_intrinsics;
 mod objects;
 mod operators;

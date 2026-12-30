@@ -5,9 +5,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rtc_swc::ast::{
     ArrowExpr, ArrowFunctionBody, AssignPat, AssignTarget, AssignTargetPat, BinaryOp, BindingIdent, Class, ClassMember,
-    Decl, DefaultDecl, Expr, ForHead, Function, Ident, JSXElement, JSXElementName, JSXObject, MemberExpr, MethodKind,
-    ModuleDecl, ModuleItem, ObjectLit, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropName,
-    PropOrSpread, SimpleAssignTarget, Stmt, TsParamPropParam, TsType, VarDecl, VarDeclOrExpr, VarDeclarator,
+    Decl, DefaultDecl, Expr, ForHead, Function, Ident, JSXElement, JSXElementName, JSXObject, MemberExpr, MetaPropKind,
+    MethodKind, ModuleDecl, ModuleItem, ObjectLit, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat,
+    Prop, PropName, PropOrSpread, SimpleAssignTarget, Stmt, TsParamPropParam, TsType, VarDecl, VarDeclOrExpr,
+    VarDeclarator,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::ir::{Program, SymbolId};
@@ -740,6 +741,8 @@ impl<'p> Visit<'p> for Collector<'p> {
         match expr {
             Expr::Ident(ident) => self.name(ident, NameUse::Value),
             Expr::This(_) => self.uses().uses_this = true,
+            // The object says its class.
+            Expr::MetaProp(meta) if meta.kind == MetaPropKind::NewTarget => self.uses().uses_this = true,
             Expr::Lit(rtc_swc::ast::Lit::Str(text)) => {
                 let node = Node::new(self.file, text.span);
                 self.uses().strings.push((node, text.value.to_string_lossy().into_owned()));
