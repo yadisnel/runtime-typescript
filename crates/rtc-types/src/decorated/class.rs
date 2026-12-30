@@ -27,7 +27,7 @@ pub(super) struct Rewriter<'r, 'a> {
 
 /// The names of the private members that the rewritten class has for its member number `index`.
 #[derive(Clone, Copy)]
-pub(super) struct Names(pub usize);
+pub(super) struct Names(pub u32);
 
 impl Names {
     /// The code of a method, or the storage of an accessor.
@@ -119,8 +119,9 @@ impl Rewriter<'_, '_> {
     /// The members of `class`, and what goes after them.
     fn members(&mut self, class: &Class, called: &str, start: &mut Start) {
         let mut waiting = Some(format!("$extra(this, {called}.{OF_OBJECTS})"));
-        for (index, member) in class.body.iter().enumerate() {
-            let names = Names(index);
+        for member in &class.body {
+            // No other member of the module has the number.
+            let names = Names(offset(member.span().lo));
             match Member::of(member) {
                 Some(member) if matches!(member.kind, Kind::Field | Kind::Accessor) => {
                     self.field(&member, class, (called, names), start, &mut waiting);

@@ -61,7 +61,7 @@ pub fn resolve(
         run: &|request| evaluate(request, limits),
     };
     let ran = build.resolve(&mut lowered.program, &lowered.evaluated);
-    let ran = ran.map_err(|refused| Failure::Found(vec![diagnostic(&refused, &analysis.typed)]))?;
+    let ran = ran.map_err(|refused| Failure::Found(vec![diagnostic(&refused, analysis)]))?;
     for (place, is_folder) in ran.iter().flat_map(|ran| ran.reads.iter().map(|r| (ran.root.join(&r.path), r.is_folder)))
     {
         let Some(place) = disk::text(&place) else { continue };
@@ -119,13 +119,13 @@ fn read(manifest: &Manifest) -> Vec<String> {
 }
 
 /// What stops the build, at the call.
-fn diagnostic(refused: &Refused, typed: &[usize]) -> Diagnostic {
+fn diagnostic(refused: &Refused, analysis: &Analysis) -> Diagnostic {
     let (code, message, note) = match &refused.why {
         Why::Unknown(name) => (Code::ComptimeCapture, format!("the build does not know the value of `{name}`"), None),
         Why::Failed(reason) => failed(reason),
     };
-    let (start, end) = place_of(refused.node);
-    let span = Span { file: typed[refused.node.file], start, end };
+    let (start, end) = place_of(refused.node, analysis);
+    let span = Span { file: analysis.typed[refused.node.file], start, end };
     let found = code.diagnostic(message).at(span, "");
     match note {
         Some(note) => found.note(note),
@@ -189,13 +189,14 @@ pub fn explained(ran: &[Ran], analysis: &Analysis) -> String {
     out
 }
 
-/// The bytes of a call in its file. The parser counts from 1.
-const fn place_of(call: Node) -> (u32, u32) {
-    (call.lo.saturating_sub(1), call.hi.saturating_sub(1))
+/// The bytes of a call in its file as it was written. The parser counts from 1.
+fn place_of(call: Node, analysis: &Analysis) -> (u32, u32) {
+    let written = |offset: u32| analysis.checked.program.written_at(call.file, offset);
+    (written(call.lo.saturating_sub(1)), written(call.hi.saturating_sub(2)) + 1)
 }
 
 fn place(call: Node, analysis: &Analysis) -> String {
     let source = &analysis.sources[analysis.typed[call.file]];
-    let at = LineIndex::new(&source.text).position(place_of(call).0);
+    let at = LineIndex::new(&source.text).position(place_of(call, analysis).0);
     format!("{}:{}:{}", source.path, at.line, at.column)
 }

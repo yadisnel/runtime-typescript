@@ -161,17 +161,26 @@ impl Dist {
         if assets.is_empty() {
             return absent(&folder, fs::remove_dir_all(&folder));
         }
+        self.add_assets(assets)?;
+        let wanted: BTreeSet<PathBuf> = assets.iter().map(|(path, _)| folder.join(path)).collect();
+        remove_others(&folder, &wanted)
+    }
+
+    /// Writes `assets` in the assets folder and leaves there what other builds wrote, which a program that runs may
+    /// still serve.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Dist::write_assets`].
+    pub fn add_assets(&self, assets: &[(&Path, &[u8])]) -> io::Result<()> {
+        let folder = self.assets();
         for (path, _) in assets {
             if !path.components().all(|part| matches!(part, Component::Normal(_))) {
                 let message = format!("the asset `{}` is not inside the folder of the assets", path.display());
                 return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
             }
         }
-        for (path, bytes) in assets {
-            replace(&folder.join(path), bytes, None)?;
-        }
-        let wanted: BTreeSet<PathBuf> = assets.iter().map(|(path, _)| folder.join(path)).collect();
-        remove_others(&folder, &wanted)
+        assets.iter().try_for_each(|(path, bytes)| replace(&folder.join(path), bytes, None))
     }
 }
 

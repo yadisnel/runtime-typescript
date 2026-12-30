@@ -21,7 +21,7 @@ use rtc_link::dist::DebugInfo;
 use rtc_link::inputs::Libc;
 
 use crate::args::Invocation;
-use crate::assets::KeptImages;
+use crate::assets::{KeptImages, Placing};
 use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, table};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
@@ -154,6 +154,7 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
         cache,
         user_cache: user_cache(),
         cdn,
+        placing: Placing::Manifest,
         code,
         native: Native::default(),
         runtime: "",

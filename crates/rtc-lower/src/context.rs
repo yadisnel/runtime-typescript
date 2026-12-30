@@ -218,7 +218,7 @@ impl<'a> ModuleCx<'a> {
 
     /// The offset in the text that was written of the byte at `offset` of the one that is compiled.
     fn written_at(&self, offset: u32) -> u32 {
-        self.program().rewritten.get(&self.file).map_or(offset, |text| text.before(offset))
+        self.program().written_at(self.file, offset)
     }
 
     /// The place of `span` in the source; the positions of the parser start at 1.

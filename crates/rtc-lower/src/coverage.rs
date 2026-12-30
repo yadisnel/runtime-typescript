@@ -9,6 +9,7 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk::{self, Visit};
+use rtc_types::decorated::Rewritten;
 use rtc_types::ir::Program;
 
 use crate::context::FunctionCx;
@@ -88,12 +89,13 @@ impl CountedModule {
     /// The places of the module `ast`, whose numbers begin at `start`.
     #[must_use]
     pub fn of(name: &str, ast: &Module, start: u32) -> Self {
-        Self::numbered(name, ast, start).0
+        Self::numbered((name, None), ast, start).0
     }
 
-    fn numbered(name: &str, ast: &Module, start: u32) -> (Self, Numbers) {
+    /// The same for a module with the text `rewritten` when it has decorators.
+    fn numbered((name, rewritten): (&str, Option<&Rewritten>), ast: &Module, start: u32) -> (Self, Numbers) {
         let module = Self { name: name.to_owned(), start, ..Self::default() };
-        let mut finder = Finder { numbers: Numbers::new(), module, class: None, name: None };
+        let mut finder = Finder { numbers: Numbers::new(), module, class: None, name: None, rewritten };
         walk::walk_module(&mut finder, ast);
         (finder.module, finder.numbers)
     }
@@ -106,7 +108,8 @@ impl Coverage {
         let mut all = Self::default();
         let mut start = 0;
         for module in program.modules.iter().filter(|m| !m.name.starts_with(LIBRARY) && !m.name.ends_with(".d.ts")) {
-            let (counted, numbers) = CountedModule::numbered(&module.name, &module.ast, start);
+            let written = (&*module.name, program.rewritten.get(&module.file));
+            let (counted, numbers) = CountedModule::numbered(written, &module.ast, start);
             start += u32::try_from(numbers.len()).unwrap_or(0);
             all.modules.push(counted);
             all.numbers.insert(module.file, numbers);
@@ -129,7 +132,9 @@ impl FunctionCx<'_, '_> {
     }
 }
 
-struct Finder {
+struct Finder<'t> {
+    /// The text that was compiled, when it is not the one that was written.
+    rewritten: Option<&'t Rewritten>,
     numbers: Numbers,
     module: CountedModule,
     /// The class whose members are being read.
@@ -138,29 +143,48 @@ struct Finder {
     name: Option<String>,
 }
 
-impl Finder {
+impl Finder<'_> {
+    /// Whether the part of the text at `span` is of the person who wrote it, and not of what a decorator needs.
+    fn is_written(&self, span: Span) -> bool {
+        self.rewritten.is_none_or(|text| text.is_written(span.hi.0.saturating_sub(2)))
+    }
+
+    /// Where a part of the text starts in what was written. The parser counts from 1.
+    fn start_of(&self, span: Span) -> u32 {
+        let at = span.lo.0 - 1;
+        self.rewritten.map_or(at, |text| text.before(at))
+    }
+
     /// The place of a part of the text, the same one each time.
     fn place(&mut self, kind: Kind, span: Span) -> Place {
         let next = self.module.start + u32::try_from(self.numbers.len()).unwrap_or(0);
         let number = *self.numbers.entry((kind, span)).or_insert(next);
-        // The parser counts from 1.
-        Place { number, at: span.lo.0 - 1 }
+        Place { number, at: self.start_of(span) }
     }
 
     fn statement(&mut self, span: Span) {
+        if !self.is_written(span) {
+            return;
+        }
         let place = self.place(Kind::Code, span);
         self.module.statements.push(place);
     }
 
     fn function_at(&mut self, span: Span, name: Option<String>) {
+        if !self.is_written(span) {
+            return;
+        }
         let place = self.place(Kind::Function, span);
         let name = name.unwrap_or_else(|| NAMELESS.to_owned());
         self.module.functions.push(CountedFunction { name, place });
     }
 
     fn branch(&mut self, span: Span, ways: &[(Kind, Span)]) {
+        if !self.is_written(span) {
+            return;
+        }
         let ways = ways.iter().map(|(kind, span)| self.place(*kind, *span)).collect();
-        self.module.branches.push(Branch { at: span.lo.0 - 1, ways });
+        self.module.branches.push(Branch { at: self.start_of(span), ways });
     }
 
     fn if_else(&mut self, stmt: &IfStmt) {
@@ -220,7 +244,7 @@ fn key_name(key: &PropName) -> Option<String> {
     }
 }
 
-impl<'a> Visit<'a> for Finder {
+impl<'a> Visit<'a> for Finder<'_> {
     fn item(&mut self, item: &'a ModuleItem) {
         if let ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) = item {
             self.statement(bare(&export.expr).span());
@@ -317,7 +341,7 @@ impl<'a> Visit<'a> for Finder {
     fn ts_type(&mut self, _ty: &'a TsType) {}
 }
 
-impl Finder {
+impl Finder<'_> {
     fn arrow_body(&mut self, arrow: &ArrowExpr) {
         if let ArrowFunctionBody::Expr(value) = &*arrow.body {
             self.statement(bare(value).span());
@@ -340,7 +364,9 @@ impl Finder {
                 self.named(name, |finder| finder.function(&method.function));
             }
             ClassMember::PrivateMethod(method) => {
-                let name = of_kind(method.kind, self.member_name(&format!("#{}", method.key.name)));
+                let key = format!("#{}", method.key.name);
+                let key = self.rewritten.map_or(&*key, |text| text.written_name(&key));
+                let name = of_kind(method.kind, self.member_name(key));
                 self.named(Some(name), |finder| finder.function(&method.function));
             }
             ClassMember::ClassProp(property) => {

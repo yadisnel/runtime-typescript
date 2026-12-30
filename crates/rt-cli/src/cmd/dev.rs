@@ -1,6 +1,7 @@
 //! `rt dev` (041): the program runs, and each change of the project builds it again and starts it in the place of the one
 //! that serves.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use rt_json_core::{Object, Value};
 use rt_project::analysis::analyse_with;
-use rt_project::assets::Making;
+use rt_project::assets::{Making, Style};
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
@@ -19,7 +20,7 @@ use rtc_cache::Store;
 use rtc_diag::{Report, Severity, Source, json, terminal};
 
 use crate::args::{Invocation, UsageError};
-use crate::assets::KeptImages;
+use crate::assets::{KeptImages, Placing};
 use crate::build::{Failure, Settings, build, lower};
 use crate::cmd::build::{settings, with_crates};
 use crate::cmd::check::{printed, without_project};
@@ -56,9 +57,14 @@ pub fn run(invocation: &Invocation) -> Output {
 #[derive(Debug)]
 struct Made {
     executable: PathBuf,
+    /// Its style sheets; none when it is the build before.
+    styles: Option<Styles>,
     /// What the compiler warns of.
     output: Output,
 }
+
+/// The style sheets of a build, by the package and the path of each one.
+type Styles = BTreeMap<String, Style>;
 
 /// A build that failed: what the terminal shows, and the same for the browser.
 #[derive(Debug)]
@@ -94,16 +100,18 @@ fn framed(report: &Report, sources: &[Source]) -> Vec<Value> {
     report.diagnostics.iter().cloned().map(with_frame).collect()
 }
 
-/// Builds the project as it is now.
-fn made(invocation: &Invocation) -> Result<Made, Wrong> {
+/// Builds the project as it is now. The first build of a session is made again when nothing changed, to know its style
+/// sheets.
+fn made(invocation: &Invocation, is_first: bool) -> Result<Made, Wrong> {
     let project = project(invocation).and_then(|project| ready(invocation, project));
     let project = project.map_err(|error| unread(invocation, error))?;
     let cache = project.root().join(PROJECT_CACHE);
-    let settings = Settings { out: cache.join(EXECUTABLES), cdn: None, ..settings(invocation, &project) };
+    let placing = if is_first { Placing::Beside } else { Placing::BesideOthers };
+    let settings = Settings { out: cache.join(EXECUTABLES), cdn: None, placing, ..settings(invocation, &project) };
     let settings = with_crates(invocation, &project, settings).map_err(|error| unread(invocation, error))?;
     let records = Records::new(&project, &settings).map_err(|error| unread(invocation, error))?;
-    if let Some((executable, _)) = records.unchanged() {
-        return Ok(Made { executable, output: Output::default() });
+    if let Some((executable, _)) = records.unchanged().filter(|_| !is_first) {
+        return Ok(Made { executable, styles: None, output: Output::default() });
     }
     deep(|| compiled(invocation, &project, &settings, &records))
 }
@@ -119,7 +127,7 @@ fn compiled(invocation: &Invocation, project: &Project, settings: &Settings, rec
     let files = Traced::new(&Disk, &records.written);
     let store = Store::new(settings.cache.clone());
     let kept = KeptImages(&store);
-    let making = Making::Files { kept: &kept, cdn: None };
+    let making = Making::Whole { kept: &kept };
     let analysis = analyse_with(project, &[], (Threads::of(invocation.value("--jobs")), making), &files);
     let mut analysis = analysis.map_err(|error| unread(invocation, error))?;
     let report = Report::new(std::mem::take(&mut analysis.found));
@@ -143,7 +151,27 @@ fn compiled(invocation: &Invocation, project: &Project, settings: &Settings, rec
         // Writing to a string cannot fail.
         let _ = writeln!(output.err, "warning: {warning}");
     }
-    Ok(Made { executable: done.executable, output })
+    Ok(Made { executable: done.executable, styles: Some(analysis.assets.styles), output })
+}
+
+/// Whether `path` is of a style sheet, whose text is not in the program.
+fn is_sheet(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("css"))
+}
+
+/// Where each style sheet that changed from `before` to `after` was and is, when nothing else did: `changed` has the
+/// files that are not as they were in `before`. The names of the classes are in the program and in its pages.
+fn restyled(before: &Styles, after: &Styles, changed: &[PathBuf]) -> Option<Vec<(String, String)>> {
+    if !changed.iter().all(|path| is_sheet(path)) || !before.keys().eq(after.keys()) {
+        return None;
+    }
+    let pairs = || before.values().zip(after.values());
+    if pairs().any(|(old, new)| old.module != new.module) {
+        return None;
+    }
+    let others = pairs().filter(|(old, new)| old.address != new.address);
+    let moved: Vec<_> = others.map(|(old, new)| (old.address.clone(), new.address.clone())).collect();
+    (!moved.is_empty()).then_some(moved)
 }
 
 /// What tells two executables apart: a build that changes one writes another file in its place.
@@ -161,6 +189,14 @@ struct Session<'a> {
     changes: Changes,
     /// The executable of the process that serves.
     serves: Stamp,
+    /// The style sheets of the pages that it has.
+    styles: Styles,
+    /// What changed since that executable was built.
+    pending: Vec<PathBuf>,
+    /// The build of its pages, when only its style sheets were known to be others.
+    restyled: Option<u32>,
+    /// Whether no build was tried yet.
+    is_first: bool,
     /// Whether the page is still to be opened.
     opens: bool,
 }
@@ -175,7 +211,19 @@ impl<'a> Session<'a> {
         let options = Options { project: folders.first().cloned(), ..options(invocation)? };
         let processes = Processes::new(folder, options);
         let (changes, opens) = (Changes::new(folders), invocation.has("--open"));
-        Ok(Self { invocation, hub, processes, changes, serves: None, opens })
+        let (styles, pending) = (Styles::new(), Vec::new());
+        Ok(Self {
+            invocation,
+            hub,
+            processes,
+            changes,
+            serves: None,
+            styles,
+            pending,
+            restyled: None,
+            is_first: true,
+            opens,
+        })
     }
 
     fn run(mut self) -> Output {
@@ -209,7 +257,9 @@ impl<'a> Session<'a> {
     fn turn(&mut self, changed: &[PathBuf]) -> Vec<PathBuf> {
         let start = Instant::now();
         self.hub.building();
-        let made = match made(self.invocation) {
+        self.pending.extend_from_slice(changed);
+        let is_first = std::mem::replace(&mut self.is_first, false);
+        let made = match made(self.invocation, is_first) {
             Ok(made) => made,
             Err(wrong) => {
                 let _ = wrong.output.print();
@@ -221,27 +271,39 @@ impl<'a> Session<'a> {
         let _ = made.output.print();
         let executable = stamp(&made.executable);
         if executable == self.serves && self.processes.is_serving() && !changed.iter().any(|path| is_read(path)) {
-            self.hub.unchanged();
+            // A change of the program that came while a style sheet was built went in the same executable.
+            let late = self.restyled.take_if(|_| !self.pending.iter().all(|path| is_sheet(path)));
+            late.map_or_else(|| self.hub.unchanged(), |build| self.hub.serves(build));
+            self.pending.clear();
             return Vec::new();
         }
         let built = start.elapsed();
-        self.start(&made.executable, executable, built)
+        self.start(made, executable, built)
     }
 
-    fn start(&mut self, executable: &Path, stamp: Stamp, built: Duration) -> Vec<PathBuf> {
+    fn start(&mut self, made: Made, stamp: Stamp, built: Duration) -> Vec<PathBuf> {
+        let Made { executable, styles, .. } = made;
+        let executable = executable.as_path();
+        let styles = styles.unwrap_or_default();
+        let moved = restyled(&self.styles, &styles, &self.pending).filter(|_| self.processes.is_serving());
         if self.invocation.has("--inspect") {
             self.say(&debugger(executable));
         }
         let mut newer = Vec::new();
         let changes = &mut self.changes;
-        let started = self.processes.start(executable, || {
+        let started = self.processes.start((executable, moved.is_some()), || {
             newer = changes.wait(Duration::ZERO);
             !newer.is_empty()
         });
         let message = match started {
             Ok(Start::Serves(number)) => {
-                self.serves = stamp;
-                self.hub.serves(number);
+                (self.serves, self.styles) = (stamp, styles);
+                self.pending.clear();
+                self.restyled = moved.as_ref().map(|_| number);
+                match moved {
+                    Some(moved) => self.hub.restyles(&moved),
+                    None => self.hub.serves(number),
+                }
                 let url = url(place(self.invocation));
                 self.say(&format!("built in {} ms, serving {url}\n", built.as_millis()));
                 if std::mem::take(&mut self.opens) {
