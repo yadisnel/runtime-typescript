@@ -80,6 +80,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("package.license", Kind::Text),
     ("package.repository", Kind::Text),
     ("package.authors", Kind::Texts),
+    ("package.keywords", Kind::Texts),
     ("package.exports.*", Kind::Text),
     ("package.include", Kind::Texts),
     ("server.port", PORTS),

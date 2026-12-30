@@ -20,7 +20,7 @@ use crate::wanted::{Origin, Wanted};
 /// The files of a package that does not say which.
 pub const INCLUDE: [&str; 3] = ["src/**", "README.md", "LICENSE*"];
 /// The folders with what tools make, which are never published. What starts with a dot is not either.
-const MADE: [&str; 2] = ["dist", "node_modules"];
+pub(crate) const MADE: [&str; 2] = ["dist", "node_modules"];
 
 /// A package ready to go to a registry.
 #[derive(Clone, Debug)]

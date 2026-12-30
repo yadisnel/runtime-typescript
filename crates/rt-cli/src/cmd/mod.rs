@@ -35,6 +35,7 @@ pub mod sql;
 mod sql_server;
 pub mod test;
 pub mod tree;
+pub mod unpack;
 pub mod upgrade;
 pub mod version;
 

@@ -1,6 +1,8 @@
 //! What a person does in a registry with their account (061 `contracts/api-registry.md`): they log in, publish, and
 //! withdraw a version.
 
+use std::time::Duration;
+
 use rt_http_proto::http1::{Request, Response};
 use rt_json_core::{Value, parse};
 use rtc_diag::Code;
@@ -11,7 +13,9 @@ use crate::publish::Packed;
 use crate::trouble::Trouble;
 
 /// The most bytes of an answer.
-const MAX_ANSWER: usize = 1 << 20;
+pub(crate) const MAX_ANSWER: usize = 1 << 20;
+/// How long the registry may take to check a package, which it does before it answers, and some more.
+const CHECKING: Duration = Duration::from_mins(6);
 /// The name of this client in the device flow (RFC 8628).
 const CLIENT_ID: &str = "rt";
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
@@ -68,7 +72,7 @@ pub fn plain(text: &str) -> String {
     text.chars().filter(|c| !c.is_control() || *c == '\n').collect()
 }
 
-fn text(value: &Value, key: &str) -> Option<String> {
+pub(crate) fn text(value: &Value, key: &str) -> Option<String> {
     value.get(key)?.as_str().map(str::to_owned)
 }
 
@@ -77,7 +81,7 @@ fn seconds(value: &Value, key: &str) -> Option<u64> {
 }
 
 /// A value of a form.
-fn escaped(text: &str) -> String {
+pub(crate) fn escaped(text: &str) -> String {
     let one = |byte: u8| match byte {
         b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
         _ => format!("%{byte:02X}"),
@@ -85,13 +89,13 @@ fn escaped(text: &str) -> String {
     text.bytes().map(one).collect()
 }
 
-fn form(pairs: &[(&str, &str)]) -> Vec<u8> {
+pub(crate) fn form(pairs: &[(&str, &str)]) -> Vec<u8> {
     let pairs: Vec<String> = pairs.iter().map(|(key, value)| format!("{key}={}", escaped(value))).collect();
     pairs.join("&").into_bytes()
 }
 
 /// Whether a token may go to an address: only over TLS, or without leaving this machine.
-fn is_private(address: &Address) -> bool {
+pub(crate) fn is_private(address: &Address) -> bool {
     address.is_secure || matches!(address.host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
 }
 
@@ -109,7 +113,7 @@ impl Account {
         if !is_private(&address) {
             return Err(wrong("an account goes only to an address that starts with https://"));
         }
-        let client = Client::new().map_err(|why| wrong(&why))?;
+        let client = Client::new().map_err(|why| wrong(&why))?.waiting(CHECKING);
         Ok(Self { client, registry, token })
     }
 
@@ -128,6 +132,11 @@ impl Account {
         }
         let answer = self.client.send(&format!("{}/api/v1/{path}", self.registry), &request, MAX_ANSWER);
         answer.map_err(|why| Failure::Registry(unreachable(&self.registry, &why)))
+    }
+
+    /// Sends a form and gives the answer, whatever its status.
+    pub(crate) fn ask_form(&mut self, path: &str, body: Vec<u8>) -> Result<Response, Failure> {
+        self.ask("POST", path, FORM, body)
     }
 
     /// The JSON of an answer that is right; the reason of the registry when it refuses.
@@ -179,7 +188,7 @@ impl Account {
     ///
     /// When the registry refuses it or does not answer as its contract says.
     pub fn start(&mut self) -> Result<Start, Failure> {
-        let answer = self.ask("POST", "device/code", FORM, form(&[("client_id", CLIENT_ID)]))?;
+        let answer = self.ask_form("device/code", form(&[("client_id", CLIENT_ID)]))?;
         let value = self.done(&answer)?;
         let start = || {
             Some(Start {
@@ -200,7 +209,7 @@ impl Account {
     /// When they refused, the code ran out, or the registry does not answer.
     pub fn poll(&mut self, start: &Start) -> Result<Login, Failure> {
         let body = form(&[("grant_type", DEVICE_GRANT), ("device_code", &start.device), ("client_id", CLIENT_ID)]);
-        let answer = self.ask("POST", "device/token", FORM, body)?;
+        let answer = self.ask_form("device/token", body)?;
         let value = parse(&answer.body).unwrap_or(Value::Null);
         if answer.status == 200 {
             let is_token = |token: &String| !token.is_empty() && token.bytes().all(|b| b.is_ascii_graphic());
@@ -228,6 +237,6 @@ impl Account {
     }
 }
 
-fn unreachable(registry: &str, why: &str) -> Trouble {
+pub(crate) fn unreachable(registry: &str, why: &str) -> Trouble {
     Trouble::of(Code::DepSource, format!("cannot use the registry `{registry}`: {why}"))
 }
