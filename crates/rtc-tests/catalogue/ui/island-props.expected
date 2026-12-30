@@ -1,0 +1,9 @@
+error[ui::island-props]: the prop `like` has the type `() => void`, which cannot travel to the browser
+ --> src/main.ts:2:22
+  |
+2 | export const Likes = island((props: { count: number; like: () => void }) => `${props.count}`);
+  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Pass data: primitives, arrays, objects, `Map`, `Set`, `Date`, `URL` or `Uint8Array`.
+
+1 error

@@ -1,0 +1,218 @@
+// The server functions in the browser (044 `contracts/wire.md`): `crates/rtc-client/src/unit.rs` writes `query`, `action`
+// or `stream` in place of the import of each one.
+import { document, EventSource, location } from "./dom.ts";
+import { type Resource, resource } from "./resource.ts";
+import { batch, effect, onCleanup, signal, untrack } from "./signals.ts";
+
+/** What makes of a value what JSON has, or the value again; `null` when it is the same. */
+type Change = ((value: unknown) => unknown) | null;
+
+/** The longest input that goes in a URL. */
+const LONGEST = 2048;
+const NO_CONTENT = 204;
+const CONFLICT = 409;
+const JSON_TYPE = "application/json";
+const CSRF = /(?:^|; )__Host-rt-csrf=([^;]*)/;
+/** What `x-rt-invalidate` has for every query of the page. */
+const PAGE = "page";
+
+/** A function of the server. */
+export class ServerFunction<I, O> {
+  readonly url: string;
+  readonly #write: Change;
+  readonly #read: Change;
+
+  constructor(url: string, write: Change, read: Change) {
+    this.url = url;
+    this.#write = write;
+    this.#read = read;
+  }
+
+  /** The input as JSON; `undefined` for one that is `undefined`. */
+  textOf(input: I): string | undefined {
+    return input === undefined
+      ? undefined
+      : JSON.stringify(this.#write === null ? input : this.#write(input));
+  }
+
+  /** The output, or a value of the stream, that `text` has. */
+  valueOf$(text: string): O {
+    const value: unknown = JSON.parse(text);
+    return (this.#read === null ? value : this.#read(value)) as O;
+  }
+
+  /** Its URL with the input. */
+  urlOf(text: string | undefined): string {
+    return text === undefined ? this.url : `${this.url}?i=${encodeURIComponent(text)}`;
+  }
+}
+
+export class Query<I, O> extends ServerFunction<I, O> {}
+export class Action<I, O> extends ServerFunction<I, O> {}
+export class Stream<I, O> extends ServerFunction<I, O> {}
+
+export function query(url: string, write: Change, read: Change): Query<unknown, unknown> {
+  return new Query(url, write, read);
+}
+
+export function action(url: string, write: Change, read: Change): Action<unknown, unknown> {
+  return new Action(url, write, read);
+}
+
+export function stream(url: string, write: Change, read: Change): Stream<unknown, unknown> {
+  return new Stream(url, write, read);
+}
+
+/** The queries of the page, by their URL, with what asks for each one again. */
+const asked = new Map<string, Set<() => void>>();
+
+/** Asks again for the queries that `header` names. */
+function invalidate(header: string | null): void {
+  const names = (header ?? "").split(",").map((name) => name.trim());
+  for (const [url, all] of asked) {
+    if (names.includes(PAGE) || names.includes(url.slice(url.lastIndexOf("/") + 1))) {
+      all.forEach((again) => again());
+    }
+  }
+}
+
+/** The document of an error. */
+interface Document {
+  detail?: string;
+  code?: string;
+  fields?: Record<string, string[]>;
+}
+
+/** An error of a function of the server. */
+class FnError extends Error {
+  override readonly name = "FnError";
+  readonly status: number;
+  readonly code: string | undefined;
+  readonly fields: Record<string, string[]> | undefined;
+
+  constructor(known: Document, status: number) {
+    super(known.detail ?? `The server answered ${status}`);
+    this.status = status;
+    this.code = known.code;
+    this.fields = known.fields;
+  }
+}
+
+/** What never settles: the page goes to another one. */
+function leaving(): Promise<never> {
+  return new Promise(() => {});
+}
+
+async function call<I, O>(of: ServerFunction<I, O>, url: string, options: RequestInit): Promise<O> {
+  const response = await fetch(url, options);
+  const { headers, status } = response;
+  invalidate(headers.get("x-rt-invalidate"));
+  const next = headers.get("x-rt-redirect");
+  if (next !== null) {
+    location.assign(next);
+    return await leaving();
+  }
+  if (status === CONFLICT && headers.has("x-rt-reload")) {
+    location.reload();
+    return await leaving();
+  }
+  if (!response.ok) {
+    const isKnown = (headers.get("content-type") ?? "").startsWith("application/problem+json");
+    throw new FnError(isKnown ? await response.json() as Document : {}, status);
+  }
+  return status === NO_CONTENT ? undefined as O : of.valueOf$(await response.text());
+}
+
+function posted(text: string | undefined): RequestInit {
+  const token = CSRF.exec(document.cookie)?.[1];
+  const headers: [string, string][] = [["accept", JSON_TYPE]];
+  if (token !== undefined) {
+    headers.push(["x-rt-csrf", token]);
+  }
+  if (text === undefined) {
+    return { method: "POST", headers };
+  }
+  return { method: "POST", headers: [...headers, ["content-type", JSON_TYPE]], body: text };
+}
+
+function ask<I, O>(of: Query<I, O>, input: I): Promise<O> {
+  const text = of.textOf(input);
+  const url = of.urlOf(text);
+  // The cache of the browser sends the `ETag` of the output that it has.
+  return url.length > LONGEST
+    ? call(of, of.url, posted(text))
+    : call(of, url, { headers: [["accept", JSON_TYPE]] });
+}
+
+export interface ActionState<O> {
+  pending: () => boolean;
+  error: () => Error | undefined;
+  result: () => O | undefined;
+}
+
+export type ActionCall<I, O> = [call: (input: I) => Promise<O>, state: ActionState<O>];
+
+export function useAction<I, O>(of: Action<I, O>): ActionCall<I, O> {
+  const [count, setCount] = signal(0);
+  const [error, setError] = signal<Error | undefined>(undefined);
+  const [result, setResult] = signal<{ value: O | undefined }>({ value: undefined });
+  const run = async (input: I): Promise<O> => {
+    batch(() => {
+      setCount((before) => before + 1);
+      setError(undefined);
+    });
+    try {
+      const value = await call(of, of.url, posted(of.textOf(input)));
+      setResult({ value });
+      return value;
+    } catch (thrown) {
+      setError(thrown instanceof Error ? thrown : new Error(String(thrown)));
+      throw thrown;
+    } finally {
+      setCount((before) => before - 1);
+    }
+  };
+  return [run, { pending: () => count() > 0, error, result: () => result().value }];
+}
+
+export function useQuery<I, O>(of: Query<I, O>, input: () => I): Resource<O> {
+  const made = resource(input, (value) => ask(of, value));
+  const again = (): void => {
+    made[1].refetch();
+  };
+  const all = asked.get(of.url) ?? new Set();
+  asked.set(of.url, all);
+  all.add(again);
+  onCleanup(() => all.delete(again));
+  return made;
+}
+
+export function useStream<I, O>(of: Stream<I, O>, input: () => I): () => O[] {
+  const [values, setValues] = signal<O[]>([]);
+  const [failure, setFailure] = signal<Error | null>(null);
+  effect(() => {
+    const source = new EventSource(of.urlOf(of.textOf(input())));
+    untrack(() => {
+      setValues([]);
+      setFailure(null);
+    });
+    source.addEventListener("message", (event) => {
+      const value = of.valueOf$(event.data);
+      setValues((before) => [...before, value]);
+    });
+    source.addEventListener("end", () => source.close());
+    source.addEventListener("fail", (event) => {
+      source.close();
+      const known = JSON.parse(event.data) as Document & { status?: number };
+      setFailure(new FnError(known, known.status ?? 0));
+    });
+    return () => source.close();
+  });
+  return () => {
+    const error = failure();
+    if (error !== null) {
+      throw error;
+    }
+    return values();
+  };
+}

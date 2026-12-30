@@ -15,6 +15,11 @@ export function fits<T extends number | bigint>(value: T, least: T, most: T): T 
   return value === 0 ? 0 as T : value;
 }
 
+/** `value` as an integer of 64 bits, when it is a number. */
+export function long<T>(value: T): T | bigint {
+  return typeof value === "number" ? BigInt(value) : value;
+}
+
 /** The remainder of two integers. */
 export function rest(value: number | bigint, by: number | bigint): number | bigint {
   if (by === 0 || by === 0n) {

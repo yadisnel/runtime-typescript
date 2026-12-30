@@ -1,9 +1,9 @@
 // What the JSX of an island calls (043 FR-005): `crates/rtc-client/src/jsx.rs` writes the calls. The first time, each one
 // takes the node that the server wrote; after that, and on a page without it, it makes the node.
-import { declaration, isAttribute, safeUrl } from "../escape.ts";
+import { declaration, isAttribute, safeUrls, safeValue } from "../escape.ts";
 import type { StyleProperties } from "../style.ts";
 import { document, type DomElement, type DomField, type DomNode, type DomText } from "./dom.ts";
-import { effect, onCleanup, untrack } from "./signals.ts";
+import { effect, Mismatch, onCleanup, untrack } from "./signals.ts";
 
 const ELEMENT = 1;
 const TEXT = 3;
@@ -22,6 +22,13 @@ export class View {
   }
 }
 
+/** An element that is another one when what `read` reads changes. */
+export class Live extends View {
+  constructor(read: () => Element) {
+    super((to) => child(to, read));
+  }
+}
+
 export type Element =
   | View
   | string
@@ -34,12 +41,8 @@ export type Element =
 
 export type AttributeValue = string | number | bigint | boolean | null | undefined;
 
-/** The HTML of the server is not what the island writes. */
-export class Mismatch extends Error {
-  constructor(expected: string, found: DomNode | null) {
-    super(`The island writes ${expected}, and the server wrote ${described(found)}`);
-    this.name = "Mismatch";
-  }
+function mismatch(expected: string, found: DomNode | null): Mismatch {
+  return new Mismatch(expected, described(found));
 }
 
 function described(node: DomNode | null): string {
@@ -71,7 +74,7 @@ export class Place {
   take(type: number, expected: string): DomNode {
     const node = this.next;
     if (node === null || node.nodeType !== type) {
-      throw new Mismatch(expected, node);
+      throw mismatch(expected, node);
     }
     this.next = node.nextSibling;
     return node;
@@ -86,7 +89,7 @@ export class Place {
     }
     const node = this.take(COMMENT, `<!--${data}-->`) as DomText;
     if (node.data !== data) {
-      throw new Mismatch(`<!--${data}-->`, node);
+      throw mismatch(`<!--${data}-->`, node);
     }
     return node;
   }
@@ -114,7 +117,7 @@ export function open(to: Place, tag: string): Place {
   }
   const node = to.take(ELEMENT, `<${tag}>`) as DomElement;
   if (node.localName !== tag) {
-    throw new Mismatch(`<${tag}>`, node);
+    throw mismatch(`<${tag}>`, node);
   }
   return new Place(node, node.firstChild, true);
 }
@@ -122,20 +125,13 @@ export function open(to: Place, tag: string): Place {
 /** Checks that the server wrote nothing else inside. */
 export function close(inside: Place): void {
   if (inside.isWritten && inside.next !== null) {
-    throw new Mismatch("nothing", inside.next);
+    throw mismatch("nothing", inside.next);
   }
 }
 
 /** A text that does not change. */
 export function text(to: Place, data: string): void {
-  if (!to.isWritten) {
-    to.add(document.createTextNode(data));
-    return;
-  }
-  const node = to.take(TEXT, `"${data}"`) as DomText;
-  if (node.data !== data) {
-    throw new Mismatch(`"${data}"`, node);
-  }
+  putText(to, data);
 }
 
 /** Puts `value` at `to`. */
@@ -162,7 +158,7 @@ function putText(to: Place, data: string): void {
   }
   const node = to.take(TEXT, `"${data}"`) as DomText;
   if (!node.data.startsWith(data)) {
-    throw new Mismatch(`"${data}"`, node);
+    throw mismatch(`"${data}"`, node);
   }
   if (node.data.length > data.length) {
     const left = document.createTextNode(node.data.slice(data.length));
@@ -189,17 +185,27 @@ export function clear(start: DomNode, end: DomNode): void {
   }
 }
 
+/** Puts `value` where the server wrote it. An error there means that the server wrote something else. */
+function take(to: Place, value: Element): void {
+  try {
+    untrack(() => put(to, value));
+  } catch (error) {
+    throw error instanceof Mismatch ? error : new Mismatch("something else", String(error));
+  }
+}
+
 /** A value, which is put again each time that what it reads changes. */
 export function child(to: Place, read: () => Element): void {
   const start = to.mark(START);
-  let end: DomText | null = null;
+  // What the server did not write goes before the end, which is there first.
+  let end = to.isWritten ? null : to.mark(END);
   let hadText = false;
   effect(() => {
     const value = read();
     const isPlain = isText(value);
     const { nextSibling, parentNode } = start;
     if (end === null) {
-      untrack(() => put(to, value));
+      take(to, value);
       end = to.mark(END);
     } else if (isPlain && hadText && nextSibling !== null) {
       (nextSibling as DomText).data = String(value);
@@ -212,9 +218,39 @@ export function child(to: Place, read: () => Element): void {
   });
 }
 
+function written(value: Element): string {
+  if (
+    value === null || value === undefined || typeof value === "boolean" || value instanceof View
+  ) {
+    return "";
+  }
+  return typeof value === "object" ? value.map(written).join("") : String(value);
+}
+
+/** The text of an element that holds nothing else. */
+export function texts(inside: Place, read: () => Element): void {
+  const node = inside.parent;
+  let last = inside.isWritten ? node.textContent : null;
+  effect(() => {
+    const value = written(read());
+    if (value !== last) {
+      node.textContent = value;
+      last = value;
+    }
+  });
+  inside.next = null;
+}
+
 /** What a component gives. Its own reads do not run it again: the ones of its elements do. */
 export function component(to: Place, call: () => Element): void {
-  untrack(() => put(to, call()));
+  const given = untrack(call);
+  if (given instanceof Live) {
+    put(to, given);
+    return;
+  }
+  to.mark(START);
+  untrack(() => put(to, given));
+  to.mark(END);
 }
 
 function write(node: DomElement, name: string, value: AttributeValue): void {
@@ -240,6 +276,13 @@ export function attribute(inside: Place, name: string, read: () => AttributeValu
   }
 }
 
+/** An attribute that does not change: the server wrote it. */
+export function fixed(inside: Place, name: string, value: string): void {
+  if (!inside.isWritten) {
+    (inside.parent as DomElement).setAttribute(name, value);
+  }
+}
+
 /** An attribute whose `true` and `false` are texts. */
 export function truth(inside: Place, name: string, read: () => AttributeValue): void {
   attribute(inside, name, () => {
@@ -250,10 +293,17 @@ export function truth(inside: Place, name: string, read: () => AttributeValue): 
 
 /** An attribute that holds a URL. */
 export function url(inside: Place, name: string, read: () => AttributeValue): void {
-  const isMedia = name === "src" || name === "poster";
   attribute(inside, name, () => {
     const value = read();
-    return typeof value === "string" ? safeUrl(value, isMedia) : value;
+    return typeof value === "string" ? safeValue(name, value) : value;
+  });
+}
+
+/** An attribute that holds a list of URLs, each with its width or its density: `srcset`. */
+export function urls(inside: Place, name: string, read: () => AttributeValue): void {
+  attribute(inside, name, () => {
+    const value = read();
+    return typeof value === "string" ? safeUrls(value) : value;
   });
 }
 

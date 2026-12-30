@@ -2,7 +2,7 @@
 // @internal
 
 import { writeComponent } from "./component.ts";
-import { declaration, escapedValue, isAttribute, safeUrl } from "./escape.ts";
+import { declaration, escapedValue, isAttribute, safeUrls, safeValue } from "./escape.ts";
 import { type Element, Html, type Output } from "./html.ts";
 import type { StyleProperties } from "./style.ts";
 
@@ -22,7 +22,9 @@ export function raw(to: Output, html: string): void {
 }
 
 export function child(to: Output, value: Element): void {
+  to.open();
   to.element(value);
+  to.close();
 }
 
 /**
@@ -58,7 +60,9 @@ function rawTexts(to: Output, value: Element, texts: readonly string[]): readonl
 }
 
 export function component(to: Output, call: () => Element): void {
+  to.open();
   writeComponent(to, call);
+  to.close();
 }
 
 /** Writes an attribute that `true` leaves without a value and `false` leaves out. */
@@ -76,28 +80,12 @@ export function truth(to: Output, name: string, value: AttributeValue): void {
 
 /** Writes an attribute that holds a URL. */
 export function url(to: Output, name: string, value: AttributeValue): void {
-  if (typeof value !== "string") {
-    attribute(to, name, value);
-    return;
-  }
-  const isMedia = name === "src" || name === "poster";
-  const all = name === "values" ? value.split(";") : [value];
-  attribute(to, name, all.map((one) => safeUrl(one, isMedia)).join(";"));
+  attribute(to, name, typeof value === "string" ? safeValue(name, value) : value);
 }
 
 /** Writes an attribute that holds the URLs of an image, each with its size. */
 export function urls(to: Output, name: string, value: AttributeValue): void {
-  if (typeof value !== "string") {
-    attribute(to, name, value);
-    return;
-  }
-  const safe = value.split(", ").map((one) => {
-      const trimmed = one.trim();
-      const end = trimmed.search(/\s/);
-      const link = end < 0 ? trimmed : trimmed.slice(0, end);
-      return safeUrl(link, true) + trimmed.slice(link.length);
-    });
-  attribute(to, name, safe.join(", "));
+  attribute(to, name, typeof value === "string" ? safeUrls(value) : value);
 }
 
 export function style(to: Output, value: string | StyleProperties | null | undefined): void {

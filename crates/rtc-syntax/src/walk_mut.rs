@@ -30,6 +30,18 @@ pub trait Change {
 
     /// Changes a private name, where a class declares it or where it is used.
     fn private_name(&mut self, _name: &mut PrivateName) {}
+
+    /// Changes a list of statements, whose parts are changed.
+    fn statements(&mut self, _stmts: &mut Vec<Stmt>) {}
+
+    /// Changes a pattern that is no assignment, whose parts are changed.
+    fn pat(&mut self, _pat: &mut Pat) {}
+
+    /// Changes a function that is no arrow, whose parts are changed.
+    fn function(&mut self, _function: &mut Function) {}
+
+    /// Changes a class, whose parts are changed.
+    fn class(&mut self, _class: &mut Class) {}
 }
 
 /// The change of each expression alone.
@@ -106,6 +118,7 @@ impl Walk<'_> {
             stmts.push(stmt);
             stmts.extend(after);
         }
+        self.change.statements(stmts);
     }
 
     fn stmt(&mut self, stmt: &mut Stmt) {
@@ -232,6 +245,7 @@ impl Walk<'_> {
             Pat::Expr(expr) => self.expr(expr),
             Pat::Ident(_) | Pat::Invalid(_) => {}
         }
+        self.change.pat(pat);
     }
 
     fn array_pat(&mut self, array: &mut ArrayPat) {
@@ -263,6 +277,7 @@ impl Walk<'_> {
             self.pat(&mut param.pat);
         }
         function.body.iter_mut().for_each(|body| self.stmts(&mut body.stmts));
+        self.change.function(function);
     }
 
     fn class(&mut self, name: Option<&Ident>, class: &mut Class) {
@@ -301,6 +316,7 @@ impl Walk<'_> {
             }
         }
         self.change.leave_class();
+        self.change.class(class);
     }
 
     fn constructor(&mut self, constructor: &mut Constructor) {

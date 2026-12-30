@@ -102,7 +102,15 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
         let files = Traced::new(&Disk, &records.written);
         let store = Store::new(settings.cache.clone());
         let kept = KeptImages(&store);
-        let making = if is_whole { Making::Files { kept: &kept, cdn: settings.cdn.as_deref() } } else { Making::Types };
+        let making = if is_whole {
+            Making::Files {
+                kept: &kept,
+                cdn: settings.cdn.as_deref(),
+                is_release: settings.code.mode == BuildMode::Release,
+            }
+        } else {
+            Making::Types
+        };
         let making = (Threads::of(invocation.value("--jobs")), making);
         let analysis = match analyse_with(project, &[], making, &files) {
             Ok(analysis) => analysis,

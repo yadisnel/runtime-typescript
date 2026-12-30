@@ -76,9 +76,11 @@ export function Switch(props: { fallback?: Element; children: Element }): Elemen
     const content = to.inner({ block, choice, boundary });
     content.element(props.children);
     to.join(content);
+    to.open();
     if (!choice.isMade) {
       to.element(props.fallback);
     }
+    to.close();
   });
 }
 
@@ -177,11 +179,13 @@ export function ErrorBoundary(props: ErrorBoundaryProps): Element {
     const { block, choice, boundary } = to.scope;
     const handler = new Handler((error) => props.fallback(error, () => {}), boundary, depth());
     const content = to.inner({ block, choice, boundary: handler });
+    to.open();
     try {
       content.element(props.children);
     } catch (error) {
       content.waiting?.abandon();
       to.element(handler.fallback(errorOf(error)));
+      to.close();
       return;
     }
     if (content.waiting === null) {
@@ -189,6 +193,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps): Element {
     } else {
       content.waiting.recover(to, content, handler);
     }
+    to.close();
   });
 }
 
@@ -206,8 +211,13 @@ export function ErrorBoundary(props: ErrorBoundaryProps): Element {
 export function Suspense(props: { fallback: Element; children: Element }): Element {
   return new Html((to) => {
     const { page } = to;
-    if (page.isWhole) {
+    // The browser finds an island whole.
+    if (page.isWhole || to.isIsland) {
+      to.open();
       to.element(props.children);
+      to.close();
+      to.open();
+      to.close();
       return;
     }
     const { block: parent, choice, boundary } = to.scope;
@@ -219,7 +229,7 @@ export function Suspense(props: { fallback: Element; children: Element }): Eleme
       return;
     }
     content.waiting.fill(block, content);
-    to.raw(`<template id="s${block.id}"></template>`);
+    to.place(block);
     to.element(props.fallback);
     to.raw(`<!--/s${block.id}-->`);
   });

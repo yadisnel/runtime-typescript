@@ -30,8 +30,8 @@ use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
 use crate::{
-    comptime_calls, durations, messages, proto_types, request_data, rtx, schedules, sql, text_format, text_template,
-    text_types, tsconfig, validated_types, zones,
+    comptime_calls, durations, islands, messages, proto_types, request_data, rtx, schedules, sql, text_format,
+    text_template, text_types, tsconfig, validated_types, zones,
 };
 
 /// How long the parts of an analysis took.
@@ -149,8 +149,9 @@ pub(crate) fn built(
     let places = content::joined(&mut graph, written);
     let parsing = start.elapsed();
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
-    let Loaded { assets, broken, found: of_assets } =
+    let Loaded { mut assets, broken, found: of_assets } =
         assets::load(&mut graph, &mut sources, &project.manifest, (context, files), (making, threads));
+    islands::prepare(&mut graph);
     // The uses of a namespace are in the bodies, which the interface does not have.
     let of_packages = of_packages(&graph, &project.boundaries()?);
     let of_scripts: Vec<Diagnostic> = misplaced(&graph).iter().map(of_graph).collect();
@@ -180,6 +181,12 @@ pub(crate) fn built(
     found.extend(classes.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     found.extend(of_types(&checked, &typed));
     found.extend(of_calls(&mut checked, &typed, &origins));
+    let base_path = project.manifest.text("routing.base_path");
+    let own = typed.iter().enumerate().filter(|(_, id)| graph.modules[**id].root == Root::Project);
+    let own: Vec<usize> = own.map(|(file, _)| file).collect();
+    let browser = islands::browser(&mut checked, &own, (context, files), making, base_path);
+    found.extend(browser.misfits.into_iter().map(|misfit| of_misfit(misfit, &typed)));
+    assets.outputs.extend(browser.outputs);
     found = with_habits(found, &habits);
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {

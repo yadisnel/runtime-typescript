@@ -57,7 +57,7 @@ impl Folder {
     }
 
     fn built_for(&self, cdn: Option<&str>) -> Analysis {
-        self.built_as(Making::Files { kept: &Nothing, cdn })
+        self.built_as(Making::Files { kept: &Nothing, cdn, is_release: false })
     }
 
     fn built_as(&self, making: Making<'_>) -> Analysis {

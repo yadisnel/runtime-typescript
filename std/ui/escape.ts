@@ -38,6 +38,24 @@ export function safeUrl(url: string, isMedia: boolean): string {
   return isRun ? REFUSED : url;
 }
 
+/** The value that the attribute `name`, which holds a URL, has in place of `value`. */
+export function safeValue(name: string, value: string): string {
+  const isMedia = name === "src" || name === "poster";
+  const all = name === "values" ? value.split(";") : [value];
+  return all.map((one) => safeUrl(one, isMedia)).join(";");
+}
+
+/** The list of the URLs of an image, each with its size, that a page has in place of `value`. */
+export function safeUrls(value: string): string {
+  const safe = value.split(", ").map((one) => {
+      const trimmed = one.trim();
+      const end = trimmed.search(/\s/);
+      const link = end < 0 ? trimmed : trimmed.slice(0, end);
+      return safeUrl(link, true) + trimmed.slice(link.length);
+    });
+  return safe.join(", ");
+}
+
 /** Whether `name` can be the name of an attribute. A handler that is a text is not. */
 export function isAttribute(name: string): boolean {
   return name !== "" && !NO_NAME.test(name) && !name.toLowerCase().startsWith("on");

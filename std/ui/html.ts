@@ -20,10 +20,16 @@ export type Child = Element | Promise<Element> | readonly Child[];
 
 /** An element, which JSX and `unsafeHTML` make. */
 export class Html {
-  readonly write: (to: Output) => void;
+  /** Private, so that no writer of the library is taken for an element: one that waits would move the page to the heap. */
+  readonly #write: (to: Output) => void;
 
   constructor(write: (to: Output) => void) {
-    this.write = write;
+    this.#write = write;
+  }
+
+  /** Writes `element` in `to`. */
+  static write(element: Html, to: Output): void {
+    element.#write(to);
   }
 }
 
@@ -81,7 +87,14 @@ export class Page {
   title: Output | null = null;
   /** The elements of the head by what each one is; a later one takes the place of an earlier one. */
   head: [key: string, content: Output][] = [];
+  /** The blocks whose places are in what was written, and whose content is still to be sent. */
   readonly blocks: Block[] = [];
+  /** The module that the islands start with, once one is written. */
+  #script = "";
+  /** The modules of the islands that the browser loads at once. */
+  readonly #modules: string[] = [];
+  /** What the head has of them already. */
+  #sent = 0;
   #nextId: i32 = 0;
 
   constructor(isWhole: boolean, ctx: Ctx | null) {
@@ -102,14 +115,39 @@ export class Page {
     this.head.push([key, content]);
   }
 
+  /** Runs the module `url`, which starts the islands. */
+  script(url: string): void {
+    if (this.#script === "") {
+      this.#script = url;
+      this.keep("", scriptOf(this, url));
+    }
+  }
+
+  /** Loads the module `url` of an island before the script asks for it. */
+  preload(url: string): void {
+    if (!this.#modules.includes(url)) {
+      this.#modules.push(url);
+    }
+  }
+
   /** Takes the elements of the head that no chunk has had. */
   takeHead(): string {
     const title = this.title === null ? "" : `<title>${this.title.text()}</title>`;
-    const all = title + this.head.map(([, content]) => content.text()).join("");
+    const modules = this.#modules
+      .slice(this.#sent)
+      .map((url) => `<link rel="modulepreload" href="${url}">`);
+    this.#sent = this.#modules.length;
+    const all = title + this.head.map(([, content]) => content.text()).join("") + modules.join("");
     this.title = null;
     this.head = [];
     return all;
   }
+}
+
+function scriptOf(page: Page, url: string): Output {
+  const output = new Output(page, { block: null, choice: null, boundary: null });
+  output.raw(`<script type="module" src="${url}"></script>`);
+  return output;
 }
 
 export function errorOf(thrown: unknown): Error {
@@ -162,7 +200,8 @@ class Waiting {
   /** Makes `content`, whose parts these are, the one of `block`. */
   fill(block: Block, content: Output): void {
     block.content = contentOf(content, around());
-    content.page.blocks.push(block);
+    // Nobody waits for the content of a block that is left out.
+    this.#left = Promise.allSettled([block.content]);
   }
 }
 
@@ -183,7 +222,7 @@ async function contentOf(
     if (boundary === null) {
       throw error;
     }
-    const instead = new Output(content.page, { block, choice, boundary: boundary.outer });
+    const instead = content.inner({ block, choice, boundary: boundary.outer });
     const outer = outward(values, boundary.depth);
     // What it renders may throw too, which is for the one around it.
     return await contentOf(instead, outer, () =>
@@ -202,7 +241,9 @@ export class Output {
   readonly scope: Scope;
   /** What is not known yet; none when every part is. */
   waiting: Waiting | null = null;
-  readonly #parts: (Gap | Output | string)[] = [];
+  /** Whether the browser finds here the nodes of an island (043): each value is between two comments. */
+  isIsland = false;
+  readonly #parts: (Block | Gap | Output | string)[] = [];
 
   constructor(page: Page, scope: Scope) {
     this.page = page;
@@ -211,12 +252,33 @@ export class Output {
 
   /** An empty output for something inside this one. */
   inner(scope: Scope): Output {
-    return new Output(this.page, scope);
+    const content = new Output(this.page, scope);
+    content.isIsland = this.isIsland;
+    return content;
+  }
+
+  /** Starts a value that may change in the browser. */
+  open(): void {
+    if (this.isIsland) {
+      this.raw("<!--[-->");
+    }
+  }
+
+  /** Ends it. */
+  close(): void {
+    if (this.isIsland) {
+      this.raw("<!--]-->");
+    }
   }
 
   /** Writes HTML as it is. */
   raw(html: string): void {
     this.#parts.push(html);
+  }
+
+  /** Puts here the place of `block`. */
+  place(block: Block): void {
+    this.#parts.push(block);
   }
 
   /** Puts another output here. */
@@ -246,7 +308,7 @@ export class Output {
     } else if (typeof value === "number" || typeof value === "bigint") {
       this.raw(String(value));
     } else if (value instanceof Html) {
-      value.write(this);
+      Html.write(value, this);
     } else {
       for (const one of value) {
         this.element(one);
@@ -284,6 +346,9 @@ export class Output {
         all.push(part);
       } else if (part instanceof Output) {
         part.#into(all);
+      } else if (part instanceof Block) {
+        all.push(`<template id="s${part.id}"></template>`);
+        this.page.blocks.push(part);
       } else {
         const { content } = part;
         if (content !== null) {

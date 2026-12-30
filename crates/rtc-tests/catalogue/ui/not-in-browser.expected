@@ -1,0 +1,9 @@
+error[ui::not-in-browser]: the browser asks for an island by the name of its export, and this one has none
+ --> src/main.ts:2:15
+  |
+2 | const Clock = island(() => "12:00");
+  |               ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Export the island by a name, and use in it only what a browser has.
+
+1 error

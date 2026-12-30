@@ -4,52 +4,11 @@
 #![cfg(target_os = "linux")]
 
 use std::fs;
-use std::net::SocketAddr;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
 
-use rt_e2e::client::Client;
+use rt_e2e::browser::{Browser, shown};
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::{Toolchain, copy_folder, root};
-
-const PATIENCE: Duration = Duration::from_secs(30);
-const STEP: Duration = Duration::from_millis(20);
-
-struct Browser(Child);
-
-impl Browser {
-    /// Opens `url` with a profile of its own in `folder`.
-    fn open(url: &str, folder: &Path) -> Self {
-        let profile = format!("--user-data-dir={}", folder.display());
-        let mut command = Command::new("chromium");
-        // The tests run as root in a container, where the sandbox of Chromium does not start.
-        command.args(["--headless=new", "--no-sandbox", "--no-first-run", "--disable-gpu", "--disable-dev-shm-usage"]);
-        command.args([&profile, url]).stdout(Stdio::null()).stderr(Stdio::null());
-        Self(command.spawn().expect("the browser runs"))
-    }
-}
-
-impl Drop for Browser {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-/// Waits until the page shows something that is `right`, and gives it.
-fn shown(address: SocketAddr, right: impl Fn(&str) -> bool) -> String {
-    let start = Instant::now();
-    loop {
-        let seen = Client::connect(address).get("/seen").body;
-        if right(&seen) {
-            return seen;
-        }
-        assert!(start.elapsed() < PATIENCE, "the page shows {seen:?}");
-        thread::sleep(STEP);
-    }
-}
 
 // covers 041/FR-005
 #[test]

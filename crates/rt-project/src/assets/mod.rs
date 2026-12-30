@@ -40,6 +40,8 @@ pub enum Making<'k> {
         kept: &'k dyn Kept,
         /// The address that the files are served from, when it is not the one of the program.
         cdn: Option<&'k str>,
+        /// Whether the build is of the release mode.
+        is_release: bool,
     },
     /// The files as they are in the project, for `rt dev`: no smaller forms, no other sizes and whole fonts.
     Whole {

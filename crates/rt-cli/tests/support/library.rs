@@ -37,6 +37,7 @@ const OWN: [&str; 15] = [
     "text",
     "time",
     "trace",
+    "ui",
 ];
 
 pub fn root() -> PathBuf {

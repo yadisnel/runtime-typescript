@@ -13,6 +13,7 @@ use rt_project::project::{Project, ProjectError};
 use rt_project::schema::is_name;
 use rt_project::trace::Traced;
 use rtc_cache::Store;
+use rtc_codegen_common::backend::BuildMode;
 use rtc_diag::Report;
 
 use crate::args::{Invocation, UsageError};
@@ -129,7 +130,7 @@ fn compiled(
     let threads = Threads::of(invocation.value("--jobs"));
     let store = Store::new(settings.cache.clone());
     let kept = KeptImages(&store);
-    let making = Making::Files { kept: &kept, cdn: None };
+    let making = Making::Files { kept: &kept, cdn: None, is_release: settings.code.mode == BuildMode::Release };
     let analysis = analyse_script(project, path.to_owned(), (threads, making), &files);
     let mut analysis = analysis.map_err(|error| without_project(invocation, error))?;
     let report = Report::new(std::mem::take(&mut analysis.found));

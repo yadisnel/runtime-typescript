@@ -1,3 +1,11 @@
+error[ui::client-only]: The handler `onClick` works only in the browser, and no island has this code
+ --> src/save.tsx:2:35
+  |
+2 | export const Save = () => <button onClick={() => console.log("saved")}>Save</button>;
+  |                                   ^^^^^^^
+  |
+  = help: Move the code to a component that `island` wraps.
+
 error[habit::react-event-handler]: a component outside an island sends no event handlers to the browser
  --> src/save.tsx:2:35
   |
@@ -6,4 +14,4 @@ error[habit::react-event-handler]: a component outside an island sends no event 
   |
   = help: Put the component inside `island`, which sends its code to the browser.
 
-1 error
+2 errors

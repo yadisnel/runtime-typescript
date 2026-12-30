@@ -54,10 +54,15 @@ export class Stream<I, O> extends ServerFunction {
     this.#options = options;
   }
 
+  /** Calls the function in the server, without a request. */
+  values(ctx: Ctx, input: I): AsyncIterable<O> {
+    return this.#run(ctx, input);
+  }
+
   async answer$(ctx: Ctx): Promise<Response> {
     checkMethod(ctx, ["GET"]);
     const { id } = this.#options;
-    return answerOf(ctx, this.#run(ctx, this.wire$.input(textOfUrl(ctx))), {
+    return answerOf(ctx, this.values(ctx, this.wire$.input(textOfUrl(ctx))), {
       first: "",
       pause: PAUSE,
       write: (value) => eventOf({ data: this.wire$.output(value) ?? "null", id: id?.(value) }),
