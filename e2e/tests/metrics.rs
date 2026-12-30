@@ -3,6 +3,8 @@
 
 #![cfg(target_os = "linux")]
 
+use std::io::{Read as _, Write as _};
+use std::net::TcpStream;
 use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -16,8 +18,17 @@ const CONTRACT: &str = "specs/053-observability/contracts/builtin-metrics.md";
 const PATIENCE: Duration = Duration::from_secs(4);
 const PAUSE: Duration = Duration::from_millis(20);
 /// How the metrics begin that every server has, whatever its program does.
-const OF_EACH_SERVER: [&str; 8] =
-    ["rt_http_", "rt_gc_", "rt_heap_", "rt_arena_", "rt_reactor_", "rt_blocking_", "rt_core_", "rt_build_"];
+const OF_EACH_SERVER: [&str; 9] = [
+    "rt_http_",
+    "rt_http2_",
+    "rt_gc_",
+    "rt_heap_",
+    "rt_arena_",
+    "rt_reactor_",
+    "rt_blocking_",
+    "rt_core_",
+    "rt_build_",
+];
 
 const USERS: &str = r#"route="/users/:id",method="GET""#;
 
@@ -79,6 +90,21 @@ fn each_route_has_its_requests_times_and_bytes() {
     let next = clients[1].get("/_rt/metrics").body;
     assert_eq!(own(&next), own(&text) + 1, "{next}");
     each_request_is_counted(&mut clients[2], 3 * asked);
+    a_client_of_http2_that_abuses_is_counted(&server, &mut clients[3]);
+}
+
+/// A client that sends more PING frames than its budget loses its connection, and the metrics have it.
+fn a_client_of_http2_that_abuses_is_counted(server: &Server, client: &mut Client) {
+    let settings = [0, 0, 0, 4, 0, 0, 0, 0, 0];
+    let ping = [&[0, 0, 8, 6, 0, 0, 0, 0, 0][..], &[0; 8]].concat();
+    let mut stream = TcpStream::connect(server.address).expect("a connection");
+    let sent = [&b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"[..], &settings, &ping.repeat(50)].concat();
+    stream.write_all(&sent).expect("the frames go");
+    stream.read_to_end(&mut Vec::new()).expect("the server closes");
+    let text = client.get("/_rt/metrics").body;
+    for line in [r#"rt_http2_abuse_total{kind="pings"} 1"#, r#"rt_http2_abuse_total{kind="stalls"} 0"#] {
+        assert!(text.lines().any(|own| own == line), "no line is {line}: {text}");
+    }
 }
 
 /// Waits until the histograms of the requests have the `asked` ones: a request counts when its code ends, which is after

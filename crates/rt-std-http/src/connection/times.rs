@@ -4,10 +4,12 @@ use std::task::Context;
 use std::time::Duration;
 
 use rt_abi::request_entry::Left;
+use rt_http_proto::http2::Abuse;
 use rt_http_proto::server::Response;
 use rt_runtime::{Alarm, Stopper};
 
 use super::{ARRIVING, Asked, Connection, GATEWAY_TIMEOUT, LINGER_MS, REQUEST_TIMEOUT};
+use crate::traffic;
 use crate::upload::BAD_REQUEST;
 
 impl Connection {
@@ -91,6 +93,7 @@ impl Connection {
         }
         let cancelled = protocol.expire(now);
         drop(protocol);
+        traffic::abuse(Abuse::Stalls, cancelled.len());
         self.start(cancelled);
     }
 }
