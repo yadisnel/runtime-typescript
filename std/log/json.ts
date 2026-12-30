@@ -24,11 +24,13 @@ export class ValueWriter {
   }
 
   value(value: unknown): string {
+    const held = value;
     if (typeof value === "string") {
       return JSON.stringify(value);
     }
     if (typeof value === "number") {
-      return Number.isFinite(value) ? `${value}` : `"${value}"`;
+      // An integer of 64 bits may have digits that a `number` does not.
+      return Number.isFinite(value) ? String(held) : `"${value}"`;
     }
     if (typeof value === "boolean" || typeof value === "bigint" || value === null) {
       return String(value);
