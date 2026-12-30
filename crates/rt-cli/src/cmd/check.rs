@@ -6,6 +6,7 @@ use std::{fs, io};
 
 use rt_project::analysis::{Packages, analyse, packages};
 use rt_project::disk::Disk;
+use rt_project::links;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::templates::{RT_ENV, RT_ENV_FILE};
@@ -129,7 +130,12 @@ pub(super) fn in_folder(invocation: &Invocation, path: &str) -> PathBuf {
 
 /// Writes the declarations of the library for the editors and the official compiler. The library itself has its modules.
 fn types_of(project: &Project, root: &Path) -> io::Result<()> {
-    if project.is_library() { Ok(()) } else { types::write(root, &toolchain().join("std")) }
+    if project.is_library() {
+        return Ok(());
+    }
+    // What is wrong with the manifest of a dependency is said by the check.
+    let routes = links::of(project, &Disk).unwrap_or_default();
+    types::write(root, &toolchain().join("std"), routes.as_deref())
 }
 
 /// Writes again the global declarations that another version of rt left (003 `contracts/api-rt-env.md`).

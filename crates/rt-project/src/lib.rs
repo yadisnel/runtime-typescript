@@ -12,6 +12,7 @@ mod durations;
 pub mod fix;
 pub mod hosted;
 pub mod jsonc;
+pub mod links;
 pub mod linted;
 pub mod manifest;
 mod messages;

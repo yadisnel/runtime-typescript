@@ -6,6 +6,7 @@ import type { Ctx } from "../web/context.ts";
 import { createContext, useContext } from "./context.ts";
 import { type Element, Html, type Output } from "./html.ts";
 import type { JSX } from "./jsx-runtime.ts";
+import { BASE_PATH } from "./routes.ts";
 import { Script } from "./script.ts";
 
 /** The code of a component that asks for the request when no route renders it. */
@@ -62,7 +63,7 @@ export function Form({ action, children, ...rest }: FormProps): Element {
     const failure = hasResult ? action.failureOf$(ctxOf(to), id) : undefined;
     const formError = failure?.formError;
     to.element(
-      <form {...rest} method="post" action={action.url}>
+      <form {...rest} method="post" action={BASE_PATH + action.url}>
         {action.isProtected$ ? <Token /> : null}
         {
           hasResult && id !== undefined

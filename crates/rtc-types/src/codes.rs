@@ -67,6 +67,8 @@ pub const OPTION_UNDEFINED: &str = "type::option-undefined";
 pub const NOT_SENDABLE: &str = "core::not-sendable";
 /// `fn::not-serializable`: The input or the output of a server function has no form in JSON.
 pub const FN_NOT_SERIALIZABLE: &str = "fn::not-serializable";
+/// `route::unknown-href`: An address that no route of the program has.
+pub const UNKNOWN_HREF: &str = "route::unknown-href";
 /// `type::jsx`: Invalid JSX element or props.
 pub const JSX: &str = "type::jsx";
 /// `type::other`: The official message, for rare errors.

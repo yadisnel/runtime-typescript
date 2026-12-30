@@ -1591,7 +1591,7 @@ impl Checker {
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
     /// expected, TS2820 for a string literal close to one of the union the target is, TS2322 or TS2345 otherwise.
     pub(crate) fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
-        if self.report_narrowing(ty, target, at) {
+        if self.report_narrowing(ty, target, at) || self.report_unknown_href(ty, target, at) {
             return;
         }
         if !argument && self.only_readonly_differs(ty, target) {
