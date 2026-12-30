@@ -5,6 +5,8 @@ use crate::tuples::TupleShape;
 use crate::type_order::{Declared, Orders};
 use std::collections::{HashMap, HashSet};
 
+use crate::layers::{LayeredMap, LayeredSet, LayeredVec};
+
 /// An interned type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TypeId(u32);
@@ -369,45 +371,45 @@ pub(crate) struct ValueTypes {
 /// The table of interned types.
 #[derive(Clone, Debug)]
 pub struct Interner {
-    types: Vec<Type>,
+    types: LayeredVec<Type>,
     /// What tells which of them goes first in a union.
     pub(crate) places: Orders,
     /// Whether each of them holds a utility type that waits for its arguments.
-    utilities: Vec<bool>,
+    utilities: LayeredVec<bool>,
     /// The parts of each large union that is their intersection.
-    pub(crate) crossed: HashMap<TypeId, Vec<TypeId>>,
-    ids: HashMap<Type, TypeId>,
-    names: HashMap<TypeId, String>,
+    pub(crate) crossed: LayeredMap<TypeId, Vec<TypeId>>,
+    ids: LayeredMap<Type, TypeId>,
+    names: LayeredMap<TypeId, String>,
     /// The types whose name comes from a declaration of the library.
-    library_named: HashSet<TypeId>,
+    library_named: LayeredSet<TypeId>,
     /// The object types that the program writes as they are.
-    written: HashSet<TypeId>,
+    written: LayeredSet<TypeId>,
     /// The constraint of each type parameter that has one.
-    constraints: HashMap<u32, TypeId>,
+    constraints: LayeredMap<u32, TypeId>,
     /// The default of each type parameter that has one.
-    defaults: HashMap<u32, TypeId>,
+    defaults: LayeredMap<u32, TypeId>,
     /// What is known of each indexed access type that waits for a type parameter.
-    bounds: HashMap<TypeId, crate::indexed_types::Bounds>,
+    bounds: LayeredMap<TypeId, crate::indexed_types::Bounds>,
     /// What each mapped type that waits for a type parameter gives for any of its keys.
-    pub(crate) templates: HashMap<TypeId, crate::mapped_relations::Template>,
+    pub(crate) templates: LayeredMap<TypeId, crate::mapped_relations::Template>,
     /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
-    renamed: Vec<u32>,
+    renamed: LayeredVec<u32>,
     /// The new name of each type parameter in the substitution that would have captured it.
-    renamings: HashMap<(u32, Substitution), u32>,
+    renamings: LayeredMap<(u32, Substitution), u32>,
     /// The instantiations made so far: a type and its substitution, and the result.
-    instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
+    instances: LayeredMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
     /// The type arguments that gave each expanded type; none when several lists gave the same one.
-    origins: HashMap<TypeId, Option<Vec<(u32, TypeId)>>>,
+    origins: LayeredMap<TypeId, Option<Vec<(u32, TypeId)>>>,
     /// The generic type and the type arguments an expanded object comes from; none when several give it.
-    opened: HashMap<TypeId, Option<(u32, Vec<TypeId>)>>,
+    opened: LayeredMap<TypeId, Option<(u32, Vec<TypeId>)>>,
     /// The generic types, by index.
-    generics: Vec<GenericDef>,
+    generics: LayeredVec<GenericDef>,
     /// The tuples that fitted an array that can be written: the types of their elements, and that of the array's.
-    written_as_lists: HashSet<(Vec<TypeId>, TypeId)>,
+    written_as_lists: LayeredSet<(Vec<TypeId>, TypeId)>,
     /// The tuples given to a type parameter whose constraint is such an array, with the parameter.
-    lists_of_params: HashSet<(u32, Vec<TypeId>, TypeId)>,
+    lists_of_params: LayeredSet<(u32, Vec<TypeId>, TypeId)>,
     /// The type parameters whose values fitted such an array.
-    params_as_lists: HashSet<u32>,
+    params_as_lists: LayeredSet<u32>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
     /// The library's `Array`, `ReadonlyArray` and `String`, whose members the values of the language have.
@@ -417,13 +419,13 @@ pub struct Interner {
     /// The library's `IteratorReturnResult`.
     last_step: Option<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
-    class_shapes: HashMap<u32, TypeId>,
+    class_shapes: LayeredMap<u32, TypeId>,
     /// The class that each class extends, by their indexes.
-    class_bases: HashMap<u32, u32>,
+    class_bases: LayeredMap<u32, u32>,
     /// The order in which each object type first declared its properties (`order.rs`).
-    pub(crate) orders: HashMap<TypeId, Vec<String>>,
+    pub(crate) orders: LayeredMap<TypeId, Vec<String>>,
     /// The order in which the program first writes the members of each union with names in it (`order.rs`).
-    pub(crate) name_orders: HashMap<TypeId, Vec<TypeId>>,
+    pub(crate) name_orders: LayeredMap<TypeId, Vec<TypeId>>,
     /// What reads the types that wait where they are written, once the program is checked.
     pub(crate) reader: Option<crate::waiting_reader::Reader>,
 }
@@ -483,35 +485,35 @@ const WELL_KNOWN: [Type; 14] = [
 impl Default for Interner {
     fn default() -> Self {
         let mut interner = Interner {
-            crossed: HashMap::new(),
-            types: Vec::new(),
+            crossed: LayeredMap::default(),
+            types: LayeredVec::default(),
             places: Orders::default(),
-            utilities: Vec::new(),
-            ids: HashMap::new(),
-            names: HashMap::new(),
-            library_named: HashSet::new(),
-            written: HashSet::new(),
-            constraints: HashMap::new(),
-            bounds: HashMap::new(),
-            defaults: HashMap::new(),
-            templates: HashMap::new(),
-            renamed: Vec::new(),
-            renamings: HashMap::new(),
-            instances: HashMap::new(),
-            origins: HashMap::new(),
-            opened: HashMap::new(),
-            generics: Vec::new(),
-            written_as_lists: HashSet::new(),
-            lists_of_params: HashSet::new(),
-            params_as_lists: HashSet::new(),
+            utilities: LayeredVec::default(),
+            ids: LayeredMap::default(),
+            names: LayeredMap::default(),
+            library_named: LayeredSet::default(),
+            written: LayeredSet::default(),
+            constraints: LayeredMap::default(),
+            bounds: LayeredMap::default(),
+            defaults: LayeredMap::default(),
+            templates: LayeredMap::default(),
+            renamed: LayeredVec::default(),
+            renamings: LayeredMap::default(),
+            instances: LayeredMap::default(),
+            origins: LayeredMap::default(),
+            opened: LayeredMap::default(),
+            generics: LayeredVec::default(),
+            written_as_lists: LayeredSet::default(),
+            lists_of_params: LayeredSet::default(),
+            params_as_lists: LayeredSet::default(),
             iterable: None,
             values: ValueTypes::default(),
             promises: Vec::new(),
             last_step: None,
-            class_shapes: HashMap::new(),
-            class_bases: HashMap::new(),
-            orders: HashMap::new(),
-            name_orders: HashMap::new(),
+            class_shapes: LayeredMap::default(),
+            class_bases: LayeredMap::default(),
+            orders: LayeredMap::default(),
+            name_orders: LayeredMap::default(),
             reader: None,
         };
         for ty in WELL_KNOWN {
@@ -522,6 +524,36 @@ impl Default for Interner {
 }
 
 impl Interner {
+    /// Moves every type to a layer that the copies of this table share from now on. A copy costs nothing then, and what
+    /// it adds is its own: two copies may give one id to different types.
+    pub fn freeze(&mut self) {
+        self.types.freeze();
+        self.utilities.freeze();
+        self.crossed.freeze();
+        self.ids.freeze();
+        self.names.freeze();
+        self.library_named.freeze();
+        self.written.freeze();
+        self.constraints.freeze();
+        self.defaults.freeze();
+        self.bounds.freeze();
+        self.templates.freeze();
+        self.renamed.freeze();
+        self.renamings.freeze();
+        self.instances.freeze();
+        self.origins.freeze();
+        self.opened.freeze();
+        self.generics.freeze();
+        self.written_as_lists.freeze();
+        self.lists_of_params.freeze();
+        self.params_as_lists.freeze();
+        self.class_shapes.freeze();
+        self.class_bases.freeze();
+        self.orders.freeze();
+        self.name_orders.freeze();
+        self.places.freeze();
+    }
+
     /// The id of `ty`, interning it the first time.
     ///
     /// # Panics
@@ -546,7 +578,7 @@ impl Interner {
     /// The type of `id`.
     #[must_use]
     pub fn get(&self, id: TypeId) -> &Type {
-        &self.types[id.0 as usize]
+        self.types.at(id.0 as usize)
     }
 
     /// The union of `members`: nested unions are flattened, duplicates and `never` dropped, and a single member is
@@ -632,25 +664,25 @@ impl Interner {
 
     /// Notes that a tuple of `elements` fits an array of `element` that can be written.
     pub(crate) fn note_written_as_list(&mut self, elements: &[TypeId], element: TypeId) {
-        self.written_as_lists.insert((elements.to_vec(), element));
+        self.written_as_lists.insert((elements.to_vec(), element), ());
     }
 
     /// Notes that `param`, whose constraint is an array of `element` that can be written, is a tuple of `elements`
     /// somewhere: the code that has values of `param` writes in one only as such an array.
     pub(crate) fn note_list_of_param(&mut self, param: u32, elements: Vec<TypeId>, element: TypeId) {
-        self.lists_of_params.insert((param, elements, element));
+        self.lists_of_params.insert((param, elements, element), ());
     }
 
     /// Notes that a value of `param` fits an array that can be written.
     pub(crate) fn note_param_as_list(&mut self, param: u32) {
-        self.params_as_lists.insert(param);
+        self.params_as_lists.insert(param, ());
     }
 
     /// The elements of each tuple that was found to fit an array that can be written, with the element of the array.
     pub fn written_as_lists(&self) -> impl Iterator<Item = (&[TypeId], TypeId)> {
-        let given = self.lists_of_params.iter().filter(|(param, ..)| self.params_as_lists.contains(param));
-        let given = given.map(|(_, elements, element)| (elements, element));
-        let noted = self.written_as_lists.iter().map(|(elements, element)| (elements, element));
+        let given = self.lists_of_params.iter().filter(|((param, ..), ())| self.params_as_lists.contains(param));
+        let given = given.map(|((_, elements, element), ())| (elements, element));
+        let noted = self.written_as_lists.iter().map(|((elements, element), ())| (elements, element));
         noted.chain(given).map(|(elements, element)| (elements.as_slice(), *element))
     }
 
@@ -683,7 +715,7 @@ impl Interner {
     /// Whether the program has native numeric types: the environment declares them.
     #[must_use]
     pub(crate) fn has_native(&self) -> bool {
-        self.ids.contains_key(&Type::Native(crate::numeric::Native::I32))
+        self.ids.contains(&Type::Native(crate::numeric::Native::I32))
     }
 
     /// `id` without `undefined`.
@@ -798,12 +830,12 @@ impl Interner {
     /// Whether a type holds a utility type waiting for its arguments, those of a generic type included.
     #[must_use]
     pub fn mentions_utility(&self, id: TypeId) -> bool {
-        self.utilities[id.0 as usize]
+        *self.utilities.at(id.0 as usize)
     }
 
     /// Whether `ty`, whose parts have their numbers, holds a utility type.
     fn holds_utility(&self, ty: &Type) -> bool {
-        let holds = |id: &TypeId| self.utilities[id.0 as usize];
+        let holds = |id: &TypeId| *self.utilities.at(id.0 as usize);
         match ty {
             Type::Utility { .. } => true,
             Type::Array { element, .. } => holds(element),
@@ -836,25 +868,25 @@ impl Interner {
 
     /// Records the body of a generic type.
     pub fn set_generic_body(&mut self, generic: u32, body: TypeId) {
-        self.generics[generic as usize].body = body;
+        self.generics.at_mut(generic as usize).body = body;
     }
 
     /// The type parameters of a generic type.
     #[must_use]
     pub fn generic_params(&self, generic: u32) -> Vec<u32> {
-        self.generics[generic as usize].params.clone()
+        self.generics.at(generic as usize).params.clone()
     }
 
     /// The name of a generic type.
     #[must_use]
     pub fn generic_name(&self, generic: u32) -> &str {
-        &self.generics[generic as usize].name
+        &self.generics.at(generic as usize).name
     }
 
     /// The body of a generic type, its type parameters in place.
     #[must_use]
     pub fn generic_body(&self, generic: u32) -> TypeId {
-        self.generics[generic as usize].body
+        self.generics.at(generic as usize).body
     }
 
     /// `id` with its instances of generic types expanded at the top: the body with the type arguments, which keeps
@@ -864,7 +896,7 @@ impl Interner {
         // A generic whose body is itself an instance expands again; the bound stops a cycle of aliases.
         for _ in 0..64 {
             let Type::Instance { generic, args } = self.get(current).clone() else { return current };
-            let def = self.generics[generic as usize].clone();
+            let def = self.generics.at(generic as usize).clone();
             let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args.iter().copied()).collect();
             current = self.substitute(def.body, &map);
             if self.is_unfinished(current, def.body, &map) {
@@ -872,7 +904,7 @@ impl Interner {
             }
             self.record_opened(current, generic, args);
             // The name of an interface, unless the program writes a type with its members as it is.
-            let is_named = self.names.contains_key(&current) || self.written.contains(&current);
+            let is_named = self.names.contains(&current) || self.written.contains(&current);
             if def.name == OWN_RESULT || (map.is_empty() && is_named) {
                 continue;
             }
@@ -899,10 +931,11 @@ impl Interner {
             return;
         }
         let instance = Some((generic, args));
-        self.opened
-            .entry(ty)
-            .and_modify(|known| *known = known.take().filter(|k| Some(k) == instance.as_ref()))
-            .or_insert(instance);
+        match self.opened.get(&ty) {
+            None => self.opened.insert(ty, instance),
+            Some(known) if *known != instance => self.opened.insert(ty, None),
+            Some(_) => {}
+        }
     }
 
     /// The generic type whose body is `body`.
@@ -915,11 +948,11 @@ impl Interner {
     /// again when that of `id` changes, since they may have it among their parts.
     fn give_name(&mut self, id: TypeId, named: Type) -> Type {
         let holds = self.holds_utility(&named);
-        let object = std::mem::replace(&mut self.types[id.0 as usize], named);
+        let object = std::mem::replace(self.types.at_mut(id.0 as usize), named);
         self.places.keep(id, &object);
-        if std::mem::replace(&mut self.utilities[id.0 as usize], holds) != holds {
+        if std::mem::replace(self.utilities.at_mut(id.0 as usize), holds) != holds {
             for later in id.0 as usize + 1..self.types.len() {
-                self.utilities[later] = self.holds_utility(&self.types[later]);
+                *self.utilities.at_mut(later) = self.holds_utility(self.types.at(later));
             }
         }
         object
@@ -1008,10 +1041,11 @@ impl Interner {
 
     /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
     fn record_origin(&mut self, ty: TypeId, arguments: Option<Vec<(u32, TypeId)>>) {
-        self.origins
-            .entry(ty)
-            .and_modify(|known| *known = known.take().filter(|k| Some(k) == arguments.as_ref()))
-            .or_insert(arguments);
+        match self.origins.get(&ty) {
+            None => self.origins.insert(ty, arguments),
+            Some(known) if *known != arguments => self.origins.insert(ty, None),
+            Some(_) => {}
+        }
     }
 
     /// The type arguments that gave the expanded type `ty`, when it was made by one list of them alone.
@@ -1028,7 +1062,7 @@ impl Interner {
 
     /// Records `ty` as what the parameters of `generic` give when each stands for itself.
     pub fn begin_origin(&mut self, generic: u32, ty: TypeId) {
-        let params = self.generics[generic as usize].params.clone();
+        let params = self.generics.at(generic as usize).params.clone();
         if !params.is_empty() {
             let itself = params.into_iter().map(|param| (param, self.intern(Type::Param(param)))).collect();
             self.record_origin(ty, Some(itself));
@@ -1076,7 +1110,7 @@ impl Interner {
     /// What the alias or the generic type `id` instantiates stands for, one step down.
     pub fn expand_once(&mut self, id: TypeId) -> TypeId {
         let Type::Instance { generic, args } = self.get(id).clone() else { return id };
-        let def = self.generics[generic as usize].clone();
+        let def = self.generics.at(generic as usize).clone();
         let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args).collect();
         self.substitute(def.body, &map)
     }
@@ -1199,16 +1233,19 @@ impl Interner {
 
     /// Records the class that `class` extends.
     pub fn set_class_base(&mut self, class: u32, base: Option<u32>) {
-        self.class_bases.extend(base.map(|base| (class, base)));
+        if let Some(base) = base {
+            self.class_bases.insert(class, base);
+        }
     }
 
     /// Whether the class whose number has the bits `class` extends `ancestor`.
     #[must_use]
     pub fn derives(&self, class: u64, ancestor: u32) -> bool {
-        let first = self.class_bases.keys().copied().find(|id| f64::from(*id).to_bits() == class);
+        let mut bases = self.class_bases.iter();
+        let first = bases.find(|(id, _)| f64::from(**id).to_bits() == class).map(|(id, _)| *id);
         // A class that extends itself, an error of its own, would go round for ever.
         let chain = std::iter::successors(first, |class| self.class_bases.get(class).copied());
-        chain.take(self.class_bases.len() + 1).any(|class| class == ancestor)
+        chain.take(self.class_bases.iter().count() + 1).any(|class| class == ancestor)
     }
 
     /// Records what is known of the indexed access type `id`.
@@ -1339,7 +1376,7 @@ impl Interner {
     /// The type parameter the program declares that `param` is, or is another name of.
     #[must_use]
     pub fn declared_param(&self, param: u32) -> u32 {
-        param.checked_sub(FIRST_RENAMED).map_or(param, |renamed| self.renamed[renamed as usize])
+        param.checked_sub(FIRST_RENAMED).map_or(param, |renamed| *self.renamed.at(renamed as usize))
     }
 
     /// The new names of the type parameters of `signature` that a type of `map` names, since under its own name such a
@@ -1456,13 +1493,13 @@ impl Interner {
     pub(crate) fn set_library_name(&mut self, id: TypeId, name: &str) {
         if !self.written.contains(&id) {
             self.set_name(id, name);
-            self.library_named.insert(id);
+            self.library_named.insert(id, ());
         }
     }
 
     /// Records that the program writes the object type `id` as it is.
     pub(crate) fn set_written(&mut self, id: TypeId) {
-        self.written.insert(id);
+        self.written.insert(id, ());
         if self.library_named.remove(&id) {
             self.names.remove(&id);
         }
@@ -1527,7 +1564,9 @@ impl Interner {
                     (0..elements.len()).map(|i| self.display_element(elements, *shape, i, next)).collect();
                 format!("{prefix}[{}]", inner.join(", "))
             }
-            Type::Union(_) | Type::Intersection(_) if self.names.contains_key(&id) => self.names[&id].clone(),
+            Type::Union(_) | Type::Intersection(_) if self.names.contains(&id) => {
+                self.names.get(&id).cloned().unwrap_or_default()
+            }
             Type::Union(members) => {
                 let ordered = self.in_display_order(members);
                 let inner: Vec<String> = ordered.into_iter().map(|m| self.display_member(m, next)).collect();
@@ -1543,7 +1582,7 @@ impl Interner {
     }
 
     fn display_instance(&self, generic: u32, args: &[TypeId], depth: usize) -> String {
-        let name = &self.generics[generic as usize].name;
+        let name = &self.generics.at(generic as usize).name;
         if args.is_empty() {
             return name.clone();
         }
@@ -1590,7 +1629,7 @@ impl Interner {
     fn display_operand(&self, id: TypeId, depth: usize) -> String {
         let shown = self.display_member(id, depth);
         let open = match self.get(id) {
-            Type::Union(_) | Type::Intersection(_) => !self.names.contains_key(&id),
+            Type::Union(_) | Type::Intersection(_) => !self.names.contains(&id),
             Type::Class(_) | Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => true,
             _ => false,
         };
@@ -1613,7 +1652,7 @@ impl Interner {
     fn display_member(&self, id: TypeId, depth: usize) -> String {
         let shown = self.display_at(id, depth);
         let is_function = matches!(self.get(id), Type::Object { properties, calls }
-            if !self.names.contains_key(&id) && properties.len() + calls.len() == 1
+            if !self.names.contains(&id) && properties.len() + calls.len() == 1
                 && properties.iter().all(|p| is_construct_key(&p.name)));
         if is_function { format!("({shown})") } else { shown }
     }
