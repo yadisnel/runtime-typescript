@@ -26,6 +26,7 @@ export {
   Switch,
   unsafeHTML,
 } from "./control.ts";
+export { Field, type FieldProps, Form, type FormProps } from "./form.tsx";
 export { Head, Meta, Title } from "./head.ts";
 export type { JSX } from "./jsx-runtime.ts";
 export type { ErrorPageProps, Layout, Loader, Page } from "./page.ts";

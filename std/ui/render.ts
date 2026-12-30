@@ -180,6 +180,7 @@ export async function opened(element: Element, { head, styles, ctx }: Around): P
   const shell = shellOf(output, (known ?? "") + headOfStyles(styles, ctx), styles.end);
   const late = typeof head !== "string" && known === null ? head.whole : null;
   const isWhole = late === null && page.blocks.length === 0;
+  page.hasBegun = true;
   return { shell, rest: isWhole ? null : restOf(page, scriptOf(ctx?.cspNonce ?? ""), late) };
 }
 
