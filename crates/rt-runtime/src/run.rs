@@ -239,6 +239,8 @@ impl Runtime {
         let program = crate::start::arguments().first();
         let program = program.map_or_else(|| rt_names::PRODUCT.to_owned(), |name| name.to_string_lossy().into_owned());
         let args = self.engine_args(&program);
+        // The engine refuses a level for a logger that nobody has made yet.
+        LazyLock::force(&LOG);
         let pinned: Arc<Vec<bool>> = Arc::new((0..self.plan.cores).map(|core| self.plan.pinned(core)).collect());
         let main = Arc::new(main);
         let exit_code = Arc::new(AtomicI32::new(0));
