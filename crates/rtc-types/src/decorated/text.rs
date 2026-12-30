@@ -78,6 +78,11 @@ impl<'a> Edits<'a> {
         self.replace((at, at), text, of);
     }
 
+    /// Writes `text` at `at`, before what any other call writes there.
+    pub fn insert_first(&mut self, at: u32, text: &str, of: u32) {
+        self.changes.insert(0, Edit { start: at, end: at, of, text: text.to_owned() });
+    }
+
     /// Takes away the bytes from `start` to `end`.
     pub fn remove(&mut self, (start, end): (u32, u32)) {
         self.replace((start, end), "", start);
