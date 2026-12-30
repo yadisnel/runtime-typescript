@@ -1,0 +1,135 @@
+//! The JavaScript of the islands of a program, written from its typed tree (043, D-091).
+
+#![forbid(unsafe_code)]
+
+mod client_only;
+mod emit;
+mod enums;
+mod facts;
+pub mod islands;
+mod jsx;
+mod link;
+mod names;
+mod numbers;
+mod parens;
+mod print;
+pub mod props;
+mod rename;
+mod stubs;
+mod tree;
+mod unit;
+
+use rtc_types::intern::TypeId;
+use rtc_types::ir::Program;
+
+pub use client_only::CLIENT_ONLY;
+pub use emit::{NOT_IN_BROWSER, Problem};
+pub use link::Live;
+pub use stubs::{Functions, NoStubs, SERVER_IN_CLIENT, Stub, Stubs};
+
+use link::{Linked, Linker};
+use unit::{Key, Loader, RUNTIME};
+
+/// What runs on each page with an island.
+const START: &str = "start.ts";
+/// What runs on the pages of a program with links, whether they have islands or not (067).
+const PAGES: &str = "pages.ts";
+/// The name of the module with the runtime.
+const RUNTIME_NAME: &str = "rt";
+
+/// Something that the browser loads by its name: an island.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wanted {
+    /// The file of the program that exports it.
+    pub file: usize,
+    /// The name of the export.
+    pub export: String,
+    /// The type of the props of an island, which the browser reads from the page.
+    pub props: Option<TypeId>,
+}
+
+/// How the modules are made.
+pub struct Settings<'a> {
+    /// Whether the build is of the release mode: its integers wrap, and its variables have short names.
+    pub is_release: bool,
+    /// The text of a file of `std/`, by its path there.
+    pub library: &'a dyn Fn(&str) -> Option<String>,
+    /// What the imports of the modules that run only on the server are.
+    pub stubs: &'a dyn Stubs,
+    /// Whether the runtime follows the links of the pages: the program has some.
+    pub has_links: bool,
+    /// The name that the file `<name>.js` with these bytes is served by.
+    pub served: &'a dyn Fn(&str, &[u8]) -> String,
+}
+
+/// A module of the browser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Code {
+    /// The name that it is served by.
+    pub name: String,
+    /// Its text.
+    pub text: String,
+    /// The names of the modules that it imports.
+    pub imports: Vec<String>,
+}
+
+/// The JavaScript of a program.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Client {
+    /// The modules, each after the ones that it imports.
+    pub modules: Vec<Code>,
+    /// The module of each thing wanted, by its index, and its name there; none when its file exports nothing with that
+    /// name.
+    pub wanted: Vec<Option<(usize, String)>>,
+    /// The index of the module that each page with an island or a link runs.
+    pub runtime: Option<usize>,
+    /// What the browser cannot run.
+    pub problems: Vec<Problem>,
+    /// What the browser gets of the program.
+    pub live: Live,
+}
+
+/// Writes what the browser needs for `wanted`, which are exports of `program` before [`rtc_types::Checked::link`].
+#[must_use]
+pub fn write(program: &Program, wanted: &[Wanted], settings: &Settings<'_>) -> Client {
+    let runtime = |path: &str| (settings.library)(path).and_then(|text| print::parse(&text));
+    let start = if settings.has_links { PAGES } else { START };
+    let mut linker = Linker::new(Loader::new(program, settings.stubs, settings.is_release), &runtime);
+    let found = linker.link(wanted, &[Key::Runtime(format!("{RUNTIME}{start}"))]);
+    let problems = std::mem::take(&mut linker.loader.problems);
+    let live = linker.live();
+    Client { problems, live, ..written(program, found, settings) }
+}
+
+/// The uses, in the files `files` of `program`, of what only the browser runs where no island has them (042 FR-008).
+/// `live` is what the browser gets.
+#[must_use]
+pub fn misplaced(program: &Program, files: impl Iterator<Item = usize>, live: &Live) -> Vec<Problem> {
+    files.flat_map(|file| client_only::misplaced(program, file, live)).collect()
+}
+
+fn written(program: &Program, linked: Linked, settings: &Settings<'_>) -> Client {
+    let mut modules: Vec<Code> = Vec::new();
+    let mut exports = Vec::new();
+    let mut runtime = None;
+    for chunk in linked.chunks {
+        let own = chunk.file.and_then(|file| program.module(file));
+        if own.is_none() {
+            runtime = Some(modules.len());
+        }
+        let name = own.map_or_else(|| RUNTIME_NAME.to_owned(), |module| short_name(&module.name));
+        let used: Vec<usize> = chunk.imports.keys().copied().collect();
+        let known = chunk.exports.clone();
+        let text = print::chunk(chunk, &modules, &exports, settings.is_release);
+        let imports = used.iter().map(|other| modules[*other].name.clone()).collect();
+        modules.push(Code { name: (settings.served)(&name, text.as_bytes()), text, imports });
+        exports.push(known);
+    }
+    Client { modules, wanted: linked.wanted, runtime, ..Client::default() }
+}
+
+/// The name of the file `path` without its folders and its extension.
+fn short_name(path: &str) -> String {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    file.split('.').next().unwrap_or(file).to_owned()
+}

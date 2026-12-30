@@ -1,0 +1,4 @@
+<p><u>at once</u></p>
+<p><u>later</u></p>
+<p><template id="s0"></template>outer<!--/s0--></p> | <template id="t0"><u>later</u></template> script
+<p><template id="s0"></template>wait<!--/s0--></p> | <template id="t0"><b>a</b></template> script

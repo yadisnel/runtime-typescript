@@ -68,7 +68,9 @@ export declare function island<P extends Serializable>(component: Component<P>, 
 
 export declare function claim(id: string): HTMLElement;
 
-export declare function useAction<I, O>(action: Action<I, O>): ((input: I) => Promise<O>) & { pending: () => boolean; error: () => Error | undefined; result: () => O | undefined };
+export interface ActionState<O> { pending: () => boolean; error: () => Error | undefined; result: () => O | undefined }
+export type ActionCall<I, O> = [call: (input: I) => Promise<O>, state: ActionState<O>];
+export declare function useAction<I, O>(action: Action<I, O>): ActionCall<I, O>;
 
 export declare function useQuery<I, O>(query: Query<I, O>, input: () => I): Resource<O>;
 
@@ -76,7 +78,7 @@ export declare function useStream<I, O>(stream: Stream<I, O>, input: () => I): (
 
 export declare function navigate(url: string, options?: { replace?: boolean }): Promise<void>;
 
-export declare function Link(props: { href: TypedHref; prefetch?: "viewport" | "hover" | "none"; replace?: boolean; scroll?: boolean; children: JSX.Element } & JSX.AnchorHTMLAttributes): JSX.Element;
+export declare function Link(props: { href: TypedHref; prefetch?: "viewport" | "hover" | "none"; replace?: boolean; scroll?: boolean; viewTransition?: boolean; children: JSX.Element } & JSX.AnchorHTMLAttributes): JSX.Element;
 
 export type TypedHref = RoutePath | `${RoutePath}?${string}` | `${RoutePath}#${string}`;
 
@@ -88,7 +90,7 @@ export declare function usePathname(): () => string;
 
 export declare function useSearchParams<Q>(): () => Q;
 
-export declare function useParams<P>(): () => P;
+export declare function useParams<P extends object>(): () => P;
 
 export declare function notFound(): never;
 

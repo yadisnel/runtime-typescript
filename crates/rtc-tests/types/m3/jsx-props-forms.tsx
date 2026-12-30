@@ -35,4 +35,11 @@ const missingLabel = (
 const marked = <div data-id="1" aria-label={2} />;
 const labelled = <Holder label="a" data-id={3}>b</Holder>;
 const unknownName = <div dataId="1" />;
+// A component that takes any object has no name to check.
+function Open(props: object): JSX.Element {
+  return <div class={typeof props} />;
+}
+const open = <Open />;
+const named = <Open label="a" />;
+export { named, open };
 export { broken, held, labelled, marked, missingLabel, unknownName };

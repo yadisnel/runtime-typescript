@@ -1,9 +1,9 @@
-import { effect, onMount } from "rt:ui";
+import { effect, island, onMount } from "rt:ui";
 
-export function Clock(): string {
+export const Clock = island(() => {
   onMount(() => {
     console.log("mounted");
   });
   effect(() => {});
   return "now";
-}
+});

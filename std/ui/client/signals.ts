@@ -17,14 +17,44 @@ const DIRTY: i32 = 2;
 /** How many times effects may change what other effects read, one after another. */
 const MAX_ROUNDS: i32 = 100;
 
+/** The HTML of the server is not what the island writes. */
+export class Mismatch extends Error {
+  constructor(expected: string, found: string) {
+    super(`The island writes ${expected}, and the server wrote ${found}`);
+    this.name = "Mismatch";
+  }
+}
+
+/** What a component throws when it reads a value that is not there yet. */
+export class Suspended extends Error {
+  readonly until: Promise<void>;
+
+  constructor(until: Promise<void>) {
+    super("A component read a resource before it has a value");
+    this.until = until;
+  }
+}
+
 /** What ends together: an island, or what an effect made the last time that it ran. */
-class Owner {
+export class Owner {
   readonly outer: Owner | null;
   handler: ((error: Error) => void) | null = null;
+  /** What it gives to those inside it, and by which key. */
+  key: object | null = null;
+  value: unknown = null;
   readonly #ends: (() => void)[] = [];
 
   constructor(outer: Owner | null) {
     this.outer = outer;
+  }
+
+  inner(): Owner {
+    return new Owner(this);
+  }
+
+  /** The nearest value of `key`. */
+  given(key: object): unknown {
+    return this.key === key ? this.value : this.outer?.given(key);
   }
 
   add(end: () => void): void {
@@ -38,14 +68,26 @@ class Owner {
   }
 
   fail(error: Error): void {
-    if (this.handler !== null) {
-      this.handler(error);
+    const { handler } = this;
+    if (handler !== null) {
+      try {
+        handler(error);
+      } catch (again) {
+        if (this.outer === null) {
+          throw again;
+        }
+        this.outer.fail(errorOf(again));
+      }
     } else if (this.outer !== null) {
       this.outer.fail(error);
     } else {
       throw error;
     }
   }
+}
+
+function errorOf(thrown: unknown): Error {
+  return thrown instanceof Error ? thrown : new Error(String(thrown));
 }
 
 /** A value that others read, or what reads it, or both. */
@@ -171,7 +213,7 @@ function flush(): void {
 }
 
 /** Runs `f` with `inside` as the owner of what it makes. */
-function owned<T>(inside: Owner | null, f: () => T): T {
+export function owned<T>(inside: Owner | null, f: () => T): T {
   const outer = owner;
   owner = inside;
   try {
@@ -179,6 +221,20 @@ function owned<T>(inside: Owner | null, f: () => T): T {
   } finally {
     owner = outer;
   }
+}
+
+/** The owner of what is made now. */
+export function own(): Owner {
+  return owner ?? new Owner(null);
+}
+
+/** Runs `f`, whose code finds `value` by `key`. */
+export function within<T>(key: object, value: unknown, f: () => T): T {
+  const inside = own().inner();
+  inside.key = key;
+  inside.value = value;
+  onCleanup(() => inside.end());
+  return owned(inside, f);
 }
 
 export function signal<T>(initial: T, options: SignalOptions<T> = {}): [
@@ -232,7 +288,10 @@ export function effect(f: () => void | (() => void)): void {
           inside.add(end);
         }
       } catch (error) {
-        inside.fail(error instanceof Error ? error : new Error(String(error)));
+        if (error instanceof Mismatch) {
+          throw error;
+        }
+        inside.fail(errorOf(error));
       }
       return false;
     },

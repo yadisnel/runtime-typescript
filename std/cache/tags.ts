@@ -6,6 +6,7 @@ import { error as report } from "../lang/console.ts";
 import { monotonicNanos } from "../time/clock.ts";
 import { invalidations } from "./figures.ts";
 import { type CacheLife, lifeOf, NEVER } from "./life.ts";
+import { changePath, changePaths, type PathKind, pathOf } from "./paths.ts";
 
 /** A result that some tags make old. */
 export interface Tagged {
@@ -30,6 +31,10 @@ export class Making {
     return [...this.changed].some((tag) => this.tags.has(tag));
   }
 }
+
+/** What is before a path and its kind where it goes as a tag to the other cores and processes. */
+const PAGE = "rt:page ";
+const LAYOUT = "rt:layout ";
 
 const making = new TaskLocal<Making>();
 const running = new Set<Making>();
@@ -75,8 +80,18 @@ export function unindex(one: Tagged): void {
   }
 }
 
+/** Whether `tag` is a path that `revalidatePath` was given. */
+export function isPath(tag: string): boolean {
+  return tag.startsWith(PAGE) || tag.startsWith(LAYOUT);
+}
+
 /** Makes the results with `tag` of this core old. They are given for `window` nanoseconds more at most. */
 export function change(tag: string, window: i64): void {
+  if (isPath(tag)) {
+    const kind = tag.startsWith(PAGE) ? "page" : "layout";
+    changePath(tag.slice((kind === "page" ? PAGE : LAYOUT).length), kind);
+    return;
+  }
   const now = monotonicNanos();
   const last = window === NEVER ? NEVER : now + window;
   const same = [...byTag.get(tag) ?? []];
@@ -94,6 +109,7 @@ export function changeAll(): void {
   for (const tag of [...byTag.keys()]) {
     change(tag, NEVER);
   }
+  changePaths();
 }
 
 /** Who else hears of a tag that changes: the other processes and the CDN. */
@@ -154,6 +170,18 @@ export function cacheTag(...tags: string[]): void {
  */
 export async function revalidateTag(tag: string, profile?: CacheLife): Promise<void> {
   await changeEverywhere(tag, profile === undefined ? NEVER : lifeOf(profile).expire);
+}
+
+/**
+ * Makes the results of every core old for the requests of `path` that begin after it.
+ * @example
+ * ```ts
+ * await revalidatePath("/blog/:slug");
+ * await revalidatePath("/blog", "layout");
+ * ```
+ */
+export async function revalidatePath(path: string, kind: PathKind = "page"): Promise<void> {
+  await changeEverywhere(`${kind === "page" ? PAGE : LAYOUT}${pathOf(path)}`, 0);
 }
 
 /**

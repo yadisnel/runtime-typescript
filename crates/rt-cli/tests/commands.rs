@@ -59,7 +59,7 @@ fn explain_gives_the_equivalent_of_an_api() {
     let output = rt("explain --from useState");
     let start = "useState, React.useState (React)\n\nIn rt: `signal` of `rt:ui`\n\n";
     assert!(
-        output.out.starts_with(start) && output.out.contains("\n\n  import { signal } from \"rt:ui\";\n"),
+        output.out.starts_with(start) && output.out.contains("\n\n  import { island, signal } from \"rt:ui\";\n"),
         "{output:?}"
     );
     assert_eq!((output.code, output.err.as_str()), (exit::SUCCESS, ""));

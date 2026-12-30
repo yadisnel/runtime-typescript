@@ -1,0 +1,9 @@
+error[ui::client-only]: `effect` works only in the browser, and no island has this code
+ --> src/main.ts:3:3
+  |
+3 |   effect(() => console.log("shown"));
+  |   ^^^^^^
+  |
+  = help: Move the code to a component that `island` wraps.
+
+1 error

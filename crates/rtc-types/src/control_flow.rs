@@ -240,7 +240,7 @@ impl Checker {
         if held.iter().all(|ty| *ty == whole) {
             return whole;
         }
-        let declared = self.opened(self.symbols[symbol].ty);
+        let declared = self.opened(self.declared_type(symbol));
         let named = self.types.members(declared);
         let members = self.types.members(whole);
         if members.iter().all(|member| named.contains(member)) {

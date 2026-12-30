@@ -1,0 +1,23 @@
+[package]
+name = "rtc-client"
+description = "The JavaScript of the islands, written from the typed tree of a program (043)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rtc-swc = { path = "../rtc-swc" }
+rtc-syntax = { path = "../rtc-syntax" }
+rtc-types = { path = "../rtc-types" }
+
+[dev-dependencies]
+rtc-resolve = { path = "../rtc-resolve" }

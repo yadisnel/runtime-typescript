@@ -21,7 +21,7 @@ const MANIFEST: &str =
 const DECLARED: &str = "crates/rtc-tests/std";
 /// The modules of `std/` that have declarations too. A program is checked with the module itself, whose bodies say more
 /// than its signatures: which type parameters are of keys, for one. Those that they import are here too.
-const OWN: [&str; 15] = [
+const OWN: [&str; 16] = [
     "bytes",
     "collections",
     "content",
@@ -37,6 +37,7 @@ const OWN: [&str; 15] = [
     "text",
     "time",
     "trace",
+    "ui",
 ];
 
 pub fn root() -> PathBuf {
@@ -62,9 +63,14 @@ pub fn declared_folder(name: &str) -> PathBuf {
 
 /// The folder of the module that the program of `files` imports.
 fn module_folder(name: &str, files: &[(String, String)]) -> PathBuf {
-    // The router calls what the files of `src/routes/` export, with functions that no contract has.
-    let has_routes = files.iter().any(|(path, _)| path.starts_with("src/routes/"));
-    if OWN.contains(&name) || has_routes { root().join("std").join(name) } else { declared_folder(name) }
+    // The router calls what the files of `src/routes/` export, with functions that no contract has, and the compiler finds
+    // the server functions by their classes.
+    let is_of_server = |path: &str| path.starts_with("src/routes/") || path.ends_with(".server.ts");
+    if OWN.contains(&name) || files.iter().any(|(path, _)| is_of_server(path)) {
+        root().join("std").join(name)
+    } else {
+        declared_folder(name)
+    }
 }
 
 /// The folders of `std/` that are no module, whose files the modules import.

@@ -6,6 +6,8 @@ const VOID: [&str; 14] =
     ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"];
 /// The elements whose text the parser reads as it is.
 const RAW: [&str; 2] = ["script", "style"];
+/// The elements whose content is text, without elements nor comments, as the ones whose text is read as it is.
+const TEXT: [&str; 2] = ["textarea", "title"];
 /// The elements whose first line break the parser drops.
 const DROPS_LINE_BREAK: [&str; 3] = ["pre", "textarea", "listing"];
 /// The attributes that hold a URL, and those with which an animation of SVG changes one.
@@ -30,7 +32,7 @@ const TRUTHS: [&str; 3] = ["contenteditable", "draggable", "spellcheck"];
 
 /// How the value of an attribute is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Written {
+pub enum Written {
     /// `true` is the name alone, and `false`, `null` and `undefined` leave it out.
     Plain,
     /// `true` and `false` are texts.
@@ -45,12 +47,22 @@ pub(crate) enum Written {
     Handler,
 }
 
-pub(crate) fn is_void(tag: &str) -> bool {
+/// Whether the element `tag` has no content nor end tag.
+#[must_use]
+pub fn is_void(tag: &str) -> bool {
     VOID.contains(&tag)
 }
 
-pub(crate) fn is_raw(tag: &str) -> bool {
+/// Whether the parser reads the text of the element `tag` as it is.
+#[must_use]
+pub fn is_raw(tag: &str) -> bool {
     RAW.contains(&tag)
+}
+
+/// Whether the element `tag` holds only text: a comment inside would be a part of it.
+#[must_use]
+pub fn holds_text(tag: &str) -> bool {
+    is_raw(tag) || TEXT.contains(&tag)
 }
 
 pub(crate) fn drops_line_break(tag: &str) -> bool {
@@ -58,7 +70,8 @@ pub(crate) fn drops_line_break(tag: &str) -> bool {
 }
 
 /// The name of an attribute in HTML. Only the elements of SVG have names with capitals.
-pub(crate) fn attribute(prop: &str) -> String {
+#[must_use]
+pub fn attribute(prop: &str) -> String {
     match prop {
         "className" => "class".to_owned(),
         "htmlFor" => "for".to_owned(),
@@ -73,7 +86,8 @@ pub(crate) fn attribute(prop: &str) -> String {
 }
 
 /// How the attribute that `prop` gives is written.
-pub(crate) fn written(prop: &str) -> Written {
+#[must_use]
+pub fn written(prop: &str) -> Written {
     if prop.strip_prefix("on").is_some_and(|event| event.starts_with(|c: char| c.is_ascii_uppercase())) {
         return Written::Handler;
     }
@@ -97,7 +111,8 @@ pub(crate) fn escaped_value(text: &str) -> String {
 
 /// The part of a text of JSX that is shown: each line without the spaces that its place in the code gives it, and the
 /// lines with something joined by a space.
-pub(crate) fn shown(text: &str) -> String {
+#[must_use]
+pub fn shown(text: &str) -> String {
     let lines: Vec<&str> = text.split(['\n', '\r']).collect();
     let last = lines.len() - 1;
     let is_space = |c: char| c == ' ' || c == '\t';

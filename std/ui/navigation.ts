@@ -1,0 +1,137 @@
+// What a component knows of the page that it is in, and what takes an island to another one (067 FR-006), on the server:
+// `std/ui/client/router.ts` has the ones of the browser.
+import type { Ctx } from "../web/context.ts";
+import { parametersOf } from "../web/router.ts";
+import { requestOfComponent } from "./component.ts";
+import { escapedValue } from "./escape.ts";
+import type { TypedHref } from "./href.ts";
+import type { Page } from "./html.ts";
+import { BASE_PATH } from "./routes.ts";
+
+/** The code of a component that asks for the request when no route renders it. */
+const NO_CONTEXT = "ERR_UI_CONTEXT";
+/** The name of the `meta` with the parameters of the path. */
+const PARAMS = "rt-params";
+
+export interface NavigateOptions {
+  /** Whether the page takes the place of this one in the history. */
+  replace?: boolean;
+  /** Whether the page is seen from its beginning, which is so by default. */
+  scroll?: boolean;
+}
+
+/** What an island goes to other pages with. */
+export interface Router {
+  navigate(href: TypedHref, options?: NavigateOptions): Promise<void>;
+  back(): void;
+  forward(): void;
+  /** Asks the server for this page again. The islands keep their state. */
+  refresh(): Promise<void>;
+  prefetch(href: TypedHref): void;
+}
+
+/** The request of the page of the component that runs. */
+export function request(): Ctx {
+  const ctx = requestOfComponent();
+  if (ctx === null) {
+    const error = new Error(
+      "Only a page of a route has an address that its components can ask for",
+    );
+    error.code = NO_CONTEXT;
+    throw error;
+  }
+  return ctx;
+}
+
+function onlyInBrowser(): never {
+  throw new Error(
+    "An island goes to another page in the browser, and not while the server writes it",
+  );
+}
+
+const router: Router = {
+  navigate: async () => onlyInBrowser(),
+  back: onlyInBrowser,
+  forward: onlyInBrowser,
+  refresh: async () => onlyInBrowser(),
+  prefetch: onlyInBrowser,
+};
+
+/**
+ * What takes an island to another page. Its functions run in the browser: in a handler or in an effect.
+ * @example
+ * ```ts
+ * function Next() {
+ *   const { navigate } = useRouter();
+ *   return <button onClick={() => navigate("/second")}>Next</button>;
+ * }
+ * ```
+ */
+export function useRouter(): Router {
+  return router;
+}
+
+/**
+ * The path of the page, without the `base_path` of `rt.toml`.
+ * @example
+ * ```ts
+ * function Here() {
+ *   const path = usePathname();
+ *   return <p>{path()}</p>;
+ * }
+ * ```
+ */
+export function usePathname(): () => string {
+  const path = request().url.pathname.slice(BASE_PATH.length);
+  return () => path === "" ? "/" : path;
+}
+
+/** The parameters of the path of `ctx`, each one with its texts. */
+function textsOf(ctx: Ctx): [name: string, text: string][] {
+  const texts: [string, string][] = [];
+  for (const [name, value] of Object.entries(ctx.params)) {
+    const all: unknown[] = Array.isArray(value) ? value : [value];
+    texts.push(...all.map((one): [string, string] => [name, String(one)]));
+  }
+  return texts;
+}
+
+/**
+ * The parameters of the path as a `P`. A path whose parameters are not a `P` does not exist, so the client reads a 404.
+ * @example
+ * ```ts
+ * function Team() {
+ *   const params = useParams<{ team: string }>();
+ *   return <p>{params().team}</p>;
+ * }
+ * ```
+ */
+export function useParams<P extends object>(): () => P {
+  const texts = textsOf(request());
+  const made = parametersOf<P>(texts.map(([name]) => name), texts.map(([, text]) => text));
+  return () => made;
+}
+
+/**
+ * The query as a `Q`. One that is not a `Q`, the client reads why with a 400.
+ * @example
+ * ```ts
+ * function Results() {
+ *   const search = useSearchParams<{ page?: i64 }>();
+ *   return <p>{search().page ?? 1}</p>;
+ * }
+ * ```
+ */
+export function useSearchParams<Q>(): () => Q {
+  const query = request().query<Q>();
+  return () => query;
+}
+
+/** Tells the islands of `page` the parameters of its path, which the browser does not know. */
+export function tellParams(page: Page): void {
+  const texts = page.ctx === null ? [] : textsOf(page.ctx);
+  if (texts.length > 0) {
+    const content = escapedValue(new URLSearchParams(texts).toString());
+    page.write(PARAMS, `<meta name="${PARAMS}" content="${content}">`);
+  }
+}

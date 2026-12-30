@@ -82,6 +82,10 @@ name = "blocking"
 path = "tests/blocking.rs"
 
 [[test]]
+name = "cache"
+path = "tests/cache.rs"
+
+[[test]]
 name = "databases"
 path = "tests/databases.rs"
 required-features = ["databases"]

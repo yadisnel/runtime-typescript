@@ -27,6 +27,7 @@ rt-tz = { path = "../rt-tz" }
 rt-toml = { path = "../rt-toml" }
 rtc-assets = { path = "../rtc-assets" }
 rtc-analysis = { path = "../rtc-analysis" }
+rtc-client = { path = "../rtc-client" }
 rtc-comptime = { path = "../rtc-comptime" }
 rtc-content = { path = "../rtc-content" }
 rtc-diag = { path = "../rtc-diag" }

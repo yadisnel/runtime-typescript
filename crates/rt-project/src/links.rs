@@ -14,7 +14,7 @@ use crate::project::{Project, ProjectError};
 const MODULE: &str = "std/ui/routes.ts";
 /// Its text, and the end of the line of `BASE_PATH` in it.
 const OF_LIBRARY: &str = include_str!("../../../std/ui/routes.ts");
-const NO_BASE: &str = "= \"\";\n";
+const NO_BASE: &str = "BASE_PATH: string = \"\";\n";
 
 /// What is in the module besides the routes, as in the file of the library.
 const START: &str = "\
@@ -88,7 +88,7 @@ fn module(routes: &[Route], base_path: &str) -> Option<String> {
     let patterns: BTreeSet<&str> = routes.iter().map(|route| route.pattern.as_str()).filter(is_linked).collect();
     let base = quoted(base_path.trim_end_matches('/'));
     if patterns.is_empty() {
-        return (!base_path.is_empty()).then(|| OF_LIBRARY.replace(NO_BASE, &format!("= {base};\n")));
+        return (!base_path.is_empty()).then(|| OF_LIBRARY.replace(NO_BASE, &format!("BASE_PATH: string = {base};\n")));
     }
     let mut out = START.to_owned();
     for pattern in &patterns {
@@ -99,7 +99,9 @@ fn module(routes: &[Route], base_path: &str) -> Option<String> {
     let _ = write!(
         out,
         "{};\n\n/** The `routing.base_path` of `rt.toml`, which is before every address that the browser sees. */\n\
-         export const BASE_PATH: string = {base};\n",
+         export const BASE_PATH: string = {base};\n\n\
+         /** The module that follows the links in the browser. The compiler writes it for a program with a `Link`. */\n\
+         export const ROUTER: string = \"\";\n",
         addresses.join("\n")
     );
     Some(out)

@@ -1,6 +1,6 @@
 // The parts of a page that its layouts and their slots make, which the client router changes one by one (067 `soft navigation`).
 import { elementAt } from "../lang/native.ts";
-import { Block, type Element, Html, type Output } from "./html.ts";
+import { type Element, Html, type Output } from "./html.ts";
 
 /** What the compiler writes of a layout: the mark of its file, and how many values of the path are of its folder; -1 for all. */
 export type LayoutMark = readonly [file: string, values: i32];
@@ -18,14 +18,11 @@ class Part {
   readonly mark: string;
   /** How many layouts are around the one that it is of. */
   readonly at: i32;
-  /** What the blocks that wait inside it have around them. */
-  readonly block: Block;
   readonly content: Output;
 
-  constructor(mark: string, at: i32, block: Block, content: Output) {
+  constructor(mark: string, at: i32, content: Output) {
     this.mark = mark;
     this.at = at;
-    this.block = block;
     this.content = content;
   }
 
@@ -33,9 +30,6 @@ class Part {
     return `<!--rt-s:${this.mark}-->${this.content.text()}<!--/rt-s:${this.mark}-->`;
   }
 }
-
-/** A part has no number in the page. */
-const NO_ID: i32 = -1;
 
 /** The text of some values of a path. A comment and a list with commas may have it. */
 function joined(values: readonly string[]): string {
@@ -81,6 +75,11 @@ export class Segments {
     this.#kept = kept;
   }
 
+  /** Whether the page has a layout that another page may have too. */
+  get isShared(): boolean {
+    return this.#layouts.some((mark) => mark !== "");
+  }
+
   #markOf(at: i32): string {
     return elementAt(this.#layouts, at);
   }
@@ -120,10 +119,8 @@ export class Segments {
         to.raw(`<!--/rt-s:${mark}-->`);
         return;
       }
-      const { block: parent, choice, boundary } = to.scope;
-      const block = new Block(NO_ID, parent, true);
-      const content = to.inner({ block, choice, boundary });
-      this.#parts.push(new Part(mark, at, block, content));
+      const content = to.inner(to.scope);
+      this.#parts.push(new Part(mark, at, content));
       content.element(children);
       to.join(content);
     });
@@ -145,11 +142,7 @@ export class Segments {
       // Something around the part has the error, and the whole page has it.
       return null;
     }
-    return {
-      mark: this.#markOf(last),
-      html: parts.map((part) => part.text()).join(""),
-      blocks: parts.map(({ block }) => block),
-    };
+    return { mark: this.#markOf(last), html: parts.map((part) => part.text()).join("") };
   }
 }
 
@@ -158,6 +151,4 @@ interface Taken {
   /** The mark of the layout whose content changes. */
   readonly mark: string;
   readonly html: string;
-  /** What the blocks that wait in them have around them. */
-  readonly blocks: readonly Block[];
 }

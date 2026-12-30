@@ -4,7 +4,9 @@
 export interface DomNode extends EventTarget {
   readonly nodeType: number;
   readonly nextSibling: DomNode | null;
+  readonly previousSibling: DomNode | null;
   readonly firstChild: DomNode | null;
+  readonly lastChild: DomNode | null;
   readonly parentNode: DomNode | null;
   textContent: string | null;
   insertBefore(node: DomNode, child: DomNode | null): DomNode;
@@ -21,11 +23,23 @@ export interface DomElement extends DomNode {
   readonly namespaceURI: string | null;
   readonly outerHTML: string;
   innerHTML: string;
+  /** What a `template` holds. */
+  readonly content?: DomNode;
   getAttribute(name: string): string | null;
   setAttribute(name: string, value: string): void;
   removeAttribute(name: string): void;
   hasAttribute(name: string): boolean;
+  querySelector(selectors: string): DomElement | null;
   querySelectorAll(selectors: string): Iterable<DomElement>;
+  closest(selectors: string): DomElement | null;
+  matches(selectors: string): boolean;
+  cloneNode(isDeep: boolean): DomElement;
+  scrollIntoView(): void;
+  readonly style: { cssText: string };
+  readonly children: Iterable<DomElement>;
+  readonly attributes: Iterable<{ readonly name: string; readonly value: string }>;
+  /** The `nonce` that its attribute no longer shows. */
+  readonly nonce?: string;
 }
 
 /** The elements whose state is not in their attributes. */
@@ -35,6 +49,22 @@ export interface DomField extends DomElement {
 }
 
 export interface DomDocument extends DomElement {
+  readonly body: DomElement;
+  readonly head: DomElement;
+  readonly title: string;
+  readonly cookie: string;
+  readonly readyState: string;
+  readonly implementation: { createHTMLDocument(title: string): DomDocument };
+  /** Runs a change of the page as a transition, in the browsers that have them. */
+  readonly startViewTransition?: (change: () => void) => {
+    readonly updateCallbackDone: Promise<void>;
+  };
+  getElementById(id: string): DomElement | null;
+  createDocumentFragment(): DomElement;
+  /** Every comment, in the order of the page. */
+  createTreeWalker(root: DomNode, what: number): { nextNode(): DomNode | null };
+  write(html: string): void;
+  close(): void;
   createElement(tag: string): DomElement;
   createElementNS(namespace: string | null, tag: string): DomElement;
   createTextNode(data: string): DomText;
@@ -48,10 +78,71 @@ export interface Seen {
 
 export interface Observer {
   observe(target: DomElement): void;
+  unobserve(target: DomElement): void;
   disconnect(): void;
 }
 
+/** What comes from a stream of the server. */
+export interface Sent {
+  readonly data: string;
+}
+
+export interface Source {
+  addEventListener(name: string, listener: (event: Sent) => void): void;
+  close(): void;
+}
+
 export declare const document: DomDocument;
+export declare const location: {
+  readonly href: string;
+  assign(url: string): void;
+  replace(url: string): void;
+  reload(): void;
+};
+export declare const history: {
+  readonly state: unknown;
+  scrollRestoration: "auto" | "manual";
+  pushState(state: unknown, unused: string, url: string): void;
+  replaceState(state: unknown, unused: string, url: string): void;
+  go(delta: number): void;
+};
+export declare const navigator: {
+  readonly connection?: { readonly saveData?: boolean; readonly effectiveType?: string };
+};
+/** What lasts as long as the tab. */
+export declare const sessionStorage: {
+  getItem(name: string): string | null;
+  setItem(name: string, value: string): void;
+};
+/** The window, whose properties are globals. */
+export declare const self: EventTarget & {
+    readonly scrollX: number;
+    readonly scrollY: number;
+    scrollTo(x: number, y: number): void;
+    matchMedia(query: string): { readonly matches: boolean };
+    /** The fields of a form, with the button that sent it. */
+    readonly FormData: new (form: DomElement, submitter: unknown) => FormData;
+  };
+export declare const EventSource: new (url: string) => Source;
 export declare const IntersectionObserver: new (seen: (all: readonly Seen[]) => void) => Observer;
+/** What reads and writes of an object do. */
+export interface Traps {
+  get(target: object, key: string | symbol): unknown;
+  set(target: object, key: string | symbol, value: unknown): boolean;
+  deleteProperty(target: object, key: string | symbol): boolean;
+  ownKeys(target: object): readonly (string | symbol)[];
+}
+
+export declare const Proxy: new (target: object, traps: Traps) => object;
+export declare const Reflect: {
+  get(target: object, key: string | symbol): unknown;
+  set(target: object, key: string | symbol, value: unknown): boolean;
+  deleteProperty(target: object, key: string | symbol): boolean;
+  ownKeys(target: object): readonly (string | symbol)[];
+};
 export declare const requestIdleCallback: ((run: () => void) => number) | undefined;
 export declare function reportError(error: Error): void;
+/** `import(url)`, which `rtc-client` writes in its place. */
+export declare function importModule(url: string): Promise<Record<string, unknown>>;
+/** Whether the build is of the development mode: a literal in its place. */
+export declare const isDevelopment: boolean;

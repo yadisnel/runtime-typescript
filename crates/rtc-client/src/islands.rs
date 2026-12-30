@@ -1,0 +1,209 @@
+//! The islands of a program: the exports that `island` of `rt:ui` makes (043 FR-001). [`mark`] gives each call a last
+//! argument, before the types are checked; [`found`] reads them after; and [`place`] writes there where the browser finds
+//! the code of each one.
+
+use rtc_swc::ast::{
+    CallExpr, Callee, Decl, Expr, ExprOrSpread, ImportSpecifier, Lit, Module, ModuleDecl, ModuleExportName, ModuleItem,
+    Pat, Stmt, Str,
+};
+use rtc_swc::common::{BytePos, Span, SyntaxContext};
+use rtc_types::intern::{Interner, Type, TypeId};
+use rtc_types::ir::Program;
+
+use crate::tree;
+
+/// The module with `island`, and its name there.
+const UI: &str = "rt:ui";
+const ISLAND: &str = "island";
+const DEFAULT: &str = "default";
+/// What goes to another page.
+const NAVIGATION: [&str; 2] = ["Link", "useRouter"];
+/// The module with the routes of the program, and its constant with the address of what follows the links.
+const ROUTES: &str = "rt:ui/routes.ts";
+const ROUTER: &str = "ROUTER";
+/// How many arguments a program gives at most: the component and the options.
+const GIVEN: usize = 2;
+
+/// An island.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Island {
+    /// The file of the program that has it.
+    pub file: usize,
+    /// The name of its export; none when it is not one, so the browser cannot ask for it.
+    pub export: Option<String>,
+    /// The place of the call.
+    pub span: Span,
+    /// The type of its props.
+    pub props: Option<TypeId>,
+}
+
+/// Gives each call of `island` in `module` the argument that says where its code is.
+pub fn mark(module: &mut Module) {
+    let Some(name) = imported(module) else { return };
+    each(module, &name, &mut |call, _| {
+        // Each node has a place of its own: those of the end of the call are of no other.
+        let end = call.span.hi.0;
+        let at = |back: u32| Span { lo: BytePos(end - back), hi: BytePos(end) };
+        if call.args.len() > GIVEN {
+            return;
+        }
+        if call.args.len() + 1 == GIVEN {
+            let nothing = rtc_swc::ast::Ident { span: at(1), ..tree::ident("undefined") };
+            call.args.push(argument(Expr::Ident(nothing)));
+        }
+        call.args.push(argument(Expr::Lit(Lit::Str(Str { span: at(1), ..tree::string("") }))));
+    });
+}
+
+/// Whether a module of `program` that is not of the library imports a link, or what goes to another page (067).
+#[must_use]
+pub fn has_links(program: &Program) -> bool {
+    let is_own = |name: &str| !name.starts_with("rt:");
+    program
+        .modules
+        .iter()
+        .filter(|module| is_own(&module.name))
+        .any(|module| NAVIGATION.iter().any(|name| imported_as(&module.ast, name).is_some()))
+}
+
+/// Writes in the module `rt:ui/routes` that the module at `address` follows the links.
+pub fn follow(program: &mut Program, address: &str) {
+    let Some(module) = program.modules.iter_mut().find(|module| module.name == ROUTES) else { return };
+    for item in &mut module.ast.body {
+        let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item else { continue };
+        let Decl::Var(var) = &mut export.decl else { continue };
+        for declarator in &mut var.decls {
+            if let (Pat::Ident(name), Some(Expr::Lit(Lit::Str(text)))) =
+                (&declarator.name, declarator.init.as_deref_mut())
+                && &*name.id.sym == ROUTER
+            {
+                text.value = address.into();
+            }
+        }
+    }
+}
+
+/// The islands of `program`.
+#[must_use]
+pub fn found(program: &Program, types: &mut Interner) -> Vec<Island> {
+    let mut out = Vec::new();
+    for module in &program.modules {
+        let Some(name) = imported(&module.ast) else { continue };
+        let mut ast = module.ast.clone();
+        each(&mut ast, &name, &mut |call, export| {
+            let props = call.args.first().and_then(|component| program.type_of(module.file, &component.expr));
+            let props = props.and_then(|ty| props_of(types, ty));
+            out.push(Island { file: module.file, export: export.map(str::to_owned), span: call.span, props });
+        });
+    }
+    out
+}
+
+/// Writes in the call at `span` of `file` that the code of its island is at `place`.
+pub fn place(program: &mut Program, file: usize, span: Span, place: &str) {
+    let Some(module) = program.modules.iter_mut().find(|module| module.file == file) else { return };
+    let Some(name) = imported(&module.ast) else { return };
+    each(&mut module.ast, &name, &mut |call, _| {
+        if call.span == span
+            && let Some(Expr::Lit(Lit::Str(text))) = call.args.get_mut(GIVEN).map(|arg| arg.expr.as_mut())
+        {
+            text.value = place.into();
+        }
+    });
+}
+
+fn argument(expr: Expr) -> ExprOrSpread {
+    ExprOrSpread { spread: None, expr: Box::new(expr) }
+}
+
+/// The type of the first parameter of a component.
+fn props_of(types: &mut Interner, component: TypeId) -> Option<TypeId> {
+    let component = types.expand(component);
+    let Type::Object { calls, .. } = types.get(component) else { return None };
+    calls.first()?.params.first().map(|param| param.ty)
+}
+
+/// The name that `island` has in `module`.
+fn imported(module: &Module) -> Option<String> {
+    imported_as(module, ISLAND)
+}
+
+/// The name that the export `wanted` of `rt:ui` has in `module`.
+fn imported_as(module: &Module, wanted: &str) -> Option<String> {
+    let imports = module.body.iter().filter_map(|item| match item {
+        ModuleItem::ModuleDecl(ModuleDecl::Import(import)) if import.src.value.to_string_lossy() == UI => Some(import),
+        _ => None,
+    });
+    imports.flat_map(|import| &import.specifiers).find_map(|specifier| {
+        let ImportSpecifier::Named(named) = specifier else { return None };
+        let is_it = match &named.imported {
+            None => &*named.local.sym == wanted,
+            Some(ModuleExportName::Ident(name)) => &*name.sym == wanted,
+            Some(ModuleExportName::Str(_)) => false,
+        };
+        is_it.then(|| named.local.sym.to_string())
+    })
+}
+
+/// Gives `f` each call of `name` that is the value of a variable of the top level or of the default export, with the name
+/// of its export.
+fn each(module: &mut Module, name: &str, f: &mut dyn FnMut(&mut CallExpr, Option<&str>)) {
+    let exports = exports(module);
+    for item in &mut module.body {
+        let (decl, is_exported) = match item {
+            ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => (&mut export.decl, true),
+            ModuleItem::Stmt(Stmt::Decl(decl)) => (decl, false),
+            ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => {
+                if let Some(call) = call_of(&mut export.expr, name) {
+                    f(call, Some(DEFAULT));
+                }
+                continue;
+            }
+            _ => continue,
+        };
+        let Decl::Var(var) = decl else { continue };
+        for declarator in &mut var.decls {
+            let Pat::Ident(variable) = &declarator.name else { continue };
+            let own = variable.id.sym.to_string();
+            let export = exports.iter().find(|(local, _)| *local == own).map(|(_, export)| export.as_str());
+            let export = if is_exported { Some(own.as_str()) } else { export };
+            if let Some(call) = declarator.init.as_mut().and_then(|init| call_of(init, name)) {
+                f(call, export);
+            }
+        }
+    }
+}
+
+/// The names that `export { local as name }` and `export default local` give to the variables of `module`.
+fn exports(module: &Module) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for item in &module.body {
+        match item {
+            ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(export)) if export.src.is_none() => {
+                for specifier in &export.specifiers {
+                    let rtc_swc::ast::ExportSpecifier::Named(named) = specifier else { continue };
+                    let ModuleExportName::Ident(local) = &named.orig else { continue };
+                    let name = match &named.exported {
+                        Some(ModuleExportName::Ident(name)) => name.sym.to_string(),
+                        Some(ModuleExportName::Str(text)) => text.value.to_string_lossy().into_owned(),
+                        None => local.sym.to_string(),
+                    };
+                    out.push((local.sym.to_string(), name));
+                }
+            }
+            ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => {
+                if let Expr::Ident(local) = export.expr.as_ref() {
+                    out.push((local.sym.to_string(), DEFAULT.to_owned()));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn call_of<'e>(expr: &'e mut Expr, name: &str) -> Option<&'e mut CallExpr> {
+    let Expr::Call(call) = expr else { return None };
+    let is_it = matches!(&call.callee, Callee::Expr(callee) if matches!(callee.as_ref(), Expr::Ident(of) if &*of.sym == name && of.ctxt == SyntaxContext::default()));
+    is_it.then_some(call)
+}

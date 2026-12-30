@@ -57,13 +57,14 @@ impl Checker {
     /// called: what the code around tells holds in it only when the function is a value, and the name is a constant or
     /// nothing assigns it after the function is made. What is told around a field does not hold in its value.
     fn frames_that_reach(&self, symbol: usize) -> usize {
-        let Symbol { depth, .. } = &self.symbols[symbol];
+        let Symbol { depth, alias, .. } = &self.symbols[symbol];
         let last = self.last_assigned(symbol);
         let stops = |function: &&ReturnContext| {
             let assigned = last.is_some_and(|last| last > function.start);
             let is_told = match function.runs {
                 BodyRuns::Here => true,
-                BodyRuns::AsValue => !assigned,
+                // The module that an import is of may assign it.
+                BodyRuns::AsValue => !assigned && alias.is_none(),
                 BodyRuns::Later => false,
             };
             function.scope > *depth && !is_told

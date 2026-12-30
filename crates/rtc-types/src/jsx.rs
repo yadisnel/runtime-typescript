@@ -36,7 +36,8 @@ enum Taken {
 }
 
 /// What `children` holds that a tag has: its children without the white space between lines.
-pub(crate) fn written_children(children: &[JSXElementChild]) -> Vec<&JSXElementChild> {
+#[must_use]
+pub fn written_children(children: &[JSXElementChild]) -> Vec<&JSXElementChild> {
     let is_layout = |text: &str| text.trim().is_empty() && (text.contains('\n') || text.is_empty());
     children
         .iter()
@@ -168,15 +169,20 @@ impl Checker {
             }
         });
         let tag = element.opening.name.span();
-        let whole = shaped.as_ref().map(|(props, _)| *props);
+        let mut whole = shaped.as_ref().map(|(props, _)| *props);
         let given = self.jsx_attributes(element, shaped.as_ref().map(|(p, _)| *p), &known);
         if let (Some(props), None) = (props, &shaped)
             && props != well_known::ERROR
         {
             let properties = given.iter().map(|(name, ty)| Property::new(name.clone(), *ty)).collect();
-            let attributes = self.types.intern(Type::Object { properties, calls: Vec::new() });
-            let message = self.not_assignable(attributes, props, false);
-            self.report(codes::NOT_ASSIGNABLE, tag, message);
+            let attributes = self.types.object(properties, Vec::new());
+            if self.assignable(attributes, props) {
+                // A component that takes any object, such as an island without props.
+                whole = Some(props);
+            } else {
+                let message = self.not_assignable(attributes, props, false);
+                self.report(codes::NOT_ASSIGNABLE, tag, message);
+            }
         }
         let given: Vec<String> = given.into_iter().map(|(name, _)| name).collect();
         let children = written_children(&element.children);
@@ -636,7 +642,8 @@ fn shown_name(component: &Expr) -> String {
 }
 
 /// The name of an attribute and its place. A namespaced name (`data:role`) is one prop name, colon included.
-pub(crate) fn attribute_name(name: &JSXAttrName) -> (String, Span) {
+#[must_use]
+pub fn attribute_name(name: &JSXAttrName) -> (String, Span) {
     match name {
         JSXAttrName::Ident(name) => (name.sym.to_string(), name.span),
         JSXAttrName::JSXNamespacedName(name) => (format!("{}:{}", name.ns.sym, name.name.sym), name.span()),

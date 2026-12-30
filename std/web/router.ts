@@ -316,8 +316,11 @@ export async function called<P extends object, S extends object>(
   return response;
 }
 
-/** A text that is no value of its type is an address that does not exist. */
-function parametersOf<P extends object>(names: readonly string[], values: readonly string[]): P {
+/** The parameters of a path as a `P`. A text that is no value of its type is an address that does not exist. */
+export function parametersOf<P extends object>(
+  names: readonly string[],
+  values: readonly string[],
+): P {
   try {
     return madeOfTexts<P>(namesOf(names, values), values);
   } catch (error) {

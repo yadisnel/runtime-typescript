@@ -1,0 +1,136 @@
+//! The islands of a project (043): what is wrong with them, and the modules of the browser that a build serves.
+
+use rtc_assets::manifest::address;
+use rtc_assets::output::{Output, hashed};
+use rtc_client::islands::{Island, follow, found, has_links, mark, place};
+use rtc_client::props::{NotSerializable, check};
+use rtc_client::{Client, Functions, Live, Problem, Settings, Wanted, misplaced, write};
+use rtc_diag::Code;
+use rtc_resolve::graph::Graph;
+use rtc_resolve::provider::SourceProvider;
+use rtc_resolve::rules::{Context, Root, TargetKind, root_folder};
+use rtc_types::Checked;
+use rtc_types::intern::Interner;
+
+use crate::assets::Making;
+use crate::text_names::Misfit;
+
+/// What the end of the address of a module says before the name of its island.
+const SEPARATOR: &str = "#";
+
+/// Gives each call of `island` in the modules of `graph` the argument with the place of its code.
+pub(crate) fn prepare(graph: &mut Graph) {
+    for module in
+        graph.modules.iter_mut().filter(|module| module.root != Root::Std && module.kind == TargetKind::Source)
+    {
+        if let Some(program) = &mut module.program {
+            mark(program);
+        }
+    }
+}
+
+/// The code of the browser and what is wrong with it.
+#[derive(Default)]
+pub(crate) struct Browser {
+    pub outputs: Vec<Output>,
+    pub misfits: Vec<Misfit>,
+}
+
+/// Writes the modules of the islands of `checked`, and in their calls where each one is. A program with type errors has
+/// none. `own` are the files of the project.
+pub(crate) fn browser(
+    checked: &mut Checked,
+    own: &[usize],
+    (context, files): (&Context, &dyn SourceProvider),
+    making: Making<'_>,
+    base_path: &str,
+) -> Browser {
+    if !checked.diagnostics.is_empty() {
+        return Browser::default();
+    }
+    let mut types = checked.program.types.clone();
+    let islands = found(&checked.program, &mut types);
+    let has_links = has_links(&checked.program);
+    if islands.is_empty() && !has_links {
+        return Browser { misfits: outside(checked, own, &Live::default()), ..Browser::default() };
+    }
+    let mut misfits: Vec<Misfit> = islands.iter().filter_map(|island| wrong(checked, &mut types, island)).collect();
+    let library = |path: &str| {
+        let folder = root_folder(context, &Root::Std).ok()?;
+        String::from_utf8(files.read(&format!("{folder}/{path}"))?).ok()
+    };
+    let (is_release, base) = match making {
+        Making::Files { cdn, is_release, .. } => (is_release, cdn.unwrap_or(base_path)),
+        Making::Types | Making::Whole { .. } => (false, base_path),
+    };
+    let served = |name: &str, bytes: &[u8]| hashed(&format!("{name}.js"), bytes);
+    let stubs = Functions { all: checked.program.functions.as_ref(), base: base_path };
+    let settings = Settings { is_release, library: &library, stubs: &stubs, has_links, served: &served };
+    let exported: Vec<(&Island, Wanted)> =
+        islands.iter().filter_map(|island| Some((island, wanted(island)?))).collect();
+    let all: Vec<Wanted> = exported.iter().map(|(_, wanted)| wanted.clone()).collect();
+    let client = write(&checked.program, &all, &settings);
+    misfits.extend(client.problems.iter().map(misfit));
+    // The code of an island that is wrong is of no island yet.
+    if misfits.is_empty() {
+        misfits = outside(checked, own, &client.live);
+    }
+    let outputs = if !matches!(making, Making::Types) && misfits.is_empty() {
+        for ((island, _), at) in exported.iter().zip(&client.wanted) {
+            if let Some(text) = at.as_ref().and_then(|at| place_of(&client, at, base)) {
+                place(&mut checked.program, island.file, island.span, &text);
+            }
+        }
+        if let Some(runtime) = client.runtime.filter(|_| has_links).and_then(|at| client.modules.get(at)) {
+            follow(&mut checked.program, &address(&runtime.name, base));
+        }
+        client.modules.into_iter().map(|module| Output::named(module.name, module.text.into_bytes())).collect()
+    } else {
+        Vec::new()
+    };
+    Browser { outputs, misfits }
+}
+
+fn misfit(problem: &Problem) -> Misfit {
+    let code = Code::from_name(problem.code).unwrap_or(Code::UiNotInBrowser);
+    Misfit { message: problem.message.clone(), ..Misfit::at(code, problem.file, problem.span) }
+}
+
+/// What the files `own` do only in the browser where no island has it.
+fn outside(checked: &Checked, own: &[usize], live: &Live) -> Vec<Misfit> {
+    misplaced(&checked.program, own.iter().copied(), live).iter().map(misfit).collect()
+}
+
+fn wanted(island: &Island) -> Option<Wanted> {
+    Some(Wanted { file: island.file, export: island.export.clone()?, props: island.props })
+}
+
+/// The module of the runtime, the one of an island and its name there.
+fn place_of(client: &Client, (module, name): &(usize, String), base: &str) -> Option<String> {
+    let of = |module: usize| Some(address(&client.modules.get(module)?.name, base));
+    Some([of(client.runtime?)?, of(*module)?, name.clone()].join(SEPARATOR))
+}
+
+/// Why the browser cannot have `island`.
+fn wrong(checked: &Checked, types: &mut Interner, island: &Island) -> Option<Misfit> {
+    let at = |code, message| Some(Misfit { message, ..Misfit::at(code, island.file, island.span) });
+    if island.export.is_none() {
+        let message = "the browser asks for an island by the name of its export, and this one has none";
+        return at(Code::UiNotInBrowser, message.to_owned());
+    }
+    let NotSerializable { path, ty } = check(&checked.program, types, island.props?).err()?;
+    let shown = types.display(ty);
+    at(Code::UiIslandProps, format!("the prop `{path}` has the type `{shown}`, which cannot travel to the browser"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_codes_of_the_emitter_are_in_the_catalogue() {
+        assert_eq!(Code::from_name(rtc_client::NOT_IN_BROWSER), Some(Code::UiNotInBrowser));
+        assert_eq!(Code::from_name(rtc_client::CLIENT_ONLY), Some(Code::UiClientOnly));
+        assert_eq!(Code::from_name(rtc_client::SERVER_IN_CLIENT), Some(Code::ModuleServerInClient));
+    }
+}

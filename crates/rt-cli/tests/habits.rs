@@ -70,14 +70,12 @@ const CONTRACTS: [(&str, &[&str]); 49] = [
 ];
 
 /// The contracts with symbols that the library does not have yet: those of the specifications with tasks to do.
-const NOT_WHOLE: [&str; 7] = [
+const NOT_WHOLE: [&str; 5] = [
     "033-rt-http-server/contracts/api-rt-http-server.md",
     "042-rt-ui-ssr/contracts/api-rt-ui.md",
     "043-islands-and-static-pages/contracts/api-islands.md",
     "044-server-functions/contracts/api-forms.md",
     "047-rt-auth/contracts/api-rt-auth.md",
-    "066-data-cache-and-partial-prerendering/contracts/api-cache.md",
-    "067-client-router-and-navigation/contracts/api-router.md",
 ];
 
 /// The module that only the code of the compiler imports, which the documentation leaves out.
@@ -299,7 +297,7 @@ fn an_event_handler_is_a_habit_only_in_a_module_of_react_without_islands() {
     let react = format!("import React from \"react\";\n{button}");
     assert_eq!(codes("save.tsx", &react), ["habit::react-event-handler"]);
     let rt = format!("import {{ signal }} from \"rt:ui\";\nexport const [n] = signal(0);\n{button}");
-    assert_eq!(codes("save.tsx", &rt), Vec::<&str>::new());
+    assert_eq!(codes("save.tsx", &rt), ["ui::client-only"]);
     let both = format!("import {{ island }} from \"rt:ui\";\n{react}export const Other = island(Save);\n");
     assert_eq!(codes("save.tsx", &both), ["module::not-declared"]);
 }

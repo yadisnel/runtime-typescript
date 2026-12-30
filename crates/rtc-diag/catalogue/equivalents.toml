@@ -1,6 +1,6 @@
 # What to write in rt for an API of another framework (016 FR-012): the names of the API, the framework it is from, the
 # construct of rt, what to know about it and an example. `rt explain --from <api>` prints a row, and
-# `crates/rt-cli/tests/equivalents.rs` compiles every example.
+# `crates/rt-cli/tests/equivalents.rs` compiles every example. One with several files has the path of each one in a comment.
 
 [[equivalent]]
 from = ["useState", "React.useState"]
@@ -8,11 +8,11 @@ framework = "React"
 rt = "`signal` of `rt:ui`"
 notes = "Read the value with a call, `count()`. The component runs once, so no other code runs again when the value changes."
 example = '''
-import { signal } from "rt:ui";
-export function Counter() {
+import { island, signal } from "rt:ui";
+export const Counter = island(() => {
   const [count, setCount] = signal(0);
   return <button onClick={() => setCount((n) => n + 1)}>{count()}</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -21,14 +21,14 @@ framework = "React"
 rt = "`effect` of `rt:ui`"
 notes = "It runs again when a signal it reads changes. There is no list of dependencies."
 example = '''
-import { effect, signal } from "rt:ui";
-export function Title() {
+import { effect, island, signal } from "rt:ui";
+export const Title = island(() => {
   const [name] = signal("Ada");
   effect(() => {
     console.log(name());
   });
   return <h1>{name()}</h1>;
-}
+});
 '''
 
 [[equivalent]]
@@ -37,11 +37,11 @@ framework = "React"
 rt = "`onMount` of `rt:ui`"
 notes = "It runs once in the browser, after the component is in the page."
 example = '''
-import { onMount } from "rt:ui";
-export function Mounted() {
+import { island, onMount } from "rt:ui";
+export const Mounted = island(() => {
   onMount(() => console.log("mounted"));
   return <p>Ready</p>;
-}
+});
 '''
 
 [[equivalent]]
@@ -50,14 +50,14 @@ framework = "React"
 rt = "`onCleanup` of `rt:ui`"
 notes = "Call it in a component or in an effect. The function that an effect returns does the same."
 example = '''
-import { onCleanup, onMount } from "rt:ui";
-export function Clock() {
+import { island, onCleanup, onMount } from "rt:ui";
+export const Clock = island(() => {
   onMount(() => {
     const timer = setInterval(() => console.log("tick"), 1000);
     onCleanup(() => clearInterval(timer));
   });
   return <p>Clock</p>;
-}
+});
 '''
 
 [[equivalent]]
@@ -66,12 +66,12 @@ framework = "React"
 rt = "`effect` of `rt:ui`"
 notes = "An effect runs after the elements it reads are updated, so there is one kind of effect."
 example = '''
-import { effect, signal } from "rt:ui";
-export function Panel() {
+import { effect, island, signal } from "rt:ui";
+export const Panel = island(() => {
   const [open] = signal(false);
   effect(() => console.log(open()));
   return <div hidden={!open()}>Panel</div>;
-}
+});
 '''
 
 [[equivalent]]
@@ -94,12 +94,12 @@ framework = "React"
 rt = "A function"
 notes = "A component runs once, so its functions are made once and need nothing around them."
 example = '''
-import { signal } from "rt:ui";
-export function Counter() {
+import { island, signal } from "rt:ui";
+export const Counter = island(() => {
   const [count, setCount] = signal(0);
   const add = (): void => setCount((n) => n + 1);
   return <button onClick={add}>{count()}</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -119,10 +119,11 @@ framework = "React"
 rt = "A variable of the component"
 notes = "A component runs once, so a variable keeps its value."
 example = '''
-export function Clicks() {
+import { island } from "rt:ui";
+export const Clicks = island(() => {
   let clicks = 0;
   return <button onClick={() => { clicks += 1; console.log(clicks); }}>Count</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -131,12 +132,12 @@ framework = "React"
 rt = "`store` of `rt:ui`"
 notes = "Write each change as a function that calls the setter, which writes the fields of the state it is given."
 example = '''
-import { store } from "rt:ui";
-export function Cart() {
+import { island, store } from "rt:ui";
+export const Cart = island(() => {
   const [cart, setCart] = store({ items: 0, open: false });
   const add = (): void => setCart((state) => { state.items += 1; });
   return <button onClick={add}>{cart.items}</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -180,14 +181,14 @@ framework = "React"
 rt = "`ErrorBoundary` of `rt:ui`"
 notes = "`fallback` takes the error and a function that tries again."
 example = '''
-import { ErrorBoundary } from "rt:ui";
-export function Safe() {
+import { ErrorBoundary, island } from "rt:ui";
+export const Safe = island(() => {
   return (
     <ErrorBoundary fallback={(error, reset) => <button onClick={reset}>{error.message}</button>}>
       <p>Content</p>
     </ErrorBoundary>
   );
-}
+});
 '''
 
 [[equivalent]]
@@ -196,10 +197,10 @@ framework = "React"
 rt = "`Portal` of `rt:ui`"
 notes = "`mount` is a CSS selector. Without it the content goes at the end of the body."
 example = '''
-import { Portal } from "rt:ui";
-export function Dialog() {
+import { island, Portal } from "rt:ui";
+export const Dialog = island(() => {
   return <Portal mount="#dialogs"><p>Are you sure?</p></Portal>;
-}
+});
 '''
 
 [[equivalent]]
@@ -208,13 +209,13 @@ framework = "React"
 rt = "`batch` of `rt:ui`"
 notes = "Several changes inside `batch` update the page once."
 example = '''
-import { batch, signal } from "rt:ui";
-export function Reset() {
+import { batch, island, signal } from "rt:ui";
+export const Reset = island(() => {
   const [first, setFirst] = signal("a");
   const [last, setLast] = signal("b");
   const clear = (): void => batch(() => { setFirst(""); setLast(""); });
   return <button onClick={clear}>{first()}{last()}</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -223,12 +224,12 @@ framework = "React"
 rt = "`useOptimistic` of `rt:ui`"
 notes = "The state is a function that reads it, such as the getter of a signal."
 example = '''
-import { signal, useOptimistic } from "rt:ui";
-export function Likes() {
+import { island, signal, useOptimistic } from "rt:ui";
+export const Likes = island(() => {
   const [likes] = signal(1);
   const [shown, add] = useOptimistic(likes, (state: number, change: number) => state + change);
   return <button onClick={() => add(1)}>{shown()}</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -237,13 +238,16 @@ framework = "React"
 rt = "`useActionState` of `rt:ui`"
 notes = "It takes an action of `rt:http` and gives functions that read the state."
 example = '''
+// src/names.server.ts
 import { action } from "rt:http";
-import { useActionState } from "rt:ui";
-const rename = action((_ctx, name: string) => name.trim());
-export function Name() {
+export const rename = action((_ctx, name: string) => name.trim());
+// src/name.tsx
+import { island, useActionState } from "rt:ui";
+import { rename } from "./names.server.ts";
+export const Name = island(() => {
   const [name, submit] = useActionState(rename, "");
   return <button onClick={() => { void submit("Ada"); }}>{name()}</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -398,10 +402,12 @@ framework = "Solid"
 rt = "`effect` of `rt:ui`"
 notes = "The function it returns cleans up before the next run."
 example = '''
-import { effect, signal } from "rt:ui";
-const [count] = signal(0);
-effect(() => console.log(count()));
-export { count };
+import { effect, island, signal } from "rt:ui";
+export const Count = island(() => {
+  const [count] = signal(0);
+  effect(() => console.log(count()));
+  return <p>{count()}</p>;
+});
 '''
 
 [[equivalent]]
@@ -483,11 +489,13 @@ framework = "Vue"
 rt = "`effect` of `rt:ui`"
 notes = "Read with `untrack` a signal that should not run the effect again."
 example = '''
-import { effect, signal, untrack } from "rt:ui";
-const [query] = signal("");
-const [page] = signal(1);
-effect(() => console.log(query(), untrack(page)));
-export { page, query };
+import { effect, island, signal, untrack } from "rt:ui";
+export const Results = island(() => {
+  const [query] = signal("");
+  const [page] = signal(1);
+  effect(() => console.log(query(), untrack(page)));
+  return <p>{query()}</p>;
+});
 '''
 
 [[equivalent]]
@@ -496,14 +504,14 @@ framework = "Vue"
 rt = "`onMount` and `onCleanup` of `rt:ui`"
 notes = "The function that `onMount` returns runs when the component leaves the page."
 example = '''
-import { onMount } from "rt:ui";
-export function Watcher() {
+import { island, onMount } from "rt:ui";
+export const Watcher = island(() => {
   onMount(() => {
     console.log("in");
     return () => console.log("out");
   });
   return <p>Here</p>;
-}
+});
 '''
 
 [[equivalent]]
@@ -523,8 +531,8 @@ framework = "Vue"
 rt = "`Portal` of `rt:ui`"
 notes = "`mount` is a CSS selector, as `to` is."
 example = '''
-import { Portal } from "rt:ui";
-export const Notice = () => <Portal mount="#notices"><p>Saved</p></Portal>;
+import { island, Portal } from "rt:ui";
+export const Notice = island(() => <Portal mount="#notices"><p>Saved</p></Portal>);
 '''
 
 [[equivalent]]
@@ -554,10 +562,12 @@ framework = "Svelte"
 rt = "`effect` of `rt:ui`"
 notes = "Effects run in the browser only, inside an island."
 example = '''
-import { effect, signal } from "rt:ui";
-const [name] = signal("Ada");
-effect(() => console.log(name()));
-export { name };
+import { effect, island, signal } from "rt:ui";
+export const Name = island(() => {
+  const [name] = signal("Ada");
+  effect(() => console.log(name()));
+  return <p>{name()}</p>;
+});
 '''
 
 [[equivalent]]
@@ -579,15 +589,18 @@ export function User() {
 from = ["useMutation"]
 framework = "TanStack Query"
 rt = "`useAction` of `rt:ui` with an `action` of `rt:http`"
-notes = "`pending`, `error` and `result` are functions that read the state of the last call."
+notes = "It gives the function that calls the action, and `pending`, `error` and `result`, which read the state of the last call."
 example = '''
+// src/names.server.ts
 import { action } from "rt:http";
-import { useAction } from "rt:ui";
-const rename = action((_ctx, name: string) => name.trim());
-export function Rename() {
-  const run = useAction(rename);
-  return <button disabled={run.pending()} onClick={() => { void run("Ada"); }}>Rename</button>;
-}
+export const rename = action((_ctx, name: string) => name.trim());
+// src/rename.tsx
+import { island, useAction } from "rt:ui";
+import { rename } from "./names.server.ts";
+export const Rename = island(() => {
+  const [run, { pending }] = useAction(rename);
+  return <button disabled={pending()} onClick={() => { void run("Ada"); }}>Rename</button>;
+});
 '''
 
 [[equivalent]]
@@ -656,11 +669,11 @@ framework = "React Router"
 rt = "`useRouter` of `rt:ui`"
 notes = "`navigate` checks the address against the routes of the application."
 example = '''
-import { useRouter } from "rt:ui";
-export function Leave() {
+import { island, useRouter } from "rt:ui";
+export const Leave = island(() => {
   const router = useRouter();
   return <button onClick={() => { void router.navigate("/"); }}>Leave</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -726,11 +739,11 @@ framework = "Next.js"
 rt = "`useRouter` of `rt:ui`"
 notes = "`push` is `navigate`, and `replace` is `navigate` with `replace: true`."
 example = '''
-import { useRouter } from "rt:ui";
-export function Login() {
+import { island, useRouter } from "rt:ui";
+export const Login = island(() => {
   const router = useRouter();
   return <button onClick={() => { void router.navigate("/login", { replace: true }); }}>Log in</button>;
-}
+});
 '''
 
 [[equivalent]]
@@ -1152,15 +1165,18 @@ export const Slow = () => <Suspense fallback={<p>Loading</p>}><p>Content</p></Su
 from = ["json", "useFetcher"]
 framework = "Remix"
 rt = "`useAction` of `rt:ui`"
-notes = "Calling the action gives a promise with its result."
+notes = "Its first value calls the action and gives a promise with its result."
 example = '''
+// src/likes.server.ts
 import { action } from "rt:http";
-import { useAction } from "rt:ui";
-const like = action((_ctx, id: number) => id);
-export function Like() {
-  const send = useAction(like);
+export const like = action((_ctx, id: number) => id);
+// src/like.tsx
+import { island, useAction } from "rt:ui";
+import { like } from "./likes.server.ts";
+export const Like = island(() => {
+  const [send] = useAction(like);
   return <button onClick={() => { void send(1); }}>Like</button>;
-}
+});
 '''
 
 [[equivalent]]

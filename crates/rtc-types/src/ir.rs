@@ -3,6 +3,7 @@
 //! expression its type after narrowing, each name reference its symbol and each call its resolved callee. The nodes
 //! keep their spans, which key the tables.
 
+pub use crate::enum_objects::EnumIr;
 use std::collections::{HashMap, HashSet};
 use std::mem::Discriminant;
 
@@ -475,7 +476,7 @@ pub struct Program {
     /// The library's type of the texts of a tagged template, when the program names it or has one.
     pub template_texts: Option<TypeId>,
     /// The enums.
-    pub enums: Vec<crate::enum_objects::EnumIr>,
+    pub enums: Vec<EnumIr>,
     /// The properties that the program gives to its functions.
     pub(crate) function_properties: Vec<crate::function_properties::FunctionProperty>,
     /// The calls that take the place of each element of JSX, by its file and its place.
@@ -660,7 +661,8 @@ impl Program {
     }
 
     /// The symbol `symbol` stands for, with its imports followed.
-    pub(crate) fn target_of(&self, mut symbol: SymbolId) -> SymbolId {
+    #[must_use]
+    pub fn target_of(&self, mut symbol: SymbolId) -> SymbolId {
         while let Some(target) = self.symbols[symbol].target {
             symbol = target;
         }

@@ -139,6 +139,16 @@ impl SyntaxContext {
     pub(crate) const fn empty() -> Self {
         SyntaxContext(0)
     }
+
+    /// The context of the binding of this number: rt's own passes tell two bindings of one name with it (043).
+    pub const fn of_binding(number: u32) -> Self {
+        SyntaxContext(number)
+    }
+
+    /// The number of the binding, 0 when no pass gave one.
+    pub const fn binding(self) -> u32 {
+        self.0
+    }
 }
 
 impl fmt::Debug for SyntaxContext {

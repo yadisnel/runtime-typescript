@@ -158,7 +158,8 @@ fn type_name(at: usize) -> String {
 }
 
 /// The expression that names a component.
-pub(crate) fn component_expression(name: &JSXElementName) -> Option<Expr> {
+#[must_use]
+pub fn component_expression(name: &JSXElementName) -> Option<Expr> {
     match name {
         JSXElementName::Ident(name) => Some(Expr::Ident(name.clone())),
         JSXElementName::JSXMemberExpr(member) => Some(member_expression(member)),
@@ -176,7 +177,8 @@ fn member_expression(member: &JSXMemberExpr) -> Expr {
 }
 
 /// The tag of an element of HTML.
-pub(crate) fn html_tag(name: &JSXElementName) -> Option<String> {
+#[must_use]
+pub fn html_tag(name: &JSXElementName) -> Option<String> {
     match name {
         JSXElementName::Ident(tag) => {
             let is_html = tag.sym.starts_with(|c: char| c.is_ascii_lowercase()) || tag.sym.contains('-');

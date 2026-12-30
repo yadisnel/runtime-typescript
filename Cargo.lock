@@ -415,6 +415,7 @@ dependencies = [
  "rt-tz",
  "rtc-analysis",
  "rtc-assets",
+ "rtc-client",
  "rtc-comptime",
  "rtc-content",
  "rtc-diag",
@@ -822,6 +823,16 @@ name = "rtc-cache"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+]
+
+[[package]]
+name = "rtc-client"
+version = "0.1.0"
+dependencies = [
+ "rtc-resolve",
+ "rtc-swc",
+ "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]

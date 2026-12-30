@@ -415,7 +415,12 @@ impl FunctionCx<'_, '_> {
             object,
             &holders,
             (ty, span),
-            |f, class| f.invoke(object, (class, member), &[], (ty, span)),
+            |f, class| {
+                if f.gives_another((class, member), &holders, (ty, span))? {
+                    return Ok(f.fail_cast(receivers[0], ty));
+                }
+                f.invoke(object, (class, member), &[], (ty, span))
+            },
             |f| f.read_field(object, receivers, name, (ty, span)),
         )
     }

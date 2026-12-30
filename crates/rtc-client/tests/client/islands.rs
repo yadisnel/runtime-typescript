@@ -1,0 +1,148 @@
+//! The islands that a program has (043 FR-001), the values that go to them (FR-004) and the server functions that they
+//! call (FR-007).
+
+use crate::support::{checked, text};
+use rtc_client::islands::{found, mark, place};
+use rtc_client::props::{NotSerializable, check};
+use rtc_client::{SERVER_IN_CLIENT, Settings, Stub, Stubs, Wanted, write};
+use rtc_swc::ast::{CallExpr, Decl, Expr, Lit, Module, ModuleDecl, ModuleItem};
+use rtc_syntax::parse::{FileKind, parse_file};
+use rtc_types::Checked;
+
+const UI: &str = "import { island } from \"rt:ui\";\n";
+
+/// The call of the first exported constant of `module`.
+fn call(module: &Module) -> &CallExpr {
+    let calls = module.body.iter().find_map(|item| {
+        let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item else { return None };
+        let Decl::Var(var) = &export.decl else { return None };
+        let Some(Expr::Call(call)) = var.decls.first()?.init.as_deref() else { return None };
+        Some(call)
+    });
+    calls.expect("a call")
+}
+
+/// The last argument of a call, when it is a text.
+fn last(call: &CallExpr) -> Option<String> {
+    let Expr::Lit(Lit::Str(text)) = call.args.last()?.expr.as_ref() else { return None };
+    Some(text.value.to_string_lossy().into_owned())
+}
+
+/// The island of a program whose island has the props `props`.
+fn of_props(props: &str) -> Checked {
+    let code = format!("{UI}export const A = island((props: {props}) => props === undefined, undefined, \"\");\n");
+    checked(&[("a.tsx", &code)])
+}
+
+fn refused(props: &str) -> Option<String> {
+    let checked = of_props(props);
+    let mut types = checked.program.types.clone();
+    let island = found(&checked.program, &mut types).remove(0);
+    let wrong = check(&checked.program, &mut types, island.props.expect("its props"));
+    wrong.err().map(|NotSerializable { path, .. }| path)
+}
+
+/// The module of an island with the props `props`, in a release build.
+fn with_props(props: &str) -> String {
+    let checked = of_props(props);
+    let mut types = checked.program.types.clone();
+    let island = found(&checked.program, &mut types).remove(0);
+    let wanted = Wanted { file: island.file, export: island.export.expect("an export"), props: island.props };
+    let library = crate::support::library_text;
+    let settings = Settings {
+        is_release: true,
+        library: &library,
+        stubs: &Likes,
+        has_links: false,
+        served: &|name, _| format!("{name}.js"),
+    };
+    let client = write(&checked.program, &[wanted], &settings);
+    assert_eq!(client.problems, []);
+    text(&client, "a.js").to_owned()
+}
+
+#[test]
+fn each_call_gets_the_argument_with_its_place() {
+    for (arguments, count) in [("() => 1", 3), ("() => 1, { load: \"idle\" }", 3)] {
+        let code = format!("{UI}export const A = island({arguments});\n");
+        let mut module = parse_file(code.as_bytes(), FileKind::Ts).program.expect("a program");
+        mark(&mut module);
+        assert_eq!(call(&module).args.len(), count);
+        assert_eq!(last(call(&module)).as_deref(), Some(""));
+    }
+    let code = "import { island } from \"./other.ts\";\nexport const A = island(() => 1);\n";
+    let mut module = parse_file(code.as_bytes(), FileKind::Ts).program.expect("a program");
+    mark(&mut module);
+    assert_eq!(call(&module).args.len(), 1, "it is another function");
+}
+
+#[test]
+fn an_island_is_known_by_its_export() {
+    let code = format!(
+        "{UI}export const A = island(() => 1, undefined, \"\");\nconst B = island(() => 1, undefined, \"\");\n\
+         const C = island(() => 1, undefined, \"\");\nexport {{ B as Other }};\nexport const all = [B, C];\n\
+         export default island(() => 1, undefined, \"\");\n"
+    );
+    let mut checked = checked(&[("a.tsx", &code)]);
+    let mut types = checked.program.types.clone();
+    let islands = found(&checked.program, &mut types);
+    let exports: Vec<Option<&str>> = islands.iter().map(|island| island.export.as_deref()).collect();
+    assert_eq!(exports, [Some("A"), Some("Other"), None, Some("default")]);
+    let file = islands[0].file;
+    place(&mut checked.program, file, islands[0].span, "rt.js#a.js#A");
+    let module = checked.program.modules.iter().find(|module| module.file == file).expect("its module");
+    assert_eq!(last(call(&module.ast)).as_deref(), Some("rt.js#a.js#A"));
+}
+
+#[test]
+fn a_prop_that_cannot_travel_has_its_path() {
+    assert_eq!(refused("{ a: number; b?: string; c: { d: Date[] } }"), None);
+    assert_eq!(refused("{ a: Map<string, Set<i64>>; b: Uint8Array; c: URL | null }"), None);
+    assert_eq!(refused("{ a: () => void }").as_deref(), Some("a"));
+    assert_eq!(refused("{ a: { b: Promise<number>[] } }").as_deref(), Some("a.b[]"));
+    assert_eq!(refused("{ a: Date | URL }").as_deref(), Some("a"), "both are texts");
+}
+
+#[test]
+fn the_browser_reads_the_props_by_their_type() {
+    let plain = with_props("{ a: string; b: i32[] }");
+    assert!(!plain.contains("Island"), "JSON has them already: {plain}");
+    let made = with_props("{ a: Date; b: i64; c?: Date }");
+    assert!(made.contains("date as ") && made.contains("integer as "), "{made}");
+    assert!(made.contains("c:") && made.contains("===undefined?undefined:"), "{made}");
+}
+
+/// The server function `like`.
+struct Likes;
+
+impl Stubs for Likes {
+    fn stub(&self, _file: usize, name: &str) -> Option<Stub> {
+        let number = rtc_types::intern::well_known::NUMBER;
+        (name == "like").then(|| Stub {
+            function: "action",
+            url: "/_rt/fn/x".to_owned(),
+            input: number,
+            output: number,
+        })
+    }
+}
+
+#[test]
+fn a_server_function_is_a_stub_and_the_rest_of_its_module_stays() {
+    let server = "export const like = (n: number): number => n;\nexport const secret = \"not for a browser\";\n";
+    let client = |code: &str| {
+        let checked = checked(&[("a.ts", code), ("b.server.ts", server)]);
+        let library = crate::support::library_text;
+        let named = |name: &str, _: &[u8]| format!("{name}.js");
+        let settings =
+            Settings { is_release: false, library: &library, stubs: &Likes, has_links: false, served: &named };
+        write(&checked.program, &[Wanted { file: 0, export: "f".to_owned(), props: None }], &settings)
+    };
+    let made = client("import { like } from \"./b.server.ts\";\nexport function f(): unknown { return like; }\n");
+    assert_eq!(made.problems, []);
+    let shown = text(&made, "a.js");
+    assert!(shown.contains("const like = action(\"/_rt/fn/x\", plain, number)"), "{shown}");
+    let made = client("import { secret } from \"./b.server.ts\";\nexport function f(): string { return secret; }\n");
+    assert_eq!(made.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(), [SERVER_IN_CLIENT]);
+    assert!(made.modules.iter().all(|module| !module.text.contains("not for a browser")));
+}

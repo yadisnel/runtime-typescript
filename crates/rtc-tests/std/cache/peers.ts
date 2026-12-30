@@ -1,9 +1,11 @@
 // The tags that change in another process (066 FR-004), with a channel that the test holds.
-// @std: cache/peers
-import { cached, revalidateTag } from "rt:cache";
+// @std: cache/peers, web/drafts
+import { cached, revalidatePath, revalidateTag } from "rt:cache";
 import { type Change, join } from "rt:cache/peers";
+import { Ctx } from "rt:http";
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";
+import { drafts } from "rt:web/drafts";
 
 const lines: string[] = [];
 const sent: Change[] = [];
@@ -34,6 +36,16 @@ async function reads(): Promise<string> {
   const first = await item();
   await sleep(Duration.millis(1));
   return `${first} ${await item()}`;
+}
+
+/** What a request of `path` gets. */
+async function seen(path: string): Promise<number> {
+  const end = drafts.begin?.(Ctx.of(new Request(`https://a.example${path}`), {}));
+  try {
+    return await item();
+  } finally {
+    end?.();
+  }
 }
 
 export async function run(): Promise<string> {
@@ -76,5 +88,18 @@ export async function run(): Promise<string> {
   isDown = true;
   await revalidateTag("item");
   lines.push(`down ${await reads()}`);
+
+  // A path goes to the others too, and comes from them.
+  isDown = false;
+  version = 6;
+  await revalidatePath("/blog", "layout");
+  lines.push(`path ${await seen("/")} ${await seen("/blog/a")}`);
+  const last = sent.at(-1);
+  version = 7;
+  if (last !== undefined) {
+    given.push({ ...last, from: "another" });
+  }
+  await sleep(Duration.millis(50));
+  lines.push(`its path ${await seen("/")} ${await seen("/blog/a")}`);
   return lines.join("\n");
 }
