@@ -1,0 +1,17 @@
+error[habit::next-import]: Next.js does not exist in rt; use `rt:http` and `rt:ui`
+ --> src/habit.ts:1:1
+  |
+1 | import { cookies } from "next/headers";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Import `Metadata`, `HttpError` and `redirect` from `rt:http`; write `<img>` for `Image`; read the headers and the cookies of a request in `ctx`.
+
+error[habit::next-import]: Next.js does not exist in rt; use `rt:http` and `rt:ui`
+ --> src/habit.ts:2:1
+  |
+2 | import { NextResponse } from "next/server";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Import `Metadata`, `HttpError` and `redirect` from `rt:http`; write `<img>` for `Image`; read the headers and the cookies of a request in `ctx`.
+
+2 errors
