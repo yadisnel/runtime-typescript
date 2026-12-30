@@ -1,1 +1,81 @@
-x
+times: 288, most runs of one: 1
+records: 288
+death 17:50:00 begins 17:50:00
+death 17:50:00 is told to stop 17:50:15
+death 17:50:00 begins 17:50:15
+0 {"scheduledAt":"2026-12-23T17:50:00Z","startedAt":"2026-12-23T17:50:15Z","endedAt":"2026-12-23T17:50:15Z","milliseconds":0,"attempt":1,"result":"done","core":0}
+long-skip 18:00:00 from 18:00:00 to 18:01:30
+long-queue 18:00:00 from 18:00:00 to 18:01:30
+long-queue 18:01:00 from 18:01:30 to 18:03:00
+long-skip 18:02:00 from 18:02:00 to 18:03:30
+long-queue 18:02:00 from 18:03:00 to 18:04:30
+skipped: 1{"time":"2026-12-23T17:50:00.003456Z","level":"error","msg":"A run of the job cannot be recorded","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:00.004456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:05.003456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"death","error":"Error: no network"}
+{"time":"2026-12-23T17:50:05.005456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:10.004456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"death","error":"Error: no network"}
+{"time":"2026-12-23T17:50:10.006456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:15.005456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"death","error":"Error: no network"}
+{"time":"2026-12-23T17:50:15.005456Z","level":"error","msg":"Another process may do the run of the job","module":"jobs","core":0,"job":"death"}
+{"time":"2026-12-23T17:50:15.006456Z","level":"error","msg":"A run of the job cannot be recorded","module":"jobs","core":0,"job":"death","error":"Error: no network"}
+{"time":"2026-12-23T17:50:15.007456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:20.008456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:25.009456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:30.010456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:35.011456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:40.012456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:45.013456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:50.014456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:50:55.015456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:00.016456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:05.017456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:10.018456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:15.019456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:20.020456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:25.021456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:30.022456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:35.023456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:40.024456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:45.025456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:50.026456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:51:55.027456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:00.028456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:05.029456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:10.030456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:15.031456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:20.032456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:25.033456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:30.034456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:35.035456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:40.036456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:45.037456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:50.038456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:52:55.039456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:00.040456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:05.041456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:10.042456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:15.043456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:20.044456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:25.045456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:30.046456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:35.047456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:40.048456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:45.049456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:50.050456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:53:55.051456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:00.052456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:05.053456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:10.054456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:15.055456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:20.056456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:25.057456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:30.058456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:35.059456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:40.060456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:45.061456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:50.062456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:54:55.063456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:55:00.001456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:55:00.064456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:55:05.002456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}
+{"time":"2026-12-23T17:55:05.065456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"day","error":"Error: no network"}

@@ -1,1 +1,6 @@
-x
+an idle job ends at once and runs no more
+the short run ends
+recorded: attempt 1 done
+the short one is closed
+recorded: attempt 1 failed
+the long one is closed{"time":"2026-12-22T17:45:11.123456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"job","attempt":1,"scheduledAt":"2026-12-22T17:45:06Z","error":"AbortError: This operation was aborted"}
