@@ -81,17 +81,12 @@ impl std::fmt::Display for Units {
 ///
 /// `visibility` attribute in the SVG.
 #[allow(missing_docs)]
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub(crate) enum Visibility {
+    #[default]
     Visible,
     Hidden,
     Collapse,
-}
-
-impl Default for Visibility {
-    fn default() -> Self {
-        Self::Visible
-    }
 }
 
 /// A shape rendering method.
@@ -99,9 +94,11 @@ impl Default for Visibility {
 /// `shape-rendering` attribute in the SVG.
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[allow(missing_docs)]
+#[derive(Default)]
 pub enum ShapeRendering {
     OptimizeSpeed,
     CrispEdges,
+    #[default]
     GeometricPrecision,
 }
 
@@ -113,12 +110,6 @@ impl ShapeRendering {
             ShapeRendering::CrispEdges => false,
             ShapeRendering::GeometricPrecision => true,
         }
-    }
-}
-
-impl Default for ShapeRendering {
-    fn default() -> Self {
-        Self::GeometricPrecision
     }
 }
 
@@ -139,17 +130,12 @@ impl std::str::FromStr for ShapeRendering {
 ///
 /// `text-rendering` attribute in the SVG.
 #[allow(missing_docs)]
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum TextRendering {
     OptimizeSpeed,
+    #[default]
     OptimizeLegibility,
     GeometricPrecision,
-}
-
-impl Default for TextRendering {
-    fn default() -> Self {
-        Self::OptimizeLegibility
-    }
 }
 
 impl std::str::FromStr for TextRendering {
@@ -169,8 +155,9 @@ impl std::str::FromStr for TextRendering {
 ///
 /// `image-rendering` attribute in the SVG.
 #[allow(missing_docs)]
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum ImageRendering {
+    #[default]
     OptimizeQuality,
     OptimizeSpeed,
     // The following can only appear as presentation attributes.
@@ -178,12 +165,6 @@ pub enum ImageRendering {
     HighQuality,
     CrispEdges,
     Pixelated,
-}
-
-impl Default for ImageRendering {
-    fn default() -> Self {
-        Self::OptimizeQuality
-    }
 }
 
 impl std::str::FromStr for ImageRendering {
@@ -206,8 +187,9 @@ impl std::str::FromStr for ImageRendering {
 ///
 /// `mix-blend-mode` attribute in the SVG.
 #[allow(missing_docs)]
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum BlendMode {
+    #[default]
     Normal,
     Multiply,
     Screen,
@@ -225,12 +207,6 @@ pub enum BlendMode {
     Color,
     Luminosity,
     PlusLighter,
-}
-
-impl Default for BlendMode {
-    fn default() -> Self {
-        Self::Normal
-    }
 }
 
 impl Display for BlendMode {
@@ -273,17 +249,12 @@ pub enum ColorInterpolation {
 ///
 /// `spreadMethod` attribute in the SVG.
 #[allow(missing_docs)]
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum SpreadMethod {
+    #[default]
     Pad,
     Reflect,
     Repeat,
-}
-
-impl Default for SpreadMethod {
-    fn default() -> Self {
-        Self::Pad
-    }
 }
 
 /// A generic gradient.
@@ -559,35 +530,25 @@ impl PartialEq for StrokeMiterlimit {
 ///
 /// `stroke-linecap` attribute in the SVG.
 #[allow(missing_docs)]
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum LineCap {
+    #[default]
     Butt,
     Round,
     Square,
-}
-
-impl Default for LineCap {
-    fn default() -> Self {
-        Self::Butt
-    }
 }
 
 /// A line join.
 ///
 /// `stroke-linejoin` attribute in the SVG.
 #[allow(missing_docs)]
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum LineJoin {
+    #[default]
     Miter,
     MiterClip,
     Round,
     Bevel,
-}
-
-impl Default for LineJoin {
-    fn default() -> Self {
-        Self::Miter
-    }
 }
 
 /// A stroke style.
@@ -680,16 +641,11 @@ impl Stroke {
 ///
 /// `fill-rule` attribute in the SVG.
 #[allow(missing_docs)]
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum FillRule {
+    #[default]
     NonZero,
     EvenOdd,
-}
-
-impl Default for FillRule {
-    fn default() -> Self {
-        Self::NonZero
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -844,18 +800,13 @@ impl ClipPath {
 }
 
 /// A mask type.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum MaskType {
     /// Indicates that the luminance values of the mask should be used.
+    #[default]
     Luminance,
     /// Indicates that the alpha values of the mask should be used.
     Alpha,
-}
-
-impl Default for MaskType {
-    fn default() -> Self {
-        Self::Luminance
-    }
 }
 
 /// A mask element.
@@ -1310,15 +1261,11 @@ impl Group {
 /// [`paint-order`]: https://www.w3.org/TR/SVG2/painting.html#PaintOrder
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[allow(missing_docs)]
+#[derive(Default)]
 pub enum PaintOrder {
+    #[default]
     FillAndStroke,
     StrokeAndFill,
-}
-
-impl Default for PaintOrder {
-    fn default() -> Self {
-        Self::FillAndStroke
-    }
 }
 
 /// A path element.
@@ -1530,7 +1477,7 @@ pub enum ImageKind {
     /// A reference to raw WebP data. Should be decoded by the caller.
     WEBP(Arc<Vec<u8>>),
     /// A preprocessed SVG tree. Can be rendered as is.
-    SVG(Tree),
+    SVG(Box<Tree>),
 }
 
 impl ImageKind {

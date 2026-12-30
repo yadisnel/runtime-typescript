@@ -4,19 +4,21 @@ use crate::support::load_png;
 
 #[test]
 fn two_stops_linear_pad_lq() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(190.0, 190.0),
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(190.0, 190.0),
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -29,19 +31,21 @@ fn two_stops_linear_pad_lq() {
 
 #[test]
 fn two_stops_linear_repeat_lq() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(100.0, 100.0),
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Repeat,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(100.0, 100.0),
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Repeat,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -54,19 +58,21 @@ fn two_stops_linear_repeat_lq() {
 
 #[test]
 fn two_stops_linear_reflect_lq() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(100.0, 100.0),
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Reflect,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(100.0, 100.0),
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Reflect,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -79,21 +85,23 @@ fn two_stops_linear_reflect_lq() {
 
 #[test]
 fn three_stops_evenly_spaced_lq() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(190.0, 190.0),
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(0.50, Color::from_rgba8(220, 140, 75, 180)),
-            GradientStop::new(0.75, Color::from_rgba8(40, 180, 55, 160)),
-        ],
-        // No need to check other modes. "Two stops" tests will cover them.
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(190.0, 190.0),
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(0.50, Color::from_rgba8(220, 140, 75, 180)),
+                GradientStop::new(0.75, Color::from_rgba8(40, 180, 55, 160)),
+            ],
+            // No need to check other modes. "Two stops" tests will cover them.
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -106,20 +114,22 @@ fn three_stops_evenly_spaced_lq() {
 
 #[test]
 fn two_stops_unevenly_spaced_lq() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(190.0, 190.0),
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        // No need to check other modes. "Two stops" tests will cover them.
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(190.0, 190.0),
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            // No need to check other modes. "Two stops" tests will cover them.
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -132,20 +142,22 @@ fn two_stops_unevenly_spaced_lq() {
 
 #[test]
 fn two_stops_linear_pad_hq() {
-    let mut paint = Paint::default();
-    paint.force_hq_pipeline = true;
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(190.0, 190.0),
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        force_hq_pipeline: true,
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(190.0, 190.0),
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -158,20 +170,22 @@ fn two_stops_linear_pad_hq() {
 
 #[test]
 fn two_stops_linear_repeat_hq() {
-    let mut paint = Paint::default();
-    paint.force_hq_pipeline = true;
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(100.0, 100.0),
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Repeat,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        force_hq_pipeline: true,
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(100.0, 100.0),
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Repeat,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -184,20 +198,22 @@ fn two_stops_linear_repeat_hq() {
 
 #[test]
 fn two_stops_linear_reflect_hq() {
-    let mut paint = Paint::default();
-    paint.force_hq_pipeline = true;
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(100.0, 100.0),
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Reflect,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        force_hq_pipeline: true,
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(100.0, 100.0),
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Reflect,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -210,22 +226,24 @@ fn two_stops_linear_reflect_hq() {
 
 #[test]
 fn three_stops_evenly_spaced_hq() {
-    let mut paint = Paint::default();
-    paint.force_hq_pipeline = true;
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(190.0, 190.0),
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(0.50, Color::from_rgba8(220, 140, 75, 180)),
-            GradientStop::new(0.75, Color::from_rgba8(40, 180, 55, 160)),
-        ],
-        // No need to check other modes. "Two stops" tests will cover them.
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        force_hq_pipeline: true,
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(190.0, 190.0),
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(0.50, Color::from_rgba8(220, 140, 75, 180)),
+                GradientStop::new(0.75, Color::from_rgba8(40, 180, 55, 160)),
+            ],
+            // No need to check other modes. "Two stops" tests will cover them.
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -238,21 +256,23 @@ fn three_stops_evenly_spaced_hq() {
 
 #[test]
 fn two_stops_unevenly_spaced_hq() {
-    let mut paint = Paint::default();
-    paint.force_hq_pipeline = true;
-    paint.anti_alias = false;
-    paint.shader = LinearGradient::new(
-        Point::from_xy(10.0, 10.0),
-        Point::from_xy(190.0, 190.0),
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        // No need to check other modes. "Two stops" tests will cover them.
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        force_hq_pipeline: true,
+        anti_alias: false,
+        shader: LinearGradient::new(
+            Point::from_xy(10.0, 10.0),
+            Point::from_xy(190.0, 190.0),
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            // No need to check other modes. "Two stops" tests will cover them.
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -268,21 +288,23 @@ fn two_stops_unevenly_spaced_hq() {
 
 #[test]
 fn well_behaved_radial() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        0.0,
-        Point::from_xy(120.0, 80.0),
-        100.0,
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            0.0,
+            Point::from_xy(120.0, 80.0),
+            100.0,
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -295,21 +317,23 @@ fn well_behaved_radial() {
 
 #[test]
 fn focal_on_circle_radial() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        0.0,
-        Point::from_xy(120.0, 80.0),
-        28.29, // This radius forces the required pipeline stage.
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            0.0,
+            Point::from_xy(120.0, 80.0),
+            28.29, // This radius forces the required pipeline stage.
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -322,21 +346,23 @@ fn focal_on_circle_radial() {
 
 #[test]
 fn conical_greater_radial() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        0.0,
-        Point::from_xy(120.0, 80.0),
-        10.0, // This radius forces the required pipeline stage.
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            0.0,
+            Point::from_xy(120.0, 80.0),
+            10.0, // This radius forces the required pipeline stage.
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(0.75, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -349,21 +375,23 @@ fn conical_greater_radial() {
 
 #[test]
 fn simple_radial_lq() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        0.0,
-        Point::from_xy(100.0, 100.0),
-        100.0,
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            0.0,
+            Point::from_xy(100.0, 100.0),
+            100.0,
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -376,22 +404,24 @@ fn simple_radial_lq() {
 
 #[test]
 fn simple_radial_hq() {
-    let mut paint = Paint::default();
-    paint.force_hq_pipeline = true;
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        0.0,
-        Point::from_xy(100.0, 100.0),
-        100.0,
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        force_hq_pipeline: true,
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            0.0,
+            Point::from_xy(100.0, 100.0),
+            100.0,
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -404,22 +434,24 @@ fn simple_radial_hq() {
 
 #[test]
 fn simple_radial_with_ts_hq() {
-    let mut paint = Paint::default();
-    paint.force_hq_pipeline = true;
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        0.0,
-        Point::from_xy(100.0, 100.0),
-        100.0,
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::from_row(2.0, 0.3, -0.7, 1.2, 10.5, -12.3),
-    )
-    .unwrap();
+    let paint = Paint {
+        force_hq_pipeline: true,
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            0.0,
+            Point::from_xy(100.0, 100.0),
+            100.0,
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::from_row(2.0, 0.3, -0.7, 1.2, 10.5, -12.3),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -434,21 +466,23 @@ fn simple_radial_with_ts_hq() {
 // But it checks colors only on creation, so we have to recheck them after calling `apply_opacity`.
 #[test]
 fn global_opacity() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        0.0,
-        Point::from_xy(100.0, 100.0),
-        100.0,
-        vec![
-            GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 255)), // no opacity here
-            GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 255)), // no opacity here
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let mut paint = Paint {
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            0.0,
+            Point::from_xy(100.0, 100.0),
+            100.0,
+            vec![
+                GradientStop::new(0.25, Color::from_rgba8(50, 127, 150, 255)), // no opacity here
+                GradientStop::new(1.00, Color::from_rgba8(220, 140, 75, 255)), // no opacity here
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
     paint.shader.apply_opacity(0.5);
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
@@ -463,21 +497,23 @@ fn global_opacity() {
 #[test]
 fn strip_gradient() {
     // Equal radii, different centers creates a Strip gradient
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(50.0, 100.0),
-        50.0,
-        Point::from_xy(150.0, 100.0),
-        50.0,
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(50.0, 100.0),
+            50.0,
+            Point::from_xy(150.0, 100.0),
+            50.0,
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -491,21 +527,23 @@ fn strip_gradient() {
 #[test]
 fn concentric_radial() {
     // Same center, non-zero start radius (concentric gradient)
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        30.0,
-        Point::from_xy(100.0, 100.0),
-        90.0,
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            30.0,
+            Point::from_xy(100.0, 100.0),
+            90.0,
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -523,21 +561,23 @@ fn conical_smaller_radial() {
     // r0_norm=1.2, r1_norm=0.6, focal_x = 1.2/0.6 = 2.0 > 1.0
     // self.r1 = 0.6 / |1.0 - 2.0| = 0.6, so is_well_behaved() = false
     // (1.0 - focal_x) < 0.0 is true, triggering XYTo2PtConicalSmaller
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = RadialGradient::new(
-        Point::from_xy(100.0, 100.0),
-        60.0,
-        Point::from_xy(150.0, 100.0),
-        30.0,
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: RadialGradient::new(
+            Point::from_xy(100.0, 100.0),
+            60.0,
+            Point::from_xy(150.0, 100.0),
+            30.0,
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -550,20 +590,22 @@ fn conical_smaller_radial() {
 
 #[test]
 fn sweep_gradient() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = SweepGradient::new(
-        Point::from_xy(100.0, 100.0),
-        135.0,
-        225.0,
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: SweepGradient::new(
+            Point::from_xy(100.0, 100.0),
+            135.0,
+            225.0,
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -576,20 +618,22 @@ fn sweep_gradient() {
 
 #[test]
 fn sweep_gradient_full() {
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = SweepGradient::new(
-        Point::from_xy(100.0, 100.0),
-        0.0,
-        360.0,
-        vec![
-            GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
-            GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )
-    .unwrap();
+    let paint = Paint {
+        anti_alias: false,
+        shader: SweepGradient::new(
+            Point::from_xy(100.0, 100.0),
+            0.0,
+            360.0,
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(50, 127, 150, 200)),
+                GradientStop::new(1.0, Color::from_rgba8(220, 140, 75, 180)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap(),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 

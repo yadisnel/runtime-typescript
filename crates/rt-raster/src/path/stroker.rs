@@ -10,10 +10,10 @@ use crate::path::{Path, Point, Transform};
 
 use crate::path::dash::StrokeDash;
 use crate::path::floating_point::{NonZeroPositiveF32, NormalizedF32, NormalizedF32Exclusive};
-use crate::path::path::{PathSegment, PathSegmentsIter};
 use crate::path::path_builder::{PathBuilder, PathDirection};
 use crate::path::path_geometry;
 use crate::path::scalar::{SCALAR_NEARLY_ZERO, SCALAR_ROOT_2_OVER_2, Scalar};
+use crate::path::segments::{PathSegment, PathSegmentsIter};
 
 struct SwappableBuilders<'a> {
     inner: &'a mut PathBuilder,
@@ -1921,8 +1921,10 @@ mod tests {
         );
         let path = pb.finish().unwrap();
 
-        let mut stroke = Stroke::default();
-        stroke.width = 0.394537568;
+        let stroke = Stroke {
+            width: 0.394537568,
+            ..Default::default()
+        };
 
         assert!(PathStroker::new().stroke(&path, &stroke, 1.0).is_none());
     }
@@ -1939,8 +1941,10 @@ mod tests {
         );
         let path = pb.finish().unwrap();
 
-        let mut stroke = Stroke::default();
-        stroke.width = 0.394537568;
+        let stroke = Stroke {
+            width: 0.394537568,
+            ..Default::default()
+        };
 
         assert!(PathStroker::new().stroke(&path, &stroke, 1.0).is_some());
     }
@@ -1960,8 +1964,10 @@ mod tests {
         pb.close();
         let path = pb.finish().unwrap();
 
-        let mut stroke = Stroke::default();
-        stroke.width = 1.49679073e+10;
+        let stroke = Stroke {
+            width: 1.49679073e+10,
+            ..Default::default()
+        };
 
         assert!(PathStroker::new().stroke(&path, &stroke, 1.0).is_some());
     }
@@ -1977,8 +1983,10 @@ mod tests {
         );
         let path = pb.finish().unwrap();
 
-        let mut stroke = Stroke::default();
-        stroke.width = 164.683548;
+        let stroke = Stroke {
+            width: 164.683548,
+            ..Default::default()
+        };
 
         assert!(PathStroker::new().stroke(&path, &stroke, 1.0).is_some());
     }
@@ -1995,8 +2003,10 @@ mod tests {
         );
         let path = pb.finish().unwrap();
 
-        let mut stroke = Stroke::default();
-        stroke.width = 42.835968;
+        let stroke = Stroke {
+            width: 42.835968,
+            ..Default::default()
+        };
 
         assert!(PathStroker::new().stroke(&path, &stroke, 1.0).is_some());
     }

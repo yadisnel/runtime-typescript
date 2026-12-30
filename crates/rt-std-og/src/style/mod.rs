@@ -9,9 +9,10 @@ use crate::error::Error;
 use crate::gradient::Gradient;
 use crate::number::Length;
 
-pub use text::{Align, Case, LineHeight, Space, TextStyle};
+pub use text::{Align, Case, LineHeight, TextStyle};
 
 /// What a group of properties says of one that it is given.
+#[derive(Clone, Copy)]
 enum Read {
     /// The property is of another group.
     Unknown,
@@ -20,8 +21,8 @@ enum Read {
     Done,
 }
 
-/// Puts what was read of a value in its place.
-fn set<T>(place: &mut T, value: Option<T>) -> Read {
+/// Puts what was read of a value in its place, which goes last so that reading the value may look at the whole style.
+fn set<T>(value: Option<T>, place: &mut T) -> Read {
     match value {
         Some(value) => {
             *place = value;
@@ -94,15 +95,23 @@ impl Border {
     }
 }
 
+/// How a box takes part in the flow of its parent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Position {
+    Static,
+    /// In its place, and over the boxes that are static.
+    Relative,
+    /// Out of the flow.
+    Absolute,
+}
+
 /// The style of a box. The pairs are of the horizontal axis and the vertical one, and the fours are sides or corners from
 /// the top, or the top left, as a clock goes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Style {
     pub text: TextStyle,
     pub display: Display,
-    pub is_absolute: bool,
-    /// Whether `position` is written: a box with it goes over those without.
-    pub is_positioned: bool,
+    pub position: Position,
     pub inset: [Length; 4],
     pub size: [Length; 2],
     pub least: [Length; 2],
@@ -136,8 +145,7 @@ impl Style {
         Self {
             text,
             display: Display::Block,
-            is_absolute: false,
-            is_positioned: false,
+            position: Position::Static,
             inset: [Length::Auto; 4],
             size: [Length::Auto; 2],
             least: [Length::Auto; 2],
@@ -224,7 +232,7 @@ mod tests {
             ("background", "linear-gradient(red, blue), #fff"),
         ])
         .unwrap();
-        assert_eq!(style.border.widths(), [2.0, 2.0, 0.0, 2.0]);
+        assert_eq!(style.border.widths().map(f32::to_bits), [2.0, 2.0, 0.0, 2.0].map(f32::to_bits));
         assert_eq!(style.border.color[3], Some(Color::from_rgba8(0, 0, 255, 255)));
         assert_eq!((style.grow, style.shrink, style.basis), (2.0, 1.0, Length::Percent(0.0)));
         assert_eq!(style.gap, [Length::Percent(5.0), Length::Px(20.0)]);

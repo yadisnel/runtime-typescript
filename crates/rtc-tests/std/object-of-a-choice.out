@@ -1,0 +1,4 @@
+{"type":"about:blank","title":"status 404","status":404}
+{"type":"about:blank","title":"status 400","status":400,"detail":"wrong"}
+{"one":1}
+{"one":1,"two":"2","three":true}

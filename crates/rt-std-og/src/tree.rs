@@ -24,12 +24,15 @@ pub struct Node {
     pub children: Vec<usize>,
 }
 
+/// A box and what its parent says of its size, as the bits of each number.
+type Asked = (usize, [Option<u32>; 5]);
+
 /// The boxes of an image. The last one is the root.
 pub struct Tree<'f, 'a> {
     pub nodes: Vec<Node>,
     pub fonts: &'f Fonts<'a>,
     /// The sizes that were asked for, since each box asks its children more than once.
-    sizes: RefCell<BTreeMap<(usize, [Option<u32>; 5]), [f32; 2]>>,
+    sizes: RefCell<BTreeMap<Asked, [f32; 2]>>,
 }
 
 /// What the parent says of the size of a box. The pairs are of the horizontal axis and the vertical one.

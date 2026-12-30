@@ -24,7 +24,7 @@ use rt_raster::ttf::{Face, FaceParsingError, fonts_in_collection};
 
 #[allow(dead_code)]
 #[derive(Clone, Copy)]
-pub enum Unit {
+pub(crate) enum Unit {
     Raw(&'static [u8]),
     Int8(i8),
     UInt8(u8),
@@ -35,7 +35,7 @@ pub enum Unit {
     Fixed(f32),
 }
 
-pub fn convert(units: &[Unit]) -> Vec<u8> {
+pub(crate) fn convert(units: &[Unit]) -> Vec<u8> {
     let mut data = Vec::with_capacity(256);
     for v in units {
         convert_unit(*v, &mut data);

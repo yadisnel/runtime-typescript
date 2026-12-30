@@ -2,7 +2,7 @@
 
 use rt_raster::skia::Color;
 
-use super::{Display, Fit, Place, Read, Style, Wrap, set, word};
+use super::{Display, Fit, Place, Position, Read, Style, Wrap, set, word};
 use crate::gradient::gradient;
 use crate::number::{Length, color, length, list, number, pixels, sides};
 
@@ -24,12 +24,14 @@ const PLACES: [(&str, Place); 9] = [
     ("stretch", Place::Stretch),
 ];
 
+const POSITIONS: [(&str, Position); 2] = [("relative", Position::Relative), ("absolute", Position::Absolute)];
+
 fn is_a_distribution(place: Place) -> bool {
     matches!(place, Place::Between | Place::Around | Place::Evenly)
 }
 
-fn is_at_least_zero(length: &Length) -> bool {
-    !matches!(length, Length::Px(number) | Length::Percent(number) if *number < 0.0)
+fn is_at_least_zero(length: Length) -> bool {
+    !matches!(length, Length::Px(number) | Length::Percent(number) if number < 0.0)
 }
 
 /// Which of `names` is in the place of `prefix`, then the name, then `suffix`.
@@ -46,7 +48,7 @@ impl Style {
 
     /// A length from zero.
     fn extent(&self, value: &str) -> Option<Length> {
-        length(value, self.text.size).filter(is_at_least_zero)
+        length(value, self.text.size).filter(|value| is_at_least_zero(*value))
     }
 
     /// A width or a height, where `none` is as good as `auto`.
@@ -59,27 +61,24 @@ impl Style {
         match name {
             "display" => {
                 let words = [("block", Display::Block), ("flex", Display::Flex), ("none", Display::None)];
-                set(&mut self.display, word(value, &words))
+                set(word(value, &words), &mut self.display)
             }
-            "position" => {
-                self.is_positioned = true;
-                set(&mut self.is_absolute, word(value, &[("relative", false), ("absolute", true)]))
-            }
-            "inset" => set(&mut self.inset, sides(value, |side| self.auto(side))),
+            "position" => set(word(value, &POSITIONS), &mut self.position),
+            "inset" => set(sides(value, |side| self.auto(side)), &mut self.inset),
             "top" | "right" | "bottom" | "left" => {
                 let side = which(name, "", SIDES, "").unwrap_or(0);
-                set(&mut self.inset[side], self.auto(value))
+                set(self.auto(value), &mut self.inset[side])
             }
-            "width" | "height" => set(&mut self.size[axis], self.side(value, "auto")),
-            "min-width" | "min-height" => set(&mut self.least[axis], self.side(value, "auto")),
-            "max-width" | "max-height" => set(&mut self.most[axis], self.side(value, "none")),
-            "margin" => set(&mut self.margin, sides(value, |side| self.auto(side))),
-            "padding" => set(&mut self.padding, sides(value, |side| self.extent(side))),
-            "overflow" => set(&mut self.hides_overflow, word(value, &[("visible", false), ("hidden", true)])),
-            "opacity" => set(&mut self.opacity, number(value).filter(|part| (0.0..=1.0).contains(part))),
+            "width" | "height" => set(self.side(value, "auto"), &mut self.size[axis]),
+            "min-width" | "min-height" => set(self.side(value, "auto"), &mut self.least[axis]),
+            "max-width" | "max-height" => set(self.side(value, "none"), &mut self.most[axis]),
+            "margin" => set(sides(value, |side| self.auto(side)), &mut self.margin),
+            "padding" => set(sides(value, |side| self.extent(side)), &mut self.padding),
+            "overflow" => set(word(value, &[("visible", false), ("hidden", true)]), &mut self.hides_overflow),
+            "opacity" => set(number(value).filter(|part| (0.0..=1.0).contains(part)), &mut self.opacity),
             "object-fit" => {
                 let words = [("fill", Fit::Fill), ("contain", Fit::Contain), ("cover", Fit::Cover)];
-                set(&mut self.fit, word(value, &words))
+                set(word(value, &words), &mut self.fit)
             }
             _ => self.read_side(name, value),
         }
@@ -87,10 +86,10 @@ impl Style {
 
     fn read_side(&mut self, name: &str, value: &str) -> Read {
         if let Some(side) = which(name, "margin-", SIDES, "") {
-            return set(&mut self.margin[side], self.auto(value));
+            return set(self.auto(value), &mut self.margin[side]);
         }
         if let Some(side) = which(name, "padding-", SIDES, "") {
-            return set(&mut self.padding[side], self.extent(value));
+            return set(self.extent(value), &mut self.padding[side]);
         }
         if name.starts_with("background") { self.read_background(name, value) } else { self.read_border(name, value) }
     }
@@ -102,23 +101,23 @@ impl Style {
         let all = [0, 1, 2, 3];
         match name {
             "border" => return self.edge(&all, value),
-            "border-width" => return set(&mut self.border.width, sides(value, width)),
-            "border-style" => return set(&mut self.border.is_solid, sides(value, |text| word(text, &SOLID))),
-            "border-color" => return set(&mut self.border.color, sides(value, paint)),
-            "border-radius" => return set(&mut self.radius, sides(value, |corner| self.extent(corner))),
+            "border-width" => return set(sides(value, width), &mut self.border.width),
+            "border-style" => return set(sides(value, |text| word(text, &SOLID)), &mut self.border.is_solid),
+            "border-color" => return set(sides(value, paint), &mut self.border.color),
+            "border-radius" => return set(sides(value, |corner| self.extent(corner)), &mut self.radius),
             _ => {}
         }
         if let Some(corner) = which(name, "border-", CORNERS, "-radius") {
-            return set(&mut self.radius[corner], self.extent(value));
+            return set(self.extent(value), &mut self.radius[corner]);
         }
         if let Some(side) = which(name, "border-", SIDES, "-width") {
-            return set(&mut self.border.width[side], width(value));
+            return set(width(value), &mut self.border.width[side]);
         }
         if let Some(side) = which(name, "border-", SIDES, "-style") {
-            return set(&mut self.border.is_solid[side], word(value, &SOLID));
+            return set(word(value, &SOLID), &mut self.border.is_solid[side]);
         }
         if let Some(side) = which(name, "border-", SIDES, "-color") {
-            return set(&mut self.border.color[side], paint(value));
+            return set(paint(value), &mut self.border.color[side]);
         }
         which(name, "border-", SIDES, "").map_or(Read::Unknown, |side| self.edge(&[side], value))
     }
@@ -149,11 +148,11 @@ impl Style {
     fn read_background(&mut self, name: &str, value: &str) -> Read {
         let (current, em) = (self.text.color, self.text.size);
         match name {
-            "background-color" => set(&mut self.background, color(value, current)),
-            "background-image" if value == "none" => set(&mut self.gradients, Some(Vec::new())),
+            "background-color" => set(color(value, current), &mut self.background),
+            "background-image" if value == "none" => set(Some(Vec::new()), &mut self.gradients),
             "background-image" => {
                 let layers = list(value, ',').into_iter().map(|layer| gradient(layer, current, em));
-                set(&mut self.gradients, layers.collect())
+                set(layers.collect(), &mut self.gradients)
             }
             "background" => {
                 let mut layers = list(value, ',');
@@ -163,7 +162,7 @@ impl Style {
                 }
                 let gradients: Option<Vec<_>> = layers.into_iter().map(|layer| gradient(layer, current, em)).collect();
                 self.background = last.unwrap_or(Color::TRANSPARENT);
-                set(&mut self.gradients, gradients)
+                set(gradients, &mut self.gradients)
             }
             _ => Read::Unknown,
         }
@@ -175,19 +174,19 @@ impl Style {
         let factor = number(value).filter(|factor| *factor >= 0.0);
         match name {
             "flex-direction" => self.read_direction(word(value, &DIRECTIONS)),
-            "flex-wrap" => set(&mut self.wrap, word(value, &WRAPS)),
+            "flex-wrap" => set(word(value, &WRAPS), &mut self.wrap),
             "flex-flow" => self.read_flow(value),
-            "flex-grow" => set(&mut self.grow, factor),
-            "flex-shrink" => set(&mut self.shrink, factor),
-            "flex-basis" => set(&mut self.basis, self.side(value, "auto")),
+            "flex-grow" => set(factor, &mut self.grow),
+            "flex-shrink" => set(factor, &mut self.shrink),
+            "flex-basis" => set(self.side(value, "auto"), &mut self.basis),
             "flex" => self.read_factors(value),
-            "justify-content" => set(&mut self.justify, place.filter(|place| *place != Place::Stretch)),
-            "align-items" => set(&mut self.align, one(place)),
-            "align-self" if value == "auto" => set(&mut self.align_self, Some(None)),
-            "align-self" => set(&mut self.align_self, one(place).map(Some)),
-            "align-content" => set(&mut self.align_lines, place),
-            "row-gap" => set(&mut self.gap[1], self.extent(value)),
-            "column-gap" => set(&mut self.gap[0], self.extent(value)),
+            "justify-content" => set(place.filter(|place| *place != Place::Stretch), &mut self.justify),
+            "align-items" => set(one(place), &mut self.align),
+            "align-self" if value == "auto" => set(Some(None), &mut self.align_self),
+            "align-self" => set(one(place).map(Some), &mut self.align_self),
+            "align-content" => set(place, &mut self.align_lines),
+            "row-gap" => set(self.extent(value), &mut self.gap[1]),
+            "column-gap" => set(self.extent(value), &mut self.gap[0]),
             "gap" => {
                 let read: Option<Vec<Length>> = list(value, ' ').into_iter().map(|gap| self.extent(gap)).collect();
                 let gaps = match read.as_deref() {
@@ -195,7 +194,7 @@ impl Style {
                     Some([rows, columns]) => Some([*columns, *rows]),
                     _ => None,
                 };
-                set(&mut self.gap, gaps)
+                set(gaps, &mut self.gap)
             }
             _ => Read::Unknown,
         }

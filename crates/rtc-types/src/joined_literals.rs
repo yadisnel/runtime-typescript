@@ -308,8 +308,18 @@ impl Checker {
             _ => return,
         }
         if let Some(ty) = self.ir.type_of(self.file, expr) {
-            let ty = self.replaced(ty, changed);
-            self.ir.expression(self.file, expr, ty);
+            let joined = self.replaced(ty, changed);
+            if !(matches!(expr, Expr::Object(_)) && self.lacks_some(joined, ty)) {
+                self.ir.expression(self.file, expr, joined);
+            }
         }
+    }
+
+    /// Whether `joined` has not every property of `own`. A literal whose type is that of a value beside it with less
+    /// properties makes an object with all of its own, which `JSON.stringify` writes and `Object.keys` lists.
+    fn lacks_some(&mut self, joined: TypeId, own: TypeId) -> bool {
+        let opened = self.types.expand(joined);
+        let known = self.types.declared_properties(opened);
+        self.types.declared_properties(own).iter().any(|property| known.iter().all(|one| one.name != property.name))
     }
 }

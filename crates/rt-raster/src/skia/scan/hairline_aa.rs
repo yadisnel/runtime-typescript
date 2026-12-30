@@ -580,7 +580,7 @@ fn do_anti_hairline(
 
 // returns high-bit set if x == 0x8000
 fn bad_int(x: i32) -> i32 {
-    x & -x
+    x.isolate_lowest_one()
 }
 
 fn any_bad_ints(a: i32, b: i32, c: i32, d: i32) -> i32 {

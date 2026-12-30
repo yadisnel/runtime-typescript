@@ -8,7 +8,7 @@ impl WouldApply for LigatureSubstitution<'_> {
         self.coverage
             .get(ctx.glyphs[0])
             .and_then(|index| self.ligature_sets.get(index))
-            .map_or(false, |set| set.would_apply(ctx))
+            .is_some_and(|set| set.would_apply(ctx))
     }
 }
 

@@ -628,7 +628,7 @@ fn compose_hangul(a: char, b: char) -> Option<char> {
         && l <= (S_BASE + S_COUNT - T_COUNT)
         && T_BASE <= v
         && v < (T_BASE + T_COUNT)
-        && (l - S_BASE) % T_COUNT == 0
+        && (l - S_BASE).is_multiple_of(T_COUNT)
     {
         let r = l + (v - T_BASE);
         Some(char::try_from(r).unwrap())
@@ -693,8 +693,9 @@ mod tests {
             let Some((first, second)) = decompose(c).filter(|pair| pair.1 != '\0') else { continue };
             let both = [u32::from(first), u32::from(second)];
             let nfc: Vec<u32> = rt_cldr::normalize(rt_cldr::Form::Nfc, both.into_iter()).collect();
-            let composed = compose(first, second).map_or(both.to_vec(), |c| vec![u32::from(c)]);
-            assert_eq!(composed, nfc, "{first:?} and {second:?}");
+            // The normal form takes apart a pair that makes no character when its first one has parts.
+            let whole = <[u32; 1]>::try_from(nfc).ok().map(|[whole]| whole);
+            assert_eq!(compose(first, second).map(u32::from), whole, "{first:?} and {second:?}");
         }
     }
 }

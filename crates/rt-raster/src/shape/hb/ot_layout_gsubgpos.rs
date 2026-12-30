@@ -399,10 +399,10 @@ impl WouldApply for ContextLookup<'_> {
             Self::Format1 { coverage, sets } => coverage
                 .get(glyph)
                 .and_then(|index| sets.get(index))
-                .map_or(false, |set| set.would_apply(ctx, &match_glyph)),
+                .is_some_and(|set| set.would_apply(ctx, &match_glyph)),
             Self::Format2 { classes, sets, .. } => {
                 let class = classes.get(glyph);
-                sets.get(class).map_or(false, |set| set.would_apply(ctx, &match_class(classes)))
+                sets.get(class).is_some_and(|set| set.would_apply(ctx, &match_class(classes)))
             }
             Self::Format3 { coverages, .. } => {
                 ctx.glyphs.len() == usize::from(coverages.len()) + 1
@@ -492,10 +492,10 @@ impl WouldApply for ChainedContextLookup<'_> {
             Self::Format1 { coverage, sets } => coverage
                 .get(glyph_id)
                 .and_then(|index| sets.get(index))
-                .map_or(false, |set| set.would_apply(ctx, &match_glyph)),
+                .is_some_and(|set| set.would_apply(ctx, &match_glyph)),
             Self::Format2 { input_classes, sets, .. } => {
                 let class = input_classes.get(glyph_id);
-                sets.get(class).map_or(false, |set| set.would_apply(ctx, &match_class(input_classes)))
+                sets.get(class).is_some_and(|set| set.would_apply(ctx, &match_class(input_classes)))
             }
             Self::Format3 { backtrack_coverages, input_coverages, lookahead_coverages, .. } => {
                 (!ctx.zero_context || (backtrack_coverages.is_empty() && lookahead_coverages.is_empty()))
@@ -1013,7 +1013,7 @@ pub mod OT {
                 props |= GlyphPropsFlags::MULTIPLIED.bits();
             }
 
-            let has_glyph_classes = self.face.tables().gdef.map_or(false, |table| table.has_glyph_classes());
+            let has_glyph_classes = self.face.tables().gdef.is_some_and(|table| table.has_glyph_classes());
 
             if has_glyph_classes {
                 props &= GlyphPropsFlags::PRESERVE.bits();

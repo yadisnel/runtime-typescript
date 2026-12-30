@@ -37,7 +37,7 @@ impl Builder<'_, '_> {
         let mut text = Writer::new(&style.text);
         for child in &element.children {
             if let Child::Element(inner) = child
-                && !(inner.kind == Kind::Span && !style.is_flexible())
+                && (inner.kind != Kind::Span || style.is_flexible())
             {
                 let own = Style::read(&inner.style, &style.text)?;
                 if own.display != Display::None {

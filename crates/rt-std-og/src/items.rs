@@ -68,22 +68,14 @@ pub fn fill(items: &mut [Item], long: f32, gap: f32) {
     };
     let start = left(items, &is_done);
     while is_done.contains(&false) {
-        let free = |items: &[Item]| {
-            items
-                .iter()
-                .zip(&is_done)
-                .filter(|(_, is_done)| !**is_done)
-                .map(|(item, _)| item.clone())
-                .collect::<Vec<_>>()
-        };
-        let open = free(items);
-        let factors: f32 = open.iter().map(raw).sum();
+        let open = items.iter().zip(&is_done).filter(|(_, is_done)| !**is_done).map(|(item, _)| item);
+        let factors: f32 = open.clone().map(raw).sum();
         let mut space = left(items, &is_done);
         // Factors that add up to less than one take that part of the space.
         if factors < 1.0 && (start * factors).abs() < space.abs() {
             space = start * factors;
         }
-        let whole: f32 = open.iter().map(factor).sum();
+        let whole: f32 = open.map(factor).sum();
         let wanted: Vec<f32> = items
             .iter()
             .map(|item| item.basis + if whole > 0.0 { space * factor(item) / whole } else { 0.0 })
@@ -159,11 +151,11 @@ mod tests {
 
     #[test]
     fn the_space_goes_where_the_place_says() {
-        assert_eq!(spread(Place::Between, 30.0, 4), [0.0, 10.0]);
-        assert_eq!(spread(Place::Around, 40.0, 4), [5.0, 10.0]);
-        assert_eq!(spread(Place::Evenly, 50.0, 4), [10.0, 10.0]);
-        assert_eq!(spread(Place::Around, -40.0, 4), [0.0, 0.0]);
-        assert_eq!(spread(Place::Center, -40.0, 4), [-20.0, 0.0]);
-        assert_eq!(spread(Place::End, 40.0, 4), [40.0, 0.0]);
+        assert_eq!(spread(Place::Between, 30.0, 4).map(f32::to_bits), [0.0, 10.0].map(f32::to_bits));
+        assert_eq!(spread(Place::Around, 40.0, 4).map(f32::to_bits), [5.0, 10.0].map(f32::to_bits));
+        assert_eq!(spread(Place::Evenly, 50.0, 4).map(f32::to_bits), [10.0, 10.0].map(f32::to_bits));
+        assert_eq!(spread(Place::Around, -40.0, 4).map(f32::to_bits), [0.0, 0.0].map(f32::to_bits));
+        assert_eq!(spread(Place::Center, -40.0, 4).map(f32::to_bits), [-20.0, 0.0].map(f32::to_bits));
+        assert_eq!(spread(Place::End, 40.0, 4).map(f32::to_bits), [40.0, 0.0].map(f32::to_bits));
     }
 }

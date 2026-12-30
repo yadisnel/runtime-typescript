@@ -229,10 +229,8 @@ pub(crate) fn parse_svg_element<'input>(
                 | AId::FontFeatureSettings
                 | AId::FontVariantNumeric
                 | AId::MaskMode
-        ) {
-            continue;
-        } else if aid == AId::ImageRendering
-            && matches!(attr.value(), "smooth" | "high-quality" | "crisp-edges" | "pixelated")
+        ) || (aid == AId::ImageRendering
+            && matches!(attr.value(), "smooth" | "high-quality" | "crisp-edges" | "pixelated"))
         {
             continue;
         }

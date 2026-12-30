@@ -77,7 +77,7 @@ impl<'a> ConditionSet<'a> {
 
     fn evaluate(&self, coords: &[NormalizedCoordinate]) -> bool {
         self.conditions.into_iter().all(|offset| {
-            self.data.get(offset.to_usize()..).and_then(Condition::parse).map_or(false, |c| c.evaluate(coords))
+            self.data.get(offset.to_usize()..).and_then(Condition::parse).is_some_and(|c| c.evaluate(coords))
         })
     }
 }

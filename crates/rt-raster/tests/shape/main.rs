@@ -89,7 +89,7 @@ fn parse_unicodes(s: &str) -> Result<String, String> {
         .collect()
 }
 
-pub fn shape(font_path: &str, text: &str, options: &str) -> String {
+pub(crate) fn shape(font_path: &str, text: &str, options: &str) -> String {
     let args = options.split(' ').filter(|s| !s.is_empty()).map(str::to_owned).collect();
     let args = parse_args(args).unwrap();
 

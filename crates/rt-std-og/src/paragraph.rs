@@ -110,7 +110,7 @@ impl Writer {
         if self.text.is_empty() {
             return Ok(None);
         }
-        Paragraph::new(self.text, self.spans, self.block, fonts).map(Some)
+        Paragraph::new(self.text, &self.spans, self.block, fonts).map(Some)
     }
 }
 
@@ -140,7 +140,7 @@ fn follows(c: char) -> bool {
 }
 
 impl Paragraph {
-    fn new(text: String, spans: Vec<(usize, TextStyle)>, block: TextStyle, fonts: &Fonts<'_>) -> Result<Self, Error> {
+    fn new(text: String, spans: &[(usize, TextStyle)], block: TextStyle, fonts: &Fonts<'_>) -> Result<Self, Error> {
         let direction = if block.is_right_to_left { Direction::RightToLeft } else { Direction::LeftToRight };
         let mut parts = Vec::new();
         let mut start = 0;
@@ -312,17 +312,21 @@ impl Paragraph {
                 LineHeight::Times(times) => style.size * times,
                 LineHeight::Px(height) => height,
             };
-            // What the line has over the letters goes half above them and half below.
-            let half = (height - up - down) / 2.0;
-            most = [most[0].max(up + half), most[1].max(down + half)];
+            // What the line has over the letters goes half above them, in whole pixels as browsers have it, and the rest
+            // below.
+            let free = height - up - down;
+            let above = (free / 2.0).floor();
+            most = [most[0].max(up + above), most[1].max(down + free - above)];
         };
         let first = |style: &TextStyle| fonts.order(style).first().copied();
+        let mut is_empty = true;
         for piece in self.pieces.iter().filter(|piece| !shared(&piece.range, &line.range).is_empty()) {
+            is_empty = false;
             let style = &self.styles[piece.style];
             let is_normal = style.line_height == LineHeight::Normal;
             add(if is_normal { piece.font } else { first(style).unwrap_or(piece.font) }, style);
         }
-        if most[0] == f32::NEG_INFINITY {
+        if is_empty {
             add(first(&self.block).unwrap_or(0), &self.block);
         }
         most
@@ -373,7 +377,7 @@ impl Paragraph {
             x += glyphs.iter().map(|glyph| glyph.advance).sum::<f32>();
             drawn.push(Drawn { font, style, at: [start, y], glyphs });
         };
-        let mut ellipsis = |add: &mut dyn FnMut(usize, &'p TextStyle, Vec<Glyph>)| {
+        let ellipsis = |add: &mut dyn FnMut(usize, &'p TextStyle, Vec<Glyph>)| {
             let (piece, glyphs) = self.ellipsis(line.range.start, fonts);
             let style = &self.styles[piece.style];
             add(fonts.with(&fonts.order(style), '…').unwrap_or(piece.font), style, glyphs);

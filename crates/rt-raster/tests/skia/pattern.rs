@@ -23,9 +23,11 @@ fn crate_triangle() -> Pixmap {
 fn pad_nearest() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = Pattern::new(triangle.as_ref(), SpreadMode::Pad, FilterQuality::Nearest, 1.0, Transform::identity());
+    let paint = Paint {
+        anti_alias: false,
+        shader: Pattern::new(triangle.as_ref(), SpreadMode::Pad, FilterQuality::Nearest, 1.0, Transform::identity()),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -40,8 +42,7 @@ fn pad_nearest() {
 fn repeat_nearest() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
+    let mut paint = Paint { anti_alias: false, ..Default::default() };
     paint.shader =
         Pattern::new(triangle.as_ref(), SpreadMode::Repeat, FilterQuality::Nearest, 1.0, Transform::identity());
 
@@ -58,8 +59,7 @@ fn repeat_nearest() {
 fn reflect_nearest() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
+    let mut paint = Paint { anti_alias: false, ..Default::default() };
     paint.shader =
         Pattern::new(triangle.as_ref(), SpreadMode::Reflect, FilterQuality::Nearest, 1.0, Transform::identity());
 
@@ -78,16 +78,18 @@ fn reflect_nearest() {
 fn pad_bicubic() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = Pattern::new(
-        triangle.as_ref(),
-        SpreadMode::Pad,
-        FilterQuality::Bicubic,
-        1.0,
-        // Transform must be set, otherwise we will fallback to Nearest.
-        Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
-    );
+    let paint = Paint {
+        anti_alias: false,
+        shader: Pattern::new(
+            triangle.as_ref(),
+            SpreadMode::Pad,
+            FilterQuality::Bicubic,
+            1.0,
+            // Transform must be set, otherwise we will fallback to Nearest.
+            Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
+        ),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -102,16 +104,18 @@ fn pad_bicubic() {
 fn repeat_bicubic() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = Pattern::new(
-        triangle.as_ref(),
-        SpreadMode::Repeat,
-        FilterQuality::Bicubic,
-        1.0,
-        // Transform must be set, otherwise we will fallback to Nearest.
-        Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
-    );
+    let paint = Paint {
+        anti_alias: false,
+        shader: Pattern::new(
+            triangle.as_ref(),
+            SpreadMode::Repeat,
+            FilterQuality::Bicubic,
+            1.0,
+            // Transform must be set, otherwise we will fallback to Nearest.
+            Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
+        ),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -126,16 +130,18 @@ fn repeat_bicubic() {
 fn reflect_bicubic() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = Pattern::new(
-        triangle.as_ref(),
-        SpreadMode::Reflect,
-        FilterQuality::Bicubic,
-        1.0,
-        // Transform must be set, otherwise we will fallback to Nearest.
-        Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
-    );
+    let paint = Paint {
+        anti_alias: false,
+        shader: Pattern::new(
+            triangle.as_ref(),
+            SpreadMode::Reflect,
+            FilterQuality::Bicubic,
+            1.0,
+            // Transform must be set, otherwise we will fallback to Nearest.
+            Transform::from_row(1.1, 0.3, 0.0, 1.4, 0.0, 0.0),
+        ),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -150,8 +156,7 @@ fn reflect_bicubic() {
 fn filter_nearest_no_ts() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
+    let mut paint = Paint { anti_alias: false, ..Default::default() };
     paint.shader =
         Pattern::new(triangle.as_ref(), SpreadMode::Repeat, FilterQuality::Nearest, 1.0, Transform::identity());
 
@@ -168,15 +173,17 @@ fn filter_nearest_no_ts() {
 fn filter_nearest() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = Pattern::new(
-        triangle.as_ref(),
-        SpreadMode::Repeat,
-        FilterQuality::Nearest,
-        1.0,
-        Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
-    );
+    let paint = Paint {
+        anti_alias: false,
+        shader: Pattern::new(
+            triangle.as_ref(),
+            SpreadMode::Repeat,
+            FilterQuality::Nearest,
+            1.0,
+            Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
+        ),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -191,15 +198,17 @@ fn filter_nearest() {
 fn filter_bilinear() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = Pattern::new(
-        triangle.as_ref(),
-        SpreadMode::Repeat,
-        FilterQuality::Bilinear,
-        1.0,
-        Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
-    );
+    let paint = Paint {
+        anti_alias: false,
+        shader: Pattern::new(
+            triangle.as_ref(),
+            SpreadMode::Repeat,
+            FilterQuality::Bilinear,
+            1.0,
+            Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
+        ),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 
@@ -214,15 +223,17 @@ fn filter_bilinear() {
 fn filter_bicubic() {
     let triangle = crate_triangle();
 
-    let mut paint = Paint::default();
-    paint.anti_alias = false;
-    paint.shader = Pattern::new(
-        triangle.as_ref(),
-        SpreadMode::Repeat,
-        FilterQuality::Bicubic,
-        1.0,
-        Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
-    );
+    let paint = Paint {
+        anti_alias: false,
+        shader: Pattern::new(
+            triangle.as_ref(),
+            SpreadMode::Repeat,
+            FilterQuality::Bicubic,
+            1.0,
+            Transform::from_row(1.5, 0.0, -0.4, -0.8, 5.0, 1.0),
+        ),
+        ..Default::default()
+    };
 
     let path = PathBuilder::from_rect(Rect::from_ltrb(10.0, 10.0, 190.0, 190.0).unwrap());
 

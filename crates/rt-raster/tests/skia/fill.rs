@@ -548,8 +548,7 @@ fn clip_cubic_2() {
 
 #[test]
 fn aa_endless_loop() {
-    let mut paint = Paint::default();
-    paint.anti_alias = true;
+    let paint = Paint { anti_alias: true, ..Default::default() };
 
     // This path was causing an endless loop before.
     let mut pb = PathBuilder::new();
@@ -565,9 +564,7 @@ fn aa_endless_loop() {
 #[test]
 fn clear_aa() {
     // Make sure that Clear with AA doesn't fallback to memset.
-    let mut paint = Paint::default();
-    paint.anti_alias = true;
-    paint.blend_mode = BlendMode::Clear;
+    let paint = Paint { anti_alias: true, blend_mode: BlendMode::Clear, ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
     pixmap.fill(Color::from_rgba8(50, 127, 150, 200));
@@ -585,8 +582,7 @@ fn clear_aa() {
 
 #[test]
 fn line_curve() {
-    let mut paint = Paint::default();
-    paint.anti_alias = true;
+    let paint = Paint { anti_alias: true, ..Default::default() };
 
     let path = {
         let mut pb = PathBuilder::new();

@@ -1,14 +1,16 @@
 //! Draws the boxes in their places.
 
+use std::ptr;
+
 use rt_raster::path::PathBuilder;
 use rt_raster::skia::{Color, FillRule, IntSize, Mask, Paint, Pixmap, PixmapPaint, Rect, Shader, Transform};
-use rt_raster::ttf::{GlyphId, LineMetrics, OutlineBuilder};
+use rt_raster::ttf::{GlyphId, OutlineBuilder};
 
 use crate::font::{Fonts, scale};
 use crate::paragraph::{Drawn, Paragraph};
 use crate::picture::Picture;
 use crate::round::Round;
-use crate::style::{Fit, Style};
+use crate::style::{Fit, Position, Style};
 use crate::tree::{Content, Placed, Tree};
 
 /// The pixels of an image of `size` with the boxes `root`.
@@ -58,7 +60,7 @@ impl Painter<'_, '_, '_> {
         let clip = if style.hides_overflow { Some(self.clip(&inner, mask)?) } else { None };
         // A box with `position` goes over those without.
         let (over, under): (Vec<&Placed>, Vec<&Placed>) =
-            placed.children.iter().partition(|child| self.tree.nodes[child.node].style.is_positioned);
+            placed.children.iter().partition(|child| self.tree.nodes[child.node].style.position != Position::Static);
         for child in under.into_iter().chain(over) {
             self.element(child, pixels, clip.as_ref().or(mask))?;
         }
@@ -176,12 +178,15 @@ fn text(
     pixels: &mut Pixmap,
     mask: Option<&Mask>,
 ) {
-    for drawn in paragraph.drawn(origin, width, fonts) {
-        let paint = filled(Shader::SolidColor(drawn.style.color));
-        if let Some(path) = outlines(&drawn, fonts).finish() {
+    let drawn = paragraph.drawn(origin, width, fonts);
+    let are_together =
+        |a: &Drawn<'_>, b: &Drawn<'_>| ptr::eq(a.style, b.style) && a.at[1].to_bits() == b.at[1].to_bits();
+    for together in drawn.chunk_by(are_together) {
+        let paint = filled(Shader::SolidColor(together[0].style.color));
+        for path in together.iter().filter_map(|drawn| outlines(drawn, fonts).finish()) {
             pixels.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), mask);
         }
-        for line in decorations(&drawn, fonts) {
+        for line in decorations(together, fonts) {
             pixels.fill_rect(line, &paint, Transform::identity(), mask);
         }
     }
@@ -240,16 +245,56 @@ fn outlines(drawn: &Drawn<'_>, fonts: &Fonts<'_>) -> PathBuilder {
     outlines.path
 }
 
-/// The lines of `text-decoration` under the glyphs and through them.
-fn decorations(drawn: &Drawn<'_>, fonts: &Fonts<'_>) -> Vec<Rect> {
-    let face = fonts.face(drawn.font, drawn.style);
-    let scale = scale(&face, drawn.style);
-    let lines = [face.underline_metrics(), face.strikeout_metrics()];
-    let line = |(metrics, _): (Option<LineMetrics>, bool)| {
-        let metrics = metrics?;
-        let thick = (f32::from(metrics.thickness) * scale).round().max(1.0);
-        let top = drawn.at[1].round() - f32::from(metrics.position) * scale;
-        snapped(drawn.at[0], top, drawn.width(), thick)
+/// The lines of `text-decoration` under glyphs of one style that follow each other in a line of text, and through them.
+/// They go by the size of the letters and by the first font of the style, not by the lines that a font has for them.
+fn decorations(together: &[Drawn<'_>], fonts: &Fonts<'_>) -> Vec<Rect> {
+    let (Some(first), Some(last)) = (together.first(), together.last()) else { return Vec::new() };
+    let style = first.style;
+    let font = fonts.order(style).first().copied().unwrap_or(first.font);
+    let lines = decoration_lines(style.size, fonts.metrics(font, style).up);
+    let [left, base] = first.at;
+    let right = last.at[0] + last.width();
+    let rect = |([top, thick], _): ([f32; 2], bool)| {
+        let top = base.round() + top;
+        Rect::from_ltrb(left, top, right, top + thick)
     };
-    lines.into_iter().zip(drawn.style.decoration).filter(|(_, is_drawn)| *is_drawn).filter_map(line).collect()
+    lines.into_iter().zip(style.decoration).filter(|(_, is_drawn)| *is_drawn).filter_map(rect).collect()
+}
+
+/// How far under the line that the letters stand on the line below them and the one through them start, and how thick
+/// they are, for letters of `size` pixels in a font that goes `up` over that line. It is what Chrome does: a tenth of
+/// the size, the first one half of that under the letters and the second one around a third of `up`.
+fn decoration_lines(size: f32, up: f32) -> [[f32; 2]; 2] {
+    let thick = (size / 10.0).max(1.0);
+    let below = (thick / 2.0).ceil();
+    let through = (0.5 - up / 3.0 - thick / 2.0).floor();
+    [below, through].map(|top| [top, thick.floor()])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decoration_lines;
+
+    /// The size of the letters, how far up the font goes, and the start of both lines and their thickness as Chrome 159
+    /// draws them.
+    const MEASURED: [[f32; 5]; 10] = [
+        [8.0, 8.0, 1.0, -3.0, 1.0],
+        [16.0, 16.0, 1.0, -6.0, 1.0],
+        [18.0, 18.0, 1.0, -7.0, 1.0],
+        [20.0, 20.0, 1.0, -8.0, 2.0],
+        [22.0, 22.0, 2.0, -8.0, 2.0],
+        [28.0, 29.0, 2.0, -11.0, 2.0],
+        [30.0, 31.0, 2.0, -12.0, 3.0],
+        [45.0, 46.0, 3.0, -18.0, 4.0],
+        [60.0, 61.0, 3.0, -23.0, 6.0],
+        [64.0, 65.0, 4.0, -25.0, 6.0],
+    ];
+
+    #[test]
+    fn the_lines_of_text_are_where_chrome_puts_them() {
+        for [size, up, below, through, thick] in MEASURED {
+            let expected = [[below, thick], [through, thick]].map(|line| line.map(f32::to_bits));
+            assert_eq!(decoration_lines(size, up).map(|line| line.map(f32::to_bits)), expected, "{size}");
+        }
+    }
 }

@@ -189,10 +189,8 @@ pub fn joining_type(u: char) -> hb_arabic_joining_type_t {
                 return JOINING_TABLE[u as usize - 0x110BD + JOINING_OFFSET_0X110BD];
             }
         }
-        0x1E => {
-            if (0x1E900..=0x1E94B).contains(&u) {
-                return JOINING_TABLE[u as usize - 0x1E900 + JOINING_OFFSET_0X1E900];
-            }
+        0x1E if (0x1E900..=0x1E94B).contains(&u) => {
+            return JOINING_TABLE[u as usize - 0x1E900 + JOINING_OFFSET_0X1E900];
         }
         _ => {}
     }
