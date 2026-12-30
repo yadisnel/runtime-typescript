@@ -220,6 +220,29 @@ impl FunctionCx<'_, '_> {
         Ok(takes || gives || self.gives_no_list(&method, result))
     }
 
+    /// Whether the getter `member` of the class `key`, one of several that a read of a `result` may be of, only gives
+    /// primitives that no `result` is. The object is then of another class: the step of an iterator, whose `done` may be
+    /// missing, is not an object with a `value` of another type.
+    pub fn gives_another(
+        &mut self,
+        (key, member): (ClassKey, Member<'_>),
+        holders: &Holders,
+        (result, span): (&Type, Span),
+    ) -> Lower<bool> {
+        if holders.classes.len() == 1 && !holders.others {
+            return Ok(false);
+        }
+        let owner = self.cx.owner(key, member).unwrap_or(key);
+        let given = self.cx.member(owner, member, span)?.signature.ret;
+        let is_apart = |one: &Type| {
+            let is_primitive = is_number(one)
+                || matches!(one, Type::I1 | Type::Str | Type::BigInt | Type::Symbol | Type::Undefined | Type::Null);
+            is_primitive && !self.cx.fits(one, result)
+        };
+        let members = self.cx.members(&given);
+        Ok(!members.is_empty() && members.iter().all(is_apart))
+    }
+
     /// Whether a value of type `ty` is a promise when there is one: an optional call may give none.
     fn wants_promise(&self, ty: &Type) -> bool {
         let members = self.cx.members(ty);
