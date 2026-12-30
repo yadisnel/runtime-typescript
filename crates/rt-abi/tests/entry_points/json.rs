@@ -32,6 +32,8 @@ const TUPLE: u32 = 302;
 const TUPLE_SIZE: u32 = 0x70;
 /// The arrays of objects.
 const POINTERS: u32 = 303;
+const I64: u32 = 1 << 6;
+const U64: u32 = 1 << 7;
 const F64: u32 = 1 << 8;
 const POINTER: u32 = 1 << 9;
 const BIGINT: u32 = 1 << 10;
@@ -44,7 +46,7 @@ static TYPES: &[u32] = &[
     25,
     2,
     24,
-    HELD_UNION | 1 | F64 | POINTER | BIGINT | CLOSURE,
+    HELD_UNION | 1 | I64 | U64 | F64 | POINTER | BIGINT | CLOSURE,
     NUMBERS,
     32 | LIST,
     1,
@@ -125,6 +127,17 @@ fn elements<'a, T>(array: *mut u8) -> &'a [T] {
     }
 }
 
+/// The digits of a value that is held as an `i64` or as a `u64`.
+fn long(value: Unknown) -> String {
+    // SAFETY: a tag and two words of payload.
+    let [tag, digits, _] = unsafe { std::mem::transmute::<Unknown, [u64; 3]>(value) };
+    match tag {
+        1 => format!("i64 {}", digits.cast_signed()),
+        2 => format!("u64 {digits}"),
+        _ => format!("tag {tag}"),
+    }
+}
+
 /// The value as JSON, with the keys in their order.
 fn shown(value: Unknown) -> String {
     for (known, text) in [(Unknown::NULL, "null"), (Unknown::UNDEFINED, "undefined")] {
@@ -137,7 +150,9 @@ fn shown(value: Unknown) -> String {
             return known.to_string();
         }
     }
-    let Some(object) = value.as_object() else { return value.as_number().expect("a number").to_string() };
+    let Some(object) = value.as_object() else {
+        return value.as_number().map_or_else(|| long(value), |number| number.to_string());
+    };
     // SAFETY: a live object, with the header of its kind.
     let id = unsafe { rt_gc::object::header(object) }.type_id();
     let object = object.as_ptr();
@@ -301,11 +316,24 @@ fn the_elements_of_any_list_are_read_by_how_it_holds_them() {
         tuple.add(96).cast::<u32>().write(u32::MAX);
         tuple.add(104).cast::<u64>().write(1 << 63);
         assert_eq!(rt_list_length(tuple.as_ptr()), 11);
-        let elements = shown(Unknown::object(NonNull::new_unchecked(rt_unknown_list(tuple.as_ptr()))));
+        let texts = shown(Unknown::object(NonNull::new_unchecked(rt_unknown_list(tuple.as_ptr()))));
         assert_eq!(
-            elements,
-            "[true,-7,-9223372036854776000,0.25,undefined,4,\"in a union\",null,200,4294967295,9223372036854776000]"
+            texts,
+            "[true,-7,i64 -9223372036854775807,0.25,undefined,4,\"in a union\",null,200,4294967295,u64 9223372036854775808]"
         );
+        let longs = [
+            (1 << 53, 1 << 53, "9007199254740992", "9007199254740992"),
+            (-(1 << 53), 7, "-9007199254740992", "7"),
+            ((1 << 53) + 1, (1 << 53) + 1, "i64 9007199254740993", "i64 9007199254740993"),
+            (-(1 << 53) - 1, (1 << 63) - 1, "i64 -9007199254740993", "i64 9223372036854775807"),
+            (i64::MIN, u64::MAX, "i64 -9223372036854775808", "u64 18446744073709551615"),
+        ];
+        for (signed, unsigned, first, second) in longs {
+            tuple.add(16).cast::<i64>().write(signed);
+            tuple.add(104).cast::<u64>().write(unsigned);
+            let held = elements::<Unknown>(rt_unknown_list(tuple.as_ptr()));
+            assert_eq!([shown(held[2]), shown(held[10])], [first, second]);
+        }
     }
 }
 

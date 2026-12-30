@@ -1,0 +1,61 @@
+// `stream` (044): a function of the server that gives a page one value after another, in the events of a `text/event-stream`.
+import { error as report } from "../../lang/console.ts";
+import { answerOf, eventOf, PAUSE } from "../../sse/body.ts";
+import type { Ctx } from "../../web/context.ts";
+import { HttpError } from "../../web/http_error.ts";
+import { documentOf } from "./error.ts";
+import { checkMethod, ServerFunction, textOf } from "./function.ts";
+import { inputOfUrl } from "./input.ts";
+
+const INTERNAL = 500;
+
+export interface StreamOptions<O> {
+  /**
+   * The id of a value. The client that connects again sends the one of the last value that it got in `Last-Event-ID`, from
+   * which the function goes on.
+   */
+  id?: (value: O) => string;
+}
+
+type Run<I, O> = (ctx: Ctx, input: I) => AsyncIterable<O>;
+
+/** The last event of a stream that fails. The client reads only the errors that are for it. */
+function failure(error: unknown): string {
+  const isKnown = error instanceof HttpError && error.expose;
+  if (!isKnown) {
+    report(error);
+  }
+  const document = documentOf(isKnown ? error : new HttpError(INTERNAL));
+  return eventOf({ event: "fail", data: document });
+}
+
+export class Stream<I, O> extends ServerFunction {
+  readonly kind = "stream";
+  readonly #run: Run<I, O>;
+  readonly #options: StreamOptions<O>;
+
+  constructor(run: Run<I, O>, options: StreamOptions<O>) {
+    super();
+    this.#run = run;
+    this.#options = options;
+  }
+
+  async answer$(ctx: Ctx): Promise<Response> {
+    checkMethod(ctx, ["GET"]);
+    const { id } = this.#options;
+    return answerOf(ctx, this.#run(ctx, inputOfUrl<I>(ctx)), {
+      first: "",
+      pause: PAUSE,
+      write: (value) => eventOf({ data: textOf(value) ?? "null", id: id?.(value) }),
+      end: () => eventOf({ event: "end", data: "" }),
+      fail: failure,
+    });
+  }
+}
+
+export function stream<I, O>(
+  f: (ctx: Ctx, input: I) => AsyncIterable<O>,
+  options: StreamOptions<O> = {},
+): Stream<I, O> {
+  return new Stream(f, options);
+}

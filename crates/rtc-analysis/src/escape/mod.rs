@@ -29,6 +29,7 @@ use crate::mono::THEN;
 use crate::natives::Arguments;
 use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
+use crate::served::{self, SERVE};
 
 /// The size under which a function that runs inside and outside requests is compiled twice (cost rule of
 /// `contracts/escape-rules.md`).
@@ -123,14 +124,13 @@ pub fn analyze(
     });
     let built = summarize(model, reach, &flows);
     let settled = in_parallel(workers, built.len(), |id| Settled::new(&built[id].graph));
+    let known = Known { model, built: &built, settled: &settled, flows: &flows };
     let mut down = Down {
-        model,
-        built: &built,
-        settled: &settled,
-        flows: &flows,
+        known,
         contexts: BTreeMap::new(),
-        demands: BTreeMap::new(),
+        demands: Demands::default(),
         callers: BTreeMap::new(),
+        makers: known.makers(),
         pending: BTreeSet::new(),
     };
     down.start(reach, handlers, &facts);
@@ -143,7 +143,7 @@ pub fn analyze(
         }
     }
     let contexts = std::mem::take(&mut down.contexts);
-    let decided = Decided { model, flows: &flows, built: &built, settled: &settled, demands: &down.demands };
+    let decided = Decided { known, demands: &down.demands };
     let contexts: Vec<(FunctionId, Context)> = contexts.into_iter().collect();
     let mut escape = Escape::default();
     for part in in_parallel(workers, contexts.len(), |at| decided.function(contexts[at].0, &contexts[at].1)) {
@@ -183,48 +183,128 @@ fn summarize(model: &Model<'_>, reach: &Reach, flows: &[Flow]) -> Vec<Built> {
     built
 }
 
-/// What each function asks of its callers: what it stores in an object that it makes in the heap must be there too,
-/// and that object is there whatever the caller does with it.
-type Demands = BTreeMap<FunctionId, BTreeMap<Place, Life>>;
+/// What each function asks of its callers, and of the function that makes it for what it captures: what it stores in an
+/// object that it makes in the heap must be there too, and that object is there whatever they do with it.
+#[derive(Debug, Default)]
+struct Demands {
+    places: BTreeMap<FunctionId, BTreeMap<Place, Life>>,
+    /// The functions whose state is in the heap, so the environment it holds must be there too.
+    environments: BTreeMap<FunctionId, Reason>,
+}
 
-struct Down<'m, 'p> {
+/// What the first phase knows of every function.
+#[derive(Clone, Copy)]
+struct Known<'m, 'p> {
     model: &'m Model<'p>,
     built: &'m [Built],
     settled: &'m [Settled],
     flows: &'m [Flow],
+}
+
+impl Known<'_, '_> {
+    /// The functions that make the value of each one.
+    fn makers(&self) -> BTreeMap<FunctionId, BTreeSet<FunctionId>> {
+        let mut makers: BTreeMap<FunctionId, BTreeSet<FunctionId>> = BTreeMap::new();
+        for (maker, flow) in self.flows.iter().enumerate() {
+            for (_, made) in made(flow) {
+                makers.entry(made).or_default().insert(maker);
+            }
+        }
+        makers
+    }
+
+    /// How long the functions that `id` calls ask what it gives them to live, and those it makes what they capture.
+    fn demanded(&self, id: FunctionId, demands: &Demands) -> Vec<(Var, Life)> {
+        let calls = self.built[id].invocations.iter();
+        let calls = calls.filter_map(|(callee, places)| Some((demands.places.get(callee)?, places)));
+        let given =
+            calls.flat_map(|(asked, places)| places.iter().filter_map(|(place, var)| Some((*var, *asked.get(place)?))));
+        let mut out: Vec<(Var, Life)> = given.collect();
+        for (value, made) in made(&self.flows[id]) {
+            if let Some(reason) = demands.environments.get(&made) {
+                out.push((value, (Level::Core, *reason)));
+            }
+            // Code that is not known may call it, so what it asks of its captures may have no caller to go to.
+            for (place, life) in demands.places.get(&made).into_iter().flatten() {
+                let var = self.captured(id, made, place.label);
+                let var = if place.content { var.and_then(|var| self.settled[id].content(var)) } else { var };
+                out.extend(var.map(|var| (var, *life)));
+            }
+        }
+        out
+    }
+
+    /// The node in `maker` of what `made` captures under `label`.
+    fn captured(&self, maker: FunctionId, made: FunctionId, label: Label) -> Option<Var> {
+        let own = match label {
+            Label::Captured(symbol) => self.flows[maker].variables.get(&symbol),
+            Label::This if self.model.functions[made].kind == FunctionKind::Arrow => None,
+            _ => return None,
+        };
+        own.or_else(|| self.built[maker].labels.get(&label)).copied()
+    }
+
+    /// How long the values of `id` live when its callers ask `context`: what they see outlives the function.
+    fn lives(&self, id: FunctionId, context: &Context, demands: &Demands) -> Vec<Life> {
+        let nodes = &self.settled[id];
+        let mut asked = self.demanded(id, demands);
+        for (label, var) in &self.built[id].labels {
+            for (place, var) in places(nodes, *label, *var) {
+                // A parameter is a variable of the function; only what it holds is the caller's.
+                if place.content || !matches!(label, Label::Param(_) | Label::This) {
+                    let known = context.levels.get(&place).copied().unwrap_or_default();
+                    asked.push((var, higher(known, (Level::Request, Reason::Caller))));
+                }
+            }
+        }
+        nodes.lives(asked)
+    }
+}
+
+/// The function values that `flow` makes.
+fn made(flow: &Flow) -> impl Iterator<Item = (Var, FunctionId)> + '_ {
+    flow.ops.iter().filter_map(|op| if let Op::Function(value, id) = op { Some((*value, *id)) } else { None })
+}
+
+struct Down<'m, 'p> {
+    known: Known<'m, 'p>,
     contexts: BTreeMap<FunctionId, Context>,
     demands: Demands,
     callers: BTreeMap<FunctionId, BTreeSet<FunctionId>>,
+    makers: BTreeMap<FunctionId, BTreeSet<FunctionId>>,
     pending: BTreeSet<FunctionId>,
 }
 
 impl Down<'_, '_> {
     fn start(&mut self, reach: &Reach, handlers: &[(usize, String)], facts: &Facts) {
-        let roots = request_roots(self.model, handlers);
+        let roots = request_roots(self.known.model, handlers);
         for id in &roots {
-            let levels = self.everywhere(*id, (Level::Request, Reason::Caller));
-            self.join(*id, &Context { levels, inside: true, outside: false });
+            self.of_requests(*id);
         }
-        if self.model.program.thenables.is_some() {
+        if self.known.model.program.thenables.is_some() {
             // The runtime calls the `then` of the objects of the program.
             let then = |id: &&FunctionId| {
-                let info = &self.model.functions[**id];
+                let info = &self.known.model.functions[**id];
                 info.name == THEN && info.class.is_some() && !info.is_static
             };
             for id in reach.functions.iter().filter(then).copied().collect::<Vec<_>>() {
                 self.any_caller(id);
             }
         }
+        let server = served::file_of(self.known.model, SERVE);
         for id in &reach.functions {
-            if self.model.functions[*id].kind == FunctionKind::Module {
+            if self.known.model.functions[*id].kind == FunctionKind::Module {
                 self.join(*id, &Context { outside: true, ..Context::default() });
             }
-            for leaked in &self.built[*id].leaked {
-                if facts.served.is_none_or(|served| served.function != *leaked) {
+            let is_server = Some(self.known.model.functions[*id].node.file) == server;
+            for leaked in &self.known.built[*id].leaked {
+                if is_server {
+                    self.of_requests(*leaked);
+                } else if facts.served.iter().all(|served| served.function != *leaked) {
                     self.any_caller(*leaked);
                 }
             }
-            for exposed in exposed(self.model, &self.flows[*id], facts) {
+            for exposed in exposed(self.known.model, &self.known.flows[*id], facts) {
                 self.any_caller(exposed);
             }
         }
@@ -233,7 +313,13 @@ impl Down<'_, '_> {
     /// Every place of `id` at `level`.
     fn everywhere(&self, id: FunctionId, level: (Level, Reason)) -> BTreeMap<Place, (Level, Reason)> {
         let places = |label: &Label| [false, true].map(|content| (Place { label: *label, content }, level));
-        self.built[id].labels.keys().flat_map(places).collect()
+        self.known.built[id].labels.keys().flat_map(places).collect()
+    }
+
+    /// Only code of a request calls `id`, and it keeps nothing after it.
+    fn of_requests(&mut self, id: FunctionId) {
+        let levels = self.everywhere(id, (Level::Request, Reason::Caller));
+        self.join(id, &Context { levels, inside: true, outside: false });
     }
 
     /// Code nothing is known of may call `id`, inside a request or outside.
@@ -260,13 +346,13 @@ impl Down<'_, '_> {
     fn run(&mut self) {
         while let Some(id) = self.pending.pop_first() {
             let context = self.contexts[&id].clone();
-            let nodes = &self.settled[id];
-            let lives = lives((&self.built[id], nodes), &context, &self.demands);
+            let nodes = &self.known.settled[id];
+            let lives = self.known.lives(id, &context, &self.demands);
             self.demand(id, &lives);
             // What a task nothing waits for runs after its first suspension is outside the request.
-            let task = self.built[id].labels.get(&Label::Task).map(|v| lives[nodes.find(*v)].0);
-            let detached = self.model.functions[id].is_async && task == Some(Level::Core);
-            for (callee, places) in &self.built[id].invocations {
+            let task = self.known.built[id].labels.get(&Label::Task).map(|v| lives[nodes.find(*v)].0);
+            let detached = self.known.model.functions[id].is_async && task == Some(Level::Core);
+            for (callee, places) in &self.known.built[id].invocations {
                 let levels = places.iter().map(|(place, var)| (*place, lives[nodes.find(*var)])).collect();
                 let asked = Context { levels, inside: context.inside, outside: context.outside || detached };
                 self.callers.entry(*callee).or_default().insert(id);
@@ -275,10 +361,10 @@ impl Down<'_, '_> {
         }
     }
 
-    /// Finds what `id` asks of its callers, when its values live what `known` says.
+    /// Finds what `id` asks of its callers and its makers, when its values live what `known` says.
     fn demand(&mut self, id: FunctionId, known: &[Life]) {
-        let (built, nodes, flow) = (&self.built[id], &self.settled[id], &self.flows[id]);
-        let mut raised = demanded(built, &self.demands);
+        let (built, nodes, flow) = (&self.known.built[id], &self.known.settled[id], &self.known.flows[id]);
+        let mut raised = self.known.demanded(id, &self.demands);
         let cells = flow.captured.iter().map(|symbol| flow.variables[symbol]);
         // The state of a function that waits holds every value of the function, its arguments included.
         let kept = flow.sites.iter().map(|site| site.var).chain(cells).chain(flow.frame);
@@ -291,9 +377,15 @@ impl Down<'_, '_> {
             .map(|(place, var)| (place, lives[nodes.find(var)]))
             .filter(|(_, (level, _))| *level == Level::Core)
             .collect();
-        if self.demands.get(&id).is_none_or(|before| before.len() != asked.len()) {
-            self.demands.insert(id, asked);
+        let state = flow.sites.iter().filter(|site| site.kind == AllocationKind::State);
+        let kept = state.map(|site| known[nodes.find(site.var)]).find(|(level, _)| *level == Level::Core);
+        let is_new = kept.is_some_and(|(_, reason)| self.demands.environments.insert(id, reason).is_none());
+        if is_new || self.demands.places.get(&id).is_none_or(|before| before.len() != asked.len()) {
+            self.demands.places.insert(id, asked);
             self.pending.extend(self.callers.get(&id).into_iter().flatten());
+            // One that has no context yet reads what is asked of it when it gets one.
+            let makers = self.makers.get(&id).into_iter().flatten();
+            self.pending.extend(makers.filter(|maker| self.contexts.contains_key(maker)));
         }
     }
 }
@@ -302,27 +394,6 @@ impl Down<'_, '_> {
 fn places(nodes: &Settled, label: Label, var: Var) -> impl Iterator<Item = (Place, Var)> {
     let content = nodes.content(var).map(|held| (Place { label, content: true }, held));
     [(Place { label, content: false }, var)].into_iter().chain(content)
-}
-
-/// How long the functions that `built` calls ask what it gives them to live.
-fn demanded(built: &Built, demands: &Demands) -> Vec<(Var, Life)> {
-    let asked = built.invocations.iter().filter_map(|(callee, places)| Some((demands.get(callee)?, places)));
-    asked.flat_map(|(asked, places)| places.iter().filter_map(|(at, var)| Some((*var, *asked.get(at)?)))).collect()
-}
-
-/// How long the values of a function live when its callers ask `context`: what they see outlives the function.
-fn lives((built, nodes): (&Built, &Settled), context: &Context, demands: &Demands) -> Vec<Life> {
-    let mut asked = demanded(built, demands);
-    for (label, var) in &built.labels {
-        for (place, var) in places(nodes, *label, *var) {
-            // A parameter is a variable of the function; only what it holds is the caller's.
-            if place.content || !matches!(label, Label::Param(_) | Label::This) {
-                let known = context.levels.get(&place).copied().unwrap_or_default();
-                asked.push((var, higher(known, (Level::Request, Reason::Caller))));
-            }
-        }
-    }
-    nodes.lives(asked)
 }
 
 /// The functions the server calls with a request.
@@ -357,12 +428,18 @@ impl Escape {
     }
 }
 
+/// The region of the cell of a captured variable. A closure holds it, so it is never in the frame.
+fn cell_region(level: Level, context: &Context) -> Region {
+    match (level, context.inside, context.outside) {
+        (Level::Core, ..) | (_, false, _) => Region::Heap,
+        (_, true, false) => Region::Arena,
+        (_, true, true) => Region::Both,
+    }
+}
+
 /// What the second phase leaves to decide the region of every allocation.
 struct Decided<'m, 'p> {
-    model: &'m Model<'p>,
-    flows: &'m [Flow],
-    built: &'m [Built],
-    settled: &'m [Settled],
+    known: Known<'m, 'p>,
     demands: &'m Demands,
 }
 
@@ -370,24 +447,19 @@ impl Decided<'_, '_> {
     /// The regions of what the function `id` makes when its callers ask `context`.
     fn function(&self, id: FunctionId, context: &Context) -> Escape {
         let mut escape = Escape::default();
-        let (flow, built, nodes) = (&self.flows[id], &self.built[id], &self.settled[id]);
-        let lives = lives((built, nodes), context, self.demands);
+        let Known { model, built, settled, flows } = self.known;
+        let (flow, built, nodes) = (&flows[id], &built[id], &settled[id]);
+        let lives = self.known.lives(id, context, self.demands);
         for site in &flow.sites {
             let (region, reason) = placed(site, lives[nodes.find(site.var)], context, built);
             escape.allocations.insert((site.node, site.kind), Allocation { function: id, region, reason });
         }
         for symbol in &flow.captured {
-            // A closure holds it, so it is never in the frame.
             let (level, _) = lives[nodes.find(flow.variables[symbol])];
-            let region = match (level, context.inside, context.outside) {
-                (Level::Core, ..) | (_, false, _) => Region::Heap,
-                (_, true, false) => Region::Arena,
-                (_, true, true) => Region::Both,
-            };
-            escape.captured.insert(*symbol, region);
+            escape.captured.insert(*symbol, cell_region(level, context));
         }
-        let info = &self.model.functions[id];
-        let rest = lower_calls::rest_position(self.model, id).and_then(|at| built.labels.get(&Label::Param(at)));
+        let info = &model.functions[id];
+        let rest = lower_calls::rest_position(model, id).and_then(|at| built.labels.get(&Label::Param(at)));
         if rest.is_some_and(|rest| lives[nodes.find(*rest)].0 == Level::Core) {
             escape.kept_rests.insert(info.node);
         }

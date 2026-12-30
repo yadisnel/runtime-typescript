@@ -17,7 +17,7 @@ export declare class Bytes {
   startsWith(p: Bytes): boolean;
   endsWith(p: Bytes): boolean;
   split(sep: u8 | Bytes): Bytes[];
-  toUint8Array(): Uint8Array;
+  toUint8Array(): Uint8Array<ArrayBuffer>;
   asUint8Array(): Readonly<Uint8Array>;
   toText(fatal?: boolean): string;
   toHex(): string;

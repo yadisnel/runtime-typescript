@@ -13,13 +13,32 @@ use rt_project::project::Project;
 use rtc_diag::{Diagnostic, Origin, Report, terminal};
 use rtc_resolve::provider::MemoryProvider;
 
-const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
+/// Without the metrics of a server, whose module would be in every program.
+const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\n";
 
 /// The declarations of the modules, as their contracts write them.
 const DECLARED: &str = "crates/rtc-tests/std";
-/// The modules that `std/` has whole and that have declarations too. A program is checked with the module itself, whose
-/// bodies say more than its signatures: which type parameters are of keys, for one.
-const WHOLE: [&str; 1] = ["collections"];
+/// The modules of `std/` that have declarations too. A program is checked with the module itself, whose bodies say more
+/// than its signatures: which type parameters are of keys, for one. Those that they import are here too.
+const OWN: [&str; 14] = [
+    "bytes",
+    "collections",
+    "core",
+    "encoding",
+    "i18n",
+    "log",
+    "metrics",
+    "net",
+    "num",
+    "result",
+    "sync",
+    "text",
+    "time",
+    "trace",
+];
+
+/// The symbols of a contract that their module does not have: a program that names one is checked with the declarations.
+const MISSING: [(&str, &str); 1] = [("i18n", "useT")];
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -42,9 +61,20 @@ pub fn declared_folder(name: &str) -> PathBuf {
     if declared.join("mod.ts").is_file() { declared } else { root().join("std").join(name) }
 }
 
-/// The folder of the module that a program imports.
-fn module_folder(name: &str) -> PathBuf {
-    if WHOLE.contains(&name) { root().join("std").join(name) } else { declared_folder(name) }
+/// The folder of the module that the program of `files` imports.
+fn module_folder(name: &str, files: &[(String, String)]) -> PathBuf {
+    let is_missing = |(module, symbol): &(&str, &str)| *module == name && files.iter().any(|(_, t)| t.contains(symbol));
+    // The router calls what the files of `src/routes/` export, with functions that no contract has.
+    let has_routes = files.iter().any(|(path, _)| path.starts_with("src/routes/"));
+    let is_own = (OWN.contains(&name) || has_routes) && !MISSING.iter().any(is_missing);
+    if is_own { root().join("std").join(name) } else { declared_folder(name) }
+}
+
+/// The folders of `std/` that are no module, whose files the modules import.
+fn shared_folders() -> Vec<String> {
+    let folders = fs::read_dir(root().join("std")).expect("the library").map(|entry| entry.expect("a folder").path());
+    let shared = folders.filter(|path| path.is_dir() && !path.join("mod.ts").is_file());
+    shared.map(|path| path.file_name().expect("a name").to_string_lossy().into_owned()).collect()
 }
 
 /// The modules, by name.
@@ -57,8 +87,12 @@ pub fn modules() -> Vec<String> {
     names.into_iter().collect()
 }
 
+fn is_jsx(path: &str) -> bool {
+    Path::new(path).extension().is_some_and(|extension| extension == "tsx")
+}
+
 /// Checks the files of a project, by their path in it. The library is there for a project that imports one of its
-/// modules: without it, what an example of the catalogue gives does not change when the library grows.
+/// modules or has a page, which the router renders with them: without it, what an example of the catalogue gives does not change when the library grows.
 pub fn check(files: &[(String, String)]) -> Analysis {
     let mut provider = MemoryProvider::default();
     for (path, text) in files {
@@ -69,11 +103,17 @@ pub fn check(files: &[(String, String)]) -> Analysis {
     let library = program.ancestors().nth(2).expect("the folder of the build").join("std");
     let names = modules();
     let is_imported = |name: &String| files.iter().any(|(_, text)| text.contains(&format!("\"rt:{name}\"")));
-    for name in names.iter().filter(|_| names.iter().any(is_imported)) {
-        let folder = module_folder(name);
-        for path in files_in(&folder) {
-            let at = library.join(name).join(path.strip_prefix(&folder).expect("a file of the module"));
-            provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the module"));
+    let has_pages = files.iter().any(|(path, _)| path.starts_with("src/routes/") && is_jsx(path));
+    let has_library = has_pages || names.iter().any(is_imported);
+    let shared = shared_folders();
+    for name in names.iter().chain(&shared).filter(|_| has_library) {
+        // The declarations go over the files of the module, which others import.
+        let own = root().join("std").join(name);
+        for folder in [own, module_folder(name, files)].iter().filter(|folder| folder.is_dir()) {
+            for path in files_in(folder) {
+                let at = library.join(name).join(path.strip_prefix(folder).expect("a file of the module"));
+                provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the module"));
+            }
         }
     }
     let project = Project { folder: "/p".into(), manifest: manifest::read(MANIFEST, 0).expect("a right manifest") };

@@ -2,7 +2,10 @@
 
 use rt_crypto::aes::{Aes, InvalidKeyLength};
 use rt_crypto::chacha20poly1305::{ChaCha20Poly1305, Poly1305, extended, hchacha20};
-use rt_crypto::modes::{AesGcm, DecryptError, cbc_decrypt, cbc_encrypt, ctr_xor};
+use rt_crypto::modes::{
+    AesGcm, DecryptError, InvalidWrap, cbc_decrypt, cbc_encrypt, ctr_xor, ctr_xor_bits, unwrap_key,
+    wrap_key,
+};
 
 use crate::common::{cavp, check, field, hex, wycheproof};
 
@@ -179,4 +182,47 @@ fn poly1305_in_pieces_matches_one_shot_and_rfc_8439_section_2_5_2() {
     p.update(&msg[5..21]);
     p.update(&msg[21..]);
     assert_eq!(p.finish().to_vec(), hex("a8061dc1305136c6c22b8baf0c0127a9"));
+}
+
+#[test]
+fn a_short_counter_goes_back_to_zero_alone() {
+    let aes = Aes::new(&[7; 16]).expect("key");
+    let mut data = [0u8; 80];
+    let mut counter = [0xab; 16];
+    counter[15] = 0xae;
+    ctr_xor_bits(&aes, &counter, 2, &mut data);
+    for (at, last) in [0xae, 0xaf, 0xac, 0xad, 0xae].into_iter().enumerate() {
+        let mut block = [0xab; 16];
+        block[15] = last;
+        aes.encrypt_block(&mut block);
+        assert_eq!(data[16 * at..][..16], block, "block {at}");
+    }
+    let mut whole = [0u8; 40];
+    ctr_xor(&aes, &[0xff; 16], &mut whole);
+    let mut given = [0u8; 40];
+    ctr_xor_bits(&aes, &[0xff; 16], 128, &mut given);
+    assert_eq!(given, whole);
+}
+
+#[test]
+fn aes_key_wrap_matches_wycheproof() {
+    let n = wycheproof("aes_wrap_test.json", |c| {
+        let aes = Aes::new(&c.hex("key")).expect("key");
+        let (key, wrapped) = (c.hex("msg"), c.hex("ct"));
+        let opened = unwrap_key(&aes, &wrapped);
+        check(c, opened.as_ref() == Ok(&key));
+        if opened.is_ok() {
+            assert_eq!(wrap_key(&aes, &key), Ok(wrapped));
+        }
+    });
+    assert_eq!(n, 165);
+}
+
+#[test]
+fn aes_key_wrap_rejects_other_lengths() {
+    let aes = Aes::new(&[7; 32]).expect("key");
+    assert_eq!(wrap_key(&aes, &[0; 8]), Err(InvalidWrap));
+    assert_eq!(wrap_key(&aes, &[0; 17]), Err(InvalidWrap));
+    assert_eq!(unwrap_key(&aes, &[0; 16]), Err(InvalidWrap));
+    assert_eq!(unwrap_key(&aes, &[0; 25]), Err(InvalidWrap));
 }

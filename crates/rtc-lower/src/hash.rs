@@ -59,19 +59,22 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `value`, or 0 when it is −0.
-    pub fn map_key(&mut self, value: Value, span: Span) -> Lower<Value> {
+    pub fn map_key(&mut self, value: Value) -> Value {
         match self.ty(value) {
             Type::F64 => {
                 let zero = self.number(0.0);
-                Ok(self.binary(BinaryOp::Fadd, value, zero, Type::F64))
+                self.binary(BinaryOp::Fadd, value, zero, Type::F64)
             }
             union @ Type::Union(_) if self.cx.members(&union).contains(&Type::F64) => {
-                self.per_member(value, &union.clone(), |f, inner, _| {
-                    let key = f.map_key(inner, span)?;
-                    f.convert(key, &union, span).map(Some)
-                })
+                let is_float = self.holds(value, |member| *member == Type::F64);
+                let key = |f: &mut Self| {
+                    let (number, zero) = (f.payload(value, &Type::F64), f.number(0.0));
+                    let key = f.binary(BinaryOp::Fadd, number, zero, Type::F64);
+                    f.as_member(key, &union)
+                };
+                self.either(is_float, &union, key, |_| value)
             }
-            _ => Ok(value),
+            _ => value,
         }
     }
 }

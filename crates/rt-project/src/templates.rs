@@ -18,6 +18,25 @@ pub const CLAUDE: &str = include_str!("../templates/agents/CLAUDE.md");
 /// The servers of the Model Context Protocol, with `rt mcp`.
 pub const SERVERS: &str = include_str!("../templates/agents/mcp.json");
 
+const ADD_MIGRATION: &str = include_str!("../templates/skills/rt-add-migration.md");
+const ADD_MODULE: &str = include_str!("../templates/skills/rt-add-module.md");
+const ADD_ROUTE: &str = include_str!("../templates/skills/rt-add-route.md");
+const ADD_SERVER_FUNCTION: &str = include_str!("../templates/skills/rt-add-server-function.md");
+const FIX_DIAGNOSTICS: &str = include_str!("../templates/skills/rt-fix-diagnostics.md");
+/// The skills for coding agents (070 FR-003), in the folders where they look for them. rt owns these files.
+pub const SKILLS: [(&str, &str); 10] = [
+    (".agents/skills/rt-add-migration/SKILL.md", ADD_MIGRATION),
+    (".agents/skills/rt-add-module/SKILL.md", ADD_MODULE),
+    (".agents/skills/rt-add-route/SKILL.md", ADD_ROUTE),
+    (".agents/skills/rt-add-server-function/SKILL.md", ADD_SERVER_FUNCTION),
+    (".agents/skills/rt-fix-diagnostics/SKILL.md", FIX_DIAGNOSTICS),
+    (".claude/skills/rt-add-migration/SKILL.md", ADD_MIGRATION),
+    (".claude/skills/rt-add-module/SKILL.md", ADD_MODULE),
+    (".claude/skills/rt-add-route/SKILL.md", ADD_ROUTE),
+    (".claude/skills/rt-add-server-function/SKILL.md", ADD_SERVER_FUNCTION),
+    (".claude/skills/rt-fix-diagnostics/SKILL.md", FIX_DIAGNOSTICS),
+];
+
 /// The word of a template that the name of the project replaces.
 const NAME: &str = "{{name}}";
 
@@ -94,7 +113,7 @@ impl Template {
     pub fn files(&self, name: &str, there: impl Fn(&str) -> bool) -> Vec<(&'static str, String)> {
         let agents = [("AGENTS.md", AGENTS), ("CLAUDE.md", CLAUDE), (".mcp.json", SERVERS)];
         let example = if self.example.iter().any(|(path, _)| there(path)) { &[][..] } else { self.example };
-        let all = self.files.iter().chain(&NEW).chain(example).chain(&agents);
+        let all = self.files.iter().chain(&NEW).chain(example).chain(&agents).chain(&SKILLS);
         all.map(|(path, text)| (*path, text.replace(NAME, name))).collect()
     }
 }

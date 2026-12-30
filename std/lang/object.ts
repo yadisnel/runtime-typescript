@@ -38,13 +38,14 @@ export function hasOwn<Self, Key>(object: Self, key: Key): boolean {
 }
 
 export function is<T>(first: T, second: T): boolean {
+  const isSame = first === second;
   if (typeof first === "number" && typeof second === "number") {
     // The inverses tell 0 from -0, and only a NaN differs from itself.
     const one = toNumber(first);
     const other = toNumber(second);
-    return first === second ? one !== 0 || 1 / one === 1 / other : one !== one && other !== other;
+    return isSame ? one !== 0 || 1 / one === 1 / other : one !== one && other !== other;
   }
-  return first === second;
+  return isSame;
 }
 
 export function isFrozen<Self>(object: Self): boolean {

@@ -162,7 +162,7 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<()> {
         let mut views = Vec::new();
         for &shape in shapes {
-            views.push((self.cx.shape_type(shape, &[], span)?, shape));
+            views.push((self.cx.own_shape_type(shape, span)?, shape));
         }
         // An object of a class is one of its superclass too, so the class asks first.
         views.sort_by_key(|(ty, _)| std::cmp::Reverse(self.cx.ancestors(ty)));

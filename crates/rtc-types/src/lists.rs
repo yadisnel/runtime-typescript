@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use crate::intern::{Interner, NUMBER_INDEX_KEY, Property, Signature, Type, TypeId, well_known};
-use crate::relate::{Relations, apparent_member};
+use crate::relate::{Relations, apparent_member, gives};
 
 /// The primitives with members that a value of an object type may be.
 const PRIMITIVES: [TypeId; 5] =
@@ -56,7 +56,16 @@ impl Lists {
         }
         let mut found = PRIMITIVES.to_vec();
         found.retain(|primitive| {
-            let has_some = properties.iter().any(|own| has_member(types, *primitive, &own.name));
+            let mut has_some = false;
+            for own in &properties {
+                let Some(member) = apparent_member(types, *primitive, &own.name) else { continue };
+                // A member whose type is not known is a function: no text goes where `trim` is a `boolean`.
+                let function = gives(types, well_known::ERROR);
+                if member == well_known::ERROR && !self.relations.assignable(types, function, own.ty) {
+                    return false;
+                }
+                has_some = true;
+            }
             has_some && self.relations.assignable(types, *primitive, ty)
         });
         found

@@ -8,6 +8,7 @@ use rtc_swc::common::Span;
 use crate::array_reads::{ADDS, READS, WRITES};
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
+use crate::integers::is_number;
 
 /// Whether an array with elements of type `element` may be one of a narrower element.
 pub(crate) fn may_show(element: &Type) -> bool {
@@ -48,7 +49,8 @@ impl FunctionCx<'_, '_> {
             let read = Signature::new(vec![made.clone(), Type::I64], shown.clone());
             emit(self.cx, named(READS, &module), span, &read, None, |f, params| {
                 let element = f.element(params[0], params[1], &kept);
-                let element = f.convert(element, &shown, span)?;
+                let is_unknown = f.cx.is_unknown(&shown);
+                let element = if is_unknown { f.as_unknown(element, span)? } else { f.convert(element, &shown, span)? };
                 f.body.end(Op::Return(Some(element)));
                 Ok(())
             })?;
@@ -85,6 +87,9 @@ impl FunctionCx<'_, '_> {
         let members = self.cx.members(kept);
         if members.contains(&from) {
             return self.convert(value, kept, span);
+        }
+        if is_number(&from) && members.iter().any(is_number) {
+            return self.number_back(value, kept, span);
         }
         if self.cx.is_view(&from) {
             let whole = self.seen_through(value);

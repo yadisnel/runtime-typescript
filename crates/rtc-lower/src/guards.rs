@@ -13,6 +13,7 @@ use crate::calls::Arguments;
 use crate::captures::declared;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::exprs::bare;
+use crate::integers::native_of;
 use crate::validate_gen::Walk;
 
 /// Whether `expr` is a name or a property of one, which is what keeps the type that a guard tells.
@@ -180,8 +181,15 @@ impl FunctionCx<'_, '_> {
             return self.only_if_is(value, (from, told), span);
         }
         let source = self.ty(value);
+        let is_any = self.cx.takes_any_number(&source);
+        if is_any && self.cx.members(target).iter().any(|member| native_of(member).is_some()) {
+            // Only its value says whether a number is one of a native type.
+            return self.only_if_is(value, (from, told), span);
+        }
         let members = self.cx.members(&source);
-        let others: Vec<&Type> = members.iter().filter(|member| !self.cx.fits(member, target)).collect();
+        let fits =
+            |member: &Type| self.cx.fits(member, target) || is_any && self.cx.number_for(member, target).is_some();
+        let others: Vec<&Type> = members.iter().filter(|member| !fits(member)).collect();
         if others.is_empty() || others.len() == members.len() {
             return Ok(());
         }

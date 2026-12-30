@@ -1,0 +1,35 @@
+/name: type: Expected string, received number.
+/age: required: This field is required.
+/age: integer: Expected a whole number (i32).
+/age: integer: Expected a whole number (i32).
+(root): type: Expected object, received array.
+(root): type: Expected object, received null.
+(root): type: Expected string, received number.
+(root): max: Must be 1.7976931348623157e+308 or less.
+/at/city: type: Expected string, received boolean.
+/at/a~1b~0c: type: Expected boolean, received number.
+/tags/1: type: Expected string, received number.
+/tags/3: type: Expected string, received null.
+/pair: minLength: The length must be 2 or more.
+/level: enum: Expected one of these values: "high" | "low".
+/shape/radius: type: Expected number, received string.
+/either: type: Expected string | i32 | null, received array.
+/one: enum: Expected one of these values: 1.
+/yes: enum: Expected one of these values: true.
+/nothing: type: Expected null, received number.
+/price: type: Expected decimal, received string.
+/short: maxLength: The length must be 3 or less.
+/many: minLength: The length must be 2 or more.
+/low: max: Must be 10 or less.
+(root): type: Expected object, received object.
+(root): type: Expected object, received object.
+(root): maxLength: The length must be 2 or less.
+(root): minLength: The length must be 2 or more.
+/pair: maxLength: The length must be 2 or less.
+read
+/name: type: Expected string, received number.
+ERR_JSON_SYNTAX JSON at line 2, column 9: unexpected character
+ERR_JSON_SYNTAX JSON at line 1, column 27: unexpected character after the value
+ERR_JSON_DEPTH JSON at line 1, column 513: more than 512 levels of nesting
+100 /99
+7 true

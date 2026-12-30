@@ -81,14 +81,16 @@ fn reader(name: String, step: &Step<'_>, next: Option<String>) -> Function {
 
 /// Makes the reads of `module` calls of the functions `names`, by the value of the promise.
 fn change_module(module: &mut Module, names: &BTreeMap<Text, String>) {
-    let mut functions = std::mem::take(&mut module.functions);
     let mut called: BTreeMap<String, Signature> = BTreeMap::new();
-    for function in &mut functions {
+    let mut written = Vec::new();
+    // The module keeps its functions meanwhile: the types of the calls come from them.
+    for (at, function) in module.functions.iter().enumerate() {
         let reads = |op: &Op| matches!(op, Op::Unary { op: UnaryOp::PromiseValue, .. });
         if !function.blocks.iter().flat_map(|block| &block.insts).any(|inst| reads(&inst.op)) {
             continue;
         }
         let types = types_of(module, function);
+        let mut function = function.clone();
         for inst in function.blocks.iter_mut().flat_map(|block| &mut block.insts) {
             let Op::Unary { op: UnaryOp::PromiseValue, arg } = inst.op else { continue };
             let promise = &types[arg.0 as usize];
@@ -101,8 +103,11 @@ fn change_module(module: &mut Module, names: &BTreeMap<Text, String>) {
             called.insert(name.clone(), Signature::new(vec![promise.clone()], (**value).clone()));
             inst.op = Op::Call { function: name.clone(), args: vec![arg] };
         }
+        written.push((at, function));
     }
-    module.functions = functions;
+    for (at, function) in written {
+        module.functions[at] = function;
+    }
     let own = format!("{}#", module.name);
     let others = called.into_iter().filter(|(name, _)| !name.starts_with(&own));
     module.declarations.extend(others.map(|(name, signature)| Declaration { name, signature }));

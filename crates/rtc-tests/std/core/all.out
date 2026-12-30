@@ -1,0 +1,18 @@
+list 1 2 3 | 1 2 3 4
+same core true false
+map a 3 5 xyz 2
+class true 5 false
+cycle true second false
+mixed 0.5 text ñ 3 1208925819614629174706176 true null undefined undefined
+fields 2.5 true 7 false
+rest 1970-01-02T00:00:00.000Z 2 3 251
+error NotFound no k k
+no core RangeError ERR_OUT_OF_RANGE
+cores 0 1 2 0
+every core 1 2
+numbers 0 0 1
+heard one one | one
+read three three | one one | rt_channel_dropped_total 4
+Error ERR_CHANNEL_CLOSED
+TypeError ERR_CHANNEL_TYPE
+RangeError ERR_OUT_OF_RANGE

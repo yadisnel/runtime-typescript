@@ -39,8 +39,8 @@ pub struct Given {
 struct Invocation {
     id: FunctionId,
     nodes: BTreeMap<Label, Var>,
-    /// The invocation whose callee makes this call, by index.
-    within: Option<usize>,
+    /// The invocation of a call of the function of the graph that this one is inside of, by index: itself for one of them.
+    root: usize,
 }
 
 struct Builder<'m, 'p> {
@@ -52,6 +52,8 @@ struct Builder<'m, 'p> {
     /// The invocation whose callee makes a call, by index, for those the function does not make itself.
     within: BTreeMap<usize, usize>,
     invocations: Vec<Invocation>,
+    /// The first invocation of each function under each call of the function of the graph.
+    under: BTreeMap<(usize, FunctionId), usize>,
     /// What each call already runs.
     done: BTreeSet<(usize, Target)>,
     changed: bool,
@@ -67,6 +69,7 @@ pub fn build(model: &Model<'_>, flow: &Flow, summaries: &[Summary]) -> Built {
         calls: Vec::new(),
         within: BTreeMap::new(),
         invocations: Vec::new(),
+        under: BTreeMap::new(),
         done: BTreeSet::new(),
         changed: true,
     };
@@ -197,7 +200,7 @@ impl Builder<'_, '_> {
         self.changed = true;
         match target {
             Target::Function(id) => match self.running(index, id) {
-                Some(invocation) => self.run_again(invocation, call),
+                Some(invocation) => self.run_again(invocation, call, callee),
                 None => self.invoke(index, id, call, callee),
             },
             Target::Settle(promise) => {
@@ -250,16 +253,22 @@ impl Builder<'_, '_> {
         }
     }
 
-    /// The invocation of function `id` that the call `index` is inside of.
+    /// The invocation of function `id` under the same call of the function of the graph as the call `index`, which is
+    /// inside an invocation.
     fn running(&self, index: usize, id: FunctionId) -> Option<usize> {
-        let outward = |at: &usize| self.invocations[*at].within;
-        std::iter::successors(self.within.get(&index).copied(), outward).find(|at| self.invocations[*at].id == id)
+        let root = self.invocations[*self.within.get(&index)?].root;
+        self.under.get(&(root, id)).copied()
     }
 
-    /// A call, inside an invocation, of the same function, as `next(next)` makes: it has the nodes of that invocation,
-    /// so that a function that calls itself through its arguments has an end.
-    fn run_again(&mut self, invocation: usize, call: &CallOp) {
+    /// One more call of a function under one call of the function of the graph: it has the nodes of the first, so that
+    /// a function that calls itself through its arguments has an end, and functions that take functions are not
+    /// followed along every path between them, whose number grows with the power of their depth.
+    fn run_again(&mut self, invocation: usize, call: &CallOp, callee: Option<Var>) {
         let (id, nodes) = (self.invocations[invocation].id, self.invocations[invocation].nodes.clone());
+        self.keep_environment(callee, self.model.functions[id].is_generator, nodes.get(&Label::Task).copied());
+        if let (Some(this), Some(to)) = (call.this, nodes.get(&Label::This)) {
+            self.graph().flow(this, *to);
+        }
         self.pass(id, call, &nodes);
         for (label, into) in [(Label::Return, call.result), (Label::Throw, call.thrown)] {
             if let Some(from) = nodes.get(&label) {
@@ -296,8 +305,9 @@ impl Builder<'_, '_> {
         }
         summary.apply(self.graph(), &places);
         let invocation = self.invocations.len();
-        let within = self.within.get(&index).copied();
-        self.invocations.push(Invocation { id, nodes: nodes.clone(), within });
+        let root = self.within.get(&index).map_or(invocation, |within| self.invocations[*within].root);
+        self.invocations.push(Invocation { id, nodes: nodes.clone(), root });
+        self.under.insert((root, id), invocation);
         self.given_calls(invocation, &summary.callbacks(), &nodes, &places);
         self.built.invocations.push((id, places));
     }

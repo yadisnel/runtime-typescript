@@ -1,0 +1,29 @@
+application/xml; charset=utf-8; public, max-age=300; 256
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http:
+application/xml; charset=utf-8; public, max-age=300; 256
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http:
+application/xml; charset=utf-8; public, max-age=300; 256
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http:
+404
+application/xml; charset=utf-8; public, max-age=300; 246
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<sitemap><loc>https://a.example/sitemap-1.xml</loc></s
+application/xml; charset=utf-8; public, max-age=300; 261
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http:
+404
+text/plain; charset=utf-8; public, max-age=300; 71
+User-agent: *
+Disallow: /admin
+
+Sitemap: https://a.example/sitemap.xml
+application/manifest+json; public, max-age=300; 28
+{"name":"A","start_url":"/"}
+application/manifest+json; public, max-age=300; 28
+{"name":"A","start_url":"/"}
+few few many robots manifest
+sitemap-1.xml 1, sitemap-12.xml 1, sitemap-9.xml 2, sitemap-.xml 3, sitemap-a.xml 3, sitemap-1 3

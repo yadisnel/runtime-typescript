@@ -1,4 +1,4 @@
-//! What the tasks of a core wait for: something that one of them has, or that all look at.
+//! What the tasks of a core wait for: something that one of them has or gives, or that all look at.
 
 use std::cell::{Cell, RefCell};
 use std::future::poll_fn;
@@ -24,6 +24,47 @@ impl Waiters {
     /// Makes every task look again.
     pub fn wake(&self) {
         self.0.take().into_iter().for_each(Waker::wake);
+    }
+}
+
+/// A value that a task waits for and another one gives.
+#[derive(Debug)]
+pub struct Slot<T> {
+    value: RefCell<Option<T>>,
+    waker: RefCell<Option<Waker>>,
+}
+
+impl<T> Default for Slot<T> {
+    fn default() -> Self {
+        Self { value: RefCell::new(None), waker: RefCell::new(None) }
+    }
+}
+
+impl<T> Slot<T> {
+    /// Gives the value.
+    pub fn settle(&self, value: T) {
+        self.value.replace(Some(value));
+        if let Some(waker) = self.waker.take() {
+            waker.wake();
+        }
+    }
+
+    /// Whether there is a value that nobody took.
+    #[must_use]
+    pub fn is_settled(&self) -> bool {
+        self.value.borrow().is_some()
+    }
+
+    /// Waits for the value and takes it.
+    pub async fn wait(&self) -> T {
+        poll_fn(|context| {
+            if let Some(value) = self.value.take() {
+                return Poll::Ready(value);
+            }
+            self.waker.replace(Some(context.waker().clone()));
+            Poll::Pending
+        })
+        .await
     }
 }
 
@@ -59,6 +100,18 @@ mod tests {
     use std::task::Context;
 
     use super::*;
+
+    #[test]
+    fn a_value_waits_for_its_task() {
+        let slot = Slot::default();
+        let mut context = Context::from_waker(Waker::noop());
+        let mut task = pin!(slot.wait());
+        assert!(task.as_mut().poll(&mut context).is_pending());
+        slot.settle(1);
+        assert!(slot.is_settled());
+        assert_eq!(task.as_mut().poll(&mut context), Poll::Ready(1));
+        assert!(!slot.is_settled());
+    }
 
     #[test]
     fn one_task_has_the_gate_and_one_that_leaves_stops_nobody() {

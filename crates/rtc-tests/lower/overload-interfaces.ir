@@ -159,19 +159,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -618,24 +618,24 @@ fn @main.ts#run() -> str span(main.ts:61:8) {
     local plains v48
     local read v65
 block0:
-    v0 = alloc_heap struct<2> span(62:16)
+    v0 = alloc_arena struct<2> span(62:16)
     call @main.ts#Both.@constructor(v0)
     v1 = cast.ptr v0
     v2 = iconst.i64 3 span(65:3)
     v3 = alloc_arena array<union<0>>, v2
-    v4 = alloc_heap struct<1> span(65:16)
+    v4 = alloc_stack struct<1> span(65:16)
     call @main.ts#Plain.@constructor(v4)
     v5 = cast.ptr v4
     v6 = call @main.ts#through(v5) span(65:8)
     v7 = make_union 0, 2, v6 span(65:3)
     array_push v3, v7
-    v8 = alloc_heap struct<4> span(65:38)
+    v8 = alloc_stack struct<4> span(65:38)
     call @main.ts#Made.@constructor(v8)
     v9 = cast.ptr v8
     v10 = call @main.ts#through(v9) span(65:30)
     v11 = make_union 0, 2, v10 span(65:3)
     array_push v3, v11
-    v12 = alloc_heap struct<5> span(65:59)
+    v12 = alloc_stack struct<5> span(65:59)
     call @main.ts#Wide.@constructor(v12)
     v13 = cast.ptr v12
     v14 = call @main.ts#through(v13) span(65:51)
@@ -690,11 +690,11 @@ block4:
     call @main.ts#show(v17)
     v47 = iconst.i64 2 span(67:27)
     v48 = alloc_arena array<ptr>, v47
-    v49 = alloc_heap struct<1> span(67:28)
+    v49 = alloc_arena struct<1> span(67:28)
     call @main.ts#Plain.@constructor(v49)
     v50 = cast.ptr v49
     array_push v48, v50 span(67:27)
-    v51 = alloc_heap struct<5> span(67:41)
+    v51 = alloc_arena struct<5> span(67:41)
     call @main.ts#Wide.@constructor(v51)
     v52 = cast.ptr v51
     array_push v48, v52 span(67:27)
@@ -721,7 +721,7 @@ block4:
     v69 = call_indirect v65(v68) span(70:8)
     v70 = make_union 0, 0, v69 span(70:3)
     array_push v67, v70
-    v71 = alloc_heap struct<5> span(70:23)
+    v71 = alloc_stack struct<5> span(70:23)
     call @main.ts#Wide.@constructor(v71)
     v72 = cast.ptr v71
     v73 = strconst "w" span(70:39)

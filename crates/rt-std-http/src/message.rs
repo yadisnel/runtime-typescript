@@ -12,7 +12,6 @@ use rt_std_web::url::{Part, Url};
 use crate::sender::Client;
 
 const BAD_REQUEST: u16 = 400;
-const UNSUPPORTED_MEDIA_TYPE: u16 = 415;
 const NOT_IMPLEMENTED: u16 = 501;
 /// The methods that no `Request` has, whose requests no program sees.
 const NOT_FOR_PROGRAMS: [&str; 3] = ["CONNECT", "TRACE", "TRACK"];
@@ -20,21 +19,16 @@ const HOST: &str = "host";
 /// The scheme of a URL when no proxy says another.
 const SCHEME: &str = "http";
 const CONTENT_TYPE: &str = "content-type";
-const CONTENT_ENCODING: &str = "content-encoding";
-/// The encoding of a body that has none.
-const IDENTITY: &str = "identity";
 
-/// The request that the program gets for the `request` of `client`, which came to `address`.
+/// The request that the program gets for the `request` of `client`, which came to `address`. The body of one that
+/// `is_large` has not come.
 ///
 /// # Errors
 ///
 /// The status of the answer to a request that the program does not get.
-pub fn received(request: Request, client: &Client, address: &str) -> Result<Received, u16> {
+pub fn received(request: Request, client: &Client, address: &str, is_large: bool) -> Result<Received, u16> {
     if NOT_FOR_PROGRAMS.contains(&request.method.as_str()) {
         return Err(NOT_IMPLEMENTED);
-    }
-    if !request.body.is_empty() && is_encoded(&request) {
-        return Err(UNSUPPORTED_MEDIA_TYPE);
     }
     let host = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(HOST));
     let host = client.host.as_deref().or(host.map(|(_, host)| host.as_str()));
@@ -42,14 +36,7 @@ pub fn received(request: Request, client: &Client, address: &str) -> Result<Rece
     let url = url(client.scheme.unwrap_or(SCHEME), host, &request.target).ok_or(BAD_REQUEST)?;
     let headers = request.headers.into_iter().map(|(name, value)| (name, byte_string(&value))).collect();
     let address = client.address.to_string();
-    Ok(Received { method: request.method, url, address, headers, body: request.body })
-}
-
-/// Whether the body of `request` is compressed: the program would take its bytes as what they stand for (033 FR-016).
-fn is_encoded(request: &Request) -> bool {
-    let encodings = request.headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case(CONTENT_ENCODING));
-    let mut encodings = encodings.flat_map(|(_, value)| value.split(',')).map(str::trim);
-    encodings.any(|encoding| !encoding.is_empty() && !encoding.eq_ignore_ascii_case(IDENTITY))
+    Ok(Received { method: request.method, url, address, headers, body: request.body, is_large })
 }
 
 /// The URL of a request: its target after the host, or the target when it is already a whole URL (RFC 9112, section

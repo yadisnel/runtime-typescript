@@ -2,21 +2,42 @@
 
 #![forbid(unsafe_code)]
 
+pub mod accepted;
+pub mod accepted_calls;
+#[cfg(target_os = "linux")]
+mod accepted_link;
 pub mod address;
 pub mod assets;
 pub mod authority;
+pub mod blocks;
 pub mod client;
+pub mod compress;
 #[cfg(target_os = "linux")]
 mod connection;
 pub mod date;
+pub mod decode;
+pub mod dev;
+#[cfg(target_os = "linux")]
+mod dev_link;
+pub mod drain;
 pub mod error_page;
 #[cfg(target_os = "linux")]
 pub mod fetch_bridge;
+pub mod figures;
+pub mod files;
+pub mod health;
 pub mod limits;
 pub mod message;
+#[cfg(target_os = "linux")]
+mod record;
 pub mod request;
+pub mod request_log;
 pub mod routing;
 pub mod security;
 pub mod sender;
+pub mod sending;
 pub mod stored;
+pub mod traffic;
+pub mod upload;
+mod waits;
 pub mod ws;

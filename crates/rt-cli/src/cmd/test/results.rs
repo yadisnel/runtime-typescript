@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
+use super::pages::Pages;
 use super::records::{Problem, Record, of_line};
 use super::runs::Reader;
 
@@ -37,6 +38,8 @@ pub struct Results {
     pub others: Vec<(String, Problem)>,
     /// The snapshots of the tests, by their names.
     pub snapshots: BTreeMap<String, String>,
+    /// What the tests leave of their pages, by the names of the tests.
+    pub pages: BTreeMap<String, Pages>,
     /// What the process says of the coverage.
     pub cover: String,
 }
@@ -86,6 +89,8 @@ pub struct Follower {
     count: u32,
     /// The snapshots of the test that runs, which count when it ends for the last time.
     taken: BTreeMap<String, String>,
+    /// What it leaves of its pages, which counts then too.
+    pages: Pages,
     /// What the program wrote since the last record.
     output: String,
     /// Whether everything ran.
@@ -106,16 +111,29 @@ impl Reader for Follower {
         match record {
             Record::Start { name, timeout } => {
                 self.taken.clear();
+                self.pages = Pages::default();
                 self.current = Some((name, Duration::try_from_secs_f64(timeout / 1000.0).unwrap_or(OUTSIDE)));
             }
             Record::Snapshot { key, text } => {
                 self.output = output;
                 self.taken.insert(key, text);
             }
+            Record::Screenshot(screenshot) => {
+                self.output = output;
+                self.pages.screenshots.push(screenshot);
+            }
+            Record::Trace(trace) => {
+                self.output = output;
+                self.pages.traces.push(trace);
+            }
             Record::End { again: true, .. } | Record::Bench { .. } => {}
             Record::End { name, millis, problems, .. } => {
                 self.current = None;
                 self.results.snapshots.append(&mut self.taken);
+                let pages = std::mem::take(&mut self.pages);
+                if pages != Pages::default() {
+                    self.results.pages.insert(name.clone(), pages);
+                }
                 self.results.tests.push(Ran { name, millis, problems, output });
             }
             Record::Hook { name, problems } => {

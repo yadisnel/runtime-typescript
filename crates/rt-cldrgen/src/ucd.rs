@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use crate::source::Source;
 
 /// How many code points there are.
-const CODE_POINTS: usize = 0x11_0000;
+pub(crate) const CODE_POINTS: usize = 0x11_0000;
 /// The code points of a block of a table by code point, as a power of two.
 const BLOCK: usize = 6;
 
@@ -73,18 +73,21 @@ const SENTENCE: [&str; 15] = [
 ];
 
 /// A file read line by line: the fields between `;` without comments, and the errors with their place.
-struct Lines<'a> {
+pub(crate) struct Lines<'a> {
     name: &'a str,
     text: String,
 }
 
 impl<'a> Lines<'a> {
-    fn new(source: &dyn Source, name: &'a str) -> Result<Lines<'a>, String> {
+    pub(crate) fn new(source: &dyn Source, name: &'a str) -> Result<Lines<'a>, String> {
         Ok(Lines { name, text: source.read(name)? })
     }
 
     /// Calls `take` with the code points of the first field and the other fields of each line.
-    fn each(&self, mut take: impl FnMut(Vec<u32>, &[&str]) -> Option<()>) -> Result<(), String> {
+    pub(crate) fn each(
+        &self,
+        mut take: impl FnMut(Vec<u32>, &[&str]) -> Option<()>,
+    ) -> Result<(), String> {
         for (n, line) in self.text.lines().enumerate() {
             let line = line.split('#').next().unwrap_or_default().trim();
             if line.is_empty() {
@@ -99,7 +102,7 @@ impl<'a> Lines<'a> {
 }
 
 /// The code points of `0041`, `0041..005A` or `0041 0300`.
-fn code_points(field: &str) -> Option<Vec<u32>> {
+pub(crate) fn code_points(field: &str) -> Option<Vec<u32>> {
     let one = |s: &str| u32::from_str_radix(s, 16).ok().filter(|cp| (*cp as usize) < CODE_POINTS);
     match field.split_once("..") {
         Some((lo, hi)) => Some((one(lo)?..=one(hi)?).collect()),
@@ -108,7 +111,7 @@ fn code_points(field: &str) -> Option<Vec<u32>> {
 }
 
 /// The value in `names` of each code point that the file gives one.
-fn property(source: &dyn Source, file: &str, names: &[&str]) -> Result<Vec<u8>, String> {
+pub(crate) fn property(source: &dyn Source, file: &str, names: &[&str]) -> Result<Vec<u8>, String> {
     let mut out = vec![0; CODE_POINTS];
     Lines::new(source, file)?.each(|cps, fields| {
         let value = u8::try_from(names.iter().position(|name| *name == fields[0])?).ok()?;
@@ -119,7 +122,11 @@ fn property(source: &dyn Source, file: &str, names: &[&str]) -> Result<Vec<u8>, 
 }
 
 /// The code points of the lines whose fields `is` accepts.
-fn set(source: &dyn Source, file: &str, is: impl Fn(&[&str]) -> bool) -> Result<Vec<bool>, String> {
+pub(crate) fn set(
+    source: &dyn Source,
+    file: &str,
+    is: impl Fn(&[&str]) -> bool,
+) -> Result<Vec<bool>, String> {
     let mut out = vec![false; CODE_POINTS];
     Lines::new(source, file)?.each(|cps, fields| {
         if is(fields) {
@@ -132,16 +139,21 @@ fn set(source: &dyn Source, file: &str, is: impl Fn(&[&str]) -> bool) -> Result<
 
 /// The Rust source being written.
 #[derive(Default)]
-struct Rust(String);
+pub(crate) struct Rust(String);
 
 impl Rust {
-    fn line(&mut self, text: &str) {
+    /// What was written.
+    pub(crate) fn finish(self) -> String {
+        self.0
+    }
+
+    pub(crate) fn line(&mut self, text: &str) {
         self.0.push_str(text);
         self.0.push('\n');
     }
 
     /// A static array of `values`, already written as Rust.
-    fn array(&mut self, doc: &str, name: &str, ty: &str, values: &[String]) {
+    pub(crate) fn array(&mut self, doc: &str, name: &str, ty: &str, values: &[String]) {
         let _ = write!(
             self.0,
             "\n/// {doc}\n#[rustfmt::skip]\npub(crate) static {name}: [{ty}; {}] = [",
@@ -160,7 +172,7 @@ impl Rust {
     }
 
     /// A table by code point in two steps: the block of each group of 64 code points, and the blocks.
-    fn by_code_point(&mut self, doc: &str, name: &str, ty: &str, values: &[usize]) {
+    pub(crate) fn by_code_point(&mut self, doc: &str, name: &str, ty: &str, values: &[usize]) {
         let mut blocks: BTreeMap<&[usize], usize> = BTreeMap::new();
         let (mut index, mut data) = (Vec::new(), Vec::new());
         for block in values.chunks(1 << BLOCK) {
@@ -192,7 +204,7 @@ impl Rust {
 }
 
 /// The place in `distinct` of each value, adding the new ones.
-fn numbered<T: Ord + Clone>(
+pub(crate) fn numbered<T: Ord + Clone>(
     values: impl IntoIterator<Item = T>,
     distinct: &mut Vec<T>,
 ) -> Vec<usize> {

@@ -1,7 +1,7 @@
 //! The table of type codes equals the contract `contracts/type-codes.md` of 007 (FR-005).
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rtc_types::codes::{
     CODES, JSX, NO_OVERLOAD, NOT_ASSIGNABLE, NOT_HASHABLE, OPTION_UNDEFINED, OTHER, STRICT, STRICT_OFFICIAL,
@@ -62,6 +62,14 @@ fn an_error_given_by_its_number_has_the_code_that_lists_it() {
     assert_eq!(reported("main.ts", derived), [(OTHER, 2377)]);
 }
 
+/// The Rust files of the folder `folder` and of those in it.
+fn sources_of(folder: &Path) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(folder).expect("the sources").map(|entry| entry.expect("a source").path());
+    let (folders, files): (Vec<_>, Vec<_>) = entries.partition(|path| path.is_dir());
+    let files = files.into_iter().filter(|path| path.extension().is_some_and(|extension| extension == "rs"));
+    files.chain(folders.iter().flat_map(|folder| sources_of(folder))).collect()
+}
+
 #[test]
 fn a_number_of_two_codes_is_reported_with_the_code_chosen_by_the_check() {
     let numbers = CODES.iter().flat_map(|code| code.official);
@@ -70,8 +78,7 @@ fn a_number_of_two_codes_is_reported_with_the_code_chosen_by_the_check() {
     // `report_official` would take the first code of these numbers, so no check gives it one of them.
     assert_eq!(shared, BTreeSet::from([2769, 18050]));
     let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for entry in std::fs::read_dir(sources).expect("the sources") {
-        let path = entry.expect("a source").path();
+    for path in sources_of(&sources) {
         let text = std::fs::read_to_string(&path).expect("a source");
         for number in &shared {
             assert!(!text.contains(&format!("report_official({number}")), "TS{number} in {}", path.display());

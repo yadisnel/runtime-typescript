@@ -23,6 +23,8 @@ fn the_pinned_files_give_the_committed_ones() {
         "data/bundles.bin",
         "src/tables.rs",
         "src/idna_tables.rs",
+        "src/layout_tables.rs",
+        "src/script_tables.rs",
     ];
     assert_eq!(said, names.map(|name| format!("{name} is up to date")));
 }

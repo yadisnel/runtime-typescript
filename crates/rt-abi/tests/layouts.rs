@@ -240,11 +240,9 @@ fn promises_store_their_value_unboxed() {
     let at = [offset_of!(Continuation, resume), offset_of!(Continuation, state), offset_of!(Continuation, previous)];
     let of_arena =
         [offset_of!(Continuation, arena), offset_of!(Continuation, arena_state), offset_of!(Continuation, owner)];
-    assert_eq!(
-        (offset_of!(Continuation, place), offset_of!(Waiting, point), offset_of!(Waiting, promise)),
-        (56, 8, 16)
-    );
-    assert_eq!((at, of_arena, size_of::<Continuation>()), ([8, 16, 24], [32, 40, 48], 64));
+    assert_eq!((offset_of!(Continuation, context), offset_of!(Continuation, place)), (56, 64));
+    assert_eq!((offset_of!(Waiting, point), offset_of!(Waiting, promise)), (8, 16));
+    assert_eq!((at, of_arena, size_of::<Continuation>()), ([8, 16, 24], [32, 40, 48], 72));
 }
 
 #[test]

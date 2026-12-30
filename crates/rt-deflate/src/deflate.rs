@@ -216,6 +216,21 @@ impl Deflater {
         }
     }
 
+    /// Writes everything it has, up to a whole byte, so that a decoder can give all the input so far.
+    ///
+    /// # Panics
+    ///
+    /// After [`Self::finish`].
+    pub fn flush(&mut self, out: &mut Vec<u8>) {
+        assert!(!self.finished, "flush after finish");
+        let end = self.buf.len();
+        if self.start < end {
+            self.block(end, false, out);
+        }
+        // An empty stored block ends in a whole byte (RFC 1951, section 3.2.4).
+        self.stored(self.start, self.start, false, out);
+    }
+
     /// Closes the stream (last block and padding to a byte).
     pub fn finish(&mut self, out: &mut Vec<u8>) {
         if self.finished {

@@ -265,6 +265,8 @@ impl Checker {
                     elements.push(default.map_or(well_known::ERROR, |default| self.written_type_of(default)));
                     added += 1;
                 }
+                // A hole of the pattern over an element that the literal has.
+                (None, Some(_)) => {}
                 _ => break,
             }
         }

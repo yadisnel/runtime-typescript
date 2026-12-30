@@ -11,7 +11,7 @@
 //! block.
 
 use std::collections::BTreeSet;
-use std::ffi::{c_char, c_void};
+use std::ffi::{CStr, c_char, c_void};
 use std::time::Duration;
 
 use crate::engine::core::future::{ExceptionPtr, SystemError};
@@ -222,6 +222,8 @@ unsafe extern "C" {
     fn mkstemp(templat: *mut c_char) -> i32;
     fn unlink(path: *const c_char) -> i32;
     fn inotify_init1(flags: i32) -> i32;
+    #[link_name = "inotify_add_watch"]
+    fn libc_inotify_add_watch(fd: i32, path: *const c_char, mask: u32) -> i32;
     fn readlink(path: *const c_char, buf: *mut c_char, size: usize) -> isize;
     fn pthread_attr_init(a: *mut PthreadAttrT) -> i32;
     #[cfg(not(engine_asan_enabled))]
@@ -492,6 +494,19 @@ impl FileDesc {
         let fd = unsafe { inotify_init1(flags) };
         throw_system_error_on(fd == -1, "could not create inotify instance")?;
         Ok(FileDesc::new(fd))
+    }
+
+    /// Adds a watch of the events `mask` of `path` to this inotify instance, on the calling thread
+    /// (`inotify_add_watch`); its number.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system error of `inotify_add_watch`.
+    pub fn inotify_add_watch(&self, path: &CStr, mask: u32) -> Result<i32, ExceptionPtr> {
+        // SAFETY: `path` is a NUL-terminated string, and the descriptor is of this value.
+        let watch = unsafe { libc_inotify_add_watch(self.get(), path.as_ptr(), mask) };
+        throw_system_error_on(watch == -1, "inotify_add_watch")?;
+        Ok(watch)
     }
 
     /// Accepts a connection, storing the peer address in `sa`; returns `Ok(None)` if no

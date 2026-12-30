@@ -73,7 +73,8 @@ pub fn implementing(model: &Model<'_>, types: &mut Interner, function: FunctionI
 pub fn applied(types: &mut Interner, signature: &Signature, env: &Env) -> Signature {
     let params = signature.params.iter();
     let params = params.map(|param| Parameter { ty: apply(types, param.ty, env), ..param.clone() }).collect();
-    Signature { params, ret: apply(types, signature.ret, env), ..signature.clone() }
+    let this = signature.this.map(|ty| apply(types, ty, env));
+    Signature { params, ret: apply(types, signature.ret, env), this, ..signature.clone() }
 }
 
 /// The type arguments of `function`, in code inside `env`, in a call that gives it `arguments` through the signature

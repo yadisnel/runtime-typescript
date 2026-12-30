@@ -16,7 +16,7 @@ use crate::File;
 use crate::array_lengths::{filled, may_be_length};
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
-use crate::lang_classes::{Classes, is_of_intl, name_in_intl, web_names};
+use crate::lang_classes::{Classes, is_of_intl, name_in_intl};
 use crate::lang_constants::constants;
 use crate::lang_generators::{self, GENERATOR};
 use crate::lang_iterables::{self, ITERABLE};
@@ -24,6 +24,7 @@ use crate::lang_receivers::{elements_of_arrays, receiver};
 use crate::lang_regexps;
 use crate::lang_thenables;
 use crate::lists::Lists;
+use crate::web_standards;
 
 /// The folder of the modules, which no file of a project can be in.
 const FOLDER: &str = "rt:lang/";
@@ -32,7 +33,7 @@ const FOLDER: &str = "rt:lang/";
 const WEB: &str = "rt:web/";
 
 /// The global whose members are the names of the global scope.
-const GLOBAL: &str = "globalThis";
+pub(crate) const GLOBAL: &str = "globalThis";
 
 /// The namespace whose classes and functions one of the modules has.
 pub(crate) const INTL: &str = "Intl";
@@ -69,37 +70,6 @@ const MODULES: [(&str, &str, Option<&str>); 30] = [
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/calls.ts", include_str!("../../../std/lang/calls.ts"), None),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
-];
-
-/// The modules of the web standards (021), which join only a program that writes the name of one of their classes.
-const WEB_MODULES: [(&str, &str); 27] = [
-    ("rt:web/clock.ts", include_str!("../../../std/web/clock.ts")),
-    ("rt:web/dom_exception.ts", include_str!("../../../std/web/dom_exception.ts")),
-    ("rt:web/events.ts", include_str!("../../../std/web/events.ts")),
-    ("rt:web/socket_events.ts", include_str!("../../../std/web/socket_events.ts")),
-    ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
-    ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
-    ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
-    ("rt:web/body.ts", include_str!("../../../std/web/body.ts")),
-    ("rt:web/request.ts", include_str!("../../../std/web/request.ts")),
-    ("rt:web/response.ts", include_str!("../../../std/web/response.ts")),
-    ("rt:web/http_error.ts", include_str!("../../../std/web/http_error.ts")),
-    ("rt:web/cookies.ts", include_str!("../../../std/web/cookies.ts")),
-    ("rt:web/context.ts", include_str!("../../../std/web/context.ts")),
-    ("rt:web/validation_en.ts", include_str!("../../../std/web/validation_en.ts")),
-    ("rt:web/validation_es.ts", include_str!("../../../std/web/validation_es.ts")),
-    ("rt:web/validation_messages.ts", include_str!("../../../std/web/validation_messages.ts")),
-    ("rt:web/validation_errors.ts", include_str!("../../../std/web/validation_errors.ts")),
-    ("rt:web/validation_custom.ts", include_str!("../../../std/web/validation_custom.ts")),
-    ("rt:web/validated.ts", include_str!("../../../std/web/validated.ts")),
-    ("rt:web/texts.ts", include_str!("../../../std/web/texts.ts")),
-    ("rt:web/problem.ts", include_str!("../../../std/web/problem.ts")),
-    ("rt:web/middleware.ts", include_str!("../../../std/web/middleware.ts")),
-    ("rt:web/router.ts", include_str!("../../../std/web/router.ts")),
-    ("rt:web/security.ts", include_str!("../../../std/web/security.ts")),
-    ("rt:web/serve.ts", include_str!("../../../std/web/serve.ts")),
-    ("rt:web/served.ts", include_str!("../../../std/web/served.ts")),
-    ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
 ];
 
 /// The type parameter of a function of `std/lang/` that takes the type of the elements of what a call gives.
@@ -146,7 +116,7 @@ pub(crate) fn is_text_of_core(text: &str) -> bool {
 
 /// The name and the text of each module of the language core and of the web standards.
 fn texts() -> impl Iterator<Item = (&'static str, &'static str)> {
-    MODULES.iter().map(|(name, text, _)| (*name, *text)).chain(WEB_MODULES)
+    MODULES.iter().map(|(name, text, _)| (*name, *text)).chain(web_standards::MODULES)
 }
 
 /// The text of the module `name` of the language core, of the web standards, of the application or of the error classes,
@@ -161,7 +131,8 @@ pub fn text_of(name: &str) -> &'static str {
 /// The modules that join a program of `files`: none when it writes no name of a member and has no router. One that the
 /// program reaches by its imports, as `rt:http` does with some of the web standards, is already there.
 pub(crate) fn modules_for(files: &[File<'_>], has_router: bool) -> Vec<File<'static>> {
-    let is_web = has_router || files.iter().any(|file| web_names().any(|name| is_written(file.text, name)));
+    let is_written_in_one = |name: &str| files.iter().any(|file| is_written(file.text, name));
+    let web = web_standards::written(is_written_in_one, has_router);
     let is_used = files.iter().any(|file| {
         member_names().iter().any(|name| file.text.contains(name.as_str()))
             || lang_thenables::is_written(file.text)
@@ -170,7 +141,8 @@ pub(crate) fn modules_for(files: &[File<'_>], has_router: bool) -> Vec<File<'sta
             || lang_generators::is_written(file.text)
     });
     let is_there = |name: &str| files.iter().any(|file| file.name == name);
-    let modules = texts().filter(|(name, _)| (is_web || (is_used && !name.starts_with(WEB))) && !is_there(name));
+    let joins = |name: &str| if name.starts_with(WEB) { web.contains(name) } else { is_used || !web.is_empty() };
+    let modules = texts().filter(|(name, _)| joins(name) && !is_there(name));
     modules.map(|(name, text)| File { name, text }).collect()
 }
 
@@ -203,7 +175,7 @@ fn member_names() -> &'static [String] {
     })
 }
 
-fn exported_names(text: &'static str) -> impl Iterator<Item = &'static str> {
+pub(crate) fn exported_names(text: &'static str) -> impl Iterator<Item = &'static str> {
     let written = text.lines().filter_map(|line| line.strip_prefix("export "));
     let written = written.filter_map(|line| {
         let line = line.strip_prefix("async ").unwrap_or(line);
@@ -264,6 +236,7 @@ pub(crate) struct Members {
 /// modules that nothing imports.
 pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
+    crate::jsx_calls::change(program, &mut modules);
     crate::enum_objects::change(program, &mut modules);
     crate::function_properties::change(program, &mut modules);
     lang_regexps::name_lists(program);
@@ -294,6 +267,7 @@ impl Members {
         let mut out = Self::default();
         for module in modules {
             let global = MODULES.iter().find(|(name, ..)| *name == module.name).and_then(|(.., global)| *global);
+            let global = global.or_else(|| web_standards::has_functions(&module.name).then_some(GLOBAL));
             let Some(global) = global else { continue };
             let constants = constants(&module.ast);
             out.constants.extend(constants.into_iter().map(|(name, value)| ((global, name), value)));
@@ -751,13 +725,24 @@ impl Calls<'_> {
             (&members.of_values, global, Some(elements))
         };
         let written = self.for_length_alone((global, &name.sym), args).unwrap_or(&name.sym);
+        let long = if global == "Number" && elements.is_some() { self.of_long(&member.obj, written) } else { None };
+        let written = long.map_or(written, |(name, _)| name);
         let of_iterable = if global == "Promise" { self.for_iterable((group, global, written), args) } else { None };
         let of_pattern = if global == "String" { self.with_pattern(written, args) } else { None };
         let of_pattern = of_pattern.and_then(|name| find(group, global, &name, args, takes_function));
         let found = of_iterable.or(of_pattern).or_else(|| find(group, global, written, args, takes_function))?;
         let object = elements.is_some().then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
-        let elements = self.elements_given(elements.unwrap_or_default(), result);
+        let elements = match long {
+            Some((_, integer)) => vec![integer],
+            None => self.elements_given(elements.unwrap_or_default(), result),
+        };
         Some((self.name_of(found, Ident::from(name.clone()), (args, elements), (span, result)), object))
+    }
+
+    /// The function for `name` over `value` when it is an integer of 64 bits, and the type of the integer.
+    fn of_long(&mut self, value: &Expr, name: &str) -> Option<(&'static str, TypeId)> {
+        let ty = self.program.type_of(self.file, value)?;
+        crate::lang_receivers::of_long(&mut self.program.types, ty, name)
     }
 
     /// Whether the last of `args` is a function.

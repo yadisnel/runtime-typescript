@@ -159,19 +159,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -268,7 +268,7 @@ shape 19 "@object.8" extends 9 vtable 3 { place: f64, source: struct<18> }
 shape 20 "@object.18" { value: undefined, done: i1 }
 shape 21 "@object.19" { value: f64, done: i1 }
 shape 22 "@object.20" { value: struct<6>, done: i1 }
-union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = ptr | undefined
 union 2 = closure<(undefined) -> ptr> | undefined
 vtable 0 { next(struct<8>, union<0>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<8>) -> str = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<8>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<8>) -> void = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.dispose]", take(struct<8>, f64) -> ptr = abstract, drop(struct<8>, f64) -> ptr = abstract, reduce$1(struct<8>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<8>) -> array<f64> = abstract, forEach(struct<8>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<8>, closure<(f64, f64) -> union<0>>) -> i1 = abstract, every(struct<8>, closure<(f64, f64) -> union<0>>) -> i1 = abstract }
@@ -669,9 +669,9 @@ block0:
     v2 = instance_of v1, struct<0> span(456:5)
     branch v2, block2, block3
 block1(v3: ptr):
-    v4 = make_union 0, 4, v3
+    v4 = make_union 0, 5, v3
     v5 = union_tag v4 span(457:12)
-    v6 = iconst.i32 5
+    v6 = iconst.i32 6
     v7 = icmp.eq v5, v6
     branch v7, block4, block5
 block2:
@@ -770,9 +770,9 @@ block0:
     v2 = instance_of v1, struct<18> span(456:5)
     branch v2, block2, block3
 block1(v3: ptr):
-    v4 = make_union 0, 4, v3
+    v4 = make_union 0, 5, v3
     v5 = union_tag v4 span(457:12)
-    v6 = iconst.i32 5
+    v6 = iconst.i32 6
     v7 = icmp.eq v5, v6
     branch v7, block4, block5
 block2:
@@ -984,7 +984,7 @@ shape 36 "main.ts#Table<boolean, string[]>.keys.@arrow.@env" { this: struct<3> }
 shape 37 "main.ts#Table<boolean, string[]>.values.@arrow.@env" { this: struct<3> }
 shape 38 "@object.16" { done: i1, value: undefined }
 union 0 = ptr | undefined
-union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 2 = i1 | undefined
 union 3 = str | undefined
 union 4 = ptr | str
@@ -1175,7 +1175,7 @@ block43:
 block44:
     v74 = cast.struct<8> v6
     v75 = undefined
-    v76 = make_union 1, 8, v75
+    v76 = make_union 1, 10, v75
     v77 = call_virtual v74, 0(v76)
     jump block37(v77)
 block45:
@@ -1184,7 +1184,7 @@ block45:
 block46:
     v79 = cast.struct<9> v6
     v80 = undefined
-    v81 = make_union 1, 8, v80
+    v81 = make_union 1, 10, v80
     v82 = call_virtual v79, 0(v81)
     jump block37(v82)
 block47:
@@ -1521,7 +1521,7 @@ block43:
 block44:
     v74 = cast.struct<8> v6
     v75 = undefined
-    v76 = make_union 1, 8, v75
+    v76 = make_union 1, 10, v75
     v77 = call_virtual v74, 0(v76)
     jump block37(v77)
 block45:
@@ -1530,7 +1530,7 @@ block45:
 block46:
     v79 = cast.struct<9> v6
     v80 = undefined
-    v81 = make_union 1, 8, v80
+    v81 = make_union 1, 10, v80
     v82 = call_virtual v79, 0(v81)
     jump block37(v82)
 block47:
@@ -1932,7 +1932,7 @@ block43:
 block44:
     v75 = cast.struct<8> v6
     v76 = undefined
-    v77 = make_union 1, 8, v76
+    v77 = make_union 1, 10, v76
     v78 = call_virtual v75, 0(v77)
     jump block37(v78)
 block45:
@@ -1941,7 +1941,7 @@ block45:
 block46:
     v80 = cast.struct<9> v6
     v81 = undefined
-    v82 = make_union 1, 8, v81
+    v82 = make_union 1, 10, v81
     v83 = call_virtual v80, 0(v82)
     jump block37(v83)
 block47:
@@ -2176,7 +2176,7 @@ block11:
 block12:
     v43 = cast.struct<8> v23
     v44 = undefined
-    v45 = make_union 1, 8, v44
+    v45 = make_union 1, 10, v44
     v46 = call_virtual v43, 0(v45) unwind block2
     jump block5(v46)
 block13:
@@ -2185,7 +2185,7 @@ block13:
 block14:
     v48 = cast.struct<9> v23
     v49 = undefined
-    v50 = make_union 1, 8, v49
+    v50 = make_union 1, 10, v49
     v51 = call_virtual v48, 0(v50) unwind block2
     jump block5(v51)
 block15:
@@ -2478,7 +2478,7 @@ block93:
 block94:
     v188 = cast.struct<8> v139
     v189 = undefined
-    v190 = make_union 1, 8, v189
+    v190 = make_union 1, 10, v189
     v191 = call_virtual v188, 0(v190)
     jump block87(v191)
 block95:
@@ -2487,7 +2487,7 @@ block95:
 block96:
     v193 = cast.struct<9> v139
     v194 = undefined
-    v195 = make_union 1, 8, v194
+    v195 = make_union 1, 10, v194
     v196 = call_virtual v193, 0(v195)
     jump block87(v196)
 block97:
@@ -2761,7 +2761,7 @@ block172:
 block173:
     v323 = cast.struct<8> v269
     v324 = undefined
-    v325 = make_union 1, 8, v324
+    v325 = make_union 1, 10, v324
     v326 = call_virtual v323, 0(v325) unwind block161(v307)
     jump block166(v326)
 block174:
@@ -2770,7 +2770,7 @@ block174:
 block175:
     v328 = cast.struct<9> v269
     v329 = undefined
-    v330 = make_union 1, 8, v329
+    v330 = make_union 1, 10, v329
     v331 = call_virtual v328, 0(v330) unwind block161(v307)
     jump block166(v331)
 block176:
@@ -2966,7 +2966,7 @@ block229:
 block230:
     v421 = cast.struct<8> v269
     v422 = undefined
-    v423 = make_union 1, 8, v422
+    v423 = make_union 1, 10, v422
     v424 = call_virtual v421, 0(v423) unwind block161(v405)
     jump block223(v424)
 block231:
@@ -2975,7 +2975,7 @@ block231:
 block232:
     v426 = cast.struct<9> v269
     v427 = undefined
-    v428 = make_union 1, 8, v427
+    v428 = make_union 1, 10, v427
     v429 = call_virtual v426, 0(v428) unwind block161(v405)
     jump block223(v429)
 block233:
@@ -3378,7 +3378,7 @@ block318:
 block319:
     v660 = cast.struct<8> v595
     v661 = undefined
-    v662 = make_union 1, 8, v661
+    v662 = make_union 1, 10, v661
     v663 = call_virtual v660, 0(v662)
     jump block312(v663)
 block320:
@@ -3387,7 +3387,7 @@ block320:
 block321:
     v665 = cast.struct<9> v595
     v666 = undefined
-    v667 = make_union 1, 8, v666
+    v667 = make_union 1, 10, v666
     v668 = call_virtual v665, 0(v667)
     jump block312(v668)
 block322:
@@ -3694,7 +3694,7 @@ block398:
 block399:
     v820 = cast.struct<8> v753
     v821 = undefined
-    v822 = make_union 1, 8, v821
+    v822 = make_union 1, 10, v821
     v823 = call_virtual v820, 0(v822)
     jump block392(v823)
 block400:
@@ -3703,7 +3703,7 @@ block400:
 block401:
     v825 = cast.struct<9> v753
     v826 = undefined
-    v827 = make_union 1, 8, v826
+    v827 = make_union 1, 10, v826
     v828 = call_virtual v825, 0(v827)
     jump block392(v828)
 block402:
@@ -3955,7 +3955,7 @@ block471:
 block472:
     v939 = cast.struct<8> v893
     v940 = undefined
-    v941 = make_union 1, 8, v940
+    v941 = make_union 1, 10, v940
     v942 = call_virtual v939, 0(v941)
     jump block465(v942)
 block473:
@@ -3964,7 +3964,7 @@ block473:
 block474:
     v944 = cast.struct<9> v893
     v945 = undefined
-    v946 = make_union 1, 8, v945
+    v946 = make_union 1, 10, v945
     v947 = call_virtual v944, 0(v946)
     jump block465(v947)
 block475:
@@ -4385,7 +4385,7 @@ block53:
 block54:
     v89 = cast.struct<8> v20
     v90 = undefined
-    v91 = make_union 1, 8, v90
+    v91 = make_union 1, 10, v90
     v92 = call_virtual v89, 0(v91)
     jump block47(v92)
 block55:
@@ -4394,7 +4394,7 @@ block55:
 block56:
     v94 = cast.struct<9> v20
     v95 = undefined
-    v96 = make_union 1, 8, v95
+    v96 = make_union 1, 10, v95
     v97 = call_virtual v94, 0(v96)
     jump block47(v97)
 block57:
@@ -5061,7 +5061,7 @@ block53:
 block54:
     v89 = cast.struct<8> v20
     v90 = undefined
-    v91 = make_union 1, 8, v90
+    v91 = make_union 1, 10, v90
     v92 = call_virtual v89, 0(v91)
     jump block47(v92)
 block55:
@@ -5070,7 +5070,7 @@ block55:
 block56:
     v94 = cast.struct<9> v20
     v95 = undefined
-    v96 = make_union 1, 8, v95
+    v96 = make_union 1, 10, v95
     v97 = call_virtual v94, 0(v96)
     jump block47(v97)
 block57:
@@ -5906,7 +5906,7 @@ fn @"main.ts#Mapped<number, string>.next"(v0: struct<6>) -> ptr span(main.ts:66:
 block0:
     v1 = load_field v0, 0 span(67:18)
     v2 = undefined
-    v3 = make_union 1, 8, v2
+    v3 = make_union 1, 10, v2
     v4 = instance_of v1, struct<5>
     branch v4, block2, block3
 block1(v5: ptr):
@@ -6138,7 +6138,7 @@ fn @"main.ts#Mapped<[string, number], string>.next"(v0: struct<7>) -> ptr span(m
 block0:
     v1 = load_field v0, 0 span(67:18)
     v2 = undefined
-    v3 = make_union 1, 8, v2
+    v3 = make_union 1, 10, v2
     v4 = instance_of v1, struct<5>
     branch v4, block2, block3
 block1(v5: ptr):

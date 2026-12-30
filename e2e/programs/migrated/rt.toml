@@ -1,0 +1,6 @@
+[package]
+name = "migrated"
+version = "0.1.0"
+
+[database]
+migrate = true

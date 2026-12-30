@@ -31,7 +31,7 @@ impl Checker {
         if !self.is_comptime(callee) {
             return ty;
         }
-        let interfaces = crate::class_interfaces(self);
+        let interfaces = crate::interfaces_of(self, crate::lang_classes::interfaces());
         if self.is_written_by_code(ty, &interfaces, &mut HashSet::new()) {
             self.ir.copied_results.insert((self.file, span));
             return ty;

@@ -97,7 +97,7 @@ async function ofHosts(): Promise<string[]> {
   const root = (place: number, scope: number): Place => (
     { route: -1, fixed: place === 3 ? ["a"] : ["a", "b"], after: [place, 2], parameter: -1, rest: -1, scope }
   );
-  const all = { methods: ["GET"], scope: -1 };
+  const all = { pattern: "/a", methods: ["GET"], scope: -1 };
   const app = routed(
     { hosts: [{ name: "api.test", root: 4 }], tree: [root(1, 8), end(0), end(1), end(2), root(3, 9)], routes: [all, all, all] },
     async (_, route, method) => new Response(`${method} ${route}`),

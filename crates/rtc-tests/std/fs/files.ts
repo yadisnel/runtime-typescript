@@ -116,6 +116,12 @@ async function handles(root: string): Promise<void> {
   await again.close();
   await tried("closed", root, () => again.readAll());
   await tried("new", root, () => open(file, "wx"));
+  await tried("mode", root, async () => {
+    await using own = await open(path.join(root, "own"), "wx", { mode: 0o600 });
+    return (await own.stat()).mode & 0o777;
+  });
+  // A device has no direct I/O in any system.
+  await tried("direct", root, () => open("/dev/null", "r", { direct: true }));
 }
 
 async function temporaries(root: string): Promise<void> {

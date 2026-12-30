@@ -153,6 +153,11 @@ fn with_library<'a>(parts: &[(String, String)], inner: impl Iterator<Item = &'a 
     let mut manifest = std::fs::read_to_string(root().join("std/rt.toml")).expect("the manifest of the library");
     for file in inner {
         writeln!(manifest, "\"./{file}\" = \"{file}.ts\"").expect("a text");
+        // Neither of one that is not public.
+        let module = file.split('/').next().unwrap_or(file);
+        if !has_module(module) {
+            files.insert_file(&format!("/toolchain/std/{module}/mod.ts"), Vec::new());
+        }
     }
     for (name, text) in parts {
         let path = if let Some(path) = name.strip_prefix("rt:") {
@@ -207,7 +212,17 @@ fn has_what_it_says(text: &str, program: &Program) {
     }
 }
 
+/// Whether the program at `path` shows a divergence that is an error of compilation.
+pub fn is_refused(path: &Path) -> bool {
+    std::fs::read_to_string(path.with_extension("rt.out")).is_ok_and(|text| text.starts_with("error["))
+}
+
+/// The last line of a program of `crates/rtc-tests/differential`, which `cargo xtask differential` runs as it is. Here
+/// `run` gives the text.
+const PRINTED: [&str; 2] = ["\nconsole.log(run());\n", "\nconsole.log(await run());\n"];
+
 pub fn read(text: &str, path: &Path, build: Build) -> Test {
+    let text = PRINTED.iter().find_map(|line| text.strip_suffix(line)).unwrap_or(text);
     let release = build == Build::Release;
     let (parts, modules) = parts(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
@@ -236,7 +251,10 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
         }
     }
     let lowered = lower(analysis, &inputs, Options { release, coverage });
-    assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
+    let name = |file| checked.program.module(file).map_or("", |module| module.name.as_str());
+    let unsupported =
+        lowered.unsupported.iter().map(|part| format!("{} {:?}: {}", name(part.file), part.place(), part.what));
+    assert_eq!(unsupported.collect::<Vec<_>>(), Vec::<String>::new());
     let mut program = lowered.program;
     has_what_it_says(text, &program);
     inline::run(&mut program, &lowered.inlined);
@@ -258,6 +276,8 @@ fn expected(text: &str, path: &Path, release: bool) -> String {
     match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
         _ if release && path.with_extension("release.out").is_file() => output("release.out"),
         Some(thrown) => message(thrown),
+        // The program shows a divergence of JavaScript.
+        None if path.with_extension("rt.out").is_file() => output("rt.out"),
         None => output("out"),
     }
 }

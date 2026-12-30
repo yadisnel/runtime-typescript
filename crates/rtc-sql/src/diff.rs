@@ -27,6 +27,16 @@ pub enum Schema {
 }
 
 impl Schema {
+    /// The statements that go before those of [`Self::statements_to`], in a transaction of their own: the new values of the
+    /// enums of PostgreSQL.
+    #[must_use]
+    pub fn values_to(&self, to: &Self) -> String {
+        match (self, to) {
+            (Self::Postgres(from), Self::Postgres(to)) => postgres::values(from, to),
+            _ => String::new(),
+        }
+    }
+
     /// The statements that go from here to `to`, of a database of the same kind; none when they are the same.
     #[must_use]
     pub fn statements_to(&self, to: &Self) -> String {

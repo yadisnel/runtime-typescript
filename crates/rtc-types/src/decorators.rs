@@ -127,7 +127,8 @@ impl Checker {
         }
     }
 
-    /// The type of a decorator written where it is used: its context types the parameters of a function.
+    /// The type of a decorator written where it is used: its context types the parameters of a function, and
+    /// what the type parameters of a call take.
     fn expected_decorator(&mut self, decorated: &Decorated) -> TypeId {
         let ty = decorated.ty.unwrap_or(well_known::ERROR);
         let value = self.decorated_value(decorated);
@@ -152,8 +153,9 @@ impl Checker {
 
     fn check_decorator(&mut self, decorator: &Decorator, decorated: &Decorated) {
         let target = decorated.target;
-        let is_function = matches!(crate::flow::unparenthesized(&decorator.expr), Expr::Arrow(_) | Expr::Fn(_));
-        let ty = if is_function {
+        let is_typed =
+            matches!(crate::flow::unparenthesized(&decorator.expr), Expr::Arrow(_) | Expr::Fn(_) | Expr::Call(_));
+        let ty = if is_typed {
             let expected = self.expected_decorator(decorated);
             self.check_expr(&decorator.expr, Some(expected))
         } else {

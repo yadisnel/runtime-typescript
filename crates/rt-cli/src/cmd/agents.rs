@@ -5,7 +5,7 @@ use std::io;
 use std::path::Path;
 
 use rt_project::jsonc::{self, Node, Value};
-use rt_project::templates::{AGENTS, CLAUDE, SERVERS};
+use rt_project::templates::{AGENTS, CLAUDE, SERVERS, SKILLS};
 
 use crate::args::{Invocation, UsageError};
 use crate::cmd::check::without_project;
@@ -47,6 +47,13 @@ pub fn run(invocation: &Invocation) -> Output {
             Err(why) => errors.push(format!("error: `{name}` {why}\n")),
         }
     }
+    for (name, whole) in SKILLS {
+        match skill(&folder.join(name), whole) {
+            Ok(true) => updated.push(format!("updated {name}\n")),
+            Ok(false) => {}
+            Err(why) => errors.push(format!("error: `{name}` {why}\n")),
+        }
+    }
     if updated.is_empty() && errors.is_empty() {
         updated.push("nothing to update\n".to_owned());
     }
@@ -58,7 +65,7 @@ pub fn run(invocation: &Invocation) -> Output {
 }
 
 /// Whether a file changed.
-fn update(path: &Path, change: fn(&str) -> Result<String, String>, whole: &str) -> Result<bool, String> {
+fn update(path: &Path, change: impl Fn(&str) -> Result<String, String>, whole: &str) -> Result<bool, String> {
     let given = match fs::read_to_string(path) {
         Ok(text) => Some(text),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
@@ -70,6 +77,13 @@ fn update(path: &Path, change: fn(&str) -> Result<String, String>, whole: &str) 
     }
     fs::write(path, text).map_err(|error| format!("cannot be written: {error}"))?;
     Ok(true)
+}
+
+/// Whether a skill changed. The whole file is of rt.
+fn skill(path: &Path, whole: &str) -> Result<bool, String> {
+    let cannot = |error| format!("cannot be written: {error}");
+    fs::create_dir_all(path.parent().unwrap_or(path)).map_err(cannot)?;
+    update(path, |_| Ok(whole.to_owned()), whole)
 }
 
 /// The text with the block of rt replaced; after everything else when the text has none.

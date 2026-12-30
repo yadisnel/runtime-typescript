@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::io::Write as _;
 use std::ptr::NonNull;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use rt_gc::Roots;
 
@@ -241,6 +241,34 @@ pub unsafe extern "C" fn rt_terminal_wait(promise: *mut u8, is_hidden: u8) {
     }
 }
 
+/// Writes `text`, what a person has to know of the settings read after `reloads` reloads, to the standard error, and ends
+/// the process with `code` when it is not 0. Every core reads the same settings, so the first one says it for all, and the
+/// others wait here for the end of the process.
+///
+/// # Safety
+///
+/// `text` is a live string.
+///
+/// # Panics
+///
+/// Without a host. It ends the process.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_settings_tell(text: *mut u8, reloads: i64, code: i32) {
+    /// The reloads whose settings no core has told of yet start here.
+    static NEXT: Mutex<i64> = Mutex::new(0);
+    // SAFETY: the caller's contract.
+    let text = unsafe { self::text(text) };
+    let mut next = NEXT.lock().unwrap_or_else(PoisonError::into_inner);
+    if *next <= reloads {
+        *next = reloads + 1;
+        // A stream that is closed loses it.
+        let _ = std::io::stderr().lock().write_all(text.as_bytes());
+    }
+    if code != 0 {
+        rt_process_exit(code);
+    }
+}
+
 /// How many times the settings of the process were reloaded, as this core has seen it.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_reload_count() -> i64 {
@@ -288,7 +316,7 @@ throwing! {
     fn rt_terminal_line(region: u8) -> *mut u8 = next_line;
 }
 
-pub(crate) fn process_entry_points() -> [EntryPoint; 12] {
+pub(crate) fn process_entry_points() -> [EntryPoint; 13] {
     named![
         rt_process_arguments,
         rt_process_exit,
@@ -297,6 +325,7 @@ pub(crate) fn process_entry_points() -> [EntryPoint; 12] {
         rt_reload_count,
         rt_reload_wait,
         rt_settings_read,
+        rt_settings_tell,
         rt_terminal_columns,
         rt_terminal_is,
         rt_terminal_line,

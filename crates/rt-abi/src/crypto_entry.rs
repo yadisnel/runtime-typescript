@@ -16,6 +16,7 @@ use rt_std_crypto::call::{Arguments, Operation, hash_algorithm, run};
 use rt_std_crypto::hash::Hasher;
 use rt_std_crypto::random::Pool;
 use rt_std_crypto::{Error, Secret};
+use rt_std_encoding::hex;
 
 use crate::array::Array;
 use crate::bytes::{bytes_of, fill};
@@ -32,6 +33,13 @@ const HASHER_SIZE: usize = 16;
 /// `length` random bytes of the core in base64url; nothing when the system gives none.
 pub(crate) fn token(length: usize) -> Option<String> {
     RANDOM.with_borrow_mut(|random| random.token(length)).ok()
+}
+
+/// `N` random bytes of the core in hexadecimal; nothing when the system gives none.
+pub(crate) fn random_hex<const N: usize>() -> Option<String> {
+    let mut bytes = [0; N];
+    RANDOM.with_borrow_mut(|random| random.fill(&mut bytes)).ok()?;
+    String::from_utf8(hex::encode(&bytes, false)).ok()
 }
 
 thread_local! {

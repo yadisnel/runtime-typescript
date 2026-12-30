@@ -1,6 +1,7 @@
 //! Functions: their parameters, with defaults, and their result.
 
 use rtc_analysis::called::function_arguments;
+use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::model::Node;
 use rtc_analysis::mono::extended;
@@ -19,6 +20,7 @@ use crate::destructure::Mode;
 use crate::exceptions::Exit;
 use crate::overloads::{Entry, implementation_name};
 use crate::places::Place;
+use crate::receivers::has_receiver;
 use crate::ssa::index;
 
 /// The body of a function in the source.
@@ -82,15 +84,22 @@ pub(crate) fn lower(
     if let Some(own) = cx.implemented_at(source.span) {
         let (call, own_call) = (cx.call_of(ty), cx.call_of(own));
         let (Some(call), Some(own_call)) = (call, own_call) else { return cx.fail(source.span, "these overloads") };
+        if has_receiver(&call) != has_receiver(&own_call) {
+            return cx.fail(source.span, "overloads that do not all declare `this`");
+        }
         let kept = env.as_ref().map(|env| env.ty.clone());
         let whole = cx.signature_of(own, source.span)?;
         let types = cx.parameter_types(own);
         let code = implementation_name(&name);
-        emit(cx, code, source.span, &whole, env, |function, params| function.code(source, params, &types))?;
+        emit(cx, code, source.span, &whole, env, |function, params| {
+            function.own_code(source, params, &types, whole.receiver)
+        })?;
         return cx.entry(Entry { name, signature, before: 0, env: kept, call: &call, own: &own_call }, source.span);
     }
     let types = cx.parameter_types(ty);
-    emit(cx, name, source.span, &signature, env, |function, params| function.code(source, params, &types))
+    emit(cx, name, source.span, &signature, env, |function, params| {
+        function.own_code(source, params, &types, signature.receiver)
+    })
 }
 
 /// Adds to the module the function `name`, whose code `lower` gives from the values of its parameters.
@@ -147,6 +156,14 @@ impl ModuleCx<'_> {
 }
 
 impl FunctionCx<'_, '_> {
+    /// The code of a function that is no method of a class: its first parameter is `this` when `receiver` says so.
+    fn own_code(&mut self, source: &Source<'_>, params: &[Value], types: &[TypeId], receiver: bool) -> Lower<()> {
+        if let (Some(this), Some(ty)) = (params.first().filter(|_| receiver), types.first()) {
+            self.take_receiver(*this, *ty, source.span)?;
+        }
+        self.code(source, &params[usize::from(receiver)..], &types[usize::from(receiver)..])
+    }
+
     pub fn code(&mut self, source: &Source<'_>, params: &[Value], types: &[TypeId]) -> Lower<()> {
         if source.is_generator {
             return self.generator(source, params, types);
@@ -154,8 +171,11 @@ impl FunctionCx<'_, '_> {
         let mut keeps_rest = self.cx.keeps_rest(source.span);
         if source.is_async {
             let promise = self.promise_among(&self.ret);
-            if keeps_rest || promise.is_some() {
-                self.called_through(source.span, std::mem::take(&mut keeps_rest), promise)?;
+            let (is_tuple, has_list) = self.rest_passed(&source.params);
+            let keeps_list = keeps_rest && has_list;
+            keeps_rest &= is_tuple;
+            if keeps_list || promise.is_some() {
+                self.called_through(source.span, keeps_list, promise)?;
             }
             self.begin_async(source.span)?;
         }
@@ -181,7 +201,12 @@ impl FunctionCx<'_, '_> {
                 && let Some(tuple) = self.cx.tuple_of_rest(rest)
             {
                 let ty = self.cx.value_type(tuple, rest.span)?;
-                let region = self.cx.region_of(AllocationKind::Array, rest.span)?;
+                if let Type::Array(element) = &ty {
+                    let list = self.listed_rest(rest, (&values[place..], keeps_rest), (tuple, element))?;
+                    return self.parameter(pat, list, tuple);
+                }
+                let region =
+                    if keeps_rest { Region::Heap } else { self.cx.region_of(AllocationKind::Array, rest.span)? };
                 let object = self.alloc(ty, region);
                 for (field, value) in values[place..].iter().enumerate() {
                     self.store_field(object, index(field), *value);
@@ -194,6 +219,34 @@ impl FunctionCx<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// Whether the rest parameter among `pats` is a tuple, which a call passes element by element, and whether the last
+    /// argument is an array of it.
+    fn rest_passed(&self, pats: &[&Pat]) -> (bool, bool) {
+        let Some(Pat::Rest(rest)) = pats.last() else { return (false, false) };
+        match self.cx.tuple_of_rest(rest).map(|tuple| self.cx.structure(tuple)) {
+            Some(Checked::Tuple { shape, .. }) => (true, shape.rest),
+            _ => (false, true),
+        }
+    }
+
+    /// The array of `element` of the rest parameter `rest`, of the type `tuple`, which has any number of elements: `values`
+    /// are the arguments of its places, and the array of those after them if it takes any number.
+    fn listed_rest(
+        &mut self,
+        rest: &RestPat,
+        (values, keeps_rest): (&[Value], bool),
+        (tuple, element): (TypeId, &Type),
+    ) -> Lower<Value> {
+        let Checked::Tuple { elements, shape, .. } = self.cx.structure(tuple) else {
+            return self.fail(rest.span, "this type of a rest parameter");
+        };
+        let (first, list) = values.split_at(values.len() - usize::from(shape.rest));
+        let region = if keeps_rest { Region::Heap } else { self.cx.region_of(AllocationKind::Array, rest.span)? };
+        let none = self.int(Type::I64, 0);
+        let into = self.new_array(element, none, region);
+        self.gather(into, (first, list), (0, shape.required(elements.len())), rest.span)
     }
 
     /// The promise among the members of `ret`, which is none itself: `Promise<A> | A` lets a function be `async` or not.

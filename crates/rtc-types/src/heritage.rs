@@ -216,7 +216,12 @@ impl Checker {
         let Some(Expr::Ident(base)) = class.super_class.as_deref() else {
             return self.check_computed_base_arguments(class);
         };
-        let library = self.lookup_type_name(&base.sym).is_none();
+        let declared = self.lookup_type_name(&base.sym);
+        // The import of a name that no module gives has its own error.
+        if declared == Some(crate::intern::well_known::ERROR) {
+            return;
+        }
+        let library = declared.is_none();
         if library {
             // TS2508 says when no constructor takes them.
             let base = class.super_type_params.as_ref().and_then(|_| self.library_base(&base.sym));

@@ -159,19 +159,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -469,7 +469,7 @@ union 2 = f64 | str
 union 3 = f64 | undefined
 union 4 = array<f64> | f64
 union 5 = array<str> | str
-union 6 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 6 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 global 0 @main.ts#lines: array<str>
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<1>) -> str
 declare @"rt:lang/array.ts#map<Shown, string>"(array<union<0>>, closure<(union<0>, f64, array<union<0>>) -> str>) -> array<str>
@@ -542,7 +542,7 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:56:8) {
-    local make v113
+    local make v117
 block0:
     v0 = iconst.i64 3 span(57:3)
     v1 = alloc_arena array<union<0>>, v0
@@ -653,7 +653,7 @@ block0:
     v85 = alloc_arena array<union<0>>, v84
     v86 = alloc_stack struct<6> span(60:8)
     v87 = undefined
-    v88 = make_union 6, 8, v87
+    v88 = make_union 6, 10, v87
     store_field v86, 0, v88
     v89 = strconst "t" span(60:16)
     call @main.ts#Tag.@constructor.@overloads(v86, v89) span(60:8)
@@ -662,72 +662,80 @@ block0:
     v92 = load_field v91, 0
     v93 = strconst "t" span(60:31)
     v94 = union_tag v92 span(60:8)
-    switch v94, block9 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7, 7: block8]
+    switch v94, block11 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7, 7: block8, 8: block9, 9: block10]
 block1:
     v95 = union_payload v92, 0
     v96 = iconst.i1 0
-    jump block10(v96)
+    jump block12(v96)
 block2:
     v97 = union_payload v92, 1
     v98 = iconst.i1 0
-    jump block10(v98)
+    jump block12(v98)
 block3:
     v99 = union_payload v92, 2
     v100 = iconst.i1 0
-    jump block10(v100)
+    jump block12(v100)
 block4:
     v101 = union_payload v92, 3
     v102 = iconst.i1 0
-    jump block10(v102)
+    jump block12(v102)
 block5:
     v103 = union_payload v92, 4
     v104 = iconst.i1 0
-    jump block10(v104)
+    jump block12(v104)
 block6:
     v105 = union_payload v92, 5
-    v106 = streq v105, v93
-    jump block10(v106)
+    v106 = iconst.i1 0
+    jump block12(v106)
 block7:
     v107 = union_payload v92, 6
-    v108 = iconst.i1 0
-    jump block10(v108)
+    v108 = streq v107, v93
+    jump block12(v108)
 block8:
-    v109 = iconst.i1 0
-    jump block10(v109)
-block9:
+    v109 = union_payload v92, 7
     v110 = iconst.i1 0
-    jump block10(v110)
-block10(v111: i1):
-    v112 = make_union 0, 1, v111 span(60:3)
-    array_push v85, v112
+    jump block12(v110)
+block9:
+    v111 = union_payload v92, 8
+    v112 = iconst.i1 0
+    jump block12(v112)
+block10:
+    v113 = iconst.i1 0
+    jump block12(v113)
+block11:
+    v114 = iconst.i1 0
+    jump block12(v114)
+block12(v115: i1):
+    v116 = make_union 0, 1, v115 span(60:3)
+    array_push v85, v116
     call @main.ts#show(v85)
-    v113 = make_closure @main.ts#Span.@new span(61:16)
-    v114 = iconst.i64 2 span(62:3)
-    v115 = alloc_arena array<union<0>>, v114
-    v116 = fconst.f64 6.0 span(62:17)
-    v117 = undefined span(62:8)
-    v118 = make_union 2, 0, v116
-    v119 = make_union 3, 1, v117
-    v120 = call_indirect v113(v118, v119)
-    v121 = cast.struct<1> v120
-    v122 = call @main.ts#Span.@get.length(v121)
-    v123 = make_union 0, 0, v122 span(62:3)
-    array_push v115, v123
-    v124 = fconst.f64 6.0 span(62:37)
-    v125 = fconst.f64 8.0 span(62:40)
-    v126 = make_union 2, 0, v124 span(62:28)
-    v127 = make_union 3, 0, v125
-    v128 = call_indirect v113(v126, v127)
-    v129 = cast.struct<1> v128
-    v130 = call @main.ts#Span.@get.length(v129)
-    v131 = make_union 0, 0, v130 span(62:3)
-    array_push v115, v131
-    call @main.ts#show(v115)
-    v132 = load_global 0 span(63:10)
-    v133 = strconst " | " span(63:21)
-    v134 = make_union 1, 0, v133 span(63:10)
-    v135 = call @"rt:lang/array.ts#join<string>"(v132, v134)
-    return v135 span(63:3)
+    v117 = make_closure @main.ts#Span.@new span(61:16)
+    v118 = iconst.i64 2 span(62:3)
+    v119 = alloc_arena array<union<0>>, v118
+    v120 = fconst.f64 6.0 span(62:17)
+    v121 = undefined span(62:8)
+    v122 = make_union 2, 0, v120
+    v123 = make_union 3, 1, v121
+    v124 = call_indirect v117(v122, v123)
+    v125 = cast.struct<1> v124
+    v126 = call @main.ts#Span.@get.length(v125)
+    v127 = make_union 0, 0, v126 span(62:3)
+    array_push v119, v127
+    v128 = fconst.f64 6.0 span(62:37)
+    v129 = fconst.f64 8.0 span(62:40)
+    v130 = make_union 2, 0, v128 span(62:28)
+    v131 = make_union 3, 0, v129
+    v132 = call_indirect v117(v130, v131)
+    v133 = cast.struct<1> v132
+    v134 = call @main.ts#Span.@get.length(v133)
+    v135 = make_union 0, 0, v134 span(62:3)
+    array_push v119, v135
+    call @main.ts#show(v119)
+    v136 = load_global 0 span(63:10)
+    v137 = strconst " | " span(63:21)
+    v138 = make_union 1, 0, v137 span(63:10)
+    v139 = call @"rt:lang/array.ts#join<string>"(v136, v138)
+    return v139 span(63:3)
 }
 
 fn @main.ts#Span.@new(v0: ptr, v1: union<2>, v2: union<3>) -> ptr span(main.ts:61:16) {
@@ -1126,7 +1134,7 @@ block0:
 
 fn @main.ts#Tag.@constructor.@overloads(v0: struct<6>, v1: str) -> void span(main.ts:51:1) {
 block0:
-    v2 = make_union 6, 5, v1
+    v2 = make_union 6, 6, v1
     call @main.ts#Tag.@constructor(v0, v2)
     return
 }

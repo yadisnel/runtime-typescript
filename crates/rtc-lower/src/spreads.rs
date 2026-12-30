@@ -10,6 +10,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Place, Property, TypeId};
 
 use crate::context::{FunctionCx, Lower};
+use crate::integers::is_number;
 use crate::objects::Building;
 
 /// The names that what follows a spread in its literal writes.
@@ -148,11 +149,15 @@ impl FunctionCx<'_, '_> {
         Ok(self.cast(building.object, &Type::Ptr))
     }
 
-    /// Copies the fields of `source` where it is an object: `null`, `undefined`, a boolean and a number have none.
+    /// Copies the fields of `source` where it is an object: `null`, `undefined` and the primitives have none with a name.
+    /// Any of them may be behind an interface whose properties are all optional.
     fn spread(&mut self, building: (&Building, &Later), source: Value, receivers: &[TypeId], span: Span) -> Lower<()> {
         match self.ty(source) {
             Type::Ptr => self.copy(building, source, receivers, span),
-            Type::Null | Type::Undefined | Type::I1 | Type::F64 => Ok(()),
+            Type::Null | Type::Undefined | Type::I1 | Type::Symbol | Type::BigInt => Ok(()),
+            ty if is_number(&ty) => Ok(()),
+            // The characters of a string are its fields, with their places as names.
+            Type::Str if !building.0.fields.iter().any(|(name, _)| name.parse::<u32>().is_ok()) => Ok(()),
             Type::Union(_) => {
                 self.per_member(source, &Type::Undefined, |f, inner, _| {
                     f.spread(building, inner, receivers, span)?;

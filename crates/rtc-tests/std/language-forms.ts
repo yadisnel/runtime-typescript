@@ -41,6 +41,20 @@ class Amount {
   valueOf(): number { return 7; }
   toString(): string { return "seven"; }
 }
+interface Size {
+  width?: number;
+  height?: number;
+}
+
+/** An interface that a value of any kind fits. */
+interface Shown extends Size {
+  toString(): string;
+}
+
+function sized(size: Size): Size {
+  return { height: 1, ...size };
+}
+
 export function run(): string {
   const out: string[] = [];
   out.push(params({ x: 1, label: "p" }, [3, 4, 5, 6, 7]));
@@ -56,6 +70,11 @@ export function run(): string {
   out.push(`${x} ${others.y} ${others.z} ${Object.keys(others)}`);
   const { deep: { list: [first = 8, second = note("second", 9)] = [] } = {} }: { deep?: { list?: number[] } } = { deep: { list: [1] } };
   out.push(`${first} ${second}`);
+  const lists: { names?: string[]; sizes?: readonly number[] }[] = [{ names: ["x", "y"], sizes: [1] }, {}];
+  for (const { names = [], sizes = [] } of lists) {
+    names.push("z");
+    out.push(`${names.flatMap((name) => [name, name])} ${sizes.map((size) => size + 1)} ${sizes.length}`);
+  }
   let total = 0;
   for (const [key, { n = 10 }] of [["a", { n: 1 }], ["b", {}]] as [string, { n?: number }][]) total += n + key.length;
   out.push(`${total}`);
@@ -79,6 +98,9 @@ export function run(): string {
   box(b1).twice ||= 3;
   b1.list[b1.list.length] ??= 4;
   out.push(`${b1.value} ${b1.text} ${b1.flag} ${b1.list} ${b1.read(undefined, 1)}`);
+  // Spreads of an interface that any value fits.
+  const behind: Shown[] = [{ width: 4 }, "text", 5, true, Symbol.iterator, 6n];
+  out.push(behind.map((given) => ({ height: 1, ...given })).map(({ width, height }) => `${width} ${height}`).join());
   // Templates.
   out.push(tag`a${1}\n${"b"}c`);
   const twice = [0, 1].map(() => same`fixed`.toString());

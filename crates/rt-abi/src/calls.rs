@@ -168,6 +168,8 @@ enum State {
 struct Call {
     owner: Owner,
     state: State,
+    /// Whether the program goes on until it ends.
+    is_work: bool,
 }
 
 #[derive(Default)]
@@ -189,13 +191,14 @@ impl Calls {
         let State::Started(promise, waker) = std::mem::replace(&mut call.state, State::Ended(ended)) else {
             return None;
         };
-        self.stopped(waker);
+        let is_work = call.is_work;
+        self.stopped(is_work, waker);
         Some(promise)
     }
 
     /// Counts one started call less, and wakes its operation and who waits for the last one.
-    fn stopped(&mut self, waker: Option<Waker>) {
-        self.started -= 1;
+    fn stopped(&mut self, is_work: bool, waker: Option<Waker>) {
+        self.started -= usize::from(is_work);
         waker.into_iter().for_each(Waker::wake);
         if self.started == 0 {
             self.idle.drain(..).for_each(Waker::wake);
@@ -203,13 +206,18 @@ impl Calls {
     }
 
     fn remove(&mut self, id: i64) {
-        if let Some(Call { state: State::Started(_, waker), .. }) = self.all.remove(&id) {
-            self.stopped(waker);
+        if let Some(Call { state: State::Started(_, waker), is_work, .. }) = self.all.remove(&id) {
+            self.stopped(is_work, waker);
         }
     }
 }
 
+/// An operation of a thread without a core, which gives nothing when its call is cancelled.
+type Waiting = Pin<Box<dyn Future<Output = Option<Ended>>>>;
+
 thread_local! {
+    /// The operations that wait, by their calls.
+    static WAITING: RefCell<Vec<(i64, Waiting)>> = const { RefCell::new(Vec::new()) };
     static CALLS: RefCell<Calls> = RefCell::default();
     /// The number of the last call. None is used twice.
     static LAST: Cell<i64> = const { Cell::new(0) };
@@ -230,6 +238,46 @@ pub fn finish(id: i64, ended: Ended) -> bool {
 pub fn finish_now(id: i64, operation: impl Future<Output = Ended>) {
     let ended = pin!(operation).poll(&mut Context::from_waker(Waker::noop()));
     finish(id, if let Poll::Ready(ended) = ended { ended } else { Err(Answer::default()) });
+}
+
+/// Runs an operation of a thread without a core that may wait, and ends its call as soon as it can: now, or in one of the
+/// calls of [`go_on`].
+pub fn finish_later(id: i64, operation: impl Future<Output = Ended> + 'static) {
+    let mut operation: Waiting = Box::pin(unless_cancelled(id, operation));
+    match operation.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(ended) => {
+            _ = ended.map(|ended| finish(id, ended));
+        }
+        Poll::Pending => WAITING.with_borrow_mut(|all| all.push((id, operation))),
+    }
+}
+
+/// Goes on with what [`finish_later`] left waiting, and says whether any of it has ended. The microtasks are for the caller
+/// to run.
+pub fn go_on() -> bool {
+    let (mut has_ended, mut left) = (false, Vec::new());
+    for (id, mut operation) in WAITING.take() {
+        match operation.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(ended) => {
+                has_ended = true;
+                _ = ended.map(|ended| finish(id, ended));
+            }
+            Poll::Pending => left.push((id, operation)),
+        }
+    }
+    WAITING.with_borrow_mut(|all| all.append(&mut left));
+    has_ended
+}
+
+/// Makes the call `id`, which has started, of the core, and lets the program end while it waits.
+pub fn set_aside(id: i64) {
+    CALLS.with_borrow_mut(|calls| {
+        let call = calls.all.get_mut(&id).filter(|call| call.is_work && matches!(call.state, State::Started(..)));
+        if let Some(call) = call {
+            (call.owner, call.is_work) = (Owner::CORE, false);
+            calls.stopped(true, None);
+        }
+    });
 }
 
 /// Forgets the calls of `owner`, a request that has ended, and stops their operations.
@@ -346,7 +394,7 @@ pub unsafe extern "C" fn rt_call_new(module: i64, operation: i64) -> i64 {
         if !calls.modules.iter().any(|known| std::ptr::eq(*known, module)) {
             calls.modules.push(module);
         }
-        calls.all.insert(id, Call { owner: Owner::current(), state });
+        calls.all.insert(id, Call { owner: Owner::current(), state, is_work: true });
     });
     id
 }

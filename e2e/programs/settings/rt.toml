@@ -10,6 +10,7 @@ pin = false
 [limits]
 body = "1KiB"
 request_timeout = "500ms"
+regex_max_steps = 100
 
 [gc]
 arena_block = "32KiB"

@@ -132,13 +132,18 @@ fn a_key_in_quotes_is_one_key() {
 }
 
 #[test]
-fn a_value_of_another_kind_says_what_the_key_takes() {
-    let cases = [
+fn a_value_of_another_kind_says_what_the_key_of_the_server_takes() {
+    says_what_the_key_takes(&[
         ("server", "port = \"80\"", "`server.port` is a number from 0 to 65535, and this is a string"),
         ("server", "port = 70000", "`server.port` is 70000; it goes from 0 to 65535"),
         ("server", "pin = 1", "`server.pin` is true or false, and this is an integer"),
         ("server", "hostname = true", "`server.hostname` is an IP address, or \"localhost\", and this is a boolean"),
         ("server", "hostname = \"web\"", "`server.hostname` is \"web\"; it is an IP address or \"localhost\""),
+        (
+            "log",
+            "level = \"info,rt:sql=x\"",
+            "`log.level` has \"x\"; a level is one of \"trace\", \"debug\", \"info\", \"warn\", \"error\", \"fatal\", \"off\"",
+        ),
         ("server", "steer = \"x\"", "`server.steer` is \"x\"; it is one of \"hash\", \"cpu\""),
         ("server", "steer = 1", "`server.steer` is one of \"hash\", \"cpu\", and this is an integer"),
         ("limits", "body = \"8 MB\"", "`limits.body` is \"8 MB\"; a size is a number with B, KiB, MiB or GiB"),
@@ -154,6 +159,12 @@ fn a_value_of_another_kind_says_what_the_key_takes() {
             "`limits.idle_timeout` is \"1d\"; a duration is a number with us, ms, s, m or h",
         ),
         ("limits", "idle_timeout = 5", "`limits.idle_timeout` is a duration such as \"30s\", and this is an integer"),
+    ]);
+}
+
+#[test]
+fn a_value_of_another_kind_says_what_the_key_of_another_table_takes() {
+    says_what_the_key_takes(&[
         ("observability", "live = \"live\"", "`observability.live` is \"live\"; a path starts with /"),
         (
             "observability",
@@ -175,11 +186,20 @@ fn a_value_of_another_kind_says_what_the_key_takes() {
             "keep = [\"U+41\", \"latin\"]",
             "`build.fonts.keep` has \"latin\"; a range is a character such as \"U+20AC\", or two with a hyphen",
         ),
+        (
+            "storage",
+            "inline_types = 1",
+            "`storage.inline_types` is a list of types of content such as \"image/png\", and this is an integer",
+        ),
         ("i18n", "locales = [1]", "`i18n.locales` is a list of texts, and this is an array"),
         ("dependencies", "a = 1", "`dependencies.a` is a version or a table, and this is an integer"),
-    ];
+    ]);
+}
+
+/// Checks the message of each table, line and message of `cases`.
+fn says_what_the_key_takes(cases: &[(&str, &str, &str)]) {
     for (section, line, expected) in cases {
-        assert_eq!(only(&format!("[{section}]\n{line}\n")).0, expected);
+        assert_eq!(only(&format!("[{section}]\n{line}\n")).0, *expected);
     }
 }
 
@@ -188,6 +208,16 @@ fn an_address_block_has_an_address_and_a_prefix_it_can_have() {
     for block in ["10.0.0.0", "10.0.0.0/33", "::1/129", "10.0.0.0/x", "x/8"] {
         let expected = format!("`observability.allow` has \"{block}\"; a block is an address and its prefix");
         assert_eq!(only(&format!("[observability]\nallow = [\"{block}\"]\n")).0, expected);
+    }
+}
+
+#[test]
+fn a_type_of_content_has_two_names() {
+    for wrong in ["image", "image/", "/png", "image/*", "Image/png", "image/png; q=1", "image/png,"] {
+        let expected = format!(
+            "`storage.inline_types` has \"{wrong}\"; a type of content is such as \"image/png\", in lower case"
+        );
+        assert_eq!(only(&format!("[storage]\ninline_types = [\"{wrong}\"]\n")).0, expected);
     }
 }
 

@@ -9,8 +9,9 @@ use std::task::{Context, Poll, Wake, Waker};
 use crate::common::Core;
 use rt_abi::entry::{rt_string_from_utf8, rt_string_split};
 use rt_abi::request_entry::{
-    Exchange, Failure, Left, Received, Reply, end_of, hold, left, left_now, release, rt_request_answer,
-    rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken, set_limit,
+    Exchange, Failure, Left, Logged, Note, Received, Reply, end_of, hold, left, left_now, release, rt_request_answer,
+    rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken, set_limit, set_logged,
+    set_route, take_body,
 };
 use rt_abi::string_object::bytes;
 use rt_abi::turns::Owner;
@@ -19,8 +20,10 @@ const HEAP: u8 = 0;
 const METHOD: i64 = 0;
 const URL: i64 = 1;
 const ADDRESS: i64 = 3;
-const BODY: i64 = 2;
+/// The number of no part.
+const OTHER: i64 = 2;
 const NONCE: i64 = 4;
+const TRACE: i64 = 5;
 
 /// Counts how many times it is woken.
 #[derive(Default)]
@@ -58,7 +61,14 @@ fn exchange(url: &str, body: &[u8]) -> (Exchange, i64) {
 fn exchange_of(owner: Owner, url: &str, body: &[u8]) -> (Exchange, i64) {
     let headers = pairs(&[("host", "a")]);
     let address = "192.0.2.1".to_owned();
-    let received = Received { method: "PUT".to_owned(), url: url.to_owned(), address, headers, body: body.to_vec() };
+    let received = Received {
+        method: "PUT".to_owned(),
+        url: url.to_owned(),
+        address,
+        headers,
+        body: body.to_vec(),
+        is_large: false,
+    };
     let exchange = Exchange::new(received, owner);
     exchange.offer();
     (exchange, rt_request_taken())
@@ -94,8 +104,12 @@ fn the_program_reads_the_request_it_was_given() {
     // SAFETY: a live array of strings.
     let joined = unsafe { rt_abi::entry::rt_string_join(rt_request_headers(a, HEAP), string(b"|"), HEAP) };
     assert_eq!(text(joined), "host|a");
-    assert_eq!(part(b, BODY), "\u{fffd}hi");
-    assert_eq!(part(b, BODY), "", "the body is given once");
+    assert_eq!(part(b, OTHER), "");
+    assert_eq!(take_body(b), b"\xffhi");
+    assert_eq!((take_body(b), rt_request_has_body(b)), (Vec::new(), 0), "the body is given once");
+    let large = Exchange::new(Received { is_large: true, ..Received::default() }, Owner::request());
+    large.offer();
+    assert_eq!(rt_request_has_body(rt_request_taken()), 1, "it is on its way");
 }
 
 #[test]
@@ -111,6 +125,34 @@ fn a_request_has_a_nonce_when_the_program_asks_for_it() {
     drop(second);
     assert_eq!(part(b, NONCE), "", "the request has ended");
     assert_eq!(exchange("http://a/3", b"").0.nonce(), None);
+}
+
+#[test]
+fn a_request_belongs_to_the_trace_of_its_header_or_to_a_new_one() {
+    const TOLD: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
+    let _core = Core::start();
+    let headers = pairs(&[("traceparent", &format!("00-{TOLD}-00f067aa0ba902b7-01"))]);
+    let first = Exchange::new(Received { headers, ..Received::default() }, Owner::request());
+    first.offer();
+    assert_eq!((part(rt_request_taken(), TRACE), first.trace()), (TOLD.to_owned(), TOLD.to_owned()));
+    let (second, b) = exchange("http://a/2", b"");
+    let own = part(b, TRACE);
+    assert!(own.len() == TOLD.len() && own != TOLD, "{own}");
+    assert_eq!((second.trace(), part(b, TRACE)), (own.clone(), own), "it is of the request");
+    drop(second);
+    assert_eq!(part(b, TRACE), "", "the request has ended");
+}
+
+#[test]
+fn the_program_says_the_route_of_a_request_and_whether_it_has_a_line() {
+    let _core = Core::start();
+    let (exchange, id) = exchange("http://a/1", b"");
+    assert_eq!(exchange.note(), Note { route: None, logged: Logged::Usual });
+    set_route(id, "/:n".to_owned());
+    set_logged(id, Logged::At(3));
+    assert_eq!(exchange.note(), Note { route: Some("/:n".to_owned()), logged: Logged::At(3) });
+    set_logged(id, Logged::Never);
+    assert_eq!(exchange.note().logged, Logged::Never);
 }
 
 #[test]

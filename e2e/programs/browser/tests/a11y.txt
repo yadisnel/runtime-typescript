@@ -1,0 +1,282 @@
+# Each rule of `accessibility`, with a page that breaks it and the same page once it is mended (055 SC-006). What a page
+# leaves out is the usual: `<html lang="en">`, a title, and a `<main>` around the text.
+=== area-alt
+--- wrong
+<img src="data:," alt="A map" usemap="#m"><map name="m"><area href="/a" shape="rect" coords="0,0,40,40"></map>
+--- right
+<img src="data:," alt="A map" usemap="#m"><map name="m"><area href="/a" shape="rect" coords="0,0,40,40" alt="Spain"></map>
+=== aria-allowed-attr
+--- wrong
+<button aria-checked="true">Bold text</button>
+--- right
+<button aria-pressed="true">Bold text</button>
+=== aria-command-name
+--- wrong
+<div role="button" tabindex="0" style="width:40px;height:40px"></div>
+--- right
+<div role="button" tabindex="0" style="width:40px;height:40px" aria-label="Close"></div>
+=== aria-deprecated-role
+--- wrong
+<ul role="directory"><li>One</li></ul>
+--- right
+<ul role="list"><li>One</li></ul>
+=== aria-hidden-body
+--- wrong
+<body aria-hidden="true"><main><h1>Hello</h1></main></body>
+--- right
+<body><main><h1>Hello</h1></main></body>
+=== aria-hidden-focus
+--- wrong
+<div aria-hidden="true"><button>Send it</button></div>
+--- right
+<div aria-hidden="true"><button tabindex="-1">Send it</button></div>
+=== aria-input-field-name
+--- wrong
+<div role="slider" tabindex="0" aria-valuenow="1" style="height:30px"></div>
+--- right
+<div role="slider" tabindex="0" aria-valuenow="1" aria-label="Volume" style="height:30px"></div>
+=== aria-meter-name
+--- wrong
+<meter value="0.5"></meter>
+--- right
+<meter value="0.5" aria-label="Disk"></meter>
+=== aria-progressbar-name
+--- wrong
+<div role="progressbar" aria-valuenow="5"></div>
+--- right
+<div role="progressbar" aria-valuenow="5" aria-label="Upload"></div>
+=== aria-prohibited-attr
+--- wrong
+<span aria-label="Five stars">Rating</span>
+--- right
+<span role="img" aria-label="Five stars">Rating</span>
+=== aria-required-attr
+--- wrong
+<div role="checkbox" tabindex="0">I agree to it</div>
+--- right
+<div role="checkbox" tabindex="0" aria-checked="false">I agree to it</div>
+=== aria-required-children
+--- wrong
+<div role="tablist"><button>First tab</button></div>
+--- right
+<div role="tablist"><button role="tab">First tab</button></div>
+=== aria-required-parent
+--- wrong
+<div role="option" tabindex="0">Madrid city</div>
+--- right
+<div role="listbox" aria-label="Cities" tabindex="0"><div role="option">Madrid city</div></div>
+=== aria-roles
+--- wrong
+<div role="buton">Send</div>
+--- right
+<div role="note">Send</div>
+=== aria-toggle-field-name
+--- wrong
+<div role="switch" tabindex="0" aria-checked="true" style="height:30px"></div>
+--- right
+<div role="switch" tabindex="0" aria-checked="true" aria-label="Sound" style="height:30px"></div>
+=== aria-tooltip-name
+--- wrong
+<div role="tooltip" style="height:30px"></div>
+--- right
+<div role="tooltip" style="height:30px">Saves the page</div>
+=== aria-valid-attr
+--- wrong
+<button aria-labeledby="x">Send it</button>
+--- right
+<button aria-describedby="x">Send it</button><p id="x">Now</p>
+=== aria-valid-attr-value
+--- wrong
+<button aria-expanded="yes">Open menu</button>
+--- right
+<button aria-expanded="true">Open menu</button>
+=== autocomplete-valid
+--- wrong
+<label>Your name <input autocomplete="nombre"></label>
+--- right
+<label>Your name <input autocomplete="shipping name"></label>
+=== avoid-inline-spacing
+--- wrong
+<p style="line-height: 1 !important">Some text</p>
+--- right
+<p style="line-height: 1">Some text</p>
+=== blink
+--- wrong
+<blink>New</blink>
+--- right
+<strong>New</strong>
+=== button-name
+--- wrong
+<button><svg width="30" height="30"></svg></button>
+--- right
+<button><svg width="30" height="30"><title>Search</title></svg></button>
+=== bypass
+--- wrong
+<body><p>Only text</p></body>
+--- right
+<body><main><p>Only text</p></main></body>
+=== color-contrast
+--- wrong
+<p style="color: #999; background: #fff">Pale text</p>
+--- right
+<p style="color: #595959; background: #fff">Pale text</p>
+=== definition-list
+--- wrong
+<dl><p>One</p><dt>a</dt><dd>b</dd></dl>
+--- right
+<dl><dt>a</dt><dd>b</dd></dl>
+=== dlitem
+--- wrong
+<div><dt>a</dt></div>
+--- right
+<dl><dt>a</dt><dd>b</dd></dl>
+=== document-title
+--- wrong
+<title> </title><main><h1>Hello</h1></main>
+--- right
+<title>Hello</title><main><h1>Hello</h1></main>
+=== duplicate-id-aria
+--- wrong
+<p id="x">One</p><p id="x">Two</p><button aria-describedby="x">Send it</button>
+--- right
+<p id="x">One</p><p id="y">Two</p><button aria-describedby="x">Send it</button>
+=== form-field-multiple-labels
+--- wrong
+<label for="n">Name</label><label for="n">Surname</label><input id="n">
+--- right
+<label for="n">Name</label><input id="n">
+=== frame-focusable-content
+--- wrong
+<iframe title="Map" tabindex="-1" srcdoc="<a href='/'>Go</a>"></iframe>
+--- right
+<iframe title="Map" srcdoc="<a href='/'>Go</a>"></iframe>
+=== frame-title
+--- wrong
+<iframe srcdoc="Hi"></iframe>
+--- right
+<iframe title="Greeting" srcdoc="Hi"></iframe>
+=== html-has-lang
+--- wrong
+<html><title>Hello</title><main><h1>Hello</h1></main></html>
+--- right
+<html lang="en"><title>Hello</title><main><h1>Hello</h1></main></html>
+=== html-lang-valid
+--- wrong
+<html lang="english"><title>Hello</title><main><h1>Hello</h1></main></html>
+--- right
+<html lang="en-GB"><title>Hello</title><main><h1>Hello</h1></main></html>
+=== image-alt
+--- wrong
+<img src="data:,">
+--- right
+<img src="data:," alt="">
+=== input-button-name
+--- wrong
+<input type="button" value="" style="width:40px;height:40px">
+--- right
+<input type="button" value="Search" style="width:80px;height:40px">
+=== input-image-alt
+--- wrong
+<input type="image" src="data:,">
+--- right
+<input type="image" src="data:," alt="Search">
+=== label
+--- wrong
+<input type="email" placeholder="Email">
+--- right
+<label>Email <input type="email"></label>
+=== link-in-text-block
+--- wrong
+<p>Read <a href="/a" style="color:#111;text-decoration:none">the terms</a> first.</p>
+--- right
+<p>Read <a href="/a" style="color:#111;text-decoration:underline">the terms</a> first.</p>
+=== link-name
+--- wrong
+<a href="/a" style="display:block;height:30px"><img src="data:," alt=""></a>
+--- right
+<a href="/a" style="display:block;height:30px"><img src="data:," alt="Home"></a>
+=== list
+--- wrong
+<ul><div>One</div></ul>
+--- right
+<ul><li>One</li></ul>
+=== listitem
+--- wrong
+<div><li>One</li></div>
+--- right
+<ol><li>One</li></ol>
+=== marquee
+--- wrong
+<marquee>News</marquee>
+--- right
+<p>News</p>
+=== meta-refresh
+--- wrong
+<meta http-equiv="refresh" content="30"><p>News</p>
+--- right
+<meta http-equiv="refresh" content="0;url=#"><p>News</p>
+=== meta-viewport
+--- wrong
+<meta name="viewport" content="width=device-width, user-scalable=no"><p>News</p>
+--- right
+<meta name="viewport" content="width=device-width, initial-scale=1"><p>News</p>
+=== nested-interactive
+--- wrong
+<div role="button" tabindex="0">Open <a href="/a">the page</a></div>
+--- right
+<div>Open <a href="/a">the page</a></div>
+=== no-autoplay-audio
+--- wrong
+<audio autoplay loop src="data:,"></audio>
+--- right
+<audio autoplay loop controls src="data:,"></audio>
+=== object-alt
+--- wrong
+<object data="data:text/plain,a" width="40" height="40"></object>
+--- right
+<object data="data:text/plain,a" width="40" height="40" aria-label="A letter"></object>
+=== role-img-alt
+--- wrong
+<div role="img" style="height:30px"></div>
+--- right
+<div role="img" style="height:30px" aria-label="A star"></div>
+=== scrollable-region-focusable
+--- wrong
+<div style="height:40px;overflow-y:scroll"><p style="height:200px">Long</p></div>
+--- right
+<div style="height:40px;overflow-y:scroll" tabindex="0"><p style="height:200px">Long</p></div>
+=== select-name
+--- wrong
+<select><option>One option</option></select>
+--- right
+<select aria-label="Number"><option>One option</option></select>
+=== server-side-image-map
+--- wrong
+<a href="/a"><img src="data:," alt="Map" ismap></a>
+--- right
+<a href="/a"><img src="data:," alt="Map"></a>
+=== summary-name
+--- wrong
+<details><summary></summary>Text</details>
+--- right
+<details><summary>More</summary>Text</details>
+=== target-size
+--- wrong
+<div style="display:flex"><button style="width:16px;height:16px;padding:0" aria-label="a"></button><button style="width:16px;height:16px;padding:0" aria-label="b"></button></div>
+--- right
+<div style="display:flex"><button style="width:24px;height:24px;padding:0" aria-label="a"></button><button style="width:24px;height:24px;padding:0" aria-label="b"></button></div>
+=== td-headers-attr
+--- wrong
+<table><tr><th id="a">A</th></tr><tr><td headers="b">1</td></tr></table>
+--- right
+<table><tr><th id="a">A</th></tr><tr><td headers="a">1</td></tr></table>
+=== valid-lang
+--- wrong
+<p>He said <span lang="frances">bonjour</span></p>
+--- right
+<p>He said <span lang="fr">bonjour</span></p>
+=== video-caption
+--- wrong
+<video src="data:,"></video>
+--- right
+<video src="data:,"><track kind="captions" src="data:,"></video>

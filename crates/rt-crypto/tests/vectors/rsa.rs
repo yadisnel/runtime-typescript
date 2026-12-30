@@ -1,7 +1,7 @@
-//! RSASSA-PKCS1-v1_5 and RSASSA-PSS against Wycheproof.
+//! RSASSA-PKCS1-v1_5, RSASSA-PSS and RSAES-OAEP against Wycheproof.
 
 use rt_crypto::HashAlgorithm;
-use rt_crypto::rsa::{RsaError, RsaPrivateKey, RsaPublicKey};
+use rt_crypto::rsa::{Oaep, RsaError, RsaPrivateKey, RsaPublicKey};
 
 use crate::common::{Case, check, hex, wycheproof};
 
@@ -100,4 +100,48 @@ fn malformed_keys_and_inputs_are_rejected() {
     assert!(!k.verify_pkcs1v15(HashAlgorithm::Sha256, b"m", &[0xff; 128]));
     assert!(!k.verify_pkcs1v15_digest(HashAlgorithm::Sha256, &[0; 31], &[1; 128]));
     assert!(!k.verify_pss_digest(HashAlgorithm::Sha512, &[0; 64], 64, &[1; 128]));
+}
+
+/// Decrypts each case, and encrypts its message again for the same key.
+fn check_oaep(c: &Case<'_>) {
+    let private = c.group_obj("privateKey");
+    let get = |k: &str| hex(private.get(k).and_then(|v| v.as_str()).expect(k));
+    let key = RsaPrivateKey::new(&get("modulus"), &get("publicExponent"), &get("privateExponent"))
+        .expect("key");
+    let label = c.hex("label");
+    let (hash, mask) = (hash_of(c.group_str("sha")), hash_of(c.group_str("mgfSha")));
+    let oaep = Oaep { hash, mask, label: &label };
+    let message = c.hex("msg");
+    let opened = key.decrypt_oaep(&oaep, &c.hex("ct"));
+    check(c, opened.as_ref() == Ok(&message));
+    if opened.is_ok() {
+        let seed = vec![0x5a; hash.output_len()];
+        let sealed = key.public_key().encrypt_oaep(&oaep, &seed, &message).expect("a ciphertext");
+        assert_eq!(key.decrypt_oaep(&oaep, &sealed), Ok(message));
+        let other = Oaep { label: b"another label", ..oaep };
+        assert_eq!(key.decrypt_oaep(&other, &sealed), Err(RsaError));
+    }
+}
+
+#[test]
+fn oaep_decryption_matches_wycheproof() {
+    assert_eq!(wycheproof("rsa_oaep_2048_sha256_mgf1sha256_test.json", check_oaep), 37);
+    assert_eq!(wycheproof("rsa_oaep_misc_test.json", check_oaep), 395);
+}
+
+#[test]
+fn oaep_rejects_what_does_not_fit() {
+    let mut n = 0;
+    wycheproof("rsa_oaep_2048_sha256_mgf1sha256_test.json", |c| {
+        let private = c.group_obj("privateKey");
+        let get = |k: &str| hex(private.get(k).and_then(|v| v.as_str()).expect(k));
+        let public = RsaPublicKey::new(&get("modulus"), &get("publicExponent")).expect("key");
+        let oaep = Oaep::new(HashAlgorithm::Sha256, b"");
+        let longest = 256 - 2 * 32 - 2;
+        assert!(public.encrypt_oaep(&oaep, &[1; 32], &vec![2; longest]).is_ok());
+        assert_eq!(public.encrypt_oaep(&oaep, &[1; 32], &vec![2; longest + 1]), Err(RsaError));
+        assert_eq!(public.encrypt_oaep(&oaep, &[1; 31], b""), Err(RsaError));
+        n += 1;
+    });
+    assert_eq!(n, 37);
 }

@@ -1,0 +1,189 @@
+// The page that an element is: whole, or in the chunks in which it is sent (042 FR-004, FR-005).
+import type { Ctx } from "../web/context.ts";
+import { type Block, type Element, Output, Page } from "./html.ts";
+
+const DOCTYPE = "<!DOCTYPE html>";
+const TYPE = "content-type";
+const HTML_TYPE = "text/html; charset=utf-8";
+const OK: i32 = 200;
+/** Puts the content of a block in its place, and its elements of the head before the others: the first title wins. */
+const SWAP =
+  "$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g(\"s\"),t=g(\"t\"),h=g(\"h\"),n;" +
+  "while((n=a.nextSibling).data!=\"/s\"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();" +
+  "h&&(document.head.prepend(h.content),h.remove())};";
+
+/** Puts at the end of the head what is in the `template` before the script. */
+const ADD =
+  "{let s=document.currentScript,t=s.previousSibling;document.head.append(t.content);t.remove();s.remove()}";
+
+/** A part of the head that may come after the page has begun. It never fails. */
+export interface Late {
+  readonly whole: Promise<string>;
+}
+
+/** A page whose first part is known. */
+interface Opened {
+  readonly shell: string;
+  /** The chunks after it; none when the page is whole. */
+  readonly rest: AsyncGenerator<string, void, void> | null;
+}
+
+interface Around {
+  /** What the head has after the elements that the components give. */
+  readonly head: string | Late;
+  /** That of the request, for a page of a route. */
+  readonly ctx: Ctx | null;
+}
+
+export interface RenderOptions {
+  status?: i32;
+  headers?: HeadersInit;
+  /** Whether what waits goes after the rest of the page. By default it does. */
+  stream?: boolean;
+}
+
+function started(element: Element, page: Page): Output {
+  const output = new Output(page, { block: null, choice: null, boundary: null });
+  output.element(element);
+  return output;
+}
+
+function shellOf(output: Output, last: string): string {
+  const html = output.text();
+  const head = output.page.takeHead() + last;
+  const start = html.startsWith("<html") ? DOCTYPE : "";
+  const end = html.indexOf("</head>");
+  // Without a `<head>`, a browser puts there the elements of one that are at the start.
+  return end < 0
+    ? start + (start === "" ? head + html : withHead(html, head))
+    : start + html.slice(0, end) + head + html.slice(end);
+}
+
+/** The document `html`, which has no `<head>`, with one. */
+function withHead(html: string, head: string): string {
+  const end = html.indexOf(">") + 1;
+  return head === "" ? html : `${html.slice(0, end)}<head>${head}</head>${html.slice(end)}`;
+}
+
+/** The HTML of an element, after every part of it. */
+export async function renderToString(element: Element): Promise<string> {
+  const output = started(element, new Page(true, null));
+  if (output.waiting !== null) {
+    await output.waiting.settled();
+  }
+  return shellOf(output, "");
+}
+
+/** A block whose content is known. */
+interface Ready {
+  readonly block: Block;
+  readonly content: Output;
+}
+
+/** The tag that starts a script of the page. */
+function scriptOf(nonce: string): string {
+  return nonce === "" ? "<script>" : `<script nonce="${nonce}">`;
+}
+
+/** The chunks after the first one. `late` is a part of the head, and `open` the tag of the scripts. */
+async function* restOf(page: Page, open: string, late: Promise<string> | null): AsyncGenerator<
+  string,
+  void,
+  void
+> {
+  const waiting = new Map<Block | null, Promise<Ready | string>>();
+  if (late !== null) {
+    waiting.set(null, late);
+  }
+  const sent = new Set<Block>();
+  const held: Ready[] = [];
+  let script = SWAP;
+  while (page.blocks.length > 0 || waiting.size > 0) {
+    for (const block of page.blocks.splice(0)) {
+      if (block.content !== null) {
+        waiting.set(block, block.content.then((content) => ({ block, content })));
+      }
+    }
+    const ready = await Promise.race(waiting.values());
+    if (typeof ready === "string") {
+      waiting.delete(null);
+      yield ready === "" ? "" : `<template>${ready}</template>${open}${ADD}</script>`;
+      continue;
+    }
+    waiting.delete(ready.block);
+    held.push(ready);
+    // The place of a block is in the content of the one around it.
+    let next = held.findIndex(({ block }) => block.parent === null || sent.has(block.parent));
+    while (next >= 0) {
+      for (const { block, content } of held.splice(next, 1)) {
+        sent.add(block);
+        yield chunkOf(block, content, open + script);
+        script = "";
+      }
+      next = held.findIndex(({ block }) => block.parent === null || sent.has(block.parent));
+    }
+  }
+}
+
+function chunkOf(block: Block, content: Output, start: string): string {
+  const { id } = block;
+  const head = content.page.takeHead();
+  const added = head === "" ? "" : `<template id="h${id}">${head}</template>`;
+  return `<template id="t${id}">${content.text()}</template>${added}${start}$rs(${id})</script>`;
+}
+
+/** The text of `late`, if nothing outside the program has to come before it. */
+async function soon(late: Late): Promise<string | null> {
+  const turn = new Promise<null>((resolve) => {
+    setTimeout(() => resolve(null), 0);
+  });
+  return await Promise.race([late.whole, turn]);
+}
+
+/** Renders the page up to where it waits, which is what its answer begins with. */
+export async function opened(element: Element, { head, ctx }: Around): Promise<Opened> {
+  const page = new Page(false, ctx);
+  const output = started(element, page);
+  if (output.waiting !== null) {
+    await output.waiting.settled();
+  }
+  const known = typeof head === "string" ? head : await soon(head);
+  const shell = shellOf(output, known ?? "");
+  const late = typeof head !== "string" && known === null ? head.whole : null;
+  const isWhole = late === null && page.blocks.length === 0;
+  return { shell, rest: isWhole ? null : restOf(page, scriptOf(ctx?.cspNonce ?? ""), late) };
+}
+
+/** The chunks of a page: what is around the blocks that wait, and each one when it is ready, in any order. */
+export async function* chunksOf(element: Element): AsyncGenerator<string, void, void> {
+  const { shell, rest } = await opened(element, { head: "", ctx: null });
+  yield shell;
+  if (rest !== null) {
+    yield* rest;
+  }
+}
+
+async function* encoded(element: Element, isStream: boolean): AsyncGenerator<
+  Uint8Array,
+  void,
+  void
+> {
+  const encoder = new TextEncoder();
+  if (!isStream) {
+    yield encoder.encode(await renderToString(element));
+    return;
+  }
+  for await (const chunk of chunksOf(element)) {
+    yield encoder.encode(chunk);
+  }
+}
+
+/** The answer with a page that is not of a route. */
+export function render(element: Element, options: RenderOptions = {}): Response {
+  const { status = OK, stream = true } = options;
+  const headers = new Headers(options.headers);
+  if (!headers.has(TYPE)) {
+    headers.set(TYPE, HTML_TYPE);
+  }
+  return new Response(ReadableStream.from(encoded(element, stream)), { status, headers });
+}

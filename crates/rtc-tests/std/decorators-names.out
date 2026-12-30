@@ -1,0 +1,8 @@
+seen field value
+seen class Named
+seen field value
+seen class Inner
+1 Named 2 Inner
+seen method abstractless
+seen method kind
+round

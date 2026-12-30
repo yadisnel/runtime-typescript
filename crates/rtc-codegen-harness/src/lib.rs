@@ -16,9 +16,11 @@ use std::ptr::NonNull;
 use std::sync::OnceLock;
 
 use rt_abi::header::Region;
+use rt_abi::parcel::Parcel;
 use rt_abi::promise::{Promise, PromiseState};
+use rt_abi::smp_entry;
 use rt_abi::timers::{self, Host};
-use rt_abi::{jobs, microtasks, start_core, string_object, symbolize, weak_entry};
+use rt_abi::{calls, jobs, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
 use rt_gc::{Arena, CollectKind, GcParams, Heap};
@@ -69,12 +71,24 @@ extern "C" fn mail_module() -> i64 {
     rt_std_mail::calls::MODULE.address()
 }
 
+extern "C" fn nats_module() -> i64 {
+    rt_std_nats::calls::MODULE.address()
+}
+
+extern "C" fn telemetry_module() -> i64 {
+    rt_std_telemetry::calls::MODULE.address()
+}
+
 extern "C" fn net_module() -> i64 {
     rt_std_net::calls::MODULE.address()
 }
 
 extern "C" fn request_module() -> i64 {
     rt_std_http::request::MODULE.address()
+}
+
+extern "C" fn redis_module() -> i64 {
+    rt_std_redis::calls::MODULE.address()
 }
 
 /// The symbols the program gets from outside: those of `rt-abi`, those the engine defines and the native modules.
@@ -87,7 +101,10 @@ fn external(name: &str) -> Option<u64> {
         ("rt_storage_module", storage_module as *const ()),
         ("rt_http_client_module", http_client_module as *const ()),
         ("rt_mail_module", mail_module as *const ()),
+        ("rt_nats_module", nats_module as *const ()),
+        ("rt_telemetry_module", telemetry_module as *const ()),
         ("rt_net_module", net_module as *const ()),
+        ("rt_redis_module", redis_module as *const ()),
         ("rt_request_module", request_module as *const ()),
     ];
     let mut all = rt_abi::entry::entry_points().into_iter().chain(engine);
@@ -124,6 +141,17 @@ fn register(start: u64, size: usize) {
             at += length + 4;
         }
     }
+}
+
+/// Runs `body`, which calls functions of the program, with the frames below this one as the stack of the core.
+fn on_this_stack<R>(body: impl FnOnce() -> R) -> R {
+    let base = 0_u128;
+    // SAFETY: the frames of the program are below this one, which waits for them.
+    let before = unsafe { Heap::set_stack((&raw const base).wrapping_add(1).cast()) };
+    let result = body();
+    // SAFETY: the stack that was in use.
+    unsafe { Heap::set_stack(before) };
+    result
 }
 
 impl Program {
@@ -183,13 +211,7 @@ impl Program {
     /// functions give stay where they are until `body` ends or calls another function that allocates.
     pub fn run<R>(&self, body: impl FnOnce() -> R) -> R {
         let _arena = Arena::enter();
-        let base = 0_u128;
-        // SAFETY: the frames of the program are below this one, which waits for them.
-        let before = unsafe { Heap::set_stack((&raw const base).wrapping_add(1).cast()) };
-        let result = body();
-        // SAFETY: the stack that was in use.
-        unsafe { Heap::set_stack(before) };
-        result
+        on_this_stack(body)
     }
 
     /// Calls `name`, a function that takes and gives nothing, inside [`Program::run`].
@@ -226,6 +248,23 @@ impl Program {
         let function =
             unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
         self.run(|| {
+            let result = NonNull::new(function()).expect("a string");
+            // SAFETY: the string the function gave; nothing has collected since.
+            String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
+        })
+    }
+
+    /// Calls `name`, a function that initializes modules and gives a string, outside any arena as the runtime does.
+    ///
+    /// # Panics
+    ///
+    /// When there is no such function or its result is not a string.
+    #[must_use]
+    pub fn initialize(&self, name: &str) -> String {
+        // SAFETY: the caller names a function of this type.
+        let function =
+            unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
+        on_this_stack(|| {
             let result = NonNull::new(function()).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
@@ -289,9 +328,11 @@ impl Program {
         self.run(|| {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
-            while run_jobs() || run_timers() {}
+            // The clock stops when the program has its result: a job of `schedule` always has another time to wait for.
+            let goes_on = || run_cores() || run_jobs() || run_calls() || (is_pending(promise.object()) && run_timers());
+            while goes_on() {}
             while is_pending(promise.object()) && WORLD.get().is_some_and(|happen| happen()) {
-                while run_jobs() || run_timers() {}
+                while goes_on() {}
             }
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
@@ -301,8 +342,9 @@ impl Program {
                     break;
                 }
                 microtasks::run();
-                while run_jobs() || run_timers() {}
+                while goes_on() {}
             }
+            assert!(!is_pending(promise.object()), "`{name}` waits for what never comes");
             let result = NonNull::new(settled(promise.object().as_ptr())).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
@@ -344,6 +386,31 @@ pub fn use_timers() {
 }
 
 thread_local! {
+    /// What the program sent to a core.
+    static SENT: RefCell<VecDeque<Parcel>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// Makes the program see two cores, 0 and 1. It runs on the core 0, which also gets what it sends to the other one. Called
+/// once in a process.
+///
+/// # Panics
+///
+/// The second time.
+pub fn use_cores() {
+    let send = |_, parcel| SENT.with_borrow_mut(|sent| sent.push_back(parcel));
+    smp_entry::set_host(smp_entry::Host { id: || 0, count: || 2, send });
+}
+
+/// Gives the program the first thing that it sent; whether there was one.
+fn run_cores() -> bool {
+    let Some(parcel) = SENT.with_borrow_mut(VecDeque::pop_front) else { return false };
+    smp_entry::receive(parcel, || {
+        microtasks::run();
+    });
+    true
+}
+
+thread_local! {
     /// The slow work that the program asked for and that has not run.
     static WORK: RefCell<VecDeque<(i64, jobs::Work)>> = const { RefCell::new(VecDeque::new()) };
 }
@@ -366,6 +433,15 @@ fn run_jobs() -> bool {
         microtasks::run();
     });
     true
+}
+
+/// Goes on with the operations that wait for another side; whether one has ended.
+fn run_calls() -> bool {
+    let has_ended = calls::go_on();
+    if has_ended {
+        microtasks::run();
+    }
+    has_ended
 }
 
 /// Goes to the time of the next timer and runs those of that time; whether there was one.

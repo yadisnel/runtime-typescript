@@ -144,6 +144,7 @@ interface RequestInit {
   credentials?: RequestCredentials;
   headers?: HeadersInit;
   integrity?: string;
+  jar?: RequestJar;
   keepalive?: boolean;
   method?: string;
   mode?: RequestMode;
@@ -153,6 +154,11 @@ interface RequestInit {
   referrerPolicy?: ReferrerPolicy;
   signal?: AbortSignal | null;
   window?: null;
+}
+/** Where `fetch` keeps the cookies of the servers: a `CookieJar` of `rt:http`. */
+interface RequestJar {
+  get(url: string): readonly { readonly name: string; readonly value: string }[];
+  set(url: string, setCookie: string): void;
 }
 type RequestRedirect = "error" | "follow" | "manual";
 type RequestCache = "default" | "force-cache" | "no-cache" | "no-store" | "only-if-cached" | "reload";

@@ -65,7 +65,7 @@ pub(crate) struct Shared<'a> {
     pub unset: Unset,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
-    /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
+    /// Whether the program has a module that makes objects of any keys, as `JSON.parse` does.
     pub parses: bool,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,
@@ -103,8 +103,15 @@ pub(crate) struct ModuleCx<'a> {
     pub adapters: HashMap<String, String>,
     /// The types whose IR type is being found, outermost first.
     pub open_types: Vec<TypeId>,
+    /// The IR type of each concrete type that was asked for while none of those was open. A type with many properties
+    /// is asked for by each function that reads one of its objects.
+    pub value_types: HashMap<TypeId, Type>,
+    /// The IR type of each shape with the types of its own properties, when no type argument in force changes them.
+    pub shape_types: HashMap<ShapeId, Type>,
     /// The shape that holds a value of each type that names itself.
     pub holders: HashMap<TypeId, u32>,
+    /// The types of those shapes that have no field yet.
+    pub unfilled: Vec<TypeId>,
     /// The functions made so far for the calls of `comptime`, each with the type arguments in force.
     pub evaluated: Vec<(crate::Evaluated, Env)>,
 }
@@ -220,9 +227,14 @@ impl<'a> ModuleCx<'a> {
         self.shared.program
     }
 
+    /// The offset in the text that was written of the byte at `offset` of the one that is compiled.
+    fn written_at(&self, offset: u32) -> u32 {
+        self.program().written_at(self.file, offset)
+    }
+
     /// The place of `span` in the source; the positions of the parser start at 1.
     pub fn span(&self, span: Span) -> rtc_ir::Span {
-        let position = self.index.position(span.lo.0.saturating_sub(1));
+        let position = self.index.position(self.written_at(span.lo.0.saturating_sub(1)));
         rtc_ir::Span { file: 0, line: position.line, column: position.column, call: 0 }
     }
 

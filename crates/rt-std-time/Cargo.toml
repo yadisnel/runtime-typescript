@@ -12,6 +12,7 @@ publish.workspace = true
 io = false
 
 [dependencies]
+rt-cron = { path = "../rt-cron" }
 rt-tz = { path = "../rt-tz" }
 
 [build-dependencies]

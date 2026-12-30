@@ -13,10 +13,11 @@ use std::process::{Command, Stdio};
 
 use compile::{Compiled, compile};
 use rt_std_lang::intl::service::Data;
+use rtc_analysis::proto::parse;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::Program as Loaded;
-use rtc_comptime::embed::{place, remove};
+use rtc_comptime::embed::{place, read_text, remove};
 use rtc_comptime::wire::{Request, answer_of};
 use rtc_comptime::worker::{Evaluation, Failure, HOST, Reason, give, run, with_results};
 use rtc_comptime::world::{Denied, World};
@@ -49,7 +50,7 @@ fn request(path: &Path) -> Request {
     let Compiled { trimmed, evaluations, .. } = compile(path);
     let world = World {
         root: path.with_file_name("files"),
-        patterns: ["data.txt", "names/*.csv", "absent.txt"].map(str::to_owned).to_vec(),
+        patterns: ["data.txt", "shop.proto", "names/*.csv", "absent.txt"].map(str::to_owned).to_vec(),
         time: std::fs::read_to_string(path).expect("a program").contains(DATED).then_some(TIME),
     };
     Request { program: trimmed.program, evaluations, heap: HEAP, world, locales: LOCALES.to_section() }
@@ -75,9 +76,14 @@ fn use_sections() {
 
 /// Runs the program at `path` with `results`, an answer.
 fn with(path: &Path, results: &[u8]) -> String {
-    let Compiled { mut whole, trimmed, evaluations } = compile(path);
+    let Compiled { mut whole, trimmed, evaluations, schemas } = compile(path);
     let (_, results) = answer_of(results).expect("an answer");
-    let results = results.expect("the results");
+    let mut results = results.expect("the results");
+    // The first message of a file is the one of the call.
+    let read = |text: &str| parse(text).map(|schema| schema.described(0));
+    for module in results.modules.iter_mut().filter(|module| schemas.contains(&module.functions[0].name)) {
+        read_text(module, read).expect("a schema");
+    }
     place(&mut whole, &results.modules);
     remove(&mut whole, &trimmed.removable, &std::iter::once("main.ts#run".to_owned()).collect());
     let left: Vec<&str> = whole.modules.iter().flat_map(|m| &m.functions).map(|f| &*f.name).collect();

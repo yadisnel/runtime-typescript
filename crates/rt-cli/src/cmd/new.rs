@@ -140,7 +140,7 @@ fn repository(folder: &Path) -> Result<(), String> {
 }
 
 /// The name of a project in an existing folder: that of the folder, with what a name cannot have as hyphens.
-fn name_of(folder: &Path) -> String {
+pub(super) fn name_of(folder: &Path) -> String {
     let given = folder.file_name().and_then(|name| name.to_str()).unwrap_or(UNNAMED).to_lowercase();
     let words: Vec<&str> = given.split(|c: char| !c.is_ascii_alphanumeric()).filter(|word| !word.is_empty()).collect();
     let name = words.join("-");

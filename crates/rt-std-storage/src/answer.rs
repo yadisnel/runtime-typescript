@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use rt_std_net::NetError;
 use rt_x509::time::days_from_civil;
 
 use crate::xml::{Element, parse};
@@ -9,10 +10,14 @@ use crate::xml::{Element, parse};
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const METADATA: &str = "x-amz-meta-";
 
-/// An error of the server.
+/// The errors of a connection that will be the same the next time.
+const LASTING: [&str; 5] =
+    ["ERR_TLS_CERT", "ERR_TLS_CONFIG", "ERR_TLS_HANDSHAKE", "ERR_DESTINATION_BLOCKED", "ENOTFOUND"];
+
+/// An error of the server, or of the way to it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Refusal {
-    /// The status of the answer.
+    /// The status of the answer, or 0 when there was none.
     pub status: u16,
     /// The name of the error, such as `NoSuchKey`, or nothing.
     pub code: String,
@@ -30,9 +35,18 @@ impl Refusal {
         Self { status, code: error.value("Code").to_owned(), message: error.value("Message").to_owned() }
     }
 
+    /// A request that had no answer.
+    #[must_use]
+    pub fn lost(error: &NetError) -> Self {
+        Self { status: 0, code: error.code.to_owned(), message: error.message.clone() }
+    }
+
     /// Whether the same request can work later.
     #[must_use]
     pub fn is_transient(&self) -> bool {
+        if self.status == 0 {
+            return !LASTING.contains(&self.code.as_str());
+        }
         // The 200 is that of an upload that failed after its answer started.
         let is_named = matches!(
             self.code.as_str(),
@@ -44,6 +58,9 @@ impl Refusal {
 
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.status == 0 {
+            return write!(f, "the storage did not answer: {}", self.message);
+        }
         write!(f, "the storage answered {}", self.status)?;
         for text in [&self.code, &self.message] {
             if !text.is_empty() {
@@ -69,6 +86,8 @@ pub struct Info {
     pub last_modified: Option<i64>,
     /// Its type. A list does not have it.
     pub content_type: Option<String>,
+    /// For how long others may keep it. A list does not have it.
+    pub cache_control: Option<String>,
     /// The data of the program. A list does not have it.
     pub metadata: Vec<(String, String)>,
 }
@@ -84,7 +103,7 @@ pub struct Listing {
     pub next: Option<String>,
 }
 
-fn unquote(etag: &str) -> String {
+pub(crate) fn unquote(etag: &str) -> String {
     etag.trim_matches('"').to_owned()
 }
 
@@ -102,6 +121,7 @@ impl Info {
                 "etag" => info.etag = unquote(value),
                 "last-modified" => info.last_modified = http_date(value),
                 "content-type" => info.content_type = Some(value.to_owned()),
+                "cache-control" => info.cache_control = Some(value.to_owned()),
                 _ => info.metadata.extend(name.strip_prefix(METADATA).map(|name| (name.to_owned(), value.to_owned()))),
             }
         }
@@ -230,7 +250,7 @@ fn http_date(text: &str) -> Option<i64> {
 }
 
 /// `2009-10-12T17:50:30.000Z`.
-fn iso_date(text: &str) -> Option<i64> {
+pub(crate) fn iso_date(text: &str) -> Option<i64> {
     let (date, time) = text.strip_suffix('Z')?.split_once('T')?;
     let mut parts = date.split('-');
     let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);

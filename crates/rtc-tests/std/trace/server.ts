@@ -1,0 +1,63 @@
+// The span of each request that the server answers (053 FR-004, FR-008).
+import { trace } from "rt:trace";
+import { type EndedSpan, tracing } from "rt:trace/span";
+import "rt:trace/server";
+import { Ctx } from "rt:web/context";
+import { Served } from "rt:web/served";
+import { traced } from "rt:web/traced";
+
+const PARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+const lines: string[] = [];
+
+function shown(span: EndedSpan): string {
+  const { context, parentId, kind, name, attributes, events, failure } = span;
+  const values = [...attributes].map(([key, value]) => `${key}=${value}`).join(" ");
+  const own = context.traceId === PARENT.split("-")[1] ? "its trace" : "a new trace";
+  // The id of a span of the program is another one each time.
+  const parent = parentId === "" || PARENT.includes(parentId) ? parentId : "a span";
+  return `${kind} ${name} [${parent}] ${own} ${events.length} ${failure ?? ""}\n  ${values}`;
+}
+
+async function answer(
+  url: string,
+  headers: [string, string][],
+  work: (ctx: Ctx, served: Served) => Promise<void>,
+): Promise<void> {
+  const request = new Request(url, { headers });
+  const ctx = Ctx.of(request, {});
+  const served = new Served(0);
+  const end = traced.begin?.(ctx, served);
+  await work(ctx, served);
+  end?.();
+}
+
+export async function run(): Promise<string> {
+  await answer("http://a.example/", [], async () => {
+    lines.push(`nobody gets it: ${trace.current() === undefined}`);
+  });
+  tracing.isExported = true;
+  tracing.export = (span) => {
+    lines.push(shown(span));
+  };
+  await answer(
+    "http://a.example:8080/users/7?key=secret",
+    [["traceparent", PARENT]],
+    async (ctx, served) => {
+      ctx.route$("/users/:id");
+      served.status = 200;
+      await trace.span("inside", async () => {});
+    },
+  );
+  await answer("https://a.example/none", [], async (_ctx, served) => {
+    served.status = 404;
+  });
+  await answer("https://a.example/", [], async (_ctx, served) => {
+    served.status = 500;
+    served.failure = new TypeError("broken");
+  });
+  await answer("https://a.example/", [], async (_ctx, served) => {
+    served.status = 502;
+  });
+  lines.push(`outside: ${trace.current() === undefined}`);
+  return lines.join("\n");
+}

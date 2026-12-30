@@ -1,17 +1,60 @@
 //! The sockets of the system, which block: for the programs that run without the engine, as those of the tests of the
 //! compiler. What the engine does while others work is here a future that has ended.
 
-use std::future::{Ready, ready};
+use std::cell::Cell;
+use std::future::{Ready, poll_fn, ready};
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+use std::pin::pin;
+use std::task::Poll;
 use std::time::Duration;
 
 use super::{Listening, Place};
 
 /// How many bytes a read asks for.
 const BLOCK: usize = 64 * 1024;
+/// How long a read of a patient operation keeps the thread.
+const SHORT: Duration = Duration::from_millis(20);
+
+thread_local! {
+    static IS_PATIENT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Does `operation` without keeping the thread while the other side says nothing or nobody connects: it waits, and
+/// whoever polls it does so again.
+pub(crate) async fn patiently<T>(operation: impl Future<Output = T>) -> T {
+    with_patience(true, operation).await
+}
+
+/// Does `operation` keeping the thread, also inside of a patient one: nobody will poll it again.
+pub(crate) async fn at_once<T>(operation: impl Future<Output = T>) -> T {
+    with_patience(false, operation).await
+}
+
+async fn with_patience<T>(is_patient: bool, operation: impl Future<Output = T>) -> T {
+    let mut operation = pin!(operation);
+    poll_fn(|context| {
+        let before = IS_PATIENT.replace(is_patient);
+        let polled = operation.as_mut().poll(context);
+        IS_PATIENT.set(before);
+        polled
+    })
+    .await
+}
+
+/// What `attempt` gives, which in a patient operation is made again while it would block.
+async fn retried<T>(attempt: impl Fn(bool) -> io::Result<T>) -> io::Result<T> {
+    poll_fn(|_| {
+        let is_patient = IS_PATIENT.get();
+        match attempt(is_patient) {
+            Err(error) if is_patient && error.kind() == io::ErrorKind::WouldBlock => Poll::Pending,
+            ended => Poll::Ready(ended),
+        }
+    })
+    .await
+}
 
 pub(crate) enum Stream {
     Tcp(TcpStream),
@@ -40,11 +83,18 @@ impl Stream {
         UnixStream::connect(path).map(Self::Unix)
     }
 
-    pub(crate) fn read(&self) -> Ready<io::Result<Vec<u8>>> {
-        ready(self.read_block())
+    pub(crate) async fn read(&self) -> io::Result<Vec<u8>> {
+        retried(|is_patient| self.read_block(is_patient.then_some(SHORT))).await
     }
 
-    fn read_block(&self) -> io::Result<Vec<u8>> {
+    fn read_block(&self, wait: Option<Duration>) -> io::Result<Vec<u8>> {
+        if wait.is_some() {
+            // Some systems refuse it when the other side has ended, and then no read waits.
+            let _ = match self {
+                Self::Tcp(stream) => stream.set_read_timeout(wait),
+                Self::Unix(stream) => stream.set_read_timeout(wait),
+            };
+        }
         let mut data = vec![0; BLOCK];
         let count = match self {
             Self::Tcp(stream) => (&*stream).read(&mut data),
@@ -110,10 +160,23 @@ impl Listener {
         UnixListener::bind(path).map(|listener| Self::Unix(listener, path.to_owned()))
     }
 
-    pub(crate) fn accept(&self) -> io::Result<Stream> {
+    pub(crate) async fn accept(&self) -> io::Result<Stream> {
+        retried(|is_patient| self.accept_one(is_patient)).await
+    }
+
+    /// Some systems give the new connection the mode of the socket that takes it.
+    fn accept_one(&self, is_patient: bool) -> io::Result<Stream> {
         match self {
-            Self::Tcp(listener) => listener.accept().map(|(stream, _)| Stream::Tcp(stream)),
-            Self::Unix(listener, _) => listener.accept().map(|(stream, _)| Stream::Unix(stream)),
+            Self::Tcp(listener) => {
+                listener.set_nonblocking(is_patient)?;
+                let (stream, _) = listener.accept()?;
+                stream.set_nonblocking(false).map(|()| Stream::Tcp(stream))
+            }
+            Self::Unix(listener, _) => {
+                listener.set_nonblocking(is_patient)?;
+                let (stream, _) = listener.accept()?;
+                stream.set_nonblocking(false).map(|()| Stream::Unix(stream))
+            }
         }
     }
 
@@ -129,5 +192,61 @@ impl Listener {
             // Somebody may have removed it before.
             let _ = std::fs::remove_file(path);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::ErrorKind;
+    use std::pin::Pin;
+    use std::task::{Context, Waker};
+    use std::time::Instant;
+
+    use super::*;
+
+    #[test]
+    fn a_patient_operation_waits_for_the_other_side_without_keeping_the_thread() {
+        let mut context = Context::from_waker(Waker::noop());
+        let path = std::env::temp_dir().join(format!("rt-patient-{}", std::process::id()));
+        let here = std::net::Ipv4Addr::LOCALHOST;
+        let tcp = TcpListener::bind((here, 0)).expect("a listener");
+        let address = tcp.local_addr().expect("its address");
+        let listeners = [Listener::Tcp(tcp), Listener::listen_unix(&path).expect("a listener")];
+        let connects = [|to, _: &Path| Stream::connect(to, None, None), |_, path: &Path| Stream::connect_unix(path)];
+        for (listener, connect) in listeners.iter().zip(connects) {
+            let mut taken = pin!(patiently(listener.accept()));
+            assert!(taken.as_mut().poll(&mut context).is_pending());
+            let client = connect(address, &path).expect("a connection");
+            let server = soon(taken.as_mut()).expect("a client");
+
+            let mut read = pin!(patiently(server.read()));
+            assert!(read.as_mut().poll(&mut context).is_pending());
+            assert!(pin!(client.write(b"one")).poll(&mut context).is_ready());
+            assert_eq!(soon(read.as_mut()).expect("what it wrote"), b"one");
+            listener.close();
+        }
+        // Outside of one, the socket keeps the thread, and a wait that ends is an error.
+        assert_eq!(retried_once(ErrorKind::WouldBlock), Poll::Ready(ErrorKind::WouldBlock));
+    }
+
+    /// What `wait` gives when it is asked again until the system has done its part, which may be a moment later.
+    fn soon<W: Future>(mut wait: Pin<&mut W>) -> W::Output {
+        let mut context = Context::from_waker(Waker::noop());
+        let limit = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < limit {
+            if let Poll::Ready(given) = wait.as_mut().poll(&mut context) {
+                return given;
+            }
+            std::thread::yield_now();
+        }
+        panic!("nothing comes")
+    }
+
+    fn retried_once(kind: ErrorKind) -> Poll<ErrorKind> {
+        let attempt = |_: bool| Err::<(), _>(kind.into());
+        let mut context = Context::from_waker(Waker::noop());
+        pin!(retried(attempt))
+            .poll(&mut context)
+            .map(|ended| ended.map_or_else(|error| error.kind(), |()| ErrorKind::Other))
     }
 }

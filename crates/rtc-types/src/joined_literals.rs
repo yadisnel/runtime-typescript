@@ -76,10 +76,37 @@ impl Checker {
     pub(crate) fn join_types(&mut self, values: &[(&Expr, TypeId)], expected: Option<TypeId>) -> Vec<TypeId> {
         let types = self.join_empties(values);
         if let Some(expected) = expected {
-            return self.fill_empties(values, types, expected);
+            let types = self.fill_empties(values, types, expected);
+            return self.expect_empty(values, types, expected);
         }
         let values: Vec<(&Expr, TypeId)> = values.iter().zip(types).map(|((expr, _), ty)| (*expr, ty)).collect();
         self.join_literals(&values)
+    }
+
+    /// `types`, those of `values`, with the object that `expected` asks for in place of the type of each `{}`: every
+    /// value but `null` and `undefined` is a `{}`, and a literal is an object without properties.
+    fn expect_empty(&mut self, values: &[(&Expr, TypeId)], types: Vec<TypeId>, expected: TypeId) -> Vec<TypeId> {
+        let empty = self.empty_object();
+        let has_literal = |expr: &Expr| {
+            let mut found = Vec::new();
+            literals(expr, &mut found);
+            found.into_iter().any(|expr| matches!(expr, Expr::Object(object) if object.props.is_empty()))
+        };
+        let is_other = |(expr, ty): &(&Expr, TypeId)| *ty == empty && !has_literal(expr);
+        if !values.iter().any(|(expr, _)| has_literal(expr)) || values.iter().any(is_other) {
+            return types;
+        }
+        let members = self.types.members(expected);
+        let asked = members.into_iter().find(|member| {
+            let opened = self.types.expand(*member);
+            opened != empty && matches!(self.types.get(opened), Type::Object { .. }) && self.assignable(empty, *member)
+        });
+        let Some(asked) = asked else { return types };
+        let changed = [(empty, asked)];
+        for (expr, _) in values {
+            self.retype(expr, &changed);
+        }
+        types.into_iter().map(|ty| self.replaced(ty, &changed)).collect()
     }
 
     /// The `types` of `values` in the context `expected`, with that of the context for each object literal with an `[]`
@@ -281,8 +308,18 @@ impl Checker {
             _ => return,
         }
         if let Some(ty) = self.ir.type_of(self.file, expr) {
-            let ty = self.replaced(ty, changed);
-            self.ir.expression(self.file, expr, ty);
+            let joined = self.replaced(ty, changed);
+            if !(matches!(expr, Expr::Object(_)) && self.lacks_some(joined, ty)) {
+                self.ir.expression(self.file, expr, joined);
+            }
         }
+    }
+
+    /// Whether `joined` has not every property of `own`. A literal whose type is that of a value beside it with less
+    /// properties makes an object with all of its own, which `JSON.stringify` writes and `Object.keys` lists.
+    fn lacks_some(&mut self, joined: TypeId, own: TypeId) -> bool {
+        let opened = self.types.expand(joined);
+        let known = self.types.declared_properties(opened);
+        self.types.declared_properties(own).iter().any(|property| known.iter().all(|one| one.name != property.name))
     }
 }

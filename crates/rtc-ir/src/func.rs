@@ -241,7 +241,7 @@ impl Function {
 pub const ITERABLE: &str = "@iterable.";
 
 /// The [`Module::identity`] of an array of values whose type is not known.
-pub const UNKNOWN_ARRAY: &str = "array<(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|symbol|null|undefined)>";
+pub const UNKNOWN_ARRAY: &str = "array<(bigint|closure<(rawptr)->void>|f64|i1|i64|ptr|str|symbol|u64|null|undefined)>";
 
 impl Module {
     /// Whether `ty` is the type of an `Iterable`, whose shape does not tell what object a value is.
@@ -270,7 +270,8 @@ impl Module {
             Type::Promise(value) => format!("promise<{}>", self.identity(value)),
             Type::Closure(signature) => {
                 let rest = if signature.rest { "rest" } else { "" };
-                format!("closure<{rest}({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
+                let this = if signature.receiver { "this" } else { "" };
+                format!("closure<{this}{rest}({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
             }
             ty => ty.to_string(),
         }

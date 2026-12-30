@@ -14,7 +14,8 @@ use crate::types::{any_closure, is_unit};
 
 impl FunctionCx<'_, '_> {
     /// `value` as a `target`. The checker accepted the move, so a member of a union that `target` does not have is
-    /// one the value cannot hold here.
+    /// one the value cannot hold here, but for a primitive behind an object type: a `{ toString(): string }` may be one,
+    /// and passes for a type of optional properties, whose values are objects. That throws.
     pub fn convert(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         let source = self.ty(value);
         if source == *target {
@@ -28,7 +29,11 @@ impl FunctionCx<'_, '_> {
             return self.convert(list, target, span);
         }
         if let Type::Union(_) = source {
+            let value = self.without_primitives(value, target);
             return self.convert_member(value, target, span);
+        }
+        if let Some(value) = self.number_as_unknown(value, target) {
+            return Ok(value);
         }
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
@@ -61,6 +66,15 @@ impl FunctionCx<'_, '_> {
         self.convert_object(value, target, span)
     }
 
+    /// The same where the checker has seen which members of its union `value` may hold here.
+    pub fn convert_narrowed(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+        let source = self.ty(value);
+        if matches!(source, Type::Union(_)) && source != *target && !self.body.is_dead() {
+            return self.convert_member(value, target, span);
+        }
+        self.convert(value, target, span)
+    }
+
     /// The same for an object that `target` takes in another form.
     fn convert_object(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         let source = self.ty(value);
@@ -79,6 +93,14 @@ impl FunctionCx<'_, '_> {
             let (whole, unknown) = (self.seen_through(value), self.cx.unknown());
             let whole = self.convert(whole, &unknown, span)?;
             return self.convert(whole, target, span);
+        }
+        if self.cx.is_view(&source) && self.cx.members(target).contains(&Type::Str) {
+            // An `Iterable` that the program knows to be a text, when the type is one that a text can have.
+            let whole = self.seen_through(value);
+            if self.cx.members(&self.ty(whole)).contains(&Type::Str) {
+                let text = self.payload(whole, &Type::Str);
+                return self.convert(text, target, span);
+            }
         }
         if self.cx.is_tuple(&source) && self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_))) {
             return self.fail(span, "a tuple as an array");
@@ -123,7 +145,7 @@ impl FunctionCx<'_, '_> {
 
     /// The value of a literal `[…]` as an array type of `target`, where the literal had no type but its own. Nothing
     /// else has the literal yet, so a new array is the same one for the program.
-    fn fresh_as(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
+    pub fn fresh_as(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let Some(region) = self.fresh.get(&value).copied() else { return Ok(None) };
         // The frame takes tuples and no arrays.
         let region = if region == Region::Stack { Region::Arena } else { region };
@@ -168,8 +190,7 @@ impl FunctionCx<'_, '_> {
             if self.cx.narrows_to_list(target) || self.cx.takes_unknown_list_or_object(target) {
                 return self.per_member(value, target, |f, inner, member| match member {
                     Type::Ptr => f.convert_unknown(inner, target, span).map(Some),
-                    _ if shared.contains(member) => f.convert(inner, target, span).map(Some),
-                    _ => Ok(None),
+                    _ => f.member_as((inner, member), (target, &shared), span),
                 });
             }
         }
@@ -179,11 +200,19 @@ impl FunctionCx<'_, '_> {
         if let Some(promise) = self.cx.promise_in(target).filter(|_| others.contains(&Type::Ptr)) {
             return self.told_promise(value, (&promise, target), span);
         }
+        let is_any = self.cx.takes_any_number(&source);
         match shared.as_slice() {
+            [Type::F64] if is_any && self.cx.members(target).contains(&Type::F64) => {
+                let number = self.number_held(value);
+                self.convert(number, target, span)
+            }
             [] => self.fail(span, format!("a conversion from {source} to {target}")),
-            [only] => {
+            [only] if !is_any || *only != Type::F64 => {
                 let inner = self.payload(value, only);
                 self.convert(inner, target, span)
+            }
+            _ if is_any => {
+                self.per_member(value, target, |f, inner, member| f.member_as((inner, member), (target, &shared), span))
             }
             _ => self.per_member(value, target, |f, inner, member| {
                 if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }

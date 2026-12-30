@@ -15,7 +15,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
 use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
-use rtc_types::{APPLICATION, File, HANDLE};
+use rtc_types::{APPLICATION, FUNCTIONS, File, HANDLE};
 
 use crate::body::{Body, to};
 use crate::captures::{Captures, names};
@@ -30,6 +30,9 @@ use crate::{ComptimeCall, Lowered, Options, functions};
 
 /// The module of `JSON`.
 const JSON: &str = "rt:lang/json.ts";
+
+/// The module that makes the objects of the formats of `rt:encoding`.
+const OBJECTS: &str = "rt:encoding/objects.ts";
 
 pub(crate) type Symbols = HashMap<(usize, Span), SymbolId>;
 
@@ -64,7 +67,7 @@ pub(crate) fn lower(
         late,
         unset,
         instances,
-        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
+        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | OBJECTS | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
@@ -141,8 +144,10 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
 
 /// The state a module begins its lowering with.
 fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> ModuleCx<'a> {
-    let router = shared.model.program.router.as_deref().filter(|_| module.name == APPLICATION);
-    let added = || router.unwrap_or_else(|| rtc_types::text_of(&module.name));
+    let program = shared.model.program;
+    let router = program.router.as_deref().filter(|_| module.name == APPLICATION);
+    let functions = program.functions.as_ref().filter(|_| module.name == FUNCTIONS).map(|functions| &*functions.text);
+    let added = || router.or(functions).unwrap_or_else(|| rtc_types::text_of(&module.name));
     let text = files.get(module.file).map_or_else(added, |file| file.text);
     ModuleCx {
         shared,
@@ -162,7 +167,10 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         short_names: HashMap::new(),
         adapters: HashMap::new(),
         open_types: Vec::new(),
+        value_types: HashMap::new(),
+        shape_types: HashMap::new(),
         holders: HashMap::new(),
+        unfilled: Vec::new(),
         evaluated: Vec::new(),
     }
 }
@@ -222,7 +230,11 @@ fn declared_functions<'p>(model: &Model<'_>, module: &'p ModuleIr) -> Vec<(Symbo
 
 impl ModuleCx<'_> {
     fn module(&mut self, module: &ModuleIr) {
-        self.unsupported.extend(crate::decorators::unsupported(self.file, &module.ast));
+        self.unsupported.extend(crate::decorators::unsupported(
+            self.file,
+            &module.ast,
+            self.program().refused.as_deref(),
+        ));
         for (symbol, function) in declared_functions(self.shared.model, module) {
             let done = self.declared_function(symbol, function);
             self.unsupported.extend(done.err());

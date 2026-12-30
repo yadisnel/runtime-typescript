@@ -299,7 +299,7 @@ impl Writer<'_, '_> {
             let map = copy_map(&self.out, 0, &self.out.constants[0])?;
             let items = map.into_iter().map(|word| Item::Int(word.cast_signed().into())).collect();
             self.out.constants.push(Constant { objects: vec![ConstantObject { ty: Type::array(Type::I32), items }] });
-            let signature = Signature { params: vec![Type::Ptr, Type::Ptr], ret: Type::Ptr, rest: false };
+            let signature = Signature::new(vec![Type::Ptr, Type::Ptr], Type::Ptr);
             self.out.runtime.push(RuntimeFunction {
                 name: COPY.to_owned(),
                 signature,

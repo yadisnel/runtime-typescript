@@ -1,0 +1,195 @@
+// `cached` (066 FR-002, FR-003): the results of a function by its arguments, in the heap of the core.
+import type { Sendable } from "../core/sendable.ts";
+import { error as report } from "../lang/console.ts";
+import { i64 } from "../num/convert.ts";
+import { monotonicNanos } from "../time/clock.ts";
+import { isDrafting } from "./draft.ts";
+import { countRead, refreshes } from "./figures.ts";
+import { type CacheLife, type Life, lifeOf, NEVER } from "./life.ts";
+import { detached, programSetting, valueKey, valueSize } from "./native.ts";
+import { type Kept, Room } from "./room.ts";
+import { index, made, Making, pass, type Tagged, unindex } from "./tags.ts";
+
+/** What a cached function may give: what can be copied, as each reader gets a copy of its own. */
+export type Serializable = Sendable;
+
+/** `[cache] max_bytes` when `rt.toml` does not say it: 256 MiB. */
+const MAX_BYTES: i64 = 268_435_456;
+/** How many times a result is made when its tags change meanwhile. The last one is given and not kept. */
+const ATTEMPTS = 3;
+
+const written = programSetting("cache.max_bytes");
+const room = new Room(written === "" ? MAX_BYTES : i64.parse(written));
+
+/** What makes a result, and the tags that it has from the start. */
+interface Source<R> {
+  readonly make: () => Promise<R>;
+  readonly tags: () => readonly string[];
+}
+
+interface Result<R> {
+  readonly value: R;
+  readonly tags: ReadonlySet<string>;
+}
+
+class Entry<R> implements Kept, Tagged {
+  readonly value: R;
+  readonly tags: ReadonlySet<string>;
+  readonly bytes: i64;
+  /** The time of the clock from which it is made again, and the one from which nobody gets it. */
+  old: i64;
+  last: i64;
+  readonly #forget: (entry: Entry<R>) => void;
+
+  constructor(
+    { value, tags }: Result<R>,
+    bytes: i64,
+    [old, last]: [i64, i64],
+    forget: (entry: Entry<R>) => void,
+  ) {
+    this.value = value;
+    this.tags = tags;
+    this.bytes = bytes;
+    this.old = old;
+    this.last = last;
+    this.#forget = forget;
+  }
+
+  age(now: i64, last: i64): void {
+    this.old = now < this.old ? now : this.old;
+    this.last = last < this.last ? last : this.last;
+  }
+
+  drop(): void {
+    this.#forget(this);
+  }
+}
+
+/** The results of one function. */
+class Results<R> {
+  readonly #life: Life;
+  readonly #entries = new Map<string, Entry<R>>();
+  /** The results that are being made, which all who ask for them wait for. */
+  readonly #making = new Map<string, Promise<Result<R>>>();
+
+  constructor(life: Life) {
+    this.#life = life;
+  }
+
+  async read(key: string, source: Source<R>): Promise<R> {
+    const entry = this.#entries.get(key);
+    const now = monotonicNanos();
+    if (entry === undefined || now >= entry.last) {
+      countRead("miss");
+      const { value, tags } = await this.#made(key, source);
+      pass(tags);
+      return structuredClone(value);
+    }
+    room.touch(entry);
+    const isOld = now >= entry.old;
+    countRead(isOld ? "stale" : "hit");
+    if (isOld && !this.#making.has(key)) {
+      refreshes.inc();
+      detached(this.#refresh(key, source));
+    }
+    pass(entry.tags);
+    return structuredClone(entry.value);
+  }
+
+  /** The result that is being made, or a new one. */
+  #made(key: string, source: Source<R>): Promise<Result<R>> {
+    const before = this.#making.get(key);
+    if (before !== undefined) {
+      return before;
+    }
+    const result = this.#make(key, source);
+    this.#making.set(key, result);
+    return result;
+  }
+
+  async #make(key: string, { make, tags }: Source<R>): Promise<Result<R>> {
+    // The function starts when `#making` has the promise.
+    await undefined;
+    try {
+      let left = ATTEMPTS;
+      while (true) {
+        const own = new Making(tags());
+        const since = monotonicNanos();
+        const value = await made(own, make);
+        const result = { value, tags: own.tags };
+        left -= 1;
+        if (!own.isOld) {
+          this.#keep(key, result, since);
+          return result;
+        }
+        if (left === 0) {
+          return result;
+        }
+      }
+    } finally {
+      this.#making.delete(key);
+    }
+  }
+
+  /** Makes a result again while the old one is given. One that fails leaves the old one until it expires. */
+  async #refresh(key: string, source: Source<R>): Promise<void> {
+    try {
+      await this.#made(key, source);
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  #keep(key: string, result: Result<R>, since: i64): void {
+    const before = this.#entries.get(key);
+    if (before !== undefined) {
+      room.remove(before);
+      this.#forget(key, before);
+    }
+    const { revalidate, expire } = this.#life;
+    const last = expire === NEVER ? NEVER : since + expire;
+    const bytes = valueSize([result.value]) + valueSize([key]);
+    const times: [i64, i64] = [since + revalidate, last];
+    const entry = new Entry(result, bytes, times, (dropped) => this.#forget(key, dropped));
+    if (room.add(entry)) {
+      this.#entries.set(key, entry);
+      index(entry);
+    }
+  }
+
+  #forget(key: string, entry: Entry<R>): void {
+    if (this.#entries.get(key) === entry) {
+      this.#entries.delete(key);
+      unindex(entry);
+    }
+  }
+}
+
+export interface CachedOptions<A extends Sendable[]> {
+  life?: CacheLife;
+  /** The tags of the results, which `revalidateTag` and `updateTag` make old. */
+  tags?: string[] | ((...args: A) => string[]);
+  /** What tells a call from another: its arguments by default. */
+  key?: (...args: A) => string;
+}
+
+export function cached<A extends Sendable[], R extends Serializable>(
+  f: (...args: A) => Promise<R> | R,
+  options: CachedOptions<A> = {},
+): (...args: A) => Promise<R> {
+  const results = new Results<R>(lifeOf(options.life));
+  const { key, tags = [] } = options;
+  return async (...args) => {
+    const source = {
+      make: async () => await f(...args),
+      tags: () => typeof tags === "function" ? tags(...args) : tags,
+    };
+    // An editor gets what is there now, and nobody else gets what the editor sees.
+    return isDrafting()
+      ? await made(new Making(source.tags()), source.make)
+      : await results.read(key === undefined ? valueKey([args]) : key(...args), source);
+  };
+}
+
+/** Says that the code after it is of one request. The compiler refuses it in a cached function. */
+export async function connection(): Promise<void> {}

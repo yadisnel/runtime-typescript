@@ -37,6 +37,8 @@ mod opcode {
 pub mod close {
     /// The purpose of the connection is fulfilled.
     pub const NORMAL: u16 = 1000;
+    /// The server ends, or the page that had the connection is no longer there.
+    pub const GOING_AWAY: u16 = 1001;
     /// The other side gave no code. No frame carries it.
     pub const NONE: u16 = 1005;
     /// The connection ended without a close frame. No frame carries it.

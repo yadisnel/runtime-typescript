@@ -5,7 +5,7 @@ use crate::resp3::{ServerError, Value};
 /// The slots of a cluster.
 pub const SLOTS: u16 = 16_384;
 /// The most times a command is sent again.
-const MOST_ATTEMPTS: u32 = 16;
+pub(crate) const MOST_ATTEMPTS: u32 = 16;
 /// The first wait before a command is sent again, and the longest one, in milliseconds.
 const FIRST_WAIT: u32 = 10;
 const LONGEST_WAIT: u32 = 1000;
@@ -160,6 +160,11 @@ pub enum Step {
     Fail,
 }
 
+/// The milliseconds before a command is sent again after `attempts` times.
+pub(crate) fn wait(attempts: u32) -> u32 {
+    (FIRST_WAIT << attempts.min(7)).min(LONGEST_WAIT)
+}
+
 /// What to do after the node `asked` gave `error` to a command that was sent again `attempts` times.
 #[must_use]
 pub fn step(error: &ServerError, asked: &Node, attempts: u32) -> Step {
@@ -172,7 +177,7 @@ pub fn step(error: &ServerError, asked: &Node, attempts: u32) -> Step {
             Some((_, node)) => Step::Ask(node),
             None => Step::Fail,
         },
-        "TRYAGAIN" | "CLUSTERDOWN" => Step::Wait((FIRST_WAIT << attempts.min(7)).min(LONGEST_WAIT)),
+        "TRYAGAIN" | "CLUSTERDOWN" => Step::Wait(wait(attempts)),
         _ => Step::Fail,
     }
 }

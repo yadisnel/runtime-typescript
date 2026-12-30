@@ -56,6 +56,18 @@ pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     Admits::Objects(objects.collect())
 }
 
+/// Whether every value of `ty` is a function, `undefined` or `null`: no instance of a class can be called.
+#[must_use]
+pub fn is_function(types: &Interner, ty: TypeId) -> bool {
+    parts(types, ty).is_some_and(|parts| {
+        parts.into_iter().all(|part| match types.get(part) {
+            Type::Object { properties, calls } => properties.is_empty() && !calls.is_empty(),
+            Type::Undefined | Type::Null => true,
+            _ => false,
+        })
+    })
+}
+
 /// The property `property` of the last step of an iterator: a generator that never returns has one when it is closed.
 fn may_be_none(property: &Property) -> Property {
     let ty = if property.ty == well_known::NEVER { well_known::UNDEFINED } else { property.ty };
@@ -160,7 +172,7 @@ fn has_all(types: &Interner, has: &[Property], Wanted { indexed, named }: &Wante
     let is_there = |w: &Property| match held(w) {
         Some(p) => may_be_same(p.access, w.access),
         // Every object inherits the common members, as a class that does not declare `toLocaleString`.
-        None => w.optional || COMMON_MEMBERS.split_whitespace().any(|name| name == w.name),
+        None => w.optional || COMMON_MEMBERS.contains(&w.name.as_str()),
     };
     let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
     // Most objects lack some name, and what a property holds takes longer to compare.
@@ -196,13 +208,23 @@ const OBJECT: Kinds = 1 << 8;
 /// How deep the results of functions and the elements of arrays are compared.
 const DEPTH: usize = 3;
 
+/// How two types are compared.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    /// Whether a value of the first may be used as one of the second.
+    Given,
+    /// Whether one value may be of both, as the parameters of a method are compared: either of them may have more values,
+    /// and so may the types inside.
+    Shared,
+}
+
 /// Whether a value of the type of `has` may be one of the type of `wanted`.
 fn may_fit(types: &Interner, has: &Property, wanted: &Property) -> bool {
     if has.optional && wanted.optional {
         return true;
     }
     let (Some(given), Some(taken)) = (parts(types, has.ty), parts(types, wanted.ty)) else { return true };
-    let fits = |a, b| parts_overlap(types, (a, b), DEPTH) && number_fits(types, a, b);
+    let fits = |a, b| parts_overlap(types, (a, b), Way::Given, DEPTH) && number_fits(types, a, b);
     given.iter().any(|a| taken.iter().any(|b| fits(*a, *b)))
 }
 
@@ -216,33 +238,54 @@ fn number_fits(types: &Interner, given: TypeId, taken: TypeId) -> bool {
     }
 }
 
-fn overlap(types: &Interner, one: TypeId, other: TypeId, depth: usize) -> bool {
+/// Whether a number of type `one` and one of type `other` may be the same argument. No literal tells the type of a
+/// parameter, so a `number` and an `i64` are not: neither holds all the values of the other.
+fn may_be_one_number(types: &Interner, one: TypeId, other: TypeId) -> bool {
+    match (types.get(one), types.get(other)) {
+        (Type::Native(one), Type::Native(other)) => one.widens_to(*other) || other.widens_to(*one),
+        (Type::Native(native), Type::Number) | (Type::Number, Type::Native(native)) => native.widens_to_number(),
+        _ => true,
+    }
+}
+
+fn is_taken(types: &Interner, (given, taken): (TypeId, TypeId), way: Way, depth: usize) -> bool {
+    parts_overlap(types, (given, taken), way, depth) && may_be_one_number(types, given, taken)
+}
+
+/// Whether some kind of value that `given` has may be the argument of a parameter of type `taken`.
+fn takes_some(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
+    let (Some(givens), Some(takens)) = (parts(types, given), parts(types, taken)) else { return true };
+    overlap(types, (given, taken), Way::Shared, depth)
+        && givens.iter().any(|a| takens.iter().any(|b| is_taken(types, (*a, *b), Way::Shared, depth)))
+}
+
+fn overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: usize) -> bool {
     if depth > 0
         && let (Some(one), Some(other)) = (types.promised(one), types.promised(other))
     {
         // A promise without a value goes where one of any value is asked for, and the other way round.
         let is_empty = |ty| types.members(ty).iter().any(|ty| kind(types, *ty) == NOTHING || is_never(types, *ty));
-        return is_empty(one) || is_empty(other) || overlap(types, one, other, depth - 1);
+        return is_empty(one) || is_empty(other) || overlap(types, (one, other), way, depth - 1);
     }
     let (Some(ones), Some(others)) = (parts(types, one), parts(types, other)) else { return true };
-    ones.iter().any(|a| others.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
+    ones.iter().any(|a| others.iter().any(|b| parts_overlap(types, (*a, *b), way, depth)))
 }
 
-fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize) -> bool {
+fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: usize) -> bool {
     if kind(types, one) & kind(types, other) == 0 {
         return false;
     }
     match (types.get(one), types.get(other)) {
         _ if depth == 0 => true,
-        (Type::Array { element: a, .. }, Type::Array { element: b, .. }) => overlap(types, *a, *b, depth - 1),
+        (Type::Array { element: a, .. }, Type::Array { element: b, .. }) => overlap(types, (*a, *b), way, depth - 1),
         (Type::Tuple { elements: a, shape: one, .. }, Type::Tuple { elements: b, shape: other, .. })
             if one.is_fixed() && other.is_fixed() =>
         {
-            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| overlap(types, *a, *b, depth - 1))
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| overlap(types, (*a, *b), way, depth - 1))
         }
         (Type::Object { calls: a, .. }, Type::Object { calls: b, .. }) if !a.is_empty() && !b.is_empty() => {
             // A function whose result nobody reads may give anything.
-            a.iter().any(|a| b.iter().any(|b| calls_overlap(types, (a, b), depth - 1)))
+            a.iter().any(|a| b.iter().any(|b| calls_overlap(types, (a, b), way, depth - 1)))
         }
         _ => true,
     }
@@ -251,31 +294,33 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
 /// Whether each kind of value that `given` has may be one of the type `taken`.
 fn takes(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
     let (Some(given), Some(taken)) = (parts(types, given), parts(types, taken)) else { return true };
-    given.iter().all(|a| taken.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
+    given.iter().all(|a| taken.iter().any(|b| is_taken(types, (*a, *b), Way::Given, depth)))
 }
 
 /// Whether a function with the signature `has` may be used as one with `wanted`: it asks for no more arguments, and
 /// each of its parameters takes what a call gives. The parameters of a method relate in either direction, so one of
-/// them only has to take some of it. One that gives a value is never one that does not return.
-fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), depth: usize) -> bool {
+/// them only has to take some of it. One that gives a value is never one that does not return. One function may be of two
+/// types whichever of them has more parameters.
+fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), way: Way, depth: usize) -> bool {
     let asked = has.params.iter().filter(|p| !p.optional && !p.rest).count();
-    if asked > wanted.params.len() && !wanted.params.iter().any(|p| p.rest) {
+    let is_given = way == Way::Given;
+    if is_given && asked > wanted.params.len() && !wanted.params.iter().any(|p| p.rest) {
         return false;
     }
     let gives_nothing = |ret| parts(types, ret).is_none_or(|parts| parts.iter().any(|p| is_never(types, *p)));
-    if is_never(types, wanted.ret) && !gives_nothing(has.ret) {
+    if is_given && is_never(types, wanted.ret) && !gives_nothing(has.ret) {
         return false;
     }
     // A function whose result nobody reads may give anything.
     let is_unread = |call: &Signature| matches!(types.get(call.ret), Type::Void);
     let mut params = has.params.iter().zip(&wanted.params).take_while(|(a, b)| !a.rest && !b.rest);
     // An optional parameter also takes `undefined`, which its type may not say.
-    let is_strict = !has.method && !wanted.method;
+    let is_strict = is_given && !has.method && !wanted.method;
     let fits = |a: &Parameter, b: &Parameter| {
-        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { overlap(types, b.ty, a.ty, depth) }
+        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { takes_some(types, b.ty, a.ty, depth) }
     };
     params.all(|(a, b)| (a.optional && b.optional) || fits(a, b))
-        && (is_unread(has) || is_unread(wanted) || overlap(types, has.ret, wanted.ret, depth))
+        && (is_unread(has) || is_unread(wanted) || overlap(types, (has.ret, wanted.ret), way, depth))
 }
 
 fn is_never(types: &Interner, ty: TypeId) -> bool {
@@ -291,21 +336,87 @@ enum Held {
 }
 
 /// The members every value has, all of them functions.
-const COMMON_MEMBERS: &str = "hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf";
+const COMMON_MEMBERS: &[&str] =
+    &["hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf"];
 
-const NUMBER_MEMBERS: &str = "toExponential toFixed toPrecision";
+const NUMBER_MEMBERS: &[&str] = &["toExponential", "toFixed", "toPrecision"];
 
-const FUNCTION_MEMBERS: &str = "apply bind call";
+const FUNCTION_MEMBERS: &[&str] = &["apply", "bind", "call"];
 
-const LIST_MEMBERS: &str = "\
-at concat copyWithin entries every fill filter find findIndex findLast findLastIndex flat flatMap forEach includes \
-indexOf join keys lastIndexOf map pop push reduce reduceRight reverse shift slice some sort splice toReversed toSorted \
-toSpliced unshift values with";
+const LIST_MEMBERS: &[&str] = &[
+    "at",
+    "concat",
+    "copyWithin",
+    "entries",
+    "every",
+    "fill",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flat",
+    "flatMap",
+    "forEach",
+    "includes",
+    "indexOf",
+    "join",
+    "keys",
+    "lastIndexOf",
+    "map",
+    "pop",
+    "push",
+    "reduce",
+    "reduceRight",
+    "reverse",
+    "shift",
+    "slice",
+    "some",
+    "sort",
+    "splice",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "unshift",
+    "values",
+    "with",
+];
 
-const STRING_MEMBERS: &str = "\
-at charAt charCodeAt codePointAt concat endsWith includes indexOf isWellFormed lastIndexOf localeCompare match matchAll \
-normalize padEnd padStart repeat replace replaceAll search slice split startsWith substr substring toLocaleLowerCase \
-toLocaleUpperCase toLowerCase toUpperCase toWellFormed trim trimEnd trimStart";
+const STRING_MEMBERS: &[&str] = &[
+    "at",
+    "charAt",
+    "charCodeAt",
+    "codePointAt",
+    "concat",
+    "endsWith",
+    "includes",
+    "indexOf",
+    "isWellFormed",
+    "lastIndexOf",
+    "localeCompare",
+    "match",
+    "matchAll",
+    "normalize",
+    "padEnd",
+    "padStart",
+    "repeat",
+    "replace",
+    "replaceAll",
+    "search",
+    "slice",
+    "split",
+    "startsWith",
+    "substr",
+    "substring",
+    "toLocaleLowerCase",
+    "toLocaleUpperCase",
+    "toLowerCase",
+    "toUpperCase",
+    "toWellFormed",
+    "trim",
+    "trimEnd",
+    "trimStart",
+];
 
 /// What the member `name` of the values of `kind`, holds; none when they do not have it.
 fn held_by(kind: Kinds, name: &str) -> Option<Held> {
@@ -314,16 +425,13 @@ fn held_by(kind: Kinds, name: &str) -> Option<Held> {
         STRING => STRING_MEMBERS,
         FUNCTION => FUNCTION_MEMBERS,
         LIST => LIST_MEMBERS,
-        _ => "",
+        _ => &[],
     };
     match name {
         "length" if matches!(kind, STRING | FUNCTION | LIST) => Some(Held::Number),
         "name" if kind == FUNCTION => Some(Held::Text),
         "description" if kind == SYMBOL => Some(Held::Text),
-        name => {
-            let mut all = COMMON_MEMBERS.split_whitespace().chain(methods.split_whitespace());
-            all.any(|method| method == name).then_some(Held::Function)
-        }
+        name => (COMMON_MEMBERS.contains(&name) || methods.contains(&name)).then_some(Held::Function),
     }
 }
 

@@ -1,0 +1,21 @@
+done{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"scalars","module":"app","core":0,"text":"a \"b\"","n":1.5,"long":9007199254740993,"big":1180591620717411303424,"none":null,"nan":"NaN","yes":true}
+{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"objects","module":"app","core":0,"list":[1,"two",[3]],"map":{"k":1},"set":["x"],"at":"1970-01-01T00:00:00.000Z","bytes":"[3 bytes]","cycle":{"name":"a","self":"[cycle]"}}
+{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"two\nlines","module":"app","core":0,"msg_":"own","f":"[function]"}
+{"time":"2026-12-22T17:45:06.123456Z","level":"warn","msg":"hidden","module":"app","core":0,"Password":"[redacted]","user":{"token":"[redacted]","id":7},"list":[{"cookie":"[redacted]"}],"map":{"secret":"[redacted]"}}
+{"time":"2026-12-22T17:45:06.123456Z","level":"warn","msg":"more","module":"app","core":0,"iban":"[redacted]","token":"[redacted]","id":1}
+{"time":"2026-12-22T17:45:06.123456Z","level":"debug","msg":"written","module":"rt:sql/pool","core":0}
+{"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"warn error fatal","module":"app","core":0}
+{"time":"2026-12-22T17:45:06.123456Z","level":"trace","msg":"its own level","module":"app","core":0}
+{"time":"2026-12-22T17:45:06.123456Z","level":"warn","msg":"child","module":"web","core":0,"route":"/a","id":2}
+{"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"grandchild","module":"web","core":0,"route":"/a","id":1,"user":"u"}
+{"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"TypeError ERR_LOG_LEVEL","module":"app","core":0}
+{"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"Error ERR_LOG_OUTPUT","module":"app","core":0}
+{"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"RangeError ERR_OUT_OF_RANGE","module":"app","core":0}
+{"time":"2026-12-22T17:45:06.123456Z","level":"warn","msg":"kept","module":"app","core":0}
+{"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"failed","module":"app","core":0,"error":{"name":"Failure","message":"broken","code":"ERR_FAILURE","stack":"Failure: broken\n    at one","cause":{"name":"TypeError","message":"inner","stack":"TypeError: inner"}}}
+2026-12-22T17:45:06.123456Z INFO  app: a text word=w words="two words" n=1 "a key"="" token=[redacted]
+2026-12-22T17:45:06.123456Z INFO  app: "a\tb"
+2026-12-22T17:45:06.123456Z ERROR app: failed error={"name":"Failure","message":"broken","code":"ERR_FAILURE","stack":"Failure: broken\n    at one","cause":{"name":"TypeError","message":"inner","stack":"TypeError: inner"}}
+[2m17:45:06.123[0m [33mWARN [0m pretty[2m word=w[0m
+[2m17:45:06.123[0m [31mERROR[0m failed[2m error="broken"[0m
+  Failure: broken

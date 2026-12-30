@@ -18,9 +18,11 @@ use crate::ssa::index;
 
 /// The first field of every state: the number of the point to go on from, 0 at the start.
 const STATE: u32 = 0;
-/// The promise of an `async` function, or the first argument of the last call that goes on with a generator that waits.
+/// The promise of an `async` function. It is null in a generator that waits: the stacks of errors look for who waits for the
+/// state of any function that does (`Waiting` of `rt-abi`).
 const PROMISE: u32 = 1;
-const FIRST_ARGUMENT: u32 = 1;
+/// The first argument of the last call that goes on with a generator that waits.
+const FIRST_ARGUMENT: u32 = 2;
 /// The state of a promise that was rejected (010).
 const REJECTED: i64 = 2;
 
@@ -305,9 +307,10 @@ impl Slots {
         if source.turns.is_none() {
             together.push(source.live[0].clone());
         }
-        // The number of the point and the promise come first, or the number and the arguments.
+        // The number of the point, the promise and the arguments come first. A generator that never waits has the number.
         let arguments = source.kept_arguments(points).to_vec();
-        let first = 1 + arguments.len() + usize::from(source.turns.is_none());
+        let has_promise = source.turns.is_none() || !arguments.is_empty();
+        let first = 1 + arguments.len() + usize::from(has_promise);
         for set in &mut together {
             set.retain(|value| !constants.contains_key(value));
         }
@@ -330,7 +333,12 @@ impl Slots {
 
     fn shape(&self, source: &Source<'_>) -> Shape {
         let field = |name: String, ty: Type| Field { name, ty, optional: false };
-        let promise = source.regions.promise.map(|_| field("promise".to_owned(), source.function.ret.clone()));
+        let promise = match (&source.turns, self.arguments.is_empty()) {
+            (None, _) => Some(source.function.ret.clone()),
+            (Some(_), false) => Some(Type::Promise(Box::new(Type::Void))),
+            (Some(_), true) => None,
+        };
+        let promise = promise.map(|ty| field("promise".to_owned(), ty));
         let arguments = self.arguments.iter().enumerate().map(|(at, ty)| field(format!("argument{at}"), ty.clone()));
         let first = [field("state".to_owned(), Type::I32)].into_iter().chain(promise).chain(arguments);
         let rest = self.types.iter().enumerate().map(|(slot, ty)| field(format!("value{slot}"), ty.clone()));
@@ -687,10 +695,11 @@ pub(crate) fn types_of(module: &Module, function: &Function) -> Vec<Type> {
     types.extend(function.params.iter().chain(of_blocks).map(|param| (param.value, param.ty.clone())));
     for block in Cfg::new(function).blocks_in_order() {
         for inst in &function.blocks[block].insts {
-            if let (Some(value), Ok(ty)) = (inst.result, typing.check(inst)) {
-                typing.define(value, ty.clone());
-                types.insert(value, ty);
-            }
+            let Some(value) = inst.result else { continue };
+            let ty = typing.op(&inst.op);
+            let ty = ty.unwrap_or_else(|error| panic!("`{}` has a value without a type: {error:?}", function.name));
+            typing.define(value, ty.clone());
+            types.insert(value, ty);
         }
     }
     let results = function.blocks.iter().flat_map(|block| &block.insts).filter_map(|inst| inst.result);

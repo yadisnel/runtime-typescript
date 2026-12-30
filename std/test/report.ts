@@ -4,9 +4,11 @@
 import { terminalWrite } from "../cli/native.ts";
 import { STDOUT } from "../cli/style.ts";
 import { ExpectationError } from "./errors.ts";
+import { testTime } from "./native.ts";
 
 /** What starts a line of the report: `rt test` reads the same in `crates/rt-cli/src/cmd/test/records.rs`. */
 const MARK = "\u001ert-test ";
+const NANOS_PER_MILLI = 1e6;
 
 /** The fields of a record, whose values are JSON already. */
 type Fields = readonly (readonly [name: string, json: string])[];
@@ -15,6 +17,8 @@ type Fields = readonly (readonly [name: string, json: string])[];
 let current: string | null = null;
 /** How many snapshots without a name the test that runs has taken. */
 let taken = 0;
+/** When what runs now has to end, in the time of `testTime`. */
+let limit = Infinity;
 
 export function record(kind: string, fields: Fields): void {
   const members = [["kind", JSON.stringify(kind)] as const, ...fields];
@@ -27,6 +31,39 @@ export function record(kind: string, fields: Fields): void {
 export function enter(name: string | null): void {
   current = name;
   taken = 0;
+}
+
+/** Whether a test runs, and not a hook of a whole suite. */
+export function isInTest(): boolean {
+  return current !== null;
+}
+
+/** Says how long what runs next may take, in milliseconds. */
+export function allow(timeout: number): void {
+  limit = testTime() + timeout * NANOS_PER_MILLI;
+}
+
+/** The milliseconds that what runs now has left. */
+export function timeLeft(): number {
+  return (limit - testTime()) / NANOS_PER_MILLI;
+}
+
+/** Tells a screenshot, a PNG in base 64, which `rt test` compares with the one that is stored. */
+export function noteScreenshot(name: string, engine: string, image: string, ratio: number): void {
+  if (current === null) {
+    throw new ExpectationError("a screenshot belongs to a test, and none is running");
+  }
+  record("screenshot", [
+    ["name", JSON.stringify(name)],
+    ["engine", JSON.stringify(engine)],
+    ["ratio", JSON.stringify(ratio)],
+    ["image", JSON.stringify(image)],
+  ]);
+}
+
+/** Tells the trace of a page of the test, which is JSON already. */
+export function noteTrace(trace: string): void {
+  record("trace", [["trace", trace]]);
 }
 
 /** Tells the text of a snapshot, which `rt test` compares with the one that is stored. */

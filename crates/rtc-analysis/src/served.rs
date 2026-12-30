@@ -4,17 +4,20 @@
 use std::collections::BTreeSet;
 
 use rtc_swc::ast::{Decl, ExportDefaultExpr, Expr, ModuleDecl, ModuleItem, ObjectLit, Pat, Prop, PropOrSpread, Stmt};
-use rtc_types::APPLICATION;
 use rtc_types::ir::SymbolId;
+use rtc_types::{ANSWERS, APPLICATION, FUNCTIONS};
 
 use crate::model::{Body, FunctionId, FunctionKind, Model, Node, key_name, peel};
 use crate::uses::Uses;
 
 /// The member of the application that the server calls.
 pub const FETCH: &str = "fetch";
-/// The module that calls it.
-const SERVE: &str = "rt:web/serve.ts";
+/// The module that calls it. The steps that it gives its functions to, such as the one of the traces, call them before the
+/// answer of the request.
+pub const SERVE: &str = "rt:web/serve.ts";
 const DEFAULT: &str = "default";
+/// The function of [`ANSWERS`] that gives the application with the server functions.
+const WITH_FUNCTIONS: &str = "withFunctions";
 
 /// A call of `fetch` with one target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,11 +28,39 @@ pub struct Served {
     pub caller: usize,
 }
 
-/// The `fetch` of the application, when it is a function of an object literal that nothing but the server reaches.
+/// The `fetch` that the server calls and, in a program with server functions (044), the one of the application that this
+/// one calls. Each is there when nothing else reaches it.
 #[must_use]
-pub fn find(model: &Model<'_>) -> Option<Served> {
-    let file = |name: &str| model.program.modules.iter().find(|module| module.name == name).map(|module| module.file);
-    let (main, application, caller) = (model.program.application?, file(APPLICATION)?, file(SERVE)?);
+pub fn find(model: &Model<'_>) -> Vec<Served> {
+    let caller = if model.program.functions.is_some() { ANSWERS } else { SERVE };
+    of_functions(model).into_iter().chain(of_application(model, caller)).collect()
+}
+
+/// The module called `name` of a program.
+pub(crate) fn file_of(model: &Model<'_>, name: &str) -> Option<usize> {
+    model.program.modules.iter().find(|module| module.name == name).map(|module| module.file)
+}
+
+/// The `fetch` between the server and the application, when only the module of the server functions asks for it.
+fn of_functions(model: &Model<'_>) -> Option<Served> {
+    model.program.functions.as_ref()?;
+    let (caller, answers) = (file_of(model, SERVE)?, file_of(model, ANSWERS)?);
+    let symbol = model.export(answers, WITH_FUNCTIONS)?;
+    if uses_outside(model, symbol, file_of(model, FUNCTIONS)?) != 0 {
+        return None;
+    }
+    let is_own = |id: &FunctionId| {
+        let info = &model.functions[*id];
+        info.node.file == answers && info.name == FETCH && info.class.is_none()
+    };
+    let function = (0..model.functions.len()).find(is_own)?;
+    Some(Served { function, caller })
+}
+
+/// The `fetch` of the application, when it is a function of an object literal that nothing but `caller` reaches.
+fn of_application(model: &Model<'_>, caller: &str) -> Option<Served> {
+    let (main, application) = (model.program.application?, file_of(model, APPLICATION)?);
+    let caller = file_of(model, caller)?;
     let Body::Module(ast) = model.functions[*model.modules.get(&main)?].body else { return None };
     let symbol = model.export(main, DEFAULT)?;
     let uses = uses_outside(model, symbol, application);

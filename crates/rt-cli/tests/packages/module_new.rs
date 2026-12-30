@@ -1,25 +1,27 @@
 //! `rt module new` (059 story 6, SC-006): the files that it writes, and that they have nothing wrong.
 
+use std::os::unix::fs::symlink;
+use std::path::Path;
+
 use crate::support::{MANIFEST, Project, Ran};
+use crate::toolchain::install;
 
 fn read(project: &Project, path: &str) -> String {
     std::fs::read_to_string(project.0.join(path)).expect(path)
 }
 
-/// What the module has without its tests, for as long as `rt:test` is not in the library.
-fn sources(project: &Project, folder: &str) {
-    assert_eq!(
-        project.rt(&format!("check {folder}/src")).code,
-        0,
-        "{}",
-        project.rt(&format!("check {folder}/src")).err
-    );
-    let ran = project.rt(&format!("lint {folder}/src --deny-warnings"));
+/// Checks a module of a workspace with its tests, by the library of the repository.
+fn nothing_wrong(project: &Project, workspace: &str, folder: &str) {
+    install(project);
+    let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
+    symlink(library, project.0.join("toolchain/std")).expect("the library");
+    let ran = project.rt_in(workspace, &format!("check {folder}"));
     assert_eq!(ran.code, 0, "{}", ran.err);
-    assert_eq!(project.rt(&format!("fmt --check {folder}")).code, 0);
-    let ran = project.rt("check --boundaries");
-    let is_right = ran.err.lines().filter(|line| line.starts_with("error[")).all(|line| line.contains("`rt:test`"));
-    assert!(is_right, "{}", ran.err);
+    let ran = project.rt_in(workspace, &format!("lint {folder} --deny-warnings"));
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert_eq!(project.rt_in(workspace, &format!("fmt --check {folder}")).code, 0);
+    let ran = project.rt_in(workspace, "check --boundaries");
+    assert_eq!(ran.code, 0, "{}", ran.err);
 }
 
 #[test]
@@ -30,7 +32,7 @@ fn a_module_in_layers_is_a_member_with_nothing_wrong() {
     assert_eq!(ran, Ran::new(0, "", said));
     assert!(read(&project, "modules/payments/rt.toml").starts_with("[package]\nname = \"@shop/payments\"\n"));
     assert_eq!(read(&project, "rt.toml"), "[workspace]\nmembers = [\"modules/*\"]\n");
-    sources(&project, "modules/payments");
+    nothing_wrong(&project, ".", "modules/payments");
     let path = "modules/payments/src/domain/item.ts";
     let text = read(&project, path);
     project.write(path, format!("import \"../infrastructure/memory-item-store\";\n{text}").as_bytes());
@@ -45,6 +47,7 @@ fn a_project_becomes_a_workspace_with_its_first_module() {
     let ran = project.rt_in("shop/src", "module new prices --template plain --into packages");
     assert_eq!(ran, Ran::new(0, "", "created `prices` in `packages/prices` with the template `plain`\n"));
     assert!(read(&project, "shop/rt.toml").ends_with("\n[workspace]\nmembers = [\"packages/*\"]\n"));
+    nothing_wrong(&project, "shop", "packages/prices");
     let config = read(&project, "shop/tsconfig.json");
     assert!(config.contains("\"tests\", \"packages/prices/src\", \"packages/prices/tests\"]"), "{config}");
     assert!(config.contains("      \"prices/testing\": [\"./packages/prices/src/testing.ts\"]\n    }"), "{config}");

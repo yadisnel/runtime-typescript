@@ -5,9 +5,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use rtc_swc::ast::{ClassMember, Expr, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
+use rtc_swc::ast::{ClassMember, Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
-use rtc_types::intern::{Interner, Place, Property, Type, TypeId, well_known};
+use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_key, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
@@ -19,10 +19,10 @@ use crate::natives::{BRANCH_OF, RECORD_OF, TOLD};
 use crate::repr::Repr;
 use crate::rows;
 use crate::subst::{Env, apply, open};
-use crate::text_forms::named_properties;
+use crate::text_forms::{asked_of_texts, named_properties};
 use crate::unset_fields::Fields;
 use crate::uses::CallSite;
-use crate::validated::{self, Kind};
+use crate::validated::{self, Asked, Kind};
 
 /// The index of a shape in [`Shapes::shapes`].
 pub type ShapeId = usize;
@@ -275,8 +275,12 @@ impl Shapes {
                 let types_of_row = given(model, types, (call.node.file, span), env);
                 return self.of_row(model, types, &types_of_row);
             }
-            Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
-                given(model, types, (call.node.file, span), env).first().copied()
+            Some(Named::Native(name)) if validated::takes_type(&name) => {
+                let told = given(model, types, (call.node.file, span), env).first().copied();
+                if name == validated::FROM_TEXTS {
+                    self.of_no_texts(model, types, told);
+                }
+                told
             }
             Some(Named::Native(name)) if name == TOLD => {
                 match given(model, types, (call.node.file, span), env).as_slice() {
@@ -309,11 +313,20 @@ impl Shapes {
 
     /// The shapes of the objects that a validated value of type `ty` has.
     fn of_reached(&mut self, model: &Model<'_>, types: &mut Interner, ty: TypeId) {
-        let Ok(inside) = validated::reached(model.program, types, ty) else { return };
+        let Ok(inside) = validated::reached_with(model.program, types, ty, validated::Classes::Taken) else { return };
         for asked in inside.iter().filter(|asked| matches!(asked.kind, Kind::Object(_))) {
             if let Some(id) = self.of_type(types, asked.ty) {
                 self.validated.insert(asked.ty, id);
             }
+        }
+    }
+
+    /// The shape of the object of type `ty` that is made of texts, when it has no properties.
+    fn of_no_texts(&mut self, model: &Model<'_>, types: &mut Interner, ty: Option<TypeId>) {
+        let Some(ty) = ty else { return };
+        let asked = asked_of_texts(model.program, types, ty);
+        if matches!(asked, Ok(Asked { kind: Kind::Object(properties), .. }) if properties.is_empty()) {
+            self.of_values(model, types, ty);
         }
     }
 
@@ -604,22 +617,57 @@ pub(crate) fn literal_type_properties(
     env: &Env,
 ) -> Vec<Property> {
     let written = literal_names(model, file, object);
+    let units = literal_units(model, types, file, object);
     let ty = model.program.type_of(file, literal).unwrap_or(well_known::ERROR);
     let ty = apply(types, ty, env);
-    chosen_member(types, ty, &written)
+    chosen_member(types, ty, &written, &units)
+}
+
+/// The properties that `object` writes with a literal, `done: true`, each with the type of that literal alone.
+fn literal_units(model: &Model<'_>, types: &mut Interner, file: usize, object: &ObjectLit) -> Vec<(String, TypeId)> {
+    let mut units = Vec::new();
+    for prop in &object.props {
+        let PropOrSpread::Prop(prop) = prop else { continue };
+        let Prop::KeyValue(pair) = prop.as_ref() else { continue };
+        let Expr::Lit(literal) = pair.value.as_ref() else { continue };
+        let unit = match literal {
+            Lit::Bool(value) => types.intern(Type::BooleanLiteral(value.value)),
+            Lit::Str(value) => types.intern(Type::StringLiteral(value.value.to_string_lossy().into_owned())),
+            Lit::Num(value) => types.intern(Type::NumberLiteral(value.value.to_bits())),
+            _ => continue,
+        };
+        units.extend(key_name(model, file, &pair.key).map(|name| (name, unit)));
+    }
+    units
+}
+
+/// Whether a property of the type `ty` is only one of some literals, and `unit` is none of them.
+fn is_of_others(types: &mut Interner, ty: TypeId, unit: TypeId) -> bool {
+    let is_unit = |ty: &Type| matches!(ty, Type::BooleanLiteral(_) | Type::StringLiteral(_) | Type::NumberLiteral(_));
+    let members = types.members(ty);
+    members.iter().all(|member| *member != unit && is_unit(types.get(*member)))
 }
 
 /// The properties of the object type among the members of `ty` that a literal writing the names `written` makes: the
-/// first one that has them all and requires no other, or the first object type.
-fn chosen_member(types: &mut Interner, ty: TypeId, written: &[(String, FunctionKind)]) -> Vec<Property> {
+/// first one that has them all and takes the literals `units`, or the first object type. The values that an index
+/// signature speaks of are no property of the object.
+fn chosen_member(
+    types: &mut Interner,
+    ty: TypeId,
+    written: &[(String, FunctionKind)],
+    units: &[(String, TypeId)],
+) -> Vec<Property> {
     let members: Vec<TypeId> = types.members(ty).into_iter().map(|m| open(types, m)).collect();
     let objects: Vec<Vec<Property>> = members
         .into_iter()
         .filter(|m| matches!(types.get(*m), Type::Object { .. }))
-        .map(|m| types.declared_properties(m))
+        .map(|m| types.declared_properties(m).into_iter().filter(|p| !is_signature_key(&p.name)).collect())
         .collect();
-    let has = |object: &&Vec<Property>| written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n));
-    objects.iter().find(has).or(objects.first()).cloned().unwrap_or_default()
+    let mut fits = |object: &Vec<Property>| {
+        written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n))
+            && !units.iter().any(|(n, unit)| object.iter().any(|p| p.name == *n && is_of_others(types, p.ty, *unit)))
+    };
+    objects.iter().find(|object| fits(object)).or(objects.first()).cloned().unwrap_or_default()
 }
 
 /// A field a class declares itself.

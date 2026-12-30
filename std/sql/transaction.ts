@@ -3,10 +3,12 @@
 import type { Call } from "../lang/calls.ts";
 import { answered, SCRIPT, sqlCall } from "./calls.ts";
 import type { Connections } from "./connections.ts";
+import type { Database } from "./database.ts";
 import { SqlError } from "./errors.ts";
 import { type Dialect, SqlFragment, type SqlValue } from "./fragment.ts";
 import { SqlQuery } from "./query.ts";
-import { inTurn, type Runner, runnerOf, type Session, setRunner } from "./runner.ts";
+import { type Runner, runnerOf, type Session, setRunner, withConnection } from "./runner.ts";
+import { observed } from "./telemetry.ts";
 
 export interface TransactionOptions {
   isolation?: "read committed" | "repeatable read" | "serializable";
@@ -26,13 +28,15 @@ function scriptCall(connection: i64, text: string): Call {
 /** The connection of a transaction, whose queries go one after another. */
 class Lane implements Runner {
   readonly dialect: Dialect;
+  database: string;
   readonly #connection: i64;
   #last: Promise<void> = Promise.resolve();
   #isOpen = true;
   #savepoints = 0;
 
-  constructor(dialect: Dialect, connection: i64) {
-    this.dialect = dialect;
+  constructor(connections: Connections, connection: i64) {
+    this.dialect = connections.dialect;
+    this.database = connections.database;
     this.#connection = connection;
   }
 
@@ -58,10 +62,13 @@ class Lane implements Runner {
     return leave;
   }
 
-  async script(text: string): Promise<void> {
+  /** Runs `text`, which the metrics call `statement`. */
+  async script(text: string, statement = text): Promise<void> {
     const leave = await this.enter();
     try {
-      (await answered(scriptCall(this.#connection, text))).end();
+      const call = await observed(this.dialect, this.database, statement, () =>
+        answered(scriptCall(this.#connection, text)));
+      call.end();
     } finally {
       leave();
     }
@@ -80,11 +87,10 @@ class Lane implements Runner {
   }
 }
 
-/** Runs the statements of `text` in the connection of a transaction. */
-export async function scriptIn(tx: Transaction, text: string): Promise<void> {
-  const session = await runnerOf(tx).session();
-  await inTurn(session, async () => {
-    (await answered(scriptCall(session.connection, text))).end();
+/** Runs the statements of `text` in a connection of a database, or in that of a transaction. */
+export async function scriptIn(owner: Database | Transaction, text: string): Promise<void> {
+  await withConnection(runnerOf(owner), async (connection) => {
+    (await answered(scriptCall(connection, text))).end();
   });
 }
 
@@ -103,14 +109,14 @@ export class Transaction {
   /** Runs `f`; when it throws, only what it did is undone. */
   async savepoint<T>(f: (tx: Transaction) => Promise<T>): Promise<T> {
     const name = this.#lane.nextSavepoint();
-    await this.#lane.script(`savepoint ${name}`);
+    await this.#lane.script(`savepoint ${name}`, "savepoint");
     try {
       const result = await f(this);
-      await this.#lane.script(`release savepoint ${name}`);
+      await this.#lane.script(`release savepoint ${name}`, "release savepoint");
       return result;
     } catch (error) {
-      await this.#lane.script(`rollback to savepoint ${name}`);
-      await this.#lane.script(`release savepoint ${name}`);
+      await this.#lane.script(`rollback to savepoint ${name}`, "rollback to savepoint");
+      await this.#lane.script(`release savepoint ${name}`, "release savepoint");
       throw error;
     }
   }
@@ -151,7 +157,7 @@ async function attempt<T>(
   f: (tx: Transaction) => Promise<T>,
   options: TransactionOptions,
 ): Promise<T> {
-  const lane = new Lane(connections.dialect, connection);
+  const lane = new Lane(connections, connection);
   await lane.script(beginning(connections.dialect, options));
   try {
     const result = await f(new Transaction(lane));

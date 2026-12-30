@@ -1,0 +1,167 @@
+//! The paths where a balancer asks how the process is (D-037, 054 FR-012).
+
+use std::net::{IpAddr, Ipv4Addr};
+use std::time::Duration;
+
+use rt_abi::lifecycle::Phase;
+use rt_http_proto::http1::Request;
+use rt_http_proto::server::Response;
+use rt_std_http::health::{Health, JOBS, NoProfile, SCRAPE, Told, counted, is_own, profiled, starting};
+
+const PEER: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 7));
+
+fn asked(method: &str, target: &str) -> Request {
+    Request::new(method, target)
+}
+
+/// The answer of the server itself.
+fn answered(health: &Health, request: &Request, client: IpAddr, phase: Phase) -> Option<Response> {
+    match health.answer(request, client, phase)? {
+        Told::Answer(answer) => Some(answer),
+        other => panic!("{other:?} is no answer of the server itself"),
+    }
+}
+
+fn status(health: &Health, method: &str, target: &str, phase: Phase) -> Option<(u16, String)> {
+    let answer = answered(health, &asked(method, target), PEER, phase)?;
+    Some((answer.status, String::from_utf8(answer.body).expect("a text")))
+}
+
+fn with(setting: &'static str, value: &'static str) -> Health {
+    Health::of(|key| (key == setting).then_some(value))
+}
+
+#[test]
+fn a_process_is_ready_between_its_start_and_its_end() {
+    let health = Health::default();
+    let phases = [
+        (Phase::Starting, 503, "starting\n"),
+        (Phase::Ready, 200, "ready\n"),
+        (Phase::Draining, 503, "stopping\n"),
+        (Phase::Stopping, 503, "stopping\n"),
+    ];
+    for (phase, expected, text) in phases {
+        assert_eq!(status(&health, "GET", "/_rt/health?x=1", phase), Some((expected, text.to_owned())));
+        assert_eq!(status(&health, "HEAD", "/_rt/live", phase), Some((200, "alive\n".to_owned())));
+    }
+}
+
+#[test]
+fn other_paths_are_of_the_program() {
+    let health = Health::default();
+    for path in ["/", "/_rt/healthy", "/_rt/health/", "/_rt/metrics/"] {
+        assert_eq!(status(&health, "GET", path, Phase::Ready), None, "{path}");
+    }
+}
+
+#[test]
+fn the_project_moves_a_path_or_turns_it_off() {
+    let moved = with("observability.health", "/up");
+    assert_eq!(status(&moved, "GET", "/up", Phase::Ready).map(|(status, _)| status), Some(200));
+    assert_eq!(status(&moved, "GET", "/_rt/health", Phase::Ready), None);
+    let off = with("observability.live", "false");
+    assert_eq!(status(&off, "GET", "/_rt/live", Phase::Ready), None);
+    assert_eq!(status(&off, "GET", "false", Phase::Ready), None);
+    assert!(status(&off, "GET", "/_rt/health", Phase::Ready).is_some());
+}
+
+#[test]
+fn only_the_addresses_of_the_project_may_ask() {
+    let near = with("observability.allow", "10.0.0.0/8,::1/128");
+    assert_eq!(status(&near, "GET", "/_rt/health", Phase::Ready).map(|(status, _)| status), Some(200));
+    let far = with("observability.allow", "192.168.0.0/16");
+    assert_eq!(status(&far, "GET", "/_rt/health", Phase::Ready).map(|(status, _)| status), Some(403));
+    let mapped = IpAddr::V6(Ipv4Addr::new(10, 0, 0, 7).to_ipv6_mapped());
+    let answer = answered(&near, &asked("GET", "/_rt/live"), mapped, Phase::Ready).expect("an answer");
+    assert_eq!(answer.status, 200);
+}
+
+#[test]
+fn the_list_of_the_functions_is_for_the_same_addresses() {
+    let far = |key: &str| match key {
+        "observability.allow" => Some("192.168.0.0/16"),
+        "routing.base_path" => Some("/shop/"),
+        _ => None,
+    };
+    let status = |health: &Health, target| status(health, "GET", target, Phase::Ready).map(|(status, _)| status);
+    let based = Health::of(far);
+    assert_eq!(status(&based, "/shop/_rt/fn?a"), Some(403));
+    // The functions themselves are for everybody.
+    assert_eq!(status(&based, "/shop/_rt/fn/abc"), None);
+    assert_eq!(status(&with("observability.allow", "192.168.0.0/16"), "/_rt/fn"), Some(403));
+    assert_eq!(status(&with("observability.allow", "10.0.0.0/8"), "/_rt/fn"), None);
+    assert_eq!(status(&Health::default(), "/_rt/fn"), None);
+}
+
+#[test]
+fn the_metrics_are_those_of_the_program() {
+    let told = |own: &Health, method: &str| own.answer(&asked(method, "/_rt/metrics"), PEER, Phase::Draining);
+    assert_eq!(told(&Health::default(), "GET"), Some(Told::Metrics));
+    let refused = |told| match told {
+        Some(Told::Answer(answer)) => Some(answer.status),
+        _ => None,
+    };
+    assert_eq!(refused(told(&Health::default(), "POST")), Some(405));
+    assert_eq!(refused(told(&with("observability.allow", "192.168.0.0/16"), "GET")), Some(403));
+    assert_eq!(told(&with("observability.metrics", "false"), "GET"), None);
+}
+
+#[test]
+fn the_jobs_are_those_of_the_program() {
+    let told = |own: &Health, method: &str| own.answer(&asked(method, "/_rt/jobs"), PEER, Phase::Ready);
+    assert_eq!(told(&Health::default(), "GET"), Some(Told::Jobs));
+    let status = |told| match told {
+        Some(Told::Answer(answer)) => Some(answer.status),
+        _ => None,
+    };
+    assert_eq!(status(told(&Health::default(), "DELETE")), Some(405));
+    assert_eq!(status(told(&with("observability.allow", "192.168.0.0/16"), "GET")), Some(403));
+    assert!(is_own(JOBS) && is_own(SCRAPE) && !is_own("GET"));
+}
+
+#[test]
+fn only_reads_have_an_answer() {
+    let answer = answered(&Health::default(), &asked("POST", "/_rt/health"), PEER, Phase::Ready).expect("an answer");
+    assert_eq!(answer.status, 405);
+    assert!(answer.headers.contains(&("Allow".to_owned(), "GET, HEAD".to_owned())));
+}
+
+#[test]
+fn a_request_that_comes_too_soon_may_come_again() {
+    let answer = starting();
+    assert_eq!(answer.status, 503);
+    assert!(answer.headers.contains(&("Retry-After".to_owned(), "1".to_owned())));
+}
+
+#[test]
+fn a_program_that_says_so_gives_a_profile() {
+    let health = with("observability.profiling", "true");
+    for (target, seconds) in
+        [("/_rt/debug/profile", 30), ("/_rt/debug/profile?seconds=1", 1), ("/_rt/debug/profile?a=b&seconds=300", 300)]
+    {
+        let told = health.answer(&asked("GET", target), PEER, Phase::Ready);
+        assert_eq!(told, Some(Told::Profile(Duration::from_secs(seconds))), "{target}");
+    }
+    let told = health.answer(&asked("GET", "/_rt/debug/heap"), PEER, Phase::Ready);
+    assert_eq!(told, Some(Told::Heap));
+    for wrong in ["0", "301", "-1", "a", ""] {
+        let answer = status(&health, "GET", &format!("/_rt/debug/profile?seconds={wrong}"), Phase::Ready);
+        assert_eq!(answer, Some((400, "seconds goes from 1 to 300\n".to_owned())), "{wrong}");
+    }
+    assert_eq!(status(&health, "POST", "/_rt/debug/profile", Phase::Ready).map(|(status, _)| status), Some(405));
+    for off in [Health::default(), with("observability.profiling", "false")] {
+        assert_eq!(status(&off, "GET", "/_rt/debug/profile", Phase::Ready), None);
+        assert_eq!(status(&off, "GET", "/_rt/debug/heap", Phase::Ready), None);
+    }
+}
+
+#[test]
+fn who_asks_for_a_profile_reads_why_there_is_none() {
+    let read = |answer: Response| (answer.status, String::from_utf8(answer.body).expect("a text"));
+    assert_eq!(read(profiled(Err(NoProfile::Another))), (409, "another profile is being taken\n".to_owned()));
+    assert_eq!(read(profiled(Err(NoProfile::Refused("no".to_owned())))), (503, "no\n".to_owned()));
+    let heap = counted(b"{}".to_vec());
+    assert_eq!((heap.status, heap.headers[0].1.as_str(), heap.body.as_slice()), (200, "application/json", &b"{}"[..]));
+    let whole = profiled(Ok(b"gz".to_vec()));
+    assert_eq!((whole.status, whole.body.as_slice()), (200, b"gz".as_slice()));
+}

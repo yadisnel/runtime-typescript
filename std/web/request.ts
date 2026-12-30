@@ -1,7 +1,9 @@
-// `Request` (021 FR-003), with the members that a server without outgoing requests has a use for.
-import { Body, type BodyText, bodyOf } from "./body.ts";
+// `Request` (021 FR-003).
+import { AbortSignal } from "./abort.ts";
+import { type BodySource, bodyOf, Message } from "./body.ts";
 import { Headers, isToken } from "./headers.ts";
 import type { Fields } from "./native.ts";
+import { ReadableStream } from "./readable.ts";
 import { URL } from "./url.ts";
 
 const GET = "GET";
@@ -9,11 +11,32 @@ const HEAD = "HEAD";
 /** The methods whose name counts the same in lower case. */
 const NORMALIZED = ["DELETE", GET, HEAD, "OPTIONS", "POST", "PUT"];
 const FORBIDDEN = ["CONNECT", "TRACE", "TRACK"];
+/** The referrer of a request that says none: the page that makes it. */
+const CLIENT = "about:client";
+
+/** The part of a `CookieJar` of `rt:http` that a request needs. */
+export interface RequestJar {
+  get(url: string): readonly { readonly name: string; readonly value: string }[];
+  set(url: string, setCookie: string): void;
+}
 
 export interface RequestParts {
-  method?: string;
+  body?: BodySource | null;
+  cache?: RequestCache;
+  credentials?: RequestCredentials;
   headers?: [string, string][] | Fields | Headers;
-  body?: BodyText | null;
+  integrity?: string;
+  /** Where `fetch` keeps the cookies of the servers. Without it they are lost. */
+  jar?: RequestJar;
+  keepalive?: boolean;
+  method?: string;
+  mode?: RequestMode;
+  priority?: RequestPriority;
+  redirect?: RequestRedirect;
+  referrer?: string;
+  referrerPolicy?: ReferrerPolicy;
+  signal?: AbortSignal | null;
+  window?: null;
 }
 
 function methodOf(given: string): string {
@@ -35,44 +58,91 @@ function urlOf(text: string): string {
   return url.href;
 }
 
-export class Request {
+function referrerOf(given: string): string {
+  return given === "" || given === CLIENT ? given : new URL(given).href;
+}
+
+/** The signal of a request: aborted when `given` is. */
+function signalOf(given: AbortSignal | null | undefined): AbortSignal {
+  return AbortSignal.any(given === null || given === undefined ? [] : [given]);
+}
+
+export class Request extends Message {
+  override readonly headers: Headers;
+  readonly cache: RequestCache;
+  readonly credentials: RequestCredentials;
+  readonly destination: RequestDestination = "";
+  readonly integrity: string;
+  readonly keepalive: boolean;
   readonly method: string;
+  readonly mode: RequestMode;
+  readonly redirect: RequestRedirect;
+  readonly referrer: string;
+  readonly referrerPolicy: ReferrerPolicy;
+  readonly signal: AbortSignal;
   readonly url: string;
-  readonly headers: Headers;
-  #body: Body;
 
   constructor(input: string | URL | Request, init: RequestParts = {}) {
+    super();
     const from = input instanceof Request ? input : undefined;
     this.url = input instanceof Request
       ? input.url
       : urlOf(input instanceof URL ? input.href : input);
-    this.method = init.method === undefined ? from?.method ?? GET : methodOf(init.method);
-    this.headers = new Headers(init.headers ?? from?.headers);
-    const given = init.body ?? undefined;
-    const kept = from === undefined ? undefined : from.#body;
-    const isKept = given === undefined && kept !== undefined && kept.isPresent;
-    if ((given !== undefined || isKept) && (this.method === GET || this.method === HEAD)) {
-      throw new TypeError(`A request with the method ${this.method} has no body`);
+    if (init.mode === "navigate") {
+      throw new TypeError("No program makes a request with the mode 'navigate'");
     }
-    this.#body = isKept ? new Body(kept.take()) : bodyOf(given, this.headers);
-  }
-
-  get bodyUsed(): boolean {
-    return this.#body.isUsed;
-  }
-
-  async text(): Promise<string> {
-    return this.#body.read();
-  }
-
-  async json(): Promise<unknown> {
-    return JSON.parse(this.#body.read());
+    this.mode = init.mode ?? from?.mode ?? "cors";
+    this.cache = init.cache ?? from?.cache ?? "default";
+    if (this.cache === "only-if-cached" && this.mode !== "same-origin") {
+      throw new TypeError("The cache 'only-if-cached' goes with the mode 'same-origin'");
+    }
+    this.credentials = init.credentials ?? from?.credentials ?? "same-origin";
+    this.integrity = init.integrity ?? from?.integrity ?? "";
+    this.keepalive = init.keepalive ?? from?.keepalive ?? false;
+    this.redirect = init.redirect ?? from?.redirect ?? "follow";
+    this.referrer = init.referrer === undefined
+      ? from?.referrer ?? CLIENT
+      : referrerOf(init.referrer);
+    this.referrerPolicy = init.referrerPolicy ?? from?.referrerPolicy ?? "";
+    this.method = init.method === undefined ? from?.method ?? GET : methodOf(init.method);
+    this.signal = signalOf(init.signal === undefined ? from?.signal : init.signal);
+    this.headers = new Headers(init.headers ?? from?.headers);
+    this.#take(init.body ?? undefined, from);
   }
 
   clone(): Request {
-    const body = this.#body.copy();
-    const copy = new Request(this.url, { method: this.method, headers: this.headers });
-    copy.#body = body;
+    const body = this.body$.copy();
+    const { cache, credentials, headers, integrity, keepalive } = this;
+    const { method, mode, redirect, referrer, referrerPolicy, signal } = this;
+    const copy = new Request(this.url, {
+      cache,
+      credentials,
+      headers,
+      integrity,
+      keepalive,
+      method,
+      mode,
+      redirect,
+      referrer,
+      referrerPolicy,
+      signal,
+    });
+    copy.body$ = body;
     return copy;
+  }
+
+  /** Takes the body `given`, or else that of `from`, which is then read. */
+  #take(given: BodySource | undefined, from: Request | undefined): void {
+    const kept = given === undefined && from?.body$.isPresent === true ? from.body$ : undefined;
+    if (given === undefined && kept === undefined) {
+      return;
+    }
+    if (this.method === GET || this.method === HEAD) {
+      throw new TypeError(`A request with the method ${this.method} has no body`);
+    }
+    if (this.keepalive && given instanceof ReadableStream) {
+      throw new TypeError("A request with 'keepalive' has no stream as its body");
+    }
+    this.body$ = kept === undefined ? bodyOf(given, this.headers) : kept.move();
   }
 }

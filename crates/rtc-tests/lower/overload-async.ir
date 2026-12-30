@@ -159,19 +159,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -405,7 +405,7 @@ union 0 = promise<f64> | undefined
 union 1 = promise<void> | undefined
 union 2 = closure<(str) -> union<1>> | null
 union 3 = closure<(str) -> union<1>> | null | undefined
-union 4 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 4 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 5 = closure<(union<4>) -> promise<void>> | null
 union 6 = closure<(union<4>) -> promise<void>> | null | undefined
 union 7 = ptr | undefined
@@ -452,9 +452,9 @@ block0:
     suspend v0, block3 unwind block2 span(255:21)
 block1:
     v3 = union_tag v1 span(262:10)
-    switch v3, block28 [0: block26, 1: block27]
+    switch v3, block30 [0: block28, 1: block29]
 block2(v4: ptr):
-    v5 = make_union 4, 4, v4 span(256:12)
+    v5 = make_union 4, 5, v4 span(256:12)
     v6 = union_tag v2 span(257:5)
     switch v6, block9 [0: block7, 1: block8]
 block3(v7: str):
@@ -469,7 +469,7 @@ block5:
     jump block6 span(257:5)
 block6:
     v11 = union_tag v5 span(260:5)
-    switch v11, block21 [0: block13, 1: block14, 2: block15, 3: block16, 4: block17, 5: block18, 6: block19, 7: block20]
+    switch v11, block23 [0: block13, 1: block14, 2: block15, 3: block16, 4: block17, 5: block18, 6: block19, 7: block20, 8: block21, 9: block22]
 block7:
     v12 = union_payload v2, 0 span(257:5)
     v13 = iconst.i1 1
@@ -490,77 +490,87 @@ block13:
     v17 = union_payload v5, 0 span(260:5)
     v18 = undefined
     v19 = cast.ptr v18
-    jump block22(v19)
+    jump block24(v19)
 block14:
     v20 = union_payload v5, 1
     v21 = undefined
     v22 = cast.ptr v21
-    jump block22(v22)
+    jump block24(v22)
 block15:
     v23 = union_payload v5, 2
     v24 = undefined
     v25 = cast.ptr v24
-    jump block22(v25)
+    jump block24(v25)
 block16:
     v26 = union_payload v5, 3
     v27 = undefined
     v28 = cast.ptr v27
-    jump block22(v28)
+    jump block24(v28)
 block17:
     v29 = union_payload v5, 4
-    jump block22(v29)
-block18:
-    v30 = union_payload v5, 5
+    v30 = undefined
     v31 = cast.ptr v30
-    jump block22(v31)
+    jump block24(v31)
+block18:
+    v32 = union_payload v5, 5
+    jump block24(v32)
 block19:
-    v32 = union_payload v5, 6
-    v33 = undefined
+    v33 = union_payload v5, 6
     v34 = cast.ptr v33
-    jump block22(v34)
+    jump block24(v34)
 block20:
-    v35 = null
-    v36 = cast.ptr v35
-    jump block22(v36)
+    v35 = union_payload v5, 7
+    v36 = undefined
+    v37 = cast.ptr v36
+    jump block24(v37)
 block21:
-    v37 = undefined
-    v38 = cast.ptr v37
-    jump block22(v38)
-block22(v39: ptr):
-    v40 = checked_cast v39, struct<0>
-    v41 = cast.ptr v40
-    throw v41
+    v38 = union_payload v5, 8
+    v39 = undefined
+    v40 = cast.ptr v39
+    jump block24(v40)
+block22:
+    v41 = null
+    v42 = cast.ptr v41
+    jump block24(v42)
 block23:
-    v42 = union_payload v1, 0 span(262:22)
-    v43 = call_indirect v42(v7)
-    jump block25(v43) span(262:10)
-block24:
-    unreachable span(262:41)
-block25(v44: union<1>):
-    v45 = union_tag v44 span(262:3)
-    switch v45, block30 [0: block31]
+    v43 = undefined
+    v44 = cast.ptr v43
+    jump block24(v44)
+block24(v45: ptr):
+    v46 = checked_cast v45, struct<0>
+    v47 = cast.ptr v46
+    throw v47
+block25:
+    v48 = union_payload v1, 0 span(262:22)
+    v49 = call_indirect v48(v7)
+    jump block27(v49) span(262:10)
 block26:
-    v46 = union_payload v1, 0 span(262:10)
-    v47 = iconst.i1 1
-    jump block29(v47)
-block27:
-    v48 = iconst.i1 0
-    jump block29(v48)
+    unreachable span(262:41)
+block27(v50: union<1>):
+    v51 = union_tag v50 span(262:3)
+    switch v51, block32 [0: block33]
 block28:
-    v49 = iconst.i1 0
-    jump block29(v49)
-block29(v50: i1):
-    branch v50, block23, block24
+    v52 = union_payload v1, 0 span(262:10)
+    v53 = iconst.i1 1
+    jump block31(v53)
+block29:
+    v54 = iconst.i1 0
+    jump block31(v54)
 block30:
-    return span(262:3)
-block31:
-    v51 = union_payload v44, 0
-    v52 = promise_new.heap void
-    promise_resolve v52
-    suspend v52, block32
+    v55 = iconst.i1 0
+    jump block31(v55)
+block31(v56: i1):
+    branch v56, block25, block26
 block32:
-    suspend v51, block33
+    return span(262:3)
 block33:
+    v57 = union_payload v50, 0
+    v58 = promise_new.heap void
+    promise_resolve v58
+    suspend v58, block34
+block34:
+    suspend v57, block35
+block35:
     return
 }
 
@@ -578,7 +588,7 @@ union 3 = f64 | promise<f64>
 union 4 = promise<void> | undefined
 union 5 = closure<(str) -> union<4>> | null
 union 6 = closure<(str) -> union<4>> | null | undefined
-union 7 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 7 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 8 = closure<(union<7>) -> promise<void>> | null
 union 9 = closure<(union<7>) -> promise<void>> | null | undefined
 global 0 @main.ts#lines: array<str>

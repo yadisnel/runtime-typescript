@@ -30,6 +30,8 @@ pub enum Kind {
     Size,
     /// A duration: `"30s"`.
     Duration,
+    /// A level of the log, `off`, or several parts with commas: `"info,rt:sql=debug"`.
+    Levels,
     /// One of these words.
     Word(&'static [&'static str]),
     /// A path that starts with `/`, or `false` to turn it off.
@@ -44,6 +46,8 @@ pub enum Kind {
     Texts,
     /// A list of address blocks: `"10.0.0.0/8"`.
     Blocks,
+    /// A list of types of content: `"image/png"`.
+    MediaTypes,
     /// A list of ranges of characters: `"U+0020-007E"`.
     CharacterRanges,
     /// The rules of `[[redirects]]` or, with `true`, of `[[rewrites]]`.
@@ -60,7 +64,9 @@ pub enum Kind {
 const BESIDES_A_PATH: [char; 3] = ['?', '#', '\n'];
 const EMBED: &[&str] = &["auto", "all", "none"];
 const TLS_MODES: &[&str] = &["auto", "files", "off"];
-const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "off"];
+const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "fatal", "off"];
+const PROTOCOLS: &[&str] = &["http/protobuf", "http/json"];
+const SAMPLERS: &[&str] = &["always", "never", "parent", "ratio"];
 const PORTS: Kind = Kind::Number(0, 65_535);
 const COUNT: Kind = Kind::Number(1, i32::MAX as i64);
 
@@ -102,6 +108,8 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("limits.multipart_files", COUNT),
     ("limits.multipart_part", Kind::Size),
     ("limits.regex_max_steps", COUNT),
+    ("shutdown.delay", Kind::Duration),
+    ("shutdown.drain", Kind::Duration),
     ("build.inline_max", Kind::Size),
     ("build.embed", Kind::Word(EMBED)),
     ("build.cpu", Kind::Text),
@@ -110,11 +118,13 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("build.fonts.keep", Kind::CharacterRanges),
     ("build.assets.cdn", Kind::Text),
     ("database.url", Kind::Text),
+    ("database.migrate", Kind::Switch),
     ("database.*.url", Kind::Text),
-    ("log.level", Kind::Word(LEVELS)),
+    ("log.level", Kind::Levels),
     ("log.format", Kind::Text),
     ("log.output", Kind::Text),
     ("log.redact", Kind::Texts),
+    ("log.requests", Kind::Switch),
     ("i18n.locales", Kind::Texts),
     ("i18n.default", Kind::Text),
     ("comptime.read", Kind::Texts),
@@ -123,11 +133,18 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("observability.health", Kind::PathOrOff),
     ("observability.live", Kind::PathOrOff),
     ("observability.metrics", Kind::PathOrOff),
+    ("observability.traces", Kind::Switch),
     ("observability.allow", Kind::Blocks),
     ("observability.rum", Kind::Any),
-    ("observability.errors", Kind::Any),
-    ("observability.profiling", Kind::Any),
-    ("telemetry.*", Kind::Any),
+    ("observability.errors.endpoint", Kind::Text),
+    ("observability.errors.format", Kind::Word(&["sentry", "otlp"])),
+    ("observability.profiling", Kind::Switch),
+    ("telemetry.service_name", Kind::Text),
+    ("telemetry.otlp_endpoint", Kind::Text),
+    ("telemetry.protocol", Kind::Word(PROTOCOLS)),
+    ("telemetry.sampler", Kind::Word(SAMPLERS)),
+    ("telemetry.ratio", Kind::Factor),
+    ("telemetry.export_interval", Kind::Duration),
     ("gc.heap_growth", Kind::Factor),
     ("gc.min_threshold", Kind::Size),
     ("gc.slice", Kind::Duration),
@@ -156,20 +173,24 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("rewrites", Kind::Rules(true)),
     ("http.client.allow", Kind::Blocks),
     ("http.client.deny", Kind::Blocks),
-    ("cache.backend", Kind::Text),
+    ("cache.backend", Kind::Word(&["core", "redis", "nats"])),
     ("cache.max_bytes", Kind::Size),
-    ("cache.cdn_purge", Kind::Any),
-    ("cache.profiles.*", Kind::Any),
+    ("cache.cdn_purge", Kind::Text),
+    ("cache.profiles.*.stale", Kind::Duration),
+    ("cache.profiles.*.revalidate", Kind::Duration),
+    ("cache.profiles.*.expire", Kind::Duration),
     ("jobs.leader", Kind::Word(&["local", "database", "redis", "nats"])),
     ("jobs.catch_up", Kind::Word(&["none", "latest", "all"])),
-    ("security.native", Kind::Text),
+    ("jobs.storage", Kind::Text),
+    ("security.native", Kind::Word(&["allow", "deny", "allow-list"])),
     ("security.native_allow", Kind::Texts),
     ("security.headers", Kind::Switch),
     ("security.csp", Kind::PolicyOrOff),
     ("security.hsts", Kind::DurationOrOff),
     ("security.frame", Kind::WordOrOff(&["deny", "sameorigin"])),
-    ("storage.inline_types", Kind::Texts),
+    ("storage.inline_types", Kind::MediaTypes),
     ("content.allow_html", Kind::Switch),
+    ("test.database", Kind::Text),
     ("workspace.members", Kind::Texts),
     ("workspace.exclude", Kind::Texts),
     ("workspace.default-members", Kind::Texts),
@@ -197,7 +218,9 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("cache.max_bytes", "\"256MiB\""),
     ("jobs.leader", "\"local\""),
     ("jobs.catch_up", "\"none\""),
+    ("jobs.storage", "\".rt/jobs\""),
     ("security.native", "\"allow\""),
+    ("observability.traces", "true"),
     ("security.headers", "true"),
     ("security.hsts", "\"8760h\""),
     ("security.frame", "\"sameorigin\""),
@@ -235,7 +258,10 @@ pub fn rules_of(path: &[&str]) -> Vec<(&'static str, Kind)> {
 #[must_use]
 pub fn is_secret(path: &str) -> bool {
     let is_database = path.starts_with("database.") && path.ends_with("url");
-    is_database || matches!(path, "tls.storage_key" | "tls.ca_account_key") || path.starts_with("telemetry.")
+    is_database
+        || matches!(path, "tls.storage_key" | "tls.ca_account_key")
+        || path.starts_with("telemetry.")
+        || path.starts_with("observability.errors.")
 }
 
 impl Kind {
@@ -250,6 +276,7 @@ impl Kind {
             Self::Host => "an IP address, or \"localhost\"".to_owned(),
             Self::Size => "a size such as \"64KiB\", or a number of bytes".to_owned(),
             Self::Duration => "a duration such as \"30s\"".to_owned(),
+            Self::Levels => "a level such as \"info\", or several such as \"info,rt:sql=debug\"".to_owned(),
             Self::Word(words) => format!("one of {}", quoted(words)),
             Self::PathOrOff => "a path, or false to turn it off".to_owned(),
             Self::PolicyOrOff => "a policy, or false to turn it off".to_owned(),
@@ -257,6 +284,7 @@ impl Kind {
             Self::WordOrOff(words) => format!("one of {}, or false to turn it off", quoted(words)),
             Self::Texts => "a list of texts".to_owned(),
             Self::CharacterRanges => "a list of ranges of characters such as \"U+0020-007E\"".to_owned(),
+            Self::MediaTypes => "a list of types of content such as \"image/png\"".to_owned(),
             Self::Blocks => "a list of address blocks such as \"10.0.0.0/8\"".to_owned(),
             Self::Rules(_) => "a list of tables".to_owned(),
             Self::BasePath => "a path".to_owned(),
@@ -287,7 +315,7 @@ impl Kind {
             }
             (Self::Size, Value::Integer(n)) => reason(*n >= 0, || format!("is {n}; a size is not negative")),
             (kind, Value::String(text)) => kind.check_text(text),
-            (Self::Texts | Self::Blocks | Self::CharacterRanges, Value::Array(items)) => {
+            (Self::Texts | Self::Blocks | Self::MediaTypes | Self::CharacterRanges, Value::Array(items)) => {
                 ok(items.iter().all(|item| matches!(item.value, Value::String(_))))?;
                 let texts = items.iter().filter_map(|item| match &item.value {
                     Value::String(text) => Some(text.as_str()),
@@ -327,6 +355,7 @@ impl Kind {
                 let is_path = text.starts_with('/') && !text.ends_with('/') && !text.contains(BESIDES_A_PATH);
                 (text.is_empty() || is_path, "it is a path such as \"/app\"".to_owned())
             }
+            Self::Levels => return levels(text),
             _ => return Err(None),
         };
         reason(is_right, || format!("is \"{text}\"; {rule}"))
@@ -336,6 +365,7 @@ impl Kind {
     fn check_items<'t>(self, mut texts: impl Iterator<Item = &'t str>) -> Result<(), Option<String>> {
         let (is_right, what): (fn(&str) -> bool, _) = match self {
             Self::Blocks => (is_block, "a block is an address and its prefix"),
+            Self::MediaTypes => (is_media_type, "a type of content is such as \"image/png\", in lower case"),
             Self::CharacterRanges => (
                 |text| character_range(text).is_some(),
                 "a range is a character such as \"U+20AC\", or two with a hyphen",
@@ -345,6 +375,23 @@ impl Kind {
         let wrong = texts.find(|text| !is_right(text));
         wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; {what}"))))
     }
+}
+
+/// Whether a text is a type of content without parameters (RFC 6838, 4.2).
+fn is_media_type(text: &str) -> bool {
+    let is_name = |name: &str| {
+        name.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+            && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"!#$&-^_.+".contains(&b))
+    };
+    text.split_once('/').is_some_and(|(kind, name)| is_name(kind) && is_name(name))
+}
+
+/// What is wrong with the levels of the log, as `RT_LOG` has them (038).
+fn levels(text: &str) -> Result<(), Option<String>> {
+    // The level of a part is after the name of its module, when it has one.
+    let level = |part: &str| part.rsplit_once('=').map_or(part, |(_, level)| level).trim().to_ascii_lowercase();
+    let wrong = text.split(',').map(level).find(|level| !LEVELS.contains(&level.as_str()));
+    wrong.map_or(Ok(()), |level| Err(Some(format!("has \"{level}\"; a level is one of {}", quoted(LEVELS)))))
 }
 
 fn reason(right: bool, why: impl FnOnce() -> String) -> Result<(), Option<String>> {

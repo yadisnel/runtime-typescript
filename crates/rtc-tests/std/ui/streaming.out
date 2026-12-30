@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>First</title><meta name="description" content="new"><link rel="icon" href="/i.png"></head><body><template id="s0"></template><i>wait</i><!--/s0--><template id="s1"></template>slow...<!--/s1--><template id="s2"></template>data<!--/s2--><template id="s3"></template>failed<!--/s3--></body></html>
+<template id="t2"><b>24</b></template><template id="h2"><title>slow title</title></template><script>(true)$rs(2)</script>
+<template id="t1">a<p>slow</p></template><script>$rs(1)</script>
+<template id="t3"><u>no 1</u></template><template id="h3"><title>fast title</title></template><script>$rs(3)</script>
+<template id="t0"><p>fast<template id="s4"></template>inside<!--/s4--></p></template><template id="h0"><title>inner title</title></template><script>$rs(0)</script>
+<template id="t4"><p>inner</p></template><script>$rs(4)</script>
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>inner title</title><meta name="description" content="new"><link rel="icon" href="/i.png"></head><body><p>fast<p>inner</p></p>a<p>slow</p><b>24</b><u>no 1</u></body></html>

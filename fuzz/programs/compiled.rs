@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use rt_abi::time_entry::Clocks;
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::Here;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
@@ -77,8 +78,16 @@ fn lowered(source: &str) -> rtc_ir::Program {
     program
 }
 
-/// The program whose text is `source`.
+/// The time of the program in milliseconds, always the same: an input gives the same answer in every run.
+const NOW: i64 = 1_767_225_600_000;
+const NANOS: i64 = 1_000_000;
+
+/// The program whose text is `source`, with clocks that stand still and every time zone. A process has one.
 pub fn compiled(source: &str) -> Program {
+    rt_abi::date_entry::set_clock(|| NOW);
+    rt_abi::time_entry::set_clocks(Clocks { now: || NOW * NANOS, monotonic: || 0 });
+    let zones: Vec<&str> = rt_tz::names().collect();
+    rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
     let options = CodegenOptions::new(HOST, BuildMode::Development);
     let objects = Cranelift.compile_program(&lowered(source), &options).expect("the program compiles");
     let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();

@@ -1,0 +1,61 @@
+00 ff
+01 fe
+7f d080
+cc80 d1ff7f
+ccff d1ff00
+cd0100 d1feff
+cdffff d2ffff0000
+ce00010000 d2fffeffff
+ceffffffff d3ffffffff00000000
+cf0000000100000000 d3fffffffeffffffff
+cf001fffffffffffff cbc340000000000000
+cb8000000000000000
+cb3fe0000000000000
+cbbff8000000000000
+cb4340000000000000
+cb7ff0000000000000
+cb7ff8000000000000
+cfffffffffffffffff d38000000000000000 ca3f000000 cfffffffffffffffff d0df
+c0 c3 c2 a0 a161 b2d09ad0b8d180d0b8d0bbd0bbd0b8d186d0b0
+90 9301c0c0 80 82a16101a163a178 81a17801
+c40101 c402ff00
+bf6161616161 c41f61616161 dc001f000000
+d92061616161 c42061616161 dc0020000000
+d9ff61616161 c4ff61616161 dc00ff000000
+da0100616161 c50100616161 dc0100000000
+daffff616161 c5ffff616161 dcffff000000
+db0001000061 c60001000061 dd0001000000
+d6ff00000000 true
+d6ff5a4af6a5 true
+d7ffa1a5d6005a4af6a5 true
+d7ff0000000100000000 true
+c70cff000000000000000400000000 true
+c70cff00000000ffffffffffffffff true
+c70cff3b8b87c0ffffffffffffffff true
+9701a161c091c381a16191cb4004000000000000d6ff00000000c40100 81a576616c756581a16181a1629201ff
+5 top n 2 2018-01-02T03:04:05.678Z 0102
+18446744073709551615 child undefined -3 0.25 null
+-1 1 a
+bigint number
+-9223372036854775808 0.5 1514862245678
+SyntaxError ERR_MSGPACK: The bytes end inside a value, at position 7
+SyntaxError ERR_MSGPACK: No value starts with the byte 0xc1, at position 7
+SyntaxError ERR_MSGPACK: The bytes end inside a value, at position 8
+SyntaxError ERR_MSGPACK: The bytes end inside a value, at position 8
+SyntaxError ERR_MSGPACK: There are more bytes after the value, at position 8
+SyntaxError ERR_MSGPACK: The bytes end inside a value, at position 8
+SyntaxError ERR_MSGPACK: A key is a text, at position 8
+SyntaxError ERR_MSGPACK: The bytes end inside a value, at position 10
+SyntaxError ERR_MSGPACK: There is an extension that is no instant, at position 7
+SyntaxError ERR_MSGPACK: There is an extension that is no instant, at position 7
+SyntaxError ERR_MSGPACK: A text is not UTF-8, at position 8
+SyntaxError ERR_MSGPACK: The bytes end inside a value, at position 12
+accepted
+SyntaxError ERR_MSGPACK: There are more than 64 lists and maps inside each other, at position 71
+SyntaxError ERR_MSGPACK: There is an instant that no date holds, at position 7
+ integer
+ integer
+/a type, /at type, /data type
+TypeError ERR_MSGPACK_VALUE: MessagePack has integers of up to 64 bits
+TypeError ERR_MSGPACK_VALUE: A date that is no instant has no form
+TypeError ERR_MSGPACK_VALUE: MessagePack has no form for a function, a symbol nor a promise

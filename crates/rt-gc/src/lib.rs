@@ -7,12 +7,14 @@
 
 pub mod arena;
 mod cards;
+pub mod census;
 pub mod chunk_map;
 mod collect;
 mod conservative;
 pub mod core_ctx;
 #[cfg(all(target_os = "linux", not(miri)))]
 mod core_tls;
+mod dominators;
 mod finalize;
 pub mod generations;
 pub mod header;

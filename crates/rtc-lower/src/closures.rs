@@ -10,6 +10,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::context::{FunctionCx, Lower};
 use crate::functions::{Environment, Source};
+use crate::instances::ADDED;
 use crate::overloads::entry_name;
 use crate::places::Place;
 use crate::ssa::index;
@@ -52,7 +53,8 @@ impl FunctionCx<'_, '_> {
         // The checker gives the name a symbol only where the code can read it.
         let own = function.ident.as_ref().filter(|ident| self.cx.declared(ident).is_ok());
         let symbol = own.map(|ident| self.open(ident)).transpose()?;
-        let value = self.closure(&format!("{}.{name}", self.name), &source, ty)?;
+        let added = if self.cx.program().is_written(self.cx.file, function.function.span.hi.0) { "" } else { ADDED };
+        let value = self.closure(&format!("{}.{added}{name}", self.name), &source, ty)?;
         if let Some(symbol) = symbol {
             self.define(symbol, value, expr.span())?;
         }
@@ -123,15 +125,22 @@ impl FunctionCx<'_, '_> {
             self.cx.adapters.insert(key, name.clone());
             let environment = Environment { ty: env.clone(), seen: None, places: Vec::new(), this: None, scope: None };
             crate::functions::emit(self.cx, name.clone(), span, to, Some(environment), |f, params| {
-                if f.takes_never(from, to) {
+                let (own, given) = (from.without_receiver(), to.without_receiver());
+                let (this, params) = params.split_at(usize::from(to.receiver));
+                if f.takes_never(&own, &given) {
                     f.body.end(Op::Unreachable);
                     return Ok(());
                 }
                 let inner = f.captured(0);
-                let inner = f.cast(inner, &ty);
+                let mut inner = f.cast(inner, &ty);
+                if let ([this], None) = (this, from.this()) {
+                    // A method read as a value takes its object so.
+                    inner = f.with_receiver(inner, *this)?;
+                }
                 f.read_by_member(params);
-                let given = f.rearranged(params, (to, from), span)?;
-                let args = f.passed(&given, &from.params, span)?;
+                let given = f.rearranged(params, (&given, &own), span)?;
+                let args = f.passed(&given, &own.params, span)?;
+                let args = f.after_receiver(this.first().copied(), from, args, span)?;
                 let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());
                 let ret = f.ret.clone();
                 if from.ret == Type::Void && ret != Type::Void && !f.cx.fits(&Type::Undefined, &ret) {

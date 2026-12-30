@@ -10,7 +10,7 @@ use rtc_syntax::imports::{Import, ImportKind, imports};
 use rtc_syntax::parse::{FileKind, Parsed, parse_file};
 
 use crate::codes;
-use crate::entries::{Entries, EntryKind};
+use crate::entries::{Entries, EntryKind, site_file};
 use crate::provider::SourceProvider;
 use crate::rules::{Context, ModuleRef, ResolveError, Root, Target, TargetKind, resolve, root_folder};
 use crate::tdz::{Binding, exported_bindings, name, top_level_reads};
@@ -202,6 +202,37 @@ fn add(
     })
 }
 
+/// The module with the types of JSX and what its elements call, which a module with elements imports without a word. In a
+/// toolchain without it, nobody is told of an import that is not written.
+const JSX_RUNTIME: &str = "rt:ui/jsx-runtime";
+
+/// The module that renders the pages of `src/routes/`, which only the router imports.
+const PAGES: &str = "rt:ui/page";
+/// The one that answers for `sitemap.ts`, `robots.ts` and `manifest.ts`, which only the router imports too.
+const SITE_FILES: &str = "rt:http/site_files";
+
+const MAIN: &str = "src/main.ts";
+const ROUTES: &str = "src/routes/";
+
+/// Whether the module of the project at `path` may be part of an application: a route, or a `src/main.ts` with a default
+/// export.
+fn is_of_an_application(path: &str, program: &Module) -> bool {
+    let is_default = |item: &ModuleItem| {
+        let ModuleItem::ModuleDecl(decl) = item else { return false };
+        matches!(decl, ModuleDecl::ExportDefaultExpr(_) | ModuleDecl::ExportDefaultDecl(_))
+    };
+    path.starts_with(ROUTES) || (path == MAIN && program.body.iter().any(is_default))
+}
+
+fn is_tsx(path: &str) -> bool {
+    rtc_syntax::ext::classify(path) == rtc_syntax::ext::ModuleKind::Source(FileKind::Tsx)
+}
+
+/// Whether the module at `path` may have elements of JSX, whose tags all have one of these texts.
+fn has_elements(path: &str, source: &[u8]) -> bool {
+    is_tsx(path) && source.windows(2).any(|pair| pair == b"</" || pair == b"/>")
+}
+
 /// Reads, parses and resolves one module; it touches nothing shared, so modules load in parallel.
 fn load(
     provider: &(dyn SourceProvider + Sync),
@@ -215,17 +246,32 @@ fn load(
     let Some(Parsed { program, diagnostics, .. }) = parse(kind, &path, &source) else {
         return Loaded { source, program: None, diagnostics: Vec::new(), imports: Vec::new() };
     };
+    let serves = !context.of_application.is_empty()
+        && root == Root::Project
+        && program.as_ref().is_some_and(|program| is_of_an_application(&path, program));
+    let is_page = root == Root::Project && path.starts_with(ROUTES) && is_tsx(&path);
+    let runtime = (is_page || has_elements(&path, &source)).then_some(JSX_RUNTIME);
+    let is_site_file = root == Root::Project && site_file(&path).is_some();
+    let of_router = is_page.then_some(PAGES).or_else(|| is_site_file.then_some(SITE_FILES));
+    let of_elements = runtime.into_iter().chain(of_router);
+    let of_application = context.of_application.iter().copied().filter(|_| serves);
+    let unwritten = |specifier: &str| Import {
+        specifier: specifier.to_owned(),
+        start: 0,
+        end: 0,
+        kind: ImportKind::Value,
+        json: false,
+    };
     let from = ModuleRef { root, path };
-    let imports = program
-        .as_ref()
-        .map(imports)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|import| {
-            let target = resolve(provider, context, &from, &import.specifier, import.json);
-            (import, target)
-        })
-        .collect();
+    let written = program.as_ref().map(imports).unwrap_or_default();
+    let resolved = |import: Import| {
+        let target = resolve(provider, context, &from, &import.specifier, import.json);
+        (import, target)
+    };
+    let of_elements = of_elements.map(unwritten).map(resolved).filter(|(_, target)| target.is_ok());
+    // What the settings ask for is there, or the program would run without it and nobody would know.
+    let needed = of_application.map(unwritten).chain(written).map(resolved);
+    let imports = of_elements.chain(needed).collect();
     Loaded { source, program, diagnostics, imports }
 }
 
@@ -284,10 +330,7 @@ fn parse(kind: TargetKind, path: &str, source: &[u8]) -> Option<Parsed> {
         TargetKind::Asset => None,
         TargetKind::Json => Some(rtc_syntax::json::parse_json_module(source)),
         TargetKind::Declaration => Some(parse_file(source, FileKind::Dts)),
-        TargetKind::Source => {
-            let tsx = rtc_syntax::ext::classify(path) == rtc_syntax::ext::ModuleKind::Source(FileKind::Tsx);
-            Some(parse_file(source, if tsx { FileKind::Tsx } else { FileKind::Ts }))
-        }
+        TargetKind::Source => Some(parse_file(source, if is_tsx(path) { FileKind::Tsx } else { FileKind::Ts })),
     }
 }
 

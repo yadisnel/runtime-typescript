@@ -1,0 +1,16 @@
+[{"id":1,"name":"Ñandú 🐦","note":"a\r\nb"},{"id":2,"name":"B, \"C\""},{"id":3,"name":"","note":""},{"id":4,"name":"last","note":"x"}]
+[]
+[]
+0 rows, SyntaxError The row 0 has 1 fields and there are 2 columns, at position 9
+1 rows, /1/id type
+1 rows, SyntaxError The row 1 has 1 fields and there are 2 columns, at position 12
+1 rows, SyntaxError A quote inside a field without quotes at position 15
+1 rows, SyntaxError Text after the quote of a field at position 17
+1 rows, SyntaxError The quote at position 14 is not closed
+row 2 after 2 chunks
+row 3 after 3 chunks
+cancelled true
+"id,name,note\r\n1,\"a\"\"b\",\"\"\r\n2,ñ,\r\n" true
+"id,name,note\r\n" true
+"" true
+ERR_CSV_VALUE ERR_CSV_VALUE

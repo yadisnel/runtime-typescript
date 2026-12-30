@@ -31,4 +31,8 @@ const missingLabel = (
     <div />
   </Holder>
 );
-export { broken, held, missingLabel };
+// A name with a hyphen may be of nobody; one without it may not.
+const marked = <div data-id="1" aria-label={2} />;
+const labelled = <Holder label="a" data-id={3}>b</Holder>;
+const unknownName = <div dataId="1" />;
+export { broken, held, labelled, marked, missingLabel, unknownName };

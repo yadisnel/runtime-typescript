@@ -18,7 +18,7 @@ mod write;
 
 pub use error::{Problem, SyntaxError};
 pub use number::{Number, NumberError};
-pub use read::{Kind, MAX_DEPTH, Reader};
+pub use read::{Kind, MAX_DEPTH, Reader, State};
 pub use scan::Index;
 pub use string::write_string;
 pub use write::{Writer, indented, write_f64, write_integer};

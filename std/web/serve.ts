@@ -1,8 +1,10 @@
 // What the server calls for each request of an application: a program whose `src/main.ts` exports by default an object
 // with a `fetch` (014 FR-001).
-import { elementAt } from "../lang/native.ts";
+import { elementAt, retyped } from "../lang/native.ts";
 import { Ctx } from "./context.ts";
+import { drafts } from "./drafts.ts";
 import { HttpError } from "./http_error.ts";
+import { tell } from "./insights.ts";
 import {
   requestAnswer,
   requestFail,
@@ -12,24 +14,40 @@ import {
   requestTaken,
 } from "./native.ts";
 import { InputError } from "./problem.ts";
+import type { Request as Asked } from "./request.ts";
+import { Response as Answer } from "./response.ts";
+import { scrape } from "./scrape.ts";
 import { Served } from "./served.ts";
+import { traced } from "./traced.ts";
 
 /** The parts of a request, by their number in the runtime. */
 const METHOD = 0;
 const URL_TEXT = 1;
-const BODY = 2;
 const ADDRESS = 3;
 /** The methods whose requests have no body: one that comes is not for the program. */
 const WITHOUT_BODY = ["GET", "HEAD"];
 const INTERNAL_ERROR = 500;
+/** The header with the place of a body that the request keeps. No client gets it. */
+const KEPT_BODY = ":body";
 const PROBLEM_TYPE = "application/problem+json";
+/** The methods of the requests of the server for the metrics and for the jobs, which no client can send. */
+const SCRAPE = ":metrics";
+const JOBS = ":jobs";
+const OK = 200;
+const NOT_FOUND = 404;
+const METRICS_TYPE = "text/plain; version=0.0.4; charset=utf-8";
+const JSON_TYPE = "application/json";
 
 /** The default export of `src/main.ts`, with the types that a program writes. */
 export interface Application {
+  /** Whether it asks for the bodies that pass `limits.body`, as the router does before each handler. */
+  readonly takesBodies$?: boolean;
   fetch(request: Request, ctx: Ctx): Promise<Response> | Response;
+  /** Calls `inner` inside the middleware around all the routes. */
+  around?: (ctx: Ctx, inner: () => Promise<Response>) => Promise<Response>;
 }
 
-function received(id: number): Request {
+function received(id: number, served: Served): Request {
   const texts = requestHeaders(id);
   const headers: [string, string][] = [];
   for (let place = 0; place + 1 < texts.length; place += 2) {
@@ -38,21 +56,49 @@ function received(id: number): Request {
   const method = requestPart(id, METHOD);
   const url = requestPart(id, URL_TEXT);
   const hasBody = requestHasBody(id) && !WITHOUT_BODY.includes(method);
-  return new Request(url, { method, headers, body: hasBody ? requestPart(id, BODY) : null });
+  const request = new Request(url, { method, headers });
+  if (hasBody) {
+    retyped<Request, Asked>(request).body$ = served.body.open();
+  }
+  return request;
 }
 
-async function answer(id: number, ctx: Ctx, app: Application): Promise<void> {
+async function answer(id: number, ctx: Ctx, served: Served, app: Application): Promise<void> {
+  if (app.takesBodies$ !== true) {
+    await ctx.whole$();
+  }
   const response = await app.fetch(ctx.req, ctx);
+  // What comes now is of the answer: its body, or what goes on after it.
+  ctx.kind$ = "endpoint";
   if (response.type === "error") {
     throw new TypeError("The program answered with 'Response.error()'");
   }
-  requestAnswer(
-    id,
-    response.status,
-    response.statusText,
-    texts(ctx.answered(response)),
-    await response.text(),
-  );
+  served.status = response.status;
+  const headers = texts(ctx.answered(response));
+  const say = (text: string, place?: number): void => {
+    const all = place === undefined ? headers : [...headers, KEPT_BODY, `${place}`];
+    requestAnswer(id, response.status, response.statusText, all, text);
+  };
+  const own = retyped<Response, Answer>(response);
+  const body = own.body$;
+  const { place } = body;
+  if (place !== undefined) {
+    say("", place);
+    own.started$();
+  } else if (body.isStream) {
+    const reader = body.reader();
+    const begun = served.begin();
+    say("", Number(begun));
+    await (ctx.method === "HEAD" ? served.skip(begun, reader) : served.send(begun, reader));
+  } else {
+    // It stays in the response, with which the program may answer again.
+    const { content } = body;
+    if (content === null || typeof content === "string") {
+      say(content ?? "");
+    } else {
+      say("", Number(served.leave(content)));
+    }
+  }
 }
 
 /** The names and the values, one after the other. */
@@ -64,22 +110,49 @@ function texts(headers: Iterable<[string, string]>): string[] {
   return all;
 }
 
-function fail(id: number, ctx: Ctx, error: unknown): void {
+function fail(id: number, ctx: Ctx, served: Served, error: unknown): void {
+  served.status = error instanceof HttpError ? Number(error.status) : INTERNAL_ERROR;
+  if (served.status >= INTERNAL_ERROR) {
+    served.failure = error instanceof Error ? error : new Error("No error was thrown");
+  }
   if (!(error instanceof HttpError)) {
     const stack = error instanceof Error ? error.stack ?? error.message : "No error was thrown";
     requestFail(id, INTERNAL_ERROR, "", texts(ctx.refused(new Headers())), stack);
+    tell(ctx, error);
     return;
   }
   if (error instanceof InputError) {
     const typed = ctx.refused(error.headers);
     typed.set("content-type", PROBLEM_TYPE);
-    requestAnswer(id, Number(error.status), "", texts(typed), error.document());
+    requestAnswer(id, error.status, "", texts(typed), error.document());
     return;
   }
   const status = Number(error.status);
   const logged = status < INTERNAL_ERROR ? "" : error.stack ?? error.message;
   const headers = texts(ctx.refused(error.headers));
   requestFail(id, status, error.expose ? error.message : "", headers, logged);
+  if (status >= INTERNAL_ERROR) {
+    tell(ctx, error);
+  }
+}
+
+/** Answers with what the program says of itself, of the content type `type`. */
+async function answerOwn(
+  id: number,
+  type: string,
+  told: (() => Promise<string>) | undefined,
+): Promise<void> {
+  try {
+    const text = await told?.();
+    if (text === undefined) {
+      requestFail(id, NOT_FOUND, "", [], "");
+    } else {
+      requestAnswer(id, OK, "", ["content-type", type, "cache-control", "no-store"], text);
+    }
+  } catch (error) {
+    const stack = error instanceof Error ? error.stack ?? error.message : "No error was thrown";
+    requestFail(id, INTERNAL_ERROR, "", [], stack);
+  }
 }
 
 /**
@@ -88,10 +161,25 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();
-  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS), new Served(id));
-  try {
-    await answer(id, ctx, app);
-  } catch (error) {
-    fail(id, ctx, error);
+  const method = requestPart(id, METHOD);
+  if (method === SCRAPE) {
+    await answerOwn(id, METRICS_TYPE, scrape.collect);
+    return;
   }
+  if (method === JOBS) {
+    await answerOwn(id, JSON_TYPE, scrape.jobs);
+    return;
+  }
+  const served = new Served(id);
+  const ctx = Ctx.received$(received(id, served), requestPart(id, ADDRESS), served);
+  served.onFailure = (error): void => tell(ctx, error);
+  const end = traced.begin?.(ctx, served);
+  const publish = drafts.begin?.(ctx);
+  try {
+    await answer(id, ctx, served, app);
+  } catch (error) {
+    fail(id, ctx, served, error);
+  }
+  publish?.();
+  end?.();
 }

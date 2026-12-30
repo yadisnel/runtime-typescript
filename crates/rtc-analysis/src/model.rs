@@ -364,6 +364,14 @@ impl<'p> Model<'p> {
         around.into_iter().find_map(|f| self.functions[f].class)
     }
 
+    /// Whether the function `id` uses `this`, itself or in an arrow.
+    #[must_use]
+    pub fn uses_this(&self, id: FunctionId) -> bool {
+        let is_arrow_of =
+            |f: &FunctionId| self.functions[*f].kind == FunctionKind::Arrow && self.functions[*f].parent == Some(id);
+        self.uses[id].uses_this || (id + 1..self.functions.len()).filter(is_arrow_of).any(|f| self.uses_this(f))
+    }
+
     /// The class `class` and its ancestors, the class first.
     #[must_use]
     pub fn ancestry(&self, class: ClassId) -> Vec<ClassId> {

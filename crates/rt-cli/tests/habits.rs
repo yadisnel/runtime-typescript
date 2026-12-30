@@ -15,7 +15,7 @@ mod library;
 use library::{checked, declared_folder, modules, root, split};
 
 /// Each contract, with the modules that export what it declares.
-const CONTRACTS: [(&str, &[&str]); 46] = [
+const CONTRACTS: [(&str, &[&str]); 47] = [
     ("015-comptime/contracts/api-rt-comptime.md", &["comptime"]),
     ("022-rt-num/contracts/api-rt-num.md", &["num"]),
     ("023-rt-collections/contracts/api-rt-collections.md", &["collections"]),
@@ -55,7 +55,8 @@ const CONTRACTS: [(&str, &[&str]); 46] = [
     ("049-rt-i18n/contracts/api-rt-i18n.md", &["i18n"]),
     ("050-rt-mail/contracts/api-rt-mail.md", &["mail"]),
     ("051-rt-storage-and-images/contracts/api-rt-storage.md", &["storage"]),
-    ("053-observability/contracts/api-observability.md", &["metrics"]),
+    ("053-observability/contracts/api-observability.md", &["metrics", "trace"]),
+    ("053-observability/contracts/api-insights.md", &["http"]),
     ("054-production-lifecycle/contracts/api-lifecycle.md", &["http"]),
     ("055-rt-test-and-bench/contracts/api-rt-test.md", &["test"]),
     ("060-ffi/contracts/api-rt-ffi.md", &["ffi"]),
@@ -64,9 +65,9 @@ const CONTRACTS: [(&str, &[&str]); 46] = [
     ("068-metadata-seo-and-page-resources/contracts/api-metadata.md", &["ui"]),
 ];
 
-/// What a contract writes that is no export of a module: the exports of a route, its options and its files, and the
-/// namespace of the elements, which `contracts/api-rt-ui.md` describes with a comment.
-const NOT_EXPORTS: [&str; 5] = ["export ", "declare ", "route option ", "src/", "namespace "];
+/// What a contract writes that is no export of a module: the exports of a route, its options and its files, the tables of
+/// `rt.toml`, and the namespace of the elements, which `contracts/api-rt-ui.md` describes with a comment.
+const NOT_EXPORTS: [&str; 6] = ["export ", "declare ", "route option ", "src/", "[", "namespace "];
 
 /// A text with one space where it has any white space.
 fn flat(text: &str) -> String {
@@ -213,6 +214,19 @@ fn an_import_without_a_habit_keeps_its_error() {
         codes("a.ts", "import { sep } from \"node:buffer\";\nexport const a = sep;\n"),
         ["module::unsupported-scheme"]
     );
+}
+
+#[test]
+fn what_a_framework_exports_is_a_habit() {
+    let router = "import { Router } from \"express\";\nexport const a = Router();\n";
+    assert_eq!(codes("a.ts", router), ["habit::express-app"]);
+    let hooks = "import React, { useRef } from \"react\";\nexport const useA = () => [useRef(1), React.useId()];\n";
+    assert_eq!(codes("a.ts", hooks), ["habit::react-hook", "habit::react-hook"]);
+    let paths = "import Image from \"next/image\";\nimport { Link } from \"@remix-run/react\";\n\
+        export const A = () => <Link to=\"/a\"><Image src=\"/a.png\" alt=\"\" /></Link>;\n";
+    assert_eq!(codes("a.tsx", paths), ["habit::next-import", "habit::remix-import"]);
+    let other = "import { a } from \"nextcloud\";\nexport const b = a;\n";
+    assert_eq!(codes("a.ts", other), ["module::not-declared"]);
 }
 
 #[test]

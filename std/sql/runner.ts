@@ -15,6 +15,8 @@ export interface Session {
 
 export interface Runner {
   readonly dialect: Dialect;
+  /** The name that `useDatabase` gave it, for the metrics. */
+  database: string;
   session(): Promise<Session>;
 }
 

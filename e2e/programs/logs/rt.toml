@@ -1,0 +1,7 @@
+[package]
+name = "logs"
+version = "0.1.0"
+
+[log]
+format = "json"
+level = "error,quiet=error"

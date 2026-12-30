@@ -1,4 +1,4 @@
-//! AES modes: CTR, CBC with PKCS#7 padding and GCM (NIST SP 800-38D).
+//! AES modes: CTR, CBC with PKCS#7 padding, GCM (NIST SP 800-38D) and the wrapping of keys (RFC 3394).
 
 use crate::aes::Aes;
 use crate::ct::ct_eq;
@@ -6,6 +6,10 @@ use crate::ct::ct_eq;
 /// Error of an authenticated or padded decryption: the input is not what the key produced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DecryptError;
+
+/// Error of a key that cannot be wrapped, or of a wrapped one that is not of the key that opens it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvalidWrap;
 
 /// AES-CTR with a 16-byte initial counter block incremented as a 128-bit big-endian number.
 pub fn ctr_xor(aes: &Aes, iv: &[u8; 16], data: &mut [u8]) {
@@ -17,6 +21,98 @@ pub fn ctr_xor(aes: &Aes, iv: &[u8; 16], data: &mut [u8]) {
             *d ^= k;
         }
         counter = counter.wrapping_add(1);
+    }
+}
+
+/// AES-CTR whose counter is the last `bits` bits of the block, from 1 to 128, and the rest of the block never changes.
+/// The counter goes back to zero after its greatest value: no more than `2^bits` blocks of `data` have a key stream of
+/// their own.
+///
+/// # Panics
+///
+/// When `bits` is 0 or above 128.
+pub fn ctr_xor_bits(aes: &Aes, counter: &[u8; 16], bits: u32, data: &mut [u8]) {
+    assert!((1..=128).contains(&bits), "rt-crypto: a counter of {bits} bits");
+    let mask = u128::MAX >> (128 - bits);
+    let mut block = u128::from_be_bytes(*counter);
+    let mut rest = data;
+    while !rest.is_empty() {
+        // Up to the block where the counter is zero again, it goes as one of 128 bits.
+        let until_zero = (mask - (block & mask)).saturating_add(1);
+        let until_zero = usize::try_from(until_zero).ok().and_then(|blocks| blocks.checked_mul(16));
+        let (before, after) = rest.split_at_mut(until_zero.unwrap_or(usize::MAX).min(rest.len()));
+        ctr_xor(aes, &block.to_be_bytes(), before);
+        block &= !mask;
+        rest = after;
+    }
+}
+
+/// The value that a wrapped key begins with (RFC 3394, 2.2.3.1).
+const WRAP_IV: [u8; 8] = [0xa6; 8];
+
+/// Wraps a key with another (RFC 3394, 2.2.1).
+///
+/// # Errors
+///
+/// [`InvalidWrap`] when `key` has not a whole number of blocks of 8 bytes, or has fewer than two.
+pub fn wrap_key(aes: &Aes, key: &[u8]) -> Result<Vec<u8>, InvalidWrap> {
+    if key.len() < 16 || !key.len().is_multiple_of(8) {
+        return Err(InvalidWrap);
+    }
+    let mut out = [&WRAP_IV[..], key].concat();
+    let (first, blocks) = out.split_at_mut(8);
+    let mut step = 0u64;
+    let mut block = [0u8; 16];
+    block[..8].copy_from_slice(first);
+    for _ in 0..6 {
+        for part in blocks.as_chunks_mut::<8>().0 {
+            step += 1;
+            block[8..].copy_from_slice(part);
+            aes.encrypt_block(&mut block);
+            part.copy_from_slice(&block[8..]);
+            xor_step(&mut block, step);
+        }
+    }
+    first.copy_from_slice(&block[..8]);
+    Ok(out)
+}
+
+/// Opens a wrapped key (RFC 3394, 2.2.2).
+///
+/// # Errors
+///
+/// [`InvalidWrap`] when `aes` did not wrap it.
+pub fn unwrap_key(aes: &Aes, wrapped: &[u8]) -> Result<Vec<u8>, InvalidWrap> {
+    if wrapped.len() < 24 || !wrapped.len().is_multiple_of(8) {
+        return Err(InvalidWrap);
+    }
+    let (first, blocks) = wrapped.split_at(8);
+    let mut out = blocks.to_vec();
+    let mut block = [0u8; 16];
+    block[..8].copy_from_slice(first);
+    let parts = out.as_chunks_mut::<8>().0;
+    let mut step = 6 * u64::try_from(parts.len()).unwrap_or(u64::MAX);
+    for _ in 0..6 {
+        for part in parts.iter_mut().rev() {
+            xor_step(&mut block, step);
+            block[8..].copy_from_slice(part);
+            aes.decrypt_block(&mut block);
+            part.copy_from_slice(&block[8..]);
+            step -= 1;
+        }
+    }
+    if ct_eq(&block[..8], &WRAP_IV) {
+        return Ok(out);
+    }
+    out.fill(0);
+    std::hint::black_box(&out);
+    Err(InvalidWrap)
+}
+
+/// Puts the number of a step of the wrapping in the first half of its block.
+fn xor_step(block: &mut [u8; 16], step: u64) {
+    for (byte, of_step) in block.iter_mut().zip(step.to_be_bytes()) {
+        *byte ^= of_step;
     }
 }
 

@@ -1,0 +1,9 @@
+error[cache::request-data]: `ctx.cookies` is of one request, and this code runs in a cached function
+ --> src/main.ts:5:40
+  |
+5 |   const greet = cached(() => `Hello, ${ctx.cookies.get("name") ?? "you"}`);
+  |                                        ^^^^^^^^^^^
+  |
+  = help: Read it before the call and give the cached function what it needs as an argument, which is part of its key.
+
+1 error

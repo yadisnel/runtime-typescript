@@ -7,6 +7,7 @@ use std::rc::Rc;
 #[cfg(target_os = "linux")]
 use rt_engine::engine::core::reactor::engine_is_ready;
 
+use crate::dns::config::{Config, Hosts};
 #[cfg(target_os = "linux")]
 use crate::dns::system::SystemResolver;
 use crate::dns::{Answer, Direct, Family, Resolver, files, message::Type, name::Name};
@@ -26,6 +27,12 @@ fn direct() -> Rc<Resolver<Direct>> {
         });
         Rc::clone(resolver)
     })
+}
+
+/// Gives this thread, where there is no engine, other servers and hosts than those of the files of the system, for the
+/// lookups that start from now on.
+pub fn configure(config: Config, hosts: Hosts) {
+    direct().configure(config, hosts);
 }
 
 #[cfg(target_os = "linux")]

@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rt_cldr::case::{self, Language};
 use rt_cldr::{Form, Granularity, breaks, is_normalized, normalize};
+use rt_cldrgen::scripts::script_tables;
 use rt_cldrgen::source::{Archive, Source as _};
 use rt_cldrgen::ucd::tables;
 use rt_cldrgen::{pinned, pinned_file};
@@ -151,15 +152,77 @@ fn a_line_that_does_not_read_is_an_error() {
         "SpecialCasing.txt",
         "CaseFolding.txt",
     ];
+    each_is_read(&all, &names, "110000; ?", |files| tables(files));
+    let names = ["extracted/DerivedGeneralCategory.txt", "Scripts.txt", "BidiMirroring.txt"];
+    let mut with_codes = BTreeMap::new();
+    with_codes.insert("PropertyValueAliases.txt", all.read("PropertyValueAliases.txt").unwrap());
+    each_is_read(&all, &names, "110000; ?", |files| {
+        let codes = with_codes.iter().map(|(name, text)| ((*name).to_owned(), text.clone()));
+        script_tables(&files.clone().into_iter().chain(codes).collect::<BTreeMap<_, _>>())
+    });
+    let mut files: BTreeMap<String, String> =
+        names.iter().map(|name| ((*name).to_owned(), all.read(name).unwrap())).collect();
+    assert_eq!(script_tables(&files).unwrap_err(), "no file PropertyValueAliases.txt");
+    files.insert(
+        "PropertyValueAliases.txt".to_owned(),
+        "gc; Cn ; Unassigned\nsc ; Arab\n".to_owned(),
+    );
+    let error = script_tables(&files).unwrap_err();
+    assert_eq!(error, "PropertyValueAliases.txt:2: the line does not read");
+}
+
+/// `write` reads all of `names`: without one, or with `wrong` as a line of it, it says which one.
+fn each_is_read(
+    all: &Archive,
+    names: &[&str],
+    wrong: &str,
+    write: impl Fn(&BTreeMap<String, String>) -> Result<String, String>,
+) {
     let good: BTreeMap<String, String> =
         names.iter().map(|name| ((*name).to_owned(), all.read(name).unwrap())).collect();
-    assert!(tables(&good).is_ok());
+    assert!(write(&good).is_ok());
     for name in names {
         let mut bad = good.clone();
-        bad.insert(name.to_owned(), "# nothing\n110000; ?\n".to_owned());
-        assert_eq!(tables(&bad).unwrap_err(), format!("{name}:2: the line does not read"));
-        bad.remove(name);
-        assert_eq!(tables(&bad).unwrap_err(), format!("no file {name}"));
+        bad.insert((*name).to_owned(), format!("# nothing\n{wrong}\n"));
+        assert_eq!(write(&bad).unwrap_err(), format!("{name}:2: the line does not read"));
+        bad.remove(*name);
+        assert_eq!(write(&bad).unwrap_err(), format!("no file {name}"));
+    }
+}
+
+/// The script, the general category and the mirrored one of every character, against the files.
+#[test]
+fn scripts_categories_and_mirrors() {
+    let range = |field: &str| match field.split_once("..") {
+        Some((first, last)) => cps(first)[0]..=cps(last)[0],
+        None => cps(field)[0]..=cps(field)[0],
+    };
+    let mut codes = BTreeMap::new();
+    for line in lines("PropertyValueAliases.txt").iter().filter(|line| line[0] == "sc") {
+        codes.insert(line[2].clone(), line[1].clone());
+    }
+    let mut scripts: BTreeMap<u32, String> = BTreeMap::new();
+    for line in lines("Scripts.txt") {
+        range(&line[0]).for_each(|cp| drop(scripts.insert(cp, codes[&line[1]].clone())));
+    }
+    let mut categories: BTreeMap<u32, String> = BTreeMap::new();
+    for line in lines("extracted/DerivedGeneralCategory.txt") {
+        range(&line[0]).for_each(|cp| drop(categories.insert(cp, line[1].clone())));
+    }
+    let mirrors: BTreeMap<u32, u32> = lines("BidiMirroring.txt")
+        .iter()
+        .map(|line| (cps(&line[0])[0], cps(&line[1])[0]))
+        .collect();
+    for c in '\0'..=char::MAX {
+        let cp = u32::from(c);
+        let script = scripts.get(&cp).map_or("Zzzz", String::as_str);
+        assert_eq!(rt_cldr::script(c), script.as_bytes(), "script of {cp:x}");
+        assert_eq!(format!("{:?}", rt_cldr::category(c)), categories[&cp], "category of {cp:x}");
+        assert_eq!(
+            rt_cldr::mirrored(c).map(u32::from),
+            mirrors.get(&cp).copied(),
+            "mirror of {cp:x}"
+        );
     }
 }
 

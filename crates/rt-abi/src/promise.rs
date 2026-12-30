@@ -72,6 +72,8 @@ pub struct Continuation {
     pub arena_state: *mut u8,
     /// The request whose code waits, for the microtask that goes on.
     pub owner: Owner,
+    /// The number that the program gave that code.
+    pub context: i64,
     /// The return address of the call with which an `async` function waits, for the stacks of errors, and then the state
     /// struct is a [`Waiting`]; 0 for the functions of the runtime.
     pub place: usize,
@@ -230,9 +232,9 @@ unsafe fn settle(promise: *mut Promise, state: PromiseState) {
         let mut next = std::mem::replace(&mut (*promise).continuations, std::ptr::null_mut());
         let mut waiting = Vec::new();
         while let Some(continuation) = next.as_ref() {
-            let Continuation { resume, state, arena, arena_state, owner, place, .. } = *continuation;
+            let Continuation { resume, state, arena, arena_state, owner, context, place, .. } = *continuation;
             let env = if arena_state.is_null() { state } else { arena_state };
-            waiting.push(Microtask { f: resume, env, arena, owner, is_state: place != 0 });
+            waiting.push(Microtask { f: resume, env, arena, owner, context, is_state: place != 0 });
             next = continuation.previous;
         }
         waiting.into_iter().rev().for_each(microtasks::add);
@@ -284,6 +286,7 @@ pub unsafe fn wait(
         }
         (*continuation).arena = arena;
         (*continuation).owner = Owner::current();
+        (*continuation).context = crate::turns::context();
         (*continuation).resume = resume;
         (*continuation).place = place;
         (*continuation).previous = (*object).continuations;

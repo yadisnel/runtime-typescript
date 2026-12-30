@@ -2,32 +2,37 @@
 //! is one, and another that notes every problem. The first stops at the first problem and allocates nothing. The second
 //! runs only when the first said no.
 
-use rtc_analysis::validated::{Asked, FROM_VALUES, Kind, Refinements, asked};
+use rtc_analysis::text_forms::asked_of_texts;
+use rtc_analysis::validated::{Asked, Classes, FROM_VALUES, Kind, Refinements, asked_with};
 use rtc_ir::inst::{BinaryOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{BlockId, Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
-use rtc_types::intern::{Property, TypeId, well_known};
+use rtc_types::intern::{Interner, Property, TypeId, well_known};
+use rtc_types::ir::Program;
 
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
+use crate::operators::type_name;
 use crate::validate_schema::{literal_text, pointer, shown};
+use crate::validate_wide::wide;
 
 /// How many levels of objects and arrays a value may have.
 const MOST_LEVELS: i64 = 64;
 /// How many issues a validation notes at most.
-const MOST_ISSUES: i64 = 100;
+pub(crate) const MOST_ISSUES: i64 = 100;
 /// The texts that an issue is noted with: its path, its code, what was expected, the kind of the value and the message
 /// of a refinement of the program.
-const PARTS_OF_ISSUE: i64 = 5;
+pub(crate) const PARTS_OF_ISSUE: i64 = 5;
 /// What `rt_string_trim` takes for the start and the end of a string.
 const BOTH_SIDES: i64 = 3;
 
 /// What the code of a validator has at hand.
 #[derive(Clone, Copy)]
 pub(crate) struct Walk {
-    /// Where the issues go and the path of the value; none in the function that only says whether the value is right.
+    /// Where the issues go and the path of the value; none in the function that only says whether the value is right. In
+    /// a text the path is how many marks of its index are before the value, an integer.
     pub notes: Option<(Value, Value)>,
     /// The levels above the value.
     pub depth: Value,
@@ -35,20 +40,38 @@ pub(crate) struct Walk {
     pub refine: Option<Value>,
 }
 
+/// How a check goes on, and the block after a problem where the function notes it.
+pub(crate) type To = (Walk, Option<BlockId>);
+
 /// What an issue says.
 #[derive(Clone, Copy)]
-struct Issue<'t> {
-    code: &'t str,
-    expected: &'t str,
+pub(crate) struct Issue<'t> {
+    pub code: &'t str,
+    pub expected: &'t str,
     /// The value that is wrong.
-    value: Value,
+    pub value: Value,
 }
 
 impl ModuleCx<'_> {
     /// What the type `ty` asks of a value.
     pub fn asked(&self, ty: TypeId, span: Span) -> Lower<Asked> {
+        // The commands refuse an object of a class where the function of the library takes none.
+        self.asked_by(|program, types, ty| asked_with(program, types, ty, Classes::Taken), ty, span)
+    }
+
+    /// The same for an object that is made of texts.
+    pub fn asked_of_texts(&self, ty: TypeId, span: Span) -> Lower<Asked> {
+        self.asked_by(asked_of_texts, ty, span)
+    }
+
+    fn asked_by(
+        &self,
+        find: fn(&Program, &mut Interner, TypeId) -> Result<Asked, TypeId>,
+        ty: TypeId,
+        span: Span,
+    ) -> Lower<Asked> {
         let types = &mut *self.shared.types.borrow_mut();
-        let found = asked(self.program(), types, ty);
+        let found = find(self.program(), types, ty);
         found.or_else(|wrong| self.fail(span, format!("a validator of the type `{}`", types.display(wrong))))
     }
 }
@@ -57,7 +80,12 @@ impl FunctionCx<'_, '_> {
     /// The call at `span` of `name`, one of the natives of `std/validate/native.ts` and of `std/web/native.ts`.
     pub fn about_validation(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         let Some(ty) = self.cx.given(span).first().copied() else { return self.fail(span, "a validator of no type") };
-        let values = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
+        let mut values = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
+        if let ("isValid" | "issuesOf" | "madeOf", Some(value)) = (name, values.first_mut()) {
+            // A value written in the call, such as `undefined`, has a type of its own.
+            let unknown = self.cx.unknown();
+            *value = self.convert(*value, &unknown, span)?;
+        }
         let depth = self.int(Type::I64, 0);
         match (name, values.as_slice()) {
             ("schemaText", []) => {
@@ -77,6 +105,7 @@ impl FunctionCx<'_, '_> {
                 self.object_from(ty, [*texts, *number, *whole, *issues, *refine], span)
             }
             (FROM_VALUES, [value]) => self.object_of_values(ty, *value, span),
+            ("fieldValues", [value]) => self.values_of(ty, *value, span),
             ("fieldKeys" | "requiredKeys", []) => Ok(self.keys_of(ty, name == "requiredKeys")),
             ("madeOf", [value, refine]) => self.made_of(*value, ty, Some(*refine), span),
             _ => self.fail(span, format!("the arguments of `{name}`")),
@@ -105,8 +134,11 @@ impl FunctionCx<'_, '_> {
             Kind::Null => Type::Null,
             Kind::Undefined => Type::Undefined,
             Kind::Boolean => Type::I1,
-            Kind::Number => Type::F64,
+            Kind::Number => return Ok(Some(self.is_any_number(value))),
             Kind::Text => Type::Str,
+            Kind::Instance(_) | Kind::Decimal => {
+                return self.is_a(value, (well_known::UNKNOWN, asked.ty), span).map(Some);
+            }
             literal if literal.is_literal() => {
                 let literal = self.only_value(literal);
                 return self.strict_equal(value, literal, span).map(Some);
@@ -188,7 +220,7 @@ impl FunctionCx<'_, '_> {
         match &asked.kind {
             Kind::Unknown => {}
             Kind::Text => value = self.check_text(value, asked, to, span)?,
-            Kind::Number | Kind::Native(_) => self.check_number(value, asked, to)?,
+            Kind::Number | Kind::Native(_) => self.check_number(value, asked, to, span)?,
             Kind::Object(properties) => self.check_object(value, properties, to, span)?,
             Kind::List(element) => self.check_list(value, *element, asked, to, span)?,
             Kind::Tuple(elements) => self.check_tuple(value, elements, to, span)?,
@@ -217,7 +249,7 @@ impl FunctionCx<'_, '_> {
 
     /// Goes on where `is_right` holds. Where it does not, the function returns `false`, or it notes `issue` and goes
     /// to `done`; without one it goes on too.
-    fn require(&mut self, is_right: Value, (walk, done): (Walk, Option<BlockId>), issue: Issue<'_>) -> Lower<()> {
+    pub fn require(&mut self, is_right: Value, (walk, done): (Walk, Option<BlockId>), issue: Issue<'_>) -> Lower<()> {
         let (next, wrong) = (self.body.block(), self.body.block());
         self.body.branch(is_right, next, wrong);
         self.body.go_to(wrong);
@@ -234,8 +266,9 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Adds `issue` with the function that does it, unless there are too many.
-    fn note(&mut self, (issues, path): (Value, Value), issue: Issue<'_>, message: Value) -> Lower<()> {
-        let name = format!("{}#@issue", self.cx.out.name);
+    pub(crate) fn note(&mut self, (issues, path): (Value, Value), issue: Issue<'_>, message: Value) -> Lower<()> {
+        let is_mark = self.ty(path) == Type::I64;
+        let name = format!("{}#@issue{}", self.cx.out.name, if is_mark { "_at" } else { "" });
         let (code, expected) = (self.string(issue.code), self.string(issue.expected));
         let args = vec![issues, path, code, expected, issue.value, message];
         if self.cx.made.insert(name.clone()) {
@@ -249,7 +282,8 @@ impl FunctionCx<'_, '_> {
                 f.body.branch(has_room, room, full);
                 f.body.go_to(room);
                 let kind = f.kind_of(value)?;
-                for part in [params[1], params[2], params[3], kind, params[5]] {
+                let path = if is_mark { f.text_of_native(params[1], REGION_HEAP) } else { params[1] };
+                for part in [path, params[2], params[3], kind, params[5]] {
                     f.push(issues, part);
                 }
                 f.body.jump(full);
@@ -313,15 +347,25 @@ impl FunctionCx<'_, '_> {
     fn check_text(&mut self, value: Value, asked: &Asked, to: (Walk, Option<BlockId>), span: Span) -> Lower<Value> {
         let is_text = self.holds(value, |member| *member == Type::Str);
         self.require(is_text, to, Issue { code: "type", expected: "string", value })?;
+        let text = self.payload(value, &Type::Str);
+        self.refine_text((text, value), asked, to.0, span)
+    }
+
+    /// Checks what `asked` asks of `text`, which `value` holds, and gives the value without what it says to trim.
+    pub fn refine_text(
+        &mut self,
+        (mut text, mut value): (Value, Value),
+        asked: &Asked,
+        walk: Walk,
+        span: Span,
+    ) -> Lower<Value> {
         let refinements = &asked.refinements;
-        let mut text = self.payload(value, &Type::Str);
-        let mut value = value;
         if refinements.trim {
             text = self.trimmed(text);
             let unknown = self.cx.unknown();
             value = self.convert(text, &unknown, span)?;
         }
-        let on = (to.0, None);
+        let on = (walk, None);
         if refinements.min_length.is_some() || refinements.max_length.is_some() {
             let length = self.call_runtime("rt_text_graphemes", vec![text]);
             self.check_length(length, asked, on, value)?;
@@ -348,6 +392,20 @@ impl FunctionCx<'_, '_> {
         self.call_runtime("rt_string_trim", vec![text, both, region])
     }
 
+    /// The `number` that `value` is, once it is one in the range of its type.
+    pub fn number_in(&mut self, value: Value, asked: &Asked, to: To) -> Lower<Value> {
+        let expected = shown(&asked.kind);
+        let is_number = self.is_any_number(value);
+        self.require(is_number, to, Issue { code: "type", expected, value })?;
+        let number = self.number_held(value);
+        let range = if let Kind::Native(native) = asked.kind { native.range() } else { None };
+        if let Some((least, greatest)) = range {
+            let is_right = self.is_whole(number, (exact(least), exact(greatest + 1)));
+            self.require(is_right, to, Issue { code: "integer", expected, value })?;
+        }
+        Ok(number)
+    }
+
     /// Checks the length of a string or of an array.
     fn check_length(&mut self, length: Value, asked: &Asked, to: (Walk, Option<BlockId>), value: Value) -> Lower<()> {
         let length = self.as_number(length);
@@ -364,17 +422,17 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn check_number(&mut self, value: Value, asked: &Asked, to: (Walk, Option<BlockId>)) -> Lower<()> {
-        let expected = shown(&asked.kind);
-        let is_number = self.holds(value, |member| *member == Type::F64);
-        self.require(is_number, to, Issue { code: "type", expected, value })?;
-        let number = self.payload(value, &Type::F64);
-        let range = if let Kind::Native(native) = asked.kind { native.range() } else { None };
-        if let Some((least, greatest)) = range {
-            let is_right = self.is_whole(number, (exact(least), exact(greatest + 1)));
-            self.require(is_right, to, Issue { code: "integer", expected, value })?;
-        }
-        let on = (to.0, None);
+    fn check_number(&mut self, value: Value, asked: &Asked, to: To, span: Span) -> Lower<()> {
+        let number = match wide(asked) {
+            Some(native) => self.wide_number(value, (asked, native), to, span)?,
+            None => self.number_in(value, asked, to)?,
+        };
+        self.refine_number((number, value), asked, to.0)
+    }
+
+    /// Checks what `asked` asks of `number`, which `value` holds.
+    pub fn refine_number(&mut self, (number, value): (Value, Value), asked: &Asked, walk: Walk) -> Lower<()> {
+        let on = (walk, None);
         let refinements = &asked.refinements;
         if refinements.integer {
             let is_right = self.is_whole(number, (f64::MIN, f64::INFINITY));
@@ -390,7 +448,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Whether `number` has no decimals and is in the range, whose end is out.
-    fn is_whole(&mut self, number: Value, (from, end): (f64, f64)) -> Value {
+    pub fn is_whole(&mut self, number: Value, (from, end): (f64, f64)) -> Value {
         let (from, end) = (self.number(from), self.number(end));
         let (above, below) = (self.float(FloatCond::Ge, number, from), self.float(FloatCond::Lt, number, end));
         let truncated = self.body.emit(Op::Unary { op: UnaryOp::Fwhole, arg: number }, Type::F64);
@@ -554,7 +612,7 @@ impl FunctionCx<'_, '_> {
             };
             let mut found = members.iter().filter(|one| is_of(&one.kind));
             let (Some(only), None) = (found.next(), found.next()) else { continue };
-            let is_held = self.holds(value, |member| *member == held);
+            let is_held = self.holds(value, |member| type_name(member) == type_name(&held));
             self.when_meant(is_held, value, only.ty, (walk, done), span)?;
         }
         let nested: Vec<&Asked> = members.iter().filter(|one| one.kind.is_nested()).collect();
@@ -610,7 +668,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn sum(&mut self, left: Value, right: Value) -> Value {
+    pub fn sum(&mut self, left: Value, right: Value) -> Value {
         self.body.emit(
             Op::Int { op: IntOp::Add, overflow: Overflow::Wrapping, unsigned: false, args: [left, right] },
             Type::I64,
@@ -626,7 +684,7 @@ impl ModuleCx<'_> {
     }
 
     /// The words for what `ty` asks.
-    fn expected(&self, ty: TypeId, span: Span) -> Lower<String> {
+    pub fn expected(&self, ty: TypeId, span: Span) -> Lower<String> {
         let asked = self.asked(ty, span)?;
         let Kind::Union(members) = &asked.kind else { return Ok(expected_of(&[asked])) };
         let members = members.iter().map(|ty| self.asked(*ty, span)).collect::<Lower<Vec<_>>>()?;
@@ -634,7 +692,7 @@ impl ModuleCx<'_> {
     }
 
     /// The property that tells the object types `objects` apart, with its literal in each one.
-    fn discriminant(&self, objects: &[&Asked], span: Span) -> Lower<Option<(String, Vec<Kind>)>> {
+    pub fn discriminant(&self, objects: &[&Asked], span: Span) -> Lower<Option<(String, Vec<Kind>)>> {
         let Some(Asked { kind: Kind::Object(first), .. }) = objects.first() else { return Ok(None) };
         for candidate in first {
             let mut known: Vec<Kind> = Vec::new();
@@ -657,7 +715,7 @@ impl ModuleCx<'_> {
 }
 
 /// The words for what one of `members` asks.
-fn expected_of(members: &[Asked]) -> String {
+pub(crate) fn expected_of(members: &[Asked]) -> String {
     let mut words: Vec<String> = Vec::new();
     for one in members {
         let word = if one.kind.is_literal() { literal_text(&one.kind) } else { shown(&one.kind).to_owned() };
@@ -669,6 +727,6 @@ fn expected_of(members: &[Asked]) -> String {
 }
 
 /// A limit of an integer type, or the number after it, as a `number`: exact, since it is a power of two or fits.
-fn exact(limit: i128) -> f64 {
+pub(crate) fn exact(limit: i128) -> f64 {
     limit.to_string().parse().unwrap_or(f64::NAN)
 }

@@ -14,6 +14,7 @@ use crate::integers::ir_type;
 use crate::objects::Made;
 use crate::ssa::index;
 use crate::validate_gen::Walk;
+use crate::validate_wide::wide;
 
 impl FunctionCx<'_, '_> {
     /// The `ty` that `value`, an `unknown` that its validator found right, is. `refine` runs the refinements of the
@@ -26,7 +27,12 @@ impl FunctionCx<'_, '_> {
             Kind::Null => self.payload(value, &Type::Null),
             Kind::Undefined => self.payload(value, &Type::Undefined),
             Kind::Boolean | Kind::BooleanLiteral(_) => self.payload(value, &Type::I1),
-            Kind::Number | Kind::NumberLiteral(_) => self.payload(value, &Type::F64),
+            Kind::Number | Kind::NumberLiteral(_) => self.number_held(value),
+            Kind::Native(native) if wide(&asked).is_some() => self.wide_integer(value, *native, span)?,
+            Kind::Instance(_) | Kind::Decimal => {
+                let object = self.payload(value, &Type::Ptr);
+                self.cast(object, &target)
+            }
             Kind::Native(native) => {
                 let number = self.payload(value, &Type::F64);
                 self.widened(number, &ir_type(*native))

@@ -8,7 +8,7 @@ use std::thread::{self, JoinHandle, Thread};
 use std::time::Duration;
 
 use crate::output::Output;
-use crate::ring::{Batch, Consumer, Producer, ring};
+use crate::ring::{Batch, Consumer, Producer, Stream, ring};
 
 /// The time between two writes.
 pub const PAUSE: Duration = Duration::from_millis(10);
@@ -59,7 +59,12 @@ pub struct CoreLog {
 impl CoreLog {
     /// Gives an entry to the thread. `false` when the buffer is full: then the entry is dropped and counted.
     pub fn write(&mut self, entry: &[u8]) -> bool {
-        let is_taken = self.producer.push(entry);
+        self.write_to(Stream::Log, entry)
+    }
+
+    /// The same for an entry of a stream.
+    pub fn write_to(&mut self, stream: Stream, entry: &[u8]) -> bool {
+        let is_taken = self.producer.push(stream, entry);
         if self.shared.is_asleep.load(Ordering::SeqCst) && self.shared.is_asleep.swap(false, Ordering::SeqCst) {
             self.thread.unpark();
         }
@@ -170,8 +175,9 @@ fn turn(shared: &Shared, batch: &mut Batch) -> (bool, bool) {
         buffer.drain(batch);
     }
     let is_idle = batch.ends.is_empty();
-    if !is_idle && state.output.write(batch).is_err() {
-        shared.failed.fetch_add(batch.ends.len() as u64, Ordering::Relaxed);
+    if !is_idle {
+        let lost = state.output.write(batch);
+        shared.failed.fetch_add(lost, Ordering::Relaxed);
     }
     if state.done < state.asked {
         state.done = state.asked;

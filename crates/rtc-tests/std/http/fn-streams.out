@@ -1,0 +1,56 @@
+/_rt/fn/ticks?i=%7B%22to%22%3A3%7D 200 text/event-stream no-store
+id: 1
+data: {"at":1}
+
+id: 2
+data: {"at":2,"text":"two\nlines"}
+
+id: 3
+data: {"at":3}
+
+event: end
+data: 
+
+
+/_rt/fn/ticks?i=%7B%22to%22%3A3%7D 200 text/event-stream no-store
+id: 3
+data: {"at":3}
+
+event: end
+data: 
+
+
+/_rt/fn/ticks?i=%7B%22to%22%3A%223%22%7D 400 application/problem+json null
+{"type":"about:blank","status":400,"detail":"/to: Expected i32, received string.","code":"ERR_VALIDATION","fields":{"to":["Expected i32, received string."]}}
+/_rt/fn/ticks?i=%7B%22to%22%3A3%7D 405 application/problem+json null
+{"type":"about:blank","status":405,"detail":"The method POST is not one of GET","code":"ERR_HTTP"}
+/_rt/fn/texts?i=%22a%5Cnb%22 200 text/event-stream no-store
+data: "a\nb"
+
+data: null
+
+event: end
+data: 
+
+
+/_rt/fn/broken?i=true 200 text/event-stream no-store
+data: 1
+
+event: fail
+data: {"type":"about:blank","status":410,"detail":"It is over","code":"ERR_OVER","fields":{"a":["b"]}}
+
+
+/_rt/fn/broken?i=false 200 text/event-stream no-store
+data: 1
+
+event: fail
+data: {"type":"about:blank","status":500,"detail":"","code":"ERR_HTTP"}
+
+
+id: 1
+data: {"at":1}
+
+
+end of 3
+end of 3
+end of 1000!TypeError: a secret

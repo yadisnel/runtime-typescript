@@ -44,6 +44,9 @@ pub struct Evaluated {
     pub function: String,
     /// Whether the program gets a copy of the result that it may write, and not the constant.
     pub is_copied: bool,
+    /// Whether the result is the text of a call of `protobuf.schema`, the one at `node`. The program gets the fields of the
+    /// message in its place (027 FR-005).
+    pub is_schema: bool,
 }
 
 /// The function written at a place.
@@ -123,7 +126,7 @@ impl ModuleCx<'_> {
                 continue;
             }
             let name = self.unique_name(format!("{}{PREPARE}", self.out.name));
-            let signature = Signature { params: Vec::new(), ret: Type::Void, rest: false };
+            let signature = Signature::new(Vec::new(), Type::Void);
             let done = emit(self, name, item.span(), &signature, None, |function, _| {
                 function.item(&item, module)?;
                 function.body.end(Op::Return(None));
@@ -167,7 +170,7 @@ impl FunctionCx<'_, '_> {
     /// Makes the function that gives what `argument`, a function, gives.
     fn evaluation(&mut self, node: Node, argument: &Expr, ret: &Type, span: Span) -> Lower<String> {
         let name = self.cx.unique_name(format!("{}{EVALUATE}", self.cx.out.name));
-        let signature = Signature { params: Vec::new(), ret: ret.clone(), rest: false };
+        let signature = Signature::new(Vec::new(), ret.clone());
         emit(self.cx, name.clone(), span, &signature, None, |function, _| {
             let closure = function.evaluated_closure(argument)?;
             let arguments = Arguments { args: &[], span, by_native: false, texts: None };
@@ -176,7 +179,44 @@ impl FunctionCx<'_, '_> {
         })?;
         let is_copied = self.cx.program().is_copied_result(self.cx.file, span);
         let env: Env = self.cx.env.clone();
-        self.cx.evaluated.push((Evaluated { node, function: name.clone(), is_copied }, env));
+        self.cx.evaluated.push((Evaluated { node, function: name.clone(), is_copied, is_schema: false }, env));
+        Ok(name)
+    }
+
+    /// The text `source` of the call at `span` of `protobuf.schema`, when a call of `comptime` gives it: a function of its
+    /// own evaluates it.
+    pub fn schema_text(&mut self, source: &Expr, span: Span) -> Lower<Option<Value>> {
+        let own = bare(source);
+        let holds = |call: &Call| match own {
+            Expr::Call(written) => call.node == Node::new(self.cx.file, written.span),
+            _ => call.constant.is_some() && call.constant == self.cx.named(own),
+        };
+        if !self.cx.shared.comptime.iter().any(holds) {
+            return Ok(None);
+        }
+        let node = Node::new(self.cx.file, span);
+        let function = match self.cx.evaluated_at(node) {
+            Some(known) => known,
+            None => self.schema_evaluation(node, own, span)?,
+        };
+        // The code of the function does not go to its call, as that of `schema` may: the build puts its result there.
+        Ok(Some(self.body.emit(Op::Call { function, args: Vec::new() }, Type::Str)))
+    }
+
+    /// Makes the function that gives the text `source`.
+    fn schema_evaluation(&mut self, node: Node, source: &Expr, span: Span) -> Lower<String> {
+        let name = self.cx.unique_name(format!("{}{EVALUATE}", self.cx.out.name));
+        let signature = Signature::new(Vec::new(), Type::Str);
+        emit(self.cx, name.clone(), span, &signature, None, |function, _| {
+            if let Some(symbol) = function.cx.named(source).filter(|symbol| function.is_local(*symbol)) {
+                function.define_result(symbol, span)?;
+            }
+            let value = function.expr(source)?;
+            function.return_value(value, span)
+        })?;
+        let env: Env = self.cx.env.clone();
+        let evaluated = Evaluated { node, function: name.clone(), is_copied: false, is_schema: true };
+        self.cx.evaluated.push((evaluated, env));
         Ok(name)
     }
 

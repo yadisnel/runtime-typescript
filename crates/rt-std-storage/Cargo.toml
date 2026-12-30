@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-storage"
-description = "The native part of rt:storage (051): the requests of S3, their signature and the uploads in parts, without sockets, and the images."
+description = "The native part of rt:storage (051): the requests of S3, their signature and the uploads in parts, the bucket of a folder and the images."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,7 +16,10 @@ rt-abi = { path = "../rt-abi" }
 rt-crypto = { path = "../rt-crypto" }
 rt-image = { path = "../rt-image" }
 rt-json-core = { path = "../rt-json-core" }
+rt-std-crypto = { path = "../rt-std-crypto" }
 rt-std-encoding = { path = "../rt-std-encoding" }
+rt-std-http = { path = "../rt-std-http" }
+rt-std-net = { path = "../rt-std-net" }
 rt-x509 = { path = "../rt-x509" }
 
 [target.'cfg(target_os = "linux")'.dependencies]

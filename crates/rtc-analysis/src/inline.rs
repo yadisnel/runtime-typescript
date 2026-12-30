@@ -13,6 +13,7 @@ use crate::model::{FunctionId, FunctionKind, Model, Node, callee_member, member_
 use crate::natives;
 use crate::reach::{IMPLICIT_MEMBERS, Reach};
 use crate::uses::{CallSite, MemberUseKind, NameUse};
+use crate::validated::told_names;
 
 /// The size under which a function is small.
 pub const MAX_SMALL_SIZE: u32 = 40;
@@ -185,18 +186,21 @@ fn used_otherwise(model: &Model<'_>, reach: &Reach) -> BTreeSet<FunctionId> {
     let values = reach.functions.iter().map(|id| &model.uses[*id]).chain(bindings);
     let mut used: BTreeSet<FunctionId> = BTreeSet::new();
     let mut read: BTreeSet<&str> = BTreeSet::from(IMPLICIT_MEMBERS);
+    let mut told: BTreeSet<&str> = BTreeSet::new();
     for uses in values {
         let named = uses.names.iter().filter(|(_, how)| *how == NameUse::Value).map(|(symbol, _)| symbol);
         let exported = uses.members.iter().filter(|m| m.kind != MemberUseKind::Called);
         let symbols = named.chain(&uses.components).chain(exported.clone().filter_map(|m| m.export.as_ref()));
         used.extend(symbols.filter_map(|symbol| model.function_of(*symbol)));
         read.extend(exported.map(|m| m.name.as_str()));
+        told.extend(told_names(model, uses));
     }
     // A method read as a value, or that the language calls by itself, has callers that are not counted.
     let is_read = |f: &FunctionId| {
         let info = &model.functions[*f];
         let is_named = read.contains(&*info.name) || info.name.starts_with("[Symbol.");
-        info.class.is_some() && (is_named || (reach.reads_by_name && info.kind == FunctionKind::Getter))
+        let is_told = reach.reads_by_name || told.contains(&*info.name);
+        info.class.is_some() && (is_named || (is_told && info.kind == FunctionKind::Getter))
     };
     used.extend(reach.functions.iter().filter(|f| is_read(f)));
     used

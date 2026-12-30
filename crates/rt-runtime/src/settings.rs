@@ -4,6 +4,7 @@ use std::fmt;
 use std::str::FromStr;
 use std::time::Duration;
 
+use rt_abi::lifecycle::{DRAIN, Migrations};
 use rt_gc::GcParams;
 
 use crate::Builder;
@@ -36,6 +37,22 @@ impl Settings {
     #[must_use]
     pub fn time(self, key: &str) -> Option<Duration> {
         self.value(key).map(Duration::from_micros)
+    }
+
+    /// `shutdown.drain`: how long the requests have to end when the process does, and then its hooks.
+    #[must_use]
+    pub fn drain(self) -> Duration {
+        self.time("shutdown.drain").unwrap_or(DRAIN)
+    }
+
+    /// Whether a server runs the migrations of its database before it listens (054 FR-002, 041 FR-009).
+    #[must_use]
+    pub fn migrations(self) -> Migrations {
+        match self.value("database.migrate") {
+            Some(true) => Migrations::Always,
+            None if self.text("build.mode") == Some("development") => Migrations::IfAny,
+            _ => Migrations::Never,
+        }
     }
 
     /// `builder` with the tables `server` and `blocking`.
@@ -86,6 +103,7 @@ impl std::error::Error for WrongSetting {}
 mod tests {
     use std::time::Duration;
 
+    use rt_abi::lifecycle::Migrations;
     use rt_gc::GcParams;
 
     use super::{Settings, WrongSetting, hundredths};
@@ -97,6 +115,18 @@ mod tests {
         assert_eq!((none.text("server.port"), none.value::<u16>("server.port")), (None, None));
         assert_eq!(none.heap(), Ok(GcParams::default()));
         assert_eq!(format!("{:?}", none.runtime(Builder::default())), format!("{:?}", Builder::default()));
+    }
+
+    #[test]
+    fn a_development_build_runs_the_migrations_that_there_are() {
+        for (text, migrations) in [
+            ("", Migrations::Never),
+            ("database.migrate=true\n", Migrations::Always),
+            ("build.mode=development\n", Migrations::IfAny),
+            ("database.migrate=false\nbuild.mode=development\n", Migrations::Never),
+        ] {
+            assert_eq!(Settings(text).migrations(), migrations, "{text}");
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 // milestone: M0
-function describe(this: { name: string }): string {
+function describe(): string {
   return this.name;
 }
 
-console.log(describe.call({ name: "ada" }));
+console.log(describe());

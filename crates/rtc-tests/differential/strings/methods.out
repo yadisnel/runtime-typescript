@@ -1,0 +1,135 @@
+"" 0 0
+-Infinity: "" "" "" undefined "" -1 -1 undefined
+-7: "" "" "" undefined "" -1 -1 undefined
+-1: "" "" "" undefined "" -1 -1 undefined
+0: "" "" "" undefined "" -1 -1 undefined
+0: "" "" "" undefined "" -1 -1 undefined
+1.9: "" "" "" undefined "" -1 -1 undefined
+3: "" "" "" undefined "" -1 -1 undefined
+8: "" "" "" undefined "" -1 -1 undefined
+NaN: "" "" "" undefined "" -1 -1 undefined
+Infinity: "" "" "" undefined "" -1 -1 undefined
+"" "" "" "" ""
+[] [""] [""] [""]
+[] [] [] []
+[] [""] [""] [""]
+truetruetrue falsefalsefalse falsefalsefalse
+"xyzxyzxyz" "         " "" ""
+"" "" "-"
+"a" 1 1
+-Infinity: "a" "" "a" undefined "" 0 0 undefined
+-7: "a" "" "a" undefined "" 0 0 undefined
+-1: "a" "" "a" "a" "" 0 0 undefined
+0: "a" "" "a" "a" "a" 0 0 97
+0: "a" "" "a" "a" "a" 0 0 97
+1.9: "" "a" "" undefined "" -1 0 undefined
+3: "" "a" "" undefined "" -1 0 undefined
+8: "" "a" "" undefined "" -1 0 undefined
+NaN: "a" "" "a" "a" "a" 0 0 97
+Infinity: "" "a" "" undefined "" -1 0 undefined
+"A" "a" "a" "a" "a"
+["a"] ["a"] ["a"] ["a"]
+[] [] [] []
+["a"] ["a"] ["a"] ["a"]
+truetruetrue truetruefalse falsefalsefalse
+"xyzxyzxya" "a        " "a" "aa"
+"[a$]" "a" "-a-"
+"abcabc" 6 6
+-Infinity: "abcabc" "" "abc" undefined "" 0 0 undefined
+-7: "abcabc" "" "abc" undefined "" 0 0 undefined
+-1: "c" "abcab" "abc" "c" "" 0 0 undefined
+0: "abcabc" "" "abc" "a" "a" 0 0 97
+0: "abcabc" "" "abc" "a" "a" 0 0 97
+1.9: "bcabc" "a" "bc" "b" "b" 3 0 98
+3: "abc" "abc" "" "a" "a" 3 3 97
+8: "" "abcabc" "abc" undefined "" -1 3 undefined
+NaN: "abcabc" "" "abc" "a" "a" 0 3 97
+Infinity: "" "abcabc" "abc" undefined "" -1 3 undefined
+"ABCABC" "abcabc" "abcabc" "abcabc" "abcabc"
+["a","b","c","a","b","c"] ["abcabc"] ["a","a",""] ["abcabc"]
+[] [] [] []
+["a","b"] ["abcabc"] ["a","a"] ["abcabc"]
+truetruetrue truefalsetrue falsetruetrue
+"xyzabcabc" "abcabc   " "abcabc" "abcabcabcabc"
+"[a$bcabc]bcabc" "abbcabbc" "-a-b-c-a-b-c-"
+"ñandú 😀 fin" 12 11
+-Infinity: "ñandú 😀 fin" "" "ñan" undefined "" 1 -1 undefined
+-7: " 😀 fin" "ñandú" "ñan" " " "" 1 -1 undefined
+-1: "n" "ñandú 😀 fi" "ñan" "n" "" 1 -1 undefined
+0: "ñandú 😀 fin" "" "ñan" "ñ" "ñ" 1 -1 241
+0: "ñandú 😀 fin" "" "ñan" "ñ" "ñ" 1 -1 241
+1.9: "andú 😀 fin" "ñ" "an" "a" "a" 1 1 97
+3: "dú 😀 fin" "ñan" "" "d" "d" -1 1 100
+8: " fin" "ñandú 😀" "dú 😀" " " " " -1 1 32
+NaN: "ñandú 😀 fin" "" "ñan" "ñ" "ñ" 1 1 241
+Infinity: "" "ñandú 😀 fin" "dú 😀 fin" undefined "" -1 1 undefined
+"ÑANDÚ 😀 FIN" "ñandú 😀 fin" "ñandú 😀 fin" "ñandú 😀 fin" "ñandú 😀 fin"
+["ñ","a","n","d","ú"," ","\ud83d","\ude00"," ","f","i","n"] ["ñandú 😀 fin"] ["ñandú 😀 fin"] ["ñandú","😀","fin"]
+[] [] [] []
+["ñ","a"] ["ñandú 😀 fin"] ["ñandú 😀 fin"] ["ñandú","😀"]
+truetruetrue falsefalsetrue falsefalsefalse
+"ñandú 😀 fin" "ñandú 😀 fin" "ñandú 😀 fin" "ñandú 😀 finñandú 😀 fin"
+"ñ[a$ñndú 😀 fin]ndú 😀 fin" "ñandú 😀 fin" "-ñ-a-n-d-ú- -\ud83d-\ude00- -f-i-n-"
+"  \t trim ﻿\n" 11 11
+-Infinity: "  \t trim ﻿\n" "" "  \t" undefined "" -1 -1 undefined
+-7: "trim ﻿\n" "  \t " "  \t" "t" "" -1 -1 undefined
+-1: "\n" "  \t trim ﻿" "  \t" "\n" "" -1 -1 undefined
+0: "  \t trim ﻿\n" "" "  \t" " " " " -1 -1 32
+0: "  \t trim ﻿\n" "" "  \t" " " " " -1 -1 32
+1.9: " \t trim ﻿\n" " " " \t" " " " " -1 -1 32
+3: " trim ﻿\n" "  \t" "" " " " " -1 -1 32
+8: " ﻿\n" "  \t trim" " trim" " " " " -1 -1 160
+NaN: "  \t trim ﻿\n" "" "  \t" " " " " -1 -1 32
+Infinity: "" "  \t trim ﻿\n" " trim ﻿\n" undefined "" -1 -1 undefined
+"  \t TRIM ﻿\n" "  \t trim ﻿\n" "trim" "trim ﻿\n" "  \t trim"
+[" "," ","\t"," ","t","r","i","m"," ","﻿","\n"] ["  \t trim ﻿\n"] ["  \t trim ﻿\n"] ["","","\t","trim ﻿\n"]
+[] [] [] []
+[" "," "] ["  \t trim ﻿\n"] ["  \t trim ﻿\n"] ["",""]
+truetruetrue falsefalsefalse falsefalsefalse
+"  \t trim ﻿\n" "  \t trim ﻿\n" "  \t trim ﻿\n" "  \t trim ﻿\n  \t trim ﻿\n"
+"  \t trim ﻿\n" "  \t trim ﻿\n" "- - -\t- -t-r-i-m- -﻿-\n-"
+"a,b,,c," 7 7
+-Infinity: "a,b,,c," "" "a,b" undefined "" 0 0 undefined
+-7: "a,b,,c," "" "a,b" "a" "" 0 0 undefined
+-1: "," "a,b,,c" "a,b" "," "" 0 0 undefined
+0: "a,b,,c," "" "a,b" "a" "a" 0 0 97
+0: "a,b,,c," "" "a,b" "a" "a" 0 0 97
+1.9: ",b,,c," "a" ",b" "," "," -1 0 44
+3: ",,c," "a,b" "" "," "," -1 0 44
+8: "" "a,b,,c," ",,c," undefined "" -1 0 undefined
+NaN: "a,b,,c," "" "a,b" "a" "a" 0 0 97
+Infinity: "" "a,b,,c," ",,c," undefined "" -1 0 undefined
+"A,B,,C," "a,b,,c," "a,b,,c," "a,b,,c," "a,b,,c,"
+["a",",","b",",",",","c",","] ["a","b","","c",""] ["a,b,,c,"] ["a,b,,c,"]
+[] [] [] []
+["a",","] ["a","b"] ["a,b,,c,"] ["a,b,,c,"]
+truetruetrue truefalsefalse falsefalsefalse
+"xya,b,,c," "a,b,,c,  " "a,b,,c," "a,b,,c,a,b,,c,"
+"[a$,b,,c,],b,,c," "a,bb,,c," "-a-,-b-,-,-c-,-"
+"ǅ ß İ ﬁ" 7 7
+-Infinity: "ǅ ß İ ﬁ" "" "ǅ ß" undefined "" -1 -1 undefined
+-7: "ǅ ß İ ﬁ" "" "ǅ ß" "ǅ" "" -1 -1 undefined
+-1: "ﬁ" "ǅ ß İ " "ǅ ß" "ﬁ" "" -1 -1 undefined
+0: "ǅ ß İ ﬁ" "" "ǅ ß" "ǅ" "ǅ" -1 -1 453
+0: "ǅ ß İ ﬁ" "" "ǅ ß" "ǅ" "ǅ" -1 -1 453
+1.9: " ß İ ﬁ" "ǅ" " ß" " " " " -1 -1 32
+3: " İ ﬁ" "ǅ ß" "" " " " " -1 -1 32
+8: "" "ǅ ß İ ﬁ" " İ ﬁ" undefined "" -1 -1 undefined
+NaN: "ǅ ß İ ﬁ" "" "ǅ ß" "ǅ" "ǅ" -1 -1 453
+Infinity: "" "ǅ ß İ ﬁ" " İ ﬁ" undefined "" -1 -1 undefined
+"Ǆ SS İ FI" "ǆ ß i̇ ﬁ" "ǅ ß İ ﬁ" "ǅ ß İ ﬁ" "ǅ ß İ ﬁ"
+["ǅ"," ","ß"," ","İ"," ","ﬁ"] ["ǅ ß İ ﬁ"] ["ǅ ß İ ﬁ"] ["ǅ","ß","İ","ﬁ"]
+[] [] [] []
+["ǅ"," "] ["ǅ ß İ ﬁ"] ["ǅ ß İ ﬁ"] ["ǅ","ß"]
+truetruetrue falsefalsefalse falsefalsefalse
+"xyǅ ß İ ﬁ" "ǅ ß İ ﬁ  " "ǅ ß İ ﬁ" "ǅ ß İ ﬁǅ ß İ ﬁ"
+"ǅ ß İ ﬁ" "ǅ ß İ ﬁ" "-ǅ- -ß- -İ- -ﬁ-"
+RangeError
+RangeError
+2
+10,9,B,a,b,e,é
+e,é,z
+false "�x" false true
+AAa
+😀A
+a\n2

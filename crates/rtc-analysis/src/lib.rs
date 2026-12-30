@@ -24,6 +24,7 @@ pub mod model;
 pub mod mono;
 pub mod natives;
 pub mod parallel;
+pub mod proto;
 pub mod purity;
 pub mod reach;
 pub mod repr;

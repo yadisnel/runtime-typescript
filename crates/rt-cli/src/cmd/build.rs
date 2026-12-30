@@ -1,6 +1,7 @@
 //! `rt build`: the executable of a project (040 FR-008).
 
 use std::fmt::Write as _;
+use std::fs;
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::time::Instant;
@@ -20,8 +21,9 @@ use rtc_diag::Report;
 use rtc_link::dist::DebugInfo;
 use rtc_link::inputs::Libc;
 
+use crate::analyze::{History, REPORT};
 use crate::args::Invocation;
-use crate::assets::KeptImages;
+use crate::assets::{KeptImages, Placing};
 use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, table};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
@@ -89,9 +91,9 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
         && !invocation.has(EXPLAINED);
     let is_right = tsconfig::drift(&project.folder, 0).is_none_or(|(found, _)| found.is_empty());
     if let Some((executable, size)) = records.unchanged().filter(|_| is_whole && is_right) {
-        return up_to_date(invocation, &shown(&executable, project), size);
+        return analyzed(invocation, project, &settings, up_to_date(invocation, &shown(&executable, project), size));
     }
-    deep(|| {
+    let output = deep(|| {
         let files = Traced::new(&Disk, &records.written);
         let store = Store::new(settings.cache.clone());
         let kept = KeptImages(&store);
@@ -107,7 +109,29 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
             records.keep(&files.finish(), &done.files);
         }
         output
-    })
+    });
+    if is_whole { analyzed(invocation, project, &settings, output) } else { output }
+}
+
+/// Writes the report of `--analyze` for the executable that `output` tells.
+fn analyzed(invocation: &Invocation, project: &Project, settings: &Settings, mut output: Output) -> Output {
+    if output.code != exit::SUCCESS || !invocation.has("--analyze") {
+        return output;
+    }
+    let folder = Store::new(settings.cache.clone()).link_folder(settings.target.name, settings.code.mode.name());
+    let path = settings.out.join(REPORT);
+    let page = History::new(&folder).page(project.manifest.text("package.name"));
+    match page.and_then(|page| fs::write(&path, page)) {
+        Ok(()) if invocation.has("--quiet") => {}
+        Ok(()) => {
+            let _ = writeln!(output.err, "its sizes are in `{}`", shown(&path, project));
+        }
+        Err(error) => {
+            let _ = writeln!(output.err, "error: cannot write `{}`: {error}", shown(&path, project));
+            output.code = exit::FAILURE;
+        }
+    }
+    output
 }
 
 /// The option that says what the calls of `comptime` did.
@@ -154,6 +178,7 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
         cache,
         user_cache: user_cache(),
         cdn,
+        placing: Placing::Manifest,
         code,
         native: Native::default(),
         runtime: "",

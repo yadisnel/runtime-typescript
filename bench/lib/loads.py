@@ -1,0 +1,40 @@
+"""What the load generators write, as numbers. A load with an error is no measure: it raises `FailedLoad`."""
+
+import json
+import re
+
+PERCENTILES = ("p50", "p99", "p99.9", "p99.99")
+MILLISECONDS = 1000.0
+# At the end of its time oha leaves the requests that wait for their answer, which is no error of the server.
+LEFT_AT_THE_END = "aborted due to deadline"
+OK = "200"
+
+
+class FailedLoad(Exception):
+    """A load whose numbers say nothing of the server."""
+
+
+def of_wrk(text: str) -> dict:
+    """The output of `wrk`."""
+    wrong = re.search(r"^\s*((?:Non-2xx or 3xx responses|Socket errors): .*)$", text, re.MULTILINE)
+    if wrong:
+        raise FailedLoad(wrong.group(1))
+    rate = re.search(r"^Requests/sec:\s*([\d.]+)", text, re.MULTILINE)
+    if rate is None:
+        raise FailedLoad(f"no result in: {text.strip()}")
+    return {"requests_per_second": float(rate.group(1))}
+
+
+def of_oha(text: str) -> dict:
+    """The output of `oha --output-format json`."""
+    given = json.loads(text)
+    statuses, errors = given["statusCodeDistribution"], given["errorDistribution"]
+    wrong = {status: count for status, count in statuses.items() if status != OK}
+    wrong |= {error: count for error, count in errors.items() if error != LEFT_AT_THE_END}
+    if wrong:
+        raise FailedLoad(", ".join(f"{count} of {what}" for what, count in wrong.items()))
+    if not statuses:
+        raise FailedLoad("no answer")
+    latencies = given["latencyPercentiles"]
+    times = {f"{name}_ms": latencies[name] * MILLISECONDS for name in PERCENTILES}
+    return {"requests_per_second": given["summary"]["requestsPerSec"]} | times
