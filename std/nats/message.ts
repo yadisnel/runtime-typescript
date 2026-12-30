@@ -107,6 +107,11 @@ export class JsMessage {
     publish(this.#client, this.#reply, content);
   }
 
+  /** The program still works on the message, so the time to acknowledge it starts again. */
+  working$(): void {
+    publish(this.#client, this.#reply, "+WPI");
+  }
+
   /** The server never sends the message again. */
   term(): void {
     publish(this.#client, this.#reply, "+TERM");

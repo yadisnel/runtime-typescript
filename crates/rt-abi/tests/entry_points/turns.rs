@@ -124,6 +124,25 @@ fn no_microtask_of_a_parked_request_runs_in_the_middle_of_its_code() {
 }
 
 #[test]
+fn what_the_core_waits_for_is_of_the_core_also_when_a_request_ends_the_wait() {
+    extern "C-unwind" fn whose(_: *mut u8) {
+        log(if Owner::current() == Owner::CORE { "of the core" } else { "of a request" });
+    }
+    let _core = start();
+    let asked = promise();
+    let _asked = Heap::root(asked);
+    // SAFETY: a live promise and a function that takes nothing.
+    let wait_for_it = move || unsafe { wait(std::ptr::null_mut(), asked, whose, 0).expect("memory") };
+    run(Owner::CORE, ROOM, wait_for_it);
+    run(Owner::request(), ROOM, move || {
+        wait_for_it();
+        // SAFETY: a live promise without a value.
+        unsafe { resolve(asked, std::ptr::null()).expect("no value") };
+    });
+    assert_eq!(logged(), ["of the core", "of a request"]);
+}
+
+#[test]
 fn a_microtask_that_yields_belongs_to_the_request_that_asked_for_it() {
     extern "C-unwind" fn long(_: *mut u8) {
         let owner = Owner::current();

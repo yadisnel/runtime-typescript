@@ -3,6 +3,8 @@
 import type { HashMap } from "rt:collections";
 import type { Bytes } from "rt:bytes";
 import type { Logger, LogLevel } from "rt:log";
+import type { NatsClient } from "rt:nats";
+import type { Redis } from "rt:redis";
 import type { Duration, Timestamp } from "rt:time";
 
 export declare function serve(app: FetchApp | Router, options?: ServeOptions): Server;
@@ -53,7 +55,7 @@ export declare function action<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, 
 
 export declare function stream<I, O>(f: (ctx: Ctx, input: I) => AsyncIterable<O>, options?: { transport?: "sse" | "ws"; id?: (value: O) => string }): Stream<I, O>;
 
-export declare function task<I extends Sendable>(f: (input: I) => Promise<void>, options?: { retries?: i32; backoff?: Duration; concurrency?: i32; queue?: "core" | RedisBackend | NatsBackend }): Task<I>;
+export declare function task<I extends Sendable>(f: (input: I) => Promise<void>, options?: { retries?: i32; backoff?: Duration; concurrency?: i32; queue?: "core" | RedisBackend | NatsBackend; name?: string }): Task<I>;
 
 export declare function redirect(url: string, status?: 303 | 307 | 308, options?: { hosts?: readonly string[] }): never;
 
@@ -199,7 +201,7 @@ export interface CookieOptions { domain?: string; path?: string; expires?: Date;
 export interface SecurityHeaderOptions { csp?: string | false; hsts?: Duration | false; frame?: "deny" | "sameorigin" | false; referrerPolicy?: string | false; openerPolicy?: string | false; }
 export interface ClientOptions { baseUrl?: string; headers?: HeadersInit; timeout?: Duration; connectTimeout?: Duration; retries?: i32; allowPrivate?: boolean }
 export interface OutboundPolicy { readonly allowPrivate: boolean; readonly allow: readonly string[]; readonly deny: readonly string[]; readonly strict: boolean }
-export interface RedisBackend { readonly kind: "redis" }
-export interface NatsBackend { readonly kind: "nats" }
+export type RedisBackend = Redis;
+export type NatsBackend = NatsClient;
 type Sendable = unknown;
 type CoreId = i32;

@@ -1,0 +1,24 @@
+0 s: orders gets a run, delay 5, key one
+0 s: orders waits 1 s
+2 s: order 9007199254740993 1970-01-01T00:00:00.000Z 01ff undefined
+2 s: orders ends a run after attempt 2
+5 s: orders ends a run after attempt 3
+5 s: orders ends a run after attempt 4
+8 s: slow gets a run, delay 0, key none
+8 s: slow gets a run, delay 0, key none
+8 s: a starts
+8 s: slow gets a run, delay 0, key none
+9 s: b starts
+11 s: the process ends
+33 s: a ends
+34 s: b ends
+34 s: slow ends a run after attempt 1
+34 s: slow ends a run after attempt 1
+34 s: the process ended, 4 words of its runs
+34 s: slow gets a run, delay 0, key none
+A task with a shared queue needs a `name` of letters, digits, "_" and "-", which is the same in every process
+A task with a shared queue needs a `name` of letters, digits, "_" and "-", which is the same in every process
+There are two tasks with the name "orders"!ValidationError: /id: This field is required.
+!/at: This field is required.
+!/parts: This field is required.
+!No attempt of a run of the task orders came to its end, and there are no more

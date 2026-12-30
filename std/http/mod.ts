@@ -20,7 +20,14 @@ export { AnyAction, AnyQuery, type FunctionKind } from "./fn/function.ts";
 export { Query, query, type QueryOptions } from "./fn/query.ts";
 export { invalidate, redirect } from "./fn/redirect.ts";
 export { Stream, stream, type StreamOptions } from "./fn/stream.ts";
-export { type EnqueueOptions, Task, task, type TaskOptions } from "./fn/task.ts";
+export {
+  type EnqueueOptions,
+  type NatsBackend,
+  type RedisBackend,
+  Task,
+  task,
+  type TaskOptions,
+} from "./fn/task.ts";
 export { type Middleware, middleware } from "../web/middleware.ts";
 export { type FailedRequest, type HandlerKind, onRequestError } from "../web/insights.ts";
 export { type RateLimitOptions, rateLimit } from "../web/rate_limit.ts";
