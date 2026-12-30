@@ -10,7 +10,7 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 16] = [
+const TABLES: [&str; 17] = [
     "server.",
     "limits.",
     "gc.",
@@ -27,6 +27,7 @@ const TABLES: [&str; 16] = [
     "security.hsts",
     "security.frame",
     "storage.inline_types",
+    "i18n.routing",
 ];
 
 /// The value as the runtime reads it. The manifest has checked it against the schema.

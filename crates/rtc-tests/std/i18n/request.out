@@ -1,0 +1,20 @@
+en-US
+en-US
+es-MX
+"fr": fr
+"zz": es-MX
+"no-tag-": es-MX
+"cart": es-MX
+"es-a": es-MX
+"%": es-MX
+"": es-MX
+fr
+es-MX
+nothing, locale=fr; Path=/; Expires=...; HttpOnly; Secure; SameSite=Lax, then fr
+RangeError undefined The project has no locale `zz`, no cookie, then en-US
+RangeError undefined The project has no locale `no tag`, no cookie, then en-US
+<!DOCTYPE html><html><body><main><p>Cesta: 1 artículo</p><p>Cesta: 2 artículos</p><b>12,345.5</b></main></body></html>
+<!DOCTYPE html><html><body><main><p>Cart: 1 item</p><p>Cart: 2 items</p><b>12,345.5</b></main></body></html>
+<!DOCTYPE html><html><body><template id="s0"></template>wait<!--/s0--></body></html><template id="t0"><main><p>Cesta: 1 artículo</p><p>Cesta: 2 artículos</p><b>12,345.5</b></main></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script>
+<main><p>Cart: 1 item</p><p>Cart: 2 items</p><b>12,345.5</b></main>
+Error ERR_UI_CONTEXT A component asks for this before its first 'await'
