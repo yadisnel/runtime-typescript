@@ -16,3 +16,11 @@ before
 during
 of the route
 9 calls
+201 https://a.test/echo [0,255]
+204
+true https://a.test/new GET s=1
+GET none
+ERR_FETCH_FAILED ECONNRESET
+during
+mockFetch has no route for GET https://b.test/
+POST https://a.test/echo, GET https://a.test/login, POST https://a.test/old, GET https://a.test/new, GET https://a.test/new, GET https://a.test/cut, GET https://a.test/slow, GET https://b.test/

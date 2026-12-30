@@ -22,6 +22,7 @@ workspace = true
 rt-abi = { path = "../rt-abi" }
 rt-blake3 = { path = "../rt-blake3" }
 rt-doc = { path = "../rt-doc" }
+rt-encoding-core = { path = "../rt-encoding-core" }
 rt-fmt = { path = "../rt-fmt" }
 rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }
@@ -32,6 +33,7 @@ rt-migrate = { path = "../rt-migrate" }
 rt-names = { path = "../rt-names" }
 rt-pkg = { path = "../rt-pkg" }
 rt-project = { path = "../rt-project" }
+rt-std-browser = { path = "../rt-std-browser" }
 rt-std-http = { path = "../rt-std-http" }
 rt-std-net = { path = "../rt-std-net" }
 rt-std-sql = { path = "../rt-std-sql" }

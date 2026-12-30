@@ -10,6 +10,7 @@ pub mod entries;
 pub mod glob;
 pub mod graph;
 pub mod hash;
+pub mod hosted;
 pub mod internal;
 pub mod npm;
 pub mod provider;

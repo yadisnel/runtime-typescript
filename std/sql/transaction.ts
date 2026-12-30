@@ -3,10 +3,11 @@
 import type { Call } from "../lang/calls.ts";
 import { answered, SCRIPT, sqlCall } from "./calls.ts";
 import type { Connections } from "./connections.ts";
+import type { Database } from "./database.ts";
 import { SqlError } from "./errors.ts";
 import { type Dialect, SqlFragment, type SqlValue } from "./fragment.ts";
 import { SqlQuery } from "./query.ts";
-import { inTurn, type Runner, runnerOf, type Session, setRunner } from "./runner.ts";
+import { type Runner, runnerOf, type Session, setRunner, withConnection } from "./runner.ts";
 import { observed } from "./telemetry.ts";
 
 export interface TransactionOptions {
@@ -86,11 +87,10 @@ class Lane implements Runner {
   }
 }
 
-/** Runs the statements of `text` in the connection of a transaction. */
-export async function scriptIn(tx: Transaction, text: string): Promise<void> {
-  const session = await runnerOf(tx).session();
-  await inTurn(session, async () => {
-    (await answered(scriptCall(session.connection, text))).end();
+/** Runs the statements of `text` in a connection of a database, or in that of a transaction. */
+export async function scriptIn(owner: Database | Transaction, text: string): Promise<void> {
+  await withConnection(runnerOf(owner), async (connection) => {
+    (await answered(scriptCall(connection, text))).end();
   });
 }
 

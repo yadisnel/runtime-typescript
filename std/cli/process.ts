@@ -17,6 +17,11 @@ export function environment(): ReadonlyMap<string, string> {
   return variables;
 }
 
+/** Makes `given` the variables that the program reads from now on, as a test does (055 FR-005). */
+export function replaceEnvironment(given: ReadonlyMap<string, string>): void {
+  variables = given;
+}
+
 /** The arguments of the process, without the name of the program. */
 export function args(): string[] {
   return processArguments();

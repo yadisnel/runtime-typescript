@@ -20,10 +20,10 @@ use crate::tdz::name;
 pub const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
 /// The name of the export by default.
-const DEFAULT: &str = "default";
+pub(crate) const DEFAULT: &str = "default";
 
 /// The modules of the web standards that the router imports.
-const HEAD: &str = r#"import { serve } from "rt:web/serve";
+pub(crate) const HEAD: &str = r#"import { serve } from "rt:web/serve";
 import { called, type Host, type Place, type Route, routed } from "rt:web/router";
 import { through } from "rt:web/middleware";
 import type { Ctx } from "rt:web/context";
@@ -43,7 +43,7 @@ function answer(ctx: Ctx, route: number, method: string, values: readonly string
   switch (route) {
 ";
 /// Its end, and what the server calls for each request.
-const HANDLE: &str = "  }
+pub(crate) const HANDLE: &str = "  }
 }
 
 const APPLICATION = routed({ hosts: HOSTS, tree: TREE, routes: ROUTES }, answer, within);
@@ -320,7 +320,12 @@ fn methods(graph: &Graph, module: usize) -> Vec<(&'static str, (usize, Span))> {
 }
 
 /// Adds to `found` the values that `module` exports and `found` does not have. Those of `export *` come after its own.
-fn exports(graph: &Graph, module: usize, found: &mut BTreeMap<String, (usize, Span)>, seen: &mut HashSet<usize>) {
+pub(crate) fn exports(
+    graph: &Graph,
+    module: usize,
+    found: &mut BTreeMap<String, (usize, Span)>,
+    seen: &mut HashSet<usize>,
+) {
     let Some(program) = graph.modules[module].program.as_ref().filter(|_| seen.insert(module)) else { return };
     let mut own = Vec::new();
     let mut others = Vec::new();

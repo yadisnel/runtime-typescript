@@ -3,6 +3,11 @@
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { Outgoing } from "../http/client/exchange.ts";
 import { replaceServers } from "../http/client/replaced.ts";
+import { retyped } from "../lang/native.ts";
+import type { Uint8Array as Octets } from "../lang/typed_arrays.ts";
+import { failure, type Incoming, type Outgoing as Fetched } from "../web/fetch.ts";
+import { replaced } from "../web/replaced.ts";
+import type { Response as Answer } from "../web/response.ts";
 import { onEnd } from "./mocks.ts";
 
 /** Answers a request in place of its server. */
@@ -54,6 +59,7 @@ export class MockFetch {
     const read = [...routes.entries()].map(([pattern, answer]) => routeOf(pattern, answer));
     this.#routes = read.sort((a, b) => b.weight - a.weight);
     replaceServers((request) => this.#answered(request));
+    replaced.transport = { send: (request) => this.#fetched(request) };
   }
 
   /** Lets the requests go to their servers again, before the test ends. */
@@ -61,6 +67,7 @@ export class MockFetch {
     if (running === this) {
       running = null;
       replaceServers(null);
+      replaced.transport = undefined;
     }
   }
 
@@ -70,14 +77,36 @@ export class MockFetch {
     return this.#problems;
   }
 
-  async #answered({ method, url, headers, body }: Outgoing): Promise<Response> {
-    const { href } = url;
-    const request = new Request(href, { method, headers, body: body?.toText() ?? null });
+  /** The answer to a request of a client of `rt:http`. */
+  #answered({ method, url, headers, body }: Outgoing): Promise<Response> {
+    const given = body === null ? null : body.asUint8Array().slice();
+    return this.#routed(new Request(url.href, { method, headers, body: given }));
+  }
+
+  /** The answer to a request of `fetch`. */
+  async #fetched({ method, url, headers, body }: Fetched): Promise<Incoming> {
+    const given = body.isPresent
+      ? retyped<Octets, Uint8Array<ArrayBuffer>>(await body.bytes())
+      : null;
+    const request = new Request(url.href, { method, headers: [...headers], body: given });
+    const answer = retyped<Response, Answer>(await this.#routed(request));
+    if (answer.type === "error") {
+      const cut = new Error("request ECONNRESET");
+      cut.code = "ECONNRESET";
+      throw failure(cut.message, cut);
+    }
+    const { status, statusText } = answer;
+    return { status, statusText, headers: answer.headers, body: answer.body };
+  }
+
+  async #routed(request: Request): Promise<Response> {
+    const { method } = request;
+    const { href, origin, pathname, search } = new URL(request.url);
     this.calls.push(request.clone());
-    const plain = `${url.origin}${url.pathname}`;
+    const plain = `${origin}${pathname}`;
     const route = this.#routes.find((one) =>
       (one.method === "" || one.method === method) &&
-      one.url.test(one.hasQuery ? `${plain}${url.search}` : plain));
+      one.url.test(one.hasQuery ? `${plain}${search}` : plain));
     if (route === undefined) {
       const problem = `mockFetch has no route for ${method} ${href}`;
       this.#problems.push(problem);
