@@ -185,8 +185,8 @@ impl Interner {
             ("NonNullable", [well_known::UNKNOWN]) | ("ThisType", [_]) => self.object(Vec::new(), Vec::new()),
             ("NonNullable", [ty]) => {
                 let is_nullish = |m: &TypeId| [well_known::NULL, well_known::UNDEFINED].contains(m);
-                let kept: Vec<TypeId> = self.members(*ty).into_iter().filter(|m| !is_nullish(m)).collect();
-                self.union(&kept)
+                let kept: Vec<TypeId> = self.members_in_order(*ty).into_iter().filter(|m| !is_nullish(m)).collect();
+                self.union_in_order(&kept)
             }
             (_, [ty]) => {
                 let members = self.members_in_order(*ty).into_iter();
