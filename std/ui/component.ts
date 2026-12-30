@@ -1,4 +1,5 @@
 // The calls of the components, and what they ask of the page around them.
+import type { Ctx } from "../web/context.ts";
 import { nearest } from "./around.ts";
 import { type Element, Html, type Output } from "./html.ts";
 
@@ -57,6 +58,8 @@ export class Suspended extends Error {
 let isRunning = false;
 /** What the component that runs asked for. */
 let current: Requests | null = null;
+/** The request of the page that has the component that runs. */
+let ctx: Ctx | null = null;
 
 function check(): void {
   if (!isRunning) {
@@ -73,6 +76,12 @@ export function requests(): Requests {
   return current;
 }
 
+/** The request of the page of the component that runs; none for a page that no route has. */
+export function requestOfComponent(): Ctx | null {
+  check();
+  return ctx;
+}
+
 /** What the nearest component of `key` around the one that runs gave. */
 export function given(key: object): unknown {
   check();
@@ -87,8 +96,10 @@ export function writeComponent(to: Output, component: () => Element): void {
 function run(to: Output, known: Requests | null, component: () => Element): void {
   const wasRunning = isRunning;
   const outer = current;
+  const outerCtx = ctx;
   isRunning = true;
   current = known;
+  ctx = to.page.ctx;
   let given: Element = null;
   try {
     given = component();
@@ -100,6 +111,7 @@ function run(to: Output, known: Requests | null, component: () => Element): void
   } finally {
     isRunning = wasRunning;
     current = outer;
+    ctx = outerCtx;
   }
   to.element(given);
 }

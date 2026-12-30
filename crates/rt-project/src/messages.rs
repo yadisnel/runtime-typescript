@@ -22,6 +22,7 @@ use crate::text_names::{Field, Misfit, Names, field, is_no_number};
 const MODULE: &str = "rt:i18n/";
 const DEFINE: &str = "defineMessages";
 const TRANSLATE: &str = "t";
+const USE: &str = "useT";
 
 /// What the messages of the project have wrong, in the order of the program.
 pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
@@ -82,7 +83,7 @@ struct Tree {
 /// The tree of the base locale, and that of each translation with its locale and its place.
 type Trees = (Tree, Vec<(String, Misfit, Tree)>);
 
-/// A call of `t` with a key that is known.
+/// A call that gives the text of a key that is known.
 struct Translation {
     place: Misfit,
     wanted: BTreeSet<Placeholder>,
@@ -257,15 +258,30 @@ impl<'p> Finder<'p, '_> {
         self.calls_function(file, call, DEFINE).then_some((file, call))
     }
 
-    /// A call of `t` whose messages and key are known.
+    /// The messages that a call of `callee` gives a text of: `messages.t`, or what `useT(messages)` gave.
+    fn translated<'e>(&self, callee: &'e Expr) -> Option<(usize, &'e CallExpr)>
+    where
+        'p: 'e,
+    {
+        let file = self.names.file;
+        if let Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) = plain(callee)
+            && *name.sym == *TRANSLATE
+        {
+            return self.messages(file, obj);
+        }
+        let (file, value) = self.value(file, callee);
+        let Expr::Call(call) = value else { return None };
+        if !self.calls_function(file, call, USE) {
+            return None;
+        }
+        self.messages(file, &call.args.first()?.expr)
+    }
+
+    /// A call that gives a text, whose messages and key are known.
     fn translation(&self, call: &CallExpr) -> Option<Translation> {
         let Names { program, file } = self.names;
         let Callee::Expr(callee) = &call.callee else { return None };
-        let Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) = &**callee else { return None };
-        if *name.sym != *TRANSLATE {
-            return None;
-        }
-        let (of, messages) = self.messages(file, obj)?;
+        let (of, messages) = self.translated(callee)?;
         let key = known_text(program, file, &call.args.first()?.expr)?;
         let (base, translations) = self.trees(of, messages)?;
         let trees = translations.iter().map(|(_, _, tree)| tree).chain([&base]);

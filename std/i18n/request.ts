@@ -1,13 +1,15 @@
-// The locale of a request (049): its cookie, `Accept-Language` or the one of the project.
+// The locale of a request (049): that of its path, its cookie, `Accept-Language` or the one of the project.
 
+import { programSetting } from "../log/native.ts";
 import type { Ctx } from "../web/context.ts";
 import { followLocale } from "../web/validation_messages.ts";
 import { rangesOf } from "./negotiate.ts";
 
 const COOKIE = "locale";
 const YEAR = 365 * 24 * 60 * 60 * 1000;
-/** What may be the tag of a locale: `Intl` throws an error for another text, and a visitor may send any. */
-const TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+
+/** Whether the paths of the project start with their locale. */
+const HAS_PREFIX = programSetting("i18n.routing") === "prefix";
 
 let usual = "";
 
@@ -16,9 +18,16 @@ function embedded(tags: readonly string[]): string {
   return new Intl.NumberFormat([...tags]).resolvedOptions().locale;
 }
 
-/** Whether the project has `tag`, or one that is nearest to it. */
+/** Whether the project has `tag`, or one that is nearest to it. A visitor may send any text, which may be no tag. */
 function isEmbedded(tag: string): boolean {
-  return TAG.test(tag) && Intl.NumberFormat.supportedLocalesOf(tag).length > 0;
+  try {
+    return Intl.NumberFormat.supportedLocalesOf(tag).length > 0;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return false;
+    }
+    throw error;
+  }
 }
 
 /** The locale of what no request asks for: `i18n.default`. */
@@ -32,6 +41,12 @@ export function currentLocale(): string {
 export function locale(ctx?: Ctx): string {
   if (ctx === undefined) {
     return currentLocale();
+  }
+  if (HAS_PREFIX) {
+    const [, first = ""] = ctx.url.pathname.split("/", 2);
+    if (isEmbedded(first)) {
+      return embedded([first]);
+    }
   }
   const chosen = ctx.cookies.get(COOKIE);
   if (chosen !== undefined && isEmbedded(chosen)) {
