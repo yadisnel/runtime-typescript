@@ -116,7 +116,19 @@ function preload(image: ImageAsset, sources: Sources | undefined, sizes: string)
   });
 }
 
-/** An image of the project, in the format and the size that suit each screen. */
+/**
+ * An image of the project, in the format and the size that suit each screen.
+ * @example
+ * ```ts
+ * function Cover({ photo }: { photo: ImageAsset }) {
+ *   return <Image src={photo} alt="The harbour at dawn" sizes="100vw" priority />;
+ * }
+ * function smallest(photo: ImageAsset): ImageSource | undefined {
+ *   return photo.sources.at(0);
+ * }
+ * const props = (photo: ImageAsset): ImageProps => ({ src: photo, alt: "" });
+ * ```
+ */
 export function Image({
   src,
   alt,
@@ -179,7 +191,16 @@ export interface FontProps {
   readonly display?: "swap" | "optional";
 }
 
-/** Makes the family of a font known to the page, and tells the browser to ask for it before it reads the text. */
+/**
+ * Makes the family of a font known to the page, and tells the browser to ask for it before it reads the text.
+ * @example
+ * ```ts
+ * function Titles({ font }: { font: FontAsset }) {
+ *   return <Font font={font} display="optional" />;
+ * }
+ * const props = (font: FontAsset): FontProps => ({ font });
+ * ```
+ */
 export function Font({ font, display = "swap" }: FontProps): JSX.Element {
   return new Html((to) => {
     const content = to.inner(to.scope);
@@ -201,6 +222,13 @@ export function Font({ font, display = "swap" }: FontProps): JSX.Element {
 /**
  * The file `path` of the folder `assets/` of the project. The build reads the path, which is a text in the call, and puts
  * the file in its place.
+ * @example
+ * ```ts
+ * function link(file: AssetRef) {
+ *   return <a href={file.url} type={file.type}>Prices</a>;
+ * }
+ * const prices = () => link(asset("prices.txt"));
+ * ```
  */
 export function asset(path: string): AssetRef;
 /** The call as the build leaves it. */

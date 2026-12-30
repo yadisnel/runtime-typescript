@@ -111,7 +111,7 @@ pub(crate) fn reached(model: &Model<'_>, first: Vec<FunctionId>) -> BTreeSet<Fun
 }
 
 /// The function that `expr`, an expression of `file`, always is.
-fn function_of(model: &Model<'_>, file: usize, expr: &Expr) -> Option<FunctionId> {
+pub(crate) fn function_of(model: &Model<'_>, file: usize, expr: &Expr) -> Option<FunctionId> {
     match peel(expr) {
         Expr::Arrow(arrow) => model.function_at(Node::new(file, arrow.span)),
         Expr::Fn(function) => model.function_at(Node::new(file, function.function.span)),

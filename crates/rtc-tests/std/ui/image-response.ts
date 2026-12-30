@@ -81,4 +81,9 @@ const FILE = "d09GMgABAAAAAAOEABAAAAAACYwAAAMqAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIm
   "JAAA0xx3R4ocJWq06DFixoodFic8brwIgala6EsSAEgCHcchgFAjQNJVCwg6GllUfaGYHcaSkbV9QWOPv5xLM/AVZ8j7FODTt1A1" +
   "llNVN9VRNHKlqqmuYYIodjtFtllUIoiR3eFMD0GOOjrRjV70o+TTnprkomNcJr/wHVJ1WaV8HlUp5ZHFzoQ0nvZIo+KSvHKMywAA";
 
-export const boxes: FontAsset = { family: "Boxes", url: `data:font/woff2;base64,${FILE}` };
+export const boxes: FontAsset = {
+  family: "Boxes",
+  weight: "400",
+  style: "normal",
+  url: `data:font/woff2;base64,${FILE}`,
+};

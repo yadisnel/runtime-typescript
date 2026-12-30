@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use rtc_types::intern::{Interner, Property, TypeId, well_known};
 use rtc_types::ir::Program;
 
-use crate::validated::{Asked, Classes, Kind, Refinements, asked_with};
+use crate::validated::{Asked, Classes, DATE, Kind, Refinements, asked_with};
 
 /// The word for the kind of value that a type with parts, or without a single value, asks.
 #[must_use]
@@ -99,7 +99,9 @@ impl Source<'_> {
     /// What `toJSON` of the objects of a class gives: the text of a date, and anything for the other classes.
     fn instance(&self, ty: TypeId) -> Vec<String> {
         let class = self.types.class_place(ty).map(|class| self.program.classes[class].name.as_str());
-        if class == Some("Date") { vec![typed("string"), "\"format\":\"date-time\"".to_owned()] } else { Vec::new() }
+        // Before the program is linked, a `Date` is an interface.
+        let name = class.or_else(|| self.program.library_interface_in(self.types, ty).map(|(name, _)| name));
+        if name == Some(DATE) { vec![typed("string"), "\"format\":\"date-time\"".to_owned()] } else { Vec::new() }
     }
 
     fn takes_undefined(&mut self, ty: TypeId) -> Result<bool, TypeId> {

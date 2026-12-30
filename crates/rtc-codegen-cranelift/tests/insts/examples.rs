@@ -32,7 +32,7 @@ pub fn files(root: &Path) -> Vec<PathBuf> {
     let programs = of_library.iter().map(|example| {
         let path = folder.join(&example.name).with_extension("ts");
         // Every program of `rt` sees the types of its environment, also one that imports nothing.
-        write(&path, &format!("// \environmentn{}", example.code));
+        write(&path, &format!("// @environment\n{}", example.code));
         write(&path.with_extension("out"), &example.output);
         path
     });

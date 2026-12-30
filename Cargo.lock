@@ -887,8 +887,10 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-cldr",
+ "rt-doc",
  "rt-gc",
  "rt-object",
+ "rt-project",
  "rt-std-cli",
  "rt-std-http",
  "rt-std-lang",

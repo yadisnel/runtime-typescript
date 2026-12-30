@@ -54,7 +54,17 @@ function Token(): Element {
   });
 }
 
-/** A form that posts its fields to `action`. */
+/**
+ * A form that posts its fields to `action`.
+ * @example
+ * ```ts
+ * import { type Ctx, formAction } from "rt:http";
+ * const signUp = formAction(async (_ctx: Ctx, input: { email: string }) => input.email);
+ * function Join(rest: Omit<FormProps, "action">) {
+ *   return <Form {...rest} action={signUp}><button>Join</button></Form>;
+ * }
+ * ```
+ */
 export function Form({ action, children, ...rest }: FormProps): Element {
   return new Html((to) => {
     const hasResult = action.hasResult$;
@@ -104,7 +114,14 @@ function described(about: readonly string[], isWrong: boolean): JSX.InputHTMLAtt
   return isWrong ? { ...texts, "aria-invalid": "true" } : texts;
 }
 
-/** An input with its label, what is wrong with it and, inside, what helps to fill it in. */
+/**
+ * An input with its label, what is wrong with it and, inside, what helps to fill it in.
+ * @example
+ * ```ts
+ * const email: FieldProps = { name: "email", label: "Email", type: "email", required: true };
+ * const page = <Field {...email}>We write to you once a month.</Field>;
+ * ```
+ */
 export function Field(props: FieldProps): Element {
   const { hasResult, failure } = useContext(FORM);
   const { label, children, ...rest } = props;

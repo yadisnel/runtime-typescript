@@ -10,8 +10,25 @@ const RETRIES: i32 = 3;
 const BACKOFF = Duration.seconds(1);
 const CONCURRENCY: i32 = 10;
 
-/** The server of a queue that the processes share: a client of `rt:redis` or of `rt:nats`. */
+/**
+ * A queue that the processes share in a server of Redis.
+ * @example
+ * ```ts
+ * function reminders(redis: RedisBackend): Task<string> {
+ *   return task(async (name: string) => console.log(name), { queue: redis });
+ * }
+ * ```
+ */
 export type RedisBackend = Redis;
+/**
+ * A queue that the processes share in a server of NATS.
+ * @example
+ * ```ts
+ * function reminders(nats: NatsBackend): Task<string> {
+ *   return task(async (name: string) => console.log(name), { queue: nats });
+ * }
+ * ```
+ */
 export type NatsBackend = NatsClient;
 
 export interface TaskOptions {

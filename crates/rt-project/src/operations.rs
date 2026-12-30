@@ -8,7 +8,8 @@ use rtc_analysis::uses::CallSite;
 use rtc_resolve::router::{Handler, handlers};
 use rtc_resolve::rules::Root;
 use rtc_swc::ast::{
-    Decl, ExportSpecifier, Expr, Lit, ModuleDecl, ModuleExportName, ModuleItem, Pat, Prop, PropName, PropOrSpread, Stmt,
+    Decl, ExportSpecifier, Expr, Lit, ModuleDecl, ModuleExportName, ModuleItem, Pat, Prop, PropName, PropOrSpread,
+    Stmt, VarDeclarator,
 };
 use rtc_swc::common::Spanned as _;
 use rtc_types::intern::{Interner, Type, TypeId};
@@ -18,7 +19,7 @@ use crate::analysis::{Analysis, analyse};
 use crate::disk::Disk;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
-use crate::request_data::{is_of, reached};
+use crate::request_data::{function_of, is_of, reached};
 
 /// The folders of the classes of a request and of its errors.
 const WEB: [&str; 2] = ["rt:http/", "rt:web/"];
@@ -161,10 +162,44 @@ fn exported(analysis: &Analysis, model: &Model<'_>, module: usize, name: &str) -
     model.function_of(model.export(file, name)?)
 }
 
+/// The functions of the middleware that the module `module` of the graph exports by default: that one, or those that
+/// the call of `middleware` takes.
+fn steps_of(analysis: &Analysis, model: &Model<'_>, module: usize) -> Vec<FunctionId> {
+    if let Some(function) = exported(analysis, model, module, "default") {
+        return vec![function];
+    }
+    let file = analysis.typed.iter().position(|typed| *typed == module);
+    let Some((file, checked)) = file.and_then(|file| Some((file, model.program.module(file)?))) else {
+        return Vec::new();
+    };
+    let given = checked.ast.body.iter().find_map(|item| match item {
+        ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => Some(peel(&export.expr)),
+        _ => None,
+    });
+    let made = match given {
+        Some(Expr::Ident(name)) => checked.ast.body.iter().find_map(|item| value_of(item, &name.sym)),
+        other => other,
+    };
+    let Some(Expr::Call(call)) = made.map(peel) else { return Vec::new() };
+    call.args.iter().filter_map(|argument| function_of(model, file, &argument.expr)).collect()
+}
+
+/// What the variable `name` has when `item` declares it.
+fn value_of<'a>(item: &'a ModuleItem, name: &str) -> Option<&'a Expr> {
+    let declared = match item {
+        ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => &export.decl,
+        ModuleItem::Stmt(Stmt::Decl(declared)) => declared,
+        _ => return None,
+    };
+    let Decl::Var(var) = declared else { return None };
+    let is_it = |one: &&VarDeclarator| matches!(&one.name, Pat::Ident(ident) if ident.sym == *name);
+    var.decls.iter().find(is_it)?.init.as_deref()
+}
+
 fn operation(analysis: &Analysis, model: &Model<'_>, handler: Handler) -> Option<Operation> {
     let Handler { host, pattern, method, file, module, middleware } = handler;
     let function = exported(analysis, model, file, method)?;
-    let around = middleware.iter().filter_map(|module| exported(analysis, model, *module, "default"));
+    let around = middleware.iter().flat_map(|module| steps_of(analysis, model, *module));
     let program = model.program;
     let mut types = program.types.clone();
     let mut operation = Operation {

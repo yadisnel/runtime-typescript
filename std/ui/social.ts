@@ -3,15 +3,10 @@
 import { type Bytes, bytesOver } from "../bytes/bytes.ts";
 import { Call } from "../lang/calls.ts";
 import { i64 } from "../num/convert.ts";
+import type { FontAsset } from "./assets.tsx";
 import type { Element } from "./html.ts";
 import { socialModule } from "./native.ts";
 import { renderToString } from "./render.ts";
-
-/** What the import of a font gives. */
-export interface FontAsset {
-  readonly family: string;
-  readonly url: string;
-}
 
 export interface ImageResponseOptions {
   width: i32;

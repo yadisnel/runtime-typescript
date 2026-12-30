@@ -4,9 +4,10 @@
 import { cached } from "../cache/data.ts";
 import { i32 } from "../num/convert.ts";
 import type { Ctx } from "../web/context.ts";
+import type { FontAsset } from "./assets.tsx";
 import type { Element } from "./html.ts";
 import { SOCIAL_SIZE } from "./page_head.ts";
-import { drawnImage, type FontAsset } from "./social.ts";
+import { drawnImage } from "./social.ts";
 
 /** Five minutes, the time for which the default life of the cache asks nobody. */
 const CACHE_CONTROL = "public, max-age=300";

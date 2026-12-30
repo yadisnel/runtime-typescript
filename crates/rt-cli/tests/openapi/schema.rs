@@ -145,8 +145,7 @@ impl Checker<'_> {
             let at = format!("{at}.{name}");
             let own = schema.get("properties").and_then(|properties| properties.get(name));
             let patterns = schema.get("patternProperties").and_then(Value::as_object);
-            let by_pattern =
-                patterns.into_iter().flat_map(Object::iter).filter(|(pattern, _)| matches(pattern, name));
+            let by_pattern = patterns.into_iter().flat_map(Object::iter).filter(|(pattern, _)| matches(pattern, name));
             let mut rules: Vec<&Value> = own.into_iter().chain(by_pattern.map(|(_, schema)| schema)).collect();
             if rules.is_empty() {
                 rules.extend(schema.get("additionalProperties"));
