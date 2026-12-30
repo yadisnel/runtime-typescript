@@ -43,7 +43,11 @@ fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
         let reads = !runs && !["rt_fix", "rt_build"].contains(&name);
         assert_eq!(at(tool, "annotations/readOnlyHint").as_bool(), Some(reads), "{name}");
         assert_eq!(at(tool, "annotations/destructiveHint").as_bool(), Some(runs || name == "rt_fix"), "{name}");
-        assert_eq!(at(tool, "annotations/openWorldHint").as_bool(), Some(runs || name == "rt_registry_search"), "{name}");
+        assert_eq!(
+            at(tool, "annotations/openWorldHint").as_bool(),
+            Some(runs || name == "rt_registry_search"),
+            "{name}"
+        );
     }
 }
 
@@ -337,6 +341,7 @@ fn a_build_may_be_the_one_that_is_published() {
         build: Box::new(|release| Built { ok: release, ..Built::default() }),
         test: Box::new(|_| Err("no tests".to_owned())),
         route: Box::new(|_| Err("no application".to_owned())),
+        search: Box::new(|_| Err("no registry".to_owned())),
     };
     let server = rt_mcp::server::Server::new(host);
     for (arguments, release) in [("{}", false), (r#"{"release":false}"#, false), (r#"{"release":true}"#, true)] {
@@ -393,6 +398,7 @@ fn a_tool_that_panics_says_that_rt_has_a_defect() {
         build: Box::new(|_| panic!("no tree")),
         test: Box::new(|_| Err("no tests".to_owned())),
         route: Box::new(|_| Err("no application".to_owned())),
+        search: Box::new(|_| Err("no registry".to_owned())),
     };
     let server = rt_mcp::server::Server::new(host);
     let why = called(&server, "rt_build", "{}").expect_err("a panic");

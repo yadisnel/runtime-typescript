@@ -187,7 +187,7 @@ fn code(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Comment, with_links};
+    use super::{Comment, for_readers, with_links};
 
     #[test]
     fn each_tag_says_its_part_and_one_that_is_not_known_is_kept() {

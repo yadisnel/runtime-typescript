@@ -91,7 +91,8 @@ fn a_registry_gives_its_advisories() {
 #[test]
 fn a_registry_finds_the_packages_that_fit_some_words() {
     let folder = Folder::new(&[]);
-    let one = r#"{"name":"@acme/dates","description":"Dates & hours.","version":"2.0.0","published":"2026-12-29T10:00:00Z"}"#;
+    let one =
+        r#"{"name":"@acme/dates","description":"Dates & hours.","version":"2.0.0","published":"2026-12-29T10:00:00Z"}"#;
     let address = serve(move |asked| match asked.line.as_str() {
         "GET /api/v1/search?q=dates%20%26%20%C3%B1 HTTP/1.1" => {
             (200, Vec::new(), format!("{{\"total\":1,\"page\":1,\"packages\":[{one}]}}").into_bytes())
@@ -100,11 +101,8 @@ fn a_registry_finds_the_packages_that_fit_some_words() {
         _ => (404, Vec::new(), Vec::new()),
     });
     let found = registries(&folder, false).search(&address, "dates & ñ").expect("the packages");
-    let wanted = Found {
-        name: "@acme/dates".to_owned(),
-        version: "2.0.0".to_owned(),
-        description: "Dates & hours.".to_owned(),
-    };
+    let wanted =
+        Found { name: "@acme/dates".to_owned(), version: "2.0.0".to_owned(), description: "Dates & hours.".to_owned() };
     assert_eq!(found, [wanted]);
     for words in ["", "other"] {
         let wrong = told(&registries(&folder, false).search(&address, words).expect_err("no package"));

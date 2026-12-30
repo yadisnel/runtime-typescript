@@ -255,8 +255,8 @@ impl Server {
         let made = match tool.input.refuse(&Value::Object(arguments.clone()), "the arguments") {
             Some(wrong) => Err(wrong),
             None => guarded(name, || {
-                let _writing =
-                    (!matches!(tool.effect, Effect::Reads | Effect::Asks)).then(|| self.writing.lock().unwrap_or_else(PoisonError::into_inner));
+                let _writing = (!matches!(tool.effect, Effect::Reads | Effect::Asks))
+                    .then(|| self.writing.lock().unwrap_or_else(PoisonError::into_inner));
                 (tool.run)(&self.host, &arguments)
             }),
         };

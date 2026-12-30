@@ -49,9 +49,7 @@ fn the_library_shows_what_a_program_can_name() {
 #[test]
 fn every_symbol_of_the_library_says_what_it_is() {
     let wrong = library().warnings;
-    assert!(wrong.is_empty(), "{} comments to write:
-{}", wrong.len(), wrong.join("
-"));
+    assert!(wrong.is_empty(), "{} comments to write:\n{}", wrong.len(), wrong.join("\n"));
 }
 
 #[test]
