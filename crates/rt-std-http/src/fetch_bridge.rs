@@ -280,8 +280,14 @@ fn ended_with(ended: Result<Reply, Failure>, exchange: &Exchange, options: &Opti
     match ended {
         Ok(reply) => {
             let mut answered = replied(reply, exchange);
-            if answered.apart.is_none() {
-                answered.response = of_browser(answered.response);
+            match (&answered.apart, &options.dev) {
+                (None, _) => answered.response = of_browser(answered.response),
+                (Some(Apart::Stream(sending)), Some(dev)) => {
+                    if let Some(script) = dev.script(&mut answered.response.headers) {
+                        sending.end_with(script);
+                    }
+                }
+                (Some(_), _) => {}
             }
             answered
         }
