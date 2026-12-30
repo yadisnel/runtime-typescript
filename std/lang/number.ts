@@ -1,7 +1,9 @@
 // The members of `Number` (019 `contracts/api-number-math.md`). The rules for the names are those of `array.ts`.
 
-import { numberText } from "./intl.ts";
+import { digitsText, numberText } from "./intl.ts";
 import {
+  bigintFromString,
+  bigintToString,
   integer,
   mathAbs,
   mathTrunc,
@@ -11,6 +13,7 @@ import {
   numberToFixed,
   numberToPrecision,
   numberToString,
+  stringSlice,
   textOf,
   toNumber,
 } from "./native.ts";
@@ -88,6 +91,30 @@ export function toString$0(self: number): string {
 
 export function toString(self: number, radix?: number): string {
   return numberToString(self, radix ?? 10);
+}
+
+// Those whose name has `$long` are for an integer of 64 bits: a `number` does not hold all of them.
+
+export function toFixed$long<T>(self: T, digits?: number): string {
+  // The 0 has the decimals, and says no to a count out of the range.
+  const zero = numberToFixed(0, digits ?? 0);
+  return `${textOf(self)}${stringSlice(zero, 1, zero.length)}`;
+}
+
+export function toLocaleString$long<T>(
+  self: T,
+  locales?: Intl.LocalesArgument,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return digitsText(textOf(self), locales, options);
+}
+
+export function toString$long$0<T>(self: T): string {
+  return textOf(self);
+}
+
+export function toString$long<T>(self: T, radix?: number): string {
+  return bigintToString(bigintFromString(textOf(self)), radix ?? 10);
 }
 
 export function valueOf(self: number): number {

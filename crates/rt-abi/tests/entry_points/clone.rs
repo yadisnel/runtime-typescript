@@ -11,6 +11,7 @@ use rt_abi::entry::{rt_alloc_array, rt_string_from_utf8};
 use rt_abi::error::ErrorObject;
 use rt_abi::object::kind;
 use rt_abi::string_object::bytes;
+use rt_abi::value_entry::{rt_value_key, rt_value_size};
 use rt_abi::{HELD_UNION, LIST};
 use rt_gc::header::{Header, Region};
 use rt_gc::object::header;
@@ -238,4 +239,63 @@ fn a_function_a_promise_a_symbol_and_a_weak_reference_have_no_copy() {
     // SAFETY: a live key, and no value.
     let cell = unsafe { Heap::weak_cell(one.cast(), std::ptr::null_mut(), std::ptr::null_mut()) };
     assert_eq!(refused(cell.expect("a cell").as_ptr()), says("a weak reference"));
+}
+
+/// The key of a list with `object`.
+fn key(object: *mut u8) -> String {
+    let (array, _root) = list(object, HEAP);
+    // SAFETY: a live array.
+    text(unsafe { rt_value_key(array) })
+}
+
+/// A node of the heap with a number and the node that follows it, which a root keeps.
+fn numbered(name: &str, value: u64, next: *mut u8) -> (*mut u8, RootHandle) {
+    let _next = NonNull::new(next).map(Heap::root);
+    let name = string(name, HEAP);
+    let _name = Heap::root(array_object(name));
+    let made = node(name, next, Region::Heap);
+    // SAFETY: a live node.
+    unsafe { (*made.as_ptr()).value = value };
+    (address(made), Heap::root(made.cast()))
+}
+
+#[test]
+fn two_values_have_the_same_key_only_when_they_are_equal() {
+    let _core = start();
+    let (one, _one) = numbered("a", 1, std::ptr::null_mut());
+    let (same, _same) = numbered("a", 1, std::ptr::null_mut());
+    assert_eq!(key(one), key(same));
+    let (number, _number) = numbered("a", 2, std::ptr::null_mut());
+    let (name, _name) = numbered("b", 1, std::ptr::null_mut());
+    let (longer, _longer) = numbered("a", 1, one);
+    let (deeper, _deeper) = numbered("a", 1, name);
+    let keys: std::collections::BTreeSet<String> = [one, number, name, longer, deeper].map(key).into();
+    assert_eq!(keys.len(), 5);
+}
+
+#[test]
+fn the_size_of_a_value_has_all_that_it_reaches() {
+    let _core = start();
+    let size = |object| {
+        let (array, _root) = list(object, HEAP);
+        // SAFETY: a live array.
+        unsafe { rt_value_size(array) }
+    };
+    let (short, _short) = numbered("a", 1, std::ptr::null_mut());
+    let (long, _long) = numbered(&"a".repeat(1000), 1, std::ptr::null_mut());
+    let (both, _both) = numbered("a", 1, long);
+    assert_eq!(size(long) - size(short), 999);
+    assert!(size(both) > size(long) + i64::try_from(size_of::<Node>()).expect("a size"));
+}
+
+#[test]
+fn a_promise_is_no_part_of_a_key() {
+    let _core = start();
+    let promise = Heap::alloc(PROMISE, 40);
+    let (array, _root) = list(promise.as_ptr(), HEAP);
+    // SAFETY: a live array.
+    let error = unsafe { caught(|| _ = rt_value_key(array)).expect("an error").cast::<ErrorObject>().as_ref() };
+    assert_eq!(text(error.code), "ERR_NOT_SENDABLE");
+    // SAFETY: a live array.
+    assert_eq!(unsafe { rt_value_size(array) }, 0);
 }

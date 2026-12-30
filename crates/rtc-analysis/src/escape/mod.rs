@@ -27,6 +27,7 @@ use crate::mono::THEN;
 use crate::natives::Arguments;
 use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
+use crate::served::{self, SERVE};
 
 /// The size under which a function that runs inside and outside requests is compiled twice (cost rule of
 /// `contracts/escape-rules.md`).
@@ -275,8 +276,7 @@ impl Down<'_, '_> {
     fn start(&mut self, reach: &Reach, handlers: &[(usize, String)], facts: &Facts) {
         let roots = request_roots(self.known.model, handlers);
         for id in &roots {
-            let levels = self.everywhere(*id, (Level::Request, Reason::Caller));
-            self.join(*id, &Context { levels, inside: true, outside: false });
+            self.of_requests(*id);
         }
         if self.known.model.program.thenables.is_some() {
             // The runtime calls the `then` of the objects of the program.
@@ -288,12 +288,16 @@ impl Down<'_, '_> {
                 self.any_caller(id);
             }
         }
+        let server = served::file_of(self.known.model, SERVE);
         for id in &reach.functions {
             if self.known.model.functions[*id].kind == FunctionKind::Module {
                 self.join(*id, &Context { outside: true, ..Context::default() });
             }
+            let is_server = Some(self.known.model.functions[*id].node.file) == server;
             for leaked in &self.known.built[*id].leaked {
-                if facts.served.iter().all(|served| served.function != *leaked) {
+                if is_server {
+                    self.of_requests(*leaked);
+                } else if facts.served.iter().all(|served| served.function != *leaked) {
                     self.any_caller(*leaked);
                 }
             }
@@ -307,6 +311,12 @@ impl Down<'_, '_> {
     fn everywhere(&self, id: FunctionId, level: (Level, Reason)) -> BTreeMap<Place, (Level, Reason)> {
         let places = |label: &Label| [false, true].map(|content| (Place { label: *label, content }, level));
         self.known.built[id].labels.keys().flat_map(places).collect()
+    }
+
+    /// Only code of a request calls `id`, and it keeps nothing after it.
+    fn of_requests(&mut self, id: FunctionId) {
+        let levels = self.everywhere(id, (Level::Request, Reason::Caller));
+        self.join(id, &Context { levels, inside: true, outside: false });
     }
 
     /// Code nothing is known of may call `id`, inside a request or outside.

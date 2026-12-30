@@ -9,7 +9,7 @@ const SWAP =
   "h&&(document.head.prepend(h.content),h.remove())};";
 
 function started(element: Element, page: Page): Output {
-  const output = new Output(page, null, null);
+  const output = new Output(page, { block: null, choice: null, boundary: null });
   output.element(element);
   return output;
 }
@@ -34,7 +34,9 @@ function withHead(html: string, head: string): string {
 /** The HTML of an element, after every part of it. */
 export async function renderToString(element: Element): Promise<string> {
   const output = started(element, new Page(true));
-  await output.settled();
+  if (output.waiting !== null) {
+    await output.waiting.settled();
+  }
   return shellOf(output);
 }
 
@@ -48,7 +50,9 @@ interface Ready {
 export async function* chunksOf(element: Element): AsyncGenerator<string, void, void> {
   const page = new Page(false);
   const output = started(element, page);
-  await output.settled();
+  if (output.waiting !== null) {
+    await output.waiting.settled();
+  }
   yield shellOf(output);
   const waiting = new Map<Block, Promise<Ready>>();
   const sent = new Set<Block>();
@@ -56,7 +60,9 @@ export async function* chunksOf(element: Element): AsyncGenerator<string, void, 
   let script = SWAP;
   while (page.blocks.length > 0 || waiting.size > 0) {
     for (const block of page.blocks.splice(0)) {
-      waiting.set(block, block.content.then((content) => ({ block, content })));
+      if (block.content !== null) {
+        waiting.set(block, block.content.then((content) => ({ block, content })));
+      }
     }
     const ready = await Promise.race(waiting.values());
     waiting.delete(ready.block);

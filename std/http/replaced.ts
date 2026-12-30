@@ -1,10 +1,10 @@
 // What answers the requests of a test in place of the servers (055 FR-004).
-import { Bytes } from "../../bytes/bytes.ts";
-import { retyped } from "../../lang/native.ts";
-import { NetError } from "../../net/errors.ts";
-import { wholeOf, wrapped } from "../../net/native.ts";
-import type { AbortSignal as Watched } from "../../web/abort.ts";
-import type { Opened, Outgoing } from "./exchange.ts";
+import { Bytes } from "../bytes/bytes.ts";
+import { retyped } from "../lang/native.ts";
+import { NetError } from "../net/errors.ts";
+import { wholeOf, wrapped } from "../net/native.ts";
+import type { AbortSignal as Watched } from "../web/abort.ts";
+import type { Opened, Outgoing } from "./client/exchange.ts";
 
 /** Gives the answer to a request that goes to no server. */
 type Answerer = (request: Outgoing) => Promise<Response>;

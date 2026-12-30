@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-use rt_std_nats::consumer::{Puller, get, publish, put};
+use rt_std_nats::consumer::{Puller, create, get, publish, put, replace};
 use rt_std_nats::error::Error;
 use rt_std_nats::kv::Bucket;
 use rt_std_nats::servers::Server as Address;
@@ -135,6 +135,22 @@ fn a_fetch_gives_what_there_is() {
 fn a_bucket_keeps_values_and_a_stream_says_where_a_message_is() {
     let server = serve(|line| {
         Some(match line {
+            line if line.starts_with("HPUB $KV.users.") => {
+                let is_last = line.contains("Sequence: 7\r\n") || line.contains("Sequence: 9\r\n");
+                reply(
+                    line,
+                    match (is_last, line.contains(".gone")) {
+                        (true, false) => r#"{"stream":"KV_users","seq":8}"#,
+                        (true, true) => r#"{"stream":"KV_users","seq":10}"#,
+                        _ => r#"{"error":{"code":400,"err_code":10071,"description":"wrong last sequence: 9"}}"#,
+                    },
+                )
+            }
+            // Deleted: the headers are `KV-Operation: DEL`.
+            line if line.contains("STREAM.MSG.GET.KV_users") && line.contains("gone") => reply(
+                line,
+                r#"{"message":{"subject":"$KV.users.gone","seq":9,"hdrs":"TkFUUy8xLjANCktWLU9wZXJhdGlvbjogREVMDQoNCg=="}}"#,
+            ),
             line if line.contains("PUB $KV.users.ada") => reply(line, r#"{"stream":"KV_users","seq":7}"#),
             line if line.contains("STREAM.MSG.GET.KV_users") && line.contains("ada") => reply(
                 line,
@@ -153,6 +169,10 @@ fn a_bucket_keeps_values_and_a_stream_says_where_a_message_is() {
     assert_eq!((entry.value, entry.revision), (Some(b"hi".to_vec()), 7));
     assert_eq!(run(get(&session, &bucket, "bob")), Ok(None));
     assert_eq!(run(put(&session, &bucket, "a b", None)).unwrap_err().code(), "ERR_NATS_CONFIG");
+    assert_eq!(run(replace(&session, &bucket, "ada", b"new", 7)), Ok(Some(8)));
+    assert_eq!(run(replace(&session, &bucket, "ada", b"late", 6)), Ok(None));
+    assert_eq!(run(create(&session, &bucket, "ada", b"new")), Ok(None));
+    assert_eq!(run(create(&session, &bucket, "gone", b"back")), Ok(Some(10)));
     let stored = run(publish(&session, "$KV.users.ada", &[], b"x")).expect("a place");
     assert_eq!((stored.stream.as_str(), stored.sequence, stored.is_duplicate), ("KV_users", 7, false));
 }

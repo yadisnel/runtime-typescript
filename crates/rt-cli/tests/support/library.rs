@@ -13,7 +13,8 @@ use rt_project::project::Project;
 use rtc_diag::{Diagnostic, Origin, Report, terminal};
 use rtc_resolve::provider::MemoryProvider;
 
-const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
+/// Without the metrics of a server, whose module would be in every program.
+const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\n";
 
 /// The declarations of the modules, as their contracts write them.
 const DECLARED: &str = "crates/rtc-tests/std";
@@ -83,10 +84,13 @@ pub fn check(files: &[(String, String)]) -> Analysis {
     let is_imported = |name: &String| files.iter().any(|(_, text)| text.contains(&format!("\"rt:{name}\"")));
     let shared = shared_folders();
     for name in names.iter().chain(&shared).filter(|_| names.iter().any(is_imported)) {
-        let folder = module_folder(name, files);
-        for path in files_in(&folder) {
-            let at = library.join(name).join(path.strip_prefix(&folder).expect("a file of the module"));
-            provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the module"));
+        // The declarations go over the files of the module, which others import.
+        let own = root().join("std").join(name);
+        for folder in [own, module_folder(name, files)].iter().filter(|folder| folder.is_dir()) {
+            for path in files_in(folder) {
+                let at = library.join(name).join(path.strip_prefix(folder).expect("a file of the module"));
+                provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the module"));
+            }
         }
     }
     let project = Project { folder: "/p".into(), manifest: manifest::read(MANIFEST, 0).expect("a right manifest") };

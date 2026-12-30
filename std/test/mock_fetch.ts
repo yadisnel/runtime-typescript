@@ -2,7 +2,7 @@
 
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { Outgoing } from "../http/client/exchange.ts";
-import { replaceServers } from "../http/client/replaced.ts";
+import { replaceServers } from "../http/replaced.ts";
 import { retyped } from "../lang/native.ts";
 import type { Uint8Array as Octets } from "../lang/typed_arrays.ts";
 import { failure, type Incoming, type Outgoing as Fetched } from "../web/fetch.ts";

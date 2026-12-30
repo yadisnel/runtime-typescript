@@ -153,6 +153,11 @@ fn with_library<'a>(parts: &[(String, String)], inner: impl Iterator<Item = &'a 
     let mut manifest = std::fs::read_to_string(root().join("std/rt.toml")).expect("the manifest of the library");
     for file in inner {
         writeln!(manifest, "\"./{file}\" = \"{file}.ts\"").expect("a text");
+        // Neither of one that is not public.
+        let module = file.split('/').next().unwrap_or(file);
+        if !has_module(module) {
+            files.insert_file(&format!("/toolchain/std/{module}/mod.ts"), Vec::new());
+        }
     }
     for (name, text) in parts {
         let path = if let Some(path) = name.strip_prefix("rt:") {

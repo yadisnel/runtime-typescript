@@ -25,7 +25,7 @@ use crate::dev_link;
 use crate::drain::Drain;
 use crate::error_page;
 use crate::files::{Opened, marked, select};
-use crate::health::{self, Health, NoProfile, SCRAPE, Told};
+use crate::health::{self, Health, JOBS, NoProfile, SCRAPE, Told};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::request_log::RequestLog;
@@ -179,8 +179,8 @@ pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared
         Some(Told::Profile(time)) => Some(health::profiled((inspectors.profile)(time).await)),
         Some(Told::Heap) => Some(health::counted((inspectors.heap)().await)),
         told => {
-            if told.is_some() {
-                SCRAPE.clone_into(&mut request.method);
+            if let Some(told) = told {
+                (if told == Told::Jobs { JOBS } else { SCRAPE }).clone_into(&mut request.method);
             }
             (!app::is_ready()).then(health::starting)
         }
@@ -190,7 +190,7 @@ pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared
         return Answered { response, reason: String::new(), apart: None };
     }
     // The end of the path of an asset is its own, and no rule of the project takes it.
-    let of_assets = routing.without_base(&request.target).filter(|_| request.method != SCRAPE);
+    let of_assets = routing.without_base(&request.target).filter(|_| !health::is_own(&request.method));
     if let Some((mut response, file)) = of_assets.and_then(|path| assets.answer(path, &request)) {
         security.protect(&mut response, is_tls, None);
         return Answered { response, reason: String::new(), apart: file.map(Apart::File) };
@@ -235,7 +235,7 @@ async fn made(
     asking: Asking,
 ) -> (Answered, Option<String>) {
     let Shared { options, host, .. } = &**shared;
-    if request.method != SCRAPE
+    if !health::is_own(&request.method)
         && let Some(found) = options.routing.apply(&mut request)
     {
         return (without_program(found), None);
@@ -280,8 +280,14 @@ fn ended_with(ended: Result<Reply, Failure>, exchange: &Exchange, options: &Opti
     match ended {
         Ok(reply) => {
             let mut answered = replied(reply, exchange);
-            if answered.apart.is_none() {
-                answered.response = of_browser(answered.response);
+            match (&answered.apart, &options.dev) {
+                (None, _) => answered.response = of_browser(answered.response),
+                (Some(Apart::Stream(sending)), Some(dev)) => {
+                    if let Some(script) = dev.script(&mut answered.response.headers) {
+                        sending.end_with(script);
+                    }
+                }
+                (Some(_), _) => {}
             }
             answered
         }

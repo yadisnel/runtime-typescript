@@ -6,18 +6,17 @@ use std::ops::Range;
 
 use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, Prop, PropName, PropOrSpread};
 
-use super::handler::{Handler, Kind, Left, Source, convert, words};
-use super::modules::{Facts, Read, Use, declared};
-use super::paths::{folder, joined, route, specifier};
+use super::handler::{Handler, Kind, Left, Source, convert};
+use super::modules::{Facts, Use, declared};
+use super::paths::{folder, joined, route};
 use crate::edits::{Edits, range, text_of};
+use crate::place::{Imports, specifier};
 use crate::report::Report;
+use crate::source::{Read, names};
 
 const HTTP: &str = "rt:http";
 /// `Response` in what is written here, until the import of the one of Express is gone.
 pub const RESPONSE: &str = "Response$rt";
-
-/// The imports of a file, by their specifiers.
-pub type Imports = BTreeMap<String, BTreeSet<String>>;
 
 /// A file of `src/routes/`.
 #[derive(Default)]
@@ -245,7 +244,7 @@ impl<'a> Plan<'a> {
             _ => port,
         };
         let text = text_of(self.modules[file].text, whole);
-        let number = words(text).find_map(|word| word.parse().ok()).ok_or("the port is not written in it")?;
+        let number = names(text).find_map(|word| word.parse().ok()).ok_or("the port is not written in it")?;
         self.port = Some(number);
         self.report.converted(self.modules[file].path, format!("the port {number}, to `rt.toml`"));
         Ok(())
@@ -411,7 +410,7 @@ impl<'a> Plan<'a> {
             let base = name();
             let others = (2..).map(|count| format!("{base}{count}"));
             let is_free = |name: &String| {
-                !self.names.contains(&(file, name.clone())) && !words(self.modules[file].text).any(|word| word == name)
+                !self.names.contains(&(file, name.clone())) && !names(self.modules[file].text).any(|word| word == name)
             };
             let name = std::iter::once(base.clone()).chain(others).find(is_free).unwrap_or(base);
             let text = match kind {

@@ -597,8 +597,6 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-crypto",
- "rt-engine",
- "rt-runtime",
  "rt-std-encoding",
  "rt-std-net",
  "rt-x509",
@@ -610,9 +608,7 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-crypto",
- "rt-engine",
  "rt-json-core",
- "rt-runtime",
  "rt-std-encoding",
  "rt-std-net",
 ]
@@ -649,9 +645,7 @@ name = "rt-std-redis"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
- "rt-engine",
  "rt-hash",
- "rt-runtime",
  "rt-std-net",
 ]
 

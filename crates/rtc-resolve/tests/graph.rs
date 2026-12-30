@@ -68,6 +68,18 @@ fn an_application_imports_what_its_settings_ask_for() {
 }
 
 #[test]
+fn a_module_that_the_settings_ask_for_and_is_not_there_is_an_error() {
+    let mut provider = MemoryProvider::default();
+    provider.insert_file("/p/src/main.ts", b"export default { fetch: () => new Response() };\n".to_vec());
+    let of_application = vec!["rt:cache/other"];
+    let context =
+        Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), of_application, ..Context::default() };
+    let graph = build(&provider, &context, &entries(&provider, "/p"));
+    let codes: Vec<&str> = graph.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
+    assert_eq!(codes, [codes::UNKNOWN_STD]);
+}
+
+#[test]
 fn only_reachable_modules_are_in_the_graph() {
     let g = graph(&[
         ("src/main.ts", "import { a } from \"./a\";\nimport type { T } from \"./types\";\nconsole.log(a);\n"),

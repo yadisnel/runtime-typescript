@@ -21,6 +21,8 @@ fn modules() -> Vec<(String, bool, String)> {
         for path in entries(&folder) {
             if path.is_dir() {
                 folders.push(path);
+            } else if path.ends_with("ui/client/dom.ts") {
+                // Its declarations are of the browser, which has them.
             } else if path.extension().is_some_and(|extension| extension == "ts") {
                 let text = std::fs::read_to_string(&path).expect("a file");
                 found.push((name.clone(), path.ends_with("native.ts"), text));

@@ -539,9 +539,9 @@ impl ModuleCx<'_> {
 }
 
 /// The ways to hold a value whose type is not known.
-fn unknown_members() -> [Type; 9] {
-    use Type::{BigInt, F64, I1, Null, Ptr, Str, Symbol, Undefined};
-    [I1, F64, Str, BigInt, Symbol, Ptr, any_closure(), Null, Undefined]
+fn unknown_members() -> [Type; 11] {
+    use Type::{BigInt, F64, I1, I64, Null, Ptr, Str, Symbol, U64, Undefined};
+    [I1, F64, I64, U64, Str, BigInt, Symbol, Ptr, any_closure(), Null, Undefined]
 }
 
 /// The type of a function in a value whose type is not known.

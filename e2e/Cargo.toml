@@ -129,8 +129,16 @@ name = "smp"
 path = "tests/smp.rs"
 
 [[test]]
+name = "language_cores"
+path = "tests/language_cores.rs"
+
+[[test]]
 name = "logs"
 path = "tests/logs.rs"
+
+[[test]]
+name = "jobs"
+path = "tests/jobs.rs"
 
 [[test]]
 name = "metrics"

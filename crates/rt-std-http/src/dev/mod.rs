@@ -84,22 +84,31 @@ impl Dev {
     /// `answer` with the client, when it is a page.
     #[must_use]
     pub fn with_client(&self, mut answer: Response) -> Response {
-        let has_client = !answer.body.is_empty()
-            && field(&answer.headers, "content-encoding").is_none()
-            && field(&answer.headers, "content-type").is_some_and(is_page);
-        if !has_client {
+        if answer.body.is_empty() {
             return answer;
         }
-        let policy = field(&answer.headers, "content-security-policy").and_then(nonce);
+        if let Some(script) = self.script(&mut answer.headers) {
+            let at = body_end(&answer.body);
+            answer.body.splice(at..at, script);
+        }
+        answer
+    }
+
+    /// The element that loads the client in the answer with `headers`, when it is a page. The fields that tell the bytes
+    /// of the page go, for it has others.
+    #[must_use]
+    pub fn script(&self, headers: &mut Vec<(String, String)>) -> Option<Vec<u8>> {
+        let has_client =
+            field(headers, "content-encoding").is_none() && field(headers, "content-type").is_some_and(is_page);
+        if !has_client {
+            return None;
+        }
+        let policy = field(headers, "content-security-policy").and_then(nonce);
         let nonce = policy.map(|nonce| format!(" nonce=\"{nonce}\"")).unwrap_or_default();
         let script = format!("<script{nonce} src=\"{CLIENT_PATH}?build={}\"></script>", self.build);
-        let at = body_end(&answer.body);
-        answer.body.splice(at..at, script.into_bytes());
         // The length is written with the answer, and a hash of the page is no longer its own.
-        answer
-            .headers
-            .retain(|(name, _)| !["content-length", "etag"].iter().any(|changed| name.eq_ignore_ascii_case(changed)));
-        answer
+        headers.retain(|(name, _)| !["content-length", "etag"].iter().any(|told| name.eq_ignore_ascii_case(told)));
+        Some(script.into_bytes())
     }
 }
 

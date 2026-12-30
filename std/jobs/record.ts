@@ -5,7 +5,7 @@ import { Timestamp } from "../time/timestamp.ts";
 
 export type Result = "done" | "failed" | "skipped";
 
-interface RunRecord {
+export interface RunRecord {
   readonly scheduledAt: Timestamp;
   readonly startedAt: Timestamp;
   readonly endedAt: Timestamp;
@@ -16,10 +16,19 @@ interface RunRecord {
   readonly error?: string;
 }
 
-/** The lines that stay when the file is written again, which happens when it has twice as many. */
-const KEPT = 1000;
+/** Where the runs of a job are written. */
+export interface RunRecords {
+  /** The last time of the schedule that has a record. */
+  open(): Promise<i64 | undefined>;
+  add(record: RunRecord): Promise<void>;
+  /** The lines of the last `count` records, the newest first. */
+  recent(count: i32): Promise<string[]>;
+}
 
-function lineOf(record: RunRecord): string {
+/** The lines that stay when the file is written again, which happens when it has twice as many. */
+export const KEPT: i32 = 1000;
+
+export function lineOf(record: RunRecord): string {
   return JSON.stringify({
     scheduledAt: record.scheduledAt.toString(),
     startedAt: record.startedAt.toString(),
@@ -38,7 +47,11 @@ function scheduledIn(line: string): i64 | undefined {
   return found === undefined ? undefined : Timestamp.parse(found).epochSeconds;
 }
 
-export class Records {
+export function textOf(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : `${error}`;
+}
+
+export class Records implements RunRecords {
   readonly #folder: string;
   readonly #path: string;
   #lines: string[] = [];
@@ -81,6 +94,10 @@ export class Records {
     };
     this.#written = write();
     return this.#written;
+  }
+
+  async recent(count: i32): Promise<string[]> {
+    return this.#lines.slice(-count).reverse();
   }
 
   async #append(line: string): Promise<void> {

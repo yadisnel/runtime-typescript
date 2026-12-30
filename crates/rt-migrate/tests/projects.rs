@@ -1,12 +1,12 @@
-//! The conversion of Express projects (070 FR-002, SC-002). `RT_MIGRATE_BLESS=1` writes what the conversion gives.
+//! The conversion of whole projects (070 FR-002, SC-002). `RT_MIGRATE_BLESS=1` writes what the conversion gives.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_migrate::{File, express::migrate};
+use rt_migrate::{File, Migrated, express, next};
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/express")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
 }
 
 fn files(root: &Path, folder: &Path, out: &mut Vec<File>) {
@@ -28,15 +28,16 @@ fn read(folder: &Path) -> Vec<File> {
     out
 }
 
-#[test]
-fn a_shop_becomes_a_project_with_routes() {
-    let made = migrate(&read(&root().join("shop")));
+/// Converts the project in `name` and compares it with the folder next to it.
+#[track_caller]
+fn converts(name: &str, migrate: fn(&[File]) -> Migrated) -> Migrated {
+    let made = migrate(&read(&root().join(name)));
     let mut all = made.files.clone();
     all.push(File { path: "migrate-report.md".to_owned(), text: made.report.markdown() });
     all.sort_unstable_by(|a, b| a.path.cmp(&b.path));
-    let expected = root().join("shop.expected");
+    let expected = root().join(format!("{name}.expected"));
     if std::env::var_os("RT_MIGRATE_BLESS").is_some() {
-        fs::remove_dir_all(&expected).unwrap();
+        let _ = fs::remove_dir_all(&expected);
         for file in &all {
             let path = expected.join(&file.path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -44,5 +45,15 @@ fn a_shop_becomes_a_project_with_routes() {
         }
     }
     assert_eq!(all, read(&expected));
-    assert_eq!(made.port, Some(4000));
+    made
+}
+
+#[test]
+fn a_shop_of_express_becomes_a_project_with_routes() {
+    assert_eq!(converts("express/shop", express::migrate).port, Some(4000));
+}
+
+#[test]
+fn the_notes_of_next_become_a_project_with_pages_actions_and_islands() {
+    assert_eq!(converts("next/notes", next::migrate).port, None);
 }

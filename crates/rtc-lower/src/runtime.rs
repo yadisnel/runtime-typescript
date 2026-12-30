@@ -640,6 +640,8 @@ const ENTRIES: &[Entry] = &[
     },
     Entry { name: "rt_clone_list", params: &[Type::Ptr, Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
     of_numbers("rt_task_context", &[], Type::I64),
+    throwing("rt_value_key", &[Type::Ptr], Type::Str),
+    of_numbers("rt_value_size", &[Type::Ptr], Type::I64),
     of_numbers("rt_task_context_set", &[Type::I64], Type::I64),
     of_numbers("rt_core_id", &[], Type::I32),
     of_numbers("rt_core_count", &[], Type::I32),
@@ -850,7 +852,7 @@ pub(crate) fn gives_integers(name: &str) -> bool {
         "rt_telemetry_module",
     ];
     let of_calls = ["rt_call_new", "rt_call_number", "rt_bigint_low"];
-    let of_module = ["rt_core_", "rt_decimal_", "rt_json_read_", "rt_task_", "rt_time_", "rt_zone_"]
+    let of_module = ["rt_core_", "rt_decimal_", "rt_json_read_", "rt_task_", "rt_time_", "rt_value_", "rt_zone_"]
         .iter()
         .any(|module| name.starts_with(module));
     of_module || of_modules.contains(&name) || of_calls.contains(&name) || of_bytes.contains(&name)

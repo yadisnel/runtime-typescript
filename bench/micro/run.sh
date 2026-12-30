@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The micro-benchmarks of the language (005 SC-002 and SC-003, 008 SC-002, 019 SC-003 and SC-004): builds each program of
-# this folder with rt and runs it alone on one CPU. Runs inside Linux, after `cargo test --release -p rt-e2e --test
+# The micro-benchmarks of the language and of its modules (005 SC-002 and SC-003, 008 SC-002, 019 SC-003 and SC-004, 026
+# SC-002 and SC-003, 048 SC-002): builds each program of this folder with rt and runs it alone on one CPU. Runs inside Linux, after `cargo test --release -p rt-e2e --test
 # m0_hello` installed the toolchain. `run.sh <name>…` runs those only. `json` also runs on Node 24. `judge.py` writes
 # bench/results/<date>-micro-<name>.json and fails when a limit is not met.
 set -euo pipefail
@@ -25,7 +25,7 @@ tar -xJf "$archive" -C "$folder" --strip-components=1
 
 names=("$@")
 if ((${#names[@]} == 0)); then
-  names=(exceptions chains json hashmap)
+  names=(exceptions chains json hashmap typed-json validate)
 fi
 failed=0
 for name in "${names[@]}"; do
@@ -33,7 +33,10 @@ for name in "${names[@]}"; do
   rm -rf "$project"
   cp -R "bench/micro/$name" "$project"
   "$toolchain/bin/rt" build -C "$project"
-  RT_CORES=1 taskset -c "$cpu" "$project/dist/$name" >"$project/rt.json"
+  if [[ $name == typed-json ]]; then
+    scripts/fetch-pinned.sh twitter-json "$project" >/dev/null
+  fi
+  (cd "$project" && RT_CORES=1 taskset -c "$cpu" "dist/$name" >rt.json)
   given=("$project/rt.json")
   if [[ $name == json ]]; then
     taskset -c "$cpu" "$folder/bin/node" "$project/src/main.ts" >"$project/node.json"

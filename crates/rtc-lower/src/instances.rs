@@ -99,12 +99,14 @@ impl Instances {
             Some(key) if !info.is_static => &self.classes[*key].name,
             _ => &self.class_names[class],
         };
+        let added = if is_written(model, id) { "" } else { ADDED };
         let place = if info.is_static { "@static." } else { "" };
+        let name = model.program.written_name(info.node.file, &info.name);
         match info.kind {
             FunctionKind::Constructor => format!("{owner}.@constructor"),
-            FunctionKind::Getter => format!("{owner}.{place}@get.{}", info.name),
-            FunctionKind::Setter => format!("{owner}.{place}@set.{}", info.name),
-            _ => format!("{owner}.{place}{}{own}", info.name),
+            FunctionKind::Getter => format!("{owner}.{added}{place}@get.{name}"),
+            FunctionKind::Setter => format!("{owner}.{added}{place}@set.{name}"),
+            _ => format!("{owner}.{added}{place}{name}{own}"),
         }
     }
 
@@ -141,6 +143,16 @@ fn is_apart(model: &Model<'_>, id: FunctionId) -> bool {
     model.functions[id].class.is_some() || !model.functions[id].type_params.is_empty()
 }
 
+/// Goes before the name of a function that the compiler writes for a decorator, which no stack shows.
+pub(crate) const ADDED: &str = "@decorated.";
+
+/// Whether the program has the code of the function `id`, which the compiler may write for a decorator.
+fn is_written(model: &Model<'_>, id: FunctionId) -> bool {
+    let info = &model.functions[id];
+    let is_whole = matches!(info.kind, FunctionKind::Module | FunctionKind::Constructor);
+    is_whole || model.program.is_written(info.node.file, info.node.hi)
+}
+
 /// The type arguments `env` as the end of a name.
 fn suffix(types: &Interner, env: &[(String, TypeId)]) -> String {
     let shown: Vec<String> = env.iter().map(|(_, ty)| types.display(*ty)).collect();
@@ -158,10 +170,12 @@ fn prefix(model: &Model<'_>, parent: Option<FunctionId>) -> String {
 
 fn function_path(model: &Model<'_>, id: FunctionId) -> String {
     let info = &model.functions[id];
-    let name = if info.name.is_empty() { "@function" } else { info.name.as_str() };
+    let name = model.program.written_name(info.node.file, &info.name);
+    let name = if name.is_empty() { "@function" } else { name };
+    let added = if is_written(model, id) { "" } else { ADDED };
     match info.class {
-        Some(class) => format!("{}.{name}", class_path(model, class)),
-        None => format!("{}{name}", prefix(model, info.parent)),
+        Some(class) => format!("{}.{added}{name}", class_path(model, class)),
+        None => format!("{}{added}{name}", prefix(model, info.parent)),
     }
 }
 

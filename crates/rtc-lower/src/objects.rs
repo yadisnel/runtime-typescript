@@ -19,6 +19,7 @@ use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::dynamic::OF_EVERY_OBJECT;
 use crate::functions::Source;
+use crate::integers::is_number;
 use crate::shape_walk::{array_index, is_accessor};
 use crate::ssa::index;
 
@@ -522,8 +523,11 @@ impl FunctionCx<'_, '_> {
         if !matches!(slot.at, At::Field) || slot.is_accessor || fitting == members.len() {
             return Ok(value);
         }
-        // A list or a promise seen through the wider type may be the one the object takes.
-        let is_told = |f: &Self, member: &Type| f.cx.is_list(member) || matches!(member, Type::Promise(_));
+        // A list or a promise seen through the wider type may be the one the object takes, and so may a number that
+        // the object has with another type.
+        let kept = self.cx.members(&slot.ty);
+        let is_other = |ty: &Type| is_number(ty) && !kept.contains(ty) && kept.iter().any(is_number);
+        let is_told = |f: &Self, ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_)) || is_other(ty);
         if fitting == 0 && !members.iter().any(|member| is_told(self, member)) {
             self.wrong_property(name);
             return Ok(self.never(slot.ty.clone()));
@@ -532,7 +536,7 @@ impl FunctionCx<'_, '_> {
             return self.member_back(value, &slot.ty, span);
         }
         self.per_member(value, &slot.ty, |f, inner, member| {
-            if f.cx.fits(member, &slot.ty) {
+            if f.cx.fits(member, &slot.ty) && !is_other(member) {
                 return f.convert(inner, &slot.ty, span).map(Some);
             }
             if is_told(f, member) {
@@ -609,13 +613,12 @@ impl FunctionCx<'_, '_> {
                     };
                     let value = f.fresh_as(value, &slot.ty, span)?.unwrap_or(value);
                     // A literal has no room for a property that only the one beside it has, and an object may be here
-                    // because it lacks an optional property that its shape has with another type.
+                    // because it lacks an optional property that its shape has with another type, or has `undefined`.
                     // A list or a promise is held as the object was made with it.
-                    let holds_told = |ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_));
+                    let holds_other = |ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_) | Type::Undefined);
                     let is_checked = is_open
-                        || slot.ty == Type::Undefined
                         || !matches!(slot.absence, Absence::Never | Absence::Unset)
-                        || f.cx.members(&slot.ty).iter().any(holds_told);
+                        || f.cx.members(&slot.ty).iter().any(holds_other);
                     let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
                     f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))
@@ -651,8 +654,14 @@ impl FunctionCx<'_, '_> {
     pub fn fitted(&mut self, value: Value, ty: &Type, span: Span) -> Lower<Value> {
         let from = self.ty(value);
         let value = self.group_as(value, ty);
-        let takes =
-            |m: &Type| self.cx.fits(m, ty) || self.cx.is_match_as_texts(m, ty) || self.cx.is_group_as_text(&from, ty);
+        // A primitive where only objects are kept throws in `convert`.
+        let refused = self.primitives_beside(&from, ty);
+        let takes = |m: &Type| {
+            refused.contains(m)
+                || self.cx.fits(m, ty)
+                || self.cx.is_match_as_texts(m, ty)
+                || self.cx.is_group_as_text(&from, ty)
+        };
         if !self.cx.members(&from).iter().all(takes) {
             // A literal that nothing else has yet, such as an `[]` beside a spread.
             if let Some(made) = self.fresh_as(value, ty, span)? {

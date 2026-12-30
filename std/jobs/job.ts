@@ -1,12 +1,14 @@
 // A job and its policies (044 FR-021): the runs that overlap, those that fail, and those that were missed.
 
+import { json, type JsonValue } from "../json/mod.ts";
 import { type Logger, logger } from "../log/mod.ts";
 import { Duration } from "../time/duration.ts";
 import { Timestamp } from "../time/timestamp.ts";
 import { sleep, withTimeout } from "../timer/sleep.ts";
 import type { Cron } from "./cron.ts";
+import type { Leader } from "./leader.ts";
 import { coreId, detached } from "./native.ts";
-import type { Records, Result } from "./record.ts";
+import { type Result, type RunRecords, textOf } from "./record.ts";
 
 export type Overlap = "skip" | "queue" | "allow";
 export type CatchUp = "none" | "latest" | "all";
@@ -34,18 +36,37 @@ const LATE: i64 = 60;
 const FIRST_DELAY: i64 = 1;
 const MAX_DELAY: i64 = 60;
 
-function textOf(error: unknown): string {
-  return error instanceof Error ? `${error.name}: ${error.message}` : `${error}`;
+/** A job as `/_rt/jobs` shows it. */
+interface JobStatus {
+  readonly name: string;
+  readonly cron: string;
+  readonly timezone: string;
+  readonly next: string | null;
+  /** The runs that this process does or waits for. */
+  readonly running: i32;
+  /** The last record. */
+  readonly last: JsonValue | null;
 }
 
 export class Job {
+  readonly name: string;
   readonly #cron: Cron;
   readonly #run: (ctx: JobContext) => Promise<void>;
   readonly #policy: Policy;
-  readonly #records: Records;
+  readonly #records: RunRecords;
+  /** What gives the run to one of the processes; none when there is only this one. */
+  readonly #leader: Leader | undefined;
   readonly #log: Logger;
   /** The runs that have not ended. */
   #running: i32 = 0;
+  /** The run that another process does and this one waits for. */
+  #awaited: i64 | undefined = undefined;
+  /** Whether the process ends, so no run begins. */
+  #isClosed = false;
+  /** Aborted when the process waits for the runs no more. */
+  readonly #ending = new AbortController();
+  /** Called when the last run ends. */
+  #onIdle: () => void = () => {};
   /** The end of the last run, for those that wait for it. */
   #last: Promise<void> = Promise.resolve();
 
@@ -54,12 +75,15 @@ export class Job {
     cron: Cron,
     run: (ctx: JobContext) => Promise<void>,
     policy: Policy,
-    records: Records,
+    records: RunRecords,
+    leader?: Leader,
   ) {
+    this.name = name;
     this.#cron = cron;
     this.#run = run;
     this.#policy = policy;
     this.#records = records;
+    this.#leader = leader;
     this.#log = logger("jobs").child({ job: name });
   }
 
@@ -68,7 +92,7 @@ export class Job {
     let last = (await this.#opened()) ?? Timestamp.now().epochSeconds;
     for (;;) {
       const next = this.#cron.after(last);
-      if (next === undefined) {
+      if (next === undefined || this.#isClosed) {
         return;
       }
       const now = Timestamp.now();
@@ -85,6 +109,44 @@ export class Job {
         await sleep(wait.compare(most) < 0 ? wait : most);
       }
     }
+  }
+
+  async status(): Promise<JobStatus> {
+    const next = this.#cron.after(Timestamp.now().epochSeconds);
+    const [last] = await this.recent(1);
+    return {
+      name: this.name,
+      cron: this.#cron.text,
+      timezone: this.#cron.timezone,
+      next: next === undefined ? null : Timestamp.fromEpochSeconds(next).toString(),
+      running: this.#running,
+      last: last === undefined ? null : json.value(last),
+    };
+  }
+
+  /** Begins no more runs, and waits for the end of those that there are. */
+  async close(): Promise<void> {
+    this.#isClosed = true;
+    if (this.#running > 0) {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      this.#onIdle = resolve;
+      await promise;
+    }
+  }
+
+  /** Tells the runs to stop. */
+  abort(): void {
+    this.#ending.abort();
+  }
+
+  /** Does a run whose time is now, as one of the schedule, and waits until it ends. */
+  async runNow(): Promise<void> {
+    await this.#due(Timestamp.now().epochSeconds);
+  }
+
+  /** The lines of the last records, the newest first. */
+  async recent(count: i32): Promise<string[]> {
+    return await this.#records.recent(count);
   }
 
   /** The time of the last run that is recorded. Without records the job runs all the same. */
@@ -115,9 +177,8 @@ export class Job {
 
   /** A run whose time has come. */
   async #due(second: i64): Promise<void> {
-    if (this.#policy.overlap === "skip" && this.#running > 0) {
-      const now = Timestamp.now();
-      await this.#record(second, now, 0, "skipped", undefined);
+    if (this.#policy.overlap === "skip" && await this.#isRunning()) {
+      await this.#skip(second);
       return;
     }
     const before = this.#last;
@@ -130,28 +191,73 @@ export class Job {
     resolve();
   }
 
-  /** Runs the job until an attempt ends well or there are no more. */
+  /** Whether the run before has not ended, here or in the process that does it. */
+  async #isRunning(): Promise<boolean> {
+    const awaited = this.#awaited;
+    return this.#running > 0 &&
+      (this.#leader === undefined || awaited === undefined || await this.#leader.isHeld(awaited));
+  }
+
+  async #skip(second: i64): Promise<void> {
+    const now = Timestamp.now();
+    const turn = await this.#leader?.claim(second);
+    if (this.#leader === undefined || turn !== undefined) {
+      await this.#record(second, now, 0, "skipped", undefined);
+      await turn?.end();
+    }
+  }
+
+  /** Does a run, unless another process does it. */
   async #attempts(second: i64): Promise<void> {
+    if (this.#isClosed) {
+      return;
+    }
     this.#running += 1;
+    if (this.#leader === undefined) {
+      await this.#tries(second, undefined);
+    } else {
+      this.#awaited = second;
+      const turn = await this.#leader.claim(second);
+      if (this.#awaited === second) {
+        this.#awaited = undefined;
+      }
+      if (turn !== undefined) {
+        await this.#tries(second, turn.lost);
+        await turn.end();
+      }
+    }
+    this.#running -= 1;
+    if (this.#running === 0) {
+      this.#onIdle();
+    }
+  }
+
+  /** Runs the job until an attempt ends well, there are no more, or another process may do the run. */
+  async #tries(second: i64, lost: AbortSignal | undefined): Promise<void> {
     let delay = FIRST_DELAY;
-    for (let attempt: i32 = 1; !(await this.#attempt(second, attempt)); attempt += 1) {
-      if (attempt > this.#policy.retries) {
+    for (let attempt: i32 = 1; !(await this.#attempt(second, attempt, lost)); attempt += 1) {
+      if (attempt > this.#policy.retries || this.#isClosed) {
         break;
       }
       await sleep(Duration.seconds(delay));
       delay = delay * 2 < MAX_DELAY ? delay * 2 : MAX_DELAY;
     }
-    this.#running -= 1;
   }
 
-  /** Whether an attempt ends well. */
-  async #attempt(second: i64, attempt: i32): Promise<boolean> {
+  /** Whether an attempt is the last one: it ends well, or another process may do the run. */
+  async #attempt(second: i64, attempt: i32, lost: AbortSignal | undefined): Promise<boolean> {
+    if (lost?.aborted === true) {
+      return true;
+    }
     const log = this.#log.child({ attempt });
     const scheduledAt = Timestamp.fromEpochSeconds(second);
     const startedAt = Timestamp.now();
     const { timeout } = this.#policy;
-    const run = (signal: AbortSignal): Promise<void> =>
-      this.#run({ scheduledAt, attempt, signal, log });
+    const run = (own: AbortSignal): Promise<void> => {
+      const ending = this.#ending.signal;
+      const signal = AbortSignal.any(lost === undefined ? [own, ending] : [own, ending, lost]);
+      return this.#run({ scheduledAt, attempt, signal, log });
+    };
     let wrong: string | undefined = undefined;
     try {
       await (timeout === undefined ? run(new AbortController().signal) : withTimeout(timeout, run));

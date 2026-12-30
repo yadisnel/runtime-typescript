@@ -1,0 +1,22 @@
+another type: 403 The type of the object is not text/plain
+more bytes: 413 The object has more than 5 bytes
+fewer bytes: 400 The object has 4 bytes and not 5
+no body: 400 The object has 0 bytes and not 5
+null
+an upload: 200 - | - | - | - 
+a read with the address of an upload: 403 the signature of the address is not right
+a read: 200 text/plain | - | sandbox; default-src 'none' | attachment hello
+its headers: 200 text/plain | 5 | sandbox; default-src 'none' | attachment 
+another object: 403 the signature of the address is not right
+no signature: 403 the signature of the address is not right
+an object that is not there: 404 Not Found
+another method: 405 The method DELETE is not one of GET, HEAD, PUT, POST
+a form: 204 - | - | - | - 
+a large file: 413 The object has more than 4 bytes
+a form with another key: 403 The key of the object is another one
+a form with another type: 403 The type of the object does not start with image/
+a form with another policy: 403 the signature of the address is not right
+a form without a file: 400 The form has no `file`
+the photo: 200 image/png | - | sandbox; default-src 'none' | - png
+a drawing, which may have code: 200 image/svg+xml | - | sandbox; default-src 'none' | attachment <svg/>
+a type with a parameter: 200 Image/JPEG; q=1 | - | sandbox; default-src 'none' | - jpg

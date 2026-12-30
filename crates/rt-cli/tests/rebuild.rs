@@ -3,7 +3,7 @@
 mod support;
 mod toolchain;
 
-use support::{Project, Ran};
+use support::{MANIFEST, Project, Ran};
 use toolchain::install;
 
 const BUILD: &str = "build --target linux-arm64";
@@ -42,9 +42,10 @@ fn a_build_without_changes_does_nothing() {
 
 #[test]
 fn a_change_of_what_it_read_builds_again() {
+    let newer = MANIFEST.replace("1.0.0", "1.0.1");
     let changes: [(&str, &[u8]); 5] = [
         ("src/one.ts", b"export function one(): number {\n  return 2;\n}\n"),
-        ("rt.toml", b"[package]\nname = \"app\"\nversion = \"1.0.1\"\n"),
+        ("rt.toml", newer.as_bytes()),
         ("rt.lock", b"version = 1\n"),
         ("toolchain/lib/rt/linux-arm64-musl/librt_runtime.a", b"!<arch>\n"),
         ("dist/app", b"another file"),

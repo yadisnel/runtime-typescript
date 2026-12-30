@@ -32,6 +32,8 @@ pub enum Taken {
 #[derive(Debug, Default)]
 struct State {
     chunk: Option<Vec<u8>>,
+    /// What goes after the last chunk of the program.
+    last: Option<Vec<u8>>,
     end: Option<End>,
     waits: Waits,
 }
@@ -71,6 +73,11 @@ impl Sending {
         .await
     }
 
+    /// `last` goes to the client after a whole body.
+    pub fn end_with(&self, last: Vec<u8>) {
+        self.state.borrow_mut().last = Some(last);
+    }
+
     /// The program gives no more; `is_whole` when it gave all of the body.
     pub fn finish(&self, is_whole: bool) {
         self.end(if is_whole { End::Whole } else { End::Broken });
@@ -103,7 +110,8 @@ impl Sending {
             return Poll::Ready(Taken::Chunk(chunk));
         }
         if let Some(end) = state.end {
-            return Poll::Ready(Taken::End(end == End::Whole));
+            let last = state.last.take().filter(|_| end == End::Whole);
+            return Poll::Ready(last.map_or(Taken::End(end == End::Whole), Taken::Chunk));
         }
         state.waits.wait(context);
         Poll::Pending
@@ -151,6 +159,20 @@ mod tests {
         let sending = Sending::new(0);
         sending.finish(false);
         assert_eq!(take(&sending), Poll::Ready(Taken::End(false)));
+    }
+
+    #[test]
+    fn what_goes_last_follows_a_whole_body() {
+        for (is_whole, expected) in [(true, Taken::Chunk(b"z".to_vec())), (false, Taken::End(false))] {
+            let sending = Sending::new(0);
+            sending.end_with(b"z".to_vec());
+            assert_eq!(take(&sending), Poll::Pending);
+            assert_eq!(now(sending.push(b"a".to_vec())), Poll::Ready(true));
+            sending.finish(is_whole);
+            assert_eq!(take(&sending), Poll::Ready(Taken::Chunk(b"a".to_vec())));
+            assert_eq!(take(&sending), Poll::Ready(expected));
+            assert_eq!(take(&sending), Poll::Ready(Taken::End(is_whole)));
+        }
     }
 
     #[test]

@@ -16,10 +16,6 @@ rt-abi = { path = "../rt-abi" }
 rt-hash = { path = "../rt-hash" }
 rt-std-net = { path = "../rt-std-net" }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-rt-engine = { path = "../rt-engine" }
-rt-runtime = { path = "../rt-runtime" }
-
 [[test]]
 name = "client"
 path = "tests/client/main.rs"

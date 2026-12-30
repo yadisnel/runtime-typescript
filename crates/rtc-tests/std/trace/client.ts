@@ -1,0 +1,42 @@
+// @http
+// @std: trace/span
+// The span and the headers of the requests of `httpClient` (034 FR-008, 053 FR-004, FR-008). The server gives back what
+// it got.
+import { httpClient } from "rt:http";
+import { trace } from "rt:trace";
+import { tracing } from "rt:trace/span";
+
+const lines: string[] = [];
+const PARENT = /traceparent: 00-([0-9a-f]{32})-([0-9a-f]{16})-0[01]/;
+
+tracing.isExported = true;
+tracing.sampler = "always";
+tracing.export = ({ context, parentId, name, kind, attributes }) => {
+  const shown = [...attributes]
+    .filter(([key]) => key !== "server.port")
+    .map(([key, value]) => `${key}=${value}`);
+  const isChild = parentId === outer && context.traceId === whole;
+  sent.push(context.spanId);
+  lines.push(`${kind} ${name} child ${isChild} ${shown.join(" ").replace(/:\d+\//, "/")}`);
+};
+
+let outer = "";
+let whole = "";
+const sent: string[] = [];
+
+export async function run(): Promise<string> {
+  const client = httpClient({ allowPrivate: true, proxy: null, baseUrl: "http://127.0.0.1:8080" });
+  const alone = await (await client.get("/alone")).text();
+  lines.push(`outside a span: ${alone.includes("traceparent")} ${sent.length}`);
+  await trace.span("outer", async (span) => {
+    outer = span.context.spanId;
+    whole = span.context.traceId;
+    const given = { traceparent: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" };
+    const text = await (await client.get("/a?secret=1", { headers: given })).text();
+    const [, traceId, spanId] = PARENT.exec(text) ?? [];
+    lines.push(`the header is of the request: ${traceId === whole} ${spanId === sent.at(-1)}`);
+    await client.get("/status/404");
+  });
+  await client.close();
+  return lines.join("\n");
+}

@@ -1,10 +1,9 @@
-// `Span` and the span of the running code (053 `contracts/api-observability.md`). The code that a span runs, and what
-// goes on after each `await` of it, has the number of the span.
+// `Span` and the span of the running code (053 `contracts/api-observability.md`).
 
 import type { HashMap } from "../collections/mod.ts";
-import { detached } from "../lang/native.ts";
+import { TaskLocal } from "../core/task_local.ts";
 import { type SpanContext, parentText, parsed, randomId } from "./context.ts";
-import { taskContext, taskContextSet, timeNow } from "./native.ts";
+import { timeNow } from "./native.ts";
 import { type Sampler, isKept } from "./sampler.ts";
 
 export type AttributeValue = string | i64 | f64 | boolean;
@@ -35,16 +34,13 @@ export interface EndedSpan {
 /** The groups of digits of the identifier of a trace and of that of a span. */
 const TRACE_GROUPS = 4;
 const SPAN_GROUPS = 2;
-/** The number of the code of no span. */
-const NONE: i64 = 0;
 
 let made: (context: SpanContext, parentId: string, name: string, kind: SpanKind) => Span;
 let ended: (span: Span) => EndedSpan;
 let named: (span: Span, name: string) => void;
 
-/** The spans that have not ended, by the number that their code has. */
-const open = new Map<i64, Span>();
-let last: i64 = NONE;
+/** The span of the running code. */
+const spans = new TaskLocal<Span>();
 
 /** What a program sets of its traces, and where the spans go. */
 export const tracing = {
@@ -123,7 +119,7 @@ export class Span {
 }
 
 export function current(): Span | undefined {
-  return open.get(taskContext());
+  return spans.value;
 }
 
 /** Gives a span that has not ended another name. */
@@ -161,11 +157,12 @@ export async function span<T>(
   options?: SpanOptions,
 ): Promise<T> {
   const own = started(name, options);
-  last += 1;
-  const id = last;
-  open.set(id, own);
+  return await spans.run(own, () => followed(own, f), options?.rest);
+}
+
+async function followed<T>(own: Span, f: (span: Span) => Promise<T>): Promise<T> {
   try {
-    return await inside(id, own, f);
+    return await f(own);
   } catch (error) {
     own.recordError(error instanceof Error ? error : new Error(String(error)));
     throw error;
@@ -173,26 +170,6 @@ export async function span<T>(
     if (own.context.isSampled) {
       tracing.export(ended(own));
     }
-    if (options?.rest === undefined) {
-      open.delete(id);
-    } else {
-      detached(forget(id, options.rest));
-    }
-  }
-}
-
-async function forget(id: i64, rest: () => Promise<void>): Promise<void> {
-  await rest();
-  open.delete(id);
-}
-
-/** Calls `f` with the number of its span; the code that comes after the call has the one it had. */
-function inside<T>(id: i64, own: Span, f: (span: Span) => Promise<T>): Promise<T> {
-  const before = taskContextSet(id);
-  try {
-    return f(own);
-  } finally {
-    taskContextSet(before);
   }
 }
 

@@ -66,6 +66,8 @@ fn what_an_earlier_build_left_goes_away() {
     dist.write_assets(&[(Path::new("b/c"), b"5")]).expect("written");
     assert_eq!(files(folder.path()), ["hello.assets/b/c"]);
     assert_eq!(std::fs::read(dist.assets().join("b/c")).expect("the file"), b"5");
+    dist.add_assets(&[(Path::new("a"), b"6")]).expect("written");
+    assert_eq!(files(folder.path()), ["hello.assets/a", "hello.assets/b/c"]);
     dist.write_assets(&[]).expect("removed");
     assert!(!dist.assets().exists());
 }
@@ -77,6 +79,7 @@ fn an_asset_stays_inside_its_folder() {
     for path in ["../hello", "/etc/passwd", "a/../../b"] {
         let error = dist.write_assets(&[(Path::new("ok"), b""), (Path::new(path), b"")]).expect_err(path);
         assert_eq!(error.kind(), ErrorKind::InvalidInput);
+        assert!(dist.add_assets(&[(Path::new(path), b"")]).is_err());
     }
     assert_eq!(files(folder.path()), Vec::<String>::new());
 }

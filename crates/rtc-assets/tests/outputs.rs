@@ -32,6 +32,8 @@ fn only_what_gets_smaller_has_variants() {
     let image = text("a.png", 100);
     assert_eq!((image.media_type, image.gzip, image.brotli), ("image/png", None, None));
     assert_eq!(text("a", 100).media_type, "application/octet-stream");
+    // The same file for `rt dev`, which has no time to lose.
+    assert_eq!(Output::whole("a.CSS", sheet.plain.clone()), Output { gzip: None, brotli: None, ..sheet });
 }
 
 #[test]

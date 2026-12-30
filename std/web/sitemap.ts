@@ -4,7 +4,7 @@ import { bytesInText } from "../bytes/native.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import { escapeHtml } from "../text/html.ts";
 import { Timestamp } from "../time/timestamp.ts";
-import { siteUrl } from "./site_url.ts";
+import { byName, siteUrl } from "./site_url.ts";
 
 export type ChangeFrequency =
   | "always"
@@ -89,13 +89,10 @@ function written(entry: SitemapEntry, site: URL): string {
   if (priority !== undefined) {
     parts.push(element("priority", priorityOf(priority)));
   }
-  const languages = alternates?.languages;
-  if (languages !== undefined) {
-    for (const [language, to] of languages.entries()) {
-      const href = escapeHtml(siteUrl(to, site).href);
-      const code = escapeHtml(language);
-      parts.push(`<xhtml:link rel="alternate" hreflang="${code}" href="${href}"/>`);
-    }
+  for (const [language, to] of byName(alternates?.languages)) {
+    const href = escapeHtml(siteUrl(to, site).href);
+    const code = escapeHtml(language);
+    parts.push(`<xhtml:link rel="alternate" hreflang="${code}" href="${href}"/>`);
   }
   for (const image of images) {
     parts.push(`<image:image>${element("image:loc", siteUrl(image, site).href)}</image:image>`);

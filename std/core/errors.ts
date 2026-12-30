@@ -18,3 +18,10 @@ export function channelClosed(name: string): Error {
   error.code = "ERR_CHANNEL_CLOSED";
   return error;
 }
+
+/** The error of a channel that is local here and of a server there. */
+export function otherBackend(name: string): Error {
+  const error = new TypeError(`The channel "${name}" is open with another backend`);
+  error.code = "ERR_CHANNEL_TYPE";
+  return error;
+}

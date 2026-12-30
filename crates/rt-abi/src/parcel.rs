@@ -6,6 +6,8 @@
 //!
 //! As in [`crate::entry`].
 
+pub(crate) mod key;
+
 use std::collections::HashMap;
 use std::ptr::NonNull;
 
@@ -72,6 +74,8 @@ pub struct Parcel {
 /// The objects packed so far.
 #[derive(Default)]
 struct Packing {
+    /// Whether the objects of read-only memory go in the parcel too, by what they are and not by their address.
+    is_whole: bool,
     /// The place of each object, by its address.
     known: HashMap<usize, usize>,
     /// The objects that have a place, in its order.
@@ -79,6 +83,20 @@ struct Packing {
 }
 
 impl Packing {
+    /// # Safety
+    ///
+    /// As for [`Parcel::pack`].
+    unsafe fn parcel(mut self, object: NonNull<u8>) -> Result<Parcel, Failure> {
+        // SAFETY: the caller's contract.
+        let first = unsafe { self.target(object) };
+        let mut objects = Vec::new();
+        while let Some(object) = self.found.get(objects.len()).copied() {
+            // SAFETY: a live object reached one does.
+            objects.push(unsafe { self.pack(object) }?);
+        }
+        Ok(Parcel { first, objects })
+    }
+
     /// What a word with the address of `object` becomes.
     ///
     /// # Safety
@@ -86,7 +104,7 @@ impl Packing {
     /// `object` is live.
     unsafe fn target(&mut self, object: NonNull<u8>) -> Target {
         // SAFETY: the caller's contract.
-        if unsafe { header(object) }.region() == Region::ReadOnly {
+        if !self.is_whole && unsafe { header(object) }.region() == Region::ReadOnly {
             return Target::Shared(object.as_ptr().expose_provenance());
         }
         let next = self.found.len();
@@ -248,15 +266,8 @@ impl Parcel {
     ///
     /// `object` is live, as everything it reaches, and no compiled code runs until this ends.
     pub(crate) unsafe fn pack(object: NonNull<u8>) -> Result<Self, Failure> {
-        let mut packing = Packing::default();
         // SAFETY: the caller's contract.
-        let first = unsafe { packing.target(object) };
-        let mut objects = Vec::new();
-        while let Some(object) = packing.found.get(objects.len()).copied() {
-            // SAFETY: a live object reached one does.
-            objects.push(unsafe { packing.pack(object) }?);
-        }
-        Ok(Self { first, objects })
+        unsafe { Packing::default().parcel(object) }
     }
 
     /// The value in the heap of the current core, and the objects with fields that it reaches.

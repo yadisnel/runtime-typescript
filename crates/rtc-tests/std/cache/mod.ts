@@ -8,7 +8,7 @@ export declare function cached<A extends Sendable[], R extends Serializable>(f: 
 
 export declare function cachedComponent<P extends Serializable>(component: Component<P>, options?: { life?: CacheLife; tags?: string[] | ((props: P) => string[]) }): Component<P>;
 
-export type CacheLife = "seconds" | "minutes" | "hours" | "days" | "weeks" | "max" | { stale?: Duration; revalidate?: Duration; expire?: Duration };
+export type CacheLife = "seconds" | "minutes" | "hours" | "days" | "weeks" | "max" | { stale?: Duration; revalidate?: Duration; expire?: Duration } | { profile: string };
 
 export declare function cacheTag(...tags: string[]): void;
 
@@ -50,7 +50,14 @@ export declare const cache: {
 
 // What the contracts name and do not declare.
 
-export interface LruOptions<V> { maxEntries?: i64; maxBytes?: i64; ttl?: Duration; sizeOf?: (v: V) => i64 }
-interface Redis { ping(): Promise<string> }
+export interface LruOptions<V> {
+  maxEntries?: i64;
+  maxBytes?: i64;
+  ttl?: Duration;
+  sizeOf?: (v: V) => i64;
+}
+interface Redis {
+  ping(): Promise<string>;
+}
 type Sendable = unknown;
 type Serializable = unknown;

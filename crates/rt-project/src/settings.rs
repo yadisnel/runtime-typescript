@@ -10,13 +10,14 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 14] = [
+const TABLES: [&str; 16] = [
     "server.",
     "limits.",
     "gc.",
     "blocking.",
     "shutdown.",
     "database.migrate",
+    "cache.",
     "jobs.",
     "log.",
     "observability.",
@@ -25,6 +26,7 @@ const TABLES: [&str; 14] = [
     "security.csp",
     "security.hsts",
     "security.frame",
+    "storage.inline_types",
 ];
 
 /// The value as the runtime reads it. The manifest has checked it against the schema.
@@ -32,7 +34,9 @@ fn text(kind: Kind, value: &Value) -> Option<String> {
     match (kind, value) {
         (Kind::Size, Value::String(text)) => size(text).map(|bytes| bytes.to_string()),
         (Kind::Duration | Kind::DurationOrOff, Value::String(text)) => duration(text).map(|time| time.to_string()),
-        (Kind::Blocks, Value::Array(items)) => Some(between_commas(items)),
+        // An empty list is not the same as none, which leaves the usual types.
+        (Kind::MediaTypes, Value::Array(items)) if items.is_empty() => Some(",".to_owned()),
+        (Kind::Blocks | Kind::MediaTypes, Value::Array(items)) => Some(between_commas(items)),
         (Kind::Host, Value::String(text)) => host(text).map(|host| host.to_string()),
         (_, Value::String(text)) => Some(text.clone()),
         (_, Value::Integer(number)) => Some(number.to_string()),
@@ -54,11 +58,21 @@ fn between_commas(items: &[Item]) -> String {
     texts.collect::<Vec<_>>().join(",")
 }
 
+/// The keys of `manifest` that `key` of the schema is for: as many as names it has where the key says `*`.
+fn keys(manifest: &Manifest, key: &str) -> Vec<String> {
+    let Some((table, rest)) = key.split_once(".*") else { return vec![key.to_owned()] };
+    manifest.names(table).iter().map(|name| format!("{table}.{name}{rest}")).collect()
+}
+
 /// The settings of the program of `manifest`; empty when it sets none.
 #[must_use]
 pub fn of(manifest: &Manifest) -> String {
     let read = SCHEMA.iter().filter(|(key, _)| TABLES.iter().any(|table| key.starts_with(table)));
-    let set = read.filter_map(|(key, kind)| Some((key, text(*kind, manifest.get(key)?)?)));
+    let named = read.flat_map(|(key, kind)| keys(manifest, key).into_iter().map(|key| (key, *kind)));
+    let set = named.filter_map(|(key, kind)| {
+        let value = text(kind, manifest.get(&key)?)?;
+        Some((key, value))
+    });
     set.fold(String::new(), |mut out, (key, value)| {
         let _ = writeln!(out, "{key}={value}");
         out
@@ -108,10 +122,27 @@ mod tests {
     }
 
     #[test]
+    fn each_profile_of_the_cache_has_its_times() {
+        let text = "[cache]\nmax_bytes = \"1MiB\"\n[cache.profiles.news]\nstale = \"5s\"\nexpire = \"1h\"\n\
+                    [cache.profiles.prices]\nrevalidate = \"1m\"";
+        let expected = "cache.max_bytes=1048576\ncache.profiles.news.stale=5000000\n\
+                        cache.profiles.prices.revalidate=60000000\ncache.profiles.news.expire=3600000000\n";
+        assert_eq!(settings(text), expected);
+    }
+
+    #[test]
     fn the_end_of_the_process_goes_to_the_runtime() {
         let text = "[shutdown]\ndelay = \"5s\"\ndrain = \"1m\"";
         let expected = "shutdown.delay=5000000\nshutdown.drain=60000000\n";
         assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn no_type_that_a_browser_shows_is_not_the_usual_types() {
+        assert_eq!(settings("[storage]"), "");
+        let types = "[storage]\ninline_types = [\"image/png\", \"application/pdf\"]";
+        assert_eq!(settings(types), "storage.inline_types=image/png,application/pdf\n");
+        assert_eq!(settings("[storage]\ninline_types = []"), "storage.inline_types=,\n");
     }
 
     #[test]

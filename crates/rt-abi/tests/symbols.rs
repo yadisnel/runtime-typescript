@@ -2,7 +2,7 @@
 //! and the contracts beside it, with those of the process (039) and of the tests (055), all of them and no other. The engine defines `rt_need_preempt` (D-057).
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rt_abi::entry::{EntryPoint, entry_points};
 
@@ -57,11 +57,17 @@ fn function_name(line: &str) -> Option<&str> {
     line.split("fn ").nth(1)?.split('(').next()
 }
 
+/// The files of `folder` and of the folders in it.
+fn sources(folder: &Path) -> Vec<PathBuf> {
+    let paths = std::fs::read_dir(folder).expect("the sources").map(|entry| entry.expect("a source").path());
+    paths.flat_map(|path| if path.is_dir() { sources(&path) } else { vec![path] }).collect()
+}
+
 #[test]
 fn no_other_function_is_exported() {
     let mut exported = BTreeSet::new();
-    for entry in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")).expect("the sources") {
-        let text = std::fs::read_to_string(entry.expect("a source").path()).expect("a source");
+    for path in sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src")) {
+        let text = std::fs::read_to_string(path).expect("a source");
         let lines: Vec<&str> = text.lines().collect();
         for (at, line) in lines.iter().enumerate() {
             let follows = |marker: &str| line.trim() == marker;
@@ -242,8 +248,8 @@ fn linked_logs() -> [EntryPoint; 6] {
     linked!(rt_log_change, rt_log_dropped, rt_log_fatal, rt_log_open, rt_log_write, rt_program_setting)
 }
 
-fn linked_contexts() -> [EntryPoint; 2] {
-    linked!(rt_task_context, rt_task_context_set)
+fn linked_contexts() -> [EntryPoint; 4] {
+    linked!(rt_task_context, rt_task_context_set, rt_value_key, rt_value_size)
 }
 
 fn linked_dates() -> [EntryPoint; 11] {

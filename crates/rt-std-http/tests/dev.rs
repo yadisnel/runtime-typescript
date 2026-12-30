@@ -172,6 +172,17 @@ fn a_page_that_changes_loses_what_told_its_old_bytes() {
 }
 
 #[test]
+fn a_page_in_chunks_gets_the_element_of_the_client() {
+    let mut headers = fields(&[HTML, ("Content-Length", "1"), ("Content-Security-Policy", "script-src 'nonce-a'")]);
+    let script = dev().script(&mut headers).expect("a page");
+    assert_eq!(script, b"<script nonce=\"a\" src=\"/_rt/dev/client.js?build=7\"></script>");
+    assert_eq!(headers, fields(&[HTML, ("Content-Security-Policy", "script-src 'nonce-a'")]));
+    let mut text = fields(&[("Content-Type", "text/plain"), ("Content-Length", "1")]);
+    assert_eq!(dev().script(&mut text), None);
+    assert_eq!(text, fields(&[("Content-Type", "text/plain"), ("Content-Length", "1")]));
+}
+
+#[test]
 fn only_a_name_of_this_machine_leads_to_the_client() {
     let with = |dev: &Dev, host: &str| status(dev.answer(&get(CLIENT_PATH, &[("Host", host)]), HERE));
     for host in

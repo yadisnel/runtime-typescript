@@ -46,6 +46,11 @@ interface Size {
   height?: number;
 }
 
+/** An interface that a value of any kind fits. */
+interface Shown extends Size {
+  toString(): string;
+}
+
 function sized(size: Size): Size {
   return { height: 1, ...size };
 }
@@ -94,8 +99,8 @@ export function run(): string {
   b1.list[b1.list.length] ??= 4;
   out.push(`${b1.value} ${b1.text} ${b1.flag} ${b1.list} ${b1.read(undefined, 1)}`);
   // Spreads of an interface that any value fits.
-  const behind: {}[] = [{ width: 4 }, "text", 5, true, Symbol("s"), 6n];
-  out.push(behind.map((given) => `${sized(given).width} ${sized(given).height}`).join());
+  const behind: Shown[] = [{ width: 4 }, "text", 5, true, Symbol.iterator, 6n];
+  out.push(behind.map((given) => ({ height: 1, ...given })).map(({ width, height }) => `${width} ${height}`).join());
   // Templates.
   out.push(tag`a${1}\n${"b"}c`);
   const twice = [0, 1].map(() => same`fixed`.toString());

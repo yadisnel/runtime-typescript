@@ -8,6 +8,7 @@ use rtc_swc::ast::{
 use rtc_syntax::walk::{Visit, walk_decl, walk_expr, walk_function, walk_stmt};
 
 use crate::edits::{Edits, range, text_of};
+use crate::source::names;
 
 /// Why a function stays as it was.
 pub type Left = &'static str;
@@ -106,8 +107,8 @@ pub struct Handler {
 /// Why it stays as it was.
 pub fn convert(text: &str, source: &Source<'_>, kind: Kind) -> Result<Handler, Left> {
     let name = |param: &&Pat| if let Pat::Ident(name) = param { Some(name.sym.to_string()) } else { None };
-    let names = source.params.iter().map(name).collect::<Option<Vec<_>>>().ok_or(PARAMETERS)?;
-    let (req, res, next) = match (names.as_slice(), kind) {
+    let given = source.params.iter().map(name).collect::<Option<Vec<_>>>().ok_or(PARAMETERS)?;
+    let (req, res, next) = match (given.as_slice(), kind) {
         ([req, res], Kind::Handler) => (req.clone(), res.clone(), None),
         ([req, res, next], Kind::Handler | Kind::Step) | ([_, req, res, next], Kind::Errors) => {
             (req.clone(), res.clone(), Some(next.clone()))
@@ -118,7 +119,7 @@ pub fn convert(text: &str, source: &Source<'_>, kind: Kind) -> Result<Handler, L
         Body::Block(block) => text_of(text, block),
         Body::Value(value) => text_of(text, value),
     };
-    if words(whole).any(|word| word == "ctx") {
+    if names(whole).any(|word| word == "ctx") {
         return Err(TAKEN);
     }
     let mut converter =
@@ -129,16 +130,11 @@ pub fn convert(text: &str, source: &Source<'_>, kind: Kind) -> Result<Handler, L
     }
     let body = body.ok_or(SILENT)?;
     // A name that no edit has reached, such as the one of `{ req }`.
-    let is_there = |name: &String| words(&body).any(|word| word == name);
+    let is_there = |name: &String| names(&body).any(|word| word == name);
     if is_there(&converter.req) || is_there(&converter.res) {
         return Err(WHOLE);
     }
     Ok(Handler { body, is_async: converter.waits, next: converter.next })
-}
-
-/// The names in a text.
-pub fn words(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '$')
 }
 
 struct Converter<'t> {

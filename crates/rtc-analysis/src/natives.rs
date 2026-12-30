@@ -254,9 +254,9 @@ fn core_function(name: &str) -> Native {
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         _ if REPORTING.contains(&name) => REPORTS,
         "taskContext" | "taskContextSet" => Native { pure: false, ..native(Arguments::Read, Returned::Scalar) },
-        "coreId" | "coreCount" | "coreKind" => native(Arguments::Read, Returned::Scalar),
+        "coreId" | "coreCount" | "coreKind" | "valueSize" => native(Arguments::Read, Returned::Scalar),
         "coreTake" => Native { pure: false, ..native(Arguments::FirstHolds, Returned::Made) },
-        "callText" | "logOpen" | "programSetting" => {
+        "callText" | "logOpen" | "programSetting" | "valueKey" => {
             Native { pure: false, ..native(Arguments::Read, Returned::String) }
         }
         "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },

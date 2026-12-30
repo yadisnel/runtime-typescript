@@ -1,5 +1,5 @@
-//! The paths where a balancer asks how the process is, that of its metrics and that of its profile (D-037, 053 FR-007,
-//! FR-013, 054 FR-012).
+//! The paths where a balancer asks how the process is, and those of its metrics, its profile and its jobs (D-037, 044
+//! FR-022, 053 FR-007, FR-013, 054 FR-012).
 
 use std::net::IpAddr;
 use std::ops::RangeInclusive;
@@ -23,11 +23,15 @@ pub const PROFILE_PATH: &str = "/_rt/debug/profile";
 pub const HEAP_PATH: &str = "/_rt/debug/heap";
 /// The path of the list of the server functions, which the program answers to the clients that may ask (044 FR-004).
 pub const FUNCTIONS_PATH: &str = "/_rt/fn";
+/// The path of the scheduled jobs of the program.
+pub const JOBS_PATH: &str = "/_rt/jobs";
 /// The seconds that a profile may take, and those of one that does not say them.
 const PROFILE_SECONDS: RangeInclusive<u64> = 1..=300;
 const USUAL_SECONDS: u64 = 30;
 /// The method of the request that the program gets for its metrics. No client can send it, since it is no token of HTTP.
 pub const SCRAPE: &str = ":metrics";
+/// That of the request that it gets for its jobs.
+pub const JOBS: &str = ":jobs";
 /// What the manifest writes for a path that is off.
 const OFF: &str = "false";
 const ON: &str = "true";
@@ -45,6 +49,8 @@ pub enum Told {
     Answer(Response),
     /// The metrics, which the program has.
     Metrics,
+    /// The scheduled jobs, which the program has too.
+    Jobs,
     /// What the cores do with their CPU during this time.
     Profile(Duration),
     /// What the heaps of the cores hold.
@@ -108,7 +114,8 @@ impl Health {
         let is_scrape = self.metrics.as_deref() == path;
         let (is_ready, is_live) = (self.ready.as_deref() == path, self.live.as_deref() == path);
         let is_list = path == Some(&*self.functions);
-        if !(is_ready || is_live || is_scrape || is_profile || is_heap || is_list) {
+        let is_jobs = path == Some(JOBS_PATH);
+        if !(is_ready || is_live || is_scrape || is_jobs || is_profile || is_heap || is_list) {
             return None;
         }
         if self.allowed.as_ref().is_some_and(|allowed| !allowed.has(client.to_canonical())) {
@@ -122,6 +129,9 @@ impl Health {
         }
         if is_scrape {
             return Some(Told::Metrics);
+        }
+        if is_jobs {
+            return Some(Told::Jobs);
         }
         if is_heap {
             return Some(Told::Heap);
@@ -139,6 +149,12 @@ impl Health {
             Phase::Draining | Phase::Stopping => said(UNAVAILABLE, "stopping", &[]),
         }))
     }
+}
+
+/// Whether `method` is that of a request of the server itself.
+#[must_use]
+pub fn is_own(method: &str) -> bool {
+    method == SCRAPE || method == JOBS
 }
 
 /// The seconds that the query of a profile asks for.

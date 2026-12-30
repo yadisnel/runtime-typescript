@@ -5,6 +5,7 @@ import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";
 import type { Admission, Bucket } from "./bucket.ts";
 import { StorageError } from "./errors.ts";
+import { programSetting } from "./native.ts";
 
 const NO_CONTENT = 204;
 const BAD_REQUEST = 400;
@@ -14,6 +15,8 @@ const NOT_ALLOWED = 405;
 const CONTENT_TOO_LARGE = 413;
 const METHODS = "GET, HEAD, PUT, POST";
 const TYPE = "content-type";
+/** The types of the objects that a browser shows, unless `storage.inline_types` says others: images without code. */
+const INLINE_TYPES = "image/avif,image/gif,image/jpeg,image/png,image/webp";
 
 /** The answers to the errors that are of the client. */
 const STATUS = new Map<string, i32>([
@@ -41,19 +44,30 @@ async function* exactly(body: ReadableStream<Uint8Array>, size: i64): AsyncGener
   }
 }
 
+/** Whether a browser shows an object of a type in place of saving it (056 FR-012). */
+function isInline(contentType: string): boolean {
+  const types = (programSetting("storage.inline_types") || INLINE_TYPES).split(",");
+  const type = contentType.replace(/;.*$/s, "").trim().toLowerCase();
+  return type !== "" && types.includes(type);
+}
+
 async function read(bucket: Bucket, ctx: Ctx, key: string): Promise<Response> {
   await bucket.admit$("GET", key, ctx.url.searchParams);
   const object = await bucket.get(key);
   if (object === null) {
     throw new HttpError(NOT_FOUND, "Not Found");
   }
+  const contentType = object.contentType ?? "application/octet-stream";
   const headers = new Headers([
-    [TYPE, object.contentType ?? "application/octet-stream"],
+    [TYPE, contentType],
     ["etag", `"${object.etag}"`],
     // Whoever uploaded the object may have written a page that would run as one of the program.
-    ["content-security-policy", "sandbox"],
+    ["content-security-policy", "sandbox; default-src 'none'"],
     ["x-content-type-options", "nosniff"],
   ]);
+  if (!isInline(contentType)) {
+    headers.set("content-disposition", "attachment");
+  }
   if (object.cacheControl !== null) {
     headers.set("cache-control", object.cacheControl);
   }

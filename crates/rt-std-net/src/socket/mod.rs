@@ -17,6 +17,7 @@ use std::time::Duration;
 #[cfg(target_os = "linux")]
 use rt_engine::engine::core::reactor::engine_is_ready;
 
+pub(crate) use direct::{at_once, patiently};
 pub(crate) use secured::Stream as Secured;
 pub(crate) use udp::{Datagrams, interface_number};
 
@@ -188,7 +189,7 @@ impl Listener {
 
     pub(crate) async fn accept(&self) -> io::Result<Stream> {
         match self {
-            Self::Direct(listener) => ready(listener.accept()).await.map(|stream| Stream::Direct(Rc::new(stream))),
+            Self::Direct(listener) => listener.accept().await.map(|stream| Stream::Direct(Rc::new(stream))),
             #[cfg(target_os = "linux")]
             Self::Core(listener) => listener.accept().await.map(Stream::Core),
         }

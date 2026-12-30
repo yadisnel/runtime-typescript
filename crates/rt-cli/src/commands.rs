@@ -189,7 +189,7 @@ pub const COMMANDS: &[CommandSpec] = &[
         usage: "<folder>",
         summary: "Convert a project of another framework into a new project.",
         options: &[
-            OptionSpec { name: "--from", value: Some("express"), help: "the framework of the project" },
+            OptionSpec { name: "--from", value: Some("name"), help: "the framework of the project: express or next" },
             OptionSpec { name: "--out", value: Some("folder"), help: "the folder of the new project" },
             OptionSpec { name: "--report", value: Some("file"), help: "where the report goes" },
         ],
@@ -378,8 +378,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "jobs",
-        usage: "history <name>",
-        summary: "Show the last runs of a scheduled job.",
+        usage: "list | run <name> | history <name>",
+        summary: "List the scheduled jobs, run one now or show its last runs.",
         options: &[JSON],
         max_arguments: 2,
         run: cmd::jobs::run,

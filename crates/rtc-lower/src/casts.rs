@@ -10,7 +10,9 @@ use rtc_types::relate::Relations;
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::instances::ClassKey;
+use crate::integers::is_number;
 use crate::types::any_closure;
+use crate::unknown_numbers::is_long;
 
 /// Whether values of the types `one` and `other` are told apart by nothing but what they hold.
 fn same_kind(one: &Type, other: &Type) -> bool {
@@ -21,7 +23,7 @@ fn same_kind(one: &Type, other: &Type) -> bool {
 pub(crate) fn kind_name(ty: &Type) -> &'static str {
     match ty {
         Type::I1 => "boolean",
-        Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
+        ty if is_number(ty) => "number",
         Type::Str => "string",
         Type::BigInt => "bigint",
         Type::Symbol => "symbol",
@@ -30,6 +32,16 @@ pub(crate) fn kind_name(ty: &Type) -> &'static str {
         Type::Undefined | Type::Void => "undefined",
         _ => "object",
     }
+}
+
+/// What `typeof` says of the values of each of `members`.
+fn kinds_of(members: &[Type]) -> String {
+    members.iter().map(kind_name).collect::<Vec<_>>().join(" | ")
+}
+
+/// Whether the values of `ty` are primitives other than `null` and `undefined`.
+fn is_primitive(ty: &Type) -> bool {
+    matches!(kind_name(ty), "boolean" | "number" | "string" | "bigint" | "symbol")
 }
 
 impl ModuleCx<'_> {
@@ -120,22 +132,51 @@ impl FunctionCx<'_, '_> {
         if wrong.is_empty() || self.body.is_dead() {
             return value;
         }
-        let shown: Vec<&str> = targets.iter().map(kind_name).collect();
-        let shown = shown.join(" | ");
         if wrong.len() == members.len() {
-            self.is_no(&shown);
+            self.is_no(&kinds_of(&targets));
             return self.never(ty.clone());
         }
+        self.refuse(value, &wrong, ty);
+        value
+    }
+
+    /// `value`, which goes where a `ty` is asked for: it throws when it holds a primitive and `ty` has only objects.
+    pub fn without_primitives(&mut self, value: Value, ty: &Type) -> Value {
+        let wrong = self.primitives_beside(&self.ty(value), ty);
+        if !wrong.is_empty() {
+            self.refuse(value, &wrong, ty);
+        }
+        value
+    }
+
+    /// The primitives of the union `source` that a `ty`, which has only objects, does not hold.
+    pub fn primitives_beside(&self, source: &Type, ty: &Type) -> Vec<Type> {
+        let targets = self.cx.members(ty);
+        if !matches!(source, Type::Union(_)) || !targets.contains(&Type::Ptr) {
+            return Vec::new();
+        }
+        let is_held = |member: &Type| {
+            self.cx.fits(member, ty)
+                || self.cx.is_match_as_texts(member, ty)
+                || targets.iter().any(|to| same_kind(member, to))
+        };
+        let mut wrong = self.cx.members(source);
+        wrong.retain(|member| is_primitive(member) && !is_held(member));
+        wrong
+    }
+
+    /// Throws when `value`, given for a `ty`, holds one of the members `wrong` of its type.
+    fn refuse(&mut self, value: Value, wrong: &[Type], ty: &Type) {
+        let source = self.ty(value);
         let (refused, next) = (self.body.block(), self.body.block());
         let is_refused = self.holds(value, |member| wrong.contains(member));
         self.body.branch(is_refused, refused, next);
         self.body.go_to(refused);
         match self.groups.get(&value).copied() {
             Some(at) if self.cx.is_group_as_text(&source, ty) => self.is_no_group(at),
-            _ => self.is_no(&shown),
+            _ => self.is_no(&kinds_of(&self.cx.members(ty))),
         }
         self.body.go_to(next);
-        value
     }
 
     /// The types among `members` of the values of a kind that `ty` does not have.
@@ -197,17 +238,25 @@ impl FunctionCx<'_, '_> {
             wanted.push((*part, self.cx.value_type(*part, span)?));
         }
         if !matches!(self.ty(value), Type::Union(_)) {
-            return self.is_one_of_kind(value, &wanted, span);
+            return self.is_one_of_kind((value, false), &wanted, span);
         }
-        self.per_member(value, &Type::I1, |f, inner, _| f.is_one_of_kind(inner, &wanted, span).map(Some))
+        let is_any = self.cx.takes_any_number(&self.ty(value));
+        let is_one = |f: &mut Self, inner, _: &Type| f.is_one_of_kind((inner, is_any), &wanted, span).map(Some);
+        self.per_member(value, &Type::I1, is_one)
     }
 
-    /// The same for a value that is held in one way.
-    fn is_one_of_kind(&mut self, value: Value, wanted: &[(TypeId, Type)], span: Span) -> Lower<Value> {
+    /// The same for a value that is held in one way, a member of an `unknown` when `is_any` says so.
+    fn is_one_of_kind(
+        &mut self,
+        (value, is_any): (Value, bool),
+        wanted: &[(TypeId, Type)],
+        span: Span,
+    ) -> Lower<Value> {
         let kind = self.ty(value);
         let (join, out) = self.join(Type::I1);
         for (part, ty) in wanted {
-            if let Some(is_one) = self.is_list_of(value, &kind, ty) {
+            let is_list = self.is_list_of(value, &kind, ty);
+            if let Some(is_one) = is_list.or_else(|| self.is_native(value, ty).filter(|_| is_any)) {
                 let (yes, next) = (self.body.block(), self.body.block());
                 self.body.branch(is_one, yes, next);
                 self.body.go_to(yes);
@@ -219,7 +268,8 @@ impl FunctionCx<'_, '_> {
             // Nothing in a function or a promise says what it gives: whoever asks for it checks that.
             let is_told_later = matches!(kind, Type::Closure(_) | Type::Promise(_)) && self.cx.fits(&kind, ty);
             let is_view = self.cx.is_view(&kind) || self.cx.members(ty).iter().any(|member| self.cx.is_view(member));
-            if !(self.cx.members(ty).contains(&kind) || is_told_later || is_view && self.cx.fits(&kind, ty)) {
+            let is_held = self.cx.members(ty).contains(&kind) || is_any && is_long(&kind) && *ty == Type::F64;
+            if !(is_held || is_told_later || is_view && self.cx.fits(&kind, ty)) {
                 continue;
             }
             let (yes, next) = (self.body.block(), self.body.block());

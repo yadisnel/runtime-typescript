@@ -2,7 +2,6 @@
 
 import type { Bytes } from "rt:bytes";
 import type { HashMap, Vec } from "rt:collections";
-import type { NatsBackend, RedisBackend } from "rt:http";
 import type { decimal } from "rt:num";
 
 export declare function cores(): CoreId[];
@@ -17,7 +16,9 @@ export declare function mapCores<T extends Sendable>(f: () => T | Promise<T>): P
 
 export declare function local<T>(init: () => T): () => T;
 
-export declare function channel<T extends Sendable>(name: string, options?: { backend?: "local" | RedisBackend | NatsBackend; capacity?: i32 }): BroadcastChannel<T>;
+export declare function channel<T extends Sendable>(name: string, options?: { backend?: "local" | ChannelBackend<T>; capacity?: i32 }): BroadcastChannel<T>;
+
+export interface ChannelBackend<T> { publish(channel: string, message: T): Promise<void>; messages(channel: string): AsyncIterable<T> }
 
 export type Sendable = primitive | string | Bytes | readonly Sendable[] | object | Map<Sendable, Sendable> | Set<Sendable> | Vec<Sendable> | HashMap<Sendable, Sendable> | Date | decimal;
 

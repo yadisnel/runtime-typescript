@@ -11,11 +11,13 @@ const NO_SCHEDULE: i64 = -9_223_372_036_854_775_808;
 const STRETCH: i64 = 3600;
 
 export class Cron {
-  readonly #text: string;
+  readonly text: string;
+  readonly timezone: string;
   readonly #zone: i32;
 
   constructor(text: string, timezone: string) {
-    this.#text = text;
+    this.text = text;
+    this.timezone = timezone;
     this.#zone = zoneFind(timezone);
     if (this.#zone < 0) {
       throw unknownZone(timezone);
@@ -27,7 +29,7 @@ export class Cron {
 
   /** The first run after `second`. */
   after(second: i64): i64 | undefined {
-    const next = zoneCron(this.#zone, this.#text, second);
+    const next = zoneCron(this.#zone, this.text, second);
     return next === NEVER ? undefined : next;
   }
 
