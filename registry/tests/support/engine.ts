@@ -8,6 +8,7 @@ import { validate } from "rt:validate";
 import { type Files, filesOf, tarOf } from "../../src/lib/tar.ts";
 
 const ENGINE = "http://engine.test";
+const EMAILS_URL = "https://api.github.com/user/emails";
 export const JWKS_URL = "https://token.actions.githubusercontent.com/.well-known/jwks";
 
 /** What a container is made of, as far as the tests look at it. */
@@ -44,6 +45,8 @@ export class Engine {
   testCode = 0;
   /** What the server of GitHub answers for its keys. */
   jwks = "{\"keys\":[]}";
+  /** The addresses that it says a person has. */
+  emails = "[]";
   readonly #containers = new Map<string, Container>();
 
   /** Answers the requests of the registry until the test ends. */
@@ -51,6 +54,7 @@ export class Engine {
     const routes = new HashMap<string, (req: Request) => Promise<Response>>();
     routes.set(`${ENGINE}/*`, (req) => this.#answer(req));
     routes.set(JWKS_URL, async () => new Response(this.jwks));
+    routes.set(EMAILS_URL, async () => new Response(this.emails));
     return mockFetch(routes);
   }
 

@@ -4,6 +4,7 @@ import { sql } from "rt:sql";
 import { expect, test } from "rt:test";
 import { validate } from "rt:validate";
 
+import { accountOf, verifiedEmail } from "../src/server/accounts.ts";
 import { allow, deny, isWaiting } from "../src/server/devices.ts";
 import { removeMember, scopesOf, setMember } from "../src/server/scopes.ts";
 import { begin, check, isConfirmed } from "../src/server/second_factor.ts";
@@ -186,5 +187,33 @@ test("somebody who tries codes has to stop", async () => {
     expect(await check(account, totp.generate(secret))).toBe("blocked");
     await sql`update authenticators set blocked_until = now() - interval '1 second'`.exec();
     expect(await check(account, totp.generate(secret))).toBe("right");
+  });
+});
+
+test("a person of GitHub is found by the address that GitHub has verified", async () => {
+  await withRegistry(async (registry) => {
+    const address = async (...all: object[]): Promise<string | null> => {
+      registry.engine.emails = JSON.stringify(all);
+      return await verifiedEmail("token");
+    };
+    const main = { email: "Ann@Example.com", primary: true, verified: true };
+    const other = { email: "other@example.com", primary: false, verified: true };
+    expect(await address(other, main)).toBe("ann@example.com");
+    expect(await address(other, { ...main, verified: false })).toBe(null);
+    expect(await address()).toBe(null);
+
+    const { account: owner } = await publisher("acme");
+    const ann = await accountOf({ id: "7", login: "ann" }, "ann@example.com");
+    await setMember("acme", owner, "ann@example.com", "publisher");
+    expect(await scopesOf(ann)).toEqual([{ scope: "acme", role: "publisher" }]);
+    // The next sign-in is of the same account, whose address stays when GitHub does not say one.
+    expect(await accountOf({ id: "7", login: "ann2" }, null)).toBe(ann);
+    await setMember("acme", owner, "ann@example.com", "owner");
+    // An address that somebody else has now is no longer of the first one.
+    const bob = await accountOf({ id: "8", login: "bob" }, "ann@example.com");
+    expect(bob === ann).toBe(false);
+    await setMember("acme", owner, "ann@example.com", "publisher");
+    expect(await scopesOf(bob)).toEqual([{ scope: "acme", role: "publisher" }]);
+    expect(await scopesOf(ann)).toEqual([{ scope: "acme", role: "owner" }]);
   });
 });

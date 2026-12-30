@@ -8,9 +8,11 @@ import {
   type SessionManager,
 } from "rt:auth";
 import { random } from "rt:crypto";
+import { httpClient } from "rt:http";
 import { i64 } from "rt:num";
-import { sql } from "rt:sql";
+import { sql, transaction } from "rt:sql";
 import { Duration } from "rt:time";
+import { validate } from "rt:validate";
 
 import { settings } from "../config.ts";
 import "./database.ts";
@@ -40,6 +42,14 @@ function sessions(): SessionManager<SessionData> {
   return manager;
 }
 
+interface GitHubEmail {
+  email: string;
+  primary: boolean;
+  verified: boolean;
+}
+
+const api = httpClient({ baseUrl: "https://api.github.com", timeout: Duration.seconds(10) });
+
 let github: OAuthClient | undefined;
 
 /** The sign-in with GitHub. */
@@ -54,16 +64,42 @@ export function githubClient(): OAuthClient {
   return github;
 }
 
-/** The account of a person of GitHub, which is made with their first sign-in. */
-export async function accountOf({ id, login, name }: OAuthProfile): Promise<string> {
+/** The main address of the person of a token, when GitHub has verified it. The profile has only the public one. */
+export async function verifiedEmail(token: string): Promise<string | null> {
+  const answer = await api.get("/user/emails", {
+    headers: [
+      ["accept", "application/vnd.github+json"],
+      ["authorization", `Bearer ${token}`],
+      ["user-agent", "rt-registry"],
+    ],
+  });
+  if (!answer.ok) {
+    throw new Error(`GitHub does not say the addresses of a person: ${answer.status}`);
+  }
+  const all = validate<GitHubEmail[]>(JSON.parse(await answer.text()));
+  return all.find(({ primary, verified }) => primary && verified)?.email.toLowerCase() ?? null;
+}
+
+/** The account of a person of GitHub, which is made with their first sign-in. The address is one that GitHub verified. */
+export async function accountOf({ id, login, name }: OAuthProfile, email: string | null): Promise<
+  string
+> {
   const shown = name ?? login ?? id;
-  const row = await sql<{ id: string }>`
-    insert into accounts (id, name, github_id)
-    values (${random.uuid()}::text::uuid, ${shown}, ${i64.parse(id)})
-    on conflict (github_id) do update set name = excluded.name
-    returning id::text as id
-  `.one();
-  return row.id;
+  const github = i64.parse(id);
+  return await transaction(async (tx) => {
+    // An address is of who has it now.
+    await tx.sql`
+      update accounts set email = null where email = ${email} and github_id <> ${github}
+    `.exec();
+    const row = await tx.sql<{ id: string }>`
+      insert into accounts (id, name, email, github_id)
+      values (${random.uuid()}::text::uuid, ${shown}, ${email}, ${github})
+      on conflict (github_id) do update set name = excluded.name,
+        email = coalesce(excluded.email, accounts.email)
+      returning id::text as id
+    `.one();
+    return row.id;
+  });
 }
 
 /** Signs somebody in. The second factor comes later. */
