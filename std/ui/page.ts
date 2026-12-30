@@ -244,6 +244,7 @@ export async function drawn(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const response = await answered(ctx, body, { head: headOf(ctx, steps), styles });
   // An error that comes now is of the middleware around it.
   ctx.kind$ = "middleware";
@@ -259,6 +260,7 @@ export async function paged<D>(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const head = headOf(ctx, steps);
   let from: () => D;
   try {
@@ -292,6 +294,7 @@ export async function begun<D>(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
+  ctx.served$.hint(styles.hints);
   const head = headOf(ctx, steps);
   const from = load();
   // A layout that throws leaves nobody to wait for it.

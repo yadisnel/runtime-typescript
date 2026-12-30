@@ -30,6 +30,7 @@ const FINISH: i64 = 11;
 const LOG: i64 = 19;
 const ROUTE: i64 = 20;
 const DRAIN: i64 = 24;
+const HINT: i64 = 33;
 /** The number of a request that is of no server. */
 const NONE = 0;
 /** The places of what the server says of a file. */
@@ -113,6 +114,21 @@ export class Served {
     if (this.#id !== NONE) {
       done(this.call(ROUTE).text(pattern));
     }
+  }
+
+  /**
+   * Tells its client what the page needs, before the answer: each text is the value of a `Link`. It goes if the program has
+   * to wait before it answers.
+   */
+  hint(links: readonly string[]): void {
+    if (this.#id === NONE || links.length === 0) {
+      return;
+    }
+    const call = this.call(HINT);
+    for (const link of links) {
+      call.text(link);
+    }
+    done(call);
   }
 
   /** Gives it so many milliseconds from when it came. */

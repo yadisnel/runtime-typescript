@@ -32,6 +32,8 @@ interface Opened {
 
 /** The style sheets of a page of a route (045 FR-005). The compiler writes it. */
 export interface Styles {
+  /** What the client is told of each sheet before the page: the values of its `Link` (068 FR-008). */
+  readonly hints: readonly string[];
   /** The rules that the page may need for what it draws first, of each sheet. */
   readonly css: readonly string[];
   /** The links of the sheets that the page waits for. */
@@ -40,7 +42,7 @@ export interface Styles {
   readonly end: string;
 }
 
-export const NO_STYLES: Styles = { css: [], head: "", end: "" };
+export const NO_STYLES: Styles = { hints: [], css: [], head: "", end: "" };
 
 interface Around {
   /** What the head has after the elements that the components give. */

@@ -77,6 +77,8 @@ pub struct Assets {
     images: Vec<Waiting>,
     /// The style sheets, by the module of each one in the graph.
     pub sheets: BTreeMap<usize, SheetFile>,
+    /// Where each font is served, by its module in the graph.
+    pub fonts: BTreeMap<usize, String>,
     /// The style sheets, by the package and the path of each one.
     pub styles: BTreeMap<String, Style>,
 }
@@ -97,7 +99,7 @@ impl Assets {
             Making::Files { .. } => false,
             Making::Whole { .. } => true,
         };
-        Some(Styles::new(graph, &self.sheets, is_whole))
+        Some(Styles::new(graph, self, is_whole))
     }
 
     /// Makes the smaller files of the images, on as many threads as `threads` says.
@@ -161,6 +163,7 @@ pub(crate) fn load(
         ready.found.extend(one.found.into_iter().map(|wrong| wrong.placed(id, graph, sources)));
         ready.assets.outputs.extend(one.outputs);
         ready.assets.images.extend(one.image);
+        ready.assets.fonts.extend(one.font.map(|address| (id, address)));
         if let Some(sheet) = one.sheet {
             let style = Style { address: sheet.file.address.clone(), module: one.text.clone() };
             ready.assets.styles.insert(sheet.path, style);
@@ -195,6 +198,8 @@ struct Made {
     outputs: Vec<Output>,
     image: Option<Waiting>,
     sheet: Option<Sheet>,
+    /// Where a font is served.
+    font: Option<String>,
     found: Vec<Wrong>,
 }
 
@@ -312,9 +317,9 @@ impl Loader<'_> {
         };
         match made {
             Ok((face, output)) => {
-                let url = output.as_ref().map(|output| self.address(&output.name)).unwrap_or_default();
-                let text = font_module(&face, stem, &url);
-                Made { text, outputs: output.into_iter().collect(), ..Made::default() }
+                let url = output.as_ref().map(|output| self.address(&output.name));
+                let text = font_module(&face, stem, url.as_deref().unwrap_or_default());
+                Made { text, outputs: output.into_iter().collect(), font: url, ..Made::default() }
             }
             Err(error) => {
                 let none = Face { family: None, weight: "400".to_owned(), style: "normal" };

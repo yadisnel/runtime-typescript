@@ -522,13 +522,25 @@ impl Connection {
         }
     }
 
+    /// Tells the client the links that the program of `asked` has said, which now waits for something.
+    fn hint(&self, asked: &Asked) {
+        let links = asked.exchange.get().map(|exchange| exchange.take_hints()).unwrap_or_default();
+        if !links.is_empty() {
+            self.protocol.borrow_mut().hint(asked.id, &links);
+            self.has_moved.set(true);
+        }
+    }
+
     /// Lets the programs go on, and gives the protocol the answers that they made.
     fn poll_answers(&self, context: &mut Context<'_>) {
         let mut answers = Vec::new();
         let mut answered = Vec::new();
         for mut asked in self.answers.take() {
             match asked.answer.as_mut().poll(context) {
-                Poll::Pending => answers.push(asked),
+                Poll::Pending => {
+                    self.hint(&asked);
+                    answers.push(asked);
+                }
                 Poll::Ready(given) => {
                     self.give(asked.id, given, asked.record);
                     answered.push(asked.id);

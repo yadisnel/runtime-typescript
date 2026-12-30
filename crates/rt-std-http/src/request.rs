@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use rt_abi::calls::{Answer, Asked, AtEnd, Buffer, Ended, Module};
 use rt_abi::request_entry::{
-    Left, Logged, hold, keep, kept, left, left_now, read, release, set_limit, set_logged, set_route, take_body,
+    Left, Logged, hint, hold, keep, kept, left, left_now, read, release, set_limit, set_logged, set_route, take_body,
 };
 use rt_std_assets::media::media_type;
 use rt_std_fs::Error;
@@ -39,6 +39,10 @@ const NO_REQUEST: i64 = 0;
 
 /// The module that `rt_request_module` gives.
 pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
+
+/// The operation that takes the links of the page of the request, which its client gets before the answer when the program
+/// has to wait (068 FR-008). Its number is after those of [`accepted_calls`].
+const HINT: i64 = 33;
 
 /// An operation; its number is its place. After them come those of [`accepted_calls`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -304,12 +308,22 @@ pub async fn wait(asked: Asked) -> Ended {
     }
 }
 
+/// Runs [`HINT`].
+fn hinted(asked: Asked) -> Answer {
+    let mut given = asked.arguments();
+    hint(given.number(), given.texts());
+    Answer::default()
+}
+
 /// Runs an operation that never waits.
 ///
 /// # Errors
 ///
 /// An empty answer for one that waits.
 pub fn now(asked: Asked) -> Ended {
+    if asked.operation == HINT {
+        return Ok(hinted(asked));
+    }
     let Some(operation) = Operation::of(&asked) else { return accepted_calls::now(asked) };
     let mut given = asked.arguments();
     let id = given.number();

@@ -22,6 +22,7 @@ const BODY: i64 = 15;
 const ALLOW: i64 = 16;
 const DECODE: i64 = 17;
 const SIZES: i64 = 18;
+const HINT: i64 = 33;
 
 fn asked(operation: i64, numbers: &[i64]) -> Asked {
     Asked { operation, numbers: numbers.to_vec(), ..Asked::default() }
@@ -51,6 +52,15 @@ fn a_program_gives_its_request_a_time_and_a_work() {
     assert!(!is_ready(exchange.over()));
     assert_eq!(numbers(now(asked(RELEASE, &[id]))), []);
     assert!(is_ready(exchange.over()));
+}
+
+#[test]
+fn a_program_tells_the_links_of_its_page() {
+    let (exchange, id) = exchange();
+    let links = vec!["</a.css>; rel=preload; as=style".to_owned()];
+    let asked = Asked { texts: links.clone(), ..asked(HINT, &[id]) };
+    assert_eq!(numbers(now(asked)), []);
+    assert_eq!(exchange.take_hints(), links);
 }
 
 #[test]
