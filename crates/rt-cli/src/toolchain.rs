@@ -8,11 +8,16 @@ use rtc_link::inputs::{Libc, Toolchain};
 
 /// The runtime every program is linked with.
 const RUNTIME: &str = "librt_runtime.a";
+/// The runtime that `rt build --release` optimizes with the program (052 FR-004).
+pub(crate) const BITCODE: &str = "librt_runtime.bc";
+/// What writes the counts of a program of `rt build --pgo-generate`.
+const PROFILE: &str = "librt_profile.a";
 
 /// The files of a target.
-fn files(folder: &Path, target: Target) -> [PathBuf; 2] {
+fn files(folder: &Path, target: Target) -> [PathBuf; 4] {
     let toolchain = Toolchain::new(folder);
-    [toolchain.libraries(target, Libc::Musl).join(RUNTIME), toolchain.musl(target)]
+    let library = |name: &str| toolchain.libraries(target, Libc::Musl).join(name);
+    [library(RUNTIME), library(BITCODE), library(PROFILE), toolchain.musl(target)]
 }
 
 /// The first file that a target needs and the toolchain lacks.

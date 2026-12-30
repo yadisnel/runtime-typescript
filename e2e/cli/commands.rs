@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::sync::LazyLock;
 
-use rt_e2e::toolchain::Toolchain;
+use rt_e2e::toolchain::{Toolchain, copy_folder, root};
 
 /// The exit codes of 040 FR-003 that a person sees here.
 const DONE: i32 = 0;
@@ -87,12 +87,19 @@ const BROKEN: &[Step] = &[
     ("fmt --check", DONE, ""),
 ];
 
+/// The commands that convert a project of Express, which has two mistakes that a person mends.
+const CONVERTED: &[Step] = &[
+    ("migrate shop --from nothing", USAGE, "express, next"),
+    ("migrate shop --from express", DONE, "converted "),
+    ("check -C shop-rt", FAILED, "habit::express-app"),
+];
+
 /// The commands whose tests are in another file: those of packages and of modules need a registry or a workspace, a
 /// server of an editor or of an agent speaks a protocol, and the rest needs a database, a debugger, a browser or a
 /// release.
 const ELSEWHERE: &[&str] = &[
     "add", "remove", "update", "outdated", "audit", "vendor", "publish", "yank", "login", "logout", "font", "module",
-    "sql", "debug", "lsp", "mcp", "doctor", "upgrade",
+    "sql", "debug", "lsp", "mcp", "doctor", "upgrade", "dev", "jobs",
 ];
 
 static TOOLCHAIN: LazyLock<Toolchain> = LazyLock::new(|| Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR"))));
@@ -158,11 +165,19 @@ fn a_project_with_errors_fails_and_says_where() {
 
 // covers 040/SC-001
 #[test]
+fn a_project_of_another_framework_is_converted() {
+    let folder = folder("converted");
+    copy_folder(&root().join("crates/rt-migrate/tests/express/shop"), &folder.join("shop"));
+    follow(&folder, CONVERTED);
+}
+
+// covers 040/SC-001
+#[test]
 fn every_command_of_the_help_has_a_test() {
     let help = String::from_utf8(rt(&folder("help"), "help").stdout).expect("a text");
     let commands = help.lines().skip_while(|line| *line != "Commands:").skip(1).take_while(|line| !line.is_empty());
     let listed: BTreeSet<&str> = commands.filter_map(|line| line.split_whitespace().next()).collect();
-    let steps = [ANYWHERE, PROJECT, BROKEN].concat();
+    let steps = [ANYWHERE, PROJECT, BROKEN, CONVERTED].concat();
     let tested = steps.iter().filter_map(|(line, _, _)| line.split_whitespace().next());
     let tested: BTreeSet<&str> = tested.chain(ELSEWHERE.iter().copied()).filter(|name| listed.contains(name)).collect();
     let missing: Vec<&&str> = listed.difference(&tested).collect();

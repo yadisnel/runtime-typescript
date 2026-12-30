@@ -8,7 +8,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 
-use crate::context::{FunctionCx, Lower};
+use crate::context::{FunctionCx, Lower, Scope};
 use crate::functions::{Environment, Source};
 use crate::instances::ADDED;
 use crate::overloads::entry_name;
@@ -22,20 +22,31 @@ type Places = Vec<(SymbolId, Place)>;
 impl FunctionCx<'_, '_> {
     /// The closure of a function written inside this one, called `name`, whose checker's type is `ty`.
     pub fn closure(&mut self, name: &str, source: &Source<'_>, ty: TypeId) -> Lower<Value> {
+        // An arrow has the `this` of the function around it.
+        let this = if self.cx.captures.uses_this(source.span) { self.this_object() } else { None };
+        self.closure_on(name, source, ty, (this, self.scope))
+    }
+
+    /// The same with the `this` that its code captures, and the class of that `this`.
+    pub fn closure_on(
+        &mut self,
+        name: &str,
+        source: &Source<'_>,
+        ty: TypeId,
+        (this, scope): (Option<Value>, Option<Scope>),
+    ) -> Lower<Value> {
         let signature = self.cx.signature_of(ty, source.span)?;
         let captured = self.cx.captures.of(source.span).to_vec();
         let name = self.cx.unique_name(name.to_owned());
         let has_overloads = self.cx.implemented_at(source.span).is_some();
         let name = if has_overloads { entry_name(&name) } else { name };
-        // An arrow has the `this` of the function around it.
-        let this = if self.cx.captures.uses_this(source.span) { self.this_object() } else { None };
         let (env, places) = self.environment(&name, &captured, this, source.span)?;
         let environment = Environment {
             ty: env.map_or(Type::Ptr, |env| self.ty(env)),
             seen: None,
             places,
             this: this.map(|_| index(captured.len())),
-            scope: self.scope,
+            scope,
         };
         self.mark_closure(source.span, &name);
         crate::functions::lower(self.cx, name.clone(), source, ty, Some(environment))?;

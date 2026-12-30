@@ -3,6 +3,19 @@ import "./styled.css";
 import { styled, watched } from "./watched.ts";
 
 const html = { headers: { "content-type": "text/html" } };
+/** A page whose length nobody knows when it starts. */
+function streamed(): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode("<body>"));
+      controller.enqueue(encoder.encode("streamed</body>"));
+      controller.close();
+    },
+  });
+  return new Response(body, html);
+}
+
 /** What the watched page said last. */
 let seen = "";
 
@@ -10,6 +23,9 @@ export default {
   async fetch(request: Request): Promise<Response> {
     if (request.url.endsWith("/page")) {
       return new Response("<body>page</body>", html);
+    }
+    if (request.url.endsWith("/streamed")) {
+      return streamed();
     }
     if (request.url.endsWith("/watched")) {
       return new Response(watched, html);

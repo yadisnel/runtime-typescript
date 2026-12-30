@@ -14,9 +14,10 @@ fail() {
 }
 
 # The script next to a fake fetch-pinned.sh, which gives an archive with the folder of LLVM.
-mkdir -p "$work/scripts" "$work/bin" "$work/llvm-project-1/llvm"
+mkdir -p "$work/scripts" "$work/bin" "$work/llvm-project-1/llvm" "$work/llvm-project-1/runtimes"
 cp "$repo/scripts/build-llvm.sh" "$work/scripts/"
 echo "project(LLVM)" > "$work/llvm-project-1/llvm/CMakeLists.txt"
+echo "project(Runtimes)" > "$work/llvm-project-1/runtimes/CMakeLists.txt"
 tar -cf "$work/llvm.tar" -C "$work" llvm-project-1
 cat > "$work/scripts/fetch-pinned.sh" <<'FAKE'
 #!/usr/bin/env bash
@@ -45,6 +46,10 @@ echo "$*" >> "$FAKE_LOG"
 if [[ $1 == -G ]]; then
   [[ -f $4/CMakeLists.txt ]]
 fi
+if [[ $1 == --build && " $* " == *" llvm-profdata "* ]]; then
+  mkdir -p "$2/bin"
+  echo tool > "$2/bin/llvm-profdata"
+fi
 FAKE
 printf '#!/usr/bin/env bash\n' > "$work/bin/ninja"
 chmod +x "$work/scripts/fetch-pinned.sh" "$work/bin/"*
@@ -72,11 +77,24 @@ FAKE_LLVM="" run --check
 
 LLVM_BUILD_JOBS=3 run "$work/out"
 [[ $code -eq 0 && $out == "$(cd "$work/out" && pwd)" ]] || fail "a build: exit $code, $out, $err"
-[[ $(grep -c . "$FAKE_LOG") -eq 3 ]] || fail "it configures, builds and installs: $(cat "$FAKE_LOG")"
+[[ $(grep -c . "$FAKE_LOG") -eq 4 ]] || fail "it configures, builds twice and installs: $(cat "$FAKE_LOG")"
 for option in "-DLLVM_TARGETS_TO_BUILD=X86;AArch64" "-DBUILD_SHARED_LIBS=OFF" "-DCMAKE_INSTALL_PREFIX=$out" "--parallel 3"; do
   grep -qF -- "$option" "$FAKE_LOG" || fail "cmake does not get $option"
 done
-[[ -z $(ls -A "$work/out") ]] || fail "a build leaves its temporary folder"
+[[ $(ls -A "$work/out") == bin && -f $work/out/bin/llvm-profdata ]] || fail "a build leaves its temporary folder"
+
+MUSL_HEADERS=$work/none run "$work/musl" x86_64-linux-musl
+[[ $code -eq 2 && $err == *"headers of musl"* && ! -e $work/musl ]] || fail "no musl: exit $code, $err"
+run "$work/musl" riscv64-linux-musl
+[[ $code -eq 2 ]] || fail "a target that rt does not have: exit $code"
+mkdir -p "$work/headers"
+: > "$work/headers/stdlib.h"
+MUSL_HEADERS=$work/headers run "$work/musl" aarch64-linux-musl
+[[ $code -eq 0 && -f $work/musl/bin/llvm-profdata ]] || fail "a build over musl: exit $code, $err"
+for option in "-DCMAKE_CXX_COMPILER_TARGET=aarch64-linux-musl" "-DLIBCXX_HAS_MUSL_LIBC=ON" "-DLLVM_HOST_TRIPLE=aarch64-linux-musl"; do
+  grep -qF -- "$option" "$FAKE_LOG" || fail "cmake does not get $option"
+done
+rm -r "$work/out/bin"
 
 FAKE_FAILS=--build run "$work/out"
 [[ $code -ne 0 && -z $(ls -A "$work/out") ]] || fail "a build that fails: exit $code"

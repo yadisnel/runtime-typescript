@@ -3,37 +3,20 @@
 use rtc_analysis::repr::Repr;
 use rtc_codegen_common::data::frame_header;
 use rtc_codegen_common::layout::{ARRAY_OF_STRINGS, BuiltInLayout, Part, Pointer, ValueLayout, WORD, holds_pointer};
+use rtc_codegen_common::objects::{
+    ANY_PROMISE, ARRAY_SIZE, CAPACITY, ELEMENTS, LENGTH, UNDEFINED, VTABLE, region_argument,
+};
+use rtc_codegen_common::runtime::Runtime;
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
 use rtc_ir::inst::Region;
 use rtc_ir::{Op, Type, Value};
 
-use crate::calls::Runtime;
 use crate::func::{Codegen, FunctionCx, Parts, WORD_PART};
-use crate::insts::UNDEFINED;
-use crate::unions::ANY_PROMISE;
 
-/// The region arguments of the runtime.
-const HEAP: i64 = 0;
-const ARENA: i64 = 1;
-
-/// What a function of the runtime takes for `region`.
-pub(crate) fn region_argument(region: Region) -> i64 {
-    if region == Region::Arena { ARENA } else { HEAP }
-}
-
-/// The offset of the vtable pointer in an object.
-const VTABLE: u32 = 8;
 /// The access to a number that starts at any byte.
 const UNALIGNED: MemFlagsData = MemFlagsData::new().with_notrap();
-/// The offsets of the fields of an array.
-const LENGTH: u32 = 8;
-const CAPACITY: u32 = 16;
-const ELEMENTS: u32 = 24;
-/// The size of the object of an array, whose elements are apart.
-const ARRAY_SIZE: u32 = 32;
-
 /// A place in an object: the object and the address the value goes to.
 #[derive(Clone, Copy)]
 struct Place {

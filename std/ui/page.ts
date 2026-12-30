@@ -3,6 +3,7 @@
 // @internal
 
 import { detached } from "../core/native.ts";
+import { forgetFlash } from "../http/fn/flash_cookie.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";
 import type { Metadata, ResolvedMetadata } from "../web/metadata.ts";
@@ -12,7 +13,7 @@ import { ErrorBoundary, Suspense } from "./control.ts";
 import { Meta } from "./head.ts";
 import { type Child, type Element, errorOf, Html } from "./html.ts";
 import { headOf, type Step } from "./page_head.ts";
-import { type Late, opened } from "./render.ts";
+import { type Late, NO_STYLES, opened, type Styles } from "./render.ts";
 
 const OK: i32 = 200;
 const SERVER_ERROR: i32 = 500;
@@ -217,27 +218,33 @@ async function* whole(first: string, rest: AsyncIterable<string>): AsyncGenerato
   yield* rest;
 }
 
-async function answered(ctx: Ctx, body: (answer: Answer) => Element, head: string | Late): Promise<
-  Response
-> {
+async function answered(
+  ctx: Ctx,
+  body: (answer: Answer) => Element,
+  { head, styles }: { head: string | Late; styles: Styles },
+): Promise<Response> {
   const answer = new Answer(ctx);
-  const { shell, rest } = await opened(body(answer), { head, ctx });
+  const { shell, rest } = await opened(body(answer), { head, styles, ctx });
   const { status, headers } = answer;
   answer.hasBegun = true;
   headers.set(TYPE, HTML_TYPE);
+  if (rest !== null) {
+    forgetFlash(ctx);
+  }
   return rest === null
     ? new Response(shell, { status, headers })
     : ctx.stream(whole(shell, rest), { status, headers });
 }
 
-/** The answer with the page that `body` renders, whose head ends with what `steps` give. */
+/** The answer with the page that `body` renders, whose head ends with what `steps` and `styles` give. */
 export async function drawn(
   ctx: Ctx,
   body: (answer: Answer) => Element,
   steps: readonly Step[],
+  styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
-  const response = await answered(ctx, body, headOf(ctx, steps));
+  const response = await answered(ctx, body, { head: headOf(ctx, steps), styles });
   // An error that comes now is of the middleware around it.
   ctx.kind$ = "middleware";
   return response;
@@ -249,6 +256,7 @@ export async function paged<D>(
   load: () => Promise<D | Response>,
   body: (from: () => D, answer: Answer) => Element,
   steps: readonly Step[],
+  styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
   const head = headOf(ctx, steps);
@@ -266,7 +274,7 @@ export async function paged<D>(
       throw error;
     };
   }
-  const response = await answered(ctx, (answer) => body(from, answer), head);
+  const response = await answered(ctx, (answer) => body(from, answer), { head, styles });
   ctx.kind$ = "middleware";
   return response;
 }
@@ -281,13 +289,14 @@ export async function begun<D>(
   load: () => Promise<D | Response>,
   body: (from: Promise<D | Response>, answer: Answer) => Element,
   steps: readonly Step[],
+  styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
   const head = headOf(ctx, steps);
   const from = load();
   // A layout that throws leaves nobody to wait for it.
   detached(settled(from));
-  const response = await answered(ctx, (answer) => body(from, answer), head);
+  const response = await answered(ctx, (answer) => body(from, answer), { head, styles });
   ctx.kind$ = "middleware";
   return response;
 }

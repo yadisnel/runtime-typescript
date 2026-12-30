@@ -11,6 +11,7 @@ pub mod inputs;
 pub mod licenses;
 pub mod link;
 pub mod manifest;
+pub mod needs;
 pub mod sbom;
 pub mod sections;
 

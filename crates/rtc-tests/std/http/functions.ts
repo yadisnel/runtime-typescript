@@ -1,18 +1,8 @@
 // The queries and the actions that a page calls (044 FR-004, FR-005, FR-006, FR-008), as a client that somebody made calls
 // them: the method, the token, the input and the output of each request, and what each answer says.
+// @filename: a.server.ts
 import { HashMap } from "rt:collections";
-import {
-  action,
-  type AnyQuery,
-  Ctx,
-  csrfToken,
-  FnError,
-  HttpError,
-  invalidate,
-  query,
-  redirect,
-} from "rt:http";
-import { withFunctions } from "rt:http/functions";
+import { action, type AnyQuery, type Ctx, FnError, HttpError, invalidate, query, redirect } from "rt:http";
 import { Duration } from "rt:time";
 import type { Email, MinLength } from "rt:validate";
 
@@ -22,22 +12,20 @@ interface Person {
   age?: i32;
 }
 
-const seen: string[] = [];
-const TOKEN = "A".repeat(43);
-const HOST = "https://a.example";
+export const seen: string[] = [];
 
-const count = query((_: Ctx, id: i32) => id + 1);
-const list = query(async (_, { from }: { from: string }) => [`${from}1`, `${from}2`], {
+export const count = query((_: Ctx, id: i32) => id + 1);
+export const list = query(async (_, { from }: { from: string }) => [`${from}1`, `${from}2`], {
   cache: Duration.minutes(2),
 });
-const nothing = query((_: Ctx) => {}, { cache: "no-store" });
-const moved = query((_: Ctx): string => redirect("/login"));
+export const nothing = query((_: Ctx) => {}, { cache: "no-store" });
+export const moved = query((_: Ctx): string => redirect("/login"));
 
-const save = action((_, person: Person) => {
+export const save = action((_, person: Person) => {
   seen.push(`save ${person.name} ${person.age ?? "-"}`);
   return { id: 7, person };
 }, { invalidates: [count] });
-const like = action((ctx, id: i32) => {
+export const like = action((ctx, id: i32) => {
   seen.push(`like ${id}`);
   if (id < 0) {
     throw new FnError(409, "ERR_LIKED", "You like it already", {
@@ -50,12 +38,20 @@ const like = action((ctx, id: i32) => {
   }
   invalidate(ctx, list);
 }, { csrf: false });
-const leave = action((_: Ctx): void => redirect("/bye?a=1"), { invalidates: "page" });
-const away = action((_: Ctx): void => redirect("https://b.example/", 307, { hosts: ["b.example"] }));
-const fail = action((_: Ctx): void => {
+export const leave = action((_: Ctx): void => redirect("/bye?a=1"), { invalidates: "page" });
+export const away = action((_: Ctx): void => redirect("https://b.example/", 307, { hosts: ["b.example"] }));
+export const fail = action((_: Ctx): void => {
   throw new Error("a secret");
 });
-const recent: AnyQuery = query((_: Ctx) => "recent", { invalidatedBy: [save, like] });
+export const recent: AnyQuery = query((_: Ctx) => "recent", { invalidatedBy: [save, like] });
+
+// @filename: main.ts
+import { Ctx, csrfToken, query } from "rt:http";
+import { withFunctions } from "rt:http/functions";
+import { away, count, fail, leave, like, list, moved, nothing, recent, save, seen } from "./a.server.ts";
+
+const TOKEN = "A".repeat(43);
+const HOST = "https://a.example";
 
 const app = withFunctions([
   { name: "count", label: "a.server.ts#count", of: count },
@@ -75,6 +71,9 @@ const app = withFunctions([
     return await inner();
   },
 });
+
+// The compiler writes the code of the inputs and the outputs for an application.
+export default app;
 
 const SHOWN = [
   "content-type",

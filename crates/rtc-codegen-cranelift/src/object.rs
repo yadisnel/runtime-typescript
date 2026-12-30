@@ -22,8 +22,6 @@ use crate::isa::isa;
 
 /// The words of a result that travel in registers; a larger one goes through a buffer of the caller.
 pub(crate) const RESULT_REGISTERS: usize = 2;
-/// The words of `rt.type.<key>`.
-const TYPE_ENTRY_SIZE: usize = 8;
 
 /// Says where an error of Cranelift happened.
 pub(crate) trait At<T> {
@@ -190,7 +188,7 @@ impl<'m> ModuleCx<'m> {
             variables: done.variables.clone(),
         });
         let described: Vec<FunctionDebug<'_>> = described.collect();
-        dwarf::add(&mut product.object, self.ir, &described, &globals)?;
+        dwarf::add(&mut product.object, (self.ir, &self.ir.files), &described, &globals)?;
         let functions = functions.into_iter().map(|done| done.lines).collect();
         let bytes = product.emit();
         Ok(ObjectFile {
@@ -208,12 +206,4 @@ pub(crate) fn object_module(name: &str, options: &CodegenOptions) -> Result<Obje
     let mut builder = builder.at(name)?;
     builder.per_function_section(true).per_data_object_section(true).unwind_info(true).personality("rt_personality");
     Ok(ObjectModule::new(builder))
-}
-
-/// The contents of `rt.type.<key>`.
-pub(crate) fn type_entry(id: u32, span: u32) -> [u8; TYPE_ENTRY_SIZE] {
-    let mut out = [0; TYPE_ENTRY_SIZE];
-    out[..4].copy_from_slice(&id.to_le_bytes());
-    out[4..].copy_from_slice(&span.to_le_bytes());
-    out
 }

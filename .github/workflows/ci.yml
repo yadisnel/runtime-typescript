@@ -44,3 +44,31 @@ jobs:
           name: coverage-${{ matrix.target }}
           path: coverage-summary.json
           if-no-files-found: ignore
+
+  # The system tests with their services (065 FR-004). Each run of e2e/run.sh starts those of a suite.
+  suites:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [cli, examples, lifecycle, security]
+        target: [linux-x64, linux-arm64]
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+    name: suite-${{ matrix.suite }}-${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      SCCACHE_DIR: ${{ github.workspace }}/.sccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The jobs of the gates write this cache, which these only read.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .sccache
+          key: sccache-${{ matrix.target }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: sccache-${{ matrix.target }}-
+      - name: e2e/run.sh
+        run: e2e/run.sh --target ${{ matrix.target }} --suite ${{ matrix.suite }}

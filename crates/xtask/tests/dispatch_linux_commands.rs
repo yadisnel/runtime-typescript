@@ -103,6 +103,7 @@ fn the_conformance_suites_read_their_options_and_run_in_linux() {
     for suite in ["test262", "wpt"] {
         let root = root(suite);
         assert!(matches!(run(&root, &[suite, "--all"]), Err(Error::Usage(_))));
+        std::fs::create_dir_all(root.join(xtask::test262::FOLDER)).expect("the folder of the suite");
         if !cfg!(target_os = "linux") {
             assert_eq!(run(&root, &[suite, "--filter", "Array"]), Ok(()));
             let args = std::fs::read_to_string(root.join("linux-args")).expect("ran in Linux");

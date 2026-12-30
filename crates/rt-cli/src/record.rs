@@ -10,6 +10,7 @@ use rt_project::disk::Disk;
 use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::trace::Trace;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
+use rtc_codegen_common::backend::Backend as _;
 use rtc_link::dist::Dist;
 
 use crate::build::{Settings, file_name};
@@ -127,12 +128,14 @@ impl Records {
         let lock = fs::read(project.root().join(LOCK_FILE)).unwrap_or_default();
         let out = settings.out.display().to_string();
         let debug = format!("{:?}", settings.debug);
+        let llvm = format!("{:?}", settings.llvm.whole().map(|key| rt_blake3::hash(&key)));
         let date = std::env::var("SOURCE_DATE_EPOCH").unwrap_or_default();
         let options = [
             ("target", settings.target.name),
             ("libc", settings.libc.name()),
             ("cpu", &settings.code.cpu),
             ("mode", settings.code.mode.name()),
+            ("llvm", &llvm),
             ("debug", &debug),
             ("out", &out),
             ("date", &date),

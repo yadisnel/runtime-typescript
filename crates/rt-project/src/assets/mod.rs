@@ -1,19 +1,22 @@
 //! The assets that a program imports (045): the module that each import gives, and the files that the program serves.
 
 pub(crate) mod classes;
+mod styles;
 mod uses;
+mod written;
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rt_toml::tree::Value;
 use rtc_assets::css::{Fault, bundled, print, scoped, texts};
-use rtc_assets::font::{Characters, family, font};
+use rtc_assets::font::{Characters, Face, face, font};
 use rtc_assets::image::{ImageError, Kept, picture, size};
 use rtc_assets::manifest::address;
 use rtc_assets::module::{ImageFacts, Kind, SHEET, classes, file, font as font_module, kind};
 use rtc_assets::output::Output;
 use rtc_diag::{Code, Diagnostic, Source, Span};
+use rtc_resolve::assets::is_named;
 use rtc_resolve::graph::{Graph, GraphModule};
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, TargetKind, root_folder};
@@ -23,6 +26,7 @@ use rtc_syntax::parse::{FileKind, parse_file};
 use crate::manifest::Manifest;
 use crate::pool::Threads;
 use crate::schema::character_range;
+use styles::Styles;
 use uses::Uses;
 
 /// How much of the assets a command needs.
@@ -53,6 +57,17 @@ pub struct Style {
     pub module: String,
 }
 
+/// The file of a style sheet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SheetFile {
+    /// Its rules.
+    pub text: String,
+    /// Where it is served.
+    pub address: String,
+    /// The name in the pages of each class of a CSS module, by the one that the sheet has.
+    pub classes: BTreeMap<String, String>,
+}
+
 /// The files that a program serves.
 #[derive(Debug, Default)]
 pub struct Assets {
@@ -60,8 +75,8 @@ pub struct Assets {
     pub outputs: Vec<Output>,
     /// The images whose smaller files are still to be made.
     images: Vec<Waiting>,
-    /// The text of each style sheet, by its module in the graph.
-    pub sheets: BTreeMap<usize, String>,
+    /// The style sheets, by the module of each one in the graph.
+    pub sheets: BTreeMap<usize, SheetFile>,
     /// The style sheets, by the package and the path of each one.
     pub styles: BTreeMap<String, Style>,
 }
@@ -75,6 +90,16 @@ struct Waiting {
 }
 
 impl Assets {
+    /// The style sheets of the pages of `graph`; none for a command that makes no file.
+    pub(crate) fn styles_of<'s>(&'s self, graph: &'s Graph, making: Making<'_>) -> Option<Styles<'s>> {
+        let is_whole = match making {
+            Making::Types => return None,
+            Making::Files { .. } => false,
+            Making::Whole { .. } => true,
+        };
+        Some(Styles::new(graph, &self.sheets, is_whole))
+    }
+
     /// Makes the smaller files of the images, on as many threads as `threads` says.
     ///
     /// # Errors
@@ -137,12 +162,15 @@ pub(crate) fn load(
         ready.assets.outputs.extend(one.outputs);
         ready.assets.images.extend(one.image);
         if let Some(sheet) = one.sheet {
-            ready.assets.sheets.insert(id, sheet.text);
-            let style = Style { address: sheet.address, module: one.text.clone() };
+            let style = Style { address: sheet.file.address.clone(), module: one.text.clone() };
             ready.assets.styles.insert(sheet.path, style);
+            ready.assets.sheets.insert(id, sheet.file);
         }
         set(graph, sources, id, one.text);
     }
+    // A file that is imported and named by `asset` too is one file.
+    let mut known = BTreeSet::new();
+    ready.assets.outputs.retain(|output| known.insert(output.name.clone()));
     for id in 0..graph.modules.len() {
         let module = &graph.modules[id];
         if module.kind == TargetKind::Json && module.program.is_some() {
@@ -170,11 +198,10 @@ struct Made {
     found: Vec<Wrong>,
 }
 
-/// A style sheet: its package and its path, its text and where it is served.
+/// A style sheet, by its package and its path.
 struct Sheet {
     path: String,
-    text: String,
-    address: String,
+    file: SheetFile,
 }
 
 /// A problem of an asset.
@@ -227,7 +254,8 @@ struct Loader<'a> {
 impl Loader<'_> {
     fn asset(&self, id: usize, module: &GraphModule) -> Made {
         let name = module.path.rsplit('/').next().unwrap_or(&module.path);
-        match kind(&module.path) {
+        let kind = if is_named(&module.path) { Kind::File } else { kind(&module.path) };
+        match kind {
             Kind::Image => self.image(id, name, &module.source),
             Kind::Font => self.font(name, &module.source),
             kind @ (Kind::Classes | Kind::Sheet) => self.sheet(kind, name, module),
@@ -276,20 +304,22 @@ impl Loader<'_> {
     fn font(&self, name: &str, bytes: &[u8]) -> Made {
         let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
         let made = match (&self.characters, self.making) {
-            (_, Making::Whole { .. }) => family(bytes).map(|family| (family, Some(self.output(name, bytes.to_vec())))),
-            (None, _) => family(bytes).map(|family| (family, None)),
-            (Some(characters), _) => font(bytes, characters)
-                .map(|made| (made.family, Some(Output::new(&format!("{stem}.woff2"), made.bytes)))),
+            (_, Making::Whole { .. }) => face(bytes).map(|face| (face, Some(self.output(name, bytes.to_vec())))),
+            (None, _) => face(bytes).map(|face| (face, None)),
+            (Some(characters), _) => {
+                font(bytes, characters).map(|made| (made.face, Some(Output::new(&format!("{stem}.woff2"), made.bytes))))
+            }
         };
         match made {
-            Ok((family, output)) => {
+            Ok((face, output)) => {
                 let url = output.as_ref().map(|output| self.address(&output.name)).unwrap_or_default();
-                let text = font_module(family.as_deref().unwrap_or(stem), &url);
+                let text = font_module(&face, stem, &url);
                 Made { text, outputs: output.into_iter().collect(), ..Made::default() }
             }
             Err(error) => {
+                let none = Face { family: None, weight: "400".to_owned(), style: "normal" };
                 let found = Wrong::of_import(Code::AssetFont, format!("`{name}` cannot be used as a font: {error}"));
-                Made { text: font_module(stem, ""), found, ..Made::default() }
+                Made { text: font_module(&none, stem, ""), found, ..Made::default() }
             }
         }
     }
@@ -313,18 +343,19 @@ impl Loader<'_> {
             Err(found) => return wrong_sheet(kind, found, &read),
         };
         let path = format!("{:?} {}", module.root, module.path);
-        let (sheet, module) = if kind == Kind::Classes {
+        let (sheet, names, module) = if kind == Kind::Classes {
             // The same file has the same names in every build.
             let digits = rt_blake3::hash(path.as_bytes());
             let suffix = digits[..3].iter().fold(String::new(), |text, byte| format!("{text}{byte:02x}"));
             let own = scoped(sheet, &suffix);
-            (own.sheet, classes(&own.classes))
+            let module = classes(&own.classes);
+            (own.sheet, own.classes, module)
         } else {
-            (sheet, SHEET.to_owned())
+            (sheet, BTreeMap::new(), SHEET.to_owned())
         };
         let text = print(&sheet);
         let output = self.output(name, text.clone().into_bytes());
-        let sheet = Sheet { path, text, address: self.address(&output.name) };
+        let sheet = Sheet { path, file: SheetFile { text, address: self.address(&output.name), classes: names } };
         let outputs = outputs.into_inner().into_iter().chain([output]).collect();
         Made { text: module, outputs, sheet: Some(sheet), ..Made::default() }
     }

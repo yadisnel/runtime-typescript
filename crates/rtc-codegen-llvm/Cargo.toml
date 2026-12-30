@@ -1,0 +1,43 @@
+[package]
+name = "rtc-codegen-llvm"
+description = "The back end of release builds (052): the IR of 009 to machine code with LLVM, the whole program at once."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-object = { path = "../rt-object" }
+rtc-analysis = { path = "../rtc-analysis" }
+rtc-codegen-common = { path = "../rtc-codegen-common" }
+rtc-ir = { path = "../rtc-ir" }
+rtc-llvm-sys = { path = "../rtc-llvm-sys" }
+
+[dev-dependencies]
+rt-abi = { path = "../rt-abi" }
+rt-cldr = { path = "../rt-cldr" }
+rt-doc = { path = "../rt-doc" }
+rt-gc = { path = "../rt-gc" }
+rt-project = { path = "../rt-project" }
+rt-std-cli = { path = "../rt-std-cli" }
+rt-std-http = { path = "../rt-std-http" }
+rt-std-lang = { path = "../rt-std-lang" }
+rt-tz = { path = "../rt-tz" }
+rtc-codegen-harness = { path = "../rtc-codegen-harness" }
+rtc-lower = { path = "../rtc-lower" }
+rtc-resolve = { path = "../rtc-resolve" }
+rtc-syntax = { path = "../rtc-syntax" }
+rtc-types = { path = "../rtc-types" }
+
+# A process runs one program, so the test runs itself once per file (`harness = false`).
+[[test]]
+name = "insts"
+harness = false

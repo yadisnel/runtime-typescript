@@ -193,7 +193,9 @@ impl Call<'_> {
             cover.head.write(router, "COVER_", *number, given);
         }
         self.page.head.write(router, "", at, given);
-        router.text.push_str("])");
+        router.text.push(']');
+        self.slots.write_styles(router, &around, Some(at));
+        router.text.push(')');
     }
 
     /// Writes the element of the page. Its parameters are read while it is rendered, so an error page shows their error.

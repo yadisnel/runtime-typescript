@@ -2,7 +2,7 @@
 
 #![cfg(target_os = "linux")]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -17,14 +17,18 @@ const USUAL_BODY: usize = 1 << 20;
 /// `limits.headers`, the same.
 const USUAL_HEADERS: usize = 64 << 10;
 
-static SERVER: LazyLock<Server> = LazyLock::new(|| {
+static PROGRAM: LazyLock<PathBuf> = LazyLock::new(|| {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
-    let program = Toolchain::install(folder).program("attacked", &folder.join("attacked"));
-    Server::start(&program, &[])
+    Toolchain::install(folder).program("attacked", &folder.join("attacked"))
 });
 
+thread_local! {
+    /// The server of a test, which ends with the thread of the test.
+    static SERVER: Server = Server::start(&PROGRAM, &[]);
+}
+
 fn client() -> Client {
-    Client::connect(SERVER.address)
+    Client::connect(SERVER.with(|server| server.address))
 }
 
 fn get(path: &str) -> Answer {
@@ -46,7 +50,9 @@ fn a_page_shows_as_text_what_a_request_gives() {
     let text = "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#39;&amp;";
     assert_eq!(answer.body, format!("<p title=\"{text}\">{text}</p>"));
     let policy = answer.header("content-security-policy").unwrap_or_default();
-    assert!(policy.contains("script-src 'self'") && !policy.contains("unsafe-inline"), "{policy}");
+    // The attribute `style` runs nothing, so the policy lets a page have it, and it has no other exception.
+    let scripts = "script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline';";
+    assert!(policy.contains(scripts) && policy.matches("unsafe").count() == 1, "{policy}");
     assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
 }
 

@@ -1,6 +1,8 @@
 import { type Ctx, HttpError, type Metadata } from "rt:http";
 import type { JSX } from "rt:ui";
 
+import styles from "../../styles/book.module.css";
+
 interface Book {
   title: string;
 }
@@ -25,5 +27,5 @@ export function POST(ctx: Ctx<{ id: i64 }>): Response {
 }
 
 export default function BookPage({ data }: { data: Book }): JSX.Element {
-  return <h1>{data.title}</h1>;
+  return <h1 class={styles.title}>{data.title}</h1>;
 }

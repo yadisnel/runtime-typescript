@@ -4,9 +4,10 @@ import { checkedLimit } from "../../web/body_limit.ts";
 import type { Ctx } from "../../web/context.ts";
 import { limiter } from "../../web/rate_limit.ts";
 import { checkOrigin, checkToken, CSRF_FIELD, CSRF_HEADER } from "./csrf.ts";
-import { AnyAction, type AnyQuery, checkMethod, empty, textOf } from "./function.ts";
-import { type Fields, fieldsOfBody, inputOfBody, inputOfFields } from "./input.ts";
+import { AnyAction, type AnyQuery, checkMethod, empty } from "./function.ts";
+import { type Fields, fieldsOfBody, textOfBody } from "./input.ts";
 import { back, invalidateAfter, Redirection } from "./redirect.ts";
+import { Wire } from "./wire.ts";
 
 export interface ActionOptions {
   /** The queries whose outputs are old after the action, or `page` for all those of the page. */
@@ -51,13 +52,14 @@ export async function received(ctx: Ctx, isProtected: boolean): Promise<Fields |
  */
 export class Action<I, O> extends AnyAction {
   readonly kind = "action";
+  readonly wire$ = new Wire<I, O>();
   readonly #run: Run<I, O>;
   readonly #options: ActionOptions;
   readonly #bodyLimit: i64 | undefined;
   readonly #take: ((ctx: Ctx) => void) | undefined;
 
   constructor(run: Run<I, O>, options: ActionOptions) {
-    super();
+    super(options.csrf ?? true);
     this.#run = run;
     this.#options = options;
     const { bodyLimit, rateLimit } = options;
@@ -76,13 +78,15 @@ export class Action<I, O> extends AnyAction {
     if (this.#bodyLimit !== undefined) {
       ctx.limitBody$(this.#bodyLimit);
     }
-    const fields = await received(ctx, this.#options.csrf ?? true);
-    const input = fields === undefined ? await inputOfBody<I>(ctx) : inputOfFields<I>(fields);
+    const fields = await received(ctx, this.isProtected$);
+    const input = fields === undefined
+      ? this.wire$.input(await textOfBody(ctx))
+      : this.wire$.inputOfFields(fields);
     const isPage = isOfPage(ctx);
     try {
       const output = await this.call(ctx, input);
       invalidateAfter(ctx, this.#options.invalidates, this.invalidates$);
-      return isPage ? back(ctx) : answerOf(output);
+      return isPage ? back(ctx) : answerOf(this.wire$.output(output));
     } catch (error) {
       if (error instanceof Redirection) {
         invalidateAfter(ctx, this.#options.invalidates, this.invalidates$);
@@ -93,8 +97,8 @@ export class Action<I, O> extends AnyAction {
   }
 }
 
-export function answerOf<O>(output: O): Response {
-  const text = textOf(output);
+/** The answer with the output that `text` has in JSON. */
+export function answerOf(text: string | undefined): Response {
   return text === undefined
     ? empty()
     : new Response(text, { headers: [["content-type", "application/json"]] });

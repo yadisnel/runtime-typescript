@@ -50,6 +50,9 @@ impl FunctionCx<'_, '_> {
         if let Some(class) = self.class_value(callee)? {
             return self.object_of(class, &arguments);
         }
+        if let Some(tag) = self.object_tag(call)? {
+            return Ok(tag);
+        }
         if let Some(value) = self.fused(call)? {
             return Ok(value);
         }

@@ -148,10 +148,12 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
     let router = program.router.as_deref().filter(|_| module.name == APPLICATION);
     let functions = program.functions.as_ref().filter(|_| module.name == FUNCTIONS).map(|functions| &*functions.text);
     let added = || router.or(functions).unwrap_or_else(|| rtc_types::text_of(&module.name));
-    let text = files.get(module.file).map_or_else(added, |file| file.text);
+    let source = files.get(module.file);
+    let text = source.map_or_else(added, |file| file.text);
     ModuleCx {
         shared,
         file: module.file,
+        path: source.map_or("", |file| file.name),
         index: LineIndex::new(text),
         captures: Captures::new(shared.model, module, shared.symbols, &shared.unset),
         out: rtc_ir::Module {
@@ -333,25 +335,23 @@ impl FunctionCx<'_, '_> {
 /// The variables of `modules` declared without a value, and the bindings whose reads check that they have one.
 fn without_value(program: &Program, modules: &[&ModuleIr], symbols: &Symbols) -> (Unset, HashSet<SymbolId>) {
     let unset: Unset = modules.iter().flat_map(|m| crate::unset::unset(program, m, symbols)).collect();
-    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols));
+    let reads: Vec<Reads<'_>> = modules.iter().map(|module| Reads::new(program, module)).collect();
+    // Another module of a cycle can run first, so its top level counts as a function does.
+    let elsewhere: HashSet<SymbolId> = reads.iter().flat_map(Reads::of_others).collect();
+    let late = modules.iter().zip(&reads).flat_map(|(m, own)| late_bindings(program, m, symbols, (own, &elsewhere)));
     let late = late.chain(unset.keys().copied()).collect();
     (unset, late)
 }
 
 /// The bindings of a module that something may read before their declaration runs: one that a function or another module
 /// reads, when the module is in an import cycle or runs a call or waits before the declaration.
-fn late_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> HashSet<SymbolId> {
-    let mut reads = Reads { program, file: module.file, depth: 0, found: HashSet::new() };
-    walk_module(&mut reads, &module.ast);
+fn late_bindings(
+    program: &Program,
+    module: &ModuleIr,
+    symbols: &Symbols,
+    (own, elsewhere): (&Reads<'_>, &HashSet<SymbolId>),
+) -> HashSet<SymbolId> {
     let cyclic = reaches(program, module.file, module.file);
-    if cyclic {
-        for other in program.modules.iter().filter(|m| m.file != module.file) {
-            // Another module of the cycle can run first, so its top level counts as a function does.
-            let mut outside = Reads { program, file: other.file, depth: 1, found: HashSet::new() };
-            walk_module(&mut outside, &other.ast);
-            reads.found.extend(outside.found);
-        }
-    }
     let mut out = HashSet::new();
     let mut runs_code = cyclic;
     for item in &module.ast.body {
@@ -362,7 +362,7 @@ fn late_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> Has
             out.extend(bindings(item, module, symbols));
         }
     }
-    out.retain(|symbol| reads.found.contains(symbol));
+    out.retain(|symbol| own.later.contains(symbol) || (cyclic && elsewhere.contains(symbol)));
     out
 }
 
@@ -400,20 +400,36 @@ fn reaches(program: &Program, from: usize, to: usize) -> bool {
     false
 }
 
-/// The module bindings that the functions of a module read.
+/// The module bindings that a module reads.
 struct Reads<'p> {
     program: &'p Program,
     file: usize,
     /// How many functions the walk is in.
     depth: usize,
-    found: HashSet<SymbolId>,
+    /// The ones its functions read.
+    later: HashSet<SymbolId>,
+    /// The ones its top level reads.
+    first: HashSet<SymbolId>,
 }
 
-impl Reads<'_> {
+impl<'p> Reads<'p> {
+    fn new(program: &'p Program, module: &ModuleIr) -> Self {
+        let mut reads = Self { program, file: module.file, depth: 0, later: HashSet::new(), first: HashSet::new() };
+        walk_module(&mut reads, &module.ast);
+        reads
+    }
+
+    /// The ones that another module declares.
+    fn of_others(&self) -> impl Iterator<Item = SymbolId> + '_ {
+        let is_other = |symbol: &SymbolId| self.program.symbols[*symbol].file != self.file;
+        self.later.iter().chain(&self.first).copied().filter(is_other)
+    }
+
     fn read(&mut self, expr: &Expr) {
         let binding =
             named(self.program, self.file, expr).filter(|s| self.program.symbols[*s].kind == SymbolKind::ModuleBinding);
-        self.found.extend(binding.filter(|_| self.depth > 0));
+        let found = if self.depth > 0 { &mut self.later } else { &mut self.first };
+        found.extend(binding);
     }
 }
 

@@ -1,6 +1,7 @@
 // The client of `rt:redis` (037 FR-001, FR-002).
 import type { Bytes } from "../bytes/bytes.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";
+import type { TaskStore } from "../http/task_store.ts";
 import type { Duration } from "../time/duration.ts";
 import { RedisPipeline, RedisTransaction } from "./batch.ts";
 import {
@@ -28,6 +29,7 @@ import { type ConnectOptions, putOptions } from "./options.ts";
 import * as replies from "./replies.ts";
 import type { StreamEntries } from "./replies.ts";
 import { heard, heardByPattern, heardData } from "./subscriptions.ts";
+import { RedisTasks } from "./tasks.ts";
 
 const DEFAULT_URL = "redis://127.0.0.1:6379";
 
@@ -288,6 +290,10 @@ export class Redis {
 
   data$(channel: string): AsyncIterable<Bytes> {
     return heardData(this.#client, channel);
+  }
+
+  tasks$(name: string): TaskStore {
+    return new RedisTasks(this, name);
   }
 
   script(source: string): RedisScript {

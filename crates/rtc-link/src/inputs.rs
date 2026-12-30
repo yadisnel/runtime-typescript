@@ -59,6 +59,8 @@ pub enum Reason {
     FfiLibrary,
     /// The runtime.
     Runtime,
+    /// What writes the profile of the program (052 FR-007).
+    Profile,
     /// The unwinder.
     Unwinder,
     /// The C library.
@@ -76,6 +78,7 @@ impl Reason {
             Self::Ffi => "imported crate",
             Self::FfiLibrary => "C library of an imported crate",
             Self::Runtime => "runtime",
+            Self::Profile => "runtime of the profiles",
             Self::Unwinder => "unwinder",
             Self::CLibrary => "C library",
         }
@@ -143,6 +146,8 @@ pub struct Program {
     pub ffi_libraries: Vec<String>,
     /// The folders where the C libraries of the crates may be.
     pub ffi_search: Vec<PathBuf>,
+    /// Whether it writes its profile when it ends.
+    pub profile: bool,
 }
 
 /// The files of the link of `program`, in order. `system` is the root of the glibc system, `/` unless `rt doctor` found
@@ -186,6 +191,9 @@ pub fn inputs(
         list.c_library(name, program, &c, libc);
     }
     list.installed(libraries.join("librt_runtime.a"), Kind::Archive, Reason::Runtime);
+    if program.profile {
+        list.installed(libraries.join("librt_profile.a"), Kind::Archive, Reason::Profile);
+    }
     match libc {
         Libc::Musl => {
             list.installed(c.join("libunwind.a"), Kind::Archive, Reason::Unwinder);

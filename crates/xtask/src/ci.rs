@@ -13,6 +13,10 @@ pub const FULL: &[(&str, &[&str])] = &[
     ("fuzz", &["--all", "--time", "60"]),
     ("strict-suite", &[]),
     ("strict-suite", &["--suite", "lang"]),
+    // The same programs with the code of LLVM (052 SC-001). `differential` compares both builds already.
+    ("strict-suite", &["--release"]),
+    ("strict-suite", &["--suite", "lang", "--release"]),
+    ("test262", &["--release"]),
     ("differential", &[]),
     ("bench-reference", &[]),
     ("specs", &[]),

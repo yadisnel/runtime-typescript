@@ -21,7 +21,7 @@ use rtc_resolve::rules::{Context, Root};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::{Checked, File, Linked, check, check_linked};
 
-use crate::{Test, cases, covered};
+use super::{Test, cases, covered};
 
 const ENVIRONMENT: &str = include_str!("../../../rt-project/templates/new/rt-env.d.ts");
 
@@ -91,16 +91,22 @@ impl Build {
 }
 
 /// The builds of the program at `path`: both for one of `overflow` and for one with an output of its own in a release
-/// build, and every one for a program of numbers.
-pub fn builds(path: &Path) -> Vec<Build> {
+/// build, and every one for a program of numbers. The others have the `usual` one, which takes the place of the
+/// development one in them all.
+pub fn builds(path: &Path, usual: Build) -> Vec<Build> {
     let is_in = |name: &str| path.parent().is_some_and(|folder| folder.ends_with(name));
-    if is_in("numbers") {
+    let mut builds = if is_in("numbers") {
         Build::ALL.to_vec()
     } else if is_in("overflow") || path.with_extension("release.out").is_file() {
         vec![Build::Development, Build::Release]
     } else {
-        vec![Build::Development]
+        vec![if super::scripts::stops(path) { Build::Release } else { Build::Development }]
+    };
+    if usual != Build::Development {
+        builds.retain(|build| ![Build::Development, usual].contains(build));
+        builds.insert(0, usual);
     }
+    builds
 }
 
 /// The program of `files` with the types of the environment.
@@ -186,10 +192,10 @@ fn check_modules(modules: Vec<GraphModule>, inputs: &[File<'_>]) -> Checked {
     check_linked(linked.collect(), ENVIRONMENT)
 }
 
-/// The files of a program and the modules they are, when it imports the standard library.
-fn parts(text: &str) -> (Vec<(String, String)>, Option<Vec<GraphModule>>) {
+/// The files of a program and the modules they are, when it imports the standard library or it `is_script`.
+fn parts(text: &str, is_script: bool) -> (Vec<(String, String)>, Option<Vec<GraphModule>>) {
     let own: Vec<_> = files(text).into_iter().chain(data(text)).collect();
-    if !text.contains("from \"rt:") {
+    if !is_script && !text.contains("from \"rt:") {
         return (own, None);
     }
     let modules = with_library(&own, inner(text));
@@ -224,7 +230,7 @@ const PRINTED: [&str; 2] = ["\nconsole.log(run());\n", "\nconsole.log(await run(
 pub fn read(text: &str, path: &Path, build: Build) -> Test {
     let text = PRINTED.iter().find_map(|line| text.strip_suffix(line)).unwrap_or(text);
     let release = build == Build::Release;
-    let (parts, modules) = parts(text);
+    let (parts, modules) = parts(text, super::scripts::is_script(path));
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
     let is_native =
         path.parent().is_some_and(|folder| folder.ends_with("overflow")) || text.starts_with("// @environment");
@@ -269,6 +275,9 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
 
 /// What the program gives, or how it ends.
 fn expected(text: &str, path: &Path, release: bool) -> String {
+    if super::scripts::is_script(path) {
+        return super::scripts::expected(path);
+    }
     if abort(text).is_some() || text.contains("\n// @exits: ") {
         return "the end of the process".to_owned();
     }

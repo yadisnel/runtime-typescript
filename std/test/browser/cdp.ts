@@ -72,7 +72,10 @@ class CdpTab implements Tab {
     });
     if (locale !== undefined) {
       await this.#send("Emulation.setLocaleOverride", { locale });
-      await this.#send("Network.setExtraHTTPHeaders", { headers: { "accept-language": locale } });
+      // `navigator.language` and the header come from here, and the command asks for the name of the browser too.
+      const userAgent = await this.evaluate("navigator.userAgent");
+      const named = { userAgent, acceptLanguage: locale };
+      await this.#send("Emulation.setUserAgentOverride", named);
     }
     if (!javaScript) {
       await this.#send("Emulation.setScriptExecutionDisabled", { value: true });

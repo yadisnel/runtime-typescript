@@ -44,6 +44,7 @@ rtc-cache = { path = "../rtc-cache" }
 rtc-codegen-common = { path = "../rtc-codegen-common" }
 rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
 rtc-codegen-harness = { path = "../rtc-codegen-harness" }
+rtc-codegen-llvm = { path = "../rtc-codegen-llvm" }
 rtc-comptime = { path = "../rtc-comptime" }
 rtc-content = { path = "../rtc-content" }
 rtc-diag = { path = "../rtc-diag" }
@@ -63,6 +64,7 @@ rtc-types = { path = "../rtc-types" }
 rt-runtime = { path = "../rt-runtime" }
 
 [dev-dependencies]
+rtc-llvm-sys = { path = "../rtc-llvm-sys" }
 xtask = { path = "../xtask" }
 rt-object = { path = "../rt-object" }
 rt-pkg-test = { path = "../rt-pkg-test" }

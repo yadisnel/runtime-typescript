@@ -895,7 +895,8 @@ impl Interner {
         let mut current = id;
         // A generic whose body is itself an instance expands again; the bound stops a cycle of aliases.
         for _ in 0..64 {
-            let Type::Instance { generic, args } = self.get(current).clone() else { return current };
+            let Type::Instance { generic, args } = self.get(current) else { return current };
+            let (generic, args) = (*generic, args.clone());
             let def = self.generics.at(generic as usize).clone();
             let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args.iter().copied()).collect();
             current = self.substitute(def.body, &map);
@@ -1110,7 +1111,8 @@ impl Interner {
 
     /// What the alias or the generic type `id` instantiates stands for, one step down.
     pub fn expand_once(&mut self, id: TypeId) -> TypeId {
-        let Type::Instance { generic, args } = self.get(id).clone() else { return id };
+        let Type::Instance { generic, args } = self.get(id) else { return id };
+        let (generic, args) = (*generic, args.clone());
         let def = self.generics.at(generic as usize).clone();
         let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args).collect();
         self.substitute(def.body, &map)

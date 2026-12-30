@@ -7,22 +7,24 @@ use rt_doc::examples::{library_import, told};
 use rt_doc::package::Package;
 use rt_project::project::Project;
 
-/// The name of the folder of the programs, and what the arguments of the test call them.
-const FOLDER: &str = "examples";
+/// What the arguments of the test call them.
+const NAME: &str = "examples";
+/// The folder of the programs, one for each back end.
+const FOLDER: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/examples/", env!("CARGO_PKG_NAME"));
 
 /// Whether the arguments of the test ask for them.
 pub fn are_asked(names: &[String]) -> bool {
-    names.is_empty() || names.iter().any(|name| name.contains(FOLDER))
+    names.is_empty() || names.iter().any(|name| name.contains(NAME))
 }
 
 /// Writes the programs and gives their files, each with its `.out` beside it.
 pub fn files(root: &Path) -> Vec<PathBuf> {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(FOLDER);
+    let folder = Path::new(FOLDER);
     // Those of the last time may be of examples that are not there any more.
     if folder.is_dir() {
-        std::fs::remove_dir_all(&folder).expect("the folder of the last time");
+        std::fs::remove_dir_all(folder).expect("the folder of the last time");
     }
-    std::fs::create_dir_all(&folder).expect("a folder for the examples");
+    std::fs::create_dir_all(folder).expect("a folder for the examples");
     let library = root.join("../../std");
     let project = Project::find(&library, None).expect("the project of the library");
     let write = |path: &Path, text: &str| std::fs::write(path, text).expect("a file of an example");

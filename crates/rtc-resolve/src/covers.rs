@@ -64,6 +64,13 @@ pub(crate) struct Cover {
     pub head: Head,
 }
 
+impl Cover {
+    /// Its file.
+    pub fn module(&self) -> usize {
+        self.component.0
+    }
+}
+
 /// What an error of the default export says.
 fn what(kind: Kind) -> What<'static> {
     match kind {

@@ -1,23 +1,29 @@
 // The limits of an action (044 FR-007): how long its body is, and how many requests a client may make. These requests are of
 // no server, whose cores count as one.
-import { action, type ActionOptions, Ctx, HttpError } from "rt:http";
-import { withFunctions } from "rt:http/functions";
+// @filename: a.server.ts
+import { action, type Ctx } from "rt:http";
 import { Duration } from "rt:time";
-import { Served } from "rt:web/served";
 
-const lines: string[] = [];
+export const lines: string[] = [];
 
-const short = action((_: Ctx, text: string) => text.length, { csrf: false, bodyLimit: 6 });
-const few = action(
+export const short = action((_: Ctx, text: string) => text.length, { csrf: false, bodyLimit: 6 });
+export const few = action(
   (_: Ctx, text: string) => {
     lines.push(`ran with ${text}`);
   },
   { csrf: false, rateLimit: { limit: 2, window: Duration.minutes(1) } },
 );
-const other = action(
+export const other = action(
   (_: Ctx) => "other",
   { csrf: false, rateLimit: { limit: 1, window: Duration.minutes(1) } },
 );
+
+// @filename: main.ts
+import { action, type ActionOptions, Ctx, HttpError } from "rt:http";
+import { withFunctions } from "rt:http/functions";
+import { Duration } from "rt:time";
+import { Served } from "rt:web/served";
+import { few, lines, other, short } from "./a.server.ts";
 
 const app = withFunctions(
   [
@@ -27,6 +33,9 @@ const app = withFunctions(
   ],
   { fetch: () => new Response("page") },
 );
+
+// The compiler writes the code of the inputs and the outputs for an application.
+export default app;
 
 async function show(name: string, body: string, ip: string = "192.0.2.1"): Promise<void> {
   const init: RequestInit = {

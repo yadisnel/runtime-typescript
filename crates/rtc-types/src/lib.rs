@@ -114,6 +114,7 @@ pub mod lang_kinds;
 mod lang_receivers;
 mod lang_regexps;
 mod lang_thenables;
+mod last_assigned;
 mod late;
 mod late_returns;
 mod later_parameters;
@@ -135,6 +136,7 @@ mod mapped_templates;
 mod mapped_types;
 mod member_merges;
 mod merging;
+mod meta_properties;
 mod missing_names;
 mod module_aliases;
 mod module_cycles;
@@ -198,6 +200,7 @@ mod waiting_places;
 mod waiting_reader;
 mod weak_types;
 mod web_standards;
+mod wire;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]
@@ -400,7 +403,8 @@ fn check_functions<'t>(
 ) -> ir::ServerFunctions {
     let [functions, _] = late;
     let all = functions::find(checker, files);
-    let text = text.get_or_init(|| functions::text(files, &all));
+    let code = functions::code(checker, &all);
+    let text = text.get_or_init(|| functions::text(files, &all, &code));
     files[functions].text = text;
     checker.modules[functions].text.clone_from(text);
     modules[functions] = parse(&files[functions]);
@@ -612,6 +616,8 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let classes = checker.classes.iter().map(classes::ClassInfo::described).collect();
     let mut types = std::mem::take(&mut checker.types);
     types.open_array_interfaces();
+    // The analysis, the lowering and the project copy the table.
+    types.freeze();
     let instantiations = tables.take_instantiations();
     let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);

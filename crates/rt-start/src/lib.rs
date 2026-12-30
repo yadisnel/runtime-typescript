@@ -400,5 +400,5 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     if is_development(settings) {
         rt_std_net::allow_unchecked();
     }
-    start::run(image, Program { initialize, roots: bindings, serve, settings })
+    start::run(image, Program { initialize, roots: bindings, serve, settings, is_check })
 }

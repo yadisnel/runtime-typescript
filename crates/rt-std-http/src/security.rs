@@ -9,9 +9,8 @@ const HSTS: &str = "strict-transport-security";
 /// What stands in a policy for the nonce of the request, and the source that has it.
 const NONCE: &str = "{nonce}";
 const NONCE_SOURCE: &str = " 'nonce-{nonce}'";
-/// The policy of an answer without another, before its `frame-ancestors`.
-const USUAL_POLICY: &str = "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'nonce-{nonce}'; \
-                            img-src 'self' data:; object-src 'none'; base-uri 'self'";
+/// Where the program has the origin of the CDN that serves its assets.
+const CDN: &str = "build.assets.cdn";
 const USUAL_FRAME: &str = "SAMEORIGIN";
 /// A year, in microseconds.
 const USUAL_HSTS: u64 = 365 * 24 * 3_600 * 1_000_000;
@@ -29,7 +28,7 @@ const OFF: &str = "false";
 enum Policy {
     Off,
     /// The one of this file.
-    Usual,
+    Usual(String),
     /// The one of the project.
     Own(String),
 }
@@ -55,7 +54,7 @@ impl Security {
     pub fn of<'t>(text: impl Fn(&str) -> Option<&'t str>) -> Self {
         let is_off = |key| text(key) == Some(OFF);
         let policy = match text("security.csp") {
-            None => Policy::Usual,
+            None => Policy::Usual(usual_policy(text(CDN))),
             Some(OFF) => Policy::Off,
             Some(own) => Policy::Own(own.to_owned()),
         };
@@ -114,10 +113,21 @@ impl Security {
         let ancestors = ancestors(value_of(answer, FRAME));
         match &self.policy {
             Policy::Off => {}
-            Policy::Usual => put(answer, POLICY, || format!("{USUAL_POLICY}{ancestors}")),
+            Policy::Usual(usual) => put(answer, POLICY, || format!("{usual}{ancestors}")),
             Policy::Own(own) => put(answer, POLICY, || own.clone()),
         }
     }
+}
+
+/// The policy of an answer without another, before its `frame-ancestors`. The assets may come from `cdn` too. A nonce
+/// says nothing of the `style` of an element, which can only change that element.
+fn usual_policy(cdn: Option<&str>) -> String {
+    let cdn = cdn.map(|cdn| format!(" {cdn}")).unwrap_or_default();
+    let others = if cdn.is_empty() { String::new() } else { format!(" font-src 'self'{cdn}; media-src 'self'{cdn};") };
+    format!(
+        "default-src 'self'; script-src 'self'{cdn} 'nonce-{{nonce}}'; style-src 'self'{cdn} 'nonce-{{nonce}}'; \
+         style-src-attr 'unsafe-inline'; img-src 'self'{cdn} data:;{others} object-src 'none'; base-uri 'self'"
+    )
 }
 
 fn is_protection(name: &str) -> bool {

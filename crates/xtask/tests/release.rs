@@ -45,6 +45,7 @@ fn program(root: &Path, name: &str, text: &str) -> String {
 fn place(root: &Path) -> Place {
     for (path, text) in [
         ("LICENSE", "MIT"),
+        ("llvm/bin/llvm-profdata", "the tool"),
         ("Cargo.toml", "[workspace.package]\nlicense = \"MIT\"\n"),
         ("std/http/mod.ts", "export {};\n"),
         ("std/CLAUDE.md", "notes"),
@@ -65,6 +66,7 @@ fn place(root: &Path) -> Place {
         target: root.join("target/toolchain"),
         sysroot: root.join("rust"),
         cargo_home: root.join("cargo"),
+        llvm: root.join("llvm"),
     }
 }
 
@@ -82,7 +84,12 @@ impl Shell for Cargo<'_> {
         let folder = self.place.target.join(&triple);
         match after("--package").as_deref() {
             Some("rt-cli") => write(&folder, "toolchain/rt", "the program"),
-            Some("rt-start") => write(&folder, "release/librt_start.a", &triple),
+            Some("rt-start") => {
+                write(&folder, "release/librt_start.a", &triple);
+                write(&folder, "release/librt_runtime.bc", "bitcode");
+                let profile = format!("lib/rustlib/{triple}/lib/libprofiler_builtins-0a.rlib");
+                write(&self.place.sysroot, &profile, "profile");
+            }
             _ => return Ok(false),
         }
         for target in TARGETS {
@@ -118,11 +125,13 @@ fn an_archive_has_the_program_of_its_host_and_the_runtime_of_every_target() {
     let files = manifest.archive("linux-arm64").expect("the archive of the host").unpack(&bytes).expect("its files");
     let names: Vec<&str> = files.keys().map(String::as_str).collect();
     let runtimes = ["linux-arm64-gnu", "linux-arm64-musl", "linux-x64-gnu", "linux-x64-musl"];
-    let runtimes = runtimes.map(|name| format!("lib/rt/{name}/librt_runtime.a"));
+    let runtimes = runtimes.iter().flat_map(|name| {
+        ["librt_profile.a", "librt_runtime.a", "librt_runtime.bc"].map(|file| format!("lib/rt/{name}/{file}"))
+    });
     let musl = ["linux-arm64", "linux-x64"].iter().flat_map(|target| {
         ["crti.o", "crtn.o", "libc.a", "libunwind.a", "rcrt1.o"].map(|file| format!("sysroot/musl-{target}/lib/{file}"))
     });
-    let first = ["LICENSE", "bin/rt", "debug/rt_gdb.py"].map(str::to_owned);
+    let first = ["LICENSE", "bin/llvm-profdata", "bin/rt", "debug/rt_gdb.py"].map(str::to_owned);
     let licenses = ["licenses/rt-one/NOTICE", "licenses/rust/musl.txt"].map(str::to_owned);
     let last = ["std/http/mod.ts".to_owned()];
     let wanted: Vec<String> = first.into_iter().chain(runtimes).chain(licenses).chain(last).chain(musl).collect();
@@ -141,6 +150,9 @@ fn the_builds_take_the_paths_of_the_machine_out() {
     assert_eq!(list.len(), 5);
     let line = list[0].line();
     assert!(line.contains("--profile toolchain --package rt-cli --target x86_64-unknown-linux-musl"), "{line}");
+    assert!(list[0].env.contains(&("RT_LLVM_DIR".to_owned(), place.llvm.display().to_string())));
+    let line = list[1].line();
+    assert!(line.contains("-- --emit=llvm-bc=") && line.ends_with("/release/librt_runtime.bc"), "{line}");
     for step in &list {
         let value = |name: &str| step.env.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str());
         let flags = value("CARGO_ENCODED_RUSTFLAGS").expect("the flags");
@@ -377,6 +389,8 @@ fn a_new_key_goes_to_vault_and_only_its_public_part_is_told() {
 /// Publishes `version` with an answer and a `gh` with this text; gives the result, the question and what `gh` was told.
 fn published(version: &str, answer: &str, text: &str) -> (Result<(), String>, String, String) {
     let folder = TempDir::new("publish").expect("a folder");
+    write(&folder, "docs/audits/external-scope.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
+    write(&folder, "docs/audits/2027-01-01-external-tls.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
     let told = folder.join("told");
     let text = format!("echo \"$*\" >> '{}'\n{text}", told.display());
     let program = program(&folder, "gh", &text);
@@ -407,6 +421,16 @@ fn nothing_is_published_without_the_word_of_the_owner() {
     assert!(told.ends_with(" a.tar.zst manifest.json manifest.json.sig\n") && told.lines().count() == 1, "{told}");
     let (done, _, _) = published("0.2.0", "0.2.0", "exit 1");
     assert!(done.is_err_and(|why| why.ends_with("did not publish v0.2.0")));
+}
+
+#[test]
+fn nothing_is_published_before_the_external_audit_ends() {
+    // The repository of rt itself, whose audit has no report.
+    let root = repository();
+    let plan = Plan { root: &root, folder: &root, version: "0.2.0", commit: "c0ffee", keys: &[] };
+    let mut ask = |_: &str| -> Result<String, String> { panic!("nobody is asked") };
+    let done = publish(&plan, &[], &mut Publisher { program: "gh".to_owned(), ask: &mut ask });
+    assert!(done.is_err_and(|why| why.starts_with("a release waits for the external audit: ")));
 }
 
 #[test]

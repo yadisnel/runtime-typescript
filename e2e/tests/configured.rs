@@ -57,7 +57,8 @@ fn a_server_does_not_listen_with_wrong_settings() {
     let output = output(&[], &[]);
     let errors = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(78), "{errors}");
-    assert_eq!(errors.trim_end(), WRONG, "one core says it for all");
+    assert_eq!(errors.matches(WRONG).count(), 1, "one core says it for all");
+    assert!(errors.lines().all(|line| line == WRONG || line.contains(" reactor backend ")), "{errors}");
 }
 
 // covers 039/FR-002, 054/FR-001
@@ -69,6 +70,19 @@ fn the_configuration_is_checked_without_serving() {
     let right = output(&["--check-config"], &[("APP_GREETING", "hello")]);
     let text = String::from_utf8_lossy(&right.stdout);
     assert_eq!((right.status.code(), text.as_ref()), (Some(0), "the configuration is right\n"));
+}
+
+// covers 039/FR-003
+#[test]
+fn the_settings_are_shown_without_the_secrets() {
+    let server = Server::start(program(), &[("RT_CORES", "2"), ("APP_GREETING", "hello"), ("APP_TOKEN", "a secret")]);
+    for _ in 0..CONNECTIONS {
+        let answer = Client::connect(server.address).get("/_rt/config");
+        assert_eq!((answer.status, answer.header("content-type")), (200, Some("application/json")));
+        assert_eq!(answer.header("cache-control"), Some("no-store"));
+        assert_eq!(answer.body, r#"{"greeting":"hello","size":1,"token":"***"}"#);
+    }
+    assert_eq!(server.stop().code, Some(0));
 }
 
 // covers 039/FR-004

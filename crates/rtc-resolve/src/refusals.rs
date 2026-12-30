@@ -86,7 +86,9 @@ impl<'c> Refusals<'c> {
             for (place, cover) in &chain {
                 cover.head.write(router, "COVER_", *place, NOTHING);
             }
-            router.text.push_str("]);\n");
+            router.text.push(']');
+            self.slots.write_styles(router, &chain, None);
+            router.text.push_str(");\n");
         }
         router.text.push_str("    default:\n      throw error;\n  }\n}\n");
     }

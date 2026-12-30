@@ -73,6 +73,8 @@ export class Page {
   readonly isWhole: boolean;
   /** That of the request, for a page of a route. */
   readonly ctx: Ctx | null;
+  /** Whether the headers of the answer have gone. */
+  hasBegun = false;
   title: Output | null = null;
   /** The elements of the head by what each one is; a later one takes the place of an earlier one. */
   head: [key: string, content: Output][] = [];

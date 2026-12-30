@@ -2,9 +2,10 @@
 import { blake3 } from "../../crypto/hash.ts";
 import type { Duration } from "../../time/duration.ts";
 import type { Ctx } from "../../web/context.ts";
-import { AnyQuery, type AnyAction, checkMethod, empty, textOf } from "./function.ts";
-import { inputOfBody, inputOfUrl } from "./input.ts";
+import { AnyQuery, type AnyAction, checkMethod, empty } from "./function.ts";
+import { textOfBody, textOfUrl } from "./input.ts";
 import { Redirection } from "./redirect.ts";
+import { Wire } from "./wire.ts";
 
 const NOT_MODIFIED = 304;
 const TAG_BYTES = 16;
@@ -47,6 +48,7 @@ function isKnown(header: string | null, tag: string): boolean {
  */
 export class Query<I, O> extends AnyQuery {
   readonly kind = "query";
+  readonly wire$ = new Wire<I, O>();
   readonly #run: Run<I, O>;
   readonly #cache: string;
 
@@ -64,7 +66,7 @@ export class Query<I, O> extends AnyQuery {
   async answer$(ctx: Ctx): Promise<Response> {
     checkMethod(ctx, ["GET", "HEAD", "POST"]);
     const isLong = ctx.method === "POST";
-    const input = isLong ? await inputOfBody<I>(ctx) : inputOfUrl<I>(ctx);
+    const input = this.wire$.input(isLong ? await textOfBody(ctx) : textOfUrl(ctx));
     let output: O;
     try {
       output = await this.call(ctx, input);
@@ -74,7 +76,7 @@ export class Query<I, O> extends AnyQuery {
       }
       throw error;
     }
-    const text = textOf(output);
+    const text = this.wire$.output(output);
     // The answer of a `POST` is for no cache.
     const cache = isLong ? NO_STORE : this.#cache;
     if (text === undefined) {

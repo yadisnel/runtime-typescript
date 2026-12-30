@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use rt_engine::engine::core::metrics::impl_::MetricValue;
 use rt_engine::engine::core::metrics::impl_fns::get_values;
+use rt_engine::engine::core::sendfile::USES_IO_URING;
 use rt_runtime::{CoreId, Runtime, core_count, core_id};
 
 const CASE_VAR: &str = "RT_BUILDER_CASE";
@@ -75,6 +76,11 @@ fn run_case(name: &str) -> i32 {
             assert!(rt.plan().memory_per_core > 0);
             rt.run(|_| async { 0 })
         }
+        // The engine has the backend that RT_REACTOR asks for.
+        "epoll" => {
+            let rt = runtime(1).build().expect("build");
+            rt.run(|_| async { i32::from(USES_IO_URING.load(Ordering::Relaxed)) })
+        }
         _ => 100,
     }
 }
@@ -97,10 +103,10 @@ fn run_all() -> i32 {
         failures.push(format!("rt_cores: {}", String::from_utf8_lossy(&out.stderr)));
     }
     // RT_REACTOR forces the backend: the runtime says so once and the engine starts with it.
-    let out = Command::new(&exe).env(CASE_VAR, "defaults").env("RT_REACTOR", "epoll").output().expect("runs");
+    let out = Command::new(&exe).env(CASE_VAR, "epoll").env("RT_REACTOR", "epoll").output().expect("runs");
     let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     let said = text.matches("reactor backend epoll: RT_REACTOR asks for it").count();
-    if out.status.code() != Some(0) || said != 1 || !text.contains("Reactor backend: epoll") {
+    if out.status.code() != Some(0) || said != 1 {
         failures.push(format!("RT_REACTOR=epoll: {text}"));
     }
     // The stall detector reports a core held for 300 ms with the stall threshold at 50 ms (FR-023).

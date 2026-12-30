@@ -39,6 +39,8 @@ pub struct Program {
     pub serve: Option<fn() -> Serving>,
     /// What the project sets.
     pub settings: Settings,
+    /// Whether the program only checks its configuration, which it says without the notes of the runtime (054 FR-001).
+    pub is_check: bool,
 }
 
 /// A server that runs, with the exit code that it ends with.
@@ -195,7 +197,7 @@ pub fn run(image: Image, program: Program) -> i32 {
     });
     crate::signals::set_delay(program.settings.time("shutdown.delay").unwrap_or_default());
     app::follow_reloads();
-    let code = match program.settings.runtime(crate::Runtime::builder()).build() {
+    let code = match program.settings.runtime(crate::Runtime::builder().quiet(program.is_check)).build() {
         Ok(runtime) => runtime.run(move |core| on_core(core, program)),
         Err(error) => {
             eprintln!("error: {error}");

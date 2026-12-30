@@ -2,8 +2,8 @@
 import { programSealer } from "../../auth/program_sealer.ts";
 import type { Ctx } from "../../web/context.ts";
 import { validate } from "../../web/validated.ts";
+import { FLASH_COOKIE } from "./flash_cookie.ts";
 
-const COOKIE = "__Host-rt-flash";
 /** What a browser keeps of a cookie: its name and its value. */
 const LONGEST = 4096;
 /** How many milliseconds a page has to read it. */
@@ -13,6 +13,8 @@ const LIFE = 60_000;
 export interface Flash {
   /** The name of the action in its URL. */
   name: string;
+  /** The `id` of the form. */
+  form?: string | undefined;
   ok: boolean;
   /** The output in JSON; none for one that is `undefined`. */
   value?: string | undefined;
@@ -33,9 +35,13 @@ function shorter(flash: Flash): Flash[] {
   if (flash.ok) {
     return [flash];
   }
-  const { name, fields } = flash;
+  const { name, form, fields } = flash;
   const formError = flash.formError ?? fields[0]?.[1][0] ?? "";
-  return [flash, { ...flash, values: [] }, { name, ok: false, fields: [], formError, values: [] }];
+  return [
+    flash,
+    { ...flash, values: [] },
+    { name, form, ok: false, fields: [], formError, values: [] },
+  ];
 }
 
 /** Leaves `flash` for the next page. An output that is too long is left out whole. */
@@ -44,23 +50,27 @@ export function keepFlash(ctx: Ctx, flash: Flash): void {
   for (const one of shorter(flash)) {
     const kept: Kept = { until, flash: one };
     const sealed = sealer().seal(JSON.stringify(kept));
-    if (COOKIE.length + sealed.length <= LONGEST) {
-      ctx.cookies.set(COOKIE, sealed);
+    if (FLASH_COOKIE.length + sealed.length <= LONGEST) {
+      ctx.cookies.set(FLASH_COOKIE, sealed);
       return;
     }
   }
 }
 
-/** Takes what the action `name` left for the page of `ctx`. */
-export function takeFlash(ctx: Ctx, name: string): Flash | undefined {
-  const opened = sealer().open(ctx.cookies.get(COOKIE) ?? "");
+/** Takes what the action `name` left for the page of `ctx`, when it is one that `isWanted`. */
+export function takeFlash(
+  ctx: Ctx,
+  name: string,
+  isWanted: (flash: Flash) => boolean = () => true,
+): Flash | undefined {
+  const opened = sealer().open(ctx.cookies.get(FLASH_COOKIE) ?? "");
   if (opened === null) {
     return undefined;
   }
   const { until, flash } = validate<Kept>(JSON.parse(opened.text));
-  if (flash.name !== name) {
+  if (flash.name !== name || !isWanted(flash)) {
     return undefined;
   }
-  ctx.cookies.delete(COOKIE);
+  ctx.cookies.delete(FLASH_COOKIE);
   return until < Date.now() ? undefined : flash;
 }

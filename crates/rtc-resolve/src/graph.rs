@@ -9,6 +9,7 @@ use rtc_swc::common::BytePos;
 use rtc_syntax::imports::{Import, ImportKind, imports};
 use rtc_syntax::parse::{FileKind, Parsed, parse_file};
 
+use crate::assets;
 use crate::codes;
 use crate::entries::{Entries, EntryKind, is_social_image, site_file};
 use crate::provider::SourceProvider;
@@ -246,9 +247,11 @@ fn load(
 ) -> Loaded {
     let folder = root_folder(context, &root).unwrap_or_default();
     let source = provider.read(&format!("{folder}/{path}")).unwrap_or_default();
-    let Some(Parsed { program, diagnostics, .. }) = parse(kind, &path, &source) else {
+    let Some(Parsed { mut program, mut diagnostics, .. }) = parse(kind, &path, &source) else {
         return Loaded { source, program: None, diagnostics: Vec::new(), imports: Vec::new() };
     };
+    let (wrong, named) = program.as_mut().map(|program| assets::imported(program, &source)).unwrap_or_default();
+    diagnostics.extend(wrong);
     let serves = !context.of_application.is_empty()
         && root == Root::Project
         && program.as_ref().is_some_and(|program| is_of_an_application(&path, program));
@@ -269,7 +272,10 @@ fn load(
     let from = ModuleRef { root, path };
     let written = program.as_ref().map(imports).unwrap_or_default();
     let resolved = |import: Import| {
-        let target = resolve(provider, context, &from, &import.specifier, import.json);
+        let place = (&from.root, folder.as_str());
+        let of_call = named.contains(&import.start).then(|| assets::resolved(provider, place, &import.specifier));
+        let target =
+            of_call.flatten().unwrap_or_else(|| resolve(provider, context, &from, &import.specifier, import.json));
         (import, target)
     };
     let of_elements = of_elements.map(unwritten).map(resolved).filter(|(_, target)| target.is_ok());

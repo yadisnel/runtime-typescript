@@ -109,7 +109,10 @@ fn the_engine_starts_with_the_runtime_options_only() {
             "--memory=3221225472",
             "--task-quota-ms=0.5",
             "--blocked-reactor-notify-ms=50",
-            "--reactor-backend=io_uring"
+            "--reactor-backend=io_uring",
+            "--mbind=false",
+            "--default-log-level=warn",
+            "--logger-log-level=rt=info"
         ]
     );
     let rt = Runtime::builder()
@@ -119,6 +122,7 @@ fn the_engine_starts_with_the_runtime_options_only() {
         .reactor_backend(Backend::LinuxAio)
         .task_quota(Duration::from_micros(250))
         .stall_threshold(Duration::from_millis(200))
+        .quiet(true)
         .build_on(&m, &env(None))
         .expect("runtime");
     assert_eq!(
@@ -130,7 +134,10 @@ fn the_engine_starts_with_the_runtime_options_only() {
             "--memory=2147483648",
             "--task-quota-ms=0.25",
             "--blocked-reactor-notify-ms=200",
-            "--reactor-backend=linux-aio"
+            "--reactor-backend=linux-aio",
+            "--mbind=false",
+            "--default-log-level=warn",
+            "--logger-log-level=rt=warn"
         ]
     );
 }
