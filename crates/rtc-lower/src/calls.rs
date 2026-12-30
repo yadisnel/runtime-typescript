@@ -238,7 +238,7 @@ impl FunctionCx<'_, '_> {
         if !source.iter().any(|member| self.cx.fits(member, &target)) {
             return Ok(self.never(target));
         }
-        self.convert(value, &target, span)
+        self.convert_narrowed(value, &target, span)
     }
 
     /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is

@@ -29,6 +29,12 @@ impl FunctionCx<'_, '_> {
             return self.convert(list, target, span);
         }
         if let Type::Union(_) = source {
+            // The library gives values of type `any`, which TypeScript takes for any other one.
+            let is_any = self.cx.is_unknown(&source) && !self.cx.is_unknown(target);
+            let value = if is_any { self.taken(value, target, true) } else { value };
+            if self.body.is_dead() {
+                return Ok(self.never(target.clone()));
+            }
             let value = self.without_primitives(value, target);
             return self.convert_member(value, target, span);
         }

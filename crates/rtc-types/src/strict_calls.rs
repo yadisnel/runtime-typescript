@@ -13,6 +13,7 @@ use crate::walk::{Visit, walk_expr};
 
 /// The rules that look at one expression.
 pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
+    crate::any_use::any_rule(rules, expr);
     match expr {
         Expr::Call(call) => call_rules(rules, call),
         Expr::New(new) => {

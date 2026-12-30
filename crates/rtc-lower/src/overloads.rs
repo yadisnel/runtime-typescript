@@ -199,7 +199,7 @@ impl FunctionCx<'_, '_> {
         let has_lists = self.cx.members(target).iter().any(|ty| matches!(ty, Type::Array(_)));
         let is_wider = |f: &Self, ty: &Type| has_lists && matches!(ty, Type::Array(_)) && !f.cx.fits(ty, target);
         if !members.iter().any(|member| is_wider(self, member)) {
-            return self.convert(value, target, span);
+            return self.convert_narrowed(value, target, span);
         }
         if members.len() == 1 {
             return self.member_back(value, target, span);

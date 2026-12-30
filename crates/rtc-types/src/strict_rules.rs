@@ -503,6 +503,9 @@ impl<'a> Visit<'a> for Rules<'a> {
 
     fn stmt(&mut self, stmt: &'a Stmt) {
         self.stmt_rules(stmt);
+        if let Stmt::ForOf(looping) = stmt {
+            crate::any_use::used(self, &looping.right);
+        }
         match stmt {
             Stmt::Labeled(labeled) => {
                 let is_loop = matches!(
