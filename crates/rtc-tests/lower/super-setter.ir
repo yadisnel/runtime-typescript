@@ -48,7 +48,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -59,7 +59,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -92,29 +92,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -327,7 +327,7 @@ block5:
 block6:
     jump block7(v8) span(282:16)
 block7(v16: str):
-    array_push.barrier v3, v16 span(282:5)
+    array_push.barrier v3, v16 span(282:11)
     v17 = array_len v3
     v18 = sitof.f64 v17
     jump block3 span(281:3)
@@ -386,7 +386,7 @@ block0:
     call @main.ts#Checked.@set.balance(v6, v5)
     v7 = load_global 0 span(61:3)
     v8 = fconst.f64 2.0 span(61:29)
-    v9 = cast.struct<1> v1 span(61:17)
+    v9 = cast.struct<1> v1 span(61:25)
     v10 = call @main.ts#Checked.add(v9, v8)
     v11 = iconst.i32 10 span(61:14)
     v12 = iconst.i8 0
@@ -394,27 +394,27 @@ block0:
     v14 = strconst " "
     v15 = iconst.i8 0
     v16 = call_runtime rt_string_concat(v13, v14, v15)
-    v17 = cast.struct<1> v1 span(61:35)
+    v17 = cast.struct<1> v1 span(61:43)
     v18 = call @main.ts#Checked.@get.balance(v17)
     v19 = iconst.i32 10 span(61:14)
     v20 = iconst.i8 0
     v21 = call_runtime rt_number_to_string(v18, v19, v20)
     v22 = iconst.i8 0
     v23 = call_runtime rt_string_concat(v16, v21, v22)
-    array_push.barrier v7, v23 span(61:3)
+    array_push.barrier v7, v23 span(61:9)
     v24 = array_len v7
     v25 = sitof.f64 v24
     v26 = fconst.f64 8.0 span(62:17)
-    v27 = cast.struct<1> v1 span(62:3)
+    v27 = cast.struct<1> v1 span(62:11)
     v28 = call @main.ts#Checked.later(v27, v26)
-    call_indirect v28()
+    call_indirect v28() span(62:19)
     v29 = load_global 0 span(63:3)
-    v30 = cast.struct<1> v1 span(63:17)
+    v30 = cast.struct<1> v1 span(63:25)
     v31 = call @main.ts#Checked.@get.balance(v30)
     v32 = iconst.i32 10 span(63:14)
     v33 = iconst.i8 0
     v34 = call_runtime rt_number_to_string(v31, v32, v33)
-    array_push.barrier v29, v34 span(63:3)
+    array_push.barrier v29, v34 span(63:9)
     v35 = array_len v29
     v36 = sitof.f64 v35
     v37 = alloc_stack struct<3> span(64:18)
@@ -428,13 +428,13 @@ block0:
     v43 = make_union 0, 0, v41
     call @main.ts#Tagged.@set.name(v42, v43)
     v44 = load_global 0 span(66:3)
-    v45 = cast.struct<3> v40 span(66:17)
+    v45 = cast.struct<3> v40 span(66:24)
     v46 = call @main.ts#Tagged.@get.name(v45)
     v47 = union_payload v46, 0
     v48 = strconst " " span(66:14)
     v49 = iconst.i8 0
     v50 = call_runtime rt_string_concat(v47, v48, v49)
-    v51 = load_global 1 span(66:32)
+    v51 = load_global 1 span(66:40)
     v52 = iconst.i32 10 span(66:14)
     v53 = iconst.i8 0
     v54 = call_runtime rt_number_to_string(v51, v52, v53)
@@ -443,18 +443,18 @@ block0:
     v57 = strconst " "
     v58 = iconst.i8 0
     v59 = call_runtime rt_string_concat(v56, v57, v58)
-    v60 = load_global 2 span(66:50)
+    v60 = load_global 2 span(66:58)
     v61 = iconst.i32 10 span(66:14)
     v62 = iconst.i8 0
     v63 = call_runtime rt_number_to_string(v60, v61, v62)
     v64 = iconst.i8 0
     v65 = call_runtime rt_string_concat(v59, v63, v64)
-    array_push.barrier v44, v65 span(66:3)
+    array_push.barrier v44, v65 span(66:9)
     v66 = array_len v44
     v67 = sitof.f64 v66
     v68 = load_global 0 span(67:10)
     v69 = strconst "\n" span(67:21)
-    v70 = make_union 0, 0, v69 span(67:10)
+    v70 = make_union 0, 0, v69 span(67:16)
     v71 = call @"rt:lang/array.ts#join<string>"(v68, v70)
     return v71 span(67:3)
 }
@@ -470,7 +470,7 @@ block0:
 fn @main.ts#Account.@get.balance(v0: struct<0>) -> f64 span(main.ts:8:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(9:12)
+    v1 = load_field v0, 0 span(9:17)
     v2 = fconst.f64 100.0 span(9:25)
     v3 = fdiv v1, v2 span(9:12)
     return v3 span(9:5)
@@ -487,7 +487,7 @@ block0:
     v6 = call_runtime rt_number_to_string(v1, v4, v5)
     v7 = iconst.i8 0
     v8 = call_runtime rt_string_concat(v3, v6, v7)
-    array_push.barrier v2, v8 span(12:5)
+    array_push.barrier v2, v8 span(12:11)
     v9 = array_len v2
     v10 = sitof.f64 v9
     v11 = fconst.f64 100.0 span(13:26)
@@ -507,7 +507,7 @@ block0:
 fn @main.ts#Checked.@get.balance(v0: struct<1>) -> f64 span(main.ts:19:3) {
     local this v0
 block0:
-    v1 = cast.struct<0> v0 span(20:12)
+    v1 = cast.struct<0> v0 span(20:18)
     v2 = call @main.ts#Account.@get.balance(v1)
     return v2 span(20:5)
 }
@@ -541,7 +541,7 @@ block0:
     v4 = fadd v3, v1
     v5 = cast.struct<0> v0
     call @main.ts#Account.@set.balance(v5, v4)
-    v6 = cast.struct<0> v0 span(27:36)
+    v6 = cast.struct<0> v0 span(27:42)
     v7 = call @main.ts#Account.@get.balance(v6)
     v8 = fconst.f64 1.0 span(27:52)
     v9 = fadd v7, v8 span(27:36)
@@ -592,7 +592,7 @@ block0:
 fn @"main.ts#Named<string>.@get.name"(v0: struct<2>) -> union<0> span(main.ts:40:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(41:12)
+    v1 = load_field v0, 0 span(41:17)
     return v1 span(41:5)
 }
 
@@ -615,7 +615,7 @@ block0:
 fn @main.ts#Tagged.@get.name(v0: struct<3>) -> union<0> span(main.ts:49:3) {
     local this v0
 block0:
-    v1 = cast.struct<2> v0 span(50:12)
+    v1 = cast.struct<2> v0 span(50:18)
     v2 = call @"main.ts#Named<string>.@get.name"(v1)
     return v2 span(50:5)
 }
