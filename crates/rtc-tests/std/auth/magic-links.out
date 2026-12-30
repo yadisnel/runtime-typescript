@@ -14,6 +14,8 @@ old: null
 https://evil.example/: TypeError: "https://evil.example/" is not a path of https://example.com
 //evil.example/: TypeError: "//evil.example/" is not a path of https://example.com
 /\evil.example: TypeError: "/\\evil.example" is not a path of https://example.com
+/.//evil.example/: TypeError: "/.//evil.example/" is not a path of https://example.com
+/a/..//evil.example: TypeError: "/a/..//evil.example" is not a path of https://example.com
 ended: null
 in the process: one
 taken: null

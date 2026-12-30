@@ -12,10 +12,14 @@ nonce: ERR_OAUTH_ID_TOKEN -
 party: ERR_OAUTH_ID_TOKEN -
 key: ERR_JWT_SIGNATURE
 expired: ERR_JWT_EXPIRED
+nobody: ERR_OAUTH_ID_TOKEN -
 no token: ERR_OAUTH_ID_TOKEN -
 refused: ERR_OAUTH_PROVIDER invalid_grant
 html: ERR_OAUTH_PROVIDER -
 document: ERR_OAUTH_PROVIDER -
+endpoint: ERR_OAUTH_PROVIDER -
+script: ERR_OAUTH_PROVIDER -
+clear: ERR_OAUTH_PROVIDER -
 state: ERR_OAUTH_STATE -
 no state: ERR_OAUTH_STATE -
 mix-up: ERR_OAUTH_STATE -
@@ -24,9 +28,15 @@ no cookie: ERR_OAUTH_STATE -
 denied: ERR_OAUTH_DENIED access_denied
 no code: ERR_OAUTH_DENIED -
 another browser: ERR_OAUTH_STATE -
+issuer http://id.example: ERR_OAUTH_PROVIDER - []
+issuer id.example: ERR_OAUTH_PROVIDER - []
+issuer ftp://id.example: ERR_OAUTH_PROVIDER - []
+issuer http://localhost:1: ERR_OAUTH_PROVIDER - [http://localhost:1/.well-known/openid-configuration]
 google: https://accounts.google.com/o/oauth2/v2/auth openid email profile true
 github: https://github.com/login/oauth/authorize read:user user:email false
 microsoft: https://login.microsoftonline.com/common/oauth2/v2.0/authorize openid email profile true
 apple: https://appleid.apple.com/auth/authorize openid true
 profile: {"id":"42","login":"ana","name":"Ana"} read:user
+asked: /login/oauth/access_token -, /user Bearer g1
+no profile: ERR_OAUTH_PROVIDER -
 asked: /login/oauth/access_token -, /user Bearer g1

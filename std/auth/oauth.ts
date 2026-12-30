@@ -15,6 +15,7 @@ import {
 } from "./oauth_flow.ts";
 import {
   discoveryUrl,
+  isSafe,
   type OidcDiscovery,
   type Provider,
   type ProviderName,
@@ -83,6 +84,15 @@ interface Ready {
   readonly provider: Provider;
   readonly flow: Flow;
   readonly keys: JwksSource | null;
+}
+
+/** The value of the answer `text`; null for one that is not JSON. */
+function jsonOf(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 function unavailable(): OAuthError {
@@ -158,9 +168,7 @@ export class OAuthClient {
   }
 
   async #profile(url: string, token: string): Promise<OAuthProfile> {
-    const value: unknown = JSON.parse(
-      await this.#text(url, [["authorization", `Bearer ${token}`]]),
-    );
+    const value = jsonOf(await this.#text(url, [["authorization", `Bearer ${token}`]]));
     if (!is<GitHubUser>(value)) {
       throw unavailable();
     }
@@ -191,7 +199,11 @@ export class OAuthClient {
     if (typeof provider === "string") {
       return providerNamed(provider);
     }
-    const found = providerOf(provider.issuer, await this.#text(discoveryUrl(provider.issuer)));
+    const { issuer } = provider;
+    // Who may change the document in its way would sign everybody in.
+    const found = isSafe(issuer)
+      ? providerOf(issuer, await this.#text(discoveryUrl(issuer)))
+      : null;
     if (found === null) {
       throw unavailable();
     }

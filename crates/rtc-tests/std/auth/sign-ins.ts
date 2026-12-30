@@ -61,7 +61,7 @@ function pointOf(pem: string): Bytes {
 }
 
 /** What the provider does wrong. */
-type Fault = "none" | "issuer" | "audience" | "nonce" | "party" | "key" | "expired" | "no token" | "refused" | "html" | "document";
+type Fault = "none" | "issuer" | "audience" | "nonce" | "party" | "key" | "expired" | "nobody" | "no token" | "refused" | "html" | "document" | "endpoint" | "script" | "clear";
 
 /** The provider: it keeps what the browser brought, and answers what the client asks. */
 class Provider {
@@ -98,8 +98,8 @@ class Provider {
   #document(): string {
     return JSON.stringify({
       issuer: this.fault === "document" ? "https://evil.example" : ISSUER,
-      authorization_endpoint: `${ISSUER}/authorize?tenant=1`,
-      token_endpoint: `${ISSUER}/token`,
+      authorization_endpoint: this.fault === "script" ? "javascript://localhost/%0aalert(1)" : `${ISSUER}/authorize?tenant=1`,
+      token_endpoint: this.fault === "endpoint" ? "/token" : this.fault === "clear" ? "http://id.example/token" : `${ISSUER}/token`,
       jwks_uri: `${ISSUER}/keys`,
       token_endpoint_auth_methods_supported: ["client_secret_post"],
       authorization_response_iss_parameter_supported: true,
@@ -141,7 +141,7 @@ class Provider {
     return jwt.sign(claims, { pem, kid: "k1" }, {
       issuer: this.fault === "issuer" ? "https://evil.example" : ISSUER,
       audience: this.fault === "audience" ? "another client" : "me",
-      subject: "7",
+      subject: this.fault === "nobody" ? "" : "7",
       expiresIn: this.fault === "expired" ? Duration.minutes(-5) : Duration.minutes(5),
     });
   }
@@ -196,7 +196,7 @@ async function good(): Promise<void> {
 }
 
 async function refused(): Promise<void> {
-  const faults: Fault[] = ["issuer", "audience", "nonce", "party", "key", "expired", "no token", "refused", "html", "document"];
+  const faults: Fault[] = ["issuer", "audience", "nonce", "party", "key", "expired", "nobody", "no token", "refused", "html", "document", "endpoint", "script", "clear"];
   for (const fault of faults) {
     const provider = new Provider();
     provider.fault = fault;
@@ -217,6 +217,22 @@ async function refused(): Promise<void> {
   show("another browser", await signedIn(provider, (_, page) => page.cookies.set("__Host-oauth", cookie)));
 }
 
+/** An issuer whose document anybody in the network may change is not asked. */
+async function issuers(): Promise<void> {
+  for (const issuer of ["http://id.example", "id.example", "ftp://id.example", "http://localhost:1"]) {
+    const asked: string[] = [];
+    const client = new OAuthClient(
+      { provider: { issuer }, clientId: "me", clientSecret: "a secret", redirectUri: REDIRECT },
+      async ({ url }) => {
+        asked.push(url);
+        return { status: 404, text: "" };
+      },
+    );
+    const code = await client.authorize(new Page()).then(() => "good", codeOf);
+    show(`issuer ${issuer}`, `${code} [${asked.join(" ")}]`);
+  }
+}
+
 async function named(): Promise<void> {
   const provider = new Provider();
   for (const name of ["google", "github", "microsoft", "apple"] as const) {
@@ -226,11 +242,11 @@ async function named(): Promise<void> {
   }
 }
 
-async function github(): Promise<void> {
+async function github(user: string): Promise<void> {
   const asked: string[] = [];
   const answers = new Map([
     ["/login/oauth/access_token", '{"access_token":"g1","token_type":"bearer","scope":"read:user"}'],
-    ["/user", '{"id":42,"login":"ana","name":"Ana","email":null}'],
+    ["/user", user],
   ]);
   const send = async (request: ProviderRequest): Promise<ProviderAnswer> => {
     const { pathname } = new URL(request.url);
@@ -246,15 +262,21 @@ async function github(): Promise<void> {
   const response = await client.authorize(page);
   const state = new URL(response.headers.get("location") ?? "").searchParams.get("state") ?? "";
   page.url = new URL(`${REDIRECT}?code=c&state=${state}`);
-  const { profile, tokens } = await client.callback(page);
-  show("profile", `${JSON.stringify(profile)} ${tokens.scope}`);
+  try {
+    const { profile, tokens } = await client.callback(page);
+    show("profile", `${JSON.stringify(profile)} ${tokens.scope}`);
+  } catch (error) {
+    show("no profile", codeOf(error));
+  }
   show("asked", asked.join(", "));
 }
 
 export async function run(): Promise<string> {
   await good();
   await refused();
+  await issuers();
   await named();
-  await github();
+  await github('{"id":42,"login":"ana","name":"Ana","email":null}');
+  await github("<html>");
   return lines.join("\n");
 }

@@ -223,7 +223,9 @@ export class Flow {
     const isOfClient = claims.azp === undefined
       ? !Array.isArray(claims.aud) || claims.aud.length === 1
       : claims.azp === this.#client.clientId;
-    if (!isOfClient || claims.nonce === undefined || !isSame(claims.nonce, nonce)) {
+    const isOfSignIn = claims.nonce !== undefined && isSame(claims.nonce, nonce);
+    // Without a `sub` nobody signed in, and a program would take all of them for the same person.
+    if (!isOfClient || !isOfSignIn || claims.sub === "") {
       throw new OAuthError("the ID token is not of this sign-in", "ERR_OAUTH_ID_TOKEN");
     }
     return claims;

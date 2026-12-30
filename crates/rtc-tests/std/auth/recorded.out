@@ -1,0 +1,13 @@
+google: true
+google takes the secret in the body: true
+google keys: 2
+microsoft: true
+microsoft takes the secret in the body: true
+microsoft keys: 2
+apple: true
+apple takes the secret in the body: true
+apple keys: 2
+google refuses: ERR_OAUTH_PROVIDER invalid_request
+github refuses: ERR_OAUTH_PROVIDER Not Found
+microsoft refuses: ERR_OAUTH_PROVIDER invalid_grant
+apple refuses: ERR_OAUTH_PROVIDER invalid_grant
