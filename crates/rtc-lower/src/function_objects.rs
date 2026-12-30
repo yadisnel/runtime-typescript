@@ -73,7 +73,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// What `own` gives with the object that goes with `function`, and `without` when there is none, as a `result`.
-    fn with_properties(
+    pub fn with_properties(
         &mut self,
         function: Value,
         (result, span): (&Type, Span),
