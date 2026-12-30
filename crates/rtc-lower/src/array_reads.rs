@@ -423,10 +423,11 @@ impl Changes<'_> {
 
 /// Makes the accesses of `module` calls of the functions `names`. `arrays` gives what an array of an element may be.
 fn change_module(module: &mut Module, (names, tuples): (&Names, &Tuples), arrays: &dyn Fn(&str) -> Vec<Text>) {
-    let mut functions = std::mem::take(&mut module.functions);
     let (called, questions, tags) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
     let mut changes = Changes { module, names, tuples, arrays, called, questions, tags };
-    for function in &mut functions {
+    let mut written = Vec::new();
+    // The module keeps its functions meanwhile: the types of the calls come from them.
+    for (at, function) in module.functions.iter().enumerate() {
         let is_of_lists = |op: &Op| {
             matches!(op, Op::ArrayOf { .. } | Op::InstanceOf { .. } | Op::Unary { op: UnaryOp::UnionTag, .. })
                 || Access::of(op).is_some()
@@ -440,18 +441,22 @@ fn change_module(module: &mut Module, (names, tuples): (&Names, &Tuples), arrays
         for (array, _) in locked_in(module, function) {
             own.remove(&array);
         }
+        let mut function = function.clone();
         let mut has_other_edges = false;
         for inst in function.blocks.iter_mut().flat_map(|block| &mut block.insts) {
             has_other_edges |= changes.inst(inst, &types, &own);
         }
         if has_other_edges {
             // Nothing else may lead to the block that took the error.
-            tidy(function);
+            tidy(&mut function);
         }
+        written.push((at, function));
     }
     let Changes { called, questions, tags, .. } = changes;
-    functions.extend(questions.into_values().chain(tags.into_values().flatten()));
-    module.functions = functions;
+    for (at, function) in written {
+        module.functions[at] = function;
+    }
+    module.functions.extend(questions.into_values().chain(tags.into_values().flatten()));
     let own = format!("{}#", module.name);
     let others = called.into_iter().filter(|(name, _)| !name.starts_with(&own));
     module.declarations.extend(others.map(|(name, signature)| Declaration { name, signature }));

@@ -302,8 +302,8 @@ mod tests {
     #[test]
     fn the_application_goes_before_the_tests() {
         let modules = modules(&["tests/a.ts".to_owned()], Kind::Tests, Some("host();\n".to_owned()));
-        assert_eq!(modules[1], ("application.ts".to_owned(), "host();\n".to_owned()));
-        let main = "import { main } from \"rt:test/runner\";\nimport \"./application.ts\";\nimport \"./file0.ts\";\n\
+        assert_eq!(modules[1], ("application.tsx".to_owned(), "host();\n".to_owned()));
+        let main = "import { main } from \"rt:test/runner\";\nimport \"./application.tsx\";\nimport \"./file0.ts\";\n\
                     import \"../../tests/a.ts\";\n\nawait main();\n";
         assert_eq!(modules[2].1, main);
     }

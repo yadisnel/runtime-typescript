@@ -17,8 +17,8 @@ use rt_x509::SignatureAlgorithm;
 
 use crate::error::NetError;
 use crate::socket::{Secured, Stream, at_once, patiently};
-pub use crate::streams::sleep;
 use crate::streams::{Target, limited};
+pub use crate::streams::{pause, sleep};
 use crate::tls::options::{Client, ClientOptions};
 
 /// Says why an address may not be used.

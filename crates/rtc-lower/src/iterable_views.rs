@@ -193,9 +193,9 @@ impl ModuleCx<'_> {
             match member {
                 Type::Ptr => true,
                 Type::Str => all(&Type::Str),
-                // The elements of an array that is always empty have no type.
+                // The elements of an array or of an `Iterable` that is always empty have no type.
                 Type::Array(element) => **element == Type::Undefined || all(element),
-                ty if self.is_view(ty) => all(&self.viewed(ty)),
+                ty if self.is_view(ty) => self.viewed(ty) == Type::Undefined || all(&self.viewed(ty)),
                 ty => self.tuple_size(ty).is_some_and(|size| (0..size).all(|at| all(&self.field_of(ty, at)))),
             }
         })
@@ -332,11 +332,15 @@ impl FunctionCx<'_, '_> {
     /// Returns the element at `at` of `list`, which has one there.
     fn return_element(&mut self, list: Value, at: Value, span: Span) -> Lower<()> {
         let ty = self.ty(list);
+        let is_empty = match &ty {
+            Type::Array(element) => **element == Type::Undefined,
+            ty => self.cx.is_view(ty) && self.cx.viewed(ty) == Type::Undefined,
+        };
+        if is_empty && !self.cx.fits(&Type::Undefined, &self.ret) {
+            self.body.end(Op::Unreachable);
+            return Ok(());
+        }
         let value = match &ty {
-            Type::Array(element) if **element == Type::Undefined && !self.cx.fits(element, &self.ret) => {
-                self.body.end(Op::Unreachable);
-                return Ok(());
-            }
             Type::Array(element) => self.element(list, at, element),
             ty if self.cx.is_view(ty) => {
                 let held = self.load_field(list, LIST, Type::Ptr);

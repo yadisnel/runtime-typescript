@@ -26,6 +26,8 @@ rt-std-http = { path = "../crates/rt-std-http" }
 [features]
 # The tests that need the databases of `compose.yaml`, which `scripts/test-databases.sh` starts.
 databases = []
+# The tests that need the other servers of `compose.yaml`, which `scripts/test-services.sh` starts.
+services = []
 
 [lints]
 workspace = true
@@ -74,6 +76,11 @@ path = "tests/blocking.rs"
 name = "databases"
 path = "tests/databases.rs"
 required-features = ["databases"]
+
+[[test]]
+name = "services"
+path = "tests/services.rs"
+required-features = ["services"]
 
 [[test]]
 name = "static_binary"
