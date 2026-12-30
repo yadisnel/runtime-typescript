@@ -17,7 +17,6 @@ fi
 rm -rf "$toolchain"
 mkdir -p "$(dirname "$toolchain")"
 cp -R "$installed" "$toolchain"
-python3 -I bench/micro/hashmap/specialize.py "$toolchain/std/collections"
 
 folder=target/pinned/node
 archive=$(scripts/fetch-pinned.sh node "$folder")
@@ -32,6 +31,9 @@ for name in "${names[@]}"; do
   project="target/bench/$name"
   rm -rf "$project"
   cp -R "bench/micro/$name" "$project"
+  if [[ $name == hashmap ]]; then
+    python3 -I bench/micro/hashmap/specialize.py "$toolchain/std/collections" "$project/src/by_hand.ts"
+  fi
   "$toolchain/bin/rt" build -C "$project"
   if [[ $name == typed-json ]]; then
     scripts/fetch-pinned.sh twitter-json "$project" >/dev/null
