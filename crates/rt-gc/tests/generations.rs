@@ -172,12 +172,14 @@ fn an_arena_pointer_does_not_enter_the_heap() {
 fn heap_objects_between_arena_blocks_are_stored() {
     let _core = Core::start(64 << 20, common::verified());
     let arena = Arena::enter();
-    let global = node();
+    // The heap objects of the loop are enough for a collection, which would take an object without a root.
+    let global = Heap::root(node());
     // Blocks of one object and heap segments by turns, so that heap objects lie inside the range of the arenas.
     for _ in 0..if cfg!(miri) { 2 } else { 20 } {
         let _ = Arena::alloc(kind::RAW, 1 << 20);
         let young = Heap::alloc(kind::RAW, 900 << 10);
-        assert_eq!(barrier(global, young.as_ptr()), Ok(()));
+        assert_eq!(barrier(global.object(), young.as_ptr()), Ok(()));
     }
+    assert!(cfg!(miri) || Heap::stats().minor_collections > 0);
     drop(arena);
 }

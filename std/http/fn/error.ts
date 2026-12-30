@@ -17,7 +17,7 @@ export interface FnErrorOptions extends HttpErrorOptions {
  * @example
  * ```ts
  * const buy = action((_ctx, input: { amount: i32 }) => {
- *   if (input.amount > 10) throw new FnError(409, "ERR_NO_STOCK", "There are not so many.");
+ *   if (input.amount > 10) throw new FnError(409, "NO_STOCK", "There are not so many.");
  *   return input.amount;
  * });
  * ```

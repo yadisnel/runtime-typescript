@@ -217,7 +217,7 @@ export class FormAction<I, O> extends AnyAction {
  * @example
  * ```ts
  * const signUp = formAction(async (_ctx, input: { email: string }) => {
- *   if (input.email === "") throw new FnError(400, "ERR_NO_EMAIL", "Write your email.");
+ *   if (input.email === "") throw new FnError(400, "NO_EMAIL", "Write your email.");
  *   return input.email;
  * });
  * ```

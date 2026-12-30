@@ -158,6 +158,10 @@ name = "pages"
 path = "tests/pages.rs"
 
 [[test]]
+name = "islands"
+path = "tests/islands.rs"
+
+[[test]]
 name = "routes"
 path = "tests/routes.rs"
 
