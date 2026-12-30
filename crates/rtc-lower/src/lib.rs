@@ -76,6 +76,7 @@ mod kinds;
 mod library_tests;
 mod list_objects;
 mod lists;
+mod literal_accessors;
 mod locals;
 mod matches;
 mod math;

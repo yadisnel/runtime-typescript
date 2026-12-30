@@ -215,7 +215,7 @@ fn a_program_with_errors_is_not_built() {
 #[test]
 fn values_that_do_not_exist_are_usage_errors() {
     let project = app();
-    for option in ["--target mips", "--libc uclibc", "--emit asm", "--release"] {
+    for option in ["--target mips", "--libc uclibc", "--emit wat", "--lto fat", "--lto thin", "--pgo a.profdata"] {
         let ran = project.rt(&format!("build {option}"));
         assert!(ran.code == 2 && ran.err.contains(option.split(' ').next().expect("a name")), "{option}: {}", ran.err);
     }
@@ -226,12 +226,17 @@ fn values_that_do_not_exist_are_usage_errors() {
 #[test]
 fn emit_writes_each_module_and_builds_nothing() {
     let project = app();
-    for (form, said) in [("ir", "module \"src/total.ts\""), ("clif", "; @src/total.ts#total")] {
+    for (form, extension, said) in [
+        ("ir", "ir", "module \"src/total.ts\""),
+        ("clif", "clif", "; @src/total.ts#total"),
+        ("llvm", "ll", "define hidden"),
+        ("asm", "s", ".cfi_startproc"),
+    ] {
         let ran = project.rt(&format!("build --emit {form}"));
         assert_eq!((ran.code, &*ran.err), (0, ""));
         let mut paths: Vec<&str> = ran.out.lines().collect();
         paths.sort_unstable();
-        assert_eq!(paths, ["main", "total"].map(|name| format!(".rt/{form}/src%2F{name}.ts.{form}")));
+        assert_eq!(paths, ["main", "total"].map(|name| format!(".rt/{form}/src%2F{name}.ts.{extension}")));
         let text = std::fs::read_to_string(project.0.join(paths[1])).expect("the module");
         assert!(text.contains(said), "{text}");
     }
@@ -335,4 +340,51 @@ fn the_report_of_the_sizes_compares_with_the_build_before() {
     };
     assert_eq!(change("src/main.ts"), "0");
     assert!(change("src/total.ts").starts_with('+'), "{}", read());
+}
+
+#[test]
+fn a_release_build_is_made_by_llvm() {
+    let project = app();
+    install(&project);
+    let build = |options: &str| project.rt(&format!("build --target linux-arm64 {options}"));
+    install_start(&project, &BTreeSet::new());
+    let missing = ["", "--release", "--release --lto thin"].iter().flat_map(|options| undefined(&build(options)));
+    install_start(&project, &missing.collect());
+    let executable = || std::fs::read(project.0.join("dist/app")).expect("the program");
+    let ran = build("");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let development = executable();
+    let ran = build("--release --timings --analyze");
+    assert!(ran.code == 0 && ran.err.contains("@whole"), "{}", ran.err);
+    let full = executable();
+    assert_ne!(full, development);
+    let report = std::fs::read_to_string(project.0.join("dist/analyze.html")).expect("the report");
+    assert!(report.contains("src/main.ts") && !report.contains("@unit"), "{report}");
+    assert!(build("--release").err.contains("is up to date"));
+
+    let ran = build("--release --lto thin");
+    assert!(ran.code == 0 && !ran.err.contains("is up to date"), "{}", ran.err);
+    let ran = build("--release");
+    assert!(ran.code == 0 && executable() == full, "{}", ran.err);
+
+    let bitcode = "toolchain/lib/rt/linux-arm64-musl/librt_runtime.bc";
+    std::fs::remove_file(project.0.join(bitcode)).expect("removed");
+    let ran = build("--release");
+    assert!(ran.code == 1 && ran.err.contains("build::target-missing") && ran.err.contains(bitcode), "{}", ran.err);
+}
+
+#[test]
+fn the_options_of_a_release_build_need_one_and_a_profile_that_can_be_read() {
+    let project = app();
+    for (options, said) in [
+        ("--pgo-generate", "`--pgo-generate` goes with `--release`"),
+        ("--release --pgo a --pgo-generate", "are two builds"),
+        ("--release --pgo none.profdata", "cannot read or write the profile"),
+    ] {
+        let ran = project.rt(&format!("build {options}"));
+        assert!(ran.code == 2 && ran.err.contains(said), "{options}: {}", ran.err);
+    }
+    project.write("cut.profraw", b"\x81rforpl\xff");
+    let ran = project.rt("build --release --pgo cut.profraw");
+    assert!(ran.code == 2 && ran.err.contains("is not a whole profile"), "{}", ran.err);
 }

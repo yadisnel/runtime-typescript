@@ -29,8 +29,10 @@ pub struct LineFragment {
 /// The places of a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FunctionLines {
-    /// Its symbol.
+    /// Its name in the IR.
     pub symbol: String,
+    /// What its symbol has after its name when it is a copy that LLVM made for some arguments, as `.specialized.1`.
+    pub copy: String,
     /// The bytes of its code.
     pub size: u32,
     /// The calls whose functions it has the code of, as in [`Function::inlined`](rtc_ir::Function::inlined).
@@ -68,7 +70,13 @@ impl FunctionLines {
                 _ => kept.push(row),
             }
         }
-        Self { symbol, size, inlined, rows: kept }
+        Self { symbol, copy: String::new(), size, inlined, rows: kept }
+    }
+
+    /// Its symbol in the object.
+    #[must_use]
+    pub fn object_symbol(&self) -> String {
+        names::symbol(&self.symbol) + &self.copy
     }
 }
 
@@ -235,7 +243,7 @@ pub fn object(fragments: &[&LineFragment], target: Target) -> Result<ObjectFile,
     object.add_symbol(symbol(SYMBOL, SymbolKind::Data, table.len() as u64, SymbolSection::Section(section)));
     let functions = fragments.iter().flat_map(|fragment| &fragment.functions);
     for (offset, function) in (HEADER as u64..).step_by(FUNCTION).zip(functions) {
-        let name = names::symbol(&function.symbol);
+        let name = function.object_symbol();
         let symbol = object.add_symbol(symbol(&name, SymbolKind::Text, 0, SymbolSection::Undefined));
         let flags = RelocationFlags::Generic {
             kind: RelocationKind::Relative,

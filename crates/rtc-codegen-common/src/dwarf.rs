@@ -24,7 +24,7 @@ use rtc_ir::{Module, Span, Type};
 
 use crate::backend::CodegenError;
 use crate::dwarf::types::Types;
-use crate::names::{frame, symbol};
+use crate::names::frame;
 use crate::rt_lines::FunctionLines;
 
 pub use crate::dwarf::places::{Holder, Place, Register, Whereabouts};
@@ -105,19 +105,19 @@ pub fn add_scripts(object: &mut Object<'_>) {
 }
 
 /// Adds to `object`, the object of `module`, the sections that describe `functions` and `globals`, the bindings of the
-/// module by their index.
+/// module by their index. `files` are those that the places of the code name.
 ///
 /// # Errors
 ///
 /// When a section does not fit in 4 GiB.
 pub fn add(
     object: &mut Object<'_>,
-    module: &Module,
+    (module, files): (&Module, &[String]),
     functions: &[FunctionDebug<'_>],
     globals: &[(u32, SymbolId)],
 ) -> Result<(), CodegenError> {
     let failed = |message: String| CodegenError::new(&*module.name, message);
-    let mut unit = Unit::new(module);
+    let mut unit = Unit::new(module, files);
     for function in functions {
         unit.function(function);
     }
@@ -163,9 +163,9 @@ fn write(object: &mut Object<'_>, sections: &Sections<Section>, symbols: &[Symbo
 }
 
 impl<'a> Unit<'a> {
-    fn new(module: &'a Module) -> Self {
+    fn new(module: &'a Module, files: &[String]) -> Self {
         let mut dwarf = DwarfUnit::new(ENCODING);
-        let name = module.files.first().unwrap_or(&module.name);
+        let name = files.first().unwrap_or(&module.name);
         let directory = LineString::new(DIRECTORY, ENCODING, &mut dwarf.line_strings);
         let main = LineString::new(name.as_str(), ENCODING, &mut dwarf.line_strings);
         let mut program = LineProgram::new(ENCODING, LineEncoding::default(), directory, None, main, None);
@@ -174,7 +174,7 @@ impl<'a> Unit<'a> {
             let file = LineString::new(file.as_str(), ENCODING, &mut dwarf.line_strings);
             program.add_file(file, directory, None)
         };
-        let files = module.files.iter().map(&mut add).collect();
+        let files = files.iter().map(&mut add).collect();
         dwarf.unit.line_program = program;
         let root = dwarf.unit.root();
         for (at, text) in [(dw::DW_AT_producer, PRODUCER), (dw::DW_AT_name, name), (dw::DW_AT_comp_dir, DIRECTORY)] {
@@ -214,7 +214,7 @@ impl<'a> Unit<'a> {
         let address = self.address(function.symbol);
         self.lines(function, address);
         let root = self.dwarf.unit.root();
-        let entry = self.named(root, dw::DW_TAG_subprogram, &symbol(&function.lines.symbol), function.ret);
+        let entry = self.named(root, dw::DW_TAG_subprogram, &function.lines.object_symbol(), function.ret);
         let mut frame_base = Expression::new();
         frame_base.op(dw::DW_OP_call_frame_cfa);
         let Span { file, line, column, .. } = function.span;

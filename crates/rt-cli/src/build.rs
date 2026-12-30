@@ -17,6 +17,7 @@ use rtc_cache::Store;
 use rtc_cache::trim::DEFAULT_MAX_SIZE;
 use rtc_codegen_common::backend::{self, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
+use rtc_codegen_llvm::{LlvmBackend, Profile};
 use rtc_diag::{Code, Diagnostic, Span};
 use rtc_driver::locales::Locales;
 use rtc_driver::{BuildError, Built, Driver, Lowered, Shared, Stage, Timings};
@@ -34,6 +35,7 @@ use crate::bill::{self, Parts};
 use crate::cmd::test::coverage;
 use crate::crates::Native;
 use crate::record::{self, LinkRecord};
+use crate::release;
 
 /// What the command line and the manifest say of a build.
 #[derive(Clone, Debug)]
@@ -56,6 +58,8 @@ pub struct Settings {
     pub placing: Placing,
     /// The options of the code generator.
     pub code: CodegenOptions,
+    /// The code generator of a release build.
+    pub llvm: LlvmBackend,
     /// The Rust crates of the project.
     pub native: Native,
     /// The settings of the runtime that go before those of the manifest, `key=value` in each line.
@@ -106,6 +110,7 @@ pub fn machine(target: Target) -> backend::Target {
     if target == LINUX_X64 { backend::Target::X64 } else { backend::Target::Arm64 }
 }
 
+/// The driver of the first stages, whose back end is not used.
 fn driver<'a>(settings: &'a Settings, toolchain: &'a str) -> Driver<'a> {
     let coverage = settings.places.is_some();
     Driver { backend: &Cranelift, store: None, shared: &[], options: &settings.code, toolchain, coverage }
@@ -230,7 +235,8 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
     let shared = settings.user_cache.as_ref().map_or_else(Vec::new, |folder| shared(folder, &parts));
     let functions = std::mem::take(&mut lowered.functions);
     let version = record::version();
-    let driver = Driver { store: Some(&store), shared: &shared, ..driver(settings, &version) };
+    let backend = release::backend(settings)?;
+    let driver = Driver { backend: &*backend, store: Some(&store), shared: &shared, ..driver(settings, &version) };
     let (built, served) = thread::scope(|scope| {
         let served = scope.spawn(|| Files::made(project, assets, settings, &store));
         let built = driver.compile(lowered).map_err(|error| refused(error, &[], |_| String::new()));
@@ -250,7 +256,7 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
         let size = fs::metadata(&executable).map_err(|error| Failure::io(&executable, &error))?.len();
         let mut timings = built.timings.clone();
         timings.stages.push((Stage::Link, start.elapsed()));
-        Ok(Done { executable, size, timings, warnings: warnings(&built), files })
+        Ok(Done { executable, size, timings, warnings: warnings(&built, settings), files })
     };
     let Settings { debug, out, native, .. } = settings;
     let (out, served_as) = (out.display(), served.described());
@@ -288,12 +294,20 @@ struct Made<'a> {
 /// Links the executable and writes it with the files next to it. Gives the files that it read and wrote.
 fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) -> Result<Vec<PathBuf>, Failure> {
     let folder = store.link_folder(settings.target.name, settings.code.mode.name());
-    let program = Program { application: objects(&folder, made.built)?, ..settings.native.program() };
+    let is_release = settings.code.mode == BuildMode::Release;
+    let profile = is_release && settings.llvm.profile.is_generated();
+    let program = Program { application: objects(&folder, made.built)?, profile, ..settings.native.program() };
     let inputs = inputs(&Toolchain::new(toolchain()), settings.target, settings.libc, &program, Path::new("/"))
         .map_err(Failure::Found)?;
     let mut files: Vec<PathBuf> = inputs.iter().map(|input| input.path.clone()).collect();
     files.retain(|path| !path.starts_with(&folder) && path.is_file());
     files.push(record::program());
+    if is_release {
+        files.extend([release::bitcode(settings)].into_iter().filter(|path| path.is_file()));
+        if let Profile::Use { path, .. } = &settings.llvm.profile {
+            files.push(path.clone());
+        }
+    }
     let bill = bill(made.manifest, &program, &made.parts.packages, &settings.native.crates);
     let licenses = licenses::text(&program.std_crates, settings.libc);
     let assets = made.served.section()?;
@@ -318,6 +332,7 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
 
 /// What takes the room of the executable (053 FR-014).
 fn sizes(made: &Made<'_>, linked: &Linked, folder: &Path) -> Sizes {
+    let is_release = made.manifest.mode == Mode::Release;
     let mut sizes = Sizes::default();
     sizes.add(Kind::Executable, &made.manifest.name, linked.executable.len() as u64);
     for (name, bytes) in &linked.sizes.sections {
@@ -327,10 +342,19 @@ fn sizes(made: &Made<'_>, linked: &Linked, folder: &Path) -> Sizes {
         // An object of the program has its place as its name, and one of a library that of the library before its own.
         let place = Path::new(name).strip_prefix(folder).ok().and_then(Path::file_stem).and_then(OsStr::to_str);
         if let Some(object) = place.and_then(|place| made.built.objects.get(place.parse::<usize>().ok()?)) {
-            sizes.add(Kind::Module, &object.name, *bytes);
+            if !is_release {
+                sizes.add(Kind::Module, &object.name, *bytes);
+            }
         } else {
             let library = name.split('(').next().unwrap_or(name);
             sizes.add(Kind::Library, library.rsplit('/').next().unwrap_or(library), *bytes);
+        }
+    }
+    // The code of a release build is not by modules, but the tables of its lines are.
+    for object in made.built.objects.iter().filter(|_| is_release) {
+        let code: u32 = object.lines.functions.iter().map(|function| function.size).sum();
+        if code > 0 {
+            sizes.add(Kind::Module, &object.name, u64::from(code));
         }
     }
     for (name, bytes) in made.served.sizes() {
@@ -376,13 +400,17 @@ fn objects(folder: &Path, built: &Built) -> Result<Vec<PathBuf>, Failure> {
     Ok(paths)
 }
 
-fn warnings(built: &Built) -> Vec<String> {
+fn warnings(built: &Built, settings: &Settings) -> Vec<String> {
     let damaged = built
         .damaged
         .iter()
         .map(|path| format!("`{}` was damaged in the cache; its module is compiled again", path.display()));
     let unwritten = built.unwritten.iter().map(|error| format!("the cache cannot be written: {error}"));
-    damaged.chain(unwritten).collect()
+    let (found, all) = settings.llvm.matches.counts();
+    let unmatched = (found < all).then(|| {
+        format!("the profile has the runs of {found} of the {all} functions; the others are optimized without it")
+    });
+    damaged.chain(unwritten).chain(unmatched).collect()
 }
 
 fn manifest(project: &Project, settings: &Settings) -> Manifest {
@@ -394,7 +422,7 @@ fn manifest(project: &Project, settings: &Settings) -> Manifest {
         target: settings.target,
         libc: settings.libc,
         mode: if settings.code.mode == BuildMode::Release { Mode::Release } else { Mode::Development },
-        backend: Backend::Cranelift,
+        backend: if settings.code.mode == BuildMode::Release { Backend::Llvm } else { Backend::Cranelift },
         source_date: std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|seconds| seconds.parse().ok()),
         lock: fs::read(project.root().join(LOCK_FILE)).ok(),
         features: Vec::new(),
@@ -409,6 +437,10 @@ pub enum Emit {
     Ir,
     /// The IR of Cranelift.
     Clif,
+    /// The IR of LLVM, as a release build writes it.
+    Llvm,
+    /// The assembly of a release build, of each module by itself.
+    Asm,
 }
 
 impl Emit {
@@ -418,12 +450,27 @@ impl Emit {
         match name {
             "ir" => Some(Self::Ir),
             "clif" => Some(Self::Clif),
+            "llvm" => Some(Self::Llvm),
+            "asm" => Some(Self::Asm),
             _ => None,
         }
     }
+
+    /// Whether it is a form that only a release build has.
+    #[must_use]
+    pub fn is_release(self) -> bool {
+        matches!(self, Self::Llvm | Self::Asm)
+    }
 }
 
-/// Writes the modules of a program to `.rt/ir/` or `.rt/clif/`, one file for each, and gives the paths.
+/// Writes the text of the module `name` in `folder` and gives its path.
+fn write_text(folder: &Path, name: &str, extension: &str, text: &str) -> Result<PathBuf, Failure> {
+    let path = folder.join(format!("{}.{extension}", name.replace('%', "%25").replace('/', "%2F")));
+    let written = fs::create_dir_all(folder).and_then(|()| fs::write(&path, text));
+    written.map(|()| path).map_err(|error| Failure::io(folder, &error))
+}
+
+/// Writes the modules of a program to `.rt/<form>/`, one file for each, and gives the paths.
 ///
 /// # Errors
 ///
@@ -432,17 +479,21 @@ pub fn emit(form: Emit, folder: &Path, lowered: &Lowered, settings: &Settings) -
     let folder = folder.join(match form {
         Emit::Ir => ".rt/ir",
         Emit::Clif => ".rt/clif",
+        Emit::Llvm => ".rt/llvm",
+        Emit::Asm => ".rt/asm",
     });
+    let refused = |error: backend::CodegenError| Failure::Other(error.to_string());
     let written = lowered.program.modules.iter().map(|module| match form {
-        Emit::Ir => {
-            let path = folder.join(format!("{}.ir", module.name.replace('%', "%25").replace('/', "%2F")));
-            let text = rtc_ir::printer::print(module);
-            let written = fs::create_dir_all(&folder).and_then(|()| fs::write(&path, text));
-            written.map(|()| path).map_err(|error| Failure::io(&folder, &error))
+        Emit::Ir => write_text(&folder, &module.name, "ir", &rtc_ir::printer::print(module)),
+        Emit::Llvm => {
+            write_text(&folder, &module.name, "ll", &settings.llvm.ir(module, &settings.code).map_err(refused)?)
+        }
+        Emit::Asm => {
+            write_text(&folder, &module.name, "s", &settings.llvm.assembly(module, &settings.code).map_err(refused)?)
         }
         Emit::Clif => {
             let functions = rtc_codegen_cranelift::clif(module, &settings.code);
-            let functions = functions.map_err(|error| Failure::Other(error.to_string()))?;
+            let functions = functions.map_err(refused)?;
             rtc_codegen_cranelift::write_clif(&folder, &module.name, &functions)
                 .map_err(|error| Failure::io(&folder, &error))
         }

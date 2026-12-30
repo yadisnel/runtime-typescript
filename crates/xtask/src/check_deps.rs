@@ -27,8 +27,8 @@ pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thr
 /// Crates allowed to use `unsafe` (constitution, Engineering standards); every other crate forbids it at its root.
 pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
-/// Crates that may use `unsafe` in some folders or files of their sources only (D-067, D-070, D-076 to D-078, D-082, D-083),
-/// with a row for each path.
+/// Crates that may use `unsafe` in some folders or files of their sources only (D-067, D-070, D-076 to D-078, D-082, D-083,
+/// D-092), with a row for each path.
 pub const UNSAFE_MODULES: &[(&str, &str)] = &[
     ("rt-avif", "src/rav1e"),
     ("rt-blake3", "src/arch"),
@@ -49,6 +49,7 @@ pub const UNSAFE_MODULES: &[(&str, &str)] = &[
     ("rt-std-bytes", "src/shared.rs"),
     ("rt-std-encoding", "src/arch"),
     ("rt-std-json", "src/arch"),
+    ("rtc-llvm-sys", "src/ffi"),
 ];
 
 /// Packages that take part only in the build of a native crate (D-083), with the only ones that may depend on them.

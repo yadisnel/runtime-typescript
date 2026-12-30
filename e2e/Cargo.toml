@@ -163,6 +163,10 @@ name = "metrics"
 path = "tests/metrics.rs"
 
 [[test]]
+name = "release"
+path = "tests/release.rs"
+
+[[test]]
 name = "profile"
 path = "tests/profile.rs"
 

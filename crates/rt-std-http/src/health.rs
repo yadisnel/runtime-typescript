@@ -1,5 +1,5 @@
-//! The paths where a balancer asks how the process is, and those of its metrics, its profile and its jobs (D-037, 044
-//! FR-022, 053 FR-007, FR-013, 054 FR-012).
+//! The paths where a balancer asks how the process is, and those of its metrics, its profile, its jobs and its settings
+//! (D-037, 039 FR-003, 044 FR-022, 053 FR-007, FR-013, 054 FR-012).
 
 use std::net::IpAddr;
 use std::ops::RangeInclusive;
@@ -25,6 +25,8 @@ pub const HEAP_PATH: &str = "/_rt/debug/heap";
 pub const FUNCTIONS_PATH: &str = "/_rt/fn";
 /// The path of the scheduled jobs of the program.
 pub const JOBS_PATH: &str = "/_rt/jobs";
+/// The path of the settings of a program with `observability.config`.
+pub const CONFIG_PATH: &str = "/_rt/config";
 /// The seconds that a profile may take, and those of one that does not say them.
 const PROFILE_SECONDS: RangeInclusive<u64> = 1..=300;
 const USUAL_SECONDS: u64 = 30;
@@ -32,6 +34,8 @@ const USUAL_SECONDS: u64 = 30;
 pub const SCRAPE: &str = ":metrics";
 /// That of the request that it gets for its jobs.
 pub const JOBS: &str = ":jobs";
+/// That of the request that it gets for its settings.
+pub const CONFIG: &str = ":config";
 /// What the manifest writes for a path that is off.
 const OFF: &str = "false";
 const ON: &str = "true";
@@ -51,10 +55,25 @@ pub enum Told {
     Metrics,
     /// The scheduled jobs, which the program has too.
     Jobs,
+    /// The settings of the program.
+    Config,
     /// What the cores do with their CPU during this time.
     Profile(Duration),
     /// What the heaps of the cores hold.
     Heap,
+}
+
+impl Told {
+    /// The method of the request that the program gets for it, when the program is the one that answers.
+    #[must_use]
+    pub fn method(&self) -> Option<&'static str> {
+        match self {
+            Self::Metrics => Some(SCRAPE),
+            Self::Jobs => Some(JOBS),
+            Self::Config => Some(CONFIG),
+            Self::Answer(_) | Self::Profile(_) | Self::Heap => None,
+        }
+    }
 }
 
 /// Why there is no profile.
@@ -79,6 +98,8 @@ pub struct Health {
     functions: String,
     /// `observability.profiling`.
     profiles: bool,
+    /// `observability.config`.
+    settings: bool,
     /// `observability.allow`; anybody without it.
     allowed: Option<Blocks>,
 }
@@ -99,7 +120,19 @@ impl Health {
             metrics: path("observability.metrics", METRICS_PATH),
             functions: text("routing.base_path").unwrap_or_default().trim_end_matches('/').to_owned() + FUNCTIONS_PATH,
             profiles: text("observability.profiling") == Some(ON),
+            settings: text("observability.config") == Some(ON),
             allowed: text("observability.allow").map(Blocks::read),
+        }
+    }
+
+    /// What there is at `path` that does not depend on the request.
+    fn kept(&self, path: &str) -> Option<Told> {
+        match path {
+            _ if self.metrics.as_deref() == Some(path) => Some(Told::Metrics),
+            JOBS_PATH => Some(Told::Jobs),
+            CONFIG_PATH if self.settings => Some(Told::Config),
+            HEAP_PATH if self.profiles => Some(Told::Heap),
+            _ => None,
         }
     }
 
@@ -109,13 +142,11 @@ impl Health {
     pub fn answer(&self, request: &Request, client: IpAddr, phase: Phase) -> Option<Told> {
         let (path, query) = request.target.split_once('?').unwrap_or((&request.target, ""));
         let is_profile = self.profiles && path == PROFILE_PATH;
-        let is_heap = self.profiles && path == HEAP_PATH;
+        let kept = self.kept(path);
         let path = Some(path);
-        let is_scrape = self.metrics.as_deref() == path;
         let (is_ready, is_live) = (self.ready.as_deref() == path, self.live.as_deref() == path);
         let is_list = path == Some(&*self.functions);
-        let is_jobs = path == Some(JOBS_PATH);
-        if !(is_ready || is_live || is_scrape || is_jobs || is_profile || is_heap || is_list) {
+        if !(is_ready || is_live || is_profile || is_list || kept.is_some()) {
             return None;
         }
         if self.allowed.as_ref().is_some_and(|allowed| !allowed.has(client.to_canonical())) {
@@ -127,14 +158,8 @@ impl Health {
         if !matches!(request.method.as_str(), "GET" | "HEAD") {
             return Some(Told::Answer(said(NOT_ALLOWED, "GET and HEAD only", &[("Allow", "GET, HEAD")])));
         }
-        if is_scrape {
-            return Some(Told::Metrics);
-        }
-        if is_jobs {
-            return Some(Told::Jobs);
-        }
-        if is_heap {
-            return Some(Told::Heap);
+        if kept.is_some() {
+            return kept;
         }
         if is_profile {
             return Some(seconds_of(query).map_or_else(
@@ -154,7 +179,7 @@ impl Health {
 /// Whether `method` is that of a request of the server itself.
 #[must_use]
 pub fn is_own(method: &str) -> bool {
-    method == SCRAPE || method == JOBS
+    [SCRAPE, JOBS, CONFIG].contains(&method)
 }
 
 /// The seconds that the query of a profile asks for.

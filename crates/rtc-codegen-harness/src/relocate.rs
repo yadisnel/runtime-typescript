@@ -11,8 +11,11 @@ const X64_CALL: u32 = 4;
 const X64_TLS_PAIR: u32 = 19;
 const ARM64_ABSOLUTE: u32 = 257;
 const ARM64_RELATIVE: u32 = 261;
+const ARM64_RELATIVE_WIDE: u32 = 260;
 const ARM64_PAGE: u32 = 275;
 const ARM64_LOW: u32 = 277;
+/// The loads and stores of a value of 1, 2, 4, 8 or 16 bytes, which take the low bits of its address in units of its size.
+const ARM64_ACCESS: [u32; 5] = [278, 284, 285, 286, 299];
 const ARM64_JUMP: u32 = 282;
 const ARM64_CALL: u32 = 283;
 const ARM64_TLS_PAGE: u32 = 562;
@@ -71,6 +74,9 @@ pub(crate) fn apply(data: &mut [u8], place: u64, relocation: &Relocation, symbol
         x64(data, relocation, target, distance);
         return;
     }
+    if relocation.kind == ARM64_RELATIVE_WIDE {
+        return put(data, at, &distance.to_le_bytes());
+    }
     let old = if relocation.kind == ARM64_ABSOLUTE { 0 } else { instruction(data, at) };
     let new = match relocation.kind {
         ARM64_ABSOLUTE => return put(data, at, &target.to_le_bytes()),
@@ -87,14 +93,29 @@ pub(crate) fn apply(data: &mut [u8], place: u64, relocation: &Relocation, symbol
         ARM64_TLS_PAGE => MOVE[0] | half(target, 0) << 5,
         ARM64_TLS_LOAD => MOVE[1] | half(target, 16) << 5,
         ARM64_TLS_ADD => MOVE[2] | half(target, 32) << 5,
-        ARM64_TLS_CALL => {
-            let pointer = instruction(data, at + 4) & 0x1F;
-            put(data, at + 4, &(MOVE[0] | pointer).to_le_bytes());
-            NOP
+        ARM64_TLS_CALL => NOP,
+        kind if ARM64_ACCESS.contains(&kind) => {
+            let shift = (0..).zip(ARM64_ACCESS).find(|(_, access)| *access == kind).map_or(0, |(shift, _)| shift);
+            old | half((target & 0xFFF) >> shift, 0) << 10
         }
         kind => panic!("the relocation {kind} of aarch64 is not supported"),
     };
     put(data, at, &new.to_le_bytes());
+}
+
+/// Makes the thread pointer zero in the code of a section that adds it to the address of a binding.
+pub(crate) fn forget_thread(data: &mut [u8], relocations: &[Relocation]) {
+    /// `mrs x0, tpidr_el0`.
+    const THREAD: u32 = 0xD53B_D040;
+    if cfg!(target_arch = "x86_64") || !relocations.iter().any(|relocation| relocation.kind == ARM64_TLS_CALL) {
+        return;
+    }
+    for at in (0..data.len() & !3).step_by(4) {
+        let found = instruction(data, at);
+        if found & !0x1F == THREAD {
+            put(data, at, &(MOVE[0] | found & 0x1F).to_le_bytes());
+        }
+    }
 }
 
 /// `nop` of aarch64.

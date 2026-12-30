@@ -70,7 +70,7 @@ impl Toolchain {
     #[must_use]
     pub fn install(folder: &Path) -> Self {
         let toolchain = Self { parts: folder.join("parts"), folder: folder.join("toolchain") };
-        toolchain.cargo(&["--package", "rt-cli"]);
+        toolchain.cargo("build", &["--package", "rt-cli"], &[]);
         copy(&toolchain.parts.join("release").join(CLI), &toolchain.folder.join("bin").join(CLI));
         copy_folder(&root().join("std"), &toolchain.folder.join("std"));
         toolchain.add(target());
@@ -85,13 +85,25 @@ impl Toolchain {
     /// When it does not build.
     pub fn add(&self, target: Target) {
         let (name, musl) = (target.name, target.musl_triple);
-        self.cargo(&["--package", "rt-start", "--target", musl]);
-        copy(
-            &self.parts.join(musl).join("release/librt_start.a"),
-            &self.folder.join(format!("lib/rt/{name}-musl/librt_runtime.a")),
-        );
+        let built = self.parts.join(musl).join("release");
+        let bitcode = built.join("librt_runtime.bc");
+        let emit = format!("--emit=llvm-bc={}", bitcode.display());
+        self.cargo("rustc", &["--package", "rt-start", "--target", musl], &["--", &emit]);
+        let libraries = self.folder.join(format!("lib/rt/{name}-musl"));
+        copy(&built.join("librt_start.a"), &libraries.join("librt_runtime.a"));
+        copy(&bitcode, &libraries.join("librt_runtime.bc"));
         let sysroot = done(Command::new("rustc").args(["--print", "sysroot"]).current_dir(root())).stdout;
         let sysroot = PathBuf::from(String::from_utf8(sysroot).expect("a path").trim());
+        let profile = fs::read_dir(sysroot.join("lib/rustlib").join(musl).join("lib")).expect("the libraries of Rust");
+        let is_it = |path: &PathBuf| {
+            path.file_name().is_some_and(|name| {
+                let name = name.to_string_lossy();
+                name.starts_with("libprofiler_builtins-") && name.ends_with(".rlib")
+            })
+        };
+        let profile =
+            profile.map(|file| file.expect("a file").path()).find(is_it).expect("the runtime of the profiles");
+        copy(&profile, &libraries.join("librt_profile.a"));
         for file in MUSL_FILES {
             let from = sysroot.join("lib/rustlib").join(musl).join("lib/self-contained").join(file);
             copy(&from, &self.folder.join(format!("sysroot/musl-{name}/lib/{file}")));
@@ -111,11 +123,12 @@ impl Toolchain {
         Self { parts: self.parts.clone(), folder: folder.to_path_buf() }
     }
 
-    fn cargo(&self, arguments: &[&str]) {
+    /// Runs `cargo` with `command`; `last` goes after everything else.
+    fn cargo(&self, command: &str, arguments: &[&str], last: &[&str]) {
         let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-        let mut command = Command::new(cargo);
-        command.args(["build", "--release"]).args(arguments).arg("--target-dir").arg(&self.parts);
-        done(command.current_dir(root()));
+        let mut run = Command::new(cargo);
+        run.args([command, "--release"]).args(arguments).arg("--target-dir").arg(&self.parts).args(last);
+        done(run.current_dir(root()));
     }
 
     /// The command line, with a cache of its own.

@@ -73,7 +73,7 @@ impl CodegenOptions {
 }
 
 /// A relocatable object, with the parts of the tables that need the whole program.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ObjectFile {
     /// The name of its module; `@program` for the program object.
     pub name: String,
@@ -141,4 +141,10 @@ pub trait Backend {
 
     /// `"cranelift"` or `"llvm"`, recorded in the cache key.
     fn name(&self) -> &'static str;
+
+    /// What the output depends on besides the program and the options, when the back end compiles the program as one: it
+    /// goes into the key of the cache. `None` when each module has its object.
+    fn whole(&self) -> Option<Vec<u8>> {
+        None
+    }
 }
