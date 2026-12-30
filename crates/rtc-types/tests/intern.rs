@@ -1,7 +1,7 @@
 //! The interned types (007 T004): one id per distinct type, unions reduced as the official compiler reduces them,
 //! literals widened, and the text messages show.
 
-use rtc_types::intern::{Interner, Property, Type, well_known};
+use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};
 use rtc_types::tuples::TupleShape;
 
 #[test]
@@ -71,4 +71,38 @@ fn types_show_as_the_official_messages_write_them() {
     ] {
         assert_eq!(shown(&types, id), text);
     }
+}
+
+/// What makes a type in a table.
+type Maker = Box<dyn Fn(&mut Interner) -> TypeId>;
+
+#[test]
+fn the_order_of_a_union_does_not_come_from_which_type_was_made_first() {
+    let list = |types: &mut Interner, element| types.intern(Type::Array { element, readonly: false });
+    let named = |types: &mut Interner, name: &str| {
+        let generic = types.new_generic(name, Vec::new());
+        types.intern(Type::Instance { generic, args: Vec::new() })
+    };
+    let made = |types: &mut Interner, backwards: bool| {
+        let mut makers: Vec<Maker> = vec![
+            Box::new(|types| types.intern(Type::StringLiteral("a".to_owned()))),
+            Box::new(|types| types.intern(Type::StringLiteral("b".to_owned()))),
+            Box::new(|types| types.intern(Type::NumberLiteral(1.0_f64.to_bits()))),
+            Box::new(move |types| list(types, well_known::NUMBER)),
+            Box::new(move |types| list(types, well_known::STRING)),
+            Box::new(move |types| named(types, "First")),
+            Box::new(move |types| named(types, "Second")),
+        ];
+        if backwards {
+            makers.reverse();
+        }
+        let members: Vec<TypeId> = makers.iter().map(|make| make(types)).collect();
+        let union = types.union(&members);
+        types.members(union)
+    };
+    let (mut one, mut other) = (Interner::default(), Interner::default());
+    let (first, second) = (made(&mut one, false), made(&mut other, true));
+    let shown = |types: &Interner, members: &[TypeId]| members.iter().map(|m| types.display(*m)).collect::<Vec<_>>();
+    assert_eq!(shown(&one, &first), shown(&other, &second));
+    assert_ne!(first, second, "the types have other numbers");
 }

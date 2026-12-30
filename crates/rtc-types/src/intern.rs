@@ -2,6 +2,7 @@
 //! their ids and the relation cache can key on them.
 
 use crate::tuples::TupleShape;
+use crate::type_order::{Declared, Orders};
 use std::collections::{HashMap, HashSet};
 
 /// An interned type.
@@ -369,6 +370,8 @@ pub(crate) struct ValueTypes {
 #[derive(Clone, Debug)]
 pub struct Interner {
     types: Vec<Type>,
+    /// What tells which of them goes first in a union.
+    pub(crate) places: Orders,
     /// Whether each of them holds a utility type that waits for its arguments.
     utilities: Vec<bool>,
     /// The parts of each large union that is their intersection.
@@ -460,6 +463,7 @@ impl Default for Interner {
         let mut interner = Interner {
             crossed: HashMap::new(),
             types: Vec::new(),
+            places: Orders::default(),
             utilities: Vec::new(),
             ids: HashMap::new(),
             names: HashMap::new(),
@@ -575,7 +579,7 @@ impl Interner {
         kept.retain(
             |id| !matches!(self.get(*id), Type::Intersection(parts) if parts.iter().any(|p| whole.contains(p))),
         );
-        kept.sort_unstable();
+        kept.sort_unstable_by(|a, b| self.place_order(*a, *b));
         kept.dedup();
         match kept.len() {
             0 => well_known::NEVER,
@@ -783,6 +787,7 @@ impl Interner {
     pub fn new_generic(&mut self, name: &str, params: Vec<u32>) -> u32 {
         let id = u32::try_from(self.generics.len()).expect("fewer generics than u32::MAX");
         self.generics.push(GenericDef { name: name.to_owned(), params, body: well_known::ERROR });
+        self.places.derive(Declared::Generic(id), name, (None, &[]));
         id
     }
 
@@ -855,6 +860,7 @@ impl Interner {
     fn give_name(&mut self, id: TypeId, named: Type) -> Type {
         let holds = self.holds_utility(&named);
         let object = std::mem::replace(&mut self.types[id.0 as usize], named);
+        self.places.keep(id, &object);
         if std::mem::replace(&mut self.utilities[id.0 as usize], holds) != holds {
             for later in id.0 as usize + 1..self.types.len() {
                 self.utilities[later] = self.holds_utility(&self.types[later]);
@@ -1298,7 +1304,8 @@ impl Interner {
         for param in captured {
             let key = (param, map.to_vec());
             let known = self.renamings.get(&key).copied();
-            let fresh = known.unwrap_or_else(|| self.renamed_param(param));
+            let given: Vec<TypeId> = map.iter().map(|(_, ty)| *ty).collect();
+            let fresh = known.unwrap_or_else(|| self.renamed_param(param, &given));
             self.renamings.insert(key, fresh);
             let ty = self.intern(Type::Param(fresh));
             renamings.push((param, ty));
@@ -1322,15 +1329,16 @@ impl Interner {
     pub(crate) fn bare_param(&mut self, param: u32) -> TypeId {
         let key = (param, Vec::new());
         let known = self.renamings.get(&key).copied();
-        let bare = known.unwrap_or_else(|| self.renamed_param(param));
+        let bare = known.unwrap_or_else(|| self.renamed_param(param, &[]));
         self.renamings.insert(key, bare);
         self.intern(Type::Param(bare))
     }
 
-    /// Another type parameter with the declaration of `param`.
-    pub(crate) fn renamed_param(&mut self, param: u32) -> u32 {
+    /// Another type parameter with the declaration of `param`, for a substitution that gives the types `given`.
+    pub(crate) fn renamed_param(&mut self, param: u32, given: &[TypeId]) -> u32 {
         let fresh = FIRST_RENAMED + u32::try_from(self.renamed.len()).expect("fewer type parameters than u32::MAX");
         self.renamed.push(self.declared_param(param));
+        self.places.derive(Declared::Param(fresh), "", (Some(Declared::Param(param)), given));
         let (named, ty) = (self.intern(Type::Param(param)), self.intern(Type::Param(fresh)));
         if let Some(name) = self.names.get(&named).cloned() {
             self.names.insert(ty, name);
@@ -1682,7 +1690,7 @@ struct DisplayKey {
 }
 
 /// The bits of a number, mapped so that their order as integers is the order of the numbers.
-fn ordered_bits(bits: u64) -> u64 {
+pub(crate) fn ordered_bits(bits: u64) -> u64 {
     if bits >> 63 == 1 { !bits } else { bits | (1 << 63) }
 }
 

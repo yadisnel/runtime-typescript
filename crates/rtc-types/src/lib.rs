@@ -175,6 +175,7 @@ mod type_env;
 mod type_index_errors;
 mod type_names;
 mod type_ops;
+mod type_order;
 mod union_calls;
 mod unions;
 mod unknown_use;

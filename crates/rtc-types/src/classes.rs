@@ -13,6 +13,7 @@ use crate::binder::Checker;
 use crate::intern::{Access, Parameter, Place, Property, Signature, Type, TypeId, well_known};
 use crate::ir::{ClassIr, OwnMembers};
 use crate::private_names::with_own;
+use crate::type_order::Declared;
 
 /// A class of the program.
 #[derive(Clone, Debug)]
@@ -172,6 +173,7 @@ impl Checker {
     /// The index of a new class called `name`, declared at `span` of `file`, whose entry is yet to be built.
     pub(crate) fn new_class(&mut self, name: &str, file: usize, span: Span) -> u32 {
         let id = u32::try_from(self.classes.len()).expect("fewer classes than u32::MAX");
+        self.place_declared(Declared::Class(id), name, (file, span.lo));
         let value = self.types.intern(Type::Class(id));
         self.types.set_name(value, &format!("typeof {name}"));
         self.classes.push(ClassInfo {

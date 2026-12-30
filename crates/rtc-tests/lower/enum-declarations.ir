@@ -690,12 +690,12 @@ block0:
     v19 = load_global 0 span(43:41)
     v20 = cast.struct<1> v3 span(43:48)
     v21 = load_field v20, 0
-    v22 = strconst "r" span(43:41)
+    v22 = strconst "g" span(43:41)
     v23 = streq v21, v22
     branch v23, block1, block2
 block1:
     v24 = cast.struct<2> v19
-    v25 = load_field v24, 0
+    v25 = load_field v24, 1
     jump block3
 block2:
     jump block4
@@ -703,7 +703,7 @@ block3:
     jump block6(v25)
 block4:
     v26 = cast.struct<2> v19
-    v27 = load_field v26, 1
+    v27 = load_field v26, 0
     jump block5
 block5:
     jump block6(v27)

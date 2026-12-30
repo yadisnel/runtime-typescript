@@ -101,7 +101,7 @@ impl Checker {
         let own: Vec<u32> = given
             .type_params
             .iter()
-            .map(|param| if taken(self, *param) { self.types.renamed_param(*param) } else { *param })
+            .map(|param| if taken(self, *param) { self.types.renamed_param(*param, &[expected]) } else { *param })
             .collect();
         let renamed: Inferences =
             given.type_params.iter().copied().zip(own.iter().map(|p| self.types.intern(Type::Param(*p)))).collect();
