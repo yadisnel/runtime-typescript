@@ -5,6 +5,7 @@ import { token as randomToken } from "../crypto/random.ts";
 import { Duration } from "../time/duration.ts";
 import { is } from "../validate/mod.ts";
 import { type Middleware, middleware } from "../web/middleware.ts";
+import { programSealer } from "./program_sealer.ts";
 import { Sealer } from "./sealed.ts";
 import type { Secret } from "./signed.ts";
 
@@ -28,8 +29,11 @@ export interface SessionStore {
 }
 
 export interface SessionOptions {
-  /** The secret, or those of a rotation: the first one seals and all of them open. */
-  secret: Secret | Secret[];
+  /**
+   * The secret, or those of a rotation: the first one seals and all of them open. By default it is the one of the
+   * program: the variable `RT_SECRET`, or a random one until the program ends.
+   */
+  secret?: Secret | Secret[];
   /** `__Host-session` by default. */
   cookie?: string;
   /** 7 days by default. */
@@ -71,17 +75,24 @@ function recordOf<S>(text: string): Kept<S> | null {
   return is<Kept<S>>(value) ? value : null;
 }
 
+function sealerOf(secret: Secret | Secret[] | undefined, use: string): () => Sealer {
+  if (secret === undefined) {
+    return programSealer(use);
+  }
+  const sealer = new Sealer(Array.isArray(secret) ? secret : [secret], use);
+  return () => sealer;
+}
+
 export class SessionManager<S> {
-  readonly #sealer: Sealer;
+  readonly #sealer: () => Sealer;
   readonly #cookie: string;
   readonly #ttl: Duration;
   readonly #isRolling: boolean;
   readonly #store: SessionStore | null;
 
-  constructor(options: SessionOptions) {
+  constructor(options: SessionOptions = {}) {
     this.#cookie = options.cookie ?? COOKIE;
-    const { secret } = options;
-    this.#sealer = new Sealer(Array.isArray(secret) ? secret : [secret], `session ${this.#cookie}`);
+    this.#sealer = sealerOf(options.secret, `session ${this.#cookie}`);
     this.#ttl = options.ttl ?? Duration.days(DAYS);
     this.#isRolling = options.rolling ?? false;
     const store = options.store ?? "cookie";
@@ -145,7 +156,7 @@ export class SessionManager<S> {
   /** The session of the cookie when it has not ended, and whether it is of an old secret. */
   async #find(ctx: SessionContext): Promise<{ record: Kept<S>; isOld: boolean } | null> {
     const cookie = ctx.cookies.get(this.#cookie);
-    const opened = cookie === undefined ? null : this.#sealer.open(cookie);
+    const opened = cookie === undefined ? null : this.#sealer().open(cookie);
     if (opened === null) {
       return null;
     }
@@ -159,7 +170,7 @@ export class SessionManager<S> {
     if (this.#store !== null) {
       await this.#store.save(nameOf(record.id), text, Duration.millis(record.expires - Date.now()));
     }
-    const value = this.#sealer.seal(this.#store === null ? text : record.id);
+    const value = this.#sealer().seal(this.#store === null ? text : record.id);
     if (this.#cookie.length + value.length + ATTRIBUTES > LARGEST_COOKIE) {
       throw new SessionError("the session does not fit in a cookie: give it a store");
     }
@@ -172,6 +183,6 @@ function nameOf(id: string): string {
   return hash.sha256(id).toBase64(true);
 }
 
-export function session<S>(options: SessionOptions): SessionManager<S> {
+export function session<S>(options: SessionOptions = {}): SessionManager<S> {
   return new SessionManager<S>(options);
 }
