@@ -5,7 +5,7 @@
 //! have), a required prop left out is TS2741 at the tag, and an element is a `JSX.Element`. What is written inside a tag
 //! is its prop `children`, and the type parameters of a component come from its attributes and its children.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rtc_swc::ast::{
     Expr, JSXAttr, JSXAttrName, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementChild, JSXElementName, JSXExpr,
@@ -305,16 +305,19 @@ impl Checker {
     /// The attributes, each against its prop; the names given, with the types of their values.
     fn jsx_attributes(&mut self, element: &JSXElement, props: Option<TypeId>, known: &Known) -> Vec<(String, TypeId)> {
         let mut given = Vec::new();
+        let mut written = BTreeMap::new();
         for attr in &element.opening.attrs {
             let attr = match attr {
                 JSXAttrOrSpread::JSXAttr(attr) => attr,
                 JSXAttrOrSpread::SpreadElement(spread) => {
                     let ty = self.jsx_expression(&spread.expr, None, known);
+                    self.report_replaced(&mut written, ty);
                     given.extend(self.jsx_spread(ty, props, element.opening.name.span()));
                     continue;
                 }
             };
             let (name, span) = attribute_name(&attr.name);
+            written.insert(name.clone(), span);
             let wanted = props.and_then(|p| self.property(p, &name));
             if let (Some(wanted), Some(expr)) = (wanted, attribute_expression(attr)) {
                 let value = match known.get(&expr.span()) {

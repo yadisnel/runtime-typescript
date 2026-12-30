@@ -549,7 +549,6 @@ block6(v32: undefined):
 block7:
     v34 = cast.struct<1> v11
     v35 = load_field v34, 2
-    store_field v20, 1, v35
     v36 = undefined
     jump block6(v36)
 block8:
@@ -558,7 +557,6 @@ block8:
 block9:
     v38 = cast.struct<5> v11
     v39 = load_field v38, 1
-    store_field v20, 1, v39
     v40 = undefined
     jump block6(v40)
 block10:
