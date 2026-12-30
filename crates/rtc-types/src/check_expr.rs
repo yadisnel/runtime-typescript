@@ -2352,6 +2352,9 @@ impl Checker {
                 self.ir.expression(self.file, &Expr::Ident(binding.id.clone()), ty);
             }
             SimpleAssignTarget::Member(member) => self.ir.expression(self.file, &Expr::Member(member.clone()), ty),
+            SimpleAssignTarget::SuperProp(prop) => {
+                self.ir.expression(self.file, &Expr::SuperProp(prop.clone()), ty);
+            }
             SimpleAssignTarget::Paren(paren) => self.ir.expression(self.file, &paren.expr, ty),
             SimpleAssignTarget::TsNonNull(inner) => self.ir.expression(self.file, &inner.expr, ty),
             _ => {}
