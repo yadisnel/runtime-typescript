@@ -246,6 +246,35 @@ fn a_tuple_is_no_array_that_can_be_written() {
             "export function good(p: [string, number]) { add(p); }",
         ),
         "export function good(p: { q: [string, number] }) { const s: { q: (string | number)[] } = p; return s.q.length; }",
+        concat!(
+            "function add<T extends (string | number)[]>(to: T): void { const list: (string | number)[] = to; list.push(1); }\n",
+            "function pass<U extends (string | number)[]>(to: U): void { add<U>(to); }\n",
+            "export function good(p: [string, number]) { pass(p); }",
+        ),
+        concat!(
+            "class Box<T extends (string | number)[]> {\n  constructor(readonly to: T) {}\n",
+            "  add(): void { const list: (string | number)[] = this.to; list.push(1); }\n}\n",
+            "export function good(p: [string, number]) { const box: Box<[string, number]> = new Box(p); box.add(); }",
+        ),
     ];
     assert_reasons_after_a_copy(&cases.map(|more| (more, Some("a tuple as an array that can be written"))));
+}
+
+#[test]
+fn a_tuple_may_be_what_a_type_parameter_stands_for() {
+    let cases = [
+        concat!(
+            "interface Options<A extends (string | number)[]> { key?: (...args: A) => string }\n",
+            "function kept<A extends (string | number)[]>(f: (...args: A) => void, options: Options<A>): string {\n",
+            "  return f === undefined ? \"\" : typeof options.key;\n}\n",
+            "export function good(f: (a: string, b: number) => void) { return kept(f, {}); }",
+        ),
+        concat!(
+            "type Keyed<A extends (string | number)[]> = { key?: (...args: A) => string };\n",
+            "function kept<A extends (string | number)[]>(f: (...args: A) => void, options: Keyed<A>): string {\n",
+            "  return f === undefined ? \"\" : typeof options.key;\n}\n",
+            "export function good(f: (a: string, b: number) => void) { return kept(f, {}); }",
+        ),
+    ];
+    assert_reasons_after_a_copy(&cases.map(|more| (more, None)));
 }

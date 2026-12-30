@@ -123,6 +123,9 @@ impl fmt::Debug for Decompressor {
     }
 }
 
+/// The greatest quality of an encoder that goes on with a stream: those over it always use the static dictionary.
+const MAX_FOLLOWING: u8 = 9;
+
 /// Streaming encoder of one brotli stream. The same input in the same pieces gives the same bytes on every machine.
 pub struct Compressor {
     state: BrotliEncoderStateStruct<StandardAlloc>,
@@ -137,6 +140,16 @@ impl Compressor {
         state.params.quality = i32::from(quality.min(MAX_QUALITY));
         state.params.lgwin = i32::from(window_bits.clamp(*WINDOW_BITS.start(), *WINDOW_BITS.end()));
         Self { state }
+    }
+
+    /// Encoder that goes on with the stream of another one after its [`Self::flush`], in another process or later. Its
+    /// quality is 9 at most and its window is not greater than that of the first; `before` is the input so far.
+    #[must_use]
+    pub fn following(quality: u8, window_bits: u8, before: &[u8]) -> Self {
+        let mut encoder = Self::new(quality.min(MAX_FOLLOWING), window_bits);
+        let last = |place: usize| before.len().checked_sub(place).map_or(0, |at| before[at]);
+        encoder.state.follow([last(2), last(1)]);
+        encoder
     }
 
     /// Tells the encoder how much input it will get, before the first piece: it chooses better with it.

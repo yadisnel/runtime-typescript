@@ -4,4 +4,5 @@
 
 pub mod embedded;
 pub mod media;
+pub mod pages;
 pub mod serve;

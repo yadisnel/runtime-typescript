@@ -160,6 +160,7 @@ impl Project {
             is_std: std.is_some() && std == real(&self.folder),
             of_application: self.of_application(),
             rtx: self.manifest.on("features.rtx"),
+            is_static: false,
             dependencies,
             hidden,
             missing: reached.missing,

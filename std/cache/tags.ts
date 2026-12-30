@@ -4,16 +4,13 @@ import { mapCores } from "../core/smp.ts";
 import { TaskLocal } from "../core/task_local.ts";
 import { error as report } from "../lang/console.ts";
 import { monotonicNanos } from "../time/clock.ts";
+import { pieces, type Tagged } from "../web/drafts.ts";
 import { invalidations } from "./figures.ts";
-import { type CacheLife, lifeOf, NEVER } from "./life.ts";
-import { changePath, changePaths, type PathKind, pathOf } from "./paths.ts";
+import { type CacheLife, type Life, lifeOf, NEVER } from "./life.ts";
+import { changePath, changePaths, isBefore, type PathKind, pathOf, step } from "./paths.ts";
 
-/** A result that some tags make old. */
-export interface Tagged {
-  readonly tags: ReadonlySet<string>;
-  /** It is made again when somebody asks for it, and nobody gets it after `last`. */
-  age(now: i64, last: i64): void;
-}
+/** The tags whose change a core remembers, for the pages of the build that it has not served yet. */
+const MOST = 10_000;
 
 /** A result that is being made. */
 export class Making {
@@ -21,6 +18,9 @@ export class Making {
   readonly tags: Set<string>;
   /** The tags that have changed since it began. */
   readonly changed = new Set<string>();
+  /** The shortest times of the results that it takes. */
+  revalidate: i64 = NEVER;
+  expire: i64 = NEVER;
 
   constructor(tags: readonly string[]) {
     this.tags = new Set(tags);
@@ -52,12 +52,22 @@ export async function made<R>(own: Making, make: () => Promise<R>): Promise<R> {
   }
 }
 
-/** Gives `tags` to the result that takes another one with them. */
-export function pass(tags: ReadonlySet<string>): void {
+/** Whether the running code makes a result, which is kept with all that it takes. */
+export function isMaking(): boolean {
+  return making.value !== undefined;
+}
+
+/** Gives the tags and the times of a result to the one that takes it. */
+export function pass(tags: ReadonlySet<string>, { revalidate, expire }: Life): void {
   const own = making.value;
-  for (const tag of own === undefined ? [] : tags) {
-    own?.tags.add(tag);
+  if (own === undefined) {
+    return;
   }
+  for (const tag of tags) {
+    own.tags.add(tag);
+  }
+  own.revalidate = revalidate < own.revalidate ? revalidate : own.revalidate;
+  own.expire = expire < own.expire ? expire : own.expire;
 }
 
 export function index(one: Tagged): void {
@@ -85,6 +95,41 @@ export function isPath(tag: string): boolean {
   return tag.startsWith(PAGE) || tag.startsWith(LAYOUT);
 }
 
+/** The time after which nobody gets what had each tag when it changed; for every tag with more than `MOST`. */
+const lasts = new Map<string, i64>();
+let lastOfAll = NEVER;
+
+function remember(tag: string, last: i64): void {
+  const known = lasts.get(tag);
+  lasts.set(tag, known !== undefined && known < last ? known : last);
+  if (lasts.size > MOST) {
+    lasts.clear();
+    lastOfAll = monotonicNanos();
+  }
+}
+
+function lastOf(tags: ReadonlySet<string>): i64 {
+  let last = tags.size === 0 ? NEVER : lastOfAll;
+  for (const tag of tags) {
+    const one = lasts.get(tag) ?? NEVER;
+    last = one < last ? one : last;
+  }
+  return last;
+}
+
+// The pages with a copy in the core are made of cached results too.
+pieces.gather = async (make) => {
+  const own = new Making([]);
+  const value = await made(own, make);
+  const { revalidate, expire, isOld } = own;
+  return { value, tags: [...own.tags], revalidate, expire, isOld };
+};
+pieces.watch = index;
+pieces.leave = unindex;
+pieces.lastOf = lastOf;
+pieces.step = step;
+pieces.isBefore = isBefore;
+
 /** Makes the results with `tag` of this core old. They are given for `window` nanoseconds more at most. */
 export function change(tag: string, window: i64): void {
   if (isPath(tag)) {
@@ -94,6 +139,7 @@ export function change(tag: string, window: i64): void {
   }
   const now = monotonicNanos();
   const last = window === NEVER ? NEVER : now + window;
+  remember(tag, last);
   const same = [...byTag.get(tag) ?? []];
   for (const one of same) {
     one.age(now, last);
@@ -176,6 +222,7 @@ export async function revalidateTag(tag: string, profile?: CacheLife): Promise<v
  * Makes the results of every core old for the requests of `path` that begin after it.
  * @example
  * ```ts
+ * await revalidatePath("/blog/first");
  * await revalidatePath("/blog/:slug");
  * await revalidatePath("/blog", "layout");
  * ```

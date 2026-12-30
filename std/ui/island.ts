@@ -54,10 +54,10 @@ export function island<P extends object>(
         writeComponent(to, () => component(props));
         return;
       }
-      to.page.script(runtime);
-      tellParams(to.page);
+      to.page.script(runtime, to);
+      tellParams(to);
       if (load === "load") {
-        to.page.preload(file);
+        to.page.preload(file, to);
       }
       to.raw(`${start}${escapedValue(JSON.stringify(props, wired))}">`);
       const content = to.inner(to.scope);

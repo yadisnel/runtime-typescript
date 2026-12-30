@@ -18,11 +18,12 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 54] = [
+const ELSEWHERE: [(Code, &str, &str); 55] = [
     (Code::AssetFont, "crates/rt-project/tests/assets.rs", "Code::AssetFont"),
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
     (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),
+    (Code::BuildStatic, "crates/rtc-resolve/tests/still_site.rs", "BUILD_STATIC"),
     (Code::BuildTargetMissing, "crates/rtc-link/tests/inputs.rs", "Code::BuildTargetMissing.name()"),
     (Code::BuildUnsupported, "crates/rt-cli/tests/build.rs", "build::unsupported"),
     (Code::ComptimeDeniedClock, "crates/rt-cli/tests/comptime_confined.rs", "comptime::denied-clock"),

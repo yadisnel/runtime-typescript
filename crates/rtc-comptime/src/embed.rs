@@ -3,9 +3,25 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use rtc_ir::text::Wtf8;
 use rtc_ir::{Function, Inst, Module, Op, Program, Value, import};
 
 use crate::trim::{named, ops};
+
+/// The text that a module of a worker gives; nothing when it gives none.
+#[must_use]
+pub fn text(result: &Module) -> Option<String> {
+    result.functions.iter().flat_map(ops).find_map(|op| match op {
+        Op::Strconst(text) => Some(written(text)),
+        _ => None,
+    })
+}
+
+/// The characters of `text`. Half of a pair of surrogates is in no text of a file.
+fn written(text: &Wtf8) -> String {
+    let points = text.code_points().into_iter();
+    points.map(|point| char::from_u32(point).unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+}
 
 /// The result that a module of a worker gives, changed by `read`; the module as it is when it gives no text.
 ///
@@ -19,13 +35,7 @@ pub fn read_text<E>(result: &mut Module, read: impl FnOnce(&str) -> Result<Strin
         _ => None,
     });
     let Some(text) = texts.next() else { return Ok(()) };
-    // Half of a pair of surrogates is in no text of a file.
-    let written: String = text
-        .code_points()
-        .into_iter()
-        .map(|point| char::from_u32(point).unwrap_or(char::REPLACEMENT_CHARACTER))
-        .collect();
-    *text = read(&written)?.as_str().into();
+    *text = read(&written(text))?.as_str().into();
     Ok(())
 }
 

@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
-use rtc_swc::ast::{ImportSpecifier, Module, ModuleDecl, ModuleItem};
+use rtc_swc::ast::{Decl, Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleItem, Pat};
 use rtc_swc::common::BytePos;
 use rtc_syntax::imports::{Import, ImportKind, imports};
 use rtc_syntax::parse::{FileKind, Parsed, parse_file};
@@ -14,6 +14,7 @@ use crate::codes;
 use crate::entries::{Entries, EntryKind, is_social_image, site_file};
 use crate::provider::SourceProvider;
 use crate::rules::{Context, ModuleRef, ResolveError, Root, Target, TargetKind, resolve, root_folder};
+use crate::still;
 use crate::tdz::{Binding, exported_bindings, name, top_level_reads};
 
 /// An import of a module in the graph.
@@ -210,6 +211,10 @@ const JSX_RUNTIME: &str = "rt:ui/jsx-runtime";
 
 /// The module that renders the pages of `src/routes/`, which only the router imports.
 const PAGES: &str = "rt:ui/page";
+/// The one that has the pages of the build.
+const STILL: &str = "rt:ui/still";
+/// The one that has their shells.
+const SHELL: &str = "rt:ui/shell";
 /// The one that answers for `sitemap.ts`, `robots.ts` and `manifest.ts`, which only the router imports too.
 const SITE_FILES: &str = "rt:http/site_files";
 /// The one that answers with the images of `opengraph-image.tsx`.
@@ -237,6 +242,33 @@ fn has_elements(path: &str, source: &[u8]) -> bool {
     is_tsx(path) && source.windows(2).any(|pair| pair == b"</" || pair == b"/>")
 }
 
+/// The modules that the router needs for what the page `program` asks of the build, by what it declares.
+fn of_the_build(program: &Module) -> Vec<&'static str> {
+    let declared = program.body.iter().filter_map(|item| match item {
+        ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => match &export.decl {
+            Decl::Var(var) => Some(var),
+            _ => None,
+        },
+        _ => None,
+    });
+    let mut modules = Vec::new();
+    for one in declared.flat_map(|var| &var.decls) {
+        let Pat::Ident(name) = &one.name else { continue };
+        let name = name.id.sym.as_str();
+        if [still::PRERENDER, still::REVALIDATE].contains(&name) {
+            modules.push(STILL);
+        }
+        let is_partial =
+            matches!(one.init.as_deref(), Some(Expr::Lit(Lit::Str(text))) if text.value == *still::PARTIAL);
+        if name == still::PRERENDER && is_partial {
+            modules.push(SHELL);
+        }
+    }
+    modules.sort_unstable();
+    modules.dedup();
+    modules
+}
+
 /// Reads, parses and resolves one module; it touches nothing shared, so modules load in parallel.
 fn load(
     provider: &(dyn SourceProvider + Sync),
@@ -260,7 +292,12 @@ fn load(
     let is_site_file = root == Root::Project && site_file(&path).is_some();
     let of_router = is_page.then_some(PAGES).or_else(|| is_site_file.then_some(SITE_FILES));
     let of_image = (is_page && is_social_image(&path)).then_some(SOCIAL_IMAGES);
-    let of_elements = runtime.into_iter().chain(of_router).chain(of_image);
+    let of_build = if context.is_static && (is_page || is_site_file) {
+        vec![STILL]
+    } else {
+        program.as_ref().filter(|_| is_page).map(of_the_build).unwrap_or_default()
+    };
+    let of_elements = runtime.into_iter().chain(of_router).chain(of_build).chain(of_image);
     let of_application = context.of_application.iter().copied().filter(|_| serves);
     let unwritten = |specifier: &str| Import {
         specifier: specifier.to_owned(),

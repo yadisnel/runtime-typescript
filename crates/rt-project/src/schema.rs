@@ -118,6 +118,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("build.cache_size", Kind::Size),
     ("build.fonts.keep", Kind::CharacterRanges),
     ("build.assets.cdn", Kind::Text),
+    ("build.site", Kind::Text),
     ("database.url", Kind::Text),
     ("database.migrate", Kind::Switch),
     ("database.*.url", Kind::Text),

@@ -33,6 +33,7 @@ use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
+use rt_std_http::stills;
 use rt_std_lang::regexp;
 
 rt_runtime::use_engine_allocator!();
@@ -65,6 +66,10 @@ unsafe extern "C" {
     static ASSETS_START: u8;
     #[link_name = "__stop_.rt_assets"]
     static ASSETS_STOP: u8;
+    #[link_name = "__start_.rt_pages"]
+    static PAGES_START: u8;
+    #[link_name = "__stop_.rt_pages"]
+    static PAGES_STOP: u8;
     #[link_name = "__start_.rt_zones"]
     static ZONES_START: u8;
     #[link_name = "__stop_.rt_zones"]
@@ -171,8 +176,15 @@ fn own_file(address: &str) -> Option<Vec<u8>> {
     }
 }
 
+/// Gives the server the pages that the build made.
+fn set_pages() {
+    // SAFETY: the same as those of the assets.
+    stills::set_section(unsafe { between(&raw const PAGES_START, &raw const PAGES_STOP) });
+}
+
 fn serve() -> Serving {
     Box::pin(async {
+        set_pages();
         let settings = settings();
         let limits = Limits::of(|key| settings.value(key));
         let routing = Routing::of(|key| settings.text(key));

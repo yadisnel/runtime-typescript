@@ -145,6 +145,7 @@ impl Request {
         out.list(&self.evaluations, |out, evaluation| {
             out.text(&evaluation.function);
             out.0.push(evaluation.is_copied.into());
+            out.list(evaluation.start.as_slice(), |out, start| out.text(start));
         });
         out.number(self.heap);
         out.text(&self.world.root.to_string_lossy());
@@ -164,8 +165,10 @@ impl Request {
             WAITING => Initializers::Waiting(from.text()?),
             _ => return None,
         };
-        let evaluations =
-            from.list(|from| Some(Evaluation { function: from.text()?, is_copied: from.byte()? != 0 }))?;
+        let evaluations = from.list(|from| {
+            let (function, is_copied) = (from.text()?, from.byte()? != 0);
+            Some(Evaluation { function, is_copied, start: from.list(Reader::text)?.pop() })
+        })?;
         let heap = from.number()?;
         let world = World {
             root: from.text()?.into(),

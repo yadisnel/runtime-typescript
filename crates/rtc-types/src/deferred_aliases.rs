@@ -31,7 +31,7 @@ impl Checker {
             let before = self.diagnostics.len();
             for ((given, constraint), at) in args.iter().zip(self.alias_constraints(alias, args)).zip(spans) {
                 if let Some(constraint) = constraint {
-                    self.check_constraint(*given, constraint, *at);
+                    self.check_constraint(*given, (None, constraint), *at);
                 }
             }
             if self.diagnostics.len() > before {

@@ -74,8 +74,11 @@ Client navigation: fetches the target page and swaps the body, keeping islands w
 export const prerender: true | "partial" = true;
 ```
 
-Route export that prerenders the page at build time (section 8.5, where the design document calls it `estatica`).
-The value `"partial"` is that of partial prerendering; `true` prerenders the whole page.
+Route export that prerenders the page at build time. With `true` it is the whole page; with `"partial"`, its shell, as `api-cache.md` describes in `partial prerendering`. The value is written in the file, for the build to know it.
+
+The page is made for no request. `ctx.url` and `ctx.method` are those of its own address, whose site is `build.site` of `rt.toml`. What is of one request, as `ctx.cookies` or `ctx.headers`, throws `ERR_NO_REQUEST`, which stops the build at the export. So does an answer that is not a 200, and a page with its whole address in a project without `build.site`.
+
+The answer has the `ETag` of the form that the client takes and, when the page sets no other, `Cache-Control: max-age=0, must-revalidate`. Its Content Security Policy has the hashes of its scripts and styles. `rt dev` and `rt run` make the page for each request, and so does draft mode. The client router, which asks for what the layouts on the screen have inside, gets that part made for its request.
 
 ### `revalidate`
 
@@ -85,10 +88,12 @@ export const revalidate = "10m";
 
 Route export: prerendered at build time and regenerated on each core at most once per period, in the background, serving the previous copy meanwhile.
 
+The period is a text such as `"10m"` or a `Duration`, longer than zero. The first request of the page in a core makes it again behind the answer, since the copy of the build may be old. A page that fails leaves the previous copy, and the core tries again after the period. The answer says the period to the caches between the server and the browser, as `cache headers` of `api-cache.md` describes.
+
 ### `paths`
 
 ```ts
 export const paths: () => Promise<P[]> | P[];
 ```
 
-For dynamic static routes (`[id].tsx`): the parameter sets to prerender, evaluated with `comptime`.
+For dynamic static routes (`[id].tsx`): the parameter sets to prerender, evaluated with `comptime`. A page with parameters and without `paths` is an error of the build. The page of a parameter that `paths` does not give is made for each request.

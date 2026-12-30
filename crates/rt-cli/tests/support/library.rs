@@ -94,6 +94,11 @@ fn is_jsx(path: &str) -> bool {
     Path::new(path).extension().is_some_and(|extension| extension == "tsx")
 }
 
+/// Whether the file at `path` is a program that tests the library: it may have the name of a module, and it is none.
+fn is_test(path: &Path) -> bool {
+    path.starts_with(root().join(DECLARED)) && fs::read_to_string(path).is_ok_and(|text| text.contains("function run("))
+}
+
 /// Checks the files of a project, by their path in it. The library is there for a project that imports one of its
 /// modules or has a page, which the router renders with them: without it, what an example of the catalogue gives does not
 /// change when the library grows.
@@ -114,7 +119,7 @@ pub fn check(files: &[(String, String)]) -> Analysis {
         // The declarations go over the files of the module, which others import.
         let own = root().join("std").join(name);
         for folder in [own, module_folder(name, files)].iter().filter(|folder| folder.is_dir()) {
-            for path in files_in(folder) {
+            for path in files_in(folder).into_iter().filter(|path| !is_test(path)) {
                 let at = library.join(name).join(path.strip_prefix(folder).expect("a file of the module"));
                 provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the module"));
             }

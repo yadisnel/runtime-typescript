@@ -139,6 +139,15 @@ function whenTouched(node: DomElement): void {
   TOUCHES.forEach((event) => node.addEventListener(event, touched));
 }
 
+/** Runs `begin` when the page is whole. A script that comes with a part of a page runs before the other parts come. */
+export function whenWhole(begin: () => void): void {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", begin);
+  } else {
+    begin();
+  }
+}
+
 /** Follows the strategy of each island of `inside`. */
 export function scan(inside: DomElement): void {
   for (const node of inside.querySelectorAll(TAG)) {

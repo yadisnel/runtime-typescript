@@ -52,7 +52,7 @@ Adds tags to the entry being computed, from inside a cached function or componen
 function revalidateTag(tag: string, profile?: CacheLife): Promise<void>;
 ```
 
-Marks every entry with the tag stale on every core, and on every process when a backend is set; the next read serves the stale value and refreshes it in the background. With a `profile`, nobody gets the stale value after its `expire`. A result that was being made when one of its tags changed is made again before anyone gets it, three times at most; the third is given and not kept.
+Marks every entry with the tag stale on every core, and on every process when a backend is set; the next read serves the stale value and refreshes it in the background. With a `profile`, nobody gets the stale value after its `expire`. A result that is being made waits for the new value of the stale ones that it takes, since it is kept with them; it takes the stale one when the new one fails. A result that was being made when one of its tags changed is made again before anyone gets it, three times at most; the third is given and not kept.
 
 ### `updateTag`
 
@@ -96,7 +96,9 @@ With `redis` or `nats`, the processes tell each other the tags that change throu
 export const prerender = "partial";
 ```
 
-Route export: at build time the route renders its static shell (layouts, cached components, everything outside a `Suspense` that reads request data) into `.rt_pages`; per request the server sends the shell from memory at once and streams the `Suspense` holes (section 8.3) in the same response.
+Route export: at build time the route renders its static shell (layouts, cached components, everything outside a `Suspense` that reads request data) into `.rt_pages`; per request the server sends the shell from memory at once and streams the `Suspense` holes in the same response.
+
+A `Suspense` is a hole when its content reads the request or calls `connection()`, and the shell has its `fallback`. What is outside of every `Suspense` cannot read the request: it stops the build at the export. A page without holes is a whole page of the build. For each request with holes the server renders the page again and sends only what goes in them, with `Cache-Control: private, no-cache`.
 
 ### `draftMode`
 
@@ -114,6 +116,8 @@ Cache-Control and Surrogate-Key on page and query responses
 
 Pages served from a shell or a cached render get `Cache-Control` from their profile (`s-maxage`, `stale-while-revalidate`) and a `Surrogate-Key` and `Cache-Tag` header with their tags, so CDNs can purge by tag; `[cache] cdn_purge` has the URL that gets a `POST` with `{ "tags": ["<tag>"] }` for each tag that changes.
 
+The times are those of the page's `revalidate`, or the shortest ones of its cached pieces. A browser asks each time: the header is `public, max-age=0, s-maxage=<revalidate>, stale-while-revalidate=<expire - revalidate>`, in seconds, with a year when the page never expires. A page without any time has `max-age=0, must-revalidate`. A tag in a header is percent-encoded.
+
 ### `rt build --static`
 
 ```ts
@@ -121,3 +125,7 @@ rt build --static [--out dist/static]
 ```
 
 Static export: every route whose output does not depend on the request is written as HTML with its islands and assets to a folder for any static host; a route that needs the server makes the export fail with its name and reason.
+
+The build makes every page whole, also one with `prerender = "partial"` or without `prerender`. The page of `/posts/first` goes to `posts/first/index.html`, the assets go to `_a/`, and `sitemap.ts`, `robots.ts` and `manifest.ts` give their files. What the page sets in its headers is lost, since the host writes its own.
+
+The error `build::static` is for a route that exports a function for a method, a middleware, a server function, a page with `prerender = false`, a route of a host and an `opengraph-image.tsx`, which a server draws: a site of files has its PNG in `public/`. A page that reads the request fails as any page of the build does. rt empties `dist/static` before it writes the site; in a folder given with `--out` it leaves the other files.

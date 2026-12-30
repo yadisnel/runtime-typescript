@@ -47,6 +47,7 @@ export function draftMode(ctx: Ctx): DraftMode {
   };
 }
 
+drafts.isOn = isDrafting;
 drafts.begin = (ctx) => {
   // Most requests have no such cookie, and their cookies stay unread.
   const isOn = (ctx.headers.get("cookie") ?? "").includes(COOKIE) && isDraft(ctx);

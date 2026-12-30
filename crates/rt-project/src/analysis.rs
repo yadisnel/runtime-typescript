@@ -15,9 +15,10 @@ use rtc_resolve::graph::{Graph, GraphDiagnostic, GraphModule, build_with};
 use rtc_resolve::hash::interface;
 use rtc_resolve::internal::internal;
 use rtc_resolve::provider::SourceProvider;
-use rtc_resolve::router::{Router, styled_router};
+use rtc_resolve::router::{Given, Router, styled_router};
 use rtc_resolve::rules::{Context, Root, TargetKind};
 use rtc_resolve::scripts::misplaced;
+use rtc_resolve::still::StillRoute;
 use rtc_sql::records::Records;
 use rtc_types::{Checked, File, Linked, QueryRows, SCRIPT, check_queried};
 
@@ -62,7 +63,12 @@ pub struct Analysis {
     pub assets: Assets,
     /// Where the code that the compiler writes for the collections is.
     pub content: Places,
+    /// The routes whose pages the build makes.
+    pub stills: Vec<StillRoute>,
 }
+
+/// The address of the site, for the pages that the build makes.
+const SITE: &str = "build.site";
 
 /// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
 /// reach, and only the diagnostics of those files. The source files are read through `files`.
@@ -90,7 +96,8 @@ pub fn analyse_with(
     (threads, making): (Threads, Making<'_>),
     files: &(dyn SourceProvider + Sync),
 ) -> Result<Analysis, ProjectError> {
-    let context = project.context()?;
+    let is_static = matches!(making, Making::Files { is_static: true, .. });
+    let context = Context { is_static, ..project.context()? };
     let files = &Once::new(files);
     let mut roots = project.entries(files, &context);
     if !paths.is_empty() {
@@ -152,6 +159,15 @@ fn own_files(graph: &Graph, typed: &[usize]) -> Vec<usize> {
     own.map(|(file, _)| file).collect()
 }
 
+/// The router of the routes of `roots`, without one when they have problems, which go to `found`.
+fn routed(graph: &Graph, roots: &Entries, given: Given<'_>, found: &mut Vec<Diagnostic>) -> Option<Router> {
+    let router = styled_router(graph, &roots.routes, &roots.slots, given)?;
+    // A file that did not parse exports nothing that is known, and it has its own error.
+    let known = router.diagnostics.iter().filter(|one| graph.modules[one.index].program.is_some());
+    found.extend(known.map(of_graph));
+    router.diagnostics.is_empty().then_some(router)
+}
+
 /// Checks the modules that these entry points reach.
 pub(crate) fn built(
     project: &Project,
@@ -186,11 +202,9 @@ pub(crate) fn built(
     let habits = of_project(&graph);
     let styles = assets.styles_of(&graph, making);
     let styles_of = |modules: &[usize]| styles.as_ref()?.of(modules);
-    let router = styled_router(&graph, &roots.routes, &roots.slots, &styles_of);
-    // A file that did not parse exports nothing that is known, and it has its own error.
-    let of_router = router.iter().flat_map(|router| router.diagnostics.iter());
-    found.extend(of_router.filter(|one| graph.modules[one.index].program.is_some()).map(of_graph));
-    let router = router.filter(|router| router.diagnostics.is_empty());
+    let given = Given { styles: &styles_of, site: project.manifest.text(SITE), is_static: context.is_static };
+    let router = routed(&graph, roots, given, &mut found);
+    let stills = router.as_ref().map(|router| router.still.clone()).unwrap_or_default();
     let records = records_of(project)?;
     let (graph, Typed { mut checked, ids: typed, origins }) = with_rows(graph, &mut sources, router, &records);
     let classes = assets::classes::misfits(&mut checked, |file| broken.contains(&typed[file]));
@@ -207,7 +221,8 @@ pub(crate) fn built(
         sources.push(file);
     }
     let times = Times::default();
-    let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed, times, assets, content: places };
+    let mut analysis =
+        Analysis { found: Vec::new(), sources, graph, checked, typed, times, assets, content: places, stills };
     found.extend(sql::problems(&records, &analysis));
     let found = content::placed(found, written, (&analysis.graph, &mut analysis.content), &mut analysis.sources);
     analysis.found = complete(found, &analysis.sources);
@@ -440,6 +455,7 @@ fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>
         times: Times::default(),
         assets: Assets::default(),
         content: Places::default(),
+        stills: Vec::new(),
     };
     let rows = sql::rows(records, &analysis);
     let Analysis { sources: read, mut graph, checked, typed: ids, .. } = analysis;

@@ -5,7 +5,7 @@ import { parametersOf } from "../web/router.ts";
 import { requestOfComponent } from "./component.ts";
 import { escapedValue } from "./escape.ts";
 import type { TypedHref } from "./href.ts";
-import type { Page } from "./html.ts";
+import type { Output } from "./html.ts";
 import { BASE_PATH } from "./routes.ts";
 
 /** The code of a component that asks for the request when no route renders it. */
@@ -128,11 +128,12 @@ export function useSearchParams<Q>(): () => Q {
   return () => query;
 }
 
-/** Tells the islands of `page` the parameters of its path, which the browser does not know. */
-export function tellParams(page: Page): void {
+/** Tells the islands of `to` the parameters of the path of the page, which the browser does not know. */
+export function tellParams(to: Output): void {
+  const { page } = to;
   const texts = page.ctx === null ? [] : textsOf(page.ctx);
   if (texts.length > 0) {
     const content = escapedValue(new URLSearchParams(texts).toString());
-    page.write(PARAMS, `<meta name="${PARAMS}" content="${content}">`);
+    page.write(PARAMS, `<meta name="${PARAMS}" content="${content}">`, to);
   }
 }

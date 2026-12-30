@@ -114,14 +114,17 @@ fn source(path: &Path) -> String {
     if scripts::is_script(path) { scripts::text(path) } else { std::fs::read_to_string(path).expect("a test") }
 }
 
-/// Runs the test of a file in this process and gives how many calls it checked.
-fn run(backend: &dyn Backend, path: &Path, build: Build) -> usize {
-    let source = source(path);
-    let source = process::with_folder(&smtp_server::with_server(http_server::with_server(source)));
+/// The same with the servers that it asks for, which start here, and with its folder.
+fn placed(path: &Path) -> String {
+    process::with_folder(&smtp_server::with_server(http_server::with_server(source(path))))
+}
+
+/// Runs the test of the file at `path`, whose text is `source`, in this process and gives how many calls it checked.
+fn run(backend: &dyn Backend, (path, source): (&Path, &str), build: Build) -> usize {
     let test = if path.extension().is_some_and(|e| e == "ir") {
-        cases::read(&source)
+        cases::read(source)
     } else {
-        programs::read(&source, path, build)
+        programs::read(source, path, build)
     };
     for module in &test.program.modules {
         assert_eq!(rtc_ir::verify::verify(module), Ok(()), "{}", rtc_ir::printer::print(module));
@@ -240,13 +243,13 @@ pub fn main(backend: &dyn Backend, usual: Build) {
     }
     if Path::new(&argument).is_file() {
         let build = build_at(2);
-        let source = source(Path::new(&argument));
-        host(LOG, &process::with_folder(&source));
+        let source = placed(Path::new(&argument));
+        host(LOG, &source);
         // What ends the process never gives what is kept: its lines go to the streams.
         if !process::ends(&source) {
             rt_abi::console_entry::set_writer(keep_written);
         }
-        println!("{} calls", run(backend, Path::new(&argument), build));
+        println!("{} calls", run(backend, (Path::new(&argument), &source), build));
         return;
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtc-codegen-cranelift");

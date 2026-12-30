@@ -132,6 +132,11 @@ const BUILD: &[OptionSpec] = &[
     OptionSpec { name: "--strip", value: None, help: "leave out the symbols and the debugging information" },
     OptionSpec { name: "--split-debuginfo", value: None, help: "put the debugging information in its own file" },
     OptionSpec { name: "--out", value: Some("dir"), help: "the folder of the results, instead of `dist`" },
+    OptionSpec {
+        name: "--static",
+        value: None,
+        help: "write the site as files in `dist/static`, for a host without programs",
+    },
     OptionSpec { name: "--cdn", value: Some("url"), help: "where the assets are served from, instead of the program" },
     OptionSpec {
         name: "--emit",

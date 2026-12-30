@@ -67,6 +67,10 @@ fn said(request: &Request) -> String {
     format!("{} [{}] {}", request.line, request.fields.join(", "), request.body)
 }
 
+/// The bytes after what `/refuses` says to a request with `LONG`: more than what comes with the head of an answer.
+const PADDING: usize = 256 << 10;
+const LONG: &str = "long";
+
 /// The status, the fields and the body of the answer to a request.
 fn answer(request: &Request) -> (String, String, String) {
     let (_, target) = request.line.split_once(' ').expect("a target");
@@ -90,7 +94,10 @@ fn answer(request: &Request) -> (String, String, String) {
             GOES.notify_all();
             ("204".to_owned(), String::new(), String::new())
         }
-        ["refuses"] => ("400".to_owned(), String::new(), said(request)),
+        ["refuses"] => {
+            let padding = if request.body.contains(LONG) { PADDING } else { 0 };
+            ("400".to_owned(), String::new(), said(request) + &" ".repeat(padding))
+        }
         _ => ("200".to_owned(), String::new(), said(request)),
     }
 }

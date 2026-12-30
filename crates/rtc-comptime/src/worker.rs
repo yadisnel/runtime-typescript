@@ -13,7 +13,7 @@ use rt_abi::time_entry::set_zones;
 use rt_gc::GcParams;
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, Target};
 use rtc_codegen_common::names::symbol;
-use rtc_codegen_harness::Program as Loaded;
+use rtc_codegen_harness::{Program as Loaded, use_jobs, use_timers};
 use rtc_ir::inst::{ConvertOp, Region};
 use rtc_ir::{
     Block, BlockId, Edge, Field, Function, Inst, Module, Op, Param, Program, RuntimeFunction, Shape, Signature, Span,
@@ -86,6 +86,8 @@ pub struct Evaluation {
     pub function: String,
     /// Whether the program gets a copy of the result that it may write, and not the constant.
     pub is_copied: bool,
+    /// The function that gives a promise, which is settled before the other one runs.
+    pub start: Option<String>,
 }
 
 /// The function that runs now.
@@ -171,7 +173,11 @@ pub fn with_results(mut program: Program, evaluations: &[Evaluation]) -> Program
         let own: Vec<(String, Type)> = module
             .functions
             .iter()
-            .filter(|function| evaluations.iter().any(|evaluation| evaluation.function == function.name))
+            .filter(|function| {
+                let names =
+                    |one: &Evaluation| one.function == function.name || one.start.as_ref() == Some(&function.name);
+                evaluations.iter().any(names)
+            })
             .map(|function| (function.name.clone(), function.ret.clone()))
             .collect();
         for (function, ret) in own {
@@ -214,6 +220,10 @@ pub fn run(request: Request, backend: &dyn Backend) -> Answer {
     let options = CodegenOptions::new(HOST, BuildMode::Development);
     let objects = backend.compile_program(program, &options).map_err(codegen)?;
     let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();
+    if evaluations.iter().any(|evaluation| evaluation.start.is_some()) {
+        use_timers();
+        use_jobs();
+    }
     let loaded = Loaded::load_with(&files, usize::try_from(heap).unwrap_or(usize::MAX), GcParams::default());
     use_thread_stack();
     use_known_secret();
@@ -228,8 +238,14 @@ pub fn run(request: Request, backend: &dyn Backend) -> Answer {
         let result = |evaluation: &Evaluation| {
             let function = &evaluation.function;
             begin(function);
+            let failed = |reason| Failure { function: Some(function.clone()), reason };
+            if let Some(start) = &evaluation.start {
+                let promise = reader.promise(loaded.give(&symbol(&keeper(start)))).map_err(failed)?;
+                // The function says what a page that never ends waits for.
+                loaded.settle(promise);
+            }
             let kept = loaded.give(&symbol(&keeper(function)));
-            reader.result(evaluation, kept).map_err(|reason| Failure { function: Some(function.clone()), reason })
+            reader.result(evaluation, kept).map_err(failed)
         };
         evaluations.iter().map(result).collect::<Result<Vec<_>, _>>()
     })?;

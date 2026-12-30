@@ -23,7 +23,7 @@ use rt_abi::timers::{self, Host};
 use rt_abi::{calls, jobs, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
-use rt_gc::{Arena, CollectKind, GcParams, Heap};
+use rt_gc::{Arena, CollectKind, GcParams, Heap, RootHandle};
 
 use crate::image::Image;
 
@@ -341,25 +341,44 @@ impl Program {
         };
         self.run(|| {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
-            microtasks::run();
-            // The clock stops when the program has its result: a job of `schedule` always has another time to wait for.
-            let goes_on = || run_cores() || run_jobs() || run_calls() || (is_pending(promise.object()) && run_timers());
-            while goes_on() {}
-            while is_pending(promise.object()) && WORLD.get().is_some_and(|happen| happen()) {
-                while goes_on() {}
-            }
-            // What an idle core does: it collects, and the functions that wait for the death of an object run.
-            while is_pending(promise.object()) {
-                if !collect() {
-                    break;
-                }
-                while goes_on() {}
-            }
+            wait_for(&promise);
             assert!(!is_pending(promise.object()), "`{name}` waits for what never comes");
             let result = NonNull::new(settled(promise.object().as_ptr())).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
         })
+    }
+
+    /// Runs what the program has left to do until the promise at `address` is settled, or nothing is left; whether it is.
+    /// Called inside [`Program::run`], before anything else allocates.
+    ///
+    /// # Panics
+    ///
+    /// When `address` is null.
+    pub fn settle(&self, address: u64) -> bool {
+        let address = usize::try_from(address).expect("an address");
+        let object = NonNull::new(std::ptr::with_exposed_provenance_mut(address)).expect("a promise");
+        let promise = Heap::root(object);
+        wait_for(&promise);
+        !is_pending(promise.object())
+    }
+}
+
+/// Runs what the program has left to do until `promise` is settled, or nothing is left.
+fn wait_for(promise: &RootHandle) {
+    microtasks::run();
+    // The clock stops when the program has its result: a job of `schedule` always has another time to wait for.
+    let goes_on = || run_cores() || run_jobs() || run_calls() || (is_pending(promise.object()) && run_timers());
+    while goes_on() {}
+    while is_pending(promise.object()) && WORLD.get().is_some_and(|happen| happen()) {
+        while goes_on() {}
+    }
+    // What an idle core does: it collects, and the functions that wait for the death of an object run.
+    while is_pending(promise.object()) {
+        if !collect() {
+            break;
+        }
+        while goes_on() {}
     }
 }
 

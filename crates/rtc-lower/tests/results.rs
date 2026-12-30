@@ -45,7 +45,7 @@ fn run_of(body: &str) -> Function {
     let handlers = ["run", "other"].map(|name| (0, name.to_owned())).to_vec();
     let options = rtc_analysis::Options { handlers, ..Default::default() };
     let mut lowered =
-        lower(analyze(&checked.program, &options, &Here), &inputs, Options { release: true, coverage: false });
+        lower(analyze(&checked.program, &options, &Here), &inputs, Options { release: true, ..Options::default() });
     assert_eq!(lowered.unsupported, []);
     inline::run(&mut lowered.program, &lowered.inlined);
     frames::run(&mut lowered.program);

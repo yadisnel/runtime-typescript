@@ -160,7 +160,8 @@ impl Checker {
             }
             None => None,
         };
-        // Props that are not an object take no attributes one by one: the attributes together do not fit them.
+        // Props that are not one object, such as a union, take no attributes one by one: the object of all of them has to
+        // fit.
         let shaped = props.and_then(|p| {
             let p = self.types.expand(p);
             match self.types.get(p) {
@@ -174,15 +175,7 @@ impl Checker {
         if let (Some(props), None) = (props, &shaped)
             && props != well_known::ERROR
         {
-            let properties = given.iter().map(|(name, ty)| Property::new(name.clone(), *ty)).collect();
-            let attributes = self.types.object(properties, Vec::new());
-            if self.assignable(attributes, props) {
-                // A component that takes any object, such as an island without props.
-                whole = Some(props);
-            } else {
-                let message = self.not_assignable(attributes, props, false);
-                self.report(codes::NOT_ASSIGNABLE, tag, message);
-            }
+            whole = self.jsx_whole(element, props, &given);
         }
         let given: Vec<String> = given.into_iter().map(|(name, _)| name).collect();
         let children = written_children(&element.children);
@@ -197,6 +190,49 @@ impl Checker {
         }
         self.know_element(element, whole, made);
         self.jsx_type("Element").unwrap_or(well_known::ERROR)
+    }
+
+    /// The object that the attributes `given` make for `props`, which are not one object type; an error when it does not fit.
+    fn jsx_whole(&mut self, element: &JSXElement, props: TypeId, given: &[(String, TypeId)]) -> Option<TypeId> {
+        let attributes = self.jsx_object(given.iter().cloned());
+        if written_children(&element.children).is_empty() && self.assignable(attributes, props) {
+            return Some(attributes);
+        }
+        let (at, found, wanted) = self.jsx_misfit(element, props, given).unwrap_or_else(|| {
+            let widened: Vec<_> = given.iter().map(|(name, ty)| (name.clone(), self.types.widen(*ty))).collect();
+            (element.opening.name.span(), self.jsx_object(widened.into_iter()), props)
+        });
+        let message = self.not_assignable(found, wanted, false);
+        self.report(codes::NOT_ASSIGNABLE, at, message);
+        None
+    }
+
+    fn jsx_object(&mut self, attributes: impl Iterator<Item = (String, TypeId)>) -> TypeId {
+        let properties = attributes.map(|(name, ty)| Property::new(name, ty)).collect();
+        self.types.intern(Type::Object { properties, calls: Vec::new() })
+    }
+
+    /// The first attribute that fits no member of the union `props`, with its type and the one that they have for it.
+    fn jsx_misfit(
+        &mut self,
+        element: &JSXElement,
+        props: TypeId,
+        given: &[(String, TypeId)],
+    ) -> Option<(Span, TypeId, TypeId)> {
+        let props = self.types.expand(props);
+        let members = self.types.members(props);
+        given.iter().find_map(|(name, ty)| {
+            let of_members: Vec<TypeId> = members.iter().filter_map(|member| self.property(*member, name)).collect();
+            let wanted = self.types.union(&of_members);
+            if of_members.is_empty() || self.assignable(*ty, wanted) {
+                return None;
+            }
+            let at = element.opening.attrs.iter().find_map(|attr| match attr {
+                JSXAttrOrSpread::JSXAttr(attr) => Some(attribute_name(&attr.name)).filter(|(own, _)| own == name),
+                JSXAttrOrSpread::SpreadElement(_) => None,
+            })?;
+            Some((at.1, self.types.widen(*ty), wanted))
+        })
     }
 
     /// A fragment: its children checked; a `JSX.Element`.
@@ -367,11 +403,11 @@ impl Checker {
                     Some(ty) => self.check_jsx_expression(expr, *ty, wanted, span),
                     None => self.check_against(expr, wanted, span, false),
                 };
-                given.push((name, self.types.widen(value)));
+                given.push((name, value));
                 continue;
             }
             let value = self.jsx_value(attr.value.as_ref(), wanted, known);
-            given.push((name.clone(), self.types.widen(value)));
+            given.push((name.clone(), value));
             let Some(props) = props else { continue };
             if let Some(wanted) = wanted {
                 self.check_jsx_fit(value, wanted, span);

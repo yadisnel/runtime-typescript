@@ -5,9 +5,8 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rtc_ir::{Function, Initializers, Module, Op, Program, import};
+use rtc_lower::is_library;
 
-/// The start of the names of the modules of the library, whose top level runs whole.
-const LIBRARY: &str = "rt:";
 /// The start of the name that the compiler gives to a binding of its own, after that of the module.
 const OWN: &str = "#@";
 /// What ends the name of the binding that says whether another one has its value.
@@ -40,7 +39,8 @@ impl<'p> Preparations<'p> {
         for module in &program.modules {
             let initializer = format!("{}#@init", module.name);
             for function in &module.functions {
-                let is_one = if module.name.starts_with(LIBRARY) {
+                // The top level of a module of the library runs whole.
+                let is_one = if is_library(&module.name) {
                     function.name == initializer
                 } else {
                     function.name.contains(prepare)
@@ -135,7 +135,7 @@ impl Trim<'_> {
     fn binding(&mut self, name: &str) {
         match self.preparations.by_binding.get(name) {
             Some(functions) => self.pending.extend(functions.iter().map(|name| (*name).to_owned())),
-            None if name.starts_with(LIBRARY) || name.contains(OWN) => {}
+            None if is_library(name) || name.contains(OWN) => {}
             None => drop(self.out.unknown.insert(name.trim_end_matches(READY).to_owned())),
         }
     }
@@ -146,7 +146,7 @@ impl Trim<'_> {
         self.out.program.initializers = Initializers::Each(order.collect());
         let order = self.preparations.order.iter().copied();
         let reached = seen.iter().map(String::as_str).chain(order);
-        self.out.removable = reached.filter(|name| !name.starts_with(LIBRARY)).map(str::to_owned).collect();
+        self.out.removable = reached.filter(|name| !is_library(name)).map(str::to_owned).collect();
         for (module, from) in self.out.program.modules.iter_mut().zip(&self.from.modules) {
             // What a module imports from itself is its own.
             for global in &mut module.globals {

@@ -11,9 +11,10 @@ import { ofRoute } from "../web/router.ts";
 import { writeComponent } from "./component.ts";
 import { ErrorBoundary, Suspense } from "./control.ts";
 import { Meta } from "./head.ts";
+import { Holes } from "./holes.ts";
 import { type Child, type Element, errorOf, Html } from "./html.ts";
 import { headOf, type Step } from "./page_head.ts";
-import { type Late, NO_STYLES, opened, type Styles } from "./render.ts";
+import { filled, type Late, NO_STYLES, opened, type Styles } from "./render.ts";
 import { type LayoutMark, Segments, type SlotPart } from "./segments.ts";
 
 const OK: i32 = 200;
@@ -275,6 +276,12 @@ async function answered(
   { head, styles }: { head: string | Late; styles: Styles },
 ): Promise<Response> {
   const answer = new Answer(ctx);
+  const { holes$ } = ctx;
+  if (holes$ instanceof Holes && !holes$.isShell) {
+    answer.hasBegun = true;
+    holes$.rest = filled(body(answer), ctx, answer.segments);
+    return new Response();
+  }
   const element = body(answer);
   const { shell, rest, segment } = await opened(element, {
     head,
@@ -298,6 +305,15 @@ async function answered(
     : ctx.stream(whole(shell, rest), { status, headers });
 }
 
+/** What `steps` put in the head, and before it the hints of `styles`; nothing for a page whose shell has gone with it. */
+function headFor(ctx: Ctx, steps: readonly Step[], styles: Styles): string | Late {
+  if (ctx.holes$?.isShell === false) {
+    return "";
+  }
+  ctx.served$.hint(styles.hints);
+  return headOf(ctx, steps);
+}
+
 /** The answer with the page that `body` renders, whose head ends with what `steps` and `styles` give. */
 export async function drawn(
   ctx: Ctx,
@@ -306,8 +322,7 @@ export async function drawn(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
-  ctx.served$.hint(styles.hints);
-  const response = await answered(ctx, body, { head: headOf(ctx, steps), styles });
+  const response = await answered(ctx, body, { head: headFor(ctx, steps, styles), styles });
   // An error that comes now is of the middleware around it.
   ctx.kind$ = "middleware";
   return response;
@@ -322,8 +337,7 @@ export async function paged<D>(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
-  ctx.served$.hint(styles.hints);
-  const head = headOf(ctx, steps);
+  const head = headFor(ctx, steps, styles);
   let from: () => D;
   try {
     const given = await load();
@@ -356,8 +370,7 @@ export async function begun<D>(
   styles: Styles = NO_STYLES,
 ): Promise<Response> {
   ctx.kind$ = "page";
-  ctx.served$.hint(styles.hints);
-  const head = headOf(ctx, steps);
+  const head = headFor(ctx, steps, styles);
   const from = load();
   // A layout that throws leaves nobody to wait for it.
   detached(settled(from));

@@ -57,7 +57,7 @@ fn compiled(checked: &Checked, files: &[File<'_>]) -> Compiled {
 }
 
 fn evaluation(evaluated: Evaluated) -> Evaluation {
-    Evaluation { function: evaluated.function, is_copied: evaluated.is_copied }
+    Evaluation { function: evaluated.function, is_copied: evaluated.is_copied, start: evaluated.start }
 }
 
 /// The module whose function `test` initializes the program and gives what its `run` gives.

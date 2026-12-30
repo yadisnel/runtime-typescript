@@ -63,6 +63,7 @@ function chosen(accepted: string, encodings: readonly ContentEncoding[]):
 /** Whether a coding may make the body of the answer shorter. */
 function isCompressible({ status, headers }: Response, body: Body): boolean {
   return body.isPresent &&
+    !body.isCoded &&
     status !== PARTIAL &&
     !headers.has("content-encoding") &&
     !(headers.get("cache-control") ?? "").includes("no-transform") &&
@@ -118,15 +119,15 @@ function encodedBody(body: Body, encoding: ContentEncoding, minSize: i64, level:
     // One of the program may stop between two chunks, as one of events does, and a file does not.
     return length !== undefined && wholeOf(length) < minSize
       ? undefined
-      : new Body(null, encoded(body.reader(), new Coding(encoding, level), length === undefined));
+      : new Body(null, encoded(body.reader(), Coding.of(encoding, level), length === undefined));
   }
   if (wholeOf(bytes.length) < minSize) {
     return undefined;
   }
   if (bytes.length > WHOLE_MAX) {
-    return new Body(null, encoded(new Body(bytes).reader(), new Coding(encoding, level), false));
+    return new Body(null, encoded(new Body(bytes).reader(), Coding.of(encoding, level), false));
   }
-  const out = new Coding(encoding, level).give(bytes, END);
+  const out = Coding.of(encoding, level).give(bytes, END);
   return out.length < bytes.length ? new Body(out) : undefined;
 }
 

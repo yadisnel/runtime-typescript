@@ -1,0 +1,9 @@
+[package]
+name = "stills"
+version = "0.1.0"
+
+[server]
+port = 3000
+
+[build]
+site = "https://shop.example"

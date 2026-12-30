@@ -20,7 +20,7 @@ use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_llvm::{LlvmBackend, Profile};
 use rtc_diag::{Code, Diagnostic, Span};
 use rtc_driver::locales::Locales;
-use rtc_driver::{BuildError, Built, Driver, Lowered, Shared, Stage, Timings};
+use rtc_driver::{BuildError, Built, Driver, Lowered, PageRoute, Shared, Stage, Timings};
 use rtc_link::dist::{DebugInfo, Dist};
 use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::licenses;
@@ -81,7 +81,7 @@ pub enum Failure {
 }
 
 impl Failure {
-    fn io(what: &Path, error: &io::Error) -> Self {
+    pub(crate) fn io(what: &Path, error: &io::Error) -> Self {
         Self::Other(format!("cannot write `{}`: {error}", what.display()))
     }
 }
@@ -119,15 +119,25 @@ fn driver<'a>(settings: &'a Settings, toolchain: &'a str) -> Driver<'a> {
     Driver { backend: &Cranelift, store: None, shared: &[], options: &settings.code, toolchain, coverage }
 }
 
-/// The IR of the project.
+/// The IR of the project, whose pages the program makes for each request.
 ///
 /// # Errors
 ///
 /// What the compiler does not compile.
 pub fn lower(analysis: &Analysis, settings: &Settings) -> Result<Lowered, Failure> {
+    lower_with(analysis, settings, &[])
+}
+
+/// The IR of the project, with the functions that make `pages` in the build.
+///
+/// # Errors
+///
+/// What the compiler does not compile.
+pub fn lower_with(analysis: &Analysis, settings: &Settings, pages: &[PageRoute]) -> Result<Lowered, Failure> {
     let names = analysis.names();
     let files = analysis.files(&names);
-    let lowered = driver(settings, "").lower(&analysis.checked.program, &files, Vec::new());
+    let driver = driver(settings, "");
+    let lowered = driver.lower_with_pages(&analysis.checked.program, &files, (Vec::new(), pages));
     let mut lowered = lowered.map_err(|error| {
         refused(error, &analysis.typed, |file| {
             analysis.checked.program.module(file).map_or_else(String::new, |module| module.name.clone())
@@ -249,7 +259,21 @@ pub(crate) fn locales(project: &Project, lowered: &Lowered) -> Result<Vec<u8>, F
 /// # Errors
 ///
 /// A problem of the link, or a file that cannot be written.
-pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings: &Settings) -> Result<Done, Failure> {
+pub fn build(project: &Project, lowered: Lowered, assets: &Assets, settings: &Settings) -> Result<Done, Failure> {
+    build_with(project, lowered, (assets, &[]), settings)
+}
+
+/// Builds the executable of the project with `pages`, its section `.rt_pages`.
+///
+/// # Errors
+///
+/// A problem of the link, or a file that cannot be written.
+pub fn build_with(
+    project: &Project,
+    mut lowered: Lowered,
+    (assets, pages): (&Assets, &[u8]),
+    settings: &Settings,
+) -> Result<Done, Failure> {
     lowered.program.settings = settings_of(project, &lowered, settings);
     let store = Store::new(settings.cache.clone());
     let locales = locales(project, &lowered)?;
@@ -281,14 +305,6 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
         timings.stages.push((Stage::Link, start.elapsed()));
         Ok(Done { executable, size, timings, warnings: warnings(&unsigned, &built, settings), files })
     };
-    let Settings { debug, out, native, .. } = settings;
-    let (out, served_as) = (out.display(), served.described());
-    let described =
-        format!("{manifest:?} {parts:?} {debug:?} {out} {locales:?} {zones:?} {functions:?} {native:?} {served_as}");
-    let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
-    if let Some(files) = record.unchanged() {
-        return done(files);
-    }
     let made = Made {
         built: &built,
         parts: &parts,
@@ -297,7 +313,13 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
         functions: &functions,
         locales: &locales,
         zones: &zones,
+        pages,
     };
+    let objects = built.objects.iter().map(|object| &*object.bytes);
+    let record = LinkRecord::new(&store, objects, &made.described(settings));
+    if let Some(files) = record.unchanged() {
+        return done(files);
+    }
     let files = link(settings, &made, (&store, &dist))?;
     record.keep(&files);
     done(files)
@@ -312,6 +334,18 @@ struct Made<'a> {
     functions: &'a str,
     locales: &'a [u8],
     zones: &'a [u8],
+    pages: &'a [u8],
+}
+
+impl Made<'_> {
+    /// All that changes the files besides the objects: with the same text, those of the last build are right.
+    fn described(&self, Settings { debug, out, native, .. }: &Settings) -> String {
+        let Self { parts, manifest, functions, locales, zones, .. } = self;
+        let (out, served, pages) = (out.display(), self.served.described(), rt_blake3::hash(self.pages));
+        format!(
+            "{manifest:?} {parts:?} {debug:?} {out} {locales:?} {zones:?} {functions:?} {native:?} {served} {pages:?}"
+        )
+    }
 }
 
 /// Links the executable and writes it with the files next to it. Gives the files that it read and wrote.
@@ -341,6 +375,7 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
         functions: made.functions.as_bytes(),
         locales: made.locales,
         zones: made.zones,
+        pages: made.pages,
         ..Sections::default()
     };
     let link = Link::read(inputs, made.manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;

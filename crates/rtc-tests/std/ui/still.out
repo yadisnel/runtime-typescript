@@ -1,0 +1,21 @@
+[{"address":"/","headers":["content-type","text/html; charset=utf-8","x-of","page"],"html":"<p title=\"https://a.example\">v1 </p>"}]
+[{"address":"/a%20b/c/d%2Fe","headers":["content-type","text/html; charset=utf-8","x-of","page"],"html":"<p title=\"https://a.example\">v2 a b|c|d/e</p>"},{"address":"/7","headers":["content-type","text/html; charset=utf-8","x-of","page"],"html":"<p title=\"https://a.example\">v3 7</p>"}]
+[{"address":"//b.example/x","headers":["content-type","text/html; charset=utf-8","x-of","page"],"html":"<p title=\"https://b.example\">v4 </p>"}]
+Error: The page `/` has its whole address, and `rt.toml` has no `build.site`
+Error: `build.site` is no address such as "https://shop.example": shop
+TypeError: A page with `prerender` or `revalidate` is made for no request, and it uses `ctx.cookies`
+Error: no data
+Error: The page `/` answers with 404, and only a 200 is kept
+SyntaxError: "soon" is not a duration
+RangeError: The time of `revalidate` is longer than zero
+TypeError: A parameter that `paths` gives is empty, and no address has it
+Error: The page waits for something that never comes in a build
+page null v6
+build public, max-age=0, s-maxage=1, stale-while-revalidate=31536000 <p>first
+page public, max-age=0, s-maxage=1, stale-while-revalidate=31536000 v7
+page public, max-age=0, s-maxage=1, stale-while-revalidate=31536000 v7
+page public, max-age=0, s-maxage=1, stale-while-revalidate=31536000 v7
+page public, max-age=0, s-maxage=1, stale-while-revalidate=31536000 v8
+true
+page null v9
+true

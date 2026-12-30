@@ -1,6 +1,10 @@
-//! Where each file goes and the bytes of `.rt_assets`, which `rt_std_assets::embedded` reads.
+//! Where each file goes, the pages that the build made and the bytes of `.rt_assets`, which
+//! `rt_std_assets::embedded` reads.
+
+use std::collections::BTreeMap;
 
 use rt_std_assets::embedded::{ENTRY, HAS_BROTLI, HAS_GZIP, HEADER, MAGIC, ON_DISK, VERSION};
+use rt_std_assets::pages::Page;
 
 use crate::output::Output;
 
@@ -37,16 +41,51 @@ pub struct TooLarge;
 ///
 /// [`TooLarge`] when they do not fit.
 pub fn section(outputs: &[Output], embed: Embed) -> Result<Vec<u8>, TooLarge> {
-    let mut sorted: Vec<&Output> = outputs.iter().collect();
-    sorted.sort_by(|a, b| a.name.cmp(&b.name));
-    sorted.dedup_by(|a, b| a.name == b.name);
-    let mut writer = Writer { index: Vec::new(), content: Vec::new(), start: HEADER + sorted.len() * ENTRY };
-    for output in &sorted {
-        writer.entry(output, embed.holds(output))?;
+    written(outputs.iter().map(|output| Entry::of_output(output, embed)).collect())
+}
+
+/// The bytes of `.rt_pages` with `pages`, each one after its path. The last one of a path counts.
+///
+/// # Errors
+///
+/// [`TooLarge`] when they do not fit.
+pub fn pages(pages: &BTreeMap<String, Page>) -> Result<Vec<u8>, TooLarge> {
+    written(pages.iter().map(|(name, page)| Entry::of_page(name, page)).collect())
+}
+
+/// What the index has of a file.
+struct Entry<'a> {
+    name: &'a str,
+    media_type: String,
+    /// Its bytes, and those of its forms in gzip and in brotli.
+    forms: [Option<&'a [u8]>; 3],
+    /// Whether they are in the section.
+    is_held: bool,
+}
+
+impl<'a> Entry<'a> {
+    fn of_output(output: &'a Output, embed: Embed) -> Self {
+        let Output { name, media_type, plain, gzip, brotli } = output;
+        let forms = [Some(plain.as_slice()), gzip.as_deref(), brotli.as_deref()];
+        Self { name, media_type: (*media_type).to_owned(), forms, is_held: embed.holds(output) }
+    }
+
+    fn of_page(name: &'a str, page: &'a Page) -> Self {
+        let forms = [Some(&*page.plain), page.gzip.as_deref(), page.brotli.as_deref()];
+        Self { name, media_type: page.info.written(), forms, is_held: true }
+    }
+}
+
+fn written(mut entries: Vec<Entry<'_>>) -> Result<Vec<u8>, TooLarge> {
+    entries.sort_by_key(|entry| entry.name);
+    entries.dedup_by_key(|entry| entry.name);
+    let mut writer = Writer { index: Vec::new(), content: Vec::new(), start: HEADER + entries.len() * ENTRY };
+    for entry in &entries {
+        writer.entry(entry)?;
     }
     let mut out = MAGIC.to_vec();
     out.extend(VERSION.to_le_bytes());
-    out.extend(number(sorted.len())?);
+    out.extend(number(entries.len())?);
     out.append(&mut writer.index);
     out.append(&mut writer.content);
     Ok(out)
@@ -76,12 +115,11 @@ struct Writer {
 }
 
 impl Writer {
-    fn entry(&mut self, output: &Output, is_held: bool) -> Result<(), TooLarge> {
-        self.held(output.name.as_bytes())?;
-        self.held(output.media_type.as_bytes())?;
-        for bytes in [Some(&output.plain), output.gzip.as_ref(), output.brotli.as_ref()] {
-            let bytes = bytes.map(Vec::as_slice).unwrap_or_default();
-            if is_held {
+    fn entry(&mut self, Entry { name, media_type, forms, is_held }: &Entry<'_>) -> Result<(), TooLarge> {
+        self.held(name.as_bytes())?;
+        self.held(media_type.as_bytes())?;
+        for bytes in forms.map(Option::unwrap_or_default) {
+            if *is_held {
                 self.held(bytes)?;
             } else {
                 self.index.extend(number(0)?);
@@ -89,8 +127,8 @@ impl Writer {
             }
         }
         let flag = |is_set: bool, flag: u32| if is_set { flag } else { 0 };
-        let flags =
-            flag(!is_held, ON_DISK) | flag(output.gzip.is_some(), HAS_GZIP) | flag(output.brotli.is_some(), HAS_BROTLI);
+        let [_, gzip, brotli] = forms;
+        let flags = flag(!is_held, ON_DISK) | flag(gzip.is_some(), HAS_GZIP) | flag(brotli.is_some(), HAS_BROTLI);
         self.index.extend(flags.to_le_bytes());
         Ok(())
     }

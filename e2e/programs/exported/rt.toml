@@ -1,0 +1,6 @@
+[package]
+name = "exported"
+version = "0.1.0"
+
+[build]
+site = "https://docs.example"

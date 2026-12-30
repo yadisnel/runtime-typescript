@@ -18,6 +18,8 @@ use crate::route_tree::{Node, Tree};
 use crate::routes::Route;
 use crate::scopes::{Scopes, Step};
 use crate::slots::{Slot, Slots, marks};
+use crate::still::{self, Still, StillRoute};
+use crate::still_site;
 use crate::tdz::name;
 
 /// The methods that a route file exports, in the order in which `Allow` names them.
@@ -75,12 +77,25 @@ pub struct Router {
     pub origins: Vec<Origin>,
     /// The route files without a handler, and the middleware files without a middleware.
     pub diagnostics: Vec<GraphDiagnostic>,
+    /// The routes whose pages the build makes.
+    pub still: Vec<StillRoute>,
     /// The style sheets of the pages, as [`Router::text`] writes them. Many pages have the same.
     pub(crate) styles: Vec<String>,
 }
 
 /// The style sheets of a page of some modules, as the router gives them to `rt:ui/page`; none when it has no sheet.
 pub type StylesOf<'s> = dyn Fn(&[usize]) -> Option<String> + 's;
+
+/// What the project gives to its pages.
+#[derive(Clone, Copy)]
+pub struct Given<'g> {
+    /// Their style sheets.
+    pub styles: &'g StylesOf<'g>,
+    /// The address of the site, for the pages that the build makes; empty when the project does not say it.
+    pub site: &'g str,
+    /// Whether the build makes every page, for a site that is only files.
+    pub is_static: bool,
+}
 
 /// The part of a text that imports or calls what a file exports, and the export.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -111,16 +126,16 @@ pub(crate) type What<'t> = (&'static str, &'t str);
 /// file its default export.
 pub(crate) struct File {
     pub module: usize,
-    methods: Vec<(&'static str, Export)>,
+    pub methods: Vec<(&'static str, Export)>,
     pub page: Option<Page>,
     /// The function that makes a handler of a site file or of a social image.
-    site: Option<&'static str>,
+    pub site: Option<&'static str>,
     /// What the file of a social image exports for it, with the start of the name that the router gives it.
     of_image: Vec<(&'static str, &'static str)>,
 }
 
 /// The function that makes the handler of a social image.
-const IMAGE: &str = "socialImage";
+pub(crate) const IMAGE: &str = "socialImage";
 
 /// What a site file or the one of a social image gives, for an error.
 fn given(site: &str) -> &str {
@@ -154,6 +169,11 @@ impl File {
         Self { module, methods, page: None, site, of_image }
     }
 
+    /// What it asks of the build, for a page that it makes.
+    fn still(&self) -> Option<Still> {
+        self.page.as_ref()?.still
+    }
+
     /// What the function of a social image, the file `at`, takes after the one that draws it.
     fn drawing(&self, at: usize) -> String {
         let named = self.of_image.iter().map(|(name, own)| format!("{name}: {own}${at}"));
@@ -162,10 +182,10 @@ impl File {
 }
 
 /// A route: its host and its pattern, and the place of its file among those of the router.
-struct Served<'r> {
-    host: Option<&'r str>,
-    pattern: &'r str,
-    file: usize,
+pub(crate) struct Served<'r> {
+    pub host: Option<&'r str>,
+    pub pattern: &'r str,
+    pub file: usize,
 }
 
 /// The methods among the exports of a route file.
@@ -240,12 +260,12 @@ impl<'r> Files<'r> {
 /// The router of `routes`, the ones of a project with the graph `graph`, whose layouts have `slots`; none without a route.
 #[must_use]
 pub fn router(graph: &Graph, routes: &[Route], slots: &[Slot]) -> Option<Router> {
-    styled_router(graph, routes, slots, &|_| None)
+    styled_router(graph, routes, slots, Given { styles: &|_| None, site: "", is_static: false })
 }
 
-/// The same, whose pages have the style sheets that `styles` gives.
+/// The same, whose pages have what the project gives them.
 #[must_use]
-pub fn styled_router(graph: &Graph, routes: &[Route], slots: &[Slot], styles: &StylesOf<'_>) -> Option<Router> {
+pub fn styled_router(graph: &Graph, routes: &[Route], slots: &[Slot], given: Given<'_>) -> Option<Router> {
     let mut files = Files::default();
     let mut served: Vec<Served<'_>> = Vec::new();
     for route in routes {
@@ -256,32 +276,42 @@ pub fn styled_router(graph: &Graph, routes: &[Route], slots: &[Slot], styles: &S
     for page in slots.iter().flat_map(|slot| &slot.pages).chain(&defaults) {
         files.place(graph, page)?;
     }
-    let Files { all, places, diagnostics } = files;
+    let Files { mut all, places, mut diagnostics } = files;
+    if given.is_static {
+        diagnostics.extend(still_site::prepare(graph, &mut all, &served));
+    }
+    diagnostics.extend(served.iter().filter_map(|route| all[route.file].still()?.check(graph, route.pattern)));
     (!served.is_empty()).then(|| {
-        let mut own = written(graph, (&all, &places), &served, (slots, styles));
+        let mut own = written(graph, (&all, &places), &served, (slots, given));
         own.diagnostics.splice(0..0, diagnostics);
         own
     })
 }
 
-/// Imports what makes the answers of the pages, of the site files and of the social images.
-fn import_makers(text: &mut String, graph: &Graph, files: &[File]) {
+/// Imports what makes the answers of the pages, of those that the build makes for `site`, of the site files and of the
+/// social images.
+fn import_makers(text: &mut String, graph: &Graph, files: &[File], (site, is_static): (&str, bool)) {
     let is_cover = |id: &usize| graph.modules[*id].entry == Some(EntryKind::Layout);
     let has_pages = files.iter().any(|file| file.page.is_some()) || graph.entries.iter().any(is_cover);
     text.push_str(if has_pages { pages::HEAD } else { "" });
+    if is_static || files.iter().any(|file| file.still().is_some()) {
+        let has_shells = files.iter().filter_map(File::still).any(|still| still.is_partial);
+        text.push_str(&still::head(site, has_shells));
+    }
     let has = |is_wanted: fn(&str) -> bool| files.iter().filter_map(|file| file.site).any(is_wanted);
     text.push_str(if has(|site| site != IMAGE) { SITE_FILES } else { "" });
     text.push_str(if has(|site| site == IMAGE) { SOCIAL } else { "" });
+    text.push_str(if is_static { still_site::head(files) } else { "" });
 }
 
 fn written(
     graph: &Graph,
     (files, places): (&[File], &BTreeMap<&str, usize>),
     served: &[Served<'_>],
-    (slots, styles): (&[Slot], &StylesOf<'_>),
+    (slots, Given { styles, site, is_static }): (&[Slot], Given<'_>),
 ) -> Router {
     let mut router = Router { text: HEAD.to_owned(), ..Default::default() };
-    import_makers(&mut router.text, graph, files);
+    import_makers(&mut router.text, graph, files, (site, is_static));
     let steps = steps(graph, &mut router);
     let has_size = |file: &File| file.of_image.contains(&OF_IMAGE[0]);
     let sized = |path: &str| places.get(path).map(|at| (*at, has_size(&files[*at])));
@@ -309,12 +339,7 @@ fn written(
     }
     write_routes(&mut router.text, files, served, &own);
     router.text.push_str(WITHIN);
-    for (at, chain) in scopes.chains.iter().enumerate() {
-        line(&mut router.text, format_args!("    case {at}:"));
-        router.text.push_str("      return ");
-        router.around(chain, &steps, |router| router.text.push_str("inner"));
-        router.text.push_str(";\n");
-    }
+    write_within(&mut router, &scopes.chains, &steps);
     router.text.push_str(ANSWER);
     for (at, Served { host, pattern, file }) in served.iter().enumerate() {
         let label = if at + 1 == served.len() { "default".to_owned() } else { format!("case {at}") };
@@ -323,11 +348,40 @@ fn written(
         let refusal = refusals.as_ref().and_then(|refusals| refusals.of_route(at));
         let slots = Slots { host: *host, pattern: Some(pattern), ..slots };
         let own = Around { chain, steps: &steps, slots, refusal };
-        case(&mut router, &label, (pattern, path), (*file, &files[*file]), &own);
+        case(&mut router, &label, (at, pattern, path), (*file, &files[*file]), &own);
     }
     router.text.push_str("  }\n}\n");
+    write_stills(&mut router, (graph, files), served, (&slots, is_static));
     write_end(&mut router, if refusals.is_some() { ", REFUSALS" } else { "" });
     router
+}
+
+/// Writes the middleware of each scope around what it has inside.
+fn write_within(router: &mut Router, chains: &[Vec<usize>], steps: &[Middleware]) {
+    for (at, chain) in chains.iter().enumerate() {
+        line(&mut router.text, format_args!("    case {at}:"));
+        router.text.push_str("      return ");
+        router.around(chain, steps, |router| router.text.push_str("inner"));
+        router.text.push_str(";\n");
+    }
+}
+
+/// Writes what the build calls to make its pages, and with `is_static` the other answers of a site without a server.
+fn write_stills(
+    router: &mut Router,
+    (graph, files): (&Graph, &[File]),
+    served: &[Served<'_>],
+    (slots, is_static): (&Slots<'_>, bool),
+) {
+    for (at, Served { host, pattern, file }) in served.iter().enumerate() {
+        let slots = Slots { host: *host, pattern: Some(pattern), ..*slots };
+        let place = still::Place { route: at, host: *host, pattern };
+        write_still(router, (*file, &files[*file]), place, (&slots, graph));
+        if is_static {
+            let more = more_of(graph, files, served, *file);
+            still_site::write(router, (*file, &files[*file]), (at, pattern), &more);
+        }
+    }
 }
 
 /// The site file that lists the pages.
@@ -357,6 +411,20 @@ fn text_pages(graph: &Graph, files: &[File], served: &[Served<'_>], at: usize) -
     };
     let pages: Vec<String> = served.iter().filter(is_listed).map(one).collect();
     if pages.is_empty() { String::new() } else { format!(", [{}]", pages.join(", ")) }
+}
+
+/// Writes the functions of the page `file` of `place` when the build makes it.
+fn write_still(
+    router: &mut Router,
+    (at, file): (usize, &File),
+    place: still::Place<'_>,
+    (slots, graph): (&Slots<'_>, &Graph),
+) {
+    let Some((page, still)) = file.page.as_ref().zip(file.still()) else { return };
+    let (parameters, names) = parameters(place.pattern);
+    let path = &graph.modules[file.module].path;
+    let call = Call { page, at, path, parameters: &parameters, names: &names, slots: *slots };
+    still.write(router, (at, place), |router| call.write(router, slots.covers));
 }
 
 /// The style sheets of the pages and the function that answers a request.
@@ -471,6 +539,11 @@ impl Router {
     }
 }
 
+/// Writes what does not end its line.
+pub(crate) fn part(text: &mut String, written: std::fmt::Arguments<'_>) {
+    text.write_fmt(written).expect("a text takes what is written in it");
+}
+
 /// Adds a line to `text`.
 pub(crate) fn line(text: &mut String, written: std::fmt::Arguments<'_>) {
     writeln!(text, "{written}").expect("a text takes what is written in it");
@@ -530,7 +603,7 @@ struct Around<'a> {
 fn case(
     router: &mut Router,
     label: &str,
-    (pattern, path): (&str, &str),
+    (route, pattern, path): (usize, &str, &str),
     (number, file): (usize, &File),
     own: &Around<'_>,
 ) {
@@ -546,6 +619,10 @@ fn case(
         router.around(own.chain, own.steps, |router| {
             router.text.push_str(if own.chain.is_empty() { "" } else { "(ctx) => " });
             if let Some(page) = file.page.as_ref().filter(|_| *method == GET) {
+                if let Some(still) = page.still {
+                    let place = still::Place { route, host: own.slots.host, pattern };
+                    return still.write_call(router, number, place);
+                }
                 let (at, parameters, names) = (number, parameters.as_slice(), names.as_str());
                 let call = Call { page, at, path, parameters, names, slots: own.slots };
                 return call.write(router, own.slots.covers);

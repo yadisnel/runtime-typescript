@@ -77,10 +77,21 @@ pub fn begin(name: &str, level: u8) -> Option<i64> {
         "zstd" => Coding::Zstd(Box::default()),
         _ => return None,
     };
+    Some(opened(coding))
+}
+
+/// An encoder that goes on with an answer in `format` whose first part is `before`. Gives its number.
+#[must_use]
+pub fn follow(format: Format, before: &[u8]) -> Option<i64> {
+    Encoder::following(format, before).map(|encoder| opened(Coding::Web(encoder)))
+}
+
+/// Keeps `coding` under a new number.
+fn opened(coding: Coding) -> i64 {
     let id = LAST.get() + 1;
     LAST.set(id);
     OPEN.with_borrow_mut(|open| open.insert(id, coding));
-    Some(id)
+    id
 }
 
 /// Gives the encoder `id` the bytes `piece`. Gives what is ready; nothing for an encoder that has ended.

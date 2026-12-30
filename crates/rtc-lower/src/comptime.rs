@@ -9,6 +9,7 @@ use rtc_analysis::subst::Env;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{CallExpr, Decl, Expr, Function, ModuleDecl, ModuleItem, Stmt, VarDecl};
 use rtc_swc::common::{Span, Spanned};
+use rtc_types::APPLICATION;
 use rtc_types::intern::{TypeId, well_known};
 use rtc_types::ir::{ModuleIr, SymbolId};
 use rtc_types::walk::{Visit, walk_expr, walk_function, walk_item, walk_module};
@@ -25,6 +26,14 @@ pub const PREPARE: &str = "#@prepare";
 const EVALUATE: &str = "#@comptime";
 /// The start of the names of the modules of the library, whose top level the build runs whole.
 const LIBRARY: &str = "rt:";
+
+/// Whether `name`, that of a module or of something in one, is of the library. The router is code of the project: the
+/// build of a page runs only the declarations that the page needs, and not those of every route.
+#[must_use]
+pub fn is_library(name: &str) -> bool {
+    let is_router = |rest: &str| rest.is_empty() || rest.starts_with('#');
+    name.starts_with(LIBRARY) && !name.strip_prefix(APPLICATION).is_some_and(is_router)
+}
 
 /// A call of `comptime` in the program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +56,9 @@ pub struct Evaluated {
     /// Whether the result is the text of a call of `protobuf.schema`, the one at `node`. The program gets the fields of the
     /// message in its place.
     pub is_schema: bool,
+    /// The function that gives the promise for which the build waits before it calls this one, for the pages of a route
+    ///. Their text is not of the program.
+    pub start: Option<String>,
 }
 
 /// The function written at a place.
@@ -113,7 +125,8 @@ impl ModuleCx<'_> {
     /// A function for each declaration of a value of the module, in their order. One that waits, or whose binding the
     /// program assigns again, has none, so a closure that needs it is refused.
     pub fn preparations(&mut self, module: &ModuleIr) {
-        if self.shared.comptime.is_empty() || module.name.starts_with(LIBRARY) {
+        let runs = self.shared.options.runs || !self.shared.comptime.is_empty();
+        if !runs || is_library(&module.name) {
             return;
         }
         for item in module.ast.body.iter().flat_map(declarations) {
@@ -185,7 +198,9 @@ impl FunctionCx<'_, '_> {
         })?;
         let is_copied = self.cx.program().is_copied_result(self.cx.file, span) || self.cx.has_written(checked);
         let env: Env = self.cx.env.clone();
-        self.cx.evaluated.push((Evaluated { node, function: name.clone(), is_copied, is_schema: false }, env));
+        self.cx
+            .evaluated
+            .push((Evaluated { node, function: name.clone(), is_copied, is_schema: false, start: None }, env));
         Ok(name)
     }
 
@@ -221,7 +236,7 @@ impl FunctionCx<'_, '_> {
             function.return_value(value, span)
         })?;
         let env: Env = self.cx.env.clone();
-        let evaluated = Evaluated { node, function: name.clone(), is_copied: false, is_schema: true };
+        let evaluated = Evaluated { node, function: name.clone(), is_copied: false, is_schema: true, start: None };
         self.cx.evaluated.push((evaluated, env));
         Ok(name)
     }

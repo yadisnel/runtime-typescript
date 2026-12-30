@@ -278,7 +278,7 @@ pub fn lowered(text: &str, build: Build, kind: Kind) -> Result<Lowered, Vec<Stri
             }
         }
     }
-    let lowered = lower(analysis, &inputs, Options { release, coverage });
+    let lowered = lower(analysis, &inputs, Options { release, coverage, runs: false });
     let name = |file| checked.program.module(file).map_or("", |module| module.name.as_str());
     let unsupported =
         lowered.unsupported.iter().map(|part| format!("{} {:?}: {}", name(part.file), part.place(), part.what));

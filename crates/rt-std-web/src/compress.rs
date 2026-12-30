@@ -74,6 +74,16 @@ impl Encoder {
         }
     }
 
+    /// One that goes on with a stream of `format` that another one flushed after `before`; nothing for a format without it.
+    #[must_use]
+    pub fn following(format: Format, before: &[u8]) -> Option<Self> {
+        match format {
+            Format::Brotli => Some(Self::Brotli(Some(Box::new(Compressor::following(LEVEL, WINDOW_BITS, before))))),
+            Format::Gzip => Some(Self::Gzip(GzipEncoder::following(LEVEL, before))),
+            Format::Zlib | Format::Deflate => None,
+        }
+    }
+
     /// Compresses `input`, and adds to `out` what is ready.
     pub fn feed(&mut self, input: &[u8], out: &mut Vec<u8>) {
         match self {

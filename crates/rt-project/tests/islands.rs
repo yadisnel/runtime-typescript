@@ -58,7 +58,7 @@ fn built_with(settings: &str, mut provider: MemoryProvider, is_release: bool) ->
     add_files(&mut provider, &root().join("std"), &project::toolchain().join("std"));
     let manifest = manifest::read(&format!("{MANIFEST}{settings}"), 0).expect("a right manifest");
     let project = project::Project { folder: "/p".into(), manifest };
-    let making = (Threads(2), Making::Files { kept: &Nothing, cdn: None, is_release });
+    let making = (Threads(2), Making::Files { kept: &Nothing, cdn: None, is_static: false, is_release });
     deep(|| analyse_with(&project, &[], making, &provider).expect("a project"))
 }
 

@@ -1,3 +1,4 @@
+import { isOfRequest } from "../web/no_request.ts";
 // The components that choose, repeat, wait and handle errors, on the server.
 import { depth } from "./around.ts";
 import { Block, type Child, Choice, type Element, errorOf, Handler, Html } from "./html.ts";
@@ -177,7 +178,14 @@ export interface ErrorBoundaryProps {
 export function ErrorBoundary(props: ErrorBoundaryProps): Element {
   return new Html((to) => {
     const { choice, boundary } = to.scope;
-    const handler = new Handler((error) => props.fallback(error, () => {}), boundary, depth());
+    const fallback = (error: Error): Element => {
+      if (isOfRequest(error)) {
+        // It is of the page, which cannot be made for no request, or has a hole there.
+        throw error;
+      }
+      return props.fallback(error, () => {});
+    };
+    const handler = new Handler(fallback, boundary, depth());
     const content = to.inner({ choice, boundary: handler });
     to.open();
     try {
@@ -197,6 +205,12 @@ export function ErrorBoundary(props: ErrorBoundaryProps): Element {
   });
 }
 
+/** What a `Suspense` shows, and what it shows until that is ready. */
+export interface SuspenseProps {
+  fallback: Element;
+  children: Element;
+}
+
 /**
  * Shows `fallback` while its children wait, and sends them when they are ready.
  * @example
@@ -208,7 +222,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps): Element {
  * const page = <Suspense fallback={<p>One moment</p>}><Sales /></Suspense>;
  * ```
  */
-export function Suspense(props: { fallback: Element; children: Element }): Element {
+export function Suspense(props: SuspenseProps): Element {
   return new Html((to) => {
     const { page } = to;
     // The browser finds an island whole.
@@ -218,6 +232,10 @@ export function Suspense(props: { fallback: Element; children: Element }): Eleme
       to.close();
       to.open();
       to.close();
+      return;
+    }
+    if (page.holes !== null && !to.isInHole) {
+      page.holes.write(to, props);
       return;
     }
     const { choice, boundary } = to.scope;

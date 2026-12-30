@@ -1,6 +1,7 @@
 //! Round trips with random and structured data at every level, input and output in pieces of any
 //! size, the full 32 KiB window and interoperability with Python's zlib.
 
+use rt_deflate::gzip::{self, GzipEncoder};
 use rt_deflate::{Deflater, Inflater, Status, deflate, inflate, zlib};
 use rt_types::Rng;
 
@@ -212,6 +213,23 @@ fn a_decoder_gives_all_the_input_before_a_flush() {
             deflater.finish(&mut out);
             let (_, status) = inflater.feed(&out, &mut plain).expect("valid bytes");
             assert_eq!((status, plain == data), (Status::Done, true), "level {level}");
+        }
+    }
+}
+
+#[test]
+fn a_writer_goes_on_with_the_member_of_another() {
+    let mut rng = Rng::new(12);
+    for data in samples(&mut rng) {
+        for at in [0, data.len() / 3, data.len()] {
+            let (before, after) = data.split_at(at);
+            let (mut first, mut out) = (GzipEncoder::new(9), Vec::new());
+            first.feed(before, &mut out);
+            first.flush(&mut out);
+            let mut second = GzipEncoder::following(6, before);
+            second.feed(after, &mut out);
+            second.finish(&mut out);
+            assert!(gzip::decompress(&out).as_deref() == Ok(&data), "{at} of {}", data.len());
         }
     }
 }

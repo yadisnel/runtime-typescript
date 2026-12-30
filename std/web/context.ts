@@ -5,6 +5,7 @@ import type { ContentEncoding } from "./coding.ts";
 import { Cookies } from "./cookies.ts";
 import { HttpError } from "./http_error.ts";
 import type { HandlerKind } from "./insights.ts";
+import { noRequest, type PageHoles } from "./no_request.ts";
 import { InputError } from "./problem.ts";
 import { ReadableStream as Stream } from "./readable.ts";
 import { Response as Answer } from "./response.ts";
@@ -176,17 +177,21 @@ class Shared {
   readonly values: unknown[] = [];
   /** The address of the client. */
   readonly ip: string;
+  /** The nonce of a page that is made for no request. */
+  readonly mark: string | undefined;
   /** The segments that the `[...name]` of its route took. */
   rest: readonly string[] | undefined;
   address: Address | undefined;
+  holes: PageHoles | null = null;
   cookies: Cookies | undefined;
   /** The pattern of its route, and what runs now. */
   pattern = "";
   kind: HandlerKind = "endpoint";
 
-  constructor(ip: string, served: Served) {
+  constructor(ip: string, served: Served, mark?: string) {
     this.ip = ip;
     this.served = served;
+    this.mark = mark;
   }
 }
 
@@ -203,12 +208,12 @@ class Shared {
  * ```
  */
 export class Ctx<P extends object = object, S extends object = object, A extends object = object> {
-  readonly req: Request;
+  readonly #req: Request;
   readonly params: P;
   readonly #shared: Shared;
 
   private constructor(req: Request, params: P, shared: Shared) {
-    this.req = req;
+    this.#req = req;
     this.params = params;
     this.#shared = shared;
   }
@@ -222,9 +227,42 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     return new Ctx(req, {}, new Shared(ip, served));
   }
 
+  /** The context of a page at `url` that is made for no request: what it reads of one is an error. */
+  static still$(url: string, mark: string, holes: PageHoles | null): Ctx {
+    const ctx = new Ctx(new Request(url), {}, new Shared("", new Served(0), mark));
+    ctx.holes$ = holes;
+    return ctx;
+  }
+
+  /** The holes of its page, for one with a shell. */
+  get holes$(): PageHoles | null {
+    return this.#shared.holes;
+  }
+
+  set holes$(holes: PageHoles | null) {
+    this.#shared.holes = holes;
+  }
+
+  /** Whether it is of no request. */
+  get isStill$(): boolean {
+    return this.#shared.mark !== undefined;
+  }
+
+  /** An error for a page that every client gets when it reads `name`, which is of one request. */
+  #needsRequest(name: string): void {
+    if (this.isStill$) {
+      throw noRequest(`ctx.${name}`);
+    }
+  }
+
+  get req(): Request {
+    this.#needsRequest("req");
+    return this.#req;
+  }
+
   /** The context of the same request with the parameters of its route, which the router reads. */
   with$<Q extends object>(params: Q): Ctx<Q, S> {
-    return new Ctx<Q, S>(this.req, params, this.#shared);
+    return new Ctx<Q, S>(this.#req, params, this.#shared);
   }
 
   get rest$(): readonly string[] | undefined {
@@ -237,7 +275,7 @@ export class Ctx<P extends object = object, S extends object = object, A extends
 
   /** The context of the same request for the step after this one, or for a middleware that sets `B`. */
   step$<T extends object, B extends object>(): Ctx<P, T, B> {
-    return new Ctx<P, T, B>(this.req, this.params, this.#shared);
+    return new Ctx<P, T, B>(this.#req, this.params, this.#shared);
   }
 
   /** Whether a step has set `key`. */
@@ -247,6 +285,7 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   get state(): S {
+    this.#needsRequest("state");
     return madeOfValues<S>(this.#shared.names, this.#shared.values);
   }
 
@@ -275,25 +314,28 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   #address(): Address {
-    this.#shared.address ??= addressOf(this.req.url);
+    this.#shared.address ??= addressOf(this.#req.url);
     return this.#shared.address;
   }
 
   get method(): string {
-    return this.req.method;
+    return this.#req.method;
   }
 
   get headers(): Headers {
-    return this.req.headers;
+    this.#needsRequest("headers");
+    return this.#req.headers;
   }
 
   /** The query as a `Q`. One that is not, the client reads why with a 400. */
   query<Q>(): Q {
+    this.#needsRequest("query");
     return madeOfFields<Q>(this.url.searchParams);
   }
 
   /** The body, in JSON or a form, as a `B`. One that is not, the client reads why with a 400. */
   async body<B>(): Promise<B> {
+    this.#needsRequest("body");
     const kind = kindOf(this.headers.get(TYPE) ?? "");
     if (kind === FORM_TYPE) {
       return madeOfFields<B>(new URLSearchParams(await this.req.text()));
@@ -309,6 +351,7 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   get ip(): string {
+    this.#needsRequest("ip");
     return this.#shared.ip;
   }
 
@@ -317,7 +360,7 @@ export class Ctx<P extends object = object, S extends object = object, A extends
    * nothing may keep it for another.
    */
   get cspNonce(): string {
-    return this.#shared.served.nonce();
+    return this.#shared.mark ?? this.#shared.served.nonce();
   }
 
   /**
@@ -412,7 +455,8 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   get cookies(): Cookies {
-    this.#shared.cookies ??= Cookies.of(this.req.headers, this.#shared.added);
+    this.#needsRequest("cookies");
+    this.#shared.cookies ??= Cookies.of(this.#req.headers, this.#shared.added);
     return this.#shared.cookies;
   }
 

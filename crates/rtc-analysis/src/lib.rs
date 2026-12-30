@@ -59,6 +59,8 @@ pub struct Options {
     /// The exports the server calls with a request, each a file and a name, besides the `fetch` of the default
     /// export of an entry module.
     pub handlers: Vec<(usize, String)>,
+    /// The exports that the build calls, outside any request.
+    pub started: Vec<(usize, String)>,
     /// The native functions whose declarations have the `nocapture` annotation.
     pub nocapture: BTreeSet<String>,
 }
@@ -102,9 +104,10 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
     let served = program.modules.iter().filter(|module| module.name == APPLICATION);
     let served = served.map(|module| (module.file, HANDLE.to_owned()));
     let handlers: &Vec<_> = &options.handlers.iter().cloned().chain(served).collect();
-    let reach = reach::reach(&model, handlers, Receivers::Types);
+    let roots: &Vec<_> = &handlers.iter().chain(&options.started).cloned().collect();
+    let reach = reach::reach(&model, roots, Receivers::Types);
     let targets = devirt::devirtualize(&model, &reach);
-    let live = dce::live(&model, handlers, &targets);
+    let live = dce::live(&model, roots, &targets);
     let live_reach = Reach {
         functions: live.functions.clone(),
         classes: live.classes.clone(),
@@ -115,7 +118,7 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
     let mut mono = mono::monomorphize(&model, &live_reach);
     let shapes = shapes_of(&model, &mut mono, &live.instantiated);
     let exports: BTreeSet<FunctionId> =
-        handlers.iter().filter_map(|(file, name)| model.function_of(model.export(*file, name)?)).collect();
+        roots.iter().filter_map(|(file, name)| model.function_of(model.export(*file, name)?)).collect();
     let inlining = inline::decide(&model, &live_reach, &targets, &exports);
     let escape = escape::analyze(&model, &live_reach, handlers, options.nocapture.clone(), workers);
     let (purity, writers) = purity::purity_and_writers(&model, &live_reach, &targets);

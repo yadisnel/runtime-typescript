@@ -57,6 +57,30 @@ async function nested(): Promise<void> {
   lines.push(seen.join(", "));
 }
 
+/** A result that begins after a change is kept with what is there now, and not with the old one that a reader gets. */
+async function inside(): Promise<void> {
+  let isBroken = false;
+  const part = cached(async () => {
+    if (isBroken) {
+      throw new Error("no part");
+    }
+    return version;
+  }, { tags: ["part"] });
+  const whole = cached(async (id: number) => `${id} with ${await part()}`);
+  version = 10;
+  const seen = [await whole(1)];
+  version = 11;
+  await revalidateTag("part");
+  seen.push(await whole(2), await whole(1));
+  await sleep(Duration.millis(5));
+  seen.push(await whole(1));
+  // One that cannot be made leaves the old one.
+  isBroken = true;
+  await revalidateTag("part");
+  seen.push(await whole(3));
+  lines.push(seen.join(", "));
+}
+
 async function meanwhile(): Promise<void> {
   let runs = 0;
   const slow = cached(
@@ -116,6 +140,7 @@ export async function run(): Promise<string> {
   await nested();
   await meanwhile();
   await profiles();
+  await inside();
   await errors();
   return lines.join("\n");
 }

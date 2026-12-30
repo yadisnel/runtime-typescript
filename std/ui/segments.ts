@@ -1,4 +1,4 @@
-// The parts of a page that its layouts and their slots make, which the client router changes one by one (`soft navigation`).
+// The parts of a page that its layouts and their slots make, which the client router changes one by one.
 import { elementAt } from "../lang/native.ts";
 import { type Element, Html, type Output } from "./html.ts";
 

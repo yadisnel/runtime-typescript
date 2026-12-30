@@ -9,6 +9,7 @@ use rt_http_proto::server::Response;
 use rt_runtime::{Alarm, Stopper};
 
 use super::{ARRIVING, Asked, Connection, GATEWAY_TIMEOUT, LINGER_MS, REQUEST_TIMEOUT};
+use crate::security::Allowed;
 use crate::traffic;
 use crate::upload::BAD_REQUEST;
 
@@ -20,7 +21,7 @@ impl Connection {
         let late: Vec<u32> = self.answers.borrow().iter().filter_map(is_late).collect();
         for &id in &late {
             let mut answer = Response::problem(GATEWAY_TIMEOUT);
-            self.shared.options.security.protect(&mut answer, self.tls.is_some(), None);
+            self.shared.options.security.protect(&mut answer, self.tls.is_some(), Allowed::Nothing);
             self.protocol.borrow_mut().respond(id, &answer);
             if let Some(asked) = self.answers.borrow_mut().iter_mut().find(|asked| asked.id == id) {
                 if self.has_all.get() {

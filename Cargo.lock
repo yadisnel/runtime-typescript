@@ -80,6 +80,8 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-blake3",
+ "rt-brotli",
+ "rt-deflate",
  "rt-doc",
  "rt-encoding-core",
  "rt-fmt",
@@ -96,6 +98,7 @@ dependencies = [
  "rt-project",
  "rt-regex",
  "rt-runtime",
+ "rt-std-assets",
  "rt-std-browser",
  "rt-std-http",
  "rt-std-net",
@@ -499,6 +502,13 @@ dependencies = [
 [[package]]
 name = "rt-std-assets"
 version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+ "rt-brotli",
+ "rt-crypto",
+ "rt-deflate",
+ "rt-encoding-core",
+]
 
 [[package]]
 name = "rt-std-browser"

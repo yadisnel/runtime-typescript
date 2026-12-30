@@ -2194,7 +2194,7 @@ pub(crate) fn try_create_backward_references<
         + alloc::Allocator<ZopfliNode>,
 >(
     alloc: &mut Alloc,
-    dictionary: &BrotliDictionary,
+    dictionary: Option<&BrotliDictionary>,
     num_bytes: usize,
     position: usize,
     ringbuffer: &[u8],
@@ -2217,7 +2217,7 @@ pub(crate) fn try_create_backward_references<
             };
             return create_references(
                 alloc,
-                Some(dictionary),
+                dictionary,
                 num_bytes,
                 position,
                 ringbuffer,
@@ -2232,7 +2232,7 @@ pub(crate) fn try_create_backward_references<
             );
         }
         UnionHasher::H2(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,
@@ -2247,7 +2247,7 @@ pub(crate) fn try_create_backward_references<
             num_literals,
         ),
         UnionHasher::H3(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,
@@ -2262,7 +2262,7 @@ pub(crate) fn try_create_backward_references<
             num_literals,
         ),
         UnionHasher::H4(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,
@@ -2277,7 +2277,7 @@ pub(crate) fn try_create_backward_references<
             num_literals,
         ),
         UnionHasher::H5(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,
@@ -2292,7 +2292,7 @@ pub(crate) fn try_create_backward_references<
             num_literals,
         ),
         UnionHasher::H5q7(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,
@@ -2307,7 +2307,7 @@ pub(crate) fn try_create_backward_references<
             num_literals,
         ),
         UnionHasher::H5q5(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,
@@ -2322,7 +2322,7 @@ pub(crate) fn try_create_backward_references<
             num_literals,
         ),
         UnionHasher::H6(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,
@@ -2337,7 +2337,7 @@ pub(crate) fn try_create_backward_references<
             num_literals,
         ),
         UnionHasher::H9(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,
@@ -2352,7 +2352,7 @@ pub(crate) fn try_create_backward_references<
             num_literals,
         ),
         UnionHasher::H54(ref mut hasher) => CreateBackwardReferences(
-            Some(dictionary),
+            dictionary,
             &kStaticDictionaryHash[..],
             num_bytes,
             position,

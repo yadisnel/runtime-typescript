@@ -142,6 +142,29 @@ fn a_flush_larger_than_one_step_gives_all_the_input_so_far() {
     assert!(out == plain);
 }
 
+#[test]
+fn an_encoder_goes_on_with_the_stream_of_another() {
+    for name in ["alice29.txt", "asyoulik.txt", "10x10y", "monkey"] {
+        let plain = read(name);
+        for at in [0, 1, plain.len() / 3, plain.len()] {
+            let (before, after) = plain.split_at(at.min(plain.len()));
+            for (first, quality) in [(11, 0), (11, 1), (5, 4), (11, 6), (9, 9), (0, 11)] {
+                let mut packed = Vec::new();
+                let mut encoder = Compressor::new(first, 22);
+                encoder.feed(before, &mut packed);
+                encoder.flush(&mut packed);
+                let mut encoder = Compressor::following(quality, 22, before);
+                for piece in after.chunks(20_000) {
+                    encoder.feed(piece, &mut packed);
+                    encoder.flush(&mut packed);
+                }
+                encoder.finish(&mut packed);
+                assert!(decompress(&packed, LIMIT).as_deref() == Ok(&plain), "{name} at {at}, {first} and {quality}");
+            }
+        }
+    }
+}
+
 /// A stream of one metadata block of five bytes, which the decoder skips, and the empty last block.
 #[test]
 fn metadata_blocks_are_skipped() {

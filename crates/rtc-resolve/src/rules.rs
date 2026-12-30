@@ -22,6 +22,8 @@ pub struct Context {
     pub of_application: Vec<&'static str>,
     /// `[features] rtx`.
     pub rtx: bool,
+    /// Whether the build makes every page, for a site that is only files.
+    pub is_static: bool,
     /// The packages by name: the dependencies of `rt.toml` and what they need.
     pub dependencies: BTreeMap<String, Dependency>,
     /// The packages that only a dependency names in its `rt.toml`, which the project does not import.

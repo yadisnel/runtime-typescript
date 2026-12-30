@@ -42,10 +42,14 @@ impl Answer<'_> {
 }
 
 /// The form of a file that a client takes: the value of `Content-Encoding`, the end of its file and its bytes.
-struct Form<'a> {
-    encoding: Option<&'static str>,
-    end: &'static str,
-    content: Content<'a>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Form<'a> {
+    /// The value of `Content-Encoding`.
+    pub encoding: Option<&'static str>,
+    /// The end of its file, such as `.br`.
+    pub end: &'static str,
+    /// Its bytes.
+    pub content: Content<'a>,
 }
 
 /// The answer of `assets` to a request with `method` and the path `path`, with the header fields `headers`; nothing for
@@ -82,7 +86,8 @@ pub fn answer<'a>(
 }
 
 /// The form with fewest bytes that the client takes.
-fn form<'a>(asset: &Asset<'a>, headers: &[(String, String)]) -> Form<'a> {
+#[must_use]
+pub fn form<'a>(asset: &Asset<'a>, headers: &[(String, String)]) -> Form<'a> {
     let small = [("br", ".br", asset.brotli), ("gzip", ".gz", asset.gzip)];
     let small = small.into_iter().find_map(|(name, end, content)| {
         content.filter(|_| takes(headers, name)).map(|content| Form { encoding: Some(name), end, content })

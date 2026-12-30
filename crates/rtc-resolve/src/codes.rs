@@ -39,6 +39,8 @@ pub const ROUTE_HANDLER: &str = "route::handler";
 pub const ROUTE_SITE_FILE: &str = "route::site-file";
 /// A page, a layout or an error page without a component, or with an export that is not of a page.
 pub const ROUTE_PAGE: &str = "route::page";
+/// What needs a server in a site that is only files.
+pub const BUILD_STATIC: &str = "build::static";
 /// A `middleware.ts` that exports nothing by default.
 pub const ROUTE_MIDDLEWARE: &str = "route::middleware";
 /// A folder of a host that is out of its place, or whose host the project does not have.

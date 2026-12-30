@@ -22,6 +22,9 @@ pub(crate) struct TypeParamInfo {
     pub is_infer: bool,
 }
 
+/// The constraint of a type argument, with its type parameter; the one of an alias has none.
+pub(crate) type Constraint = (Option<u32>, TypeId);
+
 /// How many objects inside objects inference opens before it reads no further.
 const MAX_INFERENCE_DEPTH: usize = 4;
 
@@ -429,8 +432,9 @@ impl Checker {
                 full.iter().chain(map.iter().filter(|(p, _)| full.iter().all(|(f, _)| f != p))).copied().collect();
             let constraint = self.constraint_with(*param, &known);
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
-            let inferred = inferred
-                .filter(|ty| constraint.is_none_or(|c| given.len() > i || self.keeps_constraint(*param, *ty, c)));
+            let inferred = inferred.filter(|ty| {
+                constraint.is_none_or(|c| given.len() > i || self.keeps_constraint(*ty, (Some(*param), c)))
+            });
             // A default may name the parameters before it.
             let default = self.types.type_default(*param).map(|ty| self.types.substitute(ty, &full));
             let default = if given_any.contains(param) { Some(well_known::ERROR) } else { default };
@@ -477,25 +481,35 @@ impl Checker {
     fn check_type_argument(&mut self, param: u32, given: TypeId, before: &[(u32, TypeId)], position: usize) {
         let Some(constraint) = self.constraint_with(param, &[before, &[(param, given)]].concat()) else { return };
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
-        if !self.keeps_constraint(param, given, constraint) {
+        if !self.keeps_constraint(given, (Some(param), constraint)) {
             self.report_unsatisfied(given, constraint, span);
         }
     }
 
     /// Whether `given` fits `constraint`, that of `param`. A tuple given for an array that can be written is one only
-    /// where the code with the type parameter uses it so.
-    fn keeps_constraint(&mut self, param: u32, given: TypeId, constraint: TypeId) -> bool {
-        let given_type = self.types.get(given).clone();
-        let (Type::Tuple { elements, readonly: false, .. }, Type::Array { element, readonly: false }) =
-            (given_type, self.types.get(constraint).clone())
-        else {
+    /// where the code with the type parameter uses it so, and so is a type parameter given for one. An alias has no
+    /// `param`: what it stands for names `given` itself.
+    fn keeps_constraint(&mut self, given: TypeId, (param, constraint): Constraint) -> bool {
+        let Type::Array { element, readonly: false } = *self.types.get(constraint) else {
             return self.assignable(given, constraint);
         };
-        let fits = elements.iter().all(|one| self.assignable(*one, element));
-        if fits {
-            self.types.note_list_of_param(param, elements, element);
+        match self.types.get(given).clone() {
+            Type::Tuple { elements, readonly: false, .. } => {
+                let fits = elements.iter().all(|one| self.assignable(*one, element));
+                if let Some(param) = param.filter(|_| fits) {
+                    self.types.note_list_of_param(param, elements, element);
+                }
+                fits
+            }
+            Type::Param(own) => {
+                let fits = self.would_fit(given, constraint);
+                if let Some(param) = param.filter(|_| fits) {
+                    self.types.note_param_of_param(own, param);
+                }
+                fits
+            }
+            _ => self.assignable(given, constraint),
         }
-        fits
     }
 
     /// Checks the type arguments `map` gives the parameters of a type, those written at `spans`, against the
@@ -505,27 +519,27 @@ impl Checker {
             let Some(constraint) = self.types.constraint(*param) else { continue };
             let constraint = self.types.substitute(constraint, map);
             let constraint = self.settle(constraint);
-            self.check_constraint(*given, constraint, *at);
+            self.check_constraint(*given, (Some(*param), constraint), *at);
         }
     }
 
     /// Checks the type argument `given`, written at `at`, against its constraint; one that does not fit while the types
     /// of a list of declarations are built is checked again after them.
-    pub(crate) fn check_constraint(&mut self, given: TypeId, constraint: TypeId, at: Span) {
-        if self.assignable(given, constraint) {
+    pub(crate) fn check_constraint(&mut self, given: TypeId, constraint: Constraint, at: Span) {
+        if self.keeps_constraint(given, constraint) {
             return;
         }
         match &mut self.declared.unfit_arguments {
             Some(waiting) => waiting.push((given, constraint, at)),
-            None => self.report_unsatisfied(given, constraint, at),
+            None => self.report_unsatisfied(given, constraint.1, at),
         }
     }
 
     /// Checks again the type arguments that did not fit while the types of a list of declarations were built.
-    pub(crate) fn check_unfit_arguments(&mut self, waiting: Vec<(TypeId, TypeId, Span)>) {
+    pub(crate) fn check_unfit_arguments(&mut self, waiting: Vec<(TypeId, Constraint, Span)>) {
         for (given, constraint, at) in waiting {
-            if !self.assignable(given, constraint) {
-                self.report_unsatisfied(given, constraint, at);
+            if !self.keeps_constraint(given, constraint) {
+                self.report_unsatisfied(given, constraint.1, at);
             }
         }
     }

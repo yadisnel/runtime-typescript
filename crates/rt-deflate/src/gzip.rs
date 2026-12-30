@@ -227,6 +227,15 @@ impl GzipEncoder {
         GzipEncoder { def: Deflater::new(level), crc: Crc32::new(), size: 0, level, header: false }
     }
 
+    /// Writer that goes on with the member of another one after its [`Self::flush`]. `before` is the data so far.
+    #[must_use]
+    pub fn following(level: u8, before: &[u8]) -> GzipEncoder {
+        let mut encoder =
+            GzipEncoder { header: true, size: isize_of(before.len()), ..GzipEncoder::new(level) };
+        encoder.crc.update(before);
+        encoder
+    }
+
     fn header(&mut self, out: &mut Vec<u8>) {
         if !self.header {
             out.extend_from_slice(&[

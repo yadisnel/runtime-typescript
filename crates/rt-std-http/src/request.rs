@@ -23,6 +23,7 @@ use crate::figures;
 use crate::files::{Opened, open};
 use crate::limits::BodyLimits;
 use crate::sending::Sending;
+use crate::still_calls;
 use crate::traffic;
 use crate::upload::{self, Upload};
 
@@ -40,14 +41,15 @@ const NO_REQUEST: i64 = 0;
 /// The module that `rt_request_module` gives.
 pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 
-/// The operation that takes the links of the page of the request, which its client gets before the answer when the program
-/// has to wait. Its number is after those of [`accepted_calls`].
+/// The operation that takes the links of the page of the request, which its client gets before the answer when the
+/// program has to wait. Its number is after those of [`accepted_calls`].
 const HINT: i64 = 33;
 /// The operation that waits for the next bytes of a body that is on its way, and takes the most bytes of it. Gives them as
 /// [`DATA`], none at the end, or the status as [`Operation::Allow`] does.
 const PART: i64 = 34;
 
-/// An operation; its number is its place. After them come those of [`accepted_calls`].
+/// An operation; its number is its place. After them come those of [`accepted_calls`], [`HINT`]
+/// and those of [`still_calls`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     /// Takes also the milliseconds that the request has from its start.
@@ -313,6 +315,9 @@ pub async fn wait(asked: Asked) -> Ended {
         let mut given = asked.arguments();
         return Ok(part(given.number(), given.given()).await);
     }
+    if still_calls::has(&asked) {
+        return still_calls::wait(asked).await;
+    }
     let Some(operation) = Operation::of(&asked) else { return accepted_calls::wait(asked).await };
     let mut given = asked.arguments();
     let id = given.number();
@@ -345,6 +350,9 @@ fn hinted(asked: Asked) -> Answer {
 pub fn now(asked: Asked) -> Ended {
     if asked.operation == HINT {
         return Ok(hinted(asked));
+    }
+    if still_calls::has(&asked) {
+        return still_calls::now(asked);
     }
     let Some(operation) = Operation::of(&asked) else { return accepted_calls::now(asked) };
     let mut given = asked.arguments();

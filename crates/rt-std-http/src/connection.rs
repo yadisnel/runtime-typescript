@@ -472,7 +472,7 @@ impl Connection {
 
     /// Gives the protocol the answer to the request `id`.
     fn give(&self, id: u32, answered: Answered, mut record: Record) {
-        let Answered { response, reason, apart } = answered;
+        let Answered { response, reason, apart, .. } = answered;
         let mut protocol = self.protocol.borrow_mut();
         match apart {
             Some(Apart::File(file)) => {

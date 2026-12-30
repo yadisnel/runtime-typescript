@@ -32,6 +32,8 @@ export interface KeptBody {
   /** Where the request has it. */
   readonly place: number;
   readonly length: number;
+  /** Whether the server has it in the codings that the clients take, so nobody else encodes it. */
+  readonly isCoded?: boolean;
   open(): ReadableStream<Uint8Array>;
 }
 
@@ -90,6 +92,11 @@ export class Body {
   /** Where the server has the body, when nobody has read any of it. */
   get place(): number | undefined {
     return this.isUsed || this.#stream?.locked === true ? undefined : this.#kept?.place;
+  }
+
+  /** Whether the server sends it in the coding of each client. */
+  get isCoded(): boolean {
+    return this.place !== undefined && this.#kept?.isCoded === true;
   }
 
   /** How many bytes there are, for a body that the server has. */

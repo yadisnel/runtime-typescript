@@ -3,6 +3,7 @@
 pub mod agents;
 pub mod bench;
 pub mod build;
+mod build_static;
 pub mod check;
 mod check_security;
 pub mod clean;

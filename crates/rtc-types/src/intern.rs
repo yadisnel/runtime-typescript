@@ -410,6 +410,8 @@ pub struct Interner {
     lists_of_params: LayeredSet<(u32, Vec<TypeId>, TypeId)>,
     /// The type parameters whose values fitted such an array.
     params_as_lists: LayeredSet<u32>,
+    /// The type parameters given to another whose constraint is such an array, with the other.
+    params_of_params: LayeredSet<(u32, u32)>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
     /// The library's `Array`, `ReadonlyArray` and `String`, whose members the values of the language have.
@@ -506,6 +508,7 @@ impl Default for Interner {
             written_as_lists: LayeredSet::default(),
             lists_of_params: LayeredSet::default(),
             params_as_lists: LayeredSet::default(),
+            params_of_params: LayeredSet::default(),
             iterable: None,
             values: ValueTypes::default(),
             promises: Vec::new(),
@@ -552,6 +555,7 @@ impl Interner {
         self.written_as_lists.freeze();
         self.lists_of_params.freeze();
         self.params_as_lists.freeze();
+        self.params_of_params.freeze();
         self.class_shapes.freeze();
         self.class_bases.freeze();
         self.orders.freeze();
@@ -683,9 +687,32 @@ impl Interner {
         self.params_as_lists.insert(param, ());
     }
 
+    /// Notes that `own` is given for `param`, whose constraint is an array that can be written: a value of `own` is
+    /// one where a value of `param` is.
+    pub(crate) fn note_param_of_param(&mut self, own: u32, param: u32) {
+        self.params_of_params.insert((own, param), ());
+    }
+
+    /// The type parameters whose values are arrays that can be written somewhere, there or as another's.
+    fn params_written(&self) -> HashSet<u32> {
+        let mut written: HashSet<u32> = self.params_as_lists.iter().map(|(param, ())| *param).collect();
+        loop {
+            let before = written.len();
+            for ((own, param), ()) in self.params_of_params.iter() {
+                if written.contains(param) {
+                    written.insert(*own);
+                }
+            }
+            if written.len() == before {
+                return written;
+            }
+        }
+    }
+
     /// The elements of each tuple that was found to fit an array that can be written, with the element of the array.
     pub fn written_as_lists(&self) -> impl Iterator<Item = (&[TypeId], TypeId)> {
-        let given = self.lists_of_params.iter().filter(|((param, ..), ())| self.params_as_lists.contains(param));
+        let written = self.params_written();
+        let given = self.lists_of_params.iter().filter(move |((param, ..), ())| written.contains(param));
         let given = given.map(|((_, elements, element), ())| (elements, element));
         let noted = self.written_as_lists.iter().map(|((elements, element), ())| (elements, element));
         noted.chain(given).map(|(elements, element)| (elements.as_slice(), *element))

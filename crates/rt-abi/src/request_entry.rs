@@ -285,6 +285,12 @@ impl Exchange {
         kept(self.0, place)
     }
 
+    /// The first `T` that [`keep`] left with the request.
+    #[must_use]
+    pub fn kept_of<T: 'static>(&self) -> Option<Rc<T>> {
+        with_request(self.0, |open| open.kept.iter().find_map(|kept| Rc::clone(kept).downcast().ok()))
+    }
+
     /// Calls `reader` with the request.
     pub fn read<R: Default>(&self, reader: impl FnOnce(&Received) -> R) -> R {
         read(self.0, reader)

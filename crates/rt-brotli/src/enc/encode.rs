@@ -128,11 +128,16 @@ pub struct BrotliEncoderStateStruct<Alloc: BrotliAlloc> {
     pub stream_state_: BrotliEncoderStreamState,
     pub is_last_block_emitted_: bool,
     pub is_initialized_: bool,
+    /// Whether another encoder began the stream.
+    is_following_: bool,
     pub literal_scratch_space: <HistogramLiteral as CostAccessors>::i32vec,
     pub command_scratch_space: <HistogramCommand as CostAccessors>::i32vec,
     pub distance_scratch_space: <HistogramDistance as CostAccessors>::i32vec,
     allocation_failed: bool,
 }
+
+/// A last distance that no input reaches, so that no command uses it. Its neighbours fit in an `i32`.
+const kNoDistance: i32 = 0x7fff_fff0;
 
 /* "Large Window Brotli" */
 
@@ -247,6 +252,7 @@ impl<Alloc: BrotliAlloc> BrotliEncoderStateStruct<Alloc> {
             stream_state_: BrotliEncoderStreamState::BROTLI_STREAM_PROCESSING,
             is_last_block_emitted_: false,
             is_initialized_: false,
+            is_following_: false,
             ringbuffer_: RingBufferInit(),
             commands_: alloc_default::<Command, Alloc>(),
             cmd_alloc_size_: 0,
@@ -354,6 +360,17 @@ fn InitCommandPrefixCodes(
 }
 
 impl<Alloc: BrotliAlloc> BrotliEncoderStateStruct<Alloc> {
+    /// Goes on, from a whole byte, with a stream that another encoder began, whose last two bytes of input are `before`.
+    /// It uses nothing that depends on what it does not know: the last distances and, as the words of the static
+    /// dictionary are after the greatest distance, how much input there was.
+    pub fn follow(&mut self, [prev_byte2, prev_byte]: [u8; 2]) {
+        self.is_following_ = true;
+        self.prev_byte_ = prev_byte;
+        self.prev_byte2_ = prev_byte2;
+        self.saved_dist_cache_ = [kNoDistance; kNumDistanceCacheEntries];
+        self.dist_cache_[..kNumDistanceCacheEntries].copy_from_slice(&self.saved_dist_cache_);
+    }
+
     fn ensure_initialized(&mut self) -> bool {
         if self.allocation_failed {
             return false;
@@ -370,7 +387,9 @@ impl<Alloc: BrotliAlloc> BrotliEncoderStateStruct<Alloc> {
             if self.params.quality == 0i32 || self.params.quality == 1i32 {
                 lgwin = max(lgwin, 18i32);
             }
-            EncodeWindowBits(lgwin, &mut self.last_bytes_, &mut self.last_bytes_bits_);
+            if !self.is_following_ {
+                EncodeWindowBits(lgwin, &mut self.last_bytes_, &mut self.last_bytes_bits_);
+            }
         }
         if self.params.quality == 0i32 {
             InitCommandPrefixCodes(
@@ -1441,7 +1460,7 @@ impl<Alloc: BrotliAlloc> BrotliEncoderStateStruct<Alloc> {
         if !self.ensure_initialized() {
             return false;
         }
-        let dictionary = BrotliGetDictionary();
+        let dictionary = (!self.is_following_).then(BrotliGetDictionary);
         if self.is_last_block_emitted_ {
             return false;
         }

@@ -158,6 +158,18 @@ name = "pages"
 path = "tests/pages.rs"
 
 [[test]]
+name = "shells"
+path = "tests/shells.rs"
+
+[[test]]
+name = "exported"
+path = "tests/exported.rs"
+
+[[test]]
+name = "stills"
+path = "tests/stills.rs"
+
+[[test]]
 name = "islands"
 path = "tests/islands.rs"
 

@@ -1,6 +1,7 @@
-import { renderToString } from "rt:ui";
+import { render, renderToString } from "rt:ui";
 
 import { Page } from "./page.tsx";
+import { Streamed } from "./streamed.tsx";
 
 /** What the page said last. */
 let seen = "";
@@ -10,6 +11,9 @@ export default {
     if (request.url.endsWith("/seen")) {
       if (request.method === "POST") seen = await request.text();
       return new Response(seen);
+    }
+    if (request.url.endsWith("/streamed")) {
+      return render(Streamed());
     }
     return new Response(await renderToString(Page()), {
       headers: { "content-type": "text/html; charset=utf-8" },

@@ -10,6 +10,7 @@ use crate::graph::{Graph, GraphDiagnostic, offset};
 use crate::pictures::Pictures;
 use crate::router::{DEFAULT, Export, GET, METHODS, Router, What, at_start, exports, parameters};
 use crate::slots::Slots;
+use crate::still::{PATHS, PRERENDER, Still};
 
 /// What the router imports for the pages.
 pub(crate) const HEAD: &str = "import { among, drawn, Failing, generated, generatedWithout, Layered, Loaded, loaded, paged, pictured, seen, Shown, Slotted } from \"rt:ui/page\";\n";
@@ -88,9 +89,14 @@ impl Head {
 /// What a page exports.
 #[derive(Debug)]
 pub(crate) struct Page {
-    component: Export,
+    pub component: Export,
+    pub prerender: Option<Export>,
+    /// What gives the parameters of the pages that the build makes.
+    pub paths: Option<Export>,
     loader: Option<Export>,
     head: Head,
+    /// What it asks of the build.
+    pub still: Option<Still>,
 }
 
 /// The exports of the page `module`: those of a page, and the methods that it answers, with `GET` for its component.
@@ -111,7 +117,10 @@ pub(crate) fn page(
         diagnostics.push(GraphDiagnostic { start: offset(span.lo), end: offset(span.hi), ..first });
     }
     let methods = METHODS.iter().filter_map(|method| Some((*method, *found.get(*method)?))).collect();
-    (Some(Page { component, loader: found.get(LOADER).copied(), head: Head::of(&found) }), methods)
+    let still = Still::of(graph, &found, diagnostics);
+    let export = |name: &str| found.get(name).copied();
+    let (loader, prerender, paths) = (export(LOADER), export(PRERENDER), export(PATHS));
+    (Some(Page { component, prerender, paths, loader, head: Head::of(&found), still }), methods)
 }
 
 impl Page {
@@ -124,7 +133,8 @@ impl Page {
     pub fn imported(&self, at: usize) -> Vec<String> {
         let loader = self.loader.map(|_| format!("{LOADER} as LOADER${at}"));
         let own = std::iter::once(format!("{DEFAULT} as PAGE${at}")).chain(loader);
-        own.chain(self.head.imported("", at)).collect()
+        let still = self.still.map(|still| still.imported(at)).unwrap_or_default();
+        own.chain(self.head.imported("", at)).chain(still).collect()
     }
 
     /// Writes its element, for a page without a loader.

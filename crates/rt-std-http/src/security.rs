@@ -33,6 +33,51 @@ enum Policy {
     Own(String),
 }
 
+/// What the policy of an answer lets run where it has the nonce of the request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Allowed<'a> {
+    /// Nothing.
+    Nothing,
+    /// What has this nonce.
+    Nonce(&'a str),
+    /// What a page of the build has, by its sources.
+    Sources {
+        /// The nonce of what the request adds to a shell.
+        nonce: Option<&'a str>,
+        /// Those of its scripts.
+        scripts: &'a [String],
+        /// Those of its styles.
+        styles: &'a [String],
+    },
+}
+
+impl<'a> From<Option<&'a str>> for Allowed<'a> {
+    fn from(nonce: Option<&'a str>) -> Self {
+        nonce.map_or(Self::Nothing, Self::Nonce)
+    }
+}
+
+impl Allowed<'_> {
+    /// The policy `policy`, which has the place of a nonce, for the answer.
+    fn written(self, policy: &str) -> String {
+        let (nonce, scripts, styles) = match self {
+            Self::Nonce(nonce) => return policy.replace(NONCE, nonce),
+            Self::Nothing => return policy.replace(NONCE_SOURCE, ""),
+            Self::Sources { nonce, scripts, styles } => (nonce, scripts, styles),
+        };
+        let directives = policy.split(';').map(|directive| {
+            let sources = if directive.trim_start().starts_with("style-src") { styles } else { scripts };
+            let mut allowed = nonce.map(|nonce| NONCE_SOURCE.replace(NONCE, nonce)).unwrap_or_default();
+            for source in sources {
+                allowed.push(' ');
+                allowed.push_str(source);
+            }
+            directive.replace(NONCE_SOURCE, &allowed)
+        });
+        directives.collect::<Vec<String>>().join(";")
+    }
+}
+
 /// What a server adds to its answers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Security {
@@ -83,19 +128,16 @@ impl Security {
     }
 
     /// Adds to `answer` the headers that it does not have. One that the program gives without a value is one that it does
-    /// not want. `nonce` is that of the request, when its program has asked for it, and `is_tls` says whether the client
-    /// came through TLS.
-    pub fn protect(&self, answer: &mut Response, is_tls: bool, nonce: Option<&str>) {
+    /// not want. `allowed` is the nonce of the request, when its program has asked for it, or what a page of the build
+    /// has, and `is_tls` says whether the client came through TLS.
+    pub fn protect(&self, answer: &mut Response, is_tls: bool, allowed: Allowed<'_>) {
         if self.is_on {
             self.add(answer, is_tls);
         }
         answer.headers.retain(|(name, value)| !is_unwanted(name, value, is_tls));
         for (name, value) in &mut answer.headers {
             if name.eq_ignore_ascii_case(POLICY) && value.contains(NONCE) {
-                *value = match nonce {
-                    Some(nonce) => value.replace(NONCE, nonce),
-                    None => value.replace(NONCE_SOURCE, ""),
-                };
+                *value = allowed.written(value);
             }
         }
     }

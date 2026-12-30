@@ -31,9 +31,18 @@ const left = new FinalizationRegistry<i64>(leave);
 export class Coding {
   readonly #id: i64;
 
-  constructor(name: ContentEncoding, level: i32) {
-    this.#id = done(callOf(ENCODE).number(level).text(name));
-    left.register(this, this.#id);
+  private constructor(id: i64) {
+    this.#id = id;
+    left.register(this, id);
+  }
+
+  static of(name: ContentEncoding, level: i32): Coding {
+    return new Coding(done(callOf(ENCODE).number(level).text(name)));
+  }
+
+  /** The encoder `id`, which the server has begun. */
+  static begun(id: i64): Coding {
+    return new Coding(id);
   }
 
   /** Encodes `chunk`, and gives the bytes that are ready. `after` is one of the constants of this file. */

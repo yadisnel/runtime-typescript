@@ -12,6 +12,7 @@ use std::time::Instant;
 
 use rt_abi::ABI_VERSION;
 use rtc_analysis::analyze;
+use rtc_analysis::model::Node;
 use rtc_analysis::parallel::in_parallel;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
@@ -19,8 +20,8 @@ use rtc_codegen_common::rt_lines;
 use rtc_comptime::find::find;
 use rtc_ir::printer::print;
 use rtc_lower::{ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, preempt, stack_check};
-use rtc_types::File;
 use rtc_types::ir::{Program, ServerFunction};
+use rtc_types::{APPLICATION, File};
 
 use crate::timings::{ModuleTime, Stage, Timings};
 use crate::workers::Threads;
@@ -79,6 +80,34 @@ pub struct Lowered {
     pub timings: Timings,
 }
 
+/// A route whose pages the build makes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PageRoute {
+    /// The number of its functions in the router.
+    pub number: usize,
+    /// The export that asks for them, where their errors are.
+    pub node: Node,
+}
+
+impl PageRoute {
+    /// The names of the function that starts to make them and of the one that gives them.
+    fn names(&self) -> [String; 2] {
+        ["start", "take"].map(|name| format!("{name}${}", self.number))
+    }
+
+    fn evaluated(&self) -> Evaluated {
+        let [start, function] = self.names().map(|name| format!("{APPLICATION}#{name}"));
+        Evaluated { node: self.node, function, is_copied: false, is_schema: false, start: Some(start) }
+    }
+}
+
+/// The functions of the router that the build calls for `pages`.
+fn started(program: &Program, pages: &[PageRoute]) -> Vec<(usize, String)> {
+    let router = program.modules.iter().find(|module| module.name == APPLICATION);
+    let names = pages.iter().flat_map(PageRoute::names);
+    router.map(|router| names.map(|name| (router.file, name)).collect()).unwrap_or_default()
+}
+
 /// `.rt_fn`: a line for each server function with its name in the URL, its kind, its file and its export, with tabs
 /// between them. Empty without any.
 #[must_use]
@@ -123,8 +152,7 @@ struct Made {
 }
 
 impl Driver<'_> {
-    /// Lowers `program`, the checked program of `files`, which has no errors. `handlers` are the exports that the server
-    /// calls.
+    /// Lowers a program as [`Self::lower_with_pages`] does, without pages that the build makes.
     ///
     /// # Errors
     ///
@@ -135,15 +163,30 @@ impl Driver<'_> {
         files: &[File<'_>],
         handlers: Vec<(usize, String)>,
     ) -> Result<Lowered, BuildError> {
+        self.lower_with_pages(program, files, (handlers, &[]))
+    }
+
+    /// Lowers `program`, the checked program of `files`, which has no errors. `handlers` are the exports that the server
+    /// calls, and `pages` the routes whose pages the build makes.
+    ///
+    /// # Errors
+    ///
+    /// Something in the program that is not compiled.
+    pub fn lower_with_pages(
+        &self,
+        program: &Program,
+        files: &[File<'_>],
+        (handlers, pages): (Vec<(usize, String)>, &[PageRoute]),
+    ) -> Result<Lowered, BuildError> {
         let workers = Threads(self.options.workers);
         let mut timings = Timings::default();
-        let options = rtc_analysis::Options { handlers, ..Default::default() };
+        let options = rtc_analysis::Options { handlers, started: started(program, pages), ..Default::default() };
         let analysis = timings.stage(Stage::Analysis, || analyze(program, &options, &workers));
         let release = self.options.mode == BuildMode::Release;
         let sites = find(&analysis.model);
         let calls: Vec<ComptimeCall> =
             sites.iter().map(|site| ComptimeCall { node: site.node, constant: site.constant }).collect();
-        let options = rtc_lower::Options { release, coverage: self.coverage };
+        let options = rtc_lower::Options { release, coverage: self.coverage, runs: !pages.is_empty() };
         let lowered = timings.stage(Stage::Lowering, || {
             let mut lowered = lower_with(analysis, files, options, (&calls, &workers));
             if lowered.unsupported.is_empty() {
@@ -160,7 +203,7 @@ impl Driver<'_> {
         }
         Ok(Lowered {
             program: lowered.program,
-            evaluated: lowered.evaluated,
+            evaluated: lowered.evaluated.into_iter().chain(pages.iter().map(PageRoute::evaluated)).collect(),
             zones: None,
             functions: functions(program),
             timings,

@@ -17,5 +17,6 @@ pub mod dev;
 pub mod record;
 pub mod release;
 pub mod sandbox;
+pub mod stills;
 pub mod toolchain;
 pub mod watch;

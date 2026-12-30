@@ -13,3 +13,10 @@ io = false
 
 [lints]
 workspace = true
+
+[dependencies]
+rt-blake3 = { path = "../rt-blake3" }
+rt-brotli = { path = "../rt-brotli" }
+rt-crypto = { path = "../rt-crypto" }
+rt-deflate = { path = "../rt-deflate" }
+rt-encoding-core = { path = "../rt-encoding-core" }

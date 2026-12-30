@@ -1,7 +1,7 @@
 //! The headers that the server adds to protect who reads an answer.
 
 use rt_http_proto::server::Response;
-use rt_std_http::security::Security;
+use rt_std_http::security::{Allowed, Security};
 
 const POLICY: &str = "content-security-policy";
 
@@ -10,10 +10,15 @@ fn set(settings: &'static [(&'static str, &'static str)]) -> Security {
 }
 
 /// The headers of an answer with `own` once it is protected.
-fn protected(security: &Security, own: &[(&str, &str)], is_tls: bool, nonce: Option<&str>) -> Vec<(String, String)> {
+fn protected<'a>(
+    security: &Security,
+    own: &[(&str, &str)],
+    is_tls: bool,
+    allowed: impl Into<Allowed<'a>>,
+) -> Vec<(String, String)> {
     let headers = own.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
     let mut answer = Response { status: 200, headers, body: Vec::new() };
-    security.protect(&mut answer, is_tls, nonce);
+    security.protect(&mut answer, is_tls, allowed.into());
     answer.headers
 }
 
@@ -48,6 +53,25 @@ fn the_assets_may_come_from_the_cdn() {
                     https://cdn.example.com data:; font-src 'self' https://cdn.example.com; media-src 'self' https://cdn.example.com; object-src 'none'; base-uri 'self'; \
                     frame-ancestors 'self'";
     assert_eq!(policy.as_deref(), Some(expected));
+}
+
+#[test]
+fn a_page_of_the_build_goes_by_the_sources_of_its_scripts_and_styles() {
+    let of = |name: &str| vec![format!("'sha256-{name}'"), "https://b.example/x.js".to_owned()];
+    let (scripts, styles) = (of("a"), vec!["'sha256-c'".to_owned()]);
+    let allowed = Allowed::Sources { nonce: None, scripts: &scripts, styles: &styles };
+    let policy = value(&protected(&Security::default(), &[], false, allowed), POLICY).expect("a policy");
+    assert!(
+        policy.contains("; script-src 'self' 'sha256-a' https://b.example/x.js; style-src 'self' 'sha256-c'; "),
+        "{policy}"
+    );
+    // The one of a shell has also what its request adds.
+    let allowed = Allowed::Sources { nonce: Some("Zm9v"), scripts: &scripts, styles: &styles };
+    let policy = value(&protected(&Security::default(), &[], false, allowed), POLICY).expect("a policy");
+    assert!(policy.contains("; script-src 'self' 'nonce-Zm9v' 'sha256-a' https://b.example/x.js; "), "{policy}");
+    let nothing = Allowed::Sources { nonce: None, scripts: &[], styles: &[] };
+    let nothing = protected(&Security::default(), &[], false, nothing);
+    assert_eq!(nothing, protected(&Security::default(), &[], false, None));
 }
 
 #[test]

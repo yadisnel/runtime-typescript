@@ -88,6 +88,11 @@ impl Files {
         self.outputs.iter().map(|output| (unhashed(&output.name), output.plain.len() as u64))
     }
 
+    /// The name and the content of each file.
+    pub fn contents(&self) -> impl Iterator<Item = (&str, &[u8])> {
+        self.outputs.iter().map(|output| (output.name.as_str(), &*output.plain))
+    }
+
     /// The bytes of `.rt_assets`, none for a program that serves no file.
     pub fn section(&self) -> Result<Vec<u8>, Failure> {
         if self.outputs.is_empty() {

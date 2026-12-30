@@ -59,7 +59,7 @@ pub(crate) struct DeclaredState {
     pub elements: crate::jsx_calls::Elements,
     /// While the types of a list of declarations are built, the type arguments that do not fit a constraint yet, with
     /// it and the place: a type that names itself in its heritage has no members until it is built.
-    pub unfit_arguments: Option<Vec<(TypeId, TypeId, Span)>>,
+    pub unfit_arguments: Option<Vec<(TypeId, crate::generics::Constraint, Span)>>,
     /// The type parameters of generic functions given to the call being read that the function it returns takes
     /// (`generic_values.rs`).
     pub composed: Vec<u32>,

@@ -25,7 +25,8 @@ use rtc_link::inputs::Libc;
 use crate::analyze::{History, REPORT};
 use crate::args::Invocation;
 use crate::assets::{KeptImages, Placing};
-use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, table};
+use crate::build::{Done, Emit, Failure, Settings, build_with, emit, lower_with, machine, table};
+use crate::cmd::build_static::{self, Written};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
 use crate::cmd::members::{Member, members};
@@ -35,6 +36,7 @@ use crate::comptime;
 use crate::crates::{Native, native};
 use crate::record::Records;
 use crate::release;
+use crate::stills;
 
 /// Builds the project, or writes or explains what the compiler makes of it. Of several members of a workspace, those
 /// that make no program are only checked.
@@ -73,6 +75,12 @@ fn only_checked(invocation: &Invocation, member: &Member) -> Output {
     output
 }
 
+/// The files of the assets of a build with `settings`; `is_static` for a site without a program.
+fn files_of<'k>(settings: &'k Settings, kept: &'k KeptImages<'_>, is_static: bool) -> Making<'k> {
+    let is_release = settings.code.mode == BuildMode::Release;
+    Making::Files { kept, cdn: settings.cdn.as_deref(), is_static, is_release }
+}
+
 /// Builds one project.
 fn built(invocation: &Invocation, project: &Project) -> Output {
     let start = Instant::now();
@@ -94,23 +102,17 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
     };
     let is_whole = !["--emit", "--explain"].into_iter().any(|option| invocation.value(option).is_some())
         && !invocation.has(EXPLAINED);
+    let is_static = invocation.has(build_static::OPTION);
+    let is_program = is_whole && !is_static;
     let is_right = tsconfig::drift(&project.folder, 0).is_none_or(|(found, _)| found.is_empty());
-    if let Some((executable, size)) = records.unchanged().filter(|_| is_whole && is_right) {
+    if let Some((executable, size)) = records.unchanged().filter(|_| is_program && is_right) {
         return analyzed(invocation, project, &settings, up_to_date(invocation, &shown(&executable, project), size));
     }
     let output = deep(|| {
         let files = Traced::new(&Disk, &records.written);
         let store = Store::new(settings.cache.clone());
         let kept = KeptImages(&store);
-        let making = if is_whole {
-            Making::Files {
-                kept: &kept,
-                cdn: settings.cdn.as_deref(),
-                is_release: settings.code.mode == BuildMode::Release,
-            }
-        } else {
-            Making::Types
-        };
+        let making = if is_whole { files_of(&settings, &kept, is_static) } else { Making::Types };
         let making = (Threads::of(invocation.value("--jobs")), making);
         let analysis = match analyse_with(project, &[], making, &files) {
             Ok(analysis) => analysis,
@@ -123,7 +125,7 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
         }
         output
     });
-    if is_whole { analyzed(invocation, project, &settings, output) } else { output }
+    if is_program { analyzed(invocation, project, &settings, output) } else { output }
 }
 
 /// Writes the report of `--analyze` for the executable that `output` tells.
@@ -265,7 +267,11 @@ fn made(
     asked: &Asked<'_>,
 ) -> Result<(Output, Option<Done>), Failure> {
     let settings = asked.settings;
-    let mut lowered = lower(analysis, settings)?;
+    let is_static = invocation.has(build_static::OPTION);
+    if is_static {
+        build_static::check(analysis)?;
+    }
+    let mut lowered = lower_with(analysis, settings, &stills::routes(analysis))?;
     let ran = comptime::resolve(&mut lowered, (project, analysis), settings, asked.files)?;
     if invocation.has(EXPLAINED) {
         return Ok((Output::text(comptime::explained(&ran, analysis)), None));
@@ -275,8 +281,22 @@ fn made(
         let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
         return Ok((Output::text(paths.collect()), None));
     }
-    let done = build(project, lowered, &analysis.assets, settings)?;
+    if is_static {
+        let written = build_static::write(invocation, (project, analysis), &ran, settings)?;
+        return Ok((exported(invocation, project, &written), None));
+    }
+    let pages = stills::section(ran.iter().flat_map(|ran| &ran.pages))?;
+    let done = build_with(project, lowered, (&analysis.assets, &pages), settings)?;
     Ok((told(invocation, project, &done, (settings, asked.start)), Some(done)))
+}
+
+/// What the person reads of a site that was written.
+fn exported(invocation: &Invocation, project: &Project, written: &Written) -> Output {
+    if invocation.has("--quiet") {
+        return Output::default();
+    }
+    let Written { folder, pages, assets } = written;
+    Output::note(format!("wrote the site in `{}`: pages {pages}, assets {assets}\n", shown(folder, project)))
 }
 
 /// What the person reads of a build.

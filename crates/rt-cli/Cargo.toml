@@ -21,6 +21,8 @@ workspace = true
 [dependencies]
 rt-abi = { path = "../rt-abi" }
 rt-blake3 = { path = "../rt-blake3" }
+rt-brotli = { path = "../rt-brotli" }
+rt-deflate = { path = "../rt-deflate" }
 rt-doc = { path = "../rt-doc" }
 rt-encoding-core = { path = "../rt-encoding-core" }
 rt-fmt = { path = "../rt-fmt" }
@@ -33,6 +35,7 @@ rt-migrate = { path = "../rt-migrate" }
 rt-names = { path = "../rt-names" }
 rt-pkg = { path = "../rt-pkg" }
 rt-project = { path = "../rt-project" }
+rt-std-assets = { path = "../rt-std-assets" }
 rt-std-browser = { path = "../rt-std-browser" }
 rt-std-http = { path = "../rt-std-http" }
 rt-std-net = { path = "../rt-std-net" }
@@ -76,4 +79,10 @@ rtc-swc = { path = "../rtc-swc" }
 [[test]]
 name = "dev_process"
 path = "tests/entry/dev_process.rs"
+harness = false
+
+# It is also the process that makes the pages (`harness = false`).
+[[test]]
+name = "stills"
+path = "tests/entry/stills.rs"
 harness = false

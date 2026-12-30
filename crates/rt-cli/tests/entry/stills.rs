@@ -1,0 +1,201 @@
+//! The pages that a build makes, from the files of a project to the section of the executable. The
+//! functions of the build run in a process of their own, which is this executable, without the confinement of `rt build`:
+//! that one is of Linux.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::io::{Read as _, Write as _};
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use rt_cli::stills;
+use rt_project::analysis::{Analysis, analyse};
+use rt_project::disk::Disk;
+use rt_project::pool::Threads;
+use rt_project::project::Project;
+use rt_std_assets::pages::Page;
+use rtc_codegen_common::backend::{BuildMode, CodegenOptions};
+use rtc_codegen_cranelift::Cranelift;
+use rtc_comptime::build::{Build, Package, Refused, Why};
+use rtc_comptime::wire::{Request, answer_of};
+use rtc_comptime::worker::{Answer, HOST, Reason, give, run};
+use rtc_driver::Driver;
+
+const EVALUATE: &str = "--evaluate";
+const HEAP: u64 = 256 << 20;
+const MANIFEST: &str =
+    "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\ntraces = false\n";
+const SITE: &str = "\n[build]\nsite = \"https://shop.example\"\n";
+
+const HOME: &str = "import type { Ctx } from \"rt:http\";
+import type { JSX } from \"rt:ui\";
+export const prerender = true;
+export default function Home(props: { ctx: Ctx }): JSX.Element {
+  return <main><h1>Home</h1><a href={props.ctx.url.href}>here</a></main>;
+}
+";
+const POST: &str = "import type { Ctx } from \"rt:http\";
+import type { JSX } from \"rt:ui\";
+export const revalidate = \"10m\";
+export async function paths(): Promise<{ slug: string }[]> {
+  return [{ slug: \"first\" }, { slug: \"a b\" }];
+}
+export default async function Post(props: { ctx: Ctx<{ slug: string }> }): Promise<JSX.Element> {
+  await Promise.resolve();
+  return <h1>Post {props.ctx.params.slug}</h1>;
+}
+";
+/// One that is of each request, which the build does not make.
+const NOW: &str = "import type { Ctx } from \"rt:http\";
+import type { JSX } from \"rt:ui\";
+export default function Now(props: { ctx: Ctx }): JSX.Element {
+  return <h1>{props.ctx.headers.get(\"host\") ?? \"\"}</h1>;
+}
+";
+const COOKIES: &str = "import type { Ctx } from \"rt:http\";
+import type { JSX } from \"rt:ui\";
+export const prerender = true;
+export default function Mine(props: { ctx: Ctx }): JSX.Element {
+  return <h1>{props.ctx.cookies.get(\"name\") ?? \"\"}</h1>;
+}
+";
+
+/// The folder of a project, removed at the end.
+struct Folder(PathBuf);
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        // What is left goes with the folder of the temporary files.
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A project with `files`, and the settings `more`.
+fn project(name: &str, more: &str, files: &[(&str, &str)]) -> (Folder, Project) {
+    let folder = Folder(std::env::temp_dir().join(format!("rt-stills-{}-{name}", std::process::id())));
+    for (path, text) in [("rt.toml", &*format!("{MANIFEST}{more}"))].iter().chain(files) {
+        let path = folder.0.join(path);
+        fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
+        fs::write(path, text).expect("the file");
+    }
+    let project = Project::find(&folder.0, None).unwrap_or_else(|error| panic!("{}", error.text()));
+    (folder, project)
+}
+
+fn analysed(project: &Project) -> Analysis {
+    let analysis = analyse(project, &[], Threads(1), &Disk).unwrap_or_else(|error| panic!("{}", error.text()));
+    assert!(analysis.found.is_empty(), "{:?}", analysis.found);
+    Analysis { checked: analysis.checked.link(), ..analysis }
+}
+
+/// The section with the pages of `project`, or what stops the build with the place of the export that asks for them.
+fn built(project: &Project) -> Result<&'static [u8], (Reason, String)> {
+    let analysis = &analysed(project);
+    let options = CodegenOptions::new(HOST, BuildMode::Development);
+    let driver =
+        Driver { backend: &Cranelift, store: None, shared: &[], options: &options, toolchain: "", coverage: false };
+    let names = analysis.names();
+    let pages = stills::routes(analysis);
+    let lowered = driver.lower_with_pages(&analysis.checked.program, &analysis.files(&names), (Vec::new(), &pages));
+    let mut lowered = lowered.unwrap_or_else(|error| panic!("{error:?}"));
+    let package = Package {
+        root: project.folder.clone(),
+        patterns: Vec::new(),
+        files: (0..names.len()).collect::<BTreeSet<_>>(),
+    };
+    let build = Build {
+        packages: &[package],
+        store: None,
+        toolchain: "1",
+        heap: HEAP,
+        time: None,
+        locales: &[],
+        run: &evaluated,
+        schema: &|_, _| Err("no schema".to_owned()),
+    };
+    let ran = build.resolve(&mut lowered.program, &lowered.evaluated).map_err(|refused| {
+        let Refused { node, why } = refused;
+        let Why::Failed(reason) = why else { panic!("{why:?}") };
+        let text = &analysis.sources[analysis.typed[node.file]].text;
+        (reason, text[node.lo as usize - 1..node.hi as usize - 1].to_owned())
+    })?;
+    // What makes the pages in the build is not of the program.
+    let functions = lowered.program.modules.iter().flat_map(|module| &module.functions);
+    let left: Vec<&str> =
+        functions.map(|f| &*f.name).filter(|name| name.contains("#start$") || name.contains("#take$")).collect();
+    assert_eq!(left, [""; 0]);
+    Ok(stills::section(ran.iter().flat_map(|ran| &ran.pages)).expect("a section").leak())
+}
+
+/// The answer of a process of its own to `request`.
+fn evaluated(request: &Request) -> Answer {
+    let mut command = Command::new(std::env::current_exe().expect("this program"));
+    let mut child = command.arg(EVALUATE).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("a process");
+    child.stdin.take().expect("its input").write_all(&request.encode()).expect("a reader");
+    let output = child.wait_with_output().expect("its end");
+    answer_of(&output.stdout).expect("an answer").1
+}
+
+fn evaluate() {
+    let mut bytes = Vec::new();
+    std::io::stdin().read_to_end(&mut bytes).expect("a request");
+    give(&run(Request::decode(&bytes).expect("a request"), &Cranelift)).expect("a reader");
+}
+
+fn text(section: &'static [u8], path: &str) -> String {
+    let page = Page::find(section, path).unwrap_or_else(|| panic!("no page at {path}"));
+    let plain = String::from_utf8(page.plain.to_vec()).expect("a text");
+    if let Some(gzip) = &page.gzip {
+        assert_eq!(rt_deflate::gzip::decompress(gzip).expect("a gzip"), plain.as_bytes());
+    }
+    plain
+}
+
+fn a_build_makes_the_pages_that_ask_for_it() {
+    let files = [("src/routes/index.tsx", HOME), ("src/routes/posts/[slug].tsx", POST), ("src/routes/now.tsx", NOW)];
+    let (_folder, project) = project("pages", SITE, &files);
+    let section = built(&project).unwrap_or_else(|(reason, _)| panic!("{reason:?}"));
+    let home = text(section, "/");
+    assert!(home.contains("<a href=\"https://shop.example/\">here</a>"), "{home}");
+    assert!(!home.contains("nonce="), "{home}");
+    assert!(text(section, "/posts/first").contains("first</h1>"));
+    assert!(text(section, "/posts/a%20b").contains("a b</h1>"));
+    assert_eq!(Page::find(section, "/now"), None);
+    assert_eq!(Page::find(section, "/posts/other"), None);
+}
+
+fn a_project_without_them_has_no_section() {
+    let (_folder, project) = project("none", "", &[("src/routes/index.tsx", NOW)]);
+    assert_eq!(built(&project), Ok([].as_slice()));
+}
+
+fn a_page_that_cannot_be_made_stops_the_build() {
+    let (_folder, cookies) = project("cookies", SITE, &[("src/routes/index.tsx", COOKIES)]);
+    let (reason, place) = built(&cookies).expect_err("an error");
+    assert!(format!("{reason:?}").contains("ctx.cookies"), "{reason:?}");
+    assert_eq!(place, "prerender");
+    let (_folder, nowhere) = project("nowhere", "", &[("src/routes/index.tsx", HOME)]);
+    let (reason, _) = built(&nowhere).expect_err("an error");
+    assert!(format!("{reason:?}").contains("build.site"), "{reason:?}");
+}
+
+/// Puts the standard library of the repository where a program in this folder looks for it.
+fn install() {
+    let program = std::env::current_exe().and_then(fs::canonicalize).expect("this program");
+    let library = program.ancestors().nth(2).expect("the folder of the build").join("std");
+    if !library.exists() {
+        let made = symlink(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std"), &library);
+        assert!(made.is_ok() || library.exists(), "{made:?}");
+    }
+}
+
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some(EVALUATE) {
+        return evaluate();
+    }
+    install();
+    a_build_makes_the_pages_that_ask_for_it();
+    a_project_without_them_has_no_section();
+    a_page_that_cannot_be_made_stops_the_build();
+}

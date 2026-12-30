@@ -18,6 +18,7 @@ use rt_http_proto::http1::Request;
 pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
 use rt_runtime::{Alarm, ListenOptions, Listener, Owner, app, core_id, listen, requests, spawn, spawn_blocking, turn};
+use rt_std_assets::pages::Page;
 
 use crate::accepted::Accepted;
 use crate::assets::{FileBody, ServedAssets};
@@ -34,9 +35,11 @@ pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::request_log::RequestLog;
 use crate::routing::Routing;
-use crate::security::Security;
+use crate::security::{Allowed, Security};
 use crate::sender::{Client, Proxies};
 use crate::sending::Sending;
+use crate::shell::Shell;
+use crate::stills;
 
 const UNAVAILABLE: u16 = 503;
 const HTTPS: &str = "https";
@@ -254,6 +257,8 @@ pub(crate) struct Answered {
     pub response: Response,
     pub reason: String,
     pub apart: Option<Apart>,
+    /// The page of the build that it is.
+    pub still: Option<Rc<Page>>,
 }
 
 /// What the server answers to `request`, which came from `peer`.
@@ -280,17 +285,23 @@ pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared
         }
     };
     if let Some(mut response) = own {
-        security.protect(&mut response, is_tls, None);
-        return Answered { response, reason: String::new(), apart: None };
+        security.protect(&mut response, is_tls, Allowed::Nothing);
+        return Answered { response, reason: String::new(), still: None, apart: None };
     }
     // The end of the path of an asset is its own, and no rule of the project takes it.
     let of_assets = routing.without_base(&request.target).filter(|_| !health::is_own(&request.method));
     if let Some((mut response, file)) = of_assets.and_then(|path| assets.answer(path, &request)) {
-        security.protect(&mut response, is_tls, None);
-        return Answered { response, reason: String::new(), apart: file.map(Apart::File) };
+        security.protect(&mut response, is_tls, Allowed::Nothing);
+        return Answered { response, reason: String::new(), still: None, apart: file.map(Apart::File) };
     }
     let (mut answered, nonce) = made(request, &client, &shared, asking).await;
-    security.protect(&mut answered.response, is_tls, nonce.as_deref());
+    let allowed = match &answered.still {
+        Some(page) => {
+            Allowed::Sources { nonce: nonce.as_deref(), scripts: &page.info.scripts, styles: &page.info.styles }
+        }
+        None => nonce.as_deref().into(),
+    };
+    security.protect(&mut answered.response, is_tls, allowed);
     answered
 }
 
@@ -298,30 +309,37 @@ pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared
 fn replied(reply: Reply, exchange: &Exchange) -> Answered {
     let (mut response, mut reason) = response(reply);
     let status = response.status;
+    let mut still = None;
     let apart = marked(&mut response).and_then(|place| {
         if let Some(bytes) = exchange.kept::<RefCell<Vec<u8>>>(place) {
             response.body = bytes.take();
             return None;
         }
         if let Some(sending) = exchange.kept::<Sending>(place) {
+            still = exchange.kept_of::<Shell>().map(|shell| Rc::clone(&shell.0));
             return Some(Apart::Stream(sending));
         }
         if let Some(accepted) = exchange.kept::<Accepted>(place) {
             return Some(Apart::Socket(accepted));
         }
         let (method, headers) = exchange.read(|received| (received.method.clone(), received.headers.clone()));
+        if let Some(page) = exchange.kept::<Page>(place) {
+            stills::write(&page, &mut response, (&method, &headers));
+            still = Some(page);
+            return None;
+        }
         let opened = exchange.kept::<Opened>(place);
         select(&mut response, opened.as_deref(), (&method, &headers)).map(Apart::File)
     });
     if response.status != status {
         reason.clear();
     }
-    Answered { response, reason, apart }
+    Answered { response, reason, apart, still }
 }
 
 /// An answer that the program does not give.
 fn without_program(response: Response) -> Answered {
-    Answered { response, reason: String::new(), apart: None }
+    Answered { response, reason: String::new(), still: None, apart: None }
 }
 
 /// The answer to the request of `client`, and the nonce of its scripts.

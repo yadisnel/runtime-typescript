@@ -10,7 +10,7 @@ use rtc_ir::{Initializers, Module, Program};
 use rtc_lower::{Evaluated, PREPARE};
 
 use crate::cache;
-use crate::embed::{place, read_text, remove};
+use crate::embed::{place, read_text, remove, text};
 use crate::trim::{Trimmed, trim};
 use crate::wire::Request;
 use crate::worker::{self, Answer, Evaluation, INTL, Reason, Results};
@@ -59,6 +59,8 @@ pub struct Ran {
     pub reads: Vec<Read>,
     /// Whether the cache had the results.
     pub is_cached: bool,
+    /// What the functions of the pages gave, in the order of their calls.
+    pub pages: Vec<String>,
 }
 
 /// Why a program has no results.
@@ -98,10 +100,11 @@ impl Build<'_> {
             let (request, removed) = self.request(program, package, &calls)?;
             let (mut results, is_cached) = self.results(&request, &calls)?;
             self.read_schemas(&mut results, &calls)?;
+            let pages = pages(&mut results, &calls);
             place(program, &results.modules);
             removable.extend(removed);
             let calls = calls.iter().map(|call| call.node).collect();
-            done.push(Ran { calls, root: package.root.clone(), reads: results.reads, is_cached });
+            done.push(Ran { calls, root: package.root.clone(), reads: results.reads, is_cached, pages });
         }
         remove(program, &removable, &called(program));
         Ok(done)
@@ -125,12 +128,16 @@ impl Build<'_> {
         package: &Package,
         calls: &[&Evaluated],
     ) -> Result<(Request, BTreeSet<String>), Refused> {
-        let names: Vec<&str> = calls.iter().map(|call| &*call.function).collect();
+        let names: Vec<&str> = calls.iter().copied().flat_map(functions).collect();
         let Trimmed { program: needed, unknown, removable } = trim(program, &names, PREPARE);
         if !unknown.is_empty() {
             return Err(unknown_of(program, calls));
         }
-        let evaluation = |call: &&Evaluated| Evaluation { function: call.function.clone(), is_copied: call.is_copied };
+        let evaluation = |call: &&Evaluated| Evaluation {
+            function: call.function.clone(),
+            is_copied: call.is_copied,
+            start: call.start.clone(),
+        };
         let world = World { root: package.root.clone(), patterns: package.patterns.clone(), time: self.time };
         let evaluations = calls.iter().map(evaluation).collect();
         let locales = if worker::calls(&needed, INTL) { self.locales.to_vec() } else { Vec::new() };
@@ -154,10 +161,27 @@ impl Build<'_> {
     }
 }
 
+/// The functions that the build calls for `call`.
+fn functions(call: &Evaluated) -> impl Iterator<Item = &str> {
+    call.start.as_deref().into_iter().chain([&*call.function])
+}
+
+/// Takes out of `results` the texts of the pages, which are not of the program.
+fn pages(results: &mut Results, calls: &[&Evaluated]) -> Vec<String> {
+    let is_page = |module: &Module| {
+        let gives = |call: &&&Evaluated| module.functions.iter().any(|function| function.name == call.function);
+        calls.iter().find(gives).is_some_and(|call| call.start.is_some())
+    };
+    let (pages, others) = std::mem::take(&mut results.modules).into_iter().partition(is_page);
+    results.modules = others;
+    let pages: Vec<Module> = pages;
+    pages.iter().filter_map(text).collect()
+}
+
 /// The first of `calls` that needs a variable without a value, with its name in its module.
 fn unknown_of(program: &Program, calls: &[&Evaluated]) -> Refused {
     let first = calls.iter().find_map(|call| {
-        let name = trim(program, &[&*call.function], PREPARE).unknown.pop_first()?;
+        let name = trim(program, &functions(call).collect::<Vec<_>>(), PREPARE).unknown.pop_first()?;
         Some((call.node, name))
     });
     let (node, name) = first.unwrap_or_else(|| (calls[0].node, String::new()));

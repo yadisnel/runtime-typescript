@@ -102,7 +102,7 @@ fn lists(files: &[(&str, impl AsRef<[u8]>)], making: Making<'_>) -> Vec<Vec<Stri
     lists.0.into_iter().map(|list| list.into_iter().map(plain).collect()).collect()
 }
 
-const FILES: Making<'static> = Making::Files { kept: &Nothing, cdn: None, is_release: false };
+const FILES: Making<'static> = Making::Files { kept: &Nothing, cdn: None, is_static: false, is_release: false };
 
 fn link(name: &str) -> String {
     format!("<link rel=\"stylesheet\" href=\"/_a/{name}\">")

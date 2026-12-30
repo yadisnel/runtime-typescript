@@ -13,7 +13,7 @@ use rtc_swc::common::{BytePos, Span};
 use rtc_types::File;
 use rtc_types::ir::SymbolId;
 
-pub use comptime::{Call as ComptimeCall, Evaluated, PREPARE};
+pub use comptime::{Call as ComptimeCall, Evaluated, PREPARE, is_library};
 
 mod alloc;
 mod any_values;
@@ -150,6 +150,8 @@ pub struct Options {
     pub release: bool,
     /// Whether the code tells the runtime the places that it goes through.
     pub coverage: bool,
+    /// Whether the build runs functions of the program besides its calls of `comptime`.
+    pub runs: bool,
 }
 
 /// A construct the lowering has no rule for.

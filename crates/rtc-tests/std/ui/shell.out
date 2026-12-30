@@ -1,0 +1,87 @@
+TypeError: A page with `prerender` or `revalidate` is made for no request, and it uses `ctx.cookies`
+
+[{"address":"/","headers":["content-type","text/html; charset=utf-8",":tags","books","surrogate-key","books","cache-tag","books",":life","900000000000 9223372036854775807",":holes","4 1:.1.1.2 2:.2 3:.3.1"],"html":"<!DOCTYPE html><html lang=\"en\"><body><title>The shop</title><ul><li>Kindred</li></ul><template id=\"s1\"></template><i>name</i><!--/s1--><template id=\"s2\"></template><i>cart</i><!--/s2--><label for=\"rt-field-0\">Search</label><input id=\"rt-field-0\" name=\"search\"><template id=\"s3\"></template><i>broken</i><!--/s3--></body></html>"}]
+
+cache-control: private, no-cache
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+vary: accept-encoding
+<!DOCTYPE html><html lang="en"><body><title>The shop</title><ul><li>Kindred</li></ul><template id="s1"></template><i>name</i><!--/s1--><template id="s2"></template><i>cart</i><!--/s2--><label for="rt-field-0">Search</label><input id="rt-field-0" name="search"><template id="s3"></template><i>broken</i><!--/s3--></body></html><template id="t1"><b>ana</b></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(1)</script><template id="t2"><section><title>The cart</title><template id="s5"></template><i>offers</i><!--/s5--></section></template><script>$rs(2)</script><template id="t3"><em>no offers</em></template><script>$rs(3)</script><template id="t5"><b>ana</b></template><script>$rs(5)</script>
+
+cache-control: private, no-cache
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+vary: accept-encoding
+<!DOCTYPE html><html lang="en"><body><title>The shop</title><ul><li>Kindred</li></ul><template id="s1"></template><i>name</i><!--/s1--><template id="s2"></template><i>cart</i><!--/s2--><label for="rt-field-0">Search</label><input id="rt-field-0" name="search"><template id="s3"></template><i>broken</i><!--/s3--></body></html><template id="t2"><section><title>The cart</title><template id="s5"></template><i>offers</i><!--/s5--></section></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(2)</script><template id="t3"><em>no offers</em></template><script>$rs(3)</script><template id="t1"><b>slow</b></template><script>$rs(1)</script><template id="t5"><b>slow</b></template><script>$rs(5)</script>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v1</p>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v1</p>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v1</p>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v1</p>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v2</p>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v2</p>
+
+content-type: text/html; charset=utf-8
+<p>v3</p>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v3</p>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v3</p>
+
+content-type: text/html; charset=utf-8
+<p>v4</p>
+
+cache-control: public, max-age=0, s-maxage=900, stale-while-revalidate=31536000
+cache-tag: books
+content-type: text/html; charset=utf-8
+surrogate-key: books
+<p>v3</p>
+
+content-type: text/html; charset=utf-8
+<!DOCTYPE html><html lang="en"><body><title>The shop</title><template id="s0"></template><i>books</i><!--/s0--><template id="s2"></template><i>cart</i><!--/s2--><label for="rt-field-3">Search</label><input id="rt-field-3" name="search"><template id="s4"></template><i>broken</i><!--/s4--></body></html><template id="t2"><section><title>The cart</title><template id="s5"></template><i>offers</i><!--/s5--></section></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(2)</script><template id="t0"><ul><li>Kindred</li></ul><template id="s1"></template><i>name</i><!--/s1--></template><script>$rs(0)</script><template id="t4"><em>no offers</em></template><script>$rs(4)</script><template id="t5"><b>ana</b></template><script>$rs(5)</script><template id="t1"><b>ana</b></template><script>$rs(1)</script>
+
+[{"address":"/","headers":["content-type","text/html; charset=utf-8",":holes","1 0:.2"],"html":"<!DOCTYPE html><html lang=\"en\"><head><script type=\"module\" src=\"/_a/rt.js\"></script><link rel=\"modulepreload\" href=\"/_a/a.js\"></head><body><rt-island data-i=\"/_a/a.js#Kept\" data-p=\"{&quot;name&quot;:&quot;all&quot;}\"><p><!--[-->all<!--]--></p></rt-island><template id=\"s0\"></template><i>name</i><!--/s0--></body></html>"}]
+
+cache-control: private, no-cache
+content-type: text/html; charset=utf-8
+vary: accept-encoding
+<!DOCTYPE html><html lang="en"><head><script type="module" src="/_a/rt.js"></script><link rel="modulepreload" href="/_a/a.js"></head><body><rt-island data-i="/_a/a.js#Kept" data-p="{&quot;name&quot;:&quot;all&quot;}"><p><!--[-->all<!--]--></p></rt-island><template id="s0"></template><i>name</i><!--/s0--></body></html><template id="t0"><rt-island data-i="/_a/b.js#Asked" data-p="{&quot;name&quot;:&quot;ana&quot;}"><b><!--[-->ana<!--]--></b></rt-island></template><template id="h0"><script type="module" src="/_a/rt.js"></script><link rel="modulepreload" href="/_a/b.js"></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script>

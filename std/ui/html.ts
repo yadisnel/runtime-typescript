@@ -2,6 +2,7 @@
 import type { Ctx } from "../web/context.ts";
 import { type Around, around, outward, within } from "./around.ts";
 import { escapedText } from "./escape.ts";
+import { Holes } from "./holes.ts";
 import { BASE_PATH } from "./routes.ts";
 
 export type Element =
@@ -78,7 +79,9 @@ export class Page {
   readonly ctx: Ctx | null;
   /** Whether the headers of the answer have gone. */
   hasBegun = false;
-  title: Output | null = null;
+  /** Those of a page with a shell. */
+  readonly holes: Holes | null;
+  #title: Output | null = null;
   /** The elements of the head by what each one is; a later one takes the place of an earlier one. */
   head: [key: string, content: Output][] = [];
   /** The blocks whose places are in what was written, and whose content is still to be sent. */
@@ -94,53 +97,78 @@ export class Page {
   constructor(isWhole: boolean, ctx: Ctx | null) {
     this.isWhole = isWhole;
     this.ctx = ctx;
+    const holes = ctx?.holes$;
+    this.holes = holes instanceof Holes ? holes : null;
+    this.#nextId = this.holes?.nextId ?? 0;
+  }
+
+  get title(): Output | null {
+    return this.#title;
+  }
+
+  set title(content: Output | null) {
+    if (content === null || !this.#isInShell(content)) {
+      this.#title = content;
+    }
+  }
+
+  /** Whether the shell that the browser has gives `content` already. */
+  #isInShell(content: Output): boolean {
+    return this.holes?.isShell === false && !content.isInHole;
   }
 
   newId(): i32 {
     const id = this.#nextId;
     this.#nextId += 1;
+    if (this.holes?.isShell === true) {
+      this.holes.nextId = this.#nextId;
+    }
     return id;
   }
 
   keep(key: string, content: Output): void {
+    if (this.#isInShell(content)) {
+      return;
+    }
     if (key !== "") {
       this.head = this.head.filter(([known]) => known !== key);
     }
     this.head.push([key, content]);
   }
 
-  /** Puts `html` in the head, in the place of what `key` had. */
-  write(key: string, html: string): void {
+  /** Puts `html`, which something of `from` needs, in the head, in the place of what `key` had. */
+  write(key: string, html: string, from: Output): void {
     const output = new Output(this, { choice: null, boundary: null });
+    output.isInHole = from.isInHole;
     output.raw(html);
     this.keep(key, output);
   }
 
-  /** Runs the module `url`, which starts the islands and follows the links. */
-  script(url: string): void {
-    if (this.#script === "") {
+  /** Runs the module `url`, which starts the islands of `from` and follows its links. */
+  script(url: string, from: Output): void {
+    if (this.#script === "" && !this.#isInShell(from)) {
       this.#script = url;
       const base = BASE_PATH === "" ? "" : ` data-b="${BASE_PATH}"`;
-      this.write("", `<script type="module" src="${url}"${base}></script>`);
+      this.write("", `<script type="module" src="${url}"${base}></script>`, from);
     }
   }
 
-  /** Loads the module `url` of an island before the script asks for it. */
-  preload(url: string): void {
-    if (!this.#modules.includes(url)) {
+  /** Loads the module `url` of an island of `from` before the script asks for it. */
+  preload(url: string, from: Output): void {
+    if (!this.#modules.includes(url) && !this.#isInShell(from)) {
       this.#modules.push(url);
     }
   }
 
   /** Takes the elements of the head that no chunk has had. */
   takeHead(): string {
-    const title = this.title === null ? "" : `<title>${this.title.text()}</title>`;
+    const title = this.#title === null ? "" : `<title>${this.#title.text()}</title>`;
     const modules = this.#modules
       .slice(this.#sent)
       .map((url) => `<link rel="modulepreload" href="${url}">`);
     this.#sent = this.#modules.length;
     const all = title + this.head.map(([, content]) => content.text()).join("") + modules.join("");
-    this.title = null;
+    this.#title = null;
     this.head = [];
     return all;
   }
@@ -202,7 +230,7 @@ class Waiting {
 }
 
 /** The content of a block when every part is known; one that fails is what the nearest `ErrorBoundary` renders. */
-async function contentOf(
+export async function contentOf(
   content: Output,
   values: Around | null,
   start: () => void = () => {},
@@ -218,7 +246,7 @@ async function contentOf(
     if (boundary === null) {
       throw error;
     }
-    const instead = content.inner({ choice, boundary: boundary.outer });
+    const instead = content.instead({ choice, boundary: boundary.outer });
     const outer = outward(values, boundary.depth);
     // What it renders may throw too, which is for the one around it.
     return await contentOf(instead, outer, () =>
@@ -239,18 +267,42 @@ export class Output {
   waiting: Waiting | null = null;
   /** Whether the browser finds here the nodes of an island: each value is between two comments. */
   isIsland = false;
+  /** Whether it goes in a hole of a page with a shell. */
+  isInHole = false;
   readonly #parts: (Block | Gap | Output | string)[] = [];
+  /** The one that it is inside of, and its place among those of that one. */
+  readonly #outer: Output | null;
+  readonly #place: i32;
+  /** How many there are inside this one. */
+  #count: i32 = 0;
 
-  constructor(page: Page, scope: Scope) {
+  constructor(page: Page, scope: Scope, outer: Output | null = null, place: i32 = 0) {
     this.page = page;
     this.scope = scope;
+    this.#outer = outer;
+    this.#place = place;
   }
 
   /** An empty output for something inside this one. */
   inner(scope: Scope): Output {
-    const content = new Output(this.page, scope);
+    this.#count += 1;
+    return this.#like(new Output(this.page, scope, this, this.#count));
+  }
+
+  /** An empty output that takes the place of this one. */
+  instead(scope: Scope): Output {
+    return this.#like(new Output(this.page, scope, this.#outer, this.#place));
+  }
+
+  #like(content: Output): Output {
     content.isIsland = this.isIsland;
+    content.isInHole = this.isInHole;
     return content;
+  }
+
+  /** The places of this output and of those around it, which are the same each time that the page is rendered. */
+  path(): string {
+    return this.#outer === null ? "" : `${this.#outer.path()}.${this.#place}`;
   }
 
   /** Starts a value that may change in the browser. */

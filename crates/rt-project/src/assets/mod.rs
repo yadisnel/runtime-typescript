@@ -40,6 +40,8 @@ pub enum Making<'k> {
         kept: &'k dyn Kept,
         /// The address that the files are served from, when it is not the one of the program.
         cdn: Option<&'k str>,
+        /// Whether they are those of a site without a program, whose pages the build makes.
+        is_static: bool,
         /// Whether the build is of the release mode.
         is_release: bool,
     },

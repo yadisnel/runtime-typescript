@@ -215,12 +215,14 @@ function isWhole(page: Page, late: Promise<string> | null): boolean {
 export async function opened(element: Element, { head, styles, ctx, segments }: Around): Promise<
   Opened
 > {
-  const page = new Page(false, ctx);
+  // One that is made for no request has all its time.
+  const isStill = ctx?.isStill$ === true;
+  const page = new Page(isStill && ctx?.holes$ === null, ctx);
   const output = started(element, page);
   if (output.waiting !== null) {
     await output.waiting.settled();
   }
-  const known = typeof head === "string" ? head : await soon(head);
+  const known = typeof head === "string" ? head : await (isStill ? head.whole : soon(head));
   const last = (known ?? "") + headOfStyles(styles, ctx);
   const late = typeof head !== "string" && known === null ? head.whole : null;
   const taken = segments?.keeps(0) === true ? await segments.taken() : null;
@@ -237,6 +239,25 @@ export async function opened(element: Element, { head, styles, ctx, segments }: 
   const open = scriptOf(ctx?.cspNonce ?? "");
   const following: Following = { late, open, isShared };
   return { shell, rest: isWhole(page, late) ? null : restOf(page, following), segment: "" };
+}
+
+/** What goes in the holes of the page of `ctx`, whose shell has gone. */
+export function filled(element: Element, ctx: Ctx, segments: Segments): AsyncGenerator<
+  string,
+  void,
+  void
+> {
+  const page = new Page(false, ctx);
+  page.hasBegun = true;
+  const output = started(element, page);
+  const late = output.waiting === null ? null : nothingAfter(output.waiting);
+  return restOf(page, { late, open: scriptOf(ctx.cspNonce), isShared: segments.isShared });
+}
+
+/** An empty text when what the shell has is rendered again: there may be holes inside of it. */
+async function nothingAfter(shell: { settled(): Promise<void> }): Promise<string> {
+  await shell.settled();
+  return "";
 }
 
 /** The chunks of a page: what is around the blocks that wait, and each one when it is ready, in any order. */

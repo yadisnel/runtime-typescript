@@ -20,7 +20,7 @@ export interface CachedComponentOptions<P extends Serializable> {
 }
 
 /** Where nothing is around. */
-const ALONE = { block: null, choice: null, boundary: null };
+const ALONE = { choice: null, boundary: null };
 
 /** Its page is one of its own: what is around the component is not among its props, so it does not see it. */
 async function rendered(component: () => Child): Promise<Written> {
@@ -38,7 +38,7 @@ async function rendered(component: () => Child): Promise<Written> {
 }
 
 function raw(to: Output, html: string): Output {
-  const content = to.inner(ALONE);
+  const content = to.inner(to.scope);
   content.raw(html);
   return content;
 }

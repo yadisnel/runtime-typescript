@@ -10,6 +10,7 @@ import { type RobotsRules, robotsText } from "../web/robots.ts";
 import { type SitemapEntry, sitemapFiles } from "../web/sitemap.ts";
 
 const NOT_FOUND = 404;
+const SITEMAP = "/sitemap.xml";
 const SITEMAP_TYPE = "application/xml; charset=utf-8";
 const ROBOTS_TYPE = "text/plain; charset=utf-8";
 /** Five minutes, the time for which the default life of the cache asks nobody. */
@@ -55,6 +56,23 @@ export function sitemap(
     }
     return answer(found[1], SITEMAP_TYPE);
   };
+}
+
+/**
+ * The names of the parts of a sitemap with more than one file, each one as the parameters of an address, for a build that
+ * writes them. Without a `site` there is none: the build says so of `/sitemap.xml`.
+ */
+export async function sitemapParts(
+  site: string,
+  make: () => Promise<SitemapEntry[]> | SitemapEntry[],
+  pages: readonly TextPage[] = [],
+): Promise<string[][]> {
+  if (site === "") {
+    return [];
+  }
+  const address = new URL(site);
+  const files = sitemapFiles(withPages(await make(), pages, address), address);
+  return files.filter(({ path }) => path !== SITEMAP).map(({ path }) => [path.slice(1)]);
 }
 
 /** The default export of `robots.ts` as a handler of `/robots.txt`. */

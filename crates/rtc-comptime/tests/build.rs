@@ -50,6 +50,7 @@ fn evaluated() -> Vec<Evaluated> {
         function: format!("{name}#@comptime"),
         is_copied: false,
         is_schema: false,
+        start: None,
     };
     [(0, "main.ts"), (1, "lib.ts")].map(call).to_vec()
 }

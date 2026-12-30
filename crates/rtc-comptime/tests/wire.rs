@@ -18,7 +18,11 @@ fn module() -> Module {
 }
 
 fn request(initializers: Initializers) -> Request {
-    let evaluation = |function: &str, is_copied| Evaluation { function: function.to_owned(), is_copied };
+    let evaluation = |function: &str, is_copied| Evaluation {
+        function: function.to_owned(),
+        is_copied,
+        start: is_copied.then(|| "start".to_owned()),
+    };
     Request {
         program: Program { modules: vec![module(), Module::default()], initializers, ..Program::default() },
         evaluations: vec![evaluation("main.ts#@comptime", true), evaluation("é", false)],

@@ -72,6 +72,17 @@ impl<'p> Reader<'p> {
         self.error(kept).map_or(Ok(()), Err)
     }
 
+    /// The address of the promise that the object at `kept` has.
+    ///
+    /// # Errors
+    ///
+    /// The error that was thrown instead, or that there is none.
+    pub fn promise(&self, kept: u64) -> Result<u64, Reason> {
+        self.started(kept)?;
+        let (bytes, layout, ..) = self.kept(kept).ok_or_else(|| Reason::Unfit("no promise".to_owned()))?;
+        Ok(word(&bytes, layout.fields[VALUE as usize].offset as usize, Scalar::I64))
+    }
+
     /// The bytes of the object at `kept` with the layout of its shape, and its module and shape.
     fn kept(&self, kept: u64) -> Option<(Vec<u8>, ShapeLayout, usize, u32)> {
         let Object::Shaped { type_id, bytes } = self.loaded.object(kept) else { return None };

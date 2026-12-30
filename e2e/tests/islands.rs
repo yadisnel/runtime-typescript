@@ -36,3 +36,14 @@ fn the_islands_of_a_page_work_in_a_browser() {
         ]
     );
 }
+
+#[test]
+fn the_islands_of_the_parts_that_come_later_work_too() {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("islands-streamed");
+    let _ = std::fs::remove_dir_all(&place);
+    let program = Toolchain::install(&place).program("islands", &place);
+    let server = Server::start(&program, &[("RT_CORES", "1")]);
+    let url = format!("http://localhost:{}/streamed", server.address.port());
+    let _browser = Browser::open(&url, &place.join("profile"));
+    assert_eq!(shown(server.address, |seen| !seen.is_empty()), "streamed 2");
+}

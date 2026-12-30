@@ -3,13 +3,15 @@ import type { Sendable } from "../core/sendable.ts";
 import { error as report } from "../lang/console.ts";
 import { i64 } from "../num/convert.ts";
 import { monotonicNanos } from "../time/clock.ts";
+import { drafts, type Tagged } from "../web/drafts.ts";
+import { noRequest } from "../web/no_request.ts";
 import { isDrafting } from "./draft.ts";
 import { countRead, refreshes } from "./figures.ts";
 import { type CacheLife, type Life, lifeOf, NEVER } from "./life.ts";
 import { detached, programSetting, valueKey, valueSize } from "./native.ts";
 import { isBefore, step } from "./paths.ts";
 import { type Kept, Room } from "./room.ts";
-import { index, made, Making, pass, type Tagged, unindex } from "./tags.ts";
+import { index, isMaking, made, Making, pass, unindex } from "./tags.ts";
 
 /** What a cached function may give: what can be copied, as each reader gets a copy of its own. */
 export type Serializable = Sendable;
@@ -91,9 +93,7 @@ class Results<R> {
     const now = monotonicNanos();
     if (entry === undefined || now >= entry.last || isBefore(entry.begun)) {
       countRead("miss");
-      const { value, tags } = await this.#made(key, source);
-      pass(tags);
-      return structuredClone(value);
+      return this.#taken(await this.#made(key, source));
     }
     room.touch(entry);
     const isOld = now >= entry.old;
@@ -102,8 +102,23 @@ class Results<R> {
       refreshes.inc();
       detached(this.#refresh(key, source));
     }
-    pass(entry.tags);
-    return structuredClone(entry.value);
+    return this.#taken(isOld && isMaking() ? await this.#newer(key, entry) : entry);
+  }
+
+  /** A copy of a result for one reader, whose own result has its tags and its times. */
+  #taken({ value, tags }: Result<R>): R {
+    pass(tags, this.#life);
+    return structuredClone(value);
+  }
+
+  /** The result that is being made in the place of `entry`, or `entry` when it fails: whoever makes another keeps it. */
+  async #newer(key: string, entry: Entry<R>): Promise<Result<R>> {
+    try {
+      return await this.#making.get(key)?.result ?? entry;
+    } catch {
+      // The refresh has written the error in the log.
+      return entry;
+    }
   }
 
   /** The result that is being made, or a new one. */
@@ -229,4 +244,8 @@ export function cached<A extends Sendable[], R extends Serializable>(
  * }
  * ```
  */
-export async function connection(): Promise<void> {}
+export async function connection(): Promise<void> {
+  if (drafts.isStill?.() === true) {
+    throw noRequest("connection()");
+  }
+}

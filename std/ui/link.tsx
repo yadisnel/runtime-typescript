@@ -52,7 +52,7 @@ export function Link({
   ].filter((one) => one !== "");
   return new Html((to) => {
     if (ROUTER !== "" && to.page.ctx !== null) {
-      to.page.script(ROUTER);
+      to.page.script(ROUTER, to);
     }
     to.element(<a {...rest} href={BASE_PATH + href} data-rt-link={how.join(" ")}>{children}</a>);
   });
