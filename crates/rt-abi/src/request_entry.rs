@@ -54,7 +54,7 @@ pub struct Received {
 /// What the program answers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reply {
-    /// The status, from 200 to 599.
+    /// The status, from 200 to 599, or 101 for a WebSocket.
     pub status: u16,
     /// The text of the status; empty for the usual one.
     pub reason: String,

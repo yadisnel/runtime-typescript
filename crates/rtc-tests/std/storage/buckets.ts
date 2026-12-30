@@ -18,7 +18,7 @@ async function failure(name: string, run: () => Promise<unknown>): Promise<void>
 
 function shown(info: ObjectInfo): string {
   const metadata = [...info.metadata].map(([name, value]) => `${name}=${value}`).toSorted();
-  const isNow = info.lastModified !== null && Timestamp.now().since(info.lastModified).totalSeconds() < 60;
+  const isNow = info.lastModified !== null && info.lastModified.until(Timestamp.now()).totalSeconds() < 60;
   const parts = [info.key, info.size, info.contentType, info.cacheControl, metadata.join("&"), isNow, info.isPrefix];
   return parts.join(" | ");
 }

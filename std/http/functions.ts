@@ -78,9 +78,14 @@ class Functions {
 export function withFunctions(all: readonly Exported[], app: Application): Application {
   const functions = new Functions(all);
   return {
+    // The functions ask for their bodies once they have said how long one may be.
+    takesBodies$: true,
     async fetch(req: Request, ctx: Ctx): Promise<Response> {
       const { pathname } = ctx.url;
       if (pathname !== PATH && !pathname.startsWith(`${PATH}/`)) {
+        if (app.takesBodies$ !== true) {
+          await ctx.whole$();
+        }
         return await app.fetch(req, ctx);
       }
       const inner = async (): Promise<Response> =>

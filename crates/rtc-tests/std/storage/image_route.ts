@@ -1,10 +1,11 @@
 // `imageRoute` (051 FR-005): the formats, the folder of the images, what changes and what is refused.
 import { Bytes } from "rt:bytes";
+import { HashMap } from "rt:collections";
 import { path, readDir, tempDir } from "rt:fs";
 import { HttpError } from "rt:http";
 import { image, imageRoute, storage } from "rt:storage";
 import { replaceClock } from "rt:time/clock";
-import { replaceServers } from "rt:http/client/replaced";
+import { mockFetch } from "rt:test";
 import { Ctx } from "rt:web/context";
 
 const DRAWING =
@@ -85,17 +86,18 @@ export async function run(): Promise<string> {
   await ask("when it is gone", "src=drawing&w=100", "image/webp");
   lines.push(`files: ${await countOf(cacheDir)}`);
 
-  replaceServers(async ({ url }) => {
-    if (url.href.endsWith("gone")) {
+  const answered = ({ url }: Request): Response => {
+    if (url.endsWith("gone")) {
       return new Response(null, { status: 404 });
     }
-    if (url.href.endsWith("broken")) {
+    if (url.endsWith("broken")) {
       return new Response(null, { status: 500 });
     }
-    const size = url.href.endsWith("large") ? 6000 : 0;
+    const size = url.endsWith("large") ? 6000 : 0;
     const body = Bytes.concat([drawing, Bytes.from(new Uint8Array(size))]).toUint8Array();
     return new Response(body, { headers: { etag: "x" } });
-  });
+  };
+  const servers = mockFetch(new HashMap([["*", answered]]));
   const places = [
     "https://images.example/a.png",
     "https://other.example/photos/a.png",
@@ -110,7 +112,7 @@ export async function run(): Promise<string> {
   for (const place of places) {
     await ask(place, `src=${encodeURIComponent(place)}&w=4`, "image/webp");
   }
-  replaceServers(null);
+  servers.restore();
   replaceClock(null);
   return lines.join("\n");
 }

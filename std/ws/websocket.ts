@@ -12,7 +12,8 @@ import type { Call } from "../lang/calls.ts";
 import { retyped } from "../lang/native.ts";
 import { answered, doneNow, NONE } from "../net/calls.ts";
 import { numberOf, wholeOf } from "../net/native.ts";
-import { fire, Handler, unattended } from "../net/targets.ts";
+import { fire, Handler } from "../net/targets.ts";
+import { unattended } from "../web/unattended.ts";
 import { checkedProtocols, LOST, type Opened, opened } from "./opening.ts";
 
 /** What a message of bytes comes as. The `"blob"` of browsers has no class yet (JD-161). */

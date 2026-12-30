@@ -18,6 +18,7 @@ pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
 use rt_runtime::{Alarm, ListenOptions, Owner, app, core_id, listen, requests, spawn, turn};
 
+use crate::accepted::Accepted;
 use crate::assets::{FileBody, ServedAssets};
 use crate::connection::{self, Asking, Shared};
 use crate::dev::{self, Dev};
@@ -159,6 +160,8 @@ pub(crate) enum Apart {
     File(FileBody),
     /// What the program gives in chunks.
     Stream(Rc<Sending>),
+    /// A WebSocket, in place of a body.
+    Socket(Rc<Accepted>),
 }
 
 /// An answer, and what the protocol has apart: the text of the status and the body.
@@ -211,6 +214,9 @@ fn replied(reply: Reply, exchange: &Exchange) -> Answered {
         }
         if let Some(sending) = exchange.kept::<Sending>(place) {
             return Some(Apart::Stream(sending));
+        }
+        if let Some(accepted) = exchange.kept::<Accepted>(place) {
+            return Some(Apart::Socket(accepted));
         }
         let (method, headers) = exchange.read(|received| (received.method.clone(), received.headers.clone()));
         let opened = exchange.kept::<Opened>(place);

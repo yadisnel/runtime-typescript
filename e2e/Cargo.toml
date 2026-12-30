@@ -20,6 +20,9 @@ path = "src/lib.rs"
 rt-deflate = { path = "../crates/rt-deflate" }
 rt-names = { path = "../crates/rt-names" }
 
+[dev-dependencies]
+rt-std-http = { path = "../crates/rt-std-http" }
+
 [features]
 # The tests that need the databases of `compose.yaml`, which `scripts/test-databases.sh` starts.
 databases = []
@@ -123,6 +126,14 @@ path = "tests/new_project_tsc.rs"
 [[test]]
 name = "smp"
 path = "tests/smp.rs"
+
+[[test]]
+name = "functions"
+path = "tests/functions.rs"
+
+[[test]]
+name = "sockets"
+path = "tests/sockets.rs"
 
 [[test]]
 name = "logs"

@@ -18,6 +18,8 @@ use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::{Conn, Incoming, Part, Response};
 use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
 
+use crate::accepted::Accepted;
+use crate::accepted_link;
 use crate::assets::FileBody;
 use crate::dev::Answer;
 use crate::dev_link;
@@ -129,6 +131,10 @@ pub(crate) struct Connection {
     files: RefCell<HashMap<u32, (FileBody, Record)>>,
     /// The bodies that the programs give in chunks, by their requests.
     streams: RefCell<HashMap<u32, (Rc<Sending>, Record)>>,
+    /// The WebSocket of the program that the connection has become.
+    socket: OnceCell<Rc<Accepted>>,
+    /// Whether the program of the WebSocket has as many messages as it may.
+    is_full: Cell<bool>,
     /// The bodies that pass their limit and have not come, by their requests.
     uploads: RefCell<HashMap<u32, Rc<Upload>>>,
     /// The requests that run, also those whose client has gone.
@@ -174,6 +180,8 @@ pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Enter
         answers: RefCell::default(),
         files: RefCell::default(),
         streams: RefCell::default(),
+        socket: OnceCell::new(),
+        is_full: Cell::new(false),
         uploads: RefCell::default(),
         running: Rc::default(),
         writing_since_ms: Cell::new(None),
@@ -251,14 +259,40 @@ impl Connection {
         }
         self.ends_since_ms.set(Some(self.shared.now_ms()));
         let mut protocol = self.protocol.borrow_mut();
-        if protocol.is_switched() {
-            protocol.close();
-        } else {
+        if !protocol.is_switched() {
             protocol.drain();
+        } else if self.socket.get().is_none() {
+            protocol.close();
         }
     }
 
-    /// Passes a WebSocket of the browser on to `rt dev`, once the connection is one (041).
+    pub(crate) fn now_ms(&self) -> u64 {
+        self.shared.now_ms()
+    }
+
+    /// Whether the server ends.
+    pub(crate) fn is_ending(&self) -> bool {
+        self.ends_since_ms.get().is_some()
+    }
+
+    /// Whether the client sends no more, or the connection is over.
+    pub(crate) fn has_client_gone(&self) -> bool {
+        self.has_all.get() || self.is_over.get()
+    }
+
+    /// Whether some bytes wait for the socket.
+    pub(crate) fn is_writing(&self) -> bool {
+        self.writing_since_ms.get().is_some()
+    }
+
+    /// Says whether the connection reads.
+    pub(crate) fn set_reading(&self, reads: bool) {
+        if self.is_full.replace(!reads) == reads {
+            self.has_moved.set(true);
+        }
+    }
+
+    /// Passes a WebSocket on to the program, or that of a page to `rt dev` (041), once the connection is one.
     async fn link(&self) {
         let is_linked = self.when(|| {
             let is_linked = self.protocol.borrow().is_switched();
@@ -267,7 +301,9 @@ impl Connection {
         if !is_linked.await {
             return;
         }
-        if let Some(dev) = &self.shared.options.dev {
+        if let Some(accepted) = self.socket.get() {
+            accepted_link::speak(self, accepted).await;
+        } else if let Some(dev) = &self.shared.options.dev {
             dev_link::pass(self, &dev.socket).await;
         }
         self.protocol.borrow_mut().close();
@@ -283,8 +319,8 @@ impl Connection {
     async fn read_all(&self, mut reader: Reader<'_>) {
         loop {
             let can_read = self.when(|| {
-                let has_room =
-                    self.is_draining.get() || self.running.get() < RUNNING && self.protocol.borrow().wants_read();
+                let has_room = self.is_draining.get()
+                    || self.running.get() < RUNNING && !self.is_full.get() && self.protocol.borrow().wants_read();
                 self.is_over.get().then_some(false).or(has_room.then_some(true))
             });
             if !can_read.await {
@@ -456,6 +492,19 @@ impl Connection {
                 record.answer(response.status);
                 protocol.start_stream(id, response.status, &response.headers);
                 self.streams.borrow_mut().insert(id, (sending, record));
+            }
+            Some(Apart::Socket(accepted)) => {
+                if protocol.switch(id, &response.headers) {
+                    record.answer(response.status);
+                    let _ = self.socket.set(accepted);
+                } else {
+                    let refused = Response::problem(BAD_REQUEST);
+                    protocol.respond(id, &refused);
+                    record.answer_whole(&refused);
+                    accepted.lose();
+                }
+                self.has_moved.set(true);
+                record.end();
             }
             None => {
                 protocol.respond_with_reason(id, &response, &reason);

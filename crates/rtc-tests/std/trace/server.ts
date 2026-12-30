@@ -13,7 +13,9 @@ function shown(span: EndedSpan): string {
   const { context, parentId, kind, name, attributes, events, failure } = span;
   const values = [...attributes].map(([key, value]) => `${key}=${value}`).join(" ");
   const own = context.traceId === PARENT.split("-")[1] ? "its trace" : "a new trace";
-  return `${kind} ${name} [${parentId}] ${own} ${events.length} ${failure ?? ""}\n  ${values}`;
+  // The span of the server has another identifier each time.
+  const parent = parentId === "" || PARENT.includes(parentId) ? parentId : "another";
+  return `${kind} ${name} [${parent}] ${own} ${events.length} ${failure ?? ""}\n  ${values}`;
 }
 
 async function answer(
@@ -24,7 +26,9 @@ async function answer(
   const request = new Request(url, { headers });
   const ctx = Ctx.of(request, {});
   const served = new Served(0);
-  await traced.run?.(ctx, served, () => work(ctx, served));
+  const end = traced.begin?.(ctx, served);
+  await work(ctx, served);
+  end?.();
 }
 
 export async function run(): Promise<string> {
@@ -35,11 +39,15 @@ export async function run(): Promise<string> {
   tracing.export = (span) => {
     lines.push(shown(span));
   };
-  await answer("http://a.example:8080/users/7?key=secret", [["traceparent", PARENT]], async (ctx, served) => {
-    ctx.route$("/users/:id");
-    served.status = 200;
-    await trace.span("inside", async () => {});
-  });
+  await answer(
+    "http://a.example:8080/users/7?key=secret",
+    [["traceparent", PARENT]],
+    async (ctx, served) => {
+      ctx.route$("/users/:id");
+      served.status = 200;
+      await trace.span("inside", async () => {});
+    },
+  );
   await answer("https://a.example/none", [], async (_ctx, served) => {
     served.status = 404;
   });

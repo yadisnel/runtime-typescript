@@ -7,9 +7,6 @@ export function fire(target: EventTarget, event: Event): void {
   retyped<Event, Fired>(event).dispatch$(retyped<EventTarget, Target>(target), true);
 }
 
-/** Leaves `_task` to itself: when it fails, nothing handles its promise, and the core reports the error. */
-export function unattended(_task: Promise<void>): void {}
-
 /** The handler of an `on…` attribute, which takes its place among the listeners when the program first gives one. */
 export class Handler<E extends Event> {
   readonly #target: EventTarget;

@@ -1,0 +1,31 @@
+avif: avif 4x2 image/avif | Accept | public, max-age=31536000, immutable
+webp: webp 4x2 image/webp | Accept | public, max-age=31536000, immutable
+neither: png 4x2 image/png | Accept | public, max-age=31536000, immutable
+neither, of a photo: jpeg 4x2 image/jpeg | Accept | public, max-age=31536000, immutable
+no wider: webp 8x4 image/webp | Accept | public, max-age=31536000, immutable
+files: 5
+two at once: webp 8x4 image/webp | Accept | public, max-age=31536000, immutable
+two at once: webp 8x4 image/webp | Accept | public, max-age=31536000, immutable
+from the folder: webp 8x4 image/webp | Accept | public, max-age=31536000, immutable
+files: 6
+no width: 400 The parameter w goes once
+another width: 400 The width is not one of 4, 100
+two sources: 400 The parameter src goes once
+no image: 415 The file is no image
+nothing: 404 Not Found
+a key out of the bucket: 400 a key has 1 to 1,024 bytes, and no `.` or `..` between its slashes
+another method: 405 The method POST is not one of GET, HEAD
+a large file: 413 The image has more than 5000 bytes
+as it was for a while: webp 8x4 image/webp | Accept | public, max-age=31536000, immutable
+as it is: webp 2x1 image/webp | Accept | public, max-age=31536000, immutable
+when it is gone: 404 Not Found
+files: 2
+https://images.example/a.png: webp 4x2 image/webp | Accept | public, max-age=31536000, immutable
+https://other.example/photos/a.png: webp 4x2 image/webp | Accept | public, max-age=31536000, immutable
+https://other.example/a.png: 400 The address of `src` is not one of those allowed
+http://images.example/a.png: 400 The address of `src` is not one of those allowed
+https://images.example:8443/a.png: 400 The address of `src` is not one of those allowed
+https://images.example/gone: 404 Not Found
+https://images.example/broken: 502 images.example answered 500
+https://images.example/large: 413 The image has more than 5000 bytes
+file:///etc/passwd: 400 The address of `src` is not one of those allowed

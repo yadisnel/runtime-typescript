@@ -10,8 +10,9 @@ use crate::xml::{Element, parse};
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const METADATA: &str = "x-amz-meta-";
 
-/// The names of the errors of a connection that will be the same the next time.
-const LASTING: [&str; 3] = ["ERR_TLS", "ERR_DESTINATION", "ENOTFOUND"];
+/// The errors of a connection that will be the same the next time.
+const LASTING: [&str; 5] =
+    ["ERR_TLS_CERT", "ERR_TLS_CONFIG", "ERR_TLS_HANDSHAKE", "ERR_DESTINATION_BLOCKED", "ENOTFOUND"];
 
 /// An error of the server, or of the way to it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -44,7 +45,7 @@ impl Refusal {
     #[must_use]
     pub fn is_transient(&self) -> bool {
         if self.status == 0 {
-            return !LASTING.iter().any(|name| self.code.starts_with(name));
+            return !LASTING.contains(&self.code.as_str());
         }
         // The 200 is that of an upload that failed after its answer started.
         let is_named = matches!(

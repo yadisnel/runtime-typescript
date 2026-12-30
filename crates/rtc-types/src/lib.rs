@@ -539,11 +539,7 @@ fn check_texts<'r>(
     program.application = served.and_then(|application| application.main());
     program.router = router.map(|router| router.text.clone());
     program.functions = functions.filter(|_| served.is_some());
-    diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
-    // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
-    // as the official compiler does; the order of the errors at one place stays that of the checks.
-    let mut seen = std::collections::HashSet::new();
-    diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
+    put_in_order(&mut diagnostics);
     // An error of the text of a module hides every other one, as in the official compiler.
     let of_the_text = std::mem::take(&mut checker.declared.parse_errors);
     if !of_the_text.is_empty() {
@@ -560,6 +556,15 @@ fn check_texts<'r>(
     diagnostics.retain(|d| d.file < written);
     close(&mut program, checker);
     Checked { diagnostics, program, plain: None }
+}
+
+/// Sorts `diagnostics` by their places. A part checked twice (the elaboration of `satisfies`, a type literal read again)
+/// reports the same error once, as the official compiler does; the order of the errors at one place stays that of the
+/// checks.
+fn put_in_order(diagnostics: &mut Vec<Diagnostic>) {
+    diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
+    let mut seen = std::collections::HashSet::new();
+    diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
 }
 
 /// Leaves `program` as the passes after `checker` read it.

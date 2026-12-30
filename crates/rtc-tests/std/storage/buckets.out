@@ -1,0 +1,29 @@
+the same bytes, the same tag: true
+a/one.txt | 5 | text/plain | no-store | owner=ana&place=Vigo | true | false
+hello
+ell of 5
+four | 5 |  |  |  | true | false
+null
+null
+copy | 5 | text/plain | no-store | owner=ana&place=Vigo | true | false
+all: a/b/three | 2 |  |  |  | true | false
+all: a/b/two | 3 |  |  |  | true | false
+all: a/one.txt | 5 |  |  |  | true | false
+all: copy | 5 |  |  |  | true | false
+all: four | 5 |  |  |  | true | false
+in a/: a/one.txt | 5 |  |  |  | true | false
+in a/: a/b/ | 0 |  |  |  | false | true
+left: four
+no key: ERR_STORAGE_KEY a key has 1 to 1,024 bytes, and no `.` or `..` between its slashes
+a key out of the folder: ERR_STORAGE_KEY a key has 1 to 1,024 bytes, and no `.` or `..` between its slashes
+a range after the end: ERR_STORAGE_OPTIONS the range starts after the end of the object
+a header of two lines: ERR_STORAGE_OPTIONS the headers and the metadata are printable ASCII, and the metadata has 2,048 bytes at most
+a stream that is short: ERR_STORAGE_OPTIONS the stream does not have 2 bytes
+a stream that is long: ERR_STORAGE_OPTIONS the stream does not have 2 bytes
+a copy of nothing: ERR_STORAGE_NOT_FOUND there is no object `nothing`
+no time: ERR_STORAGE_OPTIONS a signed address is good for 1 second to 7 days
+too long: ERR_STORAGE_OPTIONS a signed address is good for 1 second to 7 days
+files: 1
+https://photos.s3.eu-west-1.amazonaws.com/a%20b 300
+https://photos.s3.eu-west-1.amazonaws.com/ key policy x-amz-algorithm x-amz-credential x-amz-date x-amz-signature
+half a key: ERR_STORAGE_CONFIG `accessKeyId` and `secretAccessKey` go together

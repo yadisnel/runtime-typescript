@@ -1,0 +1,21 @@
+rt_sql_errors_total{database="shop",statement="insert into items (id) values (?)"} 2
+rt_sql_pool_wait_seconds_count{database="shop"} 16
+rt_sql_queries_total{database="shop",statement="create table items (id integer primary key)"} 2
+rt_sql_queries_total{database="shop",statement="insert into items (id) values (?)"} 6
+rt_sql_queries_total{database="shop",statement="select id from items where id in (?)"} 4
+rt_sql_queries_total{database="shop",statement="select id from items"} 2
+rt_sql_queries_total{database="shop",statement="begin immediate"} 2
+rt_sql_queries_total{database="shop",statement="savepoint"} 2
+rt_sql_queries_total{database="shop",statement="delete from items where id = ?"} 2
+rt_sql_queries_total{database="shop",statement="release savepoint"} 2
+rt_sql_queries_total{database="shop",statement="commit"} 2
+rt_sql_query_duration_seconds_count{database="shop",statement="create table items (id integer primary key)"} 2
+rt_sql_query_duration_seconds_count{database="shop",statement="insert into items (id) values (?)"} 6
+rt_sql_query_duration_seconds_count{database="shop",statement="select id from items where id in (?)"} 4
+rt_sql_query_duration_seconds_count{database="shop",statement="select id from items"} 2
+rt_sql_query_duration_seconds_count{database="shop",statement="begin immediate"} 2
+rt_sql_query_duration_seconds_count{database="shop",statement="savepoint"} 2
+rt_sql_query_duration_seconds_count{database="shop",statement="delete from items where id = ?"} 2
+rt_sql_query_duration_seconds_count{database="shop",statement="release savepoint"} 2
+rt_sql_query_duration_seconds_count{database="shop",statement="commit"} 2
+with other: 2

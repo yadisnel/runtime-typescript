@@ -13,6 +13,7 @@ import { numberOf, requestModule, requestPart, wholeOf } from "./native.ts";
 import { ReadableStream, type ReadableStreamDefaultReader } from "./readable.ts";
 import { type ReadableByteStreamController } from "./readable_bytes.ts";
 import { ReceivedBody } from "./received_body.ts";
+import { unattended } from "./unattended.ts";
 
 const LIMIT: i64 = 0;
 const HOLD: i64 = 1;
@@ -28,6 +29,7 @@ const WRITE: i64 = 10;
 const FINISH: i64 = 11;
 const LOG: i64 = 19;
 const ROUTE: i64 = 20;
+const DRAIN: i64 = 24;
 /** The number of a request that is of no server. */
 const NONE = 0;
 /** The places of what the server says of a file. */
@@ -90,7 +92,8 @@ export class Served {
     this.body = new ReceivedBody(id);
   }
 
-  #call(operation: i64): Call {
+  /** A call about the request. */
+  call(operation: i64): Call {
     return new Call(requestModule(), operation).number(wholeOf(this.#id));
   }
 
@@ -106,24 +109,41 @@ export class Served {
 
   /** Gives its line in the log the level with a number; one below zero leaves it without a line. */
   log(level: number): void {
-    done(this.#call(LOG).number(wholeOf(level)));
+    done(this.call(LOG).number(wholeOf(level)));
   }
 
   /** Says the pattern of its route to the log. */
   route(pattern: string): void {
     if (this.#id !== NONE) {
-      done(this.#call(ROUTE).text(pattern));
+      done(this.call(ROUTE).text(pattern));
     }
   }
 
   /** Gives it so many milliseconds from when it came. */
   limit(millis: i64): void {
-    done(this.#call(LIMIT).number(millis));
+    done(this.call(LIMIT).number(millis));
   }
 
   /** How many cores answer the requests of the program. */
   cores(): number {
-    return numberOf(done(this.#call(CORES)));
+    return numberOf(done(this.call(CORES)));
+  }
+
+  /** Calls `f` when the server begins to end, if the request is still there. */
+  onDrain(f: () => void): void {
+    if (this.#id !== NONE) {
+      unattended(this.#drained(f));
+    }
+  }
+
+  async #drained(f: () => void): Promise<void> {
+    const call = this.call(DRAIN);
+    await call.start();
+    const isEnding = call.numberAt(0) === 1;
+    call.end();
+    if (isEnding) {
+      f();
+    }
   }
 
   /** Keeps it after its answer until `work` ends. */
@@ -147,13 +167,13 @@ export class Served {
   }
 
   async #hold(work: Promise<unknown>): Promise<void> {
-    done(this.#call(HOLD));
+    done(this.call(HOLD));
     try {
       await work;
     } catch (error) {
       this.#failed(error);
     } finally {
-      done(this.#call(RELEASE));
+      done(this.call(RELEASE));
     }
   }
 
@@ -162,7 +182,7 @@ export class Served {
     if (path === "" || path.includes(NUL)) {
       throw invalidPath();
     }
-    const call = await opened(this.#call(FILE).text(path));
+    const call = await opened(this.call(FILE).text(path));
     const place = call.numberAt(0);
     const length = call.numberAt(LENGTH);
     const body = this.#id === NONE
@@ -189,7 +209,7 @@ export class Served {
       type: "bytes",
       pull: async (given) => {
         const controller: ReadableByteStreamController = retyped(given);
-        const call = await opened(this.#call(READ).number(place).number(first));
+        const call = await opened(this.call(READ).number(place).number(first));
         const length = call.numberAt(0);
         const chunk = bytesFrom(call, length);
         call.end();
@@ -206,12 +226,12 @@ export class Served {
 
   /** Leaves `bytes` for its answer, and gives their place. */
   leave(bytes: Uint8Array): i64 {
-    return done(withBytes(this.#call(BYTES), bytes));
+    return done(withBytes(this.call(BYTES), bytes));
   }
 
   /** Begins a body in chunks, and gives its place. `send` or `skip` ends it. */
   begin(): i64 {
-    return done(this.#call(STREAM));
+    return done(this.call(STREAM));
   }
 
   /**
@@ -257,12 +277,12 @@ export class Served {
   }
 
   #finish(place: i64, isWhole: boolean): void {
-    done(this.#call(FINISH).number(place).flag(isWhole));
+    done(this.call(FINISH).number(place).flag(isWhole));
   }
 
   /** Gives the client a chunk once it has the one before; whether it takes it. */
   async #write(place: i64, chunk: Uint8Array): Promise<boolean> {
-    const call = withBytes(this.#call(WRITE).number(place), chunk);
+    const call = withBytes(this.call(WRITE).number(place), chunk);
     await call.start();
     const isTaken = call.numberAt(0) === 1;
     call.end();
@@ -275,7 +295,7 @@ export class Served {
     if (signal === undefined) {
       signal = Signal.new$();
       this.#signal = signal;
-      abort(signal, done(this.#call(LEFT)));
+      abort(signal, done(this.call(LEFT)));
       if (!signal.aborted) {
         this.#works.push(this.#watch(signal));
       }
@@ -284,7 +304,7 @@ export class Served {
   }
 
   async #watch(signal: Signal): Promise<void> {
-    const call = this.#call(WATCH);
+    const call = this.call(WATCH);
     await call.start();
     const left = call.numberAt(0);
     call.end();

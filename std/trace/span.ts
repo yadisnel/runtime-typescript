@@ -154,6 +154,25 @@ function started(name: string, options: SpanOptions | undefined): Span {
   return span;
 }
 
+/** Puts a new span among those that have not ended, and gives its number. */
+function opened(own: Span): i64 {
+  last += 1;
+  open.set(last, own);
+  return last;
+}
+
+/** Ends the span with a number. */
+function closed(id: i64, own: Span, rest: (() => Promise<void>) | undefined): void {
+  if (own.context.isSampled) {
+    tracing.export(ended(own));
+  }
+  if (rest === undefined) {
+    open.delete(id);
+  } else {
+    detached(forget(id, rest));
+  }
+}
+
 /** Runs `f` in a new span, which ends when its promise is settled. */
 export async function span<T>(
   name: string,
@@ -161,24 +180,27 @@ export async function span<T>(
   options?: SpanOptions,
 ): Promise<T> {
   const own = started(name, options);
-  last += 1;
-  const id = last;
-  open.set(id, own);
+  const id = opened(own);
   try {
     return await inside(id, own, f);
   } catch (error) {
     own.recordError(error instanceof Error ? error : new Error(String(error)));
     throw error;
   } finally {
-    if (own.context.isSampled) {
-      tracing.export(ended(own));
-    }
-    if (options?.rest === undefined) {
-      open.delete(id);
-    } else {
-      detached(forget(id, options.rest));
-    }
+    closed(id, own, options?.rest);
   }
+}
+
+/** Begins a span of the code that runs, and of what goes on after each `await` of it, until it calls `end`. */
+export function begun(name: string, options: SpanOptions): { own: Span; end: () => void } {
+  const own = started(name, options);
+  const id = opened(own);
+  const before = taskContextSet(id);
+  const end = (): void => {
+    taskContextSet(before);
+    closed(id, own, options.rest);
+  };
+  return { own, end };
 }
 
 async function forget(id: i64, rest: () => Promise<void>): Promise<void> {

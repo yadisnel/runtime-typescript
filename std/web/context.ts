@@ -285,6 +285,16 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     this.#shared.served.keep(p);
   }
 
+  /** The request in the server. */
+  get served$(): Served {
+    return this.#shared.served;
+  }
+
+  /** Calls `f` when the server begins to end, if the request is still there. */
+  onDrain$(f: () => void): void {
+    this.#shared.served.onDrain(f);
+  }
+
   /** Gives the line of the request in the log the level with a number; one below zero leaves it without a line. */
   log$(level: number): void {
     this.#shared.served.log(level);
