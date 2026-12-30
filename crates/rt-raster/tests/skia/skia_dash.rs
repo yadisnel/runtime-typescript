@@ -35,11 +35,10 @@ fn infinite_dash() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = true;
 
-    let mut stroke = Stroke::default();
-    stroke.dash = StrokeDash::new(vec![0.2, 0.2], 0.0);
+    let stroke = Stroke { dash: StrokeDash::new(vec![0.2, 0.2], 0.0), ..Default::default() };
 
     let mut pixmap = Pixmap::new(100, 100).unwrap();
-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None); // Doesn't draw anything.
+    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
 
-    assert!(true);
+    assert!(pixmap.data().iter().all(|byte| *byte == 0), "it draws nothing");
 }

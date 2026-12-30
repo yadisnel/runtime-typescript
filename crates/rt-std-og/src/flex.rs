@@ -3,7 +3,7 @@
 
 use crate::items::{Item, fill, spread, within};
 use crate::number::{Length, many};
-use crate::style::{Place, Wrap};
+use crate::style::{Place, Position, Wrap};
 use crate::tree::{Node, Room, Tree, edges};
 
 /// A box with its children in their places.
@@ -50,7 +50,7 @@ impl<'t, 'f, 'a> Flex<'t, 'f, 'a> {
 
     pub fn flow(&self) -> Flow {
         let (absolute, flowing): (Vec<usize>, Vec<usize>) =
-            self.node.children.iter().partition(|id| self.tree.nodes[**id].style.is_absolute);
+            self.node.children.iter().partition(|id| self.tree.nodes[**id].style.position == Position::Absolute);
         let mut items: Vec<Item> = flowing.into_iter().map(|id| self.item(id)).collect();
         let gap = self.gaps();
         let mut rows = self.rows(&items, gap[0]);
@@ -145,8 +145,14 @@ impl<'t, 'f, 'a> Flex<'t, 'f, 'a> {
     /// How long the content of a child makes it on the main axis: in as much width as it wants, or in `width`.
     fn content(&self, item: &Item, width: Option<f32>) -> f32 {
         let across = self.known_across(item);
-        let width = if self.main == 0 { width } else { self.width.map(|width| width - item.margins(1)) };
+        let width = if self.main == 0 { width } else { self.widest(item) };
         self.tree.size(item.node, self.room([None, across], width))[self.main]
+    }
+
+    /// The width that a child of a column has at most.
+    fn widest(&self, item: &Item) -> Option<f32> {
+        let most = Some(item.limits[1][1]).filter(|most| most.is_finite());
+        self.width.map(|width| within(width - item.margins(1), item.limits[1])).or(most)
     }
 
     fn is_stretched(&self, item: &Item) -> bool {
@@ -171,7 +177,7 @@ impl<'t, 'f, 'a> Flex<'t, 'f, 'a> {
     /// The size across of a child that has its size along the line.
     fn across(&self, item: &Item) -> f32 {
         self.known_across(item).unwrap_or_else(|| {
-            let width = if self.main == 1 { self.width.map(|width| width - item.margins(1)) } else { None };
+            let width = if self.main == 1 { self.widest(item) } else { None };
             let size = self.tree.size(item.node, self.room([Some(item.size[0]), None], width));
             within(size[1 - self.main], item.limits[1])
         })
@@ -229,12 +235,15 @@ impl<'t, 'f, 'a> Flex<'t, 'f, 'a> {
         };
         let is_free = autos > 0 && free > 0.0 || !style.is_flexible();
         let [mut at, between] = if is_free { [0.0, 0.0] } else { spread(place, free, items.len()) };
+        let is_mirrored = self.is_mirrored(0);
+        // Where the line starts on the right or at the bottom, the margin of that side goes first.
+        let [first, last] = if is_mirrored { [1, 0] } else { [0, 1] };
         for item in &mut *items {
-            at += item.margin[0][0].unwrap_or(share);
+            at += item.margin[0][first].unwrap_or(share);
             item.at[0] = at;
-            at += item.size[0] + item.margin[0][1].unwrap_or(share) + gap + between;
+            at += item.size[0] + item.margin[0][last].unwrap_or(share) + gap + between;
         }
-        if self.is_mirrored(0) {
+        if is_mirrored {
             for item in items {
                 item.at[0] = long - item.at[0] - item.size[0];
             }
@@ -256,7 +265,10 @@ impl<'t, 'f, 'a> Flex<'t, 'f, 'a> {
                 item.size[1] = within(row.across - item.margins(1), item.limits[1]);
             }
             let free = row.across - item.outer(1);
-            let [before, after] = item.margin[1];
+            let [mut before, mut after] = item.margin[1];
+            if self.is_mirrored(1) {
+                (before, after) = (after, before);
+            }
             let place = match item.align {
                 // These two do not go with the order of the lines.
                 Place::TextStart if self.node.style.wrap == Wrap::Reverse => Place::End,
@@ -324,7 +336,7 @@ impl<'t, 'f, 'a> Flex<'t, 'f, 'a> {
         let is_picture = matches!(self.tree.nodes[id].content, crate::tree::Content::Picture(_));
         // A picture keeps its proportion: only its style says its size.
         let known = if is_picture { [0, 1].map(|axis| style.size[axis].of(Some(whole[axis]))) } else { known };
-        let room = Room { known, width: Some(free[0].max(0.0)), parent: whole.map(Some) };
+        let room = Room { known, width: Some(within(free[0].max(0.0), limits[0])), parent: whole.map(Some) };
         let own = self.tree.size(id, room);
         let own = [0, 1].map(|axis| within(own[axis], limits[axis]));
         let at = [0, 1].map(|axis| {

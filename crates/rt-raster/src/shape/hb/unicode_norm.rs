@@ -2094,6 +2094,7 @@ pub const DECOMPOSITION_TABLE: &[(char, char, Option<char>)] = &[
 
 // The first value is `a << 32 | b`.
 // Sorted by the first value.
+// U+0344, U+0F73, U+0F75 and U+0F81 are not here: Unicode leaves them out of the composition.
 pub const COMPOSITION_TABLE: &[(u64, char)] = &[
     (257698038584, '\u{226E}'),
     (261993005880, '\u{2260}'),
@@ -2584,7 +2585,6 @@ pub const COMPOSITION_TABLE: &[(u64, char)] = &[
     (2396591751940, '\u{0230}'),
     (2400886719236, '\u{0231}'),
     (2826088481548, '\u{01EF}'),
-    (3332894622465, '\u{0344}'),
     (3921305142016, '\u{1FBA}'),
     (3921305142017, '\u{0386}'),
     (3921305142020, '\u{1FB9}'),
@@ -2766,9 +2766,6 @@ pub const COMPOSITION_TABLE: &[(u64, char)] = &[
     (15225659067855, '\u{0DDC}'),
     (15225659067871, '\u{0DDE}'),
     (15238543969738, '\u{0DDD}'),
-    (16978005725042, '\u{0F73}'),
-    (16978005725044, '\u{0F75}'),
-    (16978005725056, '\u{0F81}'),
     (17751099838510, '\u{1026}'),
     (29708288793397, '\u{1B06}'),
     (29716878727989, '\u{1B08}'),

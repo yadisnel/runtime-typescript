@@ -16,9 +16,11 @@ export {
   unsafeHTML,
 } from "./control.ts";
 export { Head, Meta, Title } from "./head.ts";
+export { jsonLd } from "./json_ld.ts";
 export type { JSX } from "./jsx-runtime.ts";
 export { renderToString } from "./render.ts";
 export { type Resource, resource, type ResourceState } from "./resource.ts";
+export type { SchemaOrgThing } from "./schema_org.ts";
 export {
   batch,
   computed,

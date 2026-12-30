@@ -537,16 +537,11 @@ fn convert_clip_path_elements_impl(tag_name: EId, node: SvgNode, state: &State, 
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 enum Isolation {
+    #[default]
     Auto,
     Isolate,
-}
-
-impl Default for Isolation {
-    fn default() -> Self {
-        Self::Auto
-    }
 }
 
 impl<'a, 'input: 'a> FromValue<'a, 'input> for Isolation {
@@ -614,9 +609,7 @@ pub(crate) fn convert_group(
     let mut clip_path = None;
     if let Some(link) = node.attribute::<SvgNode>(AId::ClipPath).filter(|link| link.tag_name() == Some(EId::ClipPath)) {
         clip_path = super::clippath::convert(link, state, &object_bbox, cache);
-        if clip_path.is_none() {
-            return None;
-        }
+        clip_path.as_ref()?;
     }
 
     let mut mask = None;
@@ -624,9 +617,7 @@ pub(crate) fn convert_group(
         if let Some(link) = node.attribute::<SvgNode>(AId::Mask) {
             let mode = super::mask::mask_mode(node);
             mask = super::mask::convert(link, state, &object_bbox, mode, cache);
-            if mask.is_none() {
-                return None;
-            }
+            mask.as_ref()?;
         }
     }
 
@@ -796,13 +787,11 @@ fn append_single_paint_path(paint_order_kind: PaintOrderKind, path: &Path, paren
                 parent.children.push(Node::Path(Box::new(fill_path)));
             }
         }
-        PaintOrderKind::Stroke => {
-            if path.stroke.is_some() {
-                let mut stroke_path = path.clone();
-                stroke_path.fill = None;
-                stroke_path.id = Box::default();
-                parent.children.push(Node::Path(Box::new(stroke_path)));
-            }
+        PaintOrderKind::Stroke if path.stroke.is_some() => {
+            let mut stroke_path = path.clone();
+            stroke_path.fill = None;
+            stroke_path.id = Box::default();
+            parent.children.push(Node::Path(Box::new(stroke_path)));
         }
         _ => {}
     }

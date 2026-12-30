@@ -1,6 +1,6 @@
 //! The pictures of an image.
 
-use rt_image::{Image, gif, jpeg, png, resize, webp};
+use rt_image::{Image, gif, jpeg, png, resized, webp};
 use rt_raster::skia::{ColorU8, IntSize, Pixmap, Transform};
 use rt_raster::svg::resvg;
 use rt_raster::svg::usvg::{Options, Resolvers, Tree};
@@ -50,7 +50,7 @@ impl Picture {
         let mut pixels = Pixmap::new(width, height)?;
         match self {
             Self::Pixels(image) => {
-                let image = resize::resized(image, width, height);
+                let image = resized(image, width, height);
                 let colors = image.pixels().as_chunks::<4>().0;
                 for (to, [red, green, blue, alpha]) in pixels.pixels_mut().iter_mut().zip(colors) {
                     *to = ColorU8::from_rgba(*red, *green, *blue, *alpha).premultiply();
@@ -68,6 +68,8 @@ impl Picture {
 
 #[cfg(test)]
 mod tests {
+    use rt_raster::skia::Premultiplied as _;
+
     use super::*;
 
     #[test]
@@ -79,7 +81,7 @@ mod tests {
         }
         let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"><rect width="4" height="2" fill="#0f0"/></svg>"##;
         let drawing = Picture::read(svg).unwrap();
-        assert_eq!(drawing.size(), [4.0, 2.0]);
+        assert_eq!(drawing.size().map(f32::to_bits), [4.0, 2.0].map(f32::to_bits));
         let drawn = drawing.drawn(IntSize::from_wh(8, 4).unwrap()).unwrap();
         assert!(drawn.pixels().iter().all(|pixel| pixel.green() == 255 && pixel.alpha() == 255));
         for wrong in [&b"RIFF"[..], b"", b"<svg", b"GIF89a", &png::SIGNATURE] {

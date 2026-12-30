@@ -1,4 +1,5 @@
-//! The images of `scenes.txt` against those that Chrome 159 draws. `RT_OG_SCENES` is a folder to write them in.
+//! The images of `scenes.txt` against those that Chrome 159 draws, without the smoothing that macOS adds to letters.
+//! `RT_OG_SCENES` is a folder to write them in.
 
 #[path = "support/cases.rs"]
 mod cases;

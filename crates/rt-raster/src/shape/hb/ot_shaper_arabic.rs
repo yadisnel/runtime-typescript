@@ -393,7 +393,7 @@ fn record_stch(plan: &hb_ot_shape_plan_t, _: &hb_font_t, buffer: &mut hb_buffer_
     let mut has_stch = false;
     for glyph_info in &mut info[..len] {
         if _hb_glyph_info_multiplied(glyph_info) {
-            let comp = if _hb_glyph_info_get_lig_comp(glyph_info) % 2 != 0 {
+            let comp = if !_hb_glyph_info_get_lig_comp(glyph_info).is_multiple_of(2) {
                 arabic_action_t::STRETCHING_REPEATING
             } else {
                 arabic_action_t::STRETCHING_FIXED

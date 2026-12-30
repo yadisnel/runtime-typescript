@@ -93,8 +93,7 @@ fn draw_pixmap() {
         pixmap
     };
 
-    let mut paint = PixmapPaint::default();
-    paint.quality = FilterQuality::Bicubic;
+    let paint = PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() };
 
     let mut pixmap = Pixmap::new(200, 200).unwrap();
     pixmap.draw_pixmap(20, 20, sub_pixmap.as_ref(), &paint, Transform::identity(), None);
@@ -122,8 +121,7 @@ fn draw_pixmap_ts() {
         pixmap
     };
 
-    let mut paint = PixmapPaint::default();
-    paint.quality = FilterQuality::Bicubic;
+    let paint = PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() };
 
     let mut pixmap = Pixmap::new(200, 200).unwrap();
     pixmap.draw_pixmap(5, 10, triangle.as_ref(), &paint, Transform::from_row(1.2, 0.5, 0.5, 1.2, 0.0, 0.0), None);
@@ -151,9 +149,7 @@ fn draw_pixmap_opacity() {
         pixmap
     };
 
-    let mut paint = PixmapPaint::default();
-    paint.quality = FilterQuality::Bicubic;
-    paint.opacity = 0.5;
+    let paint = PixmapPaint { quality: FilterQuality::Bicubic, opacity: 0.5, ..Default::default() };
 
     let mut pixmap = Pixmap::new(200, 200).unwrap();
     pixmap.draw_pixmap(5, 10, triangle.as_ref(), &paint, Transform::from_row(1.2, 0.5, 0.5, 1.2, 0.0, 0.0), None);

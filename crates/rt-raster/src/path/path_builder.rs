@@ -8,9 +8,9 @@
 
 use crate::path::{Path, Point, Rect};
 
-use crate::path::path::PathVerb;
 use crate::path::path_geometry;
 use crate::path::scalar::{SCALAR_ROOT_2_OVER_2, Scalar};
+use crate::path::segments::PathVerb;
 
 #[derive(Copy, Clone, PartialEq, Debug)]
 pub(crate) enum PathDirection {

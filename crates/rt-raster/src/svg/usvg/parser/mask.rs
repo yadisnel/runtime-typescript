@@ -91,9 +91,7 @@ pub(crate) fn convert(
         mask = convert(link, state, object_bbox, mask_mode(node), cache);
 
         // Linked `mask` must be valid.
-        if mask.is_none() {
-            return None;
-        }
+        mask.as_ref()?;
     }
 
     let mut mask =

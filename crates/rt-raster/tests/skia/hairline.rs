@@ -14,9 +14,7 @@ fn draw_line(x0: f32, y0: f32, x1: f32, y1: f32, anti_alias: bool, width: f32, l
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = anti_alias;
 
-    let mut stroke = Stroke::default();
-    stroke.width = width;
-    stroke.line_cap = line_cap;
+    let stroke = Stroke { width, line_cap, ..Default::default() };
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
 
     pixmap
@@ -90,8 +88,7 @@ fn clip_line_00_v2() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = false;
 
-    let mut stroke = Stroke::default();
-    stroke.width = 0.0;
+    let stroke = Stroke { width: 0.0, ..Default::default() };
 
     let mut builder = PathBuilder::default();
     builder.move_to(369.26462, 577.8069);
@@ -139,9 +136,7 @@ fn draw_quad(anti_alias: bool, width: f32, line_cap: LineCap) -> Pixmap {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = anti_alias;
 
-    let mut stroke = Stroke::default();
-    stroke.width = width;
-    stroke.line_cap = line_cap;
+    let stroke = Stroke { width, line_cap, ..Default::default() };
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
 
     pixmap
@@ -177,9 +172,7 @@ fn draw_cubic(points: &[f32; 8], anti_alias: bool, width: f32, line_cap: LineCap
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = anti_alias;
 
-    let mut stroke = Stroke::default();
-    stroke.width = width;
-    stroke.line_cap = line_cap;
+    let stroke = Stroke { width, line_cap, ..Default::default() };
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
 
     pixmap
@@ -248,8 +241,7 @@ fn clipped_circle_aa() {
     paint.set_color_rgba8(50, 127, 150, 200);
     paint.anti_alias = true;
 
-    let mut stroke = Stroke::default();
-    stroke.width = 0.5;
+    let stroke = Stroke { width: 0.5, ..Default::default() };
 
     let path = PathBuilder::from_circle(50.0, 50.0, 55.0).unwrap();
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);

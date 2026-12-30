@@ -23,7 +23,9 @@ impl Arguments {
         let after = |word: &str| word.strip_prefix(name)?.strip_prefix('=').map(str::to_owned);
         let next = || self.0.iter().skip_while(|word| *word != name).nth(1).cloned();
         let value = self.0.iter().find_map(|word| after(word)).or_else(next);
-        value.map(|value| read(&value)).transpose()
+        // A value may be between quotes, which are not part of it.
+        let bare = |value: &str| value.strip_prefix('"')?.strip_suffix('"').map(str::to_owned);
+        value.map(|value| read(&bare(&value).unwrap_or(value))).transpose()
     }
 
     pub fn opt_value_from_str<T: FromStr<Err: Display>>(&mut self, name: &str) -> Result<Option<T>, String> {

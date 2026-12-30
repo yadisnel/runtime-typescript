@@ -36,7 +36,7 @@ struct PointAndDelta {
     y_delta: f32,
 }
 
-// This structure will be used by the `VariationTuples` stack buffer,
+// This structure will be used by the list of `VariationTuples`,
 // so it has to be as small as possible.
 #[derive(Clone, Copy, Default)]
 struct VariationTuple<'a> {
@@ -47,100 +47,28 @@ struct VariationTuple<'a> {
     prev_point: Option<PointAndDelta>,
 }
 
-/// The maximum number of variation tuples stored on the stack.
-///
-/// The TrueType spec allows up to 4095 tuples, which is way larger
-/// than we do. But in reality, an average font will have less than 10 tuples.
-/// We can avoid heap allocations if the number of tuples is less than this number.
-const MAX_STACK_TUPLES_LEN: u16 = 32;
-
-/// A list of variation tuples, possibly stored on the heap.
+/// A list of variation tuples.
 ///
 /// This is the only part of the `gvar` algorithm that actually allocates a data.
 /// This is probably unavoidable due to `gvar` structure,
 /// since we have to iterate all tuples in parallel.
-enum VariationTuples<'a> {
-    Stack { headers: [VariationTuple<'a>; MAX_STACK_TUPLES_LEN as usize], len: u16 },
-    Heap { vec: std::vec::Vec<VariationTuple<'a>> },
-}
-
-impl<'a> Default for VariationTuples<'a> {
-    fn default() -> Self {
-        Self::Stack { headers: [VariationTuple::default(); MAX_STACK_TUPLES_LEN as usize], len: 0 }
-    }
-}
+#[derive(Default)]
+struct VariationTuples<'a>(std::vec::Vec<VariationTuple<'a>>);
 
 impl<'a> VariationTuples<'a> {
-    /// Attempt to reserve up to `capacity` total slots for variation tuples.
-    fn reserve(&mut self, capacity: u16) -> bool {
-        // If the requested capacity exceeds the configured maximum stack tuple size ...
-        if capacity > MAX_STACK_TUPLES_LEN {
-            // ... and we're currently on the stack, move to the heap.
-            if let Self::Stack { headers, len } = self {
-                let mut vec = std::vec::Vec::with_capacity(capacity as usize);
-                for header in headers.iter_mut().take(*len as usize) {
-                    let header = std::mem::take(header);
-                    vec.push(header);
-                }
-
-                *self = Self::Heap { vec };
-                return true;
-            }
-        }
-
-        // Otherwise ...
-        match self {
-            // ... extend the vec capacity to hold our new elements ...
-            Self::Heap { vec } if vec.len() < capacity as usize => {
-                vec.reserve(capacity as usize - vec.len());
-                true
-            }
-            // ... or do nothing if the vec is already large enough or we're on the stack.
-            _ => true,
-        }
-    }
-
-    /// Attempt to reserve up to `capacity` total slots for variation tuples.
-    /// Get the number of tuples stored in the structure.
-    fn len(&self) -> u16 {
-        match self {
-            Self::Stack { len, .. } => *len,
-            Self::Heap { vec } => vec.len() as u16,
-        }
-    }
-
     /// Append a new tuple header to the list.
-    /// This may panic if the list can't hold a new header.
     fn push(&mut self, header: VariationTuple<'a>) {
-        // Reserve space for the new element.
-        // This may fail and result in a later panic, but that matches pre-heap behavior.
-        self.reserve(self.len() + 1);
-
-        match self {
-            Self::Stack { headers, len } => {
-                headers[usize::from(*len)] = header;
-                *len += 1;
-            }
-            Self::Heap { vec } => vec.push(header),
-        }
+        self.0.push(header);
     }
 
-    /// Append a new tuple header to the list.
-    /// This may panic if the list can't hold a new header.
     /// Remove all tuples from the structure.
     fn clear(&mut self) {
-        match self {
-            Self::Stack { len, .. } => *len = 0,
-            Self::Heap { vec } => vec.clear(),
-        }
+        self.0.clear();
     }
 
     #[inline]
     fn as_mut_slice(&mut self) -> &mut [VariationTuple<'a>] {
-        match self {
-            Self::Stack { headers, len } => &mut headers[0..usize::from(*len)],
-            Self::Heap { vec } => vec.as_mut_slice(),
-        }
+        self.0.as_mut_slice()
     }
 
     fn apply(
@@ -407,7 +335,7 @@ mod packed_points {
         LongPoint,
     }
 
-    // This structure will be used by the `VariationTuples` stack buffer,
+    // This structure will be used by the list of `VariationTuples`,
     // so it has to be as small as possible.
     // Therefore we cannot use `Stream` and other abstractions.
     #[derive(Clone, Copy)]
@@ -696,13 +624,9 @@ mod packed_points {
             data.push(150);
 
             data.push(gen_control(NewControl { deltas_are_words: false, run_count: 100 }));
-            for _ in 0..100 {
-                data.push(2);
-            }
+            data.extend([2; 100]);
             data.push(gen_control(NewControl { deltas_are_words: false, run_count: 50 }));
-            for _ in 0..50 {
-                data.push(2);
-            }
+            data.extend([2; 50]);
             let points_iter = PackedPointsIter::new(&mut Stream::new(&data)).unwrap().unwrap();
             let mut iter = SetPointsIter::new(points_iter);
             assert_eq!(iter.next().unwrap(), false);
@@ -874,7 +798,7 @@ mod packed_deltas {
         }
     }
 
-    // This structure will be used by the `VariationTuples` stack buffer,
+    // This structure will be used by the list of `VariationTuples`,
     // so it has to be as small as possible.
     // Therefore we cannot use `Stream` and other abstractions.
     #[derive(Clone, Copy, Default)]
@@ -1511,8 +1435,7 @@ fn outline_var_impl(
     // Instead, we have to manually calculate outline's bbox.
     s.advance(8);
 
-    // TODO: This is the most expensive part. Find a way to allocate it only once.
-    // `VariationTuples` is a very large struct, so allocate it once.
+    // One list for all the contours.
     let mut tuples = VariationTuples::default();
 
     if number_of_contours > 0 {
@@ -1609,11 +1532,8 @@ fn parse_variation_data<'a>(
         return None;
     }
 
-    // Attempt to reserve space for the tuples we're about to parse.
-    // If it fails, bail out.
-    if !tuples.reserve(tuple_variation_count) {
-        return None;
-    }
+    // The space for the tuples we're about to parse.
+    tuples.0.reserve(usize::from(tuple_variation_count));
 
     // A glyph variation data consists of three parts: header + variation tuples + serialized data.
     // Each tuple has it's own chunk in the serialized data.
@@ -1644,10 +1564,9 @@ fn parse_variation_data<'a>(
 mod tests {
     use super::*;
 
-    // These sizes are a stack-footprint budget, not a correctness requirement: 32
-    // `VariationTuple`s live in the `VariationTuples::Stack` buffer, and `outline_var_impl`
-    // keeps one such buffer live per composite-glyph recursion level, so a byte added here
-    // is paid 32 times over, per frame. The bounds exist to make that growth deliberate.
+    // These sizes are a memory budget, not a correctness requirement: `outline_var_impl` keeps
+    // one list of `VariationTuple`s per composite-glyph recursion level. The bounds exist to make that
+    // growth deliberate.
     //
     // They belong in this crate's own test suite and not in the parsing path. Rust does not
     // guarantee the layout of a `repr(Rust)` type, and `-Zrandomize-layout` deliberately

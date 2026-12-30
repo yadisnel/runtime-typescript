@@ -66,7 +66,7 @@ fn escaped(after: &[u8]) -> Option<u8> {
 /// Base64 that may have spaces inside and no padding at its end.
 fn from_base64(text: &[u8]) -> Option<Vec<u8>> {
     let mut packed: Vec<u8> = text.iter().copied().filter(|byte| !byte.is_ascii_whitespace()).collect();
-    if packed.len() % 4 != 0 && !packed.contains(&b'=') {
+    if !packed.len().is_multiple_of(4) && !packed.contains(&b'=') {
         packed.resize(packed.len().next_multiple_of(4), b'=');
     }
     rt_encoding_core::from_base64(std::str::from_utf8(&packed).ok()?)

@@ -373,63 +373,63 @@ mod tests {
         assert_eq!(Transform::from_translate(5.0, 6.0), Transform::from_row(1.0, 0.0, 0.0, 1.0, 5.0, 6.0));
 
         let ts = Transform::identity();
-        assert_eq!(ts.is_identity(), true);
-        assert_eq!(ts.is_scale(), false);
-        assert_eq!(ts.is_skew(), false);
-        assert_eq!(ts.is_translate(), false);
-        assert_eq!(ts.is_scale_translate(), false);
-        assert_eq!(ts.has_scale(), false);
-        assert_eq!(ts.has_skew(), false);
-        assert_eq!(ts.has_translate(), false);
+        assert!(ts.is_identity());
+        assert!(!ts.is_scale());
+        assert!(!ts.is_skew());
+        assert!(!ts.is_translate());
+        assert!(!ts.is_scale_translate());
+        assert!(!ts.has_scale());
+        assert!(!ts.has_skew());
+        assert!(!ts.has_translate());
 
         let ts = Transform::from_scale(2.0, 3.0);
-        assert_eq!(ts.is_identity(), false);
-        assert_eq!(ts.is_scale(), true);
-        assert_eq!(ts.is_skew(), false);
-        assert_eq!(ts.is_translate(), false);
-        assert_eq!(ts.is_scale_translate(), true);
-        assert_eq!(ts.has_scale(), true);
-        assert_eq!(ts.has_skew(), false);
-        assert_eq!(ts.has_translate(), false);
+        assert!(!ts.is_identity());
+        assert!(ts.is_scale());
+        assert!(!ts.is_skew());
+        assert!(!ts.is_translate());
+        assert!(ts.is_scale_translate());
+        assert!(ts.has_scale());
+        assert!(!ts.has_skew());
+        assert!(!ts.has_translate());
 
         let ts = Transform::from_skew(2.0, 3.0);
-        assert_eq!(ts.is_identity(), false);
-        assert_eq!(ts.is_scale(), false);
-        assert_eq!(ts.is_skew(), true);
-        assert_eq!(ts.is_translate(), false);
-        assert_eq!(ts.is_scale_translate(), false);
-        assert_eq!(ts.has_scale(), false);
-        assert_eq!(ts.has_skew(), true);
-        assert_eq!(ts.has_translate(), false);
+        assert!(!ts.is_identity());
+        assert!(!ts.is_scale());
+        assert!(ts.is_skew());
+        assert!(!ts.is_translate());
+        assert!(!ts.is_scale_translate());
+        assert!(!ts.has_scale());
+        assert!(ts.has_skew());
+        assert!(!ts.has_translate());
 
         let ts = Transform::from_translate(2.0, 3.0);
-        assert_eq!(ts.is_identity(), false);
-        assert_eq!(ts.is_scale(), false);
-        assert_eq!(ts.is_skew(), false);
-        assert_eq!(ts.is_translate(), true);
-        assert_eq!(ts.is_scale_translate(), true);
-        assert_eq!(ts.has_scale(), false);
-        assert_eq!(ts.has_skew(), false);
-        assert_eq!(ts.has_translate(), true);
+        assert!(!ts.is_identity());
+        assert!(!ts.is_scale());
+        assert!(!ts.is_skew());
+        assert!(ts.is_translate());
+        assert!(ts.is_scale_translate());
+        assert!(!ts.has_scale());
+        assert!(!ts.has_skew());
+        assert!(ts.has_translate());
 
         let ts = Transform::from_row(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
-        assert_eq!(ts.is_identity(), false);
-        assert_eq!(ts.is_scale(), false);
-        assert_eq!(ts.is_skew(), false);
-        assert_eq!(ts.is_translate(), false);
-        assert_eq!(ts.is_scale_translate(), false);
-        assert_eq!(ts.has_scale(), true);
-        assert_eq!(ts.has_skew(), true);
-        assert_eq!(ts.has_translate(), true);
+        assert!(!ts.is_identity());
+        assert!(!ts.is_scale());
+        assert!(!ts.is_skew());
+        assert!(!ts.is_translate());
+        assert!(!ts.is_scale_translate());
+        assert!(ts.has_scale());
+        assert!(ts.has_skew());
+        assert!(ts.has_translate());
 
         let ts = Transform::from_scale(1.0, 1.0);
-        assert_eq!(ts.has_scale(), false);
+        assert!(!ts.has_scale());
 
         let ts = Transform::from_skew(0.0, 0.0);
-        assert_eq!(ts.has_skew(), false);
+        assert!(!ts.has_skew());
 
         let ts = Transform::from_translate(0.0, 0.0);
-        assert_eq!(ts.has_translate(), false);
+        assert!(!ts.has_translate());
     }
 
     #[test]

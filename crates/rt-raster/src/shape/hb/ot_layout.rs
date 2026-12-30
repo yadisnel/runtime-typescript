@@ -45,7 +45,7 @@ pub fn _hb_ot_layout_set_glyph_props(face: &hb_font_t, buffer: &mut hb_buffer_t)
 }
 
 pub fn hb_ot_layout_has_glyph_classes(face: &hb_font_t) -> bool {
-    face.tables().gdef.map_or(false, |table| table.has_glyph_classes())
+    face.tables().gdef.is_some_and(|table| table.has_glyph_classes())
 }
 
 // get_gsubgpos_table
