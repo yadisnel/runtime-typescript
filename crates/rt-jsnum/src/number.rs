@@ -1,6 +1,10 @@
 //! Numbers as ECMAScript writes and reads them (§6.1.6.1.20 Number::toString, §7.1.4.1.1
 //! StringToNumber).
 
+#[cfg(test)]
+#[path = "number_tests.rs"]
+mod tests;
+
 /// The shortest decimal digits of `x` (finite, positive) and its exponent `n` such that
 /// `x = 0.d1d2… × 10^n`.
 fn digits(x: f64) -> (String, i32) {
@@ -23,6 +27,14 @@ fn tie_to_even(x: f64, digits: &str, n: i32) -> String {
     if digits.len() < 2 || last.is_multiple_of(2) {
         return digits.to_owned();
     }
+    if !may_be_halfway(x, digits.len() as i32, n) {
+        return digits.to_owned();
+    }
+    nearest_even(x, digits, n)
+}
+
+/// [`tie_to_even`] with every decimal digit of `x`.
+fn nearest_even(x: f64, digits: &str, n: i32) -> String {
     // Every decimal digit of `x`: the smallest subnormal has 767 significant ones.
     let exact = format!("{x:.1100e}");
     let (mantissa, e) = exact.split_once('e').unwrap_or((&exact, "0"));
@@ -40,6 +52,29 @@ fn tie_to_even(x: f64, digits: &str, n: i32) -> String {
         Some(even) if reads_back(&even, n, x) => even,
         _ => digits.to_owned(),
     }
+}
+
+/// Whether `x`, of exponent `n`, may lie halfway between two numbers of `k` digits, which needs `k + 1` significant
+/// digits in its exact value. Counting them is much cheaper than writing them, and nearly every number ends here.
+fn may_be_halfway(x: f64, k: i32, n: i32) -> bool {
+    /// The bits of the fraction of a `f64`, and the exponent of the last of them when the exponent field is 0 or 1.
+    const FRACTION: u32 = f64::MANTISSA_DIGITS - 1;
+    const LOWEST: i32 = f64::MIN_EXP - f64::MANTISSA_DIGITS as i32;
+    let bits = x.to_bits();
+    let field = (bits >> FRACTION) as i32;
+    let fraction = bits & ((1 << FRACTION) - 1);
+    let (mantissa, exponent) = match field {
+        0 => (fraction, LOWEST),
+        _ => (fraction | 1 << FRACTION, LOWEST + field - 1),
+    };
+    // `x` is an odd number by a power of two.
+    let exponent = exponent + mantissa.trailing_zeros() as i32;
+    if exponent < 0 {
+        // As many decimals as the power, and the last one is a 5.
+        return n - exponent == k + 1;
+    }
+    // Under 2^53 the digits of an integer are its exact value.
+    x >= (1u64 << f64::MANTISSA_DIGITS) as f64
 }
 
 /// Whether the digits `d` with exponent `n` read back as `x`.
