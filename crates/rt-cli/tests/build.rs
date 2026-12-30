@@ -23,6 +23,10 @@ fn install_module(project: &Project, name: &str) {
     for entry in std::fs::read_dir(format!("{folder}{name}")).expect("the module") {
         let path = entry.expect("an entry").path();
         let file = path.file_name().expect("a name").to_string_lossy();
+        if path.is_dir() {
+            install_module(project, &format!("{name}/{file}"));
+            continue;
+        }
         project.write(&format!("toolchain/std/{name}/{file}"), &std::fs::read(&path).expect("a file"));
     }
 }
@@ -51,6 +55,57 @@ fn the_executable_and_its_descriptions_are_in_dist() {
 
     let ran = project.rt("build --target linux-arm64 --split-debuginfo");
     assert!(ran.code == 0 && project.0.join("dist/app.debug").is_file(), "{}", ran.err);
+}
+
+/// Where `rt build --explain` says that each thing made in the lines of `src/list.tsx` that have `mark` is.
+fn places(list: &str, mark: &str) -> Vec<String> {
+    let main = "import { renderToString } from \"rt:ui\";\nimport { List } from \"./list.tsx\";\n\
+                export default { async fetch() { return new Response(await renderToString(List())); } };\n";
+    let project = Project::app(&[("src/main.ts", main), ("src/list.tsx", list)]);
+    install(&project);
+    install_module(&project, "web");
+    install_module(&project, "ui");
+    let mut found = Vec::new();
+    for (line, _) in list.lines().enumerate().filter(|(_, text)| text.contains(mark)) {
+        let ran = project.rt(&format!("build --explain src/list.tsx:{}", line + 1));
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        let made = ran.out.lines().filter(|one| one.contains(" in the ") || one.contains(" on the "));
+        found.extend(made.map(str::to_owned));
+    }
+    assert!(!found.is_empty(), "nothing is made");
+    found
+}
+
+const LIST: &str = "import { ErrorBoundary, For, type JSX, Match, Show, Suspense, Switch, Title } from \"rt:ui\";\n\
+    export function List(): JSX.Element {\n\
+    \x20 const names = [\"a\", \"b\"]; // here\n\
+    \x20 return <ul><Title>Names</Title><Show when={names.length > 1}><li>{names[0]}</li></Show> {/* here */}\n\
+    \x20   <For each={names}>{(name) => <li>{name}</li>}</For> {/* here */}\n\
+    \x20   <Switch fallback=\"none\"><Match when={names.length}>some</Match></Switch> {/* here */}\n\
+    \x20   <ErrorBoundary fallback={(error) => error.message}><Suspense fallback=\"\">{names}</Suspense></ErrorBoundary> {/* here */}\n\
+    \x20 </ul>;\n}\n";
+
+#[test]
+fn a_page_that_waits_for_nothing_is_in_the_arena_of_its_request() {
+    let wrong: Vec<String> = places(LIST, "// here").into_iter().chain(places(LIST, "/* here")).collect();
+    let wrong: Vec<&String> =
+        wrong.iter().filter(|one| !one.contains(" in the arena: ") && !one.contains(" in the frame: ")).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_component_that_waits_has_on_the_heap_what_its_promise_holds() {
+    let list = "import type { JSX } from \"rt:ui\";\n\
+        async function Late(props: { name: string }): Promise<JSX.Element> {\n\
+        \x20 await Promise.resolve();\n\
+        \x20 return <li>{props.name}</li>;\n}\n\
+        export function List(): JSX.Element {\n\
+        \x20 const sizes = [1, 2, 3]; // around\n\
+        \x20 return <ul>{sizes.length}<Late name=\"a\" /></ul>;\n}\n";
+    let around = places(list, "// around");
+    assert!(around.iter().all(|one| !one.contains(" on the heap")), "{around:#?}");
+    let page = places(list, "<Late");
+    assert!(page.iter().any(|one| one.contains(" on the heap: nothing waits for the promise")), "{page:#?}");
 }
 
 #[test]

@@ -1,5 +1,5 @@
 // The data that a component waits for (042 R5).
-import { calling, Suspended } from "./component.ts";
+import { requests, Suspended } from "./component.ts";
 
 export interface ResourceState {
   loading: () => boolean;
@@ -31,17 +31,12 @@ class Asked<T> {
 }
 
 export function resource<T, S>(source: () => S, fetcher: (source: S) => Promise<T>): Resource<T> {
-  const call = calling();
-  const place = call.next;
-  call.next += 1;
-  const known = call.requests[place];
+  const all = requests();
+  const known = all.take(() => new Asked(() => fetcher(source())));
   const asked = known instanceof Asked ? known as Asked<T> : new Asked(() => fetcher(source()));
-  if (known === undefined) {
-    call.requests.push(asked);
-  }
   const get = (): T => {
     if (asked.isLoading) {
-      throw new Suspended(asked.ended);
+      throw new Suspended(asked.ended, all);
     }
     if (asked.error !== undefined) {
       throw asked.error;

@@ -2,7 +2,8 @@
 //! children, in their order, that gives an element with the function that writes it: the fixed HTML between two values is
 //! one text, and each value has the function that escapes it where it is. What is written inside a tag is part of the
 //! function of that tag, and the component of an element is called while that element is written. What is made here is
-//! checked as any other code, in the place of the element, so no other pass knows of JSX.
+//! checked as any other code, in the place of the element, so no other pass knows of JSX. The promise of an element goes
+//! through `@waiting`, so a page without one has no code that waits (FR-011).
 //!
 //! `<li class={kind}>Total: {total}<Star of={one} /></li>` becomes, with `@` before the names that no program writes:
 //!
@@ -17,7 +18,7 @@
 //! }))(kind, total, { of: one })
 //! ```
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rtc_swc::ast::{
     Expr, ExprOrSpread, JSXAttr, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementChild, JSXElementName, JSXExpr,
@@ -36,8 +37,8 @@ use crate::jsx_tree::Tree;
 /// The module with the functions that the elements call.
 const ELEMENTS: &str = "rt:ui/elements.ts";
 /// The functions of that module.
-const FUNCTIONS: [&str; 10] =
-    ["element", "raw", "child", "rawChild", "component", "attribute", "truth", "url", "urls", "style"];
+const FUNCTIONS: [&str; 11] =
+    ["element", "waiting", "raw", "child", "rawChild", "component", "attribute", "truth", "url", "urls", "style"];
 const CHILDREN: &str = "children";
 /// Where the function of an element writes.
 const TO: &str = "@to";
@@ -53,6 +54,8 @@ pub(crate) struct Known {
     pub attributes: Vec<(String, TypeId)>,
     /// The type of the component, when its name is not that of a declared function.
     pub component: Option<TypeId>,
+    /// Whether the component gives the promise of an element.
+    pub waits: bool,
 }
 
 /// The JSX of a program while it is checked, and the calls that take its place.
@@ -60,6 +63,8 @@ pub(crate) struct Known {
 pub(crate) struct Elements {
     /// What is known of the outermost element that is being checked and of those inside.
     pub known: HashMap<Span, Known>,
+    /// The children that are the promise of an element.
+    pub promised: HashSet<Span>,
     /// How many elements are around the one being checked.
     pub depth: usize,
     /// By file and place.
@@ -79,6 +84,7 @@ struct Body {
 
 struct Calls<'k> {
     known: &'k HashMap<Span, Known>,
+    promised: &'k HashSet<Span>,
     tree: Tree,
     /// The types that the parameters name.
     types: Vec<TypeId>,
@@ -91,11 +97,13 @@ impl Checker {
     /// the functions, as in a program that is only checked, or with an error, there are none.
     pub(crate) fn jsx_calls(&mut self, expr: &Expr, element: TypeId, reported: usize) {
         let known = std::mem::take(&mut self.declared.elements.known);
+        let promised = std::mem::take(&mut self.declared.elements.promised);
         if self.diagnostics.len() > reported {
             return;
         }
         let Some(module) = self.modules.iter().position(|module| module.name == ELEMENTS) else { return };
-        let mut calls = Calls { known: &known, tree: Tree::new(expr.span().lo), types: Vec::new(), params: 0 };
+        let tree = Tree::new(expr.span().lo);
+        let mut calls = Calls { known: &known, promised: &promised, tree, types: Vec::new(), params: 0 };
         let made = calls.of(expr);
         let types = calls.types;
         self.push_scope();
@@ -192,6 +200,18 @@ impl Calls<'_> {
             *part = made;
         });
         changed
+    }
+
+    /// What takes the place of `expr` as a child: an element, also for the promise of one.
+    fn child_of(&mut self, expr: &Expr) -> Expr {
+        let made = self.of(expr);
+        if self.promised.contains(&expr.span()) { self.waiting(made) } else { made }
+    }
+
+    /// The element that writes what the promise `value` gives.
+    fn waiting(&mut self, value: Expr) -> Expr {
+        let callee = self.tree.name("@waiting");
+        self.tree.call(callee, vec![value], None)
     }
 
     fn element(&mut self, element: &JSXElement) -> Expr {
@@ -396,7 +416,7 @@ impl Calls<'_> {
                     continue;
                 }
                 JSXElementChild::JSXExprContainer(container) => match &container.expr {
-                    JSXExpr::Expr(expr) => self.of(expr),
+                    JSXExpr::Expr(expr) => self.child_of(expr),
                     JSXExpr::JSXEmptyExpr(_) => continue,
                 },
                 JSXElementChild::JSXSpreadChild(spread) => self.of(&spread.expr),
@@ -422,7 +442,10 @@ impl Calls<'_> {
             let param = self.param(body, ty, given);
             args.push(self.tree.name(&param));
         }
-        let call = self.tree.call(callee, args, element.opening.type_args.clone());
+        let mut call = self.tree.call(callee, args, element.opening.type_args.clone());
+        if known.waits {
+            call = self.waiting(call);
+        }
         let call = self.tree.giving(&[], call);
         self.write(body, "component", vec![call]);
     }
@@ -475,7 +498,7 @@ impl Calls<'_> {
         let (expr, spread) = match child {
             JSXElementChild::JSXText(text) => (self.tree.text(&jsx_html::shown(&text.value.to_string_lossy())), None),
             JSXElementChild::JSXExprContainer(container) => match &container.expr {
-                JSXExpr::Expr(expr) => (self.of(expr), None),
+                JSXExpr::Expr(expr) => (self.child_of(expr), None),
                 JSXExpr::JSXEmptyExpr(_) => return None,
             },
             JSXElementChild::JSXSpreadChild(spread) => (self.of(&spread.expr), Some(self.tree.span())),
