@@ -54,6 +54,8 @@ export declare function unsafeHTML(html: string): JSX.Element;
 
 export type Layout = Component<{ children: JSX.Element; ctx: Ctx }>;
 
+export interface ErrorPageProps { readonly error: Error; readonly status: i32; readonly ctx: Ctx }
+
 export type Page<D> = Component<{ data: D; ctx: Ctx }>;
 
 export type Loader<P extends object, D> = (ctx: Ctx<P>) => D | Promise<D>;

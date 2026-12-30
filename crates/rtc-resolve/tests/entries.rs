@@ -72,6 +72,25 @@ fn every_kind_of_entry_point_is_found() {
 }
 
 #[test]
+fn the_files_of_a_site_are_in_the_root_of_a_host() {
+    let files = [
+        "src/routes/(host=b.example)/robots.ts",
+        "src/routes/(site)/manifest.ts",
+        "src/routes/shop/sitemap.ts",
+        "src/routes/sitemap.ts",
+        "src/routes/sitemap.tsx",
+    ];
+    let expected = [
+        "src/routes/(host=b.example)/robots.ts SiteFile /robots.txt",
+        "src/routes/(site)/manifest.ts SiteFile /manifest.webmanifest",
+        "src/routes/shop/sitemap.ts Endpoint /shop/sitemap",
+        "src/routes/sitemap.ts SiteFile /sitemap.xml /sitemap-*.xml",
+        "src/routes/sitemap.tsx Page /sitemap",
+    ];
+    assert_eq!(listed(&files), expected);
+}
+
+#[test]
 fn route_files_map_to_the_patterns_of_the_contract() {
     let files = [
         "src/routes/index.tsx",

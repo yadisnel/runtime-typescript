@@ -28,7 +28,7 @@ const BENCHES: [&str; 2] = [".bench.ts", ".bench.tsx"];
 /// The module that runs the files.
 const MAIN: &str = "main.ts";
 /// The module that gives the application of the project to `testServer`, and what names it in a test.
-const APPLICATION: &str = "application.ts";
+const APPLICATION: &str = "application.tsx";
 const SERVER: &str = "testServer";
 /// What a test names to have a database, and the module that opens each kind.
 const DATABASES: [(&str, &str); 2] = [("memory", "rt:test/database"), ("docker", "rt:test/database_server")];
@@ -326,8 +326,8 @@ mod tests {
     #[test]
     fn the_application_goes_before_the_tests() {
         let modules = modules(&["tests/a.ts".to_owned()], Kind::Tests, Some("host();\n".to_owned()));
-        assert_eq!(modules[1], ("application.ts".to_owned(), "host();\n".to_owned()));
-        let main = "import { main } from \"rt:test/runner\";\nimport \"./application.ts\";\nimport \"./file0.ts\";\n\
+        assert_eq!(modules[1], ("application.tsx".to_owned(), "host();\n".to_owned()));
+        let main = "import { main } from \"rt:test/runner\";\nimport \"./application.tsx\";\nimport \"./file0.ts\";\n\
                     import \"../../tests/a.ts\";\n\nawait main();\n";
         assert_eq!(modules[2].1, main);
     }

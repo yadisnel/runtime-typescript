@@ -43,13 +43,13 @@ fn a_job_is_listed_and_runs_when_it_is_asked_for() {
     assert!(code == Some(1) && unknown.contains("There is no job"), "{unknown}");
     let (_, history, _) = rt(&["history", "clean"]);
     assert_eq!(history.lines().count(), 3, "{history}");
-    let last = Client::connect(server.address).get("/_rt/jobs").body;
-    assert!(last.contains(r#""result":"failed""#), "{last}");
+    let page = Client::connect(server.address).get("/_rt/jobs").body;
+    assert!(page.contains(r#""result":"failed""#), "{page}");
 
     // Only the user of the process opens the folder of the socket.
     let sockets = project.join(".rt/jobs/run").metadata().expect("the folder of the socket");
     assert_eq!(sockets.permissions().mode() & 0o777, 0o700);
-    server.stop();
+    assert_eq!(server.stop().code, Some(0));
     let (code, _, nobody) = rt(&["list"]);
     assert!(code == Some(1) && nobody.contains("no process with jobs"), "{nobody}");
 }

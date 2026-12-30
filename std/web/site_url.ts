@@ -16,15 +16,3 @@ export function byName(given: HashMap<string, string> | undefined): [string, str
   const entries = given === undefined ? [] : [...given.entries()];
   return entries.sort(([a], [b]) => (a < b ? -1 : 1));
 }
-
-function isList<T>(given: T | readonly T[]): given is readonly T[] {
-  return Array.isArray(given);
-}
-
-/** The items of a field that takes one or several. */
-export function several<T>(given: T | readonly T[] | undefined): readonly T[] {
-  if (given === undefined) {
-    return [];
-  }
-  return isList(given) ? given : [given];
-}

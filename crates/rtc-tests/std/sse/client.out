@@ -1,0 +1,22 @@
+-- /events 
+"a\nb" - - 1000000
+"c" other 1 -
+the end
+-- /events 1
+"d" - - -
+the end
+-- /points 
+{"x":1} - - -
+{"x":2} -  -
+the end
+-- /points 
+a value of another type
+-- /events 
+no JSON
+-- /json 
+ERR_SSE_TYPE
+-- /status/404 
+404 status 404
+only a
+b
+AbortError

@@ -2,5 +2,6 @@
 
 export { MailError } from "./errors.ts";
 export type { Mailer } from "./mailer.ts";
-export * as mail from "./mailer.ts";
 export type { MailMessage } from "./message.ts";
+export * as mail from "./namespace.ts";
+export type { MailQueue } from "./queue.ts";

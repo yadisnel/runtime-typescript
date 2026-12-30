@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use rt_fmt::{FileKind, format};
-use rt_migrate::{File, Migrated, express, next};
+use rt_migrate::{File, Migrated, express, next, remix};
 use rt_names::MANIFEST_FILE;
 use rt_project::analysis::{readable, source_files};
 use rt_project::pool::deep;
@@ -19,7 +19,8 @@ use crate::commands::{Output, exit};
 type Convert = fn(&[File]) -> Migrated;
 
 /// The frameworks that it reads.
-const FRAMEWORKS: [(&str, Convert); 2] = [("express", express::migrate), ("next", next::migrate)];
+const FRAMEWORKS: [(&str, Convert); 3] =
+    [("express", express::migrate), ("next", next::migrate), ("remix", remix::migrate)];
 /// The folders of what a build gives, which no project is written in.
 const BUILT: [&str; 3] = ["dist/", "build/", "coverage/"];
 const REPORT: &str = "migrate-report.md";

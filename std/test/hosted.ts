@@ -13,7 +13,15 @@ import { hosted } from "./server.ts";
 
 export type { Ctx } from "../web/context.ts";
 export { through } from "../web/middleware.ts";
-export { called, type Host, type Place, type Route, routed } from "../web/router.ts";
+export {
+  called,
+  guarded,
+  type Host,
+  type Place,
+  type Refusals,
+  type Route,
+  routed,
+} from "../web/router.ts";
 
 const NONE = -1;
 /** The folder of all the routes. */

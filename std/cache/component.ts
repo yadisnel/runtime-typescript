@@ -23,7 +23,7 @@ const ALONE = { block: null, choice: null, boundary: null };
 
 /** Its page is one of its own: what is around the component is not among its props, so it does not see it. */
 async function rendered(component: () => Child): Promise<Written> {
-  const page = new Page(true);
+  const page = new Page(true, null);
   const output = new Output(page, ALONE);
   within(null, () => writeComponent(output, () => waiting(component())));
   if (output.waiting !== null) {

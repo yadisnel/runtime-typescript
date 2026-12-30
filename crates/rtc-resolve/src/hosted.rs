@@ -8,11 +8,11 @@ use std::fmt::Write as _;
 use rtc_swc::ast::{Decl, Expr, ModuleDecl, ModuleItem, Pat, Stmt};
 use rtc_swc::common::Span;
 
-use crate::entries::EntryKind;
 use crate::graph::{Graph, GraphDiagnostic};
 use crate::router::{self, DEFAULT, exports, router};
 use crate::routes::Route;
 use crate::rules::Root;
+use crate::slots::Slot;
 
 /// The module that a program begins at.
 const MAIN: &str = "src/main.ts";
@@ -20,11 +20,6 @@ const MAIN: &str = "src/main.ts";
 const SERVER: &str = ".server.ts";
 /// How many bytes of the hash of a function are in its name.
 const NAME_BYTES: usize = 8;
-
-/// The end of the last function of a router, which its text has together with what the server calls.
-const ANSWER_END: &str = "  }
-}
-";
 
 const ROUTES_HEAD: &str = "import {
   called,
@@ -40,7 +35,7 @@ const ROUTES_HEAD: &str = "import {
 } from \"rt:test/hosted\";
 ";
 const ROUTES_END: &str = "host(
-  (folder) => routed({ hosts: HOSTS, tree: served(TREE, FILES, folder), routes: ROUTES }, answer, within),
+  (folder) => routed({ hosts: HOSTS, tree: served(TREE, FILES, folder), routes: ROUTES }, answer, within{refusals}),
   FUNCTIONS,
 );
 ";
@@ -49,7 +44,8 @@ const MAIN_HEAD: &str = "import { type Candidate, host, whole } from \"rt:test/h
 const MAIN_END: &str = "host((folder) => whole(application, folder), FUNCTIONS);
 ";
 
-/// The text of the module for a project with the graph `graph` and the routes `routes`; none without an application.
+/// The text of the module for a project with the graph `graph` and the routes `routes`, whose layouts have `slots`; none
+/// without an application.
 /// `back` is the way from the folder of the module to that of the project, such as `../../`.
 ///
 /// # Errors
@@ -59,24 +55,31 @@ const MAIN_END: &str = "host((folder) => whole(application, folder), FUNCTIONS);
 /// # Panics
 ///
 /// When the text of the router has not the head or the end that `router` writes, which is a defect of rt.
-pub fn hosted(graph: &Graph, routes: &[Route], back: &str) -> Result<Option<String>, GraphDiagnostic> {
+pub fn hosted(
+    graph: &Graph,
+    (routes, slots): (&[Route], &[Slot]),
+    back: &str,
+) -> Result<Option<String>, GraphDiagnostic> {
     let (imports, functions) = functions(graph, back);
-    if let Some(router) = router(graph, routes) {
+    if let Some(router) = router(graph, routes, slots) {
         if let Some(wrong) = router.diagnostics.into_iter().next() {
             return Err(wrong);
         }
-        let body = router.text.strip_prefix(router::HEAD).and_then(|text| text.strip_suffix(router::HANDLE));
-        let mut body = body.expect("a router between its head and its end").to_owned();
+        let body = router.text.strip_prefix(router::HEAD).expect("a router begins with its head");
+        let ends = ["", ", REFUSALS"].map(|refusals| (router::HANDLE.replace("{refusals}", refusals), refusals));
+        let ended = ends.iter().find_map(|(end, refusals)| Some((body.strip_suffix(end.as_str())?, *refusals)));
+        let (body, refusals) = ended.expect("a router ends in what the server calls");
+        // A project cannot name the modules of `rt:web/`.
+        let mut body = body.replacen(" from \"rt:web/router\";", " from \"rt:test/hosted\";", 1);
         for (specifier, module) in &router.modules {
             let path = format!("{back}{}", graph.modules[*module].path);
             body = body.replacen(&format!(" from {specifier:?};"), &format!(" from {path:?};"), 1);
         }
-        let endpoints = routes.iter().filter(|route| route.kind == EntryKind::Endpoint);
-        let files: Vec<String> = endpoints.map(|route| format!("  {:?},\n", route.file)).collect();
+        let files: Vec<String> = routes.iter().map(|route| format!("  {:?},\n", route.file)).collect();
         let files = files.concat();
-        let text = format!(
-            "{ROUTES_HEAD}{imports}{body}{ANSWER_END}\nconst FILES: readonly string[] = [\n{files}];\n{functions}{ROUTES_END}"
-        );
+        let end = ROUTES_END.replace("{refusals}", refusals);
+        let text =
+            format!("{ROUTES_HEAD}{imports}{body}\nconst FILES: readonly string[] = [\n{files}];\n{functions}{end}");
         return Ok(Some(text));
     }
     let main = graph.modules.iter().position(|module| module.root == Root::Project && module.path == MAIN);

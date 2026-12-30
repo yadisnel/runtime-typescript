@@ -22,6 +22,21 @@ impl Step {
         Self { depth: folder.matches('/').count(), folder }
     }
 
+    /// Whether the file `path` is in its folder or in one of those below.
+    pub fn covers(&self, path: &str) -> bool {
+        path.starts_with(&self.folder)
+    }
+
+    /// Whether its folder is `folder` or one of those below.
+    pub fn is_under(&self, folder: &str) -> bool {
+        self.folder.starts_with(folder)
+    }
+
+    /// Its folder, with a `/` at the end.
+    pub fn folder(&self) -> &str {
+        &self.folder
+    }
+
     /// The host and the pattern of the paths that it covers when they have no route. A folder with a group in its path
     /// has none, for the URL does not say that it is there. Neither has one of a catch-all, nor `src`, which is around all
     /// the others.
@@ -51,8 +66,7 @@ impl Scopes {
     /// The scope of the file `path`; none when no middleware covers it.
     pub fn of(&mut self, path: &str) -> Option<usize> {
         let steps = self.steps.iter().enumerate();
-        let chain: Vec<usize> =
-            steps.filter(|(_, step)| path.starts_with(&step.folder)).map(|(number, _)| number).collect();
+        let chain: Vec<usize> = steps.filter(|(_, step)| step.covers(path)).map(|(number, _)| number).collect();
         if chain.is_empty() {
             return None;
         }
@@ -60,6 +74,13 @@ impl Scopes {
             self.chains.push(chain);
             self.chains.len() - 1
         }))
+    }
+
+    /// Makes in `tree` the places of the folders of its steps.
+    pub fn reserve(&self, tree: &mut Tree) {
+        for (host, pattern) in self.steps.iter().filter_map(Step::pattern) {
+            tree.place(host.as_deref(), &pattern);
+        }
     }
 
     /// The scope of each place of `tree`, where the paths that end in no route go. A place of no folder with middleware

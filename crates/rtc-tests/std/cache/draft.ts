@@ -16,10 +16,9 @@ function asked(cookie: string): Ctx {
 
 /** What two calls give to the request of `ctx`. */
 async function seen(ctx: Ctx): Promise<string> {
-  let text = "";
-  await drafts.run?.(ctx, async () => {
-    text = `${await post(1)}, ${await post(1)}`;
-  });
+  const end = drafts.begin?.(ctx);
+  const text = `${await post(1)}, ${await post(1)}`;
+  end?.();
   return `${draftMode(ctx).isEnabled} ${text}`;
 }
 

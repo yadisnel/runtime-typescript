@@ -126,7 +126,7 @@ class SmtpMailer extends Mailer {
 }
 
 /** A mailer that keeps its messages and sends none. A wrong message is the same error as in the others. */
-export class TestMailer extends Mailer {
+class TestMailer extends Mailer {
   readonly sent: MailMessage[] = [];
 
   override async send(message: MailMessage): Promise<SendResult> {

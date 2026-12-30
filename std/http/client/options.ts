@@ -4,6 +4,7 @@ import { wholeOf } from "../../net/native.ts";
 import { pemOf, type TlsClientOptions } from "../../net/tls.ts";
 import { Duration } from "../../time/duration.ts";
 import type { Fields } from "../../web/native.ts";
+import { allowedBlocks, deniedBlocks } from "../../web/outbound.ts";
 import { clientCall, NEW } from "./calls.ts";
 import type { CookieJar } from "./cookie_jar.ts";
 import type { RetryOptions } from "./retry.ts";
@@ -55,7 +56,9 @@ function stapleOf(ocsp: "stapled" | "required" | "off" | undefined): i64 {
 /** Makes the client of this core that the options describe, and gives its number. */
 export function newClient(options: ClientOptions): i64 {
   const { maxConnectionsPerHost: most, idleTimeout: idle, tls = {}, proxy } = options;
-  const policy = options.policy ?? { ...strictPolicy(), strict: false };
+  // A policy says by itself what it allows; without one, the project does. What the project denies is for every client.
+  const policy = options.policy ?? { ...strictPolicy(), strict: false, allow: allowedBlocks() };
+  const denied = [...policy.deny, ...deniedBlocks()];
   const call = clientCall(NEW)
     .flag(options.http2 !== false)
     .number(most === undefined ? NONE : whole(most))
@@ -68,13 +71,13 @@ export function newClient(options: ClientOptions): i64 {
     .flag(tls.insecureSkipVerify === true)
     .number(stapleOf(tls.ocsp))
     .number(wholeOf(policy.allow.length))
-    .number(wholeOf(policy.deny.length))
+    .number(wholeOf(denied.length))
     .text(proxy ?? "")
     .text(pemOf(tls.ca))
     .text(pemOf(tls.cert))
     .text(pemOf(tls.key))
     .text(pemOf(tls.crl));
-  for (const block of [...policy.allow, ...policy.deny]) {
+  for (const block of [...policy.allow, ...denied]) {
     call.text(block);
   }
   answeredNow(call);

@@ -8,6 +8,27 @@ use std::future::poll_fn;
 use std::rc::Rc;
 use std::task::{Poll, Waker};
 
+use crate::waits::Waits;
+
+thread_local! {
+    /// Whether the server of this core has begun to end.
+    static HAS_BEGUN: Cell<bool> = const { Cell::new(false) };
+    /// The programs that wait to know it.
+    static PROGRAMS: RefCell<Waits> = RefCell::default();
+}
+
+/// Waits until the server of this core begins to end.
+pub async fn begun() {
+    poll_fn(|context| {
+        if HAS_BEGUN.get() {
+            return Poll::Ready(());
+        }
+        PROGRAMS.with_borrow_mut(|waits| waits.wait(context));
+        Poll::Pending
+    })
+    .await;
+}
+
 /// The connections of a core that are open.
 #[derive(Default)]
 pub struct Drain {
@@ -48,9 +69,11 @@ impl Drain {
         self.open.borrow().len()
     }
 
-    /// Tells the connections to finish.
+    /// Tells the connections to finish, and the programs that wait in [`begun`].
     pub fn start(&self) {
         self.is_on.set(true);
+        HAS_BEGUN.set(true);
+        PROGRAMS.with_borrow_mut(Waits::wake);
         // A connection that is woken may end at once, and it is no longer in the list.
         let wakers: Vec<Waker> = self.open.borrow().values().flatten().cloned().collect();
         wakers.into_iter().for_each(Waker::wake);

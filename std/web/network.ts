@@ -8,6 +8,7 @@ import { bytesFrom, done, withBytes } from "./call_bytes.ts";
 import { failure, type Incoming, type Outgoing, type Transport } from "./fetch.ts";
 import { Headers } from "./headers.ts";
 import { httpClientModule, numberOf, wholeOf } from "./native.ts";
+import { allowedBlocks, deniedBlocks } from "./outbound.ts";
 import { ReadableStream } from "./readable.ts";
 import { type ReadableByteStreamController } from "./readable_bytes.ts";
 import type { URL } from "./url.ts";
@@ -61,6 +62,7 @@ async function answered(call: Call, signal: AbortSignal): Promise<Call> {
 
 /** Makes a client, as `newClient` of `rt:http` does without other options. */
 function newClient(allowsPrivate: boolean): i64 {
+  const [allowed, denied] = [allowedBlocks(), deniedBlocks()];
   const call = clientCall(NEW)
     .flag(true)
     .number(NONE)
@@ -72,13 +74,16 @@ function newClient(allowsPrivate: boolean): i64 {
     .flag(false)
     .flag(false)
     .number(0)
-    .number(0)
-    .number(0)
+    .number(wholeOf(allowed.length))
+    .number(wholeOf(denied.length))
     .text("")
     .text("")
     .text("")
     .text("")
     .text("");
+  for (const block of [...allowed, ...denied]) {
+    call.text(block);
+  }
   return done(call);
 }
 

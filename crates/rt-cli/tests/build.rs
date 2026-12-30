@@ -35,6 +35,16 @@ fn install_module(project: &Project, name: &str) {
     }
 }
 
+/// Puts the whole of `std/` there, since the modules of the pages import those of other folders.
+fn install_library(project: &Project) {
+    for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../std")).expect("the library") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            install_module(project, &path.file_name().expect("a name").to_string_lossy());
+        }
+    }
+}
+
 #[test]
 fn the_executable_and_its_descriptions_are_in_dist() {
     let project = app();
@@ -67,8 +77,7 @@ fn places(list: &str, mark: &str) -> Vec<String> {
                 export default { async fetch() { return new Response(await renderToString(List())); } };\n";
     let project = Project::app(&[("src/main.ts", main), ("src/list.tsx", list)]);
     install(&project);
-    install_module(&project, "web");
-    install_module(&project, "ui");
+    install_library(&project);
     let mut found = Vec::new();
     for (line, _) in list.lines().enumerate().filter(|(_, text)| text.contains(mark)) {
         let ran = project.rt(&format!("build --explain src/list.tsx:{}", line + 1));

@@ -4,6 +4,7 @@ import { error as report } from "../lang/console.ts";
 import { retyped } from "../lang/native.ts";
 import { Body } from "../web/body.ts";
 import { Ctx } from "../web/context.ts";
+import { drafts } from "../web/drafts.ts";
 import { HttpError } from "../web/http_error.ts";
 import { tell } from "../web/insights.ts";
 import { InputError } from "../web/problem.ts";
@@ -83,7 +84,11 @@ export async function answerOf(app: Application, request: Request): Promise<Answ
     }
     served.status = answers[0]?.status ?? INTERNAL_ERROR;
   };
-  await (traced.run === undefined ? work() : traced.run(ctx, served, work));
+  const end = traced.begin?.(ctx, served);
+  const publish = drafts.begin?.(ctx);
+  await work();
+  publish?.();
+  end?.();
   const [response] = answers;
   if (response === undefined) {
     throw new Error("the application gave no answer");

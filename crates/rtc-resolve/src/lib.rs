@@ -6,6 +6,7 @@
 
 pub mod boundaries;
 pub mod codes;
+mod covers;
 pub mod entries;
 pub mod glob;
 pub mod graph;
@@ -13,11 +14,15 @@ pub mod hash;
 pub mod hosted;
 pub mod internal;
 pub mod npm;
+mod pages;
 pub mod provider;
+mod refusals;
 pub mod route_tree;
 pub mod router;
 pub mod routes;
 pub mod rules;
 mod scopes;
+pub mod scripts;
+pub mod slots;
 mod specifier;
 mod tdz;

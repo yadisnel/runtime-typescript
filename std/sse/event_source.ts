@@ -1,19 +1,11 @@
 // `EventSource` of the HTML standard (035 FR-005, FR-006), over the client of `rt:http`.
-import {
-  clientCall,
-  LAST_EVENT,
-  LEAVE_EVENTS,
-  NEXT_EVENT,
-  OPEN_EVENTS,
-} from "../http/client/calls.ts";
-import { type HttpClient, httpClient, openedFrom } from "../http/client/client.ts";
 import { leave } from "../http/client/exchange.ts";
 import { waitUnless } from "../net/aborts.ts";
-import { answered, answeredNow, doneNow } from "../net/calls.ts";
 import { NetError } from "../net/errors.ts";
-import { numberOf } from "../net/native.ts";
-import { fire, Handler, unattended } from "../net/targets.ts";
+import { fire, Handler } from "../net/targets.ts";
 import type { Fields } from "../web/native.ts";
+import { unattended } from "../web/unattended.ts";
+import { connected, headersOf, type Incoming } from "./connection.ts";
 
 interface EventSourceInit {
   withCredentials?: boolean;
@@ -22,21 +14,6 @@ interface EventSourceInit {
 
 /** The milliseconds before another connection, until the server says others. */
 const RECONNECTION = 3000;
-const OK = 200;
-const STREAM = "text/event-stream";
-
-let client: HttpClient | undefined;
-
-/** The client of the sources of this core. They connect again by themselves. */
-function ofSources(): HttpClient {
-  client ??= httpClient({ allowPrivate: true, retry: { attempts: 1 } });
-  return client;
-}
-
-/** The type of an answer without its parameters. */
-function essenceOf(type: string | null): string {
-  return (type ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
-}
 
 export class EventSource extends EventTarget {
   static readonly CONNECTING = 0;
@@ -69,8 +46,6 @@ export class EventSource extends EventTarget {
     this.#url = parsed;
     this.withCredentials = init.withCredentials ?? false;
     this.#headers = new Headers(init.headers);
-    this.#headers.set("accept", STREAM);
-    this.#headers.set("cache-control", "no-store");
     unattended(this.#run());
   }
 
@@ -134,20 +109,13 @@ export class EventSource extends EventTarget {
 
   /** Reads the events of a connection until its end; `false` when its answer is no stream of events. */
   async #connect(): Promise<boolean> {
-    const headers = new Headers(this.#headers);
-    if (this.#lastId !== "") {
-      headers.set("last-event-id", this.#lastId);
-    }
-    const { signal } = this.#over;
+    const headers = headersOf(this.#headers, this.#lastId);
     try {
-      const { answer, url } = await openedFrom(ofSources(), this.#url, { headers, signal });
-      if (answer.status !== OK || essenceOf(answer.headers.get("content-type")) !== STREAM) {
-        leave(answer.body);
+      const { body, events, url } = await connected(this.#url, headers, this.#over.signal);
+      if (events === undefined) {
+        leave(body);
         return false;
       }
-      const call = answeredNow(clientCall(OPEN_EVENTS).number(answer.body));
-      const events = call.numberAt(0);
-      call.end();
       await this.#read(events, new URL(url).origin);
     } catch (error) {
       // After a connection that failed there is another one, and the end of the source stops this one.
@@ -158,9 +126,9 @@ export class EventSource extends EventTarget {
     return true;
   }
 
-  async #read(events: i64, origin: string): Promise<void> {
+  async #read(events: Incoming, origin: string): Promise<void> {
     if (this.#state === EventSource.CLOSED) {
-      doneNow(clientCall(LEAVE_EVENTS).number(events));
+      events.leave();
       return;
     }
     this.#state = EventSource.OPEN;
@@ -170,35 +138,23 @@ export class EventSource extends EventTarget {
         // `#next` has given the event.
       }
     } finally {
-      this.#keep(events);
-      doneNow(clientCall(LEAVE_EVENTS).number(events));
+      // What the stream said is for the next connection, also without an event.
+      const { wait, id } = events.said();
+      this.#wait = wait ?? this.#wait;
+      this.#lastId = id ?? this.#lastId;
+      events.leave();
     }
   }
 
   /** Gives the next event to the listeners; `false` at the end of the stream. */
-  async #next(events: i64, origin: string): Promise<boolean> {
-    const call = await answered(clientCall(NEXT_EVENT).number(events), this.#over.signal);
-    const isThere = call.numberAt(0) === 1;
-    const [data, type] = [call.textAt(0), call.textAt(1)];
-    const lastId = call.numberAt(1) === 1 ? call.textAt(2) : this.#lastId;
-    call.end();
-    if (isThere) {
-      this.#lastId = lastId;
-      const name = type === "" ? "message" : type;
-      fire(this, new MessageEvent<string>(name, { data, origin, lastEventId: lastId }));
+  async #next(events: Incoming, origin: string): Promise<boolean> {
+    const came = await events.next(this.#over.signal);
+    if (came !== undefined) {
+      this.#lastId = came.id ?? this.#lastId;
+      const { data, type } = came;
+      const init = { data, origin, lastEventId: this.#lastId };
+      fire(this, new MessageEvent<string>(type === "" ? "message" : type, init));
     }
-    return isThere && this.#state !== EventSource.CLOSED;
-  }
-
-  /** Keeps what the stream said for the next connection, also without an event. */
-  #keep(events: i64): void {
-    const call = clientCall(LAST_EVENT).number(events);
-    call.now();
-    if (!call.hasFailed) {
-      const wait = call.numberAt(1);
-      this.#wait = wait < 0 ? this.#wait : numberOf(wait);
-      this.#lastId = call.numberAt(0) === 1 ? call.textAt(0) : this.#lastId;
-    }
-    call.end();
+    return came !== undefined && this.#state !== EventSource.CLOSED;
   }
 }

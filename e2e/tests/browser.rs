@@ -41,7 +41,9 @@ fn the_pages_of_an_application_are_tested_in_both_browsers() {
     fs::write(&main, other).expect("the application");
     let (code, out) = rt(&project, "test tests/sign_up.test.ts --filter screenshots");
     assert_eq!(code, Some(1), "{out}");
-    for wanted in ["pixels of 921600 are different", "the-form-chromium-difference.png", "the-form-firefox-received.png"] {
+    for wanted in
+        ["pixels of 921600 are different", "the-form-chromium-difference.png", "the-form-firefox-received.png"]
+    {
         assert!(out.contains(wanted), "{wanted} is not in\n{out}");
     }
     let (code, out) = rt(&project, "test tests/sign_up.test.ts --filter screenshots -u");

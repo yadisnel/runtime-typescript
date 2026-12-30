@@ -1,10 +1,12 @@
 // `Response` (021 FR-003).
-import { type Body, type BodySource, bodyOf, Message } from "./body.ts";
+import { Body, type BodySource, bodyOf, Message } from "./body.ts";
 import { Headers } from "./headers.ts";
 import type { Fields } from "./native.ts";
+import { ReadableStream } from "./readable.ts";
 import { URL } from "./url.ts";
 
 const OK = 200;
+const SWITCHING = 101;
 const FOUND = 302;
 const LAST = 599;
 const REDIRECTS = [301, FOUND, 303, 307, 308];
@@ -54,6 +56,8 @@ export class Response extends Message {
   #statusText: string;
   #redirected = false;
   #url = "";
+  /** What goes on once the server has the answer. */
+  #start: (() => void) | undefined = undefined;
 
   constructor(body?: BodySource | null, init: ResponseParts = {}) {
     super();
@@ -103,6 +107,24 @@ export class Response extends Message {
     const { hash, href } = url;
     response.#url = href.slice(0, href.length - hash.length);
     return response;
+  }
+
+  /** The answer that changes the connection to the protocol at `place`, for which `start` begins to work. */
+  static switched$(headers: [string, string][], place: number, start: () => void): Response {
+    const response = new Response(null, { headers });
+    response.#status = SWITCHING;
+    response.body$ = new Body(null, undefined, {
+      place,
+      length: 0,
+      open: () => new ReadableStream(),
+    });
+    response.#start = start;
+    return response;
+  }
+
+  /** Says that the server has the answer. */
+  started$(): void {
+    this.#start?.();
   }
 
   get ok(): boolean {

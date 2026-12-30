@@ -1,0 +1,9 @@
+error[route::site-file]: the file exports no robots by default
+ --> src/routes/robots.ts:1:1
+  |
+1 | export function GET(): Response {
+  | ^
+  |
+  = help: Export by default a function without parameters that gives `SitemapEntry[]`, `RobotsRules` or `WebAppManifest`, or move the file to a folder of `src/routes/` if it is a route.
+
+1 error

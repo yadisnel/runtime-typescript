@@ -14,7 +14,8 @@ fn text_of(files: &[(&str, &str)]) -> Result<Option<String>, String> {
     let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
     let found = entries(&provider, "/p");
     let graph = build(&provider, &context, &found);
-    hosted(&graph, &found.routes, "../../").map_err(|wrong| format!("{}: {}", wrong.module, wrong.message))
+    hosted(&graph, (&found.routes, &found.slots), "../../")
+        .map_err(|wrong| format!("{}: {}", wrong.module, wrong.message))
 }
 
 /// The application of a route inside a middleware, with a server function.
@@ -81,6 +82,24 @@ fn the_routes_are_given_with_their_files() {
     assert!(name.len() == 16 && name.bytes().all(|byte| byte.is_ascii_hexdigit()), "{name}");
     let text = format!("{before}{{ name: \"NAME\"{after}");
     assert!(text.ends_with(ROUTES_END), "{text}");
+    assert!(!text.contains("rt:route/") && !text.contains("rt:web/") && !text.contains("export"), "{text}");
+}
+
+/// The pages, the site files and the page of an error are in the application of the tests too.
+#[test]
+fn the_pages_are_given_with_the_others() {
+    let text = text_of(&[
+        ("src/routes/_layout.tsx", "export default function Layout() { return 1; }\n"),
+        ("src/routes/_not-found.tsx", "export default function Missing() { return 1; }\n"),
+        ("src/routes/index.tsx", "export default function Home() { return 1; }\n"),
+        ("src/routes/robots.ts", "export default function robots() { return {}; }\n"),
+        ("src/routes/users.ts", "export function GET() {}\n"),
+    ]);
+    let text = text.expect("right files").expect("an application");
+    for own in ["\"src/routes/index.tsx\",", "\"src/routes/robots.ts\",", "\"src/routes/users.ts\","] {
+        assert!(text.contains(own), "{own}: {text}");
+    }
+    assert!(text.contains(", answer, within, REFUSALS),\n") && !text.contains("{refusals}"), "{text}");
     assert!(!text.contains("rt:route/") && !text.contains("rt:web/") && !text.contains("export"), "{text}");
 }
 

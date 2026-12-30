@@ -135,8 +135,3 @@ export function mergedMetadata(outer: ResolvedMetadata, own: Metadata): Resolved
   }
   return merged;
 }
-
-/** The metadata of a route, from its first layout to its page. */
-export function resolvedMetadata(all: readonly Metadata[]): ResolvedMetadata {
-  return all.reduce<ResolvedMetadata>((outer, own) => mergedMetadata(outer, own), {});
-}

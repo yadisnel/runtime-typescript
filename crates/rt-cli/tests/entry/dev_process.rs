@@ -163,6 +163,17 @@ fn a_newer_change_ends_the_wait() {
     assert!(!case.processes.is_serving());
 }
 
+fn what_a_process_said_before_it_ended_is_read() {
+    let mut case = Case::new(Options { arguments: arguments("ends"), ..Options::default() });
+    let program = std::env::current_exe().expect("this program");
+    // The process says that it is ready and ends while nobody reads.
+    let start = case.processes.start((&program, false), || {
+        std::thread::sleep(Duration::from_millis(500));
+        false
+    });
+    assert!(matches!(start, Ok(Start::Serves(1))), "{start:?}");
+}
+
 fn a_process_that_ends_on_its_own_is_told_once() {
     let mut case = Case::new(Options { arguments: arguments("ends"), ..Options::default() });
     assert!(matches!(case.start(), Start::Serves(1)));
@@ -183,7 +194,7 @@ fn main() {
     if std::env::var_os(SOCKET_VARIABLE).is_some() {
         program();
     }
-    let cases: [(&str, fn()); 7] = [
+    let cases: [(&str, fn()); 8] = [
         (
             "the_next_process_takes_the_place_of_the_one_that_serves",
             the_next_process_takes_the_place_of_the_one_that_serves,
@@ -198,6 +209,7 @@ fn main() {
             a_process_that_ends_before_it_is_ready_changes_nothing,
         ),
         ("a_newer_change_ends_the_wait", a_newer_change_ends_the_wait),
+        ("what_a_process_said_before_it_ended_is_read", what_a_process_said_before_it_ended_is_read),
         ("a_process_that_ends_on_its_own_is_told_once", a_process_that_ends_on_its_own_is_told_once),
         ("a_program_that_is_not_there_is_an_error", a_program_that_is_not_there_is_an_error),
     ];

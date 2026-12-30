@@ -1,0 +1,9 @@
+error[ui::script-place]: only the first layout can have a `Script` that goes `beforeInteractive`
+ --> src/routes/index.tsx:4:68
+  |
+4 |   return <Script src="https://cdn.example.com/consent.js" strategy="beforeInteractive" />;
+  |                                                                    ^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Move the `Script` to `src/routes/_layout.tsx`, or give it another strategy.
+
+1 error

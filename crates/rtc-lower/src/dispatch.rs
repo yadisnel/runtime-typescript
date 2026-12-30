@@ -189,9 +189,7 @@ impl FunctionCx<'_, '_> {
         let is_apart = |from: &Type, to: &Type| {
             let is_told = |member: &Type| matches!(member, Type::Struct(_) | Type::Closure(_)) || is_number(member);
             // An object is no promise: an iterator that gives its steps at once is not one that gives promises of them.
-            let is_promise = |to: &Type| matches!(to, Type::Promise(_));
-            let wants_promise = self.cx.members(to).iter().all(is_promise);
-            let is_told = |member: &Type| is_told(member) || wants_promise && *member == Type::Ptr;
+            let is_told = |member: &Type| is_told(member) || self.wants_promise(to) && *member == Type::Ptr;
             let members = self.cx.members(from);
             !members.is_empty() && members.iter().all(|member| is_told(member) && !self.cx.fits(member, to))
         };
@@ -199,7 +197,7 @@ impl FunctionCx<'_, '_> {
         // With a rest parameter at another place, each argument is asked for its type when it is moved.
         let is_even = member.rest == method.rest && (!method.rest || values.len() == method.own_params().len());
         // Nor is what is not a promise ever one.
-        if matches!(result, Type::Promise(_)) && !self.cx.members(&method.signature.ret).iter().any(may_be_promise) {
+        if self.wants_promise(result) && !self.cx.members(&method.signature.ret).iter().any(may_be_promise) {
             return Ok(true);
         }
         let calls = |value: &Value, param: &Type| match (self.ty(*value), self.cx.closure_in(param)) {
@@ -218,6 +216,14 @@ impl FunctionCx<'_, '_> {
             is_even && values.iter().zip(method.own_params()).any(|(value, param)| is_other(&self.ty(*value), param));
         let gives = *result != Type::Undefined && is_other(&method.signature.ret, result);
         Ok(takes || gives || self.gives_no_list(&method, result))
+    }
+
+    /// Whether a value of type `ty` is a promise when there is one: an optional call may give none.
+    fn wants_promise(&self, ty: &Type) -> bool {
+        let members = self.cx.members(ty);
+        let is_promise = |member: &Type| matches!(member, Type::Promise(_));
+        members.iter().any(is_promise)
+            && members.iter().all(|m| is_promise(m) || matches!(m, Type::Undefined | Type::Null))
     }
 
     /// Whether the method of the class `key` takes one of `values`, an array, as one whose elements are held in another

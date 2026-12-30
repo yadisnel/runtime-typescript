@@ -9,6 +9,7 @@ use crate::binder::{Checker, ResultLiterals};
 use crate::codes;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::tuples::TupleShape;
+use crate::type_order::Declared;
 
 /// A type parameter of the program.
 #[derive(Clone, Debug)]
@@ -28,6 +29,7 @@ impl Checker {
     /// A new type parameter that stands for one of `keys` in a mapped type of the library.
     pub(crate) fn key_parameter(&mut self, keys: TypeId) -> u32 {
         let id = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
+        self.types.places.derive(Declared::Param(id), "P", (None, &[keys]));
         let ty = self.types.intern(Type::Param(id));
         self.types.set_name(ty, "P");
         self.type_params.push(TypeParamInfo { name: "P".to_owned(), is_const: false, is_infer: false });
@@ -41,6 +43,7 @@ impl Checker {
             return *id;
         }
         let id = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
+        self.place_declared(Declared::Param(id), &param.name.sym, (self.file, param.name.span.lo));
         let ty = self.types.intern(Type::Param(id));
         self.types.set_name(ty, &param.name.sym);
         self.type_params.push(TypeParamInfo {

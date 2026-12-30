@@ -1,7 +1,6 @@
 // The messages of `rt:nats` (037 FR-001, FR-005).
 import type { Bytes } from "../bytes/bytes.ts";
 import type { Duration } from "../time/duration.ts";
-import type { Headers } from "../web/headers.ts";
 import { validate } from "../web/validated.ts";
 import { doneNow, natsCall, PUBLISH, putData, putHeaders, type Received } from "./calls.ts";
 import { NatsError } from "./errors.ts";

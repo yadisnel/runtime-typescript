@@ -1,11 +1,11 @@
 module "entries.ts"
 file "entries.ts"
-shape 0 "@tuple.(f64|i1).str" { 0: union<0>, 1: str }
-shape 1 "@tuple.(str|undefined).f64" { 0: union<1>, 1: f64 }
-union 0 = f64 | i1
-union 1 = str | undefined
-union 2 = struct<0> | struct<1> | f64
-union 3 = struct<1> | str
+shape 0 "@tuple.(str|undefined).f64" { 0: union<0>, 1: f64 }
+shape 1 "@tuple.(f64|i1).str" { 0: union<1>, 1: str }
+union 0 = str | undefined
+union 1 = f64 | i1
+union 2 = struct<1> | struct<0> | f64
+union 3 = struct<0> | str
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 

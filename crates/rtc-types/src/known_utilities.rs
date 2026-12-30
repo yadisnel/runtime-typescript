@@ -108,10 +108,10 @@ impl Interner {
             (KEYOF, [object]) => Some(self.known_keys(*object)),
             ("Exclude" | "Extract", [ty, other]) => {
                 let mut relations = Relations::default();
-                let members = self.members_in_order(*ty).into_iter();
+                let members = self.members(*ty).into_iter();
                 let fits = |m: &TypeId| relations.assignable(self, *m, *other) == (name == "Extract");
                 let kept: Vec<TypeId> = members.filter(fits).collect();
-                Some(self.union_in_order(&kept))
+                Some(self.union(&kept))
             }
             ("Awaited", [ty]) => Some(self.settled(*ty)),
             _ => self.known_utility(name, &args),
@@ -185,8 +185,8 @@ impl Interner {
             ("NonNullable", [well_known::UNKNOWN]) | ("ThisType", [_]) => self.object(Vec::new(), Vec::new()),
             ("NonNullable", [ty]) => {
                 let is_nullish = |m: &TypeId| [well_known::NULL, well_known::UNDEFINED].contains(m);
-                let kept: Vec<TypeId> = self.members(*ty).into_iter().filter(|m| !is_nullish(m)).collect();
-                self.union(&kept)
+                let kept: Vec<TypeId> = self.members_in_order(*ty).into_iter().filter(|m| !is_nullish(m)).collect();
+                self.union_in_order(&kept)
             }
             (_, [ty]) => {
                 let members = self.members_in_order(*ty).into_iter();

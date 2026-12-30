@@ -3,6 +3,7 @@
 import { constantTimeEquals } from "../../bytes/bytes.ts";
 import { token as randomToken } from "../../crypto/random.ts";
 import type { Ctx } from "../../web/context.ts";
+import { comesFromHere } from "../../web/origin.ts";
 import { FnError } from "./error.ts";
 
 const COOKIE = "__Host-rt-csrf";
@@ -28,18 +29,9 @@ export function csrfToken(ctx: Ctx): string {
   return token;
 }
 
-function hostOf(origin: string): string | undefined {
-  return URL.canParse(origin) ? new URL(origin).host : undefined;
-}
-
 /** Refuses a request that comes from another site. */
 export function checkOrigin(ctx: Ctx): void {
-  const origin = ctx.headers.get("origin");
-  // A proxy may take the TLS off, so the scheme says nothing.
-  const isOwn = origin === null
-    ? (ctx.headers.get("sec-fetch-site") ?? "same-origin") === "same-origin"
-    : hostOf(origin) === ctx.url.host;
-  if (!isOwn) {
+  if (!comesFromHere(ctx)) {
     throw refused("The request comes from another site");
   }
 }

@@ -1,44 +1,15 @@
 //! From the files of a project of Next.js to those of the new one.
 
-use crate::place::{asset, resolved};
-
-/// What a file of the old project is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    /// A page of the App Router.
-    Page,
-    /// What goes around the pages of its folder.
-    Layout,
-    /// A `route.ts`, which exports a function for each method.
-    Route,
-    /// The `middleware.ts` of the project.
-    Middleware,
-    /// Any other file.
-    Other,
-}
-
-/// Where a file goes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
-    pub path: String,
-    pub role: Role,
-    /// The type of the parameters of its route; none when it has no parameter.
-    pub params: Option<String>,
-    /// Why the new project has no such file.
-    pub left: Option<&'static str>,
-}
+use crate::react::places::{Place, Role, params};
 
 const SOURCE: &str = "src/";
 const APP: &str = "app/";
 const ROUTES: &str = "src/routes";
 
-const SLOT: &str = "rt has no parallel routes";
+const SLOT: &str =
+    "the name of a slot is the one of a prop in rt, with letters and digits: change it in the layout too";
 const INTERCEPTED: &str = "rt has no intercepted routes";
-const OPTIONAL: &str = "a route of rt has no optional segments: write one for the folder and another one for its paths";
 const ERROR: &str = "write an `_error.tsx`, which gets the error and `ctx`";
-const LOADING: &str = "give it as the `fallback` of a `Suspense` in the page";
-const NOT_FOUND: &str = "`_error.tsx` shows the errors 404 too";
-const TEMPLATE: &str = "rt has only `_layout.tsx` around a page";
 
 /// Where the file at `path` goes. `is_server` says that all its functions are actions of the server.
 pub fn placed(path: &str, is_server: bool) -> Place {
@@ -58,9 +29,12 @@ pub fn placed(path: &str, is_server: bool) -> Place {
         "route.ts" => (Role::Route, "index.ts", None),
         "layout.tsx" => (Role::Layout, "_layout.tsx", None),
         "error.tsx" | "global-error.tsx" => (Role::Other, "", Some(ERROR)),
-        "loading.tsx" => (Role::Other, "", Some(LOADING)),
-        "not-found.tsx" => (Role::Other, "", Some(NOT_FOUND)),
-        "template.tsx" | "default.tsx" => (Role::Other, "", Some(TEMPLATE)),
+        "template.tsx" => (Role::Layout, "_template.tsx", None),
+        "loading.tsx" => (Role::Page, "_loading.tsx", None),
+        "not-found.tsx" => (Role::Page, "_not-found.tsx", None),
+        "forbidden.tsx" => (Role::Page, "_forbidden.tsx", None),
+        "unauthorized.tsx" => (Role::Page, "_unauthorized.tsx", None),
+        "default.tsx" => (Role::Page, "_default.tsx", None),
         _ => return other(&own),
     };
     let segments: Vec<&str> = folder.split('/').filter(|segment| !segment.is_empty()).collect();
@@ -68,7 +42,9 @@ pub fn placed(path: &str, is_server: bool) -> Place {
     if left.is_some() {
         return Place { left, ..other(&own) };
     }
-    Place { path: file(&segments, end), role, params: params(&segments), left }
+    // What a page shows while it waits, and those of the errors, get no parameters.
+    let has_params = role != Role::Page || end == "index.tsx";
+    Place { path: file(&segments, end), role, params: params(&segments).filter(|_| has_params), left }
 }
 
 /// A file of actions.
@@ -78,10 +54,8 @@ fn served(path: &str) -> String {
 }
 
 fn refused(segment: &str) -> Option<&'static str> {
-    if segment.starts_with('@') {
-        Some(SLOT)
-    } else if segment.starts_with("[[") {
-        Some(OPTIONAL)
+    if let Some(name) = segment.strip_prefix('@') {
+        name.contains(|c: char| !c.is_ascii_alphanumeric() && c != '_').then_some(SLOT)
     } else {
         ["(.)", "(..)", "(...)"].iter().any(|start| segment.starts_with(start)).then_some(INTERCEPTED)
     }
@@ -91,48 +65,15 @@ fn refused(segment: &str) -> Option<&'static str> {
 fn file(segments: &[&str], name: &str) -> String {
     let folder = [&[ROUTES], segments].concat().join("/");
     match (segments.last(), name.strip_prefix("index")) {
-        (Some(last), Some(end)) if last.starts_with("[...") => format!("{folder}{end}"),
+        (Some(last), Some(end)) if last.starts_with("[...") || last.starts_with("[[...") => format!("{folder}{end}"),
         _ => format!("{folder}/{name}"),
     }
 }
 
-fn params(segments: &[&str]) -> Option<String> {
-    let of = |segment: &&str| {
-        let name = segment.strip_prefix('[')?.strip_suffix(']')?;
-        let rest = name.strip_prefix("...");
-        Some(rest.map_or_else(|| format!("{}: string", key(name)), |rest| format!("{}: string[]", key(rest))))
-    };
-    let params: Vec<String> = segments.iter().filter_map(of).collect();
-    (!params.is_empty()).then(|| format!("{{ {} }}", params.join("; ")))
-}
-
-/// The name of a property, between quotes when it is not one of a variable.
-fn key(name: &str) -> String {
-    let is_plain = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if is_plain { name.to_owned() } else { format!("\"{name}\"") }
-}
-
-/// The file that `specifier` names from the file at `from`: `@/` is the folder of the sources.
-pub fn found(from: &str, specifier: &str, is_there: impl Fn(&str) -> bool) -> Option<String> {
-    if specifier.starts_with('.') {
-        return resolved(from, specifier, is_there);
-    }
-    let own = specifier.strip_prefix("@/")?;
-    ["src/index", "index"].iter().find_map(|root| resolved(root, own, &is_there))
-}
-
-/// The file without code that `specifier` names from the file at `from`.
-pub fn asset_of(from: &str, specifier: &str) -> Option<String> {
-    if specifier.starts_with('.') {
-        return asset(from, specifier);
-    }
-    let root = if from.starts_with(SOURCE) { "src/index" } else { "index" };
-    asset(root, specifier.strip_prefix("@/")?)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Role, found, placed};
+    use super::placed;
+    use crate::react::places::Role;
 
     #[track_caller]
     fn goes(path: &str, role: Role, to: &str, params: &str) {
@@ -148,6 +89,14 @@ mod tests {
         goes("app/docs/[...path]/page.tsx", Role::Page, "src/routes/docs/[...path].tsx", "{ path: string[] }");
         goes("app/[a-b]/page.tsx", Role::Page, "src/routes/[a-b]/index.tsx", "{ \"a-b\": string }");
         goes("app/(shop)/layout.tsx", Role::Layout, "src/routes/(shop)/_layout.tsx", "");
+        goes("app/docs/[[...path]]/page.tsx", Role::Page, "src/routes/docs/[[...path]].tsx", "{ path?: string[] }");
+        goes("app/users/[id]/not-found.tsx", Role::Page, "src/routes/users/[id]/_not-found.tsx", "");
+        goes("app/@menu/page.tsx", Role::Page, "src/routes/@menu/index.tsx", "");
+        goes("app/@menu/default.tsx", Role::Page, "src/routes/@menu/_default.tsx", "");
+        goes("app/shop/template.tsx", Role::Layout, "src/routes/shop/_template.tsx", "");
+        for name in ["loading", "not-found", "forbidden", "unauthorized"] {
+            goes(&format!("app/{name}.tsx"), Role::Page, &format!("src/routes/_{name}.tsx"), "");
+        }
         goes("app/api/users/route.ts", Role::Route, "src/routes/api/users/index.ts", "");
     }
 
@@ -162,27 +111,10 @@ mod tests {
 
     #[test]
     fn what_rt_does_not_have_is_left() {
-        for path in [
-            "app/@menu/page.tsx",
-            "app/(.)photo/page.tsx",
-            "app/[[...path]]/page.tsx",
-            "app/error.tsx",
-            "app/loading.tsx",
-            "app/not-found.tsx",
-            "app/template.tsx",
-        ] {
+        for path in ["app/@my-menu/page.tsx", "app/(.)photo/page.tsx", "app/error.tsx"] {
             let place = placed(path, false);
             assert!(place.left.is_some(), "{path}");
             assert_eq!(place.path, format!("src/{path}"));
         }
-    }
-
-    #[test]
-    fn an_alias_is_the_folder_of_the_sources() {
-        let there = |path: &str| ["src/lib/db.ts", "ui/button.tsx"].contains(&path);
-        assert_eq!(found("src/app/page.tsx", "@/lib/db", there).as_deref(), Some("src/lib/db.ts"));
-        assert_eq!(found("app/page.tsx", "@/ui/button", there).as_deref(), Some("ui/button.tsx"));
-        assert_eq!(found("app/page.tsx", "../ui/button", there).as_deref(), Some("ui/button.tsx"));
-        assert_eq!(found("app/page.tsx", "react", there), None);
     }
 }

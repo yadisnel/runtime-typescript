@@ -5,7 +5,6 @@ import { nanosOf } from "../net/calls.ts";
 import { wholeOf } from "../net/native.ts";
 import { numberOfStaples, pemOf, type TlsClientOptions } from "../net/tls.ts";
 import { Duration } from "../time/duration.ts";
-import type { Headers } from "../web/headers.ts";
 import {
   answered,
   answeredNow,

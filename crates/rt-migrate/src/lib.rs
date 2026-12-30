@@ -9,6 +9,8 @@ mod edits;
 pub mod express;
 pub mod next;
 mod place;
+mod react;
+pub mod remix;
 pub mod report;
 mod source;
 mod tidy;
