@@ -51,7 +51,9 @@ pub(super) fn whole(invocation: &Invocation, members: &[Member]) -> Result<Outpu
     for member in members {
         // A path is written from the folder the command runs in.
         let analysis = deep(|| analyse(&member.project, &member.paths, threads, &Disk))?;
-        modules += analysis.graph.modules.len();
+        // With paths, the errors of the other modules are not told, so those are not in the count either.
+        let graph = &analysis.graph;
+        modules += if member.paths.is_empty() { graph.modules.len() } else { graph.entries.len() };
         if invocation.has("--graph") {
             graphs.extend(member.path.iter().map(|path| format!("# {path}\n")));
             graphs.push_str(&analysis.graph_text());
