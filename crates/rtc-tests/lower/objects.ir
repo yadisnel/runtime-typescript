@@ -359,7 +359,6 @@ block0:
     store_field v61, 0, v65
     v66 = cast.struct<4> v13
     v67 = load_field v66, 1
-    store_field v61, 1, v67
     v68 = cast.struct<4> v13
     v69 = load_field v68, 2
     v70 = union_tag v69
@@ -446,7 +445,6 @@ block11(v108: str):
     store_field v119, 2, v123
     v124 = cast.struct<4> v118
     v125 = load_field v124, 0
-    store_field v119, 0, v125
     v126 = cast.struct<4> v118
     v127 = load_field v126, 1
     store_field v119, 1, v127

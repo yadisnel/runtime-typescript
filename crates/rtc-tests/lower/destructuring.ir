@@ -336,7 +336,6 @@ block0:
     branch v22, block1, block2
 block1:
     v23 = load_field v21, 1
-    store_field v18, 1, v23
     jump block2
 block2:
     v24 = cast.struct<0> v13

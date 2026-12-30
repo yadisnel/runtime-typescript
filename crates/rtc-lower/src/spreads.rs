@@ -1,22 +1,42 @@
 //! The objects that take the fields of others: `{ ...source }` and the rest of an object pattern.
 
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::model::key_name;
 use rtc_analysis::shapes::GETTER;
 use rtc_analysis::validated::is_primitive;
 use rtc_ir::{Type, Value};
 use rtc_swc::ast::{Expr, ObjectLit, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Place, TypeId};
+use rtc_types::intern::{Place, Property, TypeId};
 
 use crate::context::{FunctionCx, Lower};
 use crate::objects::Building;
 
+/// The names that what follows a spread in its literal writes.
+#[derive(Debug, Default)]
+struct Later {
+    /// Those of the properties written one by one, which replace whatever a spread copied.
+    written: Vec<String>,
+    /// Those that the type of a later spread always has.
+    spread: Vec<String>,
+}
+
 impl FunctionCx<'_, '_> {
-    /// Copies to the object the fields it has in common with `source`.
-    fn copy(&mut self, building: &Building, source: Value, receivers: &[TypeId], span: Span) -> Lower<()> {
+    /// Copies to the object the fields it has in common with `source`, but for those that `later` replaces.
+    fn copy(
+        &mut self,
+        (building, later): (&Building, &Later),
+        source: Value,
+        receivers: &[TypeId],
+        span: Span,
+    ) -> Lower<()> {
         for (name, ..) in &building.fields {
             let properties = self.cx.properties(receivers, name);
+            let is_written = later.written.contains(name);
             if !properties.is_empty() && properties.iter().all(|p| p.place == Place::SetOnly) {
+                if is_written {
+                    continue;
+                }
                 let undefined = self.undefined();
                 self.put(building, name, undefined, span)?;
                 continue;
@@ -33,7 +53,12 @@ impl FunctionCx<'_, '_> {
                 continue;
             }
             let field = building.fields.iter().find(|(own, _)| own == name).map(|(_, ty)| ty.clone());
+            let is_spread = later.spread.contains(name);
             self.when_present(source, (receivers, name, span), |f, value| {
+                // The getter of the source, if it has one, has run: nothing else is left of a value that is replaced.
+                if is_written || (is_spread && !f.fits_field(value, field.as_ref())) {
+                    return Ok(());
+                }
                 match f.of_source(value, (receivers, name, span), field.as_ref())? {
                     Some(value) => f.put(building, name, value, span),
                     None => Ok(()),
@@ -41,6 +66,42 @@ impl FunctionCx<'_, '_> {
             })?;
         }
         Ok(())
+    }
+
+    /// Whether a place of type `field` takes `value` whatever it is.
+    fn fits_field(&self, value: Value, field: Option<&Type>) -> bool {
+        field.is_none_or(|field| self.cx.members(&self.ty(value)).iter().all(|member| self.cx.fits(member, field)))
+    }
+
+    /// The names that `later`, what follows a spread in the literal that makes `building`, writes.
+    fn written_later(&self, building: &Building, later: &[PropOrSpread]) -> Lower<Later> {
+        let mut names = Later::default();
+        for prop in later {
+            match prop {
+                PropOrSpread::Spread(spread) => {
+                    let members = self.cx.type_members(self.checked(&spread.expr)?);
+                    let is_always_copied = |name: &str| members.iter().all(|member| self.always_copies(*member, name));
+                    let copied = building.fields.iter().map(|(name, _)| name).filter(|name| is_always_copied(name));
+                    names.spread.extend(copied.cloned());
+                }
+                PropOrSpread::Prop(prop) => {
+                    let key = match prop.as_ref() {
+                        Prop::Shorthand(name) => Some(name.sym.to_string()),
+                        Prop::KeyValue(pair) => key_name(self.cx.shared.model, self.cx.file, &pair.key),
+                        Prop::Method(method) => key_name(self.cx.shared.model, self.cx.file, &method.key),
+                        Prop::Getter(_) | Prop::Setter(_) | Prop::Assign(_) => None,
+                    };
+                    names.written.extend(key);
+                }
+            }
+        }
+        Ok(names)
+    }
+
+    /// Whether a spread of a value of type `ty` always copies the property `name`.
+    fn always_copies(&self, ty: TypeId, name: &str) -> bool {
+        let is_copied = |p: &Property| !p.optional && !matches!(p.place, Place::Prototype | Place::SetOnly);
+        self.cx.properties(&[ty], name).iter().any(is_copied)
     }
 
     /// The `value` of the property `name` of an object seen as `receivers`, for a place of type `field`. An object of another
@@ -83,12 +144,12 @@ impl FunctionCx<'_, '_> {
     /// What the rest of an object pattern gives: a new object with the fields the pattern does not name.
     pub fn object_rest(&mut self, source: Value, receivers: &[TypeId], rest: &RestPat) -> Lower<Value> {
         let building = self.build(self.made_by_rest(rest), (AllocationKind::Object, rest.span))?;
-        self.copy(&building, source, receivers, rest.span)?;
+        self.copy((&building, &Later::default()), source, receivers, rest.span)?;
         Ok(self.cast(building.object, &Type::Ptr))
     }
 
     /// Copies the fields of `source` where it is an object: `null`, `undefined`, a boolean and a number have none.
-    fn spread(&mut self, building: &Building, source: Value, receivers: &[TypeId], span: Span) -> Lower<()> {
+    fn spread(&mut self, building: (&Building, &Later), source: Value, receivers: &[TypeId], span: Span) -> Lower<()> {
         match self.ty(source) {
             Type::Ptr => self.copy(building, source, receivers, span),
             Type::Null | Type::Undefined | Type::I1 | Type::F64 => Ok(()),
@@ -116,7 +177,8 @@ impl FunctionCx<'_, '_> {
                     if self.may_replace_accessor(&literal.props[..position], &receivers)? {
                         return self.fail(spread.expr.span(), "a spread that may replace an accessor");
                     }
-                    self.spread(&building, source, &receivers, spread.expr.span())?;
+                    let later = self.written_later(&building, &literal.props[position + 1..])?;
+                    self.spread((&building, &later), source, &receivers, spread.expr.span())?;
                 }
                 PropOrSpread::Prop(prop) => self.property(&building, prop)?,
             }

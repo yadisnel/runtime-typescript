@@ -1,0 +1,13 @@
+{"id":7,"at":1,"tags":["a","b"]}
+{"id":"seven","at":{"day":3},"tags":2}
+{"id":7,"at":"3","tags":["a","b"],"note":5}
+{"note":"none","id":7,"at":{"day":3},"tags":null}
+{"id":7,"at":"now","tags":true}
+{"id":"x","at":{"day":3},"tags":["a","b"]}
+{"id":[1,2],"at":{"day":3},"tags":["a","b"]}
+{"hour":"late"}
+text 2 1
+{"id":7,"at":"","tags":false,"note":"n"}
+{"id":7,"at":{"day":3},"tags":["a","b"],"note":"n"}
+{"id":[1,2],"at":{"day":3},"tags":["a","b"],"note":"n"}
+{"hour":"late"}
