@@ -693,6 +693,13 @@ impl Conn {
         }
     }
 
+    /// Says what time it is, before what the server gives the connection at it.
+    pub fn set_time(&mut self, now_ms: u64) {
+        if let Wire::Http2(h2) = &mut self.wire {
+            h2.set_time(now_ms);
+        }
+    }
+
     /// Notes activity at `now_ms` that is not a read (an answer written, a stream that moved).
     pub fn touch(&mut self, now_ms: u64) {
         self.last_activity_ms = now_ms;

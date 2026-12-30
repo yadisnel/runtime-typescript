@@ -220,6 +220,25 @@ fn problems_name_their_status() {
 }
 
 #[test]
+fn an_answer_waits_for_its_client_from_when_it_is_given() {
+    let mut c = Conn::new(None, Settings::default(), 0);
+    let mut hello = h2_hello("/");
+    // No window for the answers.
+    hello.extend(frame(0x4, 0, 0, &[0, 4, 0, 0, 0, 0]));
+    assert_eq!(ids(&c.feed(&hello, 1_000)), [1]);
+    // The program is slow, and the client says nothing in between.
+    c.set_time(40_000);
+    c.respond(1, &ok("hello"));
+    c.touch(50_000);
+    assert_eq!(c.expire(39_999 + limits::IDLE_TIMEOUT_MS), []);
+    let cancelled = c.expire(40_000 + limits::IDLE_TIMEOUT_MS);
+    assert!(matches!(cancelled[..], [Incoming::Cancelled { id: 1 }]), "{cancelled:?}");
+    let mut c = h1();
+    c.set_time(1);
+    assert_eq!(c.deadline_ms(), limits::IDLE_TIMEOUT_MS);
+}
+
+#[test]
 fn time_ends_the_streams_that_nobody_reads_and_the_idle_connections() {
     let mut c = Conn::new(None, Settings::default(), 0);
     let mut hello = h2_hello("/");

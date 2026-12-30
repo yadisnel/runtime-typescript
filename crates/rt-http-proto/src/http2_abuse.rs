@@ -29,7 +29,7 @@ impl Default for Rates {
     }
 }
 
-/// Why the server ended a connection with `ENHANCE_YOUR_CALM`.
+/// Why the server ended a connection, or a stream of it for [`Abuse::Stalls`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Abuse {
     /// More resets than [`Rates::resets`].
@@ -44,6 +44,16 @@ pub enum Abuse {
     Others,
     /// A list of fields that goes on past its limit in CONTINUATION frames.
     Continuations,
+    /// A list of fields that HPACK cannot decode, or that asks for a larger table than the limit.
+    Fields,
+    /// An answer that waited for a window longer than the idle time ([`Connection::reset_stalled`]). It ends its stream
+    /// alone, so [`Connection::abuse`] does not give it.
+    Stalls,
+}
+
+impl Abuse {
+    /// How many there are.
+    pub const COUNT: usize = Abuse::Stalls as usize + 1;
 }
 
 /// The frames that a client may still send: a second of them, which comes back as the time passes.
@@ -92,7 +102,7 @@ impl Budget {
 }
 
 impl Connection {
-    /// Tells the connection the time, before the bytes that came at it.
+    /// Tells the connection the time, before the bytes that came and the answers that are given at it.
     pub fn set_time(&mut self, now_ms: u64) {
         let budget = &mut self.budget;
         let passed = now_ms.saturating_sub(budget.now_ms);

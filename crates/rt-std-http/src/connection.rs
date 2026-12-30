@@ -29,7 +29,7 @@ use crate::record::Record;
 use crate::request_log::RequestLog;
 use crate::secure::{Agreed, Secure};
 use crate::sending::{Sending, Taken};
-use crate::traffic::{Kind, Open};
+use crate::traffic::{self, Kind, Open};
 use crate::upload::{Arrived, BAD_REQUEST, Upload};
 
 mod running;
@@ -217,6 +217,7 @@ impl Connection {
         poll_fn(|context| {
             loop {
                 self.has_moved.set(false);
+                self.protocol.borrow_mut().set_time(self.shared.now_ms());
                 self.poll_end(context);
                 has_read = has_read || reading.as_mut().poll(context).is_ready();
                 has_linked = has_linked || linking.as_mut().poll(context).is_ready();
@@ -234,6 +235,9 @@ impl Connection {
         })
         .await;
         self.leave_all();
+        if let Some(abuse) = self.protocol.borrow().abuse() {
+            traffic::abuse(abuse, 1);
+        }
         if !has_read && self.protocol.borrow().is_closed() {
             // Closing with bytes that nobody has read resets the connection, and the client would lose the answer
             // (RFC 9112, section 9.6).

@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use rt_abi::calls::Answer;
+use rt_http_proto::http2::Abuse;
 
 /// The microseconds up to which each bucket of the times has requests; one more bucket has the slower ones.
 pub const LIMITS_MICROS: [u64; 18] = [
@@ -48,6 +49,8 @@ pub struct Traffic {
     routes: BTreeMap<String, BTreeMap<&'static str, Numbers>>,
     /// How many there are of each [`Kind`].
     open: [u64; 3],
+    /// How many there were of each [`Abuse`].
+    abuses: [u64; Abuse::COUNT],
 }
 
 thread_local! {
@@ -71,8 +74,13 @@ impl Traffic {
         numbers.in_bucket[LIMITS_MICROS.partition_point(|limit| *limit < u64::from(micros))] += 1;
     }
 
+    /// Counts `count` abuses of a client of HTTP/2 (033 FR-015).
+    pub fn abuse(&mut self, abuse: Abuse, count: usize) {
+        self.abuses[abuse as usize] += count as u64;
+    }
+
     /// The numbers, for the program: how many limits the buckets have and which; the connections of HTTP/1 and of HTTP/2 and
-    /// the streams that are open; and how many rows follow. A row has the classes of the statuses, the bytes, the
+    /// the streams that are open; the abuses of each kind; and how many rows follow. A row has the classes of the statuses, the bytes, the
     /// microseconds and the buckets, and in the texts its route and its method.
     #[must_use]
     pub fn answer(&self) -> Answer {
@@ -80,6 +88,7 @@ impl Traffic {
         let mut numbers = vec![LIMITS_MICROS.len() as u64];
         numbers.extend(LIMITS_MICROS);
         numbers.extend(self.open);
+        numbers.extend(self.abuses);
         numbers.push(rows().count() as u64);
         let mut texts = Vec::new();
         for (route, (method, own)) in rows() {
@@ -102,6 +111,11 @@ pub fn current() -> Answer {
 /// Counts a request of this core, as [`Traffic::count`].
 pub fn count(route: &str, method: &str, status: u16, bytes: u64, micros: u32) {
     TRAFFIC.with_borrow_mut(|traffic| traffic.count(route, method, status, bytes, micros));
+}
+
+/// Counts abuses in this core, as [`Traffic::abuse`].
+pub fn abuse(abuse: Abuse, count: usize) {
+    TRAFFIC.with_borrow_mut(|traffic| traffic.abuse(abuse, count));
 }
 
 /// Something of this core that is open while this value lives.
