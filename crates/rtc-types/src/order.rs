@@ -14,7 +14,7 @@ impl Interner {
         let mut properties = properties;
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         let id = self.intern(Type::Object { properties, calls });
-        self.orders.entry(id).or_insert(order);
+        self.orders.insert_first(id, order);
         id
     }
 
@@ -23,7 +23,7 @@ impl Interner {
         let order: Vec<TypeId> = members.iter().flat_map(|member| self.members_in_order(*member)).collect();
         let id = self.union(members);
         let Type::Union(kept) = self.get(id) else { return id };
-        if self.name_orders.contains_key(&id) || !kept.iter().any(|member| self.literal_name(*member).is_some()) {
+        if self.name_orders.contains(&id) || !kept.iter().any(|member| self.literal_name(*member).is_some()) {
             return id;
         }
         let mut left: HashSet<TypeId> = kept.iter().copied().collect();
@@ -43,7 +43,7 @@ impl Interner {
     pub(crate) fn object_like(&mut self, source: TypeId, ty: Type) -> TypeId {
         let id = self.intern(ty);
         if let Some(order) = self.orders.get(&source).cloned() {
-            self.orders.entry(id).or_insert(order);
+            self.orders.insert_first(id, order);
         }
         id
     }
