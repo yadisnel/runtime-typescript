@@ -18,7 +18,10 @@ fn the_prompts_are_listed_with_their_argument() {
     let answer = ask(&Project::new(&[]).server(), "prompts/list", "{}");
     let all = at(&answer, "result/prompts").as_array().expect("prompts");
     let shown: Vec<(&str, &str)> = all.iter().map(|one| (text(one, "name"), text(one, "arguments/0/name"))).collect();
-    assert_eq!(shown, [("add-route", "path"), ("add-module", "name")]);
+    assert_eq!(
+        shown,
+        [("add-route", "path"), ("add-server-function", "name"), ("add-migration", "name"), ("add-module", "name")]
+    );
     assert!(all.iter().all(|one| at(one, "arguments/0/required").as_bool() == Some(true)));
 }
 
@@ -47,6 +50,28 @@ fn a_route_has_the_file_that_serves_its_path() {
         let why = prompt(&project, "add-route", &format!(r#"{{"path":"{path}"}}"#)).expect_err(path);
         assert!(why.starts_with(&format!("`{path}` is not the path of a route")), "{why}");
     }
+}
+
+#[test]
+fn a_server_function_goes_to_a_file_of_the_server() {
+    let project = Project::new(&[]);
+    let steps = prompt(&project, "add-server-function", r#"{"name":"addToCart"}"#).expect("the steps");
+    assert!(steps.contains("export const addToCart = query(") && steps.contains("*.server.ts"), "{steps}");
+    for name in ["", "add to", "1st", "a-b"] {
+        let why = prompt(&project, "add-server-function", &format!(r#"{{"name":"{name}"}}"#)).expect_err(name);
+        assert!(why.starts_with(&format!("`{name}` is not the name of a function")), "{why}");
+    }
+}
+
+#[test]
+fn a_migration_goes_behind_the_last_one() {
+    let project = Project::new(&[]);
+    let steps = prompt(&project, "add-migration", r#"{"name":"add_users"}"#).expect("the steps");
+    assert!(steps.contains("no migrations yet") && steps.contains("`rt sql new add_users`"), "{steps}");
+    project.write("migrations/0001_first.sql", "CREATE TABLE a (b INTEGER);\n");
+    let steps = prompt(&project, "add-migration", r#"{"name":"add_users"}"#).expect("the steps");
+    assert!(steps.contains("`migrations/0001_first.sql`"), "{steps}");
+    assert!(prompt(&project, "add-migration", r#"{"name":"add users"}"#).is_err());
 }
 
 #[test]

@@ -26,8 +26,10 @@ fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
         "rt_equivalent",
         "rt_type_at",
         "rt_routes",
+        "rt_server_functions",
         "rt_test",
         "rt_build",
+        "rt_run_route",
     ];
     assert_eq!(names(&answer, "result/tools", "name"), known);
     for tool in at(&answer, "result/tools").as_array().expect("tools") {
@@ -36,14 +38,11 @@ fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
         for schema in ["inputSchema", "outputSchema"] {
             assert_eq!(text(tool, &format!("{schema}/type")), "object", "{name}");
         }
-        let reads = !["rt_fix", "rt_test", "rt_build"].contains(&name);
+        let runs = ["rt_test", "rt_run_route"].contains(&name);
+        let reads = !runs && !["rt_fix", "rt_build"].contains(&name);
         assert_eq!(at(tool, "annotations/readOnlyHint").as_bool(), Some(reads), "{name}");
-        assert_eq!(
-            at(tool, "annotations/destructiveHint").as_bool(),
-            Some(["rt_fix", "rt_test"].contains(&name)),
-            "{name}"
-        );
-        assert_eq!(at(tool, "annotations/openWorldHint").as_bool(), Some(name == "rt_test"), "{name}");
+        assert_eq!(at(tool, "annotations/destructiveHint").as_bool(), Some(runs || name == "rt_fix"), "{name}");
+        assert_eq!(at(tool, "annotations/openWorldHint").as_bool(), Some(runs), "{name}");
     }
 }
 
@@ -58,7 +57,9 @@ fn what_a_tool_gives_has_the_form_it_says() {
         ("rt_equivalent", r#"{"from":"useState"}"#),
         ("rt_type_at", r#"{"file":"src/main.ts","line":1,"column":5}"#),
         ("rt_routes", "{}"),
+        ("rt_server_functions", "{}"),
         ("rt_test", "{}"),
+        ("rt_run_route", r#"{"method":"GET","path":"/","headers":{"a":"b"}}"#),
         ("rt_build", "{}"),
         ("rt_fix", "{}"),
     ];
@@ -343,6 +344,17 @@ fn tests_that_do_not_compile_are_an_error() {
 }
 
 #[test]
+fn a_call_of_a_route_has_its_method_its_body_and_its_headers() {
+    let project = Project::new(&[]);
+    let made = project.call("rt_run_route", r#"{"method":"POST","path":"/a?b=1","body":"{}","headers":{"x-a":"1"}}"#);
+    assert_eq!(made, Ok(json(r#"{"status":200,"headers":{"x-a":"1"},"body":"POST /a?b=1 {}"}"#)));
+    let why = project.call("rt_run_route", r#"{"method":"GET","path":"a"}"#).expect_err("a wrong path");
+    assert_eq!(why, "`a` is not the path of a request: it starts with `/`");
+    let why = project.call("rt_run_route", r#"{"method":"GET","path":"/","headers":{"a":1}}"#).expect_err("a number");
+    assert_eq!(why, "`headers` is an object of strings");
+}
+
+#[test]
 fn a_tool_that_panics_says_that_rt_has_a_defect() {
     let project = Project::new(&[]);
     let host = rt_mcp::project::Host {
@@ -351,6 +363,7 @@ fn a_tool_that_panics_says_that_rt_has_a_defect() {
         toolchain: project.0.clone(),
         build: Box::new(|| panic!("no tree")),
         test: Box::new(|_| Err("no tests".to_owned())),
+        route: Box::new(|_| Err("no application".to_owned())),
     };
     let server = rt_mcp::server::Server::new(host);
     let why = called(&server, "rt_build", "{}").expect_err("a panic");

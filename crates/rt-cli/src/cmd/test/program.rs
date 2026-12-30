@@ -132,6 +132,30 @@ pub fn program(invocation: &Invocation, project: &Project, kind: Kind) -> Result
     Ok((Program { executable, files, places }, said))
 }
 
+/// The folder of the program that calls a route, in that of the project.
+const ROUTE_FOLDER: &str = ".rt/mcp/program";
+const ROUTE_MAIN: &str = "import \"./application.ts\";\nimport { main } from \"rt:test/route\";\n\nawait main();\n";
+
+/// Builds the program that sends the request of its first argument to the application of the project.
+///
+/// # Errors
+///
+/// What the command prints when there is no program.
+pub fn route_program(invocation: &Invocation, project: &Project) -> Result<PathBuf, Output> {
+    let back = "../".repeat(ROUTE_FOLDER.split('/').count());
+    let threads = Threads::of(invocation.value("--jobs"));
+    let text = hosted(project, &back, threads, &Disk).map_err(|error| without_project(invocation, error))?;
+    let text = text.ok_or_else(|| Output::error("the project has no routes and no application", exit::FAILURE))?;
+    let folder = project.folder.join(ROUTE_FOLDER);
+    let modules = [(APPLICATION.to_owned(), text), (MAIN.to_owned(), ROUTE_MAIN.to_owned())];
+    write(&folder, &modules).map_err(|error| {
+        Output::error(&format!("cannot write in `{}`: {error}", folder.display()), exit::ENVIRONMENT)
+    })?;
+    let runtime = Kind::Tests.runtime();
+    let settings = Settings { out: folder.clone(), runtime, ..settings(invocation, project) };
+    executable_of(invocation, project, &folder.join(MAIN), settings).map(|(executable, _)| executable)
+}
+
 /// The module of the application, when a test of the project opens it.
 fn application(invocation: &Invocation, project: &Project, kind: Kind) -> Result<Option<String>, ProjectError> {
     if kind != Kind::Tests {

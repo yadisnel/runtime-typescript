@@ -3,8 +3,10 @@
 mod support;
 
 use std::fs;
+use std::io::Write as _;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use rt_project::analysis::{Analysis, analyse};
 use rt_project::pool::Threads;
@@ -16,12 +18,20 @@ const SERVER: &str = "import { action, query, type Ctx } from \"rt:http\";
 interface Person { name: string; age: i32 }
 const people: Person[] = [];
 export const list = query((_: Ctx, from: i32): Person[] => people.slice(from));
-export const add = action((_, person: Person) => { people.push(person); return people.length; }, { invalidates: [list] });
+export const add = action((_, person: Person) => { people.push(person); return people.length; }, {
+  invalidates: [list],
+});
 export const total = (): number => people.length;
 ";
 const MAIN: &str = "import { total } from \"./people.server.ts\";
 export default { fetch: () => new Response(`${[total()].length}`) };
 ";
+
+/// What an agent asks `rt mcp` for the server functions.
+const LISTED: &str = concat!(
+    r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","#,
+    r#""params":{"name":"rt_server_functions","arguments":{}}}"#
+);
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -96,4 +106,18 @@ fn what_a_request_of_the_application_makes_is_in_its_arena() {
     let ran = on_disk(&[("src/main.ts", MAIN), ("src/people.server.ts", SERVER)]).rt("build --explain src/main.ts:2");
     let array = ran.out.lines().find(|line| line.contains(": array ")).unwrap_or_default();
     assert!(array.contains(" in the arena: "), "{}{}", ran.out, ran.err);
+}
+
+// covers 064/FR-007
+#[test]
+fn an_agent_reads_the_server_functions() {
+    let project = on_disk(&[("src/main.ts", MAIN), ("src/people.server.ts", SERVER)]);
+    let mut command = Command::new(project.0.join("toolchain/bin/rt"));
+    command.arg("mcp").current_dir(&project.0).env("XDG_CACHE_HOME", project.0.join("user-cache"));
+    let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("rt starts");
+    child.stdin.take().expect("an input").write_all(format!("{LISTED}\n").as_bytes()).expect("the message");
+    let out = String::from_utf8(child.wait_with_output().expect("rt ends").stdout).expect("UTF-8");
+    let add = r#"{"name":"add","kind":"action","file":"src/people.server.ts","input":"Person","output":"number"}"#;
+    let list = r#"{"name":"list","kind":"query","file":"src/people.server.ts","input":"i32","output":"Person[]"}"#;
+    assert!(out.contains(&format!(r#""structuredContent":{{"functions":[{add},{list}]}}"#)), "{out}");
 }

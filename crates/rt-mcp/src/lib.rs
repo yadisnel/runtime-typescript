@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod docs;
+mod functions;
 pub mod http;
 mod library;
 pub mod project;

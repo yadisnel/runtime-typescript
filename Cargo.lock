@@ -332,8 +332,10 @@ dependencies = [
  "rt-project",
  "rtc-diag",
  "rtc-resolve",
+ "rtc-sql",
  "rtc-swc",
  "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]

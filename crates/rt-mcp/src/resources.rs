@@ -6,7 +6,7 @@ use rt_lsp::uri::decoded;
 use rt_names::MANIFEST_FILE;
 
 use crate::project::Host;
-use crate::{docs, tools};
+use crate::{docs, functions, tools};
 
 /// How the documentation of a module starts.
 const DOCS: &str = "rt://docs/";
@@ -28,6 +28,13 @@ const RESOURCES: &[Resource] = &[
         description: "The routes of the project, with their methods and their files.",
         kind: JSON,
         read: |host| tools::routes(host, &Object::new()).map(|value| text(&value)),
+    },
+    Resource {
+        uri: "rt://server-functions",
+        name: "server-functions",
+        description: "The server functions of the project, with their types and their files.",
+        kind: JSON,
+        read: |host| functions::listed(host, &Object::new()).map(|value| text(&value)),
     },
     Resource {
         uri: "rt://config",

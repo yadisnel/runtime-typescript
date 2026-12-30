@@ -21,9 +21,9 @@ use rtc_resolve::entries::EntryKind;
 use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::parse_file;
 
-use crate::docs;
 use crate::project::{Asked, Host, why};
 use crate::shape::{Field, Shape};
+use crate::{docs, functions};
 
 /// What a call of a tool changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,6 +130,14 @@ const ROUTE: Shape = Shape::Record(&[
     Field::optional("host", Shape::Text, "The host whose requests it is for; none for those of any host."),
 ]);
 
+const FUNCTION: Shape = Shape::Record(&[
+    Field::needed("name", Shape::Text, "The name that its file exports."),
+    Field::needed("kind", Shape::Text, "`query`, `action`, `stream` or `form`."),
+    Field::needed("file", Shape::Text, "Its file."),
+    Field::needed("input", Shape::Text, "The type of its input."),
+    Field::needed("output", Shape::Text, "The type of its output, or of each value of a stream."),
+]);
+
 /// Every tool, in the order of the contract.
 pub const TOOLS: &[Tool] = &[
     Tool {
@@ -220,6 +228,15 @@ pub const TOOLS: &[Tool] = &[
         run: routes,
     },
     Tool {
+        name: "rt_server_functions",
+        title: "List the server functions",
+        description: "Lists the queries, the actions and the streams that the `*.server.ts` files export.",
+        input: Shape::Record(&[]),
+        output: Shape::Record(&[Field::needed("functions", Shape::List(&FUNCTION), "By file and by name.")]),
+        effect: Effect::Reads,
+        run: functions::listed,
+    },
+    Tool {
         name: "rt_test",
         title: "Run the tests",
         description: "Compiles the tests of the project and runs them.",
@@ -246,6 +263,24 @@ pub const TOOLS: &[Tool] = &[
         ]),
         effect: Effect::Makes,
         run: build,
+    },
+    Tool {
+        name: "rt_run_route",
+        title: "Call a route",
+        description: "Sends a request to the application of the project in the test server, without a socket.",
+        input: Shape::Record(&[
+            Field::needed("method", Shape::Text, "The method, as `GET`."),
+            Field::needed("path", Shape::Text, "The path with its query, or a whole URL for the routes of a host."),
+            Field::optional("body", Shape::Text, "The body. One in JSON needs its `content-type` in `headers`."),
+            Field::optional("headers", Shape::Texts, "The headers, by their names."),
+        ]),
+        output: Shape::Record(&[
+            Field::needed("status", Shape::Whole(100), "The status of the answer."),
+            Field::needed("headers", Shape::Texts, "Its headers, by their names in lower case."),
+            Field::needed("body", Shape::Text, "Its body as text."),
+        ]),
+        effect: Effect::Runs,
+        run: functions::run_route,
     },
 ];
 

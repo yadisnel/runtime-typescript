@@ -35,6 +35,23 @@ pub struct Asked {
 /// Runs the tests and gives the report of `rt test --json`; when there is none, why. The command of the program does it.
 pub type Test = Box<dyn Fn(&Asked) -> Result<Value, String> + Send + Sync>;
 
+/// A request for a route.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RouteCall {
+    /// Its method.
+    pub method: String,
+    /// Its path, with its query, or a whole URL for the routes of a host.
+    pub path: String,
+    /// Its body.
+    pub body: Option<String>,
+    /// Its headers.
+    pub headers: Vec<(String, String)>,
+}
+
+/// Sends a request to the application in the test server of 055 and gives its status, its headers and its body; else, why
+/// it cannot.
+pub type CallRoute = Box<dyn Fn(&RouteCall) -> Result<Value, String> + Send + Sync>;
+
 /// Where the server works.
 pub struct Host {
     /// The folder where it started.
@@ -47,6 +64,8 @@ pub struct Host {
     pub build: Build,
     /// What runs its tests.
     pub test: Test,
+    /// What calls its routes.
+    pub route: CallRoute,
 }
 
 impl fmt::Debug for Host {

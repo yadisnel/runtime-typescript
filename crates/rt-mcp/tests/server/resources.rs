@@ -18,7 +18,7 @@ fn the_resources_are_listed_and_read() {
     let listed = ask(&server, "resources/list", "{}");
     let all = at(&listed, "result/resources").as_array().expect("resources");
     let uris: Vec<&str> = all.iter().map(|one| text(one, "uri")).collect();
-    assert_eq!(uris, ["rt://routes", "rt://config", "rt://diagnostics"]);
+    assert_eq!(uris, ["rt://routes", "rt://server-functions", "rt://config", "rt://diagnostics"]);
     let templates = ask(&server, "resources/templates/list", "{}");
     assert_eq!(text(&templates, "result/resourceTemplates/0/uriTemplate"), "rt://docs/{module}");
     assert_eq!(json(&read(&project, "rt://routes")), project.call("rt_routes", "{}").expect("the routes"));

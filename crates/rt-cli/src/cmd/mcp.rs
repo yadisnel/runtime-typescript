@@ -5,11 +5,12 @@ use std::net::{SocketAddr, TcpListener};
 
 use rt_json_core::{Value, parse};
 use rt_mcp::http::{self, PATH, is_local};
-use rt_mcp::project::{Asked, Built, Host};
+use rt_mcp::project::{Asked, Built, Host, RouteCall};
 use rt_mcp::server::{Server, serve};
 use rt_project::project::toolchain;
 
-use crate::args::{Invocation, UsageError};
+use crate::args::{self, Invocation, UsageError};
+use crate::cmd::test::route;
 use crate::commands::{self, Output, exit};
 
 /// Serves until the client goes away, or until the program is stopped with `--http`.
@@ -56,7 +57,12 @@ fn host(invocation: &Invocation) -> Host {
     };
     let (build, test) = (command(&["build", "--format", "json"]), command(&["test", "--json"]));
     let (build, test) = (Box::new(move || built(&build)), Box::new(move |asked: &Asked| tested(&test, asked)));
-    Host { folder, manifest, toolchain: toolchain(), build, test }
+    let route = command(&["test"]);
+    let route = Box::new(move |call: &RouteCall| {
+        let invocation = args::parse(&route).map_err(|error| error.message)?;
+        route::call(&invocation, call)
+    });
+    Host { folder, manifest, toolchain: toolchain(), build, test, route }
 }
 
 /// The report of `rt test`, run in this process; without one, what the command says.
