@@ -5,7 +5,7 @@ import { retyped } from "../lang/native.ts";
 import { Body } from "../web/body.ts";
 import { Ctx } from "../web/context.ts";
 import { drafts } from "../web/drafts.ts";
-import { HttpError } from "../web/http_error.ts";
+import { HttpError, statusOf } from "../web/http_error.ts";
 import { tell } from "../web/insights.ts";
 import { InputError } from "../web/problem.ts";
 import type { Response as Answer } from "../web/response.ts";
@@ -54,7 +54,7 @@ async function given(app: Application, ctx: Ctx): Promise<Response> {
 /** The answer to a request that ended with `error`. */
 function refused(ctx: Ctx, error: unknown): Response {
   const isAnswer = error instanceof HttpError;
-  const status = isAnswer ? Number(error.status) : INTERNAL_ERROR;
+  const status = Number(statusOf(error));
   const headers = ctx.refused(isAnswer ? error.headers : new Headers());
   headers.set("content-type", PROBLEM_TYPE);
   if (error instanceof InputError) {
@@ -77,7 +77,7 @@ export async function answerOf(app: Application, request: Request): Promise<Answ
     try {
       answers.push(await given(app, ctx));
     } catch (error) {
-      if (!(error instanceof HttpError) || Number(error.status) >= INTERNAL_ERROR) {
+      if (Number(statusOf(error)) >= INTERNAL_ERROR) {
         served.failure = error instanceof Error ? error : new Error("No error was thrown");
       }
       answers.push(refused(ctx, error));

@@ -3,6 +3,10 @@ import type { Fields } from "./native.ts";
 
 const FIRST = 400;
 const FIRST_OF_SERVER = 500;
+const INTERNAL_ERROR = 500;
+const UNAVAILABLE = 503;
+/** The code of the error of a core without memory (011 FR-012). */
+const WITHOUT_MEMORY = "ERR_OUT_OF_MEMORY";
 const LAST = 599;
 
 export interface HttpErrorOptions {
@@ -36,4 +40,14 @@ export class HttpError extends Error {
     this.expose = options.expose ?? status < FIRST_OF_SERVER;
     this.headers = new Headers(options.headers);
   }
+}
+
+/** The status of the answer to a request that ended with `error`. It allocates nothing, since the core may have no memory. */
+export function statusOf(error: unknown): i32 {
+  if (error instanceof HttpError) {
+    return error.status;
+  }
+  return error instanceof RangeError && error.code === WITHOUT_MEMORY
+    ? UNAVAILABLE
+    : INTERNAL_ERROR;
 }

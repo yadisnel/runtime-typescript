@@ -3,7 +3,7 @@
 import { detached } from "../core/native.ts";
 import { forgetFlash } from "../http/fn/flash_cookie.ts";
 import type { Ctx } from "../web/context.ts";
-import { HttpError } from "../web/http_error.ts";
+import { HttpError, statusOf } from "../web/http_error.ts";
 import type { Metadata, ResolvedMetadata } from "../web/metadata.ts";
 import { ofRoute } from "../web/router.ts";
 import { writeComponent } from "./component.ts";
@@ -30,7 +30,10 @@ export type Loader<P extends object, D> = (ctx: Ctx<P>) => D | Promise<D>;
 /** What an error page gets. */
 export interface ErrorPageProps {
   readonly error: Error;
-  /** The status of the answer, unless the page has already begun to go: 500 when `error` is no `HttpError`. */
+  /**
+   * The status of the answer, unless the page has already begun to go. An `error` that is no `HttpError` has 500, or 503 when the core
+   * has no memory.
+   */
   readonly status: i32;
   readonly ctx: Ctx;
 }
@@ -49,7 +52,7 @@ export class Answer {
 
   /** An error page takes the place of what threw `error`. Gives the status of the error. */
   failed(error: Error): i32 {
-    const status = error instanceof HttpError ? error.status : SERVER_ERROR;
+    const status = statusOf(error);
     this.status = status;
     this.headers = error instanceof HttpError ? new Headers(error.headers) : new Headers();
     if (status >= SERVER_ERROR) {

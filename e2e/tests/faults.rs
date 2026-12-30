@@ -29,6 +29,21 @@ fn a_core_without_memory_outside_a_request_ends_the_process() {
     assert!(ended.errors.contains("rt: core ") && ended.errors.contains("ERR_OUT_OF_MEMORY"), "{}", ended.errors);
 }
 
+// covers 011/FR-012
+#[test]
+fn a_request_that_takes_all_the_memory_fails_alone() {
+    let server = Server::start(program(), &[("RT_CORES", "1")]);
+    let mut client = Client::connect(server.address);
+    for _ in 0..3 {
+        assert_eq!(client.get("/fills").status, 503);
+        assert_eq!(client.get("/").status, 200);
+    }
+    let ended = server.stop();
+    assert_eq!(ended.code, Some(0), "{}", ended.errors);
+    let line = "/fills failed: RangeError: The core has no memory";
+    assert_eq!(ended.errors.matches(line).count(), 3, "{}", ended.errors);
+}
+
 // covers 054/SC-003
 #[test]
 fn a_long_computation_does_not_end_the_process() {

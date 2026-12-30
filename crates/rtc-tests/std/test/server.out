@@ -3,6 +3,7 @@ start
 a user: 200 application/json, 1 {"id":7,"host":"localhost"}
 of a host: 200 application/json, 1 {"id":7,"host":"api.test"}
 no user: 404 application/problem+json, 1 {"type":"about:blank","title":"Not Found","status":404,"detail":"There is no user 10"}
+no memory: 503 application/problem+json, 1 {"type":"about:blank","title":"Service Unavailable","status":503}
 no number: 404 application/problem+json, 1 {"type":"about:blank","title":"Not Found","status":404,"detail":"Not Found"}
 no route: 404 application/problem+json, 1 {"type":"about:blank","title":"Not Found","status":404,"detail":"Not Found"}
 no method: 405 application/problem+json, 1 {"type":"about:blank","title":"Method Not Allowed","status":405,"detail":"The method PUT is not one of GET, HEAD, OPTIONS"}
@@ -20,4 +21,4 @@ in the folder: 200 application/json, 1 {"id":7,"host":"localhost"}
 outside it: 404 application/problem+json, 1 {"type":"about:blank","title":"Not Found","status":404,"detail":"Not Found"}
 stop
 no folder: ERR_TEST_SERVER no route file is in the folder "src/routes/pages"
-no database: ERR_TEST_SERVER no test of the project names the database "memory"
+no database: ERR_TEST_SERVER no test of the project names the database "memory"!RangeError: The core has no memory
