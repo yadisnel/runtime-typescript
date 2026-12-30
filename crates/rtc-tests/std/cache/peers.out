@@ -3,4 +3,6 @@ own 1 2, 1 said
 back 2 2
 another 3 3
 lost 3 4, 2 subscriptions
-down 4 5!Error: no server
+down 4 5
+path 5 6
+its path 6 7!Error: no server
