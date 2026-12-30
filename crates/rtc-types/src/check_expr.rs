@@ -17,6 +17,7 @@ use crate::classes::prop_name;
 use crate::codes;
 use crate::function_members::is_fixed_in_functions;
 use crate::intern::{Interner, Place, Property, Signature, Type, TypeId, well_known};
+use crate::library_classes::PROTOTYPE;
 use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
 use crate::tuples::TupleShape;
@@ -924,11 +925,20 @@ impl Checker {
     pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let object = self.types.expand(object);
         let declared = self.declared_property(object, name);
+        if name == PROTOTYPE && declared == Some(well_known::ERROR) && self.is_object_constructor(object) {
+            // `Object` says nothing of its members: those of any object.
+            return Some(well_known::NON_PRIMITIVE);
+        }
         // A member without a type written has the one its body gives.
         if declared.is_some_and(|ty| !self.has_error(ty)) {
             return declared;
         }
         self.inferred_member(object, name).or_else(|| self.type_late_property(object, name)).or(declared)
+    }
+
+    /// Whether `ty`, without its name, is the type of the global `Object`.
+    fn is_object_constructor(&mut self, ty: TypeId) -> bool {
+        self.library_value("Object").is_some_and(|constructor| self.types.expand(constructor) == ty)
     }
 
     /// The member `name` of the interface `interface` of the library.
