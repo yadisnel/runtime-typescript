@@ -11,6 +11,7 @@ use rtc_types::intern::{Interner, Place, Property, Type, TypeId, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
+use crate::key_order::in_written_order;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
 use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Named, Node, key_name};
 use crate::mono::given;
@@ -582,9 +583,21 @@ fn replaced_accessors(
     replaced
 }
 
-/// The properties of the object type that the object literal `object` of `file` makes a value of.
+/// The properties of the object that the object literal `object` of `file` makes, in the order it writes them.
 #[must_use]
 pub fn literal_properties(
+    model: &Model<'_>,
+    types: &mut Interner,
+    (file, literal, object): (usize, &Expr, &ObjectLit),
+    env: &Env,
+) -> Vec<Property> {
+    let properties = literal_type_properties(model, types, (file, literal, object), env);
+    in_written_order(model, types, (file, object), env, &properties)
+}
+
+/// The properties of the object type that the object literal `object` of `file` makes a value of, in the order of the
+/// type.
+pub(crate) fn literal_type_properties(
     model: &Model<'_>,
     types: &mut Interner,
     (file, literal, object): (usize, &Expr, &ObjectLit),
