@@ -131,18 +131,39 @@ rt new shop --no-git --quiet
 cd shop
 rt check --deny-warnings
 rt build
-PORT=8080 ./dist/shop &
-served=$!
-tries=0
-# The first request that is answered says that it listens.
-until { curl -fsS http://127.0.0.1:8080/health || wget -qO - http://127.0.0.1:8080/health; } >/tmp/health 2>/dev/null; do
-  tries=$((tries + 1))
-  [ "$tries" -lt 50 ] || fail "the new project does not listen"
-  sleep 0.2
-done
-[ "$(cat /tmp/health)" = '{"ok":true}' ] || fail "the new project answers $(cat /tmp/health)"
-kill "$served"
-wait "$served" || fail "the new project ends with the code $?"
+
+ask() {
+  if command -v curl >/dev/null; then curl -fsS "$1"; else wget -qO - "$1"; fi
+}
+
+# Runs the new project, asks it and stops it.
+serves() {
+  PORT=8080 ./dist/shop &
+  served=$!
+  tries=0
+  # The first request that is answered says that it listens.
+  until ask http://127.0.0.1:8080/health >/tmp/health 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 50 ] || fail "the new project does not listen"
+    sleep 0.2
+  done
+  [ "$(cat /tmp/health)" = '{"ok":true}' ] || fail "the new project answers $(cat /tmp/health)"
+  kill "$served"
+  wait "$served" || fail "the new project ends with the code $?"
+}
+serves
+
+# With the C library of the system, where it is glibc: it is linked with what the packages of the system have.
+if command -v apt-get >/dev/null; then
+  apt-get install -qy libc6-dev >/dev/null 2>&1
+elif command -v dnf >/dev/null; then
+  dnf install -qy glibc-devel >/dev/null 2>&1
+else
+  exit 0
+fi
+rt build --libc gnu
+grep -q "libc.so.6" dist/shop || fail "the executable does not need the glibc of the system"
+serves
 TRY
 
 failed=()
