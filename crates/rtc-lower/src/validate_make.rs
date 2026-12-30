@@ -34,7 +34,7 @@ impl FunctionCx<'_, '_> {
                 self.cast(object, &target)
             }
             Kind::Native(native) => {
-                let number = self.payload(value, &Type::F64);
+                let number = self.number_held(value);
                 self.widened(number, &ir_type(*native))
             }
             Kind::Text | Kind::TextLiteral(_) => {

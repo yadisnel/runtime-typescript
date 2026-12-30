@@ -1,6 +1,7 @@
 //! The files and their rotation (FR-006).
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use rt_std_log::output::{LogFile, Output, Rotation};
@@ -50,8 +51,8 @@ fn owned(files: &[(&str, &str)]) -> Vec<(String, String)> {
 #[test]
 fn a_file_grows_from_where_it_ended() {
     let folder = folder("grows");
-    assert_eq!(output(&folder, None).write(&batch(&["one\n", "two\n"])), 0);
-    assert_eq!(output(&folder, None).write(&batch(&["three\n"])), 0);
+    assert_eq!(output(&folder, None).write(&batch(&["one\n", "two\n"])).0, 0);
+    assert_eq!(output(&folder, None).write(&batch(&["three\n"])).0, 0);
     assert_eq!(contents(&folder), owned(&[("app.log", "one\ntwo\nthree\n")]));
 }
 
@@ -60,12 +61,12 @@ fn a_large_file_gets_a_number_and_the_oldest_ones_go() {
     let folder = folder("rotates");
     let rotation = Some(Rotation { max_bytes: 4, keep: 2 });
     let mut log = output(&folder, rotation);
-    assert_eq!(log.write(&batch(&["a\n", "b\n", "c\n"])), 0);
+    assert_eq!(log.write(&batch(&["a\n", "b\n", "c\n"])).0, 0);
     assert_eq!(contents(&folder), owned(&[("app.log", "c\n"), ("app.log.1", "a\nb\n")]));
     // What the file has counts when it is opened again.
     let mut log = output(&folder, rotation);
-    assert_eq!(log.write(&batch(&["d\n"])), 0);
-    assert_eq!(log.write(&batch(&["e\n", "f\n", "g\n"])), 0);
+    assert_eq!(log.write(&batch(&["d\n"])).0, 0);
+    assert_eq!(log.write(&batch(&["e\n", "f\n", "g\n"])).0, 0);
     assert_eq!(contents(&folder), owned(&[("app.log", "g\n"), ("app.log.1", "e\nf\n"), ("app.log.2", "c\nd\n")]));
 }
 
@@ -73,7 +74,7 @@ fn a_large_file_gets_a_number_and_the_oldest_ones_go() {
 fn an_entry_over_the_limit_has_a_file_of_its_own() {
     let folder = folder("alone");
     let mut log = output(&folder, Some(Rotation { max_bytes: 4, keep: 5 }));
-    assert_eq!(log.write(&batch(&["a very long one\n", "b\n", "another long one\n"])), 0);
+    assert_eq!(log.write(&batch(&["a very long one\n", "b\n", "another long one\n"])).0, 0);
     let files = [("app.log", "another long one\n"), ("app.log.1", "b\n"), ("app.log.2", "a very long one\n")];
     assert_eq!(contents(&folder), owned(&files));
 }
@@ -82,7 +83,7 @@ fn an_entry_over_the_limit_has_a_file_of_its_own() {
 fn without_older_files_a_large_one_is_removed() {
     let folder = folder("none");
     let mut log = output(&folder, Some(Rotation { max_bytes: 2, keep: 0 }));
-    assert_eq!(log.write(&batch(&["a\n", "b\n"])), 0);
+    assert_eq!(log.write(&batch(&["a\n", "b\n"])).0, 0);
     assert_eq!(contents(&folder), owned(&[("app.log", "b\n")]));
 }
 
@@ -90,10 +91,20 @@ fn without_older_files_a_large_one_is_removed() {
 fn a_file_that_somebody_removed_does_not_stop_the_rotation() {
     let folder = folder("removed");
     let mut log = output(&folder, Some(Rotation { max_bytes: 2, keep: 1 }));
-    assert_eq!(log.write(&batch(&["a\n"])), 0);
+    assert_eq!(log.write(&batch(&["a\n"])).0, 0);
     fs::remove_file(folder.join("app.log")).expect("removed");
-    assert_eq!(log.write(&batch(&["b\n"])), 0);
+    assert_eq!(log.write(&batch(&["b\n"])).0, 0);
     assert_eq!(contents(&folder), owned(&[("app.log", "b\n")]));
+}
+
+#[test]
+fn entries_that_the_file_does_not_take_are_counted_with_their_error() {
+    let folder = folder("lost");
+    let mut log = output(&folder, Some(Rotation { max_bytes: 2, keep: 1 }));
+    assert!(matches!(log.write(&batch(&["a\n"])), (0, None)));
+    fs::remove_dir_all(&folder).expect("removed");
+    let (lost, error) = log.write(&batch(&["b\n", "c\n"]));
+    assert_eq!((lost, error.map(|error| error.kind())), (2, Some(ErrorKind::NotFound)));
 }
 
 #[test]
@@ -108,7 +119,7 @@ fn what_goes_to_the_streams_is_not_in_the_file() {
     let rotation = Some(Rotation { max_bytes: 5, keep: 2 });
     let mut mixed = batch(&["one\n", "", "two\n", "six\n"]);
     mixed.streams[1] = Stream::Stderr;
-    assert_eq!(output(&folder, rotation).write(&mixed), 0);
+    assert_eq!(output(&folder, rotation).write(&mixed).0, 0);
     let files = [("app.log", "six\n"), ("app.log.1", "two\n"), ("app.log.2", "one\n")];
     assert_eq!(contents(&folder), owned(&files));
 }

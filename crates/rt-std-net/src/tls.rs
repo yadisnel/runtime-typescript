@@ -14,6 +14,7 @@ use rt_x509::Certificate;
 use rt_x509::ocsp::{CertId, Checked, Status, check, request, responder_urls};
 
 use crate::NetError;
+pub use options::identity;
 
 const HOUR: i64 = 3600;
 /// The time from one response to the request for the next one.

@@ -15,6 +15,7 @@ use rt_json_core::{Value, parse};
 use rt_std_crypto::random::Pool;
 use rt_std_encoding::{Base64, base64};
 use rt_std_net::acme::challenges::{ALPN, Kind, Proof};
+use rt_std_net::acme::keeper::Keeper;
 use rt_std_net::acme::site;
 use rt_std_net::acme::{Host, Method, Request, Response, Solver};
 use rt_tls::{ClientConfig, Connection, ENTROPY_LEN, Trust, Version};
@@ -128,6 +129,8 @@ pub struct Authority {
     pub down: Rc<Cell<bool>>,
     /// The site where it looks for the proofs of `tls-alpn-01`, in place of those of `shown`.
     pub site: Rc<RefCell<Option<Arc<site::Site>>>>,
+    /// Another process, which looks at the folder while this one waits.
+    pub replica: Rc<RefCell<Option<Keeper<Authority>>>>,
 }
 
 fn key(seed: u8) -> PrivateKey {
@@ -410,8 +413,12 @@ impl Host for Authority {
         ready(if self.down.get() { Err("connection refused".to_owned()) } else { Ok(self.answer(&request)) })
     }
 
-    async fn sleep(&self, time: Duration) {
+    fn sleep(&self, time: Duration) -> impl Future<Output = ()> {
         self.slept.borrow_mut().push(time.as_secs());
+        if let Some(replica) = &*self.replica.borrow() {
+            run(replica.look()).expect("the folder is read");
+        }
+        ready(())
     }
 }
 

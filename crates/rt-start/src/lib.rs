@@ -27,6 +27,7 @@ use rt_std_http::assets::ServedAssets;
 use rt_std_http::dev::{self, Dev};
 use rt_std_http::fetch_bridge::{self, Inspectors, Later, Limits, Options, Protocol};
 use rt_std_http::health::Health;
+use rt_std_http::https::{self, HTTPS_PORT, Https, Served};
 use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
@@ -119,7 +120,10 @@ fn heaps() -> Later<Vec<u8>> {
 /// Where the project says that the server listens, or `rt dev` with `--host`.
 fn configured(settings: Settings, asked: Option<IpAddr>) -> SocketAddr {
     let host = asked.or_else(|| settings.value("server.hostname")).unwrap_or(address::DEFAULT.ip());
-    SocketAddr::new(host, settings.value("server.port").unwrap_or(address::DEFAULT.port()))
+    // A domain with a certificate from an authority needs no other setting.
+    let has_authority = !is_development(settings) && settings.text("tls.mode") == Some("auto");
+    let usual = if has_authority { HTTPS_PORT } else { address::DEFAULT.port() };
+    SocketAddr::new(host, settings.value("server.port").unwrap_or(usual))
 }
 
 fn is_development(settings: Settings) -> bool {
@@ -129,6 +133,11 @@ fn is_development(settings: Settings) -> bool {
 /// A variable of `rt dev`, which an executable for production does not look at.
 fn variable_of_dev(settings: Settings, name: &str) -> Option<String> {
     if is_development(settings) { std::env::var(name).ok() } else { None }
+}
+
+/// The certificate of the server; `rt dev` serves plain HTTP.
+fn https(settings: Settings) -> Result<Option<&'static Served>, String> {
+    if is_development(settings) { Ok(None) } else { https::served(|key| settings.text(key)) }
 }
 
 /// The files that the program serves. Those that are not in the executable are in the folder with its name.
@@ -150,13 +159,14 @@ fn serve() -> Serving {
         let dev = Dev::of(|name| variable_of_dev(settings, name));
         let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
         let health = Health::of(|key| settings.text(key));
-        let protocol = Some(Protocol::Http1);
         let security = Security::of(|key| settings.text(key));
         let levels = std::env::var(LEVELS_VARIABLE).unwrap_or_default();
         WARNED.call_once(|| warn(&security, &levels));
         let options = Options {
             handler: handle,
-            protocol,
+            protocol: Some(Protocol::Http1),
+            https: None,
+            redirects: None,
             limits,
             shows_errors: is_development,
             assets: assets(),
@@ -168,8 +178,9 @@ fn serve() -> Serving {
             security,
             log: RequestLog::of(|key| settings.text(key), Some(&levels)),
         };
-        let error = match address_of(settings, asked) {
-            Ok(address) => match fetch_bridge::serve(address, options).await {
+        let place = https(settings).and_then(|https| Ok((address_of(settings, asked)?, https)));
+        let error = match place {
+            Ok((address, https)) => match fetch_bridge::serve(address, Options { https, ..options }).await {
                 Ok(()) => return 0,
                 Err(error) => format!("the server cannot listen on {address}: {error}"),
             },
@@ -246,6 +257,7 @@ fn check(settings: Settings, serves: bool) -> c_int {
         settings.heap().err().map(|error| error.to_string()),
         settings.runtime(rt_runtime::Runtime::builder()).build().err().map(|error| error.to_string()),
         serves.then(|| address_of(settings, None)).and_then(Result::err),
+        serves.then(|| Https::of(|key| settings.text(key))).and_then(Result::err),
     ];
     let wrong: Vec<String> = wrong.into_iter().flatten().collect();
     for error in &wrong {

@@ -1205,7 +1205,7 @@ impl Smp {
     /// Starts the memory pre-faulter for the shards' memory (`layout`).
     ///
     /// # Errors
-    /// Fails if `/proc/meminfo` cannot be read or a worker thread cannot be started.
+    /// Fails if a worker thread cannot be started.
     ///
     /// Called by configure() on the main thread; the reactor threads never use `_prefaulter`.
     pub(crate) fn setup_prefaulter(
@@ -1222,16 +1222,19 @@ impl Smp {
     }
 }
 
-/// Returns the huge page size from `/proc/meminfo` (`Hugepagesize:`), or `None` if not listed.
+/// Returns the huge page size from `/proc/meminfo` (`Hugepagesize:`), or `None` if not listed or
+/// if there is no `/proc`, as in an empty root: the memory is then brought in by small pages.
 ///
 /// # Errors
 /// Fails if the file cannot be read or the number does not fit in an `i32`.
 fn get_huge_page_size() -> Result<Option<usize>, ExceptionPtr> {
-    let meminfo_fd = crate::engine::core::posix::FileDesc::open(
+    let Ok(meminfo_fd) = crate::engine::core::posix::FileDesc::open(
         "/proc/meminfo",
         crate::engine::core::reactor::O_RDONLY | crate::engine::core::reactor::O_CLOEXEC,
         0,
-    )?;
+    ) else {
+        return Ok(None);
+    };
     let mut meminfo: Vec<u8> = Vec::new();
     let mut buf = [0u8; 4096];
     // SAFETY: the buffer is valid for writes of the length passed.
@@ -1290,7 +1293,7 @@ impl internal::MemoryPrefaulter {
     /// the owner writes `_worker_threads`), never by a reference to the whole object.
     ///
     /// # Errors
-    /// Fails if `/proc/meminfo` cannot be read or a worker thread cannot be started.
+    /// Fails if a worker thread cannot be started.
     // The object is built at its final heap address, which the threads keep.
     #[allow(clippy::new_ret_no_self)]
     pub fn new(

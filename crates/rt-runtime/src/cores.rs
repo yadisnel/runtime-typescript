@@ -243,16 +243,18 @@ fn read_v1(root: &Path, v1: &[(String, String)]) -> Result<(Option<u32>, Option<
 }
 
 impl Machine {
-    /// Reads the cgroup limits, the memory and the NUMA nodes under `root` for a process with affinity `mask`.
+    /// Reads the cgroup limits, the memory and the NUMA nodes under `root` for a process with affinity `mask`. The bytes
+    /// of memory are those of `kernel_memory` when there is no `proc/meminfo`, as in an empty root.
     ///
     /// # Errors
     ///
-    /// [`CoresError::Io`] when `proc/meminfo` cannot be read, [`CoresError::Parse`] for a file with an unexpected
+    /// [`CoresError::Io`] when a file that exists cannot be read, [`CoresError::Parse`] for a file with an unexpected
     /// content.
-    pub fn read(root: &Path, mask: Vec<u32>) -> Result<Machine, CoresError> {
-        let meminfo = std::fs::read_to_string(root.join("proc/meminfo"))
-            .map_err(|e| CoresError::Io(format!("proc/meminfo: {e}")))?;
-        let memory_total = meminfo_total(&meminfo)?;
+    pub fn read(root: &Path, mask: Vec<u32>, kernel_memory: impl FnOnce() -> u64) -> Result<Machine, CoresError> {
+        let memory_total = match read_optional(root, "proc/meminfo")? {
+            Some(meminfo) => meminfo_total(&meminfo)?,
+            None => kernel_memory(),
+        };
         let (v2, v1) = cgroup_paths(&read_optional(root, "proc/self/cgroup")?.unwrap_or_default());
         let (cpu_quota, memory_limit) = match v2 {
             Some(path) => read_v2(root, &join("sys/fs/cgroup", &path))?,

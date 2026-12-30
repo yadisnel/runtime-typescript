@@ -9,7 +9,7 @@ rt_runtime::use_engine_allocator!();
 
 use std::process::Command;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use rt_gc::object::kind;
@@ -20,16 +20,17 @@ const CASE_VAR: &str = "RT_MEMORY_CASE";
 const TASKS: u32 = 20;
 static ENDED: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
 static FINALIZED: AtomicU32 = AtomicU32::new(0);
-/// Whether each core holds an object on its stack, and the objects freed while it did.
-static HELD: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
+/// The address of the object that each core holds on its stack, and how many were freed while it did.
+static HELD: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
 static FREED_IN_USE: AtomicU32 = AtomicU32::new(0);
 
 fn finalized(_: NonNull<u8>) {
     FINALIZED.fetch_add(1, Ordering::SeqCst);
 }
 
-fn released(_: NonNull<u8>) {
-    if HELD[core_id().0 as usize].load(Ordering::SeqCst) {
+fn released(object: NonNull<u8>) {
+    // A collection frees the objects that the core held before.
+    if HELD[core_id().0 as usize].load(Ordering::SeqCst) == object.addr().get() {
         FREED_IN_USE.fetch_add(1, Ordering::SeqCst);
     }
 }
@@ -39,9 +40,9 @@ fn released(_: NonNull<u8>) {
 fn hold_on_the_stack(core: usize) {
     let object = std::hint::black_box(Heap::alloc(kind::RAW, 64));
     Heap::register_finalizer(object, released);
-    HELD[core].store(true, Ordering::SeqCst);
+    HELD[core].store(object.addr().get(), Ordering::SeqCst);
     Heap::collect(CollectKind::Major);
-    HELD[core].store(false, Ordering::SeqCst);
+    HELD[core].store(0, Ordering::SeqCst);
     std::hint::black_box(object);
 }
 

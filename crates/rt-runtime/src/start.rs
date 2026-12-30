@@ -204,7 +204,7 @@ pub fn run(image: Image, program: Program) -> i32 {
             CONFIGURATION_EXIT_CODE
         }
     };
-    crate::log::flush();
+    crate::log::finish();
     code
 }
 
@@ -220,6 +220,7 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
         Ok(None) => {}
         Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
     }
+    rt_abi::smp_entry::started(crate::turns::run_microtasks);
     let status = if let Some(serve) = program.serve {
         app::configure(program.settings.migrations()).await;
         serve().await

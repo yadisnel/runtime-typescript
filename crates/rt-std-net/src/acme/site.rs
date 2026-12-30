@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rt_std_crypto::random::Pool;
 use rt_tls::keyschedule::Secret;
 use rt_tls::{CertifiedKey, ProofIdentity, ServerConfig, Version};
+use rt_x509::Certificate;
 
 use super::challenges::{ALPN, Kind, Proof, answer};
 use super::{Error, Solver};
@@ -20,16 +21,27 @@ pub struct Site {
     current: RwLock<Arc<ServerConfig>>,
 }
 
+/// A proof, with the certificate of one of `tls-alpn-01`.
+type Shown = (Proof, Option<ProofIdentity>);
+
 /// What a configuration is made of.
 #[derive(Debug)]
 struct Parts {
     base: ServerConfig,
-    proofs: Vec<(Proof, Option<ProofIdentity>)>,
+    proofs: Vec<Shown>,
+    /// Those of the process that asks for the certificate, when it is another one.
+    of_others: Vec<Shown>,
+    /// Whether the certificate is of an authority, and not the one that the site signs itself.
+    is_certified: bool,
 }
 
 impl Parts {
+    fn all(&self) -> impl Iterator<Item = &Shown> {
+        self.proofs.iter().chain(&self.of_others)
+    }
+
     fn config(&self) -> Arc<ServerConfig> {
-        let proofs = self.proofs.iter().filter_map(|(_, identity)| identity.clone()).collect();
+        let proofs = self.all().filter_map(|(_, identity)| identity.clone()).collect();
         Arc::new(ServerConfig { proofs, ..self.base.clone() })
     }
 }
@@ -58,7 +70,7 @@ impl Site {
             ticket_key: Some(Secret(ticket_key.to_vec())),
             ..ServerConfig::new(CertifiedKey::new(vec![certificate], key))
         };
-        let parts = Parts { base, proofs: Vec::new() };
+        let parts = Parts { base, proofs: Vec::new(), of_others: Vec::new(), is_certified: false };
         Ok(Self { kinds, current: RwLock::new(parts.config()), parts: Mutex::new(parts) })
     }
 
@@ -72,13 +84,39 @@ impl Site {
     /// The body of the response to a path under [`super::challenges::ROUTE`], on port 80.
     #[must_use]
     pub fn answer(&self, path: &str) -> Option<String> {
-        let proofs: Vec<Proof> = self.parts().proofs.iter().map(|(proof, _)| proof.clone()).collect();
+        let proofs: Vec<Proof> = self.parts().all().map(|(proof, _)| proof.clone()).collect();
         answer(path, &proofs).map(str::to_owned)
     }
 
     /// Serves another certificate from now on.
     pub fn serve(&self, identity: CertifiedKey) {
-        self.change(|parts| parts.base.identity = identity);
+        self.change(|parts| {
+            parts.base.identity = identity;
+            parts.is_certified = true;
+        });
+    }
+
+    /// The certificate that the site serves, unless it is still the one that it signs itself.
+    #[must_use]
+    pub fn certificate(&self) -> Option<Certificate> {
+        let parts = self.parts();
+        parts.base.identity.chain.first().filter(|_| parts.is_certified).cloned()
+    }
+
+    /// The proofs that this process shows for its own request.
+    pub(super) fn proofs(&self) -> Vec<Proof> {
+        self.parts().proofs.iter().map(|(proof, _)| proof.clone()).collect()
+    }
+
+    /// Shows `proofs` for another process, which asks for the certificate, and no other ones of it.
+    pub(super) fn show_of_others(&self, proofs: &[Proof]) -> Result<(), Error> {
+        if self.parts().of_others.iter().map(|(proof, _)| proof).eq(proofs) {
+            return Ok(());
+        }
+        let shown = |proof: &Proof| Ok((proof.clone(), Self::identity_of(proof)?));
+        let of_others = proofs.iter().map(shown).collect::<Result<_, Error>>()?;
+        self.change(|parts| parts.of_others = of_others);
+        Ok(())
     }
 
     fn parts(&self) -> MutexGuard<'_, Parts> {

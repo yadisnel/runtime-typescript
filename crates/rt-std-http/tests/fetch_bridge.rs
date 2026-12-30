@@ -6,6 +6,8 @@
 
 #[path = "fetch_bridge/lines.rs"]
 mod lines;
+#[path = "fetch_bridge/tls.rs"]
+mod tls;
 
 rt_runtime::use_engine_allocator!();
 
@@ -264,6 +266,7 @@ fn assets() -> ServedAssets {
 fn run_server(port: u16) -> i32 {
     rt_runtime::use_collector();
     write_files();
+    let https = tls::served(&folder(std::process::id()));
     let runtime = rt_runtime::Runtime::builder().cores(2).memory_per_core(256 << 20).build().expect("the runtime");
     runtime.run(move |_| async move {
         let connections = Settings { timeouts: TIMEOUTS, holds_large: true, ..Settings::default() };
@@ -271,6 +274,8 @@ fn run_server(port: u16) -> i32 {
         let options = Options {
             handler: fetch,
             protocol: None,
+            https,
+            redirects: None,
             limits: Limits { connections, request_ms, ..Limits::default() },
             shows_errors: false,
             assets: assets(),
@@ -306,13 +311,20 @@ impl Drop for Server {
     }
 }
 
-fn start() -> Server {
+fn free_port() -> u16 {
     let free = TcpListener::bind("127.0.0.1:0").expect("a free port");
-    let port = free.local_addr().expect("its address").port();
-    drop(free);
+    free.local_addr().expect("its address").port()
+}
+
+fn start() -> Server {
+    start_with(&[])
+}
+
+fn start_with(variables: &[(&str, String)]) -> Server {
+    let port = free_port();
     let program = std::env::current_exe().expect("the test program");
     let mut command = Command::new(program);
-    command.env(PORT_VARIABLE, port.to_string()).stdout(Stdio::piped());
+    command.env(PORT_VARIABLE, port.to_string()).envs(variables.iter().cloned()).stdout(Stdio::piped());
     let mut child = command.spawn().expect("the server");
     let lines = lines::Lines::of(child.stdout.take().expect("its output"));
     let server = Server(child, port, lines);
@@ -325,12 +337,12 @@ fn start() -> Server {
 }
 
 /// The status line, the headers and the body of the next answer.
-fn answer(reader: &mut BufReader<TcpStream>) -> (String, Vec<String>, String) {
+fn answer(reader: &mut BufReader<impl Read>) -> (String, Vec<String>, String) {
     let (status, headers, body) = answer_bytes(reader);
     (status, headers, String::from_utf8(body).expect("a text"))
 }
 
-fn answer_bytes(reader: &mut BufReader<TcpStream>) -> (String, Vec<String>, Vec<u8>) {
+fn answer_bytes(reader: &mut BufReader<impl Read>) -> (String, Vec<String>, Vec<u8>) {
     let mut line = || {
         let mut line = String::new();
         reader.read_line(&mut line).expect("a line");
@@ -479,6 +491,19 @@ fn a_work_after_the_answer(server: &Server) {
     assert_eq!(notes(server), "");
     std::thread::sleep(SHORT * 2);
     assert_eq!(notes(server), "long-work Time");
+}
+
+/// The requests that work after their answers count for their connection, which reads again when they end.
+fn many_works_after_the_answers(server: &Server) {
+    // More than run at once.
+    const WORKS: usize = 150;
+    let mut connection = connect(server);
+    for _ in 0..WORKS {
+        send(&mut connection, b"GET /work HTTP/1.1\r\nHost: a\r\n\r\n");
+        assert_eq!(answer(&mut connection).2, "before the work");
+    }
+    std::thread::sleep(SHORT * 2);
+    assert_eq!(notes(server), vec!["worked true"; WORKS].join(", "));
 }
 
 fn a_request_with_a_time_of_its_own(server: &Server) {
@@ -712,7 +737,7 @@ fn a_file_of_the_program(server: &Server) {
     let mut all = String::new();
     connection.read_to_string(&mut all).expect("the server closes");
     assert!(all.starts_with("HTTP/1.1 304 Not Modified\r\n") && all.ends_with("\r\n\r\n"), "{all}");
-    assert!(!all.contains("content-type"), "{all}");
+    assert!(!all.contains("\ncontent-type:"), "{all}");
 }
 
 fn bodies_in_chunks(server: &Server) {
@@ -841,6 +866,7 @@ pub fn main() {
     a_program_slower_than_an_idle_connection(&server);
     a_program_that_is_late(&server);
     a_work_after_the_answer(&server);
+    many_works_after_the_answers(&server);
     a_request_with_a_time_of_its_own(&server);
     a_client_that_leaves_before_its_answer(&server);
     clients_that_are_late(&server);
@@ -856,5 +882,6 @@ pub fn main() {
     a_file_in_http2(&server);
     a_file_that_is_shorter_than_it_was(&server);
     lines::the_ends_of_the_requests(&server);
+    tls::a_server_with_tls();
     println!("the server answers over sockets: ok");
 }

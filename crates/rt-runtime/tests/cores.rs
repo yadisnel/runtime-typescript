@@ -95,7 +95,7 @@ fn reads_cgroup_v2() {
             ("sys/devices/system/node/possible", "0-1\n"),
         ],
     );
-    let m = Machine::read(root.path(), (0..8).collect()).expect("machine");
+    let m = Machine::read(root.path(), (0..8).collect(), no_kernel).expect("machine");
     assert_eq!(m.cpu_quota, Some(3));
     assert_eq!(m.memory_limit, Some(4 * GIB));
     assert_eq!(m.memory_total, 16 * GIB);
@@ -114,7 +114,7 @@ fn reads_cgroup_v1_when_v2_is_absent() {
             ("proc/meminfo", MEMINFO),
         ],
     );
-    let m = Machine::read(root.path(), vec![0, 1, 2, 3]).expect("machine");
+    let m = Machine::read(root.path(), vec![0, 1, 2, 3], no_kernel).expect("machine");
     assert_eq!(m.cpu_quota, Some(2));
     assert_eq!(m.memory_limit, Some(GIB));
     assert!(m.nodes.is_empty());
@@ -131,19 +131,26 @@ fn reads_a_machine_without_cgroup_limits() {
             ("proc/meminfo", MEMINFO),
         ],
     );
-    let m = Machine::read(root.path(), vec![0, 1]).expect("machine");
+    let m = Machine::read(root.path(), vec![0, 1], no_kernel).expect("machine");
     assert_eq!((m.cpu_quota, m.memory_limit), (None, None));
     // No cgroup file at all (a process outside any cgroup hierarchy the runtime knows).
     let bare = Root::new("bare", &[("proc/meminfo", MEMINFO)]);
-    let m = Machine::read(bare.path(), vec![0]).expect("machine");
+    let m = Machine::read(bare.path(), vec![0], no_kernel).expect("machine");
     assert_eq!((m.cpu_quota, m.memory_limit), (None, None));
-    // /proc/meminfo is required, and a malformed cgroup file is an error.
-    assert!(matches!(Machine::read(Path::new("/nonexistent-rt-root"), vec![0]), Err(CoresError::Io(_))));
+    // Without /proc, as in an empty root, the kernel says how much memory there is.
+    let m = Machine::read(Path::new("/nonexistent-rt-root"), vec![0], || 5 * GIB).expect("machine");
+    assert_eq!((m.memory_total, m.memory_limit), (5 * GIB, None));
+    // A malformed cgroup file is an error.
     let broken = Root::new(
         "broken",
         &[("proc/self/cgroup", "0::/\n"), ("sys/fs/cgroup/cpu.max", "lots\n"), ("proc/meminfo", MEMINFO)],
     );
-    assert!(matches!(Machine::read(broken.path(), vec![0]), Err(CoresError::Parse(_))));
+    assert!(matches!(Machine::read(broken.path(), vec![0], no_kernel), Err(CoresError::Parse(_))));
+}
+
+/// The fixtures say their memory.
+fn no_kernel() -> u64 {
+    panic!("`proc/meminfo` says it")
 }
 
 #[test]

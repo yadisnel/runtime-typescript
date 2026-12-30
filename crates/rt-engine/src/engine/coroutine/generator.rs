@@ -338,8 +338,19 @@ pub mod experimental {
                         GeneratorFrame::take_next_value(self._generator)
                     });
                 }
-                if self._suspended.is_some() {
-                    // Polled again before the value is there: the task is still registered.
+                if let Some(before) = self._suspended {
+                    // Polled again before the value is there: the task is still registered,
+                    // unless another coroutine polls now, to which the code around has moved.
+                    let c = current_coroutine(cx);
+                    if before != c && self._next_value_future.take_coroutine() {
+                        // SAFETY: `before` is alive: its hand-out is counted until it runs or is
+                        // given back here. `c` is the live coroutine running this poll.
+                        unsafe {
+                            CoroutineCore::give_back_task(before);
+                            self._next_value_future.set_coroutine(CoroutineCore::hand_out_task(c));
+                        }
+                        self._suspended = Some(c);
+                    }
                     return Poll::Pending;
                 }
                 // Suspend the consumer and start or resume the body.

@@ -1,6 +1,7 @@
 //! The keys of the accounts and of the certificates, sealed with AES-256-GCM (032 FR-010).
 
 use std::fmt;
+use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 
 use rt_std_crypto::aead::{Algorithm, decrypt, encrypt};
@@ -15,6 +16,8 @@ const NONCE_LEN: usize = 12;
 /// The permissions of the folder and of its files: for the user of the process only.
 const FOLDER_MODE: u32 = 0o700;
 const FILE_MODE: u32 = 0o600;
+/// The file that a process locks while it asks for a certificate. No record has a name that starts with a dot.
+const CLAIM: &str = ".renewing";
 /// The longest name of a record.
 const LONGEST_NAME: usize = 255;
 
@@ -104,6 +107,12 @@ pub struct Folder {
     key: StorageKey,
 }
 
+/// The right to ask for a certificate, of one process at a time. The system takes it back when the process ends.
+#[derive(Debug)]
+pub struct Claim {
+    _locked: File,
+}
+
 impl Folder {
     /// The records in `path`, which is made when it is not there.
     ///
@@ -113,6 +122,24 @@ impl Folder {
     pub fn open(path: &Path, key: StorageKey) -> Result<Self, Error> {
         ops::make_folder(path, true, Some(FOLDER_MODE)).map_err(Error::File)?;
         Ok(Self { path: path.to_owned(), key })
+    }
+
+    /// The right to ask for a certificate, or `None` while another process has it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::File`].
+    pub fn claim(&self) -> Result<Option<Claim>, Error> {
+        let path = self.path.join(CLAIM);
+        let how = WriteOptions { mode: Some(FILE_MODE), append: true, atomic: false, sync: false };
+        ops::write(&path, b"", how).map_err(Error::File)?;
+        let file = File::options().append(true).open(&path);
+        let file = file.map_err(|error| Error::File(rt_std_fs::Error::of("openat", &path)(error)))?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(Claim { _locked: file })),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(error)) => Err(Error::File(rt_std_fs::Error::of("flock", &path)(error))),
+        }
     }
 
     /// The file of the record `name`.

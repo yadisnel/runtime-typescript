@@ -77,6 +77,27 @@ fn a_seed_fixes_what_is_random() {
     assert_eq!(same, keys);
 }
 
+/// A test that fails after it writes to both outputs.
+const WRITER: &str = r#"import { expect, test } from "rt:test";
+
+test("writes", () => {
+  console.log("one");
+  console.error("two");
+  console.log("three");
+  expect(1).toBe(2);
+});
+"#;
+
+// covers 055/FR-002
+#[test]
+fn a_test_that_fails_shows_what_it_wrote_to_both_outputs() {
+    let project = project("writer");
+    fs::write(project.join("tests/writer.ts"), WRITER).expect("the test that writes");
+    let (code, out, err) = rt(&project, "test tests/writer.ts");
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(out.contains("  it wrote:\n    one\n    two\n    three\n"), "{out}{err}");
+}
+
 // covers 055/FR-007
 #[test]
 fn the_coverage_is_the_one_counted_by_hand() {

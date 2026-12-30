@@ -4,6 +4,7 @@ import { decimal } from "rt:num";
 import { sql, SqlError, useDatabase } from "rt:sql";
 import { sqlite } from "rt:sqlite";
 import { PlainDate, PlainDateTime, PlainTime, Timestamp } from "rt:time";
+import type { Max, Min, MinLength } from "rt:validate";
 
 const lines: string[] = [];
 
@@ -19,6 +20,13 @@ async function failure(name: string, action: () => Promise<unknown>): Promise<vo
     const isSql = error instanceof SqlError;
     show(name, isSql ? `${error.code} ${error.message}` : String(error));
   }
+}
+
+interface Limited {
+  id: i64 & Min<1>;
+  name: string & MinLength<1>;
+  units: (i32 & Min<0> & Max<10>) | null;
+  rate: number & Max<1>;
 }
 
 interface User {
@@ -122,6 +130,8 @@ async function types(): Promise<void> {
   show("prices", row.prices.map((price) => price.toString()).join(" "));
   show("address", `${row.address.street} ${row.address.numbers.join(" ")}`);
   show("absent", String(row.absent));
+  const limited = await db.sql<Limited>`select 9007199254740993 as id, ${"tea"} as name, 10 as units, 0.5 as rate`.one();
+  show("limited", `${limited.id} ${limited.name} ${limited.units} ${limited.rate}`);
 }
 
 async function failures(): Promise<void> {
@@ -132,6 +142,8 @@ async function failures(): Promise<void> {
   await failure("type", async () => await db.sql<{ a: i32 }>`select 3000000000 as a`);
   await failure("literal", async () =>
     await db.sql<User>`select id, name, 'x' as state, 1 as score from users`);
+  await failure("limit", async () =>
+    await db.sql<Limited>`select 1 as id, ${"tea"} as name, 11 as units, 0 as rate`);
   await failure("object", async () =>
     await db.sql<{ a: { b: string } }>`select ${"{\"b\":1}"} as a`);
   await failure("no JSON", async () => await db.sql<{ a: { b: string } }>`select ${"{"} as a`);
