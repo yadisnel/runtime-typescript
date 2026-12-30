@@ -49,6 +49,10 @@ name = "stacks"
 path = "tests/stacks.rs"
 
 [[test]]
+name = "debugger"
+path = "tests/debugger.rs"
+
+[[test]]
 name = "errors_under_load"
 path = "tests/errors_under_load.rs"
 
@@ -221,8 +225,14 @@ name = "warnings"
 path = "security/warnings.rs"
 
 [[test]]
+name = "collected"
+path = "tests/collected.rs"
+required-features = ["services"]
+
+[[test]]
 name = "tasks"
 path = "tests/tasks.rs"
+required-features = ["services"]
 
 [[test]]
 name = "browser"

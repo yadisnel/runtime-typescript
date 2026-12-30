@@ -35,14 +35,17 @@ export interface AdvisoryChange extends NewAdvisory {
 
 interface AdvisoryRow {
   id: string;
-  scope: string;
-  name: string;
+  /** The two are null when the problem is of rt itself. */
+  scope: string | null;
+  name: string | null;
   affected: string;
   fixed: string | null;
   severity: Severity;
   description: string;
 }
 
+/** The name of the toolchain in the feed. No package has it, for theirs have a scope. */
+export const TOOLCHAIN = "rt";
 const DIGITS = 4;
 /** The number that the transactions which give a number to an advisory lock. */
 const NUMBERING = 6_106;
@@ -50,7 +53,7 @@ const NUMBERING = 6_106;
 function shown({ id, scope, name, affected, fixed, severity, description }: AdvisoryRow): Advisory {
   return {
     id,
-    package: fullName(scope, name),
+    package: scope === null || name === null ? TOOLCHAIN : fullName(scope, name),
     affected,
     fixed: fixed ?? undefined,
     severity,
@@ -62,7 +65,7 @@ function shown({ id, scope, name, affected, fixed, severity, description }: Advi
 export async function feed(since: Timestamp | null): Promise<Advisory[]> {
   const rows = await sql<AdvisoryRow>`
     select a.id, p.scope, p.name, a.affected, a.fixed, a.severity, a.description
-    from advisories a join packages p on p.id = a.package
+    from advisories a left join packages p on p.id = a.package
     where not a.is_withdrawn and a.updated_at >= ${since ?? Timestamp.fromEpochSeconds(0)}
     order by a.id
   `;
@@ -84,7 +87,7 @@ export async function listed(severity: Severity | null, page: i32): Promise<
   `.one();
   const rows = await sql<AdvisoryRow>`
     select a.id, p.scope, p.name, a.affected, a.fixed, a.severity, a.description
-    from advisories a join packages p on p.id = a.package
+    from advisories a left join packages p on p.id = a.package
     where not a.is_withdrawn and (${wanted} = '' or a.severity = ${wanted})
     order by a.created_at desc, a.id desc limit ${PAGE} offset ${(at - 1) * PAGE}
   `;
@@ -95,7 +98,7 @@ export async function listed(severity: Severity | null, page: i32): Promise<
 export async function one(id: string): Promise<Advisory> {
   const row = await sql<AdvisoryRow>`
     select a.id, p.scope, p.name, a.affected, a.fixed, a.severity, a.description
-    from advisories a join packages p on p.id = a.package
+    from advisories a left join packages p on p.id = a.package
     where a.id = ${id} and not a.is_withdrawn
   `.maybeOne();
   if (row === undefined) {
@@ -115,14 +118,17 @@ export async function advisoriesOf(scope: string, name: string): Promise<Advisor
   return rows.map(shown);
 }
 
-/** Checks what an administrator writes, and gives the package. */
-async function packageOf(tx: Transaction, written: NewAdvisory): Promise<i64> {
+/** Checks what an administrator writes, and gives the package; null for the toolchain. */
+async function packageOf(tx: Transaction, written: NewAdvisory): Promise<i64 | null> {
   const { affected, fixed } = written;
   if (!isRequirement(affected)) {
     throw unprocessable(`\`affected\` is not a requirement: \`${affected}\``);
   }
   if (fixed !== undefined && parseVersion(fixed) === null) {
     throw unprocessable(`\`fixed\` is not a version: \`${fixed}\``);
+  }
+  if (written.package === TOOLCHAIN) {
+    return null;
   }
   const { scope, name } = partsOf(written.package) ?? { scope: "", name: "" };
   const found = await tx.sql<{ id: i64 }>`

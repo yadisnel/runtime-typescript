@@ -129,7 +129,7 @@ impl FunctionCx<'_, '_> {
     /// Tells the parts of an array, a tuple or an object with the function of its type.
     fn pack_container(&mut self, value: Value, ty: &Type, types: &[TypeId], sink: Sink<'_>, span: Span) -> Lower<()> {
         let mut name = vec![format!("{}#@pack.{}", self.cx.out.name, self.cx.identity(ty))];
-        name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
+        name.extend(self.cx.names_of(ty, types));
         let name = name.join(".");
         if self.cx.made.insert(name.clone()) {
             let signature = Signature::new(vec![ty.clone(), self.ty(sink.tell)], Type::Void);
@@ -215,13 +215,16 @@ impl FunctionCx<'_, '_> {
     /// The same for an object that the program makes.
     fn pack_known(&mut self, value: Value, types: &[TypeId], sink: Sink<'_>, span: Span) -> Lower<()> {
         let done = self.body.block();
-        self.per_shape(value, types, span, |f, ty, id| {
+        let shapes = self.cx.admitted(types);
+        self.per_shape_of(value, &shapes, span, |f, ty, id| {
             let class = f.cx.shared.instances.of_shape(id).map(|key| f.cx.instance(key).class);
             if class.is_some_and(|class| sink.classes.contains(&class)) {
                 let none = f.int(Type::I64, 0);
                 f.tell_part(sink, Part::Object, none, Some(value), span)?;
-            } else {
+            } else if shapes.len() == 1 || !f.cx.shape_types.contains_key(&id) {
                 f.pack_properties(value, (ty, id), sink, span)?;
+            } else {
+                f.pack_of_shape(value, (ty, id), sink, span)?;
             }
             f.body.jump(done);
             Ok(())
@@ -241,6 +244,22 @@ impl FunctionCx<'_, '_> {
         self.tell_part(sink, Part::Other, none, None, span)?;
         self.body.jump(done);
         self.body.go_to(done);
+        Ok(())
+    }
+
+    /// Tells the parts of an object of the shape `id` with the function of the shape, which every type that admits it calls.
+    fn pack_of_shape(&mut self, value: Value, (ty, id): (&Type, ShapeId), sink: Sink<'_>, span: Span) -> Lower<()> {
+        let name = format!("{}#@pack.shape.{id}", self.cx.out.name);
+        if self.cx.made.insert(name.clone()) {
+            let signature = Signature::new(vec![Type::Ptr, self.ty(sink.tell)], Type::Void);
+            emit(self.cx, name.clone(), span, &signature, None, |f, params| {
+                f.pack_properties(params[0], (ty, id), Sink { tell: params[1], ..sink }, span)?;
+                f.body.end(Op::Return(None));
+                Ok(())
+            })?;
+        }
+        let object = self.cast(value, &Type::Ptr);
+        self.body.effect(Op::Call { function: name, args: vec![object, sink.tell] });
         Ok(())
     }
 

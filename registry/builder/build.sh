@@ -14,13 +14,14 @@ if rt doc -C "$SPACE/package" --json --out "$SPACE/doc"; then
   cp "$SPACE/doc/doc.json" "$SPACE/doc/llms.txt" "$SPACE/doc/llms-full.txt" "$OUT/"
 fi
 
-# The IR is that of a program which has the package from the registry, as it will be for everybody.
+# The IR is that of a program which has the package from the registry, as it will be for everybody. A release build
+# compiles the whole program as one and leaves nothing for a package.
 mkdir -p "$HOME/user/src"
 cd "$HOME/user" || exit 1
 printf '[package]\nname = "reference-build"\nversion = "0.0.0"\n\n[dependencies]\n"%s" = "=%s"\n\n[registries]\ndefault = "%s"\n' \
   "$PACKAGE" "$VERSION" "$REGISTRY" > rt.toml
 printf 'import * as used from "%s";\n\nconsole.log(Object.keys(used).length);\n' "$PACKAGE" > src/main.ts
-rt build --release
+rt build
 
 # A package with a scope has its folder in that of the scope.
 kept="$HOME/.cache/rt/deps/$PACKAGE@$VERSION"
@@ -28,7 +29,9 @@ if [ ! -d "$kept" ]; then
   echo "the build left no IR of $PACKAGE $VERSION" >&2
   exit 1
 fi
-tar --create --directory "$kept" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner . \
+# Without what the build notes of its own questions to the registry.
+tar --create --directory "$kept" --format=ustar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+  --exclude=./asked --transform='s,^[.]/,,' . \
   | zstd --quiet -19 -o "$SPACE/ir.tar.zst"
 if [ "$(stat --format=%s "$SPACE/ir.tar.zst")" -gt "$MOST" ]; then
   echo "the IR of $PACKAGE $VERSION is larger than 128 MiB" >&2

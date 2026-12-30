@@ -10,7 +10,7 @@ use rtc_types::intern::TypeId;
 
 use crate::Unsupported;
 use crate::classes::Callable;
-use crate::context::{FunctionCx, Lower};
+use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::dynamic::{OF_EVERY_ARRAY, OF_EVERY_OBJECT};
 use crate::integers::is_number;
 use crate::iterators::ITERATOR;
@@ -22,6 +22,14 @@ const LISTS: &str = "@lists";
 
 fn is_member(name: &str) -> bool {
     name == ITERATOR || OF_EVERY_ARRAY.contains(&name) || OF_EVERY_OBJECT.contains(&name)
+}
+
+impl ModuleCx<'_> {
+    /// Whether an array or a tuple may be an object of one of the types `receivers`.
+    pub fn admits_list(&self, receivers: &[TypeId]) -> bool {
+        let (mut types, mut lists) = (self.shared.types.borrow_mut(), self.shared.lists.borrow_mut());
+        receivers.iter().any(|ty| may_be_list(&types, *ty, is_member) && lists.admitted(&mut types, *ty))
+    }
 }
 
 impl FunctionCx<'_, '_> {
@@ -68,8 +76,7 @@ impl FunctionCx<'_, '_> {
         if is_known || *self.body.type_of(object) != Type::Ptr {
             return false;
         }
-        let (mut types, mut lists) = (self.cx.shared.types.borrow_mut(), self.cx.shared.lists.borrow_mut());
-        receivers.iter().any(|ty| may_be_list(&types, *ty, is_member) && lists.admitted(&mut types, *ty))
+        self.cx.admits_list(receivers)
     }
 
     /// Whether `method` never gives a list where the program reads one, of type `wanted`, or gives another list, as a

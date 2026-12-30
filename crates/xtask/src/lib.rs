@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod advisory;
 pub mod agent_eval;
 pub mod api_diff;
 pub mod audit;
@@ -45,7 +46,7 @@ use gates::{Shell, System};
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
 fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, wpt, check-workflows, check-pinned, check-rtx,
 api-diff [<tag>], agent-eval, e2e-coverage, roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
-release --version <v>, release-key <name> <first day> <last day>";
+release --version <v>, release-key <name> <first day> <last day>, advisory <file.json>";
 
 /// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
 pub const COMMANDS: &[&str] = &[
@@ -78,6 +79,7 @@ pub const COMMANDS: &[&str] = &[
     "toolchain",
     "release",
     "release-key",
+    "advisory",
 ];
 
 /// Turns any error into a message with its context: `ctx(fs::read(p), "origin")` fails with `origin: <error>`.
@@ -142,6 +144,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "toolchain" => run_toolchain(root, shell, rest),
         "release" => run_release(root, rest),
         "release-key" => run_release_key(rest),
+        "advisory" => run_advisory(rest),
         "check-pinned" => report("check-pinned", check_pinned::check(root)),
         "check-workflows" => {
             report("check-workflows", workflows::unpinned(root))?;
@@ -213,15 +216,18 @@ fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<
     let llvm = std::env::var_os(toolchain::LLVM).map(PathBuf::from);
     let home = std::env::var_os("CARGO_HOME").map(PathBuf::from);
     let home = home.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cargo")));
+    let git = |arguments: &[&str]| said("git", &[&["-c", "safe.directory=*"], arguments].concat());
+    let is_clean = git(&["status", "--porcelain"])?.is_empty();
     let place = toolchain::Place {
         root: root.to_path_buf(),
         target: root.join("target/toolchain"),
         sysroot: PathBuf::from(said("rustc", &["--print", "sysroot"])?),
         cargo_home: home.ok_or_else(|| Error::Failed("there is no HOME".to_owned()))?,
         llvm: llvm.unwrap_or_else(|| root.join("target/llvm").join(host.name)),
+        commit: if is_clean { Some(git(&["rev-parse", "HEAD"])?) } else { None },
     };
     // Of the commit, so that another build of it gives the same manifest.
-    let date = said("git", &["-c", "safe.directory=*", "log", "-1", "--format=%cs"])?;
+    let date = git(&["log", "-1", "--format=%cs"])?;
     let folder = root.join(toolchain::FOLDER).join(host.name);
     let path = toolchain::build(shell, &place, &folder, (version, &date), host).map_err(Error::Failed)?;
     println!("{}", path.display());
@@ -281,11 +287,22 @@ fn run_release(root: &Path, args: &[String]) -> Result<(), Error> {
     release::publish(&plan, &files, &mut publisher).map_err(Error::Failed)
 }
 
+/// `advisory <file.json>` (056 FR-008): a problem of rt itself, for everybody.
+fn run_advisory(args: &[String]) -> Result<(), Error> {
+    let [file] = args else { return Err(Error::Usage("advisory takes the file of an advisory".to_owned())) };
+    let text = ctx(std::fs::read_to_string(file), file).map_err(Error::Failed)?;
+    let written = advisory::Advisory::read(&text).map_err(|why| Error::Failed(format!("{file}: {why}")))?;
+    let mut publisher = release::Publisher { program: "gh".to_owned(), ask: &mut ask };
+    let form = advisory::publish(&written, &mut publisher).map_err(Error::Failed)?;
+    print!("{form}");
+    Ok(())
+}
+
 /// Asks the person at the terminal. Without a terminal nobody has answered.
 fn ask(question: &str) -> Result<String, String> {
     use std::io::{BufRead as _, IsTerminal as _};
     if !std::io::stdin().is_terminal() {
-        return Err("a release is published by a person at a terminal".to_owned());
+        return Err("only a person at a terminal publishes".to_owned());
     }
     eprint!("{question}");
     let mut line = String::new();

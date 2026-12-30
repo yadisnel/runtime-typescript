@@ -9,6 +9,8 @@ use crate::archive::{CHECKSUM, checksum};
 
 /// The first line of what a registry signs, with the version of the format.
 const FORMAT: &str = "rt-registry-v1";
+/// The first line of what it signs of the compiled code of a version.
+const COMPILED: &str = "rt-registry-ir-v1";
 /// What the identifier of a key starts with.
 const SIGNER: &str = "ed25519:";
 /// The hexadecimal digits of the identifier of a key.
@@ -81,11 +83,52 @@ pub fn signed_text(name: &str, version: &str, checksum: &str, published: &str, p
     [FORMAT, name, version, checksum, published, provenance.name(), ""].join("\n")
 }
 
-fn instant(value: &Value, key: &str) -> Option<String> {
-    let text = value.get(key)?.as_str()?;
+/// The compiled code of a version of a package: what a registry signs of it.
+#[derive(Clone, Copy, Debug)]
+pub struct Compiled<'a> {
+    /// The name of the package.
+    pub name: &'a str,
+    /// Its version.
+    pub version: &'a str,
+    /// The checksum of the archive with its source.
+    pub source: &'a str,
+    /// The target of the code.
+    pub target: &'a str,
+    /// The version of rt that compiled it.
+    pub toolchain: &'a str,
+}
+
+impl Compiled<'_> {
+    /// What the registry signs: `checksum` is that of the archive with the code, and `built` when it was compiled.
+    #[must_use]
+    pub fn signed_text(&self, checksum: &str, built: &str) -> String {
+        let Self { name, version, source, target, toolchain } = self;
+        [COMPILED, name, version, source, target, toolchain, checksum, built, ""].join("\n")
+    }
+
+    /// Checks the signature of the code, as the field of the answer has it: the identifier of the key, the instant and
+    /// the signature in base64, with spaces between them.
+    ///
+    /// # Errors
+    ///
+    /// Why it is not of the registry.
+    pub fn verify(&self, keys: &[Key], checksum: &str, field: &str) -> Result<(), String> {
+        let parts: Vec<&str> = field.split(' ').collect();
+        let [signer, built, signature] = parts[..] else { return Err("the signature is not in its form".to_owned()) };
+        let signature = from_base64(signature).filter(|_| is_signer(signer) && is_instant(built));
+        let signature = signature.ok_or("the signature is not in its form")?;
+        signed(keys, (signer, built), &self.signed_text(checksum, built), &signature)
+    }
+}
+
+/// Whether a text is an instant as the registry writes it.
+fn is_instant(text: &str) -> bool {
     let is_right = |(given, form): (u8, &u8)| if *form == b'0' { given.is_ascii_digit() } else { given == *form };
-    let is_instant = text.len() == INSTANT.len() && text.bytes().zip(INSTANT).all(is_right);
-    is_instant.then(|| text.to_owned())
+    text.len() == INSTANT.len() && text.bytes().zip(INSTANT).all(is_right)
+}
+
+fn instant(value: &Value, key: &str) -> Option<String> {
+    value.get(key)?.as_str().filter(|text| is_instant(text)).map(str::to_owned)
 }
 
 /// The signature of a version in the answer of a registry; none when it has something wrong.
@@ -121,16 +164,21 @@ pub fn keys(bytes: &[u8]) -> Option<Vec<Key>> {
 ///
 /// Why it is not of the registry.
 pub fn verify(keys: &[Key], name: &str, version: &str, checksum: &str, seal: &Seal) -> Result<(), String> {
-    let Some(key) = keys.iter().find(|key| key.id == seal.signer) else {
-        return Err(format!("the registry does not publish the key `{}`", seal.signer));
-    };
-    let is_in_time = key.from <= seal.published && key.until.as_ref().is_none_or(|until| seal.published <= *until);
-    if !is_in_time {
-        return Err(format!("the key `{}` was not in use on {}", seal.signer, seal.published));
-    }
     let text = signed_text(name, version, checksum, &seal.published, seal.provenance);
-    let is_right = ed25519_verify(&key.bytes, text.as_bytes(), &seal.signature);
-    if is_right { Ok(()) } else { Err(format!("the signature is not of the key `{}`", seal.signer)) }
+    signed(keys, (&seal.signer, &seal.published), &text, &seal.signature)
+}
+
+/// Checks that the key `signer` signed a text at an instant when it was in use.
+fn signed(keys: &[Key], (signer, at): (&str, &str), text: &str, signature: &[u8]) -> Result<(), String> {
+    let Some(key) = keys.iter().find(|key| key.id == signer) else {
+        return Err(format!("the registry does not publish the key `{signer}`"));
+    };
+    let is_in_time = *key.from <= *at && key.until.as_ref().is_none_or(|until| *at <= **until);
+    if !is_in_time {
+        return Err(format!("the key `{signer}` was not in use on {at}"));
+    }
+    let is_right = ed25519_verify(&key.bytes, text.as_bytes(), signature);
+    if is_right { Ok(()) } else { Err(format!("the signature is not of the key `{signer}`")) }
 }
 
 #[cfg(test)]
@@ -170,6 +218,20 @@ mod tests {
         }
         let other = Seal { provenance: Provenance::Unverified, ..seal };
         assert!(verify(&keys, "@a/dates", "1.0.0", "sha256:00", &other).is_err());
+    }
+
+    #[test]
+    fn the_signature_of_compiled_code_covers_where_it_comes_from() {
+        let code = Compiled {
+            name: "@a/dates",
+            version: "1.0.0",
+            source: "sha256:00",
+            target: "linux-x64",
+            toolchain: "1.0.0",
+        };
+        // The text of `registry/tests/seal.test.ts`.
+        let text = format!("rt-registry-ir-v1\n@a/dates\n1.0.0\nsha256:00\nlinux-x64\n1.0.0\nsha256:01\n{DAY}\n");
+        assert_eq!(code.signed_text("sha256:01", DAY), text);
     }
 
     #[test]

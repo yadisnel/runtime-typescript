@@ -118,14 +118,19 @@ export async function archiveOf({ scope, name, version }: Place): Promise<Stored
   return { ...found, key: keyOf("archives", found.checksum) };
 }
 
+/** An IR and its signature. */
+interface Sealed extends Stored {
+  readonly seal: string;
+}
+
 /** The IR that the reference build of a version left for a target and a toolchain. */
 export async function irOf(
   { scope, name, version }: Place,
   target: Target,
   toolchain: string,
-): Promise<Stored> {
-  const found = await sql<Stored>`
-    select b.ir_key as key, b.ir_checksum as checksum, b.ir_size as size
+): Promise<Sealed> {
+  const found = await sql<Sealed>`
+    select b.ir_key as key, b.ir_checksum as checksum, b.ir_size as size, b.ir_seal as seal
     from builds b join versions v on v.id = b.version join packages p on p.id = v.package
     where p.scope = ${scope} and p.name = ${name} and v.version = ${version}
       and b.target = ${target} and b.toolchain = ${toolchain} and b.state = 'passed'

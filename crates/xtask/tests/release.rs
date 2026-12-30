@@ -67,6 +67,7 @@ fn place(root: &Path) -> Place {
         sysroot: root.join("rust"),
         cargo_home: root.join("cargo"),
         llvm: root.join("llvm"),
+        commit: Some("0a1b".to_owned()),
     }
 }
 
@@ -151,6 +152,7 @@ fn the_builds_take_the_paths_of_the_machine_out() {
     let line = list[0].line();
     assert!(line.contains("--profile toolchain --package rt-cli --target x86_64-unknown-linux-musl"), "{line}");
     assert!(list[0].env.contains(&("RT_LLVM_DIR".to_owned(), place.llvm.display().to_string())));
+    assert!(list[0].env.contains(&("RT_COMMIT".to_owned(), "0a1b".to_owned())));
     let line = list[1].line();
     assert!(line.contains("-- --emit=llvm-bc=") && line.ends_with("/release/librt_runtime.bc"), "{line}");
     for step in &list {

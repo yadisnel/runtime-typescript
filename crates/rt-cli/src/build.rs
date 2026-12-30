@@ -33,6 +33,7 @@ use crate::analyze::{History, Kind, Sizes};
 use crate::assets::{Files, Placing};
 use crate::bill::{self, Parts};
 use crate::cmd::test::coverage;
+use crate::compiled;
 use crate::crates::Native;
 use crate::record::{self, LinkRecord};
 use crate::release;
@@ -52,6 +53,8 @@ pub struct Settings {
     pub cache: PathBuf,
     /// The folder of the cache that every project of the user shares.
     pub user_cache: Option<PathBuf>,
+    /// Whether nothing is asked of the network.
+    pub is_offline: bool,
     /// Where the assets are served from, when it is not the program.
     pub cdn: Option<String>,
     /// Where the program that serves the assets has them.
@@ -163,13 +166,26 @@ fn refused(error: BuildError, typed: &[usize], name: impl Fn(usize) -> String) -
 const STANDARD: &str = "std";
 const PACKAGES: &str = "deps";
 
+/// The caches of the user that a build reads, with the code that the registries have of its packages, and what the person
+/// should know of that code.
+fn caches(parts: &Parts, settings: &Settings) -> (Vec<Shared>, Vec<String>) {
+    let Some(folder) = &settings.user_cache else { return (Vec::new(), Vec::new()) };
+    let unsigned = compiled::bring(parts, folder, settings);
+    (shared(folder, parts), unsigned)
+}
+
+/// The folder of a version of a package in the cache of the user.
+pub(crate) fn package_cache(cache: &Path, package: &Package) -> PathBuf {
+    cache.join(PACKAGES).join(format!("{}@{}", package.name, package.version))
+}
+
 /// The caches in `folder`, the one of the user, for the standard library and for each version of a package. The key of an
 /// object comes from its code, so a package that changes without another version is compiled again.
 fn shared(folder: &Path, parts: &Parts) -> Vec<Shared> {
     let standard = Shared { prefix: "rt:".to_owned(), store: Store::new(folder.join(STANDARD)) };
     let of_package = |package: &Package| Shared {
         prefix: format!("{}/", package.name),
-        store: Store::new(folder.join(PACKAGES).join(format!("{}@{}", package.name, package.version))),
+        store: Store::new(package_cache(folder, package)),
     };
     std::iter::once(standard).chain(parts.packages.iter().map(of_package)).collect()
 }
@@ -239,7 +255,7 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
     let locales = locales(project, &lowered)?;
     let zones = rtc_driver::zones::section(&lowered.program, lowered.zones.as_ref()).map_err(Failure::Other)?;
     let parts = bill::parts(project)?;
-    let shared = settings.user_cache.as_ref().map_or_else(Vec::new, |folder| shared(folder, &parts));
+    let (shared, unsigned) = caches(&parts, settings);
     let functions = std::mem::take(&mut lowered.functions);
     let version = record::version();
     let backend = release::backend(settings)?;
@@ -263,7 +279,7 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
         let size = fs::metadata(&executable).map_err(|error| Failure::io(&executable, &error))?.len();
         let mut timings = built.timings.clone();
         timings.stages.push((Stage::Link, start.elapsed()));
-        Ok(Done { executable, size, timings, warnings: warnings(&built, settings), files })
+        Ok(Done { executable, size, timings, warnings: warnings(&unsigned, &built, settings), files })
     };
     let Settings { debug, out, native, .. } = settings;
     let (out, served_as) = (out.display(), served.described());
@@ -407,7 +423,8 @@ fn objects(folder: &Path, built: &Built) -> Result<Vec<PathBuf>, Failure> {
     Ok(paths)
 }
 
-fn warnings(built: &Built, settings: &Settings) -> Vec<String> {
+/// What the person should know of a build, after what is known of the code of its packages.
+fn warnings(unsigned: &[String], built: &Built, settings: &Settings) -> Vec<String> {
     let damaged = built
         .damaged
         .iter()
@@ -417,7 +434,7 @@ fn warnings(built: &Built, settings: &Settings) -> Vec<String> {
     let unmatched = (found < all).then(|| {
         format!("the profile has the runs of {found} of the {all} functions; the others are optimized without it")
     });
-    damaged.chain(unwritten).chain(unmatched).collect()
+    unsigned.iter().cloned().chain(damaged).chain(unwritten).chain(unmatched).collect()
 }
 
 fn manifest(project: &Project, settings: &Settings) -> Manifest {

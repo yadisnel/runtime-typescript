@@ -73,6 +73,7 @@ impl Toolchain {
         toolchain.cargo("build", &["--package", "rt-cli"], &[]);
         copy(&toolchain.parts.join("release").join(CLI), &toolchain.folder.join("bin").join(CLI));
         copy_folder(&root().join("std"), &toolchain.folder.join("std"));
+        copy_folder(&root().join("toolchain/debug"), &toolchain.folder.join("debug"));
         toolchain.add(target());
         toolchain
     }

@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use rtc_analysis::compat::may_be_library;
 use rtc_analysis::layout::Field as Placed;
 use rtc_analysis::model::{ClassId, key_name};
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, TRACE_FIELD};
@@ -47,7 +48,31 @@ pub(crate) fn array_index(name: &str) -> Option<u32> {
     name.parse::<u32>().ok().filter(|index| *index != u32::MAX && index.to_string() == name)
 }
 
+/// What is known of the objects of some types where the IR says no more than that they are objects.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Objects {
+    /// The shapes of the program that they may have.
+    shapes: Rc<[ShapeId]>,
+    /// Whether `JSON.parse` may have made one.
+    may_be_dynamic: bool,
+    /// Whether one may be of the library, and so have no shape.
+    may_be_library: bool,
+    /// Whether one may be an array or a tuple.
+    may_be_list: bool,
+}
+
 impl ModuleCx<'_> {
+    /// What is known of the objects of the types `types`.
+    pub fn objects_of(&self, types: &[TypeId]) -> Objects {
+        let is_library = |ty: &TypeId| may_be_library(&self.shared.types.borrow(), *ty);
+        Objects {
+            shapes: self.admitted(types),
+            may_be_dynamic: self.admits_dynamic(types),
+            may_be_library: types.iter().any(is_library),
+            may_be_list: self.admits_list(types),
+        }
+    }
+
     /// The shapes that a value of one of the types `receivers` may have, in the order of their numbers. The shapes of the
     /// program do not change while it is lowered, so they are looked for once for each type.
     pub fn admitted(&self, receivers: &[TypeId]) -> Rc<[ShapeId]> {

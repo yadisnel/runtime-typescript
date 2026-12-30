@@ -21,6 +21,7 @@ import options  # noqa: E402
 import report  # noqa: E402
 import scenarios  # noqa: E402
 import servers  # noqa: E402
+import special  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location("bench_main", LIB / "__main__.py")
 bench = importlib.util.module_from_spec(SPEC)
@@ -31,6 +32,21 @@ import http.server, os
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         body = {"/plaintext": b"Hello, World!", "/json": b'{"message":"Hello, World!"}'}.get(self.path, b"")
+        self.send_response(200)
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *_): pass
+http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forever()
+"""
+# Serves the number that the file of a route has, as `rt dev` does after each save.
+DEVELOPMENT = """
+import http.server, os, pathlib, re, sys
+route = pathlib.Path(sys.argv[-1]) / "src/routes/bench.ts"
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        number = re.search("[0-9]+", route.read_text()) if self.path == "/bench" else None
+        body = number.group().encode() if number else b"another"
         self.send_response(200)
         self.send_header("content-length", str(len(body)))
         self.end_headers()
@@ -204,6 +220,32 @@ class Harness(unittest.TestCase):
         with mock.patch.object(bench.special, "slow_clients", return_value={"bytes for each request": 4096.0}) as slow:
             self.assertEqual(self.run_bench("slow-clients", "--rounds", "1", "--targets", "rt")[0], 0)
         self.assertEqual(slow.call_args.args[1], servers.PORT)
+
+    def develops(self) -> pathlib.Path:
+        project = self.folder / "modules-200"
+        (project / "src/routes").mkdir(parents=True)
+        special.save_route(project, 0)
+        (self.folder / "development.py").write_text(DEVELOPMENT, encoding="utf-8")
+        command = [sys.executable, str(self.folder / "development.py"), str(project)]
+        self.made["modules-200"] = {"command": command, "version": "1"}
+        return project
+
+    def test_each_round_saves_the_route_and_waits_for_its_answer(self):
+        project = self.develops()
+        self.assertEqual(self.run_bench("dev-cycle", "--rounds", "2")[0], 0)
+        found = self.result()["targets"]["modules-200"]["metrics"]["save_to_answer_ms"]
+        self.assertTrue(len(found["rounds"]) == 2 and min(found["rounds"]) > 0, found)
+        # Eleven saves in each round, and no number twice.
+        self.assertIn("new Response(\"22\")", (project / special.ROUTE_FILE).read_text(encoding="utf-8"))
+
+    def test_a_save_that_is_not_served_is_no_measure(self):
+        self.develops()
+        with mock.patch.object(special, "SAVE_SECONDS", 0.2), mock.patch.object(special, "save_route"):
+            self.assertEqual(self.run_bench("dev-cycle", "--rounds", "1")[0], 0)
+        self.assertEqual(self.result()["targets"]["modules-200"]["reason"], "the save 1 is not served in 0 s")
+
+    def test_no_program_has_no_answer(self):
+        self.assertEqual(special.answer(servers.PORT), "")
 
     def test_what_cannot_be_made_ends_the_run(self):
         with mock.patch.object(bench.prepare, "make", side_effect=bench.prepare.NotReady("no toolchain")):

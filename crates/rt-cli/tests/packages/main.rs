@@ -1,5 +1,6 @@
 //! The commands of the packages and of the workspaces, over projects on disk and registries of this machine (059, 061).
 
+mod compiled;
 mod deps;
 mod module_new;
 mod publish;

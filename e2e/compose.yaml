@@ -140,6 +140,12 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: "true"
     volumes:
       - ./mailpit:/rt:ro
+  # It sends what it takes to the container of the tests (053).
+  otel-collector:
+    image: otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83
+    command: ["--config", "/rt/otel.yaml"]
+    volumes:
+      - ./otel.yaml:/rt/otel.yaml:ro
   # OpenID Connect provider: http://127.0.0.1:5556/dex (047).
   dex:
     image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab

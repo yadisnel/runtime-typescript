@@ -48,7 +48,12 @@ pub(crate) fn run_case(name: &str) -> i32 {
         "new" => {
             let taken = handover_take(&path).expect("take the listeners");
             assert!(taken.iter().all(|e| e.name == "http" && e.address == address), "{taken:?}");
-            runtime.run(move |_: CoreId| serve(address, "new"))
+            // The process before accepts nothing from here on, so these wait until this one listens.
+            let asking: Vec<_> = (0..8).map(|_| std::thread::spawn(move || who_answers(port))).collect();
+            let code = runtime.run(move |_: CoreId| serve(address, "new"));
+            let answers: Vec<_> = asking.into_iter().map(|one| one.join().expect("an answer")).collect();
+            assert!(answers.iter().all(|who| who.as_deref() == Ok("new")), "{answers:?}");
+            code
         }
         _ => 100,
     }

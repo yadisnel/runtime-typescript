@@ -1,10 +1,12 @@
 // The reference builds, and the IR that a project gets of them (061 T002).
 import { Bytes } from "rt:bytes";
+import { sign } from "rt:crypto";
 import { base64, hex } from "rt:encoding";
 import { sql } from "rt:sql";
 import { expect, test } from "rt:test";
 
-import { checksumOf, digestOf } from "../src/lib/seal.ts";
+import { checksumOf, compiledText, digestOf } from "../src/lib/seal.ts";
+import { currentSigner } from "../src/server/keys.ts";
 import type { Target } from "../src/server/sandbox.ts";
 import { next } from "../src/workers/builds.ts";
 import { manifest, publisher, type Registry, withRegistry } from "./support/registry.ts";
@@ -44,6 +46,20 @@ test("each version is built for each architecture, and its IR is downloaded", as
     expect(bytes.toText()).toContain("ir.tar.zst of ");
     const hash = base64.encode(hex.decode(digestOf(checksumOf(bytes))));
     expect(answer.headers.get("repr-digest")).toBe(`sha-256=:${hash}:`);
+    const [key, built = "", value = ""] = (answer.headers.get("rt-signature") ?? "").split(" ");
+    const [version] = await sql<{ checksum: string }>`select checksum from versions`;
+    const covered = compiledText({
+      name: "@acme/dates",
+      version: "1.0.0",
+      source: version?.checksum ?? "",
+      target: "linux-x64",
+      toolchain: "1.0.0",
+      checksum: checksumOf(bytes),
+      built,
+    });
+    const { id, publicKey } = currentSigner();
+    expect(key).toBe(id);
+    expect(sign.ed25519.verify(publicKey, covered, base64.decode(value))).toBe(true);
     expect((await registry.ask("GET", `${IR}/linux-x64?toolchain=2.0.0`)).status).toBe(404);
     expect((await registry.ask("GET", `${IR}/windows-x64?toolchain=1.0.0`)).status).toBe(404);
 

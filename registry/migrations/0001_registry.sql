@@ -145,8 +145,11 @@ create table builds (
   ir_key text,
   ir_checksum text,
   ir_size bigint,
+  -- The field `rt-signature` of its answer.
+  ir_seal text,
   unique (version, target, toolchain),
-  check ((ir_key is null) = (ir_checksum is null))
+  check ((ir_key is null) = (ir_checksum is null)),
+  check ((ir_key is null) = (ir_seal is null))
 );
 
 create index builds_waiting on builds (id) where state in ('queued', 'running');
@@ -209,7 +212,8 @@ create index device_codes_expiry on device_codes (expires_at);
 
 create table advisories (
   id text primary key check (id ~ '^RTSA-[0-9]{4}-[0-9]{4,}$'),
-  package bigint not null references packages (id),
+  -- None when the problem is of rt itself.
+  package bigint references packages (id),
   affected text not null,
   fixed text,
   severity text not null check (severity in ('low', 'medium', 'high', 'critical')),

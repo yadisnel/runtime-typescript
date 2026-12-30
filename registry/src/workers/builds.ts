@@ -2,12 +2,14 @@
 // documentation. The queue is the table `builds`, so any replica takes the next one.
 import { Bytes } from "rt:bytes";
 import { sql, type Transaction, transaction } from "rt:sql";
-import { Duration } from "rt:time";
+import { Duration, Timestamp } from "rt:time";
 
 import { settings } from "../config.ts";
 import { fullName } from "../lib/names.ts";
+import { compiledSeal, instant } from "../lib/seal.ts";
 import type { Files } from "../lib/tar.ts";
 import "../server/database.ts";
+import { currentSigner, maySign } from "../server/keys.ts";
 import { keep, keyOf, read, type Stored } from "../server/objects.ts";
 import { run, type Target } from "../server/sandbox.ts";
 
@@ -19,6 +21,7 @@ interface BuildRow {
   version: string;
   checksum: string;
   target: Target;
+  toolchain: string;
   attempts: i32;
 }
 
@@ -68,7 +71,8 @@ async function claimed(targets: readonly Target[]): Promise<BuildRow | null> {
         or (state = 'running' and claimed_at < now() - interval '10 minutes'))
       order by id limit 1 for update skip locked
     )
-    returning b.id, v.id as version_id, p.scope, p.name, v.version, v.checksum, b.target, b.attempts
+    returning b.id, v.id as version_id, p.scope, p.name, v.version, v.checksum, b.target, b.toolchain,
+      b.attempts
   `.maybeOne();
   return row ?? null;
 }
@@ -125,12 +129,36 @@ async function built(row: BuildRow): Promise<Built> {
   };
 }
 
+/** The signature of an IR; null for a build without one. */
+async function sealed(tx: Transaction, row: BuildRow, ir: Stored | null): Promise<string | null> {
+  if (ir === null) {
+    return null;
+  }
+  const now = Timestamp.fromEpochSeconds(Timestamp.now().epochSeconds);
+  if (!await maySign(tx, now)) {
+    // The build waits for a replica that has the new key.
+    throw new Error("this replica has a key that signs no more");
+  }
+  const { scope, name, version, checksum: source, target, toolchain } = row;
+  return compiledSeal(currentSigner(), {
+    name: fullName(scope, name),
+    version,
+    source,
+    target,
+    toolchain,
+    checksum: ir.checksum,
+    built: instant(now),
+  });
+}
+
 /** Writes what a build did, unless another worker has taken it since. */
 async function finish(tx: Transaction, row: BuildRow, done: Built): Promise<void> {
   const { state, tests, log, ir, documents } = done;
+  const seal = await sealed(tx, row, ir);
   const { rowsAffected } = await tx.sql`
     update builds set state = ${state}, finished_at = now(), tests = ${tests}, log = ${log},
-      ir_key = ${ir?.key}, ir_checksum = ${ir?.checksum}, ir_size = ${ir?.size}
+      ir_key = ${ir?.key}, ir_checksum = ${ir?.checksum}, ir_size = ${ir?.size},
+      ir_seal = ${seal}
     where id = ${row.id} and state = 'running' and attempts = ${row.attempts}
   `.exec();
   if (rowsAffected > 0 && documents !== null) {

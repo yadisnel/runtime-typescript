@@ -9,6 +9,7 @@ pub mod bill;
 pub mod build;
 pub mod cmd;
 pub mod commands;
+mod compiled;
 pub mod comptime;
 pub mod config_file;
 pub mod crates;

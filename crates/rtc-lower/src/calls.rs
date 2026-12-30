@@ -417,7 +417,8 @@ impl FunctionCx<'_, '_> {
                 );
             }
             let holders = self.holders(*object, receivers, Member::method(name));
-            if !holders.classes.is_empty() {
+            // Without classes nor others the program makes no such object, and nothing runs the call.
+            if !holders.classes.is_empty() || !holders.others {
                 return self.call_method((*object, receivers, name), &holders, callee, arguments, ready);
             }
         }
