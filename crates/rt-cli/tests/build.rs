@@ -180,6 +180,15 @@ fn a_locale_without_data_is_an_error() {
 }
 
 #[test]
+fn a_project_that_names_no_locale_has_that_of_english() {
+    let main = "export default { fetch(): string { return (1234.5).toLocaleString(); } };\n";
+    let project = Project::app(&[("src/main.ts", main)]);
+    install(&project);
+    let ran = project.rt("build --target linux-arm64");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+}
+
+#[test]
 fn a_damaged_cache_is_told() {
     let project = app();
     install(&project);

@@ -9,8 +9,9 @@ use rt_abi::error::ErrorObject;
 use rt_abi::header::{Header, Region};
 use rt_abi::layouts::UNDEFINED;
 use rt_abi::layouts::{Closure, Nullable, Optional, Union, Vtable};
+use rt_abi::microtasks;
 use rt_abi::object::kind;
-use rt_abi::promise::{Promise, PromiseState, VALUE_OFFSET};
+use rt_abi::promise::{self, Promise, PromiseState, VALUE_OFFSET};
 use rt_abi::string_object;
 use rt_gc::TypeInfo;
 use rtc_analysis::analyze;
@@ -30,7 +31,10 @@ fn program() -> rtc_ir::Program {
     let checked = check(&input);
     assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
     // The analysis keeps what an entry point reaches, and here each row is one.
-    let functions = text.lines().filter_map(|line| line.strip_prefix("export function ")?.split_once('('));
+    let functions = text.lines().filter_map(|line| {
+        let line = line.strip_prefix("export ")?;
+        line.strip_prefix("async ").unwrap_or(line).strip_prefix("function ")?.split_once('(')
+    });
     let handlers = functions.map(|(name, _)| (0, name.to_owned())).collect();
     let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
     let lowered = lower(analysis, &input, Options::default());
@@ -106,7 +110,9 @@ fn compiled_code_writes_the_layouts_of_the_contract() {
         numbers_out_of_line,
         classes,
         scalars_of_the_ir,
+        decimals,
         promises,
+        continuations,
         errors,
     ] {
         rows.0.run(|| row(&rows));
@@ -267,6 +273,51 @@ fn scalars_of_the_ir(rows: &Rows) {
     assert_eq!((object.at::<i8>(8), object.at::<i16>(10), object.at::<i8>(12), object.at::<i32>(16)), (-1, -2, 3, -4));
     assert_eq!((object.at::<i8>(20), object.at::<i64>(24), object.at::<f32>(32)), (-1, -5, 1.5));
     assert_eq!((object.at::<u8>(36), object.at::<i8>(37), object.at::<i32>(40), object.size()), (1, 3, -4, 48));
+}
+
+fn decimals(rows: &Rows) {
+    let object = rows.give("decimals", 0_u64);
+    // The coefficient, the sign in the bit 96 and the scale from the bit 97.
+    let price = 1250 + (1 << 96) + (2 << 97);
+    assert_eq!((object.at::<i8>(8), object.at::<u128>(16), object.at::<i8>(32)), (1, price, 1));
+    // In a union it is at the byte 8 of it, and zero has no sign.
+    assert_eq!((object.at::<u8>(40), object.at::<[u64; 2]>(48), object.size()), (1, [0, 1 << 33], 64));
+
+    let list = rows.give("decimal_list", 0_u64);
+    assert_eq!((list.at::<i64>(8), elements(list)), (2, (kind::RAW, 16)));
+    let first = list.object(24);
+    let largest = 10_u128.pow(28) - 1;
+    assert_eq!((first.at::<u128>(0), first.at::<u128>(16)), (largest + (3 << 97), 3));
+}
+
+fn continuations(rows: &Rows) {
+    let gate = rows.give("pending", 0_u64);
+    let function = rows.0.function("main.ts::waits");
+    // SAFETY: the function takes the promise and a number, and gives a promise.
+    let waits = unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn(*mut u8, f64) -> *mut u8>(function) };
+    let results = [1.0, 2.0].map(|by| Object(NonNull::new(waits(gate.0.as_ptr(), by)).expect("a promise")));
+    let last = gate.object(16);
+    let first = last.object(24);
+    for (waiting, result) in [(first, results[0]), (last, results[1])] {
+        assert_eq!((waiting.header().type_id(), waiting.size()), (kind::CONTINUATION, 72));
+        // The function runs in an arena, so its state is there, and the promise and what waits for it are in the heap.
+        assert!(waiting.header().region() == Region::Heap && waiting.at::<u32>(32) != 0);
+        assert_eq!(
+            (waiting.at::<usize>(16), waiting.at::<i64>(56)),
+            (0, 0),
+            "no other state and no code with a number"
+        );
+        assert!(waiting.at::<usize>(8) != 0 && waiting.at::<usize>(64) != 0, "what goes on, and the call that waits");
+        // The state starts with the point it goes on from and, at the byte 16, the promise of the function.
+        assert_eq!(waiting.object(40).object(16).0, result.0);
+    }
+    assert_eq!(first.at::<usize>(24), 0, "nothing waited before it");
+
+    let value = 1.5_f64;
+    // SAFETY: a promise of a number, with a number.
+    unsafe { promise::resolve(gate.0, std::ptr::from_ref(&value).cast()) }.expect("the value of the heap");
+    microtasks::run();
+    assert_eq!(results.map(|result| result.at::<u64>(VALUE_OFFSET)), [2.5_f64, 3.5].map(f64::to_bits));
 }
 
 fn promises(rows: &Rows) {

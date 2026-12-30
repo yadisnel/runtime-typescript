@@ -137,7 +137,7 @@ export function chosen(
   return { ...params, name };
 }
 
-export const HASHES = ["SHA-1", "SHA-256", "SHA-384", "SHA-512"];
+export const HASHES: readonly string[] = ["SHA-1", "SHA-256", "SHA-384", "SHA-512"];
 
 /** The name of the hash that `params` ask for. */
 export function hashOf(params: AlgorithmParams): string {

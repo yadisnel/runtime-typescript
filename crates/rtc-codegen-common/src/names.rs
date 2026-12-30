@@ -10,6 +10,9 @@ pub struct Frame {
     pub hidden: bool,
 }
 
+/// The code of a module, in a stack.
+const MODULE: &str = "<module>";
+
 /// The parts of a name between dots, except the dots inside its type arguments.
 fn segments(name: &str) -> Vec<&str> {
     let (mut depth, mut start, mut before) = (0_u32, 0, ' ');
@@ -76,14 +79,18 @@ pub fn frame(name: &str) -> Frame {
                 words.clear();
                 hidden = false;
             }
-            "@init" => words.push("<module>"),
+            "@init" => words.push(MODULE),
             "@constructor" => prefix = "new ",
             "@get" => prefix = "get ",
             "@set" => prefix = "set ",
             // The code of an `async` function is in the one that goes on after its waits.
             "@static" | "@resume" | "@placed" => {}
             _ if word.starts_with('@') => hidden = true,
-            _ => words.push(word.split_once('<').map_or(word, |(word, _)| word)),
+            _ => {
+                // A method of an object that a module writes, such as its default export, is known by its own name.
+                words.retain(|word| *word != MODULE);
+                words.push(word.split_once('<').map_or(word, |(word, _)| word));
+            }
         }
     }
     let text = if words.is_empty() { "<anonymous>".to_owned() } else { format!("{prefix}{}", words.join(".")) };
@@ -95,7 +102,7 @@ mod tests {
     use super::{frame, symbol};
 
     /// The name in the IR, the symbol, the text of the frame and whether it is hidden.
-    const NAMES: [(&str, &str, &str, bool); 23] = [
+    const NAMES: [(&str, &str, &str, bool); 24] = [
         ("src/routes/users.ts#GET", "src/routes/users.ts::GET", "GET", false),
         ("main.ts#run.@arrow", "main.ts::run::{closure#0}", "<anonymous>", false),
         ("main.ts#run.@arrow@2", "main.ts::run::{closure#1}", "<anonymous>", false),
@@ -104,6 +111,7 @@ mod tests {
         ("main.ts#run.@function", "main.ts::run::{function#0}", "<anonymous>", false),
         ("main.ts#@arrow", "main.ts::{closure#0}", "<anonymous>", false),
         ("main.ts#@init", "main.ts::{init}", "<module>", false),
+        ("main.ts#@init.fetch", "main.ts::{init}.fetch", "fetch", false),
         ("main.ts#Base.join", "main.ts::Base.join", "Base.join", false),
         ("main.ts#Base.#secret", "main.ts::Base.#secret", "Base.#secret", false),
         ("main.ts#Base.@constructor", "main.ts::Base.constructor", "new Base", false),

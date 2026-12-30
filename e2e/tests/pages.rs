@@ -31,7 +31,7 @@ fn pages(client: &mut Client) {
         }
     }
     let moved = client.get("/books/2");
-    assert_eq!(moved.header("location"), Some("/books/1"), "{moved:?}");
+    assert_eq!(moved.header("location"), Some("http://localhost/books/1"), "{moved:?}");
     client.send(b"POST /books/7 HTTP/1.1\r\nhost: localhost\r\ncontent-length: 0\r\n\r\n");
     assert_eq!(client.answer().body, "bought 7");
 }

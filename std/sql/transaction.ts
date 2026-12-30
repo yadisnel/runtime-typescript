@@ -63,7 +63,7 @@ class Lane implements Runner {
   }
 
   /** Runs `text`, which the metrics call `statement`. */
-  async script(text: string, statement = text): Promise<void> {
+  async script(text: string, statement: string = text): Promise<void> {
     const leave = await this.enter();
     try {
       const call = await observed(this.dialect, this.database, statement, () =>

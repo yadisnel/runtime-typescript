@@ -247,6 +247,7 @@ export class Served {
       this.#works.push(this.#stop(reader));
     });
     let isWhole = false;
+    let failure: unknown = undefined;
     try {
       let result = await reader.read();
       while (!result.done && await this.#write(place, chunkOf(result.value))) {
@@ -254,11 +255,12 @@ export class Served {
       }
       isWhole = result.done;
     } catch (error) {
+      failure = error;
       this.#failed(error);
     }
     forget();
     if (!isWhole) {
-      await this.#stop(reader);
+      await this.#stop(reader, failure);
     }
     this.#finish(place, isWhole);
   }
@@ -269,12 +271,19 @@ export class Served {
     this.#finish(place, true);
   }
 
-  /** Tells the source of `reader` that nobody reads it. */
-  async #stop(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  /**
+   * Tells the source of `reader` that nobody reads it. A stream that has failed gives its error again, which is `known` and
+   * goes to the log once.
+   */
+  async #stop(reader: ReadableStreamDefaultReader<Uint8Array>, known: unknown = undefined): Promise<
+    void
+  > {
     try {
       await reader.cancel();
     } catch (error) {
-      this.#failed(error);
+      if (error !== known) {
+        this.#failed(error);
+      }
     }
   }
 

@@ -44,10 +44,21 @@ fn each_module_of_the_library_has_its_declarations() {
     let mut written = Vec::new();
     files(&out, &mut written);
     for path in written {
-        let text = fs::read(&path).expect("a file");
-        let parsed = deep(|| parse_file(&text, FileKind::Dts));
+        let text = fs::read_to_string(&path).expect("a file");
+        let parsed = deep(|| parse_file(text.as_bytes(), FileKind::Dts));
         assert!(parsed.program.is_some() && parsed.diagnostics.is_empty(), "{path:?}: {:?}", parsed.diagnostics);
+        let without: Vec<&str> = text.lines().filter(|line| lacks_its_type(line)).collect();
+        assert!(without.is_empty(), "{path:?} has declarations without a type: {without:?}");
     }
+}
+
+/// Whether `line` declares a constant or a member without a type, which the official compiler refuses. A private member
+/// has none.
+fn lacks_its_type(line: &str) -> bool {
+    let line = line.trim();
+    let words = ["export declare const ", "export declare let ", "static readonly ", "readonly ", "protected "];
+    let name = words.iter().find_map(|word| line.strip_prefix(word)).and_then(|rest| rest.strip_suffix(';'));
+    name.is_some_and(|name| name.chars().all(|letter| letter.is_alphanumeric() || "_$".contains(letter)))
 }
 
 #[test]
