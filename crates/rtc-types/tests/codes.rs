@@ -54,6 +54,10 @@ fn an_error_given_by_its_number_has_the_code_that_lists_it() {
     assert_eq!(reported("main.ts", &wide), [(TOO_COMPLEX, 2590)]);
     let tag = "declare namespace JSX { interface Element { a: 1 } }\nconst Tag = 1;\nexport const t = <Tag />;\n";
     assert_eq!(reported("main.tsx", tag), [(JSX, 2604)]);
+    let props = "declare namespace JSX { interface Element { a: 1 } }\ninterface P { a: number; b?: number }\n\
+        declare const p: P;\ndeclare function Tag(props: P): JSX.Element;\n";
+    let replaced = format!("{props}export const t = <Tag a={{1}} b={{2}} {{...p}} />;\n");
+    assert_eq!(reported("main.tsx", &replaced), [(OTHER, 2783)]);
     let derived = "class A {}\nexport class B extends A {\n  constructor() {}\n}\n";
     assert_eq!(reported("main.ts", derived), [(OTHER, 2377)]);
 }

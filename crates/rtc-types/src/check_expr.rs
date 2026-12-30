@@ -2,6 +2,8 @@
 //! literals, member access, calls, operators and assignments, and the elaboration of object and array literals that
 //! puts an error on the part that does not fit, as the official compiler does.
 
+use std::collections::BTreeMap;
+
 use rtc_swc::ast::{
     ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, Lit, MemberExpr,
     MemberProp, ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
@@ -1639,10 +1641,17 @@ impl Checker {
         }
     }
 
-    /// The names of the properties a spread brings; `None` when rt does not know the shape of what it spreads.
-    fn spread_names(&mut self, expr: &Expr, target: TypeId) -> Option<Vec<String>> {
+    /// The names of the properties a spread brings, reported at those of `written` that they replace; `None` when rt does
+    /// not know the shape of what it spreads.
+    fn spread_names(
+        &mut self,
+        expr: &Expr,
+        target: TypeId,
+        written: &mut BTreeMap<String, Span>,
+    ) -> Option<Vec<String>> {
         let ty = self.check_expr(expr, Some(target));
         let ty = self.receiver(ty);
+        self.report_replaced(written, ty);
         let copied = self.copied_properties(ty, true)?;
         Some(copied.into_iter().map(|property| property.name).collect())
     }
@@ -1687,7 +1696,7 @@ impl Checker {
         for (position, prop) in object.props.iter().enumerate() {
             let prop = match prop {
                 PropOrSpread::Spread(spread) => {
-                    match self.spread_names(&spread.expr, target) {
+                    match self.spread_names(&spread.expr, target, &mut keys.values) {
                         Some(names) => spread_names.extend(names),
                         None => open = true,
                     }

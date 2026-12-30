@@ -1,6 +1,8 @@
 //! Spread arguments and elements: a tuple gives its elements one by one, and any other iterable an unknown number of
 //! values, which only a rest parameter takes. A spread in an object literal copies the properties of its value.
 
+use std::collections::BTreeMap;
+
 use rtc_swc::ast::{Expr, ExprOrSpread, ObjectLit, PropOrSpread, SpreadElement};
 use rtc_swc::common::{BytePos, Span, Spanned};
 use rtc_syntax::parse::FIRST;
@@ -52,6 +54,42 @@ impl Checker {
         let Type::Param(param) = *self.types.get(ty) else { return ty };
         let bound = self.types.constraint(param).filter(|bound| *bound != well_known::UNKNOWN);
         bound.map_or(ty, |bound| self.opened(bound))
+    }
+
+    /// TS2783 at each of the `written` keys that a spread of a value of type `ty` always replaces, once for a key.
+    pub(crate) fn report_replaced(&mut self, written: &mut BTreeMap<String, Span>, ty: TypeId) {
+        let mut replaced: Vec<(String, Span)> = Vec::new();
+        for (name, at) in written.iter() {
+            if self.always_has(ty, name) {
+                replaced.push((name.clone(), *at));
+            }
+        }
+        for (name, at) in replaced {
+            written.remove(&name);
+            let message = format!("'{name}' is specified more than once, so this usage will be overwritten.");
+            self.report_official(2783, at, message);
+        }
+    }
+
+    /// Whether every value of type `ty` has the property `name`, its own or of its class.
+    fn always_has(&mut self, ty: TypeId, name: &str) -> bool {
+        if ty == well_known::NEVER {
+            return false;
+        }
+        let known: Vec<TypeId> = self.types.members(ty).into_iter().map(|one| self.known_of_parameter(one)).collect();
+        let members: Vec<TypeId> = known.into_iter().flat_map(|one| self.types.members(one)).collect();
+        members.into_iter().all(|member| {
+            let member = self.receiver(member);
+            let member = self.opened(member);
+            self.types.conjuncts(member).into_iter().any(|part| match self.types.get(part) {
+                Type::Object { .. } => {
+                    let is_there = |p: &Property| p.name == name && !p.optional && p.place != Place::Absent;
+                    self.types.declared_properties(part).iter().any(is_there)
+                }
+                Type::Array { .. } | Type::Tuple { .. } => self.property(part, name).is_some(),
+                _ => false,
+            })
+        })
     }
 
     /// The type of what `spread` adds to an object literal, which `expected` types: the whole need not be there.

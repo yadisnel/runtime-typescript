@@ -104,6 +104,7 @@ impl Checker {
             match prop {
                 PropOrSpread::Spread(spread) => {
                     let ty = self.spread_value(spread, expected);
+                    self.report_replaced(&mut keys.values, ty);
                     if self.is_spread_whole(ty) {
                         parts.push(self.types.object(std::mem::take(&mut properties), Vec::new()));
                         parts.push(ty);
