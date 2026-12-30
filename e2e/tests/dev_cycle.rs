@@ -128,6 +128,15 @@ fn load(address: SocketAddr, keeps: bool, ends: &AtomicBool) -> usize {
     answered
 }
 
+/// Ends the load when it goes, also when the test fails: the threads that ask would go on for ever.
+struct Ends<'a>(&'a AtomicBool);
+
+impl Drop for Ends<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 // covers 041/FR-001, 041/FR-004, 041/SC-002
 #[test]
 fn no_request_fails_while_the_project_changes() {
@@ -138,11 +147,12 @@ fn no_request_fails_while_the_project_changes() {
         // Two that ask 50 times for each second.
         let (address, ends) = (project.server.address, &ends);
         let loads = [true, false].map(|keeps| scope.spawn(move || load(address, keeps, ends)));
+        let end = Ends(ends);
         for reload in 1..=RELOADS {
             project.save("src/answer.ts", &format!("export const answer = \"{reload}\";\n"));
             project.wait_for(&reload.to_string());
         }
-        ends.store(true, Ordering::Relaxed);
+        drop(end);
         for load in loads {
             assert!(load.join().expect("each request is answered") > RELOADS);
         }
@@ -157,7 +167,7 @@ fn a_build_that_fails_leaves_the_one_before() {
     let mut page = Socket::open(project.server.address);
     page.wait_for(r#""type":"ready""#);
     project.save("src/answer.ts", "export const answer: string = 1;\n");
-    let error = page.wait_for("TS2322");
+    let error = page.wait_for("type::not-assignable");
     assert!(error.contains(r#""type":"error""#), "{error}");
     assert_eq!(Client::connect(project.server.address).get("/").body, "0");
     project.save("src/answer.ts", "export const answer = \"1\";\n");
@@ -206,11 +216,12 @@ fn the_program_ends_with_rt_dev() {
 #[test]
 fn a_save_in_a_large_project_is_soon_served() {
     let from = root().join("examples/modules-200");
-    let main = fs::read_to_string(from.join("src/main.ts")).expect("the program");
     let project = Project::prepared(&from, "dev-large", |folder| {
-        let serves = "\nexport default { fetch: () => new Response(answer) };\n";
-        let main = format!("import {{ answer }} from \"./answer\";\n{main}{serves}");
-        fs::write(folder.join("src/main.ts"), main).expect("saved");
+        // The page of the first address gives its place to a route that says the answer.
+        let route =
+            "import { answer } from \"../answer\";\n\nexport const GET = (): Response => new Response(answer);\n";
+        fs::remove_file(folder.join("src/routes/index.tsx")).expect("the first page");
+        fs::write(folder.join("src/routes/index.ts"), route).expect("saved");
         fs::write(folder.join("src/answer.ts"), "export const answer = \"0\";\n").expect("saved");
     });
     project.wait_for("0");

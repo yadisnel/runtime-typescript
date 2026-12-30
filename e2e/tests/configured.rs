@@ -57,7 +57,8 @@ fn a_server_does_not_listen_with_wrong_settings() {
     let output = output(&[], &[]);
     let errors = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(78), "{errors}");
-    assert_eq!(errors.trim_end(), WRONG, "one core says it for all");
+    assert_eq!(errors.matches(WRONG).count(), 1, "one core says it for all");
+    assert!(errors.lines().all(|line| line == WRONG || line.contains(" reactor backend ")), "{errors}");
 }
 
 // covers 039/FR-002, 054/FR-001

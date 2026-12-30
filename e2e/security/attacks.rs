@@ -46,7 +46,9 @@ fn a_page_shows_as_text_what_a_request_gives() {
     let text = "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#39;&amp;";
     assert_eq!(answer.body, format!("<p title=\"{text}\">{text}</p>"));
     let policy = answer.header("content-security-policy").unwrap_or_default();
-    assert!(policy.contains("script-src 'self'") && !policy.contains("unsafe-inline"), "{policy}");
+    // The attribute `style` runs nothing, so the policy lets a page have it, and it has no other exception.
+    let scripts = "script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline';";
+    assert!(policy.contains(scripts) && policy.matches("unsafe").count() == 1, "{policy}");
     assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
 }
 
