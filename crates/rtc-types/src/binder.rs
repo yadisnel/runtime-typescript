@@ -1,7 +1,7 @@
 //! The binder and the state of a check (007 T004): the types, the relation cache, the scopes and symbols of the binder, the
 //! diagnostics, and the resolution of type annotations.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rtc_swc::ast::{
     Expr, Lit, Pat, TsEntityName, TsFnOrConstructorType, TsFnParam, TsKeywordTypeKind, TsLit, TsType, TsTypeElement,
@@ -146,8 +146,8 @@ pub(crate) struct DeclaredState {
     pub initializing: Vec<usize>,
     /// What the context expects of the class expression being checked.
     pub class_context: Option<TypeId>,
-    /// The elements put so far in each array that began empty and without a type.
-    pub evolving: HashMap<usize, Vec<TypeId>>,
+    /// What each array that began empty and without a type has held.
+    pub evolving: BTreeMap<usize, crate::evolving_arrays::Followed>,
     /// The module of the error classes, in a program that names one.
     pub errors: Option<usize>,
     /// Where the first statement of the module being checked starts.

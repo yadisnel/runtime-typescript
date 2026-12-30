@@ -543,6 +543,7 @@ fn check_texts<'r>(
     check_modules(&mut checker, &modules, late.as_ref().map_or(&[], |late| late));
     let functions = late.map(|late| check_functions(&mut checker, &mut files, &mut modules, late, &text_of_functions));
     checker.report_deferred_reads();
+    checker.settle_elements();
     let errors = checker.declared.errors;
     if errors.is_some_and(|errors| checker.modules.iter().all(|module| !module.imports.contains(&errors))) {
         modules.truncate(files.len() - 1);

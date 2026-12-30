@@ -9,6 +9,17 @@ use crate::binder::Checker;
 use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
 
+/// What an array that began empty and without a type has held.
+#[derive(Debug, Default)]
+pub struct Followed {
+    /// The elements put in it so far.
+    now: Vec<TypeId>,
+    /// The elements put in all the arrays that the variable has had.
+    ever: Vec<TypeId>,
+    /// The other arrays that the variable was assigned.
+    assigned: Vec<TypeId>,
+}
+
 /// The methods that add elements to an array.
 const GROWING_METHODS: [&str; 2] = ["push", "unshift"];
 
@@ -31,7 +42,7 @@ impl Checker {
 
     /// Follows the elements of symbol `index` from here on; its declared type.
     pub(crate) fn follow_elements(&mut self, index: usize) -> TypeId {
-        self.declared.evolving.insert(index, Vec::new());
+        self.declared.evolving.insert(index, Followed::default());
         self.open_array()
     }
 
@@ -50,7 +61,7 @@ impl Checker {
 
     /// The type a read of symbol `index` sees when its elements are followed.
     pub(crate) fn evolving_read(&mut self, index: usize, ident: &Ident, deferred: bool) -> Option<TypeId> {
-        let elements = self.declared.evolving.get(&index)?.clone();
+        let elements = self.declared.evolving.get(&index)?.now.clone();
         let grows = self.declared.growing_read.take_if(|at: &mut BytePos| *at == ident.span.lo).is_some();
         let open = self.open_array();
         // Assigned another array, it has that one's type.
@@ -106,9 +117,12 @@ impl Checker {
 
     fn add_element(&mut self, index: usize, ty: TypeId) {
         let widened = self.types.widen(ty);
-        if let Some(elements) = self.declared.evolving.get_mut(&index) {
-            elements.push(widened);
-            if elements.len() == MAX_ADDITIONS {
+        if let Some(followed) = self.declared.evolving.get_mut(&index) {
+            followed.now.push(widened);
+            if !followed.ever.contains(&widened) {
+                followed.ever.push(widened);
+            }
+            if followed.now.len() == MAX_ADDITIONS {
                 self.report_too_large();
             }
         }
@@ -157,14 +171,31 @@ impl Checker {
     /// After `r = value`: an empty array begins again; whether `value` is one and `index` follows its elements.
     pub(crate) fn begin_again(&mut self, index: usize, value: TypeId) -> bool {
         let open = self.open_array();
-        let Some(elements) = self.declared.evolving.get_mut(&index) else { return false };
+        let Some(followed) = self.declared.evolving.get_mut(&index) else { return false };
         let empty = matches!(self.types.get(value), Type::Array { element, .. } if *element == well_known::NEVER);
         if empty {
-            elements.clear();
+            followed.now.clear();
         }
         let ty = if empty { open } else { self.types.widen(value) };
+        if !empty {
+            followed.assigned.push(ty);
+        }
         self.narrow_to(index, ty);
         true
+    }
+
+    /// Once the program is read: gives each followed variable the type of all that it holds, which is the one that its
+    /// place in memory has.
+    pub(crate) fn settle_elements(&mut self) {
+        for (index, Followed { ever, mut assigned, .. }) in std::mem::take(&mut self.declared.evolving) {
+            if !ever.is_empty() {
+                let element = self.types.union(&ever);
+                assigned.push(self.types.intern(Type::Array { element, readonly: false }));
+            }
+            if !assigned.is_empty() {
+                self.symbols[index].ty = self.types.union(&assigned);
+            }
+        }
     }
 }
 
