@@ -7,6 +7,7 @@ import { isDrafting } from "./draft.ts";
 import { countRead, refreshes } from "./figures.ts";
 import { type CacheLife, type Life, lifeOf, NEVER } from "./life.ts";
 import { detached, programSetting, valueKey, valueSize } from "./native.ts";
+import { isBefore, step } from "./paths.ts";
 import { type Kept, Room } from "./room.ts";
 import { index, made, Making, pass, type Tagged, unindex } from "./tags.ts";
 
@@ -36,6 +37,8 @@ class Entry<R> implements Kept, Tagged {
   readonly value: R;
   readonly tags: ReadonlySet<string>;
   readonly bytes: i64;
+  /** The step of the core at which it began to be made. */
+  readonly begun: i64;
   /** The time of the clock from which it is made again, and the one from which nobody gets it. */
   old: i64;
   last: i64;
@@ -44,12 +47,13 @@ class Entry<R> implements Kept, Tagged {
   constructor(
     { value, tags }: Result<R>,
     bytes: i64,
-    [old, last]: [i64, i64],
+    [begun, old, last]: [i64, i64, i64],
     forget: (entry: Entry<R>) => void,
   ) {
     this.value = value;
     this.tags = tags;
     this.bytes = bytes;
+    this.begun = begun;
     this.old = old;
     this.last = last;
     this.#forget = forget;
@@ -65,12 +69,18 @@ class Entry<R> implements Kept, Tagged {
   }
 }
 
+/** A result that is being made, and the step of the core at which it began. */
+interface Pending<R> {
+  readonly begun: i64;
+  readonly result: Promise<Result<R>>;
+}
+
 /** The results of one function. */
 class Results<R> {
   readonly #life: Life;
   readonly #entries = new Map<string, Entry<R>>();
   /** The results that are being made, which all who ask for them wait for. */
-  readonly #making = new Map<string, Promise<Result<R>>>();
+  readonly #making = new Map<string, Pending<R>>();
 
   constructor(life: Life) {
     this.#life = life;
@@ -79,7 +89,7 @@ class Results<R> {
   async read(key: string, source: Source<R>): Promise<R> {
     const entry = this.#entries.get(key);
     const now = monotonicNanos();
-    if (entry === undefined || now >= entry.last) {
+    if (entry === undefined || now >= entry.last || isBefore(entry.begun)) {
       countRead("miss");
       const { value, tags } = await this.#made(key, source);
       pass(tags);
@@ -99,15 +109,16 @@ class Results<R> {
   /** The result that is being made, or a new one. */
   #made(key: string, source: Source<R>): Promise<Result<R>> {
     const before = this.#making.get(key);
-    if (before !== undefined) {
-      return before;
+    if (before !== undefined && !isBefore(before.begun)) {
+      return before.result;
     }
-    const result = this.#make(key, source);
-    this.#making.set(key, result);
+    const begun = step();
+    const result = this.#make(key, source, begun);
+    this.#making.set(key, { begun, result });
     return result;
   }
 
-  async #make(key: string, { make, tags }: Source<R>): Promise<Result<R>> {
+  async #make(key: string, { make, tags }: Source<R>, begun: i64): Promise<Result<R>> {
     // The function starts when `#making` has the promise.
     await undefined;
     try {
@@ -119,7 +130,7 @@ class Results<R> {
         const result = { value, tags: own.tags };
         left -= 1;
         if (!own.isOld) {
-          this.#keep(key, result, since);
+          this.#keep(key, result, [begun, since]);
           return result;
         }
         if (left === 0) {
@@ -127,7 +138,10 @@ class Results<R> {
         }
       }
     } finally {
-      this.#making.delete(key);
+      // Another one may have begun after a change.
+      if (this.#making.get(key)?.begun === begun) {
+        this.#making.delete(key);
+      }
     }
   }
 
@@ -140,16 +154,20 @@ class Results<R> {
     }
   }
 
-  #keep(key: string, result: Result<R>, since: i64): void {
+  #keep(key: string, result: Result<R>, [begun, since]: [i64, i64]): void {
     const before = this.#entries.get(key);
     if (before !== undefined) {
+      if (before.begun > begun) {
+        // It began after this one, which may have read what was there before a change.
+        return;
+      }
       room.remove(before);
       this.#forget(key, before);
     }
     const { revalidate, expire } = this.#life;
     const last = expire === NEVER ? NEVER : since + expire;
     const bytes = valueSize([result.value]) + valueSize([key]);
-    const times: [i64, i64] = [since + revalidate, last];
+    const times: [i64, i64, i64] = [begun, since + revalidate, last];
     const entry = new Entry(result, bytes, times, (dropped) => this.#forget(key, dropped));
     if (room.add(entry)) {
       this.#entries.set(key, entry);

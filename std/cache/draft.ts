@@ -3,6 +3,7 @@ import { programSealer } from "../auth/program_sealer.ts";
 import { TaskLocal } from "../core/task_local.ts";
 import type { Ctx } from "../web/context.ts";
 import { drafts } from "../web/drafts.ts";
+import { beginPath } from "./paths.ts";
 
 const COOKIE = "__Host-rt-draft";
 /** What the cookie says, which nobody writes without the secret. */
@@ -38,5 +39,6 @@ export function draftMode(ctx: Ctx): DraftMode {
 drafts.begin = (ctx) => {
   // Most requests have no such cookie, and their cookies stay unread.
   const isOn = (ctx.headers.get("cookie") ?? "").includes(COOKIE) && isDraft(ctx);
-  return isOn ? drafting.begin(true) : undefined;
+  // One in draft mode takes no result at all.
+  return isOn ? drafting.begin(true) : beginPath(ctx);
 };
