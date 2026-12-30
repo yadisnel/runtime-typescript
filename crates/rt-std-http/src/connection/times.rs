@@ -21,6 +21,10 @@ impl Connection {
             self.shared.options.security.protect(&mut answer, self.tls.is_some(), None);
             self.protocol.borrow_mut().respond(id, &answer);
             if let Some(asked) = self.answers.borrow_mut().iter_mut().find(|asked| asked.id == id) {
+                if self.has_all.get() {
+                    // The client closed its side while the program worked: the line says that it left, not that it waited.
+                    asked.record.end();
+                }
                 asked.record.answer_whole(&answer);
             }
             self.end_upload(id, Err(BAD_REQUEST));
