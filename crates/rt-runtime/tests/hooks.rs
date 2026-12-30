@@ -19,18 +19,19 @@ const CASE_VAR: &str = "RT_HOOKS_CASE";
 const TASKS_PER_CORE: u32 = 3;
 /// How long the idle hook reports more work after its first call.
 const IDLE_WINDOW: Duration = Duration::from_millis(20);
-/// The longest gap allowed between two idle calls while the hook has work: the core calls again at once instead of
-/// sleeping until its next timer, 5 ms away.
-const IDLE_MAX_GAP_MICROS: u128 = 2_000;
+/// When the tasks go on: the core has no timer inside the window.
+const TASK_SLEEP: Duration = Duration::from_millis(100);
+/// The fewest idle calls inside the window while the hook has work. A core that slept until its next timer would make one.
+/// A gap of time would not tell the two apart: another process may take the processor for some milliseconds.
+const IDLE_MIN_CALLS: u32 = 10;
 
 static EVENTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static TASK_ENDS: AtomicU32 = AtomicU32::new(0);
 static TASKS_DONE: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
-/// The first idle call, the last one inside the window, and the longest gap between two calls inside it.
-type IdleTimes = (Option<Instant>, Option<Instant>, u128);
+/// The first idle call of a core, and how many came inside the window.
+type IdleCalls = (Option<Instant>, u32);
 
-/// For each core: its first idle call, its last one inside the window, and the longest gap between two calls inside it.
-static IDLE_TIMES: [Mutex<IdleTimes>; 2] = [Mutex::new((None, None, 0)), Mutex::new((None, None, 0))];
+static IDLE_CALLS: [Mutex<IdleCalls>; 2] = [Mutex::new((None, 0)), Mutex::new((None, 0))];
 
 fn record(event: String) {
     EVENTS.lock().unwrap_or_else(PoisonError::into_inner).push(event);
@@ -48,18 +49,15 @@ fn task_ended() {
     TASK_ENDS.fetch_add(1, Ordering::SeqCst);
 }
 
-/// Reports more idle work during `IDLE_WINDOW` after its first call, and measures the gaps between calls meanwhile.
+/// Reports more idle work during `IDLE_WINDOW` after its first call, and counts the calls meanwhile.
 fn idle() -> bool {
     let now = Instant::now();
-    let mut times = IDLE_TIMES[core_id().0 as usize].lock().unwrap_or_else(PoisonError::into_inner);
-    let first = *times.0.get_or_insert(now);
+    let mut calls = IDLE_CALLS[core_id().0 as usize].lock().unwrap_or_else(PoisonError::into_inner);
+    let first = *calls.0.get_or_insert(now);
     if now.duration_since(first) >= IDLE_WINDOW {
         return false;
     }
-    if let Some(previous) = times.1 {
-        times.2 = times.2.max(now.duration_since(previous).as_micros());
-    }
-    times.1 = Some(now);
+    calls.1 += 1;
     true
 }
 
@@ -68,13 +66,13 @@ async fn core_main(core: CoreId) -> i32 {
     let index = core.0 as usize;
     for _ in 0..TASKS_PER_CORE {
         spawn(async move {
-            let _ = rt_engine::engine::core::sleep::sleep_steady(Duration::from_millis(5)).await;
+            let _ = rt_engine::engine::core::sleep::sleep_steady(TASK_SLEEP).await;
             TASKS_DONE[index].fetch_add(1, Ordering::SeqCst);
         });
     }
     // The core goes idle while the tasks sleep, until they all ended and the idle window is over.
     while TASKS_DONE[index].load(Ordering::SeqCst) < TASKS_PER_CORE {
-        let _ = rt_engine::engine::core::sleep::sleep_steady(Duration::from_millis(5)).await;
+        let _ = rt_engine::engine::core::sleep::sleep_steady(TASK_SLEEP).await;
     }
     let _ = rt_engine::engine::core::sleep::sleep_steady(IDLE_WINDOW + IDLE_WINDOW).await;
     0
@@ -92,8 +90,8 @@ fn run_case() -> i32 {
         println!("{event}");
     }
     println!("task ends {}", TASK_ENDS.load(Ordering::SeqCst));
-    for (core, times) in IDLE_TIMES.iter().enumerate() {
-        println!("idle max gap micros {core} {}", times.lock().unwrap_or_else(PoisonError::into_inner).2);
+    for (core, calls) in IDLE_CALLS.iter().enumerate() {
+        println!("idle calls {core} {}", calls.lock().unwrap_or_else(PoisonError::into_inner).1);
     }
     code
 }
@@ -121,13 +119,13 @@ fn check(output: &str) -> Result<(), String> {
         return Err(format!("expected {} task ends", 2 * TASKS_PER_CORE));
     }
     for core in 0..2 {
-        let gap = lines
+        let calls = lines
             .iter()
-            .find_map(|line| line.strip_prefix(format!("idle max gap micros {core} ").as_str()))
-            .and_then(|n| n.parse::<u128>().ok())
-            .ok_or(format!("no gap of the idle calls of core {core}"))?;
-        if gap == 0 || gap >= IDLE_MAX_GAP_MICROS {
-            return Err(format!("core {core}: the longest gap between idle calls with work was {gap} µs: it slept"));
+            .find_map(|line| line.strip_prefix(format!("idle calls {core} ").as_str()))
+            .and_then(|n| n.parse::<u32>().ok())
+            .ok_or(format!("no idle calls of core {core}"))?;
+        if calls < IDLE_MIN_CALLS {
+            return Err(format!("core {core}: {calls} idle calls with work: it slept"));
         }
     }
     Ok(())
