@@ -4,13 +4,15 @@
 
 use rtc_analysis::compat::admits;
 use rtc_analysis::layout::Absence;
+use rtc_analysis::model::ClassId;
 use rtc_ir::inst::{BinaryOp as Bin, IntCond};
 use rtc_ir::{BlockId, Op, Type, Value};
-use rtc_swc::ast::{BinExpr, Expr, Lit};
+use rtc_swc::ast::{BinExpr, Expr, Lit, PrivateName};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{STRING_INDEX_KEY, TypeId};
 
 use crate::alloc::REGION_HEAP;
+use crate::class_env::ClassRef;
 use crate::context::{FunctionCx, Lower};
 use crate::integers::native_of;
 use crate::objects::{At, Slot};
@@ -307,6 +309,9 @@ impl FunctionCx<'_, '_> {
 
     /// `key in object`.
     pub fn has_property(&mut self, bin: &BinExpr) -> Lower<Value> {
+        if let Expr::PrivateName(name) = &*bin.left {
+            return self.has_private(name, &bin.right);
+        }
         let key = match &*bin.left {
             Expr::Lit(Lit::Str(name)) => Key::Written(name.value.to_string_lossy().into_owned()),
             left if let Some(name) = self.cx.shared.model.symbol_key(self.cx.file, left) => Key::Symbol(name),
@@ -322,6 +327,41 @@ impl FunctionCx<'_, '_> {
         let types = [self.checked(&bin.right)?];
         let object = self.expr(&bin.right)?;
         self.has_key(object, &key, (&types, bin.span))
+    }
+
+    /// `#name in value`: whether the value is an object of the class around that declares the name.
+    fn has_private(&mut self, name: &PrivateName, value: &Expr) -> Lower<Value> {
+        let Some(class) = self.declares_private(&name.name) else {
+            return self.fail(name.span, "this private name on the left of `in`");
+        };
+        let of = match self.scope {
+            _ if !self.cx.is_local_class(class) => ClassRef { class, environment: None },
+            Some(scope) if scope.home == class => self.class_around(name.span)?,
+            _ => return self.fail(name.span, "a private name of a class around this one, which a function declares,"),
+        };
+        let value = self.expr(value)?;
+        self.instance_of_class(value, of, name.span)
+    }
+
+    /// The innermost class around whose objects have the private member `name`; none when it is a static one.
+    fn declares_private(&self, name: &str) -> Option<ClassId> {
+        // A member of a line of classes may have a name of its own, with the written one before an `@`.
+        let written = |name: &str| name.split('@').next().map(str::to_owned);
+        let wanted = written(&format!("#{name}"));
+        let has = |names: &[String]| names.iter().any(|one| written(one) == wanted);
+        let model = self.cx.shared.model;
+        let classes = &self.cx.program().classes;
+        let mut around = self.scope.map(|scope| scope.home);
+        while let Some(class) = around {
+            let own = &classes[class].own;
+            if has(&own.instance) || has(&own.statics) {
+                return has(&own.instance).then_some(class);
+            }
+            let within = model.classes[class].as_ref().map(|info| info.parent);
+            around = std::iter::successors(within, |function| model.functions[*function].parent)
+                .find_map(|function| model.functions[function].class);
+        }
+        None
     }
 
     fn has_key(&mut self, object: Value, key: &Key, of: (&[TypeId], Span)) -> Lower<Value> {
