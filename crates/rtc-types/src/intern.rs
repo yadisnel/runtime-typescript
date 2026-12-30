@@ -524,6 +524,11 @@ impl Default for Interner {
 }
 
 impl Interner {
+    /// The tuples that fitted an array that can be written since the table was frozen, as [`Self::written_as_lists`].
+    pub fn later_written_as_lists(&self) -> impl Iterator<Item = (&[TypeId], TypeId)> {
+        self.written_as_lists.iter_own().map(|((elements, element), ())| (elements.as_slice(), *element))
+    }
+
     /// Moves every type to a layer that the copies of this table share from now on. A copy costs nothing then, and what
     /// it adds is its own: two copies may give one id to different types.
     pub fn freeze(&mut self) {

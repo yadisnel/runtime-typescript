@@ -7,9 +7,9 @@ shape 3 cell { value: f64 }
 shape 4 main.ts#adapted.@arrow.@env { calls: struct<3>, base: str }
 shape 5 main.ts#adapted.@arrow@2.@env { base: str }
 shape 6 main.ts#adaptedHere.@arrow.@env { base: str }
-shape 7 "@recursive.0" { value: struct<8> }
-shape 8 "@tuple.(@recursive.0|f64).(@recursive.0|f64)" { 0: union<1>, 1: union<1> }
-shape 9 "@recursive.1" { value: array<union<3>> }
+shape 7 "@recursive.3769ea35087556ab" { value: struct<8> }
+shape 8 "@tuple.(@recursive.3769ea35087556ab|f64).(@recursive.3769ea35087556ab|f64)" { 0: union<1>, 1: union<1> }
+shape 9 "@recursive.9ac8de19a78ba799" { value: array<union<3>> }
 shape 10 main.ts#counters.@arrow.@env { i: struct<3> }
 shape 11 cell { value: str }
 shape 12 main.ts#run.@arrow@2.@env { out: struct<11> }

@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::ops::Deref;
 use std::rc::Rc;
 
 use rtc_analysis::Analysis;
@@ -33,8 +34,8 @@ use crate::{Options, Unsupported, runtime};
 /// The result of lowering a construct.
 pub(crate) type Lower<T> = Result<T, Unsupported>;
 
-/// What the whole program shares.
-pub(crate) struct Shared<'a> {
+/// What the lowering knows of the whole program, which no module changes.
+pub(crate) struct Facts<'a> {
     pub program: &'a Program,
     pub options: Options,
     /// The places that the build counts, when it counts them.
@@ -47,8 +48,8 @@ pub(crate) struct Shared<'a> {
     pub model: &'a Model<'a>,
     /// Its classes and its functions with their type arguments.
     pub instances: Instances,
-    /// Its types, with those the type arguments make.
-    pub types: RefCell<Interner>,
+    /// Its types, frozen, with those the type arguments make.
+    pub types: Interner,
     /// The symbol declared by the name at each span.
     pub symbols: &'a HashMap<(usize, Span), SymbolId>,
     /// The class declared by the name, or without one the class, at each span.
@@ -63,10 +64,16 @@ pub(crate) struct Shared<'a> {
     pub late: HashSet<SymbolId>,
     /// The variables declared without a value.
     pub unset: Unset,
-    /// The types that name themselves, by the number of their shape.
-    pub recursive: RefCell<Vec<TypeId>>,
     /// Whether the program has a module that makes objects of any keys, as `JSON.parse` does.
     pub parses: bool,
+}
+
+/// What the code of a module reads and notes while it is lowered. Each module has its own, which begins the same for all
+/// of them, so the IR of one does not depend on the others nor on the threads.
+pub(crate) struct Shared<'a> {
+    facts: &'a Facts<'a>,
+    /// The types of the program, with those the module makes.
+    pub types: RefCell<Interner>,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,
     /// The lists it sees as an `Iterable`.
@@ -81,6 +88,60 @@ pub(crate) struct Shared<'a> {
     pub admitted: RefCell<HashMap<TypeId, Rc<[ShapeId]>>>,
 }
 
+impl<'a> Shared<'a> {
+    pub fn new(facts: &'a Facts<'a>) -> Self {
+        Self {
+            facts,
+            types: RefCell::new(facts.types.clone()),
+            held: RefCell::default(),
+            views: RefCell::default(),
+            tuple_lists: RefCell::default(),
+            lists: RefCell::default(),
+            marks: RefCell::default(),
+            admitted: RefCell::default(),
+        }
+    }
+
+    /// What the module noted.
+    pub fn into_notes(self) -> Notes {
+        let mut tuple_lists = self.tuple_lists.into_inner();
+        tuple_lists.note_types(&self.types.into_inner());
+        Notes {
+            held: self.held.into_inner(),
+            views: self.views.into_inner(),
+            tuple_lists,
+            marks: self.marks.into_inner(),
+        }
+    }
+}
+
+impl<'a> Deref for Shared<'a> {
+    type Target = Facts<'a>;
+
+    fn deref(&self) -> &Facts<'a> {
+        self.facts
+    }
+}
+
+/// What the modules note for the whole program.
+#[derive(Debug, Default)]
+pub(crate) struct Notes {
+    pub held: Held,
+    pub views: Views,
+    pub tuple_lists: TupleLists,
+    pub marks: Marks,
+}
+
+impl Notes {
+    /// Adds what the next module, in their order, notes.
+    pub fn join(&mut self, next: Self) {
+        self.held.join(next.held);
+        self.views.join(next.views);
+        self.tuple_lists.join(next.tuple_lists);
+        self.marks.join(next.marks);
+    }
+}
+
 /// The state of a module.
 pub(crate) struct ModuleCx<'a> {
     pub shared: &'a Shared<'a>,
@@ -89,7 +150,7 @@ pub(crate) struct ModuleCx<'a> {
     pub captures: Captures,
     pub out: Module,
     pub unsupported: Vec<Unsupported>,
-    /// How many functions have each name, to tell apart those with the same one.
+    /// How many functions have each name the module gave, to tell apart those with the same one.
     pub names: HashMap<String, usize>,
     /// The shape of the instances of each class the module uses.
     pub class_shapes: HashMap<ClassKey, u32>,
@@ -308,7 +369,8 @@ impl<'a> ModuleCx<'a> {
 
     /// A name for a function that no other function of the module has.
     pub fn unique_name(&mut self, name: String) -> String {
-        let count = self.names.entry(name.clone()).or_default();
+        let is_taken = self.shared.instances.is_name(&name);
+        let count = self.names.entry(name.clone()).or_insert(usize::from(is_taken));
         *count += 1;
         if *count == 1 { name } else { format!("{name}@{count}") }
     }

@@ -22,7 +22,7 @@ pub(crate) enum Declared {
 
 /// What tells a declaration from the others.
 #[derive(Clone, Debug)]
-enum Origin {
+pub(crate) enum Origin {
     /// The module that declares it, where, and its name.
     Written(String, u32, String),
     /// Its name and what it is made of, when no module declares it.
@@ -54,6 +54,11 @@ impl Orders {
         self.origins.insert(declared, Origin::Made(name.to_owned(), source, parts.to_vec()));
     }
 
+    /// What tells `declared` from the others.
+    pub(crate) fn origin(&self, declared: Declared) -> Option<&Origin> {
+        self.origins.get(&declared)
+    }
+
     /// Keeps `object`, what `id` was before it was given a name.
     pub(crate) fn keep(&mut self, id: TypeId, object: &Type) {
         self.unnamed.insert_first(id, object.clone());
@@ -61,6 +66,11 @@ impl Orders {
 }
 
 impl Interner {
+    /// The type `id` as it was made, before a declaration gave it a name.
+    pub(crate) fn made(&self, id: TypeId) -> &Type {
+        self.places.unnamed.get(&id).unwrap_or_else(|| self.get(id))
+    }
+
     /// Which of two types goes first in a union.
     pub(crate) fn place_order(&self, a: TypeId, b: TypeId) -> Ordering {
         Comparison { types: self, depth: 0 }.types(a, b).then(a.cmp(&b))
@@ -68,7 +78,7 @@ impl Interner {
 }
 
 /// The place of the kind of a type among those of the others.
-fn rank(ty: &Type) -> u8 {
+pub(crate) fn rank(ty: &Type) -> u8 {
     match ty {
         Type::Error => 0,
         Type::Unknown => 1,
@@ -108,17 +118,13 @@ struct Comparison<'t> {
     depth: usize,
 }
 
-impl<'t> Comparison<'t> {
-    fn made(self, id: TypeId) -> &'t Type {
-        self.types.places.unnamed.get(&id).unwrap_or_else(|| self.types.get(id))
-    }
-
+impl Comparison<'_> {
     fn types(self, a: TypeId, b: TypeId) -> Ordering {
         if a == b || self.depth == MAX_DEPTH {
             return Ordering::Equal;
         }
         let inside = Self { depth: self.depth + 1, ..self };
-        let (a, b) = (self.made(a), self.made(b));
+        let (a, b) = (self.types.made(a), self.types.made(b));
         rank(a).cmp(&rank(b)).then_with(|| inside.same_kind(a, b))
     }
 

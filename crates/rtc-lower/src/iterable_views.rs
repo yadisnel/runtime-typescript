@@ -42,6 +42,12 @@ pub(crate) struct Views {
 }
 
 impl Views {
+    /// Adds the views of another module.
+    pub fn join(&mut self, next: Self) {
+        self.made.extend(next.made);
+        self.uses.extend(next.uses);
+    }
+
     /// Notes that some list becomes a value of `name`.
     pub fn make(&mut self, name: &str) {
         self.made.insert(name.to_owned());

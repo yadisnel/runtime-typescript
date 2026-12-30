@@ -41,6 +41,13 @@ pub struct Marks {
 }
 
 impl Marks {
+    /// Adds what is inlined in another module.
+    pub(crate) fn join(&mut self, next: Self) {
+        self.calls.extend(next.calls);
+        self.once.extend(next.once);
+        self.closures.extend(next.closures);
+    }
+
     /// Whether nothing is inlined.
     #[must_use]
     pub fn is_empty(&self) -> bool {

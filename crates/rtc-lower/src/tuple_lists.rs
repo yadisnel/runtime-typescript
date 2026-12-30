@@ -32,6 +32,8 @@ pub(crate) struct TupleLists {
     copies: Vec<Copied>,
     /// The elements of each tuple written, with the line that does it.
     writes: Vec<(Vec<Kinds>, String)>,
+    /// The tuples that a type of the module gives to an array that can be written, and the elements of that one.
+    given: Vec<(Vec<Kinds>, Kinds)>,
 }
 
 /// A tuple given as an array.
@@ -42,15 +44,33 @@ struct Copied {
     unsupported: Unsupported,
 }
 
+/// The kinds of a tuple and of the elements of the array it is given to.
+fn given<'t>(
+    types: &Interner,
+    lists: impl Iterator<Item = (&'t [TypeId], TypeId)>,
+) -> impl Iterator<Item = (Vec<Kinds>, Kinds)> {
+    lists.map(|(tuple, element)| {
+        (tuple.iter().map(|id| checked_kinds(types, *id)).collect(), checked_kinds(types, element))
+    })
+}
+
 impl TupleLists {
+    /// Adds what the types that the module made say.
+    pub fn note_types(&mut self, types: &Interner) {
+        self.given.extend(given(types, types.later_written_as_lists()));
+    }
+
+    /// Adds what another module does.
+    pub fn join(&mut self, next: Self) {
+        self.copies.extend(next.copies);
+        self.writes.extend(next.writes);
+        self.given.extend(next.given);
+    }
+
     /// The copies that the program could tell from their tuple, each with its reason.
     pub fn unsupported(self, types: &Interner) -> Vec<Unsupported> {
-        let written: Vec<(Vec<Kinds>, Kinds)> = types
-            .written_as_lists()
-            .map(|(tuple, element)| {
-                (tuple.iter().map(|id| checked_kinds(types, *id)).collect(), checked_kinds(types, element))
-            })
-            .collect();
+        let written: Vec<(Vec<Kinds>, Kinds)> =
+            given(types, types.written_as_lists()).chain(self.given.iter().cloned()).collect();
         let mut found: Vec<Unsupported> = Vec::new();
         for Copied { tuple, element, unsupported } in self.copies {
             let line_that_writes = self.writes.iter().find(|(other, _)| may_be_same(&tuple, other));

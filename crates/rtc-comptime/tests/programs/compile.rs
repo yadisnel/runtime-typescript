@@ -41,7 +41,7 @@ fn compiled(checked: &Checked, files: &[File<'_>]) -> Compiled {
     let handlers = vec![(main, "run".to_owned())];
     let options = rtc_analysis::Options { handlers, ..Default::default() };
     let analysis = analyze(&checked.program, &options, &Here);
-    let lowered = lower_with(analysis, files, Options::default(), &calls);
+    let lowered = lower_with(analysis, files, Options::default(), (&calls, &Here));
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut whole = lowered.program;
     inline::run(&mut whole, &lowered.inlined);

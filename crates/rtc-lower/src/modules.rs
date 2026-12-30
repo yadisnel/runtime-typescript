@@ -1,11 +1,11 @@
 //! Modules (009 FR-015): one function per module that runs its top level, in post-order of the imports, and the flags
 //! of the bindings that something may read before their declaration runs.
 
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use rtc_analysis::Analysis;
 use rtc_analysis::model::{FunctionId, Model, Node};
+use rtc_analysis::parallel::{Workers, in_parallel};
 use rtc_analysis::subst::Env;
 use rtc_analysis::uses::MemberUseKind;
 use rtc_ir::inst::Region;
@@ -19,14 +19,14 @@ use rtc_types::{APPLICATION, FUNCTIONS, File, HANDLE};
 
 use crate::body::{Body, to};
 use crate::captures::{Captures, names};
-use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
+use crate::context::{Facts, FunctionCx, Lower, ModuleCx, Notes, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
 use crate::matches::REGEXPS;
 use crate::told::Told;
 use crate::unset::Unset;
-use crate::{ComptimeCall, Lowered, Options, functions};
+use crate::{ComptimeCall, Evaluated, Lowered, Options, Unsupported, functions};
 
 /// The module of `JSON`.
 const JSON: &str = "rt:lang/json.ts";
@@ -40,7 +40,7 @@ pub(crate) type Symbols = HashMap<(usize, Span), SymbolId>;
 pub(crate) fn lower(
     mut analysis: Analysis<'_>,
     files: &[File<'_>],
-    (options, comptime): (Options, &[ComptimeCall]),
+    (options, comptime, workers): (Options, &[ComptimeCall], &dyn Workers),
     symbols: &Symbols,
 ) -> Lowered {
     let program = analysis.model.program;
@@ -49,9 +49,10 @@ pub(crate) fn lower(
     let (unset, late) = without_value(program, &modules, symbols);
     let mut types = std::mem::take(&mut analysis.mono.types);
     let instances = Instances::new(&analysis, &mut types, &functions.values().copied().collect());
+    types.freeze();
     let model = &analysis.model;
     let class_at = program.classes.iter().enumerate().map(|(id, class)| ((class.file, class.decl), id)).collect();
-    let shared = Shared {
+    let facts = Facts {
         program,
         options,
         coverage: options.coverage.then(|| crate::coverage::Coverage::of(program)),
@@ -59,7 +60,7 @@ pub(crate) fn lower(
         analysis: &analysis,
         model,
         class_at,
-        types: RefCell::new(types),
+        types,
         symbols,
         functions,
         written_statics: written_members(model),
@@ -68,31 +69,42 @@ pub(crate) fn lower(
         unset,
         instances,
         parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | OBJECTS | REGEXPS)),
-        recursive: RefCell::new(Vec::new()),
-        held: RefCell::default(),
-        views: RefCell::default(),
-        tuple_lists: RefCell::default(),
-        lists: RefCell::default(),
-        marks: RefCell::default(),
-        admitted: RefCell::default(),
     };
-    let (mut out, mut initializers) = (Lowered::default(), Vec::new());
-    for module in modules {
-        let mut cx = begin(&shared, module, files);
-        cx.module(module);
-        initializers.push((initializer(&module.name), model.waits_at_top(module.file)));
-        out.evaluated.extend(cx.evaluated.into_iter().map(|(evaluated, _)| evaluated));
-        out.program.modules.push(cx.out);
-        out.unsupported.extend(cx.unsupported);
+    let initializers = modules.iter().map(|m| (initializer(&m.name), model.waits_at_top(m.file))).collect();
+    let done = in_parallel(workers, modules.len(), |at| lowered(&facts, modules[at], files));
+    let (mut out, mut notes) = (Lowered::default(), Notes::default());
+    for module in done {
+        out.evaluated.extend(module.evaluated);
+        out.program.modules.push(module.ir);
+        out.unsupported.extend(module.unsupported);
+        notes.join(module.notes);
     }
-    out.unsupported.extend(shared.views.take().unsupported());
-    out.unsupported.extend(shared.tuple_lists.take().unsupported(&shared.types.borrow()));
+    out.unsupported.extend(notes.views.unsupported());
+    out.unsupported.extend(notes.tuple_lists.unsupported(&facts.types));
     crate::shared_values::share(&mut out.program.modules);
-    crate::alloc::settle(&mut out.program, &shared.held.borrow());
-    out.inlined = shared.marks.take();
+    crate::alloc::settle(&mut out.program, &notes.held);
+    out.inlined = notes.marks;
     out.program.handler = handler(program);
     out.program.initializers = started(&mut out.program.modules, initializers);
     out
+}
+
+/// What the lowering of a module gives.
+struct Done {
+    ir: IrModule,
+    evaluated: Vec<Evaluated>,
+    unsupported: Vec<Unsupported>,
+    notes: Notes,
+}
+
+/// Lowers `module` with nothing of the others but `facts`.
+fn lowered(facts: &Facts<'_>, module: &ModuleIr, files: &[File<'_>]) -> Done {
+    let shared = Shared::new(facts);
+    let mut cx = begin(&shared, module, files);
+    cx.module(module);
+    let ModuleCx { out: ir, evaluated, unsupported, .. } = cx;
+    let evaluated = evaluated.into_iter().map(|(evaluated, _)| evaluated).collect();
+    Done { ir, evaluated, unsupported, notes: shared.into_notes() }
 }
 
 /// The function that answers a request, when the program serves.
@@ -160,7 +172,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
             ..rtc_ir::Module::default()
         },
         unsupported: Vec::new(),
-        names: shared.instances.names().map(|name| (name.clone(), 1)).collect(),
+        names: HashMap::new(),
         class_shapes: HashMap::new(),
         env: Env::new(),
         made: HashSet::new(),

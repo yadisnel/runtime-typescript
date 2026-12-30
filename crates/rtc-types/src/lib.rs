@@ -169,6 +169,7 @@ mod spreads;
 mod sql_check;
 mod strict_calls;
 mod strict_rules;
+mod structure;
 pub mod summary;
 mod symbol_uses;
 mod syntax_rules;

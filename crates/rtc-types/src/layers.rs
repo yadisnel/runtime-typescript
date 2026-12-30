@@ -97,6 +97,11 @@ impl<K: Clone + Eq + Hash, V> LayeredMap<K, V> {
         was_there
     }
 
+    /// What this map has that its clones do not.
+    pub(crate) fn iter_own(&self) -> impl Iterator<Item = (&K, &V)> {
+        self.own.map.iter()
+    }
+
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&K, &V)> {
         let below = (0..self.shared.len()).rev().flat_map(move |at| {
             let over = move |key: &K| {

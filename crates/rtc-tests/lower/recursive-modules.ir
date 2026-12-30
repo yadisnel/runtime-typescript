@@ -1,7 +1,7 @@
 module "tree.ts"
 file "tree.ts"
-shape 0 "@recursive.0" { value: array<union<1>> }
-shape 1 "@recursive.1" { value: closure<() -> union<2>> }
+shape 0 "@recursive.12a03595b837014c" { value: array<union<1>> }
+shape 1 "@recursive.bb05e83b3c5a3737" { value: closure<() -> union<2>> }
 shape 2 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = struct<0> | struct<1> | f64
 union 1 = struct<0> | closure<() -> union<0>> | f64
@@ -720,8 +720,8 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@recursive.0" { value: array<union<1>> }
-shape 1 "@recursive.1" { value: closure<() -> union<2>> }
+shape 0 "@recursive.12a03595b837014c" { value: array<union<1>> }
+shape 1 "@recursive.bb05e83b3c5a3737" { value: closure<() -> union<2>> }
 shape 2 main.ts#run.@arrow.@arrow.@env { tree: union<3> }
 shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = struct<0> | struct<1> | f64

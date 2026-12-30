@@ -47,13 +47,9 @@ impl ModuleCx<'_> {
         if let Some(shape) = self.holders.get(&id) {
             return Type::Struct(*shape);
         }
-        let mut numbered = self.shared.recursive.borrow_mut();
-        let number = numbered.iter().position(|known| *known == id).unwrap_or_else(|| {
-            numbered.push(id);
-            numbered.len() - 1
-        });
-        drop(numbered);
-        let ty = self.shape(&format!("@recursive.{number}"), Vec::new());
+        // Every module that has the type gives its shape the same name.
+        let name = self.shared.types.borrow().structure_name(id);
+        let ty = self.shape(&format!("@recursive.{name}"), Vec::new());
         if let Type::Struct(shape) = ty {
             self.holders.insert(id, shape);
             self.unfilled.push(id);

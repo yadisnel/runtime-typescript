@@ -1,14 +1,14 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@recursive.0" { value: closure<() -> struct<0>> }
+shape 0 "@recursive.c0762d8f80da2525" { value: closure<() -> struct<0>> }
 shape 1 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 2 "@recursive.1" { value: closure<(f64) -> union<0>> }
-shape 3 "@recursive.2" { value: array<struct<3>> }
-shape 4 "@recursive.3" { value: struct<5> }
-shape 5 "@tuple.f64.(@recursive.3|undefined)" { 0: f64, 1: union<2> }
-shape 6 "@recursive.4" { value: closure<(f64) -> closure<(f64) -> struct<6>>> }
-shape 7 "@recursive.5" { value: closure<(f64) -> closure<(f64) -> struct<7>>> }
-shape 8 "@recursive.6" { value: closure<(struct<8>, f64) -> f64> }
+shape 2 "@recursive.1757c76738a95c05" { value: closure<(f64) -> union<0>> }
+shape 3 "@recursive.0245e84a11fc0b15" { value: array<struct<3>> }
+shape 4 "@recursive.a5d3503044051556" { value: struct<5> }
+shape 5 "@tuple.f64.(@recursive.a5d3503044051556|undefined)" { 0: f64, 1: union<2> }
+shape 6 "@recursive.26d6a59fa0f4b5f1" { value: closure<(f64) -> closure<(f64) -> struct<6>>> }
+shape 7 "@recursive.5a10d790d0214de1" { value: closure<(f64) -> closure<(f64) -> struct<7>>> }
+shape 8 "@recursive.ecaf8fb632bbad4c" { value: closure<(struct<8>, f64) -> f64> }
 union 0 = struct<2> | undefined
 union 1 = closure<(f64) -> union<0>> | undefined
 union 2 = struct<4> | undefined

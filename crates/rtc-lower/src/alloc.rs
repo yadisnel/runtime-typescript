@@ -28,6 +28,14 @@ pub(crate) struct Held {
     objects: bool,
 }
 
+impl Held {
+    /// Adds what another module holds.
+    pub fn join(&mut self, next: Self) {
+        self.closures.extend(next.closures);
+        self.objects |= next.objects;
+    }
+}
+
 impl ModuleCx<'_> {
     /// Where the `kind` that the source at `span` makes goes.
     pub fn region_of(&self, kind: AllocationKind, span: Span) -> Lower<Decision> {

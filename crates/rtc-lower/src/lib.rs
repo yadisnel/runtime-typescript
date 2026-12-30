@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 
 use rtc_analysis::Analysis;
+use rtc_analysis::parallel::{Here, Workers};
 use rtc_swc::common::{BytePos, Span};
 use rtc_types::File;
 use rtc_types::ir::SymbolId;
@@ -180,16 +181,22 @@ pub struct Lowered {
 /// Lowers the program that `analysis` is of, the checked program of `files`, which has no errors.
 #[must_use]
 pub fn lower(analysis: Analysis<'_>, files: &[File<'_>], options: Options) -> Lowered {
-    lower_with(analysis, files, options, &[])
+    lower_with(analysis, files, options, (&[], &Here))
 }
 
-/// The same for a program with `calls` of `comptime`: each one calls a function of its own, which the build runs.
+/// The same for a program with `calls` of `comptime`: each one calls a function of its own, which the build runs. The
+/// modules are lowered by `workers`, and the result does not depend on them.
 #[must_use]
-pub fn lower_with(analysis: Analysis<'_>, files: &[File<'_>], options: Options, calls: &[ComptimeCall]) -> Lowered {
+pub fn lower_with(
+    analysis: Analysis<'_>,
+    files: &[File<'_>],
+    options: Options,
+    (calls, workers): (&[ComptimeCall], &dyn Workers),
+) -> Lowered {
     let program = analysis.model.program;
     let declared = program.symbols.iter().enumerate();
     let symbols: HashMap<(usize, Span), SymbolId> = declared.map(|(id, s)| ((s.file, s.decl), id)).collect();
-    let mut lowered = modules::lower(analysis, files, (options, calls), &symbols);
+    let mut lowered = modules::lower(analysis, files, (options, calls, workers), &symbols);
     for one in &mut lowered.unsupported {
         if let Some(text) = program.rewritten.get(&one.file) {
             let before = |at: BytePos| BytePos(text.before(at.0.saturating_sub(1)) + 1);

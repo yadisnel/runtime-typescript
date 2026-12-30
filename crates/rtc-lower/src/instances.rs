@@ -37,6 +37,8 @@ pub(crate) struct Instances {
     pub functions: HashMap<FunctionId, Vec<(Env, String)>>,
     /// The name of each class without its type arguments, for its statics.
     pub class_names: Vec<String>,
+    /// The names of the functions with code of their own.
+    names: HashSet<String>,
 }
 
 /// The names given so far, to tell apart those that would be the same.
@@ -86,6 +88,7 @@ impl Instances {
             let name = out.function_name(model, types, instance.function, &instance.env);
             let name = names.unique(name);
             let name = if implements(model, instance.function) { entry_name(&name) } else { name };
+            out.names.insert(name.clone());
             out.functions.entry(instance.function).or_default().push((instance.env.clone(), name));
         }
         out
@@ -131,9 +134,9 @@ impl Instances {
         Some(&found.1)
     }
 
-    /// The names of the functions with code of their own.
-    pub fn names(&self) -> impl Iterator<Item = &String> {
-        self.functions.values().flatten().map(|(_, name)| name)
+    /// Whether a function with code of its own has this name.
+    pub fn is_name(&self, name: &str) -> bool {
+        self.names.contains(name)
     }
 }
 

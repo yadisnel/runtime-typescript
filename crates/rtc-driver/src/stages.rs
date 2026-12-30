@@ -145,7 +145,7 @@ impl Driver<'_> {
             sites.iter().map(|site| ComptimeCall { node: site.node, constant: site.constant }).collect();
         let options = rtc_lower::Options { release, coverage: self.coverage };
         let lowered = timings.stage(Stage::Lowering, || {
-            let mut lowered = lower_with(analysis, files, options, &calls);
+            let mut lowered = lower_with(analysis, files, options, (&calls, &workers));
             if lowered.unsupported.is_empty() {
                 inline::run(&mut lowered.program, &lowered.inlined);
                 frames::run(&mut lowered.program);
