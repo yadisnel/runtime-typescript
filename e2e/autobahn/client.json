@@ -1,0 +1,14 @@
+{
+  "outdir": "/reports",
+  "servers": [
+    {
+      "agent": "rt",
+      "url": "ws://site.test:9300/echo"
+    }
+  ],
+  "cases": [
+    "*"
+  ],
+  "exclude-cases": [],
+  "exclude-agent-cases": {}
+}

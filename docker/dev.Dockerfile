@@ -47,5 +47,10 @@ RUN set -eu; \
     tar -xJf "$archive" -C /opt; rm "$archive"; \
     ln -s /opt/firefox/firefox /usr/local/bin/firefox
 
+# The conformance suite of HTTP/2. The other machines run it through QEMU, with the C library of the cross compiler.
+RUN set -eu; \
+    archive=$(fetch-pinned.sh h2spec /opt/pinned/h2spec); \
+    tar -xzf "$archive" -C /usr/local/bin h2spec; rm "$archive"
+
 ENV SCCACHE_DIR=/sccache
 WORKDIR /work

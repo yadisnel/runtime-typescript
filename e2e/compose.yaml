@@ -12,6 +12,20 @@ services:
     ports:
       - "127.0.0.1:14000:14000"
       - "127.0.0.1:15000:15000"
+  # The test suite of Autobahn (035): the client of its cases runs once the server of the test listens, and the other one
+  # waits for the client of the test.
+  autobahn-client:
+    image: crossbario/autobahn-testsuite:25.10.1@sha256:519915fb568b04c9383f70a1c405ae3ff44ab9e35835b085239c258b6fac3074
+    platform: linux/amd64
+    command: ["/rt/client.sh"]
+    volumes:
+      - ./autobahn:/rt:ro
+  autobahn-server:
+    image: crossbario/autobahn-testsuite:25.10.1@sha256:519915fb568b04c9383f70a1c405ae3ff44ab9e35835b085239c258b6fac3074
+    platform: linux/amd64
+    command: ["wstest", "--mode", "fuzzingserver", "--spec", "/rt/server.json", "--webport", "0"]
+    volumes:
+      - ./autobahn:/rt:ro
   # The three stores of leases and queues (030, 037, 044, 066).
   redis:
     image: redis:7.4.12@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
