@@ -6,7 +6,7 @@ import {
   ReadableController,
   type ReadRequest,
 } from "./readable_controller.ts";
-import { ChunkQueue, invalidState, promised, type Size } from "./stream_parts.ts";
+import { begun, ChunkQueue, invalidState, promised, type Size } from "./stream_parts.ts";
 
 /** What gives the chunks. */
 export interface DefaultSource<R> {
@@ -150,7 +150,7 @@ export class ReadableStreamDefaultController<R = unknown> extends ReadableContro
 
   async #started(started: unknown): Promise<void> {
     try {
-      await started;
+      await begun(started);
     } catch (error) {
       this.fail$(error);
       return;

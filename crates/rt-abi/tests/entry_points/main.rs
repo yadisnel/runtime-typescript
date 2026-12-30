@@ -9,6 +9,7 @@ mod clone;
 mod common;
 mod console;
 mod constants;
+mod cores;
 mod crypto;
 mod decimals;
 mod encodings;

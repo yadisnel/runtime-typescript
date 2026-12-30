@@ -6,6 +6,7 @@ import {
   ChunkQueue,
   fulfilled,
   highWaterMarkOf,
+  begun,
   invalidState,
   Line,
   promised,
@@ -254,7 +255,7 @@ export class WritableStream<W = unknown> {
 
   async #start(started: unknown): Promise<void> {
     try {
-      await started;
+      await begun(started);
     } catch (error) {
       this.#isStarted = true;
       this.#refuse(error);

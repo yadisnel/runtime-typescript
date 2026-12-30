@@ -89,6 +89,8 @@ fn held(program: &Program, types: &mut Interner, ty: TypeId, classes: TypeId) ->
     }
     let reached = reached(program, types, ty)?;
     let name = match &asked(program, types, ty)?.kind {
+        // With a brand, such as `u8 & Min<1>`.
+        kind @ Kind::Native(_) if scalar(kind).is_none() => return Err(ty),
         Kind::Union(members) => {
             let names = members.iter().map(|member| Ok(scalar(&asked(program, types, *member)?.kind)));
             let names = names.collect::<Result<Vec<_>, TypeId>>()?;
@@ -108,6 +110,8 @@ fn scalar(kind: &Kind) -> Option<&'static str> {
     match kind {
         Kind::Boolean | Kind::BooleanLiteral(_) => Some("boolean"),
         Kind::Number | Kind::NumberLiteral(_) => Some("f64"),
+        Kind::Native(Native::I32) => Some("i32"),
+        Kind::Native(Native::I64) => Some("i64"),
         Kind::Text | Kind::TextLiteral(_) => Some("string"),
         _ => None,
     }

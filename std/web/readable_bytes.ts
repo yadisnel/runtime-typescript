@@ -9,7 +9,7 @@ import {
   ReadableController,
   type ReadRequest,
 } from "./readable_controller.ts";
-import { invalidState, Line, promised } from "./stream_parts.ts";
+import { begun, invalidState, Line, promised } from "./stream_parts.ts";
 
 export interface ByteSource {
   autoAllocateChunkSize?: number;
@@ -408,7 +408,7 @@ export class ReadableByteStreamController extends ReadableController<Uint8Array>
 
   async #started(started: unknown): Promise<void> {
     try {
-      await started;
+      await begun(started);
     } catch (error) {
       this.fail$(error);
       return;

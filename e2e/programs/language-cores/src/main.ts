@@ -2,6 +2,13 @@
 // writes its lines, and the core 0 writes after them what the timers and the generators of all of them gave.
 import { coreId, mapCores } from "rt:core";
 
+if (coreId() !== 0) {
+  // The core 0 asks while the modules of the others are not initialized: they answer with the values below.
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 50);
+  });
+}
+
 const LINES = 500;
 const TIMERS = 20;
 const NUMBERS = 8;

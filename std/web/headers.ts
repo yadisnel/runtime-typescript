@@ -117,6 +117,8 @@ class Values extends Listed<string> {
 export class Headers {
   #names: string[] = [];
   #values: string[] = [];
+  /** Whether nothing may change them. A copy may change. */
+  #isFixed = false;
 
   constructor(init?: [string, string][] | Fields | Headers) {
     if (init === undefined) {
@@ -138,12 +140,16 @@ export class Headers {
 
   append(name: string, value: string): void {
     const key = nameOf(name);
-    this.#values.push(valueOf(name, value));
+    const given = valueOf(name, value);
+    this.#check();
+    this.#values.push(given);
     this.#names.push(key);
   }
 
   delete(name: string): void {
-    this.#remove(nameOf(name), 0);
+    const key = nameOf(name);
+    this.#check();
+    this.#remove(key, 0);
   }
 
   get(name: string): string | null {
@@ -174,6 +180,7 @@ export class Headers {
   set(name: string, value: string): void {
     const key = nameOf(name);
     const given = valueOf(name, value);
+    this.#check();
     const first = this.#names.indexOf(key);
     if (first < 0) {
       this.#names.push(key);
@@ -204,6 +211,21 @@ export class Headers {
 
   [Symbol.iterator](): Iterator<[string, string]> {
     return this.entries();
+  }
+
+  #check(): void {
+    if (this.#isFixed) {
+      throw new TypeError("The headers of this response do not change");
+    }
+  }
+
+  get isFixed$(): boolean {
+    return this.#isFixed;
+  }
+
+  /** From now on nothing changes them. */
+  fix$(): void {
+    this.#isFixed = true;
   }
 
   /** Takes out the headers with the name `key` from the place `from` on. */

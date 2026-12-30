@@ -191,8 +191,9 @@ engine_test_case!(test_queue_push_eventually_exception, {
             i.set(v + 1);
             let counter = counter.clone();
             // SAFETY: `q` lives in this closure, on this thread, and is waited on right here.
+            let pushed = unsafe { q.push_eventually(v) };
             assert!(
-                unsafe { q.push_eventually(v) }
+                pushed
                     .handle_exception_type(move |_: &BadAlloc| {
                         counter.set(counter.get() + 1);
                         Ok(())
