@@ -74,7 +74,7 @@ test("a person allows a machine, which gets one token", async () => {
     const headers: [string, string][] = [["authorization", `Bearer ${token}`]];
     expect((await registry.ask("DELETE", "/api/v1/tokens/current", { headers })).status).toBe(204);
     expect((await registry.ask("DELETE", "/api/v1/tokens/current", { headers })).status).toBe(401);
-    expect((await registry.publish(token, { ...manifest(), version: "1.0.1" })).status).toBe(401);
+    expect((await registry.publish(token, manifest("1.0.1"))).status).toBe(401);
   });
 });
 

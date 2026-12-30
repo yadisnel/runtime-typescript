@@ -85,18 +85,14 @@ test("a version is published once, whatever follows its +", async () => {
     const { token } = await publisher("acme");
     expect((await registry.publish(token, manifest())).status).toBe(202);
     const refused = async (version: string): Promise<string> => {
-      const again = await registry.publish(token, {
-        ...manifest(),
-        version,
-        description: "Another",
-      });
+      const again = await registry.publish(token, manifest(version, "Another"));
       return `${again.status} ${await again.text()}`;
     };
     expect(await refused("1.0.0")).toContain("409 ");
     expect(await refused("1.0.0+other")).toContain("exists, and a version does not change");
     // Two at once: the table lets one in.
     const two = ["one", "two"].map((description) =>
-      registry.publish(token, { ...manifest(), version: "1.1.0", description }));
+      registry.publish(token, manifest("1.1.0", description)));
     const codes = (await Promise.all(two)).map(({ status }) => status);
     expect(codes.toSorted((a, b) => a - b)).toEqual([202, 409]);
   });
@@ -129,7 +125,8 @@ test("only who may publish in a scope does it", async () => {
     const { token: reader } = await publisher("tools", ["yank"]);
     expect((await registry.publish("rtr_nothing", manifest())).status).toBe(401);
     expect((await registry.publish(eve, manifest())).status).toBe(403);
-    const tool = { ...manifest(), name: "@tools/a" };
+    const tool = manifest();
+    tool.name = "@tools/a";
     expect((await registry.publish(reader, tool)).status).toBe(403);
     expect((await registry.publish(token, manifest(), "_/dates/1.0.0")).status).toBe(403);
     const anonymous = await registry.ask("PUT", `${DATES}/1.0.0`, { body: "x" });
@@ -146,7 +143,7 @@ test("only who may publish in a scope does it", async () => {
     expect(yank.status).toBe(403);
     // Somebody who left the scope has a token that does nothing.
     await sql`delete from members where account = ${account}::text::uuid`.exec();
-    const left = await registry.publish(token, { ...manifest(), version: "1.0.1" });
+    const left = await registry.publish(token, manifest("1.0.1"));
     expect(left.status).toBe(403);
   });
 });
@@ -155,11 +152,7 @@ test("a version that is withdrawn stays for the locks", async () => {
   await withRegistry(async (registry) => {
     const { token } = await publisher("acme");
     await registry.publish(token, manifest());
-    await registry.publish(token, {
-      ...manifest(),
-      version: "1.1.0",
-      description: "Reads the hours",
-    });
+    await registry.publish(token, manifest("1.1.0", "Reads the hours"));
     const yank = async (version: string, yanked: boolean): Promise<number> => {
       const headers: [string, string][] = [["authorization", `Bearer ${token}`]];
       const path = `${DATES}/${version}/yanked`;
@@ -182,12 +175,9 @@ test("a search finds names, keywords and descriptions", async () => {
   await withRegistry(async (registry) => {
     const { token } = await publisher("acme");
     await registry.publish(token, manifest());
-    const zones = {
-      ...manifest(),
-      name: "@acme/time-zones",
-      description: "Where the sun is",
-      keywords: ["clock"],
-    };
+    const zones = manifest("1.0.0", "Where the sun is");
+    zones.name = "@acme/time-zones";
+    zones.keywords = ["clock"];
     await registry.publish(token, zones);
     const found = async (query: string): Promise<string[]> => {
       const text = await registry.text(`/api/v1/search?${query}`);

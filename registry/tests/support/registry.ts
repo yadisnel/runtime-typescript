@@ -21,7 +21,7 @@ export interface Manifest {
   rt: string;
   dependencies: { "@acme/zones": string };
   readme: string;
-  publisher: { repository: string; workflow: string } | null;
+  publisher: Trusted | null;
 }
 
 /** The cookies of a browser. */
@@ -58,18 +58,28 @@ function environment(): HashMap<string, string> {
 
 const VARIABLES = environment();
 
-export function manifest(): Manifest {
+interface Trusted {
+  repository: string;
+  workflow: string;
+}
+
+/** What the archive of a version says. */
+export function manifest(
+  version = "1.0.0",
+  description = "Reads the days",
+  publisher: Trusted | null = null,
+): Manifest {
   return {
     name: "@acme/dates",
-    version: "1.0.0",
-    description: "Reads the days",
+    version,
+    description,
     license: "MIT",
     repository: "https://git.example/acme/dates",
     keywords: ["calendar"],
     rt: ">=1.0",
     dependencies: { "@acme/zones": "^1.2" },
     readme: "# Dates\n",
-    publisher: null,
+    publisher,
   };
 }
 
