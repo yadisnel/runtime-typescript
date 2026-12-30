@@ -53,6 +53,10 @@ pub struct RouteCall {
 /// it cannot.
 pub type CallRoute = Box<dyn Fn(&RouteCall) -> Result<Value, String> + Send + Sync>;
 
+/// Looks for packages in the registry of the project, by some words, and gives what `rt_registry_search` does; else, why
+/// it cannot.
+pub type Search = Box<dyn Fn(&str) -> Result<Value, String> + Send + Sync>;
+
 /// Where the server works.
 pub struct Host {
     /// The folder where it started.
@@ -67,6 +71,8 @@ pub struct Host {
     pub test: Test,
     /// What calls its routes.
     pub route: CallRoute,
+    /// What looks for packages.
+    pub search: Search,
 }
 
 impl fmt::Debug for Host {

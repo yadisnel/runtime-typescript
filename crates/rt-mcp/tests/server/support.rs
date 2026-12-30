@@ -49,6 +49,7 @@ impl Project {
             build: Box::new(move |_| built.clone()),
             test,
             route: Box::new(|call| Ok(answer(call))),
+            search: Box::new(|words| found(words)),
         })
     }
 
@@ -62,6 +63,7 @@ impl Project {
             build,
             test,
             route: Box::new(|call| Ok(answer(call))),
+            search: Box::new(|words| found(words)),
         })
     }
 
@@ -80,6 +82,15 @@ fn answer(call: &RouteCall) -> Value {
     let headers = object(call.headers.iter().map(|(name, value)| (name.as_str(), value.as_str().into())));
     let body = format!("{} {} {}", call.method, call.path, call.body.as_deref().unwrap_or("-"));
     object([("status", 200_i64.into()), ("headers", headers), ("body", body.into())])
+}
+
+/// A registry with a package for any words but `none`.
+fn found(words: &str) -> Result<Value, String> {
+    if words == "none" {
+        return Err("the registry does not answer".to_owned());
+    }
+    let package = [("name", words.into()), ("version", "1.0.0".into()), ("description", "Dates.".into())];
+    Ok(object([("packages", Value::Array(vec![object(package)]))]))
 }
 
 impl Drop for Project {

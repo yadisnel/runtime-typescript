@@ -191,15 +191,7 @@ fn the_documentation_of_the_library_has_the_symbols_of_the_contracts() {
             problems.push(format!("{contract}: {}", missing.join(" ")));
         }
     }
-    assert!(
-        problems.is_empty(),
-        "the documentation lacks, or has now whole:
-{}",
-        problems.join(
-            "
-"
-        )
-    );
+    assert!(problems.is_empty(), "the documentation lacks, or has now whole:\n{}", problems.join("\n"));
 }
 
 #[test]

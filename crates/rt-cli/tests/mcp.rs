@@ -9,6 +9,7 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use rt_pkg_test::serve;
 use support::{Project, Ran};
 
 const TOOL: &str = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"NAME","arguments":{}}}"#;
@@ -91,6 +92,22 @@ fn a_session_mends_a_file_of_the_whole_example() {
     assert!(out[5].contains(messages), "{}", out[5]);
     let mended = fs::read_to_string(broken).expect("the file");
     assert_eq!(mended, format!("{text}{}", wrong.replace("var", "let")));
+}
+
+#[test]
+fn an_agent_searches_the_registry_of_the_project() {
+    let answer = r#"{"packages":[{"name":"dates","version":"1.0.0","description":"Dates."}]}"#;
+    let address = serve(move |asked| {
+        let is_search = asked.line.starts_with("GET /api/v1/search?q=dates ");
+        (if is_search { 200 } else { 404 }, Vec::new(), answer.as_bytes().to_vec())
+    });
+    let manifest = format!("{}\n[registries]\ndefault = \"{address}\"\n", support::MANIFEST);
+    let project = Project::new(&[("app/rt.toml", &manifest), ("app/src/main.ts", "")]);
+    let ask = TOOL.replace("NAME", "rt_registry_search").replace("{}", r#"{"query":"dates"}"#);
+    let (_, out) = session(&project, &["-C", "app", "mcp"], std::slice::from_ref(&ask));
+    assert!(out[0].contains(&format!("\"structuredContent\":{answer}")), "{}", out[0]);
+    let (_, out) = session(&project, &["-C", "app", "mcp", "--offline"], &[ask]);
+    assert!(out[0].contains(r#""isError":true"#) && out[0].contains("needs the network"), "{}", out[0]);
 }
 
 #[test]

@@ -30,6 +30,7 @@ fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
         "rt_test",
         "rt_build",
         "rt_run_route",
+        "rt_registry_search",
     ];
     assert_eq!(names(&answer, "result/tools", "name"), known);
     for tool in at(&answer, "result/tools").as_array().expect("tools") {
@@ -42,7 +43,7 @@ fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
         let reads = !runs && !["rt_fix", "rt_build"].contains(&name);
         assert_eq!(at(tool, "annotations/readOnlyHint").as_bool(), Some(reads), "{name}");
         assert_eq!(at(tool, "annotations/destructiveHint").as_bool(), Some(runs || name == "rt_fix"), "{name}");
-        assert_eq!(at(tool, "annotations/openWorldHint").as_bool(), Some(runs), "{name}");
+        assert_eq!(at(tool, "annotations/openWorldHint").as_bool(), Some(runs || name == "rt_registry_search"), "{name}");
     }
 }
 
@@ -60,6 +61,7 @@ fn what_a_tool_gives_has_the_form_it_says() {
         ("rt_server_functions", "{}"),
         ("rt_test", "{}"),
         ("rt_run_route", r#"{"method":"GET","path":"/","headers":{"a":"b"}}"#),
+        ("rt_registry_search", r#"{"query":"dates"}"#),
         ("rt_build", "{}"),
         ("rt_fix", "{}"),
     ];
@@ -69,6 +71,15 @@ fn what_a_tool_gives_has_the_form_it_says() {
         let tool = TOOLS.iter().find(|tool| tool.name == name).expect(name);
         assert_eq!(tool.output.refuse(&made, "the answer"), None, "{name}");
     }
+}
+
+#[test]
+fn a_search_gives_the_packages_or_why_there_are_none() {
+    let project = Project::new(&[]);
+    let made = project.call("rt_registry_search", r#"{"query":"dates"}"#).expect("the packages");
+    assert_eq!(names(&made, "packages", "name"), ["dates"]);
+    let refused = project.call("rt_registry_search", r#"{"query":"none"}"#);
+    assert_eq!(refused, Err("the registry does not answer".to_owned()));
 }
 
 #[test]

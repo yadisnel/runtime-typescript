@@ -256,7 +256,7 @@ impl Server {
             Some(wrong) => Err(wrong),
             None => guarded(name, || {
                 let _writing =
-                    (tool.effect != Effect::Reads).then(|| self.writing.lock().unwrap_or_else(PoisonError::into_inner));
+                    (!matches!(tool.effect, Effect::Reads | Effect::Asks)).then(|| self.writing.lock().unwrap_or_else(PoisonError::into_inner));
                 (tool.run)(&self.host, &arguments)
             }),
         };

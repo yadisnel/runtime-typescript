@@ -9,6 +9,7 @@ use rt_http_proto::http1::Request;
 use rt_json_core::{Value, parse};
 use rtc_diag::Code;
 
+use crate::account::escaped;
 use crate::archive::{CHECKSUM, MAX_ARCHIVE, checksum};
 use crate::http::{Address, Client};
 use crate::lock::Package;
@@ -24,6 +25,8 @@ const MAX_TEXT: usize = 64 << 20;
 const PACKAGES: &str = "/api/v1/packages/";
 /// The path of its advisories.
 const ADVISORIES: &str = "/api/v1/advisories";
+/// The path of its search, before the words.
+const SEARCH: &str = "/api/v1/search?q=";
 /// The path of the keys that sign the versions.
 const KEYS: &str = "/.well-known/rt-registry-keys";
 
@@ -96,6 +99,17 @@ pub struct Advisory {
     pub description: String,
 }
 
+/// A package that a search gives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    /// Its name.
+    pub name: String,
+    /// Its last version.
+    pub version: String,
+    /// What its author says of it.
+    pub description: String,
+}
+
 /// The registries of a project, and what they have said.
 #[derive(Debug)]
 pub struct Registries {
@@ -153,6 +167,14 @@ fn advisory(value: &Value) -> Option<Advisory> {
 
 fn advisories(bytes: &[u8]) -> Option<Vec<Advisory>> {
     parse(bytes).ok()?.get("advisories")?.as_array()?.iter().map(advisory).collect()
+}
+
+fn found(bytes: &[u8]) -> Option<Vec<Found>> {
+    let one = |value: &Value| {
+        let version = text(value, "version").filter(|version| Version::parse(version).is_some())?;
+        Some(Found { name: text(value, "name")?, version, description: text(value, "description")? })
+    };
+    parse(bytes).ok()?.get("packages")?.as_array()?.iter().map(one).collect()
 }
 
 fn unreachable(registry: &str, why: &str) -> Trouble {
@@ -310,6 +332,21 @@ impl Registries {
             Trouble::from(Code::DepSignature.diagnostic(message))
         };
         self.verify(registry, name, release.filter(is_locked).ok_or_else(refused)?)
+    }
+
+    /// The packages of a registry that fit some words best; the last ones that were published, without words.
+    ///
+    /// # Errors
+    ///
+    /// When the registry does not answer, or not as its contract says, and always without the network.
+    pub fn search(&mut self, registry: &str, words: &str) -> Result<Vec<Found>, Trouble> {
+        if self.is_offline {
+            let message = format!("a search in `{registry}` needs the network, and `--offline` was given");
+            return Err(Trouble::of(Code::DepSource, message));
+        }
+        let bytes = self.get(registry, &format!("{SEARCH}{}", escaped(words)), MAX_TEXT)?;
+        let wrong = || unreachable(registry, "what it finds is not what a registry says");
+        bytes.and_then(|bytes| found(&bytes)).ok_or_else(wrong)
     }
 
     /// The advisories of a registry.

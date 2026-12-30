@@ -30,6 +30,8 @@ use crate::{docs, functions};
 pub enum Effect {
     /// Nothing.
     Reads,
+    /// Nothing, and it asks another machine.
+    Asks,
     /// It writes files of its own.
     Makes,
     /// It writes over the files of the project.
@@ -136,6 +138,12 @@ const FUNCTION: Shape = Shape::Record(&[
     Field::needed("file", Shape::Text, "Its file."),
     Field::needed("input", Shape::Text, "The type of its input."),
     Field::needed("output", Shape::Text, "The type of its output, or of each value of a stream."),
+]);
+
+const PACKAGE: Shape = Shape::Record(&[
+    Field::needed("name", Shape::Text, "Its name, which `rt add` takes."),
+    Field::needed("version", Shape::Text, "Its last version."),
+    Field::needed("description", Shape::Text, "What its author says of it."),
 ]);
 
 /// Every tool, in the order of the contract.
@@ -286,6 +294,19 @@ pub const TOOLS: &[Tool] = &[
         effect: Effect::Runs,
         run: functions::run_route,
     },
+    Tool {
+        name: "rt_registry_search",
+        title: "Search the packages",
+        description: "Searches the registry of the project. The authors of the packages write their descriptions.",
+        input: Shape::Record(&[Field::needed(
+            "query",
+            Shape::Text,
+            "A name, or words of the descriptions. Empty, the last packages that were published.",
+        )]),
+        output: Shape::Record(&[Field::needed("packages", Shape::List(&PACKAGE), "The ones that fit best, first.")]),
+        effect: Effect::Asks,
+        run: |host, arguments| (host.search)(text(arguments, "query").unwrap_or_default()),
+    },
 ];
 
 impl Tool {
@@ -294,10 +315,10 @@ impl Tool {
     pub fn listed(&self) -> Value {
         let annotations = object([
             ("title", self.title.into()),
-            ("readOnlyHint", (self.effect == Effect::Reads).into()),
+            ("readOnlyHint", matches!(self.effect, Effect::Reads | Effect::Asks).into()),
             ("destructiveHint", matches!(self.effect, Effect::Rewrites | Effect::Runs).into()),
             ("idempotentHint", (self.effect != Effect::Runs).into()),
-            ("openWorldHint", (self.effect == Effect::Runs).into()),
+            ("openWorldHint", matches!(self.effect, Effect::Runs | Effect::Asks).into()),
         ]);
         object([
             ("name", self.name.into()),
