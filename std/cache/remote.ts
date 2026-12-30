@@ -65,15 +65,19 @@ export class RemoteCache<V> {
   /** The value of `key`, or the one that `load` gives. The calls of a core that come together wait for one answer. */
   async getOrLoad(key: string, load: () => Promise<V>, ttl: Duration = this.#ttl): Promise<V> {
     const near = ttl.compare(NEAR) < 0 ? ttl : NEAR;
-    return await this.#near.getOrLoad(key, async () => {
-      const found = await this.#found(key);
-      if (found !== undefined) {
-        return found.value;
-      }
-      const value = await load();
-      await this.#client.set(this.#prefix + key, encode(value), { ex: ttl });
-      return value;
-    }, near);
+    return await this.#near.getOrLoad(
+      key,
+      async () => {
+        const found = await this.#found(key);
+        if (found !== undefined) {
+          return found.value;
+        }
+        const value = await load();
+        await this.#client.set(this.#prefix + key, encode(value), { ex: ttl });
+        return value;
+      },
+      near,
+    );
   }
 }
 

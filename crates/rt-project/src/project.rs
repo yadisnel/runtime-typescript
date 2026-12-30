@@ -165,7 +165,7 @@ impl Project {
 
     /// The modules that an application of the project imports without a word: the metrics that the server gives (053
     /// FR-007), the span of each request (FR-008), the reports of errors (FR-009), and who else hears of the tags of the
-    /// cache that change (066 FR-004, FR-008).
+    /// cache that change (066 FR-004, FR-008), and the server that says which process does a job (044 FR-020).
     fn of_application(&self) -> Vec<&'static str> {
         if self.is_library() {
             return Vec::new();
@@ -173,6 +173,7 @@ impl Project {
         let has_metrics = self.manifest.get("observability.metrics") != Some(&Value::Boolean(false));
         let reports = self.manifest.get("observability.errors.endpoint").is_some();
         let backend = self.manifest.text("cache.backend");
+        let leader = self.manifest.text("jobs.leader");
         let all = [
             ("rt:metrics", has_metrics),
             ("rt:trace/server", self.manifest.on("observability.traces")),
@@ -180,6 +181,9 @@ impl Project {
             ("rt:cache/redis", backend == "redis"),
             ("rt:cache/nats", backend == "nats"),
             ("rt:cache/purge", self.manifest.get("cache.cdn_purge").is_some()),
+            ("rt:jobs/database", leader == "database"),
+            ("rt:jobs/redis", leader == "redis"),
+            ("rt:jobs/nats", leader == "nats"),
         ];
         all.into_iter().filter_map(|(module, is_there)| is_there.then_some(module)).collect()
     }

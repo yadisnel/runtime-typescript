@@ -24,8 +24,13 @@ export interface Change {
 /** Joins the processes that share a server. One core listens for all. */
 export function join(backend: ChannelBackend<Change>): void {
   // The same on all the cores of the process.
-  const own = hkdf("sha256", run(PROCESS_KEY, [], []), Bytes.empty(), "rt:cache peers", ID_LENGTH)
-    .toHex();
+  const own = hkdf(
+    "sha256",
+    run(PROCESS_KEY, [], []),
+    Bytes.empty(),
+    "rt:cache peers",
+    ID_LENGTH,
+  ).toHex();
   elsewhere.push((tag, window) => backend.publish(CHANNEL, { from: own, tag, window }));
   if (coreId() !== 0) {
     return;
@@ -37,6 +42,6 @@ export function join(backend: ChannelBackend<Change>): void {
   };
   // What it missed while nobody listened may be any tag.
   detached(listen(backend, CHANNEL, heard, async () => {
-    await mapCores(() => changeAll());
-  }));
+      await mapCores(() => changeAll());
+    }));
 }

@@ -4,6 +4,7 @@ import type { Duration } from "../time/duration.ts";
 import { Cron } from "./cron.ts";
 import { badName, noLeader, repeatedName } from "./errors.ts";
 import { type CatchUp, Job, type JobContext, type Overlap } from "./job.ts";
+import { Leader, sharedBoard } from "./leader.ts";
 import { coreId, detached, programSetting } from "./native.ts";
 import { Records } from "./record.ts";
 
@@ -43,7 +44,8 @@ export function schedule(
     throw repeatedName(name);
   }
   const leader = programSetting("jobs.leader") || LOCAL;
-  if (leader !== LOCAL) {
+  const board = sharedBoard();
+  if (leader !== LOCAL && board === undefined) {
     throw noLeader(leader);
   }
   const times = new Cron(cron, options.timezone ?? "UTC");
@@ -57,6 +59,11 @@ export function schedule(
     retries: options.retries ?? 0,
     catchUp: catchUp(),
   };
-  const records = new Records(programSetting("jobs.storage") || STORAGE, name);
-  detached(new Job(name, times, f, policy, records).follow());
+  if (board === undefined || leader === LOCAL) {
+    const records = new Records(programSetting("jobs.storage") || STORAGE, name);
+    detached(new Job(name, times, f, policy, records).follow());
+  } else {
+    const shared = new Leader(board, name);
+    detached(new Job(name, times, f, policy, shared, shared).follow());
+  }
 }
