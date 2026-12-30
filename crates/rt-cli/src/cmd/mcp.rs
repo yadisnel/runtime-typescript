@@ -56,7 +56,8 @@ fn host(invocation: &Invocation) -> Host {
         words.iter().copied().chain(manifest).map(str::to_owned).chain(place).collect()
     };
     let (build, test) = (command(&["build", "--format", "json"]), command(&["test", "--json"]));
-    let (build, test) = (Box::new(move || built(&build)), Box::new(move |asked: &Asked| tested(&test, asked)));
+    let (build, test) =
+        (Box::new(move |release| built(&build, release)), Box::new(move |asked: &Asked| tested(&test, asked)));
     let route = command(&["test"]);
     let route = Box::new(move |call: &RouteCall| {
         let invocation = args::parse(&route).map_err(|error| error.message)?;
@@ -76,8 +77,9 @@ fn tested(command: &[String], asked: &Asked) -> Result<Value, String> {
 }
 
 /// What `rt build` gives, run in this process.
-fn built(arguments: &[String]) -> Built {
-    let output = commands::run(arguments);
+fn built(command: &[String], release: bool) -> Built {
+    let release = release.then(|| "--release".to_owned());
+    let output = commands::run(&command.iter().cloned().chain(release).collect::<Vec<_>>());
     let diagnostics = output.out.lines().filter_map(|line| parse(line.as_bytes()).ok()).collect();
     Built { ok: output.code == exit::SUCCESS, diagnostics, said: output.err }
 }

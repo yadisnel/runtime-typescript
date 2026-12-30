@@ -255,7 +255,11 @@ pub const TOOLS: &[Tool] = &[
         name: "rt_build",
         title: "Build the executable",
         description: "Builds the executable of the project in `dist/`.",
-        input: Shape::Record(&[]),
+        input: Shape::Record(&[Field::optional(
+            "release",
+            Shape::Flag,
+            "Whether it is the program that is published, which takes longer to build. By default, `false`.",
+        )]),
         output: Shape::Record(&[
             Field::needed("ok", Shape::Flag, "Whether there is an executable."),
             DIAGNOSTICS,
@@ -514,11 +518,11 @@ fn failure(path: &str, test: &Value, problems: &[Value]) -> Value {
 }
 
 /// `rt_build`. What is wrong in a manifest is a diagnostic of the build, and without a manifest there is nothing to build.
-fn build(host: &Host, _: &Object) -> Result<Value, String> {
+fn build(host: &Host, given: &Object) -> Result<Value, String> {
     if let Err(ProjectError::Missing(why)) = host.project() {
         return Err(why);
     }
-    let built = (host.build)();
+    let built = (host.build)(given.get("release").and_then(Value::as_bool).unwrap_or(false));
     let said = built.said.trim();
     let output = (!said.is_empty()).then(|| ("output", said.into()));
     let made = [("ok", built.ok.into()), ("diagnostics", Value::Array(built.diagnostics))];

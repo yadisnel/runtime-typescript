@@ -195,6 +195,10 @@ name = "fullstack"
 path = "examples/fullstack.rs"
 
 [[test]]
+name = "agent_session"
+path = "examples/agent_session.rs"
+
+[[test]]
 name = "attacks"
 path = "security/attacks.rs"
 

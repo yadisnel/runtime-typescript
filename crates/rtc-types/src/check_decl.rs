@@ -267,7 +267,9 @@ impl Checker {
         // A function type of the program is the same type as one of the library, `VoidFunction`, and has no such name.
         let bare = crate::library::is_library_file(self.file)
             && matches!(self.types.get(ty), Type::Object { properties, .. } if properties.is_empty());
-        !template && !renamed && !bare && self.types.takes_name(ty)
+        // The names that the compiler writes for the types of the server functions are not in the program.
+        let made = self.modules.get(self.file).is_some_and(|module| module.name == crate::FUNCTIONS);
+        !template && !renamed && !bare && !made && self.types.takes_name(ty)
     }
 
     /// Declares the type an alias or an interface names, and gives it.

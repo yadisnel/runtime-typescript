@@ -46,7 +46,7 @@ impl Project {
             folder: self.0.clone(),
             manifest: None,
             toolchain,
-            build: Box::new(move || built.clone()),
+            build: Box::new(move |_| built.clone()),
             test,
             route: Box::new(|call| Ok(answer(call))),
         })
@@ -54,7 +54,7 @@ impl Project {
 
     /// A server whose tests give what `test` does.
     pub fn testing(&self, test: rt_mcp::project::Test) -> Server {
-        let build = Box::new(Built::default);
+        let build = Box::new(|_| Built::default());
         Server::new(Host {
             folder: self.0.clone(),
             manifest: None,

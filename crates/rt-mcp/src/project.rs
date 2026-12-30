@@ -20,8 +20,9 @@ pub struct Built {
     pub said: String,
 }
 
-/// Builds the project. `rt build` is a command of the program that has this server, which gives it here.
-pub type Build = Box<dyn Fn() -> Built + Send + Sync>;
+/// Builds the project, for its publication when the argument is `true`. `rt build` is a command of the program that has
+/// this server, which gives it here.
+pub type Build = Box<dyn Fn(bool) -> Built + Send + Sync>;
 
 /// The tests that an agent asks for: those of some files, or whose name a pattern finds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

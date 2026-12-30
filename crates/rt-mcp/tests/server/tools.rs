@@ -317,6 +317,24 @@ fn a_build_says_what_it_made_or_why_not() {
 }
 
 #[test]
+fn a_build_may_be_the_one_that_is_published() {
+    let project = Project::new(&[]);
+    let host = rt_mcp::project::Host {
+        folder: project.0.clone(),
+        manifest: None,
+        toolchain: project.0.clone(),
+        build: Box::new(|release| Built { ok: release, ..Built::default() }),
+        test: Box::new(|_| Err("no tests".to_owned())),
+        route: Box::new(|_| Err("no application".to_owned())),
+    };
+    let server = rt_mcp::server::Server::new(host);
+    for (arguments, release) in [("{}", false), (r#"{"release":false}"#, false), (r#"{"release":true}"#, true)] {
+        let made = called(&server, "rt_build", arguments).expect("an answer");
+        assert_eq!(at(&made, "ok").as_bool(), Some(release), "{arguments}");
+    }
+}
+
+#[test]
 fn the_tests_that_fail_are_told_with_their_difference() {
     let project = Project::new(&[]);
     let report = r#"{"seed":"1","files":[{"path":"tests/a.ts","tests":[
@@ -361,7 +379,7 @@ fn a_tool_that_panics_says_that_rt_has_a_defect() {
         folder: project.0.clone(),
         manifest: None,
         toolchain: project.0.clone(),
-        build: Box::new(|| panic!("no tree")),
+        build: Box::new(|_| panic!("no tree")),
         test: Box::new(|_| Err("no tests".to_owned())),
         route: Box::new(|_| Err("no application".to_owned())),
     };
