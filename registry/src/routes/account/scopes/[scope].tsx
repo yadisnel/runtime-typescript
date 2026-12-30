@@ -1,5 +1,4 @@
 import type { Ctx } from "rt:http";
-import { redirect } from "rt:http";
 import { locale } from "rt:i18n";
 import { Field, Form, type JSX, Title } from "rt:ui";
 
@@ -16,11 +15,11 @@ interface Data {
   readonly members: readonly Member[];
 }
 
-export async function loader(ctx: Ctx<{ scope: string }>): Promise<Data> {
+export async function loader(ctx: Ctx<{ scope: string }>): Promise<Data | Response> {
   ctx.header("cache-control", "no-store");
   const person = await admitted(ctx);
   if ("kind" in person) {
-    redirect("/account");
+    return ctx.redirect("/account");
   }
   const { scope } = ctx.params;
   return { scope, own: person.id, members: await membersOf(scope, person.id) };

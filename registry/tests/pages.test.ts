@@ -176,6 +176,7 @@ test("an owner adds somebody to a scope and takes them out", async () => {
     has(await visitor.send(page, "Leave the scope"), "A scope needs at least one owner");
 
     const other = new Visitor(registry);
+    has(await other.open("/account/scopes/acme"), "Continue with GitHub");
     await other.signIn(await person("eve@example.com"));
     expect((await other.open("/account/scopes/acme")).status).toBe(404);
   });

@@ -3,10 +3,15 @@ import { Duration } from "rt:time";
 
 import "./server/start.ts";
 
+/** What a search engine has no use for. */
+const PRIVATE: readonly string[] = ["/api/", "/account", "/device"];
+
 export default [
   securityHeaders({ hsts: Duration.days(365), openerPolicy: "same-origin" }),
   middleware((ctx, next) => {
-    ctx.header("x-robots-tag", ctx.url.pathname.startsWith("/api/") ? "noindex" : "all");
+    const { pathname } = ctx.url;
+    const isPrivate = PRIVATE.some((path) => pathname.startsWith(path));
+    ctx.header("x-robots-tag", isPrivate ? "noindex" : "all");
     return next();
   }),
 ];
