@@ -1,5 +1,10 @@
-// An interface asks for an array, and the classes of the program with a method of that name give a text, or an array of
-// something else: no object of those classes is ever read through the interface, and the program compiles.
+// An interface asks for an array, and the classes of the program with a method of that name give a text, an object whose
+// properties are all optional, or an array of something else: no object of those classes is ever read through the
+// interface, and the program compiles.
+
+interface Named {
+  readonly b?: string;
+}
 
 interface Lists {
   get(key: string): readonly string[];
@@ -20,5 +25,6 @@ function countOf(lists: Lists | undefined): number {
 export function run(): string {
   const texts = new Texts();
   const rows = new Map<string, number[]>([["a", [1, 2]]]);
-  return `${countOf(undefined)} ${texts.get("a") ?? "none"} ${texts.get("b") ?? "none"} ${rows.get("a")?.length ?? 0}`;
+  const names = new Map<string, Named>([["a", { b: "three" }]]);
+  return `${countOf(undefined)} ${texts.get("a") ?? "none"} ${texts.get("b") ?? "none"} ${rows.get("a")?.length ?? 0} ${names.get("a")?.b ?? "none"}`;
 }

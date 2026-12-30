@@ -186,3 +186,7 @@ path = "security/attacks.rs"
 [[test]]
 name = "warnings"
 path = "security/warnings.rs"
+
+[[test]]
+name = "browser"
+path = "tests/browser.rs"

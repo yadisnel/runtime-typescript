@@ -1,6 +1,6 @@
 # Migration report
 
-The new project has 17 parts of the old one converted. You have 1 part to finish by hand.
+The new project has 17 parts of the old one converted, 202 of its 208 lines. You have 1 part to finish by hand.
 
 ## `components/card.tsx`
 

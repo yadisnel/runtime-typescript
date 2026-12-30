@@ -1,6 +1,6 @@
 # Migration report
 
-The new project has 19 parts of the old one converted. You have 3 parts to finish by hand.
+The new project has 19 parts of the old one converted, 174 of its 185 lines. You have 3 parts to finish by hand.
 
 ## `app/components/like.tsx`
 

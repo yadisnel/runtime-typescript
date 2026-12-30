@@ -14,12 +14,20 @@ const FORBIDDEN = ["CONNECT", "TRACE", "TRACK"];
 /** The referrer of a request that says none: the page that makes it. */
 const CLIENT = "about:client";
 
+/** The part of a `CookieJar` of `rt:http` that a request needs. */
+export interface RequestJar {
+  get(url: string): readonly { readonly name: string; readonly value: string }[];
+  set(url: string, setCookie: string): void;
+}
+
 export interface RequestParts {
   body?: BodySource | null;
   cache?: RequestCache;
   credentials?: RequestCredentials;
   headers?: [string, string][] | Fields | Headers;
   integrity?: string;
+  /** Where `fetch` keeps the cookies of the servers. Without it they are lost. */
+  jar?: RequestJar;
   keepalive?: boolean;
   method?: string;
   mode?: RequestMode;

@@ -120,7 +120,7 @@ impl<'t> Converter<'t> {
                 Ok(Some(what)) => report.converted(self.read.path, what),
                 Err(why) => {
                     self.kept.extend(names(&self.read.text[part.at()]).map(str::to_owned));
-                    report.left(self.read.path, &part.label(), why);
+                    report.left((self.read.path, self.read.text), part.at(), &part.label(), why);
                 }
             }
         }

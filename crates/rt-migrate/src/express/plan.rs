@@ -198,7 +198,7 @@ impl<'a> Plan<'a> {
         let path = own.route.or(own.args.first().copied()).map(|path| text_of(self.modules[file].text, path));
         let path = path.filter(|path| path.starts_with(['"', '\'']));
         let part = format!("`{}.{}({})`", own.router, own.method, path.unwrap_or("…"));
-        self.report.left(self.modules[file].path, &part, why);
+        self.report.left((self.modules[file].path, self.modules[file].text), own.at.clone(), &part, why);
     }
 
     /// Reads what the project does with a router whose routes are under `prefix`.

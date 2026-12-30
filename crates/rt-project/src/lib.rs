@@ -10,6 +10,7 @@ pub mod declarations;
 pub mod disk;
 mod durations;
 pub mod fix;
+pub mod hosted;
 pub mod jsonc;
 pub mod linted;
 pub mod manifest;

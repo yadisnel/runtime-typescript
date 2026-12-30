@@ -1,0 +1,76 @@
+//! `rt:test/browser` with Chromium and Firefox (055): the tests of `e2e/programs/browser` drive both.
+
+#![cfg(target_os = "linux")]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+
+use rt_e2e::toolchain::Toolchain;
+
+static TOOLCHAIN: LazyLock<Toolchain> = LazyLock::new(|| Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR"))));
+
+/// A copy of the project of the tests, already built, in a folder of its own.
+fn project(name: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("browser").join(name);
+    let _ = fs::remove_dir_all(&folder);
+    let executable = TOOLCHAIN.program("browser", &folder);
+    executable.ancestors().nth(2).expect("the folder of the project").to_path_buf()
+}
+
+/// What `rt` prints in a project, and its exit code.
+fn rt(project: &Path, line: &str) -> (Option<i32>, String) {
+    let output = TOOLCHAIN.rt().args(line.split_whitespace()).current_dir(project).output().expect("rt runs");
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    (output.status.code(), text(&output.stdout) + &text(&output.stderr))
+}
+
+// covers 055/FR-010, 055/FR-011, 055/FR-012, 055/FR-013
+#[test]
+fn the_pages_of_an_application_are_tested_in_both_browsers() {
+    let project = project("pages");
+    let (code, out) = rt(&project, "test tests/sign_up.test.ts");
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("8 passed, 0 failed") && out.contains("2 snapshots written"), "{out}");
+    // The images are there now, and the pages are the same.
+    let (code, out) = rt(&project, "test tests/sign_up.test.ts");
+    assert_eq!(code, Some(0), "{out}");
+    assert!(!out.contains("snapshot"), "{out}");
+    let main = project.join("src/main.ts");
+    let other = fs::read_to_string(&main).expect("the application").replace("Create account", "Make an account");
+    fs::write(&main, other).expect("the application");
+    let (code, out) = rt(&project, "test tests/sign_up.test.ts --filter screenshots");
+    assert_eq!(code, Some(1), "{out}");
+    for wanted in
+        ["pixels of 921600 are different", "the-form-chromium-difference.png", "the-form-firefox-received.png"]
+    {
+        assert!(out.contains(wanted), "{wanted} is not in\n{out}");
+    }
+    let (code, out) = rt(&project, "test tests/sign_up.test.ts --filter screenshots -u");
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("2 snapshots changed"), "{out}");
+}
+
+// covers 055/FR-014, 055/SC-006
+#[test]
+fn each_rule_of_accessibility_tells_its_page_and_not_the_mended_one() {
+    let (code, out) = rt(&project("rules"), "test tests/a11y.test.ts");
+    assert_eq!(code, Some(0), "{out}");
+}
+
+// covers 055/FR-015
+#[test]
+fn a_test_that_fails_leaves_its_page() {
+    let project = project("failing");
+    let (code, out) = rt(&project, "test failing");
+    assert_eq!(code, Some(1), "{out}");
+    let error = "[ERR_TEST_BROWSER]: getByText(\"Nowhere\").click(): nothing in the page is that";
+    assert!(out.contains(error), "{out}");
+    let folder = ".rt/test-traces/failing-late-test-ts/waits-for-nothing/1";
+    for name in ["trace.html", "trace.json", "console.txt", "screenshot.png"] {
+        assert!(out.contains(&format!("{folder}/{name}")), "{name} is not in\n{out}");
+        assert!(project.join(folder).join(name).is_file(), "{name}");
+    }
+    let console = fs::read_to_string(project.join(folder).join("console.txt")).expect("the console");
+    assert!(console.contains(" log: ready 1"), "{console}");
+}

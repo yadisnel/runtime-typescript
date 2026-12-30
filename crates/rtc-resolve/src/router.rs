@@ -27,7 +27,7 @@ pub const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE",
 pub(crate) const DEFAULT: &str = "default";
 
 /// The modules of the web standards that the router imports.
-const HEAD: &str = r#"import { serve } from "rt:web/serve";
+pub(crate) const HEAD: &str = r#"import { serve } from "rt:web/serve";
 import { called, type Host, type Place, type Route, routed } from "rt:web/router";
 import { through } from "rt:web/middleware";
 import type { Ctx } from "rt:web/context";
@@ -52,9 +52,7 @@ function answer(ctx: Ctx, route: number, method: string, values: readonly string
   switch (route) {
 ";
 /// Its end, and what the server calls for each request.
-const HANDLE: &str = "  }
-}
-
+pub(crate) const HANDLE: &str = "
 const APPLICATION = routed({ hosts: HOSTS, tree: TREE, routes: ROUTES }, answer, within{refusals});
 
 export function handle(): Promise<void> {
@@ -235,6 +233,7 @@ fn written(
         let own = Around { chain, steps: &steps, slots, refusal };
         case(&mut router, &label, (pattern, path), (*file, &files[*file]), &own);
     }
+    router.text.push_str("  }\n}\n");
     let refusals = if refusals.is_some() { ", REFUSALS" } else { "" };
     router.text.push_str(&HANDLE.replace("{refusals}", refusals));
     router

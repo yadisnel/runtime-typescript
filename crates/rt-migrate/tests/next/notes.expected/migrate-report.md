@@ -1,6 +1,6 @@
 # Migration report
 
-The new project has 14 parts of the old one converted. You have 4 parts to finish by hand.
+The new project has 14 parts of the old one converted, 156 of its 175 lines. You have 4 parts to finish by hand.
 
 ## `app/actions.ts`
 

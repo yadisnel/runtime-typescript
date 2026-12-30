@@ -73,10 +73,9 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Whether `method` never gives a list where the program reads one, of type `wanted`, or gives another list. An
-    /// object of no known shape may be a list, and then the type that the checker has for the result tells.
+    /// object is never read as a list of known elements, although its type, as a `Record` has, may take one. An
+    /// `unknown` may be that list.
     pub fn gives_no_list(&self, method: &Callable, wanted: &Type) -> bool {
-        let is_told =
-            method.call.as_ref().is_some_and(|call| !may_be_list(&self.cx.shared.types.borrow(), call.ret, is_member));
         let is_none = |member: &Type| match member {
             Type::I1
             | Type::Str
@@ -85,15 +84,16 @@ impl FunctionCx<'_, '_> {
             | Type::Symbol
             | Type::Closure(_)
             | Type::Undefined
-            | Type::Null => true,
+            | Type::Null
+            | Type::Ptr => true,
             Type::Array(_) => !self.cx.fits(member, wanted),
             Type::Struct(_) => !self.cx.is_tuple(member),
-            Type::Ptr => is_told,
             _ => is_number(member),
         };
         let (given, lists) = (self.cx.members(&method.signature.ret), self.cx.members(wanted));
         let is_list = |member: &Type| matches!(member, Type::Array(_));
-        !given.is_empty() && !lists.is_empty() && given.iter().all(is_none) && lists.iter().all(is_list)
+        let is_unknown = self.cx.is_unknown(&method.signature.ret);
+        !is_unknown && !given.is_empty() && !lists.is_empty() && given.iter().all(is_none) && lists.iter().all(is_list)
     }
 
     /// Whether `object` may be a list whose length the property `name` is. Any other member of a list has no rule.

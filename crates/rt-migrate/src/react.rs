@@ -37,7 +37,7 @@ pub fn migrate<'f>(
     let places: Vec<Place> = modules.iter().map(place_of).collect();
     let names: Vec<Names> =
         modules.iter().map(|module| Names::of(module.path, &module.ast, &paths, framework_of(module.path))).collect();
-    let mut report = Report::default();
+    let mut report = Report::of(files);
     let mut out: Vec<File> = Vec::new();
     for (at, module) in modules.iter().enumerate() {
         let of_actions = names[at].files.iter().filter(|(_, file)| is_server(&modules[**file]));
@@ -46,7 +46,7 @@ pub fn migrate<'f>(
         out.push(converted(converter, &places, &mut report));
     }
     for file in files.iter().filter(|file| !paths.contains_key(file.path.as_str())) {
-        report.left_whole(&file.path, "it has a syntax error");
+        report.left_whole((&file.path, &file.text), "it has a syntax error");
         out.push(file.clone());
     }
     out.sort_unstable_by(|a, b| a.path.cmp(&b.path));
@@ -60,7 +60,7 @@ fn converted(mut converter: Converter<'_>, places: &[Place], report: &mut Report
     let (module, place) = (converter.read, converter.place);
     let before = report.counts();
     if let Some(why) = place.left {
-        report.left_whole(module.path, why);
+        report.left_whole((module.path, module.text), why);
         converter.leave();
     } else {
         converter.convert(report);
@@ -76,7 +76,7 @@ fn converted(mut converter: Converter<'_>, places: &[Place], report: &mut Report
     }
     let made = converter.edits.made(module.text, 0..module.text.len());
     let text = made.unwrap_or_else(|| {
-        report.left_whole(module.path, "two changes are at the same place");
+        report.left_whole((module.path, module.text), "two changes are at the same place");
         module.text.to_owned()
     });
     let original = File { path: module.path.to_owned(), text: module.text.to_owned() };

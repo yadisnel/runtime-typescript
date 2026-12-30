@@ -81,6 +81,7 @@ dependencies = [
  "rt-abi",
  "rt-blake3",
  "rt-doc",
+ "rt-encoding-core",
  "rt-fmt",
  "rt-http-proto",
  "rt-json-core",
@@ -94,6 +95,7 @@ dependencies = [
  "rt-pkg-test",
  "rt-project",
  "rt-runtime",
+ "rt-std-browser",
  "rt-std-http",
  "rt-std-net",
  "rt-std-sql",
@@ -480,6 +482,14 @@ dependencies = [
 [[package]]
 name = "rt-std-assets"
 version = "0.1.0"
+
+[[package]]
+name = "rt-std-browser"
+version = "0.1.0"
+dependencies = [
+ "rt-image",
+ "rt-json-core",
+]
 
 [[package]]
 name = "rt-std-bytes"

@@ -10,6 +10,8 @@ use rt_doc::package::{ModuleDoc, Package};
 use rt_json_core::{Value, to_string};
 use rt_project::analysis::source_files;
 use rt_project::disk::Disk;
+use rt_project::hosted::hosted;
+use rt_project::pool::Threads;
 use rt_project::project::{Project, ProjectError};
 use rtc_codegen_common::backend::BuildMode;
 use rtc_resolve::entries::EntryKind;
@@ -25,6 +27,11 @@ use crate::commands::{Output, exit};
 const BENCHES: [&str; 2] = [".bench.ts", ".bench.tsx"];
 /// The module that runs the files.
 const MAIN: &str = "main.ts";
+/// The module that gives the application of the project to `testServer`, and what names it in a test.
+const APPLICATION: &str = "application.tsx";
+const SERVER: &str = "testServer";
+/// What a test names to have a database, and the module that opens each kind.
+const DATABASES: [(&str, &str); 2] = [("memory", "rt:test/database"), ("docker", "rt:test/database_server")];
 
 /// The folder, in that of the program, of the one that counts what runs, and its list of places.
 const COVERED: &str = "covered";
@@ -106,7 +113,9 @@ pub fn program(invocation: &Invocation, project: &Project, kind: Kind) -> Result
     let failed = |error: io::Error| {
         Output::error(&format!("cannot write in `{}`: {error}", folder.display()), exit::ENVIRONMENT)
     };
-    let modules = if kind == Kind::Examples { of_examples(&files, &examples) } else { modules(&files, kind) };
+    let application = application(invocation, project, kind).map_err(|error| without_project(invocation, error))?;
+    let modules =
+        if kind == Kind::Examples { of_examples(&files, &examples) } else { modules(&files, kind, application) };
     write(&folder, &modules).map_err(failed)?;
     let mut settings = Settings { out: folder.clone(), runtime: kind.runtime(), ..settings(invocation, project) };
     if kind == Kind::Benches || invocation.has("--release") {
@@ -121,6 +130,30 @@ pub fn program(invocation: &Invocation, project: &Project, kind: Kind) -> Result
     let places = settings.places.clone();
     let (executable, said) = executable_of(invocation, project, &folder.join(MAIN), settings)?;
     Ok((Program { executable, files, places }, said))
+}
+
+/// The module of the application, when a test of the project opens it.
+fn application(invocation: &Invocation, project: &Project, kind: Kind) -> Result<Option<String>, ProjectError> {
+    if kind != Kind::Tests {
+        return Ok(None);
+    }
+    // A file that nobody asked for may have the function that opens the server for the others.
+    let all = files(project, &[], (kind, &[]))?;
+    // The compiler says that a file cannot be read.
+    let texts = all.iter().filter_map(|path| fs::read_to_string(project.folder.join(path)).ok());
+    let texts: Vec<String> = texts.filter(|text| text.contains(SERVER)).collect();
+    if texts.is_empty() {
+        return Ok(None);
+    }
+    let names = |name: &str| texts.iter().any(|text| text.contains(&format!("\"{name}\"")));
+    let opened = DATABASES.into_iter().filter(|(name, _)| names(name));
+    let databases = opened.fold(String::new(), |mut lines, (_, module)| {
+        let _ = writeln!(lines, "import {module:?};");
+        lines
+    });
+    let threads = Threads::of(invocation.value("--jobs"));
+    let text = hosted(project, &up(kind), threads, &Disk)?;
+    Ok(text.map(|text| databases + &text))
 }
 
 /// The files of `kind` at `paths`, or all of them, sorted.
@@ -207,17 +240,21 @@ fn of_examples(files: &[String], examples: &[Examples]) -> Vec<(String, String)>
 }
 
 /// The modules of the program, by their names. The import of each file goes behind that of a module that says that the
-/// file begins, since the imports of a module run in their order.
-fn modules(files: &[String], kind: Kind) -> Vec<(String, String)> {
+/// file begins, since the imports of a module run in their order. That of the application goes before all of them.
+fn modules(files: &[String], kind: Kind, application: Option<String>) -> Vec<(String, String)> {
     let back = up(kind);
     let begins = files.iter().enumerate().map(|(at, path)| beginning(at, path));
     let main = kind.main();
     let mut code = format!("import {{ {main} }} from \"rt:test/runner\";\n");
+    if application.is_some() {
+        let _ = writeln!(code, "import \"./{APPLICATION}\";");
+    }
     for (at, path) in files.iter().enumerate() {
         let _ = writeln!(code, "import \"./file{at}.ts\";\nimport {};", text(&format!("{back}{path}")));
     }
     let _ = writeln!(code, "\nawait {main}();");
-    begins.chain([(MAIN.to_owned(), code)]).collect()
+    let application = application.map(|text| (APPLICATION.to_owned(), text));
+    begins.chain(application).chain([(MAIN.to_owned(), code)]).collect()
 }
 
 /// Writes the modules that have changed, so that the executable of the others is still that of the last time.
@@ -253,7 +290,7 @@ mod tests {
     #[test]
     fn each_file_is_named_before_it_is_imported() {
         let files = ["src/a.test.ts".to_owned(), "tests/b.ts".to_owned()];
-        let modules = modules(&files, Kind::Tests);
+        let modules = modules(&files, Kind::Tests, None);
         let names: Vec<&str> = modules.iter().map(|(name, _)| name.as_str()).collect();
         assert_eq!(names, ["file0.ts", "file1.ts", "main.ts"]);
         assert_eq!(modules[1].1, "import { file } from \"rt:test/runner\";\n\nfile(\"tests/b.ts\");\n");
@@ -263,8 +300,17 @@ mod tests {
     }
 
     #[test]
+    fn the_application_goes_before_the_tests() {
+        let modules = modules(&["tests/a.ts".to_owned()], Kind::Tests, Some("host();\n".to_owned()));
+        assert_eq!(modules[1], ("application.ts".to_owned(), "host();\n".to_owned()));
+        let main = "import { main } from \"rt:test/runner\";\nimport \"./application.ts\";\nimport \"./file0.ts\";\n\
+                    import \"../../tests/a.ts\";\n\nawait main();\n";
+        assert_eq!(modules[2].1, main);
+    }
+
+    #[test]
     fn the_benchmarks_have_a_program_of_their_own() {
-        let modules = modules(&["benches/a.bench.ts".to_owned()], Kind::Benches);
+        let modules = modules(&["benches/a.bench.ts".to_owned()], Kind::Benches, None);
         assert!(
             modules[1].1.contains("import \"../../../benches/a.bench.ts\";") && modules[1].1.contains("mainBench()")
         );

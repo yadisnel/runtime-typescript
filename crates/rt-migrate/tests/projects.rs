@@ -45,6 +45,9 @@ fn converts(name: &str, migrate: fn(&[File]) -> Migrated) -> Migrated {
         }
     }
     assert_eq!(all, read(&expected));
+    // SC-002: at least 70 % of the lines of each sample are converted.
+    let (converted, lines) = made.report.lines();
+    assert!(converted * 100 >= lines * 70, "{name}: {converted} of {lines}");
     made
 }
 
