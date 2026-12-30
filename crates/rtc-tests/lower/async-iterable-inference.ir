@@ -275,29 +275,29 @@ fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
 block0:
     v0 = iconst.i1 1 span(16:8)
     store_global 0, v0
-    v1 = iconst.i1 1 span(181:1)
+    v1 = iconst.i1 1 span(183:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(247:1)
+    v2 = iconst.i1 1 span(249:1)
     store_global 2, v2
-    v3 = iconst.i1 1 span(265:1)
+    v3 = iconst.i1 1 span(267:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(284:1)
+    v4 = iconst.i1 1 span(286:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(344:1)
+    v5 = iconst.i1 1 span(346:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(360:1)
+    v6 = iconst.i1 1 span(362:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(377:1)
+    v7 = iconst.i1 1 span(379:1)
     store_global 7, v7
-    v8 = iconst.i1 1 span(403:8)
+    v8 = iconst.i1 1 span(405:8)
     store_global 8, v8
-    v9 = iconst.i1 1 span(409:8)
+    v9 = iconst.i1 1 span(411:8)
     store_global 9, v9
-    v10 = iconst.i1 1 span(415:8)
+    v10 = iconst.i1 1 span(417:8)
     store_global 10, v10
-    v11 = iconst.i1 1 span(430:1)
+    v11 = iconst.i1 1 span(432:1)
     store_global 11, v11
-    v12 = iconst.i1 1 span(447:1)
+    v12 = iconst.i1 1 span(449:1)
     store_global 12, v12
     return span(3:1)
 }
@@ -850,32 +850,41 @@ block2:
     v33 = union_tag v1
     v34 = iconst.i32 0
     v35 = icmp.eq v33, v34
-    v36 = iconst.i32 2
+    v36 = iconst.i32 1
     v37 = icmp.eq v33, v36
     v38 = bor v35, v37
-    v39 = iconst.i32 3
+    v39 = iconst.i32 2
     v40 = icmp.eq v33, v39
     v41 = bor v38, v40
-    v42 = iconst.i32 4
+    v42 = iconst.i32 3
     v43 = icmp.eq v33, v42
     v44 = bor v41, v43
-    v45 = iconst.i32 6
+    v45 = iconst.i32 4
     v46 = icmp.eq v33, v45
     v47 = bor v44, v46
-    v48 = iconst.i32 7
+    v48 = iconst.i32 6
     v49 = icmp.eq v33, v48
     v50 = bor v47, v49
-    v51 = iconst.i32 8
+    v51 = iconst.i32 7
     v52 = icmp.eq v33, v51
     v53 = bor v50, v52
-    branch v53, block3, block4
+    v54 = iconst.i32 8
+    v55 = icmp.eq v33, v54
+    v56 = bor v53, v55
+    v57 = iconst.i32 9
+    v58 = icmp.eq v33, v57
+    v59 = bor v56, v58
+    v60 = iconst.i32 10
+    v61 = icmp.eq v33, v60
+    v62 = bor v59, v61
+    branch v62, block3, block4
 block3:
-    v54 = strconst "object"
-    call_runtime rt_cast_fail(v54)
+    v63 = strconst "object"
+    call_runtime rt_cast_fail(v63)
     unreachable
 block4:
-    v55 = union_payload v1, 5
-    return v55
+    v64 = union_payload v1, 5
+    return v64
 }
 
 fn @"rt:lang/promise.ts#settle<IteratorResult<string, void>>"(v0: promise<ptr>, v1: union<3>) -> void span("rt:lang/promise.ts":50:1) {
@@ -1406,12 +1415,12 @@ block10:
 block11:
     v20 = load_field v0, 0 span(108:12)
     v21 = instance_of v20, struct<7> span(108:28)
-    branch v21, block42, block43
+    branch v21, block44, block45
 block12(v22: union<4>):
     v23 = union_tag v22 span(106:14)
     v24 = iconst.i32 1
     v25 = icmp.eq v23, v24
-    branch v25, block37, block38
+    branch v25, block39, block40
 block13(v26: promise<ptr>):
     v27 = make_union 4, 0, v26 span(106:31)
     jump block12(v27)
@@ -1460,121 +1469,154 @@ block18:
     unreachable
 block19:
     v60 = union_tag v3
-    switch v60, block21 [5: block22]
-block20(v61: union<3>):
-    v62 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v31, v61)
-    jump block13(v62)
-block21:
-    v63 = union_tag v3
-    switch v63, block35 [0: block25, 1: block26, 2: block27, 3: block28, 4: block29, 5: block30, 6: block31, 7: block32, 8: block33, 9: block34]
-block22:
-    v64 = union_payload v3, 5
-    v65 = cast.promise<union<0>> v64
-    v66 = promise_of v65
-    branch v66, block23, block24
-block23:
-    v67 = cast.promise<void> v65
-    v68 = make_union 3, 0, v67
-    jump block20(v68)
-block24:
-    jump block21
-block25:
-    v69 = union_payload v3, 0
-    v70 = strconst "object"
-    call_runtime rt_cast_fail(v70)
-    unreachable
-block26:
-    v71 = union_payload v3, 1
-    v72 = strconst "object"
-    call_runtime rt_cast_fail(v72)
-    unreachable
-block27:
-    v73 = union_payload v3, 2
-    v74 = strconst "object"
-    call_runtime rt_cast_fail(v74)
-    unreachable
-block28:
-    v75 = union_payload v3, 3
-    v76 = strconst "object"
-    call_runtime rt_cast_fail(v76)
-    unreachable
-block29:
-    v77 = union_payload v3, 4
-    v78 = strconst "object"
-    call_runtime rt_cast_fail(v78)
-    unreachable
-block30:
-    v79 = union_payload v3, 5
-    v80 = strconst "object"
-    call_runtime rt_cast_fail(v80)
-    unreachable
-block31:
-    v81 = union_payload v3, 6
-    v82 = strconst "object"
-    call_runtime rt_cast_fail(v82)
-    unreachable
-block32:
-    v83 = union_payload v3, 7
-    v84 = strconst "object"
-    call_runtime rt_cast_fail(v84)
-    unreachable
-block33:
-    v85 = union_payload v3, 8
-    v86 = strconst "object"
-    call_runtime rt_cast_fail(v86)
-    unreachable
-block34:
-    v87 = strconst "object"
+    v61 = iconst.i32 0
+    v62 = icmp.eq v60, v61
+    v63 = iconst.i32 1
+    v64 = icmp.eq v60, v63
+    v65 = bor v62, v64
+    v66 = iconst.i32 2
+    v67 = icmp.eq v60, v66
+    v68 = bor v65, v67
+    v69 = iconst.i32 3
+    v70 = icmp.eq v60, v69
+    v71 = bor v68, v70
+    v72 = iconst.i32 4
+    v73 = icmp.eq v60, v72
+    v74 = bor v71, v73
+    v75 = iconst.i32 6
+    v76 = icmp.eq v60, v75
+    v77 = bor v74, v76
+    v78 = iconst.i32 7
+    v79 = icmp.eq v60, v78
+    v80 = bor v77, v79
+    v81 = iconst.i32 8
+    v82 = icmp.eq v60, v81
+    v83 = bor v80, v82
+    v84 = iconst.i32 9
+    v85 = icmp.eq v60, v84
+    v86 = bor v83, v85
+    branch v86, block20, block21
+block20:
+    v87 = strconst "object | undefined"
     call_runtime rt_cast_fail(v87)
     unreachable
-block35:
-    v88 = undefined
-    v89 = make_union 3, 1, v88
-    jump block36(v89)
-block36(v90: union<3>):
-    jump block20(v90)
-block37:
-    v91 = call @"rt:lang/generator.ts#ended<Tick, unknown>"(v3) span(106:58)
-    v92 = call @"rt:lang/promise.ts#resolve<IteratorResult<Tick, unknown>, IteratorResult<Tick, unknown>>"(v91) span(106:50)
-    jump block39(v92) span(106:14)
-block38:
-    v93 = union_payload v22, 0
-    jump block39(v93)
-block39(v94: promise<ptr>):
-    v95 = cast.promise<union<1>> v94 span(106:7)
-    return v95
-block40(v96: union<4>):
-    v97 = union_tag v96 span(108:12)
-    v98 = iconst.i32 1
-    v99 = icmp.eq v97, v98
-    branch v99, block46, block47
-block41(v100: promise<ptr>):
-    v101 = make_union 4, 0, v100 span(108:28)
-    jump block40(v101)
-block42:
-    v102 = cast.struct<7> v20
-    v103 = call @"rt:lang/generator.ts#AsyncGenerator<Tick, unknown, unknown>.throw"(v102, v4)
-    jump block41(v103)
-block43:
-    v104 = instance_of v20, struct<8>
-    branch v104, block44, block45
-block44:
-    v105 = cast.struct<8> v20
-    v106 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.throw"(v105, v4)
-    jump block41(v106)
-block45:
+block21:
+    v88 = union_tag v3
+    switch v88, block23 [5: block24]
+block22(v89: union<3>):
+    v90 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v31, v89)
+    jump block13(v90)
+block23:
+    v91 = union_tag v3
+    switch v91, block37 [0: block27, 1: block28, 2: block29, 3: block30, 4: block31, 5: block32, 6: block33, 7: block34, 8: block35, 9: block36]
+block24:
+    v92 = union_payload v3, 5
+    v93 = cast.promise<union<0>> v92
+    v94 = promise_of v93
+    branch v94, block25, block26
+block25:
+    v95 = cast.promise<void> v93
+    v96 = make_union 3, 0, v95
+    jump block22(v96)
+block26:
+    jump block23
+block27:
+    v97 = union_payload v3, 0
+    v98 = strconst "object"
+    call_runtime rt_cast_fail(v98)
     unreachable
+block28:
+    v99 = union_payload v3, 1
+    v100 = strconst "object"
+    call_runtime rt_cast_fail(v100)
+    unreachable
+block29:
+    v101 = union_payload v3, 2
+    v102 = strconst "object"
+    call_runtime rt_cast_fail(v102)
+    unreachable
+block30:
+    v103 = union_payload v3, 3
+    v104 = strconst "object"
+    call_runtime rt_cast_fail(v104)
+    unreachable
+block31:
+    v105 = union_payload v3, 4
+    v106 = strconst "object"
+    call_runtime rt_cast_fail(v106)
+    unreachable
+block32:
+    v107 = union_payload v3, 5
+    v108 = strconst "object"
+    call_runtime rt_cast_fail(v108)
+    unreachable
+block33:
+    v109 = union_payload v3, 6
+    v110 = strconst "object"
+    call_runtime rt_cast_fail(v110)
+    unreachable
+block34:
+    v111 = union_payload v3, 7
+    v112 = strconst "object"
+    call_runtime rt_cast_fail(v112)
+    unreachable
+block35:
+    v113 = union_payload v3, 8
+    v114 = strconst "object"
+    call_runtime rt_cast_fail(v114)
+    unreachable
+block36:
+    v115 = strconst "object"
+    call_runtime rt_cast_fail(v115)
+    unreachable
+block37:
+    v116 = undefined
+    v117 = make_union 3, 1, v116
+    jump block38(v117)
+block38(v118: union<3>):
+    jump block22(v118)
+block39:
+    v119 = call @"rt:lang/generator.ts#ended<Tick, unknown>"(v3) span(106:58)
+    v120 = call @"rt:lang/promise.ts#resolve<IteratorResult<Tick, unknown>, IteratorResult<Tick, unknown>>"(v119) span(106:50)
+    jump block41(v120) span(106:14)
+block40:
+    v121 = union_payload v22, 0
+    jump block41(v121)
+block41(v122: promise<ptr>):
+    v123 = cast.promise<union<1>> v122 span(106:7)
+    return v123
+block42(v124: union<4>):
+    v125 = union_tag v124 span(108:12)
+    v126 = iconst.i32 1
+    v127 = icmp.eq v125, v126
+    branch v127, block48, block49
+block43(v128: promise<ptr>):
+    v129 = make_union 4, 0, v128 span(108:28)
+    jump block42(v129)
+block44:
+    v130 = cast.struct<7> v20
+    v131 = call @"rt:lang/generator.ts#AsyncGenerator<Tick, unknown, unknown>.throw"(v130, v4)
+    jump block43(v131)
+block45:
+    v132 = instance_of v20, struct<8>
+    branch v132, block46, block47
 block46:
-    v107 = load_field v0, 0 span(108:46)
-    v108 = call @"rt:lang/generator.ts#closed<Tick, unknown, unknown>"(v107) span(108:39)
-    v109 = cast.promise<union<1>> v108 span(108:12)
-    jump block48(v109)
+    v133 = cast.struct<8> v20
+    v134 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.throw"(v133, v4)
+    jump block43(v134)
 block47:
-    v110 = union_payload v96, 0
-    v111 = cast.promise<union<1>> v110
-    jump block48(v111)
-block48(v112: promise<union<1>>):
-    return v112 span(108:5)
+    unreachable
+block48:
+    v135 = load_field v0, 0 span(108:46)
+    v136 = call @"rt:lang/generator.ts#closed<Tick, unknown, unknown>"(v135) span(108:39)
+    v137 = cast.promise<union<1>> v136 span(108:12)
+    jump block50(v137)
+block49:
+    v138 = union_payload v124, 0
+    v139 = cast.promise<union<1>> v138
+    jump block50(v139)
+block50(v140: promise<union<1>>):
+    return v140 span(108:5)
 }
 
 fn @"rt:lang/generator.ts#@settled.0"(v0: promise<ptr>) -> union<1> span("rt:lang/generator.ts":103:7) {
@@ -1674,12 +1716,12 @@ block10:
 block11:
     v20 = load_field v0, 0 span(108:12)
     v21 = instance_of v20, struct<7> span(108:28)
-    branch v21, block42, block43
+    branch v21, block44, block45
 block12(v22: union<4>):
     v23 = union_tag v22 span(106:14)
     v24 = iconst.i32 1
     v25 = icmp.eq v23, v24
-    branch v25, block37, block38
+    branch v25, block39, block40
 block13(v26: promise<ptr>):
     v27 = make_union 4, 0, v26 span(106:31)
     jump block12(v27)
@@ -1728,121 +1770,154 @@ block18:
     unreachable
 block19:
     v60 = union_tag v3
-    switch v60, block21 [5: block22]
-block20(v61: union<3>):
-    v62 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v31, v61)
-    jump block13(v62)
-block21:
-    v63 = union_tag v3
-    switch v63, block35 [0: block25, 1: block26, 2: block27, 3: block28, 4: block29, 5: block30, 6: block31, 7: block32, 8: block33, 9: block34]
-block22:
-    v64 = union_payload v3, 5
-    v65 = cast.promise<union<0>> v64
-    v66 = promise_of v65
-    branch v66, block23, block24
-block23:
-    v67 = cast.promise<void> v65
-    v68 = make_union 3, 0, v67
-    jump block20(v68)
-block24:
-    jump block21
-block25:
-    v69 = union_payload v3, 0
-    v70 = strconst "object"
-    call_runtime rt_cast_fail(v70)
-    unreachable
-block26:
-    v71 = union_payload v3, 1
-    v72 = strconst "object"
-    call_runtime rt_cast_fail(v72)
-    unreachable
-block27:
-    v73 = union_payload v3, 2
-    v74 = strconst "object"
-    call_runtime rt_cast_fail(v74)
-    unreachable
-block28:
-    v75 = union_payload v3, 3
-    v76 = strconst "object"
-    call_runtime rt_cast_fail(v76)
-    unreachable
-block29:
-    v77 = union_payload v3, 4
-    v78 = strconst "object"
-    call_runtime rt_cast_fail(v78)
-    unreachable
-block30:
-    v79 = union_payload v3, 5
-    v80 = strconst "object"
-    call_runtime rt_cast_fail(v80)
-    unreachable
-block31:
-    v81 = union_payload v3, 6
-    v82 = strconst "object"
-    call_runtime rt_cast_fail(v82)
-    unreachable
-block32:
-    v83 = union_payload v3, 7
-    v84 = strconst "object"
-    call_runtime rt_cast_fail(v84)
-    unreachable
-block33:
-    v85 = union_payload v3, 8
-    v86 = strconst "object"
-    call_runtime rt_cast_fail(v86)
-    unreachable
-block34:
-    v87 = strconst "object"
+    v61 = iconst.i32 0
+    v62 = icmp.eq v60, v61
+    v63 = iconst.i32 1
+    v64 = icmp.eq v60, v63
+    v65 = bor v62, v64
+    v66 = iconst.i32 2
+    v67 = icmp.eq v60, v66
+    v68 = bor v65, v67
+    v69 = iconst.i32 3
+    v70 = icmp.eq v60, v69
+    v71 = bor v68, v70
+    v72 = iconst.i32 4
+    v73 = icmp.eq v60, v72
+    v74 = bor v71, v73
+    v75 = iconst.i32 6
+    v76 = icmp.eq v60, v75
+    v77 = bor v74, v76
+    v78 = iconst.i32 7
+    v79 = icmp.eq v60, v78
+    v80 = bor v77, v79
+    v81 = iconst.i32 8
+    v82 = icmp.eq v60, v81
+    v83 = bor v80, v82
+    v84 = iconst.i32 9
+    v85 = icmp.eq v60, v84
+    v86 = bor v83, v85
+    branch v86, block20, block21
+block20:
+    v87 = strconst "object | undefined"
     call_runtime rt_cast_fail(v87)
     unreachable
-block35:
-    v88 = undefined
-    v89 = make_union 3, 1, v88
-    jump block36(v89)
-block36(v90: union<3>):
-    jump block20(v90)
-block37:
-    v91 = call @"rt:lang/generator.ts#ended<string, unknown>"(v3) span(106:58)
-    v92 = call @"rt:lang/promise.ts#resolve<IteratorResult<string, unknown>, IteratorResult<string, unknown>>"(v91) span(106:50)
-    jump block39(v92) span(106:14)
-block38:
-    v93 = union_payload v22, 0
-    jump block39(v93)
-block39(v94: promise<ptr>):
-    v95 = cast.promise<union<1>> v94 span(106:7)
-    return v95
-block40(v96: union<4>):
-    v97 = union_tag v96 span(108:12)
-    v98 = iconst.i32 1
-    v99 = icmp.eq v97, v98
-    branch v99, block46, block47
-block41(v100: promise<ptr>):
-    v101 = make_union 4, 0, v100 span(108:28)
-    jump block40(v101)
-block42:
-    v102 = cast.struct<7> v20
-    v103 = call @"rt:lang/generator.ts#AsyncGenerator<Tick, unknown, unknown>.throw"(v102, v4)
-    jump block41(v103)
-block43:
-    v104 = instance_of v20, struct<8>
-    branch v104, block44, block45
-block44:
-    v105 = cast.struct<8> v20
-    v106 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.throw"(v105, v4)
-    jump block41(v106)
-block45:
+block21:
+    v88 = union_tag v3
+    switch v88, block23 [5: block24]
+block22(v89: union<3>):
+    v90 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v31, v89)
+    jump block13(v90)
+block23:
+    v91 = union_tag v3
+    switch v91, block37 [0: block27, 1: block28, 2: block29, 3: block30, 4: block31, 5: block32, 6: block33, 7: block34, 8: block35, 9: block36]
+block24:
+    v92 = union_payload v3, 5
+    v93 = cast.promise<union<0>> v92
+    v94 = promise_of v93
+    branch v94, block25, block26
+block25:
+    v95 = cast.promise<void> v93
+    v96 = make_union 3, 0, v95
+    jump block22(v96)
+block26:
+    jump block23
+block27:
+    v97 = union_payload v3, 0
+    v98 = strconst "object"
+    call_runtime rt_cast_fail(v98)
     unreachable
+block28:
+    v99 = union_payload v3, 1
+    v100 = strconst "object"
+    call_runtime rt_cast_fail(v100)
+    unreachable
+block29:
+    v101 = union_payload v3, 2
+    v102 = strconst "object"
+    call_runtime rt_cast_fail(v102)
+    unreachable
+block30:
+    v103 = union_payload v3, 3
+    v104 = strconst "object"
+    call_runtime rt_cast_fail(v104)
+    unreachable
+block31:
+    v105 = union_payload v3, 4
+    v106 = strconst "object"
+    call_runtime rt_cast_fail(v106)
+    unreachable
+block32:
+    v107 = union_payload v3, 5
+    v108 = strconst "object"
+    call_runtime rt_cast_fail(v108)
+    unreachable
+block33:
+    v109 = union_payload v3, 6
+    v110 = strconst "object"
+    call_runtime rt_cast_fail(v110)
+    unreachable
+block34:
+    v111 = union_payload v3, 7
+    v112 = strconst "object"
+    call_runtime rt_cast_fail(v112)
+    unreachable
+block35:
+    v113 = union_payload v3, 8
+    v114 = strconst "object"
+    call_runtime rt_cast_fail(v114)
+    unreachable
+block36:
+    v115 = strconst "object"
+    call_runtime rt_cast_fail(v115)
+    unreachable
+block37:
+    v116 = undefined
+    v117 = make_union 3, 1, v116
+    jump block38(v117)
+block38(v118: union<3>):
+    jump block22(v118)
+block39:
+    v119 = call @"rt:lang/generator.ts#ended<string, unknown>"(v3) span(106:58)
+    v120 = call @"rt:lang/promise.ts#resolve<IteratorResult<string, unknown>, IteratorResult<string, unknown>>"(v119) span(106:50)
+    jump block41(v120) span(106:14)
+block40:
+    v121 = union_payload v22, 0
+    jump block41(v121)
+block41(v122: promise<ptr>):
+    v123 = cast.promise<union<1>> v122 span(106:7)
+    return v123
+block42(v124: union<4>):
+    v125 = union_tag v124 span(108:12)
+    v126 = iconst.i32 1
+    v127 = icmp.eq v125, v126
+    branch v127, block48, block49
+block43(v128: promise<ptr>):
+    v129 = make_union 4, 0, v128 span(108:28)
+    jump block42(v129)
+block44:
+    v130 = cast.struct<7> v20
+    v131 = call @"rt:lang/generator.ts#AsyncGenerator<Tick, unknown, unknown>.throw"(v130, v4)
+    jump block43(v131)
+block45:
+    v132 = instance_of v20, struct<8>
+    branch v132, block46, block47
 block46:
-    v107 = load_field v0, 0 span(108:46)
-    v108 = call @"rt:lang/generator.ts#closed<string, unknown, unknown>"(v107) span(108:39)
-    v109 = cast.promise<union<1>> v108 span(108:12)
-    jump block48(v109)
+    v133 = cast.struct<8> v20
+    v134 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.throw"(v133, v4)
+    jump block43(v134)
 block47:
-    v110 = union_payload v96, 0
-    v111 = cast.promise<union<1>> v110
-    jump block48(v111)
-block48(v112: promise<union<1>>):
-    return v112 span(108:5)
+    unreachable
+block48:
+    v135 = load_field v0, 0 span(108:46)
+    v136 = call @"rt:lang/generator.ts#closed<string, unknown, unknown>"(v135) span(108:39)
+    v137 = cast.promise<union<1>> v136 span(108:12)
+    jump block50(v137)
+block49:
+    v138 = union_payload v124, 0
+    v139 = cast.promise<union<1>> v138
+    jump block50(v139)
+block50(v140: promise<union<1>>):
+    return v140 span(108:5)
 }
 
 fn @"rt:lang/generator.ts#closed<Tick, unknown, unknown>"(v0: ptr) -> promise<void> async.heap.heap span("rt:lang/generator.ts":112:1) {
@@ -1854,7 +1929,7 @@ block0:
     branch v3, block3, block4
 block1(v4: union<4>):
     v5 = union_tag v4 span(113:3)
-    switch v5, block27 [0: block28]
+    switch v5, block29 [0: block30]
 block2(v6: promise<ptr>):
     v7 = make_union 4, 0, v6 span(113:26)
     jump block1(v7)
@@ -1903,96 +1978,129 @@ block7:
     unreachable
 block8:
     v40 = union_tag v2
-    switch v40, block10 [5: block11]
-block9(v41: union<3>):
-    v42 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v11, v41)
-    jump block2(v42)
-block10:
-    v43 = union_tag v2
-    switch v43, block24 [0: block14, 1: block15, 2: block16, 3: block17, 4: block18, 5: block19, 6: block20, 7: block21, 8: block22, 9: block23]
-block11:
-    v44 = union_payload v2, 5
-    v45 = cast.promise<union<0>> v44
-    v46 = promise_of v45
-    branch v46, block12, block13
-block12:
-    v47 = cast.promise<void> v45
-    v48 = make_union 3, 0, v47
-    jump block9(v48)
-block13:
-    jump block10
-block14:
-    v49 = union_payload v2, 0
-    v50 = strconst "object"
-    call_runtime rt_cast_fail(v50)
-    unreachable
-block15:
-    v51 = union_payload v2, 1
-    v52 = strconst "object"
-    call_runtime rt_cast_fail(v52)
-    unreachable
-block16:
-    v53 = union_payload v2, 2
-    v54 = strconst "object"
-    call_runtime rt_cast_fail(v54)
-    unreachable
-block17:
-    v55 = union_payload v2, 3
-    v56 = strconst "object"
-    call_runtime rt_cast_fail(v56)
-    unreachable
-block18:
-    v57 = union_payload v2, 4
-    v58 = strconst "object"
-    call_runtime rt_cast_fail(v58)
-    unreachable
-block19:
-    v59 = union_payload v2, 5
-    v60 = strconst "object"
-    call_runtime rt_cast_fail(v60)
-    unreachable
-block20:
-    v61 = union_payload v2, 6
-    v62 = strconst "object"
-    call_runtime rt_cast_fail(v62)
-    unreachable
-block21:
-    v63 = union_payload v2, 7
-    v64 = strconst "object"
-    call_runtime rt_cast_fail(v64)
-    unreachable
-block22:
-    v65 = union_payload v2, 8
-    v66 = strconst "object"
-    call_runtime rt_cast_fail(v66)
-    unreachable
-block23:
-    v67 = strconst "object"
+    v41 = iconst.i32 0
+    v42 = icmp.eq v40, v41
+    v43 = iconst.i32 1
+    v44 = icmp.eq v40, v43
+    v45 = bor v42, v44
+    v46 = iconst.i32 2
+    v47 = icmp.eq v40, v46
+    v48 = bor v45, v47
+    v49 = iconst.i32 3
+    v50 = icmp.eq v40, v49
+    v51 = bor v48, v50
+    v52 = iconst.i32 4
+    v53 = icmp.eq v40, v52
+    v54 = bor v51, v53
+    v55 = iconst.i32 6
+    v56 = icmp.eq v40, v55
+    v57 = bor v54, v56
+    v58 = iconst.i32 7
+    v59 = icmp.eq v40, v58
+    v60 = bor v57, v59
+    v61 = iconst.i32 8
+    v62 = icmp.eq v40, v61
+    v63 = bor v60, v62
+    v64 = iconst.i32 9
+    v65 = icmp.eq v40, v64
+    v66 = bor v63, v65
+    branch v66, block9, block10
+block9:
+    v67 = strconst "object | undefined"
     call_runtime rt_cast_fail(v67)
     unreachable
+block10:
+    v68 = union_tag v2
+    switch v68, block12 [5: block13]
+block11(v69: union<3>):
+    v70 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v11, v69)
+    jump block2(v70)
+block12:
+    v71 = union_tag v2
+    switch v71, block26 [0: block16, 1: block17, 2: block18, 3: block19, 4: block20, 5: block21, 6: block22, 7: block23, 8: block24, 9: block25]
+block13:
+    v72 = union_payload v2, 5
+    v73 = cast.promise<union<0>> v72
+    v74 = promise_of v73
+    branch v74, block14, block15
+block14:
+    v75 = cast.promise<void> v73
+    v76 = make_union 3, 0, v75
+    jump block11(v76)
+block15:
+    jump block12
+block16:
+    v77 = union_payload v2, 0
+    v78 = strconst "object"
+    call_runtime rt_cast_fail(v78)
+    unreachable
+block17:
+    v79 = union_payload v2, 1
+    v80 = strconst "object"
+    call_runtime rt_cast_fail(v80)
+    unreachable
+block18:
+    v81 = union_payload v2, 2
+    v82 = strconst "object"
+    call_runtime rt_cast_fail(v82)
+    unreachable
+block19:
+    v83 = union_payload v2, 3
+    v84 = strconst "object"
+    call_runtime rt_cast_fail(v84)
+    unreachable
+block20:
+    v85 = union_payload v2, 4
+    v86 = strconst "object"
+    call_runtime rt_cast_fail(v86)
+    unreachable
+block21:
+    v87 = union_payload v2, 5
+    v88 = strconst "object"
+    call_runtime rt_cast_fail(v88)
+    unreachable
+block22:
+    v89 = union_payload v2, 6
+    v90 = strconst "object"
+    call_runtime rt_cast_fail(v90)
+    unreachable
+block23:
+    v91 = union_payload v2, 7
+    v92 = strconst "object"
+    call_runtime rt_cast_fail(v92)
+    unreachable
 block24:
-    v68 = undefined
-    v69 = make_union 3, 1, v68
-    jump block25(v69)
-block25(v70: union<3>):
-    jump block9(v70)
-block26(v71: union<1>):
+    v93 = union_payload v2, 8
+    v94 = strconst "object"
+    call_runtime rt_cast_fail(v94)
+    unreachable
+block25:
+    v95 = strconst "object"
+    call_runtime rt_cast_fail(v95)
+    unreachable
+block26:
+    v96 = undefined
+    v97 = make_union 3, 1, v96
+    jump block27(v97)
+block27(v98: union<3>):
+    jump block11(v98)
+block28(v99: union<1>):
     call @"rt:lang/generator.ts#noThrow"() span(114:10)
     unreachable
-block27:
-    v72 = promise_new.heap void span(113:3)
-    promise_resolve v72
-    suspend v72, block30
-block28:
-    v73 = union_payload v4, 0
-    suspend v73, block29
-block29(v74: ptr):
-    v75 = make_union 1, 0, v74
-    jump block26(v75)
+block29:
+    v100 = promise_new.heap void span(113:3)
+    promise_resolve v100
+    suspend v100, block32
 block30:
-    v76 = undefined
-    v77 = make_union 1, 1, v76
-    jump block26(v77)
+    v101 = union_payload v4, 0
+    suspend v101, block31
+block31(v102: ptr):
+    v103 = make_union 1, 0, v102
+    jump block28(v103)
+block32:
+    v104 = undefined
+    v105 = make_union 1, 1, v104
+    jump block28(v105)
 }
 
 fn @"rt:lang/generator.ts#closed<string, unknown, unknown>"(v0: ptr) -> promise<void> async.heap.heap span("rt:lang/generator.ts":112:1) {
@@ -2004,7 +2112,7 @@ block0:
     branch v3, block3, block4
 block1(v4: union<4>):
     v5 = union_tag v4 span(113:3)
-    switch v5, block27 [0: block28]
+    switch v5, block29 [0: block30]
 block2(v6: promise<ptr>):
     v7 = make_union 4, 0, v6 span(113:26)
     jump block1(v7)
@@ -2053,96 +2161,129 @@ block7:
     unreachable
 block8:
     v40 = union_tag v2
-    switch v40, block10 [5: block11]
-block9(v41: union<3>):
-    v42 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v11, v41)
-    jump block2(v42)
-block10:
-    v43 = union_tag v2
-    switch v43, block24 [0: block14, 1: block15, 2: block16, 3: block17, 4: block18, 5: block19, 6: block20, 7: block21, 8: block22, 9: block23]
-block11:
-    v44 = union_payload v2, 5
-    v45 = cast.promise<union<0>> v44
-    v46 = promise_of v45
-    branch v46, block12, block13
-block12:
-    v47 = cast.promise<void> v45
-    v48 = make_union 3, 0, v47
-    jump block9(v48)
-block13:
-    jump block10
-block14:
-    v49 = union_payload v2, 0
-    v50 = strconst "object"
-    call_runtime rt_cast_fail(v50)
-    unreachable
-block15:
-    v51 = union_payload v2, 1
-    v52 = strconst "object"
-    call_runtime rt_cast_fail(v52)
-    unreachable
-block16:
-    v53 = union_payload v2, 2
-    v54 = strconst "object"
-    call_runtime rt_cast_fail(v54)
-    unreachable
-block17:
-    v55 = union_payload v2, 3
-    v56 = strconst "object"
-    call_runtime rt_cast_fail(v56)
-    unreachable
-block18:
-    v57 = union_payload v2, 4
-    v58 = strconst "object"
-    call_runtime rt_cast_fail(v58)
-    unreachable
-block19:
-    v59 = union_payload v2, 5
-    v60 = strconst "object"
-    call_runtime rt_cast_fail(v60)
-    unreachable
-block20:
-    v61 = union_payload v2, 6
-    v62 = strconst "object"
-    call_runtime rt_cast_fail(v62)
-    unreachable
-block21:
-    v63 = union_payload v2, 7
-    v64 = strconst "object"
-    call_runtime rt_cast_fail(v64)
-    unreachable
-block22:
-    v65 = union_payload v2, 8
-    v66 = strconst "object"
-    call_runtime rt_cast_fail(v66)
-    unreachable
-block23:
-    v67 = strconst "object"
+    v41 = iconst.i32 0
+    v42 = icmp.eq v40, v41
+    v43 = iconst.i32 1
+    v44 = icmp.eq v40, v43
+    v45 = bor v42, v44
+    v46 = iconst.i32 2
+    v47 = icmp.eq v40, v46
+    v48 = bor v45, v47
+    v49 = iconst.i32 3
+    v50 = icmp.eq v40, v49
+    v51 = bor v48, v50
+    v52 = iconst.i32 4
+    v53 = icmp.eq v40, v52
+    v54 = bor v51, v53
+    v55 = iconst.i32 6
+    v56 = icmp.eq v40, v55
+    v57 = bor v54, v56
+    v58 = iconst.i32 7
+    v59 = icmp.eq v40, v58
+    v60 = bor v57, v59
+    v61 = iconst.i32 8
+    v62 = icmp.eq v40, v61
+    v63 = bor v60, v62
+    v64 = iconst.i32 9
+    v65 = icmp.eq v40, v64
+    v66 = bor v63, v65
+    branch v66, block9, block10
+block9:
+    v67 = strconst "object | undefined"
     call_runtime rt_cast_fail(v67)
     unreachable
+block10:
+    v68 = union_tag v2
+    switch v68, block12 [5: block13]
+block11(v69: union<3>):
+    v70 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v11, v69)
+    jump block2(v70)
+block12:
+    v71 = union_tag v2
+    switch v71, block26 [0: block16, 1: block17, 2: block18, 3: block19, 4: block20, 5: block21, 6: block22, 7: block23, 8: block24, 9: block25]
+block13:
+    v72 = union_payload v2, 5
+    v73 = cast.promise<union<0>> v72
+    v74 = promise_of v73
+    branch v74, block14, block15
+block14:
+    v75 = cast.promise<void> v73
+    v76 = make_union 3, 0, v75
+    jump block11(v76)
+block15:
+    jump block12
+block16:
+    v77 = union_payload v2, 0
+    v78 = strconst "object"
+    call_runtime rt_cast_fail(v78)
+    unreachable
+block17:
+    v79 = union_payload v2, 1
+    v80 = strconst "object"
+    call_runtime rt_cast_fail(v80)
+    unreachable
+block18:
+    v81 = union_payload v2, 2
+    v82 = strconst "object"
+    call_runtime rt_cast_fail(v82)
+    unreachable
+block19:
+    v83 = union_payload v2, 3
+    v84 = strconst "object"
+    call_runtime rt_cast_fail(v84)
+    unreachable
+block20:
+    v85 = union_payload v2, 4
+    v86 = strconst "object"
+    call_runtime rt_cast_fail(v86)
+    unreachable
+block21:
+    v87 = union_payload v2, 5
+    v88 = strconst "object"
+    call_runtime rt_cast_fail(v88)
+    unreachable
+block22:
+    v89 = union_payload v2, 6
+    v90 = strconst "object"
+    call_runtime rt_cast_fail(v90)
+    unreachable
+block23:
+    v91 = union_payload v2, 7
+    v92 = strconst "object"
+    call_runtime rt_cast_fail(v92)
+    unreachable
 block24:
-    v68 = undefined
-    v69 = make_union 3, 1, v68
-    jump block25(v69)
-block25(v70: union<3>):
-    jump block9(v70)
-block26(v71: union<1>):
+    v93 = union_payload v2, 8
+    v94 = strconst "object"
+    call_runtime rt_cast_fail(v94)
+    unreachable
+block25:
+    v95 = strconst "object"
+    call_runtime rt_cast_fail(v95)
+    unreachable
+block26:
+    v96 = undefined
+    v97 = make_union 3, 1, v96
+    jump block27(v97)
+block27(v98: union<3>):
+    jump block11(v98)
+block28(v99: union<1>):
     call @"rt:lang/generator.ts#noThrow"() span(114:10)
     unreachable
-block27:
-    v72 = promise_new.heap void span(113:3)
-    promise_resolve v72
-    suspend v72, block30
-block28:
-    v73 = union_payload v4, 0
-    suspend v73, block29
-block29(v74: ptr):
-    v75 = make_union 1, 0, v74
-    jump block26(v75)
+block29:
+    v100 = promise_new.heap void span(113:3)
+    promise_resolve v100
+    suspend v100, block32
 block30:
-    v76 = undefined
-    v77 = make_union 1, 1, v76
-    jump block26(v77)
+    v101 = union_payload v4, 0
+    suspend v101, block31
+block31(v102: ptr):
+    v103 = make_union 1, 0, v102
+    jump block28(v103)
+block32:
+    v104 = undefined
+    v105 = make_union 1, 1, v104
+    jump block28(v105)
 }
 
 fn @"rt:lang/generator.ts#asyncGeneratorOf<Tick, unknown, unknown>"(v0: closure<(f64, union<0>, union<0>, union<0>, closure<(ptr) -> void>, closure<(union<0>) -> void>) -> void>) -> ptr span("rt:lang/generator.ts":343:8) {
@@ -2883,7 +3024,7 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn"(v0: struct
     local how v37
     local sent v39
     local given v46
-    local error v83
+    local error v111
     local this v0
 block0:
     jump block1 span(284:5)
@@ -2964,283 +3105,349 @@ block16:
     v43 = load_field v42, 0
     v44 = load_global 0 span(303:34)
     v45 = fcmp.eq v43, v44 span(303:18)
-    branch v45, block45, block46 span(303:14)
+    branch v45, block47, block48 span(303:14)
 block17:
     jump block1 span(284:5)
 block18(v46: union<3>):
     v47 = instance_of v35, struct<12> span(294:9)
-    branch v47, block41, block42
+    branch v47, block43, block44
 block19:
     v48 = cast.struct<12> v35
     v49 = load_field v48, 2
     v50 = union_tag v49
-    switch v50, block22 [5: block23]
+    v51 = iconst.i32 0
+    v52 = icmp.eq v50, v51
+    v53 = iconst.i32 1
+    v54 = icmp.eq v50, v53
+    v55 = bor v52, v54
+    v56 = iconst.i32 2
+    v57 = icmp.eq v50, v56
+    v58 = bor v55, v57
+    v59 = iconst.i32 3
+    v60 = icmp.eq v50, v59
+    v61 = bor v58, v60
+    v62 = iconst.i32 4
+    v63 = icmp.eq v50, v62
+    v64 = bor v61, v63
+    v65 = iconst.i32 6
+    v66 = icmp.eq v50, v65
+    v67 = bor v64, v66
+    v68 = iconst.i32 7
+    v69 = icmp.eq v50, v68
+    v70 = bor v67, v69
+    v71 = iconst.i32 8
+    v72 = icmp.eq v50, v71
+    v73 = bor v70, v72
+    v74 = iconst.i32 9
+    v75 = icmp.eq v50, v74
+    v76 = bor v73, v75
+    branch v76, block21, block22
 block20:
-    v51 = instance_of v35, struct<13>
-    branch v51, block38, block39
-block21(v52: union<3>):
-    jump block18(v52)
+    v77 = instance_of v35, struct<13>
+    branch v77, block40, block41
+block21:
+    v78 = strconst "object | undefined"
+    call_runtime rt_cast_fail(v78)
+    unreachable
 block22:
-    v53 = union_tag v49
-    switch v53, block36 [0: block26, 1: block27, 2: block28, 3: block29, 4: block30, 5: block31, 6: block32, 7: block33, 8: block34, 9: block35]
-block23:
-    v54 = union_payload v49, 5
-    v55 = cast.promise<union<0>> v54
-    v56 = promise_of v55
-    branch v56, block24, block25
+    v79 = union_tag v49
+    switch v79, block24 [5: block25]
+block23(v80: union<3>):
+    jump block18(v80)
 block24:
-    v57 = cast.promise<void> v55
-    v58 = make_union 3, 0, v57
-    jump block21(v58)
+    v81 = union_tag v49
+    switch v81, block38 [0: block28, 1: block29, 2: block30, 3: block31, 4: block32, 5: block33, 6: block34, 7: block35, 8: block36, 9: block37]
 block25:
-    jump block22
+    v82 = union_payload v49, 5
+    v83 = cast.promise<union<0>> v82
+    v84 = promise_of v83
+    branch v84, block26, block27
 block26:
-    v59 = union_payload v49, 0
-    v60 = strconst "object"
-    call_runtime rt_cast_fail(v60)
-    unreachable
+    v85 = cast.promise<void> v83
+    v86 = make_union 3, 0, v85
+    jump block23(v86)
 block27:
-    v61 = union_payload v49, 1
-    v62 = strconst "object"
-    call_runtime rt_cast_fail(v62)
-    unreachable
+    jump block24
 block28:
-    v63 = union_payload v49, 2
-    v64 = strconst "object"
-    call_runtime rt_cast_fail(v64)
+    v87 = union_payload v49, 0
+    v88 = strconst "object"
+    call_runtime rt_cast_fail(v88)
     unreachable
 block29:
-    v65 = union_payload v49, 3
-    v66 = strconst "object"
-    call_runtime rt_cast_fail(v66)
+    v89 = union_payload v49, 1
+    v90 = strconst "object"
+    call_runtime rt_cast_fail(v90)
     unreachable
 block30:
-    v67 = union_payload v49, 4
-    v68 = strconst "object"
-    call_runtime rt_cast_fail(v68)
+    v91 = union_payload v49, 2
+    v92 = strconst "object"
+    call_runtime rt_cast_fail(v92)
     unreachable
 block31:
-    v69 = union_payload v49, 5
-    v70 = strconst "object"
-    call_runtime rt_cast_fail(v70)
+    v93 = union_payload v49, 3
+    v94 = strconst "object"
+    call_runtime rt_cast_fail(v94)
     unreachable
 block32:
-    v71 = union_payload v49, 6
-    v72 = strconst "object"
-    call_runtime rt_cast_fail(v72)
+    v95 = union_payload v49, 4
+    v96 = strconst "object"
+    call_runtime rt_cast_fail(v96)
     unreachable
 block33:
-    v73 = union_payload v49, 7
-    v74 = strconst "object"
-    call_runtime rt_cast_fail(v74)
+    v97 = union_payload v49, 5
+    v98 = strconst "object"
+    call_runtime rt_cast_fail(v98)
     unreachable
 block34:
-    v75 = union_payload v49, 8
-    v76 = strconst "object"
-    call_runtime rt_cast_fail(v76)
+    v99 = union_payload v49, 6
+    v100 = strconst "object"
+    call_runtime rt_cast_fail(v100)
     unreachable
 block35:
-    v77 = strconst "object"
-    call_runtime rt_cast_fail(v77)
+    v101 = union_payload v49, 7
+    v102 = strconst "object"
+    call_runtime rt_cast_fail(v102)
     unreachable
 block36:
-    v78 = undefined
-    v79 = make_union 3, 1, v78
-    jump block37(v79)
-block37(v80: union<3>):
-    jump block21(v80)
+    v103 = union_payload v49, 8
+    v104 = strconst "object"
+    call_runtime rt_cast_fail(v104)
+    unreachable
+block37:
+    v105 = strconst "object"
+    call_runtime rt_cast_fail(v105)
+    unreachable
 block38:
-    v81 = cast.struct<13> v35
-    v82 = load_field v81, 2
-    jump block18(v82)
-block39:
-    unreachable
-block40(v83: union<0>):
-    v84 = load_field v0, 2 span(295:14)
-    v85 = alloc_heap struct<18> span(300:11)
-    store_field.barrier v85, 0, v0
-    v86 = make_closure @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow", v85
-    v87 = alloc_heap struct<19> span(301:11)
-    store_field.barrier v87, 0, v0
-    v88 = make_closure @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow@2", v87
-    call_indirect v84(v37, v39, v46, v83, v86, v88) span(295:14)
-    jump block17 span(292:7)
+    v106 = undefined
+    v107 = make_union 3, 1, v106
+    jump block39(v107)
+block39(v108: union<3>):
+    jump block23(v108)
+block40:
+    v109 = cast.struct<13> v35
+    v110 = load_field v109, 2
+    jump block18(v110)
 block41:
-    v89 = cast.struct<12> v35 span(294:9)
-    v90 = load_field v89, 3
-    jump block40(v90)
-block42:
-    v91 = instance_of v35, struct<13>
-    branch v91, block43, block44
-block43:
-    v92 = cast.struct<13> v35
-    v93 = load_field v92, 3
-    jump block40(v93)
-block44:
     unreachable
-block45:
-    v94 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(304:14)
-    v95 = instance_of v94, struct<12> span(304:23)
-    branch v95, block49, block50
-block46:
-    v96 = union_payload v11, 0 span(305:18)
-    v97 = cast.struct<12> v96 span(305:26)
-    v98 = load_field v97, 0
-    v99 = load_global 2 span(305:34)
-    v100 = fcmp.eq v98, v99 span(305:18)
-    branch v100, block53, block54 span(305:14)
-block47:
+block42(v111: union<0>):
+    v112 = load_field v0, 2 span(295:14)
+    v113 = alloc_heap struct<18> span(300:11)
+    store_field.barrier v113, 0, v0
+    v114 = make_closure @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow", v113
+    v115 = alloc_heap struct<19> span(301:11)
+    store_field.barrier v115, 0, v0
+    v116 = make_closure @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow@2", v115
+    call_indirect v112(v37, v39, v46, v111, v114, v116) span(295:14)
     jump block17 span(292:7)
-block48(v101: closure<(ptr) -> void>):
-    v102 = undefined span(304:48)
-    v103 = call @"rt:lang/generator.ts#ended<string, void>"(v102) span(304:30)
-    call_indirect v101(v103) span(304:23)
-    jump block47 span(303:14)
+block43:
+    v117 = cast.struct<12> v35 span(294:9)
+    v118 = load_field v117, 3
+    jump block42(v118)
+block44:
+    v119 = instance_of v35, struct<13>
+    branch v119, block45, block46
+block45:
+    v120 = cast.struct<13> v35
+    v121 = load_field v120, 3
+    jump block42(v121)
+block46:
+    unreachable
+block47:
+    v122 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(304:14)
+    v123 = instance_of v122, struct<12> span(304:23)
+    branch v123, block51, block52
+block48:
+    v124 = union_payload v11, 0 span(305:18)
+    v125 = cast.struct<12> v124 span(305:26)
+    v126 = load_field v125, 0
+    v127 = load_global 2 span(305:34)
+    v128 = fcmp.eq v126, v127 span(305:18)
+    branch v128, block55, block56 span(305:14)
 block49:
-    v104 = cast.struct<12> v94 span(304:23)
-    v105 = load_field v104, 4
-    jump block48(v105)
-block50:
-    v106 = instance_of v94, struct<13>
-    branch v106, block51, block52
+    jump block17 span(292:7)
+block50(v129: closure<(ptr) -> void>):
+    v130 = undefined span(304:48)
+    v131 = call @"rt:lang/generator.ts#ended<string, void>"(v130) span(304:30)
+    call_indirect v129(v131) span(304:23)
+    jump block49 span(303:14)
 block51:
-    v107 = cast.struct<13> v94
-    v108 = load_field v107, 4
-    jump block48(v108)
+    v132 = cast.struct<12> v122 span(304:23)
+    v133 = load_field v132, 4
+    jump block50(v133)
 block52:
-    unreachable
+    v134 = instance_of v122, struct<13>
+    branch v134, block53, block54
 block53:
-    v109 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(306:14)
-    v110 = instance_of v109, struct<12> span(306:23)
-    branch v110, block57, block58
+    v135 = cast.struct<13> v122
+    v136 = load_field v135, 4
+    jump block50(v136)
 block54:
-    v111 = strconst "running" span(308:22)
-    store_field.barrier v0, 0, v111 span(308:9)
-    v112 = union_payload v11, 0 span(309:26)
-    v113 = instance_of v112, struct<12> span(309:34)
-    branch v113, block67, block68
+    unreachable
 block55:
-    jump block47 span(303:14)
-block56(v114: closure<(union<0>) -> void>):
-    v115 = union_payload v11, 0 span(306:30)
-    v116 = instance_of v115, struct<12> span(306:38)
-    branch v116, block62, block63
+    v137 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.answer"(v0) span(306:14)
+    v138 = instance_of v137, struct<12> span(306:23)
+    branch v138, block59, block60
+block56:
+    v139 = strconst "running" span(308:22)
+    store_field.barrier v0, 0, v139 span(308:9)
+    v140 = union_payload v11, 0 span(309:26)
+    v141 = instance_of v140, struct<12> span(309:34)
+    branch v141, block69, block70
 block57:
-    v117 = cast.struct<12> v109 span(306:23)
-    v118 = load_field v117, 5
-    jump block56(v118)
-block58:
-    v119 = instance_of v109, struct<13>
-    branch v119, block59, block60
+    jump block49 span(303:14)
+block58(v142: closure<(union<0>) -> void>):
+    v143 = union_payload v11, 0 span(306:30)
+    v144 = instance_of v143, struct<12> span(306:38)
+    branch v144, block64, block65
 block59:
-    v120 = cast.struct<13> v109
-    v121 = load_field v120, 5
-    jump block56(v121)
+    v145 = cast.struct<12> v137 span(306:23)
+    v146 = load_field v145, 5
+    jump block58(v146)
 block60:
-    unreachable
-block61(v122: union<0>):
-    call_indirect v114(v122)
-    jump block55 span(305:14)
+    v147 = instance_of v137, struct<13>
+    branch v147, block61, block62
+block61:
+    v148 = cast.struct<13> v137
+    v149 = load_field v148, 5
+    jump block58(v149)
 block62:
-    v123 = cast.struct<12> v115 span(306:38)
-    v124 = load_field v123, 3
-    jump block61(v124)
-block63:
-    v125 = instance_of v115, struct<13>
-    branch v125, block64, block65
+    unreachable
+block63(v150: union<0>):
+    call_indirect v142(v150)
+    jump block57 span(305:14)
 block64:
-    v126 = cast.struct<13> v115
-    v127 = load_field v126, 3
-    jump block61(v127)
+    v151 = cast.struct<12> v143 span(306:38)
+    v152 = load_field v151, 3
+    jump block63(v152)
 block65:
-    unreachable
-block66(v128: union<3>):
-    v129 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.finish"(v0, v128) span(309:19)
-    jump block55 span(305:14)
+    v153 = instance_of v143, struct<13>
+    branch v153, block66, block67
+block66:
+    v154 = cast.struct<13> v143
+    v155 = load_field v154, 3
+    jump block63(v155)
 block67:
-    v130 = cast.struct<12> v112 span(309:34)
-    v131 = load_field v130, 2
-    v132 = union_tag v131
-    switch v132, block70 [5: block71]
-block68:
-    v133 = instance_of v112, struct<13>
-    branch v133, block86, block87
-block69(v134: union<3>):
-    jump block66(v134)
+    unreachable
+block68(v156: union<3>):
+    v157 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.finish"(v0, v156) span(309:19)
+    jump block57 span(305:14)
+block69:
+    v158 = cast.struct<12> v140 span(309:34)
+    v159 = load_field v158, 2
+    v160 = union_tag v159
+    v161 = iconst.i32 0
+    v162 = icmp.eq v160, v161
+    v163 = iconst.i32 1
+    v164 = icmp.eq v160, v163
+    v165 = bor v162, v164
+    v166 = iconst.i32 2
+    v167 = icmp.eq v160, v166
+    v168 = bor v165, v167
+    v169 = iconst.i32 3
+    v170 = icmp.eq v160, v169
+    v171 = bor v168, v170
+    v172 = iconst.i32 4
+    v173 = icmp.eq v160, v172
+    v174 = bor v171, v173
+    v175 = iconst.i32 6
+    v176 = icmp.eq v160, v175
+    v177 = bor v174, v176
+    v178 = iconst.i32 7
+    v179 = icmp.eq v160, v178
+    v180 = bor v177, v179
+    v181 = iconst.i32 8
+    v182 = icmp.eq v160, v181
+    v183 = bor v180, v182
+    v184 = iconst.i32 9
+    v185 = icmp.eq v160, v184
+    v186 = bor v183, v185
+    branch v186, block71, block72
 block70:
-    v135 = union_tag v131
-    switch v135, block84 [0: block74, 1: block75, 2: block76, 3: block77, 4: block78, 5: block79, 6: block80, 7: block81, 8: block82, 9: block83]
+    v187 = instance_of v140, struct<13>
+    branch v187, block90, block91
 block71:
-    v136 = union_payload v131, 5
-    v137 = cast.promise<union<0>> v136
-    v138 = promise_of v137
-    branch v138, block72, block73
+    v188 = strconst "object | undefined"
+    call_runtime rt_cast_fail(v188)
+    unreachable
 block72:
-    v139 = cast.promise<void> v137
-    v140 = make_union 3, 0, v139
-    jump block69(v140)
-block73:
-    jump block70
+    v189 = union_tag v159
+    switch v189, block74 [5: block75]
+block73(v190: union<3>):
+    jump block68(v190)
 block74:
-    v141 = union_payload v131, 0
-    v142 = strconst "object"
-    call_runtime rt_cast_fail(v142)
-    unreachable
+    v191 = union_tag v159
+    switch v191, block88 [0: block78, 1: block79, 2: block80, 3: block81, 4: block82, 5: block83, 6: block84, 7: block85, 8: block86, 9: block87]
 block75:
-    v143 = union_payload v131, 1
-    v144 = strconst "object"
-    call_runtime rt_cast_fail(v144)
-    unreachable
+    v192 = union_payload v159, 5
+    v193 = cast.promise<union<0>> v192
+    v194 = promise_of v193
+    branch v194, block76, block77
 block76:
-    v145 = union_payload v131, 2
-    v146 = strconst "object"
-    call_runtime rt_cast_fail(v146)
-    unreachable
+    v195 = cast.promise<void> v193
+    v196 = make_union 3, 0, v195
+    jump block73(v196)
 block77:
-    v147 = union_payload v131, 3
-    v148 = strconst "object"
-    call_runtime rt_cast_fail(v148)
-    unreachable
+    jump block74
 block78:
-    v149 = union_payload v131, 4
-    v150 = strconst "object"
-    call_runtime rt_cast_fail(v150)
+    v197 = union_payload v159, 0
+    v198 = strconst "object"
+    call_runtime rt_cast_fail(v198)
     unreachable
 block79:
-    v151 = union_payload v131, 5
-    v152 = strconst "object"
-    call_runtime rt_cast_fail(v152)
+    v199 = union_payload v159, 1
+    v200 = strconst "object"
+    call_runtime rt_cast_fail(v200)
     unreachable
 block80:
-    v153 = union_payload v131, 6
-    v154 = strconst "object"
-    call_runtime rt_cast_fail(v154)
+    v201 = union_payload v159, 2
+    v202 = strconst "object"
+    call_runtime rt_cast_fail(v202)
     unreachable
 block81:
-    v155 = union_payload v131, 7
-    v156 = strconst "object"
-    call_runtime rt_cast_fail(v156)
+    v203 = union_payload v159, 3
+    v204 = strconst "object"
+    call_runtime rt_cast_fail(v204)
     unreachable
 block82:
-    v157 = union_payload v131, 8
-    v158 = strconst "object"
-    call_runtime rt_cast_fail(v158)
+    v205 = union_payload v159, 4
+    v206 = strconst "object"
+    call_runtime rt_cast_fail(v206)
     unreachable
 block83:
-    v159 = strconst "object"
-    call_runtime rt_cast_fail(v159)
+    v207 = union_payload v159, 5
+    v208 = strconst "object"
+    call_runtime rt_cast_fail(v208)
     unreachable
 block84:
-    v160 = undefined
-    v161 = make_union 3, 1, v160
-    jump block85(v161)
-block85(v162: union<3>):
-    jump block69(v162)
+    v209 = union_payload v159, 6
+    v210 = strconst "object"
+    call_runtime rt_cast_fail(v210)
+    unreachable
+block85:
+    v211 = union_payload v159, 7
+    v212 = strconst "object"
+    call_runtime rt_cast_fail(v212)
+    unreachable
 block86:
-    v163 = cast.struct<13> v112
-    v164 = load_field v163, 2
-    jump block66(v164)
+    v213 = union_payload v159, 8
+    v214 = strconst "object"
+    call_runtime rt_cast_fail(v214)
+    unreachable
 block87:
+    v215 = strconst "object"
+    call_runtime rt_cast_fail(v215)
+    unreachable
+block88:
+    v216 = undefined
+    v217 = make_union 3, 1, v216
+    jump block89(v217)
+block89(v218: union<3>):
+    jump block73(v218)
+block90:
+    v219 = cast.struct<13> v140
+    v220 = load_field v219, 2
+    jump block68(v220)
+block91:
     unreachable
 }
 
@@ -3600,55 +3807,64 @@ block26:
     v74 = union_tag v42
     v75 = iconst.i32 0
     v76 = icmp.eq v74, v75
-    v77 = iconst.i32 2
+    v77 = iconst.i32 1
     v78 = icmp.eq v74, v77
     v79 = bor v76, v78
-    v80 = iconst.i32 3
+    v80 = iconst.i32 2
     v81 = icmp.eq v74, v80
     v82 = bor v79, v81
-    v83 = iconst.i32 4
+    v83 = iconst.i32 3
     v84 = icmp.eq v74, v83
     v85 = bor v82, v84
-    v86 = iconst.i32 6
+    v86 = iconst.i32 4
     v87 = icmp.eq v74, v86
     v88 = bor v85, v87
-    v89 = iconst.i32 7
+    v89 = iconst.i32 6
     v90 = icmp.eq v74, v89
     v91 = bor v88, v90
-    v92 = iconst.i32 8
+    v92 = iconst.i32 7
     v93 = icmp.eq v74, v92
     v94 = bor v91, v93
-    branch v94, block27, block28
+    v95 = iconst.i32 8
+    v96 = icmp.eq v74, v95
+    v97 = bor v94, v96
+    v98 = iconst.i32 9
+    v99 = icmp.eq v74, v98
+    v100 = bor v97, v99
+    v101 = iconst.i32 10
+    v102 = icmp.eq v74, v101
+    v103 = bor v100, v102
+    branch v103, block27, block28
 block27:
-    v95 = strconst "object"
-    call_runtime rt_cast_fail(v95)
+    v104 = strconst "object"
+    call_runtime rt_cast_fail(v104)
     unreachable
 block28:
-    v96 = union_payload v42, 5
-    jump block20(v96)
-block29(v97: ptr):
-    v98 = fconst.f64 1.0
-    v99 = undefined
-    v100 = make_union 0, 10, v99
-    v101 = make_union 0, 10, v99
-    v102 = make_union 0, 10, v99
-    v103 = call_indirect v5(v98, v100, v101, v102) unwind block31
-    suspend v103, block33 unwind block31
+    v105 = union_payload v42, 5
+    jump block20(v105)
+block29(v106: ptr):
+    v107 = fconst.f64 1.0
+    v108 = undefined
+    v109 = make_union 0, 10, v108
+    v110 = make_union 0, 10, v108
+    v111 = make_union 0, 10, v108
+    v112 = call_indirect v5(v107, v109, v110, v111) unwind block31
+    suspend v112, block33 unwind block31
 block30:
-    v104 = fconst.f64 1.0
-    v105 = undefined
-    v106 = make_union 0, 10, v105
-    v107 = make_union 0, 10, v105
-    v108 = make_union 0, 10, v105
-    v109 = call_indirect v5(v104, v106, v107, v108)
-    suspend v109, block34
-block31(v110: ptr):
-    throw v97
+    v113 = fconst.f64 1.0
+    v114 = undefined
+    v115 = make_union 0, 10, v114
+    v116 = make_union 0, 10, v114
+    v117 = make_union 0, 10, v114
+    v118 = call_indirect v5(v113, v115, v116, v117)
+    suspend v118, block34
+block31(v119: ptr):
+    throw v106
 block32:
-    throw v97
-block33(v111: ptr):
+    throw v106
+block33(v120: ptr):
     jump block32
-block34(v112: ptr):
+block34(v121: ptr):
     return v37
 }
 
@@ -3727,8 +3943,8 @@ block19:
     v35 = instance_of v21, struct<6>
     branch v35, block21, block22
 block20(v36: str):
-    v37 = call_indirect v1(v36) unwind block27 span(8:12)
-    jump block28 span(8:5)
+    v37 = call_indirect v1(v36) unwind block29 span(8:12)
+    jump block30 span(8:5)
 block21:
     v38 = cast.struct<6> v21 span(7:3)
     v39 = load_field v38, 0
@@ -3777,31 +3993,67 @@ block25:
     call_runtime rt_cast_fail(v73)
     unreachable
 block26:
-    v74 = union_payload v42, 6
-    jump block20(v74)
-block27(v75: ptr):
-    v76 = fconst.f64 1.0
-    v77 = undefined
-    v78 = make_union 0, 10, v77
-    v79 = make_union 0, 10, v77
-    v80 = make_union 0, 10, v77
-    v81 = call_indirect v5(v76, v78, v79, v80) unwind block29
-    suspend v81, block31 unwind block29
+    v74 = union_tag v42
+    v75 = iconst.i32 0
+    v76 = icmp.eq v74, v75
+    v77 = iconst.i32 1
+    v78 = icmp.eq v74, v77
+    v79 = bor v76, v78
+    v80 = iconst.i32 2
+    v81 = icmp.eq v74, v80
+    v82 = bor v79, v81
+    v83 = iconst.i32 3
+    v84 = icmp.eq v74, v83
+    v85 = bor v82, v84
+    v86 = iconst.i32 4
+    v87 = icmp.eq v74, v86
+    v88 = bor v85, v87
+    v89 = iconst.i32 5
+    v90 = icmp.eq v74, v89
+    v91 = bor v88, v90
+    v92 = iconst.i32 7
+    v93 = icmp.eq v74, v92
+    v94 = bor v91, v93
+    v95 = iconst.i32 8
+    v96 = icmp.eq v74, v95
+    v97 = bor v94, v96
+    v98 = iconst.i32 9
+    v99 = icmp.eq v74, v98
+    v100 = bor v97, v99
+    v101 = iconst.i32 10
+    v102 = icmp.eq v74, v101
+    v103 = bor v100, v102
+    branch v103, block27, block28
+block27:
+    v104 = strconst "string"
+    call_runtime rt_cast_fail(v104)
+    unreachable
 block28:
-    v82 = fconst.f64 1.0
-    v83 = undefined
-    v84 = make_union 0, 10, v83
-    v85 = make_union 0, 10, v83
-    v86 = make_union 0, 10, v83
-    v87 = call_indirect v5(v82, v84, v85, v86)
-    suspend v87, block32
-block29(v88: ptr):
-    throw v75
+    v105 = union_payload v42, 6
+    jump block20(v105)
+block29(v106: ptr):
+    v107 = fconst.f64 1.0
+    v108 = undefined
+    v109 = make_union 0, 10, v108
+    v110 = make_union 0, 10, v108
+    v111 = make_union 0, 10, v108
+    v112 = call_indirect v5(v107, v109, v110, v111) unwind block31
+    suspend v112, block33 unwind block31
 block30:
-    throw v75
-block31(v89: ptr):
-    jump block30
-block32(v90: ptr):
+    v113 = fconst.f64 1.0
+    v114 = undefined
+    v115 = make_union 0, 10, v114
+    v116 = make_union 0, 10, v114
+    v117 = make_union 0, 10, v114
+    v118 = call_indirect v5(v113, v115, v116, v117)
+    suspend v118, block34
+block31(v119: ptr):
+    throw v106
+block32:
+    throw v106
+block33(v120: ptr):
+    jump block32
+block34(v121: ptr):
     return v37
 }
 
@@ -3900,129 +4152,138 @@ block9:
     v50 = union_tag v18
     v51 = iconst.i32 0
     v52 = icmp.eq v50, v51
-    v53 = iconst.i32 2
+    v53 = iconst.i32 1
     v54 = icmp.eq v50, v53
     v55 = bor v52, v54
-    v56 = iconst.i32 3
+    v56 = iconst.i32 2
     v57 = icmp.eq v50, v56
     v58 = bor v55, v57
-    v59 = iconst.i32 4
+    v59 = iconst.i32 3
     v60 = icmp.eq v50, v59
     v61 = bor v58, v60
-    v62 = iconst.i32 6
+    v62 = iconst.i32 4
     v63 = icmp.eq v50, v62
     v64 = bor v61, v63
-    v65 = iconst.i32 7
+    v65 = iconst.i32 6
     v66 = icmp.eq v50, v65
     v67 = bor v64, v66
-    v68 = iconst.i32 8
+    v68 = iconst.i32 7
     v69 = icmp.eq v50, v68
     v70 = bor v67, v69
-    branch v70, block10, block11
+    v71 = iconst.i32 8
+    v72 = icmp.eq v50, v71
+    v73 = bor v70, v72
+    v74 = iconst.i32 9
+    v75 = icmp.eq v50, v74
+    v76 = bor v73, v75
+    v77 = iconst.i32 10
+    v78 = icmp.eq v50, v77
+    v79 = bor v76, v78
+    branch v79, block10, block11
 block10:
-    v71 = strconst "object"
-    call_runtime rt_cast_fail(v71) unwind block2(v6)
+    v80 = strconst "object"
+    call_runtime rt_cast_fail(v80) unwind block2(v6)
     unreachable
 block11:
-    v72 = union_payload v18, 5
-    jump block3(v72)
+    v81 = union_payload v18, 5
+    jump block3(v81)
 block12:
     jump block3(v9)
-block13(v73: f64, v74: union<0>, v75: union<0>, v76: union<0>, v77: closure<(ptr) -> void>, v78: closure<(union<0>) -> void>):
-    v79 = fconst.f64 0.0
-    v80 = fcmp.eq v73, v79
-    branch v80, block14, block15
+block13(v82: f64, v83: union<0>, v84: union<0>, v85: union<0>, v86: closure<(ptr) -> void>, v87: closure<(union<0>) -> void>):
+    v88 = fconst.f64 0.0
+    v89 = fcmp.eq v82, v88
+    branch v89, block14, block15
 block14:
-    v81 = undefined span(25:17)
-    v82 = make_union 0, 10, v81
-    v83 = call @"rt:lang/generator.ts#ended<Tick, unknown>"(v82)
-    call_indirect v77(v83)
+    v90 = undefined span(25:17)
+    v91 = make_union 0, 10, v90
+    v92 = call @"rt:lang/generator.ts#ended<Tick, unknown>"(v91)
+    call_indirect v86(v92)
     return
 block15:
-    v84 = fconst.f64 1.0 span(26:7)
-    v85 = fcmp.eq v73, v84
-    branch v85, block16, block17
+    v93 = fconst.f64 1.0 span(26:7)
+    v94 = fcmp.eq v82, v93
+    branch v94, block16, block17
 block16:
-    v86 = union_tag v75
-    switch v86, block19 [5: block20]
+    v95 = union_tag v84
+    switch v95, block19 [5: block20]
 block17:
-    v87 = union_tag v76
-    switch v87, block35 [0: block25, 1: block26, 2: block27, 3: block28, 4: block29, 5: block30, 6: block31, 7: block32, 8: block33, 9: block34]
-block18(v88: union<0>):
-    v89 = call @"rt:lang/generator.ts#ended<Tick, unknown>"(v88)
-    call_indirect v77(v89)
+    v96 = union_tag v85
+    switch v96, block35 [0: block25, 1: block26, 2: block27, 3: block28, 4: block29, 5: block30, 6: block31, 7: block32, 8: block33, 9: block34]
+block18(v97: union<0>):
+    v98 = call @"rt:lang/generator.ts#ended<Tick, unknown>"(v97)
+    call_indirect v86(v98)
     return
 block19:
-    v90 = promise_new.heap void
-    promise_resolve v90
-    suspend v90, block24 unwind block2(v78)
+    v99 = promise_new.heap void
+    promise_resolve v99
+    suspend v99, block24 unwind block2(v87)
 block20:
-    v91 = union_payload v75, 5
-    v92 = cast.promise<union<0>> v91
-    v93 = promise_of v92
-    branch v93, block21, block22
+    v100 = union_payload v84, 5
+    v101 = cast.promise<union<0>> v100
+    v102 = promise_of v101
+    branch v102, block21, block22
 block21:
-    suspend v92, block23 unwind block2(v78)
+    suspend v101, block23 unwind block2(v87)
 block22:
     jump block19
-block23(v94: union<0>):
-    jump block18(v94)
+block23(v103: union<0>):
+    jump block18(v103)
 block24:
-    jump block18(v75)
+    jump block18(v84)
 block25:
-    v95 = union_payload v76, 0
-    v96 = undefined
-    v97 = cast.ptr v96
-    jump block36(v97)
-block26:
-    v98 = union_payload v76, 1
-    v99 = undefined
-    v100 = cast.ptr v99
-    jump block36(v100)
-block27:
-    v101 = union_payload v76, 2
-    v102 = undefined
-    v103 = cast.ptr v102
-    jump block36(v103)
-block28:
-    v104 = union_payload v76, 3
+    v104 = union_payload v85, 0
     v105 = undefined
     v106 = cast.ptr v105
     jump block36(v106)
-block29:
-    v107 = union_payload v76, 4
+block26:
+    v107 = union_payload v85, 1
     v108 = undefined
     v109 = cast.ptr v108
     jump block36(v109)
-block30:
-    v110 = union_payload v76, 5
-    jump block36(v110)
-block31:
-    v111 = union_payload v76, 6
+block27:
+    v110 = union_payload v85, 2
+    v111 = undefined
     v112 = cast.ptr v111
     jump block36(v112)
-block32:
-    v113 = union_payload v76, 7
+block28:
+    v113 = union_payload v85, 3
     v114 = undefined
     v115 = cast.ptr v114
     jump block36(v115)
-block33:
-    v116 = union_payload v76, 8
+block29:
+    v116 = union_payload v85, 4
     v117 = undefined
     v118 = cast.ptr v117
     jump block36(v118)
+block30:
+    v119 = union_payload v85, 5
+    jump block36(v119)
+block31:
+    v120 = union_payload v85, 6
+    v121 = cast.ptr v120
+    jump block36(v121)
+block32:
+    v122 = union_payload v85, 7
+    v123 = undefined
+    v124 = cast.ptr v123
+    jump block36(v124)
+block33:
+    v125 = union_payload v85, 8
+    v126 = undefined
+    v127 = cast.ptr v126
+    jump block36(v127)
 block34:
-    v119 = null
-    v120 = cast.ptr v119
-    jump block36(v120)
+    v128 = null
+    v129 = cast.ptr v128
+    jump block36(v129)
 block35:
-    v121 = undefined
-    v122 = cast.ptr v121
-    jump block36(v122)
-block36(v123: ptr):
-    v124 = checked_cast v123, struct<8> unwind block2(v78)
-    v125 = cast.ptr v124
-    throw v125 unwind block2(v78)
+    v130 = undefined
+    v131 = cast.ptr v130
+    jump block36(v131)
+block36(v132: ptr):
+    v133 = checked_cast v132, struct<8> unwind block2(v87)
+    v134 = cast.ptr v133
+    throw v134 unwind block2(v87)
 }
 
 fn @main.ts#run.@function(v0: ptr) -> ptr span(main.ts:25:17) {
@@ -4228,7 +4489,7 @@ block4:
 block5:
     v20 = fconst.f64 1.0 span(17:44)
     v21 = fsub v13, v20 span(17:38)
-    jump block3(v87, v88, v21) span(17:5)
+    jump block3(v96, v97, v21) span(17:5)
 block6:
     v22 = undefined span(16:3)
     v23 = make_union 0, 10, v22
@@ -4286,125 +4547,134 @@ block13:
     v60 = union_tag v28
     v61 = iconst.i32 0
     v62 = icmp.eq v60, v61
-    v63 = iconst.i32 2
+    v63 = iconst.i32 1
     v64 = icmp.eq v60, v63
     v65 = bor v62, v64
-    v66 = iconst.i32 3
+    v66 = iconst.i32 2
     v67 = icmp.eq v60, v66
     v68 = bor v65, v67
-    v69 = iconst.i32 4
+    v69 = iconst.i32 3
     v70 = icmp.eq v60, v69
     v71 = bor v68, v70
-    v72 = iconst.i32 6
+    v72 = iconst.i32 4
     v73 = icmp.eq v60, v72
     v74 = bor v71, v73
-    v75 = iconst.i32 7
+    v75 = iconst.i32 6
     v76 = icmp.eq v60, v75
     v77 = bor v74, v76
-    v78 = iconst.i32 8
+    v78 = iconst.i32 7
     v79 = icmp.eq v60, v78
     v80 = bor v77, v79
-    branch v80, block14, block15
+    v81 = iconst.i32 8
+    v82 = icmp.eq v60, v81
+    v83 = bor v80, v82
+    v84 = iconst.i32 9
+    v85 = icmp.eq v60, v84
+    v86 = bor v83, v85
+    v87 = iconst.i32 10
+    v88 = icmp.eq v60, v87
+    v89 = bor v86, v88
+    branch v89, block14, block15
 block14:
-    v81 = strconst "object"
-    call_runtime rt_cast_fail(v81) unwind block2(v12)
+    v90 = strconst "object"
+    call_runtime rt_cast_fail(v90) unwind block2(v12)
     unreachable
 block15:
-    v82 = union_payload v28, 5
-    jump block7(v82)
+    v91 = union_payload v28, 5
+    jump block7(v91)
 block16:
     jump block7(v17)
-block17(v83: f64, v84: union<0>, v85: union<0>, v86: union<0>, v87: closure<(ptr) -> void>, v88: closure<(union<0>) -> void>):
-    v89 = fconst.f64 0.0
-    v90 = fcmp.eq v83, v89
-    branch v90, block18, block19
+block17(v92: f64, v93: union<0>, v94: union<0>, v95: union<0>, v96: closure<(ptr) -> void>, v97: closure<(union<0>) -> void>):
+    v98 = fconst.f64 0.0
+    v99 = fcmp.eq v92, v98
+    branch v99, block18, block19
 block18:
     jump block5 span(17:5)
 block19:
-    v91 = fconst.f64 1.0 span(18:7)
-    v92 = fcmp.eq v83, v91
-    branch v92, block20, block21
+    v100 = fconst.f64 1.0 span(18:7)
+    v101 = fcmp.eq v92, v100
+    branch v101, block20, block21
 block20:
-    v93 = union_tag v85
-    switch v93, block23 [5: block24]
+    v102 = union_tag v94
+    switch v102, block23 [5: block24]
 block21:
-    v94 = union_tag v86
-    switch v94, block39 [0: block29, 1: block30, 2: block31, 3: block32, 4: block33, 5: block34, 6: block35, 7: block36, 8: block37, 9: block38]
-block22(v95: union<0>):
-    v96 = call @"rt:lang/generator.ts#ended<Tick, unknown>"(v95)
-    call_indirect v87(v96)
+    v103 = union_tag v95
+    switch v103, block39 [0: block29, 1: block30, 2: block31, 3: block32, 4: block33, 5: block34, 6: block35, 7: block36, 8: block37, 9: block38]
+block22(v104: union<0>):
+    v105 = call @"rt:lang/generator.ts#ended<Tick, unknown>"(v104)
+    call_indirect v96(v105)
     return
 block23:
-    v97 = promise_new.heap void
-    promise_resolve v97
-    suspend v97, block28 unwind block2(v88)
+    v106 = promise_new.heap void
+    promise_resolve v106
+    suspend v106, block28 unwind block2(v97)
 block24:
-    v98 = union_payload v85, 5
-    v99 = cast.promise<union<0>> v98
-    v100 = promise_of v99
-    branch v100, block25, block26
+    v107 = union_payload v94, 5
+    v108 = cast.promise<union<0>> v107
+    v109 = promise_of v108
+    branch v109, block25, block26
 block25:
-    suspend v99, block27 unwind block2(v88)
+    suspend v108, block27 unwind block2(v97)
 block26:
     jump block23
-block27(v101: union<0>):
-    jump block22(v101)
+block27(v110: union<0>):
+    jump block22(v110)
 block28:
-    jump block22(v85)
+    jump block22(v94)
 block29:
-    v102 = union_payload v86, 0
-    v103 = undefined
-    v104 = cast.ptr v103
-    jump block40(v104)
-block30:
-    v105 = union_payload v86, 1
-    v106 = undefined
-    v107 = cast.ptr v106
-    jump block40(v107)
-block31:
-    v108 = union_payload v86, 2
-    v109 = undefined
-    v110 = cast.ptr v109
-    jump block40(v110)
-block32:
-    v111 = union_payload v86, 3
+    v111 = union_payload v95, 0
     v112 = undefined
     v113 = cast.ptr v112
     jump block40(v113)
-block33:
-    v114 = union_payload v86, 4
+block30:
+    v114 = union_payload v95, 1
     v115 = undefined
     v116 = cast.ptr v115
     jump block40(v116)
-block34:
-    v117 = union_payload v86, 5
-    jump block40(v117)
-block35:
-    v118 = union_payload v86, 6
+block31:
+    v117 = union_payload v95, 2
+    v118 = undefined
     v119 = cast.ptr v118
     jump block40(v119)
-block36:
-    v120 = union_payload v86, 7
+block32:
+    v120 = union_payload v95, 3
     v121 = undefined
     v122 = cast.ptr v121
     jump block40(v122)
-block37:
-    v123 = union_payload v86, 8
+block33:
+    v123 = union_payload v95, 4
     v124 = undefined
     v125 = cast.ptr v124
     jump block40(v125)
+block34:
+    v126 = union_payload v95, 5
+    jump block40(v126)
+block35:
+    v127 = union_payload v95, 6
+    v128 = cast.ptr v127
+    jump block40(v128)
+block36:
+    v129 = union_payload v95, 7
+    v130 = undefined
+    v131 = cast.ptr v130
+    jump block40(v131)
+block37:
+    v132 = union_payload v95, 8
+    v133 = undefined
+    v134 = cast.ptr v133
+    jump block40(v134)
 block38:
-    v126 = null
-    v127 = cast.ptr v126
-    jump block40(v127)
+    v135 = null
+    v136 = cast.ptr v135
+    jump block40(v136)
 block39:
-    v128 = undefined
-    v129 = cast.ptr v128
-    jump block40(v129)
-block40(v130: ptr):
-    v131 = checked_cast v130, struct<8> unwind block2(v88)
-    v132 = cast.ptr v131
-    throw v132 unwind block2(v88)
+    v137 = undefined
+    v138 = cast.ptr v137
+    jump block40(v138)
+block40(v139: ptr):
+    v140 = checked_cast v139, struct<8> unwind block2(v97)
+    v141 = cast.ptr v140
+    throw v141 unwind block2(v97)
 }
 
 fn @"main.ts#Countdown.[Symbol.asyncIterator]"(v0: struct<0>) -> ptr span(main.ts:16:3) {

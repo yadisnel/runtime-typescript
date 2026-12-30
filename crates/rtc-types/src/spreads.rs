@@ -276,6 +276,9 @@ impl Checker {
             });
         }
         let given = self.tuple_of(&elements);
+        if let (Some(first), Some(last)) = (passed.first(), passed.last()) {
+            self.record_lost(Span { lo: first.span().lo, hi: last.span().hi }, given, rest);
+        }
         if self.has_error(given) || self.assignable(given, rest) {
             return;
         }
@@ -384,6 +387,13 @@ impl Checker {
         passed
     }
 
+    /// Records that one of the values that the spread at `at` passes has an `any` where `target` has another type.
+    fn note_lost(&mut self, at: Span, ty: TypeId, target: TypeId) {
+        if self.loses_any(ty, target) {
+            self.ir.lost_any(self.file, at, Some((ty, target)));
+        }
+    }
+
     /// Checks a value against the parameter that takes it: TS2556 for a spread of unknown length at one that is no rest.
     fn pass(&mut self, value: &Passed<'_>, param: Option<&Parameter>) {
         match value {
@@ -393,6 +403,7 @@ impl Checker {
             }
             Passed::Element(ty, at) => {
                 let target = self.param_target(param);
+                self.note_lost(*at, *ty, target);
                 if !self.assignable(*ty, target) {
                     let message = self.not_assignable(*ty, target, true);
                     self.report(codes::NOT_ASSIGNABLE, *at, message);
@@ -410,6 +421,7 @@ impl Checker {
                     return;
                 }
                 let (source, target) = (self.element_of(*ty), self.element_of(rest.ty));
+                self.note_lost(*at, source, target);
                 if !self.assignable(source, target) {
                     let message = self.not_assignable(*ty, rest.ty, true);
                     self.report(codes::NOT_ASSIGNABLE, *at, message);

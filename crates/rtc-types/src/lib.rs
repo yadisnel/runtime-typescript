@@ -26,6 +26,8 @@ mod alias_cycles;
 mod aliases;
 mod ambient;
 mod annex_b;
+mod any_lost;
+mod any_use;
 mod application;
 mod arithmetic;
 mod array_interfaces;
@@ -547,6 +549,7 @@ fn check_texts<'r>(
     check_modules(&mut checker, &modules, late.as_ref().map_or(&[], |late| late));
     let functions = late.map(|late| check_functions(&mut checker, &mut files, &mut modules, late, &text_of_functions));
     checker.report_deferred_reads();
+    checker.settle_elements();
     let errors = checker.declared.errors;
     if errors.is_some_and(|errors| checker.modules.iter().all(|module| !module.imports.contains(&errors))) {
         modules.truncate(files.len() - 1);
@@ -571,7 +574,8 @@ fn check_texts<'r>(
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     if is_strict {
-        let strict = strict_rules::check(&program, &texts, &diagnostics);
+        let mut strict = strict_rules::check(&program, &texts, &diagnostics);
+        any_use::keep_uses(&mut strict, &diagnostics, (&program, written), &checker.links);
         diagnostics.extend(strict);
     }
     diagnostics.retain(|d| d.file < written);
@@ -678,7 +682,7 @@ fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
                 _ if symbol.depth == 1 => ir::SymbolKind::ModuleBinding,
                 _ => ir::SymbolKind::Local,
             };
-            let ty = types[symbol.alias.unwrap_or(index)];
+            let ty = types[checker.declared_symbol(index)];
             ir::SymbolInfo {
                 name: symbol.name.clone(),
                 kind,

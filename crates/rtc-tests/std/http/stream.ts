@@ -26,6 +26,14 @@ async function failure(response: Response): Promise<string> {
   }
 }
 
+function refused(make: () => Response): string {
+  try {
+    return `${make().status}`;
+  } catch (error) {
+    return error instanceof Error ? `${error.code}` : "another";
+  }
+}
+
 export async function run(): Promise<string> {
   const ctx = Ctx.of(new Request("https://a.example/"), {});
   const log: string[] = [];
@@ -49,5 +57,17 @@ export async function run(): Promise<string> {
   await reader?.cancel();
 
   log.push(await failure(ctx.stream(broken())));
+
+  const texts = new ReadableStream<string>({
+    start(controller) {
+      controller.enqueue("ñ");
+      controller.close();
+    },
+  });
+  log.push(await ctx.stream(texts).text());
+  log.push(refused(() => ctx.stream(texts)));
+  const held = new ReadableStream<string>();
+  held.getReader();
+  log.push(refused(() => ctx.stream(held)));
   return log.join("\n");
 }

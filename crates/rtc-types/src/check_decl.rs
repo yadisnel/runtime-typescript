@@ -1447,6 +1447,7 @@ impl Checker {
             let message = self.not_assignable(awaited, target, false);
             self.report(codes::NOT_ASSIGNABLE, at, message);
         }
+        self.record_awaited(arg, (ty, awaited), target);
         ty
     }
 

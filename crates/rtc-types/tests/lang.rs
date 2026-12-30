@@ -42,6 +42,11 @@ fn the_modules_that_join_a_program_have_what_they_import() {
         for (_, rest) in
             text_of(name).match_indices(" from \"").map(|(at, from)| text_of(name).split_at(at + from.len()))
         {
+            let line = text_of(name)[..text_of(name).len() - rest.len()].lines().last().expect("a line");
+            // The example of a comment imports from the modules of the library, not from its files.
+            if line.starts_with(" *") || line.starts_with("   *") {
+                continue;
+            }
             let (path, _) = rest.split_once('"').expect("the end of the path");
             let imported = match path.strip_prefix("./") {
                 Some(file) => format!("{folder}/{file}"),

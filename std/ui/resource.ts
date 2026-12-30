@@ -1,4 +1,5 @@
 // The data that a component waits for (042 R5).
+import { retyped } from "../lang/native.ts";
 import { requests, Suspended } from "./component.ts";
 
 /** How the reading of a resource goes. */
@@ -45,7 +46,9 @@ class Asked<T> {
 export function resource<T, S>(source: () => S, fetcher: (source: S) => Promise<T>): Resource<T> {
   const all = requests();
   const known = all.take(() => new Asked(() => fetcher(source())));
-  const asked = known instanceof Asked ? known as Asked<T> : new Asked(() => fetcher(source()));
+  const asked = known instanceof Asked
+    ? retyped<typeof known, Asked<T>>(known)
+    : new Asked(() => fetcher(source()));
   const get = (): T => {
     if (asked.isLoading) {
       throw new Suspended(asked.ended, all);

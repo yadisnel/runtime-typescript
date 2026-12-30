@@ -204,7 +204,7 @@ export class Inspector {
     return this.#braced(parts, `Map(${map.size}) {`, level);
   }
 
-  #set(set: ReadonlySet<unknown>, level: number): string {
+  #set(set: Set<unknown>, level: number): string {
     const parts: string[] = [];
     for (const value of set) {
       parts.push(this.#held(value, level));

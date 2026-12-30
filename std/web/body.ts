@@ -38,7 +38,7 @@ export interface KeptBody {
 /** A body that is all in memory. Nobody writes its bytes. */
 type Content = string | Uint8Array;
 
-function used(): TypeError {
+export function used(): TypeError {
   const error = new TypeError("The body was already read");
   error.code = "ERR_BODY_USED";
   return error;

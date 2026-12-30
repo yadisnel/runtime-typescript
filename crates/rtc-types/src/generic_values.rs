@@ -12,7 +12,7 @@ type Inferences = Vec<(u32, TypeId)>;
 
 impl Checker {
     /// The signature of a type that is one function without properties; `null` and `undefined` beside it are left out.
-    fn lone_function(&mut self, ty: TypeId) -> Option<Signature> {
+    pub(crate) fn lone_function(&mut self, ty: TypeId) -> Option<Signature> {
         let ty = self.types.expand(ty);
         let ty = self.without(ty, &[well_known::NULL, well_known::UNDEFINED]);
         let ty = self.types.expand(ty);

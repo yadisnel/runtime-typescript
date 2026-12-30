@@ -43,6 +43,12 @@ impl Checker {
             self.check_expr(expr, Some(target));
             self.diagnostics.truncate(reported);
         }
+        // A cast to a member of a union takes the values of that member.
+        if self.types.members(source).contains(&target) {
+            self.record_any(expr, target, target);
+        } else {
+            self.record_any(expr, source, target);
+        }
         target
     }
 

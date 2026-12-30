@@ -245,6 +245,13 @@ impl Walk {
     }
 }
 
+/// The modules that `module` takes names from.
+pub(crate) fn sources(module: &Module) -> impl Iterator<Item = &str> {
+    // An import for its effects gives no name: it may be of a file that is no module.
+    let gives_names = |item: &&ModuleItem| !matches!(item, ModuleItem::ModuleDecl(ModuleDecl::Import(import)) if import.specifiers.is_empty());
+    module.body.iter().filter(gives_names).filter_map(source)
+}
+
 /// The module an import or a re-export names.
 fn source(item: &ModuleItem) -> Option<&str> {
     let ModuleItem::ModuleDecl(decl) = item else { return None };

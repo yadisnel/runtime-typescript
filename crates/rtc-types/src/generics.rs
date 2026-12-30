@@ -258,6 +258,7 @@ impl Checker {
             self.infer(wanted, receiver, &signature.type_params, &mut map);
         }
         self.declared.composed.clear();
+        self.declared.given_any.clear();
         let mut generic = Vec::new();
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
@@ -269,6 +270,9 @@ impl Checker {
                 break;
             }
             let target = if param.rest { self.element_of(param.ty) } else { param.ty };
+            if *arg == well_known::ERROR {
+                continue;
+            }
             if self.waits_for_context(*arg, target) {
                 generic.push((target, *arg));
             } else {
@@ -307,7 +311,9 @@ impl Checker {
         let mut told = Vec::new();
         if let Some(expected) = return_context {
             let around = std::mem::take(&mut self.declared.found);
+            let given = self.declared.given_any.clone();
             self.infer(signature.ret, expected, &signature.type_params, &mut told);
+            self.declared.given_any = given;
             self.declared.found = around;
         }
         // What breaks the constraint of a parameter is a result that no call gives.
@@ -411,6 +417,7 @@ impl Checker {
     ) -> Signature {
         let map = if given.is_empty() { self.inferred(signature, args, return_context) } else { Vec::new() };
         let composed = std::mem::take(&mut self.declared.composed);
+        let given_any = std::mem::take(&mut self.declared.given_any);
         let mut full = Vec::new();
         for (i, param) in signature.type_params.iter().enumerate() {
             if let Some(given) = given.get(i) {
@@ -426,6 +433,7 @@ impl Checker {
                 .filter(|ty| constraint.is_none_or(|c| given.len() > i || self.keeps_constraint(*param, *ty, c)));
             // A default may name the parameters before it.
             let default = self.types.type_default(*param).map(|ty| self.types.substitute(ty, &full));
+            let default = if given_any.contains(param) { Some(well_known::ERROR) } else { default };
             let ty = inferred.or(default).or(constraint).unwrap_or(well_known::UNKNOWN);
             full.push((*param, ty));
         }
@@ -773,7 +781,7 @@ impl Checker {
     /// Infers the type parameters of `params` that `target` mentions from a value of type `source` given for it.
     pub(crate) fn infer(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         if source == well_known::ERROR {
-            return;
+            return self.give_any(target, params);
         }
         let (source, target) = self.inferred_sides(source, target);
         // Each member of a union gives what it tells of a structure.
@@ -819,6 +827,19 @@ impl Checker {
                 self.declared.inference_depth -= 1;
             }
             _ => {}
+        }
+    }
+
+    /// Keeps the type parameters of `params` that `target` mentions and that have a default: `catch((error) => error)`
+    /// gives an `any`, not the `never` that its `TResult` is without a value.
+    fn give_any(&mut self, target: TypeId, params: &[u32]) {
+        if self.declared.found.in_parameter {
+            return;
+        }
+        for param in params {
+            if self.types.type_default(*param).is_some() && self.types.mentions_any(target, &[*param]) {
+                self.declared.given_any.push(*param);
+            }
         }
     }
 

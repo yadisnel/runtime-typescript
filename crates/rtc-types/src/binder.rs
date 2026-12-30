@@ -1,7 +1,7 @@
 //! The binder and the state of a check (007 T004): the types, the relation cache, the scopes and symbols of the binder, the
 //! diagnostics, and the resolution of type annotations.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rtc_swc::ast::{
     Expr, Lit, Pat, TsEntityName, TsFnOrConstructorType, TsFnParam, TsKeywordTypeKind, TsLit, TsType, TsTypeElement,
@@ -63,6 +63,8 @@ pub(crate) struct DeclaredState {
     /// The type parameters of generic functions given to the call being read that the function it returns takes
     /// (`generic_values.rs`).
     pub composed: Vec<u32>,
+    /// The type parameters of the call being read with a default that a value of type `any` was given for.
+    pub given_any: Vec<u32>,
     /// The type parameters of the call being read whose type a parameter of a function given to it took already.
     pub fixed: Vec<(u32, TypeId)>,
     /// The type parameters of the call being read that only a mapped type has told of.
@@ -146,8 +148,8 @@ pub(crate) struct DeclaredState {
     pub initializing: Vec<usize>,
     /// What the context expects of the class expression being checked.
     pub class_context: Option<TypeId>,
-    /// The elements put so far in each array that began empty and without a type.
-    pub evolving: HashMap<usize, Vec<TypeId>>,
+    /// What each array that began empty and without a type has held.
+    pub evolving: BTreeMap<usize, crate::evolving_arrays::Followed>,
     /// The module of the error classes, in a program that names one.
     pub errors: Option<usize>,
     /// Where the first statement of the module being checked starts.
@@ -275,7 +277,7 @@ pub(crate) struct AutoLets {
     /// Each such `let`, with whether its body assigns it.
     pub typed: HashMap<usize, bool>,
     /// The types of what each one is given.
-    pub held: std::collections::BTreeMap<usize, Vec<TypeId>>,
+    pub held: BTreeMap<usize, Vec<TypeId>>,
 }
 
 /// What `this` is where it is read: a method's, a class's or an annotated `this` parameter's type, or nothing a
