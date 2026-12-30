@@ -12,10 +12,10 @@ import { a } from "./a";
 console.log(a);
 // src/a.ts
 import { b } from "./b";
-export const a = b + 1;
+export const a: number = b + 1;
 // src/b.ts
 import { a } from "./a";
-export const b = a + 1;
+export const b: number = a + 1;
 ```
 
 ```ts right

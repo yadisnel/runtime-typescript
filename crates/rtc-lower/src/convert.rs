@@ -29,14 +29,7 @@ impl FunctionCx<'_, '_> {
             return self.convert(list, target, span);
         }
         if let Type::Union(_) = source {
-            // The library gives values of type `any`, which TypeScript takes for any other one.
-            let is_any = self.cx.is_unknown(&source) && !self.cx.is_unknown(target);
-            let value = if is_any { self.taken(value, target, true) } else { value };
-            if self.body.is_dead() {
-                return Ok(self.never(target.clone()));
-            }
-            let value = self.without_primitives(value, target);
-            return self.convert_member(value, target, span);
+            return self.convert_union(value, target, span);
         }
         if let Some(value) = self.number_as_unknown(value, target) {
             return Ok(value);
@@ -178,6 +171,17 @@ impl FunctionCx<'_, '_> {
             }
         }
         Ok(Some(array))
+    }
+
+    /// `value`, of a union, as a `target`: it throws when it holds what no `target` is.
+    fn convert_union(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+        // The library gives values of type `any`, which TypeScript takes for any other one.
+        let is_any = self.cx.is_unknown(&self.ty(value)) && !self.cx.is_unknown(target);
+        let value = if is_any { self.taken(value, target, true) } else { self.without_primitives(value, target) };
+        if self.body.is_dead() {
+            return Ok(self.never(target.clone()));
+        }
+        self.convert_member(value, target, span)
     }
 
     /// `value`, of a union type, as a `target`.

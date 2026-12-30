@@ -569,7 +569,8 @@ fn check_texts<'r>(
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     if is_strict {
-        let strict = strict_rules::check(&program, &texts, &diagnostics);
+        let mut strict = strict_rules::check(&program, &texts, &diagnostics);
+        any_use::keep_uses(&mut strict, &diagnostics, (&program, written), &checker.links);
         diagnostics.extend(strict);
     }
     diagnostics.retain(|d| d.file < written);

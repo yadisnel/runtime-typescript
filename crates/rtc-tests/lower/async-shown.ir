@@ -468,32 +468,41 @@ block2:
     v33 = union_tag v1
     v34 = iconst.i32 0
     v35 = icmp.eq v33, v34
-    v36 = iconst.i32 2
+    v36 = iconst.i32 1
     v37 = icmp.eq v33, v36
     v38 = bor v35, v37
-    v39 = iconst.i32 3
+    v39 = iconst.i32 2
     v40 = icmp.eq v33, v39
     v41 = bor v38, v40
-    v42 = iconst.i32 4
+    v42 = iconst.i32 3
     v43 = icmp.eq v33, v42
     v44 = bor v41, v43
-    v45 = iconst.i32 6
+    v45 = iconst.i32 4
     v46 = icmp.eq v33, v45
     v47 = bor v44, v46
-    v48 = iconst.i32 7
+    v48 = iconst.i32 6
     v49 = icmp.eq v33, v48
     v50 = bor v47, v49
-    v51 = iconst.i32 8
+    v51 = iconst.i32 7
     v52 = icmp.eq v33, v51
     v53 = bor v50, v52
-    branch v53, block3, block4
+    v54 = iconst.i32 8
+    v55 = icmp.eq v33, v54
+    v56 = bor v53, v55
+    v57 = iconst.i32 9
+    v58 = icmp.eq v33, v57
+    v59 = bor v56, v58
+    v60 = iconst.i32 10
+    v61 = icmp.eq v33, v60
+    v62 = bor v59, v61
+    branch v62, block3, block4
 block3:
-    v54 = strconst "object"
-    call_runtime rt_cast_fail(v54)
+    v63 = strconst "object"
+    call_runtime rt_cast_fail(v63)
     unreachable
 block4:
-    v55 = union_payload v1, 5
-    return v55
+    v64 = union_payload v1, 5
+    return v64
 }
 
 fn @main.ts#nothing() -> promise<void> async.heap.heap span(main.ts:21:1) {
