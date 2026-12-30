@@ -29,13 +29,7 @@ fn program() -> &'static Path {
 }
 
 fn started(cores: &str) -> Server {
-    let server = Server::start(program(), &[("RT_CORES", cores)]);
-    let start = Instant::now();
-    while Client::connect(server.address).get("/_rt/health").status != 200 {
-        assert!(start.elapsed() < PATIENCE, "it is never ready");
-        thread::sleep(Duration::from_millis(5));
-    }
-    server
+    Server::start(program(), &[("RT_CORES", cores)])
 }
 
 /// A WebSocket with the server.

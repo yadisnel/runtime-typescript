@@ -31,7 +31,7 @@ fn the_pages_of_an_application_are_tested_in_both_browsers() {
     let project = project("pages");
     let (code, out) = rt(&project, "test tests/sign_up.test.ts");
     assert_eq!(code, Some(0), "{out}");
-    assert!(out.contains("8 passed, 0 failed") && out.contains("2 snapshots written"), "{out}");
+    assert!(out.contains("10 passed, 0 failed") && out.contains("2 snapshots written"), "{out}");
     // The images are there now, and the pages are the same.
     let (code, out) = rt(&project, "test tests/sign_up.test.ts");
     assert_eq!(code, Some(0), "{out}");
