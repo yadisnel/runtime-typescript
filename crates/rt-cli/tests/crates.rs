@@ -4,6 +4,7 @@
 mod program;
 mod support;
 
+use rt_pkg_test::Registry;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -298,6 +299,13 @@ fn a_project_says_what_native_code_it_allows() {
     let ran = project.rt("check --security --offline");
     assert_eq!(ran.code, 0, "{}", ran.err);
     assert!(ran.out.ends_with("\ncrate image-tools 0.1.0 (unsafe: 1)\nlibrary checksums (C)\n"), "{}", ran.out);
+    // The audit has the same list, after the advisories of the registry.
+    let registry = Registry::new();
+    let manifest = read(&project, "rt.toml") + &registry.table();
+    project.write("rt.toml", manifest.as_bytes());
+    assert_eq!(project.rt("audit --json").out, "[]\n");
+    let ran = project.rt("audit --offline");
+    assert_eq!(ran.out, "crate image-tools 0.1.0 (unsafe: 1)\nlibrary checksums (C)\n", "{}", ran.err);
 }
 
 #[test]

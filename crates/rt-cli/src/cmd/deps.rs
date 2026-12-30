@@ -27,7 +27,7 @@ use crate::cmd::check::{in_folder, without_project};
 use crate::cmd::project;
 use crate::cmd::session::{lines, network, open};
 use crate::commands::{Output, exit};
-use crate::crates::versions;
+use crate::crates::{unsafety, versions};
 
 /// The tables with the packages that a project needs.
 const NEEDS: &str = "dependencies";
@@ -407,7 +407,7 @@ fn audited(invocation: &Invocation) -> Done {
         };
         json(&Json::Array(found.iter().map(one).collect()))
     } else {
-        Output::text(found.iter().map(told).collect())
+        Output::text(found.iter().map(told).collect::<String>() + &native(invocation, &session)?)
     };
     if !invocation.has("--quiet") {
         let count = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
@@ -445,6 +445,16 @@ fn origins(invocation: &Invocation, lock: &Lock) -> Output {
         let _ = writeln!(text, "{state:width$}  {name} {version}");
     }
     Output::text(text)
+}
+
+/// The crates and the C libraries of the packages of this machine, a line for each one (056 FR-010).
+fn native(invocation: &Invocation, session: &Session) -> Result<String, ProjectError> {
+    let mut found = BTreeSet::new();
+    for local in &session.place.roots {
+        let project = Project::find(&local.folder, Some(MANIFEST_FILE))?;
+        found.extend(unsafety::listed(&project, network(invocation))?);
+    }
+    Ok(found.iter().flat_map(|line| [line.as_str(), "\n"]).collect())
 }
 
 fn told((version, advisory): &(String, Advisory)) -> String {
