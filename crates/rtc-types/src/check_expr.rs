@@ -489,7 +489,7 @@ impl Checker {
         }
         if let Some(target) = self.symbols[index].alias {
             self.type_late(target);
-            return self.symbols[target].ty;
+            return self.untyped_import(index, target, ident).unwrap_or(self.symbols[target].ty);
         }
         self.type_late(index);
         let symbol = &self.symbols[index];
@@ -2507,16 +2507,7 @@ impl Checker {
         if let Some(ty) = here.filter(|_| self.symbols[index].assigned) {
             return ty;
         }
-        let name = &ident.sym;
-        let message = format!("Variable '{name}' implicitly has an 'any' type.");
-        self.report_numbered(codes::IMPLICIT_ANY, 7005, ident.span, message);
-        if self.declared.auto_lets.reported.insert(index) {
-            let decl = self.symbols[index].decl;
-            let message = format!(
-                "Variable '{name}' implicitly has type 'any' in some locations where its type cannot be determined."
-            );
-            self.report_numbered(codes::IMPLICIT_ANY, 7034, decl, message);
-        }
+        self.report_unfollowed(index, ident, "any");
         well_known::ERROR
     }
 

@@ -273,8 +273,6 @@ pub(crate) struct AutoLets {
     pub assigned_names: Vec<Vec<String>>,
     /// Each such `let`, with whether its body assigns it.
     pub typed: HashMap<usize, bool>,
-    /// Those already reported at their declaration (TS7034).
-    pub reported: HashSet<usize>,
 }
 
 /// What `this` is where it is read: a method's, a class's or an annotated `this` parameter's type, or nothing a

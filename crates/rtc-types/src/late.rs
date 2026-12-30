@@ -2,7 +2,6 @@
 //! `typeof` in a type, or by a module of an import cycle. The declaration is checked then for its type alone; its
 //! errors are reported when the checker reaches it.
 
-use std::collections::HashSet;
 use std::mem::take;
 use std::sync::Arc;
 
@@ -119,7 +118,6 @@ impl Checker {
         Surroundings {
             classes,
             diagnostics: take(&mut self.diagnostics),
-            reported: self.declared.auto_lets.reported.clone(),
             exits: take(&mut self.exits),
             uninitialized_fields: take(&mut self.uninitialized_fields),
             super_pending: take(&mut self.super_pending),
@@ -138,7 +136,6 @@ impl Checker {
             self.constructors = constructors;
         }
         self.diagnostics = around.diagnostics;
-        self.declared.auto_lets.reported = around.reported;
         self.exits = around.exits;
         self.uninitialized_fields = around.uninitialized_fields;
         self.super_pending = around.super_pending;
@@ -156,7 +153,6 @@ type Classes = (Vec<ThisContext>, Vec<Option<usize>>, Vec<u32>, Vec<u32>);
 struct Surroundings {
     classes: Option<Classes>,
     diagnostics: Vec<Diagnostic>,
-    reported: HashSet<usize>,
     exits: crate::control_flow::Exits,
     uninitialized_fields: Vec<String>,
     super_pending: bool,
