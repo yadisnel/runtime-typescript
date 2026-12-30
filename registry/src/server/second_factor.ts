@@ -30,19 +30,22 @@ function key(): Bytes {
   return kdf.hkdf("sha256", Bytes.from(settings().secret), Bytes.empty(), KEY_USE, KEY_LENGTH);
 }
 
-/** Starts the second factor of an account and gives the address that its app reads. A confirmed one stays as it is. */
+/** The address that the app of an account reads. It is the same each time until a right code confirms it, and then it is
+ * not shown again. */
 export async function begin(account: string, name: string): Promise<string> {
-  const secret = random.bytes(SECRET_LENGTH);
-  const { rowsAffected } = await sql`
+  await sql`
     insert into authenticators (account, secret)
-    values (${account}::text::uuid, ${aead.seal(key(), secret)})
-    on conflict (account) do update set secret = excluded.secret, failures = 0
-    where not authenticators.is_confirmed
+    values (${account}::text::uuid, ${aead.seal(key(), random.bytes(SECRET_LENGTH))})
+    on conflict (account) do nothing
   `.exec();
-  if (rowsAffected === 0) {
+  const { secret } = await sql<{ secret: string }>`
+    select case when is_confirmed then '' else secret end as secret
+    from authenticators where account = ${account}::text::uuid
+  `.one();
+  if (secret === "") {
     throw conflict("the account has a second factor");
   }
-  return totp.uri(secret, name, ISSUER);
+  return totp.uri(opened(secret), name, ISSUER);
 }
 
 /** Whether an account has a second factor that works. */
@@ -53,9 +56,9 @@ export async function isConfirmed(account: string): Promise<boolean> {
   return row?.is_confirmed ?? false;
 }
 
-function isRight(sealed: string, code: string): boolean {
+function opened(sealed: string): Bytes {
   try {
-    return totp.verify(aead.open(key(), sealed), code);
+    return aead.open(key(), sealed);
   } catch (error) {
     if (error instanceof CryptoError) {
       throw new Error("a second factor was sealed with another APP_SECRET", { cause: error });
@@ -64,8 +67,10 @@ function isRight(sealed: string, code: string): boolean {
   }
 }
 
-/** Checks a code, which is good once. The first right one confirms the second factor. */
-export async function check(account: string, code: string): Promise<Verdict> {
+/** Checks a code, which is good once, whatever the person writes between its digits. The first right one confirms the
+ * second factor. */
+export async function check(account: string, written: string): Promise<Verdict> {
+  const code = written.replace(/\D/g, "");
   return await transaction<Verdict>(async (tx) => {
     const row = await tx.sql<AuthenticatorRow>`
       select secret, case when used_at > now() - interval '2 minutes' then used else '{}' end as used,
@@ -79,7 +84,7 @@ export async function check(account: string, code: string): Promise<Verdict> {
       return "blocked";
     }
     const used = hash.sha256(code).toHex();
-    if (!row.used.includes(used) && isRight(row.secret, code)) {
+    if (!row.used.includes(used) && totp.verify(opened(row.secret), code)) {
       await tx.sql`
         update authenticators set used = ${[...row.used, used]}, used_at = now(), failures = 0,
           blocked_until = null, is_confirmed = true

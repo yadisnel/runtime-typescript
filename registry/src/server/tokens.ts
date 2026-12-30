@@ -147,6 +147,35 @@ export function authorize(who: Caller, action: Action, scope: string, name: stri
   }
 }
 
+/** A token of a person, without what opens anything. */
+export interface TokenInfo {
+  id: string;
+  scope: string;
+  actions: string[];
+  label: string;
+  expires_at: Timestamp;
+  /** When it was used, or when it was made if it never was. */
+  seen_at: Timestamp;
+  is_used: boolean;
+}
+
+/** The tokens of a person that still work, the last ones first. */
+export async function tokensOf(account: string): Promise<TokenInfo[]> {
+  return await sql<TokenInfo>`
+    select id::text as id, scope, actions, label, expires_at,
+      coalesce(used_at, created_at) as seen_at, used_at is not null as is_used
+    from tokens where account = ${account}::text::uuid and expires_at > now()
+    order by created_at desc, id
+  `;
+}
+
+/** Cancels a token of a person. One that has ended needs nothing. */
+export async function cancelOwn(account: string, id: string): Promise<void> {
+  await sql`
+    delete from tokens where account = ${account}::text::uuid and id::text = ${id}
+  `.exec();
+}
+
 /** Cancels the token of a request. */
 export async function cancel(ctx: Ctx): Promise<void> {
   const name = shown(ctx);

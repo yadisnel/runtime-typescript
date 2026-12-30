@@ -97,6 +97,6 @@ delete from authenticators where account = (select id from accounts where email 
 
 ## Tests
 
-`rt test` needs Docker for PostgreSQL. The tests put a fake engine in place of the containers of the builder. With Docker
-you can also try the whole registry and its real builder: `registry/tests/local/run.sh` takes your `rt` and the folder of
-a toolchain for Linux.
+`rt test` needs Docker for PostgreSQL. It needs Chromium too, which opens the pages in `tests/browser.test.ts`. The
+tests put a fake engine in place of the containers of the builder. With Docker you can also try the whole registry and
+its real builder: `registry/tests/local/run.sh` takes your `rt` and the folder of a toolchain for Linux.

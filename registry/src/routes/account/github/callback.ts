@@ -1,7 +1,13 @@
 import { OAuthError } from "rt:auth";
 import type { Ctx } from "rt:http";
 
-import { accountOf, githubClient, signIn, verifiedEmail } from "../../../server/accounts.ts";
+import {
+  accountOf,
+  githubClient,
+  returnPage,
+  signIn,
+  verifiedEmail,
+} from "../../../server/accounts.ts";
 import { badRequest } from "../../../server/problems.ts";
 
 const SEE_OTHER = 303;
@@ -21,5 +27,5 @@ export async function GET(ctx: Ctx): Promise<Response> {
     }
     throw error;
   }
-  return ctx.redirect("/account", SEE_OTHER);
+  return ctx.redirect(returnPage(ctx), SEE_OTHER);
 }

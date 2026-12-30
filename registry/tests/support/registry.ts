@@ -68,6 +68,7 @@ export function manifest(
   version = "1.0.0",
   description = "Reads the days",
   publisher: Trusted | null = null,
+  readme = "# Dates\n",
 ): Manifest {
   return {
     name: "@acme/dates",
@@ -78,7 +79,7 @@ export function manifest(
     keywords: ["calendar"],
     rt: ">=1.0",
     dependencies: { "@acme/zones": "^1.2" },
-    readme: "# Dates\n",
+    readme,
     publisher,
   };
 }

@@ -5,11 +5,19 @@ import { isReserved, isWord, skeleton } from "../lib/names.ts";
 import { isTaken } from "./database.ts";
 import { conflict, forbidden, notFound, unprocessable } from "./problems.ts";
 
-type Role = "owner" | "publisher";
+export type Role = "owner" | "publisher";
 
-interface Membership {
+export interface Membership {
   readonly scope: string;
   readonly role: Role;
+}
+
+/** Somebody who is in a scope. */
+export interface Member {
+  id: string;
+  name: string;
+  email: string | null;
+  role: Role;
 }
 
 const OWNER: Role = "owner";
@@ -47,6 +55,19 @@ export async function scopesOf(account: string): Promise<Membership[]> {
   return await sql<Membership>`
     select scope, role from members where account = ${account}::text::uuid order by scope
   `;
+}
+
+/** Who is in the scope of one of its members. */
+export async function membersOf(scope: string, by: string): Promise<Member[]> {
+  const members = await sql<Member>`
+    select a.id::text as id, a.name, a.email, m.role
+    from members m join accounts a on a.id = m.account
+    where m.scope = ${scope} order by a.name, a.id
+  `;
+  if (!members.some(({ id }) => id === by)) {
+    throw notFound(`a scope \`${scope}\` that you are in`);
+  }
+  return members;
 }
 
 async function mustOwn(tx: Transaction, scope: string, account: string): Promise<void> {

@@ -138,6 +138,11 @@ test("a workflow publishes a version that says where it was built", async () => 
     expect(statement).toContain("https://github.com/acme/dates/actions/runs/1000/attempts/1");
     expect(statement).toContain(checksumOf(Bytes.from(archive(next))).slice("sha256:".length));
 
+    const page = await registry.text("/@acme/dates");
+    expect(page).toContain(`https://github.com/acme/dates/commit/${IDENTITY.sha}`);
+    expect(page).toContain("https://github.com/acme/dates/actions/runs/1000/attempts/1");
+    expect(page).toContain("checked its identity");
+
     // The token is of one package, and does nothing else.
     const other = manifest();
     other.name = "@acme/zones";

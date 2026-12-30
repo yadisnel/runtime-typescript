@@ -17,5 +17,9 @@ migrate = true
 [jobs]
 leader = "database"
 
+[i18n]
+locales = ["en", "es"]
+default = "en"
+
 [test]
 database = "postgres:18"

@@ -24,6 +24,12 @@ interface Account {
   is_admin: boolean;
 }
 
+/** Who has a session. */
+export interface Visitor extends Account {
+  /** Whether they showed their second factor not long ago. */
+  isProved: boolean;
+}
+
 interface SessionData {
   userId: string;
   /** When the person showed their second factor, in milliseconds; null while they have not. */
@@ -102,6 +108,24 @@ export async function accountOf({ id, login, name }: OAuthProfile, email: string
   });
 }
 
+/** The pages that ask somebody to sign in, and to show their second factor. */
+export type Gated = "/account" | "/device";
+
+const DEVICE: Gated = "/device";
+const RETURN = "__Host-return";
+
+/** Notes the page that somebody goes back to after GitHub. */
+export function returnTo(ctx: SessionContext, page: Gated): void {
+  ctx.cookies.set(RETURN, page.slice(1));
+}
+
+/** The page that somebody left to sign in. The cookie only chooses one of ours. */
+export function returnPage(ctx: SessionContext): Gated {
+  const isDevice = ctx.cookies.get(RETURN) === DEVICE.slice(1);
+  ctx.cookies.delete(RETURN);
+  return isDevice ? DEVICE : "/account";
+}
+
 /** Signs somebody in. The second factor comes later. */
 export async function signIn(ctx: SessionContext, account: string): Promise<void> {
   await sessions().write(ctx, { userId: account, provedAt: null });
@@ -122,16 +146,30 @@ export async function prove(ctx: SessionContext): Promise<void> {
   await sessions().regenerate(ctx);
 }
 
-/** The person of a session who has shown their second factor. */
-export async function proved(ctx: SessionContext): Promise<Account> {
+/** The person of a session; null when nobody is signed in. */
+export async function visitor(ctx: SessionContext): Promise<Visitor | null> {
   const data = await sessions().read(ctx);
-  const account = data === null ? null : await sql<Account>`
+  if (data === null) {
+    return null;
+  }
+  const account = await sql<Account>`
     select id::text as id, name, is_admin from accounts where id = ${data.userId}::text::uuid
   `.maybeOne();
-  if (data === null || account === null || account === undefined) {
+  if (account === undefined) {
+    return null;
+  }
+  const { provedAt } = data;
+  const isProved = provedAt !== null && Date.now() - provedAt <= PROOF.totalMillis();
+  return { ...account, isProved };
+}
+
+/** The person of a session who has shown their second factor. */
+export async function proved(ctx: SessionContext): Promise<Account> {
+  const account = await visitor(ctx);
+  if (account === null) {
     throw unknownCaller("sign in first");
   }
-  if (data.provedAt === null || Date.now() - data.provedAt > PROOF.totalMillis()) {
+  if (!account.isProved) {
     throw forbidden("this needs your second factor");
   }
   return account;

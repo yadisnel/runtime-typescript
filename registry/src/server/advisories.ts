@@ -8,9 +8,9 @@ import { isRequirement, parseVersion } from "../lib/versions.ts";
 import "./database.ts";
 import { notFound, unprocessable } from "./problems.ts";
 
-type Severity = "low" | "medium" | "high" | "critical";
+export type Severity = "low" | "medium" | "high" | "critical";
 
-interface Advisory {
+export interface Advisory {
   id: string;
   package: string;
   affected: string;
@@ -23,7 +23,7 @@ interface Advisory {
 export interface NewAdvisory {
   package: string;
   affected: string;
-  fixed?: string;
+  fixed?: string | undefined;
   severity: Severity;
   description: string & MinLength<1> & MaxLength<4000>;
 }
@@ -65,6 +65,52 @@ export async function feed(since: Timestamp | null): Promise<Advisory[]> {
     from advisories a join packages p on p.id = a.package
     where not a.is_withdrawn and a.updated_at >= ${since ?? Timestamp.fromEpochSeconds(0)}
     order by a.id
+  `;
+  return rows.map(shown);
+}
+
+const PAGE: i32 = 20;
+const LAST_PAGE: i32 = 500;
+
+/** A page of the advisories, the last ones first. */
+export async function listed(severity: Severity | null, page: i32): Promise<
+  { total: i64; page: i32; advisories: Advisory[] }
+> {
+  const at = page < 1 ? 1 : page > LAST_PAGE ? LAST_PAGE : page;
+  const wanted = severity ?? "";
+  const { total } = await sql<{ total: i64 }>`
+    select count(*) as total from advisories
+    where not is_withdrawn and (${wanted} = '' or severity = ${wanted})
+  `.one();
+  const rows = await sql<AdvisoryRow>`
+    select a.id, p.scope, p.name, a.affected, a.fixed, a.severity, a.description
+    from advisories a join packages p on p.id = a.package
+    where not a.is_withdrawn and (${wanted} = '' or a.severity = ${wanted})
+    order by a.created_at desc, a.id desc limit ${PAGE} offset ${(at - 1) * PAGE}
+  `;
+  return { total, page: at, advisories: rows.map(shown) };
+}
+
+/** An advisory of the feed. */
+export async function one(id: string): Promise<Advisory> {
+  const row = await sql<AdvisoryRow>`
+    select a.id, p.scope, p.name, a.affected, a.fixed, a.severity, a.description
+    from advisories a join packages p on p.id = a.package
+    where a.id = ${id} and not a.is_withdrawn
+  `.maybeOne();
+  if (row === undefined) {
+    throw notFound(`the advisory ${id}`);
+  }
+  return shown(row);
+}
+
+/** The advisories of a package. */
+export async function advisoriesOf(scope: string, name: string): Promise<Advisory[]> {
+  const rows = await sql<AdvisoryRow>`
+    select a.id, p.scope, p.name, a.affected, a.fixed, a.severity, a.description
+    from advisories a join packages p on p.id = a.package
+    where p.scope = ${scope} and p.name = ${name} and not a.is_withdrawn
+    order by a.created_at desc, a.id desc
   `;
   return rows.map(shown);
 }
