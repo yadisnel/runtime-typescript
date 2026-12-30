@@ -117,6 +117,8 @@ pub struct MemberUse {
     pub kind: MemberUseKind,
     /// Whether it is read from `super`.
     pub on_super: bool,
+    /// Whether the object is the `this` of a member of a class.
+    pub on_instance: bool,
     /// The export it is, when the object is a module's (`import * as ns`).
     pub export: Option<SymbolId>,
 }
@@ -157,4 +159,6 @@ pub struct Uses<'p> {
     pub loops: Vec<LoopSite<'p>>,
     /// Whether it uses `this` or `super`.
     pub uses_this: bool,
+    /// Whether it writes a property by a key whose names are not known, as one of a generic type.
+    pub writes_any: bool,
 }

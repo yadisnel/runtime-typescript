@@ -1,6 +1,7 @@
 // `PlainDate`, `PlainTime` and `PlainDateTime` (028): a date and a time of day without a place, with the arithmetic of
 // Temporal for the ISO 8601 calendar.
 
+import { readAsText } from "../json/classes.ts";
 import {
   type Civil,
   checkedDays,
@@ -402,3 +403,7 @@ export function secondsIn(p: DateTimeAmount): i64 {
   const minutes: i64 = p.minutes ?? 0;
   return hours * SECONDS_PER_HOUR + minutes * SECONDS_PER_MINUTE + (p.seconds ?? 0);
 }
+
+readAsText("PlainDate", (text) => PlainDate.parse(text));
+readAsText("PlainTime", (text) => PlainTime.parse(text));
+readAsText("PlainDateTime", (text) => PlainDateTime.parse(text));

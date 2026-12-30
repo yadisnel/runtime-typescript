@@ -20,6 +20,7 @@ use crate::alloc::Held;
 use crate::assign::written_name;
 use crate::body::{Body, Var};
 use crate::captures::Captures;
+use crate::constants::Written;
 use crate::exceptions::Cleanup;
 use crate::inline::Marks;
 use crate::instances::{ClassKey, Instances};
@@ -57,6 +58,8 @@ pub(crate) struct Shared<'a> {
     pub functions: HashMap<SymbolId, FunctionId>,
     /// The names of the static fields the program writes.
     pub written_statics: HashSet<String>,
+    /// The properties that the program writes and that a literal may have.
+    pub written: Written,
     /// What the program asks its type guards about.
     pub told: Told,
     /// The module bindings that something may read before their declaration runs.

@@ -1,0 +1,18 @@
+{"at":"2026-12-30T10:20:30.123456789Z","day":"2024-02-29","time":"23:59:59","local":"1969-12-31T00:00:00.5","there":"2026-10-25T02:30:00+01:00[Europe/Madrid]","lasts":"PT1H30M"}
+true 0 2024-03-01 1.5 Europe/Madrid
+{"end":null,"when":"never","days":["2026-01-31","0001-01-01"],"either":"10:20:30"}
+true
+{"at":"2025-12-31T22:00:00Z","end":"2026-01-01T00:00:00Z","when":7,"days":[],"either":"2026-01-31"}
+true
+/at format: Must have the format Timestamp.
+/day format: Must have the format PlainDate.
+/time type: Expected PlainTime, received number.
+/local type: Expected PlainDateTime, received null.
+/there format: Must have the format ZonedDateTime.
+/lasts type: Expected Duration, received object.
+/at format: Must have the format Timestamp.
+/end format: Must have the format Timestamp.
+/when format: Must have the format PlainDate.
+/days/1 format: Must have the format PlainDate.
+/either type: Expected PlainDate | PlainTime, received string.
+1990

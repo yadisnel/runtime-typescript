@@ -98,7 +98,7 @@ export class Response extends Message {
     return new Response(text, { ...init, headers });
   }
 
-  static redirect(url: string | URL, status = FOUND): Response {
+  static redirect(url: string | URL, status: number = FOUND): Response {
     const { href } = new URL(url);
     if (!REDIRECTS.includes(status)) {
       throw new RangeError(`The status ${status} is not one of a redirect`);

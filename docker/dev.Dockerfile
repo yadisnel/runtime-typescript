@@ -14,7 +14,7 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
  && apt-get install -y --no-install-recommends \
       bash ca-certificates curl git xz-utils \
       build-essential cmake ninja-build musl-dev pkg-config \
-      gcc-x86-64-linux-gnu gcc-aarch64-linux-gnu \
+      gcc-x86-64-linux-gnu gcc-aarch64-linux-gnu libc6-dev-amd64-cross libc6-dev-arm64-cross \
       shellcheck qemu-user-static python3 python3-yaml wrk nghttp2-client \
       gdb lldb linux-perf openssl zstd \
       unzip fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 \

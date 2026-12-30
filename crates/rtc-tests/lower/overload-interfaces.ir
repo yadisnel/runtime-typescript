@@ -48,7 +48,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -59,7 +59,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -92,29 +92,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -328,7 +328,7 @@ block5:
 block6:
     jump block7(v8) span(282:16)
 block7(v16: str):
-    array_push.barrier v3, v16 span(282:5)
+    array_push.barrier v3, v16 span(282:11)
     v17 = array_len v3
     v18 = sitof.f64 v17
     jump block3 span(281:3)
@@ -358,7 +358,7 @@ fn @"rt:lang/array.ts#map<Shown, string>"(v0: array<union<1>>, v1: closure<(unio
 block0:
     v2 = iconst.i64 0 span(310:21)
     v3 = alloc_arena array<str>, v2
-    v4 = array_len v0 span(311:18)
+    v4 = array_len v0 span(311:23)
     v5 = sitof.f64 v4
     v6 = fconst.f64 0.0 span(312:20)
     v7 = iconst.i64 0 span(312:3)
@@ -373,7 +373,7 @@ block2:
     v13 = load_elem v0, v8 span(313:24)
     v14 = sitof.f64 v8 span(313:48)
     v15 = call_indirect v1(v13, v14, v0) span(313:15)
-    array_push.barrier v3, v15 span(313:5)
+    array_push.barrier v3, v15 span(313:10)
     v16 = array_len v3
     v17 = sitof.f64 v16
     jump block3 span(312:3)
@@ -388,7 +388,7 @@ block4:
     return v3 span(315:3)
 block5:
     v23 = sitof.f64 v8 span(312:41)
-    v24 = array_len v0 span(312:49)
+    v24 = array_len v0 span(312:54)
     v25 = sitof.f64 v24
     v26 = icmp.slt v8, v24 span(312:41)
     branch v26, block2, block4 span(312:3)
@@ -405,7 +405,7 @@ fn @"rt:lang/array.ts#map<Plain, string>"(v0: array<ptr>, v1: closure<(ptr, f64,
 block0:
     v2 = iconst.i64 0 span(310:21)
     v3 = alloc_arena array<str>, v2
-    v4 = array_len v0 span(311:18)
+    v4 = array_len v0 span(311:23)
     v5 = sitof.f64 v4
     v6 = fconst.f64 0.0 span(312:20)
     v7 = iconst.i64 0 span(312:3)
@@ -420,7 +420,7 @@ block2:
     v13 = load_elem v0, v8 span(313:24)
     v14 = sitof.f64 v8 span(313:48)
     v15 = call_indirect v1(v13, v14, v0) span(313:15)
-    array_push.barrier v3, v15 span(313:5)
+    array_push.barrier v3, v15 span(313:10)
     v16 = array_len v3
     v17 = sitof.f64 v16
     jump block3 span(312:3)
@@ -435,7 +435,7 @@ block4:
     return v3 span(315:3)
 block5:
     v23 = sitof.f64 v8 span(312:41)
-    v24 = array_len v0 span(312:49)
+    v24 = array_len v0 span(312:54)
     v25 = sitof.f64 v24
     v26 = icmp.slt v8, v24 span(312:41)
     branch v26, block2, block4 span(312:3)
@@ -476,15 +476,15 @@ fn @main.ts#show(v0: array<union<0>>) -> void span(main.ts:5:1) {
 block0:
     v1 = load_global 0 span(6:3)
     v2 = make_closure @main.ts#show.@arrow span(6:25)
-    v3 = cast.closure<(rawptr) -> void> v2 span(6:14)
+    v3 = cast.closure<(rawptr) -> void> v2 span(6:21)
     v4 = alloc_beside struct<0>, v2
     store_field.barrier v4, 0, v3
     v5 = make_closure @main.ts#@adapter.0, v4
     v6 = call @"rt:lang/array.ts#map<Shown, string>"(v0, v5)
     v7 = strconst " " span(6:53)
-    v8 = make_union 1, 0, v7 span(6:14)
+    v8 = make_union 1, 0, v7 span(6:48)
     v9 = call @"rt:lang/array.ts#join<string>"(v6, v8)
-    array_push.barrier v1, v9 span(6:3)
+    array_push.barrier v1, v9 span(6:9)
     v10 = array_len v1
     v11 = sitof.f64 v10
     return span(5:1)
@@ -537,16 +537,16 @@ fn @main.ts#through(v0: ptr) -> str span(main.ts:57:1) {
     local reader v0
 block0:
     v1 = fconst.f64 1.0 span(58:22)
-    v2 = make_union 2, 0, v1 span(58:10)
+    v2 = make_union 2, 0, v1 span(58:17)
     v3 = instance_of v0, struct<1>
     branch v3, block2, block3
 block1(v4: str):
     v5 = strconst "a" span(58:39)
-    v6 = make_union 2, 1, v5 span(58:27)
+    v6 = make_union 2, 1, v5 span(58:34)
     v7 = instance_of v0, struct<1>
     branch v7, block11, block12
 block2:
-    v8 = cast.struct<1> v0 span(58:10)
+    v8 = cast.struct<1> v0 span(58:17)
     v9 = call_virtual v8, 0(v2)
     jump block1(v9)
 block3:
@@ -576,11 +576,11 @@ block8:
 block9:
     unreachable
 block10(v21: str):
-    v22 = iconst.i8 1
+    v22 = iconst.i8 1 span(58:10)
     v23 = call_runtime rt_string_concat(v4, v21, v22)
     return v23 span(58:3)
 block11:
-    v24 = cast.struct<1> v0 span(58:27)
+    v24 = cast.struct<1> v0 span(58:34)
     v25 = call_virtual v24, 0(v6)
     jump block10(v25)
 block12:
@@ -645,7 +645,7 @@ block0:
     v16 = iconst.i64 3 span(66:3)
     v17 = alloc_arena array<union<0>>, v16
     v18 = fconst.f64 3.0 span(66:21)
-    v19 = cast.struct<2> v1 span(66:8)
+    v19 = cast.struct<2> v1 span(66:16)
     v20 = make_union 2, 0, v18
     v21 = call @main.ts#Both.read.@overloads(v19, v20)
     v22 = union_tag v21
@@ -658,12 +658,12 @@ block1:
     unreachable
 block2:
     v26 = union_payload v21, 1
-    v27 = call_runtime rt_string_length(v26)
+    v27 = call_runtime rt_string_length(v26) span(66:24)
     v28 = sitof.f64 v27
     v29 = make_union 0, 0, v28 span(66:3)
     array_push v17, v29
     v30 = strconst "four" span(66:43)
-    v31 = cast.struct<2> v1 span(66:32)
+    v31 = cast.struct<2> v1 span(66:38)
     v32 = make_union 2, 1, v30
     v33 = call @main.ts#Both.read.@overloads(v31, v32)
     v34 = union_tag v33
@@ -683,7 +683,7 @@ block4:
     v42 = alloc_stack struct<4> span(66:56)
     call @main.ts#Made.@constructor(v42)
     v43 = cast.ptr v42
-    v44 = cast.struct<3> v43
+    v44 = cast.struct<3> v43 span(66:67)
     v45 = call @main.ts#Base.twice(v44)
     v46 = make_union 0, 2, v45 span(66:3)
     array_push v17, v46
@@ -701,12 +701,12 @@ block4:
     v53 = iconst.i64 1 span(68:3)
     v54 = alloc_arena array<union<0>>, v53
     v55 = make_closure @main.ts#run.@arrow span(68:19)
-    v56 = cast.closure<(rawptr) -> void> v55 span(68:8)
+    v56 = cast.closure<(rawptr) -> void> v55 span(68:15)
     v57 = alloc_beside struct<0>, v55
     store_field.barrier v57, 0, v56
     v58 = make_closure @main.ts#@adapter.1, v57
     v59 = call @"rt:lang/array.ts#map<Plain, string>"(v48, v58)
-    v60 = undefined
+    v60 = undefined span(68:47)
     v61 = make_union 1, 1, v60
     v62 = call @"rt:lang/array.ts#join<string>"(v59, v61)
     v63 = make_union 0, 2, v62 span(68:3)
@@ -726,7 +726,7 @@ block4:
     v72 = cast.ptr v71
     v73 = strconst "w" span(70:39)
     v74 = fconst.f64 2.0 span(70:44)
-    v75 = make_union 2, 1, v73 span(70:23)
+    v75 = make_union 2, 1, v73 span(70:34)
     v76 = make_union 3, 0, v74
     v77 = cast.struct<5> v72
     v78 = call @main.ts#Wide.read.@overloads(v77, v75, v76)
@@ -735,7 +735,7 @@ block4:
     call @main.ts#show(v67)
     v80 = load_global 0 span(71:10)
     v81 = strconst " | " span(71:21)
-    v82 = make_union 1, 0, v81 span(71:10)
+    v82 = make_union 1, 0, v81 span(71:16)
     v83 = call @"rt:lang/array.ts#join<string>"(v80, v82)
     return v83 span(71:3)
 }
@@ -744,13 +744,13 @@ fn @main.ts#run.@arrow(v0: ptr, v1: ptr) -> str span(main.ts:68:19) {
     local plain v1
 block0:
     v2 = strconst "p" span(68:41)
-    v3 = make_union 2, 1, v2 span(68:30)
+    v3 = make_union 2, 1, v2 span(68:36)
     v4 = instance_of v1, struct<1>
     branch v4, block2, block3
 block1(v5: str):
     return v5 span(68:19)
 block2:
-    v6 = cast.struct<1> v1 span(68:30)
+    v6 = cast.struct<1> v1 span(68:36)
     v7 = call_virtual v6, 0(v3)
     jump block1(v7)
 block3:
@@ -794,7 +794,7 @@ fn @main.ts#run.@arrow@2(v0: struct<6>, v1: str) -> f64 span(main.ts:69:42) {
     local name v1
 block0:
     v2 = load_field v0, 0 span(69:52)
-    v3 = make_union 2, 1, v1
+    v3 = make_union 2, 1, v1 span(69:57)
     v4 = instance_of v2, struct<1>
     branch v4, block2, block3
 block1(v5: union<2>):
@@ -908,7 +908,7 @@ block1:
     jump block3(v12)
 block2:
     v13 = union_payload v1, 1 span(30:50)
-    v14 = call_runtime rt_string_length(v13)
+    v14 = call_runtime rt_string_length(v13) span(30:54)
     v15 = sitof.f64 v14
     v16 = make_union 2, 0, v15 span(30:12)
     jump block3(v16)
@@ -932,10 +932,10 @@ fn @main.ts#Base.twice(v0: struct<3>) -> str span(main.ts:37:3) {
     local this v0
 block0:
     v1 = fconst.f64 2.0 span(38:22)
-    v2 = make_union 2, 0, v1 span(38:12)
+    v2 = make_union 2, 0, v1 span(38:17)
     v3 = call_virtual v0, 0(v2)
     v4 = strconst "two" span(38:37)
-    v5 = make_union 2, 1, v4 span(38:27)
+    v5 = make_union 2, 1, v4 span(38:32)
     v6 = call_virtual v0, 0(v5)
     v7 = iconst.i8 1 span(38:12)
     v8 = call_runtime rt_string_concat(v3, v6, v7)

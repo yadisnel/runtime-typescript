@@ -14,6 +14,7 @@ use rtc_types::intern::{Type, TypeId};
 
 use crate::schedules::{self, Timezone};
 use crate::text_names::{Misfit, Names};
+use crate::validated_types;
 
 /// The folder of the module: the name that a program imports is an export of `mod.ts`.
 const MODULE: &str = "rt:time/";
@@ -37,7 +38,7 @@ const OWN: [&str; 2] = ["toZoned", "withZone"];
 #[must_use]
 pub fn named(checked: &Checked) -> Option<BTreeSet<String>> {
     let found = search(checked);
-    (!found.is_any).then_some(found.names)
+    (!found.is_any && !validated_types::reads_zones(checked)).then_some(found.names)
 }
 
 /// The zones that the project names and the database does not have, in the order of the program.

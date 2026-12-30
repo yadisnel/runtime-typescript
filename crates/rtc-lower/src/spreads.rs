@@ -119,7 +119,9 @@ impl FunctionCx<'_, '_> {
         if field.is_none_or(|field| fits(self, field).len() == members.len()) {
             return Ok(Some(value));
         }
-        let mut declared = vec![Type::Undefined];
+        // An `undefined` that nobody declares goes only where the place takes one.
+        let takes_undefined = field.is_some_and(|field| self.cx.members(field).contains(&Type::Undefined));
+        let mut declared = if takes_undefined { vec![Type::Undefined] } else { Vec::new() };
         for property in self.cx.properties(receivers, name) {
             declared.push(self.cx.value_type(property.ty, span)?);
         }

@@ -15,7 +15,6 @@ use crate::body::{Var, to};
 use crate::context::{FunctionCx, Lower};
 use crate::objects::{Building, Made};
 use crate::ssa::index;
-use crate::validate_gen::expected_of;
 use crate::validate_gen::pointer;
 
 impl FunctionCx<'_, '_> {
@@ -211,7 +210,13 @@ impl FunctionCx<'_, '_> {
         let kind = self.read_with("rt_json_read_next", reading, &[]);
         let is_unit = |kind: &Kind| kind.is_literal() || matches!(kind, Kind::Null | Kind::Undefined);
         let code = if asked.iter().all(|one| is_unit(&one.kind)) { "enum" } else { "type" };
-        let expected = expected_of(&asked);
+        let mut words: Vec<String> = Vec::new();
+        for word in asked.iter().map(|one| self.cx.word_in_text(one)) {
+            if !words.contains(&word) {
+                words.push(word);
+            }
+        }
+        let expected = words.join(" | ");
         let found = Found { mark: place.0, end: "", code, expected: &expected, kind };
         for wanted in [NULL, BOOLEAN, NUMBER, TEXT, LIST, OBJECT] {
             let takes =

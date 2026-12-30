@@ -8,6 +8,9 @@ import type { Refine } from "../web/native.ts";
 /** Makes a `decimal` from its text. */
 type DecimalOf = (text: string) => decimal;
 
+/** The object of a class of the library that a text writes, by the name of the class; `undefined` when it writes none. */
+type ObjectOf = (name: string, text: string) => unknown;
+
 /** Reads the next value as a `T`. It adds to `parts` five texts for each problem, as the validators of `rt:validate` do,
  * with the place of the value in the text where they have its path. What it gives then is no `T`. */
 export declare function decoded<T>(
@@ -16,6 +19,7 @@ export declare function decoded<T>(
   parts: string[],
   refine: Refine,
   decimalOf: DecimalOf,
+  objectOf: ObjectOf,
 ): T;
 /** The same for an object type whose fields have the names `names` in the text, in the order of `fieldNames`. */
 export declare function decodedAs<T>(
@@ -24,6 +28,7 @@ export declare function decodedAs<T>(
   parts: string[],
   refine: Refine,
   decimalOf: DecimalOf,
+  objectOf: ObjectOf,
   names: string,
   isStrict: boolean,
 ): T;

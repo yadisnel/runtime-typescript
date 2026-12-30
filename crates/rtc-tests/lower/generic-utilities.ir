@@ -25,12 +25,12 @@ fn @"main.ts#read<User, \"id\">"(v0: ptr, v1: str) -> f64 span(main.ts:12:1) {
     local key v1
     local value v3
 block0:
-    v2 = instance_of v0, struct<0> span(13:23)
+    v2 = instance_of v0, struct<0> span(13:29)
     branch v2, block2, block3
 block1(v3: f64):
     return v3 span(14:3)
 block2:
-    v4 = cast.struct<0> v0 span(13:23)
+    v4 = cast.struct<0> v0 span(13:29)
     v5 = load_field v4, 0
     jump block1(v5)
 block3:
@@ -70,12 +70,12 @@ fn @"main.ts#read<User, \"name\">"(v0: ptr, v1: str) -> str span(main.ts:12:1) {
     local key v1
     local value v3
 block0:
-    v2 = instance_of v0, struct<0> span(13:23)
+    v2 = instance_of v0, struct<0> span(13:29)
     branch v2, block2, block3
 block1(v3: str):
     return v3 span(14:3)
 block2:
-    v4 = cast.struct<0> v0 span(13:23)
+    v4 = cast.struct<0> v0 span(13:29)
     v5 = load_field v4, 1
     jump block1(v5)
 block3:
@@ -118,12 +118,12 @@ fn @"main.ts#read<User, \"nick\">"(v0: ptr, v1: str) -> union<0> span(main.ts:12
     local key v1
     local value v3
 block0:
-    v2 = instance_of v0, struct<0> span(13:23)
+    v2 = instance_of v0, struct<0> span(13:29)
     branch v2, block2, block3
 block1(v3: union<0>):
     return v3 span(14:3)
 block2:
-    v4 = cast.struct<0> v0 span(13:23)
+    v4 = cast.struct<0> v0 span(13:29)
     v5 = load_field v4, 2
     jump block1(v5)
 block3:
@@ -163,7 +163,7 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = instance_of v8, struct<0> span(19:36)
+    v9 = instance_of v8, struct<0> span(19:39)
     branch v9, block6, block7
 block3:
     v10 = iconst.i64 1 span(19:3)
@@ -172,12 +172,12 @@ block3:
 block4:
     return v3 span(20:3)
 block5(v12: f64):
-    array_push v3, v12 span(19:27)
+    array_push v3, v12 span(19:31)
     v13 = array_len v3
     v14 = sitof.f64 v13
     jump block3 span(19:3)
 block6:
-    v15 = cast.struct<0> v8 span(19:36)
+    v15 = cast.struct<0> v8 span(19:39)
     v16 = load_field v15, 0
     jump block5(v16)
 block7:
@@ -228,7 +228,7 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = instance_of v8, struct<0> span(19:36)
+    v9 = instance_of v8, struct<0> span(19:39)
     branch v9, block6, block7
 block3:
     v10 = iconst.i64 1 span(19:3)
@@ -237,12 +237,12 @@ block3:
 block4:
     return v3 span(20:3)
 block5(v12: str):
-    array_push.barrier v3, v12 span(19:27)
+    array_push.barrier v3, v12 span(19:31)
     v13 = array_len v3
     v14 = sitof.f64 v13
     jump block3 span(19:3)
 block6:
-    v15 = cast.struct<0> v8 span(19:36)
+    v15 = cast.struct<0> v8 span(19:39)
     v16 = load_field v15, 1
     jump block5(v16)
 block7:
@@ -388,7 +388,7 @@ block1(v4: f64, v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = strconst "id" span(30:31)
+    v9 = strconst "id" span(30:37)
     v10 = streq v8, v9
     branch v10, block8, block9
 block3:
@@ -406,7 +406,7 @@ block6:
 block7(v15: f64):
     jump block3 span(30:3)
 block8:
-    v16 = instance_of v1, struct<0> span(30:31)
+    v16 = instance_of v1, struct<0> span(30:37)
     branch v16, block11, block12
 block9:
     v17 = strconst "name"
@@ -530,13 +530,13 @@ block45:
     v66 = union_tag v54
     switch v66, block48 [0: block47]
 block46(v67: union<1>):
-    v68 = union_tag v67
+    v68 = union_tag v67 span(30:31)
     v69 = iconst.i32 2
     v70 = icmp.eq v68, v69
     v71 = bnot v70
     branch v71, block5, block6 span(30:27)
 block47:
-    v72 = union_payload v54, 0 span(30:31)
+    v72 = union_payload v54, 0 span(30:37)
     v73 = make_union 1, 1, v72
     jump block49(v73)
 block48:
@@ -585,15 +585,15 @@ fn @"main.ts#fill<User>"(v0: ptr, v1: str) -> str span(main.ts:38:1) {
     local patch v0
     local name v1
 block0:
-    v2 = instance_of v0, struct<0> span(39:10)
+    v2 = instance_of v0, struct<0> span(39:16)
     branch v2, block2, block3
 block1(v3: union<0>):
-    v4 = union_tag v3
+    v4 = union_tag v3 span(39:10)
     v5 = iconst.i32 1
     v6 = icmp.eq v4, v5
     branch v6, block10, block11
 block2:
-    v7 = cast.struct<0> v0
+    v7 = cast.struct<0> v0 span(39:16)
     v8 = load_field v7, 1
     v9 = make_union 0, 0, v8
     jump block1(v9)
@@ -625,7 +625,7 @@ block9:
     v22 = make_union 0, 1, v21
     jump block1(v22)
 block10:
-    jump block12(v1)
+    jump block12(v1) span(39:10)
 block11:
     v23 = union_payload v3, 0
     jump block12(v23)
@@ -637,18 +637,18 @@ fn @"main.ts#first<User>"(v0: array<ptr>) -> ptr span(main.ts:42:1) {
     local items v0
 block0:
     v1 = fconst.f64 0.0 span(43:16)
-    v2 = array_len v0 span(43:10)
+    v2 = array_len v0 span(43:15)
     v3 = iconst.i64 0
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v1
     branch v5, block2, block4
 block1(v6: union<4>):
-    v7 = union_tag v6
+    v7 = union_tag v6 span(43:10)
     v8 = iconst.i32 1
     v9 = icmp.eq v7, v8
     branch v9, block5, block6
 block2:
-    v10 = icmp.ult v3, v2
+    v10 = icmp.ult v3, v2 span(43:15)
     branch v10, block3, block4
 block3:
     v11 = load_elem v0, v3
@@ -659,7 +659,7 @@ block4:
     v14 = make_union 4, 1, v13
     jump block1(v14)
 block5:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(43:10)
     unreachable
 block6:
     v15 = union_payload v6, 0
@@ -672,14 +672,14 @@ fn @"main.ts#entry<User, \"name\">"(v0: ptr, v1: str) -> ptr span(main.ts:48:1) 
 block0:
     v2 = alloc_arena struct<4> span(49:10)
     store_field v2, 0, v1
-    v3 = instance_of v0, struct<0> span(49:24)
+    v3 = instance_of v0, struct<0> span(49:30)
     branch v3, block2, block3
 block1(v4: str):
     store_field v2, 1, v4 span(49:10)
     v5 = cast.ptr v2
     return v5 span(49:3)
 block2:
-    v6 = cast.struct<0> v0 span(49:24)
+    v6 = cast.struct<0> v0 span(49:30)
     v7 = load_field v6, 1
     jump block1(v7)
 block3:
@@ -748,7 +748,7 @@ block0:
     v12 = call_runtime rt_number_to_string(v9, v10, v11)
     v13 = strconst "name" span(64:50)
     v14 = call @"main.ts#read<User, \"name\">"(v5, v13) span(64:39)
-    v15 = call_runtime rt_string_length(v14)
+    v15 = call_runtime rt_string_length(v14) span(64:58)
     v16 = sitof.f64 v15
     v17 = iconst.i32 10 span(64:13)
     v18 = iconst.i8 1
@@ -785,7 +785,7 @@ block3(v29: str):
     array_push v34, v39 span(65:21)
     v40 = strconst "id" span(65:63)
     v41 = call @"main.ts#column<User | { id: number; name: string; nick: string; }, \"id\">"(v34, v40) span(65:14)
-    v42 = array_len v41
+    v42 = array_len v41 span(65:69)
     v43 = sitof.f64 v42
     v44 = iconst.i32 10 span(65:10)
     v45 = iconst.i8 1
@@ -820,7 +820,7 @@ block4:
     v68 = fconst.f64 7.0 span(68:21)
     v69 = call @"main.ts#write<User, \"id\">"(v5, v67, v68) span(68:3)
     v70 = strconst " " span(69:10)
-    v71 = instance_of v5, struct<0> span(69:14)
+    v71 = instance_of v5, struct<0> span(69:19)
     branch v71, block11, block12
 block5(v72: ptr):
     throw v72 span(66:3)
@@ -843,7 +843,7 @@ block10(v82: union<0>):
     v83 = union_tag v82 span(69:10)
     switch v83, block18 [0: block17]
 block11:
-    v84 = cast.struct<0> v5 span(69:14)
+    v84 = cast.struct<0> v5 span(69:19)
     v85 = load_field v84, 2
     jump block10(v85)
 block12:
@@ -874,7 +874,7 @@ block18:
 block19(v97: str):
     v98 = iconst.i8 1
     v99 = call_runtime rt_string_concat(v70, v97, v98)
-    v100 = instance_of v5, struct<0> span(69:26)
+    v100 = instance_of v5, struct<0> span(69:31)
     branch v100, block21, block22
 block20(v101: f64):
     v102 = iconst.i32 10 span(69:10)
@@ -951,10 +951,10 @@ block20(v101: f64):
     v165 = alloc_arena array<ptr>, v164
     array_push v165, v5
     v166 = call @"main.ts#first<User>"(v165) span(72:14)
-    v167 = instance_of v166, struct<0>
+    v167 = instance_of v166, struct<0> span(72:34)
     branch v167, block33, block34
 block21:
-    v168 = cast.struct<0> v5 span(69:26)
+    v168 = cast.struct<0> v5 span(69:31)
     v169 = load_field v168, 0
     jump block20(v169)
 block22:
@@ -1001,16 +1001,16 @@ block32(v181: str):
     v191 = strconst " " span(75:10)
     v192 = iconst.i8 1
     v193 = call_runtime rt_string_concat(v185, v191, v192)
-    v194 = cast.struct<4> v187 span(75:20)
+    v194 = cast.struct<4> v187 span(75:25)
     v195 = load_field v194, 0
     v196 = iconst.i8 1 span(75:10)
     v197 = call_runtime rt_string_concat(v193, v195, v196)
     v198 = strconst "="
     v199 = iconst.i8 1
     v200 = call_runtime rt_string_concat(v197, v198, v199)
-    v201 = cast.struct<4> v187 span(75:32)
+    v201 = cast.struct<4> v187 span(75:37)
     v202 = load_field v201, 1
-    v203 = call_runtime rt_string_length(v202)
+    v203 = call_runtime rt_string_length(v202) span(75:43)
     v204 = sitof.f64 v203
     v205 = iconst.i32 10 span(75:10)
     v206 = iconst.i8 1
@@ -1020,11 +1020,11 @@ block32(v181: str):
     v210 = strconst " "
     v211 = iconst.i8 1
     v212 = call_runtime rt_string_concat(v209, v210, v211)
-    v213 = cast.struct<5> v190 span(75:53)
+    v213 = cast.struct<5> v190 span(75:58)
     v214 = load_field v213, 1
     v215 = iconst.i8 1 span(75:10)
     v216 = call_runtime rt_string_concat(v212, v214, v215)
-    v217 = cast.struct<5> v190 span(75:64)
+    v217 = cast.struct<5> v190 span(75:69)
     v218 = call @"main.ts#Cell<User, \"id\">.get"(v217)
     v219 = fconst.f64 2.0 span(75:77)
     v220 = fmul v218, v219 span(75:64)
@@ -1035,7 +1035,7 @@ block32(v181: str):
     v225 = call_runtime rt_string_concat(v216, v223, v224)
     return v225 span(75:3)
 block33:
-    v226 = cast.struct<0> v166 span(72:14)
+    v226 = cast.struct<0> v166 span(72:34)
     v227 = load_field v226, 1
     jump block32(v227)
 block34:
@@ -1079,13 +1079,13 @@ fn @"main.ts#Cell<User, \"id\">.@constructor"(v0: struct<5>, v1: ptr, v2: str) -
     local this v0
 block0:
     store_field.barrier v0, 1, v2
-    v3 = instance_of v1, struct<0> span(55:17)
+    v3 = instance_of v1, struct<0> span(55:23)
     branch v3, block2, block3
 block1(v4: f64):
     store_field v0, 0, v4 span(55:5)
     return span(52:1)
 block2:
-    v5 = cast.struct<0> v1 span(55:17)
+    v5 = cast.struct<0> v1 span(55:23)
     v6 = load_field v5, 0
     jump block1(v6)
 block3:
@@ -1123,7 +1123,7 @@ block12:
 fn @"main.ts#Cell<User, \"id\">.get"(v0: struct<5>) -> f64 span(main.ts:57:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(58:12)
+    v1 = load_field v0, 0 span(58:17)
     return v1 span(58:5)
 }
 

@@ -79,13 +79,17 @@ struct Link {
 }
 
 impl Link {
-    fn open(address: &Address, config: &Arc<ClientConfig>) -> Result<Self, String> {
+    fn open(address: &Address, config: &Arc<ClientConfig>, patience: Duration) -> Result<Self, String> {
         let host = address.host.trim_start_matches('[').trim_end_matches(']');
         let mut last = format!("`{host}` has no address");
         let found = (host, address.port).to_socket_addrs().map_err(|error| format!("cannot find `{host}`: {error}"))?;
         for place in found {
             match TcpStream::connect_timeout(&place, PATIENCE) {
-                Ok(stream) => return Self::ready(address, stream, config, host),
+                Ok(stream) => {
+                    let wait = stream.set_read_timeout(Some(patience));
+                    wait.map_err(|error| format!("cannot talk to `{host}`: {error}"))?;
+                    return Self::ready(address, stream, config, host);
+                }
                 Err(error) => last = format!("cannot connect to `{host}`: {error}"),
             }
         }
@@ -94,7 +98,6 @@ impl Link {
 
     fn ready(address: &Address, stream: TcpStream, config: &Arc<ClientConfig>, host: &str) -> Result<Self, String> {
         let failed = |error: io::Error| format!("cannot talk to `{host}`: {error}");
-        stream.set_read_timeout(Some(PATIENCE)).map_err(failed)?;
         stream.set_write_timeout(Some(PATIENCE)).map_err(failed)?;
         stream.set_nodelay(true).map_err(failed)?;
         let tls = if address.is_secure {
@@ -166,6 +169,7 @@ impl Link {
 pub struct Client {
     config: Arc<ClientConfig>,
     kept: Option<Link>,
+    patience: Duration,
 }
 
 impl std::fmt::Debug for Client {
@@ -189,7 +193,13 @@ impl Client {
     #[must_use]
     pub fn trusting(trust: Trust) -> Self {
         let config = ClientConfig { min_version: Version::Tls12, ..ClientConfig::new(trust) };
-        Self { config: Arc::new(config), kept: None }
+        Self { config: Arc::new(config), kept: None, patience: PATIENCE }
+    }
+
+    /// The client, which waits this long for each piece of an answer.
+    #[must_use]
+    pub fn waiting(self, patience: Duration) -> Self {
+        Self { patience, ..self }
     }
 
     /// Sends a request, whose target and `Host` are those of the address, and follows the redirections of a `GET`.
@@ -234,7 +244,7 @@ impl Client {
             self.keep(link, &answer);
             return Ok(answer);
         }
-        let mut link = Link::open(address, &self.config)?;
+        let mut link = Link::open(address, &self.config, self.patience)?;
         let answer = link.ask(request, max_body).map_err(|error| format!("`{}`: {error}", address.host))?;
         self.keep(link, &answer);
         Ok(answer)

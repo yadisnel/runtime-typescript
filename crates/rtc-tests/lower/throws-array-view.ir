@@ -9,10 +9,10 @@ fn @main.ts#add(v0: array<union<0>>, v1: union<0>) -> f64 span(main.ts:2:1) {
     local items v0
     local value v1
 block0:
-    array_push.barrier v0, v1 span(3:3)
+    array_push.barrier v0, v1 span(3:9)
     v2 = array_len v0
     v3 = sitof.f64 v2
-    v4 = array_len v0 span(4:10)
+    v4 = array_len v0 span(4:16)
     v5 = sitof.f64 v4
     return v5 span(4:3)
 }

@@ -146,9 +146,9 @@ block3(v5: f64):
 fn @main.ts#both(v0: ptr) -> str span(main.ts:30:1) {
     local value v0
 block0:
-    v1 = cast.struct<0> v0 span(31:10)
+    v1 = cast.struct<0> v0 span(31:16)
     v2 = load_field v1, 0
-    v3 = cast.struct<0> v0 span(31:23)
+    v3 = cast.struct<0> v0 span(31:29)
     v4 = load_field v3, 1
     v5 = iconst.i32 10 span(31:10)
     v6 = iconst.i8 1
@@ -162,9 +162,9 @@ fn @"main.ts#sum<{ age: number; name: string; }>"(v0: ptr) -> str span(main.ts:3
     local value v0
     local plain v0
 block0:
-    v1 = cast.struct<0> v0 span(36:10)
+    v1 = cast.struct<0> v0 span(36:16)
     v2 = load_field v1, 0
-    v3 = cast.struct<0> v0 span(36:24)
+    v3 = cast.struct<0> v0 span(36:30)
     v4 = load_field v3, 1
     v5 = fconst.f64 1.0 span(36:36)
     v6 = fadd v4, v5 span(36:24)

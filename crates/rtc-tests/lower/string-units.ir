@@ -75,7 +75,7 @@ block12(v33: str):
     v34 = strconst " " span(14:10)
     v35 = iconst.i8 1
     v36 = call_runtime rt_string_concat(v33, v34, v35)
-    v37 = call_runtime rt_string_length(v0) span(14:20)
+    v37 = call_runtime rt_string_length(v0) span(14:25)
     v38 = sitof.f64 v37
     v39 = iconst.i32 10 span(14:10)
     v40 = iconst.i8 1
@@ -86,7 +86,7 @@ block12(v33: str):
     v45 = iconst.i8 1
     v46 = call_runtime rt_string_concat(v43, v44, v45)
     v47 = fconst.f64 1.0 span(14:40)
-    v48 = call_runtime rt_string_length(v0) span(14:35)
+    v48 = call_runtime rt_string_length(v0) span(14:39)
     v49 = iconst.i64 1
     v50 = sitof.f64 v49
     v51 = fcmp.eq v50, v47
@@ -95,7 +95,7 @@ block13(v52: union<0>):
     v53 = union_tag v52 span(14:10)
     switch v53, block18 [0: block17]
 block14:
-    v54 = icmp.ult v49, v48 span(14:35)
+    v54 = icmp.ult v49, v48 span(14:39)
     branch v54, block15, block16
 block15:
     v55 = iconst.i8 0
@@ -119,7 +119,7 @@ block19(v62: str):
     v66 = iconst.i8 1
     v67 = call_runtime rt_string_concat(v64, v65, v66)
     v68 = fconst.f64 3.0 span(14:51)
-    v69 = call_runtime rt_string_length(v0) span(14:46)
+    v69 = call_runtime rt_string_length(v0) span(14:50)
     v70 = iconst.i64 3
     v71 = sitof.f64 v70
     v72 = fcmp.eq v71, v68
@@ -128,7 +128,7 @@ block20(v73: union<0>):
     v74 = union_tag v73 span(14:10)
     switch v74, block25 [0: block24]
 block21:
-    v75 = icmp.ult v70, v69 span(14:46)
+    v75 = icmp.ult v70, v69 span(14:50)
     branch v75, block22, block23
 block22:
     v76 = iconst.i8 0
@@ -152,7 +152,7 @@ block26(v83: str):
     v87 = iconst.i8 1
     v88 = call_runtime rt_string_concat(v85, v86, v87)
     v89 = fconst.f64 0.5 span(14:62)
-    v90 = call_runtime rt_string_length(v0) span(14:57)
+    v90 = call_runtime rt_string_length(v0) span(14:61)
     v91 = ftosi.i64 v89
     v92 = sitof.f64 v91
     v93 = fcmp.eq v92, v89
@@ -161,7 +161,7 @@ block27(v94: union<0>):
     v95 = union_tag v94 span(14:10)
     switch v95, block32 [0: block31]
 block28:
-    v96 = icmp.ult v91, v90 span(14:57)
+    v96 = icmp.ult v91, v90 span(14:61)
     branch v96, block29, block30
 block29:
     v97 = iconst.i8 0

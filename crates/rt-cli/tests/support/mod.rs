@@ -6,7 +6,8 @@ use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A manifest without the metrics of a server, whose module a toolchain without the library does not have.
-pub const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\n";
+pub const MANIFEST: &str =
+    "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\ntraces = false\n";
 
 /// A project in a folder of its own, removed at the end of the test.
 pub struct Project(pub PathBuf);

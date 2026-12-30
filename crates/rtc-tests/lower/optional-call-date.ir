@@ -73,7 +73,7 @@ block2:
     jump block3(v8)
 block3(v9: str):
     store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:19)
+    v10 = union_tag v2 span(23:28)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
@@ -84,7 +84,7 @@ block4(v13: union<1>):
     v17 = bnot v16
     branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(23:19)
+    v18 = undefined span(23:28)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -117,29 +117,29 @@ block12:
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:9)
+    v1 = load_field v0, 0 span(33:14)
     v2 = strconst "" span(33:23)
     v3 = streq v1, v2 span(33:9)
     branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(34:14)
+    v4 = load_field v0, 1 span(34:19)
     return v4 span(34:7)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:12)
+    v5 = load_field v0, 1 span(36:17)
     v6 = strconst "" span(36:29)
     v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(36:34)
+    v8 = load_field v0, 0 span(36:39)
     jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(36:49)
+    v9 = load_field v0, 0 span(36:54)
     v10 = strconst ": " span(36:46)
     v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:63)
+    v13 = load_field v0, 1 span(36:68)
     v14 = iconst.i8 0 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
@@ -750,7 +750,7 @@ fn @"rt:lang/date.ts#field"(v0: array<union<0>>, v1: f64, v2: f64) -> f64 span("
     local place v1
     local missing v2
 block0:
-    v3 = array_len v0 span(117:18)
+    v3 = array_len v0 span(117:25)
     v4 = sitof.f64 v3
     v5 = fcmp.lt v1, v4 span(117:10)
     branch v5, block1, block2
@@ -933,7 +933,7 @@ block0:
     jump block1(v6)
 block1(v7: i64):
     v8 = sitof.f64 v7 span(140:23)
-    v9 = array_len v0 span(140:31)
+    v9 = array_len v0 span(140:38)
     v10 = sitof.f64 v9
     v11 = icmp.slt v7, v9 span(140:23)
     branch v11, block2, block4 span(140:3)
@@ -960,7 +960,7 @@ block6:
     v23 = call @"rt:lang/date.ts#field"(v2, v22, v13) span(142:37)
     jump block7(v23) span(142:15)
 block7(v24: f64):
-    array_push v4, v24 span(142:5)
+    array_push v4, v24 span(142:10)
     v25 = array_len v4
     v26 = sitof.f64 v25
     jump block3 span(140:3)
@@ -1376,7 +1376,7 @@ block18:
     jump block20 span(212:12)
 block19:
     v39 = union_payload v1, 1 span(215:20)
-    v40 = cast.struct<0> v39
+    v40 = cast.struct<0> v39 span(215:26)
     v41 = load_field v40, 0
     store_field v0, 0, v41 span(215:7)
     jump block20 span(212:12)
@@ -1405,7 +1405,7 @@ block25(v47: union<3>):
 fn @"rt:lang/date.ts#Date.getTime"(v0: struct<0>) -> f64 span("rt:lang/date.ts":300:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(301:12)
+    v1 = load_field v0, 0 span(301:17)
     return v1 span(301:5)
 }
 
@@ -1413,7 +1413,7 @@ fn @"rt:lang/date.ts#Date.setUTCFullYear"(v0: struct<0>, v1: array<union<0>>) ->
     local values v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(324:27)
+    v2 = load_field v0, 0 span(324:32)
     v3 = iconst.i1 0 span(324:39)
     v4 = load_global 23 span(324:46)
     branch v4, block2, block1
@@ -1425,7 +1425,7 @@ block2:
     v6 = load_global 22
     v7 = call @"rt:lang/date.ts#withDate"(v2, v3, v6, v1) span(324:18)
     store_field v0, 0, v7 span(324:5)
-    v8 = load_field v0, 0 span(325:12)
+    v8 = load_field v0, 0 span(325:17)
     return v8 span(325:5)
 }
 
@@ -1440,7 +1440,7 @@ fn @"rt:lang/date.ts#Date.toISOString"(v0: struct<0>) -> str span("rt:lang/date.
     local error v13
     local this v0
 block0:
-    v1 = load_field v0, 0 span(384:18)
+    v1 = load_field v0, 0 span(384:23)
     v2 = fcmp.eq v1, v1 span(385:9)
     v3 = bnot v2
     branch v3, block1, block2 span(385:5)
@@ -1570,7 +1570,7 @@ block18:
 fn @"rt:lang/date.ts#Date.toJSON"(v0: struct<0>) -> str span("rt:lang/date.ts":399:3) {
     local this v0
 block0:
-    v1 = call @"rt:lang/date.ts#Date.toISOString"(v0) span(400:12)
+    v1 = call @"rt:lang/date.ts#Date.toISOString"(v0) span(400:17)
     return v1 span(400:5)
 }
 
@@ -1578,7 +1578,7 @@ fn @"rt:lang/date.ts#Date.toString"(v0: struct<0>) -> str span("rt:lang/date.ts"
     local time v1
     local this v0
 block0:
-    v1 = load_field v0, 0 span(404:18)
+    v1 = load_field v0, 0 span(404:23)
     v2 = fcmp.eq v1, v1 span(405:12)
     branch v2, block1, block2
 block1:
@@ -1608,7 +1608,7 @@ block5:
 fn @"rt:lang/date.ts#Date.valueOf"(v0: struct<0>) -> f64 span("rt:lang/date.ts":444:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(445:12)
+    v1 = load_field v0, 0 span(445:17)
     return v1 span(445:5)
 }
 
@@ -1765,20 +1765,20 @@ block2:
     v11 = cast.ptr v4
     array_push v1, v11 span(4:16)
     v12 = fconst.f64 0.0 span(5:8)
-    v13 = array_len v1 span(5:3)
+    v13 = array_len v1 span(5:7)
     v14 = iconst.i64 0
     v15 = sitof.f64 v14
     v16 = fcmp.eq v15, v12
     branch v16, block6, block8
 block3(v17: union<0>):
     v18 = fconst.f64 1.0 span(6:21)
-    v19 = array_len v1 span(6:16)
+    v19 = array_len v1 span(6:20)
     v20 = iconst.i64 1
     v21 = sitof.f64 v20
     v22 = fcmp.eq v21, v18
     branch v22, block13, block15
 block4:
-    v23 = undefined span(5:3)
+    v23 = undefined span(5:12)
     v24 = make_union 0, 1, v23
     jump block3(v24)
 block5(v25: union<3>):
@@ -1787,7 +1787,7 @@ block5(v25: union<3>):
     v28 = icmp.eq v26, v27
     branch v28, block4, block9
 block6:
-    v29 = icmp.ult v14, v13
+    v29 = icmp.ult v14, v13 span(5:7)
     branch v29, block7, block8
 block7:
     v30 = load_elem v1, v14
@@ -1798,11 +1798,11 @@ block8:
     v33 = make_union 3, 1, v32
     jump block5(v33)
 block9:
-    v34 = union_payload v25, 0
+    v34 = union_payload v25, 0 span(5:12)
     v35 = iconst.i64 1
     v36 = alloc_arena array<union<0>>, v35
     v37 = fconst.f64 2000.0 span(5:27)
-    v38 = make_union 0, 0, v37 span(5:3)
+    v38 = make_union 0, 0, v37 span(5:12)
     array_push v36, v38
     v39 = cast.struct<0> v34
     v40 = call @"rt:lang/date.ts#Date.setUTCFullYear"(v39, v36)
@@ -1810,13 +1810,13 @@ block9:
     jump block3(v41)
 block10(v42: union<0>):
     v43 = fconst.f64 0.0 span(7:18)
-    v44 = array_len v1 span(7:13)
+    v44 = array_len v1 span(7:17)
     v45 = iconst.i64 0
     v46 = sitof.f64 v45
     v47 = fcmp.eq v46, v43
     branch v47, block20, block22
 block11:
-    v48 = undefined span(6:16)
+    v48 = undefined span(6:25)
     v49 = make_union 0, 1, v48
     jump block10(v49)
 block12(v50: union<3>):
@@ -1825,7 +1825,7 @@ block12(v50: union<3>):
     v53 = icmp.eq v51, v52
     branch v53, block11, block16
 block13:
-    v54 = icmp.ult v20, v19
+    v54 = icmp.ult v20, v19 span(6:20)
     branch v54, block14, block15
 block14:
     v55 = load_elem v1, v20
@@ -1836,17 +1836,17 @@ block15:
     v58 = make_union 3, 1, v57
     jump block12(v58)
 block16:
-    v59 = union_payload v50, 0
+    v59 = union_payload v50, 0 span(6:25)
     v60 = iconst.i64 3
     v61 = alloc_arena array<union<0>>, v60
     v62 = fconst.f64 2000.0 span(6:40)
-    v63 = make_union 0, 0, v62 span(6:16)
+    v63 = make_union 0, 0, v62 span(6:25)
     array_push v61, v63
     v64 = fconst.f64 1.0 span(6:46)
-    v65 = make_union 0, 0, v64 span(6:16)
+    v65 = make_union 0, 0, v64 span(6:25)
     array_push v61, v65
     v66 = fconst.f64 1.0 span(6:49)
-    v67 = make_union 0, 0, v66 span(6:16)
+    v67 = make_union 0, 0, v66 span(6:25)
     array_push v61, v67
     v68 = cast.struct<0> v59
     v69 = call @"rt:lang/date.ts#Date.setUTCFullYear"(v68, v61)
@@ -1856,7 +1856,7 @@ block17(v71: union<0>):
     v72 = union_tag v71 span(7:10)
     switch v72, block25 [0: block24]
 block18:
-    v73 = undefined span(7:13)
+    v73 = undefined span(7:22)
     v74 = make_union 0, 1, v73
     jump block17(v74)
 block19(v75: union<3>):
@@ -1865,7 +1865,7 @@ block19(v75: union<3>):
     v78 = icmp.eq v76, v77
     branch v78, block18, block23
 block20:
-    v79 = icmp.ult v45, v44
+    v79 = icmp.ult v45, v44 span(7:17)
     branch v79, block21, block22
 block21:
     v80 = load_elem v1, v45
@@ -1876,7 +1876,7 @@ block22:
     v83 = make_union 3, 1, v82
     jump block19(v83)
 block23:
-    v84 = union_payload v75, 0
+    v84 = union_payload v75, 0 span(7:22)
     v85 = cast.struct<0> v84
     v86 = call @"rt:lang/date.ts#Date.getTime"(v85)
     v87 = make_union 0, 0, v86

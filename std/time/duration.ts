@@ -1,5 +1,6 @@
 // `Duration` (028): a whole number of nanoseconds, up to 292 years.
 
+import { readAsText } from "../json/classes.ts";
 import { fractionText, NANOS_PER_SECOND, order, SECONDS_PER_DAY } from "./calendar.ts";
 import { notA, outOfRange } from "./errors.ts";
 import {
@@ -228,3 +229,5 @@ export class Duration {
     return this.toISO();
   }
 }
+
+readAsText("Duration", (text) => Duration.parse(text));

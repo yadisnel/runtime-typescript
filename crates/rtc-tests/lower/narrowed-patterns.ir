@@ -29,7 +29,7 @@ fn @main.ts#read(v0: ptr, v1: struct<0>) -> str span(main.ts:7:1) {
     local first v98
 block0:
     v2 = strconst "" span(8:13)
-    v3 = cast.struct<1> v0 span(9:7)
+    v3 = cast.struct<1> v0 span(9:15)
     v4 = has_field v3, 0
     branch v4, block6, block7
 block1:
@@ -39,14 +39,14 @@ block1:
 block2:
     jump block3(v2) span(9:3)
 block3(v7: str):
-    v8 = cast.struct<1> v0 span(13:7)
+    v8 = cast.struct<1> v0 span(13:15)
     v9 = load_field v8, 2
-    v10 = union_tag v9
+    v10 = union_tag v9 span(13:22)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block15, block16
 block4:
-    v13 = cast.struct<1> v0 span(9:44)
+    v13 = cast.struct<1> v0 span(9:52)
     v14 = load_field v13, 1
     v15 = union_tag v14 span(9:37)
     v16 = iconst.i32 1
@@ -59,7 +59,7 @@ block5(v18: union<1>):
     v22 = bnot v21
     branch v22, block4, block2 span(9:3)
 block6:
-    v23 = load_field v3, 0 span(9:7)
+    v23 = load_field v3, 0 span(9:15)
     v24 = make_union 1, 0, v23
     jump block5(v24)
 block7:
@@ -79,7 +79,7 @@ block8(v27: union<1>):
     v37 = strconst " "
     v38 = iconst.i8 1
     v39 = call_runtime rt_string_concat(v36, v37, v38)
-    v40 = call_runtime rt_string_length(v31) span(11:27)
+    v40 = call_runtime rt_string_length(v31) span(11:32)
     v41 = sitof.f64 v40
     v42 = iconst.i32 10 span(11:12)
     v43 = iconst.i8 1
@@ -101,13 +101,13 @@ block10:
     v55 = make_union 1, 1, v54
     jump block8(v55)
 block11:
-    v56 = cast.struct<1> v0 span(14:23)
+    v56 = cast.struct<1> v0 span(14:31)
     v57 = load_field v56, 2
     v58 = union_payload v57, 0
     v59 = cast.struct<2> v58 span(14:5)
     v60 = load_field v59, 0
     v61 = union_payload v60, 0
-    v62 = call_runtime rt_string_length(v61) span(15:15)
+    v62 = call_runtime rt_string_length(v61) span(15:21)
     v63 = sitof.f64 v62
     v64 = iconst.i32 10 span(15:12)
     v65 = iconst.i8 1
@@ -121,7 +121,7 @@ block11:
 block12:
     jump block13(v7)
 block13(v72: str):
-    v73 = load_field v1, 0 span(17:14)
+    v73 = load_field v1, 0 span(17:18)
     v74 = union_tag v73 span(17:7)
     v75 = iconst.i32 0
     v76 = icmp.eq v74, v75
@@ -136,7 +136,7 @@ block14(v77: union<3>):
     v84 = bnot v83
     branch v84, block11, block12 span(13:3)
 block15:
-    v85 = undefined span(13:7)
+    v85 = undefined span(13:22)
     v86 = make_union 3, 2, v85
     jump block14(v86)
 block16:

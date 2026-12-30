@@ -4,12 +4,17 @@
 #![cfg(target_os = "linux")]
 
 use std::path::Path;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use rt_e2e::client::Client;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::{Toolchain, root};
 
 const CONTRACT: &str = "specs/053-observability/contracts/builtin-metrics.md";
+/// How long the code of the requests has to end.
+const PATIENCE: Duration = Duration::from_secs(4);
+const PAUSE: Duration = Duration::from_millis(20);
 /// How the metrics begin that every server has, whatever its program does.
 const OF_EACH_SERVER: [&str; 8] =
     ["rt_http_", "rt_gc_", "rt_heap_", "rt_arena_", "rt_reactor_", "rt_blocking_", "rt_core_", "rt_build_"];
@@ -65,11 +70,33 @@ fn each_route_has_its_requests_times_and_bytes() {
         let count = text.lines().find_map(|line| line.strip_prefix(&tasks)).expect("the tasks of the core");
         assert_ne!(count, "0");
     }
-    has(&format!("rt_arena_bytes_per_request_count {}", 3 * asked));
-    has(&format!("rt_heap_allocations_per_request_count {}", 3 * asked));
     assert!(text.contains(r#"rt_build_info{version=""#), "{text}");
-    // The request that collected them had not ended.
-    let own = r#"rt_http_requests_total{route="",method="GET",status="2xx"}"#;
-    assert!(!text.contains(own), "{text}");
-    assert!(clients[1].get("/_rt/metrics").body.contains(own));
+    // The request that collected them had not ended, and the one before it counts. Those of the health came first.
+    let own = |text: &str| -> usize {
+        let line = r#"rt_http_requests_total{route="",method="GET",status="2xx"} "#;
+        text.lines().find_map(|own| own.strip_prefix(line)).map_or(0, |count| count.parse().expect("a number"))
+    };
+    let next = clients[1].get("/_rt/metrics").body;
+    assert_eq!(own(&next), own(&text) + 1, "{next}");
+    each_request_is_counted(&mut clients[2], 3 * asked);
+}
+
+/// Waits until the histograms of the requests have the `asked` ones: a request counts when its code ends, which is after
+/// its client has the answer. Those that ask for the metrics may be there too.
+fn each_request_is_counted(client: &mut Client, asked: usize) {
+    let begin = Instant::now();
+    // The test asked for the metrics twice before.
+    for scrapes in 2.. {
+        let text = client.get("/_rt/metrics").body;
+        let counts = ["rt_arena_bytes_per_request_count ", "rt_heap_allocations_per_request_count "].map(|name| {
+            let count = text.lines().find_map(|line| line.strip_prefix(name)).expect("the histogram");
+            count.parse::<usize>().expect("a number")
+        });
+        assert!(counts.iter().all(|count| *count <= asked + scrapes), "{counts:?} requests of {asked}: {text}");
+        if counts.iter().all(|count| *count >= asked) {
+            return;
+        }
+        assert!(begin.elapsed() < PATIENCE, "{counts:?} requests of {asked}: {text}");
+        thread::sleep(PAUSE);
+    }
 }

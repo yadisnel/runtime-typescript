@@ -174,6 +174,34 @@ fn sections_that_the_linker_does_not_know() {
     );
 }
 
+/// LLVM writes the profile of the calls for the linker in a section with `SHF_EXCLUDE`, whose relocations are `REL`.
+#[test]
+fn relocations_of_what_is_left_out() {
+    const HEADER: usize = 64;
+    let (mut unit, _) = start(X86, &[0xc3]);
+    let excluded = elf::SectionFlags(elf::SHF_EXCLUDE.0);
+    unit.section(".profile", elf::SHT_PROGBITS, excluded, 8, &[0; 8]);
+    unit.section(".rel.profile", elf::SHT_REL, crate::fixture::NONE, 8, &[]);
+    let mut file = unit.finish();
+    let word = |file: &[u8], at: usize| {
+        u32::from_le_bytes(file[at..at + 4].try_into().expect("four bytes"))
+    };
+    let table = word(&file, 0x28) as usize;
+    let count = usize::from(file[0x3c]);
+    let place = |index: usize| table + index * HEADER;
+    let find = |wanted: &dyn Fn(usize) -> bool| {
+        (0..count)
+            .find(|index| wanted(place(*index)))
+            .expect("the section")
+    };
+    let profile = find(&|at| u64::from(word(&file, at + 8)) == elf::SHF_EXCLUDE.0);
+    let relocations = find(&|at| word(&file, at + 4) == elf::SHT_REL.0);
+    let info = place(relocations) + 44;
+    let index = u32::try_from(profile).expect("a small index");
+    file[info..info + 4].copy_from_slice(&index.to_le_bytes());
+    assert!(try_link(&Options::default(), &[("0.o", &file)]).is_ok());
+}
+
 /// A function that the program chooses when it starts needs a loader that the static executable does not have.
 #[test]
 fn indirect_functions() {

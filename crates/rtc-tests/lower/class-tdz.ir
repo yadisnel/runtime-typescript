@@ -19,7 +19,7 @@ block2:
     v2 = alloc_stack struct<0>
     call @main.ts#Late.@constructor(v2)
     v3 = cast.ptr v2
-    v4 = cast.struct<0> v3
+    v4 = cast.struct<0> v3 span(4:21)
     v5 = load_field v4, 0
     return v5 span(4:3)
 }

@@ -18,7 +18,8 @@ export interface BenchOptions {
   time?: Duration;
 }
 
-type Body = () => void | Promise<void>;
+/** What it gives is of no use, but for a promise, which is awaited. */
+type Body = () => unknown;
 
 /** The times of one call of `iter`: the nanoseconds of each run of a batch, by how many calls it has. */
 interface Measure {

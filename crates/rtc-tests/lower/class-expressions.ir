@@ -34,7 +34,7 @@ block0:
     v5 = strconst "tag" span(55:18)
     call @main.ts#local.Tag.@constructor(v4, v2, v5) span(55:10)
     v6 = cast.ptr v4
-    v7 = cast.struct<1> v6
+    v7 = cast.struct<1> v6 span(55:25)
     v8 = call @main.ts#local.Tag.full(v7)
     v9 = make_closure @main.ts#local.Tag.@new, v2 span(55:39)
     v10 = call_indirect v3(v9) span(55:34)
@@ -48,7 +48,7 @@ fn @main.ts#local.@arrow(v0: ptr, v1: closure<(str) -> ptr>) -> str span(main.ts
 block0:
     v2 = strconst "t" span(54:77)
     v3 = call_indirect v1(v2) span(54:68)
-    v4 = cast.struct<1> v3
+    v4 = cast.struct<1> v3 span(54:82)
     v5 = call @main.ts#local.Tag.full(v4)
     return v5 span(54:16)
 }
@@ -74,13 +74,13 @@ block0:
     call @main.ts#Node.@constructor(v0, v1) span(59:16)
     v2 = cast.ptr v0
     v3 = strconst "a" span(60:12)
-    v4 = cast.struct<2> v2 span(60:3)
+    v4 = cast.struct<2> v2 span(60:8)
     v5 = call @main.ts#Node.add(v4, v3)
     v6 = strconst "b" span(60:21)
-    v7 = cast.struct<2> v5 span(60:3)
+    v7 = cast.struct<2> v5 span(60:17)
     v8 = call @main.ts#Node.add(v7, v6)
     v9 = strconst "c" span(61:12)
-    v10 = cast.struct<2> v2 span(61:3)
+    v10 = cast.struct<2> v2 span(61:8)
     v11 = call @main.ts#Node.add(v10, v9)
     v12 = iconst.i64 2 span(62:51)
     v13 = alloc_arena array<closure<(str) -> ptr>>, v12
@@ -93,7 +93,7 @@ block0:
     v18 = fconst.f64 2.0 span(63:29)
     call @main.ts#Point.@constructor(v16, v17, v18) span(63:16)
     v19 = cast.ptr v16
-    v20 = cast.struct<5> v19
+    v20 = cast.struct<5> v19 span(63:32)
     v21 = call @main.ts#Point.sum(v20)
     v22 = iconst.i32 10 span(63:13)
     v23 = iconst.i8 1
@@ -101,7 +101,7 @@ block0:
     v25 = strconst " "
     v26 = iconst.i8 1
     v27 = call_runtime rt_string_concat(v24, v25, v26)
-    v28 = cast.struct<2> v2 span(63:41)
+    v28 = cast.struct<2> v2 span(63:46)
     v29 = call @main.ts#Node.text(v28)
     v30 = iconst.i8 1 span(63:13)
     v31 = call_runtime rt_string_concat(v27, v29, v30)
@@ -139,7 +139,7 @@ block4:
     v58 = load_elem v13, v55
     v59 = strconst "rex" span(65:29)
     v60 = call @main.ts#make(v58, v59) unwind block2 span(65:18)
-    v61 = cast.struct<3> v60 span(66:15)
+    v61 = cast.struct<3> v60 span(66:20)
     v62 = call_virtual v61, 0() unwind block2
     v63 = strconst " " span(66:12)
     v64 = iconst.i8 1
@@ -196,7 +196,7 @@ block0:
 fn @main.ts#Animal.speak(v0: struct<3>) -> str span(main.ts:32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:15)
+    v1 = load_field v0, 0 span(33:20)
     v2 = strconst " speaks" span(33:12)
     v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v1, v2, v3)
@@ -214,7 +214,7 @@ block0:
 fn @main.ts#Dog.speak(v0: struct<4>) -> str span(main.ts:38:3) {
     local this v0
 block0:
-    v1 = cast.struct<3> v0 span(39:15)
+    v1 = cast.struct<3> v0 span(39:21)
     v2 = call @main.ts#Animal.speak(v1)
     v3 = strconst " woof" span(39:12)
     v4 = iconst.i8 1
@@ -235,8 +235,8 @@ block0:
 fn @main.ts#Point.sum(v0: struct<5>) -> f64 span(main.ts:8:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(9:12)
-    v2 = load_field v0, 1 span(9:21)
+    v1 = load_field v0, 0 span(9:17)
+    v2 = load_field v0, 1 span(9:26)
     v3 = fadd v1, v2 span(9:12)
     return v3 span(9:5)
 }
@@ -260,8 +260,8 @@ block0:
     v2 = alloc_arena struct<2> span(17:19)
     call @main.ts#Node.@constructor(v2, v1)
     v3 = cast.ptr v2
-    v4 = load_field v0, 0 span(18:5)
-    array_push.barrier v4, v3
+    v4 = load_field v0, 0 span(18:10)
+    array_push.barrier v4, v3 span(18:19)
     v5 = array_len v4
     v6 = sitof.f64 v5
     return v3 span(19:5)
@@ -273,8 +273,8 @@ fn @main.ts#Node.text(v0: struct<2>) -> str span(main.ts:21:3) {
     local child v12
     local this v0
 block0:
-    v1 = load_field v0, 1 span(22:15)
-    v2 = load_field v0, 0 span(23:25)
+    v1 = load_field v0, 1 span(22:20)
+    v2 = load_field v0, 0 span(23:30)
     v3 = cast.ptr v1 span(23:5)
     v4 = iconst.i64 0
     jump block3(v3, v4)
@@ -291,7 +291,7 @@ block3(v8: ptr, v9: i64):
 block4:
     v12 = load_elem v2, v9
     v13 = strconst "(" span(24:14)
-    v14 = cast.struct<2> v12 span(24:18)
+    v14 = cast.struct<2> v12 span(24:24)
     v15 = call @main.ts#Node.text(v14) unwind block2
     v16 = iconst.i8 1 span(24:14)
     v17 = call_runtime rt_string_concat(v13, v15, v16) unwind block2
@@ -326,7 +326,7 @@ fn @main.ts#local.Tag.full(v0: struct<1>) -> str span(main.ts:50:5) {
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<0> v1
-    v3 = load_field v0, 1 span(51:14)
+    v3 = load_field v0, 1 span(51:19)
     v4 = load_field v2, 0 span(51:26)
     v5 = iconst.i8 1 span(51:14)
     v6 = call_runtime rt_string_concat(v3, v4, v5)

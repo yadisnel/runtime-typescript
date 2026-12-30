@@ -659,18 +659,18 @@ block8:
     v61 = strconst "; " span(41:10)
     v62 = strconst "ab" span(41:20)
     v63 = fconst.f64 0.0 span(41:34)
-    v64 = array_len v1 span(41:29)
+    v64 = array_len v1 span(41:33)
     v65 = iconst.i64 0
     v66 = sitof.f64 v65
     v67 = fcmp.eq v66, v63
     branch v67, block10, block12
 block9(v68: union<5>):
-    v69 = union_tag v68
+    v69 = union_tag v68 span(41:29)
     v70 = iconst.i32 1
     v71 = icmp.eq v69, v70
     branch v71, block13, block14
 block10:
-    v72 = icmp.ult v65, v64
+    v72 = icmp.ult v65, v64 span(41:33)
     branch v72, block11, block12
 block11:
     v73 = load_elem v1, v65
@@ -681,7 +681,7 @@ block12:
     v76 = make_union 5, 1, v75
     jump block9(v76)
 block13:
-    call_runtime rt_null_assertion_fail()
+    call_runtime rt_null_assertion_fail() span(41:29)
     unreachable
 block14:
     v77 = union_payload v68, 0
@@ -1144,7 +1144,7 @@ block0:
 fn @main.ts#Letters.next(v0: struct<1>) -> ptr span(main.ts:8:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(9:12)
+    v1 = load_field v0, 0 span(9:17)
     v2 = fconst.f64 1.0 span(9:22)
     v3 = fcmp.lt v1, v2 span(9:12)
     branch v3, block1, block2

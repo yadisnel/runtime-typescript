@@ -18,7 +18,7 @@ fn @main.ts#store(v0: ptr) -> void span(main.ts:15:1) {
     local box v0
 block0:
     v1 = load_global 0 span(16:3)
-    array_push.barrier v1, v0
+    array_push.barrier v1, v0 span(16:8)
     v2 = array_len v1
     v3 = sitof.f64 v2
     return span(15:1)
@@ -37,7 +37,7 @@ block1(v2: i64):
 block2:
     v5 = load_elem v0, v2
     v6 = load_global 0 span(21:5)
-    array_push.barrier v6, v5
+    array_push.barrier v6, v5 span(21:10)
     v7 = array_len v6
     v8 = sitof.f64 v7
     jump block3 span(20:3)
@@ -58,8 +58,8 @@ fn @main.ts#run() -> str span(main.ts:25:8) {
 block0:
     v0 = load_global 0 span(26:3)
     v1 = make_closure @main.ts#make.@value span(26:13)
-    v2 = call_indirect v1()
-    array_push.barrier v0, v2 span(26:3)
+    v2 = call_indirect v1() span(26:18)
+    array_push.barrier v0, v2 span(26:8)
     v3 = array_len v0
     v4 = sitof.f64 v3
     v5 = make_closure @main.ts#store.@value span(27:3)
@@ -67,21 +67,21 @@ block0:
     v7 = fconst.f64 2.0 span(27:28)
     call @main.ts#Box.@constructor(v6, v7) span(27:20)
     v8 = cast.ptr v6
-    call_indirect v5(v8) span(27:3)
+    call_indirect v5(v8) span(27:9)
     v9 = make_closure @main.ts#store.@value span(28:3)
     v10 = alloc_heap struct<0> span(28:22)
     v11 = fconst.f64 4.0 span(28:30)
     call @main.ts#Box.@constructor(v10, v11) span(28:22)
     v12 = cast.ptr v10
-    call_indirect v9(v12) span(28:3)
+    call_indirect v9(v12) span(28:9)
     v13 = make_closure @main.ts#storeAll.@value span(29:17)
-    v14 = iconst.i64 1
+    v14 = iconst.i64 1 span(29:26)
     v15 = alloc_heap array<ptr>, v14
     v16 = alloc_heap struct<0> span(29:37)
     v17 = fconst.f64 8.0 span(29:45)
     call @main.ts#Box.@constructor(v16, v17) span(29:37)
     v18 = cast.ptr v16
-    array_push.barrier v15, v18 span(29:17)
+    array_push.barrier v15, v18 span(29:26)
     v19 = alloc_heap struct<1>
     store_field.barrier v19, 0, v13
     store_field.barrier v19, 1, v15
@@ -104,7 +104,7 @@ block1(v29: f64, v30: i64):
     branch v32, block2, block4
 block2:
     v33 = load_elem v27, v30
-    v34 = cast.struct<0> v33 span(33:14)
+    v34 = cast.struct<0> v33 span(33:18)
     v35 = load_field v34, 0
     v36 = fadd v29, v35 span(33:5)
     jump block3 span(32:3)

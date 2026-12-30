@@ -10,7 +10,7 @@ import { asCore } from "./as_core.ts";
 import { enter, leave } from "./task_drain.ts";
 
 /** The longest wait between two attempts. */
-export const LONGEST = Duration.minutes(1);
+export const LONGEST: Duration = Duration.minutes(1);
 
 /** How the runs of a task go. */
 export interface TaskPolicy {

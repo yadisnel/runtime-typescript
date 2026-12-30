@@ -14,7 +14,8 @@ use rtc_diag::{Diagnostic, Origin, Report, terminal};
 use rtc_resolve::provider::MemoryProvider;
 
 /// Without the metrics of a server, whose module would be in every program.
-const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\n";
+const MANIFEST: &str =
+    "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[observability]\nmetrics = false\ntraces = false\n";
 
 /// The declarations of the modules, as their contracts write them.
 const DECLARED: &str = "crates/rtc-tests/std";

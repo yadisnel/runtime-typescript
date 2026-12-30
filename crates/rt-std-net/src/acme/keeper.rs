@@ -140,6 +140,28 @@ fn pem_of(key: &PrivateKey) -> String {
     encode(label::PRIVATE_KEY, &rt_std_crypto::Secret::from(key.to_pkcs8()))
 }
 
+/// The name of the record with the certificate of `domains`.
+fn record_of(domains: &[String]) -> String {
+    format!("{}.pem", domains.first().map_or("", String::as_str))
+}
+
+/// The certificate of `domains` that a process left in `folder`, if it is of all of them. It blocks.
+///
+/// # Errors
+///
+/// Why the record is not read.
+pub fn stored(folder: &Folder, domains: &[String]) -> Result<Option<CertifiedKey>, store::Error> {
+    let Some(record) = folder.read(&record_of(domains))? else { return Ok(None) };
+    let Ok(text) = std::str::from_utf8(&record) else { return Ok(None) };
+    let (Ok(chain), Ok(key)) = (Certificate::from_pem_all(text), PrivateKey::from_pem(text, None)) else {
+        return Ok(None);
+    };
+    let is_of_all = chain.first().is_some_and(|first| {
+        first.public_key == key.public_key() && domains.iter().all(|domain| verify_hostname(first, domain).is_ok())
+    });
+    Ok(is_of_all.then(|| CertifiedKey::new(chain, key)))
+}
+
 impl<H: Host + Clone> Keeper<H> {
     /// The keeper of `site`, whose first step is due at once.
     #[must_use]
@@ -183,7 +205,9 @@ impl<H: Host + Clone> Keeper<H> {
     async fn renew(&mut self, now: i64) -> Result<Happened, Error> {
         let revoked = self.current.as_ref().filter(|current| current.is_revoked);
         let revoked = revoked.map(|current| current.identity.key.public_key());
-        if let Some((chain, key)) = self.stored().await?.filter(|(_, key)| Some(key.public_key()) != revoked) {
+        let (folder, domains) = (self.folder.clone(), self.settings.domains.clone());
+        let kept = blocking(move || stored(&folder, &domains)).await?;
+        if let Some(CertifiedKey { chain, key, .. }) = kept.filter(|kept| Some(kept.key.public_key()) != revoked) {
             let end = self.serve(chain, key, now)?;
             if self.renews > now {
                 return Ok(Happened::Loaded(end));
@@ -195,30 +219,11 @@ impl<H: Host + Clone> Keeper<H> {
         let key = new_key(&mut Pool::new())?;
         let issued = client.obtain(domains, &key, &*self.site).await?;
         let record = rt_std_crypto::Secret::from((pem_of(&key) + &issued.chain).into_bytes());
-        let (folder, name) = (self.folder.clone(), self.record());
+        let (folder, name) = (self.folder.clone(), record_of(domains));
         // A certificate that is not stored would be asked for again after each start, until the authority refuses.
         blocking(move || folder.write(&name, &record, &mut Pool::new())).await?;
         let chain = Certificate::from_pem_all(&issued.chain).map_err(|_| super::Error::Response("is not a chain"))?;
         self.serve(chain, key, now).map(Happened::Issued)
-    }
-
-    fn record(&self) -> String {
-        format!("{}.pem", self.settings.domains.first().map_or("", String::as_str))
-    }
-
-    /// The stored certificate, if it is of all the domains.
-    async fn stored(&self) -> Result<Option<(Vec<Certificate>, PrivateKey)>, Error> {
-        let (folder, name) = (self.folder.clone(), self.record());
-        let Some(record) = blocking(move || folder.read(&name)).await? else { return Ok(None) };
-        let Ok(text) = std::str::from_utf8(&record) else { return Ok(None) };
-        let (Ok(chain), Ok(key)) = (Certificate::from_pem_all(text), PrivateKey::from_pem(text, None)) else {
-            return Ok(None);
-        };
-        let is_of_all = chain.first().is_some_and(|first| {
-            first.public_key == key.public_key()
-                && self.settings.domains.iter().all(|domain| verify_hostname(first, domain).is_ok())
-        });
-        Ok(is_of_all.then_some((chain, key)))
     }
 
     /// The account of the storage, or a new one.

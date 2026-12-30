@@ -9,8 +9,8 @@ use rt_e2e::client::{Answer, Client};
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
-const EARTHSEA: &str = r#"{"author":"ursula-k-le-guin","id":1,"title":"A Wizard of Earthsea","year":1968}"#;
-const KINDRED: &str = r#"{"author":"octavia-e-butler","id":2,"title":"Kindred","year":1979}"#;
+const EARTHSEA: &str = r#"{"id":1,"title":"A Wizard of Earthsea","author":"ursula-k-le-guin","year":1968}"#;
+const KINDRED: &str = r#"{"id":2,"title":"Kindred","author":"octavia-e-butler","year":1979}"#;
 
 fn send(client: &mut Client, head: &str, body: &str) -> Answer {
     let length = body.len();
@@ -54,7 +54,7 @@ fn queries(client: &mut Client) {
 fn bodies(client: &mut Client) {
     let head = "POST /books/check HTTP/1.1\r\ncontent-type: application/json";
     let right = send(client, head, r#"{"title":"Babel-17","author":"samuel-r-delany","year":1966}"#);
-    let expected = r#"{"id":4,"author":"samuel-r-delany","title":"Babel-17","year":1966}"#;
+    let expected = r#"{"id":4,"title":"Babel-17","author":"samuel-r-delany","year":1966}"#;
     assert_eq!((right.status, right.body.as_str()), (200, expected));
     let wrong = send(client, head, r#"{"title":3,"author":"x","year":1.5}"#);
     assert_eq!(wrong.status, 400);

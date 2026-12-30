@@ -75,7 +75,11 @@ impl<'data> Object<'data> {
                     .ok_or_else(|| Error::of(&name, "relocations of no section"))?
                     .relas = entries;
             }
-            if header.sh_type.get(LE) == elf::SHT_REL {
+            // LLVM writes the profile of the calls with them, in a section that is for the linker alone.
+            let is_of_none = |at: SectionIndex| {
+                at.0 != 0 && sections.get(at.0).is_some_and(|section| section.discarded)
+            };
+            if header.sh_type.get(LE) == elf::SHT_REL && !is_of_none(header.info_link()) {
                 return Err(Error::of(
                     &name,
                     "relocations without addends are not supported",
