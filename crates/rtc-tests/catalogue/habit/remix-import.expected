@@ -1,0 +1,9 @@
+error[habit::remix-import]: Remix does not exist in rt; use `rt:http` and `rt:ui`
+ --> src/main.ts:1:1
+  |
+1 | import { redirect } from "@remix-run/node";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Take `ctx` in the `loader`, return its data or `ctx.redirect(url)`, and take the data in the prop `data` of the page.
+
+1 error

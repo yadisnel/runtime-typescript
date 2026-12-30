@@ -3,6 +3,8 @@
 
 use rt_json_core::{Value, parse};
 
+use super::pages::Screenshot;
+
 /// What starts a line of the report.
 const MARK: &str = "\u{1e}rt-test ";
 
@@ -43,6 +45,10 @@ pub enum Record {
         /// What it is now.
         text: String,
     },
+    /// A test expects a screenshot.
+    Screenshot(Screenshot),
+    /// What happened in a page of a test that failed.
+    Trace(Value),
     /// A hook of a whole suite failed.
     Hook {
         /// The suite and the hook.
@@ -84,6 +90,13 @@ pub fn of_line(line: &str) -> Option<Record> {
             problems: problems(),
         },
         "snapshot" => Record::Snapshot { key: text("key")?, text: text("text")? },
+        "screenshot" => Record::Screenshot(Screenshot {
+            name: text("name")?,
+            engine: text("engine")?,
+            ratio: number("ratio")?,
+            image: text("image")?,
+        }),
+        "trace" => Record::Trace(value.get("trace")?.clone()),
         "hook" => Record::Hook { name: text("name")?, problems: problems() },
         "bench" => Record::Bench {
             name: text("name")?,
@@ -109,7 +122,9 @@ fn problem(value: &Value) -> Problem {
 
 #[cfg(test)]
 mod tests {
-    use super::{Problem, Record, of_line};
+    use rt_json_core::Value;
+
+    use super::{Problem, Record, Screenshot, of_line};
 
     #[test]
     fn a_line_of_the_program_is_no_record() {
@@ -132,6 +147,11 @@ mod tests {
         assert_eq!(read(&format!(r#"{{"kind":"hook","name":"afterAll",{json}}}"#)), Some(hook));
         let snapshot = Record::Snapshot { key: "a > 1".to_owned(), text: "x\ny".to_owned() };
         assert_eq!(read(r#"{"kind":"snapshot","key":"a > 1","text":"x\ny"}"#), Some(snapshot));
+        let (name, engine, image) = ("home".to_owned(), "firefox".to_owned(), "QUJD".to_owned());
+        let screenshot = Record::Screenshot(Screenshot { name, engine, ratio: 0.5, image });
+        let json = r#"{"kind":"screenshot","name":"home","engine":"firefox","ratio":0.5,"image":"QUJD"}"#;
+        assert_eq!(read(json), Some(screenshot));
+        assert_eq!(read(r#"{"kind":"trace","trace":7}"#), Some(Record::Trace(Value::from(7_i64))));
         let bench = Record::Bench { name: "b".to_owned(), batch: 10.0, nanos: vec![1.0, 2.5], problems: Vec::new() };
         assert_eq!(read(r#"{"kind":"bench","name":"b","batch":10,"nanos":[1,2.5]}"#), Some(bench));
         assert_eq!(read(r#"{"kind":"done"}"#), Some(Record::Done { cover: String::new() }));

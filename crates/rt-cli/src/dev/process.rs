@@ -58,6 +58,8 @@ pub struct Processes {
     options: Options,
     /// The builds that were started.
     builds: u32,
+    /// The build whose pages the process that serves has.
+    page: u32,
     current: Option<Child>,
     /// Those that finish their requests, with the time they have.
     leaving: Vec<(Child, Instant)>,
@@ -74,35 +76,39 @@ impl Processes {
     /// No process yet; their sockets go in `folder`.
     #[must_use]
     pub fn new(folder: Folder, options: Options) -> Self {
-        Self { folder, options, builds: 0, current: None, leaving: Vec::new() }
+        Self { folder, options, builds: 0, page: 0, current: None, leaving: Vec::new() }
     }
 
     /// Starts `executable` and waits until it serves in the place of the process before, which goes on if this one does
-    /// not get to. `is_stale` is asked now and then whether to stop waiting.
+    /// not get to. `is_stale` is asked now and then whether to stop waiting. A process that `keeps_pages` has the pages
+    /// of the one before, and the number of their build.
     ///
     /// # Errors
     ///
     /// The system error of starting it, or of the socket where it says that it is ready.
-    pub fn start(&mut self, executable: &Path, mut is_stale: impl FnMut() -> bool) -> io::Result<Start> {
+    pub fn start(
+        &mut self,
+        (executable, keeps_pages): (&Path, bool),
+        mut is_stale: impl FnMut() -> bool,
+    ) -> io::Result<Start> {
         if self.options.is_inspected {
             // A process that the debugger has stopped hands nothing over.
             self.current.take().into_iter().for_each(end);
         }
         self.builds += 1;
+        let page = if keeps_pages { self.page } else { self.builds };
         let path = self.folder.ready(self.builds);
         let ready = UnixDatagram::bind(&path)?;
         ready.set_read_timeout(Some(PERIOD))?;
-        let mut child = self.command(executable, &path).spawn()?;
+        let mut child = self.command(executable, page, &path).spawn()?;
         let result = loop {
-            match is_ready(&ready) {
-                Ok(true) => break Ok(Start::Serves(self.builds)),
-                Ok(false) => {}
-                Err(error) => break Err(error),
-            }
-            match child.try_wait() {
-                Ok(None) => {}
-                Ok(Some(status)) => break Ok(Start::Ended(status)),
-                Err(error) => break Err(error),
+            // What it said before it ended is read after the end is known.
+            let ended = child.try_wait();
+            match (is_ready(&ready), ended) {
+                (Ok(Some(true)), _) => break Ok(Start::Serves(page)),
+                (Err(error), _) | (_, Err(error)) => break Err(error),
+                (Ok(None), Ok(Some(status))) => break Ok(Start::Ended(status)),
+                _ => {}
             }
             if is_stale() {
                 break Ok(Start::Stale);
@@ -110,6 +116,7 @@ impl Processes {
         };
         let _ = std::fs::remove_file(&path);
         if let Ok(Start::Serves(_)) = result {
+            self.page = page;
             let limit = Instant::now() + GRACE;
             self.leaving.extend(self.current.replace(child).map(|old| (old, limit)));
         } else {
@@ -118,7 +125,7 @@ impl Processes {
         result
     }
 
-    fn command(&self, executable: &Path, ready: &Path) -> Command {
+    fn command(&self, executable: &Path, page: u32, ready: &Path) -> Command {
         let options = &self.options;
         let mut command = if options.is_inspected {
             let mut debugger = Command::new("gdbserver");
@@ -132,7 +139,7 @@ impl Processes {
             command.current_dir(project);
             config_file::tell(&mut command, project, config_file::given().as_deref());
         }
-        command.env(SOCKET_VARIABLE, self.folder.hub()).env(BUILD_VARIABLE, self.builds.to_string());
+        command.env(SOCKET_VARIABLE, self.folder.hub()).env(BUILD_VARIABLE, page.to_string());
         command.env(NOTIFY_VARIABLE, ready);
         if options.is_inspected {
             command.env_remove(HANDOVER_VARIABLE);
@@ -179,13 +186,13 @@ fn still_runs((mut child, limit): (Child, Instant)) -> Option<(Child, Instant)> 
     if matches!(child.try_wait(), Ok(Some(_))) { None } else { Some((child, limit)) }
 }
 
-/// Waits a moment for the process to say that it is ready.
-fn is_ready(socket: &UnixDatagram) -> io::Result<bool> {
+/// Waits a moment for a message of the process: whether it says that it is ready, or `None` without a message.
+fn is_ready(socket: &UnixDatagram) -> io::Result<Option<bool>> {
     let mut buffer = [0; 256];
     match socket.recv(&mut buffer) {
-        Ok(length) => Ok(String::from_utf8_lossy(&buffer[..length]).lines().any(|line| line == READY)),
+        Ok(length) => Ok(Some(String::from_utf8_lossy(&buffer[..length]).lines().any(|line| line == READY))),
         Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {
-            Ok(false)
+            Ok(None)
         }
         Err(error) => Err(error),
     }

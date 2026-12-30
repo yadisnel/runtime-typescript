@@ -5,7 +5,6 @@ import { nanosOf, whole } from "../net/calls.ts";
 import { wholeOf } from "../net/native.ts";
 import { Duration } from "../time/duration.ts";
 import { carried } from "../trace/span.ts";
-import { Headers } from "../web/headers.ts";
 import {
   ADD_CONSUMER,
   ADD_STREAM,

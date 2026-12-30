@@ -51,7 +51,7 @@ fn all_answer(server: &Server, body: &str) -> bool {
     false
 }
 
-// covers 039/FR-002 054/FR-002
+// covers 039/FR-002, 054/FR-002
 #[test]
 fn a_server_does_not_listen_with_wrong_settings() {
     let output = output(&[], &[]);
@@ -60,7 +60,7 @@ fn a_server_does_not_listen_with_wrong_settings() {
     assert_eq!(errors.trim_end(), WRONG, "one core says it for all");
 }
 
-// covers 039/FR-002 054/FR-001
+// covers 039/FR-002, 054/FR-001
 #[test]
 fn the_configuration_is_checked_without_serving() {
     let wrong = output(&["--check-config"], &[]);

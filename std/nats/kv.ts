@@ -11,8 +11,12 @@ import {
   natsCall,
   PUT,
   putData,
+  REPLACE,
   WATCH,
 } from "./calls.ts";
+
+/** For `REPLACE`: the key has no value. */
+const ANY_ABSENCE: i64 = -1;
 
 /** A change of a key. */
 export interface KvEntry {
@@ -78,6 +82,24 @@ export class KvBucket {
     const revision = call.numberAt(0);
     call.end();
     return revision;
+  }
+
+  /** Writes a value if the key has none, and gives the number of the change; `null` when it has one. */
+  async create(key: string, value: string | Bytes): Promise<i64 | null> {
+    return await this.#written(key, value, ANY_ABSENCE);
+  }
+
+  /** Writes a value if the last change of the key is `revision`; `null` when it is another one. */
+  async update(key: string, value: string | Bytes, revision: i64): Promise<i64 | null> {
+    return await this.#written(key, value, revision);
+  }
+
+  async #written(key: string, value: string | Bytes, revision: i64): Promise<i64 | null> {
+    const asked = natsCall(REPLACE).number(this.#client).number(revision).text(this.name).text(key);
+    const call = await answered(putData(asked, value));
+    const written = call.numberAt(0) === 0 ? null : call.numberAt(1);
+    call.end();
+    return written;
   }
 
   async delete(key: string): Promise<void> {

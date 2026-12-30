@@ -22,3 +22,7 @@ export declare function retyped<T, U>(value: T): U;
 export declare function elementAt<T>(values: readonly T[], place: number): T;
 /** Lets `task` run without anyone waiting for it: it settles another promise with its errors and never rejects. */
 export declare function detached(task: Promise<void>): void;
+/** The number of the running code (`rt_task_context`). */
+export declare function taskContext(): i64;
+/** Gives the running code another number, and gives the one it had. */
+export declare function taskContextSet(context: i64): i64;

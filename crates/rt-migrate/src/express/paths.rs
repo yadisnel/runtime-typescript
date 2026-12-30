@@ -81,39 +81,9 @@ pub fn placed(path: &str, is_main: bool) -> String {
     }
 }
 
-/// The specifier that a file at `from` has for the one at `to`.
-pub fn specifier(from: &str, to: &str) -> String {
-    let from: Vec<&str> = from.split('/').collect();
-    let to: Vec<&str> = to.split('/').collect();
-    let folder = &from[..from.len() - 1];
-    let shared = folder.iter().zip(&to).take_while(|(a, b)| a == b).count();
-    let up = "../".repeat(folder.len() - shared);
-    let start = if up.is_empty() { "./" } else { &up };
-    format!("{start}{}", to[shared..].join("/"))
-}
-
-/// The file that `specifier` names from the file at `from`, among the ones that `is_there` knows.
-pub fn resolved(from: &str, specifier: &str, is_there: impl Fn(&str) -> bool) -> Option<String> {
-    let mut parts: Vec<&str> = from.split('/').collect();
-    parts.pop();
-    for part in specifier.split('/') {
-        match part {
-            "." | "" => {}
-            ".." => {
-                parts.pop()?;
-            }
-            _ => parts.push(part),
-        }
-    }
-    let path = parts.join("/");
-    let stem = path.strip_suffix(".js").unwrap_or(&path);
-    let ends = ["", ".ts", ".mts", ".tsx", "/index.ts"];
-    ends.iter().map(|end| format!("{stem}{end}")).find(|path| is_there(path))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Route, folder, joined, placed, resolved, route, specifier};
+    use super::{Route, folder, joined, placed, route};
 
     #[test]
     fn a_path_is_a_file_of_the_routes() {
@@ -148,17 +118,5 @@ mod tests {
         assert_eq!(placed("db.ts", false), "src/db.ts");
         assert_eq!(placed("src/middleware.ts", false), "src/handlers/middleware.ts");
         assert_eq!(placed("src/server.ts", true), "src/app.ts");
-    }
-
-    #[test]
-    fn an_import_follows_its_file() {
-        assert_eq!(specifier("src/routes/users/[id].ts", "src/handlers/users.ts"), "../../handlers/users.ts");
-        assert_eq!(specifier("src/app.ts", "src/db.ts"), "./db.ts");
-        let there = |path: &str| ["src/db.ts", "src/users/index.ts"].contains(&path);
-        assert_eq!(resolved("src/routes/a.ts", "../db", there).as_deref(), Some("src/db.ts"));
-        assert_eq!(resolved("src/app.ts", "./db.js", there).as_deref(), Some("src/db.ts"));
-        assert_eq!(resolved("src/app.ts", "./users", there).as_deref(), Some("src/users/index.ts"));
-        assert_eq!(resolved("src/app.ts", "../../db", there), None);
-        assert_eq!(resolved("src/app.ts", "./other", there), None);
     }
 }

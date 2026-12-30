@@ -1,0 +1,9 @@
+error[route::slot]: no layout gets the slot `@team`: there is no `src/routes/dash/_layout.tsx`
+ --> src/routes/dash/@team/index.tsx:1:1
+  |
+1 | import type { JSX } from "rt:ui";
+  | ^
+  |
+  = help: Put the folder beside the `_layout.tsx` that declares a prop with its name, with `.tsx` pages and a `_default.tsx` for the other addresses.
+
+1 error

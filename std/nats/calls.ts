@@ -2,7 +2,6 @@
 import { Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { Call } from "../lang/calls.ts";
 import { wholeOf } from "../net/native.ts";
-import { Headers } from "../web/headers.ts";
 import { NatsError } from "./errors.ts";
 import { natsModule } from "./native.ts";
 
@@ -26,6 +25,7 @@ export const UNSUBSCRIBE: i64 = 16;
 export const LOOP: i64 = 17;
 export const END_LOOP: i64 = 18;
 export const CLOSE: i64 = 19;
+export const REPLACE: i64 = 20;
 
 /** What an operation takes for a number that the program did not give. */
 export const NONE: i64 = -1;

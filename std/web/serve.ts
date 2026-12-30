@@ -2,6 +2,7 @@
 // with a `fetch` (014 FR-001).
 import { elementAt, retyped } from "../lang/native.ts";
 import { Ctx } from "./context.ts";
+import { drafts } from "./drafts.ts";
 import { HttpError } from "./http_error.ts";
 import { tell } from "./insights.ts";
 import {
@@ -29,11 +30,13 @@ const INTERNAL_ERROR = 500;
 /** The header with the place of a body that the request keeps. No client gets it. */
 const KEPT_BODY = ":body";
 const PROBLEM_TYPE = "application/problem+json";
-/** The method of the request of the server for the metrics, which no client can send. */
+/** The methods of the requests of the server for the metrics and for the jobs, which no client can send. */
 const SCRAPE = ":metrics";
+const JOBS = ":jobs";
 const OK = 200;
 const NOT_FOUND = 404;
 const METRICS_TYPE = "text/plain; version=0.0.4; charset=utf-8";
+const JSON_TYPE = "application/json";
 
 /** The default export of `src/main.ts`, with the types that a program writes. */
 export interface Application {
@@ -133,14 +136,18 @@ function fail(id: number, ctx: Ctx, served: Served, error: unknown): void {
   }
 }
 
-/** Answers with the metrics of the program. */
-async function answerMetrics(id: number): Promise<void> {
+/** Answers with what the program says of itself, of the content type `type`. */
+async function answerOwn(
+  id: number,
+  type: string,
+  told: (() => Promise<string>) | undefined,
+): Promise<void> {
   try {
-    const text = await scrape.collect?.();
+    const text = await told?.();
     if (text === undefined) {
       requestFail(id, NOT_FOUND, "", [], "");
     } else {
-      requestAnswer(id, OK, "", ["content-type", METRICS_TYPE, "cache-control", "no-store"], text);
+      requestAnswer(id, OK, "", ["content-type", type, "cache-control", "no-store"], text);
     }
   } catch (error) {
     const stack = error instanceof Error ? error.stack ?? error.message : "No error was thrown";
@@ -154,18 +161,25 @@ async function answerMetrics(id: number): Promise<void> {
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();
-  if (requestPart(id, METHOD) === SCRAPE) {
-    await answerMetrics(id);
+  const method = requestPart(id, METHOD);
+  if (method === SCRAPE) {
+    await answerOwn(id, METRICS_TYPE, scrape.collect);
+    return;
+  }
+  if (method === JOBS) {
+    await answerOwn(id, JSON_TYPE, scrape.jobs);
     return;
   }
   const served = new Served(id);
   const ctx = Ctx.received$(received(id, served), requestPart(id, ADDRESS), served);
   served.onFailure = (error): void => tell(ctx, error);
   const end = traced.begin?.(ctx, served);
+  const publish = drafts.begin?.(ctx);
   try {
     await answer(id, ctx, served, app);
   } catch (error) {
     fail(id, ctx, served, error);
   }
+  publish?.();
   end?.();
 }

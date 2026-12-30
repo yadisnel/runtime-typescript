@@ -40,6 +40,8 @@ pub(crate) struct WrittenKeys {
     reported: Vec<Span>,
     /// Whether a TS1118 or a TS1119 ended the search.
     ended: bool,
+    /// The values and the methods written, each by its name with the place of its key.
+    pub(crate) values: BTreeMap<String, Span>,
 }
 
 impl WrittenKeys {
@@ -113,6 +115,9 @@ impl Checker {
             for at in keys.declare(literal, kind, at) {
                 self.report_numbered(codes::DUPLICATE, 2300, at, message.clone());
             }
+        }
+        if let (Some(name), Written::Value | Written::Method) = (&name, kind) {
+            keys.values.insert(name.clone(), at);
         }
         let Some(number) = name.and_then(|name| keys.write(name, kind)) else { return };
         let message = match number {

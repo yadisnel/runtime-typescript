@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use rt_cli::dev::folder::Folder;
-use rt_cli::dev::hub::{Hub, Message};
+use rt_cli::dev::hub::{Hub, Message, Style};
 use rt_json_core::{Object, Value};
 use rt_std_http::dev::{CONTROL_LINE, SOCKET_LINE};
 use rt_std_http::ws::{Conn, Event, Settings, Side};
@@ -88,6 +88,44 @@ fn each_message_has_its_type_and_what_it_says() {
     assert_eq!(Message::Building.text(), r#"{"type":"building"}"#);
     assert_eq!(Message::Reload.text(), r#"{"type":"reload"}"#);
     assert_eq!(Message::Error(wrong()).text(), WRONG);
+    assert_eq!(css("/_a/a.2.css", &["/_a/a.1.css"]), r#"{"type":"css","url":"/_a/a.2.css","before":["/_a/a.1.css"]}"#);
+}
+
+fn css(url: &str, before: &[&str]) -> String {
+    let before = before.iter().map(|url| (*url).to_owned()).collect();
+    Message::Css(Style { url: url.to_owned(), before }).text()
+}
+
+fn moved(old: &str, new: &str) -> (String, String) {
+    (old.to_owned(), new.to_owned())
+}
+
+#[test]
+fn a_style_sheet_changes_in_the_pages_that_are_open_and_in_those_that_come() {
+    let place = Place::new("styles");
+    let folder = Folder::new(&place.0).expect("a folder");
+    let hub = Hub::new(&folder.hub(), true).expect("a hub");
+    hub.serves(1);
+    let mut page = Page::open(&folder);
+    assert_eq!(page.text(), READY);
+    hub.failed(wrong());
+    assert_eq!(page.text(), WRONG);
+    hub.restyles(&[moved("a1", "a2"), moved("b1", "b2")]);
+    assert_eq!([page.text(), page.text(), page.text()], [READY.to_owned(), css("a2", &["a1"]), css("b2", &["b1"])]);
+    hub.restyles(&[moved("a2", "a3")]);
+    assert_eq!([page.text(), page.text()], [READY.to_owned(), css("a3", &["a1", "a2"])]);
+    // The text is again the first one, which is no longer one of those before.
+    hub.restyles(&[moved("a3", "a1")]);
+    assert_eq!([page.text(), page.text()], [READY.to_owned(), css("a1", &["a2", "a3"])]);
+    let mut late = Page::open(&folder);
+    let expected = [READY.to_owned(), css("a1", &["a2", "a3"]), css("b2", &["b1"])];
+    assert_eq!([late.text(), late.text(), late.text()], expected);
+    // The pages of another build have its style sheets.
+    hub.serves(2);
+    let mut other = Page::open(&folder);
+    assert_eq!(other.text(), Message::Ready(Some(2)).text());
+    hub.building();
+    assert_eq!(other.text(), Message::Building.text());
 }
 
 #[test]
@@ -125,7 +163,10 @@ fn without_reloads_no_page_knows_which_build_serves() {
     assert_eq!(page.text(), ready);
     hub.serves(2);
     hub.unchanged();
-    assert_eq!((page.text(), page.text()), (ready.clone(), ready));
+    hub.restyles(&[moved("a1", "a2")]);
+    hub.building();
+    assert_eq!((page.text(), page.text(), page.text()), (ready.clone(), ready.clone(), ready));
+    assert_eq!(page.text(), Message::Building.text());
 }
 
 fn wait_for(hub: &Hub, pages: usize) {

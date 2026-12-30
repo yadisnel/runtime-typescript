@@ -102,8 +102,9 @@ export function handle(): Promise<void> {{ return serve(APP); }}
     let call = u32::try_from(text.rfind(CALL).expect("the call")).expect("a short text");
     let name = u32::try_from(route.find("GET").expect("the export")).expect("a short text");
     let call = call..call + u32::try_from(CALL.len()).expect("a short text");
-    let parameters = parameters.iter().map(|name| (*name).to_owned()).collect();
-    let origins = vec![Origin { call, method: Some("GET"), file: 0, start: name, end: name + 3, parameters }];
+    let parameters = Some(parameters.iter().map(|name| (*name).to_owned()).collect());
+    let what = "`GET` is no handler of a route".to_owned();
+    let origins = vec![Origin { call, code: "route::handler", what, file: 0, start: name, end: name + 3, parameters }];
     let router = Router { text, modules: HashMap::from([("rt:route/0".to_owned(), 0)]), origins };
     let linked = |(name, text)| Linked {
         file: File { name, text },
@@ -161,6 +162,7 @@ fn a_handler_takes_the_parameters_of_its_pattern() {
         assert_eq!(messages(params), [""; 0], "{params}");
     }
     assert_eq!(messages("{ name: string }"), ["the pattern of the route has no parameter `name`"]);
+    assert_eq!(messages("{ name?: string }"), ["the pattern of the route has no parameter `name`"]);
     let list = "`path` takes all the segments that are left, so its type is a list, such as `string[]`";
     assert_eq!(messages("{ path: string }"), [list]);
 }

@@ -159,19 +159,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -358,9 +358,9 @@ shape 2 "@object.3" extends 1 vtable 2 {  }
 union 0 = f64 | str
 union 1 = f64 | i1 | str
 union 2 = f64 | undefined
-union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 4 = str | undefined
-union 5 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null
+union 5 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null
 vtable 0 { read(struct<0>, union<0>) -> str = @main.ts#Plain.read, list(struct<0>, f64) -> f64 = @main.ts#Plain.list }
 vtable 1 extends 0 { read(struct<1>, union<0>) -> str = @main.ts#Wide.read.@as.Plain, list(struct<1>, f64) -> f64 = @main.ts#Wide.list.@as.Plain }
 vtable 2 extends 1 { read(struct<2>, union<0>) -> str = @main.ts#Deep.read.@as.Plain, list(struct<1>, f64) -> f64 = @main.ts#Wide.list.@as.Plain }
@@ -411,7 +411,7 @@ block4:
     jump block6(v29)
 block5:
     v30 = undefined
-    v31 = make_union 3, 8, v30
+    v31 = make_union 3, 10, v30
     jump block6(v31)
 block6(v32: union<3>):
     v33 = call @main.ts#Deep.read(v25, v11, v32)
@@ -475,7 +475,7 @@ block18:
     jump block20(v65)
 block19:
     v66 = undefined
-    v67 = make_union 3, 8, v66
+    v67 = make_union 3, 10, v66
     jump block20(v67)
 block20(v68: union<3>):
     v69 = call @main.ts#Deep.read(v61, v22, v68)
@@ -714,65 +714,95 @@ block0:
 
 fn @main.ts#Deep.read(v0: struct<2>, v1: union<1>, v2: union<3>) -> str span(main.ts:21:3) {
     local key v1
-    local times v7
+    local times v38
     local this v0
 block0:
     v3 = union_tag v2
-    v4 = iconst.i32 8
+    v4 = iconst.i32 10
     v5 = icmp.eq v3, v4
     branch v5, block2, block3
 block1(v6: union<5>):
-    v7 = union_payload v6, 2
-    v8 = strconst "deep " span(22:12)
-    v9 = cast.struct<1> v0 span(22:20)
-    v10 = make_union 2, 0, v7
-    v11 = call @main.ts#Wide.read(v9, v1, v10)
-    v12 = iconst.i8 1 span(22:12)
-    v13 = call_runtime rt_string_concat(v8, v11, v12)
-    return v13 span(22:5)
+    v7 = union_tag v6
+    v8 = iconst.i32 2
+    v9 = icmp.eq v7, v8
+    branch v9, block16, block17
 block2:
-    v14 = fconst.f64 7.0 span(21:57)
-    v15 = make_union 5, 2, v14 span(21:3)
-    jump block1(v15)
+    v10 = fconst.f64 7.0 span(21:57)
+    v11 = make_union 5, 2, v10 span(21:3)
+    jump block1(v11)
 block3:
-    v16 = union_tag v2
-    switch v16, block12 [0: block4, 1: block5, 2: block6, 3: block7, 4: block8, 5: block9, 6: block10, 7: block11]
+    v12 = union_tag v2
+    switch v12, block14 [0: block4, 1: block5, 2: block6, 3: block7, 4: block8, 5: block9, 6: block10, 7: block11, 8: block12, 9: block13]
 block4:
-    v17 = union_payload v2, 0
-    v18 = make_union 5, 0, v17
-    jump block13(v18)
+    v13 = union_payload v2, 0
+    v14 = make_union 5, 0, v13
+    jump block15(v14)
 block5:
-    v19 = union_payload v2, 1
-    v20 = make_union 5, 1, v19
-    jump block13(v20)
+    v15 = union_payload v2, 1
+    v16 = make_union 5, 1, v15
+    jump block15(v16)
 block6:
-    v21 = union_payload v2, 2
-    v22 = make_union 5, 2, v21
-    jump block13(v22)
+    v17 = union_payload v2, 2
+    v18 = make_union 5, 2, v17
+    jump block15(v18)
 block7:
-    v23 = union_payload v2, 3
-    v24 = make_union 5, 3, v23
-    jump block13(v24)
+    v19 = union_payload v2, 3
+    v20 = make_union 5, 3, v19
+    jump block15(v20)
 block8:
-    v25 = union_payload v2, 4
-    v26 = make_union 5, 4, v25
-    jump block13(v26)
+    v21 = union_payload v2, 4
+    v22 = make_union 5, 4, v21
+    jump block15(v22)
 block9:
-    v27 = union_payload v2, 5
-    v28 = make_union 5, 5, v27
-    jump block13(v28)
+    v23 = union_payload v2, 5
+    v24 = make_union 5, 5, v23
+    jump block15(v24)
 block10:
-    v29 = union_payload v2, 6
-    v30 = make_union 5, 6, v29
-    jump block13(v30)
+    v25 = union_payload v2, 6
+    v26 = make_union 5, 6, v25
+    jump block15(v26)
 block11:
-    v31 = null
-    v32 = make_union 5, 7, v31
-    jump block13(v32)
+    v27 = union_payload v2, 7
+    v28 = make_union 5, 7, v27
+    jump block15(v28)
 block12:
+    v29 = union_payload v2, 8
+    v30 = make_union 5, 8, v29
+    jump block15(v30)
+block13:
+    v31 = null
+    v32 = make_union 5, 9, v31
+    jump block15(v32)
+block14:
     unreachable
-block13(v33: union<5>):
+block15(v33: union<5>):
     jump block1(v33)
+block16:
+    v34 = union_payload v6, 2
+    jump block18(v34)
+block17:
+    v35 = union_tag v6
+    v36 = iconst.i32 4
+    v37 = icmp.eq v35, v36
+    branch v37, block19, block20
+block18(v38: f64):
+    v39 = strconst "deep " span(22:12)
+    v40 = cast.struct<1> v0 span(22:20)
+    v41 = make_union 2, 0, v38
+    v42 = call @main.ts#Wide.read(v40, v1, v41)
+    v43 = iconst.i8 1 span(22:12)
+    v44 = call_runtime rt_string_concat(v39, v42, v43)
+    return v44 span(22:5)
+block19:
+    v45 = union_payload v6, 4 span(21:3)
+    v46 = sitof.f64 v45
+    jump block21(v46)
+block20:
+    v47 = union_payload v6, 8
+    v48 = uitof.f64 v47
+    jump block21(v48)
+block21(v49: f64):
+    jump block18(v49)
 }
 
 fn @main.ts#Deep.read.@as.Plain(v0: struct<2>, v1: union<0>) -> str span(main.ts:20:1) {
@@ -789,7 +819,7 @@ block2:
     jump block3(v6)
 block3(v7: union<1>):
     v8 = undefined
-    v9 = make_union 3, 8, v8
+    v9 = make_union 3, 10, v8
     v10 = call @main.ts#Deep.read(v0, v7, v9)
     return v10
 }

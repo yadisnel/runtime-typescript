@@ -2,6 +2,7 @@
 
 import type { Bytes } from "rt:bytes";
 import type { HashMap } from "rt:collections";
+import type { ChannelBackend } from "rt:core";
 import type { TlsClientOptions } from "rt:net";
 import type { Duration } from "rt:time";
 
@@ -72,6 +73,7 @@ export declare class RedisTransaction {
 }
 
 export declare const redis: {
+  channels<T>(client: Redis): ChannelBackend<T>;
   connect(url?: string, options?: { tls?: TlsClientOptions; poolSize?: i32; database?: i32; username?: string; password?: string; sentinel?: { master: string; nodes: string[] }; cluster?: boolean }): Redis;
 };
 

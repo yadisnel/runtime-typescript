@@ -2,6 +2,8 @@
 //! literals, member access, calls, operators and assignments, and the elaboration of object and array literals that
 //! puts an error on the part that does not fit, as the official compiler does.
 
+use std::collections::BTreeMap;
+
 use rtc_swc::ast::{
     ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, Lit, MemberExpr,
     MemberProp, ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
@@ -158,7 +160,7 @@ impl Checker {
                 self.narrowed_super(prop).unwrap_or(declared)
             }
             Expr::Class(class) => self.class_expr(class, expected),
-            Expr::OptChain(chain) => self.on_chain(expr, chain, |c| c.optional_chain(chain)),
+            Expr::OptChain(chain) => self.on_chain(expr, chain, |c| c.optional_chain(chain, expected)),
             Expr::Seq(seq) => self.sequence(seq, expected),
             Expr::New(new) => self.new_instance(new, expected),
             _ => well_known::ERROR,
@@ -206,7 +208,7 @@ impl Checker {
     }
 
     /// `a?.b` and `f?.()`: the chain stops at `null` or `undefined`, which joins the result's type.
-    fn optional_chain(&mut self, chain: &rtc_swc::ast::OptChainExpr) -> TypeId {
+    fn optional_chain(&mut self, chain: &rtc_swc::ast::OptChainExpr, expected: Option<TypeId>) -> TypeId {
         use rtc_swc::ast::OptChainBase;
         let (object, result) = match chain.base.as_ref() {
             OptChainBase::Member(member) => {
@@ -223,13 +225,16 @@ impl Checker {
                 (object, narrowed.unwrap_or(read))
             }
             OptChainBase::Call(call) => {
+                let written = call.type_args.as_deref();
+                self.check_type_arguments(written);
+                let given = written.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
                 let callee = self.check_expr(&call.callee, None);
                 let defined = self.non_null(callee);
                 let there = self.link_facts(&call.callee, chain.optional);
+                let expected = expected.map(|ty| self.non_null(ty));
                 let result = self.on_link(&call.callee, there, |c| {
-                    let result = c.call_type(call.span, &call.callee, defined, &call.args);
-                    c.grow_by_call(&call.args, &call.callee);
-                    result
+                    c.give_type_arguments(given, written);
+                    c.written_call(call.span, (&call.callee, defined), &call.args, expected)
                 });
                 (callee, result)
             }
@@ -593,15 +598,27 @@ impl Checker {
         }
         let given: Vec<TypeId> = call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
         let callee_type = self.callee_type(callee, &call.args, expected);
-        self.call_expected = expected;
         self.give_type_arguments(given, call.type_args.as_deref());
-        let ty = self.call_type(call.span, callee, callee_type, &call.args);
-        self.check_option_result(ty, call.span);
-        self.grow_by_call(&call.args, callee);
+        let ty = self.written_call(call.span, (callee, callee_type), &call.args, expected);
+        self.build_result(callee, call.span, ty)
+    }
+
+    /// The result of a call with the type arguments that it has got, which are of no other call.
+    fn written_call(
+        &mut self,
+        span: Span,
+        (callee, callee_type): (&Expr, TypeId),
+        args: &[rtc_swc::ast::ExprOrSpread],
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        self.call_expected = expected;
+        let ty = self.call_type(span, callee, callee_type, args);
+        self.check_option_result(ty, span);
+        self.grow_by_call(args, callee);
         self.call_type_args.clear();
         self.call_type_args_span = None;
         self.call_type_arg_spans.clear();
-        self.build_result(callee, call.span, ty)
+        ty
     }
 
     /// The type arguments the next call checked is written with, and where.
@@ -1638,10 +1655,17 @@ impl Checker {
         }
     }
 
-    /// The names of the properties a spread brings; `None` when rt does not know the shape of what it spreads.
-    fn spread_names(&mut self, expr: &Expr, target: TypeId) -> Option<Vec<String>> {
+    /// The names of the properties a spread brings, reported at those of `written` that they replace; `None` when rt does
+    /// not know the shape of what it spreads.
+    fn spread_names(
+        &mut self,
+        expr: &Expr,
+        target: TypeId,
+        written: &mut BTreeMap<String, Span>,
+    ) -> Option<Vec<String>> {
         let ty = self.check_expr(expr, Some(target));
         let ty = self.receiver(ty);
+        self.report_replaced(written, ty);
         let copied = self.copied_properties(ty, true)?;
         Some(copied.into_iter().map(|property| property.name).collect())
     }
@@ -1686,7 +1710,7 @@ impl Checker {
         for (position, prop) in object.props.iter().enumerate() {
             let prop = match prop {
                 PropOrSpread::Spread(spread) => {
-                    match self.spread_names(&spread.expr, target) {
+                    match self.spread_names(&spread.expr, target, &mut keys.values) {
                         Some(names) => spread_names.extend(names),
                         None => open = true,
                     }

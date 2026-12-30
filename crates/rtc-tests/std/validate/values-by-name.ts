@@ -132,5 +132,11 @@ export async function run(): Promise<string> {
   } catch (error) {
     out.push(error instanceof TypeError ? `${error.code}` : "another error");
   }
+  const counts = new Held<object, { total: i64; most: u64; few: i32 }>();
+  counts.set("total", 9007199254740993);
+  counts.set("most", 18446744073709551615);
+  counts.set("few", -3);
+  const { total, most, few } = counts.next<object>().state;
+  out.push(`${total} ${most} ${few}`);
   return out.join("\n");
 }

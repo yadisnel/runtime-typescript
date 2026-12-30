@@ -224,8 +224,8 @@ fn structurally_identical_types_share_a_shape() {
     let text = concat!(
         "interface A { x: number; s: string }\ninterface B { x: number; s: { n: number } }\ninterface C { s: string; x: number }\n",
         "class K { x = 1; s = \"\" }\n",
-        "const a: A = { s: \"\", x: 1 };\nconst b: B = { x: 1, s: { n: 1 } };\nconst c: { s: string; y: number } = { s: \"\", y: 1 };\n",
-        "export { a, b, c, K };\n",
+        "const a: A = { x: 1, s: \"\" };\nconst b: B = { x: 1, s: { n: 1 } };\nconst c: { s: string; y: number } = { s: \"\", y: 1 };\n",
+        "const d: A = { s: \"\", x: 1 };\nexport { a, b, c, d, K };\n",
     );
     let program = program(&[("main.ts", text)]);
     let (_, _, shapes) = shapes(&program);
@@ -235,6 +235,7 @@ fn structurally_identical_types_share_a_shape() {
     let class = *shapes.classes.values().next().expect("the class");
     assert!(!ids.contains(&class), "a class has a shape of its own");
     assert_eq!(fields(&shapes, ids[0]), "x@8 s@16 size 24");
+    assert_eq!(fields(&shapes, ids[4]), "s@8 x@16 size 24", "a literal has the order it writes its keys in");
 }
 
 #[test]

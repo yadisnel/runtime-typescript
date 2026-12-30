@@ -103,6 +103,11 @@ pub(crate) struct ModuleCx<'a> {
     pub adapters: HashMap<String, String>,
     /// The types whose IR type is being found, outermost first.
     pub open_types: Vec<TypeId>,
+    /// The IR type of each concrete type that was asked for while none of those was open. A type with many properties
+    /// is asked for by each function that reads one of its objects.
+    pub value_types: HashMap<TypeId, Type>,
+    /// The IR type of each shape with the types of its own properties, when no type argument in force changes them.
+    pub shape_types: HashMap<ShapeId, Type>,
     /// The shape that holds a value of each type that names itself.
     pub holders: HashMap<TypeId, u32>,
     /// The types of those shapes that have no field yet.
@@ -224,7 +229,7 @@ impl<'a> ModuleCx<'a> {
 
     /// The offset in the text that was written of the byte at `offset` of the one that is compiled.
     fn written_at(&self, offset: u32) -> u32 {
-        self.program().rewritten.get(&self.file).map_or(offset, |text| text.before(offset))
+        self.program().written_at(self.file, offset)
     }
 
     /// The place of `span` in the source; the positions of the parser start at 1.

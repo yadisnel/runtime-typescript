@@ -25,6 +25,28 @@ export { type Middleware, middleware } from "../web/middleware.ts";
 export { type FailedRequest, type HandlerKind, onRequestError } from "../web/insights.ts";
 export { type RateLimitOptions, rateLimit } from "../web/rate_limit.ts";
 export { requestLog, type RequestLogOptions } from "../web/request_log.ts";
+export type {
+  Alternates,
+  Author,
+  Icon,
+  Metadata,
+  MetadataImage,
+  OpenGraph,
+  ResolvedMetadata,
+  RobotsMetadata,
+  TitleTemplate,
+  Twitter,
+  Verification,
+} from "../web/metadata.ts";
+export type {
+  DisplayMode,
+  ManifestImage,
+  ManifestScreenshot,
+  ManifestShortcut,
+  WebAppManifest,
+} from "../web/manifest.ts";
+export type { RobotsRule, RobotsRules } from "../web/robots.ts";
+export type { ChangeFrequency, SitemapEntry } from "../web/sitemap.ts";
 export { requestTimeout } from "../web/request_timeout.ts";
 export { serveDir, type ServeDirOptions } from "../web/serve_dir.ts";
 export { type SecurityHeaderOptions, securityHeaders } from "../web/security.ts";

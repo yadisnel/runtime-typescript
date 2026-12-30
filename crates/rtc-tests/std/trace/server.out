@@ -1,5 +1,5 @@
 nobody gets it: true
-internal inside [another] its trace 0 
+internal inside [a span] its trace 0 
   
 server GET /users/:id [b7ad6b7169203331] its trace 0 
   server.port=8080 server.address=a.example url.scheme=http url.path=/users/7 http.request.method=GET http.route=/users/:id http.response.status_code=200

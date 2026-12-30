@@ -14,16 +14,17 @@ import { Headers as AnswerHeaders } from "../../web/headers.ts";
 import type { Fields } from "../../web/native.ts";
 import { Response as Answer } from "../../web/response.ts";
 import { URL as Address } from "../../web/url.ts";
+import { replacement } from "../replaced.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { bodyOf, bodyWithin, open, type Opened, type Outgoing } from "./exchange.ts";
 import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
-import { replacement } from "./replaced.ts";
 import { Attempts } from "./retry.ts";
 
 export interface ClientRequestInit {
   headers?: [string, string][] | Fields | Headers;
-  body?: string | URLSearchParams | Bytes | Uint8Array | null;
+  /** A stream is read before the request goes, so that a retry and a redirect can send it again. */
+  body?: BodyInit | Bytes | null;
   query?: HashMap<string, string | i64 | boolean> | URLSearchParams;
   json?: unknown;
   timeout?: Duration;
@@ -43,19 +44,24 @@ const REDIRECTS: i32 = 20;
 
 const CONTENT_TYPE = "content-type";
 const JSON_TYPE = "application/json";
-const FORM = "application/x-www-form-urlencoded;charset=UTF-8";
-const PLAIN_TEXT = "text/plain;charset=UTF-8";
 /** The headers that go away with the body of a request. */
 const OF_BODY = ["content-encoding", "content-language", "content-location", CONTENT_TYPE];
 /** The headers that are only for the origin that the program asked. */
 const OF_ORIGIN = ["authorization", "cookie", "proxy-authorization"];
 const WITH_LOCATION = [301, 302, 303, 307, 308];
 
+/** The error of a request whose time ends, as the one that the connection gives. */
+function late(): NetError {
+  return new NetError("request ETIMEDOUT", "ETIMEDOUT", "request");
+}
+
 function wrong(code: string, message: string): NetError {
   return new NetError(`request ${code}: ${message}`, code, "request");
 }
 
-function givenBody(init: ClientRequestInit, headers: Headers): Bytes | null {
+async function givenBody(init: ClientRequestInit, headers: Headers, limits: Limits): Promise<
+  Bytes | null
+> {
   const { body, json } = init;
   if (json !== undefined) {
     const text: string | undefined = JSON.stringify(json);
@@ -76,10 +82,36 @@ function givenBody(init: ClientRequestInit, headers: Headers): Bytes | null {
   if (body instanceof Uint8Array) {
     return Bytes.from(body);
   }
-  if (!headers.has(CONTENT_TYPE)) {
-    headers.set(CONTENT_TYPE, body instanceof URLSearchParams ? FORM : PLAIN_TEXT);
+  // An answer has every kind of body and says its type.
+  const given = new Response(body);
+  const type = given.headers.get(CONTENT_TYPE);
+  if (type !== null && !headers.has(CONTENT_TYPE)) {
+    headers.set(CONTENT_TYPE, type);
   }
-  return Bytes.from(body.toString());
+  return body instanceof ReadableStream
+    ? await readWithin(body, limits)
+    : Bytes.from(await given.bytes());
+}
+
+/** Reads a stream of the program within the time of the request. */
+async function readWithin(body: ReadableStream<Uint8Array>, { end, signal }: Limits): Promise<
+  Bytes
+> {
+  const over = new AbortController();
+  const time = end === undefined
+    ? undefined
+    : setTimeout(() => over.abort(late()), end.since(Instant.now()).totalMillis());
+  const stops = signal === undefined ? over.signal : AbortSignal.any([over.signal, signal]);
+  const parts: Bytes[] = [];
+  const kept = new WritableStream<Uint8Array>({
+    write: (part) => void parts.push(Bytes.from(part)),
+  });
+  try {
+    await body.pipeTo(kept, { signal: stops });
+  } finally {
+    clearTimeout(time);
+  }
+  return Bytes.concat(parts);
 }
 
 /** The request after a redirect to `location` (Fetch, section 4.4), or `null` when the answer is no redirect. */
@@ -134,7 +166,7 @@ export class HttpClient {
   static {
     made = (options) => new HttpClient(options);
     openedBy = (client, url, init) =>
-      client.#follow(client.#outgoing("GET", url, init), { end: undefined, signal: init.signal });
+      client.#sent("GET", url, init, { end: undefined, signal: init.signal });
   }
 
   private constructor(options: ClientOptions) {
@@ -148,7 +180,7 @@ export class HttpClient {
     const time = init.timeout ?? this.#options.timeout ?? TIMEOUT;
     const { signal } = init;
     const limits = { end: Instant.now().add(time), signal };
-    const final = await this.#follow(this.#outgoing(method, url, init), limits);
+    const final = await this.#sent(method, url, init, limits);
     const { status, reason, headers } = final.answer;
     const bytes = await bodyOf(final.answer.body, signal);
     const hasBody = final.method !== "HEAD" && status !== 204 && status !== 304;
@@ -162,6 +194,12 @@ export class HttpClient {
       from,
     );
     return retyped<Answer, Response>(answer);
+  }
+
+  async #sent(method: string, to: string | URL, init: ClientRequestInit, limits: Limits): Promise<
+    Final
+  > {
+    return await this.#follow(await this.#outgoing(method, to, init, limits), limits);
   }
 
   /** Sends a request and follows its redirects. */
@@ -222,7 +260,12 @@ export class HttpClient {
   }
 
   /** The first request to go, with what the client adds to it. */
-  #outgoing(method: string, to: string | URL, init: ClientRequestInit): Outgoing {
+  async #outgoing(
+    method: string,
+    to: string | URL,
+    init: ClientRequestInit,
+    limits: Limits,
+  ): Promise<Outgoing> {
     const url = new URL(to, this.#options.baseUrl);
     const { query } = init;
     if (query !== undefined) {
@@ -234,12 +277,13 @@ export class HttpClient {
     if (init.headers !== undefined) {
       new Headers(init.headers).forEach((value, name) => headers.set(name, value));
     }
-    const body = givenBody(init, headers);
     // `Request` checks the method and the URL, and gives the name of the method its usual form.
     const checked = new Request(url, { method });
-    if (body !== null && (checked.method === "GET" || checked.method === "HEAD")) {
+    const isWithout = checked.method === "GET" || checked.method === "HEAD";
+    if (isWithout && (init.json !== undefined || (init.body ?? null) !== null)) {
       throw new TypeError(`A request with the method ${checked.method} has no body`);
     }
+    const body = await givenBody(init, headers, limits);
     return { method: checked.method, url, headers, body, from: "", limit: 0 };
   }
 

@@ -71,7 +71,7 @@ fn lens(index: &LineIndex<'_>, place: Place, title: String, arguments: &[&str]) 
 
 /// The routes of a file: the place of what answers each method, with the method.
 fn answers(unit: &Unit<'_>, kind: EntryKind) -> Vec<(Place, String)> {
-    if kind == EntryKind::Page {
+    if matches!(kind, EntryKind::Page | EntryKind::SiteFile) {
         let default = unit.ast.body.iter().find(|item| {
             let ModuleItem::ModuleDecl(decl) = item else { return false };
             matches!(decl, ModuleDecl::ExportDefaultDecl(_) | ModuleDecl::ExportDefaultExpr(_))
@@ -104,7 +104,8 @@ pub fn answer(asked: Asked<'_>, _: &Value, _: UriOf<'_>) -> Result<Value, Refusa
             found.push(lens(&index, place, "Run the test".to_owned(), &["test", path, "--filter", &filter(&name)]));
         }
     }
-    if let Some(entry) = entry.filter(|entry| matches!(entry.kind, EntryKind::Page | EntryKind::Endpoint)) {
+    let is_served = |kind| matches!(kind, EntryKind::Page | EntryKind::Endpoint | EntryKind::SiteFile);
+    if let Some(entry) = entry.filter(|entry| is_served(entry.kind)) {
         for (place, method) in answers(unit, entry.kind) {
             for pattern in &entry.patterns {
                 found.push(lens(&index, place, format!("Run {method} {pattern}"), &["dev"]));

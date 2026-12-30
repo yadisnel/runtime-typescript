@@ -166,6 +166,12 @@ export class Served {
     this.onFailure?.(error);
   }
 
+  /** Tells of an error whose answer the program gives. */
+  fail(error: Error): void {
+    this.failure = error;
+    this.#failed(error);
+  }
+
   async #hold(work: Promise<unknown>): Promise<void> {
     done(this.call(HOLD));
     try {

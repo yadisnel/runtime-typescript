@@ -1,0 +1,9 @@
+error[route::page]: the page exports no component by default
+ --> src/routes/index.tsx:1:1
+  |
+1 | import type { JSX } from "rt:ui";
+  | ^
+  |
+  = help: Export the component by default, and give its props the types that the page gets: `data`, what its `loader` gives, and `ctx`.
+
+1 error

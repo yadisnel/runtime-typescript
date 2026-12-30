@@ -217,6 +217,19 @@ fn an_import_without_a_habit_keeps_its_error() {
 }
 
 #[test]
+fn what_a_framework_exports_is_a_habit() {
+    let router = "import { Router } from \"express\";\nexport const a = Router();\n";
+    assert_eq!(codes("a.ts", router), ["habit::express-app"]);
+    let hooks = "import React, { useRef } from \"react\";\nexport const useA = () => [useRef(1), React.useId()];\n";
+    assert_eq!(codes("a.ts", hooks), ["habit::react-hook", "habit::react-hook"]);
+    let paths = "import Image from \"next/image\";\nimport { Link } from \"@remix-run/react\";\n\
+        export const A = () => <Link to=\"/a\"><Image src=\"/a.png\" alt=\"\" /></Link>;\n";
+    assert_eq!(codes("a.tsx", paths), ["habit::next-import", "habit::remix-import"]);
+    let other = "import { a } from \"nextcloud\";\nexport const b = a;\n";
+    assert_eq!(codes("a.ts", other), ["module::not-declared"]);
+}
+
+#[test]
 fn an_event_handler_is_a_habit_only_in_a_module_of_react_without_islands() {
     let button = "export const Save = () => <button onClick={() => {}} title={\"a\"} hidden>Save</button>;\n";
     let react = format!("import React from \"react\";\n{button}");

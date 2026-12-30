@@ -3,9 +3,17 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeMap;
+
 mod edits;
 pub mod express;
+pub mod next;
+mod place;
+mod react;
+pub mod remix;
 pub mod report;
+mod source;
+mod tidy;
 
 pub use report::Report;
 
@@ -25,6 +33,8 @@ pub struct Migrated {
     pub files: Vec<File>,
     /// The port that the server listened on, when the program had it written.
     pub port: Option<u16>,
+    /// The files that are not code and that the program imports, from the old project to the new one.
+    pub copies: BTreeMap<String, String>,
     /// What was converted and what is left.
     pub report: Report,
 }

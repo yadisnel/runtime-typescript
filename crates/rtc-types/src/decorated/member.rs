@@ -72,6 +72,14 @@ fn of_method(kind: MethodKind) -> Kind {
 }
 
 impl<'a> Member<'a> {
+    /// Its name, as the stack of an error shows it; `text` is its key in the source.
+    pub fn shown(&self, text: &str) -> String {
+        match self.key {
+            MemberKey::Public(PropName::Str(key)) => key.value.to_string_lossy().into_owned(),
+            _ => text.to_owned(),
+        }
+    }
+
     /// `member`, when it has decorators.
     pub fn of(member: &'a ClassMember) -> Option<Self> {
         let decorators = decorators(member);

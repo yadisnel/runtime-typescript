@@ -5,6 +5,8 @@ use std::time::Instant;
 
 use rt_project::pool::Threads;
 use rt_project::project::Project;
+use rt_std_browser::database::KEY;
+use rt_std_browser::service::{self, Service};
 
 use crate::args::Invocation;
 use crate::cmd::check::without_project;
@@ -14,6 +16,7 @@ use crate::watch;
 
 pub mod coverage;
 pub mod coverage_report;
+pub mod pages;
 pub mod program;
 pub mod records;
 pub mod report;
@@ -21,6 +24,7 @@ pub mod results;
 pub mod runs;
 pub mod snapshots;
 
+use pages::{Place, settled};
 use program::{Kind, Program, program};
 use records::Problem;
 use results::{Follower, Results};
@@ -67,9 +71,13 @@ fn once(invocation: &Invocation) -> Output {
         Ok(made) => made,
         Err(output) => return output,
     };
+    let service = match Service::open(project.manifest.text(KEY)) {
+        Ok(service) => service,
+        Err(error) => return Output::error(&format!("cannot listen in this machine: {error}"), exit::ENVIRONMENT),
+    };
     let start = Instant::now();
     let files = runs::at_once(&program.files, Threads::of(invocation.value("--cores")).0, |path| {
-        file(&project, &program, path, &asked)
+        file(&project, (&program, &service), path, &asked)
     });
     let failures: usize = files.iter().map(|file| file.results.failures()).sum();
     let ran: usize = files.iter().map(|file| file.results.tests.len()).sum();
@@ -133,10 +141,11 @@ fn random_seed() -> u32 {
 }
 
 /// Runs a file and compares its snapshots.
-fn file(project: &Project, program: &Program, path: &str, asked: &Asked<'_>) -> FileRun {
+fn file(project: &Project, (program, service): (&Program, &Service), path: &str, asked: &Asked<'_>) -> FileRun {
     let arguments = [path, &asked.seed, asked.filter, asked.tags];
     let mut follower = Follower::default();
-    let command = runs::command(&program.executable, &project.folder, &arguments);
+    let mut command = runs::command(&program.executable, &project.folder, &arguments);
+    command.env(service::VARIABLE, service.place());
     let mut results = match runs::run(command, &mut follower) {
         Ok((end, errors)) => follower.finish(&end, &errors),
         Err(error) => {
@@ -151,6 +160,19 @@ fn file(project: &Project, program: &Program, path: &str, asked: &Asked<'_>) -> 
         results.others.extend(of_file(Problem { text: problem, ..Problem::default() }).others);
         Changes::default()
     });
+    let place = Place { project: &project.folder, tests: path };
+    let (images, problems) = settled(place, &std::mem::take(&mut results.pages), asked.update);
+    for (name, problem) in problems {
+        match results.tests.iter_mut().find(|test| test.name == name) {
+            Some(test) => test.problems.push(problem),
+            None => results.others.push((name, problem)),
+        }
+    }
+    let changes = Changes {
+        added: changes.added + images.added,
+        updated: changes.updated + images.updated,
+        removed: changes.removed,
+    };
     FileRun { path: path.to_owned(), results, changes }
 }
 

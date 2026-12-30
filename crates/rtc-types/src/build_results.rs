@@ -9,6 +9,7 @@ use rtc_swc::common::Span;
 
 use crate::binder::Checker;
 use crate::intern::{Property, Type, TypeId};
+use crate::type_order::Declared;
 
 /// The global that evaluates a function during the build.
 const COMPTIME: &str = "comptime";
@@ -80,6 +81,7 @@ impl Checker {
         if let Some(name) = known.open.get(&opened).copied() {
             let shown = self.types.display(ty);
             let generic = name.unwrap_or_else(|| self.types.new_generic(&shown, Vec::new()));
+            self.types.places.derive(Declared::Generic(generic), "readonly", (None, &[opened]));
             known.open.insert(opened, Some(generic));
             return self.types.intern(Type::Instance { generic, args: Vec::new() });
         }

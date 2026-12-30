@@ -1,0 +1,26 @@
+client SET child true db.operation.name=SET db.system.name=redis
+an error
+client PIPELINE child true db.operation.batch.size=2 db.operation.name=PIPELINE db.system.name=redis
+no error
+client MULTI child true db.operation.name=MULTI db.system.name=redis
+an error
+client EVALSHA child true db.operation.name=EVALSHA db.system.name=redis
+an error
+client GET child true db.operation.name=GET db.system.name=redis
+an error
+internal outer child false 
+rt_redis_command_duration_seconds_count{command="SET"} 2
+rt_redis_command_duration_seconds_count{command="PIPELINE"} 2
+rt_redis_command_duration_seconds_count{command="MULTI"} 2
+rt_redis_command_duration_seconds_count{command="EVALSHA"} 2
+rt_redis_command_duration_seconds_count{command="GET"} 2
+rt_redis_commands_total{command="SET"} 2
+rt_redis_commands_total{command="PIPELINE"} 2
+rt_redis_commands_total{command="MULTI"} 2
+rt_redis_commands_total{command="EVALSHA"} 2
+rt_redis_commands_total{command="GET"} 2
+rt_redis_errors_total{command="SET"} 2
+rt_redis_errors_total{command="MULTI"} 2
+rt_redis_errors_total{command="EVALSHA"} 2
+rt_redis_errors_total{command="GET"} 2
+false

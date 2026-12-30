@@ -1,10 +1,9 @@
-// `Span` and the span of the running code (053 `contracts/api-observability.md`). The code that a span runs, and what
-// goes on after each `await` of it, has the number of the span.
+// `Span` and the span of the running code (053 `contracts/api-observability.md`).
 
 import type { HashMap } from "../collections/mod.ts";
-import { detached } from "../lang/native.ts";
+import { TaskLocal } from "../core/task_local.ts";
 import { type SpanContext, parentText, parsed, randomId } from "./context.ts";
-import { taskContext, taskContextSet, timeNow } from "./native.ts";
+import { timeNow } from "./native.ts";
 import { type Sampler, isKept } from "./sampler.ts";
 
 export type AttributeValue = string | i64 | f64 | boolean;
@@ -35,16 +34,13 @@ export interface EndedSpan {
 /** The groups of digits of the identifier of a trace and of that of a span. */
 const TRACE_GROUPS = 4;
 const SPAN_GROUPS = 2;
-/** The number of the code of no span. */
-const NONE: i64 = 0;
 
 let made: (context: SpanContext, parentId: string, name: string, kind: SpanKind) => Span;
 let ended: (span: Span) => EndedSpan;
 let named: (span: Span, name: string) => void;
 
-/** The spans that have not ended, by the number that their code has. */
-const open = new Map<i64, Span>();
-let last: i64 = NONE;
+/** The span of the running code. */
+const spans = new TaskLocal<Span>();
 
 /** What a program sets of its traces, and where the spans go. */
 export const tracing = {
@@ -123,7 +119,7 @@ export class Span {
 }
 
 export function current(): Span | undefined {
-  return open.get(taskContext());
+  return spans.value;
 }
 
 /** Gives a span that has not ended another name. */
@@ -154,25 +150,6 @@ function started(name: string, options: SpanOptions | undefined): Span {
   return span;
 }
 
-/** Puts a new span among those that have not ended, and gives its number. */
-function opened(own: Span): i64 {
-  last += 1;
-  open.set(last, own);
-  return last;
-}
-
-/** Ends the span with a number. */
-function closed(id: i64, own: Span, rest: (() => Promise<void>) | undefined): void {
-  if (own.context.isSampled) {
-    tracing.export(ended(own));
-  }
-  if (rest === undefined) {
-    open.delete(id);
-  } else {
-    detached(forget(id, rest));
-  }
-}
-
 /** Runs `f` in a new span, which ends when its promise is settled. */
 export async function span<T>(
   name: string,
@@ -180,42 +157,35 @@ export async function span<T>(
   options?: SpanOptions,
 ): Promise<T> {
   const own = started(name, options);
-  const id = opened(own);
+  return await spans.run(own, () => followed(own, f), options?.rest);
+}
+
+async function followed<T>(own: Span, f: (span: Span) => Promise<T>): Promise<T> {
   try {
-    return await inside(id, own, f);
+    return await f(own);
   } catch (error) {
     own.recordError(error instanceof Error ? error : new Error(String(error)));
     throw error;
   } finally {
-    closed(id, own, options?.rest);
+    exported(own);
+  }
+}
+
+function exported(own: Span): void {
+  if (own.context.isSampled) {
+    tracing.export(ended(own));
   }
 }
 
 /** Begins a span of the code that runs, and of what goes on after each `await` of it, until it calls `end`. */
 export function begun(name: string, options: SpanOptions): { own: Span; end: () => void } {
   const own = started(name, options);
-  const id = opened(own);
-  const before = taskContextSet(id);
+  const close = spans.begin(own);
   const end = (): void => {
-    taskContextSet(before);
-    closed(id, own, options.rest);
+    exported(own);
+    close(options.rest);
   };
   return { own, end };
-}
-
-async function forget(id: i64, rest: () => Promise<void>): Promise<void> {
-  await rest();
-  open.delete(id);
-}
-
-/** Calls `f` with the number of its span; the code that comes after the call has the one it had. */
-function inside<T>(id: i64, own: Span, f: (span: Span) => Promise<T>): Promise<T> {
-  const before = taskContextSet(id);
-  try {
-    return f(own);
-  } finally {
-    taskContextSet(before);
-  }
 }
 
 /** The headers that say the current span to another system; none without a span. */

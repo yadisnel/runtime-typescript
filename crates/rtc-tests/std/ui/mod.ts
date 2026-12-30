@@ -38,7 +38,7 @@ export declare function Switch(props: { fallback?: JSX.Element; children: JSX.El
 
 export declare function Match<T>(props: { when: T; children: JSX.Element }): JSX.Element;
 
-export declare function Dynamic<P>(props: { component: Component<P> } & P): JSX.Element;
+export declare function Dynamic<P, E extends JSX.Child>(props: { component: (props: P) => E } & P): E;
 
 export declare function Portal(props: { mount?: string; children: JSX.Element }): JSX.Element;
 
@@ -53,6 +53,8 @@ export declare function Form<I>(props: { action: Action<I, unknown>; children: J
 export declare function unsafeHTML(html: string): JSX.Element;
 
 export type Layout = Component<{ children: JSX.Element; ctx: Ctx }>;
+
+export interface ErrorPageProps { readonly error: Error; readonly status: i32; readonly ctx: Ctx }
 
 export type Page<D> = Component<{ data: D; ctx: Ctx }>;
 

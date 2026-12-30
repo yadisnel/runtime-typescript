@@ -265,7 +265,7 @@ fn a_file_with_an_error_stays_and_a_router_without_application_too() {
         ("src/b.ts", "import { Router } from \"express\";\nconst b = Router();\nb.get(\"/\", (_q, s) => s.end());\n"),
     ]);
     let report = made.report.markdown();
-    assert!(report.contains("- the file: it has a syntax error\n"), "{report}");
+    assert!(report.contains("- `src/a.ts`: it has a syntax error\n"), "{report}");
     assert!(report.contains("- `b.get(\"/\")`: no application mounts its router\n"), "{report}");
     assert_eq!(text(&made, "src/a.ts"), "const = ;\n");
 }

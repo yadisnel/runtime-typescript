@@ -1,4 +1,4 @@
-import type { Element as Shown } from "./html.ts";
+import type { Child as Inside, Element as Shown } from "./html.ts";
 // The types of JSX (042 `contracts/api-rt-ui.md`): the elements of HTML and SVG with their attributes. A module with
 // elements imports this one without writing it.
 import "./elements.ts";
@@ -6,6 +6,9 @@ import type { StyleProperties } from "./style.ts";
 
 export declare namespace JSX {
   type Element = Shown;
+
+  /** What a component gives and what goes inside a tag. */
+  type Child = Inside;
 
   /** The attributes of every element. */
   interface GlobalAttributes {

@@ -189,9 +189,7 @@ impl FunctionCx<'_, '_> {
         let is_apart = |from: &Type, to: &Type| {
             let is_told = |member: &Type| matches!(member, Type::Struct(_) | Type::Closure(_)) || is_number(member);
             // An object is no promise: an iterator that gives its steps at once is not one that gives promises of them.
-            let is_promise = |to: &Type| matches!(to, Type::Promise(_));
-            let wants_promise = self.cx.members(to).iter().all(is_promise);
-            let is_told = |member: &Type| is_told(member) || wants_promise && *member == Type::Ptr;
+            let is_told = |member: &Type| is_told(member) || self.wants_promise(to) && *member == Type::Ptr;
             let members = self.cx.members(from);
             !members.is_empty() && members.iter().all(|member| is_told(member) && !self.cx.fits(member, to))
         };
@@ -199,7 +197,7 @@ impl FunctionCx<'_, '_> {
         // With a rest parameter at another place, each argument is asked for its type when it is moved.
         let is_even = member.rest == method.rest && (!method.rest || values.len() == method.own_params().len());
         // Nor is what is not a promise ever one.
-        if matches!(result, Type::Promise(_)) && !self.cx.members(&method.signature.ret).iter().any(may_be_promise) {
+        if self.wants_promise(result) && !self.cx.members(&method.signature.ret).iter().any(may_be_promise) {
             return Ok(true);
         }
         let calls = |value: &Value, param: &Type| match (self.ty(*value), self.cx.closure_in(param)) {
@@ -216,21 +214,36 @@ impl FunctionCx<'_, '_> {
         }
         let takes =
             is_even && values.iter().zip(method.own_params()).any(|(value, param)| is_other(&self.ty(*value), param));
-        Ok(takes || (*result != Type::Undefined && is_other(&method.signature.ret, result)))
+        let gives = *result != Type::Undefined && is_other(&method.signature.ret, result);
+        Ok(takes || gives || self.gives_no_list(&method, result))
+    }
+
+    /// Whether a value of type `ty` is a promise when there is one: an optional call may give none.
+    fn wants_promise(&self, ty: &Type) -> bool {
+        let members = self.cx.members(ty);
+        let is_promise = |member: &Type| matches!(member, Type::Promise(_));
+        members.iter().any(is_promise)
+            && members.iter().all(|m| is_promise(m) || matches!(m, Type::Undefined | Type::Null))
     }
 
     /// Whether the method of the class `key` takes one of `values`, an array, as one whose elements are held in another
-    /// way. The class is the only one that the object can be of, and the type that the program sees it with is another.
-    fn takes_other_list(&mut self, (key, member): (ClassKey, Member<'_>), values: &[Value], span: Span) -> Lower<bool> {
+    /// way, or gives what is no list where the program reads one, as `Headers` does for an interface whose `get` gives an
+    /// array. The class is the only one that the object can be of, and the type that the program sees it with is another.
+    fn takes_other_list(
+        &mut self,
+        (key, member): (ClassKey, Member<'_>),
+        values: &[Value],
+        (result, span): (&Type, Span),
+    ) -> Lower<bool> {
         let owner = self.cx.owner(key, member).unwrap_or(key);
         let method = self.cx.member(owner, member, span)?;
         let is_other = |value: &Value, param: &Type| {
             let given = self.ty(*value);
             matches!(given, Type::Array(_)) && !self.cx.fits(&given, param)
         };
-        Ok(!member.rest
-            && !method.rest
-            && values.iter().zip(method.own_params()).any(|(value, param)| is_other(value, param)))
+        let is_fixed = !member.rest && !method.rest;
+        let takes = is_fixed && values.iter().zip(method.own_params()).any(|(value, param)| is_other(value, param));
+        Ok(takes || self.gives_no_list(&method, result))
     }
 
     /// Whether a value of type `from` may be one of type `to`: false for a number and an object, or for an object and a
@@ -240,7 +253,7 @@ impl FunctionCx<'_, '_> {
             Type::Closure(_) => Some(Family::Function),
             Type::Struct(shape) if self.is_tuple(*shape) => Some(Family::Tuple),
             ty if ty.is_object() => Some(Family::Object),
-            Type::F64 | Type::F32 | Type::I64 | Type::I32 | Type::I16 | Type::I8 => Some(Family::Number),
+            ty if is_number(ty) => Some(Family::Number),
             _ => None,
         };
         // No tuple is told from the other objects when the program runs.
@@ -389,7 +402,7 @@ impl FunctionCx<'_, '_> {
                 let is_other = if holders.classes.len() > 1 {
                     f.moves_other_list((key, member), &values, (&result, span))?
                 } else {
-                    f.takes_other_list((key, member), &values, span)?
+                    f.takes_other_list((key, member), &values, (&result, span))?
                 };
                 if is_other || f.cx.takes_other_keys(key, member) {
                     return Ok(f.fail_cast(receivers[0], &result));

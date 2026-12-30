@@ -178,19 +178,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -222,7 +222,7 @@ shape 23 "@object.5" extends 20 vtable 13 { stage: str, resume: closure<(f64, un
 shape 24 "@iterable.str" { object: union<8>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> str> }
 union 0 = array<f64> | undefined
 union 1 = f64 | undefined
-union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 3 = struct<16> | null
 union 4 = struct<16> | null | undefined
 union 5 = ptr | undefined
@@ -1380,7 +1380,7 @@ block33(v63: ptr):
 block34:
     v68 = cast.struct<20> v26
     v69 = undefined
-    v70 = make_union 2, 8, v69
+    v70 = make_union 2, 10, v69
     v71 = call_virtual v68, 0(v70)
     jump block33(v71)
 block35:
@@ -1389,7 +1389,7 @@ block35:
 block36:
     v73 = cast.struct<4> v26
     v74 = undefined
-    v75 = make_union 2, 8, v74
+    v75 = make_union 2, 10, v74
     v76 = call_virtual v73, 0(v75)
     jump block33(v76)
 block37:
@@ -1398,7 +1398,7 @@ block37:
 block38:
     v78 = cast.struct<9> v26
     v79 = undefined
-    v80 = make_union 2, 8, v79
+    v80 = make_union 2, 10, v79
     v81 = call_virtual v78, 0(v80)
     jump block33(v81)
 block39:
@@ -1708,7 +1708,7 @@ block33(v61: ptr):
 block34:
     v66 = cast.struct<20> v26
     v67 = undefined
-    v68 = make_union 2, 8, v67
+    v68 = make_union 2, 10, v67
     v69 = call_virtual v66, 0(v68)
     jump block33(v69)
 block35:
@@ -1717,7 +1717,7 @@ block35:
 block36:
     v71 = cast.struct<4> v26
     v72 = undefined
-    v73 = make_union 2, 8, v72
+    v73 = make_union 2, 10, v72
     v74 = call_virtual v71, 0(v73)
     jump block33(v74)
 block37:
@@ -1726,7 +1726,7 @@ block37:
 block38:
     v76 = cast.struct<9> v26
     v77 = undefined
-    v78 = make_union 2, 8, v77
+    v78 = make_union 2, 10, v77
     v79 = call_virtual v76, 0(v78)
     jump block33(v79)
 block39:
@@ -1914,7 +1914,7 @@ shape 1 "@object.5" extends 0 vtable 1 { stage: str, resume: closure<(f64, union
 shape 2 "@object.14" vtable 2 {  }
 shape 3 "@tuple.str.f64" { 0: str, 1: f64 }
 shape 4 "@object.18" vtable 3 {  }
-union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = ptr | undefined
 union 2 = closure<(undefined) -> ptr> | undefined
 vtable 0 { next(struct<0>, union<0>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<0>) -> str = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<0>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<0>) -> void = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]", take(struct<0>, f64) -> ptr = abstract, drop(struct<0>, f64) -> ptr = abstract, reduce$1(struct<0>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<0>) -> array<f64> = abstract, forEach(struct<0>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<0>, closure<(f64, f64) -> union<0>>) -> i1 = abstract, every(struct<0>, closure<(f64, f64) -> union<0>>) -> i1 = abstract }
@@ -2306,7 +2306,7 @@ shape 3 "@object.5" extends 2 vtable 1 { stage: str, resume: closure<(f64, union
 shape 4 "@error.Error" vtable 2 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 5 "@error.TypeError" extends 4 vtable 3 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 6 "@object.20" { value: union<2>, done: i1 }
-union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = ptr | undefined
 union 2 = str | undefined
 union 3 = i1 | undefined
@@ -2397,7 +2397,7 @@ block2:
     v7 = load_global 0 span(179:18)
     v8 = undefined span(179:31)
     v9 = undefined span(179:42)
-    v10 = make_union 0, 8, v9 span(179:9)
+    v10 = make_union 0, 10, v9 span(179:9)
     v11 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0, v7, v1, v8, v10)
     jump block3(v11) span(177:12)
 block3(v12: ptr):
@@ -2417,8 +2417,8 @@ block2:
     v4 = load_global 1 span(183:64)
     v5 = undefined span(183:72)
     v6 = undefined span(183:90)
-    v7 = make_union 0, 8, v5 span(183:55)
-    v8 = make_union 0, 8, v6
+    v7 = make_union 0, 10, v5 span(183:55)
+    v8 = make_union 0, 10, v6
     v9 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0, v4, v7, v1, v8)
     jump block3(v9) span(183:12)
 block3(v10: ptr):
@@ -2433,60 +2433,70 @@ block0:
     branch v2, block1, block2 span(187:5)
 block1:
     v3 = union_tag v1 span(188:7)
-    switch v3, block12 [0: block4, 1: block5, 2: block6, 3: block7, 4: block8, 5: block9, 6: block10, 7: block11]
+    switch v3, block14 [0: block4, 1: block5, 2: block6, 3: block7, 4: block8, 5: block9, 6: block10, 7: block11, 8: block12, 9: block13]
 block2:
     jump block3 span(187:5)
 block3:
     v4 = load_global 2 span(190:21)
     v5 = undefined span(190:28)
     v6 = undefined span(190:39)
-    v7 = make_union 0, 8, v5 span(190:12)
+    v7 = make_union 0, 10, v5 span(190:12)
     v8 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0, v4, v7, v6, v1)
     return v8 span(190:5)
 block4:
     v9 = union_payload v1, 0 span(188:7)
     v10 = undefined
     v11 = cast.ptr v10
-    jump block13(v11)
+    jump block15(v11)
 block5:
     v12 = union_payload v1, 1
     v13 = undefined
     v14 = cast.ptr v13
-    jump block13(v14)
+    jump block15(v14)
 block6:
     v15 = union_payload v1, 2
     v16 = undefined
     v17 = cast.ptr v16
-    jump block13(v17)
+    jump block15(v17)
 block7:
     v18 = union_payload v1, 3
     v19 = undefined
     v20 = cast.ptr v19
-    jump block13(v20)
+    jump block15(v20)
 block8:
     v21 = union_payload v1, 4
-    jump block13(v21)
-block9:
-    v22 = union_payload v1, 5
+    v22 = undefined
     v23 = cast.ptr v22
-    jump block13(v23)
+    jump block15(v23)
+block9:
+    v24 = union_payload v1, 5
+    jump block15(v24)
 block10:
-    v24 = union_payload v1, 6
-    v25 = undefined
+    v25 = union_payload v1, 6
     v26 = cast.ptr v25
-    jump block13(v26)
+    jump block15(v26)
 block11:
-    v27 = null
-    v28 = cast.ptr v27
-    jump block13(v28)
+    v27 = union_payload v1, 7
+    v28 = undefined
+    v29 = cast.ptr v28
+    jump block15(v29)
 block12:
-    v29 = undefined
-    v30 = cast.ptr v29
-    jump block13(v30)
-block13(v31: ptr):
-    v32 = checked_cast v31, struct<4>
-    v33 = cast.ptr v32
-    throw v33
+    v30 = union_payload v1, 8
+    v31 = undefined
+    v32 = cast.ptr v31
+    jump block15(v32)
+block13:
+    v33 = null
+    v34 = cast.ptr v33
+    jump block15(v34)
+block14:
+    v35 = undefined
+    v36 = cast.ptr v35
+    jump block15(v36)
+block15(v37: ptr):
+    v38 = checked_cast v37, struct<4>
+    v39 = cast.ptr v38
+    throw v39
 }
 
 fn @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(v0: struct<3>) -> i1 span("rt:lang/generator.ts":194:3) {
@@ -2609,7 +2619,7 @@ shape 8 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(pt
 shape 9 "@iterable.str" { object: union<7>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> str> }
 shape 10 "@error.Error" vtable 2 { name: str, message: str, cause: union<0>, code: union<3>, "@trace": ptr }
 union 0 = ptr | undefined
-union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 2 = i1 | undefined
 union 3 = str | undefined
 union 4 = f64 | str
@@ -2782,7 +2792,7 @@ block2(v7: ptr):
 block3(v8: ptr):
     v9 = cast.struct<5> v4
     v10 = undefined
-    v11 = make_union 1, 8, v10
+    v11 = make_union 1, 10, v10
     v12 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.next"(v9, v11) unwind block2
     v13 = cast.struct<6> v12
     v14 = load_field v13, 1
@@ -3031,51 +3041,61 @@ block9:
     return v22
 block10:
     v23 = union_tag v17
-    switch v23, block19 [0: block11, 1: block12, 2: block13, 3: block14, 4: block15, 5: block16, 6: block17, 7: block18]
+    switch v23, block21 [0: block11, 1: block12, 2: block13, 3: block14, 4: block15, 5: block16, 6: block17, 7: block18, 8: block19, 9: block20]
 block11:
     v24 = union_payload v17, 0
     v25 = undefined
     v26 = cast.ptr v25
-    jump block20(v26)
+    jump block22(v26)
 block12:
     v27 = union_payload v17, 1
     v28 = undefined
     v29 = cast.ptr v28
-    jump block20(v29)
+    jump block22(v29)
 block13:
     v30 = union_payload v17, 2
     v31 = undefined
     v32 = cast.ptr v31
-    jump block20(v32)
+    jump block22(v32)
 block14:
     v33 = union_payload v17, 3
     v34 = undefined
     v35 = cast.ptr v34
-    jump block20(v35)
+    jump block22(v35)
 block15:
     v36 = union_payload v17, 4
-    jump block20(v36)
-block16:
-    v37 = union_payload v17, 5
+    v37 = undefined
     v38 = cast.ptr v37
-    jump block20(v38)
+    jump block22(v38)
+block16:
+    v39 = union_payload v17, 5
+    jump block22(v39)
 block17:
-    v39 = union_payload v17, 6
-    v40 = undefined
+    v40 = union_payload v17, 6
     v41 = cast.ptr v40
-    jump block20(v41)
+    jump block22(v41)
 block18:
-    v42 = null
-    v43 = cast.ptr v42
-    jump block20(v43)
+    v42 = union_payload v17, 7
+    v43 = undefined
+    v44 = cast.ptr v43
+    jump block22(v44)
 block19:
-    v44 = undefined
-    v45 = cast.ptr v44
-    jump block20(v45)
-block20(v46: ptr):
-    v47 = checked_cast v46, struct<10>
-    v48 = cast.ptr v47
-    throw v48
+    v45 = union_payload v17, 8
+    v46 = undefined
+    v47 = cast.ptr v46
+    jump block22(v47)
+block20:
+    v48 = null
+    v49 = cast.ptr v48
+    jump block22(v49)
+block21:
+    v50 = undefined
+    v51 = cast.ptr v50
+    jump block22(v51)
+block22(v52: ptr):
+    v53 = checked_cast v52, struct<10>
+    v54 = cast.ptr v53
+    throw v54
 }
 
 fn @"main.ts#Countdown.[Symbol.iterator]"(v0: struct<3>) -> ptr span(main.ts:32:3) {

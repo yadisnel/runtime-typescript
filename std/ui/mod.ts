@@ -17,7 +17,10 @@ export {
 } from "./control.ts";
 export { Head, Meta, Title } from "./head.ts";
 export type { JSX } from "./jsx-runtime.ts";
-export { renderToString } from "./render.ts";
+export type { ErrorPageProps, Layout, Loader, Page } from "./page.ts";
+export { forbidden, notFound, unauthorized } from "./refusals.ts";
+export { render, type RenderOptions, renderToString } from "./render.ts";
+export { jsonLd, Script, type ScriptProps, type ScriptStrategy } from "./script.ts";
 export { type Resource, resource, type ResourceState } from "./resource.ts";
 export {
   batch,
@@ -31,3 +34,4 @@ export {
   store,
   untrack,
 } from "./signals.ts";
+export type { SchemaOrgThing } from "../web/schema_org.ts";

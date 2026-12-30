@@ -319,6 +319,14 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     this.#shared.kind = kind;
   }
 
+  /** Tells the log, and who observes them, of an error that has its own page. */
+  failed$(error: Error): void {
+    const { kind } = this.#shared;
+    this.#shared.kind = "page";
+    this.#shared.served.fail(error);
+    this.#shared.kind = kind;
+  }
+
   /** Gives the request so many milliseconds from when it came. */
   limit$(millis: i64): void {
     this.#shared.served.limit(millis);

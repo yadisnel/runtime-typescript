@@ -191,7 +191,7 @@ fn without_a_manifest_there_is_no_project() {
 
 #[test]
 fn a_dependency_of_a_path_gives_what_it_exports() {
-    let manifest = |rest: &str| format!("{MANIFEST}{rest}");
+    let manifest = |rest: &str| format!("{MANIFEST}\n{rest}");
     let files = [
         (
             "app/src/main.ts",
@@ -203,7 +203,7 @@ fn a_dependency_of_a_path_gives_what_it_exports() {
     let project = Project::new(&files);
     project.write("app/rt.toml", manifest("[dependencies]\nother = { path = \"../other\" }\n").as_bytes());
     let exports = "exports = { \".\" = \"src/mod.ts\", \"./two\" = \"src/two.ts\" }\n";
-    let other = manifest(exports).replace("\"app\"", "\"other\"");
+    let other = format!("[package]\nname = \"other\"\nversion = \"1.0.0\"\n{exports}");
     project.write("other/rt.toml", other.as_bytes());
     let ran = project.rt_in("app", "check");
     let message = "error[type::not-assignable]: Type 'number' is not assignable to type 'string'.";

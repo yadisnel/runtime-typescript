@@ -12,6 +12,7 @@ use rtc_types::intern::{STRING_INDEX_KEY, TypeId};
 
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
+use crate::integers::native_of;
 use crate::objects::{At, Slot};
 
 /// The function of the runtime that gives the elements of any array as `unknown`, in a copy when they are not.
@@ -187,8 +188,8 @@ impl FunctionCx<'_, '_> {
             return value;
         }
         let members = self.cx.members(&slot.ty);
-        if members.iter().any(|ty| self.cx.is_tuple(ty)) {
-            // The places of a group in a match.
+        if members.iter().any(|ty| self.cx.is_tuple(ty) || native_of(ty).is_some()) {
+            // The places of a group in a match, and a number that may be one of a native type.
             return self.fitted_back(value, &slot.ty, Span::default()).unwrap_or(value);
         }
         let is_simple = |ty: &Type| matches!(ty, Type::I1 | Type::F64 | Type::Str | Type::Null | Type::Undefined);

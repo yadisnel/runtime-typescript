@@ -4,9 +4,11 @@
 use rtc_syntax::ext::{ModuleKind, classify as classify_file};
 use rtc_syntax::parse::FileKind;
 
-use crate::codes::{NOT_FOUND, ROUTE_HOST, ROUTE_RESERVED};
+use crate::codes::{NOT_FOUND, ROUTE_HOST, ROUTE_RESERVED, ROUTE_SLOT};
+use crate::covers::is_cover;
 use crate::provider::SourceProvider;
 use crate::routes::{Route, folder_pattern, host, order, patterns, problem_of_host, reserved};
+use crate::slots::{Slot, is_default, slot_of, slots};
 
 /// What an entry point is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -17,9 +19,11 @@ pub enum EntryKind {
     Page,
     /// A `.ts` file under `src/routes/`.
     Endpoint,
+    /// `sitemap.ts`, `robots.ts` or `manifest.ts` in `src/routes/` (068).
+    SiteFile,
     /// `src/middleware.ts` or a `middleware.ts` under `src/routes/`.
     Middleware,
-    /// `_layout.tsx` or `_error.tsx` under `src/routes/`.
+    /// `_layout.tsx`, `_error.tsx` or another file under `src/routes/` that goes around the pages (042, 067).
     Layout,
     /// `src/config.ts`.
     Config,
@@ -62,6 +66,8 @@ pub struct Entries {
     pub entries: Vec<Entry>,
     /// The routes, ordered as `contracts/routes.md` says.
     pub routes: Vec<Route>,
+    /// The slots of the layouts.
+    pub slots: Vec<Slot>,
     /// Problems, such as `route::duplicate`.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -69,17 +75,34 @@ pub struct Entries {
 /// The folder of the routes.
 const ROUTES: &str = "src/routes/";
 
+/// The names of the files that a robot or a browser asks a site for, and the patterns of each one. The star is for the
+/// number of a part of the sitemap.
+const SITE_FILES: [(&str, &[&str]); 3] = [
+    ("sitemap", &["/sitemap.xml", "/sitemap-*.xml"]),
+    ("robots", &["/robots.txt"]),
+    ("manifest", &["/manifest.webmanifest"]),
+];
+
+/// The name and the patterns of the file at `path` when it is one of those, which are for the root of a host.
+pub(crate) fn site_file(path: &str) -> Option<(&'static str, &'static [&'static str])> {
+    let stem = path.strip_prefix(ROUTES)?.strip_suffix(".ts")?;
+    let (folder, name) = stem.rsplit_once('/').unwrap_or(("", stem));
+    let found = SITE_FILES.into_iter().find(|(own, _)| *own == name)?;
+    (folder_pattern(folder) == "/").then_some(found)
+}
+
 /// The entry points of the project in `project`.
 #[must_use]
 pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
     let mut found = Entries::default();
+    let mut slotted: Vec<Route> = Vec::new();
     for path in files(provider, project, "src") {
         if let Some(entry) = classify(&path) {
             let own = path.strip_prefix(ROUTES).unwrap_or_default();
             if let Some(message) = problem_of_host(own) {
                 found.diagnostics.push(Diagnostic { code: ROUTE_HOST, message, file: path.clone() });
             }
-            if matches!(entry.kind, EntryKind::Page | EntryKind::Endpoint) {
+            if matches!(entry.kind, EntryKind::Page | EntryKind::Endpoint | EntryKind::SiteFile) {
                 let host = host(own).map(str::to_owned);
                 let route = |pattern: &String| Route {
                     pattern: pattern.clone(),
@@ -91,7 +114,16 @@ pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
                     let message = format!("the addresses under `{prefix}` are of the runtime; rename the folder");
                     found.diagnostics.push(Diagnostic { code: ROUTE_RESERVED, message, file: path.clone() });
                 }
-                found.routes.extend(entry.patterns.iter().map(route));
+                let is_of_slot = slot_of(&path).is_some();
+                let is_page = entry.kind == EntryKind::Page;
+                if is_of_slot && !is_page {
+                    let message = "a slot has only pages, which are `.tsx` files".to_owned();
+                    found.diagnostics.push(Diagnostic { code: ROUTE_SLOT, message, file: path.clone() });
+                }
+                let to = if is_of_slot { &mut slotted } else { &mut found.routes };
+                if !is_default(&path) && (is_page || !is_of_slot) {
+                    to.extend(entry.patterns.iter().map(route));
+                }
             }
             found.entries.push(entry);
         }
@@ -101,6 +133,12 @@ pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
             found.entries.push(Entry { path, kind: EntryKind::Test, patterns: Vec::new() });
         }
     }
+    let paths = |is_wanted: &dyn Fn(&Entry) -> bool| -> Vec<String> {
+        found.entries.iter().filter(|entry| is_wanted(entry)).map(|entry| entry.path.clone()).collect()
+    };
+    let defaults = paths(&|entry| entry.kind == EntryKind::Page && is_default(&entry.path));
+    let layouts = paths(&|entry| entry.kind == EntryKind::Layout);
+    found.slots = slots(slotted, &defaults, &layouts, &mut found.routes, &mut found.diagnostics);
     order(&mut found.routes, &mut found.diagnostics);
     found
 }
@@ -163,10 +201,13 @@ fn classify(path: &str) -> Option<Entry> {
         _ => {}
     }
     let under = path.strip_prefix("src/routes/")?;
+    if let Some((_, patterns)) = site_file(path) {
+        return entry(EntryKind::SiteFile, patterns.iter().map(|pattern| (*pattern).to_owned()).collect());
+    }
     let folder = under.rsplit_once('/').map_or("", |(folder, _)| folder);
     match name {
         "middleware.ts" => entry(EntryKind::Middleware, vec![folder_pattern(folder)]),
-        "_layout.tsx" | "_error.tsx" => entry(EntryKind::Layout, vec![folder_pattern(folder)]),
+        _ if is_cover(name) => entry(EntryKind::Layout, vec![folder_pattern(folder)]),
         _ if classify_file(name) == ModuleKind::Source(FileKind::Tsx) => {
             entry(EntryKind::Page, patterns(&under[..under.len() - 4]))
         }

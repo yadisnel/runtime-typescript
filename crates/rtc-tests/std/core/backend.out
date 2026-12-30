@@ -1,0 +1,9 @@
+published
+1 one
+again 1
+2 two
+listens to events
+events 1
+listens to events
+events 2
+TypeError ERR_CHANNEL_TYPE!Error: the connection is lost

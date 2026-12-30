@@ -30,9 +30,12 @@ impl Habit {
             Code::HabitReactUseState => "React hooks do not exist in rt; use a signal",
             Code::HabitReactUseEffect => "React hooks do not exist in rt; use `effect` or `onMount`",
             Code::HabitReactUseContext => "React hooks do not exist in rt; use the contexts of `rt:ui`",
+            Code::HabitReactHook => "React hooks do not exist in rt; a component runs once and reads signals",
             Code::HabitReactEventHandler => "a component outside an island sends no event handlers to the browser",
             Code::HabitNextLink => "`next/link` does not exist in rt; use `Link` of `rt:ui`",
             Code::HabitNextNavigation => "the navigation of Next.js does not exist in rt; use the one of `rt:ui`",
+            Code::HabitNextImport => "Next.js does not exist in rt; use `rt:http` and `rt:ui`",
+            Code::HabitRemixImport => "Remix does not exist in rt; use `rt:http` and `rt:ui`",
             Code::HabitNextDataFetching => {
                 "rt does not call this function of Next.js; a page reads its data in `loader`"
             }
@@ -259,6 +262,8 @@ impl Finder {
             "next/navigation" | "next/router" => Code::HabitNextNavigation,
             "fs" | "fs/promises" | "node:fs" | "node:fs/promises" => Code::HabitNodeFs,
             "buffer" | "node:buffer" if brings_buffer => Code::HabitNodeBuffer,
+            _ if is_module(&from, "next") => Code::HabitNextImport,
+            _ if from.starts_with("@remix-run/") => Code::HabitRemixImport,
             _ => return,
         };
         self.add(code, range(import));
@@ -423,11 +428,17 @@ fn called(from: &str, name: &str) -> Option<Code> {
         (REACT, "useState") => Code::HabitReactUseState,
         (REACT, "useEffect" | "useLayoutEffect") => Code::HabitReactUseEffect,
         (REACT, "useContext") => Code::HabitReactUseContext,
-        ("express", DEFAULT) => Code::HabitExpressApp,
+        (REACT, _) if is_hook(name) => Code::HabitReactHook,
+        ("express", DEFAULT | "Router") => Code::HabitExpressApp,
         ("knex", DEFAULT | "knex") => Code::HabitKnexQuery,
         _ if is_module(from, "drizzle-orm") => Code::HabitDrizzleQuery,
         _ => return None,
     })
+}
+
+/// Whether a name is one of a hook: `use` and a capital.
+fn is_hook(name: &str) -> bool {
+    name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()))
 }
 
 /// Whether a specifier is a package or one of its paths.

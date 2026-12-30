@@ -307,8 +307,8 @@ impl Checker {
         if properties.iter().any(|p| !written(p) && p.name != crate::inferred_members::CLASS) {
             return well_known::ERROR;
         }
-        let names: Vec<TypeId> =
-            properties.into_iter().filter(public).map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
+        let declared = self.types.declared_properties(ty).into_iter().filter(public);
+        let names: Vec<TypeId> = declared.map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
         self.types.union_in_order(&names)
     }
 

@@ -17,6 +17,7 @@ use rtc_resolve::internal::internal;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::router::{Router, router};
 use rtc_resolve::rules::{Context, Root, TargetKind};
+use rtc_resolve::scripts::misplaced;
 use rtc_sql::records::Records;
 use rtc_types::{Checked, File, Linked, QueryRows, SCRIPT, check_queried};
 
@@ -145,6 +146,7 @@ pub(crate) fn built(
         assets::load(&mut graph, &mut sources, &project.manifest, (context, files), (making, threads));
     // The uses of a namespace are in the bodies, which the interface does not have.
     let of_packages = of_packages(&graph, &project.boundaries()?);
+    let of_scripts: Vec<Diagnostic> = misplaced(&graph).iter().map(of_graph).collect();
     if imported == Imported::Interface {
         let Graph { modules, entries, .. } = &mut graph;
         for (_, module) in modules.iter_mut().enumerate().filter(|(id, _)| !entries.contains(id)) {
@@ -155,9 +157,12 @@ pub(crate) fn built(
     found.extend(of_assets);
     found.extend(graph.diagnostics.iter().map(of_graph));
     found.extend(of_packages);
+    found.extend(of_scripts);
     let habits = of_project(&graph);
-    let router = router(&graph, &roots.routes);
-    found.extend(router.iter().flat_map(|router| router.diagnostics.iter().map(of_graph)));
+    let router = router(&graph, &roots.routes, &roots.slots);
+    // A file that did not parse exports nothing that is known, and it has its own error.
+    let of_router = router.iter().flat_map(|router| router.diagnostics.iter());
+    found.extend(of_router.filter(|one| graph.modules[one.index].program.is_some()).map(of_graph));
     let router = router.filter(|router| router.diagnostics.is_empty());
     let unreadable = |error: rtc_sql::records::Error| ProjectError::Missing(error.to_string());
     let records = Records::read(&project.folder).map_err(unreadable)?;
@@ -455,7 +460,8 @@ fn typed_router(router: Router, place: &HashMap<usize, usize>) -> rtc_types::Rou
     let Router { text, modules, origins, .. } = router;
     let origin = |origin: rtc_resolve::router::Origin| rtc_types::Origin {
         call: origin.call,
-        method: origin.method,
+        code: origin.code,
+        what: origin.what,
         file: place[&origin.module],
         start: origin.start,
         end: origin.end,

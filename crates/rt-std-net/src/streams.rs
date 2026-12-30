@@ -59,6 +59,16 @@ pub async fn sleep(time: Duration) {
     pending::<()>().await;
 }
 
+/// Waits for `time` before something is tried again. Without an engine the thread waits, as for any operation of the
+/// system.
+pub async fn pause(time: Duration) {
+    #[cfg(target_os = "linux")]
+    if engine_is_ready() {
+        return sleep(time).await;
+    }
+    std::thread::sleep(time);
+}
+
 /// What `operation` gives, unless it takes more than `wait`.
 pub(crate) async fn limited<T>(
     wait: Option<Duration>,

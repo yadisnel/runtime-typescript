@@ -26,10 +26,13 @@ class Inner extends TypeError {
   }
 }
 
+const LONG: i64 = 9007199254740993;
+
 function values(): void {
   const cycle: { name: string; self: object | undefined } = { name: "a", self: undefined };
   cycle.self = cycle;
-  log.info("scalars", { text: "a \"b\"", n: 1.5, big: 2n ** 70n, no: undefined, none: null, nan: NaN, yes: true });
+  const kept = { no: undefined, none: null, nan: NaN, yes: true };
+  log.info("scalars", { text: "a \"b\"", n: 1.5, long: LONG, big: 2n ** 70n, ...kept });
   log.info("objects", {
     list: [1, "two", [3]],
     map: new Map([["k", 1]]),

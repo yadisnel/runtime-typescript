@@ -137,6 +137,30 @@ fn a_line_is_explained_with_the_decision_and_the_reason_of_each_allocation_and_c
     assert!(whole.contains(&at(9)), "{whole}");
 }
 
+const DECORATED: &str = "\
+function kept(_value: unknown, _context: DecoratorContext): void {}
+class Shop {
+  @kept sell(count: number): number[] { return [count]; }
+}
+export function fetch(): number {
+  const shop = new Shop();
+  return shop.sell(1).length;
+}
+";
+
+#[test]
+fn a_class_with_decorators_is_explained_as_it_is_written() {
+    let program = program(&[("main.ts", DECORATED)]);
+    let options = Options { handlers: vec![(0, "fetch".to_owned())], ..Options::default() };
+    let analysis = analyze(&program, &options, &Here);
+    let whole = explain(&analysis, 0, "main.ts", DECORATED, None);
+    assert!(whole.contains("main.ts:3:48: array "), "{whole}");
+    assert!(whole.contains("main.ts:7:10: call direct to Shop.sell: "), "{whole}");
+    let lines: Vec<&str> = whole.lines().filter_map(|line| line.split(':').nth(1)).collect();
+    assert!(lines.iter().all(|line| ["3", "6", "7"].contains(line)), "{whole}");
+    assert!(!whole.contains('$'), "{whole}");
+}
+
 #[test]
 fn the_tables_agree_on_the_same_program() {
     let text = concat!(

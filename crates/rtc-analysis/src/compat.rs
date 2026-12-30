@@ -172,7 +172,7 @@ fn has_all(types: &Interner, has: &[Property], Wanted { indexed, named }: &Wante
     let is_there = |w: &Property| match held(w) {
         Some(p) => may_be_same(p.access, w.access),
         // Every object inherits the common members, as a class that does not declare `toLocaleString`.
-        None => w.optional || COMMON_MEMBERS.split_whitespace().any(|name| name == w.name),
+        None => w.optional || COMMON_MEMBERS.contains(&w.name.as_str()),
     };
     let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
     // Most objects lack some name, and what a property holds takes longer to compare.
@@ -336,21 +336,87 @@ enum Held {
 }
 
 /// The members every value has, all of them functions.
-const COMMON_MEMBERS: &str = "hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf";
+const COMMON_MEMBERS: &[&str] =
+    &["hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf"];
 
-const NUMBER_MEMBERS: &str = "toExponential toFixed toPrecision";
+const NUMBER_MEMBERS: &[&str] = &["toExponential", "toFixed", "toPrecision"];
 
-const FUNCTION_MEMBERS: &str = "apply bind call";
+const FUNCTION_MEMBERS: &[&str] = &["apply", "bind", "call"];
 
-const LIST_MEMBERS: &str = "\
-at concat copyWithin entries every fill filter find findIndex findLast findLastIndex flat flatMap forEach includes \
-indexOf join keys lastIndexOf map pop push reduce reduceRight reverse shift slice some sort splice toReversed toSorted \
-toSpliced unshift values with";
+const LIST_MEMBERS: &[&str] = &[
+    "at",
+    "concat",
+    "copyWithin",
+    "entries",
+    "every",
+    "fill",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flat",
+    "flatMap",
+    "forEach",
+    "includes",
+    "indexOf",
+    "join",
+    "keys",
+    "lastIndexOf",
+    "map",
+    "pop",
+    "push",
+    "reduce",
+    "reduceRight",
+    "reverse",
+    "shift",
+    "slice",
+    "some",
+    "sort",
+    "splice",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "unshift",
+    "values",
+    "with",
+];
 
-const STRING_MEMBERS: &str = "\
-at charAt charCodeAt codePointAt concat endsWith includes indexOf isWellFormed lastIndexOf localeCompare match matchAll \
-normalize padEnd padStart repeat replace replaceAll search slice split startsWith substr substring toLocaleLowerCase \
-toLocaleUpperCase toLowerCase toUpperCase toWellFormed trim trimEnd trimStart";
+const STRING_MEMBERS: &[&str] = &[
+    "at",
+    "charAt",
+    "charCodeAt",
+    "codePointAt",
+    "concat",
+    "endsWith",
+    "includes",
+    "indexOf",
+    "isWellFormed",
+    "lastIndexOf",
+    "localeCompare",
+    "match",
+    "matchAll",
+    "normalize",
+    "padEnd",
+    "padStart",
+    "repeat",
+    "replace",
+    "replaceAll",
+    "search",
+    "slice",
+    "split",
+    "startsWith",
+    "substr",
+    "substring",
+    "toLocaleLowerCase",
+    "toLocaleUpperCase",
+    "toLowerCase",
+    "toUpperCase",
+    "toWellFormed",
+    "trim",
+    "trimEnd",
+    "trimStart",
+];
 
 /// What the member `name` of the values of `kind`, holds; none when they do not have it.
 fn held_by(kind: Kinds, name: &str) -> Option<Held> {
@@ -359,16 +425,13 @@ fn held_by(kind: Kinds, name: &str) -> Option<Held> {
         STRING => STRING_MEMBERS,
         FUNCTION => FUNCTION_MEMBERS,
         LIST => LIST_MEMBERS,
-        _ => "",
+        _ => &[],
     };
     match name {
         "length" if matches!(kind, STRING | FUNCTION | LIST) => Some(Held::Number),
         "name" if kind == FUNCTION => Some(Held::Text),
         "description" if kind == SYMBOL => Some(Held::Text),
-        name => {
-            let mut all = COMMON_MEMBERS.split_whitespace().chain(methods.split_whitespace());
-            all.any(|method| method == name).then_some(Held::Function)
-        }
+        name => (COMMON_MEMBERS.contains(&name) || methods.contains(&name)).then_some(Held::Function),
     }
 }
 

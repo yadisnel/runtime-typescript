@@ -1,0 +1,144 @@
+//! What goes around the pages of a folder and of those below it: layouts, error pages and what a page shows while it
+//! waits (042 FR-006, 067 FR-006).
+
+use std::collections::{BTreeMap, HashSet};
+
+use crate::codes;
+use crate::entries::EntryKind;
+use crate::graph::Graph;
+use crate::pages::Head;
+use crate::router::{DEFAULT, Export, Router, What, at_start, exports, line};
+use crate::routes::folder_pattern;
+use crate::scopes::Step;
+use crate::slots::Slots;
+
+const NO_LAYOUT: What<'static> = (codes::ROUTE_PAGE, "the default export is no layout");
+const NO_ERROR_PAGE: What<'static> = (codes::ROUTE_PAGE, "the default export is no error page");
+const NO_LOADING: What<'static> = (codes::ROUTE_PAGE, "the default export shows nothing while a page waits");
+
+/// What a file does, from the outside in for those of a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Kind {
+    /// The page for the errors that nothing else takes, the one of the first layout among them.
+    Global,
+    Layout,
+    /// A layout that every navigation makes again.
+    Template,
+    Error,
+    /// The page of the errors with one status.
+    Status(u16),
+    Loading,
+}
+
+const FILES: [(&str, Kind); 8] = [
+    ("_global-error.tsx", Kind::Global),
+    ("_layout.tsx", Kind::Layout),
+    ("_template.tsx", Kind::Template),
+    ("_error.tsx", Kind::Error),
+    ("_unauthorized.tsx", Kind::Status(401)),
+    ("_forbidden.tsx", Kind::Status(403)),
+    ("_not-found.tsx", Kind::Status(404)),
+    ("_loading.tsx", Kind::Loading),
+];
+
+fn kind_of(name: &str) -> Option<Kind> {
+    FILES.iter().find(|(own, _)| *own == name).map(|(_, kind)| *kind)
+}
+
+/// Whether the file `name` of `src/routes/` goes around the pages.
+pub(crate) fn is_cover(name: &str) -> bool {
+    kind_of(name).is_some()
+}
+
+/// One of those files.
+#[derive(Debug)]
+pub(crate) struct Cover {
+    pub step: Step,
+    pub kind: Kind,
+    component: Export,
+    pub head: Head,
+}
+
+/// What an error of the default export says.
+fn what(kind: Kind) -> What<'static> {
+    match kind {
+        Kind::Layout | Kind::Template => NO_LAYOUT,
+        Kind::Loading => NO_LOADING,
+        Kind::Global | Kind::Error | Kind::Status(_) => NO_ERROR_PAGE,
+    }
+}
+
+/// Those of a project, from the outside in. The router imports the component of each one as `COVER$` and its place in the
+/// list.
+pub(crate) fn covers(graph: &Graph, router: &mut Router) -> Vec<Cover> {
+    let mut covers: Vec<Cover> = Vec::new();
+    for module in graph.entries.iter().copied().filter(|id| graph.modules[*id].entry == Some(EntryKind::Layout)) {
+        let path = &graph.modules[module].path;
+        let (folder, name) = path.rsplit_once('/').unwrap_or_default();
+        let Some(kind) = kind_of(name) else { continue };
+        let mut found = BTreeMap::new();
+        exports(graph, module, &mut found, &mut HashSet::new());
+        let mut wrong = |message: String| router.diagnostics.push(at_start(graph, module, codes::ROUTE_PAGE, message));
+        let folder = folder.strip_prefix("src/routes").unwrap_or_default().trim_start_matches('/');
+        if kind == Kind::Global && folder_pattern(folder) != "/" {
+            wrong(format!("`{name}` goes directly in `src/routes/`, in a group or in the folder of a host"));
+        }
+        let Some(component) = found.get(DEFAULT).copied() else {
+            wrong(format!("`{name}` exports no component by default"));
+            continue;
+        };
+        let has_head = matches!(kind, Kind::Layout | Kind::Template);
+        let head = if has_head { Head::of(&found) } else { Head::default() };
+        covers.push(Cover { step: Step::new(path), kind, component, head });
+    }
+    covers.sort_by(|one, other| one.step.cmp(&other.step).then(one.kind.cmp(&other.kind)));
+    for (at, Cover { component, head, .. }) in covers.iter().enumerate() {
+        let names = [vec![format!("{DEFAULT} as COVER${at}")], head.imported("COVER_", at)].concat();
+        let specifier = format!("rt:cover/{at}");
+        line(&mut router.text, format_args!("import {{ {} }} from {specifier:?};", names.join(", ")));
+        router.modules.push((specifier, component.0));
+    }
+    covers
+}
+
+/// Writes the element that `inner` writes inside those of `around`, which are in order. An error with the status of a page
+/// among `statuses`, which are around all of them, goes to it. A layout gets those of `slots` that are of its folder.
+pub(crate) fn wrapped(
+    router: &mut Router,
+    around: &[(usize, &Cover)],
+    statuses: &[u16],
+    slots: &Slots<'_>,
+    inner: &mut dyn FnMut(&mut Router),
+) {
+    let Some(((number, cover), inside)) = around.split_first() else { return inner(router) };
+    let start = router.text.len();
+    let mut known = statuses.to_vec();
+    let (open, close) = match cover.kind {
+        Kind::Layout | Kind::Template => (format!("<Shown component={{COVER${number}}} props={{{{ ctx, "), " }} />"),
+        Kind::Loading => {
+            let shown = format!("<Shown component={{COVER${number}}} props={{{{ ctx }}}} />");
+            (format!("<Suspense fallback={{{shown}}}>"), "</Suspense>")
+        }
+        Kind::Status(status) => {
+            known.push(status);
+            (format!("<Failing component={{COVER${number}}} answer={{answer}} status={{{status}}}>"), "</Failing>")
+        }
+        Kind::Global | Kind::Error => {
+            let except = if statuses.is_empty() { String::new() } else { format!(" except={{{statuses:?}}}") };
+            (format!("<Failing component={{COVER${number}}} answer={{answer}}{except}>"), "</Failing>")
+        }
+    };
+    router.text.push_str(&open);
+    if cover.kind == Kind::Layout {
+        slots.write(router, cover.step.folder(), statuses);
+    }
+    router.text.push_str(if matches!(cover.kind, Kind::Layout | Kind::Template) { "children: " } else { "" });
+    wrapped(router, inside, &known, slots, inner);
+    router.text.push_str(close);
+    router.origin(start, what(cover.kind), cover.component, None);
+}
+
+/// Those of `covers` that are around the file `path`, with their places in the list.
+pub(crate) fn around<'c>(covers: &'c [Cover], path: &str) -> Vec<(usize, &'c Cover)> {
+    covers.iter().enumerate().filter(|(_, cover)| cover.step.covers(path)).collect()
+}

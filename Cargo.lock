@@ -81,6 +81,7 @@ dependencies = [
  "rt-abi",
  "rt-blake3",
  "rt-doc",
+ "rt-encoding-core",
  "rt-fmt",
  "rt-http-proto",
  "rt-json-core",
@@ -94,6 +95,7 @@ dependencies = [
  "rt-pkg-test",
  "rt-project",
  "rt-runtime",
+ "rt-std-browser",
  "rt-std-http",
  "rt-std-net",
  "rt-std-sql",
@@ -415,6 +417,16 @@ name = "rt-random"
 version = "0.1.0"
 
 [[package]]
+name = "rt-raster"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-deflate",
+ "rt-encoding-core",
+ "rt-image",
+]
+
+[[package]]
 name = "rt-regex"
 version = "0.1.0"
 
@@ -470,6 +482,14 @@ dependencies = [
 [[package]]
 name = "rt-std-assets"
 version = "0.1.0"
+
+[[package]]
+name = "rt-std-browser"
+version = "0.1.0"
+dependencies = [
+ "rt-image",
+ "rt-json-core",
+]
 
 [[package]]
 name = "rt-std-bytes"
@@ -578,8 +598,6 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-crypto",
- "rt-engine",
- "rt-runtime",
  "rt-std-encoding",
  "rt-std-net",
  "rt-x509",
@@ -591,9 +609,7 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-crypto",
- "rt-engine",
  "rt-json-core",
- "rt-runtime",
  "rt-std-encoding",
  "rt-std-net",
 ]
@@ -617,13 +633,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-og"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-image",
+ "rt-raster",
+]
+
+[[package]]
 name = "rt-std-redis"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
- "rt-engine",
  "rt-hash",
- "rt-runtime",
  "rt-std-net",
 ]
 

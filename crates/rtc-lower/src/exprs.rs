@@ -2,9 +2,9 @@
 
 use rtc_ir::text::Wtf8;
 use rtc_ir::{BlockId, Op, Type, Value};
-use rtc_swc::ast::{BinExpr, BinaryOp, CondExpr, Expr, Ident, Lit, UnaryOp};
+use rtc_swc::ast::{ArrowExpr, BinExpr, BinaryOp, CondExpr, Expr, Ident, Lit, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::well_known;
+use rtc_types::intern::{TypeId, well_known};
 use rtc_types::ir::SymbolId;
 
 use crate::context::{FunctionCx, Lower};
@@ -72,7 +72,7 @@ impl FunctionCx<'_, '_> {
             Expr::Call(call) => self.call(expr, call),
             Expr::Arrow(arrow) => {
                 let ty = self.checked(expr)?;
-                self.closure(&format!("{}.@arrow", self.name), &Source::arrow(arrow), ty)
+                self.arrow(arrow, ty)
             }
             Expr::Member(member) => self.member(expr, member),
             Expr::New(new) => self.new_object(new),
@@ -92,6 +92,14 @@ impl FunctionCx<'_, '_> {
             Expr::TsNonNull(inner) => self.non_null(&inner.expr),
             _ => self.fail(expr.span(), "this kind of expression"),
         }
+    }
+
+    /// The closure of an arrow function of type `ty`. One that the compiler writes for a decorator has a name that the
+    /// stacks leave out.
+    fn arrow(&mut self, arrow: &ArrowExpr, ty: TypeId) -> Lower<Value> {
+        let is_written = self.cx.program().is_written(self.cx.file, arrow.span.hi.0);
+        let name = if is_written { "@arrow" } else { "@decorated" };
+        self.closure(&format!("{}.{name}", self.name), &Source::arrow(arrow), ty)
     }
 
     /// The value of `this`, which is `expr`: a class in a static member, and an object in any other.
@@ -178,7 +186,7 @@ impl FunctionCx<'_, '_> {
         if self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr) {
             self.read_told(expr, value, &ty)?;
         }
-        self.convert(value, &ty, expr.span())
+        self.convert_narrowed(value, &ty, expr.span())
     }
 
     /// `expr!`: throws `ERR_NULL_ASSERTION` when the value is `null` or `undefined`.

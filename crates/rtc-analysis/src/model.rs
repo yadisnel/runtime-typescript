@@ -192,8 +192,9 @@ pub struct Model<'p> {
     pub(crate) class_symbols: HashMap<SymbolId, ClassId>,
     /// The class of the object a variable nothing assigns again is declared with.
     pub(crate) made: HashMap<SymbolId, ClassId>,
-    /// The variables that nothing assigns again and are declared with an object literal.
-    pub(crate) objects: HashSet<SymbolId>,
+    /// The variables that nothing assigns again and are declared with an object literal, with its file and the
+    /// literal.
+    pub(crate) objects: HashMap<SymbolId, (usize, &'p Expr)>,
     pub(crate) by_decl: HashMap<Node, SymbolId>,
     /// The function each binding is declared in.
     pub(crate) owners: HashMap<SymbolId, FunctionId>,
@@ -235,7 +236,14 @@ impl<'p> Model<'p> {
     /// Whether `symbol` always holds the object of the literal it is declared with.
     #[must_use]
     pub fn is_literal_object(&self, symbol: SymbolId) -> bool {
-        self.objects.contains(&symbol)
+        self.objects.contains_key(&symbol)
+    }
+
+    /// The literal that `symbol` is declared with, and its file, when it always holds the object of one.
+    #[must_use]
+    pub fn literal_object(&self, symbol: SymbolId) -> Option<(usize, &'p Expr, &'p ObjectLit)> {
+        let (file, literal) = *self.objects.get(&symbol)?;
+        if let Expr::Object(object) = literal { Some((file, literal, object)) } else { None }
     }
 
     /// The class `symbol` always stands for: a declared one, or the literal of a binding nothing assigns again.

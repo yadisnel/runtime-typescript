@@ -19,8 +19,11 @@ pub fn explain(analysis: &Analysis<'_>, file: usize, name: &str, text: &str, lin
     let index = LineIndex::new(text);
     let mut out: Vec<(u32, u32, String)> = Vec::new();
     let mut add = |node: Node, said: String| {
-        let at = index.position(node.lo.saturating_sub(1));
-        if node.file == file && line.is_none_or(|line| line == at.line) {
+        let program = analysis.model.program;
+        let at = index.position(program.written_at(node.file, node.lo.saturating_sub(1)));
+        let is_asked = node.file == file && line.is_none_or(|line| line == at.line);
+        // What the compiler does for a decorator is not in the source.
+        if is_asked && program.is_written(node.file, node.hi) {
             out.push((at.line, at.column, said));
         }
     };
@@ -104,11 +107,12 @@ fn place(region: Region, reason: Reason, versions: Option<Versions>) -> String {
 fn name(model: &Model<'_>, id: FunctionId) -> String {
     let info = &model.functions[id];
     let class = info.class.map(|c| model.program.classes[c].name.as_str());
+    let own = model.program.written_name(info.node.file, &info.name);
     match (info.kind, class) {
         (FunctionKind::Constructor, class) => format!("the constructor of {}", class.unwrap_or_default()),
-        (_, Some(class)) => format!("{class}.{}", info.name),
-        (_, None) if info.name.is_empty() => "a function without a name".to_owned(),
-        (_, None) => info.name.clone(),
+        (_, Some(class)) => format!("{class}.{own}"),
+        (_, None) if own.is_empty() => "a function without a name".to_owned(),
+        (_, None) => own.to_owned(),
     }
 }
 

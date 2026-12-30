@@ -57,3 +57,5 @@ declare function Rows<T>(props: { rows: T[]; same: T; render: (row: T) => string
 export const rows = <Rows rows={[1]} same={2} render={(row) => row.toFixed(1)} />;
 export const badRows = <Rows rows={[1]} same={2} render={(row) => row} />;
 export const tooMany = <For<string, number> each={["a"]}>{(one) => one}</For>;
+export const mixed = <ul><li />{users}</ul>;
+export const alone = <ul>{users}</ul>;

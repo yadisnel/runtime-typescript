@@ -6,18 +6,17 @@ use std::ops::Range;
 
 use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, Prop, PropName, PropOrSpread};
 
-use super::handler::{Handler, Kind, Left, Source, convert, words};
-use super::modules::{Facts, Read, Use, declared};
-use super::paths::{folder, joined, route, specifier};
+use super::handler::{Dialect, Handler, Kind, Left, Source, convert};
+use super::modules::{Facts, Use, declared};
+use super::paths::{folder, joined, route};
 use crate::edits::{Edits, range, text_of};
+use crate::place::{Imports, specifier};
 use crate::report::Report;
+use crate::source::{Read, names};
 
 const HTTP: &str = "rt:http";
 /// `Response` in what is written here, until the import of the one of Express is gone.
 pub const RESPONSE: &str = "Response$rt";
-
-/// The imports of a file, by their specifiers.
-pub type Imports = BTreeMap<String, BTreeSet<String>>;
 
 /// A file of `src/routes/`.
 #[derive(Default)]
@@ -199,7 +198,7 @@ impl<'a> Plan<'a> {
         let path = own.route.or(own.args.first().copied()).map(|path| text_of(self.modules[file].text, path));
         let path = path.filter(|path| path.starts_with(['"', '\'']));
         let part = format!("`{}.{}({})`", own.router, own.method, path.unwrap_or("…"));
-        self.report.left(self.modules[file].path, &part, why);
+        self.report.left((self.modules[file].path, self.modules[file].text), own.at.clone(), &part, why);
     }
 
     /// Reads what the project does with a router whose routes are under `prefix`.
@@ -245,7 +244,7 @@ impl<'a> Plan<'a> {
             _ => port,
         };
         let text = text_of(self.modules[file].text, whole);
-        let number = words(text).find_map(|word| word.parse().ok()).ok_or("the port is not written in it")?;
+        let number = names(text).find_map(|word| word.parse().ok()).ok_or("the port is not written in it")?;
         self.port = Some(number);
         self.report.converted(self.modules[file].path, format!("the port {number}, to `rt.toml`"));
         Ok(())
@@ -406,12 +405,12 @@ impl<'a> Plan<'a> {
         if let Some(done) = self.functions.get(&key) {
             return done.clone();
         }
-        let done = convert(self.modules[file].text, &source, kind).and_then(|handler| {
+        let done = convert(self.modules[file].text, &source, kind, &Dialect::default()).and_then(|handler| {
             is_possible(&handler, kind)?;
             let base = name();
             let others = (2..).map(|count| format!("{base}{count}"));
             let is_free = |name: &String| {
-                !self.names.contains(&(file, name.clone())) && !words(self.modules[file].text).any(|word| word == name)
+                !self.names.contains(&(file, name.clone())) && !names(self.modules[file].text).any(|word| word == name)
             };
             let name = std::iter::once(base.clone()).chain(others).find(is_free).unwrap_or(base);
             let text = match kind {
@@ -441,7 +440,7 @@ impl<'a> Plan<'a> {
         let done = if self.is_called(&key) {
             Err("other code calls its function too")
         } else {
-            convert(self.modules[file].text, &named.source, kind).and_then(|handler| {
+            convert(self.modules[file].text, &named.source, kind, &Dialect::default()).and_then(|handler| {
                 is_possible(&handler, kind)?;
                 self.edits[file].replace(named.at.clone(), written(&name, &handler, kind, params.as_deref()));
                 self.with_ctx.insert(file);

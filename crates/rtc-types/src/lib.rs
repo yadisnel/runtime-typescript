@@ -116,6 +116,7 @@ mod lang_thenables;
 mod late;
 mod late_returns;
 mod later_parameters;
+mod layers;
 mod lib_types;
 mod library;
 mod library_classes;
@@ -183,6 +184,7 @@ mod type_env;
 mod type_index_errors;
 mod type_names;
 mod type_ops;
+mod type_order;
 mod union_calls;
 mod unions;
 mod unknown_use;
@@ -323,7 +325,8 @@ fn kind_of(file: &File<'_>) -> FileKind {
     let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
     if file.name.ends_with(".d.ts") {
         FileKind::Dts
-    } else if tsx {
+    } else if tsx || file.name == APPLICATION {
+        // The router has the elements of the pages.
         FileKind::Tsx
     } else {
         FileKind::Ts
@@ -498,6 +501,20 @@ fn moved(rows: &QueryRows, rewritten: &BTreeMap<usize, decorated::Rewritten>) ->
     rows.iter().filter_map(|(at, row)| Some((place(*at)?, row.clone()))).collect()
 }
 
+/// Leaves in `diagnostics` what the official compiler reports, in its order; `of_the_text` has the places of the errors of
+/// the texts.
+fn tidy(diagnostics: &mut Vec<Diagnostic>, of_the_text: &std::collections::HashSet<(usize, u32, u32)>) {
+    diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
+    // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
+    // as the official compiler does; the order of the errors at one place stays that of the checks.
+    let mut seen = std::collections::HashSet::new();
+    diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
+    // An error of the text of a module hides every other one, as in the official compiler.
+    if !of_the_text.is_empty() {
+        diagnostics.retain(|d| of_the_text.contains(&(d.file, d.start, d.official)));
+    }
+}
+
 /// Checks the modules of a program, with the strict-mode rules if `is_strict`. The module of the error classes joins
 /// those that may name one.
 fn check_texts<'r>(
@@ -541,12 +558,7 @@ fn check_texts<'r>(
     program.application = served.and_then(|application| application.main());
     program.router = router.map(|router| router.text.clone());
     program.functions = functions.filter(|_| served.is_some());
-    put_in_order(&mut diagnostics);
-    // An error of the text of a module hides every other one, as in the official compiler.
-    let of_the_text = std::mem::take(&mut checker.declared.parse_errors);
-    if !of_the_text.is_empty() {
-        diagnostics.retain(|d| of_the_text.contains(&(d.file, d.start, d.official)));
-    }
+    tidy(&mut diagnostics, &std::mem::take(&mut checker.declared.parse_errors));
     let unused = unused_directives(&files[..written], &diagnostics);
     diagnostics.extend(unused);
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
@@ -558,15 +570,6 @@ fn check_texts<'r>(
     diagnostics.retain(|d| d.file < written);
     close(&mut program, checker);
     Checked { diagnostics, program, plain: None }
-}
-
-/// Sorts `diagnostics` by their places. A part checked twice (the elaboration of `satisfies`, a type literal read again)
-/// reports the same error once, as the official compiler does; the order of the errors at one place stays that of the
-/// checks.
-fn put_in_order(diagnostics: &mut Vec<Diagnostic>) {
-    diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
-    let mut seen = std::collections::HashSet::new();
-    diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
 }
 
 /// Leaves `program` as the passes after `checker` read it.

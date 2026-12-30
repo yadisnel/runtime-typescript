@@ -5,7 +5,9 @@ import { replaceClock } from "rt:time/clock";
 
 let now: i64 = 1;
 
-function told(own: { stats(): { hits: i64; misses: i64; evictions: i64; expirations: i64 } }): string {
+function told(
+  own: { stats(): { hits: i64; misses: i64; evictions: i64; expirations: i64 } },
+): string {
   const { hits, misses, evictions, expirations } = own.stats();
   return `${hits} ${misses} ${evictions} ${expirations}`;
 }
@@ -75,7 +77,11 @@ async function loads(): Promise<string[]> {
     await Promise.resolve();
     return key === "none" ? undefined : key.toUpperCase();
   };
-  const all = await Promise.all([own.getOrLoad("a", load), own.getOrLoad("a", load), own.getOrLoad("b", load)]);
+  const all = await Promise.all([
+    own.getOrLoad("a", load),
+    own.getOrLoad("a", load),
+    own.getOrLoad("b", load),
+  ]);
   const again = await own.getOrLoad("a", load);
   const lines = [`${all.join()} ${again} ${calls} ${told(own)}`];
 
@@ -110,20 +116,30 @@ async function loads(): Promise<string[]> {
 
 async function memos(): Promise<string[]> {
   let calls: i64 = 0;
-  const priced = cache.memo(async (n: number, of: { a: number; b?: string }) => {
-    calls += 1;
-    await Promise.resolve();
-    return n * of.a;
-  }, { ttl: Duration.seconds(5), maxEntries: 10 });
-  const together = await Promise.all([priced(2, { a: 3 }), priced(2, { a: 3 }), priced(2, { a: 4 })]);
+  const priced = cache.memo(
+    async (n: number, of: { a: number; b?: string }) => {
+      calls += 1;
+      await Promise.resolve();
+      return n * of.a;
+    },
+    { ttl: Duration.seconds(5), maxEntries: 10 },
+  );
+  const together = await Promise.all([
+    priced(2, { a: 3 }),
+    priced(2, { a: 3 }),
+    priced(2, { a: 4 }),
+  ]);
   const lines = [`${together.join()} ${await priced(2, { a: 3 })} ${calls}`];
   now += 5_000_000_000;
   lines.push(`${await priced(2, { a: 3 })} ${calls}`);
   // A list is no key, so the program says which one it is.
-  const total = cache.memo(async (all: number[]) => {
-    calls += 1;
-    return all.reduce((sum, one) => sum + one, 0);
-  }, { ttl: Duration.seconds(5), key: (all) => all.join() });
+  const total = cache.memo(
+    async (all: number[]) => {
+      calls += 1;
+      return all.reduce((sum, one) => sum + one, 0);
+    },
+    { ttl: Duration.seconds(5), key: (all) => all.join() },
+  );
   lines.push(`${await total([1, 2])} ${await total([1, 2])} ${await total([3])} ${calls}`);
   // Two keys with the same values are the same key.
   const points = new LruCache<{ x: i64 }, string>({});
@@ -150,7 +166,14 @@ async function errors(): Promise<string[]> {
 
 export async function run(): Promise<string> {
   replaceClock({ now: () => now, monotonic: () => now });
-  const lines = [...limits(), weights(), ...times(), ...await loads(), ...await memos(), ...await errors()];
+  const lines = [
+    ...limits(),
+    weights(),
+    ...times(),
+    ...await loads(),
+    ...await memos(),
+    ...await errors(),
+  ];
   replaceClock(null);
   return lines.join("\n");
 }

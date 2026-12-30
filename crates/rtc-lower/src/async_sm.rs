@@ -695,10 +695,11 @@ pub(crate) fn types_of(module: &Module, function: &Function) -> Vec<Type> {
     types.extend(function.params.iter().chain(of_blocks).map(|param| (param.value, param.ty.clone())));
     for block in Cfg::new(function).blocks_in_order() {
         for inst in &function.blocks[block].insts {
-            if let (Some(value), Ok(ty)) = (inst.result, typing.check(inst)) {
-                typing.define(value, ty.clone());
-                types.insert(value, ty);
-            }
+            let Some(value) = inst.result else { continue };
+            let ty = typing.op(&inst.op);
+            let ty = ty.unwrap_or_else(|error| panic!("`{}` has a value without a type: {error:?}", function.name));
+            typing.define(value, ty.clone());
+            types.insert(value, ty);
         }
     }
     let results = function.blocks.iter().flat_map(|block| &block.insts).filter_map(|inst| inst.result);

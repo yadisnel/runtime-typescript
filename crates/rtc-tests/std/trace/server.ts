@@ -13,8 +13,8 @@ function shown(span: EndedSpan): string {
   const { context, parentId, kind, name, attributes, events, failure } = span;
   const values = [...attributes].map(([key, value]) => `${key}=${value}`).join(" ");
   const own = context.traceId === PARENT.split("-")[1] ? "its trace" : "a new trace";
-  // The span of the server has another identifier each time.
-  const parent = parentId === "" || PARENT.includes(parentId) ? parentId : "another";
+  // The id of a span of the program is another one each time.
+  const parent = parentId === "" || PARENT.includes(parentId) ? parentId : "a span";
   return `${kind} ${name} [${parent}] ${own} ${events.length} ${failure ?? ""}\n  ${values}`;
 }
 

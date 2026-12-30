@@ -1,20 +1,21 @@
 //! The conversion of an Express project. Each route goes to its file of `src/routes/`, which calls the function that its
 //! handler becomes in the file where it was; each middleware goes to the `middleware.ts` of its folder.
 
-mod handler;
+pub mod handler;
 mod modules;
 mod paths;
 mod plan;
-mod tidy;
 
 use std::collections::HashSet;
 
 use crate::edits::range;
+use crate::place::{import_lines, moved, specifier};
+use crate::report::Report;
+use crate::source::{Read, read, words};
+use crate::tidy::{does_something, is_empty, tidy, unused_imports};
 use crate::{File, Migrated};
-use modules::{Facts, Read, declared, facts, read, words};
-use paths::specifier;
-use plan::{Imports, Plan, RESPONSE, Route, Steps};
-use tidy::{does_something, is_empty, tidy, unused_imports};
+use modules::{Facts, declared, facts};
+use plan::{Plan, RESPONSE, Route, Steps};
 
 const HTTP: &str = "rt:http";
 const MAIN: &str = "src/main.ts";
@@ -25,6 +26,7 @@ pub fn migrate(files: &[File]) -> Migrated {
     let modules: Vec<Read<'_>> = files.iter().filter_map(read).collect();
     let facts = facts(&modules);
     let mut plan = Plan::new(&modules, &facts);
+    plan.report = Report::of(files);
     plan.read();
     let texts = changed(&modules, &facts, &mut plan);
     let needed = needed(&texts, &facts);
@@ -51,11 +53,13 @@ pub fn migrate(files: &[File]) -> Migrated {
     out.extend(steps.into_iter().filter(|(_, own)| !own.steps.is_empty()).map(|(path, own)| step_file(path, own)));
     let broken = files.iter().filter(|file| !modules.iter().any(|module| module.path == file.path));
     for file in broken {
-        report.left(&file.path, "the file", "it has a syntax error");
+        report.left_whole((&file.path, &file.text), "it has a syntax error");
         out.push(file.clone());
     }
     out.sort_unstable_by(|a, b| a.path.cmp(&b.path));
-    Migrated { files: out, port, report }
+    let assets = facts.iter().flat_map(|own| &own.assets);
+    let copies = assets.map(|(_, path)| (path.clone(), moved(path))).collect();
+    Migrated { files: out, port, copies, report }
 }
 
 /// The files with their changes made and their imports at their new places.
@@ -66,9 +70,12 @@ fn changed(modules: &[Read<'_>], facts: &[Facts<'_>], plan: &mut Plan<'_>) -> Ve
             let to = specifier(&facts[at].place, &facts[*file].place);
             plan.edits[at].replace(place.clone(), format!("\"{to}\""));
         }
+        for (place, file) in &facts[at].assets {
+            plan.edits[at].replace(place.clone(), format!("\"{}\"", specifier(&facts[at].place, &moved(file))));
+        }
         let made = plan.edits[at].made(module.text, 0..module.text.len());
         let text = made.unwrap_or_else(|| {
-            plan.report.left(module.path, "the file", "two changes are at the same place");
+            plan.report.left_whole((module.path, module.text), "two changes are at the same place");
             module.text.to_owned()
         });
         let ctx = if plan.with_ctx.contains(&at) { with_ctx(&text, module) } else { text };
@@ -95,16 +102,6 @@ fn needed(texts: &[File], facts: &[Facts<'_>]) -> HashSet<(usize, String)> {
         out.extend(used.map(|name| declared(facts, at, name)));
     }
     out
-}
-
-fn import_lines(imports: &Imports) -> String {
-    let line = |(from, names): (&String, &std::collections::BTreeSet<String>)| {
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        format!("import {{ {} }} from \"{from}\";\n", names.join(", "))
-    };
-    // The modules of rt go before those of the project.
-    let (of_rt, own): (Vec<_>, Vec<_>) = imports.iter().partition(|(from, _)| from.starts_with("rt:"));
-    of_rt.into_iter().chain(own).map(line).collect()
 }
 
 fn route_file(path: String, route: Route) -> File {

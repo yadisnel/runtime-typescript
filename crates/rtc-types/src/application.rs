@@ -9,6 +9,7 @@ use rtc_swc::common::{BytePos, Span, Spanned as _};
 use crate::binder::{Checker, offset};
 use crate::functions::{SERVE, SERVE_SPECIFIER};
 use crate::intern::Type;
+use crate::strict_calls::SCRIPT;
 use crate::{Diagnostic, File};
 
 /// The name of the module, whose function [`HANDLE`] the server calls for each request.
@@ -20,17 +21,13 @@ pub const HANDLE: &str = "handle";
 const MAIN: &str = "main.ts";
 /// What [`TEXT`] calls `src/main.ts`.
 const MAIN_SPECIFIER: &str = "rt:main";
-/// The folder of the modules that the application imports, and the one that calls it.
-const WEB: &str = "rt:web/";
+/// The folders of the modules that the application imports, and of the one that calls it.
+const FOLDERS: [&str; 3] = ["rt:web/", "rt:ui/", "rt:http/"];
 /// The property of the default export that makes it an application.
 const FETCH: &str = "fetch";
 const DEFAULT: &str = "default";
 /// The code of a program with route files and an application in `src/main.ts`.
 const TWO_APPLICATIONS: &str = "route::two-applications";
-/// The code of an export with the name of a method that the router cannot call.
-const HANDLER: &str = "route::handler";
-/// The code of a default export that is no middleware for its folder.
-const MIDDLEWARE: &str = "route::middleware";
 /// The code of a handler whose parameters are not those of its pattern.
 const PARAMETER: &str = "route::parameter";
 /// What the name of the parameter of a catch-all begins with.
@@ -61,16 +58,18 @@ pub struct Router {
 pub struct Origin {
     /// Its bytes in the text.
     pub call: std::ops::Range<u32>,
-    /// The method of the handler; none for a middleware, which is the default export.
-    pub method: Option<&'static str>,
+    /// The code of an error of the part.
+    pub code: &'static str,
+    /// What the error says of the export, such as "`GET` is no handler of a route".
+    pub what: String,
     /// The index in the program of the module that has it.
     pub file: usize,
     /// The first byte of its name there.
     pub start: u32,
     /// The byte after the last.
     pub end: u32,
-    /// The parameters of its pattern; that of a catch-all begins with `*`.
-    pub parameters: Vec<String>,
+    /// The parameters of the pattern of a call that makes them of texts; that of a catch-all begins with `*`.
+    pub parameters: Option<Vec<String>>,
 }
 
 /// The default export of `src/main.ts`.
@@ -99,6 +98,10 @@ pub(crate) fn find<'r>(
 ) -> Option<Application<'r>> {
     // Without the web standards there is no `Response` to answer with.
     files.iter().find(|file| file.name == SERVE)?;
+    // A script or a program of tests may import `src/main.ts`, and it serves nothing.
+    if files.iter().any(|file| file.name.starts_with(SCRIPT)) {
+        return None;
+    }
     let main = files.iter().position(|file| file.name == MAIN).and_then(|file| {
         let at = modules[file].as_ref()?.body.iter().find_map(default_export)?;
         Some(Main { file, at })
@@ -128,7 +131,8 @@ impl<'r> Application<'r> {
 
     /// The modules that its imports lead to. The one of the server functions, `functions`, is between it and the server.
     pub fn imports(&self, files: &[File<'_>], functions: Option<usize>) -> HashMap<String, usize> {
-        let web = files.iter().enumerate().filter(|(_, file)| file.name.starts_with(WEB));
+        let is_of_std = |name: &str| FOLDERS.iter().any(|folder| name.starts_with(folder));
+        let web = files.iter().enumerate().filter(|(_, file)| is_of_std(file.name));
         let web = web.filter_map(|(at, file)| Some((file.name.strip_suffix(".ts")?.to_owned(), at)));
         let main = self.main.map(|main| (MAIN_SPECIFIER.to_owned(), main.file));
         let routes = self.router.into_iter().flat_map(|router| router.modules.clone());
@@ -180,11 +184,15 @@ fn diagnostic(code: &'static str, message: String, (file, start, end): (usize, u
     Diagnostic { file, start, end, code, message, label: String::new(), official: 0 }
 }
 
-/// What is wrong with the parameter `name`, which is a list or not, of a handler whose patterns have `parameters`.
-fn wrong_parameter(name: &str, is_list: bool, parameters: &[&str]) -> Option<String> {
-    if parameters.contains(&name) {
-        None
-    } else if !parameters.iter().any(|own| own.strip_prefix(REST) == Some(name)) {
+/// What is wrong with the parameter `name`, which is a list or not, of a function whose patterns have `parameters`. The
+/// one of a function that has to do without it in some pattern `is_needed` when its type does not say so.
+fn wrong_parameter(name: &str, is_list: bool, is_needed: bool, parameters: &[&[String]]) -> Option<String> {
+    let has = |own: &[String]| own.iter().any(|own| own == name);
+    if parameters.iter().copied().any(has) {
+        (is_needed && !parameters.iter().copied().all(has)).then(|| {
+            format!("not every route that it is for has the parameter `{name}`, so it is optional, such as `{name}?: string`")
+        })
+    } else if !parameters.iter().copied().flatten().any(|own| own.strip_prefix(REST) == Some(name)) {
         Some(format!("the pattern of the route has no parameter `{name}`"))
     } else {
         (!is_list).then(|| {
@@ -195,19 +203,20 @@ fn wrong_parameter(name: &str, is_list: bool, parameters: &[&str]) -> Option<Str
 
 impl Router {
     /// Reports the parameters that a handler takes and its route does not give. A file with two patterns has the
-    /// parameters of both.
+    /// parameters of both, and a layout those of its pages.
     fn check_parameters(&self, file: usize, checker: &mut Checker) {
-        for origin in &self.origins {
+        for origin in self.origins.iter().filter(|origin| origin.parameters.is_some()) {
             let at = (origin.file, origin.start, origin.end);
             let same = self.origins.iter().filter(|other| (other.file, other.start, other.end) == at);
-            let parameters: Vec<&str> = same.flat_map(|other| &other.parameters).map(String::as_str).collect();
+            let parameters: Vec<&[String]> = same.filter_map(|other| other.parameters.as_deref()).collect();
             let span = Span { lo: BytePos(origin.call.start + 1), hi: BytePos(origin.call.end + 1) };
             let given = checker.ir.arguments_at(file, span).and_then(|given| given.arguments.first().copied());
             let properties = given.and_then(|given| checker.types.object_properties(given)).unwrap_or_default();
             for property in properties {
                 let ty = checker.types.expand(property.ty);
                 let is_list = matches!(checker.types.get(ty), Type::Array { .. });
-                if let Some(message) = wrong_parameter(&property.name, is_list, &parameters) {
+                let is_needed = !is_list && !property.optional;
+                if let Some(message) = wrong_parameter(&property.name, is_list, is_needed, &parameters) {
                     checker.diagnostics.push(diagnostic(PARAMETER, message, at));
                 }
             }
@@ -217,13 +226,9 @@ impl Router {
     fn report(&self, error: &mut Diagnostic) {
         let is_in = |origin: &&Origin| origin.call.start <= error.start && error.end <= origin.call.end;
         let Some(origin) = self.origins.iter().filter(is_in).min_by_key(|origin| origin.call.len()) else { return };
-        let (code, what) = match origin.method {
-            Some(method) => (HANDLER, format!("`{method}` is no handler of a route")),
-            None => (MIDDLEWARE, "the default export is no middleware of this folder".to_owned()),
-        };
-        error.message = format!("{what}: {}", error.message);
+        error.message = format!("{}: {}", origin.what, error.message);
         (error.file, error.start, error.end) = (origin.file, origin.start, origin.end);
-        (error.code, error.official) = (code, 0);
+        (error.code, error.official) = (origin.code, 0);
         error.label.clear();
     }
 }

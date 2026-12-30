@@ -93,9 +93,41 @@ async function failures(): Promise<void> {
   expect(() => mockFetch(new HashMap<string, Answer>([["/users", () => new Response()]]))).toThrow("a whole URL");
 }
 
+async function global(): Promise<void> {
+  const mock = mockFetch(
+    new HashMap<string, Answer>([
+      ["POST https://a.test/echo", async (req) => Response.json([...await req.bytes()], { status: 201 })],
+      ["https://a.test/old", () => Response.redirect("https://a.test/new", 303)],
+      ["https://a.test/new", (req) => new Response(`${req.method} ${req.headers.get("cookie") ?? "none"}`)],
+      ["https://a.test/login", () => new Response(null, { status: 204, headers: [["set-cookie", "s=1"]] })],
+      ["https://a.test/cut", () => Response.error()],
+      ["https://a.test/slow", () => new Promise<Response>(() => {})],
+    ]),
+  );
+  const made = await fetch("https://a.test/echo", { method: "POST", body: new Uint8Array([0, 255]) });
+  lines.push(`${made.status} ${made.url} ${await made.text()}`);
+  const jar = new CookieJar();
+  lines.push(`${(await fetch(new URL("https://a.test/login"), { jar })).status}`);
+  const moved = await fetch(new Request("https://a.test/old", { method: "POST", body: "x" }), { jar });
+  lines.push(`${moved.redirected} ${moved.url} ${await moved.text()}`);
+  lines.push(await (await fetch("https://a.test/new")).text());
+  try {
+    await fetch("https://a.test/cut");
+  } catch (error) {
+    lines.push(error instanceof TypeError ? `${error.code} ${error.cause?.code}` : "another error");
+  }
+  const over = new AbortController();
+  setTimeout(() => over.abort(new Error("during")), 1);
+  lines.push(await codeOf(fetch("https://a.test/slow", { signal: over.signal })));
+  lines.push(await codeOf(fetch("https://b.test/")));
+  lines.push(mock.calls.map((call) => `${call.method} ${call.url}`).join(", "));
+  mock.restore();
+}
+
 export async function run(): Promise<string> {
   await patterns();
   await requests();
   await failures();
+  await global();
   return lines.join("\n");
 }

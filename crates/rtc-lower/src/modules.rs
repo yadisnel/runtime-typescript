@@ -167,6 +167,8 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         short_names: HashMap::new(),
         adapters: HashMap::new(),
         open_types: Vec::new(),
+        value_types: HashMap::new(),
+        shape_types: HashMap::new(),
         holders: HashMap::new(),
         unfilled: Vec::new(),
         evaluated: Vec::new(),

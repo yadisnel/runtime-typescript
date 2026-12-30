@@ -9,15 +9,16 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
+use rt_abi::calls::{Ended, finish_later};
 use rt_crypto::HashAlgorithm;
 #[cfg(target_os = "linux")]
 use rt_engine::engine::core::reactor::engine_is_ready;
 use rt_x509::SignatureAlgorithm;
 
 use crate::error::NetError;
-use crate::socket::{Secured, Stream};
-pub use crate::streams::sleep;
+use crate::socket::{Secured, Stream, at_once, patiently};
 use crate::streams::{Target, limited};
+pub use crate::streams::{pause, sleep};
 use crate::tls::options::{Client, ClientOptions};
 
 /// Says why an address may not be used.
@@ -48,6 +49,16 @@ pub fn has_core() -> bool {
     false
 }
 
+/// Runs the operation of the call `id` of a program: in a task of the core, or, where there is no core, a step at a time
+/// while the program goes on.
+pub fn answer(id: i64, operation: impl Future<Output = Ended> + 'static) {
+    #[cfg(target_os = "linux")]
+    if engine_is_ready() {
+        return rt_runtime::calls::run(id, operation);
+    }
+    finish_later(id, patiently(operation));
+}
+
 /// Goes on with `operation` when nobody waits for it: in a task of the core, or at once where there is no core.
 pub fn detach(operation: impl Future<Output = ()> + 'static) {
     #[cfg(target_os = "linux")]
@@ -55,7 +66,7 @@ pub fn detach(operation: impl Future<Output = ()> + 'static) {
         return rt_runtime::spawn(operation);
     }
     // Without a core every operation ends the first time that it is polled.
-    let _ = pin!(operation).poll(&mut Context::from_waker(Waker::noop()));
+    let _ = pin!(at_once(operation)).poll(&mut Context::from_waker(Waker::noop()));
 }
 
 /// Something that a core does again and again until this is dropped.
