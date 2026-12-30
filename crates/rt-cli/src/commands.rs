@@ -97,7 +97,7 @@ impl Output {
 
 /// The option of the commands that write a project.
 const TEMPLATE: OptionSpec =
-    OptionSpec { name: "--template", value: Some("name"), help: "what the project starts with: minimal" };
+    OptionSpec { name: "--template", value: Some("name"), help: "what the project starts with: minimal, api" };
 
 /// The options of the commands that work on the members of a workspace (059 FR-017).
 const MEMBER: OptionSpec = OptionSpec { name: "-p", value: Some("member"), help: "the member of the workspace to use" };

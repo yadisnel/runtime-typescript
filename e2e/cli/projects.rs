@@ -10,7 +10,7 @@ use rt_e2e::toolchain::{Toolchain, done};
 use rt_names::{LINUX_ARM64, LINUX_X64};
 
 /// The templates of `rt new`.
-const TEMPLATES: [&str; 1] = ["minimal"];
+const TEMPLATES: [&str; 2] = ["minimal", "api"];
 /// The commands that find what is wrong in a project.
 const CHECKS: [&str; 5] = ["check --deny-warnings", "check --security", "fmt --check", "lint --deny-warnings", "test"];
 

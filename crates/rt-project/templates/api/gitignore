@@ -1,0 +1,6 @@
+.rt/*
+!.rt/sql/
+dist/
+*.db
+*.db-shm
+*.db-wal

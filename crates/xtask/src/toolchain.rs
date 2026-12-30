@@ -37,7 +37,7 @@ pub struct Place {
     pub sysroot: PathBuf,
     /// Where cargo keeps its own files.
     pub cargo_home: PathBuf,
-    /// Where `scripts/build-llvm.sh` left LLVM.
+    /// Where `scripts/build-llvm.sh` leaves LLVM.
     pub llvm: PathBuf,
 }
 
@@ -45,6 +45,15 @@ pub struct Place {
 fn runtimes(target: Target) -> [(String, &'static str); 2] {
     [("musl", target.musl_triple), ("gnu", target.gnu_triple)]
         .map(|(libc, triple)| (format!("lib/rt/{}-{libc}", target.name), triple))
+}
+
+/// The build of the LLVM that `rt` has inside, when nobody has made it: it takes long, and its sources are pinned.
+fn llvm(place: &Place, host: Target) -> Option<Step> {
+    let is_there = place.llvm.join("bin").join(PROFDATA).is_file();
+    // As the C compilers write a triple.
+    let triple = host.musl_triple.replace("-unknown-", "-");
+    let folder = place.llvm.display().to_string();
+    (!is_there).then(|| Step::new("scripts/build-llvm.sh", &[&folder, &triple], &place.root))
 }
 
 /// The builds that an archive needs: `rt` for its host, which runs on any distribution, and the runtime for each target.
@@ -78,7 +87,7 @@ pub fn steps(place: &Place, host: Target) -> Vec<Step> {
         step.args.extend(["--".to_owned(), format!("--emit=llvm-bc={}", bitcode.display())]);
         step
     });
-    [program].into_iter().chain(runtimes).collect()
+    llvm(place, host).into_iter().chain([program]).chain(runtimes).collect()
 }
 
 /// The library of `rustc` that writes the profile of a program for `triple`.

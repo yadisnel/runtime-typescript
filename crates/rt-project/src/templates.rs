@@ -66,6 +66,26 @@ pub const DEFAULT: Template = Template {
     ],
 };
 
+/// An HTTP API with a database.
+const API: Template = Template {
+    name: "api",
+    files: &[
+        (MANIFEST_FILE, include_str!("../templates/api/rt.toml")),
+        (".gitignore", include_str!("../templates/api/gitignore")),
+        ("README.md", include_str!("../templates/api/README.md")),
+        ("Dockerfile", include_str!("../templates/api/Dockerfile")),
+    ],
+    example: &[
+        ("src/config.ts", include_str!("../templates/api/config.ts")),
+        ("src/middleware.ts", include_str!("../templates/api/middleware.ts")),
+        ("src/routes/index.ts", include_str!("../templates/api/index.ts")),
+        ("src/routes/api/health.ts", include_str!("../templates/api/health.ts")),
+        ("src/routes/api/items/[id].ts", include_str!("../templates/api/item.ts")),
+        ("migrations/0001_init.sql", include_str!("../templates/api/0001_init.sql")),
+        ("tests/items.test.ts", include_str!("../templates/api/items.test.ts")),
+    ],
+};
+
 /// The template of `rt module new` that asks for none.
 pub const HEXAGONAL: &str = "hexagonal";
 
@@ -106,7 +126,7 @@ pub fn module(template: &str, name: &str) -> Option<Vec<(&'static str, String)>>
 }
 
 /// Every template.
-pub const ALL: [Template; 1] = [DEFAULT];
+pub const ALL: [Template; 2] = [DEFAULT, API];
 
 impl Template {
     /// The files of a project of this name; without the example when `there` says that one of its files exists.
