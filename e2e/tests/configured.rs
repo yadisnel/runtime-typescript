@@ -81,7 +81,7 @@ fn the_settings_are_shown_without_the_secrets() {
         assert_eq!(answer.header("cache-control"), Some("no-store"));
         assert_eq!(answer.body, r#"{"greeting":"hello","size":1,"token":"***"}"#);
     }
-    server.stop();
+    assert_eq!(server.stop().code, Some(0));
 }
 
 // covers 039/FR-004

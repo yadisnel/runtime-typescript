@@ -7,9 +7,23 @@ use std::path::Path;
 
 use rt_e2e::client::Client;
 use rt_e2e::server::Server;
-use rt_e2e::toolchain::Toolchain;
+use rt_e2e::toolchain::{Toolchain, root};
+
+const CONTRACT: &str = "specs/053-observability/contracts/builtin-metrics.md";
+/// How the metrics begin that every server has, whatever its program does.
+const OF_EACH_SERVER: [&str; 8] =
+    ["rt_http_", "rt_gc_", "rt_heap_", "rt_arena_", "rt_reactor_", "rt_blocking_", "rt_core_", "rt_build_"];
 
 const USERS: &str = r#"route="/users/:id",method="GET""#;
+
+/// The metrics of the contract that every server has.
+fn promised() -> Vec<String> {
+    let contract = std::fs::read_to_string(root().join(CONTRACT)).expect("the contract");
+    let cells = contract.lines().filter_map(|line| line.strip_prefix("| ")?.split(" | ").next());
+    let names =
+        cells.flat_map(|cell| cell.split('`')).filter(|name| OF_EACH_SERVER.iter().any(|own| name.starts_with(own)));
+    names.map(str::to_owned).collect()
+}
 
 // covers 033/FR-012, 053/FR-002, 053/FR-003, 053/FR-007
 #[test]
@@ -37,6 +51,11 @@ fn each_route_has_its_requests_times_and_bytes() {
     has(&format!(r#"rt_http_connections_open{{protocol="http/1.1"}} {asked}"#));
     has(r#"rt_http_connections_open{protocol="h2"} 0"#);
     has("rt_http_streams_open 0");
+    let promised = promised();
+    assert!(promised.len() > 10, "{promised:?}");
+    for name in promised {
+        assert!(text.contains(&format!("# TYPE {name} ")), "{name} is not in {text}");
+    }
     // No client chooses a label: neither the paths nor the parameters are there.
     let of_requests: Vec<&str> = text.lines().filter(|line| line.starts_with("rt_http_")).collect();
     assert!(!of_requests.iter().any(|line| line.contains("/none") || line.contains("345")), "{text}");
