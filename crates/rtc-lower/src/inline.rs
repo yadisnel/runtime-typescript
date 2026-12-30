@@ -38,9 +38,16 @@ pub struct Marks {
     once: BTreeSet<String>,
     /// The functions of the closures.
     closures: BTreeSet<String>,
+    /// Whether the objects that a variable of the program names stay, as a development build wants.
+    keeps_named: bool,
 }
 
 impl Marks {
+    /// No marks yet, for a release build or for one of development.
+    pub(crate) fn of_build(release: bool) -> Self {
+        Self { keeps_named: !release, ..Self::default() }
+    }
+
     /// Whether nothing is inlined.
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -208,7 +215,7 @@ impl Pass<'_> {
     /// Inlines the first call of a closure that `caller` makes itself, after giving the reads of the environments it
     /// makes what they hold; whether it changed something.
     fn closures(&mut self, module: usize, caller: &mut Function) -> bool {
-        environments::forward(caller);
+        environments::forward(caller, self.marks.keeps_named);
         let made: HashMap<Value, (&String, Option<Value>)> = insts(caller)
             .filter_map(|inst| match &inst.op {
                 Op::MakeClosure { function, env } => Some((inst.result?, (function, *env))),

@@ -19,7 +19,9 @@ fn frames(stack: &str) -> Vec<&str> {
 fn a_stack_has_the_lines_of_the_program_with_and_without_debugging_information() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let toolchain = Toolchain::install(folder);
-    for (name, options) in [("whole", &[][..]), ("stripped", &["--strip"]), ("split", &["--split-debuginfo"])] {
+    for (name, options) in
+        [("whole", &[][..]), ("release", &["--release"]), ("stripped", &["--strip"]), ("split", &["--split-debuginfo"])]
+    {
         let program = toolchain.program_with("stacks", &folder.join("stacks").join(name), options);
         let server = Server::start(&program, &[("RT_CORES", "1")]);
         let answer = Client::connect(server.address).get("/");

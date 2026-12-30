@@ -23,6 +23,7 @@ use crate::constants::Written;
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
+use crate::inline::Marks;
 use crate::instances::Instances;
 use crate::matches::REGEXPS;
 use crate::told::Told;
@@ -75,7 +76,7 @@ pub(crate) fn lower(
         views: RefCell::default(),
         tuple_lists: RefCell::default(),
         lists: RefCell::default(),
-        marks: RefCell::default(),
+        marks: RefCell::new(Marks::of_build(options.release)),
         admitted: RefCell::default(),
     };
     let (mut out, mut initializers) = (Lowered::default(), Vec::new());

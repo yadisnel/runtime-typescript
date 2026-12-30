@@ -1,0 +1,20 @@
+# The OpenTelemetry Collector of the tests (053): what a program sends, it sends to the test in JSON.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  otlp_http:
+    # The container of the tests, in `scripts/test-services.sh`.
+    endpoint: http://site.test:4319
+    encoding: json
+    compression: none
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlp_http]

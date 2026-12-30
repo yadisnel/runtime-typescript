@@ -11,12 +11,16 @@ use rtc_types::{File, check};
 
 /// The program of these files, whose `main.ts` exports `run`, with its calls inlined.
 fn inlined(files: &[(&str, &str)]) -> Program {
+    inlined_for(files, Options::default())
+}
+
+fn inlined_for(files: &[(&str, &str)], build: Options) -> Program {
     let inputs: Vec<File<'_>> = files.iter().map(|(name, text)| File { name, text }).collect();
     let checked = check(&inputs).link();
     assert_eq!(checked.diagnostics, []);
     let main = files.iter().position(|(name, _)| *name == "main.ts").expect("a main.ts");
     let options = rtc_analysis::Options { handlers: vec![(main, "run".to_owned())], ..Default::default() };
-    let mut lowered = lower(analyze(&checked.program, &options, &Here), &inputs, Options::default());
+    let mut lowered = lower(analyze(&checked.program, &options, &Here), &inputs, build);
     assert_eq!(lowered.unsupported, []);
     inline::run(&mut lowered.program, &lowered.inlined);
     lowered.program
@@ -84,6 +88,32 @@ fn a_small_call_leaves_the_code_of_its_function() {
     assert_eq!(places, [(1, 1), (1, 2), (3, 0)]);
     let variables = run.locals.iter().map(|local| (local.name.as_str(), local.call)).collect::<Vec<_>>();
     assert_eq!(variables, [("a", 1), ("b", 1), ("a", 2), ("b", 2)]);
+}
+
+// covers 017/FR-002
+#[test]
+fn a_development_build_keeps_the_objects_that_the_program_names() {
+    let text = "interface User { id: number; name: string }\n\
+                function greeting(user: User): string { return `${user.id}: ${user.name}`; }\n\
+                export function run(): string { return greeting({ id: 1, name: \"Ada\" }); }\n";
+    let run = |release: bool| {
+        let program = inlined_for(&[("main.ts", text)], Options { release, ..Options::default() });
+        let run = function(&program, "main.ts#run");
+        let objects = run.blocks.iter().flat_map(|b| &b.insts).filter(|i| matches!(i.op, Op::Alloc { .. })).count();
+        (objects, run.locals.iter().map(|local| (local.name.clone(), local.path.clone(), local.call)).collect())
+    };
+    assert_eq!(run(false), (1, vec![("user".to_owned(), Vec::<u32>::new(), 1)]));
+    assert_eq!(run(true), (0, vec![]));
+}
+
+// covers 017/FR-002
+#[test]
+fn a_closure_in_an_object_that_the_program_names_is_inlined_in_a_development_build() {
+    let text = "interface Options { change: (n: number) => number; first: number }\n\
+                function changed(options: Options): number { return options.change(options.first); }\n\
+                export function run(): number { return changed({ change: (n) => n * 3, first: 2 }); }\n";
+    let program = inlined(&[("main.ts", text)]);
+    assert!(!named(function(&program, "main.ts#run")).contains(&"a closure"));
 }
 
 #[test]

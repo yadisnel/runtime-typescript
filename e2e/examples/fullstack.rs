@@ -7,6 +7,7 @@ use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
+use std::process::Command;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::Duration;
@@ -226,7 +227,9 @@ fn people_use_the_application_without_javascript() {
         ("SMTP_HOST", "127.0.0.1"),
         ("SMTP_PORT", &port),
     ];
-    let server = Server::start(&program, &variables);
+    // The migrations are in the folder where the program runs.
+    let mut command = Command::new(&program);
+    let server = Server::run(command.current_dir(copy.join("fullstack")), &variables);
 
     let home = Visitor::open(server.address, "en", "/").page.body;
     assert!(home.contains("<link rel=\"stylesheet\"") && home.contains(" srcset=\""), "{home}");

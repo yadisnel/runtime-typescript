@@ -1,0 +1,120 @@
+//! `gdb` and `lldb` on an executable of `rt build` (017 story 1): they stop at a line of TypeScript and print the variables
+//! of the program as it writes them.
+
+#![cfg(target_os = "linux")]
+
+use std::io::Write as _;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::LazyLock;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use rt_e2e::server::free_port;
+use rt_e2e::toolchain::Toolchain;
+
+/// How long the program may take to listen under a debugger, which reads its information first.
+const PATIENCE: Duration = Duration::from_secs(60);
+const STEP: Duration = Duration::from_millis(100);
+
+static BUILT: LazyLock<(Toolchain, PathBuf)> = LazyLock::new(|| {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let toolchain = Toolchain::install(folder);
+    let program = toolchain.program("debugged", &folder.join("debugged"));
+    (toolchain, program)
+});
+
+/// Asks for `/Ada` once something listens at `port`. The debugger ends the program before it answers.
+fn ask(port: u16) {
+    let address = SocketAddr::from(([127, 0, 0, 1], port));
+    let start = Instant::now();
+    loop {
+        if let Ok(mut stream) = std::net::TcpStream::connect(address) {
+            let _ = stream.write_all(b"GET /Ada HTTP/1.1\r\nhost: localhost\r\n\r\n");
+            // The connection stays open while the program is stopped.
+            thread::sleep(PATIENCE);
+            return;
+        }
+        assert!(start.elapsed() < PATIENCE, "the program does not listen");
+        thread::sleep(STEP);
+    }
+}
+
+/// What the debugger of `rt debug` with `options` writes after `commands`.
+fn session(options: &[&str], commands: &str) -> String {
+    let (toolchain, program) = &*BUILT;
+    let port = free_port();
+    let project = program.ancestors().nth(2).expect("the folder of the project");
+    let mut debugger = toolchain
+        .rt()
+        .arg("debug")
+        .args(options)
+        .arg(program)
+        .current_dir(project)
+        .envs([("RT_CORES", "1"), ("PORT", &port.to_string())])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the debugger");
+    thread::spawn(move || ask(port));
+    debugger.stdin.take().expect("its input").write_all(commands.as_bytes()).expect("written");
+    let output = debugger.wait_with_output().expect("its output");
+    let texts = [output.stdout, output.stderr].map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+    assert!(output.status.success(), "{}\n{}{}", output.status, texts[0], texts[1]);
+    texts.concat()
+}
+
+fn has_all(session: &str, expected: &[&str]) {
+    for text in expected {
+        assert!(session.contains(text), "`{text}` is not in:\n{session}");
+    }
+}
+
+// covers 017/FR-001, 017/FR-002, 017/FR-003, 017/FR-008, 017/SC-001
+#[test]
+fn gdb_prints_the_variables_of_a_line_of_typescript() {
+    let commands = "set pagination off\nset confirm off\nbreak src/main.ts:12\nrun\nbt 2\np user.name\np user.id\np total\n\
+                    p user.tags\np *user\nkill\nquit\n";
+    let session = session(&[], commands);
+    has_all(
+        &session,
+        &[
+            "src/main.ts::greeting (user=",
+            "at ./src/main.ts:12\n12\t  return `Hello, ${user.name}: ${total}`;",
+            "src/main.ts::{init}.fetch (",
+            "at ./src/main.ts:19",
+            "$1 = \"Ada\"\n",
+            "$2 = 4503599627370497\n",
+            "$3 = 9007199254740994\n",
+            "$4 = string[] of length 2 = {\"a\", \"b\"}\n",
+            "id = 4503599627370497, name = \"Ada\", tags = ",
+        ],
+    );
+}
+
+// covers 017/FR-001, 017/FR-002, 017/FR-003, 017/FR-008, 017/SC-001
+#[test]
+fn lldb_prints_the_variables_of_a_line_of_typescript() {
+    // A container forbids what lldb does to give the program the same addresses each time.
+    let commands = "script lldb.debugger.SetAsync(False)\nsettings set target.disable-aslr false\n\
+                    breakpoint set --file src/main.ts --line 12\nrun\nbt 2\nv user->name\nv user->id\nv total\n\
+                    v user->tags\nv *user\nprocess kill\nquit\n";
+    let session = session(&["--lldb"], commands);
+    has_all(
+        &session,
+        &[
+            "src/main.ts::greeting(user=",
+            "at main.ts:12:",
+            "-> 12  \t  return `Hello, ${user.name}: ${total}`;",
+            "src/main.ts::{init}.fetch(",
+            "at main.ts:19:25",
+            "user->name = \"Ada\"\n",
+            "user->id = 4503599627370497\n",
+            "total = 9007199254740994\n",
+            "[0] = \"a\"\n",
+            "[1] = \"b\"\n",
+        ],
+    );
+}

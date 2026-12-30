@@ -71,7 +71,7 @@ mod on_cores {
     use rt_abi::lifecycle::{self, Migrations, Step, begin, ended};
 
     use super::{Phase, advance, phase};
-    use crate::handover_io::{Taken, handover_listen, handover_receive};
+    use crate::handover_io::{Taken, handover_listen_and, handover_receive};
     use crate::{inherit, systemd};
 
     /// Where this process gives its listeners to the next one.
@@ -218,8 +218,9 @@ mod on_cores {
         inherit::close_all();
         // It waits for other processes, which no core does.
         let started = std::thread::Builder::new().name("rt-ready".into()).spawn(|| {
-            systemd::notify(systemd::READY);
+            // Who starts this process may send it requests at once, and none of them has to reach the one before.
             replace();
+            systemd::notify(systemd::READY);
             if let Some(period) = systemd::period(|name| std::env::var(name).ok(), std::process::id()) {
                 keep_alive(period);
             }
@@ -243,13 +244,14 @@ mod on_cores {
     }
 
     fn give_at(path: &Path) -> io::Result<()> {
-        let server = handover_listen(path)?;
-        // The thread ends when another process serves, and this one drains.
-        std::thread::Builder::new().name("rt-replaced".into()).spawn(move || match server.wait() {
-            Ok(_) => {
-                advance(Phase::Draining);
+        // When another process serves, this one drains.
+        let server = handover_listen_and(path, || {
+            advance(Phase::Draining);
+        })?;
+        std::thread::Builder::new().name("rt-replaced".into()).spawn(move || {
+            if let Err(error) = server.wait() {
+                eprintln!("error: no other process can take the listeners: {error}");
             }
-            Err(error) => eprintln!("error: no other process can take the listeners: {error}"),
         })?;
         Ok(())
     }
