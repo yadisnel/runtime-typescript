@@ -18,7 +18,7 @@ impl Fixture {
         let _ = fs::remove_dir_all(&root);
         let fixture = Fixture(root);
         fixture.write("Cargo.lock", "version = 4\n\n[[package]]\nname = \"rt-names\"\nversion = \"0.1.0\"\n");
-        fixture.write("docs/origin.md", ORIGIN);
+        fixture.write("third-party/README.md", ORIGIN);
         fixture.write("crates/rt-names/Cargo.toml", "[package]\nname = \"rt-names\"\nlicense = \"MIT\"\n");
         fixture.write("crates/rt-names/src/lib.rs", "//! names\n#![forbid(unsafe_code)]\n");
         fixture
@@ -41,9 +41,8 @@ impl Drop for Fixture {
     }
 }
 
-const ORIGIN: &str = "# Origin\n\n## Copied code\n\n| Source crate | rt crate | Used by |\n| --- | --- | --- |\n\
-| `upstream-hash` | `rt-hash` | 011 |\n\n## Imported code\n\n| Original | rt crate | License | Used by |\n\
-| --- | --- | --- | --- |\n| `regress` | `rt-regex` | MIT OR Apache-2.0 | 019 |\n\n## Inventory\n\n\
+const ORIGIN: &str = "# Code of others\n\n## Imported code\n\n| Original | rt crate | License |\n| --- | --- | --- |\n\
+| `hash` | `rt-hash` | MIT |\n| `regress` | `rt-regex` | MIT OR Apache-2.0 |\n\n## Inventory\n\n\
 | Source file | Destination file | SHA-256 at copy | State | Changes |\n| --- | --- | --- | --- | --- |\n";
 
 fn kinds(findings: &[Finding]) -> Vec<&'static str> {
@@ -110,12 +109,13 @@ fn the_applications_of_the_benchmarks_are_out_of_the_workspace() {
 }
 
 #[test]
-fn a_copied_crate_file_without_an_origin_row_fails() {
+fn a_file_of_an_imported_crate_without_an_origin_row_fails() {
     let fixture = Fixture::new();
     fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
     fixture.write("crates/rt-hash/src/lib.rs", "//! hash\n#![forbid(unsafe_code)]\n");
+    fixture.write("crates/rt-hash/LICENSE", "MIT\n");
     let findings = check(fixture.root()).expect("check runs");
-    assert_eq!(kinds(&findings), ["missing-origin-row", "missing-origin-row"]);
+    assert_eq!(kinds(&findings), ["missing-origin-row"; 3]);
 }
 
 #[test]
@@ -123,12 +123,14 @@ fn a_kept_file_that_changed_fails() {
     let fixture = Fixture::new();
     fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
     fixture.write("crates/rt-hash/src/lib.rs", "//! changed\n#![forbid(unsafe_code)]\n");
+    fixture.write("crates/rt-hash/LICENSE", "MIT\n");
     let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
     let origin = format!(
         "{ORIGIN}| `src/lib.rs` | `crates/rt-hash/src/lib.rs` | `{empty}` | kept | |\n\
-         | `Cargo.toml` | `crates/rt-hash/Cargo.toml` | `{empty}` | adapted | rename |\n"
+         | `Cargo.toml` | `crates/rt-hash/Cargo.toml` | `{empty}` | adapted | rename |\n\
+         | `LICENSE` | `crates/rt-hash/LICENSE` | `{empty}` | adapted | rename |\n"
     );
-    fixture.write("docs/origin.md", &origin);
+    fixture.write("third-party/README.md", &origin);
     assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["changed-kept-file"]);
 }
 
@@ -138,7 +140,7 @@ fn a_gpl_license_and_missing_license_files_fail() {
     fixture.write("crates/rt-regex/Cargo.toml", "[package]\nname = \"rt-regex\"\nlicense = \"GPL-3.0-only\"\n");
     let mut origin = ORIGIN.to_owned();
     origin.push_str("| `Cargo.toml` | `crates/rt-regex/Cargo.toml` | `00` | adapted | rename |\n");
-    fixture.write("docs/origin.md", &origin);
+    fixture.write("third-party/README.md", &origin);
     let findings = check(fixture.root()).expect("check runs");
     assert_eq!(kinds(&findings), ["license-not-allowed", "missing-license-file"]);
 }
@@ -151,7 +153,7 @@ fn an_apache_import_needs_a_notice() {
     let mut origin = ORIGIN.to_owned();
     origin.push_str("| `Cargo.toml` | `crates/rt-regex/Cargo.toml` | `00` | adapted | rename |\n");
     origin.push_str("| `LICENSE-MIT` | `crates/rt-regex/LICENSE-MIT` | `00` | adapted | none |\n");
-    fixture.write("docs/origin.md", &origin);
+    fixture.write("third-party/README.md", &origin);
     assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["missing-notice"]);
 }
 
@@ -226,7 +228,7 @@ fn npm_references_on_product_paths_fail() {
 }
 
 #[test]
-fn a_crate_that_does_not_forbid_unsafe_fails_unless_the_constitution_allows_it() {
+fn a_crate_that_does_not_forbid_unsafe_fails_unless_the_list_allows_it() {
     let fixture = Fixture::new();
     fixture.write("crates/rt-names/src/main.rs", "fn main() {}\n");
     assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
@@ -283,14 +285,16 @@ fn a_folder_row_covers_its_files_and_checks_their_tree() {
     let fixture = Fixture::new();
     fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
     fixture.write("crates/rt-hash/src/lib.rs", "//! hash\n#![forbid(unsafe_code)]\n");
+    fixture.write("crates/rt-hash/LICENSE", "MIT\n");
     fixture.write("crates/rt-hash/tests/fixtures/a.ts", "let a = 1;\n");
     fixture.write("crates/rt-hash/tests/fixtures/sub/b.ts", "let b = 2;\n");
     let tree = xtask::origin_doc::tree_sha256(&fixture.root().join("crates/rt-hash/tests/fixtures")).expect("hash");
     let origin = format!(
         "{ORIGIN}| — | `crates/rt-hash/Cargo.toml` | — | new | |\n| — | `crates/rt-hash/src/lib.rs` | — | new | |\n\
+         | — | `crates/rt-hash/LICENSE` | — | new | |\n\
          | `tests/` | `crates/rt-hash/tests/fixtures/` | `{tree}` | kept | |\n"
     );
-    fixture.write("docs/origin.md", &origin);
+    fixture.write("third-party/README.md", &origin);
     assert_eq!(check(fixture.root()).expect("check runs"), Vec::new());
 
     fixture.write("crates/rt-hash/tests/fixtures/sub/b.ts", "let b = 3;\n");
@@ -316,8 +320,9 @@ fn the_tree_hash_lists_relative_paths_in_order() {
 fn a_crate_with_an_unsafe_module_holds_it_only_there() {
     let fixture = Fixture::new();
     let origin = format!("{ORIGIN}| — | `crates/rt-hash/` | — | new | |\n");
-    fixture.write("docs/origin.md", &origin);
+    fixture.write("third-party/README.md", &origin);
     fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
+    fixture.write("crates/rt-hash/LICENSE", "MIT\n");
     fixture.write("crates/rt-hash/src/lib.rs", "//! hash\n#![deny(unsafe_code)]\nmod arch;\nmod sha1;\n");
     fixture.write("crates/rt-hash/src/arch/mod.rs", "#![expect(unsafe_code, reason = \"core::arch\")]\n");
     fixture.write("crates/rt-hash/src/sha1.rs", "//! portable\n");
@@ -339,7 +344,7 @@ fn a_crate_with_an_unsafe_module_holds_it_only_there() {
 fn a_crate_with_an_unsafe_file_holds_it_only_there() {
     let fixture = Fixture::new();
     let origin = format!("{ORIGIN}| — | `crates/rt-random/` | — | new | |\n");
-    fixture.write("docs/origin.md", &origin);
+    fixture.write("third-party/README.md", &origin);
     fixture.write("crates/rt-random/Cargo.toml", "[package]\nname = \"rt-random\"\nlicense = \"MIT\"\n");
     fixture.write("crates/rt-random/src/lib.rs", "//! random\n#![deny(unsafe_code)]\nmod sys;\n");
     fixture.write("crates/rt-random/src/sys.rs", "#![expect(unsafe_code, reason = \"getrandom\")]\n");

@@ -30,6 +30,8 @@ const LLVM_CRATE: &str = "crates/rtc-codegen-llvm";
 pub struct Plan<'a> {
     /// The root of the repository.
     pub root: &'a Path,
+    /// The folder with the reports of the external audit.
+    pub audits: &'a Path,
     /// The folder with the archive and the manifest of each host, in `<folder>/<host>/`.
     pub folder: &'a Path,
     /// The version.
@@ -110,7 +112,7 @@ fn read(path: &Path) -> Result<String, String> {
 }
 
 fn parts(root: &Path) -> Result<Vec<Part>, String> {
-    let origin = read(&root.join("docs/origin.md"))?;
+    let origin = read(&root.join("third-party/files.md"))?;
     let shared = crate::manifest::entries(&read(&root.join("Cargo.toml"))?);
     let shared = crate::manifest::get(&shared, "workspace.package", "license").unwrap_or_default().to_owned();
     let crates = root.join("crates");
@@ -202,7 +204,7 @@ pub fn provenance(
         ("uri", text(format!("git+{repository}@refs/tags/v{}", plan.version))),
         ("digest", object([("gitCommit", text(plan.commit))])),
     ]);
-    let contract = "specs/058-toolchain-distribution/contracts/api-distribution.md";
+    let contract = "contracts/api-distribution.md";
     let definition = object([
         ("buildType", text(format!("{repository}/blob/{}/{contract}", plan.commit))),
         ("externalParameters", object([("version", text(plan.version))])),
@@ -295,7 +297,7 @@ pub fn prepare(plan: &Plan<'_>, vault: &Vault) -> Result<Vec<PathBuf>, String> {
 ///
 /// When the external audit has not ended, the owner does not say so, or `gh` does not publish it.
 pub fn publish(plan: &Plan<'_>, files: &[PathBuf], publisher: &mut Publisher<'_>) -> Result<(), String> {
-    crate::audit::has_ended(plan.root)?;
+    crate::audit::has_ended(plan.audits)?;
     let (tag, repository) = (format!("v{}", plan.version), RELEASES.trim_end_matches("/releases"));
     let names = files.iter().filter_map(|path| path.file_name()).map(|name| format!("  {}\n", name.to_string_lossy()));
     let question = format!(
@@ -311,7 +313,7 @@ pub fn publish(plan: &Plan<'_>, files: &[PathBuf], publisher: &mut Publisher<'_>
     let title = format!("{PRODUCT} {}", plan.version);
     let mut command = Command::new(&publisher.program);
     command.args(["release", "create", &tag, "--repo", repository, "--target", plan.commit, "--title", &title]);
-    command.args(["--notes", &format!("The changes of {title} are in docs/tracking.md.")]);
+    command.args(["--notes", &format!("{title}, made from the commit {}.", plan.commit)]);
     if plan.version.contains('-') {
         command.arg("--prerelease");
     }

@@ -1,4 +1,4 @@
-//! `cargo xtask check-deps` (001 FR-008): the workspace has no third-party packages, copied and imported code is
+//! `cargo xtask check-deps` (001 FR-008): the workspace has no third-party packages, code of others is
 //! inventoried and licensed as D-046 allows, pure crates do no I/O, and no product path refers to npm.
 
 use std::fmt;
@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{manifest, origin_doc, sha256};
 
-/// License identifiers that D-046 allows for copied and imported crates.
+/// License identifiers that D-046 allows for imported crates.
 pub const ALLOWED_LICENSES: &[&str] = &[
     "MIT",
     "Apache-2.0",
@@ -24,7 +24,7 @@ pub const ALLOWED_LICENSES: &[&str] = &[
 /// Standard library paths a crate declared without I/O must not use.
 pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thread", "std::time::SystemTime"];
 
-/// Crates allowed to use `unsafe` (constitution, Engineering standards); every other crate forbids it at its root.
+/// Crates allowed to use `unsafe` (CONTRIBUTING.md); every other crate forbids it at its root.
 pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
 /// Crates that may use `unsafe` in some folders or files of their sources only (D-067, D-070, D-076 to D-078, D-082, D-083,
@@ -78,7 +78,7 @@ pub enum Finding {
     ForeignPackage(String),
     /// `crates/rt-engine` declares a dependency.
     EngineDependency,
-    /// A file of a copied or imported crate has no inventory row.
+    /// A file of an imported crate has no inventory row.
     MissingOriginRow(String),
     /// A file recorded as `kept` changed.
     ChangedKeptFile(String),
@@ -132,7 +132,7 @@ impl fmt::Display for Finding {
             Self::EngineDependency => {
                 write!(f, "crates/rt-engine/Cargo.toml: the engine has no dependencies (002 FR-004)")
             }
-            Self::MissingOriginRow(path) => write!(f, "{path}: no row in the inventory of docs/origin.md"),
+            Self::MissingOriginRow(path) => write!(f, "{path}: no row in the inventory of third-party/files.md"),
             Self::ChangedKeptFile(path) => write!(f, "{path}: recorded as kept but its SHA-256 changed"),
             Self::LicenseNotAllowed(krate, id) => write!(f, "crates/{krate}: license `{id}` is outside D-046"),
             Self::MissingLicenseFile(krate) => write!(f, "crates/{krate}: imported crate without a LICENSE file"),
@@ -157,12 +157,12 @@ impl fmt::Display for Finding {
 ///
 /// # Errors
 ///
-/// An I/O error when `Cargo.lock` or `docs/origin.md` cannot be read.
+/// An I/O error when `Cargo.lock` or `third-party/README.md` cannot be read.
 pub fn check(root: &Path) -> std::io::Result<Vec<Finding>> {
     let lock = std::fs::read_to_string(root.join("Cargo.lock"))?;
     let mut findings = foreign_packages(&lock);
     findings.extend(native_only(&lock));
-    let origin = origin_doc::parse(&std::fs::read_to_string(root.join("docs/origin.md"))?);
+    let origin = origin_doc::read(root)?;
     for (name, dir) in crates(root)? {
         let toml = manifest::entries(&std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default());
         if name == "rt-engine" && manifest::has_section_entries(&toml, "dependencies") {
@@ -171,10 +171,9 @@ pub fn check(root: &Path) -> std::io::Result<Vec<Finding>> {
         if name == MACRO && manifest::get(&toml, "lib", "proc-macro") != Some("true") {
             findings.push(Finding::MacroIsLinked);
         }
-        let imported = origin.imported.contains(&name);
-        if imported || origin.copied.contains(&name) {
+        if origin.imported.contains(&name) {
             findings.extend(inventory(root, &dir, &origin)?);
-            findings.extend(license(&name, &dir, &toml, imported));
+            findings.extend(license(&name, &dir, &toml));
         }
         let modules: Vec<PathBuf> =
             UNSAFE_MODULES.iter().filter(|(allowed, _)| *allowed == name).map(|(_, module)| dir.join(module)).collect();
@@ -267,7 +266,7 @@ fn inventory(root: &Path, dir: &Path, origin: &origin_doc::Origin) -> std::io::R
     Ok(findings)
 }
 
-fn license(name: &str, dir: &Path, toml: &[manifest::Entry], imported: bool) -> Vec<Finding> {
+fn license(name: &str, dir: &Path, toml: &[manifest::Entry]) -> Vec<Finding> {
     let mut findings = Vec::new();
     let expression = manifest::get(toml, "package", "license").unwrap_or("");
     for id in expression.split(|c: char| c.is_whitespace() || c == '(' || c == ')').filter(|t| !t.is_empty()) {
@@ -275,18 +274,14 @@ fn license(name: &str, dir: &Path, toml: &[manifest::Entry], imported: bool) -> 
             findings.push(Finding::LicenseNotAllowed(name.to_owned(), id.to_owned()));
         }
     }
-    if imported {
-        let names: Vec<String> = std::fs::read_dir(dir)
-            .map(|entries| {
-                entries.filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().into_owned()).collect()
-            })
-            .unwrap_or_default();
-        if !names.iter().any(|n| n.starts_with("LICENSE") || n.starts_with("COPYING")) {
-            findings.push(Finding::MissingLicenseFile(name.to_owned()));
-        }
-        if expression.contains("Apache-2.0") && !names.iter().any(|n| n.starts_with("NOTICE")) {
-            findings.push(Finding::MissingNotice(name.to_owned()));
-        }
+    let names: Vec<String> = std::fs::read_dir(dir)
+        .map(|entries| entries.filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    if !names.iter().any(|n| n.starts_with("LICENSE") || n.starts_with("COPYING")) {
+        findings.push(Finding::MissingLicenseFile(name.to_owned()));
+    }
+    if expression.contains("Apache-2.0") && !names.iter().any(|n| n.starts_with("NOTICE")) {
+        findings.push(Finding::MissingNotice(name.to_owned()));
     }
     findings
 }

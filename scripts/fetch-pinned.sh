@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads a pinned tool and checks its SHA-256 (001 FR-014, contract pinned-tools.md).
+# Downloads a pinned tool and checks its SHA-256.
 #
 #   scripts/fetch-pinned.sh --list                 every row: name, version, architecture, SHA-256, URL
 #   scripts/fetch-pinned.sh <name> <dir> [arch]    downloads <name> for arch (x86_64 or aarch64, default: this

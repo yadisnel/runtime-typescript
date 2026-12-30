@@ -17,7 +17,7 @@ use rt_x509::{
 
 /// 2027-01-01T00:00:00Z, inside the validity of every fixture.
 const NOW: i64 = 1_798_761_600;
-const PASSWORD: &[u8] = b"upstream-test";
+const PASSWORD: &[u8] = b"rt-test";
 
 fn read(name: &str) -> String {
     std::fs::read_to_string(
@@ -130,9 +130,9 @@ fn the_mixed_algorithm_chain_validates() {
     assert_eq!(verify_chain(&leaf, &pool, &anchors, &late).err(), Some(Error::Expired));
     // Host names and addresses of the SAN.
     for host in [
-        "node1.upstream.test",
-        "NODE1.upstream.test.",
-        "a.nodes.upstream.test",
+        "node1.rt.test",
+        "NODE1.rt.test.",
+        "a.nodes.rt.test",
         "127.0.0.1",
         "::1",
         "[::1]",
@@ -140,17 +140,17 @@ fn the_mixed_algorithm_chain_validates() {
         assert_eq!(verify_hostname(&leaf, host), Ok(()), "{host}");
     }
     for host in [
-        "node2.upstream.test",
-        "nodes.upstream.test",
-        "a.b.nodes.upstream.test",
+        "node2.rt.test",
+        "nodes.rt.test",
+        "a.b.nodes.rt.test",
         "127.0.0.2",
         "node1",
         "",
     ] {
         assert_eq!(verify_hostname(&leaf, host), Err(Error::HostnameMismatch), "{host}");
     }
-    assert_eq!(leaf.subject.to_rfc4514(), "CN=node1,O=Upstream Test");
-    assert_eq!(cert("client.pem").subject.to_rfc4514(), "CN=alice,OU=clients,O=Upstream Test");
+    assert_eq!(leaf.subject.to_rfc4514(), "CN=node1,O=rt Test");
+    assert_eq!(cert("client.pem").subject.to_rfc4514(), "CN=alice,OU=clients,O=rt Test");
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn the_openssl_csr_verifies_and_carries_its_names() {
     let csr = CertificateRequest::from_der(&der).expect("from_der succeeds");
     assert_eq!(csr.public_key, key("ec256-pkcs8.pem", None).public_key());
     assert_eq!(csr.alt_names.len(), 4);
-    assert_eq!(csr.alt_names[0], GeneralName::Dns("node1.upstream.test".into()));
+    assert_eq!(csr.alt_names[0], GeneralName::Dns("node1.rt.test".into()));
     assert_eq!(csr.alt_names[2], GeneralName::Ip(vec![127, 0, 0, 1]));
     // A flipped signature byte is rejected.
     let mut bad = der.clone();

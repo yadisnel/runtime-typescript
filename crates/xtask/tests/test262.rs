@@ -170,8 +170,8 @@ const FAKE_NODE: &str = "#!/bin/bash\n[ \"$2\" = \"-e\" ] || exit 9\n[ \"$TZ\" =
 /// A repository with the contract, the harness and a suite of `files`, and the tools that judge it.
 fn repository(tag: &str, files: &[(&str, &str)]) -> (TempDir, Tools) {
     let root = temp(tag);
-    write(&root.join("specs/019-language-core/contracts/api-array.md"), CONTRACT);
-    write(&root.join("specs/019-language-core/contracts/notes.md"), "### `Object.create`\n");
+    write(&root.join("contracts/language/api-array.md"), CONTRACT);
+    write(&root.join("contracts/language/notes.md"), "### `Object.create`\n");
     write(&root.join(FOLDER).join("harness.ts"), "export const assert = 1;\n");
     for area in ["built-ins", "intl402"] {
         std::fs::create_dir_all(root.join("suite/test").join(area)).expect("folder");
@@ -203,7 +203,7 @@ fn the_tests_are_those_of_the_objects_of_the_contracts() {
     ];
     let files: Vec<(&str, &str)> = names.iter().map(|name| (*name, test)).collect();
     let (root, _) = repository("suite", &files);
-    let members = members(&root.join("specs/019-language-core/contracts")).expect("the contracts");
+    let members = members(&root.join("contracts/language")).expect("the contracts");
     assert_eq!(members.len(), 6, "{members:?}");
     let found: Vec<String> =
         tests(&root.join("suite"), &members).expect("the suite").into_iter().map(|test| test.name).collect();

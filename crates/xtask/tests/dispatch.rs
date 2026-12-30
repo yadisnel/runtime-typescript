@@ -29,8 +29,9 @@ fn args(list: &[&str]) -> Vec<String> {
 fn temp(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rt-dispatch-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("docs")).expect("dir");
-    std::fs::write(dir.join("docs/origin.md"), "# Origin\n").expect("origin");
+    std::fs::create_dir_all(dir.join("third-party")).expect("dir");
+    std::fs::write(dir.join("third-party/files.md"), "# Origin\n").expect("origin");
+    std::fs::write(dir.join("third-party/README.md"), "# Origin\n").expect("list");
     std::fs::write(dir.join("Cargo.lock"), "version = 4\n\n[[package]]\nname = \"one\"\nversion = \"0.1.0\"\n")
         .expect("lock");
     // A one-crate workspace whose single test program is run through a driver.
@@ -60,7 +61,7 @@ fn single_gates_build_their_steps() {
     std::fs::create_dir_all(root.join("scripts")).expect("dir");
     std::fs::write(root.join("scripts/a.sh"), "#!/bin/sh\n").expect("script");
     let mut shell = Recorder::default();
-    for command in [&["fmt"][..], &["lint"], &["test"], &["specs"], &["miri"]] {
+    for command in [&["fmt"][..], &["lint"], &["test"], &["miri"]] {
         run(&root, &mut shell, command).expect("gate");
     }
     // The library's unit tests run as they are and the test program through its driver on Linux (by itself
@@ -72,14 +73,7 @@ fn single_gates_build_their_steps() {
     assert_eq!(runs[1].starts_with("driver --bin "), DRIVERS_APPLY, "{runs:?}");
     assert_eq!(
         shell.lines,
-        [
-            "cargo fmt --all --check",
-            "cargo clippy --workspace --all-targets -- -D warnings",
-            "shellcheck scripts/a.sh",
-            "bash scripts/check-traceability.sh",
-            "bash scripts/check-api.sh",
-            "bash scripts/check-prose.sh",
-        ]
+        ["cargo fmt --all --check", "cargo clippy --workspace --all-targets -- -D warnings", "shellcheck scripts/a.sh",]
     );
     std::fs::remove_dir_all(root).expect("cleanup");
 }
@@ -126,7 +120,6 @@ fn suites_pass_without_a_folder_and_pending_gates_fail() {
     std::fs::create_dir_all(root.join("bench/scenarios/reference")).expect("dir");
     run(&root, &mut shell, &["bench-reference"]).expect("bench");
     assert_eq!(shell.lines, ["bash bench/run.sh reference"]);
-    assert!(matches!(run(&root, &mut shell, &["check-pinned"]), Err(Error::Failed(_))));
     assert!(matches!(run(&root, &mut shell, &["fuzz"]), Err(Error::Usage(_))));
     std::fs::remove_dir_all(root).expect("cleanup");
 }

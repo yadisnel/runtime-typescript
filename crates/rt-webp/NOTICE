@@ -6,4 +6,4 @@ the MIT License (see LICENSE-MIT) or the Apache License 2.0 (see LICENSE-APACHE)
 the decoder and the encoder of WebP images.
 
 The rt project changed these files: every change is listed in the inventory of
-docs/origin.md, under crates/rt-webp.
+third-party/files.md, under crates/rt-webp.

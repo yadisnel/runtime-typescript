@@ -10,5 +10,5 @@ sources. Those files keep their license and notices in crates/rt-engine
 (LICENSE-APACHE and NOTICE).
 
 Code copied or imported from other projects is listed file by file, with its
-source, commit and license, in docs/origin.md. Each imported crate keeps its
+source, commit and license, in third-party/files.md. Each imported crate keeps its
 license files in its own directory.

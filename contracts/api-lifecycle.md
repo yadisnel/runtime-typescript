@@ -1,0 +1,109 @@
+# Contract: the executable's life cycle
+
+Hooks of `rt:http`, command-line flags of executables built by rt, and environment variables.
+
+### `onStart`
+
+```ts
+function onStart(f: (core: CoreId) => void | Promise<void>): void;
+```
+
+Runs `f` on every core after configuration, migrations (core 0) and core initialization, and before the process is ready
+(section 7.3, step 5). The hooks of a core run one after another, in the order of the calls. The first one that throws ends
+the process with 1, and its stack goes to the log. A hook that is added when the step has passed does not run.
+
+The sockets listen while the hooks run. A process that starts on its own answers 503 to every request until it is ready,
+with `Retry-After: 1`; `/_rt/live` answers 200. One that takes the listeners of another process accepts nothing until it
+is ready, because the other one still answers.
+
+A program without a `fetch` runs these hooks too, once its modules are initialized.
+
+### `onStop`
+
+```ts
+function onStop(f: (core: CoreId) => void | Promise<void>): void;
+```
+
+Runs `f` on every core after draining (section 7.5, step 4); then database pools close. The hook that was added last runs
+first. One that throws does not stop the others: its stack goes to the log, and the process ends with 1. All of them have
+the time of `shutdown.drain`, counted from the end of the last request, and what does not end in it counts as an error.
+
+### `onReload`
+
+```ts
+function onReload(f: () => void | Promise<void>): void;
+```
+
+Runs `f` on every core on `SIGHUP`, after the configuration reload (039). What it throws goes to the log, and the process
+goes on. A `SIGHUP` that comes while the hooks run is not repeated.
+
+### `<app> --rt-info`
+
+```ts
+<app> --rt-info
+```
+
+Prints the build manifest (013) as JSON and exits.
+
+### `<app> --rt-licenses`
+
+```ts
+<app> --rt-licenses
+```
+
+Prints the license notices of the runtime (D-015) and exits.
+
+### `<app> --handover`
+
+```ts
+<app> --handover <socket-path>
+```
+
+Starts by taking the listeners of the process serving at `<socket-path>` (D-022) for an update without closing
+connections. It is the first argument; the program sees the ones after it. The process before goes on until this one is
+ready, and also when this one ends before that. Then it drains as on `SIGTERM`, and this one waits at the same path for
+the next. This one says `READY=1` when no core of the other accepts connections, or a second later if one is in a long
+turn. With nobody at the path the process starts as any other. In a program without a `fetch` the option is one more
+of its arguments.
+
+### `[database]` `migrate`
+
+```toml
+[database]
+migrate = true
+```
+
+A server that imports `rt:sql` applies the files of the folder `migrations/` that its database does not have (036), before
+it listens. Core 0 does it, the others wait for it, and each file is a line in the log. The folder is in the current one, and
+the database is the one that `useDatabase` gave without a name. When a migration fails the process ends with 1; one that
+takes the listeners of another leaves it as it was. Several processes that start at once run each file once.
+
+### `<app> --check-config`
+
+```ts
+<app> --check-config
+```
+
+Loads and validates the configuration (039), prints the result and exits 0 or 78. It is the first argument. Every problem
+that it finds goes to the standard error, one in each line, and nothing starts. In a program that defines settings, the
+modules run on one core up to its first `defineConfig`, which reads them and ends the process.
+
+### `[shutdown]`
+
+```toml
+[shutdown]
+delay = "0s"
+drain = "30s"
+```
+
+`delay` is how long the process goes on taking connections after the first `SIGTERM` or `SIGINT`, while `/_rt/health`
+already answers 503. `drain` is how long the requests that were accepted have to end; those that are left are cancelled.
+A connection without requests closes one second after the end begins, for its client may be sending one.
+
+### `RT_* variables`
+
+```ts
+RT_CORES, RT_REACTOR, RT_LOG, RT_CONFIG, RT_BACKTRACE, RT_GC_VERIFY, RT_GC_STRESS, PORT, TZ
+```
+
+The environment variables the executable reads, each documented with its default.

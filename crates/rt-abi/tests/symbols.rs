@@ -32,15 +32,11 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-turns.md",
         "api-rt-abi-web.md",
         "api-weak-cells.md",
-        "../../026-rt-json/contracts/api-rt-abi-json.md",
+        "api-rt-abi-json.md",
     ];
-    let mut text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
-    let others = [
-        "060-ffi/contracts/ffi-calls.md",
-        "039-rt-cli-config/contracts/api-process.md",
-        "055-rt-test-and-bench/contracts/api-test-process.md",
-    ];
-    text.extend(others.map(|file| read(&format!("../../specs/{file}"))));
+    let mut text = files.map(|file| read(&format!("../../contracts/{file}"))).concat();
+    let others = ["ffi-calls.md", "api-process.md", "api-test-process.md"];
+    text.extend(others.map(|file| read(&format!("../../contracts/{file}"))));
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
 

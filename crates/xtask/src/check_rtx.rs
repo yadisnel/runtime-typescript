@@ -1,13 +1,10 @@
-//! `cargo xtask check-rtx` (040 FR-013 to FR-015): the page of each experimental module, the decision that made one
-//! stable, and the release notes that announce a removal one minor release before it.
+//! `cargo xtask check-rtx` (040 FR-013 to FR-015): the page of each experimental module, and the release notes that announce a removal one minor release before it.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use rt_project::rtx::{Experimental, Release, Status, all};
 
-/// The decisions, where a stabilization is recorded.
-const DECISIONS: &str = "docs/decisions.md";
 /// The release notes, one file per minor release (`1.2.md`).
 const RELEASES: &str = "docs/releases";
 /// The sections of the release notes.
@@ -24,7 +21,6 @@ const TERM: u32 = 2;
 pub fn check(root: &Path, next: &str) -> Result<Vec<String>, String> {
     let next = Release::parse(next).ok_or_else(|| format!("`{next}` is not a version"))?;
     let notes = notes(root);
-    let decisions = std::fs::read_to_string(root.join(DECISIONS)).unwrap_or_default();
     let mut found = Vec::new();
     for (name, read) in all(root) {
         let folder = format!("std/rtx/{name}");
@@ -32,7 +28,7 @@ pub fn check(root: &Path, next: &str) -> Result<Vec<String>, String> {
             found.push(format!("{folder} has no mod.ts"));
         }
         match read {
-            Ok(module) => found.extend(module_findings(root, &module, next, &notes, &decisions)),
+            Ok(module) => found.extend(module_findings(root, &module, next, &notes)),
             Err(why) => found.push(format!("{folder}/README.md {why}")),
         }
     }
@@ -45,15 +41,9 @@ fn module_findings(
     module: &Experimental,
     next: Release,
     notes: &BTreeMap<Release, String>,
-    decisions: &str,
 ) -> Vec<String> {
     let page = format!("std/rtx/{}/README.md", module.name);
     let mut found = Vec::new();
-    let specifications = std::fs::read_dir(root.join("specs")).into_iter().flatten().flatten();
-    let owner = format!("{}-", module.specification);
-    if !specifications.into_iter().any(|entry| entry.file_name().to_string_lossy().starts_with(&owner)) {
-        found.push(format!("{page} names the specification {}, which does not exist", module.specification));
-    }
     match module.status {
         Status::Experimental if next.0 > module.since.0 || next.1 > module.since.1 + TERM => found.push(format!(
             "{page} is experimental since {}: after {TERM} minor releases a module becomes stable or leaves",
@@ -63,9 +53,6 @@ fn module_findings(
         Status::StableIn(_) => {
             if !root.join("std").join(&module.name).join("mod.ts").is_file() {
                 found.push(format!("{page} says that it is stable, and there is no std/{}/mod.ts", module.name));
-            }
-            if !decisions.contains(&format!("Stabilization of `rtx:{}`", module.name)) {
-                found.push(format!("{DECISIONS} has no decision \"Stabilization of `rtx:{}`\"", module.name));
             }
         }
         Status::RemovedIn(release) if next >= release => {

@@ -81,10 +81,10 @@ mod tests {
     #[test]
     fn the_signatures_are_those_of_the_contract() {
         let contracts = [
-            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
-            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-numbers.md"),
-            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-strings.md"),
-            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
+            include_str!("../../contracts/api-rt-abi.md"),
+            include_str!("../../contracts/api-rt-abi-numbers.md"),
+            include_str!("../../contracts/api-rt-abi-strings.md"),
+            include_str!("../../contracts/api-rt-abi-turns.md"),
         ];
         for function in Runtime::ALL {
             let start = format!("fn {}(", function.name());

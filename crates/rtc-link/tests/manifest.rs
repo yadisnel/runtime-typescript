@@ -30,7 +30,7 @@ fn manifest() -> Manifest {
 
 #[test]
 fn the_manifest_has_the_fields_of_its_contract() {
-    let contract = include_str!("../../../specs/013-linking-and-binary/contracts/manifest.md");
+    let contract = include_str!("../../contracts/manifest.md");
     let table = contract.lines().skip_while(|line| !line.starts_with("| Field |")).skip(2);
     let rows = table.take_while(|line| line.starts_with('|')).filter_map(|row| row.split('|').nth(1));
     let documented: Vec<&str> = rows.flat_map(|cell| cell.split('`').skip(1).step_by(2)).collect();

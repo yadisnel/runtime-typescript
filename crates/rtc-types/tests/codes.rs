@@ -11,7 +11,7 @@ use rtc_types::{File, check};
 
 #[test]
 fn the_codes_are_the_rows_of_the_contract() {
-    let contract = include_str!("../../../specs/007-type-checker/contracts/type-codes.md");
+    let contract = include_str!("../../contracts/type-codes.md");
     let rows: Vec<(String, String, String)> = contract
         .lines()
         .filter_map(|line| line.strip_prefix("| `type::"))
@@ -88,7 +88,7 @@ fn a_number_of_two_codes_is_reported_with_the_code_chosen_by_the_check() {
 
 #[test]
 fn the_strict_codes_are_those_of_the_rules_of_003() {
-    let contract = include_str!("../../../specs/003-strict-language/contracts/strict-rules.md");
+    let contract = include_str!("../../contracts/strict-rules.md");
     let mut named: Vec<&str> = contract
         .match_indices("`strict::")
         .map(|(at, _)| {

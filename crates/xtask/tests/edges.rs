@@ -20,10 +20,11 @@ fn repo(tag: &str) -> PathBuf {
     ));
     let _ = fs::remove_dir_all(&root);
     write(&root, "Cargo.lock", "version = 4\n");
+    write(&root, "third-party/files.md", "# Files\n");
     write(
         &root,
-        "docs/origin.md",
-        "# Origin\n\n## Copied code\n\n| Source crate | rt crate |\n| --- | --- |\n| `x` | `rt-engine` |\n",
+        "third-party/README.md",
+        "# Origin\n\n## Imported code\n\n| Original | rt crate |\n| --- | --- |\n| `x` | `rt-engine` |\n",
     );
     root
 }
@@ -73,11 +74,13 @@ fn every_finding_has_a_message_naming_its_subject() {
 fn engine_without_dependencies_and_parenthesised_licenses_pass() {
     let root = repo("engine");
     write(&root, "crates/rt-engine/Cargo.toml", "[package]\nname = \"rt-engine\"\nlicense = \"(MIT OR Apache-2.0)\"\n");
-    let row = "| `Cargo.toml` | `crates/rt-engine/Cargo.toml` | `00` | adapted | rename |";
-    let doc = fs::read_to_string(root.join("docs/origin.md")).expect("doc");
+    write(&root, "crates/rt-engine/LICENSE", "MIT\n");
+    write(&root, "crates/rt-engine/NOTICE", "x\n");
+    let row = "| `x` | `crates/rt-engine/` | `00` | adapted | rename |";
+    let doc = fs::read_to_string(root.join("third-party/files.md")).expect("doc");
     write(
         &root,
-        "docs/origin.md",
+        "third-party/files.md",
         &format!(
             "{doc}\n| Source file | Destination file | SHA-256 at copy | State | Changes |\n| --- | --- | --- | --- | --- |\n{row}\n"
         ),
@@ -130,10 +133,10 @@ fn origin_write_on_a_repository_sorts_blocks_and_reports_a_missing_file() {
         xtask::import::import(&root, &src.join(name), "c", &format!("rt-{name}")).expect("import");
     }
     assert_eq!(run(&root, &["origin", "--write"]), Result::Ok(()));
-    let doc = fs::read_to_string(root.join("docs/origin.md")).expect("doc");
+    let doc = fs::read_to_string(root.join("third-party/files.md")).expect("doc");
     assert!(doc.find("`crates/rt-a`").expect("a") < doc.find("`crates/rt-b`").expect("b"));
-    fs::remove_file(root.join("docs/origin.md")).expect("remove");
-    assert!(matches!(run(&root, &["origin", "--check"]), Err(Error::Failed(m)) if m.contains("origin.md")));
+    fs::remove_file(root.join("third-party/files.md")).expect("remove");
+    assert!(matches!(run(&root, &["origin", "--check"]), Err(Error::Failed(m)) if m.contains("files.md")));
     let _ = fs::remove_dir_all(root);
 }
 

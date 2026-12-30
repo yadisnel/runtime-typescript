@@ -1,0 +1,111 @@
+# Contract: forms and optimistic UI
+
+Exports of `rt:ui` and `rt:http` for forms.
+
+### `useActionState`
+
+```ts
+function useActionState<I, O, S>(action: Action<I, O>, initial: S, reduce?: (state: S, result: O) => S): [state: () => S, submit: (input: I | FormData) => Promise<void>, pending: () => boolean];
+```
+
+Island hook with the semantics of React's `useActionState`: the state after each submission, pending flag, and the same state returned when the form was posted without JavaScript (FR-014).
+
+Without `reduce` the state is the last result. Submissions go one after another, in the order of the calls, and each `reduce`
+gets the state that the one before left. When one fails, its promise and those of the submissions that wait behind it are
+rejected with that error, and the state stays. `pending` is true until the last one ends.
+
+### `useOptimistic`
+
+```ts
+function useOptimistic<S, A>(state: () => S, apply: (state: S, change: A) => S): [optimistic: () => S, add: (change: A) => void];
+```
+
+Shows a change at once; when the action settles, the real state replaces it; on error the change is rolled back.
+
+The action of a change is the first one that is called after `add` in the same handler. When none is, it is the one that is
+under way, and without any the change goes away at once. The change stays until the queries that the action makes old
+have their new outputs.
+
+### `useFormStatus`
+
+```ts
+function useFormStatus(): { pending: () => boolean; data: () => FormData | null; method: () => string };
+```
+
+Status of the enclosing `Form`, for submit buttons.
+
+The form is the one around the component in the page, which may be outside its island. It is pending from its `submit` event
+until another page comes, or, when the handler of the event cancels it and calls an action, until that call ends. While
+nothing is sent, `data` gives `null` and `method` an empty text.
+
+### `ActionResult`
+
+```ts
+type ActionResult<O> = { ok: true; value: O } | { ok: false; fieldErrors: HashMap<string, string[]>; formError?: string | undefined; values: HashMap<string, string> };
+```
+
+What a form action returns to the page: validation errors keyed by field with the submitted values, so the form re-renders filled in.
+
+### `formAction`
+
+```ts
+function formAction<I, O>(f: (ctx: Ctx, input: I) => Promise<O>, options?: FormActionOptions): FormAction<I, O>;
+interface FormActionOptions { invalidates?: AnyQuery[] | "page"; secrets?: string[] }
+```
+
+An action that validates its input from form fields (048) and returns `ActionResult` instead of throwing on validation errors.
+An `FnError` under 500 that `f` throws becomes a result too: its fields go to `fieldErrors`, and the message of one without
+fields to `formError`. Any other error is thrown. It always asks for the CSRF token.
+
+`values` has no field of `secrets`, none whose name has `passw` or `pwd` in it, and none that a field `rt-secret` of the
+form names; `Field` adds that one for `type="password"`.
+
+### `FormAction.prototype.call`
+
+```ts
+call(ctx: Ctx, input: I | FormData): Promise<ActionResult<O>>;
+```
+
+Calls it in the server, without a request.
+
+### `FormAction.prototype.resultOf`
+
+```ts
+resultOf(ctx: Ctx): ActionResult<O> | undefined;
+```
+
+What the action left for the page of `ctx`, which only the first call gets. A page with a `Form` needs it for the value of
+a form that went well: `Form` takes the result of one that failed, unless the page has taken it before.
+
+### `Form state without JavaScript`
+
+```ts
+POST of a form → 303 to the page with a sealed one-time flash cookie
+```
+
+When JavaScript is off, the action result (errors and submitted values, never secrets or passwords) travels in a sealed flash cookie of at most 4 KiB, read once by the next render of the page
+within a minute. When the values do not fit, the errors go alone; when these do not either, the first one goes as
+`formError`. An output that does not fit is left out. The secret `RT_SECRET` seals it, the same in every replica; a program
+without it uses a random one until it ends.
+
+### `Field`
+
+```ts
+function Field(props: { name: string; label: string } & JSX.InputHTMLAttributes): JSX.Element;
+```
+
+A labelled input wired to `ActionResult`: shows its errors with `aria-invalid` and `aria-describedby`, keeps its value after a failed submission.
+Every other attribute goes to the `input`. What the person wrote takes the place of `value`, and what they chose that of
+`checked`. What is inside `Field` goes after the `input` as its help.
+
+The result comes from the `Form` around it, which shows `formError` in a `<p role="alert">` before what it has inside. When a
+page has several forms of the same action, give each one an `id`: the result goes to the form that was sent, whose `id`
+travels in the field `rt-form`.
+
+### `uploadProgress`
+
+```ts
+function uploadProgress(form: () => HTMLFormElement): () => { loaded: i64; total: i64 } | null;
+```
+
+Upload progress of a multipart submission from an island.

@@ -1,4 +1,4 @@
-// The tags of `rt:sql` as `specs/036-rt-sql-and-drivers/contracts/api-rt-sql.md` declares them.
+// The tags of `rt:sql` as `contracts/api-rt-sql.md` declares them.
 export type SqlValue = string | number | boolean | null | SqlFragment;
 export declare class SqlFragment {
   private constructor();

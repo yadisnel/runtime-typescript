@@ -27,7 +27,7 @@ use crate::temp::TempDir;
 /// The folder of the selection and of the harness, under the repository.
 pub const FOLDER: &str = "crates/rt-std-lang/test262";
 /// The contracts whose members the tests are of.
-const CONTRACTS: &str = "specs/019-language-core/contracts";
+const CONTRACTS: &str = "contracts/language";
 /// The harness with types, in [`FOLDER`].
 const HARNESS: &str = "harness.ts";
 /// The files of the harness of the suite that [`HARNESS`] and the rewrite stand for.

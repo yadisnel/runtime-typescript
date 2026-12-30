@@ -9,4 +9,4 @@ the public domain under CC0-1.0 and licensed under the Apache License, Version
 LICENSE_A2LLVM).
 
 The rt project changed these files: every change is listed in the inventory of
-docs/origin.md, under crates/rt-blake3.
+third-party/files.md, under crates/rt-blake3.

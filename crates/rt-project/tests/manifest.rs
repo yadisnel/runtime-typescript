@@ -280,7 +280,7 @@ fn sizes_and_durations_have_their_units() {
 
 #[test]
 fn the_schema_has_the_keys_of_the_contract() {
-    let contract = include_str!("../../../specs/040-cli-and-project/contracts/manifest-schema.md");
+    let contract = include_str!("../../contracts/manifest-schema.md");
     let first_cells = contract.lines().filter_map(|line| line.strip_prefix("| ")?.split(" | ").next());
     let named = first_cells.flat_map(|cell| cell.split('`').skip(1).step_by(2)).map(|key| key.trim_matches(['[', ']']));
     let mut section = String::new();
@@ -303,7 +303,7 @@ fn the_schema_has_the_keys_of_the_contract() {
 
 #[test]
 fn a_default_is_a_right_value_and_the_one_of_the_contract() {
-    let contract = include_str!("../../../specs/040-cli-and-project/contracts/manifest-schema.md");
+    let contract = include_str!("../../contracts/manifest-schema.md");
     for (key, value) in DEFAULTS {
         let (table, name) = key.split_once('.').expect("a table and a key");
         let package = "[package]\nname = \"a\"\nversion = \"1.0.0\"\n";

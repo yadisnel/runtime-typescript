@@ -25,7 +25,7 @@ rt-std-telemetry = { path = "../rt-std-telemetry" }
 rt-std-redis = { path = "../rt-std-redis" }
 rt-std-storage = { path = "../rt-std-storage" }
 
-# The lints of the workspace, with `unsafe` allowed (constitution, technical constraints) and its comment required.
+# The lints of the workspace, with `unsafe` allowed and its comment required.
 [lints.rust]
 unsafe_code = "allow"
 unsafe_op_in_unsafe_fn = "deny"

@@ -21,9 +21,9 @@ use crate::text::{Part, fill, parts, trim, unit_matches, units};
 const POINTERS: (u32, u32) = (kind::POINTER, 8);
 /// An element that is a byte.
 const BYTES: (u32, u32) = (kind::RAW, 1);
-/// The bytes from which the string that a loop builds is in an append buffer. Measured on arm64 with appends of 10 bytes
-/// (`docs/tracking.md`): up to 120 bytes a concatenation costs 13 to 23 ns, and a buffer from the start 40 to 70; from
-/// 500 bytes on the buffer costs about 20 ns, and a concatenation 40 or more.
+/// The bytes from which the string that a loop builds is in an append buffer. Measured on arm64 with appends of 10
+/// bytes: up to 120 bytes a concatenation costs 13 to 23 ns, and a buffer from the start 40 to 70; from 500 bytes on
+/// the buffer costs about 20 ns, and a concatenation 40 or more.
 const BUILD_FROM: usize = 128;
 /// U+FFFD, which takes the bytes of a lone surrogate.
 const REPLACEMENT: [u8; 3] = [0xEF, 0xBF, 0xBD];

@@ -1,6 +1,6 @@
 //! Shared enums: durability mode.
 
-/// Durability mode of a write (constitution, principle IV).
+/// Durability mode of a write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 #[repr(u8)]
 pub enum Durability {

@@ -81,7 +81,7 @@ fn a_rewrite_leaves_no_diagnostic_of_its_code() {
 
 #[test]
 fn the_contract_lists_every_code_with_a_rewrite() {
-    let contract = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../specs/016-diagnostics/contracts/rewrites.md");
+    let contract = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/rewrites.md");
     let text = std::fs::read_to_string(contract).expect("the contract");
     let rows = text.lines().filter_map(|line| line.strip_prefix("| `")?.split('`').next().map(str::to_owned));
     let expected: BTreeSet<String> = WITH_REWRITE.iter().map(|code| code.name().to_owned()).collect();

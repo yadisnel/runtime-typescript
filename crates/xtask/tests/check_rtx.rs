@@ -16,7 +16,6 @@ impl Repository {
         );
         repository.write("std/rtx/thing/README.md", &page);
         repository.write("std/rtx/thing/mod.ts", "");
-        repository.write("specs/040-cli/spec.md", "");
         for (path, text) in files {
             repository.write(path, text);
         }
@@ -55,13 +54,9 @@ fn this_repository_is_right() {
 }
 
 #[test]
-fn a_page_is_whole_and_its_specification_exists() {
+fn a_page_is_whole() {
     let repository = Repository::new("page", "experimental", &[("std/rtx/other/README.md", "# Other\n")]);
     let expected = ["std/rtx/other has no mod.ts", "std/rtx/other/README.md does not start with `+++`"];
-    assert_eq!(repository.found("1.1.0"), expected);
-    std::fs::remove_dir_all(repository.0.join("std/rtx/other")).expect("removed");
-    std::fs::remove_dir_all(repository.0.join("specs/040-cli")).expect("removed");
-    let expected = ["std/rtx/thing/README.md names the specification 040, which does not exist"];
     assert_eq!(repository.found("1.1.0"), expected);
 }
 
@@ -77,15 +72,11 @@ fn two_minor_releases_are_the_term() {
 }
 
 #[test]
-fn a_stable_module_has_its_new_name_and_its_decision() {
+fn a_stable_module_has_its_new_name() {
     let repository = Repository::new("stable", "stable in 1.2", &[]);
-    let expected = [
-        "std/rtx/thing/README.md says that it is stable, and there is no std/thing/mod.ts",
-        "docs/decisions.md has no decision \"Stabilization of `rtx:thing`\"",
-    ];
+    let expected = ["std/rtx/thing/README.md says that it is stable, and there is no std/thing/mod.ts"];
     assert_eq!(repository.found("1.2.0"), expected);
     repository.write("std/thing/mod.ts", "");
-    repository.write("docs/decisions.md", "## D-100. Stabilization of `rtx:thing`\n");
     assert_eq!(repository.found("1.2.0"), Vec::<String>::new());
 }
 

@@ -1,7 +1,6 @@
 //! The plaintext server of the `TechEmpower` tests, built directly on `rt-runtime` (002 SC-003): every core listens on
 //! the port of `RT_PLAINTEXT_PORT` (8080 by default) and answers each request of a keep-alive connection, pipelined
-//! ones included, with `Hello, World!`. `bench/scenarios/engine-plaintext` loads it with `wrk`. With
-//! `RT_PLAINTEXT_BLOCKING_CALLS=n` each core also keeps `n` blocking calls of 10 ms of CPU work in flight, on a pool of
+//! ones included, with `Hello, World!`. With `RT_PLAINTEXT_BLOCKING_CALLS=n` each core also keeps `n` blocking calls of 10 ms of CPU work in flight, on a pool of
 //! `RT_CORES × n` threads, the load of `bench/scenarios/blocking-interference` (SC-005).
 
 #[cfg(target_os = "linux")]

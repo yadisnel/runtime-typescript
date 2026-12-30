@@ -11,4 +11,4 @@ This crate holds code of two projects:
   and LICENSE-APACHE): the Blowfish cipher and its tables.
 
 The rt project changed these files: every change is listed in the inventory of
-docs/origin.md, under crates/rt-bcrypt.
+third-party/files.md, under crates/rt-bcrypt.

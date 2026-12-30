@@ -6,4 +6,4 @@ developers, under the MIT license or the Apache License 2.0 (see LICENSE-MIT and
 LICENSE-APACHE).
 
 The rt project changed these files: every change is listed in the inventory of
-docs/origin.md, under crates/rt-scrypt.
+third-party/files.md, under crates/rt-scrypt.

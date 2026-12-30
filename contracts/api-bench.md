@@ -1,0 +1,104 @@
+# Contract: the benchmark scenarios
+
+Scenarios, their method and targets.
+
+### `bench/run.sh`
+
+```ts
+bench/run.sh <scenario> [--rounds 3] [--cores <n>] [--targets rt,node,bun,axum] [--out bench/results/]
+bench/run.sh --table
+```
+
+Builds each application, checks that each address answers what it must, runs the warm-up and the rounds, writes the result
+with the machine and the versions, and prints the table. The server has `--cores` cores, half of the machine by default, and
+the load generator has the others. The applications take turns in each round, each with 10 connections to the database for
+each core. One that does not start, that answers something else or whose load has an error has its reason in the table in
+place of its numbers. A round in which heat slowed a core down is measured again.
+
+`--table` writes the table of `bench/README.md` from the last result of each scenario on each architecture. The run ends
+with 1 when `reference` finds a problem, and with 2 when an argument is wrong or something that it needs is missing.
+
+### `scenario plaintext`
+
+```ts
+TechEmpower plaintext: GET /plaintext, pipelined 16, 256 to 16,384 connections
+```
+
+Throughput target: same order as axum (chapter 14).
+
+### `scenario json`
+
+```ts
+TechEmpower JSON serialization
+```
+
+Same order as axum.
+
+### `scenario db`
+
+```ts
+TechEmpower single query, multiple queries (20), fortunes, updates on PostgreSQL 17
+```
+
+Same order as axum with `tokio-postgres`.
+
+### `scenario latency`
+
+```ts
+Constant-rate load with `oha --latency-correction` at 50 % and 80 % of the measured maximum
+```
+
+p99 stable over 10 minutes with no GC spikes (p99.9 within 2 × p50).
+
+### `scenario startup`
+
+```ts
+Time from `exec` to the first 200 on `/_rt/health`
+```
+
+Under 50 ms.
+
+### `scenario size`
+
+```ts
+`rt build --release` of `examples/fullstack`, stripped
+```
+
+Under 20 MB.
+
+### `scenario slow-clients`
+
+```ts
+10,000 connections that send the head of their request, one byte per second
+```
+
+Memory per in-flight request: a few KiB (under 8 KiB).
+
+### `scenario dev-cycle`
+
+```ts
+`examples/modules-200`: save a route file, time to the new response under `rt dev`
+```
+
+The project gets a route `src/routes/bench.ts` that answers a number. A round starts `rt dev`, saves the file once without
+counting it and then ten times with another number, and its result is the median of the ten.
+
+Under 300 ms.
+
+### `scenario client`
+
+```ts
+The client of `rt:http` and `reqwest`, 256 requests at a time against the axum application
+```
+
+At least 90 % of the requests per second of `reqwest` (034 SC-002).
+
+### `scenario reference`
+
+```ts
+The subset run by the gate on hot-path changes: plaintext, json, latency at 50 %, startup
+```
+
+A change worse by more than 10 % is justified or reverted (principle VIII). The baseline is
+`bench/scenarios/reference/<architecture>.json`, a result of the same machine. Rounds that vary more than 10 % cannot say that
+a build is right, so they fail too and ask for an idle machine.

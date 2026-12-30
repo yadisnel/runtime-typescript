@@ -18,65 +18,60 @@ use library::{checked, declared_folder, modules, root, split};
 
 /// Each contract, with the modules that export what it declares.
 const CONTRACTS: [(&str, &[&str]); 49] = [
-    ("015-comptime/contracts/api-rt-comptime.md", &["comptime"]),
-    ("022-rt-num/contracts/api-rt-num.md", &["num"]),
-    ("023-rt-collections/contracts/api-rt-collections.md", &["collections"]),
-    ("024-rt-bytes/contracts/api-rt-bytes.md", &["bytes"]),
-    ("025-rt-text/contracts/api-rt-text.md", &["text"]),
-    ("026-rt-json/contracts/api-rt-json.md", &["json"]),
-    ("027-rt-encoding/contracts/api-rt-encoding.md", &["encoding"]),
-    ("028-rt-time/contracts/api-rt-time.md", &["time"]),
-    ("029-rt-result/contracts/api-rt-result.md", &["result"]),
-    ("030-rt-core-sync-timer/contracts/api-rt-core.md", &["core"]),
-    ("030-rt-core-sync-timer/contracts/api-rt-sync.md", &["sync"]),
-    ("030-rt-core-sync-timer/contracts/api-rt-timer.md", &["timer"]),
-    ("031-rt-fs/contracts/api-rt-fs.md", &["fs"]),
-    ("032-rt-net/contracts/api-rt-net.md", &["net"]),
-    ("033-rt-http-server/contracts/api-rt-http-server.md", &["http"]),
-    ("034-rt-http-client/contracts/api-rt-http-client.md", &["http"]),
-    ("035-rt-ws-sse/contracts/api-rt-sse.md", &["sse"]),
-    ("035-rt-ws-sse/contracts/api-rt-ws.md", &["ws"]),
-    ("036-rt-sql-and-drivers/contracts/api-rt-mysql.md", &["mysql"]),
-    ("036-rt-sql-and-drivers/contracts/api-rt-postgres.md", &["postgres"]),
-    ("036-rt-sql-and-drivers/contracts/api-rt-sql.md", &["sql"]),
-    ("036-rt-sql-and-drivers/contracts/api-rt-sqlite.md", &["sqlite"]),
-    ("037-rt-redis-cache-nats/contracts/api-rt-cache.md", &["cache"]),
-    ("037-rt-redis-cache-nats/contracts/api-rt-nats.md", &["nats"]),
-    ("037-rt-redis-cache-nats/contracts/api-rt-redis.md", &["redis"]),
-    ("038-rt-log/contracts/api-rt-log.md", &["log"]),
-    ("039-rt-cli-config/contracts/api-rt-cli.md", &["cli"]),
-    ("039-rt-cli-config/contracts/api-rt-config.md", &["config"]),
-    ("042-rt-ui-ssr/contracts/api-rt-ui.md", &["ui"]),
-    ("043-islands-and-static-pages/contracts/api-islands.md", &["ui"]),
-    ("044-server-functions/contracts/api-forms.md", &["http", "ui"]),
-    ("045-assets/contracts/api-assets.md", &["ui"]),
-    ("044-server-functions/contracts/api-jobs.md", &["http"]),
-    ("044-server-functions/contracts/api-server-functions.md", &["http"]),
-    ("046-rt-crypto/contracts/api-rt-crypto.md", &["crypto"]),
-    ("047-rt-auth/contracts/api-rt-auth.md", &["auth"]),
-    ("048-rt-validate/contracts/api-rt-validate.md", &["validate"]),
-    ("049-rt-i18n/contracts/api-rt-i18n.md", &["i18n"]),
-    ("050-rt-mail/contracts/api-rt-mail.md", &["mail"]),
-    ("051-rt-storage-and-images/contracts/api-rt-storage.md", &["storage"]),
-    ("053-observability/contracts/api-observability.md", &["metrics", "trace"]),
-    ("053-observability/contracts/api-insights.md", &["http"]),
-    ("054-production-lifecycle/contracts/api-lifecycle.md", &["http"]),
-    ("055-rt-test-and-bench/contracts/api-rt-test.md", &["test"]),
-    ("060-ffi/contracts/api-rt-ffi.md", &["ffi"]),
-    ("066-data-cache-and-partial-prerendering/contracts/api-cache.md", &["cache"]),
-    ("067-client-router-and-navigation/contracts/api-router.md", &["ui"]),
-    ("068-metadata-seo-and-page-resources/contracts/api-metadata.md", &["ui"]),
-    ("069-content-and-mdx/contracts/api-content.md", &["content"]),
+    ("api-rt-comptime.md", &["comptime"]),
+    ("api-rt-num.md", &["num"]),
+    ("api-rt-collections.md", &["collections"]),
+    ("api-rt-bytes.md", &["bytes"]),
+    ("api-rt-text.md", &["text"]),
+    ("api-rt-json.md", &["json"]),
+    ("api-rt-encoding.md", &["encoding"]),
+    ("api-rt-time.md", &["time"]),
+    ("api-rt-result.md", &["result"]),
+    ("api-rt-core.md", &["core"]),
+    ("api-rt-sync.md", &["sync"]),
+    ("api-rt-timer.md", &["timer"]),
+    ("api-rt-fs.md", &["fs"]),
+    ("api-rt-net.md", &["net"]),
+    ("api-rt-http-server.md", &["http"]),
+    ("api-rt-http-client.md", &["http"]),
+    ("api-rt-sse.md", &["sse"]),
+    ("api-rt-ws.md", &["ws"]),
+    ("api-rt-mysql.md", &["mysql"]),
+    ("api-rt-postgres.md", &["postgres"]),
+    ("api-rt-sql.md", &["sql"]),
+    ("api-rt-sqlite.md", &["sqlite"]),
+    ("api-rt-cache.md", &["cache"]),
+    ("api-rt-nats.md", &["nats"]),
+    ("api-rt-redis.md", &["redis"]),
+    ("api-rt-log.md", &["log"]),
+    ("api-rt-cli.md", &["cli"]),
+    ("api-rt-config.md", &["config"]),
+    ("api-rt-ui.md", &["ui"]),
+    ("api-islands.md", &["ui"]),
+    ("api-forms.md", &["http", "ui"]),
+    ("api-assets.md", &["ui"]),
+    ("api-jobs.md", &["http"]),
+    ("api-server-functions.md", &["http"]),
+    ("api-rt-crypto.md", &["crypto"]),
+    ("api-rt-auth.md", &["auth"]),
+    ("api-rt-validate.md", &["validate"]),
+    ("api-rt-i18n.md", &["i18n"]),
+    ("api-rt-mail.md", &["mail"]),
+    ("api-rt-storage.md", &["storage"]),
+    ("api-observability.md", &["metrics", "trace"]),
+    ("api-insights.md", &["http"]),
+    ("api-lifecycle.md", &["http"]),
+    ("api-rt-test.md", &["test"]),
+    ("api-rt-ffi.md", &["ffi"]),
+    ("api-cache.md", &["cache"]),
+    ("api-router.md", &["ui"]),
+    ("api-metadata.md", &["ui"]),
+    ("api-content.md", &["content"]),
 ];
 
 /// The contracts with symbols that the library does not have yet: those of the specifications with tasks to do.
-const NOT_WHOLE: [&str; 5] = [
-    "033-rt-http-server/contracts/api-rt-http-server.md",
-    "042-rt-ui-ssr/contracts/api-rt-ui.md",
-    "043-islands-and-static-pages/contracts/api-islands.md",
-    "044-server-functions/contracts/api-forms.md",
-    "047-rt-auth/contracts/api-rt-auth.md",
-];
+const NOT_WHOLE: [&str; 5] =
+    ["api-rt-http-server.md", "api-rt-ui.md", "api-islands.md", "api-forms.md", "api-rt-auth.md"];
 
 /// The module that only the code of the compiler imports, which the documentation leaves out.
 const OF_COMPILER: &str = "ffi";
@@ -125,7 +120,7 @@ fn declares(module: &str, name: &str, code: &str) -> bool {
 fn the_declarations_are_those_of_the_contracts() {
     let mut problems = Vec::new();
     for (contract, exporting) in CONTRACTS {
-        let text = fs::read_to_string(root().join("specs").join(contract)).expect("the contract");
+        let text = fs::read_to_string(root().join("contracts").join(contract)).expect("the contract");
         let of_module = |name: &&str| fs::read_to_string(declared_folder(name).join("mod.ts")).expect("the module");
         let modules: Vec<String> = exporting.iter().map(|name| flat(&of_module(name))).collect();
         let symbols = symbols(&text);
@@ -165,7 +160,7 @@ fn is_told(items: &[&Item], name: &str) -> bool {
 
 /// The symbols of a contract that the documentation of the library does not have.
 fn untold(library: &Package, contract: &str, exporting: &[&str]) -> Vec<String> {
-    let text = fs::read_to_string(root().join("specs").join(contract)).expect("the contract");
+    let text = fs::read_to_string(root().join("contracts").join(contract)).expect("the contract");
     let is_of = |name: &str| exporting.iter().any(|own| name.split('/').next() == Some(&format!("rt:{own}")));
     let of_modules = library.modules.iter().filter(|module| is_of(&module.name));
     let items: Vec<&Item> = of_modules.flat_map(|module| &module.items).collect();

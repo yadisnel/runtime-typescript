@@ -1,0 +1,220 @@
+# Contract: `rt:http` client
+
+Exports of `rt:http` for outgoing requests.
+
+### `httpClient`
+
+```ts
+function httpClient(options?: ClientOptions): HttpClient;
+```
+
+A client with its own per-core connection pools: `baseUrl`, `headers`, `timeout` (default 30 s), `connectTimeout` (10 s), `maxConnectionsPerHost` (64 per core), `idleTimeout` (90 s), `http2` (`"auto"` by ALPN), `retry` (the options of `rt:timer` `retry`, applied only to idempotent methods), `proxy` (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` by default), `tls` options of 032, `jar` (a `CookieJar`), `followRedirects` (20), `allowPrivate` and `policy` (an `OutboundPolicy`).
+
+`timeout` is for the whole request, with its redirects, its retries and its body. `retry` has 3 attempts by default. A `Retry-After` in seconds or with a date replaces the wait of `retry`, and an answer whose wait passes `timeout` goes to the program as it is. With `followRedirects` 0 the program gets the redirect; one more redirect than the limit, or one to a URL that is not of HTTP, gives a `NetError` with the code `ERR_HTTP_REDIRECT`. `proxy: null` is for no proxy, also when the environment has one.
+
+A proxy is `http://user:password@host:port` or `https://…`. Each variable may be in lower case, which goes first, or in upper case. `NO_PROXY` has names, which are also those of the names under them, names with a dot before them, which are only the ones under them, addresses, blocks as `10.0.0.0/8`, each name or address with a port or without it, and `*` for all. Requests to `localhost` and to loopback addresses go through no proxy.
+
+### `HttpClient`
+
+```ts
+private constructor();
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `HttpClient.prototype.request`
+
+```ts
+request(method: string, url: string | URL, init?: ClientRequestInit): Promise<Response>;
+```
+
+Returns a standard `Response` whose body streams from the socket.
+
+### `HttpClient.prototype.get`
+
+```ts
+get(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `HttpClient.prototype.post`
+
+```ts
+post(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `HttpClient.prototype.put`
+
+```ts
+put(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `HttpClient.prototype.patch`
+
+```ts
+patch(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `HttpClient.prototype.delete`
+
+```ts
+delete(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `HttpClient.prototype.head`
+
+```ts
+head(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `HttpClient.prototype.getJson`
+
+```ts
+getJson<T>(url: string | URL, init?: ClientRequestInit): Promise<T>;
+```
+
+Validated through `json.parse<T>`; a non-2xx status throws `HttpClientError` with status and body text.
+
+### `HttpClient.prototype.postJson`
+
+```ts
+postJson<B, T>(url: string | URL, body: B, init?: ClientRequestInit): Promise<T>;
+```
+
+Sends `body` as JSON in a POST, with the type `application/json` unless `init.headers` has another. The answer is that of
+`getJson`.
+
+### `HttpClient.prototype.stats`
+
+```ts
+stats(): { open: i32; idle: i32; requests: i64; reused: i64 };
+```
+
+This core's pool statistics.
+
+### `HttpClient.prototype.close`
+
+```ts
+close(): Promise<void>;
+```
+
+Closes this core's idle connections.
+
+### `Cookie`
+
+```ts
+interface Cookie { readonly name: string; readonly value: string; readonly domain: string; readonly hostOnly: boolean; readonly path: string; readonly secure: boolean; readonly httpOnly: boolean; readonly expires?: number }
+```
+
+A cookie of a `CookieJar`. `domain` has no dot before it, `hostOnly` says that the server named no domain, and `expires` is in milliseconds since 1970; without it the cookie ends with the jar.
+
+### `CookieJar`
+
+```ts
+constructor();
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `CookieJar.prototype.get`
+
+```ts
+get(url: string | URL): Cookie[];
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `CookieJar.prototype.set`
+
+```ts
+set(url: string | URL, setCookie: string): void;
+```
+
+RFC 6265 storage rules, including domain and path matching and `Max-Age`. A cookie that the rules refuse is passed over without an error. The jar refuses also a `Domain` without a dot, such as `com`, a `Secure` cookie that came over plain HTTP from another machine, and a name with the prefix `__Host-` or `__Secure-` that does not keep its promise. It keeps 50 cookies of a domain and 3,000 in all, and the oldest one leaves first.
+
+### `CookieJar.prototype.clear`
+
+```ts
+clear(): void;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `CookieJar.prototype.toJSON`
+
+```ts
+toJSON(): CookieJarData;
+```
+
+For persistence; restored with `CookieJar.fromJSON`.
+
+### `CookieJarData`
+
+```ts
+interface CookieJarData { readonly cookies: readonly Cookie[] }
+```
+
+The cookies that have not ended, with the oldest first.
+
+### `CookieJar.fromJSON`
+
+```ts
+static fromJSON(data: CookieJarData): CookieJar;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `HttpClientError`
+
+```ts
+class HttpClientError extends Error { status: i32; url: string; body: string; code: "ERR_HTTP_STATUS" }
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `ClientRequestInit`
+
+```ts
+interface ClientRequestInit extends RequestInit { query?: HashMap<string, string | i64 | boolean> | URLSearchParams; json?: unknown; timeout?: Duration; signal?: AbortSignal }
+```
+
+`body` takes what the global `fetch` takes, and `Bytes`. A stream is read before the request goes, within its `timeout`, so that a
+retry and a redirect can send it again.
+
+`json` serializes with the generated encoder and sets the content type. `signal` ends the request with its reason, also
+between two attempts and while the body comes, and its connection closes.
+
+### `outbound policy`
+
+```ts
+ClientOptions.allowPrivate?: boolean; [http.client] allow = [CIDR…]; deny = [CIDR…]
+```
+
+Destination checks after resolution and on redirects; error `ERR_DESTINATION_BLOCKED`. The address that is checked is the one that the connection uses. `allow` of `rt.toml` is for `fetch` and for the clients without a `policy`, and its `deny` for all of them. `deny` goes before `allow` and `allowPrivate`. The IPv4 address inside an IPv6 one, also behind the translator `64:ff9b::/96`, is the one that counts. A request through a proxy leaves the lookup of the name to the proxy, so the client checks only a host that is an address.
+
+### `strictPolicy`
+
+```ts
+function strictPolicy(): OutboundPolicy;
+```
+
+For the option `policy` of a client. HTTPS only, public addresses only, no redirects to other hosts: for webhooks and user-supplied URLs.
+
+### `OutboundPolicy`
+
+```ts
+interface OutboundPolicy { readonly allowPrivate: boolean; readonly allow: readonly string[]; readonly deny: readonly string[]; readonly strict: boolean }
+```
+
+`allow` and `deny` are blocks of addresses, as `10.0.0.0/8`. `strict` is for HTTPS only and for no redirect to another host.

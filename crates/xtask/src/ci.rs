@@ -1,9 +1,9 @@
-//! `cargo xtask ci` (001 FR-011): the gates of the constitution in order, stopping at the first failure.
+//! `cargo xtask ci` (001 FR-011): the gates in order, stopping at the first failure.
 
 use std::fmt::Write as _;
 use std::time::Instant;
 
-/// Every gate with its arguments, in the order of the constitution.
+/// Every gate with its arguments, in the order in which they run.
 pub const FULL: &[(&str, &[&str])] = &[
     ("fmt", &[]),
     ("lint", &[]),
@@ -19,7 +19,6 @@ pub const FULL: &[(&str, &[&str])] = &[
     ("test262", &["--release"]),
     ("differential", &[]),
     ("bench-reference", &[]),
-    ("specs", &[]),
 ];
 
 /// Number of gates of `--quick`: format, lint, `check-deps` and tests.

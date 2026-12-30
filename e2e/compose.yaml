@@ -1,4 +1,4 @@
-# The services of the system tests, each pinned by digest (`specs/001-foundation/contracts/pinned-tools.md`).
+# The services of the system tests, each pinned by digest.
 services:
   # ACME test server: its directory is https://localhost:14000/dir (032).
   pebble:

@@ -56,7 +56,7 @@ fn place(root: &Path) -> Place {
         ("crates/rt-one/src/LICENSE.rs", "code"),
         ("crates/rt-two/Cargo.toml", "[package]\nname = \"rt-two\"\nlicense = \"Apache-2.0\"\n"),
         ("crates/rtc-link/licenses/musl.txt", "the license of musl"),
-        ("docs/origin.md", "### `crates/rt-two` from `other` at `abc123`\n"),
+        ("third-party/files.md", "### `crates/rt-two` from `other` at `abc123`\n"),
         ("scripts/install.sh", "#!/bin/sh\nKEYS='@KEYS@'\n"),
     ] {
         write(root, path, text);
@@ -256,7 +256,7 @@ fn a_release_is_signed_with_the_last_key_that_can() {
         key("last", ("2026-12-01", "2028-12-31")),
         key("next", ("2028-01-01", "2030-12-31")),
     ];
-    let plan = Plan { root: &folder, folder: &out, version: "0.2.0", commit: "c0ffee", keys: &keys };
+    let plan = Plan { root: &folder, audits: &folder, folder: &out, version: "0.2.0", commit: "c0ffee", keys: &keys };
     let paths = prepare(&plan, &vault(&folder)).expect("a release");
     let names: Vec<String> =
         paths.iter().map(|path| path.file_name().expect("a name").to_string_lossy().into_owned()).collect();
@@ -290,7 +290,7 @@ fn a_release_with_something_wrong_is_not_signed() {
     let out = folder.join("dist");
     let vault = vault(&folder);
     let keys = [key("one", ("2026-01-01", "2026-12-31"))];
-    let plan = Plan { root: &folder, folder: &out, version: "0.2.0", commit: "c0ffee", keys: &keys };
+    let plan = Plan { root: &folder, audits: &folder, folder: &out, version: "0.2.0", commit: "c0ffee", keys: &keys };
     let why = |plan: &Plan<'_>| prepare(plan, &vault).expect_err("an error");
     assert!(why(&plan).contains("linux-x64/manifest.json: "));
     built(&out, LINUX_X64, "0.2.0", DAY);
@@ -316,7 +316,7 @@ fn the_statement_of_provenance_names_the_files_and_the_commit() {
     let key = key("one", ("2026-01-01", "2026-12-31"));
     let pair = Ed25519KeyPair::from_seed(&SEED);
     let here = Path::new(".");
-    let plan = Plan { root: here, folder: here, version: "0.2.0", commit: "c0ffee", keys: &[] };
+    let plan = Plan { root: here, audits: here, folder: here, version: "0.2.0", commit: "c0ffee", keys: &[] };
     let text = provenance(&plan, &[("a.tar.zst".to_owned(), "ab".repeat(32))], (&key, &pair)).expect("a statement");
     let envelope = parse(text.as_bytes()).expect("JSON");
     assert_eq!(at(&envelope, &["payloadType"]).as_str(), Some("application/vnd.in-toto+json"));
@@ -402,12 +402,13 @@ fn a_new_key_goes_to_vault_and_only_its_public_part_is_told() {
 /// Publishes `version` with an answer and a `gh` with this text; gives the result, the question and what `gh` was told.
 fn published(version: &str, answer: &str, text: &str) -> (Result<(), String>, String, String) {
     let folder = TempDir::new("publish").expect("a folder");
-    write(&folder, "docs/audits/external-scope.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
-    write(&folder, "docs/audits/2027-01-01-external-tls.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
+    write(&folder, "audits/external-scope.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
+    write(&folder, "audits/2027-01-01-external-tls.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
     let told = folder.join("told");
     let text = format!("echo \"$*\" >> '{}'\n{text}", told.display());
     let program = program(&folder, "gh", &text);
-    let plan = Plan { root: &folder, folder: &folder, version, commit: "c0ffee", keys: &[] };
+    let plan =
+        Plan { root: &folder, audits: &folder.join("audits"), folder: &folder, version, commit: "c0ffee", keys: &[] };
     let mut question = String::new();
     let mut ask = |asked: &str| {
         asked.clone_into(&mut question);
@@ -438,9 +439,9 @@ fn nothing_is_published_without_the_word_of_the_owner() {
 
 #[test]
 fn nothing_is_published_before_the_external_audit_ends() {
-    // The repository of rt itself, whose audit has no report.
-    let root = repository();
-    let plan = Plan { root: &root, folder: &root, version: "0.2.0", commit: "c0ffee", keys: &[] };
+    let root = TempDir::new("unaudited").expect("a folder");
+    write(&root, "external-scope.md", "## Areas\n\n| Area |\n| --- |\n| TLS |\n");
+    let plan = Plan { root: &root, audits: &root, folder: &root, version: "0.2.0", commit: "c0ffee", keys: &[] };
     let mut ask = |_: &str| -> Result<String, String> { panic!("nobody is asked") };
     let done = publish(&plan, &[], &mut Publisher { program: "gh".to_owned(), ask: &mut ask });
     assert!(done.is_err_and(|why| why.starts_with("a release waits for the external audit: ")));
@@ -475,7 +476,7 @@ fn a_release_that_was_prepared_here_installs() {
     }
     write(&folder, "secret", &hex(&SEED));
     let keys = [key("one", ("2026-01-01", "2026-12-31"))];
-    let plan = Plan { root: &folder, folder: &out, version: "0.2.0", commit: "c0ffee", keys: &keys };
+    let plan = Plan { root: &folder, audits: &folder, folder: &out, version: "0.2.0", commit: "c0ffee", keys: &keys };
     for path in prepare(&plan, &vault(&folder)).expect("a release") {
         let to = out.join(path.file_name().expect("a name"));
         if to != path {

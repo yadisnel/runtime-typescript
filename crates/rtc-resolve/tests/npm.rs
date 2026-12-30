@@ -1,5 +1,5 @@
 //! The npm notes of `module::not-declared` (006 FR-007, T010) and the check that every `rt:` module the table suggests
-//! is a module of the toolchain: while `std/` is being written, a module of a contract of the specifications.
+//! is a module of the toolchain: while `std/` is being written, a module that has a contract.
 
 use std::fs;
 use std::path::Path;
@@ -15,8 +15,7 @@ fn the_table_reads_whole_and_matches_the_contract() {
     let table = fs::read_to_string(root.join("data/npm-alternatives.toml")).expect("the table");
     let lines = table.lines().filter(|l| l.starts_with('"')).count();
     assert_eq!(entries().count(), lines, "every line parses");
-    let contract = fs::read_to_string(root.join("../../specs/006-parser-and-modules/contracts/npm-alternatives.md"))
-        .expect("contract");
+    let contract = fs::read_to_string(root.join("../../contracts/npm-alternatives.md")).expect("contract");
     for (package, suggestions) in entries() {
         let row = contract
             .lines()
@@ -29,18 +28,15 @@ fn the_table_reads_whole_and_matches_the_contract() {
     }
 }
 
-/// The `rt:` modules the specifications give a contract to.
+/// The `rt:` modules that have a contract.
 fn specified_modules() -> Vec<String> {
-    let specs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../specs");
+    let contracts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts");
     let mut modules = Vec::new();
-    for spec in fs::read_dir(specs).expect("specs").flatten() {
-        let Ok(contracts) = fs::read_dir(spec.path().join("contracts")) else { continue };
-        for file in contracts.flatten() {
-            let text = fs::read_to_string(file.path()).expect("a contract");
-            let title = text.lines().next().unwrap_or_default();
-            if title.starts_with("# Contract:") {
-                modules.extend(title.split('`').skip(1).step_by(2).filter(|t| t.starts_with("rt:")).map(str::to_owned));
-            }
+    for file in fs::read_dir(contracts).expect("the contracts").flatten().filter(|file| file.path().is_file()) {
+        let text = fs::read_to_string(file.path()).expect("a contract");
+        let title = text.lines().next().unwrap_or_default();
+        if title.starts_with("# Contract:") {
+            modules.extend(title.split('`').skip(1).step_by(2).filter(|t| t.starts_with("rt:")).map(str::to_owned));
         }
     }
     modules

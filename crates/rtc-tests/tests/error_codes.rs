@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-const REGISTRY: &str = "specs/005-errors-and-exceptions/contracts/runtime-error-codes.md";
+const REGISTRY: &str = "contracts/runtime-error-codes.md";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

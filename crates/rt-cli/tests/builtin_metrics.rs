@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CONTRACT: &str = "specs/053-observability/contracts/builtin-metrics.md";
+const CONTRACT: &str = "contracts/builtin-metrics.md";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

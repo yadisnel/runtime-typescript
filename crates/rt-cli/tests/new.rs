@@ -1,8 +1,6 @@
 //! `rt new`, `rt init` and `rt agents update`: the files they write and what they leave alone (040 FR-005, FR-017,
 //! SC-007).
 
-#[path = "new/evals.rs"]
-mod evals;
 #[path = "new/migrate.rs"]
 mod migrate;
 #[path = "new/skills.rs"]

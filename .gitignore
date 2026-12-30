@@ -13,4 +13,3 @@ fuzz/artifacts/
 .claude/settings.local.json
 coverage-summary.json
 __pycache__/
-.engine-compare/

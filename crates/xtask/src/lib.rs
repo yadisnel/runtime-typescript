@@ -3,17 +3,13 @@
 #![forbid(unsafe_code)]
 
 pub mod advisory;
-pub mod agent_eval;
 pub mod api_diff;
 pub mod audit;
 pub mod check_deps;
-pub mod check_pinned;
 pub mod check_rtx;
 pub mod ci;
 pub mod coverage;
 pub mod differential;
-pub mod e2e_coverage;
-pub mod engine_compare;
 pub mod fuzz;
 pub mod gates;
 pub mod import;
@@ -44,11 +40,11 @@ use gates::{Shell, System};
 
 /// Help text printed on a usage error.
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
-fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, wpt, check-workflows, check-pinned, check-rtx,
-api-diff [<tag>], agent-eval, e2e-coverage, roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
+fuzz, origin, import, strict-suite, differential, bench-reference, tsc-agree, test262, wpt, check-workflows, check-rtx, \
+api-diff [<tag>], roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
 release --version <v>, release-key <name> <first day> <last day>, advisory <file.json>";
 
-/// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
+/// The commands, in the order of `USAGE`.
 pub const COMMANDS: &[&str] = &[
     "ci",
     "fmt",
@@ -58,10 +54,8 @@ pub const COMMANDS: &[&str] = &[
     "coverage",
     "miri",
     "fuzz",
-    "engine-compare",
     "origin",
     "import",
-    "specs",
     "strict-suite",
     "differential",
     "bench-reference",
@@ -69,11 +63,8 @@ pub const COMMANDS: &[&str] = &[
     "test262",
     "wpt",
     "check-workflows",
-    "check-pinned",
     "check-rtx",
     "api-diff",
-    "agent-eval",
-    "e2e-coverage",
     "roots",
     "vsix",
     "toolchain",
@@ -131,11 +122,8 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "lint" => steps(ctx(gates::lint(root), "lint").map_err(Error::Failed)?, shell),
         "test" => run_tests(root, shell, rest),
         "miri" => run_miri(root, shell),
-        "specs" => steps(gates::specs(root), shell),
         "check-deps" => run_check_deps(root),
         "api-diff" => report("api-diff", api_diff::check(root, rest.first().map(String::as_str))),
-        "e2e-coverage" => report("e2e-coverage", e2e_coverage::check(root)),
-        "agent-eval" => run_agent_eval(root, rest),
         "check-rtx" => report("check-rtx", check_rtx::check(root, env!("CARGO_PKG_VERSION"))),
         "vsix" => {
             println!("{}", vsix::pack(root, env!("CARGO_PKG_VERSION")).map_err(Error::Failed)?.display());
@@ -145,7 +133,6 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "release" => run_release(root, rest),
         "release-key" => run_release_key(rest),
         "advisory" => run_advisory(rest),
-        "check-pinned" => report("check-pinned", check_pinned::check(root)),
         "check-workflows" => {
             report("check-workflows", workflows::unpinned(root))?;
             steps(workflows::steps(root).map_err(Error::Failed)?, shell)
@@ -156,7 +143,6 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "ci" => run_ci(root, shell, rest),
         "coverage" => run_coverage(root, rest),
         "fuzz" => run_fuzz(root, rest),
-        "engine-compare" => run_engine_compare(root, rest),
         "strict-suite" => run_strict_suite(root, shell, rest),
         "tsc-agree" => run_tsc_agree(root, rest),
         "differential" => run_differential(root, rest),
@@ -164,38 +150,6 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "wpt" => run_wpt(root, rest),
         name => run_suite_or_pending(root, shell, name),
     }
-}
-
-/// `engine-compare [--upstream <checkout>]` stages the engine of `Upstream` and compares, inside Linux on another host;
-/// `engine-compare --stage-only` stages without comparing, and `engine-compare --staged` compares the engine already
-/// staged (002 T032, T033).
-fn run_engine_compare(root: &Path, args: &[String]) -> Result<(), Error> {
-    let usage = || Error::Usage("engine-compare takes [--upstream <checkout>] [--stage-only], or --staged".to_owned());
-    let (mut upstream, mut stage_only) = (root.join("../upstream/upstream"), false);
-    let mut rest = args.iter();
-    while let Some(arg) = rest.next() {
-        match arg.as_str() {
-            "--staged" if args.len() == 1 => {
-                return engine_compare::run(root, &root.join(engine_compare::STAGE_DIR)).map_err(Error::Failed);
-            }
-            "--stage-only" => stage_only = true,
-            "--upstream" => upstream = PathBuf::from(rest.next().ok_or_else(usage)?),
-            _ => return Err(usage()),
-        }
-    }
-    let stage = engine_compare::stage(root, &upstream).map_err(Error::Failed)?;
-    if stage_only {
-        println!(
-            "engine-compare: the engine of Upstream at {} is in {}",
-            engine_compare::UPSTREAM_COMMIT,
-            stage.display()
-        );
-        return Ok(());
-    }
-    if cfg!(target_os = "linux") {
-        return engine_compare::run(root, &stage).map_err(Error::Failed);
-    }
-    in_linux(root, &["engine-compare".to_owned(), "--staged".to_owned()])
 }
 
 /// `toolchain --version <v> --host <target>` (058): the archive of a version for a host, built inside the pinned image.
@@ -253,6 +207,12 @@ fn output(root: &Path, program: &str, arguments: &[&str]) -> Result<String, Stri
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
+/// Where the reports of the external audit are, from the variable that names the folder.
+fn audits() -> Result<PathBuf, Error> {
+    let missing = || Error::Failed(format!("`{}` has to say the folder of the external audit", audit::FOLDER_VARIABLE));
+    std::env::var_os(audit::FOLDER_VARIABLE).map(PathBuf::from).ok_or_else(missing)
+}
+
 /// Where the key of the releases is, from the variable that names it.
 fn vault() -> Result<sign::Vault, Error> {
     let path = std::env::var(sign::PATH_VARIABLE);
@@ -268,6 +228,7 @@ fn run_release(root: &Path, args: &[String]) -> Result<(), Error> {
     }
     is_this_version(version)?;
     let vault = vault()?;
+    let audits = audits()?;
     let keys = rt_pkg::release::keys().map_err(Error::Failed)?;
     let git = |arguments: &[&str]| output(root, "git", arguments).map_err(Error::Failed);
     if !git(&["status", "--porcelain"])?.is_empty() {
@@ -281,7 +242,7 @@ fn run_release(root: &Path, args: &[String]) -> Result<(), Error> {
         gates::run_all(&mut System, &[step]).map_err(Error::Failed)?;
     }
     let folder = root.join(toolchain::FOLDER);
-    let plan = release::Plan { root, folder: &folder, version, commit: &commit, keys: &keys };
+    let plan = release::Plan { root, audits: &audits, folder: &folder, version, commit: &commit, keys: &keys };
     let files = release::prepare(&plan, &vault).map_err(Error::Failed)?;
     let mut publisher = release::Publisher { program: "gh".to_owned(), ask: &mut ask };
     release::publish(&plan, &files, &mut publisher).map_err(Error::Failed)
@@ -715,19 +676,6 @@ fn run_roots(root: &Path, args: &[String]) -> Result<(), Error> {
     };
     let count = roots::write(root, new).map_err(Error::Failed)?;
     println!("roots: {count} roots in crates/rt-roots");
-    Ok(())
-}
-
-/// `cargo xtask agent-eval`: an agent, or the solutions, on the tasks of `evals/tasks/`.
-///
-/// # Errors
-///
-/// [`Error::Usage`] for wrong arguments, [`Error::Failed`] when it cannot run or a solution is wrong.
-fn run_agent_eval(root: &Path, args: &[String]) -> Result<(), Error> {
-    let asked = agent_eval::asked(args).map_err(Error::Usage)?;
-    let now = ctx(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH), "agent-eval");
-    let name = now.map_err(Error::Failed)?.as_secs().to_string();
-    print!("{}", agent_eval::run(root, &asked, &mut agent_eval::Local, &name).map_err(Error::Failed)?);
     Ok(())
 }
 

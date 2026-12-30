@@ -1,5 +1,5 @@
 //! `cargo xtask origin --write` and `--check` (001 FR-017): the generated file inventory at the end of
-//! `docs/origin.md`, one block per copied or imported crate.
+//! `third-party/files.md`, one block per copied or imported crate.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -12,7 +12,7 @@ use crate::ctx;
 pub const START: &str = "<!-- origin:inventory:start -->";
 /// Marker that closes the generated inventory.
 pub const END: &str = "<!-- origin:inventory:end -->";
-const ORIGIN: &str = "docs/origin.md";
+const ORIGIN: &str = "third-party/files.md";
 const HEADER: &str =
     "| Source file | Destination file | SHA-256 at copy | State | Changes |\n| --- | --- | --- | --- | --- |";
 const NONE: &str = "—";
@@ -170,11 +170,11 @@ fn expected(root: &Path, extra: Option<Block>) -> Result<(String, String), Strin
     Ok((doc, new))
 }
 
-/// Adds `block` to the inventory and writes `docs/origin.md`.
+/// Adds `block` to the inventory and writes `third-party/files.md`.
 ///
 /// # Errors
 ///
-/// When `docs/origin.md` cannot be read or written.
+/// When `third-party/files.md` cannot be read or written.
 pub fn add(root: &Path, block: Block) -> Result<(), String> {
     let (_, new) = expected(root, Some(block))?;
     ctx(std::fs::write(root.join(ORIGIN), new), ORIGIN)
@@ -184,7 +184,7 @@ pub fn add(root: &Path, block: Block) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// When `docs/origin.md` cannot be read or written.
+/// When `third-party/files.md` cannot be read or written.
 pub fn write(root: &Path) -> Result<(), String> {
     let (_, new) = expected(root, None)?;
     ctx(std::fs::write(root.join(ORIGIN), new), ORIGIN)
@@ -194,7 +194,7 @@ pub fn write(root: &Path) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// When the inventory differs from what `--write` would produce, or `docs/origin.md` cannot be read.
+/// When the inventory differs from what `--write` would produce, or `third-party/files.md` cannot be read.
 pub fn check(root: &Path) -> Result<(), String> {
     let (doc, new) = expected(root, None)?;
     if doc == new { Ok(()) } else { Err(format!("{ORIGIN} is out of date: run `cargo xtask origin --write`")) }

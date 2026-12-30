@@ -190,7 +190,7 @@ fn snapshot(comments: &SingleThreadedComments) -> SingleThreadedComments {
 /// The stack of each parse: deep enough for the deepest fixture in a build without optimization.
 const STACK: usize = 256 << 20;
 
-/// A fixture whose text in the copy differs on purpose: a defect of SWC fixed here (`docs/origin.md`, fix log).
+/// A fixture whose text in the copy differs on purpose: a defect of SWC fixed here (`third-party/changes.md`).
 struct Divergence {
     /// The SHA-256 of the original's text, as `reference.tsv` records it.
     original: String,
@@ -201,7 +201,7 @@ struct Divergence {
 }
 
 /// The rows of `tests/data/divergences.tsv`: the path, the original's SHA-256, the copy's SHA-256 and length, and the
-/// name of the change: a fix, which its row in the fix log of `docs/origin.md` quotes, or `nesting-limit`, the limit
+/// name of the change: a fix, which its row in `third-party/changes.md` quotes, or `nesting-limit`, the limit
 /// of 006 FR-003 that rt adds (research R4).
 fn divergences(root: &Path) -> BTreeMap<String, Divergence> {
     let table =

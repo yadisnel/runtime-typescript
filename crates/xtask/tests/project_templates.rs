@@ -1,5 +1,5 @@
 //! The `rt new` templates against their contracts (003 T003, T004, FR-001, FR-025): every option of the table of
-//! `specs/003-strict-language/contracts/project-config.md` has its required value in `tsconfig.json`, and every
+//! `contracts/project-config.md` has its required value in `tsconfig.json`, and every
 //! declaration of `contracts/api-rt-env.md` is in `rt-env.d.ts`. The tests read the contracts, so a change of either
 //! side alone fails.
 
@@ -17,7 +17,7 @@ fn read(path: &str) -> String {
 
 /// The rows of the contract table: the option path and the required value cell.
 fn required_options() -> Vec<(String, String)> {
-    read("specs/003-strict-language/contracts/project-config.md")
+    read("contracts/project-config.md")
         .lines()
         .filter_map(|line| {
             let cells: Vec<&str> = line.split(" | ").collect();
@@ -51,7 +51,7 @@ fn tsconfig_has_every_required_value() {
 
 #[test]
 fn rt_env_declares_every_name_of_its_contract() {
-    let contract = read("specs/003-strict-language/contracts/api-rt-env.md");
+    let contract = read("contracts/api-rt-env.md");
     let template = read("crates/rt-project/templates/new/rt-env.d.ts");
     let normalize = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let template = normalize(&template);

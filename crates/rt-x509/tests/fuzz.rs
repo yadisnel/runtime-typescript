@@ -83,11 +83,11 @@ fn feed(input: &[u8]) {
     let _ = PrivateKey::from_pkcs8(input);
     let _ = PrivateKey::from_sec1(input);
     let _ = PrivateKey::from_pkcs1(input);
-    let _ = PrivateKey::from_encrypted_pkcs8(input, b"upstream-test");
+    let _ = PrivateKey::from_encrypted_pkcs8(input, b"rt-test");
     let _ = rt_x509::PublicKey::from_spki(input);
     if let Ok(text) = std::str::from_utf8(input) {
         let _ = pem::parse_all(text);
-        let _ = PrivateKey::from_pem(text, Some(b"upstream-test"));
+        let _ = PrivateKey::from_pem(text, Some(b"rt-test"));
         let _ = Certificate::from_pem_all(text);
         let _ = Crl::from_pem_all(text);
     }

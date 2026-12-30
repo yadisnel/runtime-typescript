@@ -32,8 +32,7 @@ fn every_instruction_round_trips() {
 
 /// The example of `contracts/ir-text-format.md`.
 fn contract_example() -> String {
-    let contract = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../specs/009-ir-and-lowering/contracts/ir-text-format.md");
+    let contract = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/ir-text-format.md");
     let text = std::fs::read_to_string(contract).expect("the contract");
     let (_, rest) = text.split_once("```text\n").expect("an example");
     rest.split_once("```").expect("the end of the example").0.to_owned()

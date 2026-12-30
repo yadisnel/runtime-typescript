@@ -1,7 +1,7 @@
 //! Deterministic pseudo-random generator (xoshiro256** seeded with splitmix64).
 //!
 //! Not cryptographic: the simulator, election timers and tests use it. All randomness of the
-//! core comes from an `Rng` handed in by the caller (constitution, principle II).
+//! core comes from an `Rng` handed in by the caller.
 
 /// xoshiro256** generator. The same seed always yields the same sequence.
 #[derive(Debug, Clone, PartialEq, Eq)]

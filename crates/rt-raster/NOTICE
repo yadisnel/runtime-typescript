@@ -39,4 +39,4 @@ This crate holds code of these projects:
   LICENSE-MIT-KURBO): the formulas of src/svg/curves.rs.
 
 The rt project changed these files: every change is listed in the inventory of
-docs/origin.md, under crates/rt-raster.
+third-party/files.md, under crates/rt-raster.

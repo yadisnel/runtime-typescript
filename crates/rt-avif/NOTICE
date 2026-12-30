@@ -15,4 +15,4 @@ This crate holds code of three projects:
   src/clean_alpha.rs follow.
 
 The rt project changed these files: every change is listed in the inventory of
-docs/origin.md, under crates/rt-avif.
+third-party/files.md, under crates/rt-avif.

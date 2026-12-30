@@ -151,7 +151,7 @@ pub const SQL_CONCATENATION: &str = "sql::concatenation";
 /// The code of a parameter of a query between quotes (036 FR-002).
 pub const SQL_QUOTED_PARAMETER: &str = "sql::quoted-parameter";
 
-/// The codes of the `strict::` family, one per rule of `specs/003-strict-language/contracts/strict-rules.md`.
+/// The codes of the `strict::` family, one per rule of `contracts/strict-rules.md`.
 pub const STRICT: &[&str] = &[
     "strict::add-property",
     "strict::annex-b",

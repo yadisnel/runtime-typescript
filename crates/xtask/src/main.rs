@@ -1,4 +1,4 @@
-//! `cargo xtask`: the gates of the constitution as commands of the repository (001).
+//! `cargo xtask`: the gates as commands of the repository (001).
 
 #![forbid(unsafe_code)]
 

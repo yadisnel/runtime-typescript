@@ -1,5 +1,5 @@
 //! Writes the table of the runtime's crates for the bill of materials (FR-011): their licenses, notices and
-//! dependencies from their folder, and the original of each copied or imported one from `docs/origin.md`.
+//! dependencies from their folder, and the original of each copied or imported one from `third-party/files.md`.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -49,7 +49,7 @@ fn notices(folder: &Path) -> String {
 fn table(root: &Path) -> String {
     let crates = root.join("crates");
     println!("cargo::rerun-if-changed={}", crates.display());
-    let origin = read(&root.join("docs/origin.md"));
+    let origin = read(&root.join("third-party/files.md"));
     let workspace = read(&root.join("Cargo.toml"));
     let shared = value(&section(&workspace, "workspace.package"), "license").expect("the workspace has a license");
     let mut names: Vec<String> = std::fs::read_dir(&crates)

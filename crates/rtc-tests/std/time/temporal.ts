@@ -1,5 +1,5 @@
 // @filename: cases.ts
-// The calls of the tests of Temporal in test262, at the commit of `contracts/pinned-tools.md` of 001, that rt:time also has:
+// The calls of the tests of Temporal in test262, at the commit of `scripts/fetch-pinned.sh`, that rt:time also has:
 // each different receiver and arguments of the calls of the ISO calendar, in the files that pass in Chrome 159, whose
 // Temporal gives the results (028 SC-001). `since` has none, for it is `until` with the sign changed.
 

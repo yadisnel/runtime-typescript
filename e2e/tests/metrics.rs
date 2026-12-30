@@ -13,7 +13,7 @@ use rt_e2e::client::Client;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::{Toolchain, root};
 
-const CONTRACT: &str = "specs/053-observability/contracts/builtin-metrics.md";
+const CONTRACT: &str = "contracts/builtin-metrics.md";
 /// How long the code of the requests has to end.
 const PATIENCE: Duration = Duration::from_secs(4);
 const PAUSE: Duration = Duration::from_millis(20);

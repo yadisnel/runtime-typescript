@@ -229,15 +229,6 @@ pub fn miri(root: &Path) -> Vec<Step> {
         .collect()
 }
 
-/// `cargo xtask specs` (FR-021): the three specification checks.
-#[must_use]
-pub fn specs(root: &Path) -> Vec<Step> {
-    ["check-traceability", "check-api", "check-prose"]
-        .iter()
-        .map(|name| Step::new("bash", &[&format!("scripts/{name}.sh")], root))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Shell, Step, System, run_all};

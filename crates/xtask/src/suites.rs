@@ -16,7 +16,7 @@ pub struct Suite {
     pub owner: &'static str,
 }
 
-/// The suites in the order of the constitution.
+/// The suites, in the order in which they run.
 pub const SUITES: &[Suite] = &[
     Suite { name: "strict-suite", folder: "crates/rtc-tests/strict", owner: "003" },
     Suite { name: "bench-reference", folder: "bench/scenarios/reference", owner: "057" },

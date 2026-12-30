@@ -1,4 +1,4 @@
-//! The rewrites of `specs/016-diagnostics/contracts/rewrites.md` (016 FR-009).
+//! The rewrites of `contracts/rewrites.md` (016 FR-009).
 
 use std::collections::BTreeMap;
 use std::ops::Range;

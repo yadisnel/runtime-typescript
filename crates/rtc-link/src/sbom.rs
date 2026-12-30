@@ -7,7 +7,7 @@ use rt_json_core::{Object, Value};
 use crate::inputs::Libc;
 use crate::manifest::{integer, json};
 
-/// A crate of the runtime, from its folder and `docs/origin.md`.
+/// A crate of the runtime, from its folder and `third-party/files.md`.
 pub(crate) struct RuntimeCrate {
     pub(crate) name: &'static str,
     license: &'static str,

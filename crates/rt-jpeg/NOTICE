@@ -6,4 +6,4 @@ the MIT License (see LICENSE-MIT) or the Apache License 2.0 (see LICENSE-APACHE)
 the decoder of JPEG images. The encoder, in src/encoder.rs, is of the rt project.
 
 The rt project changed these files: every change is listed in the inventory of
-docs/origin.md, under crates/rt-jpeg.
+third-party/files.md, under crates/rt-jpeg.

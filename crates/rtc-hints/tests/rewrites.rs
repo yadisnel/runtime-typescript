@@ -1,4 +1,4 @@
-//! The rewrites of `specs/016-diagnostics/contracts/rewrites.md`: what each one leaves, and when there is none.
+//! The rewrites of `contracts/rewrites.md`: what each one leaves, and when there is none.
 
 use rtc_diag::fix::apply;
 use rtc_diag::{Code, Diagnostic, Edit, Origin, Source, Span};
