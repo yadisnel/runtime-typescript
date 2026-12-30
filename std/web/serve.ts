@@ -30,9 +30,10 @@ const INTERNAL_ERROR = 500;
 /** The header with the place of a body that the request keeps. No client gets it. */
 const KEPT_BODY = ":body";
 const PROBLEM_TYPE = "application/problem+json";
-/** The methods of the requests of the server for the metrics and for the jobs, which no client can send. */
+/** The methods of the requests of the server for the metrics, the jobs and the settings, which no client can send. */
 const SCRAPE = ":metrics";
 const JOBS = ":jobs";
+const CONFIG = ":config";
 const OK = 200;
 const NOT_FOUND = 404;
 const METRICS_TYPE = "text/plain; version=0.0.4; charset=utf-8";
@@ -166,6 +167,10 @@ export async function serve(app: Application): Promise<void> {
   }
   if (method === JOBS) {
     await answerOwn(id, JSON_TYPE, scrape.jobs);
+    return;
+  }
+  if (method === CONFIG) {
+    await answerOwn(id, JSON_TYPE, scrape.config);
     return;
   }
   const served = new Served(id);

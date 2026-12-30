@@ -7,6 +7,7 @@ import { terminalWrite } from "../cli/native.ts";
 import { args, exit } from "../cli/process.ts";
 import { beforeListening } from "../http/lifecycle.ts";
 import { retyped } from "../lang/native.ts";
+import { scrape } from "../web/scrape.ts";
 import { type ConfigSources, load, type Loaded } from "./load.ts";
 import { reloadCount, reloadWait, settingsTell } from "./native.ts";
 import { masked, shown } from "./secrets.ts";
@@ -68,6 +69,7 @@ export function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T> {
       }),
   };
   current = null;
+  scrape.config = async () => configJson();
   if (args()[0] === CHECK) {
     loadedOnce(definedOnce());
     terminalWrite(STDOUT, "the configuration is right\n");

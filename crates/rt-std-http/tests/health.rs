@@ -6,7 +6,7 @@ use std::time::Duration;
 use rt_abi::lifecycle::Phase;
 use rt_http_proto::http1::Request;
 use rt_http_proto::server::Response;
-use rt_std_http::health::{Health, JOBS, NoProfile, SCRAPE, Told, counted, is_own, profiled, starting};
+use rt_std_http::health::{CONFIG, Health, JOBS, NoProfile, SCRAPE, Told, counted, is_own, profiled, starting};
 
 const PEER: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 7));
 
@@ -117,6 +117,35 @@ fn the_jobs_are_those_of_the_program() {
     assert_eq!(status(told(&Health::default(), "DELETE")), Some(405));
     assert_eq!(status(told(&with("observability.allow", "192.168.0.0/16"), "GET")), Some(403));
     assert!(is_own(JOBS) && is_own(SCRAPE) && !is_own("GET"));
+}
+
+#[test]
+fn a_program_that_says_so_gives_its_settings() {
+    let told = |own: &Health, method: &str| own.answer(&asked(method, "/_rt/config?a"), PEER, Phase::Ready);
+    for off in [Health::default(), with("observability.config", "false")] {
+        assert_eq!(told(&off, "GET"), None);
+    }
+    let own = with("observability.config", "true");
+    assert_eq!((told(&own, "GET"), told(&own, "HEAD")), (Some(Told::Config), Some(Told::Config)));
+    let status = |told| match told {
+        Some(Told::Answer(answer)) => Some(answer.status),
+        _ => None,
+    };
+    assert_eq!(status(told(&own, "PUT")), Some(405));
+    let far = Health::of(|key| match key {
+        "observability.config" => Some("true"),
+        "observability.allow" => Some("192.168.0.0/16"),
+        _ => None,
+    });
+    assert_eq!(status(told(&far, "GET")), Some(403));
+}
+
+#[test]
+fn what_the_program_answers_is_asked_with_a_method_of_the_server() {
+    let methods = [Told::Metrics, Told::Jobs, Told::Config].map(|told| told.method());
+    assert_eq!(methods, [Some(SCRAPE), Some(JOBS), Some(CONFIG)]);
+    assert!(methods.into_iter().flatten().all(is_own));
+    assert_eq!(Told::Heap.method(), None);
 }
 
 #[test]
