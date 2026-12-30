@@ -10,7 +10,7 @@ use rt_abi::request_entry::{Exchange, Left, Received, rt_request_taken};
 use rt_abi::turns::Owner;
 use rt_std_http::limits::BodyLimits;
 use rt_std_http::request::{MODULE, now, wait};
-use rt_std_http::upload::Upload;
+use rt_std_http::upload::{Takes, Upload};
 
 const LIMIT: i64 = 0;
 const HOLD: i64 = 1;
@@ -23,6 +23,7 @@ const ALLOW: i64 = 16;
 const DECODE: i64 = 17;
 const SIZES: i64 = 18;
 const HINT: i64 = 33;
+const PART: i64 = 34;
 
 fn asked(operation: i64, numbers: &[i64]) -> Asked {
     Asked { operation, numbers: numbers.to_vec(), ..Asked::default() }
@@ -143,12 +144,39 @@ fn a_body_past_its_limit_waits_for_the_program() {
         let mut context = Context::from_waker(Waker::noop());
         let mut taken = pin!(wait(asked(ALLOW, &[id, 9])));
         assert!(taken.as_mut().poll(&mut context).is_pending());
-        assert_eq!(upload.poll_allowed(&context), Poll::Ready(9));
+        assert_eq!(upload.poll_allowed(&context), Poll::Ready(Takes::Whole(9)));
         upload.give(arrived);
         let Poll::Ready(given) = taken.as_mut().poll(&mut context) else { panic!("it has come") };
         assert_eq!(numbers(given), [kind, length]);
     }
     let Poll::Ready(given) = pin!(wait(asked(ALLOW, &[0, 9]))).poll(&mut Context::from_waker(Waker::noop())) else {
+        panic!("there is nothing to wait for")
+    };
+    assert_eq!(numbers(given), [4, 400]);
+}
+
+#[test]
+fn the_parts_of_a_body_past_its_limit_come_to_the_program() {
+    let exchange = Exchange::new(Received { is_large: true, ..Received::default() }, Owner::request());
+    exchange.offer();
+    let (id, upload) = (rt_request_taken(), Rc::new(Upload::default()));
+    exchange.keep(Rc::clone(&upload) as Rc<dyn Any>);
+    let mut context = Context::from_waker(Waker::noop());
+    let mut first = pin!(wait(asked(PART, &[id, 9])));
+    assert!(first.as_mut().poll(&mut context).is_pending());
+    assert_eq!(upload.poll_allowed(&context), Poll::Ready(Takes::Parts(9)));
+    upload.give_part(b"abc".to_vec());
+    let Poll::Ready(given) = first.as_mut().poll(&mut context) else { panic!("it has come") };
+    let given = given.expect("an answer");
+    assert!(matches!(&given.bytes[..], [Buffer::Outside(bytes)] if bytes == b"abc"), "{given:?}");
+    let mut next = |numbers_of_part: [i64; 2]| {
+        let Poll::Ready(given) = pin!(wait(asked(PART, &[id, 9]))).poll(&mut context) else { panic!("it has come") };
+        assert_eq!(numbers(given), numbers_of_part);
+    };
+    upload.give(Ok(b"de".to_vec()));
+    next([2, 2]);
+    next([2, 0]);
+    let Poll::Ready(given) = pin!(wait(asked(PART, &[0, 9]))).poll(&mut Context::from_waker(Waker::noop())) else {
         panic!("there is nothing to wait for")
     };
     assert_eq!(numbers(given), [4, 400]);

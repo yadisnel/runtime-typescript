@@ -62,6 +62,10 @@ export class URL {
     }
   }
 
+  get [Symbol.toStringTag](): string {
+    return "URL";
+  }
+
   static canParse(url: string | URL, base?: string | URL): boolean {
     return read(url, base) !== "";
   }
@@ -277,6 +281,10 @@ export class URLSearchParams {
         this.set(name, value);
       }
     }
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "URLSearchParams";
   }
 
   get size(): number {

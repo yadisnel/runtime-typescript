@@ -79,6 +79,10 @@ export class Response extends Message {
     }
   }
 
+  get [Symbol.toStringTag](): string {
+    return "Response";
+  }
+
   static error(): Response {
     const response = new Response();
     response.#status = 0;

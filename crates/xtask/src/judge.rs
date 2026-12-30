@@ -27,8 +27,11 @@ pub(crate) fn write(path: &Path, text: &str) -> Result<(), String> {
     ctx(std::fs::write(path, text), path.display())
 }
 
-/// The errors of the official compiler in each module of `project`, by its path under `src`.
-fn type_errors(exe: &Path, project: &Path) -> Result<BTreeMap<String, Vec<Finding>>, String> {
+/// The codes of the official compiler for a text that it cannot parse.
+const SYNTAX: std::ops::Range<u32> = 1000..2000;
+
+/// The errors of a run of the official compiler in each module of `project`, by its path under `src`.
+fn errors_of_run(exe: &Path, project: &Path) -> Result<BTreeMap<String, Vec<Finding>>, String> {
     let mut tsc = Command::new(exe);
     // Without the check of unused names, which says nothing of a test.
     tsc.current_dir(project).args(["-p", ".", "--pretty", "false", "--noEmit"]);
@@ -43,6 +46,36 @@ fn type_errors(exe: &Path, project: &Path) -> Result<BTreeMap<String, Vec<Findin
         return Err(format!("{}: {text}{}", exe.display(), String::from_utf8_lossy(&output.stderr)));
     }
     Ok(errors)
+}
+
+/// The errors of the official compiler in each module of `project`, by its path under `src`. With one module that it cannot
+/// parse it checks the types of none, so it runs again without the ones that have an error of syntax.
+fn type_errors(exe: &Path, project: &Path) -> Result<BTreeMap<String, Vec<Finding>>, String> {
+    let (mut all, mut set_aside) = (BTreeMap::new(), Vec::new());
+    loop {
+        let errors = errors_of_run(exe, project)?;
+        let is_wrong = |findings: &Vec<Finding>| findings.iter().any(|finding| SYNTAX.contains(&finding.code));
+        let wrong: Vec<String> =
+            errors.iter().filter(|(_, found)| is_wrong(found)).map(|(file, _)| file.clone()).collect();
+        let is_last = wrong.is_empty();
+        for file in wrong {
+            let path = project.join("src").join(file);
+            let text = ctx(std::fs::read_to_string(&path), path.display())?;
+            write(&path, "export {};\n")?;
+            set_aside.push((path, text));
+        }
+        // The first errors of a module are those of its own text.
+        for (file, found) in errors {
+            all.entry(file).or_insert(found);
+        }
+        if is_last {
+            break;
+        }
+    }
+    for (path, text) in set_aside {
+        write(&path, &text)?;
+    }
+    Ok(all)
 }
 
 /// Calls `work` with each index under `count` from `threads` threads and gives the results in order.

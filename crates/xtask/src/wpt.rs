@@ -7,7 +7,9 @@
 //! `crates/rt-std-web/wpt/selection.tsv`, with how many tests of each file were left out and why. A test that the
 //! official compiler accepts and rt's checker refuses with a type error stays: it is a defect of rt.
 //!
-//! Without it, it builds and runs a program for each file with the tests kept: it ends with code 0 when all pass.
+//! Without it, it builds and runs a program for each file with the tests kept: it ends with code 0 when all pass, except
+//! those of `divergences.tsv`, a line `<test>\t<reason>` for each one that rt does not pass on purpose. Each of them has
+//! its own program, which has to fail: one that passes is no divergence any more.
 
 mod file;
 
@@ -28,6 +30,8 @@ pub use crate::test262::{Options, Tools};
 pub const FOLDER: &str = "crates/rt-std-web/wpt";
 /// The harness with types, in [`FOLDER`].
 const HARNESS: &str = "harness.ts";
+/// The tests kept that rt does not pass and why, in [`FOLDER`].
+const DIVERGENCES: &str = "divergences.tsv";
 /// The folders of the suite with tests of the contracts.
 const FOLDERS: [&str; 17] = [
     "FileAPI",
@@ -332,6 +336,32 @@ pub fn groups(selection: &str, filter: &str) -> Vec<Group> {
     groups
 }
 
+/// The programs for the tests kept in the text of `selection.tsv` whose name has `filter`, and one for each of those that
+/// the text of `divergences.tsv` has.
+///
+/// # Errors
+///
+/// A line of `divergences` without a reason or whose test is not kept.
+pub fn split(selection: &str, divergences: &str, filter: &str) -> Result<(Vec<Group>, Vec<Group>), String> {
+    let mut apart = BTreeSet::new();
+    for line in divergences.lines() {
+        let (name, reason) = line.split_once('\t').unwrap_or((line, ""));
+        if reason.trim().is_empty() {
+            return Err(format!("{DIVERGENCES}: {name} has no reason"));
+        }
+        apart.insert(name);
+    }
+    let name = |line: &str| line.split('\t').next().unwrap_or_default().to_owned();
+    let (diverge, together): (Vec<&str>, Vec<&str>) =
+        selection.lines().partition(|line| apart.contains(name(line).as_str()));
+    let found: BTreeSet<String> = diverge.iter().map(|line| name(line)).collect();
+    if let Some(absent) = apart.iter().find(|name| !found.contains(**name)) {
+        return Err(format!("{DIVERGENCES}: {absent} is not in the selection"));
+    }
+    let diverge = diverge.iter().flat_map(|line| groups(line, filter)).collect();
+    Ok((groups(&together.join("\n"), filter), diverge))
+}
+
 /// The module of `group`, whose harness is beside it.
 ///
 /// # Errors
@@ -395,7 +425,8 @@ pub fn write_selection(root: &Path, suite: &Path, tools: &Tools, threads: usize)
 ///
 /// # Errors
 ///
-/// The files with a test that fails, no test with the text of the filter, and a selection that does not read.
+/// The files with a test that fails, a divergence that passes, no test with the text of the filter, and a selection or
+/// divergences that do not read.
 pub fn command(
     root: &Path,
     suite: &Path,
@@ -405,11 +436,14 @@ pub fn command(
 ) -> Result<String, String> {
     let folder = root.join(FOLDER);
     let (selection, harness) = (read(&folder.join("selection.tsv"))?, read(&folder.join(HARNESS))?);
-    let groups = groups(&selection, &options.filter);
-    if groups.is_empty() {
+    let (groups, diverge) = split(&selection, &read(&folder.join(DIVERGENCES))?, &options.filter)?;
+    if groups.is_empty() && diverge.is_empty() {
         return Err(format!("wpt: no test kept has `{}` in its name", options.filter));
     }
-    let results = each(groups.len(), threads, |at| run(suite, &groups[at], &harness, compiler, options.release));
+    let run_all = |groups: &[Group]| {
+        each(groups.len(), threads, |at| run(suite, &groups[at], &harness, compiler, options.release))
+    };
+    let results = run_all(&groups);
     let (mut report, mut failed) = (String::new(), 0);
     for (group, result) in groups.iter().zip(&results) {
         if let Err(why) = result {
@@ -417,7 +451,14 @@ pub fn command(
             let _ = writeln!(report, "wpt: {} FAILED: {why}", group.file);
         }
     }
+    let passed = groups.len() - failed;
+    for (group, _) in diverge.iter().zip(run_all(&diverge)).filter(|(_, result)| result.is_ok()) {
+        failed += 1;
+        let _ = writeln!(report, "wpt: {}/{:03} passes and is in {DIVERGENCES}", group.file, group.places[0]);
+    }
     let tests: usize = groups.iter().map(|group| group.places.len()).sum();
-    let _ = writeln!(report, "wpt: {} programs passed, {failed} failed, with {tests} tests", groups.len() - failed);
+    let diverge = diverge.len();
+    let _ =
+        writeln!(report, "wpt: {passed} programs passed, {failed} failed, with {tests} tests; {diverge} divergences");
     if failed == 0 { Ok(report) } else { Err(report) }
 }

@@ -43,6 +43,9 @@ pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 /// The operation that takes the links of the page of the request, which its client gets before the answer when the program
 /// has to wait. Its number is after those of [`accepted_calls`].
 const HINT: i64 = 33;
+/// The operation that waits for the next bytes of a body that is on its way, and takes the most bytes of it. Gives them as
+/// [`DATA`], none at the end, or the status as [`Operation::Allow`] does.
+const PART: i64 = 34;
 
 /// An operation; its number is its place. After them come those of [`accepted_calls`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -264,6 +267,21 @@ async fn allow(id: i64, max_body: Option<usize>) -> Answer {
     arrived_answer(arrived)
 }
 
+/// Runs [`PART`] for the request `id`, which takes `max_body` bytes.
+async fn part(id: i64, max_body: Option<usize>) -> Answer {
+    let arrived = match kept::<Upload>(id, upload::PLACE) {
+        Some(upload) => upload.part(max_body.unwrap_or_default()).await,
+        None => Err(upload::BAD_REQUEST),
+    };
+    match arrived {
+        Ok(bytes) => {
+            let length = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
+            Answer { numbers: vec![DATA, length], bytes: vec![Buffer::Outside(bytes)], ..Answer::default() }
+        }
+        Err(status) => Answer::of_numbers(vec![REFUSED, status.into()]),
+    }
+}
+
 /// The answer with a body, or with the status that it has instead.
 fn arrived_answer(arrived: Result<Vec<u8>, u16>) -> Answer {
     match arrived {
@@ -291,6 +309,10 @@ fn sizes() -> Answer {
 ///
 /// The error of a file, as `rt:fs` gives it, and an empty answer for an operation that does not wait.
 pub async fn wait(asked: Asked) -> Ended {
+    if asked.operation == PART {
+        let mut given = asked.arguments();
+        return Ok(part(given.number(), given.given()).await);
+    }
     let Some(operation) = Operation::of(&asked) else { return accepted_calls::wait(asked).await };
     let mut given = asked.arguments();
     let id = given.number();

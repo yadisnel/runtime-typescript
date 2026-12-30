@@ -1,16 +1,19 @@
 //! A `.any.js` file of the Web Platform Tests in statements, and the module of rt with some of its tests. A test is a
 //! statement of the top level that calls `test`, `promise_test` or `async_test`, or a function that calls them; a
 //! module has the tests asked for and the declarations that they use. The rewrite looks at tokens: `var` is `let`, `==`
-//! is `===`, a class of errors goes by its name, and a variable without a value that takes its type from the caller is
+//! is `===`, a class of errors goes by its name, an address without a scheme is that of a page, and a variable without a value that takes its type from the caller is
 //! `later<T>()`, whose uses have `!`. A test that needs more is left out by the checkers.
 
 use std::collections::BTreeSet;
 
 use crate::judge::Types;
-use crate::test262::rewrite::{ERROR_CLASSES, Token, closing, is_declared, replaced, tokens};
+use crate::test262::rewrite::{ERROR_CLASSES, Token, closing, is_declared, replaced, tokens, with_types};
 
 /// The functions that define a test.
 const TESTS: [&str; 5] = ["async_test", "promise_test", "test", "test_blob", "test_blob_binary"];
+
+/// The page of the suite that the tests are in.
+const PAGE: &str = "https://web-platform.test/";
 
 /// A statement of the top level.
 #[derive(Clone, Debug)]
@@ -172,12 +175,40 @@ fn is_unset(tokens: &[Token<'_>], at: usize) -> bool {
         && matches!(word(at + 1), ";" | ",")
 }
 
+/// Whether the name at `at` is a variable that a statement declares with an empty array, which has no type for its elements.
+fn is_empty_array(tokens: &[Token<'_>], at: usize) -> bool {
+    let word = |at: usize| tokens.get(at).map_or("", |token| token.text);
+    let is_declared = at > 0 && matches!(word(at - 1), "const" | "let" | "var");
+    is_declared && word(at + 1) == "=" && word(at + 2) == "[" && word(at + 3) == "]"
+}
+
+/// Whether the name at `at` is a parameter of a method, `start(controller) {`.
+fn is_of_method(tokens: &[Token<'_>], at: usize) -> bool {
+    let word = |at: usize| tokens.get(at).map_or("", |token| token.text);
+    let encloses = |open: &usize| word(*open) == "(" && closing(tokens, *open).is_some_and(|end| end > at);
+    let Some(open) = (1..at).rev().find(encloses) else { return false };
+    let is_alone = matches!(word(at - 1), "(" | ",") && matches!(word(at + 1), "," | ")");
+    let has_name = tokens[open - 1].is_word() && !matches!(word(open - 1), "catch" | "for" | "if" | "switch" | "while");
+    is_alone && has_name && closing(tokens, open).is_some_and(|end| word(end) == "{")
+}
+
 /// The class of errors at `at` is what a function of the harness waits for.
 fn is_expected(tokens: &[Token<'_>], at: usize) -> bool {
     let before = |count: usize| at.checked_sub(count).map_or("", |at| tokens[at].text);
     let throws = before(1) == "(" && before(2) == "assert_throws_js";
     let rejects = before(1) == "," && before(3) == "(" && before(4) == "promise_rejects_js";
     (throws || rejects) && tokens.get(at + 1).is_some_and(|next| next.text == ",")
+}
+
+/// The address that a page of the suite gives to the text `text`, which the token at `at` gives to a `Request` or to
+/// `Response.redirect`: a program has no page, so an address without a scheme is not one for it.
+fn of_page(tokens: &[Token<'_>], at: usize) -> Option<String> {
+    let before = |count: usize| at.checked_sub(count).map_or("", |at| tokens[at].text);
+    let takes_address = before(1) == "(" && (before(2) == "Request" && before(3) == "new" || before(2) == "redirect");
+    let text = tokens[at].text.strip_prefix(['"', '\''])?;
+    let path = text.strip_suffix(['"', '\''])?;
+    let path = path.strip_prefix("./").or_else(|| path.strip_prefix('/')).unwrap_or(path);
+    (takes_address && !path.contains([':', '\\'])).then(|| format!("\"{PAGE}{path}\""))
 }
 
 /// The names that the module `harness` exports.
@@ -193,7 +224,8 @@ pub fn exported(harness: &str) -> BTreeSet<String> {
     names.collect()
 }
 
-/// `text`, some statements of a file, as a module that imports from `harness` what it uses of `exported`.
+/// `text`, some statements of a file, as a module that imports from `harness` what it uses of `exported`. A name of `types` has
+/// its type, and one that starts as an empty array has elements of that type.
 #[must_use]
 pub fn rewrite(text: &str, harness: &str, exported: &BTreeSet<String>, types: &Types) -> String {
     let tokens = tokens(text);
@@ -207,6 +239,8 @@ pub fn rewrite(text: &str, harness: &str, exported: &BTreeSet<String>, types: &T
             "!=" => return Some("!==".to_owned()),
             "self" if !is_member && word(at + 1) == "." => return Some(String::new()),
             "." if at > 0 && word(at - 1) == "self" && (at < 2 || word(at - 2) != ".") => return Some(String::new()),
+            _ if of_page(&tokens, at).is_some() => return of_page(&tokens, at),
+            "Array" | "Map" | "WeakMap" => return with_types(&tokens, at),
             class if ERROR_CLASSES.contains(&class) && is_expected(&tokens, at) => return Some(format!("\"{class}\"")),
             _ => {}
         }
@@ -217,10 +251,17 @@ pub fn rewrite(text: &str, harness: &str, exported: &BTreeSet<String>, types: &T
         if word(at + 1) == "=>" {
             return Some(format!("({name}: {ty})"));
         }
+        if is_empty_array(&tokens, at) {
+            return Some(format!("{name}: {ty}[]"));
+        }
+        let is_unset_too = unset.contains(name.as_str());
+        if is_of_method(&tokens, at) {
+            return (!is_unset_too).then(|| format!("{name}: {ty}"));
+        }
         if is_declared(&tokens, at) {
             return Some(format!("{name}: {ty}"));
         }
-        let is_read = unset.contains(name.as_str()) && !matches!(word(at + 1), "=" | ":");
+        let is_read = is_unset_too && !matches!(word(at + 1), "=" | ":");
         is_read.then(|| format!("{name}!"))
     };
     let body = replaced(text, &tokens, change);

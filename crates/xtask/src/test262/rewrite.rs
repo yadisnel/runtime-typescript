@@ -262,6 +262,20 @@ pub(crate) fn is_declared(tokens: &[Token<'_>], at: usize) -> bool {
     of_function || closing(tokens, open).is_some_and(|end| word(end) == "=>")
 }
 
+/// The types of what a collection holds when nothing in `new Map()` says it: the official compiler gives `any` to these,
+/// which rt does not take. It gives `unknown` to a `Set`, so a `Set` is not one of them.
+const UNTYPED: [(&str, &str); 3] = [("Array", "unknown"), ("Map", "unknown, unknown"), ("WeakMap", "WeakKey, unknown")];
+
+/// The class at `at` with the types of what it holds, when it makes an empty collection or an array of a length.
+pub(crate) fn with_types(tokens: &[Token<'_>], at: usize) -> Option<String> {
+    let word = |at: usize| tokens.get(at).map_or("", |token| token.text);
+    let (class, types) = UNTYPED.iter().find(|(class, _)| *class == word(at))?;
+    let is_made = at > 0 && word(at - 1) == "new";
+    let is_empty = word(at + 1) == "(" && word(at + 2) == ")";
+    let has_length = *class == "Array" && word(at + 3) == ")" && word(at + 2).parse::<u32>().is_ok();
+    (is_made && (is_empty || has_length)).then(|| format!("{class}<{types}>"))
+}
+
 /// The names of the harness that a test may use.
 const NAMES: [&str; 30] = [
     "$DETACHBUFFER",
@@ -304,6 +318,9 @@ pub fn rewrite(text: &str, harness: &str, types: &[(String, String)]) -> String 
     let tokens = tokens(&text);
     let word = |at: usize| tokens.get(at).map_or("", |token| token.text);
     let change = |at: usize| {
+        if let Some(class) = with_types(&tokens, at) {
+            return Some(class);
+        }
         let member = at > 0 && word(at - 1) == ".";
         let thrown = at >= 4 && word(at - 1) == "(" && word(at - 2).starts_with("throws") && word(at - 4) == "assert";
         match word(at) {

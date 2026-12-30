@@ -154,4 +154,4 @@ readonly protocol: string;
 constructor(url: string | URL, protocols?: string | string[]);
 ```
 
-The standard WHATWG `WebSocket` client class (`send`, `close`, `readyState`, `binaryType`, `bufferedAmount`, `protocol`, `extensions`, `onopen`, `onmessage`, `onclose`, `onerror`, `addEventListener`), for code shared with browsers. Its URL may name a private address, as the one of `ws.connect`, and its user and password are not sent. `extensions` is `permessage-deflate` or empty. `binaryType` is `"arraybuffer"` at first (JD-161).
+The standard WHATWG `WebSocket` client class (`send`, `close`, `readyState`, `binaryType`, `bufferedAmount`, `protocol`, `extensions`, `onopen`, `onmessage`, `onclose`, `onerror`, `addEventListener`), for code shared with browsers. Its URL may name a private address, as the one of `ws.connect`, and its user and password are not sent. `extensions` is `permessage-deflate` or empty. `binaryType` is `"blob"` at first, and a message of bytes is then a `Blob`.

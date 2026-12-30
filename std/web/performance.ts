@@ -131,7 +131,7 @@ export class Performance extends EventTarget {
   #entries: PerformanceEntry[] = [];
   readonly timeOrigin: number = Date.now() - performanceNow();
 
-  get [Symbol.toStringTag](): string {
+  override get [Symbol.toStringTag](): string {
     return "Performance";
   }
 

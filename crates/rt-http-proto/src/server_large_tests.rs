@@ -6,6 +6,9 @@ use super::*;
 use crate::hpack::{Encoder, Field};
 use crate::http2::{PREFACE, flag, kind};
 
+#[path = "server_parts_tests.rs"]
+mod in_parts;
+
 /// The limit of the connection in these tests.
 const LIMIT: usize = 4;
 

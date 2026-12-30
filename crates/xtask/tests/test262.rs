@@ -77,6 +77,17 @@ fn variables_and_comparisons_are_those_of_the_subset() {
 }
 
 #[test]
+fn a_collection_that_says_nothing_of_what_it_holds_takes_its_types() {
+    assert_eq!(
+        plain("a = [new Map(), new Array(), new Array(3), new WeakMap()];"),
+        "a = [new Map<unknown, unknown>(), new Array<unknown>(), new Array<unknown>(3), \
+         new WeakMap<WeakKey, unknown>()];"
+    );
+    let said = "new Set(); new WeakSet(); new Map(entries); new Array(n); new Array(1, 2); new Array(\"a\"); new Other(); o.Set(); Map();";
+    assert_eq!(plain(said), said);
+}
+
+#[test]
 fn the_functions_of_the_harness_are_imported_when_the_test_uses_them() {
     let module =
         rewrite("assert(a);\nassert.throws(TypeError, f);\nthrow new Test262Error();", "../harness", &Vec::new());

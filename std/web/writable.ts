@@ -23,6 +23,11 @@ const CLOSED = 1;
 const ERRORING = 2;
 const ERRORED = 3;
 
+/** The error of a writer that was released. */
+function released(): TypeError {
+  return invalidState("The writer has no stream");
+}
+
 /** Where a `WritableStream` writes its chunks. */
 export interface UnderlyingSink<W> {
   abort?: (reason?: unknown) => void | PromiseLike<void>;
@@ -53,6 +58,10 @@ export class WritableStreamDefaultController {
     }
     this.#signal = signal;
     this.#fail = fail;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "WritableStreamDefaultController";
   }
 
   get signal(): AbortSignal {
@@ -119,25 +128,22 @@ export class WritableStream<W = unknown> {
     detached(this.#start(started));
   }
 
+  get [Symbol.toStringTag](): string {
+    return "WritableStream";
+  }
+
   get locked(): boolean {
     return this.#writer !== undefined;
   }
 
-  async abort(reason?: Error): Promise<void> {
-    if (this.locked) {
-      throw invalidState("The stream is locked to a writer");
-    }
-    return this.abort$(reason);
+  abort(reason?: Error): Promise<void> {
+    return this.locked
+      ? rejected(invalidState("The stream is locked to a writer"))
+      : this.abort$(reason);
   }
 
-  async close(): Promise<void> {
-    if (this.locked) {
-      throw invalidState("The stream is locked to a writer");
-    }
-    if (this.isClosing$) {
-      throw invalidState("The stream is already closing");
-    }
-    return this.close$();
+  close(): Promise<void> {
+    return this.locked ? rejected(invalidState("The stream is locked to a writer")) : this.close$();
   }
 
   getWriter(): WritableStreamDefaultWriter<W> {
@@ -208,6 +214,9 @@ export class WritableStream<W = unknown> {
   }
 
   close$(): Promise<void> {
+    if (this.isClosing$) {
+      return rejected(invalidState("The stream is already closing"));
+    }
     if (this.#state === CLOSED || this.#state === ERRORED) {
       return rejected(invalidState("The stream is closed or has an error"));
     }
@@ -224,7 +233,7 @@ export class WritableStream<W = unknown> {
   write$(chunk: W, writer: WritableStreamDefaultWriter<W>): Promise<void> {
     const size = this.#sizeOf(chunk);
     if (this.#writer !== writer) {
-      return rejected(invalidState("The writer has no stream"));
+      return rejected(released());
     }
     if (this.#state === ERRORED || this.#state === ERRORING) {
       return rejected(this.#error);
@@ -497,6 +506,10 @@ export class WritableStreamDefaultWriter<W = unknown> {
     stream.setWriter$(this);
   }
 
+  get [Symbol.toStringTag](): string {
+    return "WritableStreamDefaultWriter";
+  }
+
   get closed(): Promise<void> {
     return this.#closed;
   }
@@ -509,16 +522,12 @@ export class WritableStreamDefaultWriter<W = unknown> {
     return this.#owned().desiredSize$;
   }
 
-  async abort(reason?: Error): Promise<void> {
-    return this.#owned().abort$(reason);
+  abort(reason?: Error): Promise<void> {
+    return this.#stream?.abort$(reason) ?? rejected(released());
   }
 
-  async close(): Promise<void> {
-    const stream = this.#owned();
-    if (stream.isClosing$) {
-      throw invalidState("The stream is already closing");
-    }
-    return stream.close$();
+  close(): Promise<void> {
+    return this.#stream?.close$() ?? rejected(released());
   }
 
   releaseLock(): void {
@@ -535,14 +544,12 @@ export class WritableStreamDefaultWriter<W = unknown> {
 
   write(chunk: W): Promise<void> {
     const stream = this.#stream;
-    return stream === undefined
-      ? rejected(invalidState("The writer has no stream"))
-      : stream.write$(chunk, this);
+    return stream === undefined ? rejected(released()) : stream.write$(chunk, this);
   }
 
   #owned(): WritableStream<W> {
     if (this.#stream === undefined) {
-      throw invalidState("The writer has no stream");
+      throw released();
     }
     return this.#stream;
   }

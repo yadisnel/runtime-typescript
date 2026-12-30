@@ -10,6 +10,8 @@
 mod apart;
 #[path = "server_hints.rs"]
 mod hints;
+#[path = "server_parts.rs"]
+mod parts;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
@@ -207,6 +209,8 @@ struct Http1 {
     owes_continue: bool,
     /// The last request, when the server has it and its body has not arrived.
     large: Option<u32>,
+    /// The server takes that body in parts.
+    in_parts: bool,
 }
 
 impl Http1 {
@@ -259,7 +263,7 @@ impl Http1 {
         body: Result<Vec<u8>, u16>,
         found: &mut Vec<Incoming>,
     ) -> bool {
-        self.large = None;
+        (self.large, self.in_parts) = (None, false);
         self.owes_continue = false;
         let closes = self.slots.get_mut(&id).is_none_or(|slot| {
             slot.asked.close |= body.is_err();
@@ -338,6 +342,7 @@ impl Conn {
                     slots: BTreeMap::new(),
                     owes_continue: false,
                     large: None,
+                    in_parts: false,
                 }))
             }
             Protocol::Http2 => {
@@ -405,11 +410,13 @@ impl Conn {
     }
 
     /// Whether the connection takes more bytes: not while too many requests of HTTP/1.1 wait for their
-    /// answer, or a body for [`Conn::allow`].
+    /// answer, a body for [`Conn::allow`], or a part of one for [`Conn::take_part`].
     #[must_use]
     pub fn wants_read(&self) -> bool {
         match &self.wire {
-            Wire::Http1(h1) => !self.closing && h1.has_room() && h1.reader.large().is_none(),
+            Wire::Http1(h1) => {
+                !self.closing && h1.has_room() && h1.reader.large().is_none() && !h1.has_part()
+            }
             Wire::Undecided(_) | Wire::Http2(_) | Wire::Switched(_) => !self.closing,
         }
     }

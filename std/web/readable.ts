@@ -120,6 +120,10 @@ export class ReadableStream<R = unknown> implements ControlledStream<R> {
     controller.start$();
   }
 
+  get [Symbol.toStringTag](): string {
+    return "ReadableStream";
+  }
+
   static from<R>(iterable: Iterable<R> | AsyncIterable<R>): ReadableStream<R> {
     return streamOf(iterable);
   }
@@ -128,11 +132,10 @@ export class ReadableStream<R = unknown> implements ControlledStream<R> {
     return this.#reader !== undefined || this.#byobReader !== undefined;
   }
 
-  async cancel(reason?: Error): Promise<void> {
-    if (this.locked) {
-      throw invalidState("The stream is locked to a reader");
-    }
-    return this.cancel$(reason);
+  cancel(reason?: Error): Promise<void> {
+    return this.locked
+      ? rejected(invalidState("The stream is locked to a reader"))
+      : this.cancel$(reason);
   }
 
   getReader(options?: { mode?: "byob" }):
@@ -160,12 +163,12 @@ export class ReadableStream<R = unknown> implements ControlledStream<R> {
     return transform.readable;
   }
 
-  async pipeTo(destination: WritableStream<R>, options?: StreamPipeOptions): Promise<void> {
+  pipeTo(destination: WritableStream<R>, options?: StreamPipeOptions): Promise<void> {
     if (this.locked) {
-      throw invalidState("The stream is locked to a reader");
+      return rejected(invalidState("The stream is locked to a reader"));
     }
     if (destination.locked) {
-      throw invalidState("The stream to write is locked to a writer");
+      return rejected(invalidState("The stream to write is locked to a writer"));
     }
     return this.#pipe(destination, options);
   }
@@ -324,6 +327,11 @@ export class ReadableStream<R = unknown> implements ControlledStream<R> {
   }
 }
 
+/** The error of a reader that was released. */
+function released(): TypeError {
+  return invalidState("The reader has no stream");
+}
+
 async function ended(cancelled: Promise<unknown>): Promise<void> {
   await cancelled;
 }
@@ -405,18 +413,22 @@ export class ReadableStreamDefaultReader<R = unknown> {
     stream.setReader$(this);
   }
 
+  get [Symbol.toStringTag](): string {
+    return "ReadableStreamDefaultReader";
+  }
+
   get closed(): Promise<void> {
     return this.#ending.promise;
   }
 
-  async cancel(reason?: Error): Promise<void> {
-    return this.owned$().cancel$(reason);
+  cancel(reason?: Error): Promise<void> {
+    return this.#stream?.cancel$(reason) ?? rejected(released());
   }
 
   read(): Promise<ReadResult<R>> {
     const stream = this.#stream;
     if (stream === undefined) {
-      return rejected(invalidState("The reader has no stream"));
+      return rejected(released());
     }
     const reading = new Reading<R>();
     stream.read$(reading);
@@ -439,7 +451,7 @@ export class ReadableStreamDefaultReader<R = unknown> {
   /** The stream of the reader. */
   owned$(): ReadableStream<R> {
     if (this.#stream === undefined) {
-      throw invalidState("The reader has no stream");
+      throw released();
     }
     return this.#stream;
   }
@@ -498,12 +510,16 @@ export class ReadableStreamBYOBReader {
     stream.setByobReader$(this);
   }
 
+  get [Symbol.toStringTag](): string {
+    return "ReadableStreamBYOBReader";
+  }
+
   get closed(): Promise<void> {
     return this.#ending.promise;
   }
 
-  async cancel(reason?: Error): Promise<void> {
-    return this.owned$().cancel$(reason);
+  cancel(reason?: Error): Promise<void> {
+    return this.#stream?.cancel$(reason) ?? rejected(released());
   }
 
   async read<T extends View>(view: T, options?: { min?: number }): Promise<ReadResult<T>> {
@@ -541,7 +557,7 @@ export class ReadableStreamBYOBReader {
 
   owned$(): ReadableStream<Uint8Array> {
     if (this.#stream === undefined) {
-      throw invalidState("The reader has no stream");
+      throw released();
     }
     return this.#stream;
   }

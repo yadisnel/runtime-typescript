@@ -10,12 +10,11 @@ FileAPI/blob/Blob-bytes.any/003
 FileAPI/blob/Blob-bytes.any/004
 FileAPI/blob/Blob-constructor-detached-buffer.any/	4 left out	4 uses MessageChannel
 FileAPI/blob/Blob-constructor-endings.any/	4 left out	3 TS2322, 1 TS2304
-FileAPI/blob/Blob-constructor.any/	28 left out	9 TS2345, 7 TS2740, 4 TS7053, 2 TS2353, 1 TS2322, 1 TS2348, 1 TS2554, 1 TS2683, 1 TS2769, 1 uses MessageChannel
+FileAPI/blob/Blob-constructor.any/	30 left out	9 TS2345, 7 TS2740, 4 TS7053, 2 TS2322, 2 TS2353, 1 TS2348, 1 TS2378, 1 TS2554, 1 TS2683, 1 TS2769, 1 uses MessageChannel
 FileAPI/blob/Blob-constructor.any/000
 FileAPI/blob/Blob-constructor.any/001
 FileAPI/blob/Blob-constructor.any/003
 FileAPI/blob/Blob-constructor.any/004
-FileAPI/blob/Blob-constructor.any/023	received: unknown
 FileAPI/blob/Blob-constructor.any/028
 FileAPI/blob/Blob-constructor.any/029
 FileAPI/blob/Blob-constructor.any/030
@@ -25,7 +24,6 @@ FileAPI/blob/Blob-constructor.any/034
 FileAPI/blob/Blob-constructor.any/035
 FileAPI/blob/Blob-constructor.any/036
 FileAPI/blob/Blob-constructor.any/037
-FileAPI/blob/Blob-constructor.any/038	accessed: unknown, stringified: unknown
 FileAPI/blob/Blob-newobject.any/	1 left out	1 TS7053
 FileAPI/blob/Blob-slice-overflow.any/	3 left out	3 the rewrite changes it
 FileAPI/blob/Blob-slice-overflow.any/001
@@ -48,31 +46,13 @@ FileAPI/blob/Blob-text.any/012
 FileAPI/blob/Blob-text.any/013
 FileAPI/blob/Blob-text.any/014
 FileAPI/blob/Blob-text.any/015
-FileAPI/blob/Blob-textStream.any/	8 left out	7 strict::unknown-use, 1 TS2339
+FileAPI/blob/Blob-textStream.any/	8 left out	7 TS7006, 1 TS2339
 FileAPI/file/File-constructor-endings.any/	4 left out	3 TS2322, 1 TS2304
-FileAPI/file/File-constructor.any/	10 left out	3 TS2345, 2 TS2322, 2 TS2353, 2 uses document, 1 TS2554
+FileAPI/file/File-constructor.any/	28 left out	21 TS2345, 2 TS2322, 2 TS2353, 2 uses document, 1 TS2554
 FileAPI/file/File-constructor.any/000
-FileAPI/file/File-constructor.any/002	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/003	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/004	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/005	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/006	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/007	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/008	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/009	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/010	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/011	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/012	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/013	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/014	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/015	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/017	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/018	arg1: unknown, expectedSize: unknown, testName: unknown
-FileAPI/file/File-constructor.any/021	arg2: unknown, expectedFileName: unknown, testName: unknown
-FileAPI/file/File-constructor.any/022	arg2: unknown, expectedFileName: unknown, testName: unknown
-FileAPI/file/File-constructor.any/023	arg2: unknown, expectedFileName: unknown, testName: unknown
-FileAPI/file/File-constructor.any/024	arg2: unknown, expectedFileName: unknown, testName: unknown
-FileAPI/file/File-constructor.any/025	arg2: unknown, expectedFileName: unknown, testName: unknown
+FileAPI/file/File-constructor.any/021	arg2: string, expectedFileName: string, testName: string
+FileAPI/file/File-constructor.any/022	arg2: string, expectedFileName: string, testName: string
+FileAPI/file/File-constructor.any/025	arg2: string, expectedFileName: string, testName: string
 FileAPI/file/File-constructor.any/027
 FileAPI/file/File-constructor.any/028
 FileAPI/fileReader.any/	3 left out	3 uses FileReader
@@ -96,50 +76,47 @@ FileAPI/unicode.any/003
 FileAPI/url/url-format.any/	6 left out	6 uses createObjectURL
 FileAPI/url/url-with-fetch.any/	5 left out	5 uses createObjectURL
 FileAPI/url/url-with-xhr.any/	3 left out	3 uses XMLHttpRequest
-WebCryptoAPI/crypto_key_cached_slots.https.any/000
-WebCryptoAPI/crypto_key_cached_slots.https.any/001
+WebCryptoAPI/crypto_key_cached_slots.https.any/	2 left out	2 strict::any
 WebCryptoAPI/derive_bits_keys/cfrg_curves_bits_curve25519.https.any/	1 left out	1 TS1005
 WebCryptoAPI/derive_bits_keys/cfrg_curves_keys_curve25519.https.any/	1 left out	1 TS1005
-WebCryptoAPI/derive_bits_keys/derive_key_and_encrypt.https.any/	1 left out	1 strict::array-holes
-WebCryptoAPI/derive_bits_keys/derived_bits_length.https.any/	1 left out	1 strict::dynamic-key
-WebCryptoAPI/derive_bits_keys/ecdh_bits.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/derive_bits_keys/ecdh_keys.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/derive_bits_keys/hkdf.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/derive_bits_keys/pbkdf2.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/encrypt_decrypt/aes_cbc.https.any/	1 left out	1 strict::unknown-use
+WebCryptoAPI/derive_bits_keys/derive_key_and_encrypt.https.any/	1 left out	1 TS2391
+WebCryptoAPI/derive_bits_keys/derived_bits_length.https.any/	1 left out	1 TS7053
+WebCryptoAPI/derive_bits_keys/ecdh_bits.https.any/	1 left out	1 TS7006
+WebCryptoAPI/derive_bits_keys/ecdh_keys.https.any/	1 left out	1 TS7006
+WebCryptoAPI/derive_bits_keys/hkdf.https.any/	1 left out	1 TS7006
+WebCryptoAPI/derive_bits_keys/pbkdf2.https.any/	1 left out	1 TS7006
+WebCryptoAPI/encrypt_decrypt/aes_cbc.https.any/	1 left out	1 TS7006
 WebCryptoAPI/encrypt_decrypt/aes_cbc_invalid_length.https.any/000
-WebCryptoAPI/encrypt_decrypt/aes_ctr.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/encrypt_decrypt/aes_gcm.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/encrypt_decrypt/aes_gcm_256_iv.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/encrypt_decrypt/rsa_oaep.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/export-key-error-order.https.any/000	name: unknown, usages: unknown
-WebCryptoAPI/export-key-error-order.https.any/001	name: unknown, usages: unknown
-WebCryptoAPI/export-key-error-order.https.any/002	name: unknown, usages: unknown
-WebCryptoAPI/generateKey/failures_AES-CBC.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_AES-CTR.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_AES-GCM.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_AES-KW.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_ECDH.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_ECDSA.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_Ed25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_HMAC.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_RSA-OAEP.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_RSA-PSS.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_RSASSA-PKCS1-v1_5.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_X25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/failures_bad_algorithm.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_AES-CBC.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_AES-CTR.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_AES-GCM.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_AES-KW.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_ECDH.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_ECDSA.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_Ed25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_HMAC.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_RSA-OAEP.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_RSA-PSS.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_RSASSA-PKCS1-v1_5.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/generateKey/successes_X25519.https.any/	1 left out	1 strict::unknown-use
+WebCryptoAPI/encrypt_decrypt/aes_ctr.https.any/	1 left out	1 TS7006
+WebCryptoAPI/encrypt_decrypt/aes_gcm.https.any/	1 left out	1 TS7006
+WebCryptoAPI/encrypt_decrypt/aes_gcm_256_iv.https.any/	1 left out	1 TS7006
+WebCryptoAPI/encrypt_decrypt/rsa_oaep.https.any/	1 left out	1 TS7006
+WebCryptoAPI/export-key-error-order.https.any/	3 left out	3 TS2769
+WebCryptoAPI/generateKey/failures_AES-CBC.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_AES-CTR.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_AES-GCM.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_AES-KW.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_ECDH.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_ECDSA.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_Ed25519.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_HMAC.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_RSA-OAEP.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_RSA-PSS.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_RSASSA-PKCS1-v1_5.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_X25519.https.any/	1 left out	1 TS18046
+WebCryptoAPI/generateKey/failures_bad_algorithm.https.any/	1 left out	1 TS7023
+WebCryptoAPI/generateKey/successes_AES-CBC.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_AES-CTR.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_AES-GCM.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_AES-KW.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_ECDH.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_ECDSA.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_Ed25519.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_HMAC.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_RSA-OAEP.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_RSA-PSS.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_RSASSA-PKCS1-v1_5.https.any/	1 left out	1 TS7006
+WebCryptoAPI/generateKey/successes_X25519.https.any/	1 left out	1 TS7006
 WebCryptoAPI/getRandomValues.any/	1 left out	1 TS7053
 WebCryptoAPI/getRandomValues.any/000
 WebCryptoAPI/getRandomValues.any/001
@@ -147,100 +124,98 @@ WebCryptoAPI/getRandomValues.any/002
 WebCryptoAPI/historical.any/	2 left out	2 strict::missing-library
 WebCryptoAPI/historical.any/000
 WebCryptoAPI/import_export/crashtests/importKey-unsettled-promise.https.any/	1 left out	1 uses garbageCollect
-WebCryptoAPI/import_export/ec_importKey_failures_ECDH.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/import_export/ec_importKey_failures_ECDSA.https.any/	1 left out	1 strict::unknown-use
+WebCryptoAPI/import_export/ec_importKey_failures_ECDH.https.any/	1 left out	1 TS18046
+WebCryptoAPI/import_export/ec_importKey_failures_ECDSA.https.any/	1 left out	1 TS18046
 WebCryptoAPI/import_export/jwk_key_ops_duplicates.https.any/000
-WebCryptoAPI/import_export/okp_fixed_length.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/import_export/okp_importKey_Ed25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/import_export/okp_importKey_X25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/import_export/okp_importKey_failures_Ed25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/import_export/okp_importKey_failures_X25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/import_export/okp_malformed_asn1.https.any/	2 left out	2 strict::unknown-use
-WebCryptoAPI/import_export/symmetric_importKey.https.any/	7 left out	7 strict::unknown-use
-WebCryptoAPI/modern-algos/derive_bits_keys/argon2.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/digest/cshake.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/digest/kangarootwelve.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/digest/sha3.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/digest/turboshake.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/encap_decap/encap_decap_bits.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/encap_decap/encap_decap_keys.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/encrypt_decrypt/aes_ocb.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/encrypt_decrypt/chacha20_poly1305.https.any/	5 left out	2 strict::array-holes, 2 strict::unknown-use, 1 TS2345
-WebCryptoAPI/modern-algos/generateKey/failures_AES-OCB.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/failures_Hybrid-KEM.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/failures_ML-DSA.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/failures_ML-KEM.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/failures_chacha20_poly1305.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/failures_kmac.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/successes_AES-OCB.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/successes_Hybrid-KEM.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/successes_ML-DSA.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/successes_ML-KEM.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/successes_chacha20_poly1305.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/generateKey/successes_kmac.https.any/	1 left out	1 strict::unknown-use
+WebCryptoAPI/import_export/okp_fixed_length.https.any/	1 left out	1 TS7006
+WebCryptoAPI/import_export/okp_importKey_Ed25519.https.any/	1 left out	1 TS7006
+WebCryptoAPI/import_export/okp_importKey_X25519.https.any/	1 left out	1 TS7006
+WebCryptoAPI/import_export/okp_importKey_failures_Ed25519.https.any/	1 left out	1 TS18046
+WebCryptoAPI/import_export/okp_importKey_failures_X25519.https.any/	1 left out	1 TS18046
+WebCryptoAPI/import_export/okp_malformed_asn1.https.any/	2 left out	1 TS2531, 1 TS7006
+WebCryptoAPI/import_export/symmetric_importKey.https.any/	7 left out	7 TS7006
+WebCryptoAPI/modern-algos/derive_bits_keys/argon2.https.any/	1 left out	1 TS2532
+WebCryptoAPI/modern-algos/digest/cshake.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/digest/kangarootwelve.https.any/	1 left out	1 TS7010
+WebCryptoAPI/modern-algos/digest/sha3.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/digest/turboshake.https.any/	1 left out	1 TS7010
+WebCryptoAPI/modern-algos/encap_decap/encap_decap_bits.https.any/	1 left out	1 TS7010
+WebCryptoAPI/modern-algos/encap_decap/encap_decap_keys.https.any/	1 left out	1 TS7010
+WebCryptoAPI/modern-algos/encrypt_decrypt/aes_ocb.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/encrypt_decrypt/chacha20_poly1305.https.any/	5 left out	2 TS2532, 2 TS2739, 1 TS2345
+WebCryptoAPI/modern-algos/generateKey/failures_AES-OCB.https.any/	1 left out	1 TS18046
+WebCryptoAPI/modern-algos/generateKey/failures_Hybrid-KEM.https.any/	1 left out	1 TS18046
+WebCryptoAPI/modern-algos/generateKey/failures_ML-DSA.https.any/	1 left out	1 TS18046
+WebCryptoAPI/modern-algos/generateKey/failures_ML-KEM.https.any/	1 left out	1 TS18046
+WebCryptoAPI/modern-algos/generateKey/failures_chacha20_poly1305.https.any/	1 left out	1 TS18046
+WebCryptoAPI/modern-algos/generateKey/failures_kmac.https.any/	1 left out	1 TS18046
+WebCryptoAPI/modern-algos/generateKey/successes_AES-OCB.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/generateKey/successes_Hybrid-KEM.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/generateKey/successes_ML-DSA.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/generateKey/successes_ML-KEM.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/generateKey/successes_chacha20_poly1305.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/generateKey/successes_kmac.https.any/	1 left out	1 TS7006
 WebCryptoAPI/modern-algos/getPublicKey.https.any/	9 left out	7 TS2339, 2 TS2769
-WebCryptoAPI/modern-algos/import_export/AES-OCB_importKey.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/import_export/Argon2_importKey.https.any/	3 left out	3 strict::unknown-use
-WebCryptoAPI/modern-algos/import_export/ChaCha20-Poly1305_importKey.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/import_export/Hybrid-KEM_importKey.https.any/	3 left out	3 strict::unknown-use
-WebCryptoAPI/modern-algos/import_export/KMAC_importKey.https.any/	2 left out	2 strict::unknown-use
-WebCryptoAPI/modern-algos/import_export/ML-DSA_importKey.https.any/	3 left out	3 strict::unknown-use
-WebCryptoAPI/modern-algos/import_export/ML-KEM_importKey.https.any/	3 left out	3 strict::unknown-use
-WebCryptoAPI/modern-algos/import_export/raw_format_aliases.https.any/	2 left out	2 strict::unknown-use
-WebCryptoAPI/modern-algos/serialization/aes-ocb.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/serialization/chacha20-poly1305.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/serialization/kmac.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/serialization/mldsa.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/serialization/mlkem.https.any/	1 left out	1 strict::unknown-use
+WebCryptoAPI/modern-algos/import_export/AES-OCB_importKey.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/import_export/Argon2_importKey.https.any/	3 left out	3 TS7006
+WebCryptoAPI/modern-algos/import_export/ChaCha20-Poly1305_importKey.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/import_export/Hybrid-KEM_importKey.https.any/	3 left out	3 TS7006
+WebCryptoAPI/modern-algos/import_export/KMAC_importKey.https.any/	2 left out	2 TS7006
+WebCryptoAPI/modern-algos/import_export/ML-DSA_importKey.https.any/	3 left out	3 TS7006
+WebCryptoAPI/modern-algos/import_export/ML-KEM_importKey.https.any/	3 left out	3 TS7006
+WebCryptoAPI/modern-algos/import_export/raw_format_aliases.https.any/	2 left out	2 TS7006
+WebCryptoAPI/modern-algos/serialization/aes-ocb.https.any/	1 left out	1 TS7023
+WebCryptoAPI/modern-algos/serialization/chacha20-poly1305.https.any/	1 left out	1 TS7023
+WebCryptoAPI/modern-algos/serialization/kmac.https.any/	1 left out	1 TS7023
+WebCryptoAPI/modern-algos/serialization/mldsa.https.any/	1 left out	1 TS7023
+WebCryptoAPI/modern-algos/serialization/mlkem.https.any/	1 left out	1 TS7023
 WebCryptoAPI/modern-algos/sign_verify/kmac.https.any/	1 left out	1 uses setup
-WebCryptoAPI/modern-algos/sign_verify/mldsa.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/modern-algos/supports-modern.https.any/	6 left out	5 TS2339, 1 strict::unknown-use
-WebCryptoAPI/modern-algos/supports.https.any/	22 left out	19 TS2339, 1 TS2363, 1 TS2769, 1 strict::unknown-use
-WebCryptoAPI/normalize-algorithm-name.https.any/000	algorithm: unknown
-WebCryptoAPI/normalize-algorithm-name.https.any/001	algorithm: unknown
+WebCryptoAPI/modern-algos/sign_verify/mldsa.https.any/	1 left out	1 TS7006
+WebCryptoAPI/modern-algos/supports-modern.https.any/	6 left out	5 TS2339, 1 TS2488
+WebCryptoAPI/modern-algos/supports.https.any/	22 left out	19 TS2339, 1 TS2363, 1 TS2488, 1 TS2769
+WebCryptoAPI/normalize-algorithm-name.https.any/000	algorithm: string
+WebCryptoAPI/normalize-algorithm-name.https.any/001	algorithm: string
 WebCryptoAPI/normalize-algorithm-name.https.any/002
 WebCryptoAPI/normalize-algorithm-name.https.any/003
 WebCryptoAPI/randomUUID.https.any/	3 left out	2 TS2532, 1 strict::any
 WebCryptoAPI/secure-curves/derive_bits_keys/cfrg_curves_bits_curve448.https.any/	1 left out	1 TS1005
 WebCryptoAPI/secure-curves/derive_bits_keys/cfrg_curves_keys_curve448.https.any/	1 left out	1 TS1005
-WebCryptoAPI/secure-curves/generateKey/failures_Ed448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/generateKey/failures_X448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/generateKey/successes_Ed448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/generateKey/successes_X448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/import_export/okp_importKey_Ed448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/import_export/okp_importKey_X448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/import_export/okp_importKey_failures_Ed448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/import_export/okp_importKey_failures_X448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/serialization/ed448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/serialization/x448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/secure-curves/sign_verify/eddsa_curve448.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/aes-cbc.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/aes-ctr.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/aes-gcm.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/aes-kw.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/ecdh.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/ecdsa.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/ed25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/hmac.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/rsa-oaep.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/rsa-pss.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/rsassa-pkcs1-v1_5.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/serialization/x25519.https.any/	1 left out	1 strict::unknown-use
+WebCryptoAPI/secure-curves/generateKey/failures_Ed448.https.any/	1 left out	1 TS18046
+WebCryptoAPI/secure-curves/generateKey/failures_X448.https.any/	1 left out	1 TS18046
+WebCryptoAPI/secure-curves/generateKey/successes_Ed448.https.any/	1 left out	1 TS7006
+WebCryptoAPI/secure-curves/generateKey/successes_X448.https.any/	1 left out	1 TS7006
+WebCryptoAPI/secure-curves/import_export/okp_importKey_Ed448.https.any/	1 left out	1 TS7006
+WebCryptoAPI/secure-curves/import_export/okp_importKey_X448.https.any/	1 left out	1 TS7006
+WebCryptoAPI/secure-curves/import_export/okp_importKey_failures_Ed448.https.any/	1 left out	1 TS18046
+WebCryptoAPI/secure-curves/import_export/okp_importKey_failures_X448.https.any/	1 left out	1 TS18046
+WebCryptoAPI/secure-curves/serialization/ed448.https.any/	1 left out	1 TS7023
+WebCryptoAPI/secure-curves/serialization/x448.https.any/	1 left out	1 TS7023
+WebCryptoAPI/secure-curves/sign_verify/eddsa_curve448.https.any/	1 left out	1 TS7006
+WebCryptoAPI/serialization/aes-cbc.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/aes-ctr.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/aes-gcm.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/aes-kw.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/ecdh.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/ecdsa.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/ed25519.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/hmac.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/rsa-oaep.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/rsa-pss.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/rsassa-pkcs1-v1_5.https.any/	1 left out	1 TS7023
+WebCryptoAPI/serialization/x25519.https.any/	1 left out	1 TS7023
 WebCryptoAPI/sharedarraybuffer.https.any/	1 left out	1 uses WebAssembly
-WebCryptoAPI/sign_verify/ecdsa.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/sign_verify/eddsa_curve25519.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/sign_verify/eddsa_small_order_points.https.any/	1 left out	1 strict::unknown-use
+WebCryptoAPI/sign_verify/ecdsa.https.any/	1 left out	1 TS7006
+WebCryptoAPI/sign_verify/eddsa_curve25519.https.any/	1 left out	1 TS7006
+WebCryptoAPI/sign_verify/eddsa_small_order_points.https.any/	1 left out	1 TS2304
 WebCryptoAPI/sign_verify/hmac.https.any/	1 left out	1 uses setup
-WebCryptoAPI/sign_verify/rsa_pkcs.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/sign_verify/rsa_pss.https.any/	1 left out	1 strict::unknown-use
-WebCryptoAPI/wrapKey_unwrapKey/aes_kw_unwrapKey_failures.https.any/000	kek: unknown, wrappedKey: unknown
-WebCryptoAPI/wrapKey_unwrapKey/aes_kw_unwrapKey_failures.https.any/001	kek: unknown, wrappedKey: unknown
-WebCryptoAPI/wrapKey_unwrapKey/aes_kw_unwrapKey_failures.https.any/002	kek: unknown, wrappedKey: unknown
+WebCryptoAPI/sign_verify/rsa_pkcs.https.any/	1 left out	1 TS7006
+WebCryptoAPI/sign_verify/rsa_pss.https.any/	1 left out	1 TS7006
+WebCryptoAPI/wrapKey_unwrapKey/aes_kw_unwrapKey_failures.https.any/	3 left out	3 TS2769
 compression/compression-bad-chunks.any/	1 left out	1 uses WebAssembly
 compression/compression-constructor-error.any/	3 left out	2 TS2345, 1 TS2554
-compression/compression-including-empty-chunk.any/	1 left out	1 strict::unknown-use
-compression/compression-large-flush-output.any/000	chunk: unknown, format: unknown
-compression/compression-multiple-chunks.any/	1 left out	1 strict::unknown-use
+compression/compression-including-empty-chunk.any/	1 left out	1 TS2345
+compression/compression-large-flush-output.any/	1 left out	1 TS2345
+compression/compression-multiple-chunks.any/	1 left out	1 TS2345
 compression/compression-output-length.any/	1 left out	1 uses fetch
 compression/compression-stream.any/	2 left out	1 TS2345, 1 uses fetch
 compression/compression-with-detach.any/	1 left out	1 uses postMessage
@@ -248,15 +223,15 @@ compression/decompression-bad-chunks.any/	1 left out	1 uses WebAssembly
 compression/decompression-buffersource.any/	1 left out	1 TS2769
 compression/decompression-constructor-error.any/	3 left out	2 TS2345, 1 TS2554
 compression/decompression-correct-input.any/	1 left out	1 TS2345
-compression/decompression-corrupt-input.any/	2 left out	2 strict::unknown-use
+compression/decompression-corrupt-input.any/	2 left out	1 TS2345, 1 TS7006
 compression/decompression-empty-input.any/	1 left out	1 TS2345
 compression/decompression-extra-input.any/	1 left out	1 TS2488
-compression/decompression-split-chunk.any/	1 left out	1 strict::unknown-use
+compression/decompression-split-chunk.any/	1 left out	1 TS7006
 compression/decompression-uint8array-output.any/	1 left out	1 TS2345
 compression/decompression-with-detach.any/	1 left out	1 uses postMessage
 dom/abort/AbortSignal.any/000
 dom/abort/AbortSignal.any/001
-dom/abort/abort-signal-any.any/	2 left out	2 strict::unknown-use
+dom/abort/abort-signal-any.any/	2 left out	2 TS7006
 dom/abort/event.any/000
 dom/abort/event.any/001
 dom/abort/event.any/002
@@ -280,10 +255,7 @@ dom/events/AddEventListenerOptions-once.any/000
 dom/events/AddEventListenerOptions-once.any/001
 dom/events/AddEventListenerOptions-once.any/002
 dom/events/AddEventListenerOptions-once.any/003
-dom/events/AddEventListenerOptions-passive.any/	2 left out	1 TS2345, 1 strict::unknown-use
-dom/events/AddEventListenerOptions-passive.any/001	e: Event, existingEventTarget: unknown, expectedDefaultPrevented: unknown, optionsValue: unknown
-dom/events/AddEventListenerOptions-passive.any/003	e: Event, existingEventTarget: unknown, expectedDefaultPrevented: unknown, optionsValue: unknown
-dom/events/AddEventListenerOptions-passive.any/004	e: Event, expectedEquality: unknown, optionValue1: unknown, optionValue2: unknown
+dom/events/AddEventListenerOptions-passive.any/	5 left out	2 TS2339, 1 TS18046, 1 TS2345, 1 TS7006
 dom/events/AddEventListenerOptions-signal.any/	2 left out	2 TS2322
 dom/events/AddEventListenerOptions-signal.any/000
 dom/events/AddEventListenerOptions-signal.any/001
@@ -294,101 +266,30 @@ dom/events/AddEventListenerOptions-signal.any/005
 dom/events/AddEventListenerOptions-signal.any/006
 dom/events/AddEventListenerOptions-signal.any/007
 dom/events/AddEventListenerOptions-signal.any/008
-dom/events/Event-constructors.any/	8 left out	4 TS2353, 2 TS2348, 1 TS2345, 1 TS2554
+dom/events/Event-constructors.any/	9 left out	5 TS2353, 2 TS2348, 1 TS2345, 1 TS2554
 dom/events/Event-constructors.any/003
 dom/events/Event-constructors.any/004
 dom/events/Event-constructors.any/006
 dom/events/Event-constructors.any/009
 dom/events/Event-constructors.any/010
-dom/events/Event-constructors.any/012	called: unknown
 dom/events/Event-isTrusted.any/	1 left out	1 TS18048
 dom/events/EventTarget-add-remove-listener.any/000	evt: Event
 dom/events/EventTarget-addEventListener.any/000
+dom/events/EventTarget-constructible.any/	1 left out	1 TS7019
 dom/events/EventTarget-constructible.any/000	e: Event
 dom/events/EventTarget-constructible.any/001	e: Event
-dom/events/EventTarget-constructible.any/002	detail: unknown, e: Event, type: unknown
 dom/events/EventTarget-removeEventListener.any/	1 left out	1 TS2769
+encoding/api-basics.any/	3 left out	3 TS7006
 encoding/api-basics.any/000
 encoding/api-basics.any/001
 encoding/api-basics.any/002
-encoding/api-basics.any/003	bytes: unknown, encoding: unknown, string: unknown
-encoding/api-basics.any/004	bytes: unknown, encoding: unknown, string: unknown
-encoding/api-basics.any/005	bytes: unknown, encoding: unknown, string: unknown
 encoding/api-invalid-label.any/	1 left out	1 TS2304
 encoding/api-replacement-encodings.any/000
 encoding/api-surrogates-utf8.any/000
 encoding/encodeInto-tail-unmodified.any/000
 encoding/encodeInto.any/	4 left out	1 TS2345, 1 TS2740, 1 TS7015, 1 uses MessageChannel
-encoding/iso-2022-jp-decoder.any/	35 left out	35 strict::unknown-use
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/000	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/001	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/002	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/003	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/004	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/005	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/006	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/007	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/008	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/009	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/010	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/011	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/012	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/013	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/014	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/015	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/016	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/017	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/018	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/019	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/020	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/021	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/022	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/023	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/024	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/025	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/026	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/027	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/028	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/029	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/030	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/031	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/032	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/033	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/034	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/035	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/036	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/037	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/038	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/039	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/040	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/041	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/042	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/043	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/044	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/045	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/046	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/047	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/048	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/049	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/050	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/051	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/052	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/053	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/054	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/055	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/056	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/057	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/058	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/059	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/060	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/061	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/062	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/063	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/064	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/065	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/066	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/067	desc: unknown, input: unknown, output: unknown
-encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/068	desc: unknown, input: unknown, output: unknown
+encoding/iso-2022-jp-decoder.any/	35 left out	35 TS2322
+encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any/	69 left out	68 TS2769, 1 TS2554
 encoding/legacy-mb-schinese/gbk/gbk-decoder.any/	1 left out	1 TS18048
 encoding/replacement-encodings.any/	1 left out	1 uses XMLHttpRequest
 encoding/single-byte-decoder.any/	1 left out	1 uses XMLHttpRequest
@@ -396,13 +297,13 @@ encoding/streams/backpressure.any/	1 left out	1 TS2345
 encoding/streams/decode-attributes.any/	6 left out	3 TS2322, 1 TS2345, 1 TS2412, 1 TS7053
 encoding/streams/decode-attributes.any/003
 encoding/streams/decode-bad-chunks.any/	1 left out	1 TS2345
-encoding/streams/decode-ignore-bom.any/	1 left out	1 strict::unknown-use
-encoding/streams/decode-incomplete-input.any/	2 left out	2 strict::unknown-use
+encoding/streams/decode-ignore-bom.any/	1 left out	1 TS18046
+encoding/streams/decode-incomplete-input.any/	2 left out	2 TS7006
 encoding/streams/decode-non-utf8.any/000
-encoding/streams/decode-split-character.any/	3 left out	3 strict::unknown-use
-encoding/streams/decode-utf8.any/	3 left out	2 uses MessageChannel, 1 strict::unknown-use
-encoding/streams/encode-bad-chunks.any/	2 left out	1 TS2345, 1 strict::unknown-use
-encoding/streams/encode-utf8.any/	1 left out	1 strict::unknown-use
+encoding/streams/decode-split-character.any/	3 left out	3 TS7006
+encoding/streams/decode-utf8.any/	3 left out	2 uses MessageChannel, 1 TS7006
+encoding/streams/encode-bad-chunks.any/	2 left out	1 TS2345, 1 TS7006
+encoding/streams/encode-utf8.any/	1 left out	1 TS7006
 encoding/streams/readable-writable-properties.any/000
 encoding/streams/readable-writable-properties.any/001
 encoding/textdecoder-arguments.any/000
@@ -423,22 +324,18 @@ encoding/textdecoder-fatal.any/002
 encoding/textdecoder-ignorebom.any/000
 encoding/textdecoder-ignorebom.any/001
 encoding/textdecoder-labels.any/000
-encoding/textdecoder-mistakes.any/	24 left out	19 TS7019, 2 TS2769, 1 TS2339, 1 TS2345, 1 TS2532
+encoding/textdecoder-mistakes.any/	28 left out	21 TS7019, 4 TS2769, 1 TS2339, 1 TS2345, 1 TS2532
 encoding/textdecoder-mistakes.any/003
 encoding/textdecoder-mistakes.any/011
-encoding/textdecoder-mistakes.any/013	bytes: unknown, str: unknown
-encoding/textdecoder-mistakes.any/022	a: unknown, opt: unknown, str: unknown
-encoding/textdecoder-mistakes.any/023	a: unknown, opt: unknown, str: unknown
-encoding/textdecoder-mistakes.any/024	a: unknown, opt: unknown, str: unknown
 encoding/textdecoder-mistakes.any/030
 encoding/textdecoder-mistakes.any/031
-encoding/textdecoder-streaming.any/	1 left out	1 strict::dynamic-key
+encoding/textdecoder-streaming.any/	1 left out	1 TS7053
 encoding/textdecoder-utf16-surrogates.any/000
 encoding/textencoder-constructor-non-utf.any/	1 left out	1 TS2554
 encoding/textencoder-utf16-surrogates.any/000
 encoding/textencoder-utf16-surrogates.any/001
 encoding/unsupported-encodings.any/	3 left out	3 uses XMLHttpRequest
-fetch/api/headers/header-setcookie.any/	16 left out	10 strict::unknown-use, 5 TS2345, 1 TS2322
+fetch/api/headers/header-setcookie.any/	16 left out	10 TS7006, 5 TS2345, 1 TS2322
 fetch/api/headers/header-setcookie.any/013
 fetch/api/headers/header-setcookie.any/015
 fetch/api/headers/header-setcookie.any/017
@@ -450,7 +347,7 @@ fetch/api/headers/header-setcookie.any/023
 fetch/api/headers/header-values-last-event-id.any/	1 left out	1 uses fetch
 fetch/api/headers/header-values-normalize.any/	1 left out	1 uses GLOBAL
 fetch/api/headers/header-values.any/	3 left out	2 uses GLOBAL, 1 uses fetch
-fetch/api/headers/headers-basic.any/	15 left out	6 TS2345, 3 strict::dynamic-key, 2 TS2588, 2 TS7053, 1 TS2322, 1 strict::missing-library
+fetch/api/headers/headers-basic.any/	15 left out	7 TS2345, 5 TS7053, 2 TS2588, 1 TS2322
 fetch/api/headers/headers-basic.any/000
 fetch/api/headers/headers-basic.any/001
 fetch/api/headers/headers-basic.any/002
@@ -458,7 +355,7 @@ fetch/api/headers/headers-basic.any/018
 fetch/api/headers/headers-basic.any/019
 fetch/api/headers/headers-basic.any/020
 fetch/api/headers/headers-basic.any/021
-fetch/api/headers/headers-casing.any/	4 left out	3 strict::unknown-use, 1 TS7053
+fetch/api/headers/headers-casing.any/	4 left out	3 TS7006, 1 TS7053
 fetch/api/headers/headers-combine.any/	5 left out	5 TS2345
 fetch/api/headers/headers-combine.any/004
 fetch/api/headers/headers-errors.any/	8 left out	4 TS2345, 2 TS2322, 1 TS2554, 1 strict::throw-non-error
@@ -471,7 +368,7 @@ fetch/api/headers/headers-forbidden-override.any/	2 left out	2 TS2552
 fetch/api/headers/headers-no-cors.any/	1 left out	1 uses fetch
 fetch/api/headers/headers-no-cors.any/001
 fetch/api/headers/headers-normalize.any/	3 left out	2 TS7053, 1 TS2345
-fetch/api/headers/headers-record.any/	11 left out	10 strict::free-this, 1 TS2345
+fetch/api/headers/headers-record.any/	11 left out	8 TS2683, 2 TS2488, 1 TS2345
 fetch/api/headers/headers-record.any/000
 fetch/api/headers/headers-record.any/001
 fetch/api/headers/headers-structure.any/	1 left out	1 TS2532
@@ -480,15 +377,8 @@ fetch/api/request/request-bad-port.any/	2 left out	2 uses fetch
 fetch/api/request/request-clone-readable-stream-body.any/	1 left out	1 TS2353
 fetch/api/request/request-constructor-init-body-override.any/000
 fetch/api/request/request-constructor-init-body-override.any/001
-fetch/api/request/request-consume-empty.any/	7 left out	7 strict::unknown-use
-fetch/api/request/request-consume-empty.any/007	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/request/request-consume-empty.any/008	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/request/request-consume-empty.any/009	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/request/request-consume-empty.any/010	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/request/request-consume-empty.any/011	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/request/request-consume-empty.any/012	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/request/request-consume-empty.any/013	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/request/request-consume.any/	13 left out	13 strict::unknown-use
+fetch/api/request/request-consume-empty.any/	14 left out	7 TS2322, 5 TS18046, 2 TS7006
+fetch/api/request/request-consume.any/	13 left out	8 TS7010, 5 TS18046
 fetch/api/request/request-consume.any/013
 fetch/api/request/request-consume.any/014
 fetch/api/request/request-disturbed.any/	1 left out	1 TS2345
@@ -515,87 +405,39 @@ fetch/api/request/request-headers.any/009
 fetch/api/request/request-headers.any/010
 fetch/api/request/request-headers.any/012
 fetch/api/request/request-headers.any/013
-fetch/api/request/request-init-002.any/	1 left out	1 TS7053
-fetch/api/request/request-init-002.any/001	body: unknown, bodyType: unknown, expectedTextBody: unknown, method: unknown
-fetch/api/request/request-init-002.any/002	body: unknown, bodyType: unknown, expectedTextBody: unknown, method: unknown
-fetch/api/request/request-init-002.any/003	body: unknown, bodyType: unknown, expectedTextBody: unknown, method: unknown
-fetch/api/request/request-init-002.any/004	body: unknown, bodyType: unknown, expectedTextBody: unknown, method: unknown
-fetch/api/request/request-init-002.any/005	body: unknown, bodyType: unknown, expectedTextBody: unknown, method: unknown
-fetch/api/request/request-init-002.any/006	body: unknown, bodyType: unknown, expectedTextBody: unknown, method: unknown
-fetch/api/request/request-init-002.any/007	body: unknown, bodyType: unknown, expectedTextBody: unknown, method: unknown
-fetch/api/request/request-init-contenttype.any/000	body: unknown
-fetch/api/request/request-init-contenttype.any/001	body: unknown
-fetch/api/request/request-init-contenttype.any/002	body: unknown
-fetch/api/request/request-init-contenttype.any/003	body: unknown
-fetch/api/request/request-init-contenttype.any/004	body: unknown
-fetch/api/request/request-init-contenttype.any/005	body: unknown
-fetch/api/request/request-init-contenttype.any/006	body: unknown
-fetch/api/request/request-init-contenttype.any/007	body: unknown
-fetch/api/request/request-init-contenttype.any/008	body: unknown
-fetch/api/request/request-init-contenttype.any/009	body: unknown
-fetch/api/request/request-init-contenttype.any/010	body: unknown
-fetch/api/request/request-init-contenttype.any/011	body: unknown
-fetch/api/request/request-init-contenttype.any/012	body: unknown
-fetch/api/request/request-init-contenttype.any/013	body: unknown
-fetch/api/request/request-init-contenttype.any/014	body: unknown
-fetch/api/request/request-init-contenttype.any/015	body: unknown
-fetch/api/request/request-init-contenttype.any/016	body: unknown
-fetch/api/request/request-init-contenttype.any/017	body: unknown
+fetch/api/request/request-init-002.any/	7 left out	6 TS2345, 1 TS7053
+fetch/api/request/request-init-002.any/005	body: string, bodyType: string, expectedTextBody: string, method: string
+fetch/api/request/request-init-contenttype.any/	18 left out	18 TS2322
 fetch/api/request/request-init-priority.any/	4 left out	2 uses fetch, 1 TS2304, 1 TS2322
-fetch/api/request/request-init-stream.any/	18 left out	15 TS2353, 3 TS18047
+fetch/api/request/request-init-stream.any/	19 left out	15 TS2353, 3 TS18047, 1 strict::any
 fetch/api/request/request-init-stream.any/007
 fetch/api/request/request-init-stream.any/008
 fetch/api/request/request-init-stream.any/009
 fetch/api/request/request-init-stream.any/010
-fetch/api/request/request-init-stream.any/011
-fetch/api/request/request-keepalive.any/	1 left out	1 TS2322
-fetch/api/request/request-keepalive.any/001
-fetch/api/request/request-structure.any/	3 left out	2 TS2532, 1 strict::unknown-use
+fetch/api/request/request-keepalive.any/	2 left out	1 TS2322, 1 strict::any
+fetch/api/request/request-structure.any/	3 left out	2 TS2532, 1 TS7006
 fetch/api/response/json.any/	2 left out	2 uses fetch
 fetch/api/response/response-blob-realm.any/	1 left out	1 uses document
 fetch/api/response/response-cancel-stream.any/	7 left out	4 uses fetch, 2 TS18047, 1 TS2531
-fetch/api/response/response-clone.any/	7 left out	3 TS2451, 2 strict::unknown-use, 2 uses fetch
+fetch/api/response/response-clone.any/	7 left out	3 TS2451, 2 TS7010, 2 uses fetch
 fetch/api/response/response-clone.any/004
-fetch/api/response/response-consume-empty.any/	7 left out	7 strict::unknown-use
-fetch/api/response/response-consume-empty.any/007	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/response/response-consume-empty.any/008	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/response/response-consume-empty.any/009	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/response/response-consume-empty.any/010	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/response/response-consume-empty.any/011	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/response/response-consume-empty.any/012	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/response/response-consume-empty.any/013	asText: unknown, body: unknown, bodyType: unknown
-fetch/api/response/response-consume-stream.any/	4 left out	3 strict::unknown-use, 1 the rewrite changes it
+fetch/api/response/response-consume-empty.any/	14 left out	7 TS2345, 5 TS18046, 2 TS7006
+fetch/api/response/response-consume-stream.any/	4 left out	3 TS7010, 1 TS2391
 fetch/api/response/response-consume-stream.any/003
 fetch/api/response/response-consume-stream.any/004
-fetch/api/response/response-error-from-stream.any/	2 left out	2 TS18048
-fetch/api/response/response-error-from-stream.any/002	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/003	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/004	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/005	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/006	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/007	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/008	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/009	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/010	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/011	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/012	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-error-from-stream.any/013	responseReaderMethod: unknown, testDescription: unknown
+fetch/api/response/response-error-from-stream.any/	14 left out	12 TS7031, 2 TS18048
 fetch/api/response/response-error.any/000
 fetch/api/response/response-error.any/001
 fetch/api/response/response-error.any/002
-fetch/api/response/response-from-stream.any/000
-fetch/api/response/response-from-stream.any/001
-fetch/api/response/response-from-stream.any/002
+fetch/api/response/response-from-stream.any/	3 left out	3 strict::any
 fetch/api/response/response-headers-guard.any/	1 left out	1 uses fetch
-fetch/api/response/response-init-001.any/	2 left out	1 TS7053, 1 strict::unknown-use
+fetch/api/response/response-init-001.any/	2 left out	2 TS7053
 fetch/api/response/response-init-001.any/002
-fetch/api/response/response-init-002.any/	3 left out	1 TS7053, 1 strict::unknown-use, 1 the rewrite changes it
-fetch/api/response/response-init-002.any/001	body: unknown, bodyType: unknown, expectedTextBody: unknown
-fetch/api/response/response-init-002.any/002	body: unknown, bodyType: unknown, expectedTextBody: unknown
-fetch/api/response/response-init-002.any/004	body: unknown, bodyType: unknown, expectedTextBody: unknown
+fetch/api/response/response-init-002.any/	5 left out	2 TS2345, 1 TS7010, 1 TS7053, 1 the rewrite changes it
+fetch/api/response/response-init-002.any/004	body: string, bodyType: string, expectedTextBody: string
 fetch/api/response/response-init-002.any/006
 fetch/api/response/response-init-002.any/007
-fetch/api/response/response-init-contenttype.any/	1 left out	1 TS2532
+fetch/api/response/response-init-contenttype.any/	10 left out	8 TS7006, 1 TS2532, 1 strict::any
 fetch/api/response/response-init-contenttype.any/000
 fetch/api/response/response-init-contenttype.any/001
 fetch/api/response/response-init-contenttype.any/002
@@ -603,16 +445,7 @@ fetch/api/response/response-init-contenttype.any/003
 fetch/api/response/response-init-contenttype.any/004
 fetch/api/response/response-init-contenttype.any/006
 fetch/api/response/response-init-contenttype.any/007
-fetch/api/response/response-init-contenttype.any/008
-fetch/api/response/response-init-contenttype.any/009	body: unknown
-fetch/api/response/response-init-contenttype.any/010	body: unknown
-fetch/api/response/response-init-contenttype.any/011	body: unknown
-fetch/api/response/response-init-contenttype.any/012	body: unknown
-fetch/api/response/response-init-contenttype.any/013	body: unknown
-fetch/api/response/response-init-contenttype.any/014	body: unknown
-fetch/api/response/response-init-contenttype.any/015	body: unknown
-fetch/api/response/response-init-contenttype.any/016	body: unknown
-fetch/api/response/response-init-contenttype.any/017	body: unknown
+fetch/api/response/response-init-contenttype.any/016	body: string
 fetch/api/response/response-static-error.any/000
 fetch/api/response/response-static-error.any/001
 fetch/api/response/response-static-json.any/	6 left out	2 TS2345, 1 TS2339, 1 TS4114, 1 strict::symbol, 1 strict::unknown-use
@@ -621,24 +454,15 @@ fetch/api/response/response-static-redirect.any/000
 fetch/api/response/response-static-redirect.any/001
 fetch/api/response/response-static-redirect.any/002
 fetch/api/response/response-static-redirect.any/003
-fetch/api/response/response-stream-bad-chunk.any/000	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-stream-bad-chunk.any/001	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-stream-bad-chunk.any/002	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-stream-bad-chunk.any/003	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-stream-bad-chunk.any/004	responseReaderMethod: unknown, testDescription: unknown
-fetch/api/response/response-stream-bad-chunk.any/005	responseReaderMethod: unknown, testDescription: unknown
+fetch/api/response/response-stream-bad-chunk.any/	6 left out	6 TS7053
 fetch/api/response/response-stream-disturbed-1.any/	1 left out	1 uses fetch
 fetch/api/response/response-stream-disturbed-2.any/	1 left out	1 uses fetch
 fetch/api/response/response-stream-disturbed-3.any/	1 left out	1 uses fetch
 fetch/api/response/response-stream-disturbed-4.any/	1 left out	1 uses fetch
 fetch/api/response/response-stream-disturbed-5.any/	1 left out	1 uses fetch
-fetch/api/response/response-stream-disturbed-6.any/000
-fetch/api/response/response-stream-disturbed-6.any/001
-fetch/api/response/response-stream-disturbed-6.any/002
-fetch/api/response/response-stream-disturbed-6.any/003
-fetch/api/response/response-stream-disturbed-6.any/004
+fetch/api/response/response-stream-disturbed-6.any/	5 left out	5 strict::any
 fetch/api/response/response-stream-disturbed-by-pipe.any/	2 left out	2 TS18047
-fetch/api/response/response-stream-with-broken-then.any/	6 left out	6 strict::unknown-use
+fetch/api/response/response-stream-with-broken-then.any/	6 left out	6 TS2304
 hr-time/basic.any/	1 left out	1 TS2683
 hr-time/basic.any/000
 hr-time/basic.any/001
@@ -646,40 +470,31 @@ hr-time/basic.any/002
 hr-time/basic.any/004
 hr-time/monotonic-clock.any/000
 hr-time/monotonic-clock.any/001
-html/webappapis/atob/base64.any/	1 left out	1 strict::unknown-use
-streams/piping/abort.any/	5 left out	2 TS18048, 1 TS2322, 1 strict::prototype, 1 strict::unknown-use
-streams/piping/abort.any/002	controller: unknown
-streams/piping/abort.any/003	controller: unknown
-streams/piping/abort.any/004	controller: unknown
-streams/piping/abort.any/005	controller: unknown
+html/webappapis/atob/base64.any/	1 left out	1 TS7006
+streams/piping/abort.any/	8 left out	2 TS18048, 2 TS2322, 1 TS2339, 1 TS2571, 1 TS2722, 1 strict::prototype
+streams/piping/abort.any/002	controller: ReadableStreamDefaultController<unknown>
+streams/piping/abort.any/003	controller: ReadableStreamDefaultController<unknown>
+streams/piping/abort.any/004	controller: ReadableStreamDefaultController<unknown>
+streams/piping/abort.any/005	controller: ReadableStreamDefaultController<unknown>
 streams/piping/abort.any/006
-streams/piping/abort.any/008	rejectCancel: (reason?: unknown) => void
 streams/piping/abort.any/009
-streams/piping/abort.any/010	controller: unknown
+streams/piping/abort.any/010	controller: ReadableStreamDefaultController<unknown>
 streams/piping/abort.any/011	events: unknown
 streams/piping/abort.any/012
 streams/piping/abort.any/013
 streams/piping/abort.any/014
 streams/piping/abort.any/015
-streams/piping/abort.any/018	readController: unknown, resolveWrite: (value?: unknown) => void
-streams/piping/abort.any/019	writeController: unknown
 streams/piping/abort.any/020
-streams/piping/close-propagation-backward.any/	2 left out	1 TS2322, 1 TS2412
-streams/piping/close-propagation-backward.any/000
-streams/piping/close-propagation-backward.any/001	recordedError: unknown
+streams/piping/close-propagation-backward.any/	4 left out	1 TS2322, 1 TS2339, 1 TS2412, 1 strict::any
 streams/piping/close-propagation-backward.any/004
 streams/piping/close-propagation-backward.any/005
-streams/piping/close-propagation-forward.any/	11 left out	9 TS2554, 1 TS2322, 1 TS2412
+streams/piping/close-propagation-forward.any/	15 left out	9 TS2554, 5 TS2322, 1 TS2412
 streams/piping/close-propagation-forward.any/000
 streams/piping/close-propagation-forward.any/001
 streams/piping/close-propagation-forward.any/004
 streams/piping/close-propagation-forward.any/005
-streams/piping/close-propagation-forward.any/015	resolveWritePromise: (value?: unknown) => void
-streams/piping/close-propagation-forward.any/016	resolveWritePromise: (value?: unknown) => void
-streams/piping/close-propagation-forward.any/017	resolveWriteCalled: (value?: unknown) => void, resolveWritePromise: (value?: unknown) => void
-streams/piping/close-propagation-forward.any/018	resolveWriteCalled: (value?: unknown) => void, resolveWritePromise: (value?: unknown) => void
 streams/piping/close-propagation-forward.any/019	rejectWritePromise: (reason?: unknown) => void
-streams/piping/error-propagation-backward.any/	2 left out	1 TS2322, 1 TS2412
+streams/piping/error-propagation-backward.any/	5 left out	3 strict::any, 1 TS2322, 1 TS2412
 streams/piping/error-propagation-backward.any/000
 streams/piping/error-propagation-backward.any/001
 streams/piping/error-propagation-backward.any/002
@@ -688,9 +503,6 @@ streams/piping/error-propagation-backward.any/006
 streams/piping/error-propagation-backward.any/007
 streams/piping/error-propagation-backward.any/008
 streams/piping/error-propagation-backward.any/009
-streams/piping/error-propagation-backward.any/010
-streams/piping/error-propagation-backward.any/011
-streams/piping/error-propagation-backward.any/012
 streams/piping/error-propagation-backward.any/013
 streams/piping/error-propagation-backward.any/014
 streams/piping/error-propagation-backward.any/015
@@ -704,7 +516,7 @@ streams/piping/error-propagation-backward.any/022
 streams/piping/error-propagation-backward.any/023
 streams/piping/error-propagation-backward.any/024	resolveWriteCalled: (value?: unknown) => void
 streams/piping/error-propagation-backward.any/025
-streams/piping/error-propagation-forward.any/	2 left out	1 TS2322, 1 TS2412
+streams/piping/error-propagation-forward.any/	6 left out	5 TS2322, 1 TS2412
 streams/piping/error-propagation-forward.any/000
 streams/piping/error-propagation-forward.any/001
 streams/piping/error-propagation-forward.any/004
@@ -721,15 +533,8 @@ streams/piping/error-propagation-forward.any/014
 streams/piping/error-propagation-forward.any/015
 streams/piping/error-propagation-forward.any/016
 streams/piping/error-propagation-forward.any/017
-streams/piping/error-propagation-forward.any/018	resolveWriteCalled: (value?: unknown) => void, resolveWritePromise: (value?: unknown) => void
-streams/piping/error-propagation-forward.any/019	resolveWriteCalled: (value?: unknown) => void, resolveWritePromise: (value?: unknown) => void
-streams/piping/error-propagation-forward.any/020	resolveWriteCalled: (value?: unknown) => void, resolveWritePromise: (value?: unknown) => void
-streams/piping/error-propagation-forward.any/021	resolveWriteCalled: (value?: unknown) => void, resolveWritePromise: (value?: unknown) => void
+streams/piping/flow-control.any/	4 left out	3 TS2322, 1 TS2339
 streams/piping/flow-control.any/000
-streams/piping/flow-control.any/001	resolveWritePromise: (value?: unknown) => void
-streams/piping/flow-control.any/002	resolveWritePromise: (value?: unknown) => void
-streams/piping/flow-control.any/003	resolveWritePromise: (value?: unknown) => void
-streams/piping/flow-control.any/004	chunk: unknown, chunksFinishedWriting: unknown, desiredSizes: unknown, n: unknown
 streams/piping/general-addition.any/	1 left out	1 TS18048
 streams/piping/general.any/	4 left out	2 strict::prototype, 1 TS2322, 1 TS2345
 streams/piping/general.any/000
@@ -737,25 +542,23 @@ streams/piping/general.any/001
 streams/piping/general.any/004
 streams/piping/general.any/005
 streams/piping/general.any/006	written: unknown
-streams/piping/general.any/007	controller: unknown
+streams/piping/general.any/007	controller: ReadableStreamDefaultController<unknown>
 streams/piping/general.any/008
 streams/piping/general.any/009
+streams/piping/multiple-propagation.any/	3 left out	3 TS7006
 streams/piping/multiple-propagation.any/000
-streams/piping/multiple-propagation.any/001	t: unknown
 streams/piping/multiple-propagation.any/002
-streams/piping/multiple-propagation.any/003	t: unknown
 streams/piping/multiple-propagation.any/004
 streams/piping/multiple-propagation.any/005
 streams/piping/multiple-propagation.any/006
-streams/piping/multiple-propagation.any/007	t: unknown
 streams/piping/multiple-propagation.any/008
-streams/piping/pipe-through.any/	15 left out	3 TS2554, 3 strict::prototype, 2 TS2322, 2 TS2345, 1 TS2304, 1 TS2379, 1 TS2510, 1 strict::throw-non-error, 1 the rewrite changes it
+streams/piping/pipe-through.any/	15 left out	3 TS2554, 3 strict::prototype, 2 TS2322, 2 TS2345, 1 TS2304, 1 TS2349, 1 TS2379, 1 TS2391, 1 TS2510
 streams/piping/pipe-through.any/008
 streams/piping/pipe-through.any/009
 streams/piping/pipe-through.any/010
 streams/piping/pipe-through.any/011
-streams/piping/then-interception.any/	2 left out	2 strict::free-this
-streams/piping/throwing-options.any/000	forWhat: unknown, whatShouldThrow: unknown
+streams/piping/then-interception.any/	2 left out	2 TS2339
+streams/piping/throwing-options.any/	1 left out	1 TS2339
 streams/piping/transform-streams.any/000
 streams/queuing-strategies.any/	5 left out	3 TS2554, 1 TS2769, 1 TS7009
 streams/queuing-strategies.any/003
@@ -767,12 +570,11 @@ streams/readable-byte-streams/bad-buffers-and-views.any/004
 streams/readable-byte-streams/bad-buffers-and-views.any/005
 streams/readable-byte-streams/bad-buffers-and-views.any/006
 streams/readable-byte-streams/bad-buffers-and-views.any/007
-streams/readable-byte-streams/construct-byob-request.any/	1 left out	1 strict::unknown-use
+streams/readable-byte-streams/construct-byob-request.any/	1 left out	1 TS2345
 streams/readable-byte-streams/crashtests/tee-locked-stream.any/000
 streams/readable-byte-streams/enqueue-with-detached-buffer.any/	1 left out	1 TS18047
-streams/readable-byte-streams/general.any/	62 left out	28 TS18048, 10 strict::unknown-use, 5 strict::unknown-escape, 4 TS2351, 4 TS2769, 3 TS18047, 3 the rewrite changes it, 2 TS2554, 1 TS2345, 1 TS2739, 1 TS7023
+streams/readable-byte-streams/general.any/	77 left out	31 TS18048, 8 TS18046, 7 strict::unknown-escape, 5 TS2769, 4 TS2351, 3 TS18047, 3 TS2304, 3 TS2339, 2 TS2322, 2 TS2532, 2 TS2554, 2 TS7006, 1 TS2345, 1 TS2531, 1 TS2722, 1 TS2739, 1 TS7023
 streams/readable-byte-streams/general.any/000
-streams/readable-byte-streams/general.any/003	controller: unknown, desiredSize: unknown, resolveTestPromise: (value?: unknown) => void
 streams/readable-byte-streams/general.any/004	resolveStartPromise: (value?: unknown) => void, resolveTestPromise: (value?: unknown) => void
 streams/readable-byte-streams/general.any/005
 streams/readable-byte-streams/general.any/006
@@ -788,46 +590,29 @@ streams/readable-byte-streams/general.any/016
 streams/readable-byte-streams/general.any/017
 streams/readable-byte-streams/general.any/018
 streams/readable-byte-streams/general.any/019
-streams/readable-byte-streams/general.any/023	controller: unknown, desiredSizeInPull: unknown, desiredSizeInStart: unknown
-streams/readable-byte-streams/general.any/030	byobRequest: unknown, controller: unknown
-streams/readable-byte-streams/general.any/031	byobRequest: unknown, controller: unknown, desiredSizes: unknown
-streams/readable-byte-streams/general.any/032	byobRequest: unknown, desiredSizes: unknown
-streams/readable-byte-streams/general.any/033	byobRequestDefined: unknown, byobRequestViewDefined: unknown, controller: unknown
-streams/readable-byte-streams/general.any/035	byobRequestWasDefined: unknown, controller: unknown, incorrectRespondException: unknown
-streams/readable-byte-streams/general.any/041	reason: unknown
 streams/readable-byte-streams/general.any/049
-streams/readable-byte-streams/general.any/050	controller: unknown
-streams/readable-byte-streams/general.any/051	controller: unknown
-streams/readable-byte-streams/general.any/052	controller: unknown
-streams/readable-byte-streams/general.any/056	byobRequest: unknown, controller: unknown
+streams/readable-byte-streams/general.any/050	controller: ReadableStreamDefaultController<unknown>
+streams/readable-byte-streams/general.any/051	controller: ReadableStreamDefaultController<unknown>
+streams/readable-byte-streams/general.any/052	controller: ReadableStreamDefaultController<unknown>
 streams/readable-byte-streams/general.any/062
 streams/readable-byte-streams/general.any/063
 streams/readable-byte-streams/general.any/065
-streams/readable-byte-streams/general.any/067	byobRequest: unknown, controller: unknown
-streams/readable-byte-streams/general.any/071	byobRequest: unknown
-streams/readable-byte-streams/general.any/072	byobRequest: unknown
-streams/readable-byte-streams/general.any/073	byobRequest: unknown, controller: unknown, resolvePull: (value?: unknown) => void, resolvePullCalledPromise: (value?: unknown) => void
-streams/readable-byte-streams/general.any/074	byobRequest: unknown, resolvePull: (value?: unknown) => void, resolvePullCalledPromise: (value?: unknown) => void
-streams/readable-byte-streams/general.any/075	resolvePullCalledPromise: (value?: unknown) => void
 streams/readable-byte-streams/general.any/077
 streams/readable-byte-streams/non-transferable-buffers.any/	4 left out	4 uses WebAssembly
-streams/readable-byte-streams/patched-global.any/000	controller: unknown
-streams/readable-byte-streams/read-min.any/	15 left out	7 strict::unknown-use, 4 TS18048, 2 TS18047, 1 TS2345, 1 the rewrite changes it
+streams/readable-byte-streams/patched-global.any/	1 left out	1 TS2339
+streams/readable-byte-streams/read-min.any/	16 left out	7 TS7006, 4 TS18048, 2 TS18047, 1 TS2304, 1 TS2345, 1 TS2769
 streams/readable-byte-streams/read-min.any/000
 streams/readable-byte-streams/read-min.any/001
 streams/readable-byte-streams/read-min.any/002
 streams/readable-byte-streams/read-min.any/003
 streams/readable-byte-streams/read-min.any/004
 streams/readable-byte-streams/read-min.any/016
-streams/readable-byte-streams/read-min.any/018	reason: unknown
 streams/readable-byte-streams/read-min.any/021
-streams/readable-byte-streams/read-min.any/022	controller: unknown
+streams/readable-byte-streams/read-min.any/022	controller: ReadableStreamDefaultController<unknown>
 streams/readable-byte-streams/respond-after-enqueue.any/	3 left out	3 TS18047
-streams/readable-byte-streams/tee.any/	31 left out	14 TS2322, 8 TS18048, 6 TS2345, 2 the rewrite changes it, 1 TS18047
+streams/readable-byte-streams/tee.any/	33 left out	16 TS2322, 8 TS18048, 8 TS2345, 1 TS18047
 streams/readable-byte-streams/tee.any/000
-streams/readable-byte-streams/tee.any/025	byobRequestDefined: unknown
-streams/readable-byte-streams/tee.any/026	byobRequestDefined: unknown
-streams/readable-streams/async-iterator.any/	22 left out	18 strict::unknown-use, 3 TS2722, 1 TS18048
+streams/readable-streams/async-iterator.any/	23 left out	15 TS18046, 3 TS2722, 3 TS7006, 1 TS18048, 1 strict::any
 streams/readable-streams/async-iterator.any/001
 streams/readable-streams/async-iterator.any/002
 streams/readable-streams/async-iterator.any/003
@@ -838,47 +623,43 @@ streams/readable-streams/async-iterator.any/008
 streams/readable-streams/async-iterator.any/010
 streams/readable-streams/async-iterator.any/027
 streams/readable-streams/async-iterator.any/028
-streams/readable-streams/async-iterator.any/030
 streams/readable-streams/async-iterator.any/033
-streams/readable-streams/bad-strategies.any/	5 left out	3 TS2769, 2 strict::unknown-use
-streams/readable-streams/bad-strategies.any/001	controller: unknown
-streams/readable-streams/bad-strategies.any/002	controller: unknown
+streams/readable-streams/bad-strategies.any/	5 left out	3 TS2769, 2 TS18046
+streams/readable-streams/bad-strategies.any/001	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/bad-strategies.any/002	controller: ReadableStreamDefaultController<unknown>
 streams/readable-streams/bad-strategies.any/003
-streams/readable-streams/bad-underlying-sources.any/	5 left out	3 TS2769, 1 strict::throw-non-error, 1 strict::unknown-use
+streams/readable-streams/bad-underlying-sources.any/	4 left out	3 TS2769, 1 strict::throw-non-error
 streams/readable-streams/bad-underlying-sources.any/001
 streams/readable-streams/bad-underlying-sources.any/003
+streams/readable-streams/bad-underlying-sources.any/004	c: ReadableStreamDefaultController<unknown>
 streams/readable-streams/bad-underlying-sources.any/005
 streams/readable-streams/bad-underlying-sources.any/007
-streams/readable-streams/bad-underlying-sources.any/008	controller: unknown
-streams/readable-streams/bad-underlying-sources.any/009	controller: unknown
+streams/readable-streams/bad-underlying-sources.any/008	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/bad-underlying-sources.any/009	controller: ReadableStreamDefaultController<unknown>
 streams/readable-streams/bad-underlying-sources.any/010
 streams/readable-streams/bad-underlying-sources.any/011
 streams/readable-streams/bad-underlying-sources.any/012
 streams/readable-streams/bad-underlying-sources.any/013
-streams/readable-streams/bad-underlying-sources.any/014	controller: unknown
-streams/readable-streams/bad-underlying-sources.any/015	controller: unknown
+streams/readable-streams/bad-underlying-sources.any/014	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/bad-underlying-sources.any/015	controller: ReadableStreamDefaultController<unknown>
 streams/readable-streams/bad-underlying-sources.any/016
 streams/readable-streams/bad-underlying-sources.any/017
 streams/readable-streams/bad-underlying-sources.any/018
 streams/readable-streams/bad-underlying-sources.any/019
 streams/readable-streams/bad-underlying-sources.any/020
-streams/readable-streams/cancel.any/	2 left out	1 TS2552, 1 TS2769
+streams/readable-streams/cancel.any/	6 left out	4 TS2769, 1 TS2552, 1 strict::any
 streams/readable-streams/cancel.any/001
-streams/readable-streams/cancel.any/002
 streams/readable-streams/cancel.any/003
 streams/readable-streams/cancel.any/005
 streams/readable-streams/cancel.any/006
-streams/readable-streams/cancel.any/007	resolveSourceCancelPromise: (value?: unknown) => void
-streams/readable-streams/cancel.any/008	rejectSourceCancelPromise: (reason?: unknown) => void
 streams/readable-streams/cancel.any/009
-streams/readable-streams/cancel.any/010	events: unknown
 streams/readable-streams/constructor.any/	1 left out	1 TS2769
 streams/readable-streams/count-queuing-strategy-integration.any/000
-streams/readable-streams/count-queuing-strategy-integration.any/001	controller: unknown
-streams/readable-streams/count-queuing-strategy-integration.any/002	controller: unknown
-streams/readable-streams/count-queuing-strategy-integration.any/003	controller: unknown
+streams/readable-streams/count-queuing-strategy-integration.any/001	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/count-queuing-strategy-integration.any/002	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/count-queuing-strategy-integration.any/003	controller: ReadableStreamDefaultController<unknown>
 streams/readable-streams/crashtests/garbage-collection.any/	3 left out	3 uses garbageCollect
-streams/readable-streams/default-reader.any/	16 left out	14 TS18048, 1 TS2345, 1 TS2769
+streams/readable-streams/default-reader.any/	17 left out	14 TS18048, 1 TS2345, 1 TS2769, 1 strict::any
 streams/readable-streams/default-reader.any/001
 streams/readable-streams/default-reader.any/002
 streams/readable-streams/default-reader.any/003
@@ -886,37 +667,27 @@ streams/readable-streams/default-reader.any/004
 streams/readable-streams/default-reader.any/005
 streams/readable-streams/default-reader.any/006
 streams/readable-streams/default-reader.any/007
-streams/readable-streams/default-reader.any/009
 streams/readable-streams/default-reader.any/014
 streams/readable-streams/default-reader.any/015
 streams/readable-streams/default-reader.any/016
 streams/readable-streams/default-reader.any/019
 streams/readable-streams/default-reader.any/027
-streams/readable-streams/floating-point-total-queue-size.any/000	x: unknown
-streams/readable-streams/floating-point-total-queue-size.any/001	x: unknown
-streams/readable-streams/floating-point-total-queue-size.any/002	x: unknown
-streams/readable-streams/floating-point-total-queue-size.any/003	x: unknown
-streams/readable-streams/from.any/	21 left out	18 TS2339, 2 TS7019, 1 TS2349
-streams/readable-streams/from.any/020	reader: ReadableStreamDefaultReader<unknown>
-streams/readable-streams/from.any/021	reader: ReadableStreamDefaultReader<unknown>
-streams/readable-streams/from.any/022	reader: ReadableStreamDefaultReader<unknown>
+streams/readable-streams/floating-point-total-queue-size.any/	4 left out	4 TS18048
+streams/readable-streams/from.any/	24 left out	21 TS2339, 2 TS7019, 1 TS2349
 streams/readable-streams/garbage-collection.any/	5 left out	5 uses garbageCollect
-streams/readable-streams/general.any/	11 left out	6 TS2769, 2 TS2304, 1 TS2510, 1 TS2552, 1 TS7009
+streams/readable-streams/general.any/	15 left out	7 TS2769, 2 TS2304, 1 TS2339, 1 TS2349, 1 TS2510, 1 TS2552, 1 TS7006, 1 TS7009
 streams/readable-streams/general.any/000
 streams/readable-streams/general.any/006
-streams/readable-streams/general.any/007	controller: unknown
 streams/readable-streams/general.any/010
 streams/readable-streams/general.any/011
-streams/readable-streams/general.any/012	log: unknown, pullCalled: unknown, resolve: (value?: unknown) => void
 streams/readable-streams/general.any/013
 streams/readable-streams/general.any/014
 streams/readable-streams/general.any/015
 streams/readable-streams/general.any/016
 streams/readable-streams/general.any/017
 streams/readable-streams/general.any/018
-streams/readable-streams/general.any/019	controller: unknown
-streams/readable-streams/general.any/020	controller: unknown
-streams/readable-streams/general.any/021	resolve: (value?: unknown) => void, returnedPromise: unknown
+streams/readable-streams/general.any/019	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/general.any/020	controller: ReadableStreamDefaultController<unknown>
 streams/readable-streams/general.any/022
 streams/readable-streams/general.any/023
 streams/readable-streams/general.any/024	resolve: (value?: unknown) => void
@@ -925,42 +696,34 @@ streams/readable-streams/general.any/026
 streams/readable-streams/general.any/027
 streams/readable-streams/general.any/028
 streams/readable-streams/general.any/029
-streams/readable-streams/general.any/030	c: unknown
 streams/readable-streams/general.any/031
 streams/readable-streams/general.any/032
 streams/readable-streams/general.any/034
-streams/readable-streams/general.any/035	controller: unknown
-streams/readable-streams/patched-global.any/	3 left out	2 strict::prototype, 1 TS18048
-streams/readable-streams/patched-global.any/000	rs: unknown
-streams/readable-streams/patched-global.any/001	rs: unknown
-streams/readable-streams/reentrant-strategies.any/	2 left out	2 TS18048
-streams/readable-streams/reentrant-strategies.any/000	controller: unknown
-streams/readable-streams/reentrant-strategies.any/001	controller: unknown
-streams/readable-streams/reentrant-strategies.any/002	controller: unknown
-streams/readable-streams/reentrant-strategies.any/003	controller: unknown
-streams/readable-streams/reentrant-strategies.any/004	controller: unknown
-streams/readable-streams/reentrant-strategies.any/005	controller: unknown
-streams/readable-streams/reentrant-strategies.any/006	controller: unknown, pipeToPromise: unknown
-streams/readable-streams/reentrant-strategies.any/007	controller: unknown, readPromise: unknown, reader: ReadableStreamDefaultReader<unknown>
-streams/readable-streams/tee.any/	12 left out	9 TS18048, 1 TS2322, 1 TS2339, 1 strict::throw-non-error
+streams/readable-streams/general.any/035	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/patched-global.any/	5 left out	3 TS2532, 1 TS18048, 1 strict::prototype
+streams/readable-streams/reentrant-strategies.any/	5 left out	2 TS18048, 1 TS2339, 1 TS2554, 1 strict::unknown-escape
+streams/readable-streams/reentrant-strategies.any/000	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/reentrant-strategies.any/001	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/reentrant-strategies.any/002	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/reentrant-strategies.any/003	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/reentrant-strategies.any/004	controller: ReadableStreamDefaultController<unknown>
+streams/readable-streams/tee.any/	13 left out	9 TS18048, 1 TS2322, 1 TS2339, 1 TS2741, 1 strict::throw-non-error
 streams/readable-streams/tee.any/000
 streams/readable-streams/tee.any/001
 streams/readable-streams/tee.any/002
 streams/readable-streams/tee.any/004
 streams/readable-streams/tee.any/005
-streams/readable-streams/tee.any/006	controller: unknown
 streams/readable-streams/tee.any/011
 streams/readable-streams/tee.any/014
 streams/transferable/locked-stream.any/000
 streams/transferable/locked-stream.any/001
 streams/transferable/transform-stream-members.any/000
+streams/transform-streams/backpressure.any/	2 left out	2 TS2322
 streams/transform-streams/backpressure.any/000
 streams/transform-streams/backpressure.any/001
 streams/transform-streams/backpressure.any/002
 streams/transform-streams/backpressure.any/003	events: unknown
 streams/transform-streams/backpressure.any/004
-streams/transform-streams/backpressure.any/005	reader: ReadableStreamDefaultReader<unknown>
-streams/transform-streams/backpressure.any/006	resolveTransform: (value?: unknown) => void
 streams/transform-streams/backpressure.any/007
 streams/transform-streams/backpressure.any/008
 streams/transform-streams/backpressure.any/009
@@ -968,70 +731,50 @@ streams/transform-streams/backpressure.any/010
 streams/transform-streams/backpressure.any/011
 streams/transform-streams/backpressure.any/012
 streams/transform-streams/backpressure.any/013
-streams/transform-streams/cancel.any/	4 left out	4 TS2353
-streams/transform-streams/cancel.any/000	reason: unknown
-streams/transform-streams/cancel.any/001	reason: unknown
-streams/transform-streams/cancel.any/002	reason: unknown
-streams/transform-streams/cancel.any/003	reason: unknown
-streams/transform-streams/cancel.any/004	reason: unknown
-streams/transform-streams/cancel.any/005	controller: unknown, reason: unknown
-streams/transform-streams/cancel.any/006	controller: unknown, reason: unknown
-streams/transform-streams/errors.any/	7 left out	5 TS2353, 2 TS18048
+streams/transform-streams/cancel.any/	11 left out	11 TS2353
+streams/transform-streams/errors.any/	8 left out	5 TS2353, 2 TS18048, 1 TS2322
 streams/transform-streams/errors.any/005
 streams/transform-streams/errors.any/006
-streams/transform-streams/errors.any/007	controller: unknown
+streams/transform-streams/errors.any/007	controller: TransformStreamDefaultController<unknown>
 streams/transform-streams/errors.any/008
 streams/transform-streams/errors.any/010
 streams/transform-streams/errors.any/011
-streams/transform-streams/errors.any/012	resolveTransform: (value?: unknown) => void
 streams/transform-streams/errors.any/013
-streams/transform-streams/errors.any/015	controller: unknown
-streams/transform-streams/errors.any/016	controller: unknown
-streams/transform-streams/errors.any/017	controller: unknown
-streams/transform-streams/errors.any/018	controller: unknown
+streams/transform-streams/errors.any/015	controller: TransformStreamDefaultController<unknown>
+streams/transform-streams/errors.any/016	controller: TransformStreamDefaultController<unknown>
+streams/transform-streams/errors.any/017	controller: TransformStreamDefaultController<unknown>
+streams/transform-streams/errors.any/018	controller: TransformStreamDefaultController<unknown>
 streams/transform-streams/errors.any/019
 streams/transform-streams/errors.any/020
-streams/transform-streams/flush.any/	1 left out	1 TS2353
+streams/transform-streams/flush.any/	2 left out	1 TS2322, 1 TS2353
 streams/transform-streams/flush.any/000
-streams/transform-streams/flush.any/001	resolveTransform: (value?: unknown) => void
-streams/transform-streams/flush.any/002	c: unknown
-streams/transform-streams/flush.any/003	c: unknown
+streams/transform-streams/flush.any/002	c: TransformStreamDefaultController<unknown>
+streams/transform-streams/flush.any/003	c: TransformStreamDefaultController<unknown>
 streams/transform-streams/flush.any/004
-streams/transform-streams/general.any/	5 left out	2 TS2322, 1 TS18048, 1 TS2532, 1 the rewrite changes it
+streams/transform-streams/general.any/	11 left out	3 TS2322, 3 strict::any, 1 TS18048, 1 TS2349, 1 TS2353, 1 TS2532, 1 the rewrite changes it
 streams/transform-streams/general.any/000
 streams/transform-streams/general.any/001
 streams/transform-streams/general.any/002
 streams/transform-streams/general.any/003
-streams/transform-streams/general.any/004	c: unknown
-streams/transform-streams/general.any/005	c: unknown
-streams/transform-streams/general.any/006	c: unknown
-streams/transform-streams/general.any/007	doSecondEnqueue: unknown, returnFromTransform: unknown
 streams/transform-streams/general.any/008
-streams/transform-streams/general.any/009	transformResolve: unknown
-streams/transform-streams/general.any/010	c: unknown
-streams/transform-streams/general.any/011	c: unknown
-streams/transform-streams/general.any/012	c: unknown
+streams/transform-streams/general.any/010	c: TransformStreamDefaultController<unknown>
+streams/transform-streams/general.any/011	c: TransformStreamDefaultController<unknown>
 streams/transform-streams/general.any/013
 streams/transform-streams/general.any/015
 streams/transform-streams/general.any/016
 streams/transform-streams/general.any/017
-streams/transform-streams/general.any/018	controller: unknown
+streams/transform-streams/general.any/018	controller: TransformStreamDefaultController<unknown>
 streams/transform-streams/general.any/019
-streams/transform-streams/general.any/021	controller: unknown
+streams/transform-streams/general.any/021	controller: TransformStreamDefaultController<unknown>
 streams/transform-streams/general.any/022
-streams/transform-streams/lipfuzz.any/000	chunk: unknown, controller: unknown, match: unknown, offset: unknown, p1: unknown, substitutions: unknown
+streams/transform-streams/lipfuzz.any/	1 left out	1 TS2339
 streams/transform-streams/patched-global.any/	2 left out	1 TS2322, 1 TS2339
-streams/transform-streams/properties.any/	1 left out	1 strict::unknown-use
-streams/transform-streams/reentrant-strategies.any/	2 left out	2 strict::unknown-escape
-streams/transform-streams/reentrant-strategies.any/000	controller: unknown
-streams/transform-streams/reentrant-strategies.any/001	controller: unknown
-streams/transform-streams/reentrant-strategies.any/002	controller: unknown
-streams/transform-streams/reentrant-strategies.any/003	controller: unknown
-streams/transform-streams/reentrant-strategies.any/005	controller: unknown, pipeToPromise: unknown
-streams/transform-streams/reentrant-strategies.any/006	controller: unknown, readPromise: unknown, reader: ReadableStreamDefaultReader<unknown>
-streams/transform-streams/reentrant-strategies.any/008	controller: unknown, writePromise: unknown, writer: WritableStreamDefaultWriter<unknown>
-streams/transform-streams/reentrant-strategies.any/009	closePromise: unknown, controller: unknown, writer: WritableStreamDefaultWriter<unknown>
-streams/transform-streams/reentrant-strategies.any/010	abortPromise: unknown, controller: unknown
+streams/transform-streams/properties.any/	1 left out	1 TS18046
+streams/transform-streams/reentrant-strategies.any/	7 left out	6 strict::unknown-escape, 1 TS2339
+streams/transform-streams/reentrant-strategies.any/000	controller: TransformStreamDefaultController<unknown>
+streams/transform-streams/reentrant-strategies.any/001	controller: TransformStreamDefaultController<unknown>
+streams/transform-streams/reentrant-strategies.any/002	controller: TransformStreamDefaultController<unknown>
+streams/transform-streams/reentrant-strategies.any/003	controller: TransformStreamDefaultController<unknown>
 streams/transform-streams/strategies.any/	2 left out	2 TS2322
 streams/transform-streams/strategies.any/000
 streams/transform-streams/strategies.any/001
@@ -1047,7 +790,7 @@ streams/transform-streams/terminate.any/002
 streams/transform-streams/terminate.any/003
 streams/transform-streams/terminate.any/004
 streams/transform-streams/terminate.any/005
-streams/writable-streams/aborting.any/	11 left out	9 TS18048, 2 TS2322
+streams/writable-streams/aborting.any/	29 left out	15 TS2322, 10 TS18048, 2 TS2349, 1 TS2339, 1 TS2554
 streams/writable-streams/aborting.any/000
 streams/writable-streams/aborting.any/001
 streams/writable-streams/aborting.any/002
@@ -1056,12 +799,10 @@ streams/writable-streams/aborting.any/004	results: unknown
 streams/writable-streams/aborting.any/006
 streams/writable-streams/aborting.any/007
 streams/writable-streams/aborting.any/008
-streams/writable-streams/aborting.any/009	resolveWritePromise: (value?: unknown) => void
 streams/writable-streams/aborting.any/010
 streams/writable-streams/aborting.any/011	events: unknown
 streams/writable-streams/aborting.any/012
 streams/writable-streams/aborting.any/013
-streams/writable-streams/aborting.any/014	resolveClose: (value?: unknown) => void
 streams/writable-streams/aborting.any/015
 streams/writable-streams/aborting.any/016
 streams/writable-streams/aborting.any/018
@@ -1069,67 +810,45 @@ streams/writable-streams/aborting.any/019
 streams/writable-streams/aborting.any/020	settlementOrder: unknown
 streams/writable-streams/aborting.any/021	settlementOrder: unknown
 streams/writable-streams/aborting.any/022
-streams/writable-streams/aborting.any/023	resolveWrite: (value?: unknown) => void
-streams/writable-streams/aborting.any/024	resolveClose: (value?: unknown) => void
 streams/writable-streams/aborting.any/025	rejectClose: (reason?: unknown) => void
-streams/writable-streams/aborting.any/026	resolveWrite: (value?: unknown) => void
 streams/writable-streams/aborting.any/027
 streams/writable-streams/aborting.any/028	events: unknown
 streams/writable-streams/aborting.any/029
-streams/writable-streams/aborting.any/030	abortPromise: unknown, events: unknown, rejectWrite: (reason?: unknown) => void, writePromise: unknown
-streams/writable-streams/aborting.any/031	abortPromise: unknown, controller: unknown, events: unknown, resolveWrite: (value?: unknown) => void, writePromise: unknown
-streams/writable-streams/aborting.any/032	abortPromise: unknown, closePromise: unknown, controller: unknown, events: unknown, resolveClose: (value?: unknown) => void
-streams/writable-streams/aborting.any/033	abortPromise: unknown, controller: unknown, events: unknown, resolveWrite: (value?: unknown) => void, writePromise: unknown
-streams/writable-streams/aborting.any/034	closePromise: unknown, controller: unknown, events: unknown, resolveClose: (value?: unknown) => void
-streams/writable-streams/aborting.any/035	resolveWrite: (value?: unknown) => void
-streams/writable-streams/aborting.any/036	resolveAbort: (value?: unknown) => void, resolveAbortStarted: (value?: unknown) => void, resolveWrite: (value?: unknown) => void
 streams/writable-streams/aborting.any/037	resolveStart: (value?: unknown) => void
 streams/writable-streams/aborting.any/039
 streams/writable-streams/aborting.any/040
 streams/writable-streams/aborting.any/041	events: unknown
-streams/writable-streams/aborting.any/042	controller: unknown, writeReject: unknown
-streams/writable-streams/aborting.any/043	closeReject: unknown, controller: unknown
 streams/writable-streams/aborting.any/044	rejectWrite: (reason?: unknown) => void
 streams/writable-streams/aborting.any/045
 streams/writable-streams/aborting.any/046
 streams/writable-streams/aborting.any/047
 streams/writable-streams/aborting.any/048
-streams/writable-streams/aborting.any/049	controller: unknown, resolveWrite: (value?: unknown) => void
-streams/writable-streams/aborting.any/050	resolveWrite: (value?: unknown) => void
 streams/writable-streams/aborting.any/051
 streams/writable-streams/aborting.any/052
 streams/writable-streams/aborting.any/053
 streams/writable-streams/aborting.any/054
-streams/writable-streams/aborting.any/056	resolve: (value?: unknown) => void
-streams/writable-streams/aborting.any/057	resolve: (value?: unknown) => void
-streams/writable-streams/bad-strategies.any/	5 left out	5 TS2322
+streams/writable-streams/bad-strategies.any/	6 left out	5 TS2322, 1 strict::any
 streams/writable-streams/bad-strategies.any/004
-streams/writable-streams/bad-strategies.any/005
-streams/writable-streams/bad-underlying-sinks.any/	8 left out	7 TS2322, 1 TS2353
+streams/writable-streams/bad-underlying-sinks.any/	9 left out	7 TS2322, 1 TS2353, 1 strict::any
 streams/writable-streams/bad-underlying-sinks.any/001
 streams/writable-streams/bad-underlying-sinks.any/002
 streams/writable-streams/bad-underlying-sinks.any/005
 streams/writable-streams/bad-underlying-sinks.any/006	rejectSinkWritePromise: (reason?: unknown) => void
-streams/writable-streams/bad-underlying-sinks.any/007
 streams/writable-streams/bad-underlying-sinks.any/013
 streams/writable-streams/byte-length-queuing-strategy.any/	1 left out	1 TS2739
-streams/writable-streams/close.any/	2 left out	2 TS2322
-streams/writable-streams/close.any/001	controller: unknown, resolveClose: (value?: unknown) => void
-streams/writable-streams/close.any/002	controller: unknown
+streams/writable-streams/close.any/	6 left out	6 TS2322
+streams/writable-streams/close.any/002	controller: WritableStreamDefaultController
 streams/writable-streams/close.any/003
 streams/writable-streams/close.any/004
-streams/writable-streams/close.any/005	controller: unknown
+streams/writable-streams/close.any/005	controller: WritableStreamDefaultController
 streams/writable-streams/close.any/006
 streams/writable-streams/close.any/007
 streams/writable-streams/close.any/008
 streams/writable-streams/close.any/010
 streams/writable-streams/close.any/011
-streams/writable-streams/close.any/012	resolveClose: (value?: unknown) => void
-streams/writable-streams/close.any/013	resolveClose: (value?: unknown) => void
 streams/writable-streams/close.any/014	events: unknown
 streams/writable-streams/close.any/015	events: unknown
 streams/writable-streams/close.any/016	events: unknown
-streams/writable-streams/close.any/017	controller: unknown, resolveWrite: (value?: unknown) => void
 streams/writable-streams/close.any/018
 streams/writable-streams/close.any/019
 streams/writable-streams/close.any/020
@@ -1138,7 +857,7 @@ streams/writable-streams/close.any/022
 streams/writable-streams/close.any/023
 streams/writable-streams/close.any/024
 streams/writable-streams/close.any/025
-streams/writable-streams/constructor.any/	7 left out	2 TS2351, 2 strict::unknown-escape, 1 TS18048, 1 TS2322, 1 TS2345
+streams/writable-streams/constructor.any/	7 left out	4 TS2351, 1 TS18048, 1 TS2322, 1 TS2345
 streams/writable-streams/constructor.any/001
 streams/writable-streams/constructor.any/002
 streams/writable-streams/constructor.any/003
@@ -1150,14 +869,14 @@ streams/writable-streams/count-queuing-strategy.any/000
 streams/writable-streams/crashtests/garbage-collection.any/	6 left out	6 uses garbageCollect
 streams/writable-streams/error.any/	2 left out	2 TS18048
 streams/writable-streams/error.any/000
-streams/writable-streams/error.any/003	controller: unknown
-streams/writable-streams/error.any/004	controller: unknown
-streams/writable-streams/floating-point-total-queue-size.any/000	x: unknown
-streams/writable-streams/floating-point-total-queue-size.any/001	x: unknown
-streams/writable-streams/floating-point-total-queue-size.any/002	x: unknown
-streams/writable-streams/floating-point-total-queue-size.any/003	x: unknown
+streams/writable-streams/error.any/003	controller: WritableStreamDefaultController
+streams/writable-streams/error.any/004	controller: WritableStreamDefaultController
+streams/writable-streams/floating-point-total-queue-size.any/000	x: number
+streams/writable-streams/floating-point-total-queue-size.any/001	x: number
+streams/writable-streams/floating-point-total-queue-size.any/002	x: number
+streams/writable-streams/floating-point-total-queue-size.any/003	x: number
 streams/writable-streams/garbage-collection.any/	1 left out	1 uses garbageCollect
-streams/writable-streams/general.any/	1 left out	1 TS2532
+streams/writable-streams/general.any/	3 left out	1 TS2532, 1 TS7034, 1 strict::any
 streams/writable-streams/general.any/000
 streams/writable-streams/general.any/001
 streams/writable-streams/general.any/002
@@ -1166,34 +885,25 @@ streams/writable-streams/general.any/004
 streams/writable-streams/general.any/005
 streams/writable-streams/general.any/006
 streams/writable-streams/general.any/007
-streams/writable-streams/general.any/008
-streams/writable-streams/general.any/009	thisObject: unknown
 streams/writable-streams/general.any/010
 streams/writable-streams/general.any/011
 streams/writable-streams/general.any/012
 streams/writable-streams/general.any/013	events: unknown
 streams/writable-streams/general.any/015
-streams/writable-streams/properties.any/	1 left out	1 strict::dynamic-key
-streams/writable-streams/reentrant-strategy.any/000	chunk: unknown, writer: WritableStreamDefaultWriter<unknown>
-streams/writable-streams/reentrant-strategy.any/001	chunk: unknown, events: unknown, writer: WritableStreamDefaultWriter<unknown>
-streams/writable-streams/reentrant-strategy.any/002	controller: unknown, resolved: (value?: unknown) => void
+streams/writable-streams/properties.any/	1 left out	1 TS7053
+streams/writable-streams/reentrant-strategy.any/	4 left out	2 TS7034, 1 TS18046, 1 TS2345
 streams/writable-streams/reentrant-strategy.any/003	writer: WritableStreamDefaultWriter<unknown>
 streams/writable-streams/reentrant-strategy.any/004	writer: WritableStreamDefaultWriter<unknown>
 streams/writable-streams/reentrant-strategy.any/005	writer: WritableStreamDefaultWriter<unknown>
-streams/writable-streams/reentrant-strategy.any/006	chunk: unknown, writer1: unknown, ws: unknown
-streams/writable-streams/start.any/	2 left out	1 TS18048, 1 strict::unknown-use
+streams/writable-streams/start.any/	3 left out	2 TS18046, 1 TS18048
 streams/writable-streams/start.any/000	resolveStartPromise: (value?: unknown) => void
 streams/writable-streams/start.any/001	resolveStartPromise: (value?: unknown) => void
 streams/writable-streams/start.any/002
 streams/writable-streams/start.any/003
-streams/writable-streams/start.any/004	onFulfilled: unknown, onRejected: unknown
 streams/writable-streams/start.any/005
-streams/writable-streams/write.any/	6 left out	2 TS2322, 2 TS2351, 2 strict::unknown-use
-streams/writable-streams/write.any/003	resolveSinkWritePromise: (value?: unknown) => void
-streams/writable-streams/write.any/004	sinkWritePromiseRejectors: unknown
+streams/writable-streams/write.any/	9 left out	5 TS2322, 2 TS2351, 2 TS7006
 streams/writable-streams/write.any/005
 streams/writable-streams/write.any/006
-streams/writable-streams/write.any/007	resolveFirstWritePromise: (value?: unknown) => void
 streams/writable-streams/write.any/011
 streams/writable-streams/write.any/012
 url/IdnaTestV2-removed.any/	1 left out	1 uses fetch
@@ -1204,9 +914,9 @@ url/historical.any/005
 url/historical.any/006
 url/url-constructor.any/	1 left out	1 uses fetch
 url/url-origin.any/	1 left out	1 uses fetch
-url/url-searchparams.any/000	base: unknown, url: unknown
+url/url-searchparams.any/	1 left out	1 TS2554
 url/url-setters-lone-surrogates.any/	1 left out	1 TS7053
-url/url-setters-stripping.any/	1 left out	1 strict::dynamic-key
+url/url-setters-stripping.any/	1 left out	1 TS7053
 url/url-setters.any/	1 left out	1 uses fetch
 url/url-statics-canparse.any/	1 left out	1 TS2345
 url/url-statics-parse.any/	1 left out	1 TS2345
@@ -1288,32 +998,28 @@ user-timing/clear_one_mark.any/	1 left out	1 TS2532
 user-timing/clear_one_measure.any/	1 left out	1 TS2532
 user-timing/entry_type.any/000
 user-timing/entry_type.any/001
-user-timing/mark-entry-constructor.any/	6 left out	6 strict::unknown-use
-user-timing/mark-errors.any/	1 left out	1 strict::unknown-use
-user-timing/mark-l3.any/	1 left out	1 strict::unknown-use
+user-timing/mark-entry-constructor.any/	6 left out	6 TS7006
+user-timing/mark-errors.any/	1 left out	1 TS18046
+user-timing/mark-l3.any/	1 left out	1 TS7006
 user-timing/mark-measure-return-objects.any/000
 user-timing/mark-measure-return-objects.any/001
 user-timing/mark-measure-return-objects.any/002
 user-timing/mark-measure-return-objects.any/003
 user-timing/mark-measure-return-objects.any/004
+user-timing/mark.any/	1 left out	1 TS2391
 user-timing/mark.any/000
 user-timing/mark.any/001
-user-timing/mark.any/002	entries: unknown, entryList: unknown, entryType: unknown, index: unknown
-user-timing/measure-l3.any/	3 left out	3 strict::unknown-use
-user-timing/measure-with-dict.any/	2 left out	1 TS2683, 1 strict::unknown-use
+user-timing/measure-l3.any/	3 left out	3 TS7006
+user-timing/measure-with-dict.any/	2 left out	1 TS2683, 1 TS7006
 user-timing/measure_syntax_err.any/000
 user-timing/measure_syntax_err.any/001
 user-timing/measure_syntax_err.any/002
 user-timing/measure_syntax_err.any/003
 user-timing/measure_syntax_err.any/004
-user-timing/structured-serialize-detail.any/	2 left out	2 strict::symbol
-user-timing/structured-serialize-detail.any/000
-user-timing/structured-serialize-detail.any/001
+user-timing/structured-serialize-detail.any/	6 left out	4 strict::any, 2 strict::symbol
 user-timing/structured-serialize-detail.any/002
-user-timing/structured-serialize-detail.any/004
 user-timing/structured-serialize-detail.any/005
 user-timing/structured-serialize-detail.any/006
-user-timing/structured-serialize-detail.any/008
 user-timing/supported-usertiming-types.any/	2 left out	1 TS2794, 1 strict::missing-library
 user-timing/user_timing_exists.any/000
 user-timing/user_timing_exists.any/001
@@ -1321,35 +1027,28 @@ user-timing/user_timing_exists.any/002
 user-timing/user_timing_exists.any/003
 webidl/ecmascript-binding/es-exceptions/DOMException-constants.any/	1 left out	1 TS18048
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-and-prototype.any/	3 left out	3 TS2304
-webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/	1 left out	1 TS2345
+webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/	5 left out	4 strict::any, 1 TS2345
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/000
-webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/001
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/003
-webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/004
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/005
-webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/006
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/007
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/008
-webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/009
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/010
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/011
-webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/	10 left out	3 TS18048, 3 TS2532, 2 strict::prototype, 1 TS18046, 1 TS2348
+webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/	11 left out	3 TS18048, 3 TS2532, 2 strict::prototype, 1 TS18046, 1 TS2348, 1 strict::any
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/009
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/010
-webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/011
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/012
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/013
 webidl/ecmascript-binding/es-exceptions/DOMException-is-error.any/	1 left out	1 TS2550
-webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/	5 left out	3 TS2532, 1 TS18048, 1 uses document
+webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/	7 left out	3 TS2532, 2 strict::any, 1 TS18048, 1 uses document
 webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/000
 webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/001
-webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/003
-webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/004
 xhr/formdata/append.any/	1 left out	1 TS2554
 xhr/formdata/constructor.any/	1 left out	1 TS2345
 xhr/formdata/delete.any/	1 left out	1 TS2554
 xhr/formdata/get.any/	1 left out	1 TS2554
 xhr/formdata/has.any/	1 left out	1 TS2554
-xhr/formdata/iteration.any/	3 left out	3 strict::unknown-use
-xhr/formdata/set-blob.any/	6 left out	5 strict::unknown-use, 1 TS18047
+xhr/formdata/iteration.any/	3 left out	3 TS7006
+xhr/formdata/set-blob.any/	6 left out	4 TS2339, 1 TS18047, 1 TS7006
 xhr/formdata/set.any/	1 left out	1 TS2554

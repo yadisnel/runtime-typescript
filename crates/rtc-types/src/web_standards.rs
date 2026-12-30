@@ -30,9 +30,11 @@ const WRITABLE: &str = "rt:web/writable.ts";
 const ITERATORS: &str = "rt:lang/iterator.ts";
 
 /// The name and the text of each module. A program gets those of the names that it writes, and what they import.
-pub(crate) const MODULES: [(&str, &str); 70] = [
+pub(crate) const MODULES: [(&str, &str); 72] = [
     ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
+    ("rt:web/arriving.ts", include_str!("../../../std/web/arriving.ts")),
     ("rt:web/base64.ts", include_str!("../../../std/web/base64.ts")),
+    ("rt:web/beacons.ts", include_str!("../../../std/web/beacons.ts")),
     ("rt:web/blob.ts", include_str!("../../../std/web/blob.ts")),
     ("rt:web/body.ts", include_str!("../../../std/web/body.ts")),
     ("rt:web/call_bytes.ts", include_str!("../../../std/web/call_bytes.ts")),
@@ -198,4 +200,18 @@ fn imports(text: &'static str) -> impl Iterator<Item = &'static str> {
     names
         .filter_map(|name| MODULES.iter().find(|(module, _)| module.rsplit('/').next() == Some(name)))
         .map(|(module, _)| *module)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MODULES, imports};
+
+    /// A program that names `fetch` and imports nothing gets its modules from the list alone.
+    #[test]
+    fn every_import_of_a_module_is_in_the_list() {
+        for (module, text) in MODULES {
+            let written = text.matches("from \"./").count();
+            assert_eq!(imports(text).count(), written, "{module} imports a module that is not in the list");
+        }
+    }
 }

@@ -1,0 +1,63 @@
+FileAPI/blob/Blob-constructor.any/000	A class of rt is no function with a length
+WebCryptoAPI/historical.any/000	A program is no page that came without HTTPS, so it always has crypto.subtle
+dom/abort/event.any/000	JD-025 the reason of a signal may be undefined
+dom/abort/event.any/006	JD-025 the reason of a signal may be undefined
+dom/abort/event.any/007	JD-025 the reason of a signal may be undefined
+dom/abort/event.any/008	JD-025 the reason of a signal or a stream is an Error
+dom/abort/event.any/009	JD-025 the reason of a signal may be undefined
+dom/abort/event.any/012	JD-025 the reason of a signal or a stream is an Error
+dom/abort/timeout.any/001	JD-025 the reason of a signal may be undefined
+dom/events/Event-constructors.any/003	JD-024 an event has one phase, and none of the old names
+dom/events/Event-constructors.any/004	JD-024 an event has one phase, and none of the old names
+fetch/api/headers/header-setcookie.any/023	A server sets the cookies of its answers; the reference engine keeps the header too
+fetch/api/headers/headers-no-cors.any/001	No page of another origin is protected from a program; the reference engine keeps the headers too
+fetch/api/request/request-headers.any/004	No page of another origin is protected from a program; the reference engine keeps the headers too
+fetch/api/request/request-headers.any/005	No page of another origin is protected from a program; the reference engine keeps the headers too
+fetch/api/request/request-headers.any/006	No page of another origin is protected from a program; the reference engine keeps the headers too
+fetch/api/response/response-static-redirect.any/001	JD-124 the status of a redirection is one of five
+fetch/api/response/response-static-redirect.any/003	JD-124 the status of a redirection is one of five
+streams/piping/abort.any/002	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/003	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/004	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/005	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/006	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/009	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/010	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/011	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/014	JD-025 the reason of a signal or a stream is an Error
+streams/piping/abort.any/015	JD-025 the reason of a signal or a stream is an Error
+streams/piping/general.any/008	JD-004 a promise is rejected with an Error
+streams/piping/general.any/009	JD-004 a promise is rejected with an Error
+streams/readable-streams/async-iterator.any/006	JD-025 the reason of a signal or a stream is an Error
+streams/readable-streams/bad-strategies.any/001	JD-025 the reason of a stream is an Error
+streams/readable-streams/bad-strategies.any/002	JD-025 the reason of a stream is an Error
+streams/readable-streams/bad-underlying-sources.any/004	JD-125 a getter of pull is read before each call
+streams/readable-streams/cancel.any/005	JD-025 the reason of a signal or a stream is an Error
+streams/readable-streams/default-reader.any/019	JD-004 a promise is rejected with an Error
+streams/readable-streams/general.any/026	JD-025 the reason of a stream is an Error
+streams/readable-streams/general.any/027	JD-025 the reason of a stream is an Error
+streams/transferable/locked-stream.any/000	JD-123 structuredClone has no list of what to move
+streams/transferable/locked-stream.any/001	JD-123 structuredClone has no list of what to move
+streams/transferable/transform-stream-members.any/000	JD-123 structuredClone has no list of what to move
+streams/transform-streams/errors.any/017	JD-124 a chunk is always given
+streams/transform-streams/general.any/015	JD-124 a chunk is always given
+streams/transform-streams/general.any/021	JD-025 the reason of a stream is an Error
+streams/transform-streams/strategies.any/002	JD-124 a chunk is always given
+streams/transform-streams/strategies.any/004	JD-124 a chunk is always given
+streams/transform-streams/strategies.any/008	JD-124 a chunk is always given
+streams/transform-streams/strategies.any/009	JD-124 a chunk is always given
+streams/writable-streams/aborting.any/011	JD-124 a chunk is always given
+streams/writable-streams/aborting.any/037	JD-025 the reason of a signal or a stream is an Error
+streams/writable-streams/aborting.any/039	JD-025 the reason of a signal or a stream is an Error
+streams/writable-streams/aborting.any/053	JD-025 the reason of a signal or a stream is an Error
+streams/writable-streams/reentrant-strategy.any/004	JD-025 the reason of a stream is an Error
+streams/writable-streams/start.any/005	JD-025 the reason of a stream is an Error
+streams/writable-streams/write.any/011	JD-124 a chunk is always given
+streams/writable-streams/write.any/012	JD-124 a chunk is always given
+url/historical.any/005	JD-061 structuredClone copies an object of a class
+url/historical.any/006	JD-061 structuredClone copies an object of a class
+webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/008	JD-024 DOMException has no constants
+webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/010	JD-120 the code of a DOMException is a text
+webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/011	JD-120 the code of a DOMException is a text
+webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/009	A program has no Object.defineProperty
+webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/012	A program has no Object.defineProperty

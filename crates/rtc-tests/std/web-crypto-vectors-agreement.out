@@ -1,0 +1,2 @@
+ECDH P-256: 23 DataError, 330 valid; wrong: none
+X25519: 31 OperationError, 487 valid; wrong: none

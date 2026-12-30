@@ -1,6 +1,6 @@
 // @http
 // The bodies that a client of `rt:http` takes besides a text: those of a `RequestInit`.
-import { httpClient } from "rt:http";
+import { type HttpClient, httpClient } from "rt:http";
 import { NetError } from "rt:net";
 import { Duration } from "rt:time";
 
@@ -27,6 +27,28 @@ async function said(asked: Promise<Response>, boundary = ""): Promise<string> {
   }
 }
 
+/** The body of an answer comes as the server sends it: the second part waits for a request made after the first one. */
+async function inParts(client: HttpClient): Promise<string[]> {
+  const decoder = new TextDecoder();
+  const lines: string[] = [];
+  const reader = (await client.get("/parts")).body?.getReader();
+  const first = await reader?.read();
+  lines.push(`${decoder.decode(first?.value)} ${client.stats().idle}`);
+  await client.post("/go");
+  const second = await reader?.read();
+  const last = await reader?.read();
+  lines.push(`${decoder.decode(second?.value)} ${last?.done} ${client.stats().open} ${client.stats().idle}`);
+
+  const cancelled = await client.get("/parts");
+  await cancelled.body?.cancel();
+  lines.push(`cancelled: ${client.stats().open} ${cancelled.bodyUsed}`);
+  const controller = new AbortController();
+  const stopped = await client.get("/parts", { signal: controller.signal });
+  controller.abort(new Error("no more"));
+  lines.push(`stopped: ${stopped.status} ${await said(Promise.resolve(stopped))} ${client.stats().open}`);
+  return lines;
+}
+
 export async function run(): Promise<string> {
   const client = httpClient({ allowPrivate: true, proxy: null, baseUrl: SERVER });
   const lines: string[] = [];
@@ -50,5 +72,7 @@ export async function run(): Promise<string> {
   const signal = AbortSignal.abort(new Error("no more"));
   lines.push(await said(client.post("/a", { body: stopped, signal })));
   lines.push(await said(client.get("/a", { body: form })));
+  await client.close();
+  lines.push(...await inParts(client));
   return lines.join("\n");
 }

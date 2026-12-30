@@ -1,8 +1,14 @@
 // A request to one server and its answer, with no redirect and no other attempt.
 import { Bytes, bytesOver, MAX_BYTES, partOfAny } from "../../bytes/bytes.ts";
 import type { Call } from "../../lang/calls.ts";
+import { retyped } from "../../lang/native.ts";
+import type { Uint8Array as Octets } from "../../lang/typed_arrays.ts";
 import { answered } from "../../net/calls.ts";
 import { wholeOf, wrapped } from "../../net/native.ts";
+import type { AbortSignal as Watched } from "../../web/abort.ts";
+import { type Arrival, streamOf } from "../../web/arriving.ts";
+import { Body } from "../../web/body.ts";
+import { bytesFrom } from "../../web/call_bytes.ts";
 import { openReplaced, replacement, takeReplaced } from "../replaced.ts";
 import { clientCall, LEAVE, READ, SEND } from "./calls.ts";
 
@@ -71,6 +77,24 @@ export function leave(id: i64): void {
   const call = clientCall(LEAVE).number(id);
   call.now();
   call.end();
+}
+
+/** The body `id` for the program, which reads it as it comes. */
+export function arriving(id: i64, signal: AbortSignal | undefined): Body {
+  if (id < 0) {
+    return new Body(retyped<Readonly<Uint8Array>, Octets>(takeReplaced(id).asUint8Array()));
+  }
+  const arrival: Arrival = {
+    part: async () => {
+      const call = await answered(clientCall(READ).number(id), signal);
+      const part = bytesFrom(call, call.numberAt(0));
+      call.end();
+      return part;
+    },
+    leave: () => leave(id),
+  };
+  const watched = signal === undefined ? undefined : retyped<AbortSignal, Watched>(signal);
+  return new Body(null, streamOf(arrival, watched));
 }
 
 /** Reads the rest of a body, which leaves its connection for another request. */

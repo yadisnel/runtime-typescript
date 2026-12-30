@@ -198,6 +198,10 @@ export class AbortSignal extends EventTarget {
     }
     this.fire$(ABORT);
   }
+
+  override get [Symbol.toStringTag](): string {
+    return "AbortSignal";
+  }
 }
 
 function wait(signal: AbortSignal, milliseconds: number): void {
@@ -227,5 +231,9 @@ export class AbortController {
 
   abort(reason?: Error): void {
     this.signal.abort$(reason);
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "AbortController";
   }
 }

@@ -259,3 +259,7 @@ required-features = ["services"]
 [[test]]
 name = "browser"
 path = "tests/browser.rs"
+
+[[test]]
+name = "streamed"
+path = "tests/streamed.rs"

@@ -32,6 +32,10 @@ export class MessageEvent<T = unknown> extends Event {
     this.lastEventId = eventInitDict?.lastEventId ?? "";
     this.origin = eventInitDict?.origin ?? "";
   }
+
+  override get [Symbol.toStringTag](): string {
+    return "MessageEvent";
+  }
 }
 
 /**
@@ -52,5 +56,9 @@ export class CloseEvent extends Event {
     this.code = eventInitDict?.code ?? 0;
     this.reason = eventInitDict?.reason ?? "";
     this.wasClean = eventInitDict?.wasClean ?? false;
+  }
+
+  override get [Symbol.toStringTag](): string {
+    return "CloseEvent";
   }
 }

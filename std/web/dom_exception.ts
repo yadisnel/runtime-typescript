@@ -17,4 +17,8 @@ export class DOMException extends Error {
     this.name = name;
     this.code = CODE;
   }
+
+  get [Symbol.toStringTag](): string {
+    return "DOMException";
+  }
 }

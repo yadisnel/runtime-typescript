@@ -1,16 +1,14 @@
 // The network of `fetch`: a client with its default options. The operations are those of
 // `crates/rt-std-http`, whose `client/calls.rs` has the same numbers and says what each one takes.
 import { Call } from "../lang/calls.ts";
-import { retyped } from "../lang/native.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
 import type { AbortSignal } from "./abort.ts";
+import { streamOf } from "./arriving.ts";
 import { bytesFrom, done, withBytes } from "./call_bytes.ts";
 import { failure, type Incoming, type Outgoing, type Transport } from "./fetch.ts";
 import { Headers } from "./headers.ts";
 import { httpClientModule, numberOf, wholeOf } from "./native.ts";
 import { allowedBlocks, deniedBlocks } from "./outbound.ts";
-import { ReadableStream } from "./readable.ts";
-import { type ReadableByteStreamController } from "./readable_bytes.ts";
 import type { URL } from "./url.ts";
 
 const SEND: i64 = 0;
@@ -131,50 +129,6 @@ async function partOf(id: i64, signal: AbortSignal): Promise<Uint8Array> {
   return part;
 }
 
-/** The body `id` as it comes. A program that does not want the rest cancels it, which closes its connection. */
-function streamOf(id: i64, signal: AbortSignal): ReadableStream<Uint8Array> {
-  let isOver = false;
-  let forget: (() => void) | undefined;
-  const end = (): void => {
-    isOver = true;
-    forget?.();
-  };
-  const leave = (): void => {
-    if (!isOver) {
-      end();
-      done(clientCall(LEAVE).number(id));
-    }
-  };
-  return new ReadableStream<Uint8Array>({
-    type: "bytes",
-    start: (given) => {
-      // The program may be reading no part when its signal is aborted.
-      forget = signal.onAbort$(() => {
-        leave();
-        given.error(signal.reason);
-      });
-    },
-    pull: async (given) => {
-      const controller: ReadableByteStreamController = retyped(given);
-      let part: Uint8Array;
-      try {
-        part = await partOf(id, signal);
-      } catch (error) {
-        leave();
-        throw error;
-      }
-      if (part.length === 0) {
-        end();
-        controller.close();
-        controller.byobRequest?.respond(0);
-      } else {
-        controller.enqueue(part);
-      }
-    },
-    cancel: leave,
-  });
-}
-
 export class Network implements Transport {
   /** Whether it connects to private addresses and to those of this machine. */
   readonly #allowsPrivate: boolean;
@@ -202,7 +156,11 @@ export class Network implements Transport {
       await partOf(id, signal);
       return { status, statusText, headers, body: null };
     }
-    return { status, statusText, headers, body: streamOf(id, signal) };
+    const arrival = {
+      part: () => partOf(id, signal),
+      leave: () => void done(clientCall(LEAVE).number(id)),
+    };
+    return { status, statusText, headers, body: streamOf(arrival, signal) };
   }
 }
 

@@ -1,0 +1,8 @@
+ECDSA P-256 SHA-256: 89 invalid, 173 valid; wrong: none
+ECDSA P-256 SHA-512: 90 invalid, 242 valid; wrong: none
+ECDSA P-384 SHA-384: 87 invalid, 193 valid; wrong: none
+ECDSA P-384 SHA-512: 88 invalid, 230 valid; wrong: none
+Ed25519: 64 invalid, 146 valid; wrong: none
+RSASSA-PKCS1-v1_5: 250 invalid, 9 valid; wrong: none
+RSA-PSS: 45 invalid, 63 valid; wrong: none
+RSA-PSS misc: 126 not offered, 24 valid; wrong: none

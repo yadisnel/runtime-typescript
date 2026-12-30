@@ -525,7 +525,7 @@ impl Connection {
             return Ok(());
         };
         let end = f.flags & flag::END_STREAM != 0;
-        if let Some(large) = s.large.as_mut().filter(|large| large.is_waiting()) {
+        if let Some(large) = s.large.as_mut().filter(|large| large.holds()) {
             large.hold(increment);
         } else if !end && size > 0 {
             frame(&mut self.out, kind::WINDOW_UPDATE, 0, f.stream, &increment.to_be_bytes());
@@ -569,7 +569,8 @@ impl Connection {
         let Some(request) = s.request.take() else {
             return;
         };
-        if s.content_length.is_some_and(|n| n != request.body.len()) {
+        let taken = s.large.as_ref().map_or(0, large::Large::taken);
+        if s.content_length.is_some_and(|n| n != request.body.len() + taken) {
             self.reset(stream, code::PROTOCOL_ERROR, events);
             return;
         }

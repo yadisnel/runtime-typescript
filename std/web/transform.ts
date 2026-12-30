@@ -47,6 +47,10 @@ export class TransformStreamDefaultController<O = unknown> {
     this.#output = output;
   }
 
+  get [Symbol.toStringTag](): string {
+    return "TransformStreamDefaultController";
+  }
+
   get desiredSize(): number | null {
     return this.#output.desiredSize$;
   }
@@ -126,6 +130,10 @@ export class TransformStream<I = unknown, O = unknown> implements Output<O> {
     );
     const start = given.start?.(this.#controller);
     fulfilPromise(started, start);
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "TransformStream";
   }
 
   // What the controller asks.

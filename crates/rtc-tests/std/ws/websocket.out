@@ -7,6 +7,13 @@ message last ws://server true
 message end ws://server true
 close 1000 [] true true 3
 after the end: 2
+blob Blob 4 [] [1 2 3 4]
+waiting 4
+Blob 4 [] [3 4 195 169]
+Blob 0 [] []
+arraybuffer ArrayBuffer [2 3]
+ArrayBuffer [1 2]
+close 1005 [] true true 3
 error 3
 close 1006 [] false true 3
 error 3

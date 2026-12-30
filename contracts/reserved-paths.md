@@ -12,8 +12,8 @@ under it (`route::reserved`). Paths marked "restricted" answer only to the addre
 | `/_rt/jobs` | on | restricted |
 | `/_rt/debug/profile` | off | restricted |
 | `/_rt/debug/heap` | off | restricted |
-| `/_rt/vitals` | off | public, rate-limited |
-| `/_rt/client-errors` | off | public, rate-limited |
+| `/_rt/vitals` | off until `observability.rum` | public, rate-limited |
+| `/_rt/client-errors` | off until `observability.errors` | public, rate-limited |
 | `/_rt/fn/<hash>`, `/_rt/fn` | on | public (functions), restricted (list) |
 | `/_rt/img` | off until configured | public, allow-listed sources |
 | `/_rt/dev/ws`, `/_rt/dev/client.js` | development builds only | loopback |

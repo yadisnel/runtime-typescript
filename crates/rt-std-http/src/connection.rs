@@ -30,10 +30,11 @@ use crate::request_log::RequestLog;
 use crate::secure::{Agreed, Secure};
 use crate::sending::{Sending, Taken};
 use crate::traffic::{self, Kind, Open};
-use crate::upload::{Arrived, BAD_REQUEST, Upload};
+use crate::upload::{BAD_REQUEST, Upload};
 
 mod running;
 mod times;
+mod uploads;
 
 use self::running::{Count, Running};
 
@@ -447,54 +448,6 @@ impl Connection {
         let asking = Asking { running, since_ms: since, upload, is_tls: self.tls.is_some(), exchange: place };
         let answer = Box::pin(answer(request, self.peer, Rc::clone(&self.shared), asking));
         Asked { id, since_ms, exchange, record, answer }
-    }
-
-    /// Says from when the time of the request `id` counts.
-    fn count_from(&self, id: u32, since_ms: u64) {
-        if let Some(asked) = self.answers.borrow().iter().find(|asked| asked.id == id) {
-            asked.since_ms.set(since_ms);
-        }
-    }
-
-    /// Gives the program the body of the request `id`, when it waits for one.
-    fn end_upload(&self, id: u32, body: Arrived) {
-        let upload = self.uploads.borrow_mut().remove(&id);
-        if let Some(upload) = upload {
-            self.count_from(id, self.shared.now_ms());
-            upload.give(body);
-            self.has_moved.set(true);
-        }
-    }
-
-    /// Ends with `status` the bodies that have not come of the requests that `is_one` takes.
-    fn refuse_uploads(&self, status: u16, is_one: impl Fn(u32) -> bool) {
-        let ids: Vec<u32> = self.uploads.borrow().keys().copied().filter(|&id| is_one(id)).collect();
-        for id in ids {
-            self.end_upload(id, Err(status));
-        }
-    }
-
-    /// Whether the body of the request `id` is coming.
-    fn is_arriving(&self, id: u32) -> bool {
-        self.answers.borrow().iter().any(|asked| asked.id == id && asked.since_ms.get() == ARRIVING)
-    }
-
-    /// Lets the bodies come that the programs take.
-    fn poll_uploads(&self, context: &Context<'_>) {
-        let is_allowed = |(&id, upload): (&u32, &Rc<Upload>)| match upload.poll_allowed(context) {
-            Poll::Ready(max_body) => Some((id, max_body)),
-            Poll::Pending => None,
-        };
-        let allowed: Vec<(u32, usize)> = self.uploads.borrow().iter().filter_map(is_allowed).collect();
-        for (id, max_body) in allowed {
-            self.count_from(id, ARRIVING);
-            let found = self.protocol.borrow_mut().allow(id, max_body, self.shared.now_ms());
-            self.has_moved.set(true);
-            self.start(found);
-        }
-        if self.has_all.get() {
-            self.refuse_uploads(BAD_REQUEST, |id| self.is_arriving(id));
-        }
     }
 
     /// Tells the programs that their client has gone, and lets them go on alone.

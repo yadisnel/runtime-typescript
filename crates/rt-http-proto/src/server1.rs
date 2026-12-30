@@ -95,6 +95,8 @@ pub struct RequestReader {
     holds_large: bool,
     /// The most bytes of the body that is arriving, once the server has said it.
     allowed: Option<usize>,
+    /// The bytes of that body that the server has taken.
+    taken: usize,
 }
 
 impl Default for RequestReader {
@@ -114,6 +116,7 @@ impl RequestReader {
             expecting: false,
             holds_large: false,
             allowed: None,
+            taken: 0,
         }
     }
 
@@ -151,6 +154,21 @@ impl RequestReader {
             }
             other => other,
         };
+    }
+
+    /// How many bytes of the body that is arriving nobody has taken.
+    pub(crate) fn arrived(&self) -> usize {
+        if let State::Body { incoming, .. } = &self.state { incoming.request.body.len() } else { 0 }
+    }
+
+    /// Takes what has arrived of a body that the server has allowed.
+    pub(crate) fn take_part(&mut self) -> Vec<u8> {
+        let State::Body { incoming, .. } = &mut self.state else {
+            return Vec::new();
+        };
+        let part = std::mem::take(&mut incoming.request.body);
+        self.taken += part.len();
+        part
     }
 
     /// Adds `bytes` to what has arrived.
@@ -221,7 +239,7 @@ impl RequestReader {
                         return Ok(None);
                     };
                     let framing = body_framing(&incoming)?;
-                    self.allowed = None;
+                    (self.allowed, self.taken) = (None, 0);
                     self.expecting = !incoming.http10
                         && lists(&incoming.request.headers, "expect", "100-continue");
                     let is_large =
@@ -278,7 +296,7 @@ impl RequestReader {
                 Ok(*left == 0)
             }
             Framing::Chunked(chunks) => {
-                let max_body = self.allowed.unwrap_or(self.limits.max_body);
+                let max_body = self.allowed.unwrap_or(self.limits.max_body) - self.taken;
                 let limits = Limits { max_body, ..self.limits };
                 chunks.read(&mut self.input, body, limits).map_err(|e| match e {
                     HttpError::TooLarge("body") => CONTENT_TOO_LARGE,

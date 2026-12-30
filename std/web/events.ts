@@ -81,6 +81,10 @@ export class Event {
     this.composed = eventInitDict?.composed ?? false;
   }
 
+  get [Symbol.toStringTag](): string {
+    return "Event";
+  }
+
   get target(): EventTarget | null {
     return this.#target;
   }
@@ -183,6 +187,10 @@ export class CustomEvent<T = unknown> extends Event {
     super(type, eventInitDict);
     this.detail = eventInitDict?.detail ?? null;
   }
+
+  override get [Symbol.toStringTag](): string {
+    return "CustomEvent";
+  }
 }
 
 /**
@@ -269,6 +277,10 @@ export class EventTarget {
   #remove(removed: Listener): void {
     removed.isRemoved = true;
     this.#listeners = this.#listeners.filter((listener) => listener !== removed);
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "EventTarget";
   }
 }
 

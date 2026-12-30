@@ -153,7 +153,7 @@ fn reserved() -> Vec<[&'static str; 3]> {
     let contract = include_str!("../../../contracts/reserved-paths.md");
     let cells = |line: &'static str| {
         let mut cells = line.trim_matches('|').split('|').map(|cell| cell.trim().trim_matches('`'));
-        Some([cells.next()?, cells.nth(1)?, cells.next()?])
+        Some([cells.next()?, cells.next()?, cells.next()?])
     };
     contract.lines().filter(|line| line.starts_with("| `/")).filter_map(cells).collect()
 }

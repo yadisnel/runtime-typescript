@@ -10,15 +10,17 @@ import {
 } from "../http/client/calls.ts";
 import type { Call } from "../lang/calls.ts";
 import { retyped } from "../lang/native.ts";
+import type { Uint8Array as Octets } from "../lang/typed_arrays.ts";
 import { answered, doneNow, NONE } from "../net/calls.ts";
 import { numberOf, wholeOf } from "../net/native.ts";
 import { fire, Handler } from "../net/targets.ts";
+import type { Blob as Own } from "../web/blob.ts";
 import { unattended } from "../web/unattended.ts";
 import { checkedProtocols, LOST, type Opened, opened } from "./opening.ts";
 
-/** What a message of bytes comes as. The `"blob"` of browsers has no class yet (JD-161). */
-type BinaryType = "arraybuffer";
-type Message = string | ArrayBuffer;
+/** What a message of bytes comes as. */
+type BinaryType = "arraybuffer" | "blob";
+type Message = string | ArrayBuffer | Blob;
 
 const NORMAL = 1000;
 const FIRST_OF_PROGRAM = 3000;
@@ -36,6 +38,19 @@ function bufferOf(call: Call): ArrayBuffer {
     ? Bytes.empty()
     : bytesOver({ bytes: call.bytesAt(0), start: 0, length });
   return retyped<ArrayBufferLike, ArrayBuffer>(bytes.toUint8Array().buffer);
+}
+
+/** What `send` was given, a text or its bytes. */
+function contentOf(data: string | ArrayBuffer | ArrayBufferView | Blob): string | Uint8Array {
+  if (typeof data === "string") {
+    return data;
+  }
+  if (data instanceof Blob) {
+    return retyped<Octets, Uint8Array>(retyped<Blob, Own>(data).bytes$());
+  }
+  return data instanceof ArrayBuffer
+    ? new Uint8Array(data)
+    : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
 }
 
 /** The URL that a WebSocket connects to. */
@@ -111,7 +126,7 @@ export class WebSocket extends EventTarget {
   );
   readonly #onerror: Handler<Event> = new Handler<Event>(this, "error");
   readonly #onclose: Handler<CloseEvent> = new Handler<CloseEvent>(this, "close");
-  #binaryType: BinaryType = "arraybuffer";
+  #binaryType: BinaryType = "blob";
   #state = 0;
   #buffered = 0;
   #open: Opened = { id: NONE, protocol: "", extensions: "" };
@@ -183,16 +198,18 @@ export class WebSocket extends EventTarget {
     this.#onclose.given = handler;
   }
 
-  send(data: string | ArrayBuffer | Uint8Array): void {
+  send(data: string | ArrayBuffer | ArrayBufferView | Blob): void {
     if (this.#state === WebSocket.CONNECTING) {
       throw new DOMException("The WebSocket is still connecting", "InvalidStateError");
     }
-    const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
-    const size = numberOf(typeof bytes === "string" ? bytesInText(bytes) : partOfAny(bytes).length);
+    const content = contentOf(data);
+    const size = numberOf(
+      typeof content === "string" ? bytesInText(content) : partOfAny(content).length,
+    );
     this.#buffered += size;
     // What is sent after the end counts and goes nowhere, as the standard says.
     if (this.#state === WebSocket.OPEN) {
-      unattended(this.#deliver(bytes, size));
+      unattended(this.#deliver(content, size));
     }
   }
 
@@ -261,12 +278,18 @@ export class WebSocket extends EventTarget {
         this.#over(code, reason);
         return;
       }
-      const data = kind === TEXT ? call.textAt(0) : bufferOf(call);
+      const data = kind === TEXT ? call.textAt(0) : this.#bytesOf(call);
       call.end();
       if (this.#state === WebSocket.OPEN) {
         fire(this, new MessageEvent<Message>("message", { data, origin: this.#url.origin }));
       }
     }
+  }
+
+  /** A message of bytes, as `binaryType` says when it comes. */
+  #bytesOf(call: Call): ArrayBuffer | Blob {
+    const buffer = bufferOf(call);
+    return this.#binaryType === "blob" ? new Blob([buffer]) : buffer;
   }
 
   #over(code: number, reason: string): void {

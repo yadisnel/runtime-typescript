@@ -1,0 +1,5 @@
+AES-CBC: 144 OperationError, 72 valid; wrong: none
+AES-GCM: 87 OperationError, 229 valid; wrong: none
+AES-KW: 129 OperationError, 36 valid; wrong: none
+RSA-OAEP: 19 OperationError, 18 valid; wrong: none
+RSA-OAEP misc: 312 not offered, 83 valid; wrong: none

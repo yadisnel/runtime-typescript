@@ -29,6 +29,10 @@ export class ByteLengthQueuingStrategy {
   constructor(init: QueuingStrategyInit) {
     this.highWaterMark = init.highWaterMark;
   }
+
+  get [Symbol.toStringTag](): string {
+    return "ByteLengthQueuingStrategy";
+  }
 }
 
 /**
@@ -45,5 +49,9 @@ export class CountQueuingStrategy {
 
   constructor(init: QueuingStrategyInit) {
     this.highWaterMark = init.highWaterMark;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "CountQueuingStrategy";
   }
 }

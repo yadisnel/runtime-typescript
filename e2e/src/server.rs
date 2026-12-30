@@ -119,13 +119,19 @@ impl Server {
         server
     }
 
+    /// The number of its process.
+    #[must_use]
+    pub fn id(&self) -> u32 {
+        self.process.id()
+    }
+
     /// Sends a signal by its name, such as `TERM`.
     ///
     /// # Panics
     ///
     /// When the process is not there.
     pub fn signal(&self, name: &str) {
-        super::toolchain::done(Command::new("kill").args([&format!("-{name}"), &self.process.id().to_string()]));
+        super::toolchain::done(Command::new("kill").args([&format!("-{name}"), &self.id().to_string()]));
     }
 
     /// Asks the server to stop, as an orchestrator does, and gives how it ended.

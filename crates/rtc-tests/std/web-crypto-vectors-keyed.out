@@ -1,0 +1,10 @@
+HMAC SHA-1: 104 invalid, 66 valid; wrong: none
+HMAC SHA-256: 108 invalid, 66 valid; wrong: none
+HMAC SHA-384: 108 invalid, 66 valid; wrong: none
+HMAC SHA-512: 108 invalid, 66 valid; wrong: none
+HKDF SHA-256: 3 OperationError, 83 valid; wrong: none
+HKDF SHA-384: 3 OperationError, 80 valid; wrong: none
+HKDF SHA-512: 3 OperationError, 80 valid; wrong: none
+PBKDF2 SHA-1: 1 too long, 63 valid; wrong: none
+PBKDF2 SHA-256: 60 valid; wrong: none
+PBKDF2 SHA-512: 58 valid; wrong: none

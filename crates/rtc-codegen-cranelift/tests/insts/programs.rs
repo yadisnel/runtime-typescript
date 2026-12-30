@@ -44,12 +44,13 @@ fn message(thrown: &str) -> String {
 }
 
 /// The module `<name>.ts` of each line `// @data: <name> <path>`: its constant `text` is the file at that path of the
-/// repository, which programs do not read by themselves.
+/// repository, which programs do not read by themselves. A file `.ts` is the module, which several programs share.
 fn data(text: &str) -> impl Iterator<Item = (String, String)> {
     text.lines().filter_map(|line| line.strip_prefix("// @data: ")).map(|asked| {
         let (name, path) = asked.split_once(' ').expect("a name and a path");
         let text = std::fs::read_to_string(root().join(path)).expect("a file of data");
-        (format!("{name}.ts"), format!("export const text = {text:?};\n"))
+        let is_module = Path::new(path).extension().is_some_and(|extension| extension == "ts");
+        (format!("{name}.ts"), if is_module { text } else { format!("export const text = {text:?};\n") })
     })
 }
 

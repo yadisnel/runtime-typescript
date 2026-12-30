@@ -7,3 +7,7 @@ POST /a [content-type: multipart/form-data; boundary=limit, content-length: 302]
 ETIMEDOUT
 Error: no more
 TypeError: A request with the method GET has no body
+first 0
+second true 2 2
+cancelled: 1 true
+stopped: 200 Error: no more 0

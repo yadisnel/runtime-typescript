@@ -94,6 +94,10 @@ export class ReadableStreamBYOBRequest {
     this.#view = view;
   }
 
+  get [Symbol.toStringTag](): string {
+    return "ReadableStreamBYOBRequest";
+  }
+
   get view(): Uint8Array | null {
     return this.#view;
   }
@@ -173,6 +177,10 @@ export class ReadableByteStreamController extends ReadableController<Uint8Array>
       () => promised(() => this.#source?.pull?.(this)),
       (reason) => this.fail$(reason),
     );
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "ReadableByteStreamController";
   }
 
   get byobRequest(): ReadableStreamBYOBRequest | null {

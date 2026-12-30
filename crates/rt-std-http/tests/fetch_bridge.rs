@@ -62,6 +62,7 @@ const STREAM: i64 = 9;
 const WRITE: i64 = 10;
 const FINISH: i64 = 11;
 const ALLOW: i64 = 16;
+const PART: i64 = 34;
 /// The most bytes that `/upload` takes, over the limit of the others.
 const UPLOAD_LIMIT: usize = 4 << 20;
 
@@ -185,6 +186,21 @@ async fn say_uploaded(id: i64) {
     say(id, format!("{numbers:?}").as_bytes());
 }
 
+/// Takes the body of the request `id` in parts, and notes the length of each one.
+async fn say_parts(id: i64) {
+    let limit = i64::try_from(UPLOAD_LIMIT).expect("a limit");
+    let mut length = 0;
+    loop {
+        let part = wait(Asked { operation: PART, numbers: vec![id, limit], ..Asked::default() });
+        let numbers = part.await.expect("the request is open").numbers;
+        note(format!("part {numbers:?}"));
+        match numbers[..] {
+            [2, count] if count > 0 => length += count,
+            _ => return say(id, format!("{numbers:?} {length}").as_bytes()),
+        }
+    }
+}
+
 /// The program: it answers with the method, the path and the body.
 fn fetch() {
     let id = rt_request_taken();
@@ -195,6 +211,9 @@ fn fetch() {
     }
     if received.url.ends_with("/upload") {
         return rt_runtime::spawn(say_uploaded(id));
+    }
+    if received.url.ends_with("/parts") && received.is_large {
+        return rt_runtime::spawn(say_parts(id));
     }
     if received.is_large {
         return end(id, Err(Failure { status: 413, ..Failure::of_program(String::new()) }));
@@ -574,6 +593,24 @@ fn bodies_past_their_limit(server: &Server) {
     assert_eq!(notes(server), "upload [4, 400]");
 }
 
+/// The program has the first part before the client sends the second one, and the end closes a body that is too long.
+fn a_body_in_parts(server: &Server) {
+    let mut connection = connect(server);
+    notes(server);
+    send(&mut connection, b"POST /parts HTTP/1.1\r\nHost: a\r\nContent-Length: 2000000\r\n\r\nabc");
+    std::thread::sleep(SHORT / 4);
+    assert_eq!(notes(server), "part [2, 3]");
+    send(&mut connection, &vec![b'x'; 2_000_000 - 3]);
+    assert_eq!(answer(&mut connection).2, "[2, 0] 2000000");
+    // The connection goes on.
+    send(&mut connection, b"GET /a HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert_eq!(answer(&mut connection).0, "HTTP/1.1 201 Made");
+    // A client that sends no more loses its request after the part that came.
+    let mut connection = connect(server);
+    send(&mut connection, b"POST /parts HTTP/1.1\r\nHost: a\r\nContent-Length: 2000000\r\n\r\nabc");
+    assert_eq!(answer(&mut connection).2, "[4, 408] 3");
+}
+
 fn a_body_past_its_limit_in_http2(server: &Server) {
     let (mut connection, mut encoder) = connect_http2(server, 65_535);
     let length = BODY_LIMIT + 1;
@@ -875,6 +912,7 @@ pub fn main() {
     assets_of_the_executable_and_of_a_file(&server);
     a_file_of_the_program(&server);
     bodies_past_their_limit(&server);
+    a_body_in_parts(&server);
     a_body_past_its_limit_in_http2(&server);
     bodies_in_chunks(&server);
     a_body_in_chunks_of_http2(&server);

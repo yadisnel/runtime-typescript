@@ -20,7 +20,7 @@ import { URL as Address } from "../../web/url.ts";
 import { replacement } from "../replaced.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { HttpClientError } from "./errors.ts";
-import { bodyOf, bodyWithin, open, type Opened, type Outgoing } from "./exchange.ts";
+import { arriving, bodyOf, bodyWithin, open, type Opened, type Outgoing } from "./exchange.ts";
 import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
 import { Attempts } from "./retry.ts";
@@ -54,6 +54,8 @@ const OF_BODY = ["content-encoding", "content-language", "content-location", CON
 /** The headers that are only for the origin that the program asked. */
 const OF_ORIGIN = ["authorization", "cookie", "proxy-authorization"];
 const WITH_LOCATION = [301, 302, 303, 307, 308];
+/** The statuses whose answers have no body. */
+const WITHOUT_BODY = [204, 205, 304];
 
 /** The error of a request whose time ends, as the one that the connection gives. */
 function late(): NetError {
@@ -195,6 +197,7 @@ export class HttpClient {
     this.#id = newClient(options);
   }
 
+  /** The body of the answer comes as the program reads it. Its connection is free at the end, or when it is cancelled. */
   async request(method: string, url: string | URL, init: ClientRequestInit = {}): Promise<
     Response
   > {
@@ -203,14 +206,17 @@ export class HttpClient {
     const limits = { end: Instant.now().add(time), signal };
     const final = await this.#sent(method, url, init, limits);
     const { status, reason, headers } = final.answer;
-    const bytes = await bodyOf(final.answer.body, signal);
-    const hasBody = final.method !== "HEAD" && status !== 204 && status !== 304;
+    const hasBody = final.method !== "HEAD" && !WITHOUT_BODY.includes(status);
+    if (!hasBody) {
+      // Its end leaves the connection for another request.
+      await bodyOf(final.answer.body, signal);
+    }
     const given = new AnswerHeaders([...headers.entries()]);
     const parts = { status: Number(status), statusText: reason, headers: given };
     const from = final.first === undefined ? undefined : new Address(final.first);
     const answer = Answer.received$(
       parts,
-      new Body(hasBody ? retyped<Readonly<Uint8Array>, Octets>(bytes.asUint8Array()) : null),
+      hasBody ? arriving(final.answer.body, signal) : new Body(null),
       new Address(final.url),
       from,
     );

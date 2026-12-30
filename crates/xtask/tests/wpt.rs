@@ -8,7 +8,7 @@ use xtask::strict_suite::Compiler;
 use xtask::temp::TempDir;
 use xtask::wpt::{
     FOLDER, File, Group, Options, Tools, command, exported, file, groups, is_whole, module, names, pinned, rewrite,
-    scripts, write_selection,
+    scripts, split, write_selection,
 };
 
 const HARNESS: &str = "export function assert_true(): void {}\nexport async function finished(): Promise<void> {}\n\
@@ -92,6 +92,18 @@ fn the_text_is_that_of_the_subset() {
 }
 
 #[test]
+fn an_address_without_a_scheme_is_that_of_a_page() {
+    let page = |path: &str| format!("new Request(\"https://web-platform.test/{path}\", a);");
+    assert_eq!(body("new Request('', a);", &[]), page(""));
+    assert_eq!(body("new Request(\"./b/c?d\", a);", &[]), page("b/c?d"));
+    assert_eq!(body("new Request('/', a);", &[]), page(""));
+    assert_eq!(body("Response.redirect('/a');", &[]), "Response.redirect(\"https://web-platform.test/a\");");
+    for same in ["new Request('about:blank');", "new Request(a, '');", "f('/');", "new Request('http://:bad');"] {
+        assert_eq!(body(same, &[]), same);
+    }
+}
+
+#[test]
 fn a_name_without_a_type_takes_the_one_given() {
     let types = [("c", "C"), ("d", "D")];
     assert_eq!(body("x => 1; c => c.d;", &types), "x => 1; (c: C) => c.d;");
@@ -101,6 +113,14 @@ fn a_name_without_a_type_takes_the_one_given() {
         "let c = later<C>(), d = later<D>();\nf({ start(x) { c = x; } });\nc!.d(d!);\n({ c: 1 });"
     );
     assert_eq!(body("const c = 1;\nf(c);", &types), "const c = 1;\nf(c);");
+    assert_eq!(body("const c = [];\nc.push(1);", &types), "const c: C[] = [];\nc.push(1);");
+    assert_eq!(body("const s = { start(c) { c.d(); } };", &types), "const s = { start(c: C) { c.d(); } };");
+    // The one of the method has the type that its caller gives it.
+    assert_eq!(
+        body("let c;\nf({ start(c) { c.d(); } });\ng(c);", &types),
+        "let c = later<C>();\nf({ start(c) { c!.d(); } });\ng(c!);"
+    );
+    assert_eq!(body("let c;\nif (c) { g(); }", &types), "let c = later<C>();\nif (c!) { g(); }");
 }
 
 #[test]
@@ -112,6 +132,8 @@ fn brackets_that_do_not_close_are_seen() {
 const FAKE_TSC: &str = r#"#!/bin/bash
 [ "$1 $2 $5" = "-p . --noEmit" ] || { echo "arguments $*"; exit 9; }
 [ -f tsconfig.json ] && [ -f src/harness.ts ] || { echo "no project"; exit 9; }
+# With an error of syntax it checks no type.
+grep -rl SYNTAX src | sed 's/$/(1,1): error TS1005: syntax/' | grep . && exit 2
 code=0
 for file in $(find src -name '*.ts' | sort); do
   grep -q BAD "$file" && { echo "$file(1,1): error TS2345: bad"; code=2; }
@@ -188,17 +210,18 @@ fn the_scripts_that_the_harness_does_not_have_come_first() {
 #[test]
 fn a_selection_keeps_what_both_checkers_and_the_engine_accept() {
     let text = "test(() => 1);\ntest(() => BAD);\ntest(() => FAILS);\ntest(() => { FAILS; ENGINE; });\n\
-        test(() => fetch('x'));\ntest(() => { eval('1'); });\ntest(c => c.x);\ntest((;\n";
+        test(() => fetch('x'));\ntest(() => { eval('1'); });\ntest(c => c.x);\n\
+        test(() => SYNTAX);\ntest(c => SYNTAX);\ntest((;\n";
     let (root, tools) = repository("select", &[("url/a.any.js", text), ("url/b.any.js", "")]);
     let run = |tools: &Tools| write_selection(&root, &root.join("suite"), tools, 2);
     let said = run(&tools);
     let written = std::fs::read_to_string(root.join(FOLDER).join("selection.tsv")).expect("the selection");
     assert_eq!(
         written,
-        "url/a.any/\t5 left out\t1 TS2345, 1 not whole, 1 strict::eval, 1 the rewrite changes it, 1 uses fetch\n\
+        "url/a.any/\t7 left out\t2 TS1005, 1 TS2345, 1 not whole, 1 strict::eval, 1 the rewrite changes it, 1 uses fetch\n\
          url/a.any/000\nurl/a.any/003\nurl/a.any/006\tc: ReadableStreamDefaultController<unknown>\n"
     );
-    assert_eq!(said, Ok("wpt: 3 of 8 tests kept\n".to_owned()));
+    assert_eq!(said, Ok("wpt: 3 of 10 tests kept\n".to_owned()));
     assert!(run(&Tools { tsc: root.join("no-tsc"), node: tools.node.clone() }).unwrap_err().contains("no-tsc"));
     assert!(run(&Tools { tsc: tools.tsc.clone(), node: root.join("no-node") }).unwrap_err().contains("no-node"));
 }
@@ -220,6 +243,20 @@ fn the_tests_of_a_file_with_the_same_types_go_in_one_program() {
     let text = module(&suite, &group("url/b.any", &[0], &[]), HARNESS).expect("the module");
     assert!(text.starts_with("import { finished, test } from \"./harness\";\ntest(() => 1);"), "{text}");
     assert_eq!(module(&suite, &group("url/b.any", &[0, 1], &[]), HARNESS), Err("url/b.any: no test 1".to_owned()));
+}
+
+#[test]
+fn a_divergence_has_its_own_program() {
+    let selection = "url/a.any/000\nurl/a.any/001\tc: C\nurl/a.any/002\nurl/b.any/000\n";
+    let names =
+        |groups: &[Group]| groups.iter().map(|group| (group.file.clone(), group.places.clone())).collect::<Vec<_>>();
+    let (together, apart) = split(selection, "url/a.any/001\tJD-1\nurl/a.any/002\tJD-2\n", "").expect("the groups");
+    assert_eq!(names(&together), [("url/a.any".to_owned(), vec![0]), ("url/b.any".to_owned(), vec![0])]);
+    assert_eq!(names(&apart), [("url/a.any".to_owned(), vec![1]), ("url/a.any".to_owned(), vec![2])]);
+    assert_eq!(apart[0].types, [("c".to_owned(), "C".to_owned())]);
+    assert_eq!(split(selection, "url/a.any/001\tJD-1\n", "b.any").expect("the groups").1, []);
+    assert!(split(selection, "url/a.any/001\n", "").unwrap_err().contains("has no reason"));
+    assert!(split(selection, "url/z.any/001\tJD-1\n", "").unwrap_err().contains("not in the selection"));
 }
 
 /// `rt`: a program is a script that fails when the module has `FAILS`; one with `BAD` does not compile.
@@ -252,11 +289,19 @@ fn the_tests_kept_are_built_and_run() {
     assert!(run("", false).unwrap_err().contains("selection.tsv"));
     let selection = "url/bad.any/000\nurl/fails.any/000\nurl/good.any/000\nurl/good.any/001\n";
     write(&root.join(FOLDER).join("selection.tsv"), selection);
-    assert_eq!(run("good", false), Ok("wpt: 1 programs passed, 0 failed, with 2 tests\n".to_owned()));
+    assert!(run("", false).unwrap_err().contains("divergences.tsv"));
+    let diverge = |text: &str| write(&root.join(FOLDER).join("divergences.tsv"), text);
+    diverge("");
+    assert_eq!(run("good", false), Ok("wpt: 1 programs passed, 0 failed, with 2 tests; 0 divergences\n".to_owned()));
     assert!(run("good", true).is_err());
     let report = run("", false).unwrap_err();
     assert!(report.starts_with("wpt: url/bad.any FAILED: type::mismatch\nwpt: url/fails.any FAILED: "), "{report}");
-    assert!(report.ends_with(": wrong\nwpt: 1 programs passed, 2 failed, with 4 tests\n"), "{report}");
+    assert!(report.ends_with(": wrong\nwpt: 1 programs passed, 2 failed, with 4 tests; 0 divergences\n"), "{report}");
+    diverge("url/bad.any/000\tJD-1\nurl/fails.any/000\tJD-2\n");
+    assert_eq!(run("", false), Ok("wpt: 1 programs passed, 0 failed, with 2 tests; 2 divergences\n".to_owned()));
+    diverge("url/good.any/001\tJD-1\n");
+    let report = run("good", false).unwrap_err();
+    assert!(report.starts_with("wpt: url/good.any/001 passes and is in divergences.tsv\n"), "{report}");
     assert!(run("absent", false).unwrap_err().contains("`absent`"));
 }
 

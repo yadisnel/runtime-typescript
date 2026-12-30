@@ -74,6 +74,10 @@ export class TextEncoder {
     const isWhole = written === encodingSize(source);
     return { read: isWhole ? stringLength(source) : encodingUnits(source, written), written };
   }
+
+  get [Symbol.toStringTag](): string {
+    return "TextEncoder";
+  }
 }
 
 /**
@@ -100,6 +104,10 @@ export class TextDecoder {
     this.encoding = encodingName(this.#number);
     this.fatal = options?.fatal ?? false;
     this.ignoreBOM = options?.ignoreBOM ?? false;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "TextDecoder";
   }
 
   decode(input?: ArrayBuffer | View, options?: TextDecodeOptions): string {
@@ -156,6 +164,10 @@ export class TextEncoderStream {
     this.writable = stream.writable;
   }
 
+  get [Symbol.toStringTag](): string {
+    return "TextEncoderStream";
+  }
+
   get encoding(): string {
     return UTF_8;
   }
@@ -199,5 +211,9 @@ export class TextDecoderStream {
     });
     this.readable = stream.readable;
     this.writable = stream.writable;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "TextDecoderStream";
   }
 }

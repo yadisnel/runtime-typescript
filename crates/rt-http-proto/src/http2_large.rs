@@ -14,6 +14,10 @@ pub(super) struct Large {
     held: u32,
     /// The client waits for a `100` before it sends the body.
     continues: bool,
+    /// The server takes it in parts, and the client has the window of each one back when the server has it.
+    in_parts: bool,
+    /// The bytes that the server has taken.
+    taken: usize,
 }
 
 impl Large {
@@ -25,9 +29,19 @@ impl Large {
         self.allowed.is_none()
     }
 
-    /// The most bytes that the body has; none while the window is what limits it.
+    /// Whether the client waits for the window of what it sends.
+    pub(super) fn holds(&self) -> bool {
+        self.in_parts || self.is_waiting()
+    }
+
+    /// The most bytes that the server may have without taking them; none while the window is what limits them.
     pub(super) fn most(&self) -> Option<usize> {
-        self.allowed
+        self.allowed.map(|allowed| allowed - self.taken)
+    }
+
+    /// The bytes that the server has taken.
+    pub(super) fn taken(&self) -> usize {
+        self.taken
     }
 
     pub(super) fn hold(&mut self, window: u32) {
@@ -74,7 +88,8 @@ impl Connection {
             return events;
         };
         large.allowed = Some(max_body);
-        let (held, continues) = (std::mem::take(&mut large.held), large.continues);
+        let held = if large.in_parts { 0 } else { std::mem::take(&mut large.held) };
+        let continues = large.continues;
         if known > max_body {
             events.push(s.refuse(stream, CONTENT_TOO_LARGE));
         } else if s.remote_done {
@@ -88,6 +103,31 @@ impl Connection {
             }
         }
         events
+    }
+
+    /// Says that the server takes the body of `stream`, which came as [`Event::Large`], in parts.
+    pub(crate) fn hold_parts(&mut self, stream: u32) {
+        if let Some(large) = self.streams.get_mut(&stream).and_then(|s| s.large.as_mut()) {
+            large.in_parts = true;
+        }
+    }
+
+    /// Takes what is here of the body of `stream`, which goes on, and gives its client the window of it.
+    pub(crate) fn take_part(&mut self, stream: u32) -> Vec<u8> {
+        let Some(s) = self.streams.get_mut(&stream) else {
+            return Vec::new();
+        };
+        let large = s.large.as_mut().filter(|large| large.in_parts && !large.is_waiting());
+        let (Some(large), Some(request)) = (large, s.request.as_mut()) else {
+            return Vec::new();
+        };
+        let part = std::mem::take(&mut request.body);
+        large.taken += part.len();
+        let held = std::mem::take(&mut large.held);
+        if held > 0 {
+            frame(&mut self.out, kind::WINDOW_UPDATE, 0, stream, &held.to_be_bytes());
+        }
+        part
     }
 
     /// Tells the client of `stream` to send the body.

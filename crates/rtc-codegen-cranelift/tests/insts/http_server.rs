@@ -4,6 +4,7 @@
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Condvar, Mutex};
 
 use rt_std_http::ws::{Conn, Event, MAX_MESSAGE, Settings, Side, handshake};
 
@@ -12,6 +13,10 @@ const WRITTEN: &str = "127.0.0.1:8080";
 
 /// How many requests came to `/busy`, whose first two find the server busy.
 static BUSY: AtomicU32 = AtomicU32::new(0);
+
+/// How many times a program asked for `/go`, and who waits for the next one.
+static GONE: Mutex<u32> = Mutex::new(0);
+static GOES: Condvar = Condvar::new();
 
 struct Request {
     line: String,
@@ -80,6 +85,11 @@ fn answer(request: &Request) -> (String, String, String) {
             ("200".to_owned(), "Content-Type: text/event-stream\r\n".to_owned(), body)
         }
         ["json"] => ("200".to_owned(), "Content-Type: application/json\r\n".to_owned(), "{\"a\":[1,2]}".to_owned()),
+        ["go"] => {
+            *GONE.lock().expect("the count") += 1;
+            GOES.notify_all();
+            ("204".to_owned(), String::new(), String::new())
+        }
         ["refuses"] => ("400".to_owned(), String::new(), said(request)),
         _ => ("200".to_owned(), String::new(), said(request)),
     }
@@ -121,6 +131,15 @@ fn echo(stream: &mut BufReader<TcpStream>, request: &Request) -> Option<()> {
     Some(())
 }
 
+/// Gives a body in two parts, the second one after a request to `/go`, which a client sends when it has the first one.
+fn in_parts(stream: &mut TcpStream) -> std::io::Result<()> {
+    let before = *GONE.lock().expect("the count");
+    stream.write_all(b"HTTP/1.1 200 Said\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nfirst\r\n")?;
+    let gone = GONE.lock().expect("the count");
+    drop(GOES.wait_while(gone, |gone| *gone == before).expect("the count"));
+    stream.write_all(b"6\r\nsecond\r\n0\r\n\r\n")
+}
+
 fn serve(stream: TcpStream) {
     let mut from = BufReader::new(stream);
     while let Some(request) = read(&mut from) {
@@ -128,6 +147,12 @@ fn serve(stream: TcpStream) {
             // The connection ends with the WebSocket.
             let _ = echo(&mut from, &request);
             return;
+        }
+        if request.line == "GET /parts" {
+            if in_parts(from.get_mut()).is_err() {
+                return;
+            }
+            continue;
         }
         let (status, fields, body) = answer(&request);
         let length = body.len();

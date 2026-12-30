@@ -109,6 +109,10 @@ export class CompressionStream {
     this.readable = readable;
     this.writable = writable;
   }
+
+  get [Symbol.toStringTag](): string {
+    return "CompressionStream";
+  }
 }
 
 /**
@@ -128,5 +132,9 @@ export class DecompressionStream {
     const { readable, writable } = transformOf(new Codec(format, true));
     this.readable = readable;
     this.writable = writable;
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "DecompressionStream";
   }
 }

@@ -62,6 +62,10 @@ export class ReadableStreamDefaultController<R = unknown> extends ReadableContro
     );
   }
 
+  get [Symbol.toStringTag](): string {
+    return "ReadableStreamDefaultController";
+  }
+
   get desiredSize(): number | null {
     if (this.#stream.isReadable$) {
       return this.#highWaterMark - this.#queue.total;

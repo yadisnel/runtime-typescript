@@ -119,6 +119,10 @@ export class Request extends Message {
     this.#take(init.body ?? undefined, from);
   }
 
+  get [Symbol.toStringTag](): string {
+    return "Request";
+  }
+
   clone(): Request {
     const body = this.body$.copy();
     const { cache, credentials, headers, integrity, keepalive } = this;

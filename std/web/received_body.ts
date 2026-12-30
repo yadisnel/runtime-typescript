@@ -3,6 +3,7 @@
 import { Call } from "../lang/calls.ts";
 import { retyped } from "../lang/native.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
+import { streamOf } from "./arriving.ts";
 import { Body } from "./body.ts";
 import { bytesFrom, withBytes } from "./call_bytes.ts";
 import type { ContentEncoding } from "./coding.ts";
@@ -17,6 +18,7 @@ const BODY: i64 = 15;
 const ALLOW: i64 = 16;
 const DECODE: i64 = 17;
 const SIZES: i64 = 18;
+const PART: i64 = 34;
 /** The limit of a program that says none: `limits.body`. */
 const USUAL: i64 = -1;
 /** The kinds of a body, as the server gives them. */
@@ -29,6 +31,7 @@ const REQUEST_TIMEOUT = 408;
 const CONTENT_TOO_LARGE = 413;
 const UNSUPPORTED = 415;
 const CODING = "content-encoding";
+const LENGTH = "content-length";
 const IDENTITY = "identity";
 const GZIP = "gzip";
 /** The other name of gzip (RFC 9110, section 8.4.1.3). */
@@ -124,8 +127,8 @@ export class ReceivedBody {
   }
 
   /**
-   * Gives `request` its whole body, without its coding, if it is not longer than what the program takes. Nothing when it is
-   * so already.
+   * Gives `request` its body, without its coding, if it is not longer than what the program takes. One that is on its way
+   * comes in parts, as the program reads it, and one in a coding comes first. Nothing when there is nothing to wait for.
    */
   whole(request: Request): Promise<void> | undefined {
     const limit = this.#limit;
@@ -139,7 +142,14 @@ export class ReceivedBody {
         throw tooLarge();
       }
       this.#isLarge = false;
-      return this.#arrived(asked, limit, coding);
+      if (coding !== undefined) {
+        return this.#arrived(asked, limit, coding);
+      }
+      if (Number(asked.headers.get(LENGTH) ?? 0) > Number(limit)) {
+        throw tooLarge();
+      }
+      asked.body$ = limited(new Body(null, this.#arriving(limit)));
+      return undefined;
     }
     if (limit !== undefined && wholeOf(asked.body$.size) > limit) {
       throw tooLarge();
@@ -149,7 +159,25 @@ export class ReceivedBody {
     return undefined;
   }
 
-  async #arrived(request: Asked, limit: i64, coding: ContentEncoding | undefined): Promise<void> {
+  /** The body in parts. Its reader gets the error of one that is longer than `limit`, or that does not come. */
+  #arriving(limit: i64): ReadableStream<Uint8Array> {
+    const part = async (): Promise<Uint8Array> => {
+      const call = this.#call(PART).number(limit);
+      await call.start();
+      const [kind, value] = [call.numberAt(0), call.numberAt(1)];
+      if (kind === REFUSED) {
+        call.end();
+        throw missing(value);
+      }
+      const bytes = bytesFrom(call, value);
+      call.end();
+      return bytes;
+    };
+    // The answer ends a body that nobody reads.
+    return streamOf({ part, leave: () => {} }, undefined);
+  }
+
+  async #arrived(request: Asked, limit: i64, coding: ContentEncoding): Promise<void> {
     const call = this.#call(ALLOW).number(limit);
     await call.start();
     if (call.numberAt(0) === REFUSED) {
@@ -202,6 +230,6 @@ export class ReceivedBody {
     request.body$ = limited(bodyOf(call));
     call.end();
     request.headers.delete(CODING);
-    request.headers.delete("content-length");
+    request.headers.delete(LENGTH);
   }
 }
