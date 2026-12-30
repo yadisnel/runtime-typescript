@@ -1265,7 +1265,8 @@ impl Checker {
                 }
                 // It has no type of its own, and starts with its value.
                 let is_followed = self.declared.auto_lets.typed.contains_key(&index);
-                let given = if is_followed { declarator.init.is_some().then_some(ty) } else { given };
+                let first = if declarator.init.is_some() { ty } else { well_known::UNDEFINED };
+                let given = if is_followed { Some(first) } else { given };
                 let ty = if is_followed { well_known::ERROR } else { ty };
                 self.record_alias(var.kind, declarator, index);
                 let ty = if declared.is_none() { self.with_expandos(index, ty) } else { ty };

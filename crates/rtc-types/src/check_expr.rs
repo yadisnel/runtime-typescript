@@ -2344,13 +2344,21 @@ impl Checker {
         if assign.op == AssignOp::Assign && reads_as_compound(assign) {
             return self.types.widen(declared);
         }
-        let is_fixed = assign.op == AssignOp::Assign || is_logical || declared == well_known::ERROR;
+        let is_untyped = matches!(&assign.left, AssignTarget::Simple(SimpleAssignTarget::Ident(binding))
+            if self.untyped_value(&binding.id).is_some());
+        let has_none = declared == well_known::ERROR && !is_untyped;
+        let is_fixed = assign.op == AssignOp::Assign || is_logical || has_none;
         if is_fixed || self.accessor_read(&assign.left).is_some() {
             return declared;
         }
         let symbol = self.target_symbol(&assign.left);
         let Some((symbol, narrowed)) = symbol.and_then(|s| self.narrowed(s).map(|ty| (s, ty))) else {
-            return self.types.widen(declared);
+            return match &assign.left {
+                AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if is_untyped => {
+                    self.check_expr(&Expr::Ident(binding.id.clone()), None)
+                }
+                _ => self.types.widen(declared),
+            };
         };
         let read = self.types.widen(narrowed);
         self.narrow_to(symbol, read);
@@ -2359,18 +2367,18 @@ impl Checker {
 
     /// What `target op= value` assigns; the type of the whole as the error when a symbol is joined to a string.
     fn assign_compound(&mut self, assign: &rtc_swc::ast::AssignExpr, target: TypeId) -> Result<TypeId, TypeId> {
-        // An arithmetic compound assignment reads its target first: it may not be null or undefined.
+        // An arithmetic compound assignment reads its target: it may not be null or undefined, unless `+=` joins a text.
         let arithmetic = !matches!(assign.op, AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
         let accessor = self.accessor_read(&assign.left);
+        let value = if arithmetic { self.check_expr(&assign.right, None) } else { self.logical_value(assign, target) };
+        let is_text = assign.op == AssignOp::AddAssign && self.is_string_like(value);
         let read = match &assign.left {
-            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if arithmetic => {
-                let held = self.untyped_value(&binding.id).unwrap_or(target);
-                self.defined(&Expr::Ident(binding.id.clone()), held)
+            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if arithmetic && !is_text => {
+                self.defined(&Expr::Ident(binding.id.clone()), target)
             }
             AssignTarget::Simple(SimpleAssignTarget::TsNonNull(_)) => self.non_null(target),
             _ => accessor.unwrap_or(target),
         };
-        let value = if arithmetic { self.check_expr(&assign.right, None) } else { self.logical_value(assign, target) };
         if assign.op == AssignOp::AddAssign
             && self.is_string_like(read)
             && self.check_symbol_operand("+=", &assign.right, value)
@@ -2516,6 +2524,7 @@ impl Checker {
         // A `let` without a type holds what was last assigned, widened.
         if self.declared.auto_lets.typed.contains_key(&index) {
             let widened = self.types.widen(value);
+            self.hold(index, widened);
             self.narrow_to(index, widened);
             return;
         }

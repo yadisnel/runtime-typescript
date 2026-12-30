@@ -1220,8 +1220,13 @@ impl Checker {
         turn.test.iter().chain(&turn.update).for_each(|expr| assigned_in_expr(expr, &mut names));
         let mut facts: Vec<Fact> = Vec::new();
         let mut entered: Vec<crate::loop_types::Entered> = Vec::new();
+        let mut untyped: Vec<Fact> = Vec::new();
         for index in self.assigned_symbols(&names) {
             let Some(before) = self.narrowed(index) else { continue };
+            if self.declared.auto_lets.typed.contains_key(&index) {
+                untyped.push((index, before));
+                continue;
+            }
             let declared = self.symbols[index].ty;
             let open = self.needs_assignment(index);
             let ty = if open { self.types.union(&[declared, well_known::UNDEFINED]) } else { declared };
@@ -1233,6 +1238,7 @@ impl Checker {
         if !facts.is_empty() {
             self.push_facts(facts);
         }
+        self.follow_in_loop(untyped, turn);
         let known = self.loop_facts(&entered, turn);
         if !known.is_empty() {
             self.push_facts(known);

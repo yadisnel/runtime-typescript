@@ -2,7 +2,7 @@
 //! are assigned, and the type each one is narrowed to. A path that returns, throws or jumps takes no part in what
 //! holds after the statement it leaves.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use rtc_swc::ast::{Expr, ForHead, ForInStmt, ForOfStmt, ForStmt, IfStmt, LabeledStmt, Lit, Pat, Stmt};
 use rtc_swc::ast::{SwitchCase, SwitchStmt, TryStmt};
@@ -22,9 +22,9 @@ pub(crate) struct FlowState {
     /// Whether each symbol is assigned.
     assigned: Vec<bool>,
     /// The types the symbols are narrowed to since the statement the state is of began.
-    types: HashMap<usize, TypeId>,
+    pub types: HashMap<usize, TypeId>,
     /// Whether no path gets here.
-    dead: bool,
+    pub dead: bool,
     /// Whether a derived constructor may get here without having called `super()`.
     super_pending: bool,
 }
@@ -69,7 +69,7 @@ impl Group {
 
 impl Checker {
     /// What holds here, with the types narrowed since `frames` frames were open.
-    fn state_since(&self, frames: usize) -> FlowState {
+    pub(crate) fn state_since(&self, frames: usize) -> FlowState {
         let types = self.narrowing.iter().skip(frames).flat_map(|frame| frame.iter().map(|(s, ty)| (*s, *ty)));
         FlowState {
             assigned: self.symbols.iter().map(|s| s.assigned).collect(),
@@ -80,7 +80,7 @@ impl Checker {
     }
 
     /// Goes back to a state taken with the same frames open.
-    fn go_to(&mut self, state: &FlowState) {
+    pub(crate) fn go_to(&mut self, state: &FlowState) {
         for (symbol, assigned) in self.symbols.iter_mut().zip(&state.assigned) {
             symbol.assigned = *assigned;
         }
@@ -90,7 +90,7 @@ impl Checker {
     }
 
     /// Checks one of the paths that part from `start`, where `facts` hold, and gives what holds at its end.
-    fn path(&mut self, start: &FlowState, facts: Vec<Fact>, check: impl FnOnce(&mut Self)) -> FlowState {
+    pub(crate) fn path(&mut self, start: &FlowState, facts: Vec<Fact>, check: impl FnOnce(&mut Self)) -> FlowState {
         let frames = self.narrowing.len();
         self.go_to(start);
         self.push_facts(facts);
@@ -102,14 +102,13 @@ impl Checker {
 
     /// The point where the paths that end in `states` meet, in a frame of its own over `frames` others: a name is assigned when it is
     /// in every path that gets here, and holds what any of them leaves in it.
-    fn meet(&mut self, frames: usize, states: &[FlowState]) {
+    pub(crate) fn meet(&mut self, frames: usize, states: &[FlowState]) {
         self.narrowing.truncate(frames);
         let live: Vec<&FlowState> = states.iter().filter(|state| !state.dead).collect();
         self.exits.dead = live.is_empty();
         self.super_pending = live.iter().any(|state| state.super_pending);
-        let mut changed: Vec<usize> = live.iter().flat_map(|state| state.types.keys().copied()).collect();
-        changed.sort_unstable();
-        changed.dedup();
+        let mut changed: BTreeSet<usize> = live.iter().flat_map(|state| state.types.keys().copied()).collect();
+        changed.retain(|symbol| !self.is_lost(*symbol, live.iter().map(|state| &state.types)));
         let mut facts: HashMap<usize, TypeId> = HashMap::new();
         for symbol in changed {
             let held: Vec<TypeId> = live.iter().map(|state| self.type_in(state, symbol)).collect();
@@ -185,14 +184,13 @@ impl Checker {
     /// The variables that two paths, each given with the facts it began with and what it left, assign have after them
     /// the types of both. Gives those of the second one.
     fn join_assigned(&mut self, paths: &[(&[Fact], HashMap<usize, TypeId>); 2]) -> Vec<Fact> {
-        let mut assigned: Vec<usize> = Vec::new();
+        let mut assigned: BTreeSet<usize> = BTreeSet::new();
         for (facts, left) in paths {
             let began: HashMap<usize, TypeId> = facts.iter().copied().collect();
             assigned
                 .extend(left.iter().filter(|(symbol, ty)| began.get(*symbol) != Some(*ty)).map(|(symbol, _)| *symbol));
         }
-        assigned.sort_unstable();
-        assigned.dedup();
+        assigned.retain(|symbol| !self.is_lost(*symbol, paths.iter().map(|(_, left)| left)));
         let mut on_second = Vec::new();
         for symbol in assigned {
             let here = self.type_here(symbol);
@@ -237,7 +235,7 @@ impl Checker {
 
     /// The type of `symbol` where paths that leave the types `held` in it meet. A type that narrows another one says
     /// nothing more than it, unless the declaration names both.
-    fn joined(&mut self, symbol: usize, held: &[TypeId]) -> TypeId {
+    pub(crate) fn joined(&mut self, symbol: usize, held: &[TypeId]) -> TypeId {
         let whole = self.types.union(held);
         if held.iter().all(|ty| *ty == whole) {
             return whole;
@@ -471,7 +469,12 @@ impl Checker {
 
     /// The body of a loop, checked where `facts` hold: what holds where it goes on to the next turn, and at each
     /// `break`.
-    fn loop_body(&mut self, frames: usize, facts: Vec<Fact>, body: &Stmt) -> (Vec<FlowState>, Vec<FlowState>) {
+    pub(crate) fn loop_body(
+        &mut self,
+        frames: usize,
+        facts: Vec<Fact>,
+        body: &Stmt,
+    ) -> (Vec<FlowState>, Vec<FlowState>) {
         self.enter_target(None, true, frames);
         self.push_facts(facts);
         self.check_stmt(body);
@@ -695,10 +698,10 @@ impl Checker {
     }
 
     /// The turns of a loop over some values, each of which `bind` gives a name. There may be none.
-    fn check_each(&mut self, body: &Stmt, bind: impl FnOnce(&mut Self)) {
+    fn check_each(&mut self, body: &Stmt, bind: impl Fn(&mut Self)) {
         let frames = self.open_frame();
         let entry = self.state_since(frames);
-        self.widen_loop_assignments(&Turn::of(body));
+        self.widen_loop_assignments(&Turn { bind: &bind, ..Turn::of(body) });
         self.push_scope();
         bind(self);
         let (mut ends, breaks) = self.loop_body(frames, Vec::new(), body);
@@ -785,7 +788,7 @@ pub(crate) fn is_true(test: &Expr) -> bool {
 }
 
 /// Whether `test` is the literal `value`.
-fn is_known(test: &Expr, value: bool) -> bool {
+pub(crate) fn is_known(test: &Expr, value: bool) -> bool {
     matches!(crate::flow::unparenthesized(test), Expr::Lit(Lit::Bool(b)) if b.value == value)
 }
 

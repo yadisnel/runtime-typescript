@@ -59,6 +59,9 @@ impl Checker {
         let name = &self.symbols[index].name;
         let assigned = self.declared.auto_lets.assigned_names.iter().flatten().any(|assigned| assigned == name);
         self.declared.auto_lets.typed.insert(index, begins || assigned);
+        if !begins {
+            self.hold(index, crate::intern::well_known::UNDEFINED);
+        }
     }
 
     /// Checks a declaration in the scopes that enclose it, keeping only the types it gives.

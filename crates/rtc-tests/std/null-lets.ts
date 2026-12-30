@@ -1,4 +1,10 @@
 // A `let` that begins as `null` or `undefined` holds what it is assigned.
+const lines: string[] = [];
+
+function note(...values: (string | number | null | undefined)[]): void {
+  lines.push(values.map((value) => `${value}`).join(" "));
+}
+
 function last(items: string[]): string {
   let found = null;
   for (const item of items) {
@@ -17,14 +23,20 @@ function longest(rows: { name: string; size: number }[]): string {
   return best?.name ?? "empty";
 }
 
-console.log(last(["a", "b"]), last([]));
-console.log(longest([{ name: "x", size: 1 }, { name: "y", size: 3 }, { name: "z", size: 2 }]), longest([]));
+note(last(["a", "b"]), last([]));
+note(longest([{ name: "x", size: 1 }, { name: "y", size: 3 }, { name: "z", size: 2 }]), longest([]));
 
 let value = null;
-console.log(value);
+note(value);
 value = 1;
-console.log(value + 1);
+note(value + 1);
 value = "text";
-console.log(value.length);
+note(value.length);
 value = null;
-console.log(value);
+note(value);
+
+export function run(): string {
+  return lines.join("\n");
+}
+
+console.log(run());

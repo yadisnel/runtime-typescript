@@ -70,6 +70,22 @@ impl Checker {
         Some(self.types.intern(Type::Array { element, readonly: false }))
     }
 
+    /// Notes that the `let` of symbol `index`, which has no type, is given a value of type `ty`. One without a type has
+    /// an error where it is made.
+    pub(crate) fn hold(&mut self, index: usize, ty: TypeId) {
+        let held = self.declared.auto_lets.held.entry(index).or_default();
+        if ty != well_known::ERROR && !held.contains(&ty) {
+            held.push(ty);
+        }
+    }
+
+    /// What each `let` without a type may hold.
+    pub(crate) fn held_types(&mut self) -> std::collections::BTreeMap<usize, TypeId> {
+        let held = std::mem::take(&mut self.declared.auto_lets.held);
+        let given = held.into_iter().filter(|(_, types)| !types.is_empty());
+        given.map(|(index, types)| (index, self.types.union(&types))).collect()
+    }
+
     /// What a read of the import `index` sees when the assignments that give `target` its type are followed in its own
     /// module alone.
     pub(crate) fn untyped_import(&mut self, index: usize, target: usize, ident: &Ident) -> Option<TypeId> {
@@ -93,6 +109,12 @@ impl Checker {
         let name = &ident.sym;
         let message = format!("Variable '{name}' implicitly has an '{ty}' type.");
         self.report_numbered(codes::IMPLICIT_ANY, 7005, ident.span, message);
+        self.report_undetermined(index, ty);
+    }
+
+    /// TS7034, once, at the declaration of symbol `index`, which has the type `ty` where its assignments are not followed.
+    pub(crate) fn report_undetermined(&mut self, index: usize, ty: &str) {
+        let name = self.symbols[index].name.clone();
         let decl = self.symbols[index].decl;
         // The diagnostics of a declaration read before its turn are dropped, and it is checked again.
         let (file, start) = (self.file, crate::binder::offset(decl.lo));
