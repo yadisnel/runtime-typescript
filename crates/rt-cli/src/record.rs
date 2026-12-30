@@ -64,12 +64,17 @@ pub fn program() -> PathBuf {
     std::env::current_exe().and_then(fs::canonicalize).unwrap_or_else(|_| toolchain())
 }
 
-/// The version of the toolchain, with the size and the time of its program: another one may compile the same code to
-/// others.
+/// The version of the toolchain, with what tells it from another one that may compile the same code to others.
 #[must_use]
 pub fn version() -> String {
-    let about = Stamp::of(&program()).map(|stamp| format!(" {} {}", stamp.bytes, stamp.changed));
-    format!("{}{}", env!("CARGO_PKG_VERSION"), about.unwrap_or_default())
+    format!("{}{}", env!("CARGO_PKG_VERSION"), told_apart(option_env!("RT_COMMIT")))
+}
+
+/// The commit of a toolchain that `cargo xtask toolchain` built, the same for every machine: the registry compiles the
+/// packages with one and the person has another. The size and the time of the program for a toolchain built by hand.
+fn told_apart(commit: Option<&str>) -> String {
+    let built_by_hand = || Stamp::of(&program()).map(|stamp| format!(" {} {}", stamp.bytes, stamp.changed));
+    commit.map(|commit| format!(" {commit}")).or_else(built_by_hand).unwrap_or_default()
 }
 
 /// The record of a link: the same objects with the same descriptions give the same executable (013 FR-009).
@@ -176,5 +181,16 @@ impl Records {
         let bytes = [&(stamps.len() as u64).to_le_bytes(), stamps.as_bytes(), &trace.encode()].concat();
         // The objects had the same problem, and the build has said so.
         let _ = self.store.put(Kind::Build, &self.key, &bytes);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::told_apart;
+
+    #[test]
+    fn the_programs_of_a_commit_are_the_same_toolchain() {
+        assert_eq!(told_apart(Some("0a1b")), " 0a1b");
+        assert_eq!(told_apart(None).split(' ').count(), 3, "the size and the time");
     }
 }

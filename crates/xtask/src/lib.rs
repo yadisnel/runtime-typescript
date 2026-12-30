@@ -216,15 +216,18 @@ fn run_toolchain(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<
     let llvm = std::env::var_os(toolchain::LLVM).map(PathBuf::from);
     let home = std::env::var_os("CARGO_HOME").map(PathBuf::from);
     let home = home.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cargo")));
+    let git = |arguments: &[&str]| said("git", &[&["-c", "safe.directory=*"], arguments].concat());
+    let is_clean = git(&["status", "--porcelain"])?.is_empty();
     let place = toolchain::Place {
         root: root.to_path_buf(),
         target: root.join("target/toolchain"),
         sysroot: PathBuf::from(said("rustc", &["--print", "sysroot"])?),
         cargo_home: home.ok_or_else(|| Error::Failed("there is no HOME".to_owned()))?,
         llvm: llvm.unwrap_or_else(|| root.join("target/llvm").join(host.name)),
+        commit: if is_clean { Some(git(&["rev-parse", "HEAD"])?) } else { None },
     };
     // Of the commit, so that another build of it gives the same manifest.
-    let date = said("git", &["-c", "safe.directory=*", "log", "-1", "--format=%cs"])?;
+    let date = git(&["log", "-1", "--format=%cs"])?;
     let folder = root.join(toolchain::FOLDER).join(host.name);
     let path = toolchain::build(shell, &place, &folder, (version, &date), host).map_err(Error::Failed)?;
     println!("{}", path.display());

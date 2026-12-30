@@ -4,6 +4,8 @@
 #
 #   registry/tests/local/run.sh <rt of this machine> <folder of an rt toolchain for Linux of the same architecture>
 #
+# Both are of one commit and built with it in `RT_COMMIT`, as the toolchains of a release are.
+#
 # It leaves nothing in Docker but the images. Exit status: 0 when everything goes well, 2 for wrong arguments.
 set -euo pipefail
 
@@ -21,6 +23,9 @@ esac
 
 run=rt-registry-local-$$
 work=$(mktemp -d)
+version=$("$rt" version | cut -d' ' -f2)
+# What this machine has compiled before does not count.
+export XDG_CACHE_HOME=$work/cache
 postgres=postgres:18
 builder="rt-registry-builder:local"
 tunnel="rt-registry-tunnel:local"
@@ -141,7 +146,7 @@ built() {
 until_ok 600 "the reference build" built
 [[ $(echo "select tests from builds where target = '$target'" | query) == passed ]] || fail "its tests did not run"
 [[ $(echo "select count(*) from documents" | query) == 1 ]] || fail "it has no documentation"
-curl --fail --silent --output "$work/ir" "$address/api/v1/packages/acme/dates/1.0.0/ir/$target?toolchain=1.0.0" ||
+curl --fail --silent --output "$work/ir" "$address/api/v1/packages/acme/dates/1.0.0/ir/$target?toolchain=$version" ||
   fail "its IR is not downloaded"
 zstd --quiet --test "$work/ir" || fail "its IR is broken"
 
@@ -153,8 +158,8 @@ printf 'import { next } from "@acme/dates";\n\nconsole.log(next(1));\n' > "$work
 "$rt" check -C "$work/user" || fail "the project that uses it has errors"
 
 echo "== its compiled code"
-"$rt" build -C "$work/user" --target "$target" 2> "$work/build" || fail "the project that uses it is not built"
-grep -q "is compiled here" "$work/build" && fail "its compiled code is refused: $(cat "$work/build")"
+"$rt" build -C "$work/user" --target "$target" --timings 2> "$work/build" || fail "the project that uses it is not built"
+grep -q "@acme/dates/.* (cache)$" "$work/build" || fail "its compiled code is not used: $(cat "$work/build")"
 
 echo "== the advisories that it sees"
 "$rt" audit -C "$work/user" || fail "it is affected before there is an advisory"
@@ -166,7 +171,7 @@ select 'RTSA-2026-000$1', $2, '<=$3', 'high', 'A test advisory', '00000000-0000-
 SQL
 }
 warn 1 "(select id from packages where name = 'dates')" 1.0.0
-warn 2 null "$("$rt" version | cut -d' ' -f2)"
+warn 2 null "$version"
 "$rt" audit -C "$work/user" > "$work/audit" && fail "an advisory of a severity high does not fail"
 [[ $(grep -c "A test advisory" "$work/audit") == 2 ]] || fail "it does not see both advisories: $(cat "$work/audit")"
 
