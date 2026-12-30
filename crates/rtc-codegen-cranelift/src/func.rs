@@ -28,6 +28,17 @@ pub(crate) type Codegen<T> = Result<T, CodegenError>;
 /// The alignment of the objects and the buffers of a frame, as a shift.
 const SLOT_ALIGN: u8 = 4;
 
+/// A value that holds a variable.
+pub(crate) struct Named {
+    pub value: Value,
+    pub ty: Type,
+    /// The label of its first scalar.
+    pub first: u32,
+    /// The place of the frame that has the object it points to, when no other object uses that place. The label is then
+    /// the one of the first word of the object, which goes there as the object is made.
+    pub slot: Option<StackSlot>,
+}
+
 /// A function on its way to Cranelift IR.
 pub(crate) struct FunctionCx<'f, 'm> {
     pub cx: &'f mut ModuleCx<'m>,
@@ -47,8 +58,10 @@ pub(crate) struct FunctionCx<'f, 'm> {
     pub optional_tags: HashMap<ir::Value, (ir::Value, Vec<i64>)>,
     /// The values that hold variables.
     variables: HashSet<Value>,
-    /// Those with a definition, with the label of their first scalar.
-    named: Vec<(Value, Type, u32)>,
+    /// The place of the frame of each object that has one for itself, by its address, and the first word that goes there.
+    pub in_frame: HashMap<ir::Value, (StackSlot, ir::Value)>,
+    /// Those with a definition.
+    named: Vec<Named>,
     labels: u32,
 }
 
@@ -96,7 +109,17 @@ impl FunctionCx<'_, '_> {
     /// Follows the scalars of a value that holds a variable, so that the debugger knows where they are.
     fn label(&mut self, value: Value, parts: &[ir::Value]) {
         let Ok(ty) = self.typing.of(value).cloned() else { return };
-        self.named.push((value, ty, self.labels));
+        let first = self.labels;
+        if let [address] = parts
+            && let Some((slot, header)) = self.in_frame.get(address).copied()
+        {
+            // The code has the address in no register when each access adds the offset to the one of the frame.
+            self.b.set_val_label(header, ValueLabel::from_u32(first));
+            self.labels += 1;
+            self.named.push(Named { value, ty, first, slot: Some(slot) });
+            return;
+        }
+        self.named.push(Named { value, ty, first, slot: None });
         for part in parts {
             self.b.set_val_label(*part, ValueLabel::from_u32(self.labels));
             self.labels += 1;
@@ -152,10 +175,10 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// The address of new room in the frame.
-    pub fn slot(&mut self, size: u32) -> ir::Value {
+    /// New room in the frame, with its address.
+    pub fn slot(&mut self, size: u32) -> (StackSlot, ir::Value) {
         let slot = self.b.create_sized_stack_slot(StackSlotData::new(StackSlotKind::ExplicitSlot, size, SLOT_ALIGN));
-        self.b.ins().stack_addr(types::I64, slot, 0)
+        (slot, self.b.ins().stack_addr(types::I64, slot, 0))
     }
 
     /// The address of a buffer of the frame whose contents live until the next instruction.
@@ -297,7 +320,7 @@ impl FunctionCx<'_, '_> {
         self.b.ins().jump(self.blocks[0], &[]);
     }
 
-    fn build(mut self) -> Codegen<Vec<(Value, Type, u32)>> {
+    fn build(mut self) -> Codegen<Vec<Named>> {
         let place = self.cx.span(self.ir.span);
         self.b.set_srcloc(SourceLoc::new(place));
         self.start();
@@ -323,7 +346,7 @@ impl FunctionCx<'_, '_> {
 pub(crate) struct Translated {
     pub code: ir::Function,
     /// The values that hold variables, with the label of their first scalar.
-    named: Vec<(Value, Type, u32)>,
+    named: Vec<Named>,
 }
 
 /// The Cranelift IR of `function`, whose symbol is `id`.
@@ -351,6 +374,7 @@ pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: F
         buffers: HashMap::new(),
         optional_tags: HashMap::new(),
         variables: function.locals.iter().map(|local| local.value).collect(),
+        in_frame: HashMap::new(),
         named: Vec::new(),
         labels: 0,
     };
@@ -387,7 +411,7 @@ pub(crate) fn compile<'m>(cx: &mut ModuleCx<'m>, function: &'m Function) -> Code
     let rows = [row(0, function.span)].into_iter().chain(placed);
     let size = compiled.buffer.total_size();
     let lines = FunctionLines::new(function.name.clone(), size, function.inlined.clone(), rows);
-    let variables = variables::of(cx, function, &named, &compiled.value_labels_ranges);
+    let variables = variables::of(cx, function, &named, compiled);
     Ok(Compiled { id, function, lines, variables })
 }
 

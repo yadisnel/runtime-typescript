@@ -14,6 +14,7 @@ use rt_object::read::elf::ElfFile;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, ObjectFile, Target};
 use rtc_codegen_common::names::symbol;
 use rtc_codegen_cranelift::Cranelift;
+use rtc_ir::Program;
 
 const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
 const MODULE: &str = r#"module "src/app.ts"
@@ -41,6 +42,7 @@ block0:
     call @src/app.ts#show(v7, v1)
     v8 = call @src/db.ts#total(v2, v3)
     v9 = call @src/app.ts#sums(v4)
+    v10 = call @src/app.ts#local(v6)
     return
 }
 
@@ -98,6 +100,16 @@ block0:
     v2 = make_union 2, 1, v1
     return v2
 }
+
+fn @src/app.ts#local(v0: f64) -> f64 span(src/app.ts:70:1) {
+    local cell v1
+    local held v1, 0
+block0:
+    v1 = alloc_stack struct<1>
+    store_field v1, 0, v0
+    v2 = load_field v1, 0
+    return v2
+}
 "#;
 const DATABASE: &str = r#"module "src/db.ts"
 file "src/db.ts"
@@ -121,14 +133,12 @@ block0:
 
 fn objects(target: Target) -> Vec<ObjectFile> {
     let modules = [MODULE, DATABASE].map(|text| rtc_ir::parser::parse(text).expect("the IR"));
+    for module in &modules {
+        rtc_ir::verify::verify(module).expect("a right module");
+    }
+    let program = Program { modules: modules.into(), ..Program::default() };
     let options = CodegenOptions::new(target, BuildMode::Development);
-    modules
-        .iter()
-        .map(|module| {
-            rtc_ir::verify::verify(module).expect("a right module");
-            Cranelift.compile_module(module, &options).unwrap_or_else(|error| panic!("{error}"))
-        })
-        .collect()
+    Cranelift.compile_program(&program, &options).unwrap_or_else(|error| panic!("{error}"))
 }
 
 fn linked(objects: &[ObjectFile]) -> Vec<u8> {
@@ -225,6 +235,25 @@ fn a_variable_is_where_the_code_has_it() {
         let count = unit.child("count");
         assert_eq!((unit.type_of(count).name(), count.bytes(dw::DW_AT_location)[0]), ("i64", dw::DW_OP_addr.0));
         assert!(!unit.children.iter().any(|child| child.name().contains("@ready")));
+    });
+}
+
+#[test]
+fn an_object_of_the_frame_is_known_up_to_the_end_of_its_function() {
+    on_both(|_, _, dwarf, units| {
+        let local = units[0].child("src/app.ts::local");
+        let end = local.number(dw::DW_AT_low_pc) + local.number(dw::DW_AT_high_pc);
+        let place = |name: &str| {
+            let places = dwarf.list(".debug_loclists", local.child(name).number(dw::DW_AT_location));
+            let [(_, to, expression)] = &places[..] else { panic!("{places:?}") };
+            assert_eq!(*to, end, "{name}");
+            expression.clone()
+        };
+        // The variable is the address of the place, and the one that a field holds is in the place, 8 bytes after.
+        let (cell, held) = (place("cell"), place("held"));
+        assert_eq!((cell[0], cell[2..].to_vec()), (dw::DW_OP_fbreg.0, vec![dw::DW_OP_stack_value.0]));
+        assert_eq!((held[0], held.len()), (dw::DW_OP_fbreg.0, 2));
+        assert_eq!(held[1], cell[1] + 8);
     });
 }
 

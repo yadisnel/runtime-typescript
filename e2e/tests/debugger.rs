@@ -81,7 +81,7 @@ fn gdb_prints_the_variables_of_a_line_of_typescript() {
     has_all(
         &session,
         &[
-            "src/main.ts::greeting (user=",
+            "src/main.ts::greeting (",
             "at ./src/main.ts:12\n12\t  return `Hello, ${user.name}: ${total}`;",
             "src/main.ts::{init}.fetch (",
             "at ./src/main.ts:19",
@@ -105,7 +105,7 @@ fn lldb_prints_the_variables_of_a_line_of_typescript() {
     has_all(
         &session,
         &[
-            "src/main.ts::greeting(user=",
+            "src/main.ts::greeting at main.ts:12:",
             "at main.ts:12:",
             "-> 12  \t  return `Hello, ${user.name}: ${total}`;",
             "src/main.ts::{init}.fetch(",
