@@ -6,6 +6,7 @@
 //! before its value, and the library asks for the paths once the text ends.
 
 use rtc_analysis::escape::Region as Decision;
+use rtc_analysis::json_schema::{literal_text, shown};
 use rtc_analysis::validated::{Asked, JSON_NATIVES, Kind};
 use rtc_ir::inst::IntCond;
 use rtc_ir::{BlockId, Op, Signature, Type, Value};
@@ -20,7 +21,6 @@ use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
 use crate::integers::ir_type;
 use crate::validate_gen::{MOST_ISSUES, PARTS_OF_ISSUE, Walk};
-use crate::validate_schema::{literal_text, shown};
 
 /// The words of a reader (026 `contracts/api-rt-abi-json.md`): the marks before the next token, the open containers and
 /// the last value read.

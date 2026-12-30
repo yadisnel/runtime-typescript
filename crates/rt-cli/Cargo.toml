@@ -66,6 +66,7 @@ rt-runtime = { path = "../rt-runtime" }
 xtask = { path = "../xtask" }
 rt-object = { path = "../rt-object" }
 rt-pkg-test = { path = "../rt-pkg-test" }
+rt-regex = { path = "../rt-regex" }
 rtc-lower = { path = "../rtc-lower" }
 rtc-swc = { path = "../rtc-swc" }
 

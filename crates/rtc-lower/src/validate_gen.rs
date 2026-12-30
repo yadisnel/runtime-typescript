@@ -2,6 +2,7 @@
 //! is one, and another that notes every problem. The first stops at the first problem and allocates nothing. The second
 //! runs only when the first said no.
 
+use rtc_analysis::json_schema::{self, literal_text, shown};
 use rtc_analysis::text_forms::asked_of_texts;
 use rtc_analysis::validated::{Asked, Classes, FROM_VALUES, Kind, Refinements, asked_with};
 use rtc_ir::inst::{BinaryOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
@@ -15,7 +16,6 @@ use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
 use crate::operators::type_name;
-use crate::validate_schema::{literal_text, pointer, shown};
 use crate::validate_wide::wide;
 
 /// How many levels of objects and arrays a value may have.
@@ -52,11 +52,23 @@ pub(crate) struct Issue<'t> {
     pub value: Value,
 }
 
+/// The end of a JSON pointer for the property `name` (RFC 6901).
+pub(crate) fn pointer(name: &str) -> String {
+    format!("/{}", name.replace('~', "~0").replace('/', "~1"))
+}
+
 impl ModuleCx<'_> {
     /// What the type `ty` asks of a value.
     pub fn asked(&self, ty: TypeId, span: Span) -> Lower<Asked> {
         // The commands refuse an object of a class where the function of the library takes none.
         self.asked_by(|program, types, ty| asked_with(program, types, ty, Classes::Taken), ty, span)
+    }
+
+    /// The text of the JSON Schema of `ty`.
+    pub fn schema_text(&self, ty: TypeId, span: Span) -> Lower<String> {
+        let types = &mut *self.shared.types.borrow_mut();
+        let found = json_schema::schema_text(self.program(), types, ty);
+        found.or_else(|wrong| self.fail(span, format!("a validator of the type `{}`", types.display(wrong))))
     }
 
     /// The same for an object that is made of texts.

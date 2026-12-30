@@ -13,6 +13,10 @@ pub struct Comment {
     pub throws: Vec<(Option<String>, String)>,
     /// The code of each example.
     pub examples: Vec<String>,
+    /// An example of the body of a request, in JSON.
+    pub body_example: Option<String>,
+    /// An example of what is answered, in JSON.
+    pub answer_example: Option<String>,
     /// Why it is no longer used.
     pub deprecated: Option<String>,
     /// The tags that `TSDoc` does not have, with what they say.
@@ -24,6 +28,10 @@ const OF_TEXT: [&str; 2] = ["remarks", "see"];
 /// The tags without anything to say in the documentation.
 const SILENT: [&str; 6] = ["public", "packageDocumentation", "module", "readonly", "override", "sealed"];
 const FENCE: &str = "```";
+/// What starts an example that is data of an HTTP operation and no code.
+const JSON_FENCE: &str = "```json";
+/// The word before the data of the body of a request.
+const REQUEST: &str = "request";
 
 impl Comment {
     /// What a comment says, without its asterisks.
@@ -61,7 +69,11 @@ impl Comment {
                 let (class, said) = typed.map_or((None, text), |(class, said)| (Some(class.trim().to_owned()), said));
                 self.throws.push((class, without_dash(said)));
             }
-            "example" => self.examples.push(code(text)),
+            "example" => match text.split_once(JSON_FENCE) {
+                Some((before, _)) if before.trim() == REQUEST => self.body_example = Some(code(text)),
+                Some((before, _)) if !before.contains(FENCE) => self.answer_example = Some(code(text)),
+                _ => self.examples.push(code(text)),
+            },
             "deprecated" => self.deprecated = Some(text.to_owned()),
             _ if OF_TEXT.contains(&tag) => self.add_text(text),
             _ if SILENT.contains(&tag) => {}
@@ -148,6 +160,16 @@ mod tests {
         assert_eq!(comment.throws, throws);
         assert_eq!(comment.others, [("wrong".to_owned(), "thing".to_owned())]);
         assert_eq!(comment.deprecated.as_deref(), Some("use `load`"));
+    }
+
+    #[test]
+    fn an_example_in_json_is_of_a_request_or_of_an_answer() {
+        let comment = Comment::of(
+            "Text.\n@example\n```json\n{\"id\":1}\n```\n@example request\n```json\n[2]\n```\n@example\n```ts\none();\n```",
+        );
+        assert_eq!(comment.answer_example.as_deref(), Some("{\"id\":1}"));
+        assert_eq!(comment.body_example.as_deref(), Some("[2]"));
+        assert_eq!(comment.examples, ["one();"]);
     }
 
     #[test]

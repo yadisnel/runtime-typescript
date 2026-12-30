@@ -1,6 +1,7 @@
 //! The integers of 64 bits in an `unknown` (048 FR-002): a number of the program, which has all its digits, or a
 //! `bigint`, which is what the formats with integers of 64 bits give.
 
+use rtc_analysis::json_schema::shown;
 use rtc_analysis::validated::{Asked, Kind};
 use rtc_ir::{Type, Value};
 use rtc_swc::common::Span;
@@ -9,7 +10,6 @@ use rtc_types::numeric::Native;
 use crate::context::{FunctionCx, Lower};
 use crate::integers::ir_type;
 use crate::validate_gen::{Issue, To};
-use crate::validate_schema::shown;
 
 /// Whether an integer of the type of `asked` may have more digits than a `number`.
 pub(crate) fn wide(asked: &Asked) -> Option<Native> {

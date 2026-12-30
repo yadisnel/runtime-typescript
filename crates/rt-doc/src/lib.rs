@@ -10,6 +10,7 @@ pub mod html;
 pub mod json;
 pub mod llms;
 mod members;
+pub mod openapi;
 pub mod package;
 pub mod page;
 mod reader;

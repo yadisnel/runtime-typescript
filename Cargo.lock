@@ -94,6 +94,7 @@ dependencies = [
  "rt-pkg",
  "rt-pkg-test",
  "rt-project",
+ "rt-regex",
  "rt-runtime",
  "rt-std-browser",
  "rt-std-http",
@@ -164,13 +165,16 @@ dependencies = [
 name = "rt-doc"
 version = "0.1.0"
 dependencies = [
+ "rt-http-proto",
  "rt-json-core",
  "rt-lint",
  "rt-lsp",
  "rt-project",
+ "rtc-analysis",
  "rtc-content",
  "rtc-swc",
  "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]
@@ -785,6 +789,7 @@ name = "rtc-analysis"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-jsnum",
  "rt-names",
  "rtc-diag",
  "rtc-swc",

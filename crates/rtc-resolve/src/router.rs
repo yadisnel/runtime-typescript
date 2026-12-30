@@ -140,7 +140,7 @@ impl File {
             }
             (Some(name), found.get(DEFAULT).map(|export| (GET, *export)).into_iter().collect())
         } else {
-            let own: Vec<_> = METHODS.iter().filter_map(|method| Some((*method, *found.get(*method)?))).collect();
+            let own = methods(&found);
             if own.is_empty() {
                 diagnostics.push(without_handler(graph, module));
             }
@@ -161,6 +161,54 @@ struct Served<'r> {
     host: Option<&'r str>,
     pattern: &'r str,
     file: usize,
+}
+
+/// The methods among the exports of a route file.
+fn methods(exports: &BTreeMap<String, Export>) -> Vec<(&'static str, Export)> {
+    METHODS.iter().filter_map(|method| Some((*method, *exports.get(*method)?))).collect()
+}
+
+/// A method of a route.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Handler {
+    /// The host whose requests it is for; none for those of any host.
+    pub host: Option<String>,
+    /// The pattern of its path.
+    pub pattern: String,
+    /// The method.
+    pub method: &'static str,
+    /// The module of the route file.
+    pub file: usize,
+    /// The module that has the export: another one when the file takes it with `export *`.
+    pub module: usize,
+    /// The modules of the middleware around it, from the outside in.
+    pub middleware: Vec<usize>,
+}
+
+/// The methods of the endpoints among `routes`, the routes of a project with the graph `graph`.
+#[must_use]
+pub fn handlers(graph: &Graph, routes: &[Route]) -> Vec<Handler> {
+    let steps = steps(graph, &mut Router::default());
+    let mut scopes = Scopes::new(steps.iter().map(|step| step.0.clone()).collect());
+    let mut handlers = Vec::new();
+    for route in routes.iter().filter(|route| route.kind == EntryKind::Endpoint) {
+        let Some(file) = graph.entries.iter().copied().find(|id| graph.modules[*id].path == route.file) else {
+            continue;
+        };
+        let chain = scopes.of(&route.file).map_or(&[][..], |scope| &scopes.chains[scope]);
+        let middleware: Vec<usize> = chain.iter().map(|step| steps[*step].1.0).collect();
+        let mut found = BTreeMap::new();
+        exports(graph, file, &mut found, &mut HashSet::new());
+        handlers.extend(methods(&found).into_iter().map(|(method, (module, _))| Handler {
+            host: route.host.clone(),
+            pattern: route.pattern.clone(),
+            method,
+            file,
+            module,
+            middleware: middleware.clone(),
+        }));
+    }
+    handlers
 }
 
 /// The files of the router, the place of each one by its path, and what is wrong with them.
@@ -233,7 +281,7 @@ fn written(
     let mut refusals = Refusals::of(slots, paths);
     router.text.push_str(if refusals.is_some() { REFUSALS } else { "" });
     for (at, file) in files.iter().enumerate() {
-        handlers(&mut router, at, file, &more_of(graph, files, served, at));
+        import_handlers(&mut router, at, file, &more_of(graph, files, served, at));
     }
     let mut tree = Tree::of_hosts(served.iter().map(|route| (route.host, route.pattern)));
     let mut scopes = Scopes::new(steps.iter().map(|step| step.0.clone()).collect());
@@ -344,7 +392,7 @@ fn handler(what: &str) -> What<'_> {
 
 /// The import of the methods of the route file `at`, and of what it has as a page. `more` goes after the function of a
 /// site file.
-fn handlers(router: &mut Router, at: usize, file: &File, more: &str) {
+fn import_handlers(router: &mut Router, at: usize, file: &File, more: &str) {
     let of_page = file.page.as_ref().map(|page| page.imported(at)).unwrap_or_default();
     router.text.push_str("import { ");
     router.text.push_str(&of_page.join(", "));

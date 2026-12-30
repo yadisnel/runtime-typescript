@@ -17,6 +17,7 @@ pub mod graph;
 pub mod inline;
 pub mod inspect;
 pub mod int_infer;
+pub mod json_schema;
 mod key_order;
 pub mod layout;
 pub mod matching;

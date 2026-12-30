@@ -127,7 +127,6 @@ mod unknown_numbers;
 mod unset;
 mod validate_gen;
 mod validate_make;
-mod validate_schema;
 mod validate_texts;
 mod validate_wide;
 mod views;
