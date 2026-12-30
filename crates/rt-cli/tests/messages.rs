@@ -29,6 +29,20 @@ export function run(key: "hello", count: string): string[] {
 }
 "#;
 
+const COMPONENT: &str = r#"import { defineMessages, useT } from "rt:i18n";
+const texts = defineMessages({ hello: "Hello, {name}!" }, {});
+export function Greeting(): string {
+  const t = useT(texts);
+  return t("hello", { name: "Ann" }) + t("hello") + useT(texts)("hello", { nam: "Ann" });
+}
+"#;
+
+#[test]
+fn the_calls_of_what_use_t_gives_are_checked() {
+    let (codes, shown) = checked(&[("src/main.ts".to_owned(), COMPONENT.to_owned())]);
+    assert_eq!(codes, ["i18n::placeholder", "i18n::placeholder"], "{shown}");
+}
+
 #[test]
 fn a_message_that_does_not_fit_is_reported_where_it_is_written() {
     let (mut codes, shown) = checked(&[("src/main.ts".to_owned(), SOURCE.to_owned())]);

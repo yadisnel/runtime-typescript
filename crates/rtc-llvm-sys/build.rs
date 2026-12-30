@@ -51,11 +51,13 @@ fn link(folder: &Path) {
     println!("cargo::rustc-cfg=llvm_static");
 }
 
-/// The library of LLVM that the compiler of this build has.
+/// The library of LLVM that the compiler of this build has. On Linux `libLLVM-*.so` is a text for the linker, which the
+/// system cannot load, and the library has its version after `.so`.
 fn library_of_rustc() -> Option<PathBuf> {
     let output = Command::new(env::var_os("RUSTC")?).args(["--print", "sysroot"]).output().ok()?;
     let sysroot = String::from_utf8(output.stdout).ok()?;
-    files(&Path::new(sysroot.trim()).join("lib"))
-        .into_iter()
-        .find(|file| file.file_name().and_then(OsStr::to_str).is_some_and(|name| name.starts_with("libLLVM")))
+    let is_llvm =
+        |file: &PathBuf| file.file_name().and_then(OsStr::to_str).is_some_and(|name| name.starts_with("libLLVM"));
+    let size = |file: &PathBuf| fs::metadata(file).map_or(0, |found| found.len());
+    files(&Path::new(sysroot.trim()).join("lib")).into_iter().filter(is_llvm).max_by_key(size)
 }

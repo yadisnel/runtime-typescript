@@ -2,7 +2,7 @@
 
 import type { HashMap } from "rt:collections";
 import type { JSX } from "rt:ui/jsx-runtime";
-import type { Action, Ctx, Query, Stream } from "rt:http";
+import type { Action, AnyAction, Ctx, Query, Stream } from "rt:http";
 
 export declare function signal<T>(initial: T, options?: { equals?: (a: T, b: T) => boolean }): [get: () => T, set: (v: T | ((prev: T) => T)) => void];
 
@@ -48,7 +48,7 @@ export declare function Title(props: { children: string }): JSX.Element;
 
 export declare function Meta(props: JSX.MetaHTMLAttributes): JSX.Element;
 
-export declare function Form<I>(props: { action: Action<I, unknown>; children: JSX.Element } & JSX.FormHTMLAttributes): JSX.Element;
+export declare function Form(props: { action: AnyAction } & Omit<JSX.FormHTMLAttributes, "action" | "method">): JSX.Element;
 
 export declare function unsafeHTML(html: string): JSX.Element;
 
@@ -115,7 +115,7 @@ export declare function useOptimistic<S, A>(state: () => S, apply: (state: S, ch
 
 export declare function useFormStatus(): { pending: () => boolean; data: () => FormData | null; method: () => string };
 
-export declare function Field(props: { name: string; label: string; type?: string; required?: boolean; children?: JSX.Element }): JSX.Element;
+export declare function Field(props: { name: string; label: string } & JSX.InputHTMLAttributes): JSX.Element;
 
 export declare function uploadProgress(form: () => HTMLFormElement): () => { loaded: i64; total: i64 } | null;
 

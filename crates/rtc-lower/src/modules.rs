@@ -148,10 +148,12 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
     let router = program.router.as_deref().filter(|_| module.name == APPLICATION);
     let functions = program.functions.as_ref().filter(|_| module.name == FUNCTIONS).map(|functions| &*functions.text);
     let added = || router.or(functions).unwrap_or_else(|| rtc_types::text_of(&module.name));
-    let text = files.get(module.file).map_or_else(added, |file| file.text);
+    let source = files.get(module.file);
+    let text = source.map_or_else(added, |file| file.text);
     ModuleCx {
         shared,
         file: module.file,
+        path: source.map_or("", |file| file.name),
         index: LineIndex::new(text),
         captures: Captures::new(shared.model, module, shared.symbols, &shared.unset),
         out: rtc_ir::Module {

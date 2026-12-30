@@ -14,7 +14,7 @@ use rt_e2e::toolchain::Toolchain;
 #[test]
 fn a_job_is_listed_and_runs_when_it_is_asked_for() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("jobs");
-    let toolchain = Toolchain::install(&folder);
+    let toolchain = Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR")));
     let program = toolchain.program("scheduled", &folder);
     let project = folder.join("scheduled");
     let server = Server::run(Command::new(&program).current_dir(&project), &[("RT_CORES", "2")]);

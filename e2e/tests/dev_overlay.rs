@@ -58,7 +58,7 @@ fn the_page_shows_the_errors_of_a_build_until_they_are_fixed() {
     let _ = fs::remove_dir_all(&place);
     let folder = place.join("project");
     copy_folder(&root().join("e2e/programs/dev"), &folder);
-    let toolchain = Toolchain::install(&place);
+    let toolchain = Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR")));
     let cache = place.join("cache");
     let variables = [("XDG_CACHE_HOME", cache.to_str().expect("a text")), ("RT_CORES", "1")];
     let server = Server::run(toolchain.rt().arg("dev").current_dir(&folder), &variables);
@@ -69,7 +69,7 @@ fn the_page_shows_the_errors_of_a_build_until_they_are_fixed() {
     let _browser = Browser::open(&format!("http://localhost:{}/watched", address.port()), &place.join("profile"));
     shown(address, |seen| seen == "1 nothing");
     save("export const answer: string = 1;\n");
-    let error = shown(address, |seen| seen.contains("TS2322"));
+    let error = shown(address, |seen| seen.contains("type::not-assignable"));
     assert!(error.starts_with("1 The build has an error") && error.contains("src/answer.ts:1:14"), "{error}");
     // The program is the one that serves, so the page stays and nothing is over it.
     save(&first);
@@ -94,7 +94,7 @@ fn a_style_sheet_changes_without_loading_the_page_again() {
     let _ = fs::remove_dir_all(&place);
     let folder = place.join("project");
     copy_folder(&root().join("e2e/programs/dev"), &folder);
-    let toolchain = Toolchain::install(&place);
+    let toolchain = Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR")));
     let cache = place.join("cache");
     let variables = [("XDG_CACHE_HOME", cache.to_str().expect("a text")), ("RT_CORES", "1")];
     let server = Server::run(toolchain.rt().arg("dev").current_dir(&folder), &variables);

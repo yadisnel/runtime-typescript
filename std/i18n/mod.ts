@@ -1,4 +1,5 @@
 // `rt:i18n` (049).
+export { useT } from "./component.ts";
 export {
   compare,
   displayName,

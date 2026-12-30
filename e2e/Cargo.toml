@@ -191,6 +191,10 @@ name = "every_example"
 path = "examples/every_example.rs"
 
 [[test]]
+name = "fullstack"
+path = "examples/fullstack.rs"
+
+[[test]]
 name = "attacks"
 path = "security/attacks.rs"
 
