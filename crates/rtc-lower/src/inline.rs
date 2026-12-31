@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_analysis::inline::Why;
 use rtc_analysis::model::Node;
+use rtc_analysis::parallel::{Here, Workers, in_parallel};
 use rtc_ir::{Function, Op, Program, Span, Value, import};
 
 use crate::context::FunctionCx;
@@ -109,13 +110,16 @@ type Place = (usize, usize);
 
 /// Inlines in `program` the calls of `marks`, and removes the functions that nothing names afterwards.
 pub fn run(program: &mut Program, marks: &Marks) {
+    run_with(program, marks, &Here);
+}
+
+/// The same with `workers`, which find the functions that stay as they are.
+pub fn run_with(program: &mut Program, marks: &Marks, workers: &dyn Workers) {
     if marks.is_empty() {
         for module in &mut program.modules {
             for at in 0..module.functions.len() {
-                let mut function = module.functions[at].clone();
-                if known_shapes::answer(module, &mut function) {
-                    module.functions[at] = function;
-                }
+                let answers = known_shapes::answered(module, &module.functions[at]);
+                known_shapes::answer(&mut module.functions[at], &answers);
             }
         }
         return;
@@ -125,8 +129,12 @@ pub fn run(program: &mut Program, marks: &Marks) {
     });
     let places: HashMap<String, Place> = functions.collect();
     let mut pass = Pass { program, marks, places, done: HashSet::new() };
-    for place in pass.order() {
-        pass.function(place);
+    let order = pass.order();
+    let changes = in_parallel(workers, order.len(), |at| pass.may_change(order[at]));
+    for (place, may_change) in order.into_iter().zip(changes) {
+        if may_change {
+            pass.function(place);
+        }
         pass.done.insert(place);
     }
     remove_unused(program, marks);
@@ -193,12 +201,24 @@ impl Pass<'_> {
         why != Why::Small || insts(&self.program.modules[module].functions[at]).nth(MAX_WITH_CALLS).is_none()
     }
 
+    /// Whether the function at `place` may take the code of another one, or has a question that its code answers.
+    fn may_change(&self, (module, at): Place) -> bool {
+        let data = &self.program.modules[module];
+        let may_take = insts(&data.functions[at]).any(|inst| match &inst.op {
+            Op::Call { function, .. } => self.mark(&data.name, inst.span, function).is_some(),
+            Op::CallIndirect { .. } => true,
+            _ => false,
+        });
+        may_take || !known_shapes::answered(data, &data.functions[at]).is_empty()
+    }
+
     fn function(&mut self, (module, at): Place) {
         let mut caller = self.program.modules[module].functions[at].clone();
         let mut taken = self.marked_calls(module, &mut caller);
         // An object whose shape the code knows may go, and then the code knows what its fields hold.
         loop {
-            let is_answered = known_shapes::answer(&self.program.modules[module], &mut caller);
+            let answers = known_shapes::answered(&self.program.modules[module], &caller);
+            let is_answered = known_shapes::answer(&mut caller, &answers);
             if !self.closures(module, &mut caller) && !is_answered {
                 break;
             }

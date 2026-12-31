@@ -2,12 +2,12 @@
 //! answer one, since a wider alias may leave another object in a place; what the values went through does: an object that
 //! was just made, or one that a test on every path to here found to be of a shape. An object keeps its shape for ever.
 
-use std::collections::{HashMap, HashSet};
-
 use rtc_ir::cfg::Cfg;
-use rtc_ir::inst::ConvertOp;
+use rtc_ir::inst::{ConvertOp, UnaryOp};
 use rtc_ir::{Edge, Function, Inst, Module, Op, Type, Value};
+use rtc_types::fast_hash::{Map, Set};
 
+use crate::asked::{self, Leaving, Name, Questions};
 use crate::inline::tidy;
 use crate::known_members;
 
@@ -28,20 +28,41 @@ struct Known {
 }
 
 /// The shapes that each object may have, for those of which something is known.
-type Facts = HashMap<Key, Vec<Known>>;
+type Facts = asked::Facts<Key, Vec<Known>>;
+
+impl Name for Key {
+    fn value(self) -> (Value, bool) {
+        match self {
+            Self::Value(value) => (value, true),
+            Self::Payload(value, _) => (value, false),
+        }
+    }
+}
+
+impl asked::Known for Vec<Known> {
+    fn join(&mut self, other: &Self) -> bool {
+        let known = self.len();
+        for one in other {
+            if !self.contains(one) {
+                self.push(*one);
+            }
+        }
+        self.len() > known
+    }
+}
 
 fn insts(function: &Function) -> impl Iterator<Item = &Inst> {
     function.blocks.iter().flat_map(|block| &block.insts)
 }
 
 /// The value of each question about a shape that the values before it answer.
-fn answers(module: &Module, function: &Function) -> HashMap<Value, bool> {
-    if !insts(function).any(|inst| matches!(inst.op, Op::InstanceOf { .. })) {
-        return HashMap::new();
+fn answers(module: &Module, function: &Function, order: &[usize]) -> Map<Value, bool> {
+    let walk = Walk::new(module, function, order);
+    if !walk.may_answer() {
+        return Map::default();
     }
-    let walk = Walk::new(module, function);
-    let states = walk.states();
-    let mut answers = HashMap::new();
+    let states = asked::states(&walk, function, order);
+    let mut answers = Map::default();
     for (block, facts) in states.into_iter().enumerate() {
         let Some(mut facts) = facts else { continue };
         for inst in &function.blocks[block].insts {
@@ -49,17 +70,31 @@ fn answers(module: &Module, function: &Function) -> HashMap<Value, bool> {
                 let known = facts.get(&walk.key(*value));
                 answers.extend(known.and_then(|known| walk.is_of(known, *shape)).map(|answer| (result, answer)));
             }
-            Walk::learn(inst, &mut facts);
+            walk.learn(inst, &mut facts);
         }
     }
     answers
 }
 
-/// Answers the questions of `function`, of `module`, about shapes and about the members of unions that the code before them
-/// answers, and removes the paths that nothing takes. Whether there was one.
-pub(crate) fn answer(module: &Module, function: &mut Function) -> bool {
-    let mut answers = answers(module, function);
-    answers.extend(known_members::answers(function));
+/// The value of each question of `function`, of `module`, about shapes and about the members of unions that the code before
+/// it answers.
+pub(crate) fn answered(module: &Module, function: &Function) -> Map<Value, bool> {
+    let asks_shapes = insts(function).any(|inst| matches!(inst.op, Op::InstanceOf { .. }));
+    let asks_members = insts(function).any(|inst| matches!(inst.op, Op::Unary { op: UnaryOp::UnionTag, .. }));
+    if !asks_shapes && !asks_members {
+        return Map::default();
+    }
+    let order = Cfg::new(function).blocks_in_order();
+    let mut answers = if asks_shapes { answers(module, function, &order) } else { Map::default() };
+    if asks_members {
+        answers.extend(known_members::answers(function, &order));
+    }
+    answers
+}
+
+/// Puts `answers` in the place of the questions of `function`, and removes the paths that nothing takes. Whether there was
+/// one.
+pub(crate) fn answer(function: &mut Function, answers: &Map<Value, bool>) -> bool {
     if answers.is_empty() {
         return false;
     }
@@ -77,7 +112,7 @@ pub(crate) fn answer(module: &Module, function: &mut Function) -> bool {
             inst.op = Op::Jump(edge);
         }
     }
-    let used: HashSet<Value> = insts(function).flat_map(Inst::uses).collect();
+    let used: Set<Value> = insts(function).flat_map(Inst::uses).collect();
     for block in &mut function.blocks {
         block
             .insts
@@ -105,8 +140,8 @@ fn take_only_arguments(function: &mut Function) -> bool {
             }
         }
     }
-    let mut given: HashMap<Value, Value> = HashMap::new();
-    let mut emptied = HashSet::new();
+    let mut given: Map<Value, Value> = Map::default();
+    let mut emptied = Set::default();
     for (at, block) in function.blocks.iter_mut().enumerate().skip(1) {
         if let Some(edge) = plain[at].take().filter(|edge| incoming[at] == 1 && !edge.args.is_empty()) {
             given.extend(block.params.drain(..).map(|param| param.value).zip(edge.args));
@@ -137,19 +172,22 @@ struct Walk<'f> {
     module: &'f Module,
     function: &'f Function,
     /// What finds each value that is another one seen in another way.
-    keys: HashMap<Value, Key>,
+    keys: Map<Value, Key>,
     /// The questions, each with its object and the shape.
-    questions: HashMap<Value, (Value, u32)>,
-    order: Vec<usize>,
+    questions: Map<Value, (Value, u32)>,
+    /// The objects that a question may learn something of.
+    asked: Set<Key>,
+    /// Whether an edge gives one of them its value.
+    is_given: bool,
 }
 
 impl<'f> Walk<'f> {
-    fn new(module: &'f Module, function: &'f Function) -> Self {
-        let order = Cfg::new(function).blocks_in_order();
-        let mut walk = Self { module, function, keys: HashMap::new(), questions: HashMap::new(), order };
-        let mut unions = HashMap::new();
-        for block in walk.order.clone() {
-            for inst in &function.blocks[block].insts {
+    fn new(module: &'f Module, function: &'f Function, order: &[usize]) -> Self {
+        let (keys, questions, asked) = (Map::default(), Map::default(), Set::default());
+        let mut walk = Self { module, function, keys, questions, asked, is_given: false };
+        let mut unions = Map::default();
+        for block in order {
+            for inst in &function.blocks[*block].insts {
                 let Some(result) = inst.result else { continue };
                 match inst.op {
                     Op::Convert { op: ConvertOp::Cast, arg, .. } => {
@@ -170,87 +208,34 @@ impl<'f> Walk<'f> {
                 }
             }
         }
+        let objects = walk.questions.values().map(|(object, _)| walk.key(*object));
+        let (asked, is_given) = asked::leading(function, objects, |value| walk.key(value));
+        (walk.asked, walk.is_given) = (asked, is_given);
         walk
+    }
+
+    /// Whether something may tell a question its answer: an object that the function makes or casts, a value that an edge
+    /// gives, or another question about the same object.
+    fn may_answer(&self) -> bool {
+        let mut objects = Set::default();
+        self.is_given
+            || self.questions.values().any(|(object, _)| !objects.insert(self.key(*object)))
+            || insts(self.function).any(|inst| self.told(inst).is_some())
     }
 
     fn key(&self, value: Value) -> Key {
         self.keys.get(&value).copied().unwrap_or(Key::Value(value))
     }
 
-    /// What is known at the start of each block; none for one that nothing reaches.
-    fn states(&self) -> Vec<Option<Facts>> {
-        let mut states: Vec<Option<Facts>> = vec![None; self.function.blocks.len()];
-        states[0] = Some(Facts::new());
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for &block in &self.order {
-                let Some(start) = states[block].clone() else { continue };
-                let mut facts = start.clone();
-                for inst in &self.function.blocks[block].insts {
-                    // The block of an error gets what was known before the code that throws.
-                    if let Some(unwind) = &inst.unwind {
-                        changed |= join(&mut states[unwind.block.0 as usize], start.clone());
-                    }
-                    Self::learn(inst, &mut facts);
-                    for (edge, facts) in self.leaving(&inst.op, &facts) {
-                        changed |= join(&mut states[edge.block.0 as usize], facts);
-                    }
-                }
-            }
-        }
-        states
-    }
-
-    /// Adds what `inst` tells of the object that it gives.
-    fn learn(inst: &Inst, facts: &mut Facts) {
-        let Some(result) = inst.result else { return };
+    /// The object that `inst` gives with its shape, when it tells it and a question may read it.
+    fn told(&self, inst: &Inst) -> Option<(Key, Known)> {
         let known = match inst.op {
             Op::Alloc { ty: Type::Struct(shape), .. } => Known { shape, is_exact: true },
             Op::CheckedCast { shape, .. } => Known { shape, is_exact: false },
-            _ => return,
+            _ => return None,
         };
-        facts.insert(Key::Value(result), vec![known]);
-    }
-
-    /// The edges of `op` that something may take, each with what is known there.
-    fn leaving<'o>(&self, op: &'o Op, facts: &Facts) -> Vec<(&'o Edge, Facts)> {
-        let asked = match op {
-            Op::Branch { cond, .. } => self.questions.get(cond),
-            _ => None,
-        };
-        let edges = op.edges().into_iter().enumerate();
-        let told = edges.filter_map(|(at, edge)| {
-            let mut told = facts.clone();
-            if let Some((object, shape)) = asked {
-                let key = self.key(*object);
-                let found = self.narrowed(facts.get(&key), *shape, at == 0);
-                if let Some(found) = found {
-                    if found.is_empty() {
-                        return None;
-                    }
-                    told.insert(key, found);
-                }
-            }
-            let is_plain = matches!(op, Op::Jump(_) | Op::Branch { .. } | Op::Switch { .. });
-            self.give(edge, is_plain, &mut told);
-            Some((edge, told))
-        });
-        told.collect()
-    }
-
-    /// Says of the parameters of the block of `edge` what is known of its arguments.
-    fn give(&self, edge: &Edge, is_plain: bool, facts: &mut Facts) {
-        let params = &self.function.blocks[edge.block.0 as usize].params;
-        let known: Vec<Option<Vec<Known>>> = edge.args.iter().map(|arg| facts.get(&self.key(*arg)).cloned()).collect();
-        facts.retain(|key, _| {
-            let (Key::Value(value) | Key::Payload(value, _)) = key;
-            params.iter().all(|param| param.value != *value)
-        });
-        if is_plain {
-            let given = params.iter().zip(known);
-            facts.extend(given.filter_map(|(param, known)| Some((Key::Value(param.value), known?))));
-        }
+        let object = Key::Value(inst.result?);
+        self.asked.contains(&object).then_some((object, known))
     }
 
     /// The shapes that an object of one of `known` may have once it said whether it is of `shape`; none when nothing is
@@ -296,25 +281,37 @@ impl<'f> Walk<'f> {
     }
 }
 
-/// Leaves in `state` what holds in it and in `facts`; whether it changed.
-fn join(state: &mut Option<Facts>, facts: Facts) -> bool {
-    let Some(state) = state else {
-        *state = Some(facts);
-        return true;
-    };
-    let mut changed = false;
-    state.retain(|key, known| {
-        let Some(others) = facts.get(key) else {
-            changed = true;
-            return false;
+impl Questions for Walk<'_> {
+    type Name = Key;
+    type Known = Vec<Known>;
+
+    fn asked(&self) -> &Set<Key> {
+        &self.asked
+    }
+
+    fn name(&self, value: Value) -> Key {
+        self.key(value)
+    }
+
+    fn learn(&self, inst: &Inst, facts: &mut Facts) {
+        facts.extend(self.told(inst).map(|(object, known)| (object, vec![known])));
+    }
+
+    fn leaving<'o>(&self, op: &'o Op, facts: &Facts) -> Vec<Leaving<'o, Key, Vec<Known>>> {
+        let asked = match op {
+            Op::Branch { cond, .. } => self.questions.get(cond),
+            _ => None,
         };
-        for other in others {
-            if !known.contains(other) {
-                known.push(*other);
-                changed = true;
-            }
-        }
-        true
-    });
-    changed
+        let is_plain = matches!(op, Op::Jump(_) | Op::Branch { .. } | Op::Switch { .. });
+        let edges = op.edges().into_iter().enumerate();
+        let taken = edges.filter_map(|(at, edge)| {
+            let told = asked.and_then(|(object, shape)| {
+                let key = self.key(*object);
+                Some((key, self.narrowed(facts.get(&key), *shape, at == 0)?))
+            });
+            let is_possible = told.as_ref().is_none_or(|(_, known)| !known.is_empty());
+            is_possible.then_some(Leaving { edge, is_plain, told })
+        });
+        taken.collect()
+    }
 }

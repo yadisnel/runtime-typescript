@@ -13,10 +13,9 @@ pub fn apply(types: &mut Interner, ty: TypeId, env: &Env) -> TypeId {
     if env.is_empty() {
         return ty;
     }
-    let map: Vec<(u32, TypeId)> = parameters(types, ty)
-        .into_iter()
-        .filter_map(|(id, name)| env.iter().rev().find(|(n, _)| *n == name).map(|(_, to)| (id, *to)))
-        .collect();
+    let named = types.params_with(ty, |types| parameters(types, ty));
+    let given = |name: &String| env.iter().rev().find(|(own, _)| own == name).map(|(_, to)| *to);
+    let map: Vec<(u32, TypeId)> = named.iter().filter_map(|(id, name)| Some((*id, given(name)?))).collect();
     let ty = types.substitute(ty, &map);
     types.worked_out(ty)
 }
@@ -60,5 +59,28 @@ pub fn parts(types: &Interner, ty: TypeId) -> Vec<TypeId> {
             properties.iter().map(|p| p.ty).chain(signatures).collect()
         }
         _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rtc_types::intern::well_known;
+
+    use super::*;
+
+    #[test]
+    fn a_type_asked_for_again_takes_the_arguments_of_each_environment() {
+        let mut types = Interner::default();
+        let param = types.intern(Type::Param(7));
+        types.set_name(param, "T");
+        let list = types.intern(Type::Array { element: param, readonly: false });
+        let of = |types: &mut Interner, element| types.intern(Type::Array { element, readonly: false });
+        let (numbers, strings) = (of(&mut types, well_known::NUMBER), of(&mut types, well_known::STRING));
+        let env = |ty| vec![("T".to_owned(), ty)];
+        assert_eq!(apply(&mut types, list, &env(well_known::NUMBER)), numbers);
+        assert_eq!(apply(&mut types, list, &env(well_known::STRING)), strings);
+        types.freeze();
+        assert_eq!(apply(&mut types.clone(), list, &env(well_known::NUMBER)), numbers);
+        assert_eq!(apply(&mut types, list, &vec![("U".to_owned(), well_known::NUMBER)]), list);
     }
 }

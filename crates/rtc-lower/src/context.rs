@@ -1,6 +1,6 @@
 //! What the lowering of a module and of one of its functions keep while they work.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::rc::Rc;
@@ -187,6 +187,8 @@ pub(crate) struct ModuleCx<'a> {
     pub holders: HashMap<TypeId, u32>,
     /// The types of those shapes that have no field yet.
     pub unfilled: Vec<TypeId>,
+    /// Whether the objects of each shape of the program have a `toJSON`, once something asks for it.
+    pub converters: OnceCell<Vec<bool>>,
     /// The functions made so far for the calls of `comptime`, each with the type arguments in force.
     pub evaluated: Vec<(crate::Evaluated, Env)>,
 }

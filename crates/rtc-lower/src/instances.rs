@@ -31,6 +31,8 @@ pub(crate) struct ClassInstance {
 #[derive(Debug, Default)]
 pub(crate) struct Instances {
     pub classes: Vec<ClassInstance>,
+    /// The classes that extend each one, at any distance, in their order.
+    below: Vec<Vec<ClassKey>>,
     keys: HashMap<(ClassId, Env), ClassKey>,
     shapes: BTreeMap<ShapeId, ClassKey>,
     /// The type arguments of each function, in the order the analysis found them, with its name.
@@ -76,6 +78,13 @@ impl Instances {
             let ClassInstance { class, env, .. } = out.classes[key].clone();
             let base = mono::base(model, types, class, &env);
             out.classes[key].base = base.and_then(|base| out.keys.get(&base).copied());
+        }
+        out.below = vec![Vec::new(); out.classes.len()];
+        for key in 0..out.classes.len() {
+            let above: Vec<ClassKey> = out.line(key).skip(1).collect();
+            for above in above {
+                out.below[above].push(key);
+            }
         }
         for instance in &analysis.mono.instances {
             let is_live = analysis.live.functions.contains(&instance.function);
@@ -125,7 +134,17 @@ impl Instances {
 
     /// The class `key` and its ancestors, the class first.
     pub fn ancestry(&self, key: ClassKey) -> Vec<ClassKey> {
-        std::iter::successors(Some(key), |key| self.classes[*key].base).collect()
+        self.line(key).collect()
+    }
+
+    /// The same, one after another.
+    pub fn line(&self, key: ClassKey) -> impl Iterator<Item = ClassKey> {
+        std::iter::successors(Some(key), |key| self.classes[*key].base)
+    }
+
+    /// The classes that extend `key`, at any distance.
+    pub fn below(&self, key: ClassKey) -> &[ClassKey] {
+        &self.below[key]
     }
 
     /// The name of the code of `function` with the type arguments `env`; none when nothing runs it.

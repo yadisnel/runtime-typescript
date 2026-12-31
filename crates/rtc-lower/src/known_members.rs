@@ -2,11 +2,11 @@
 //! changes, so what a test told of it holds on every path from the test. The member that a union was made with tells
 //! nothing: a list of a wider type says in its header what it is, and the question goes by the header.
 
-use std::collections::HashMap;
-
-use rtc_ir::cfg::Cfg;
 use rtc_ir::inst::{BinaryOp, IntCond, UnaryOp};
 use rtc_ir::{Edge, Function, Op, Value};
+use rtc_types::fast_hash::{Map, Set};
+
+use crate::asked::{self, Leaving};
 
 /// Some members of a union, a bit each by their tags. The last bit is for all the tags from [`LAST`] on.
 type Members = u64;
@@ -14,7 +14,15 @@ type Members = u64;
 const LAST: u32 = Members::BITS - 1;
 
 /// The members that each union may still hold, for those that a test said something of.
-type Facts = HashMap<Value, Members>;
+type Facts = asked::Facts<Value, Members>;
+
+impl asked::Known for Members {
+    fn join(&mut self, other: &Self) -> bool {
+        let known = *self;
+        *self |= other;
+        *self != known
+    }
+}
 
 /// A boolean that says whether a union holds one of some members.
 type Question = (Value, Members);
@@ -23,19 +31,20 @@ type Question = (Value, Members);
 #[derive(Default)]
 struct Questions {
     /// The union of each tag.
-    tags: HashMap<Value, Value>,
-    asked: HashMap<Value, Question>,
+    tags: Map<Value, Value>,
+    asked: Map<Value, Question>,
+    /// The unions that a question or a test may learn something of.
+    read: Set<Value>,
 }
 
 /// The value of each question of `function` that the tests before it answer.
-pub(crate) fn answers(function: &Function) -> HashMap<Value, bool> {
-    let order = Cfg::new(function).blocks_in_order();
-    let questions = Questions::of(function, &order);
-    let mut answers = HashMap::new();
+pub(crate) fn answers(function: &Function, order: &[usize]) -> Map<Value, bool> {
+    let questions = Questions::of(function, order);
+    let mut answers = Map::default();
     if questions.asked.is_empty() {
         return answers;
     }
-    for (block, facts) in questions.states(function, &order).into_iter().enumerate() {
+    for (block, facts) in asked::states(&questions, function, order).into_iter().enumerate() {
         let Some(facts) = facts else { continue };
         for result in function.blocks[block].insts.iter().filter_map(|inst| inst.result) {
             let Some((union, members)) = questions.asked.get(&result) else { continue };
@@ -58,7 +67,7 @@ fn bit(tag: i64) -> Option<Members> {
 impl Questions {
     fn of(function: &Function, order: &[usize]) -> Self {
         let mut questions = Self::default();
-        let mut constants = HashMap::new();
+        let mut constants = Map::default();
         for inst in order.iter().flat_map(|block| &function.blocks[*block].insts) {
             let Some(result) = inst.result else { continue };
             let asked = match &inst.op {
@@ -88,41 +97,13 @@ impl Questions {
             };
             questions.asked.extend(asked.map(|asked| (result, asked)));
         }
+        let unions = questions.tags.values().chain(questions.asked.values().map(|(union, _)| union)).copied();
+        (questions.read, _) = asked::leading(function, unions, |value| value);
         questions
     }
 
-    /// What is known at the start of each block; none for one that nothing reaches.
-    fn states(&self, function: &Function, order: &[usize]) -> Vec<Option<Facts>> {
-        let mut states: Vec<Option<Facts>> = vec![None; function.blocks.len()];
-        states[0] = Some(Facts::new());
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for &block in order {
-                let Some(facts) = states[block].clone() else { continue };
-                for inst in &function.blocks[block].insts {
-                    if let Some(unwind) = &inst.unwind {
-                        changed |= join(&mut states[unwind.block.0 as usize], given(function, unwind, &facts, false));
-                    }
-                    for (edge, told) in self.leaving(&inst.op) {
-                        let mut facts = facts.clone();
-                        if let Some((union, members)) = told {
-                            let left = facts.get(&union).copied().unwrap_or(Members::MAX) & members;
-                            if left == 0 {
-                                continue;
-                            }
-                            facts.insert(union, left);
-                        }
-                        changed |= join(&mut states[edge.block.0 as usize], given(function, edge, &facts, true));
-                    }
-                }
-            }
-        }
-        states
-    }
-
     /// The edges of `op`, each with what taking it says of a union.
-    fn leaving<'o>(&self, op: &'o Op) -> Vec<(&'o Edge, Option<Question>)> {
+    fn told<'o>(&self, op: &'o Op) -> Vec<(&'o Edge, Option<Question>)> {
         match op {
             Op::Branch { cond, then, otherwise } => {
                 let asked = self.asked.get(cond).copied();
@@ -144,33 +125,24 @@ impl Questions {
     }
 }
 
-/// What holds of `facts` in the block of `edge`, whose parameters take what is known of the arguments of a plain edge.
-fn given(function: &Function, edge: &Edge, facts: &Facts, is_plain: bool) -> Facts {
-    let params = &function.blocks[edge.block.0 as usize].params;
-    let mut left = facts.clone();
-    left.retain(|union, _| params.iter().all(|param| param.value != *union));
-    if is_plain {
-        let known = params.iter().zip(&edge.args).filter_map(|(param, arg)| Some((param.value, *facts.get(arg)?)));
-        left.extend(known);
-    }
-    left
-}
+impl asked::Questions for Questions {
+    type Name = Value;
+    type Known = Members;
 
-/// Leaves in `state` what holds in it and in `facts`; whether it changed.
-fn join(state: &mut Option<Facts>, facts: Facts) -> bool {
-    let Some(state) = state else {
-        *state = Some(facts);
-        return true;
-    };
-    let mut changed = false;
-    state.retain(|union, known| {
-        let Some(other) = facts.get(union) else {
-            changed = true;
-            return false;
-        };
-        changed |= *known | other != *known;
-        *known |= other;
-        true
-    });
-    changed
+    fn asked(&self) -> &Set<Value> {
+        &self.read
+    }
+
+    fn name(&self, value: Value) -> Value {
+        value
+    }
+
+    fn leaving<'o>(&self, op: &'o Op, facts: &Facts) -> Vec<Leaving<'o, Value, Members>> {
+        let left = |(union, members): Question| (union, facts.get(&union).copied().unwrap_or(Members::MAX) & members);
+        let taken = self.told(op).into_iter().filter_map(|(edge, told)| {
+            let told = told.map(left);
+            told.is_none_or(|(_, members)| members != 0).then_some(Leaving { edge, is_plain: true, told })
+        });
+        taken.collect()
+    }
 }

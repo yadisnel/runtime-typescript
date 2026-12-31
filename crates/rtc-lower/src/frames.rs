@@ -9,10 +9,12 @@
 //! It runs after `inline.rs` and before the functions that wait are split. Those are left as they are: their values
 //! live in their state.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use rtc_analysis::parallel::{Here, Workers, in_parallel};
 use rtc_ir::inst::Region;
 use rtc_ir::{Declaration, Function, Inst, Module, Op, Param, Program, Type, Value, import};
+use rtc_types::fast_hash::Set;
 
 mod life;
 mod names;
@@ -33,7 +35,7 @@ const MAX_FIELDS: usize = 8;
 #[derive(Debug)]
 struct Made {
     at: Place,
-    names: HashSet<Value>,
+    names: Set<Value>,
     /// What the function still reads when it makes the object.
     before: BTreeSet<Value>,
 }
@@ -59,7 +61,12 @@ struct Found {
 
 /// Moves to the frames of `program` the objects that nothing keeps.
 pub fn run(program: &mut Program) {
-    let uses = Uses::new(program);
+    run_with(program, &Here);
+}
+
+/// The same with `workers`, which read the functions.
+pub fn run_with(program: &mut Program, workers: &dyn Workers) {
+    let uses = Uses::new(program, workers);
     let functions = program.modules.iter().enumerate().flat_map(|(module, data)| {
         data.functions.iter().enumerate().map(move |(at, function)| (function.name.clone(), (module, at)))
     });
@@ -68,11 +75,13 @@ pub fn run(program: &mut Program) {
         let place = places.get(name);
         place.is_some_and(|(module, at)| names::may_be_object(&program.modules[*module].functions[*at].ret))
     };
-    let found = places.iter().map(|(name, (module, at))| {
-        let data = &program.modules[*module];
-        (name.clone(), found_in(data, &data.functions[*at], &uses, &returns_object))
+    let all: Vec<&(usize, usize)> = places.values().collect();
+    let found = in_parallel(workers, all.len(), |place| {
+        let (module, at) = *all[place];
+        let data = &program.modules[module];
+        found_in(data, &data.functions[at], &uses, &returns_object)
     });
-    let found: HashMap<String, Found> = found.collect();
+    let found: HashMap<String, Found> = places.keys().cloned().zip(found).collect();
     let mut pass = Pass { program, places, found, placed: BTreeMap::new() };
     pass.find_placed();
     pass.rewrite();

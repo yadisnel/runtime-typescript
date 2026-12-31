@@ -16,7 +16,7 @@ use rtc_types::intern::{TypeId, well_known};
 
 use crate::alloc::REGION_HEAP;
 use crate::classes::Member;
-use crate::context::{FunctionCx, Lower};
+use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
 use crate::instances::ClassKey;
 use crate::integers::is_number;
@@ -73,6 +73,19 @@ enum Place<'n> {
 
 /// What to do with a value after its `toJSON`, which has one of these types.
 type Each<'e, 'm, 'a> = &'e mut dyn FnMut(&mut FunctionCx<'m, 'a>, Value, &[TypeId]) -> Lower<Value>;
+
+impl ModuleCx<'_> {
+    /// Whether the objects of each shape of the program have a `toJSON`.
+    fn shapes_with_converter(&self) -> Vec<bool> {
+        let shapes = self.shapes().shapes.iter().enumerate();
+        let has = shapes.map(|(id, shape)| {
+            let key = self.shared.instances.of_shape(id);
+            key.is_some_and(|key| self.owner(key, Member::method(TO_JSON)).is_some())
+                || shape.layout.field(TO_JSON).is_some()
+        });
+        has.collect()
+    }
+}
 
 impl<'m, 'a> FunctionCx<'m, 'a> {
     /// The call at `span` of `name`, a function of `std/lang/native.ts` for `JSON.stringify`.
@@ -161,13 +174,8 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         if !matches!(ty, Type::Struct(_) | Type::Ptr) || self.cx.held(ty).is_some() {
             return Vec::new();
         }
-        let shapes = self.cx.shapes();
-        let mut found = self.cx.admitted(types).to_vec();
-        found.retain(|id| match self.cx.shared.instances.of_shape(*id) {
-            Some(key) if self.cx.owner(key, Member::method(TO_JSON)).is_some() => true,
-            _ => shapes.shapes[*id].layout.field(TO_JSON).is_some(),
-        });
-        found
+        let converters = self.cx.converters.get_or_init(|| self.cx.shapes_with_converter());
+        self.cx.admitted(types).iter().copied().filter(|id| converters[*id]).collect()
     }
 
     /// Gives to `each` what `value` is after its `toJSON`, and joins the results, of type `result`.

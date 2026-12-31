@@ -195,12 +195,12 @@ impl Driver<'_> {
         let lowered = timings.stage(Stage::Lowering, || {
             let mut lowered = lower_with(analysis, files, options, (&calls, &workers));
             if lowered.unsupported.is_empty() {
-                inline::run(&mut lowered.program, &lowered.inlined);
+                inline::run_with(&mut lowered.program, &lowered.inlined, &workers);
                 if release {
                     module_numbers::run(&mut lowered.program);
                 }
-                frames::run(&mut lowered.program);
-                async_sm::split(&mut lowered.program);
+                frames::run_with(&mut lowered.program, &workers);
+                async_sm::split_with(&mut lowered.program, &workers);
                 preempt::add(&mut lowered.program);
                 stack_check::add(&mut lowered.program);
             }

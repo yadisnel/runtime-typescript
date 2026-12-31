@@ -1,9 +1,11 @@
 //! What a function does with an object that it makes or gets: the values that name it, and whether something keeps it.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 
+use rtc_analysis::parallel::{Workers, in_parallel};
 use rtc_ir::inst::UnaryOp;
 use rtc_ir::{Function, Inst, Op, Program, Type, Value};
+use rtc_types::fast_hash::{Map, Set};
 
 /// A place of a function: a block and a position in it.
 pub(super) type Place = (usize, usize);
@@ -19,17 +21,17 @@ struct Use {
 
 /// The use of each parameter of the functions of a program. One that is not here keeps them all.
 #[derive(Debug, Default)]
-pub(super) struct Uses(HashMap<String, Vec<Use>>);
+pub(super) struct Uses(Map<String, Vec<Use>>);
 
 /// The places that read each value of a function.
 #[derive(Debug)]
-pub(super) struct Reads(HashMap<Value, Vec<Place>>);
+pub(super) struct Reads(Map<Value, Vec<Place>>);
 
 /// An object in a function.
 #[derive(Debug)]
 pub(super) struct Object {
     /// The values that may point to it.
-    pub names: HashSet<Value>,
+    pub names: Set<Value>,
     /// Whether something may have it after the function ends, its caller apart.
     pub kept: bool,
     /// Whether the function may return it.
@@ -38,22 +40,24 @@ pub(super) struct Object {
 
 impl Uses {
     /// The uses of the functions of `program`, from none to those that their code shows, until no one changes.
-    pub fn new(program: &Program) -> Self {
+    pub fn new(program: &Program, workers: &dyn Workers) -> Self {
         let functions = program.modules.iter().flat_map(|module| &module.functions);
         // The state of a function that waits holds its parameters.
         let known: BTreeMap<&str, &Function> =
             functions.filter(|f| f.suspends.is_none()).map(|f| (&*f.name, f)).collect();
-        let mut callers: HashMap<&str, Vec<&str>> = HashMap::new();
+        let mut callers: Map<&str, Vec<&str>> = Map::default();
         for (name, function) in &known {
             for called in insts(function).filter_map(called) {
                 callers.entry(called).or_default().push(name);
             }
         }
-        let reads: HashMap<&str, Reads> = known.iter().map(|(name, function)| (*name, Reads::new(function))).collect();
+        let all: Vec<&Function> = known.values().copied().collect();
+        let reads = in_parallel(workers, all.len(), |at| Reads::new(all[at]));
+        let reads: Map<&str, Reads> = known.keys().copied().zip(reads).collect();
         let none = known.iter().map(|(name, f)| ((*name).to_owned(), vec![Use::default(); f.params.len()]));
         let mut out = Self(none.collect());
         let mut pending: VecDeque<&str> = known.keys().copied().collect();
-        let mut waiting: HashSet<&str> = known.keys().copied().collect();
+        let mut waiting: Set<&str> = known.keys().copied().collect();
         while let Some(name) = pending.pop_front() {
             waiting.remove(name);
             let of_param = |param: &rtc_ir::Param| {
@@ -85,7 +89,7 @@ impl Uses {
 
 impl Reads {
     pub fn new(function: &Function) -> Self {
-        let mut reads: HashMap<Value, Vec<Place>> = HashMap::new();
+        let mut reads: Map<Value, Vec<Place>> = Map::default();
         for (block, data) in function.blocks.iter().enumerate() {
             for (position, inst) in data.insts.iter().enumerate() {
                 for value in inst.uses() {
@@ -98,7 +102,7 @@ impl Reads {
 
     /// The object that `first` names in `function`.
     pub fn object(&self, function: &Function, first: Value, uses: &Uses) -> Object {
-        let mut out = Object { names: HashSet::from([first]), kept: false, returned: false };
+        let mut out = Object { names: std::iter::once(first).collect(), kept: false, returned: false };
         let mut pending = vec![first];
         while let Some(value) = pending.pop() {
             for (block, position) in self.0.get(&value).into_iter().flatten() {

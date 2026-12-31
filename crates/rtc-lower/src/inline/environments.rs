@@ -3,22 +3,21 @@
 //! and then the object and the closure go. In a development build an object that a variable of the program names stays,
 //! for the debugger.
 
-use std::collections::{HashMap, HashSet};
-
 use rtc_ir::inst::ConvertOp;
 use rtc_ir::{Function, Inst, Local, Op, Type, Value};
+use rtc_types::fast_hash::{Map, Set};
 
 use super::insts;
 use super::splice::replace;
 
 /// The value of each field of some objects.
-type Own = HashMap<Value, HashMap<u32, Value>>;
+type Own = Map<Value, Map<u32, Value>>;
 
 /// Removes from `function` the closures that nothing uses and the objects that only its own code reads, except those that
 /// a variable of the program names when `keeps_named`. Of these only the reads of closures go, whose code is inlined.
 pub(super) fn forward(function: &mut Function, keeps_named: bool) {
     loop {
-        let used: HashSet<Value> = insts(function).flat_map(Inst::uses).collect();
+        let used: Set<Value> = insts(function).flat_map(Inst::uses).collect();
         let before = insts(function).count();
         remove(function, |inst| {
             let of_closure = matches!(inst.op, Op::MakeClosure { .. }) || cast_of_closure(inst).is_some();
@@ -26,14 +25,14 @@ pub(super) fn forward(function: &mut Function, keeps_named: bool) {
         });
         let names = names_of_objects(function);
         let own = own_objects(function, &names);
-        let kept = if keeps_named { named_objects(function, &names) } else { HashSet::new() };
+        let kept = if keeps_named { named_objects(function, &names) } else { Set::default() };
         let goes =
             |value: &Value| names.get(value).is_some_and(|object| own.contains_key(object) && !kept.contains(object));
-        let closures: HashSet<Value> = insts(function)
+        let closures: Set<Value> = insts(function)
             .filter(|inst| matches!(inst.op, Op::MakeClosure { .. }) || cast_of_closure(inst).is_some())
             .filter_map(|inst| inst.result)
             .collect();
-        let mut reads = HashMap::new();
+        let mut reads = Map::default();
         for inst in insts(function) {
             if let Op::LoadField { object, field } = &inst.op
                 && let Some(value) = names.get(object).and_then(|object| own.get(object)?.get(field))
@@ -68,7 +67,7 @@ pub(super) fn cast_of_closure(inst: &Inst) -> Option<Value> {
 }
 
 /// The objects of `names` that a variable of the program is. Those of the library are not for its user.
-fn named_objects(function: &Function, names: &HashMap<Value, Value>) -> HashSet<Value> {
+fn named_objects(function: &Function, names: &Map<Value, Value>) -> Set<Value> {
     let of_program = |local: &&Local| {
         let around = (local.call as usize).checked_sub(1).map(|call| &function.inlined[call].function);
         local.path.is_empty() && !around.unwrap_or(&function.name).starts_with("rt:")
@@ -77,7 +76,7 @@ fn named_objects(function: &Function, names: &HashMap<Value, Value>) -> HashSet<
 }
 
 /// The variable `local` without the object that led to it.
-fn moved(local: Local, names: &HashMap<Value, Value>, own: &Own) -> Option<Local> {
+fn moved(local: Local, names: &Map<Value, Value>, own: &Own) -> Option<Local> {
     let Some(fields) = names.get(&local.value).and_then(|object| own.get(object)) else { return Some(local) };
     let (field, path) = local.path.split_first()?;
     Some(Local { value: *fields.get(field)?, path: path.to_vec(), ..local })
@@ -91,9 +90,9 @@ fn remove(function: &mut Function, goes: impl Fn(&Inst) -> bool) {
 
 /// The objects with a shape that `function` makes, by each of their names: the one of the allocation, and those that a
 /// cast to a pointer, or from it to the same shape, gives them.
-fn names_of_objects(function: &Function) -> HashMap<Value, Value> {
-    let mut shapes: HashMap<Value, u32> = HashMap::new();
-    let mut names: HashMap<Value, Value> = HashMap::new();
+fn names_of_objects(function: &Function) -> Map<Value, Value> {
+    let mut shapes: Map<Value, u32> = Map::default();
+    let mut names: Map<Value, Value> = Map::default();
     let mut casts: Vec<(Value, Value, Option<u32>)> = Vec::new();
     for inst in insts(function) {
         let Some(result) = inst.result else { continue };
@@ -125,18 +124,18 @@ fn names_of_objects(function: &Function) -> HashMap<Value, Value> {
 
 /// The objects that only their stores and the reads of their fields use, by any of their `names`. Each field has its
 /// value before the object is read: the stores are in the block that makes it, before its first read.
-fn own_objects(function: &Function, names: &HashMap<Value, Value>) -> Own {
-    let mut out: Own = HashMap::new();
-    let mut stores: HashMap<Value, usize> = HashMap::new();
-    let mut others: HashSet<Value> = HashSet::new();
+fn own_objects(function: &Function, names: &Map<Value, Value>) -> Own {
+    let mut out: Own = Map::default();
+    let mut stores: Map<Value, usize> = Map::default();
+    let mut others: Set<Value> = Set::default();
     for block in &function.blocks {
-        let mut made: HashSet<Value> = HashSet::new();
+        let mut made: Set<Value> = Set::default();
         for inst in &block.insts {
             match &inst.op {
                 Op::Alloc { ty: Type::Struct(_), .. } => {
                     if let Some(object) = inst.result {
                         made.insert(object);
-                        out.insert(object, HashMap::new());
+                        out.insert(object, Map::default());
                     }
                 }
                 Op::StoreField { object, field, value, .. } => {

@@ -4,6 +4,7 @@
 use crate::tuples::TupleShape;
 use crate::type_order::{Declared, Orders};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::layers::{LayeredMap, LayeredSet, LayeredVec};
 
@@ -408,6 +409,8 @@ pub struct Interner {
     bounds: LayeredMap<TypeId, crate::indexed_types::Bounds>,
     /// What each mapped type that waits for a type parameter gives for any of its keys.
     pub(crate) templates: LayeredMap<TypeId, crate::mapped_relations::Template>,
+    /// The type parameters that a type names anywhere inside, with their names, of those asked for.
+    params: LayeredMap<TypeId, Arc<[(u32, String)]>>,
     /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
     renamed: LayeredVec<u32>,
     /// The new name of each type parameter in the substitution that would have captured it.
@@ -529,6 +532,7 @@ impl Default for Interner {
             written_as_lists: LayeredSet::default(),
             lists_of_params: LayeredSet::default(),
             params_as_lists: LayeredSet::default(),
+            params: LayeredMap::default(),
             params_of_params: LayeredSet::default(),
             iterable: None,
             values: ValueTypes::default(),
@@ -578,6 +582,7 @@ impl Interner {
         self.written_as_lists.freeze();
         self.lists_of_params.freeze();
         self.params_as_lists.freeze();
+        self.params.freeze();
         self.params_of_params.freeze();
         self.class_shapes.freeze();
         self.class_bases.freeze();
@@ -606,6 +611,7 @@ impl Interner {
 
     /// Every type, to change what some of them are once the checker is done.
     pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Type> {
+        self.params = LayeredMap::default();
         self.types.iter_mut()
     }
 
@@ -827,6 +833,16 @@ impl Interner {
         }
     }
 
+    /// What `find` gives for `id`, the type parameters that it names anywhere inside with their names, found once.
+    pub fn params_with(&mut self, id: TypeId, find: impl FnOnce(&Self) -> Vec<(u32, String)>) -> Arc<[(u32, String)]> {
+        if let Some(known) = self.params.get(&id) {
+            return known.clone();
+        }
+        let found: Arc<[(u32, String)]> = find(self).into();
+        self.params.insert(id, found.clone());
+        found
+    }
+
     /// Whether `id` holds a type parameter somewhere: in itself, an element, a member, a property or a type
     /// argument. Each type is visited once, so a recursive type is walked in linear time.
     #[must_use]
@@ -1015,6 +1031,7 @@ impl Interner {
     /// Makes `id` the type `named`, and gives the object it was. What is known of the types made after it is worked out
     /// again when that of `id` changes, since they may have it among their parts.
     fn give_name(&mut self, id: TypeId, named: Type) -> Type {
+        self.params = LayeredMap::default();
         let holds = self.holds_utility(&named);
         let object = std::mem::replace(self.types.at_mut(id.0 as usize), named);
         self.places.keep(id, &object);

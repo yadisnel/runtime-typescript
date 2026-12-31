@@ -5,7 +5,9 @@
 //! state, which goes on from there each time it is called.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
 
+use rtc_analysis::parallel::{Here, Workers};
 use rtc_ir::cfg::Cfg;
 use rtc_ir::inst::{ConvertOp, IntCond, Region, UnaryOp};
 use rtc_ir::regions::Regions;
@@ -32,8 +34,19 @@ const REJECTED: i64 = 2;
 ///
 /// When a function reads a value that a path to it does not define: the verifier refuses it.
 pub fn split(program: &mut Program) {
+    split_with(program, &Here);
+}
+
+/// The same with `workers`: the functions of a module need nothing of the other ones.
+///
+/// # Panics
+///
+/// As [`split`].
+pub fn split_with(program: &mut Program, workers: &dyn Workers) {
     crate::array_reads::change(program);
-    for module in &mut program.modules {
+    let modules: Vec<Mutex<Module>> = std::mem::take(&mut program.modules).into_iter().map(Mutex::new).collect();
+    workers.each(modules.len(), &|at| {
+        let module = &mut *modules[at].lock().expect("no thread stopped with a module");
         let mut position = 0;
         while position < module.functions.len() {
             let Some(region) = module.functions[position].suspends else {
@@ -47,7 +60,9 @@ pub fn split(program: &mut Program) {
             (position..position + count).for_each(|index| add_barriers(module, index));
             position += count;
         }
-    }
+    });
+    let done = modules.into_iter().map(|module| module.into_inner().expect("no thread stopped with a module"));
+    program.modules = done.collect();
     crate::promise_reads::change(program);
 }
 

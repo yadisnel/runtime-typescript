@@ -3,21 +3,22 @@
 //! nothing, and no clone sees what another one does.
 
 use std::borrow::Borrow;
-use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::sync::Arc;
+
+use crate::fast_hash::{Map, Set};
 
 /// What a map has over the layers below it.
 #[derive(Clone, Debug)]
 struct Layer<K, V> {
-    map: HashMap<K, V>,
+    map: Map<K, V>,
     /// The keys of the layers below that are no longer there.
-    gone: HashSet<K>,
+    gone: Set<K>,
 }
 
 impl<K, V> Default for Layer<K, V> {
     fn default() -> Self {
-        Self { map: HashMap::new(), gone: HashSet::new() }
+        Self { map: Map::default(), gone: Set::default() }
     }
 }
 

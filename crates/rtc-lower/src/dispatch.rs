@@ -395,10 +395,9 @@ impl FunctionCx<'_, '_> {
     /// The classes that extend `key` and have a `member` of their own, those further from it first.
     pub fn overriding(&self, key: ClassKey, member: Member<'_>) -> Vec<ClassKey> {
         let instances = &self.cx.shared.instances;
-        let extends = |k: &ClassKey| *k != key && instances.ancestry(*k).contains(&key);
         let own = |k: &ClassKey| self.cx.owner(*k, member) == Some(*k);
-        let mut out: Vec<ClassKey> = (0..instances.classes.len()).filter(|k| extends(k) && own(k)).collect();
-        out.sort_by_key(|k| std::cmp::Reverse(instances.ancestry(*k).len()));
+        let mut out: Vec<ClassKey> = instances.below(key).iter().copied().filter(own).collect();
+        out.sort_by_key(|k| std::cmp::Reverse(instances.line(*k).count()));
         out
     }
 

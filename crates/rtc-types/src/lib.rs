@@ -84,6 +84,7 @@ mod equalities;
 mod evolving_arrays;
 mod exits;
 mod expando;
+pub mod fast_hash;
 mod field_cycles;
 mod field_types;
 mod field_values;

@@ -99,8 +99,8 @@ impl<'a> ModuleCx<'a> {
     /// The class that gives the objects of `key`, or `key` itself, the member `member`: the class or its nearest
     /// ancestor.
     pub fn owner(&self, key: ClassKey, member: Member<'_>) -> Option<ClassKey> {
-        let ancestry = self.shared.instances.ancestry(key);
-        ancestry.into_iter().find(|k| self.own_member(self.instance(*k).class, member, false).is_some())
+        let mut line = self.shared.instances.line(key);
+        line.find(|k| self.own_member(self.instance(*k).class, member, false).is_some())
     }
 
     /// The class that gives `class` the static member `member`.

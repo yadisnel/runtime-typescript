@@ -1,9 +1,8 @@
 //! The code of a function in the place of a call of it.
 
-use std::collections::{HashMap, HashSet};
-
 use rtc_ir::cfg::Cfg;
 use rtc_ir::{Block, BlockId, Edge, Function, InlinedCall, Inst, Module, Op, Param, Span, Type, Value};
+use rtc_types::fast_hash::{Map, Set};
 
 use crate::async_sm::types_of;
 use crate::ssa::{index, renumber};
@@ -15,7 +14,7 @@ pub(super) struct Splice<'f> {
     /// The next number of a value.
     next: u32,
     /// The values that the results of the calls are.
-    results: HashMap<Value, Value>,
+    results: Map<Value, Value>,
     changed: bool,
 }
 
@@ -47,13 +46,13 @@ pub(crate) fn values_of(function: &Function) -> u32 {
 
 /// The tuples that `function` writes. Whether one is shown as another is known when every function is inlined, and then
 /// `array_reads` takes the unwind edge from the writes that never throw.
-fn written_tuples(module: &Module, function: &Function) -> HashSet<Value> {
+fn written_tuples(module: &Module, function: &Function) -> Set<Value> {
     let insts = function.blocks.iter().flat_map(|block| &block.insts);
     let mut written = insts.filter_map(|inst| match inst.op {
         Op::StoreField { object, .. } => Some(object),
         _ => None,
     });
-    let Some(first) = written.next() else { return HashSet::new() };
+    let Some(first) = written.next() else { return Set::default() };
     let types = types_of(module, function);
     let is_tuple = |object: &Value| matches!(types[object.0 as usize], Type::Struct(shape) if module.shapes[shape as usize].name.starts_with(TUPLE));
     [first].into_iter().chain(written).filter(is_tuple).collect()
@@ -61,7 +60,7 @@ fn written_tuples(module: &Module, function: &Function) -> HashSet<Value> {
 
 impl<'f> Splice<'f> {
     pub fn new(function: &'f mut Function) -> Self {
-        Self { next: values_of(function), function, results: HashMap::new(), changed: false }
+        Self { next: values_of(function), function, results: Map::default(), changed: false }
     }
 
     /// Puts the code of `callee` in the place of the call at `at`, a block and a position, which gives it `args`. Gives
@@ -83,7 +82,7 @@ impl<'f> Splice<'f> {
         };
         self.next += values_of(&callee);
         let tuples = call.unwind.as_ref().map(|_| written_tuples(module, &callee)).unwrap_or_default();
-        let params: HashMap<Value, Value> =
+        let params: Map<Value, Value> =
             callee.params.iter().map(|param| param.value).zip(args.iter().copied()).collect();
         let value = |value: Value| params.get(&value).copied().unwrap_or(Value(offsets.values + value.0));
         self.origins(&callee, &call, &offsets);
@@ -176,7 +175,7 @@ impl<'f> Splice<'f> {
 }
 
 /// Replaces the reads of the keys of `values` in `function` by their values, which can be keys too.
-pub(super) fn replace(function: &mut Function, values: &HashMap<Value, Value>) {
+pub(super) fn replace(function: &mut Function, values: &Map<Value, Value>) {
     if values.is_empty() {
         return;
     }
@@ -199,7 +198,7 @@ pub(super) fn replace(function: &mut Function, values: &HashMap<Value, Value>) {
 pub(crate) fn tidy(function: &mut Function) {
     let cfg = Cfg::new(function);
     let order = cfg.blocks_in_order();
-    let numbers: HashMap<u32, u32> = (0..).zip(&order).map(|(new, old)| (index(*old), new)).collect();
+    let numbers: Map<u32, u32> = (0..).zip(&order).map(|(new, old)| (index(*old), new)).collect();
     let mut blocks: Vec<Option<Block>> = std::mem::take(&mut function.blocks).into_iter().map(Some).collect();
     function.blocks = order.iter().filter_map(|block| blocks[*block].take()).collect();
     for inst in function.blocks.iter_mut().flat_map(|block| &mut block.insts) {
