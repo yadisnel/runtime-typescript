@@ -17,17 +17,21 @@ fn beside(name: &str, owner: impl std::fmt::Display) -> String {
     format!("{name}@{owner}")
 }
 
-/// The members `inherited` by a class, then its `own`, which replace those of their names. A private name replaces none:
-/// the inherited one stays, with the name of [`beside`].
-pub(crate) fn with_own(inherited: Vec<Property>, own: Vec<Property>) -> Vec<Property> {
+/// The members `inherited` by a class, then its `own`. One of the class with the name of an inherited one takes its place,
+/// as a field declared again does in an object. A private name replaces none: the inherited one stays, with the name of
+/// [`beside`].
+pub(crate) fn with_own(inherited: Vec<Property>, mut own: Vec<Property>) -> Vec<Property> {
     let mut members = Vec::with_capacity(inherited.len() + own.len());
     for member in inherited {
+        let Some(at) = own.iter().position(|mine| mine.name == member.name) else {
+            members.push(member);
+            continue;
+        };
         match member.access {
-            _ if own.iter().all(|mine| mine.name != member.name) => members.push(member),
             Access::Private(owner) if member.name.starts_with('#') => {
                 members.push(Property { name: beside(&member.name, owner), ..member });
             }
-            _ => {}
+            _ => members.push(own.remove(at)),
         }
     }
     members.extend(own);
