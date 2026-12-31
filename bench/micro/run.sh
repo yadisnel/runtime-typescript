@@ -2,8 +2,8 @@
 # The micro-benchmarks of the language and of its modules: builds each program of this folder with rt and runs it alone on
 # one CPU. Runs inside Linux, after `cargo test --release -p rt-e2e --test m0_hello` installed the toolchain.
 # `run.sh <name>…` runs those only. `json` also runs on Node 24, and `calls` has a program of its own for it.
-# `cores` takes 16 cores, and `reads` is compared with the same loop in Rust. `judge.py` writes
-# bench/results/<date>-micro-<name>.json and fails when a limit is not met.
+# `render` is compared with React 19 on Node 24. `cores` takes 16 cores, and `reads` is compared with the same loop in Rust.
+# `judge.py` writes bench/results/<date>-micro-<name>.json and fails when a limit is not met.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -25,7 +25,7 @@ tar -xJf "$archive" -C "$folder" --strip-components=1
 
 names=("$@")
 if ((${#names[@]} == 0)); then
-  names=(exceptions chains json hashmap typed-json validate calls cores reads)
+  names=(exceptions chains json hashmap typed-json validate calls cores reads render)
 fi
 failed=0
 for name in "${names[@]}"; do
@@ -35,7 +35,7 @@ for name in "${names[@]}"; do
   if [[ $name == hashmap ]]; then
     python3 -I bench/micro/hashmap/specialize.py "$toolchain/std/collections" "$project/src/by_hand.ts"
   fi
-  "$toolchain/bin/rt" build -C "$project"
+  "$toolchain/bin/rt" build --release -C "$project"
   if [[ $name == typed-json ]]; then
     scripts/fetch-pinned.sh twitter-json "$project" >/dev/null
   fi
@@ -60,6 +60,12 @@ for name in "${names[@]}"; do
     taskset -c "$cpu" "$project/numbers" >"$project/rust.json"
     given+=("$project/rust.json")
     rm "$project/zeros"
+  fi
+  if [[ $name == render ]]; then
+    "$folder/bin/node" "$folder/lib/node_modules/npm/bin/npm-cli.js" ci --prefix "$project/react" \
+      --ignore-scripts --no-audit --no-fund
+    NODE_ENV=production taskset -c "$cpu" "$folder/bin/node" "$project/react/render.mjs" >"$project/react.json"
+    given+=("$project/react.json")
   fi
   if [[ $name == json || $name == calls ]]; then
     program=main.ts

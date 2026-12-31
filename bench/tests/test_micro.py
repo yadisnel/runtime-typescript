@@ -1,4 +1,4 @@
-"""Tests of the judge of the micro-benchmarks: what it takes from the rounds of `calls` and which limits it applies."""
+"""Tests of the judge of the micro-benchmarks: what it takes from the rounds and which limits it applies."""
 
 import importlib.util
 import pathlib
@@ -72,6 +72,15 @@ class Machine(unittest.TestCase):
         given = {"u32le": rounds(1.1), "file": rounds(0.3), "grown": 33 * 1024 * 1024}
         found = judge.measures("reads", given, {"u32le": rounds(1.0)})
         self.assertEqual([value <= limit for _, value, limit in found], [True, False, False])
+
+    def test_a_page_is_five_times_faster_than_the_same_one_with_react(self):
+        given = {"render": rounds(1.0), "html": "<p>1 <img></p>"}
+        react = {"render": rounds(5.1), "html": "<p>1<!-- --> <img/></p>"}
+        self.assertTrue(all(value <= limit for _, value, limit in judge.measures("render", given, react)))
+        react["render"] = rounds(4.9)
+        self.assertTrue(all(value > limit for _, value, limit in judge.measures("render", given, react)))
+        with self.assertRaisesRegex(SystemExit, "not the same"):
+            judge.measures("render", given | {"html": "<p>2 <img></p>"}, react)
 
 
 if __name__ == "__main__":

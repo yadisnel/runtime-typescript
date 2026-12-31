@@ -1,6 +1,6 @@
 """Compares the medians of a micro-benchmark with its limit, writes them down and fails when it is not met.
 
-Usage: judge.py <name> <rt.json> [<other.json>], where the other one is of Node or of Rust.
+Usage: judge.py <name> <rt.json> [<other.json>], where the other one is of Node, of React or of Rust.
 """
 
 import datetime
@@ -53,6 +53,11 @@ def ratio(times: dict, one: str, other: str) -> float:
     return median(times, one) / median(times, other)
 
 
+def plain(html: str) -> str:
+    """A page without what React adds to it: a comment between two texts and the end of an element without content."""
+    return html.replace("<!-- -->", "").replace("/>", ">")
+
+
 def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, float]]:
     """What was measured, its value and the most that it may be."""
     if name == "exceptions":
@@ -64,8 +69,12 @@ def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, 
         return [("generic / by hand", ratio(rt, "generic", "byHand"), 1.02)]
     if name == "json" and other is not None:
         if rt["length"] != other["length"]:
-            sys.exit(f"micro: the texts have {rt['length']} and {node['length']} characters")
+            sys.exit(f"micro: the texts have {rt['length']} and {other['length']} characters")
         return [("rt / node", median(rt, "stringify") / median(other, "stringify"), 1 / 3)]
+    if name == "render" and other is not None:
+        if plain(rt["html"]) != plain(other["html"]):
+            sys.exit("micro: the two pages are not the same")
+        return [("rt / React", median(rt, "render") / median(other, "render"), 1 / 5)]
     if name == "typed-json":
         work = [("read", "parse", 1.0), ("written", "stringify", 1.5)]
         # A nanosecond for each byte is 1 GB/s.
@@ -114,7 +123,7 @@ def main() -> None:
     result = {
         "scenario": f"micro-{name}",
         "machine": {"arch": platform.machine(), "kernel": platform.release()},
-        "rounds": given,
+        "rounds": [{key: value for key, value in one.items() if key != "html"} for one in given],
         "spread": {
             series: round(spread(times), 4) for series, times in given[0].items() if isinstance(times, list)
         },
