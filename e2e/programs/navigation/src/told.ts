@@ -76,6 +76,29 @@ async function places() {
   await go("to-home", "home");
   await go("replace", "team red");
   say("replaced " + (history.length === length + 1 || history.length === length));
+  const red = at("to-red");
+  await go("to-home", "home");
+  red.setAttribute("href", "/teams/red#100%");
+  await go("to-red", "team red");
+  say("a hash that is no text " + location.hash + ", " + text("[aria-live]"));
+  red.setAttribute("href", "/teams/red");
+  const { setItem } = Storage.prototype;
+  Storage.prototype.setItem = () => { throw new Error("full"); };
+  scrollTo(0, 300);
+  await next(50);
+  at("to-home").click();
+  await isShown("home");
+  await next(60);
+  await back("team red");
+  Storage.prototype.setItem = setItem;
+  say("without a storage " + location.pathname + " " + scrollY);
+  const urls = [];
+  const real = fetch;
+  fetch = (url, how) => { urls.push(String(url)); return real(url, how); };
+  at("outside").click();
+  await next(100);
+  fetch = real;
+  say("asked for another site " + urls.length);
 }
 
 async function over() {
@@ -99,10 +122,11 @@ async function over() {
   say(where("shown") + " | " + where("root"));
   at("where-shown").querySelector("button").click();
   const known = text("#count");
+  at("more").open = true;
   at("refresh").click();
   await until(() => text("#count") !== known, "refresh");
   await next(100);
-  say(state() + ", " + text("#where-shown button"));
+  say(state() + ", " + text("#where-shown button") + ", " + at("more").open);
   history.back();
   await until(() => text("#shown b") === "photo 1", "the first again");
   history.back();

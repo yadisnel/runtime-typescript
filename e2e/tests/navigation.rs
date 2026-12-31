@@ -12,7 +12,7 @@ use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
 /// What `src/told.ts` of the program tells.
-const SEEN: [&str; 33] = [
+const SEEN: [&str; 36] = [
     "before the click /teams/red",
     "asked 1, /teams/red, Team red, Team red",
     "titles 1, description false",
@@ -30,10 +30,13 @@ const SEEN: [&str; 33] = [
     "hash #end true",
     "kept 700",
     "replaced true",
+    "a hash that is no text #100%, Team red",
+    "without a storage /teams/red 300",
+    "asked for another site 0",
     "/photo/1, Photo in the feed, photo 1, typed, true, 1, count 1",
     "/photo/2, Photo in the feed, photo 2, typed, true, 1, count 1",
     "0/photo/2 - 2 0 | 1/photo/2 - 2 0",
-    "/photo/2, Photo in the feed, photo 2, typed, true, 1, count 2, 1",
+    "/photo/2, Photo in the feed, photo 2, typed, true, 1, count 2, 1, true",
     "/feed, Feed, none, typed, true, 1, count 2",
     "/photo/1, Photo in the feed, photo 1, typed, true, 1, count 2",
     "/feed, Feed, none, typed, true, 1, count 2",

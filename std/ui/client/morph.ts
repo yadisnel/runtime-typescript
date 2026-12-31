@@ -15,9 +15,12 @@ function isAlike(node: DomNode, wanted: DomNode): boolean {
     names.every((name) => one.getAttribute(name) === other.getAttribute(name));
 }
 
+/** What a person opens and closes in the elements that have it. */
+const OPEN = "open";
+
 function become(node: DomElement, wanted: DomElement): void {
   for (const { name } of [...node.attributes]) {
-    if (!wanted.hasAttribute(name)) {
+    if (!wanted.hasAttribute(name) && name !== OPEN) {
       node.removeAttribute(name);
     }
   }

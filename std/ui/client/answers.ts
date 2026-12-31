@@ -139,7 +139,12 @@ function next(): void {
     asking += 1;
     const answer = fetched(address);
     waiting.set(address, answer);
-    answer.catch(() => waiting.delete(address)).then(() => {
+    const leaveOut = (): void => {
+      if (waiting.get(address) === answer) {
+        waiting.delete(address);
+      }
+    };
+    answer.then(() => setTimeout(leaveOut, FRESH_MILLIS), leaveOut).then(() => {
       asking -= 1;
       next();
     });

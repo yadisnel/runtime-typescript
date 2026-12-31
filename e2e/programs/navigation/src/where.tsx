@@ -44,6 +44,7 @@ export const Moves = island((): JSX.Element => {
       <button id="keep" onClick={() => void router.navigate("/teams/red", { scroll: false })}>
         keep
       </button>
+      <button id="outside" onClick={() => void navigate("data:text/plain,outside")}>outside</button>
     </p>
   );
 });

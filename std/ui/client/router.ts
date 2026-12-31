@@ -78,6 +78,8 @@ let under = "";
 /** Counts the changes of page: one that starts ends the ones before. */
 let turn = 0;
 let announcer: DomElement | null = null;
+/** What the storage does not take. */
+const known = new Map<string, string>();
 
 function without(hash: string): string {
   return hash.split("#", 1)[0] ?? "";
@@ -88,8 +90,35 @@ function placeNow(): string {
   return `${self.scrollX} ${self.scrollY}`;
 }
 
+/** Remembers where the page is scrolled to. */
 function keep(): void {
-  sessionStorage.setItem(PLACES + entry, placeNow());
+  try {
+    sessionStorage.setItem(PLACES + entry, placeNow());
+    known.delete(entry);
+  } catch {
+    known.set(entry, placeNow());
+  }
+}
+
+/** Where the entry `key` was scrolled to; null when nobody knows. */
+function placeOf(key: string): string | null {
+  try {
+    return known.get(key) ?? sessionStorage.getItem(PLACES + key);
+  } catch {
+    // The browser does not let the page have a storage.
+    return null;
+  }
+}
+
+/** The element that the hash of `to` names, as it is or decoded. */
+function targetOf({ hash }: URL): DomElement | null {
+  const name = hash.slice(1);
+  try {
+    return document.getElementById(name) ?? document.getElementById(decodeURIComponent(name));
+  } catch {
+    // It is no text that somebody encoded.
+    return null;
+  }
 }
 
 function isOver(): boolean {
@@ -127,8 +156,8 @@ function scroll(to: URL, how: Change["scroll"]): void {
   if (how === "stay") {
     return;
   }
-  const kept = how === "restore" ? sessionStorage.getItem(PLACES + entry) : null;
-  const target = document.getElementById(decodeURIComponent(to.hash.slice(1)));
+  const kept = how === "restore" ? placeOf(entry) : null;
+  const target = targetOf(to);
   if (kept !== null) {
     const [x = 0, y = 0] = kept.split(" ").map(Number);
     self.scrollTo(x, y);
@@ -186,7 +215,9 @@ async function visit(to: URL, change: Change): Promise<void> {
   turn += 1;
   const own = turn;
   const isNow = (): boolean => own === turn;
-  const answer = await answerOf(to, change).catch(() => null);
+  // Another site has no page for the router, and an address that works once is not asked for twice.
+  const isHere = to.origin === location.origin;
+  const answer = isHere ? await answerOf(to, change).catch(() => null) : null;
   if (!isNow()) {
     return;
   }
