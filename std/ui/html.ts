@@ -199,12 +199,14 @@ export class Page {
   /** Takes the elements of the head that no chunk has had. */
   takeHead(): string {
     const title = this.#title === null ? "" : `<title>${this.#title.text()}</title>`;
-    const modules = this.#modules
-      .slice(this.#sent)
-      .map((url) => `<link rel="modulepreload" href="${url}">`);
+    // A copy of the ones that are left would be on the heap: the server makes copies of lists too, and keeps them.
+    let modules = "";
+    for (let place = this.#sent; place < this.#modules.length; place += 1) {
+      modules += `<link rel="modulepreload" href="${this.#modules[place]}">`;
+    }
     this.#sent = this.#modules.length;
     const head = this.head.map(([, content]) => content.text()).join("");
-    const all = title + head + modules.join("") + this.#takeLeft();
+    const all = title + head + modules + this.#takeLeft();
     this.#title = null;
     this.head = [];
     return all;
