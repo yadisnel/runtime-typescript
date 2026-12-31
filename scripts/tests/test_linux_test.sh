@@ -79,6 +79,13 @@ log=$(cat "$FAKE_LOG")
 [[ $log == *"--platform linux/amd64"* ]] || fail "x64 does not run on linux/amd64: $log"
 [[ $log != *"seccomp="* ]] || fail "--no-io-uring still applies the profile: $log"
 
+[[ $log != *"docker.sock"* ]] || fail "the Docker of the machine is there without --docker: $log"
+
+run "$checkout" "$with_docker" --docker /a/client -- true
+log=$(cat "$FAKE_LOG")
+[[ $log == *"--network host"*"docker.sock:/var/run/docker.sock"*"/a/client:/usr/local/bin/docker:ro"* ]] ||
+  fail "--docker does not give the Docker of the machine: $log"
+
 other=$work/other
 make_checkout "$other"
 run "$other" "$with_docker" --target linux-arm64 -- true
