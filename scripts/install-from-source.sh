@@ -41,7 +41,7 @@ libraries=$folder/lib/rt/$name-musl
 objects=$folder/sysroot/musl-$name/lib
 rust=$(rustc --print sysroot)/lib/rustlib/$triple/lib
 mkdir -p "$folder/bin" "$libraries" "$objects"
-for part in std debug; do
+for part in std debug crates; do
   if [[ -d $folder/$part ]]; then
     find "$folder/$part" -mindepth 1 -delete
   fi
@@ -51,6 +51,11 @@ done
 install -m 0755 "$target/release/rt" "$folder/bin/rt"
 cp -R "$root/std/." "$folder/std/"
 cp -R "$root/toolchain/debug/." "$folder/debug/"
+# What a Rust crate of a project uses.
+for name in rt-native rt-export rt-export-syn; do
+  cp -R "$root/crates/$name" "$folder/crates/$name"
+done
+cp "$root/crates/rt-native/toolchain.toml" "$folder/crates/Cargo.toml"
 cp "$built/librt_start.a" "$libraries/librt_runtime.a"
 cp "$built/librt_runtime.bc" "$libraries/librt_runtime.bc"
 find "$rust" -name 'libprofiler_builtins-*.rlib' -exec cp {} "$libraries/librt_profile.a" \;

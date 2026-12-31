@@ -11,6 +11,9 @@ use rt_names::{CLI, LINUX_ARM64, LINUX_X64, Target};
 /// The objects of musl that a static executable starts and ends with, and its libraries.
 const MUSL_FILES: [&str; 5] = ["rcrt1.o", "crti.o", "crtn.o", "libc.a", "libunwind.a"];
 
+/// The crates that a Rust crate of a project uses.
+const CRATES: [&str; 3] = ["rt-native", "rt-export", "rt-export-syn"];
+
 /// An installed toolchain.
 #[derive(Debug)]
 pub struct Toolchain {
@@ -95,6 +98,11 @@ impl Toolchain {
         copy(&toolchain.parts.join("release").join(CLI), &toolchain.folder.join("bin").join(CLI));
         copy_folder(&root().join("std"), &toolchain.folder.join("std"));
         copy_folder(&root().join("toolchain/debug"), &toolchain.folder.join("debug"));
+        let (crates, own) = (root().join("crates"), toolchain.folder.join("crates"));
+        for name in CRATES {
+            copy_folder(&crates.join(name), &own.join(name));
+        }
+        copy(&crates.join("rt-native/toolchain.toml"), &own.join("Cargo.toml"));
         toolchain.add(target());
         toolchain
     }
@@ -139,7 +147,7 @@ impl Toolchain {
     /// When a file cannot be copied.
     #[must_use]
     pub fn copied(&self, folder: &Path) -> Self {
-        for part in ["bin", "std", "lib", "sysroot"] {
+        for part in ["bin", "std", "lib", "sysroot", "crates"] {
             copy_folder(&self.folder.join(part), &folder.join(part));
         }
         Self { parts: self.parts.clone(), folder: folder.to_path_buf() }

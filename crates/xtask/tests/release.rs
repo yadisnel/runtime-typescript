@@ -51,6 +51,11 @@ fn place(root: &Path) -> Place {
         ("std/CLAUDE.md", "notes"),
         ("std/.rt/types.d.ts", "x"),
         ("toolchain/debug/rt_gdb.py", "pass\n"),
+        ("crates/rt-native/Cargo.toml", "[package]\nname = \"rt\"\nlicense.workspace = true\n"),
+        ("crates/rt-native/toolchain.toml", "[workspace]\n"),
+        ("crates/rt-export/Cargo.toml", "[package]\nname = \"rt-export\"\nlicense.workspace = true\n"),
+        ("crates/rt-export/src/lib.rs", "the attribute"),
+        ("crates/rt-export-syn/Cargo.toml", "[package]\nname = \"rt-export-syn\"\nlicense = \"MIT\"\n"),
         ("crates/rt-one/Cargo.toml", "[package]\nname = \"rt-one\"\nlicense.workspace = true\n"),
         ("crates/rt-one/NOTICE", "a notice"),
         ("crates/rt-one/src/LICENSE.rs", "code"),
@@ -132,12 +137,25 @@ fn an_archive_has_the_program_of_its_host_and_the_runtime_of_every_target() {
     let musl = ["linux-arm64", "linux-x64"].iter().flat_map(|target| {
         ["crti.o", "crtn.o", "libc.a", "libunwind.a", "rcrt1.o"].map(|file| format!("sysroot/musl-{target}/lib/{file}"))
     });
-    let first = ["LICENSE", "bin/llvm-profdata", "bin/rt", "debug/rt_gdb.py"].map(str::to_owned);
+    let first = [
+        "LICENSE",
+        "bin/llvm-profdata",
+        "bin/rt",
+        "crates/Cargo.toml",
+        "crates/rt-export-syn/Cargo.toml",
+        "crates/rt-export/Cargo.toml",
+        "crates/rt-export/src/lib.rs",
+        "crates/rt-native/Cargo.toml",
+        "crates/rt-native/toolchain.toml",
+        "debug/rt_gdb.py",
+    ]
+    .map(str::to_owned);
     let licenses = ["licenses/rt-one/NOTICE", "licenses/rust/musl.txt"].map(str::to_owned);
     let last = ["std/http/mod.ts".to_owned()];
     let wanted: Vec<String> = first.into_iter().chain(runtimes).chain(licenses).chain(last).chain(musl).collect();
     assert_eq!(names, wanted);
     assert_eq!(files["lib/rt/linux-x64-gnu/librt_runtime.a"], b"x86_64-unknown-linux-gnu");
+    assert_eq!(files["crates/Cargo.toml"], files["crates/rt-native/toolchain.toml"]);
     // Another build gives the same bytes.
     build(&mut cargo, &place, &out, ("0.2.0", DAY), LINUX_ARM64).expect("an archive");
     assert_eq!(fs::read(&path).expect("the archive"), bytes);
@@ -363,7 +381,9 @@ fn the_bill_has_every_crate_of_the_workspace_with_its_origin() {
     place(&folder);
     let small = parse(bill(&folder, "0.2.0").expect("a bill").as_bytes()).expect("JSON");
     let list = at(&small, &["components"]).as_array().expect("a list");
-    assert_eq!(list.len(), 2, "the folder of licenses is not a crate");
+    assert_eq!(list.len(), 5, "the folder of licenses is not a crate");
+    // After those that a Rust crate of a project uses.
+    let list = &list[3..];
     let license = |at_: usize| at(&list[at_], &["licenses", "0", "expression"]).as_str();
     assert_eq!((license(0), license(1)), (Some("MIT"), Some("Apache-2.0")));
     assert_eq!(at(&list[1], &["pedigree", "ancestors", "0", "version"]).as_str(), Some("abc123"));

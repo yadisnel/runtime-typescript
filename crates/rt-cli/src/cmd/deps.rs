@@ -21,6 +21,7 @@ use rt_pkg::version::Version;
 use rt_pkg::wanted::{Origin, Reference, Wanted};
 use rt_pkg::workspace::relative;
 use rt_project::project::{Project, ProjectError};
+use rt_toml::tree::{self, Value};
 
 use crate::args::{Invocation, UsageError};
 use crate::cmd::check::{in_folder, without_project};
@@ -32,6 +33,8 @@ use crate::crates::{unsafety, versions};
 /// The tables with the packages that a project needs.
 const NEEDS: &str = "dependencies";
 const DEV_NEEDS: &str = "dev-dependencies";
+/// The table with the crates of the project.
+const CRATES: &str = "crates";
 /// The folder of `rt vendor` when nobody names one.
 const VENDOR: &str = "vendor";
 /// What the source of a package of a registry starts with, in `rt.lock`.
@@ -115,6 +118,13 @@ fn spec(given: &str) -> Result<(String, Option<Requirement>), Refusal> {
     Ok((name.to_owned(), requirement.transpose()?))
 }
 
+/// The folder `path`, which the person wrote, as a place of a package of the project.
+fn from_folder(invocation: &Invocation, project: &Project, path: &str) -> Result<Origin, ProjectError> {
+    let missing = |why: String| ProjectError::Missing(format!("cannot open the folder `{path}`: {why}"));
+    let folder = in_folder(invocation, path).canonicalize().map_err(|error| missing(error.to_string()))?;
+    relative(&project.folder, &folder).map(Origin::Path).ok_or_else(|| missing("its path is not UTF-8".to_owned()))
+}
+
 /// Where the packages come from, when the command says it.
 fn place(invocation: &Invocation, project: &Project) -> Result<Option<Origin>, Refusal> {
     let references = ["--tag", "--rev", "--branch"].map(|name| invocation.value(name).map(str::to_owned));
@@ -133,10 +143,7 @@ fn place(invocation: &Invocation, project: &Project) -> Result<Option<Origin>, R
         return usage("`--tag`, `--rev` and `--branch` go with `--git`");
     }
     if let Some(path) = invocation.value("--path") {
-        let folder = in_folder(invocation, path).canonicalize();
-        let missing = |error| ProjectError::Missing(format!("cannot open the folder `{path}`: {error}"));
-        let from_here = relative(&project.folder, &folder.map_err(missing)?);
-        return Ok(from_here.map(Origin::Path));
+        return Ok(Some(from_folder(invocation, project, path)?));
     }
     if let Some(address) = invocation.value("--git") {
         return Ok(Some(Origin::Git(address.to_owned(), reference)));
@@ -145,6 +152,39 @@ fn place(invocation: &Invocation, project: &Project) -> Result<Option<Origin>, R
         return Ok(Some(Origin::Crate));
     }
     Ok(invocation.value("--registry").map(|name| Origin::Registry(Some(name.to_owned()))))
+}
+
+/// The name that a crate of Rust gives itself.
+fn name_of_crate(folder: &Path) -> Result<String, ProjectError> {
+    let path = folder.join("Cargo.toml");
+    let missing = |why: String| ProjectError::Missing(format!("cannot read `{}`: {why}", path.display()));
+    let text = fs::read_to_string(&path).map_err(|error| missing(error.to_string()))?;
+    let root = tree::parse(&text).ok();
+    match root.as_ref().and_then(|root| root.get("package")).map(|item| &item.value) {
+        Some(Value::Table(package)) => match package.get("name").map(|item| &item.value) {
+            Some(Value::String(name)) => Ok(name.clone()),
+            _ => Err(missing("it has no `package.name`".to_owned())),
+        },
+        _ => Err(missing("it has no `[package]`".to_owned())),
+    }
+}
+
+/// Adds a crate that is in a folder of this machine, which has a table of its own.
+fn added_crate(invocation: &Invocation, project: &Project, path: &str) -> Done {
+    if invocation.has("--dev") {
+        return usage("a crate with `--path` is not only for the tests: it goes without `--dev`");
+    }
+    let asked = invocation.arguments.iter().map(|given| spec(given)).collect::<Result<Vec<_>, _>>()?;
+    let name = match asked.as_slice() {
+        [] => name_of_crate(&in_folder(invocation, path))?,
+        [(name, None)] => name.clone(),
+        [_] => return usage("a crate with `--path` has the version of its folder"),
+        _ => return usage("`--path` and `--git` have one package"),
+    };
+    let wanted = Wanted { origin: from_folder(invocation, project, path)?, requirement: Requirement::any() };
+    let text = edit::set(&text_of(project)?, &[CRATES], &name, &wanted.to_string()).map_err(ProjectError::Missing)?;
+    let said = format!("[{CRATES}] {} = {wanted}\n", edit::key(&name));
+    Ok(note(invocation, said + &changed(invocation, project, &text)?))
 }
 
 /// What `rt.toml` gets for a package that the command names.
@@ -176,6 +216,10 @@ fn wanted(
 
 fn added(invocation: &Invocation) -> Done {
     let project = project(invocation)?;
+    let is_alone = ["--git", "--registry"].iter().all(|name| !invocation.has(name));
+    if let Some(path) = invocation.value("--path").filter(|_| invocation.has("--crate") && is_alone) {
+        return added_crate(invocation, &project, path);
+    }
     let origin = place(invocation, &project)?;
     let mut session = open(invocation, &project)?;
     let mut asked = invocation.arguments.iter().map(|given| spec(given)).collect::<Result<Vec<_>, _>>()?;
@@ -217,14 +261,20 @@ fn removed(invocation: &Invocation) -> Done {
         return usage("`rt remove` needs the name of a package");
     }
     let packages = &project.manifest.packages;
-    let has = |name: &String| packages.needs.iter().chain(&packages.dev_needs).any(|(need, _)| need == name);
+    let is_crate = |name: &String| match project.manifest.get(CRATES) {
+        Some(Value::Table(table)) => table.get(name).is_some(),
+        _ => false,
+    };
+    let is_package = |name: &String| packages.needs.iter().chain(&packages.dev_needs).any(|(need, _)| need == name);
+    let has = |name: &String| is_package(name) || is_crate(name);
     if let Some(name) = invocation.arguments.iter().find(|name| !has(name)) {
         return usage(format!("`rt.toml` has no dependency `{name}`"));
     }
     let mut text = text_of(&project)?;
     for name in &invocation.arguments {
-        let new = edit::unset(&text, &[NEEDS], name).and_then(|text| edit::unset(&text, &[DEV_NEEDS], name));
-        text = new.map_err(ProjectError::Missing)?;
+        for table in [NEEDS, DEV_NEEDS, CRATES] {
+            text = edit::unset(&text, &[table], name).map_err(ProjectError::Missing)?;
+        }
     }
     let said = changed(invocation, &project, &text)?;
     Ok(note(invocation, said))

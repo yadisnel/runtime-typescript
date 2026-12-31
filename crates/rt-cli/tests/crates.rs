@@ -260,6 +260,33 @@ fn a_crate_of_the_registry_is_in_the_lock() {
     assert!(!read(&project, "rt.lock").contains("[[crate]]"));
 }
 
+#[test]
+fn a_crate_of_the_project_is_added_and_removed() {
+    let project = app(MAIN, LIBRARY);
+    project.write("rt.toml", MANIFEST.as_bytes());
+    let said = "[crates] image-tools = { path = \"native/image\" }\n";
+    assert_eq!(project.rt("add image-tools --crate --path native/image"), Ran::new(0, "", said));
+    assert_eq!(project.rt("check --offline").code, 0);
+    assert_eq!(project.rt("remove image-tools"), Ran::new(0, "", ""));
+    assert!(!read(&project, "rt.toml").contains("image-tools"));
+    // The crate says its own name.
+    assert_eq!(project.rt("add --crate --path native/image"), Ran::new(0, "", said));
+    for (line, why) in [
+        ("add image-tools@1 --crate --path native/image", "has the version of its folder"),
+        ("add one two --crate --path native/image", "have one package"),
+        ("add --crate --path native/image --dev", "without `--dev`"),
+        ("add --crate --path native/image --git x", "comes from one place"),
+    ] {
+        let ran = project.rt(line);
+        assert!(ran.code == 2 && ran.err.contains(why), "{line}: {}", ran.err);
+    }
+    project.write("native/other/Cargo.toml", b"[workspace]\n");
+    for (folder, why) in [("native/none", "cannot read"), ("native/other", "has no `[package]`")] {
+        let ran = project.rt(&format!("add --crate --path {folder}"));
+        assert!(ran.code != 0 && ran.err.contains(why), "{folder}: {}", ran.err);
+    }
+}
+
 /// The Adler-32 of zlib, declared as the contract says.
 const CHECKSUMS: &str = "\
 declare module \"c:checksums\" {

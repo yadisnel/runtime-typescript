@@ -8,7 +8,7 @@ Commands and the dependency specification syntax of `rt.toml`.
 rt add <spec>… [--dev] [--path <dir>] [--git <url> --tag|--rev|--branch <ref>] [--crate] [--registry <name>]
 ```
 
-Adds dependencies to `rt.toml`, resolves and updates `rt.lock`. A spec is `name`, `name@^2.1`, `@scope/name@1.4.0`; without a requirement it writes `^` and the highest version. `--dev` writes to `[dev-dependencies]`, `--registry` names a registry of `[registries]`, and `--crate` adds a Rust crate. With `--path` or `--git` the name may be left out: it is that of the package found there. A file that does not resolve afterwards is left as it was. The rest of the text of `rt.toml` does not change. An npm-only name fails with `dep::npm` and the `rt:*` alternative.
+Adds dependencies to `rt.toml`, resolves and updates `rt.lock`. A spec is `name`, `name@^2.1`, `@scope/name@1.4.0`; without a requirement it writes `^` and the highest version. `--dev` writes to `[dev-dependencies]`, `--registry` names a registry of `[registries]`, and `--crate` adds a Rust crate. With `--path` or `--git` the name may be left out: it is that of the package found there. `--crate` with `--path` writes the folder of the crate to `[crates]`, and it takes neither a requirement nor `--dev`. A file that does not resolve afterwards is left as it was. The rest of the text of `rt.toml` does not change. An npm-only name fails with `dep::npm` and the `rt:*` alternative.
 
 ### `rt remove`
 

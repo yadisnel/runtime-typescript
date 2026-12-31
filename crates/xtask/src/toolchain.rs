@@ -21,6 +21,10 @@ const RUNTIME: (&str, &str) = ("librt_start.a", "librt_runtime.a");
 const BITCODE: &str = "librt_runtime.bc";
 /// How the name starts of the library of `rustc` that writes the profile of a program, and its name in the archive.
 const PROFILE: (&str, &str) = ("libprofiler_builtins-", "librt_profile.a");
+/// The crates that a Rust crate of a project uses, each one in its folder of `crates/`.
+const CRATES: [&str; 3] = ["rt-native", "rt-export", "rt-export-syn"];
+/// The manifest of their workspace in an installed toolchain.
+const CRATES_MANIFEST: &str = "crates/rt-native/toolchain.toml";
 /// The program of LLVM that reads the profiles.
 const PROFDATA: &str = "llvm-profdata";
 /// The variable of `rtc-llvm-sys` with the folder of the static LLVM.
@@ -163,6 +167,11 @@ pub fn collect(place: &Place, host: Target) -> Result<Files, String> {
     }
     add_folder(&mut files, &place.root.join("std"), "std")?;
     add_folder(&mut files, &place.root.join("toolchain/debug"), "debug")?;
+    for name in CRATES {
+        let folder = format!("crates/{name}");
+        add_folder(&mut files, &place.root.join(&folder), &folder)?;
+    }
+    files.insert("crates/Cargo.toml".to_owned(), read(&place.root.join(CRATES_MANIFEST))?);
     add_licenses(&mut files, &place.root)?;
     Ok(files)
 }
