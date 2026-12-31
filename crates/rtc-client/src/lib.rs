@@ -65,8 +65,21 @@ pub struct Settings<'a> {
     pub served: &'a dyn Fn(&str, &[u8]) -> String,
 }
 
+/// Where the code of a module comes from, from a place of its text to the next one that says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mapping {
+    /// The line of the text, from 0.
+    pub line: u32,
+    /// The column, from 0, in UTF-16 code units.
+    pub column: u32,
+    /// The file of the program.
+    pub file: usize,
+    /// The place of the code there, in bytes.
+    pub offset: u32,
+}
+
 /// A module of the browser.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Code {
     /// The name that it is served by.
     pub name: String,
@@ -74,6 +87,8 @@ pub struct Code {
     pub text: String,
     /// The names of the modules that it imports.
     pub imports: Vec<String>,
+    /// Where its code comes from, in the order of its text; nothing for the runtime.
+    pub mappings: Vec<Mapping>,
 }
 
 /// The JavaScript of a program.
@@ -124,9 +139,9 @@ fn written(program: &Program, linked: Linked, settings: &Settings<'_>) -> Client
         let name = own.map_or_else(|| RUNTIME_NAME.to_owned(), |module| short_name(&module.name));
         let used: Vec<usize> = chunk.imports.keys().copied().collect();
         let known = chunk.exports.clone();
-        let text = print::chunk(chunk, &modules, &exports, settings.is_release);
+        let (text, mappings) = print::chunk(chunk, &modules, &exports, settings.is_release);
         let imports = used.iter().map(|other| modules[*other].name.clone()).collect();
-        modules.push(Code { name: (settings.served)(&name, text.as_bytes()), text, imports });
+        modules.push(Code { name: (settings.served)(&name, text.as_bytes()), text, imports, mappings });
         exports.push(known);
     }
     Client { modules, wanted: linked.wanted, runtime, ..Client::default() }

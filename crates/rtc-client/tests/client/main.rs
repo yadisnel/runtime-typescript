@@ -4,5 +4,6 @@ mod emit;
 mod events;
 mod fields;
 mod islands;
+mod mappings;
 mod runs;
 mod support;

@@ -298,3 +298,34 @@ fn the_code_of_the_browser_has_no_type_error() {
     let of_types: Vec<_> = analysis.found.iter().filter(|one| !one.code.starts_with("strict::")).collect();
     assert!(of_types.is_empty(), "{of_types:#?}");
 }
+
+/// The text of the module of the server with the source maps, none for a program that does not have it.
+fn maps(analysis: &Analysis) -> Option<String> {
+    let mut modules = analysis.checked.program.modules.iter();
+    modules.find(|module| module.name == "rt:trace/module_maps.ts").map(|module| format!("{:?}", module.ast))
+}
+
+/// They say how the program is written, so no file that the browser may ask for has them or names them.
+#[test]
+fn the_source_maps_stay_in_the_server() {
+    let endpoint = "[observability.errors]\nendpoint = \"https://key@errors.example/1\"\n";
+    for is_release in [false, true] {
+        let mut provider = MemoryProvider::default();
+        add_files(&mut provider, &root().join("e2e/programs/islands"), Path::new("/p"));
+        let analysis = built_with(endpoint, provider, is_release);
+        assert_eq!(found(&analysis), []);
+        let kept = maps(&analysis).expect("the maps");
+        let likes = analysis.assets.outputs.iter().find(|output| output.name.starts_with("likes."));
+        let likes = &likes.expect("the module of an island").name;
+        assert!(kept.contains(likes.as_str()) && kept.contains("mappings"), "{likes} in {kept}");
+        assert!(kept.contains("likes.tsx"), "{kept}");
+        for output in &analysis.assets.outputs {
+            let text = String::from_utf8_lossy(&output.plain);
+            assert!(!output.name.contains(".map"), "{}", output.name);
+            for part in ["sourceMappingURL", "mappings", ".tsx"] {
+                assert!(!text.contains(part), "{part} in {}", output.name);
+            }
+        }
+        assert_eq!(maps(&example(is_release)), None, "nobody asks for the errors");
+    }
+}

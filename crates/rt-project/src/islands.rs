@@ -2,7 +2,7 @@
 
 use rtc_assets::manifest::address;
 use rtc_assets::output::{Output, hashed};
-use rtc_client::islands::{Island, follow, found, has_links, mark, place};
+use rtc_client::islands::{Island, follow, found, has_links, keep_maps, mark, place};
 use rtc_client::props::{NotSerializable, check};
 use rtc_client::{Client, Functions, Live, Problem, Settings, Wanted, misplaced, write};
 use rtc_diag::Code;
@@ -17,6 +17,7 @@ use rtc_types::ir::{Program, ServerFunction};
 use crate::assets::Making;
 use crate::beacons::Beacons;
 use crate::project::Project;
+use crate::source_maps::{self, Written};
 use crate::text_names::Misfit;
 
 /// What the end of the address of a module says before the name of its island.
@@ -43,10 +44,10 @@ pub(crate) struct Browser {
 }
 
 /// Writes the modules of the islands of `checked`, and in their calls where each one is. A program with type errors has
-/// none. `own` are the files of the project.
-pub(crate) fn browser(
+/// none. `own` are the files of the project, and `written` gives any of the program.
+pub(crate) fn browser<'a>(
     checked: &mut Checked,
-    own: &[usize],
+    (own, written): (&[usize], &dyn Fn(usize) -> Written<'a>),
     (context, files): (&Context, &dyn SourceProvider),
     making: Making<'_>,
     project: &Project,
@@ -89,9 +90,7 @@ pub(crate) fn browser(
         misfits = outside(checked, own, &client.live);
     }
     let outputs = if !matches!(making, Making::Types) && misfits.is_empty() {
-        if let Some(runtime) = client.runtime.filter(|_| has_links).and_then(|at| client.modules.get(at)) {
-            follow(&mut checked.program, &address(&runtime.name, base));
-        }
+        tell_server(&mut checked.program, &client, (has_links, base), written);
         let exported = exported.iter().map(|(island, _)| *island);
         outputs(checked, exported, client, base)
     } else {
@@ -111,6 +110,22 @@ fn callable(program: &Program) -> Vec<ServerFunction> {
         ServerFunction { name: function_name(path, &function.export), ..function.clone() }
     };
     program.callable.iter().map(named).collect()
+}
+
+/// Writes in the code of the server where the runtime of `client` is, when the pages have links, and the source maps of
+/// the modules.
+fn tell_server<'a>(
+    program: &mut Program,
+    client: &Client,
+    (has_links, base): (bool, &str),
+    written: &dyn Fn(usize) -> Written<'a>,
+) {
+    if let Some(runtime) = client.runtime.filter(|_| has_links).and_then(|at| client.modules.get(at)) {
+        follow(program, &address(&runtime.name, base));
+    }
+    keep_maps(program, |program| {
+        source_maps::text(&client.modules, written, &|file, offset| program.written_at(file, offset))
+    });
 }
 
 /// The modules of `client`, once the call of each of the `islands` says where its own is.

@@ -29,6 +29,7 @@ pub mod rtx;
 mod schedules;
 pub mod schema;
 pub mod settings;
+mod source_maps;
 pub mod sql;
 pub mod templates;
 mod text_format;

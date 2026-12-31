@@ -21,6 +21,9 @@ const NAVIGATION: [&str; 2] = ["Link", "useRouter"];
 /// The module with the routes of the program, and its constant with the address of what follows the links.
 const ROUTES: &str = "rt:ui/routes.ts";
 const ROUTER: &str = "ROUTER";
+/// The module with the source maps of the modules of the browser, and its constant.
+const MAPS: &str = "rt:trace/module_maps.ts";
+const MODULE_MAPS: &str = "MODULE_MAPS";
 /// How many arguments a program gives at most: the component and the options.
 const GIVEN: usize = 2;
 
@@ -68,16 +71,29 @@ pub fn has_links(program: &Program) -> bool {
 
 /// Writes in the module `rt:ui/routes` that the module at `address` follows the links.
 pub fn follow(program: &mut Program, address: &str) {
-    let Some(module) = program.modules.iter_mut().find(|module| module.name == ROUTES) else { return };
+    write_constant(program, (ROUTES, ROUTER), address);
+}
+
+/// Gives a program that hears of the errors of its pages the source maps that `text` makes.
+pub fn keep_maps(program: &mut Program, text: impl FnOnce(&Program) -> String) {
+    if program.modules.iter().any(|module| module.name == MAPS) {
+        let text = text(program);
+        write_constant(program, (MAPS, MODULE_MAPS), &text);
+    }
+}
+
+/// Gives the text `value` to the constant `name` that the module `of` exports.
+fn write_constant(program: &mut Program, (of, name): (&str, &str), value: &str) {
+    let Some(module) = program.modules.iter_mut().find(|module| module.name == of) else { return };
     for item in &mut module.ast.body {
         let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item else { continue };
         let Decl::Var(var) = &mut export.decl else { continue };
         for declarator in &mut var.decls {
-            if let (Pat::Ident(name), Some(Expr::Lit(Lit::Str(text)))) =
+            if let (Pat::Ident(declared), Some(Expr::Lit(Lit::Str(text)))) =
                 (&declarator.name, declarator.init.as_deref_mut())
-                && &*name.id.sym == ROUTER
+                && *declared.id.sym == *name
             {
-                text.value = address.into();
+                text.value = value.into();
             }
         }
     }

@@ -16,6 +16,8 @@ pub(crate) struct Chunk {
     /// The module that gives it its name, none for the runtime.
     pub file: Option<usize>,
     pub stmts: Vec<Stmt>,
+    /// The files of the program that it has, each with its first statement.
+    pub files: Vec<(usize, usize)>,
     /// The variables that it takes from each other chunk, by its index: all of them are before this one.
     pub imports: BTreeMap<usize, BTreeSet<u32>>,
     /// The variables that others take, each with the name that it has for them.
@@ -372,6 +374,9 @@ impl<'p, 'r> Linker<'p, 'r> {
         };
         let mut chunk = Chunk { file, ..Chunk::default() };
         for unit in units {
+            if let Key::Program(file) = self.units[*unit].key {
+                chunk.files.push((file, chunk.stmts.len()));
+            }
             for item in std::mem::take(&mut self.units[*unit].items) {
                 // The names of what was taken are still asked for.
                 let mut stmt = item.stmt.clone();

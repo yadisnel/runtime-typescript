@@ -28,6 +28,7 @@ use crate::disk::Once;
 use crate::links::WithRoutes;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
+use crate::source_maps::Written;
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
 use crate::{
@@ -207,11 +208,10 @@ pub(crate) fn built(
     let stills = router.as_ref().map(|router| router.still.clone()).unwrap_or_default();
     let records = records_of(project)?;
     let (graph, Typed { mut checked, ids: typed, origins }) = with_rows(graph, &mut sources, router, &records);
-    let classes = assets::classes::misfits(&mut checked, |file| broken.contains(&typed[file]));
-    found.extend(classes.into_iter().map(|misfit| of_misfit(misfit, &typed)));
-    found.extend(of_types(&checked, &typed));
-    found.extend(of_calls(&mut checked, &typed, &origins));
-    let browser = islands::browser(&mut checked, &own_files(&graph, &typed), (context, files), making, project);
+    found.extend(of_checks(&mut checked, &typed, &origins, &broken));
+    let text_of = |file: usize| Written { name: name(&graph.modules[typed[file]]), text: &sources[typed[file]].text };
+    let own = own_files(&graph, &typed);
+    let browser = islands::browser(&mut checked, (&own, &text_of), (context, files), making, project);
     found.extend(browser.misfits.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     assets.outputs.extend(browser.outputs);
     found = with_habits(found, &habits);
@@ -371,6 +371,20 @@ fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
 
 fn of_graph(d: &GraphDiagnostic) -> Diagnostic {
     place(d.code, &d.message, (d.index, d.start, d.end), "")
+}
+
+/// What is wrong in the code of a program. The style sheets of `broken` have errors of their own.
+fn of_checks(
+    checked: &mut Checked,
+    typed: &[usize],
+    origins: &[rtc_types::Origin],
+    broken: &[usize],
+) -> Vec<Diagnostic> {
+    let classes = assets::classes::misfits(checked, |file| broken.contains(&typed[file]));
+    let mut found: Vec<Diagnostic> = classes.into_iter().map(|misfit| of_misfit(misfit, typed)).collect();
+    found.extend(of_types(checked, typed));
+    found.extend(of_calls(checked, typed, origins));
+    found
 }
 
 /// The type errors and the strict rules.

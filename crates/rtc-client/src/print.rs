@@ -8,20 +8,26 @@ use rtc_swc::ast::{
 };
 use rtc_swc::codegen::text_writer::JsWriter;
 use rtc_swc::codegen::{Config, Emitter};
+use rtc_swc::common::source_map::LineCol;
 use rtc_swc::common::sync::Lrc;
-use rtc_swc::common::{DUMMY_SP, SourceMap};
+use rtc_swc::common::{BytePos, DUMMY_SP, SourceMap};
 use rtc_syntax::parse::{FileKind, parse_whole};
 
 use crate::link::Chunk;
-use crate::{Code, parens, rename, tree};
+use crate::{Code, Mapping, parens, rename, tree};
 
 /// The tree of a file of `std/`.
 pub(crate) fn parse(text: &str) -> Option<Module> {
     parse_whole(text, FileKind::Ts)
 }
 
-/// The text of `chunk`, whose imports are of `modules`, which export `exports`.
-pub(crate) fn chunk(chunk: Chunk, modules: &[Code], exports: &[BTreeMap<u32, String>], is_release: bool) -> String {
+/// The text of `chunk`, whose imports are of `modules`, which export `exports`, and where its code comes from.
+pub(crate) fn chunk(
+    chunk: Chunk,
+    modules: &[Code],
+    exports: &[BTreeMap<u32, String>],
+    is_release: bool,
+) -> (String, Vec<Mapping>) {
     let body = chunk.stmts.into_iter().map(ModuleItem::Stmt).collect();
     let mut module = Module { body, ..Module::default() };
     let imported = chunk.imports.iter().flat_map(|(from, numbers)| numbers.iter().map(move |number| (from, number)));
@@ -35,11 +41,54 @@ pub(crate) fn chunk(chunk: Chunk, modules: &[Code], exports: &[BTreeMap<u32, Str
         import_from(&modules[*from].name, specifiers.collect())
     });
     let imports: Vec<ModuleItem> = imports.collect();
+    let before = imports.len();
     module.body.splice(0..0, imports);
     if !chunk.exports.is_empty() {
         module.body.push(export(&chunk.exports, &names));
     }
-    text(&module, is_release)
+    let files: Vec<(usize, usize)> = chunk.files.iter().map(|(file, first)| (*file, first + before)).collect();
+    joined(module.body, &files, is_release)
+}
+
+/// The text of `body`, where each of `files` begins at a statement. The places of each file count from its own start, so
+/// the statements of each one are written apart.
+fn joined(mut body: Vec<ModuleItem>, files: &[(usize, usize)], is_release: bool) -> (String, Vec<Mapping>) {
+    let mut parts = Vec::new();
+    for (file, first) in files.iter().skip(1).rev() {
+        parts.push((Some(*file), body.split_off(*first)));
+    }
+    parts.push((files.first().map(|(file, _)| *file), body));
+    let (mut out, mut mappings) = (String::new(), Vec::new());
+    for (file, body) in parts.into_iter().rev() {
+        if !out.is_empty() && !out.ends_with([';', '\n']) {
+            out.push(';');
+        }
+        let (text, places) = text(&Module { body, ..Module::default() }, is_release);
+        if let Some(file) = file {
+            add(&mut mappings, &places, (file, &out));
+        }
+        out.push_str(&text);
+    }
+    (out, mappings)
+}
+
+fn index(count: usize) -> u32 {
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+/// Adds the places of a text of `file` that goes after `before`.
+fn add(mappings: &mut Vec<Mapping>, places: &[(BytePos, LineCol)], (file, before): (usize, &str)) {
+    let last = before.rsplit('\n').next().unwrap_or_default();
+    let (lines, columns) = (index(before.matches('\n').count()), index(last.encode_utf16().count()));
+    for (at, LineCol { line, col }) in places.iter().filter(|(at, _)| *at < BytePos::PLACEHOLDER) {
+        let column = if *line == 0 { col + columns } else { *col };
+        let mapping = Mapping { line: line + lines, column, file, offset: at.0.saturating_sub(1) };
+        // The end of a part is where the next one begins, which is what is there.
+        if mappings.last().is_some_and(|last| (last.line, last.column) == (mapping.line, mapping.column)) {
+            mappings.pop();
+        }
+        mappings.push(mapping);
+    }
 }
 
 fn named(name: &str) -> ModuleExportName {
@@ -86,16 +135,17 @@ fn export(exports: &BTreeMap<u32, String>, names: &HashMap<u32, String>) -> Modu
     }))
 }
 
-fn text(module: &Module, is_release: bool) -> String {
+/// The text of `module`, and which byte of its file each place comes from.
+fn text(module: &Module, is_release: bool) -> (String, Vec<(BytePos, LineCol)>) {
     let map = Lrc::new(SourceMap::default());
-    let mut out = Vec::new();
+    let (mut out, mut places) = (Vec::new(), Vec::new());
     let mut emitter = Emitter {
         cfg: Config::default().with_minify(is_release),
         cm: map.clone(),
         comments: None,
-        wr: JsWriter::new(map, "\n", &mut out, None),
+        wr: JsWriter::new(map, "\n", &mut out, Some(&mut places)),
     };
     // A `Vec` takes all that is written.
     let _ = emitter.emit_module(module);
-    String::from_utf8(out).unwrap_or_default()
+    (String::from_utf8(out).unwrap_or_default(), places)
 }
