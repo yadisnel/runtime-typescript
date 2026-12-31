@@ -1,4 +1,5 @@
 server/events 0 false
+[object EventSource]
 open 1 true
 message "a\nb" [] server
 other "c" [1] server

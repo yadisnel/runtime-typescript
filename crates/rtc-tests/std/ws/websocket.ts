@@ -71,6 +71,7 @@ async function spoken(): Promise<void> {
   const socket = new WebSocket(`http://${PLACE}/socket`, ["other", "chat"]);
   socket.binaryType = "arraybuffer";
   lines.push(`${socket.url.replace(PLACE, "server")} ${socket.readyState} [${socket.protocol}]`);
+  lines.push(Object.prototype.toString.call(socket));
   thrown("too soon", () => socket.send("a"));
   socket.onopen = (event) => {
     lines.push(`${event.type} ${socket.readyState} ${socket.protocol} ${socket.extensions}`);

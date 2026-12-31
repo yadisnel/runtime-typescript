@@ -1,4 +1,5 @@
 ws://server/socket 0 []
+[object WebSocket]
 too soon: InvalidStateError
 open 1 chat permessage-deflate
 message [1 2] ws://server true

@@ -60,6 +60,10 @@ export class EventSource extends EventTarget {
     unattended(this.#run());
   }
 
+  get [Symbol.toStringTag](): string {
+    return "EventSource";
+  }
+
   get url(): string {
     return this.#url.href;
   }

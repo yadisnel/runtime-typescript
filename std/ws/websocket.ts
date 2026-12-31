@@ -137,6 +137,10 @@ export class WebSocket extends EventTarget {
     unattended(this.#run(protocolsOf(protocols)));
   }
 
+  get [Symbol.toStringTag](): string {
+    return "WebSocket";
+  }
+
   get url(): string {
     return this.#url.href;
   }

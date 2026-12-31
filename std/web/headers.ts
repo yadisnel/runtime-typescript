@@ -138,6 +138,10 @@ export class Headers {
     }
   }
 
+  get [Symbol.toStringTag](): string {
+    return "Headers";
+  }
+
   append(name: string, value: string): void {
     const key = nameOf(name);
     const given = valueOf(name, value);

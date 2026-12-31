@@ -38,6 +38,7 @@ function refused(url: string): string {
 export async function run(): Promise<string> {
   const source = new EventSource(`${SERVER}/events`);
   lines.push(`${source.url.replace(SERVER, "server")} ${source.readyState} ${source.withCredentials}`);
+  lines.push(Object.prototype.toString.call(source));
   await noted(source);
   await noted(new EventSource(`${SERVER}/json`));
   const closed = new EventSource(`${SERVER}/events`);

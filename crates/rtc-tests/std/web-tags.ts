@@ -5,6 +5,16 @@ function tag(value: unknown): string {
   return Object.prototype.toString.call(value);
 }
 
+/** The controllers, that a program gets only from their streams. */
+function controllers(): unknown[] {
+  const given: unknown[] = [];
+  new ReadableStream<string>({ start: (controller) => void given.push(controller) });
+  new WritableStream<string>({ start: (controller) => void given.push(controller) });
+  new TransformStream<string, string>({ start: (controller) => void given.push(controller) });
+  const bytes = new ReadableStream({ type: "bytes", start: (controller) => void given.push(controller) });
+  return [...given, bytes.getReader({ mode: "byob" })];
+}
+
 export function run(): string {
   const { readable, writable } = new TransformStream<string, string>();
   const controller = new AbortController();
@@ -34,6 +44,18 @@ export function run(): string {
     new TransformStream(),
     new ByteLengthQueuingStrategy({ highWaterMark: 1 }),
     new CountQueuingStrategy({ highWaterMark: 1 }),
+    new Headers(),
+    new Headers().entries(),
+    new URLPattern({ pathname: "/a" }),
+    new Blob(),
+    new File([], "a"),
+    new FormData(),
+    crypto,
+    crypto.subtle,
+    performance,
+    performance.mark("a"),
+    performance.measure("b"),
+    ...controllers(),
   ];
   return values.map((value) => tag(value)).join("\n");
 }
