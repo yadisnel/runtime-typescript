@@ -2,6 +2,7 @@
 //! before it runs any code of the project.
 
 use std::io::{self, Read, Write as _};
+use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
@@ -46,6 +47,11 @@ struct Written {
     err: Vec<u8>,
 }
 
+/// This program. On Linux it is the one that runs, also when another version has taken its place in the middle of a build.
+fn itself() -> io::Result<PathBuf> {
+    if cfg!(target_os = "linux") { Ok(PathBuf::from("/proc/self/exe")) } else { std::env::current_exe() }
+}
+
 /// Runs `request` in a worker with `limits`. What its functions print goes to the standard error.
 ///
 /// # Errors
@@ -65,7 +71,7 @@ fn broken(reason: Reason) -> Answer {
 
 /// How the worker ended and what it wrote; none when its time ended first.
 fn ended(request: &Request, limits: Limits) -> io::Result<Option<(ExitStatus, Written)>> {
-    let mut child = Command::new(std::env::current_exe()?)
+    let mut child = Command::new(itself()?)
         .arg(WORKER)
         .arg(limits.memory.to_string())
         .arg(limits.time.as_millis().to_string())

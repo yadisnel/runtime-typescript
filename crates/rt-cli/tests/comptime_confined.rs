@@ -5,6 +5,9 @@
 mod support;
 mod toolchain;
 
+use std::fs;
+use std::process::{Command, Stdio};
+
 use support::{MANIFEST, Project, Ran};
 use toolchain::install;
 
@@ -94,4 +97,16 @@ fn the_results_come_from_the_cache_until_a_file_changes() {
     assert!(project.rt(BUILD).err.contains("built `dist/app`"));
     project.write("data/a.txt", b"third");
     explained("evaluated");
+}
+
+#[test]
+fn a_build_goes_on_when_another_rt_takes_the_place_of_its_own() {
+    let project = project("", "() => 1 + 1");
+    let program = project.0.join("toolchain/bin/rt");
+    let mut command = Command::new(&program);
+    command.args(BUILD.split_whitespace()).current_dir(&project.0).env("XDG_CACHE_HOME", project.0.join("user-cache"));
+    let build = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().expect("rt runs");
+    fs::remove_file(&program).expect("rt was there");
+    let ran = Ran::of(&build.wait_with_output().expect("the end of the build"));
+    assert_eq!(ran.code, 0, "{}", ran.err);
 }

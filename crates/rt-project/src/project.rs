@@ -266,8 +266,10 @@ fn nearest(start: &Path) -> Result<PathBuf, ProjectError> {
     })
 }
 
-/// The folder of the toolchain, which holds `bin/rt` and `std/`.
+/// The folder of the toolchain, which holds `bin/rt` and `std/`, also when another `rt` has taken the place of this one:
+/// Linux gives then the path that this one had, with a mark in the name of its file.
 pub fn toolchain() -> PathBuf {
-    let program = std::env::current_exe().and_then(std::fs::canonicalize).unwrap_or_default();
+    let program = std::env::current_exe().unwrap_or_default();
+    let program = program.canonicalize().unwrap_or(program);
     program.ancestors().nth(2).map(Path::to_path_buf).unwrap_or_default()
 }
