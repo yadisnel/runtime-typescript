@@ -17,7 +17,7 @@ use rtc_types::numeric::Native;
 use crate::facts::{Facts, Numeric, Operands, is_of_ui, node, operator_of};
 use crate::jsx::Elements;
 use crate::numbers::{self, Numbers};
-use crate::{enums, tree};
+use crate::{enums, hmr, tree};
 
 /// Something of the code of an island that a browser cannot run.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,16 +42,19 @@ const ISLAND: &str = "island";
 pub(crate) const UI: &str = "rt:ui";
 
 /// The module of `file` as JavaScript, whose imports and exports are still those of the program. `messages` are the names
-/// of those that its calls make.
+/// of those that its calls make. One that is hot keeps its signals when `rt dev` changes its code.
 pub(crate) fn module(
     (program, types): (&Program, &mut Interner),
     file: usize,
     messages: &HashMap<(usize, Span), String>,
-    is_release: bool,
+    (is_release, is_hot): (bool, bool),
 ) -> (Module, Vec<Problem>) {
     let facts = crate::facts::read(program, types, file);
     let Some(module) = program.module(file) else { return (Module::default(), Vec::new()) };
     let mut ast = module.ast.clone();
+    if is_hot {
+        hmr::keep(program, types, file, &mut ast);
+    }
     let mut emit = Emit {
         program: Some(program),
         file,

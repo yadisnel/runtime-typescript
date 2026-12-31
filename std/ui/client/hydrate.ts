@@ -5,11 +5,13 @@ import {
   importModule,
   IntersectionObserver,
   isDevelopment,
+  location,
   requestIdleCallback,
 } from "./dom.ts";
 import { close, type Element, inside, Place, put } from "./elements.ts";
 import { fail } from "./failures.ts";
-import { tell } from "./kept.ts";
+import { keeping, valuesOf } from "./hot.ts";
+import { restore, tell, written } from "./kept.ts";
 import { Mismatch, onError, own, root, untrack } from "./signals.ts";
 import { LANGUAGE, say } from "./texts.ts";
 
@@ -28,8 +30,22 @@ export const READY = "data-r";
 /** What ends each island: nothing while its module loads. */
 const islands = new WeakMap<DomElement, () => void>();
 
+/** An island whose code is at another place under `rt dev`, and where it was since the page has its build. */
+interface Moved {
+  readonly url: string;
+  readonly before: readonly string[];
+}
+
+/** Where the code of each island is now, by the place that a page may still say. */
+const places = new Map<string, string>();
+
+function placeOf(node: DomElement): string {
+  const place = node.getAttribute(MODULE) ?? "";
+  return isDevelopment ? places.get(place) ?? place : place;
+}
+
 function partsOf(node: DomElement): [file: string, name: string] {
-  const [file = "", name = ""] = (node.getAttribute(MODULE) ?? "").split("#");
+  const [file = "", name = ""] = placeOf(node).split("#");
   return [file, name];
 }
 
@@ -49,7 +65,12 @@ export function claim(id: string): DomElement {
 }
 
 /** Puts in `node` what `render` gives; what ends it. */
-function mount(node: DomElement, render: () => Element, isWritten: boolean): () => void {
+function mount(
+  node: DomElement,
+  render: () => Element,
+  isWritten: boolean,
+  values = new Map<string, unknown[]>(),
+): () => void {
   let end = (): void => {};
   try {
     root((dispose) => {
@@ -58,7 +79,8 @@ function mount(node: DomElement, render: () => Element, isWritten: boolean): () 
       [island.key, island.value] = [LANGUAGE, textsOf(node)[0]];
       onError((error) => fail(node, error));
       const place = new Place(node, isWritten ? node.firstChild : null, isWritten);
-      untrack(() => put(place, inside(node, render)));
+      const show = (): void => put(place, inside(node, render));
+      untrack(isDevelopment ? () => keeping(node, values, show) : show);
       close(place);
     });
   } catch (error) {
@@ -91,6 +113,15 @@ function start(node: DomElement, render: () => Element): () => void {
   }
 }
 
+function propsOf(node: DomElement): unknown {
+  return JSON.parse(node.getAttribute(PROPS) ?? "{}");
+}
+
+function isReady(node: DomElement): void {
+  node.setAttribute(READY, "");
+  node.dispatchEvent(new Event("rt:ready", { bubbles: true }));
+}
+
 /** Loads the module of `node` and makes it interactive, without waiting for its strategy. */
 export async function hydrate(node: DomElement): Promise<void> {
   if (islands.has(node)) {
@@ -110,10 +141,63 @@ export async function hydrate(node: DomElement): Promise<void> {
     // It was taken out of the page.
     return;
   }
-  const props: unknown = JSON.parse(node.getAttribute(PROPS) ?? "{}");
+  const props = propsOf(node);
   islands.set(node, start(node, () => component(props)));
-  node.setAttribute(READY, "");
-  node.dispatchEvent(new Event("rt:ready", { bubbles: true }));
+  isReady(node);
+}
+
+/** Puts the code at `place` in `node`, with what its signals and its fields have. */
+async function renew(node: DomElement, place: string): Promise<void> {
+  node.setAttribute(MODULE, place);
+  const end = islands.get(node);
+  if (end === undefined) {
+    // It takes its code when its strategy says.
+    return;
+  }
+  if (!node.hasAttribute(READY)) {
+    // The code before is on its way, or it failed.
+    islands.delete(node);
+    await hydrate(node);
+    return;
+  }
+  const [file, name] = partsOf(node);
+  const module = await importModule(file);
+  if (islands.get(node) !== end || node.getAttribute(MODULE) !== place) {
+    // It was taken out of the page, or it has newer code.
+    return;
+  }
+  const component = module[name] as (props: unknown) => Element;
+  const values = valuesOf(node);
+  const fields = written(node);
+  const props = propsOf(node);
+  end();
+  node.textContent = "";
+  islands.set(node, mount(node, () => component(props), false, values));
+  restore(node, fields);
+  isReady(node);
+}
+
+/** Changes the code of the islands of the page that `rt dev` built again. */
+export function follow(): void {
+  document.addEventListener("rt:hmr", (event) => {
+    event.preventDefault();
+    const { detail } = event as Event & { readonly detail: readonly Moved[] };
+    for (const { url, before } of detail) {
+      places.delete(url);
+      before.forEach((place) => places.set(place, url));
+    }
+    const all: Promise<void>[] = [];
+    for (const node of document.querySelectorAll(TAG)) {
+      const place = places.get(node.getAttribute(MODULE) ?? "");
+      if (place !== undefined) {
+        all.push(renew(node, place));
+      }
+    }
+    Promise.all(all).catch((error: Error) => {
+      console.error(error);
+      location.reload();
+    });
+  });
 }
 
 /** Ends the effects of an island. */

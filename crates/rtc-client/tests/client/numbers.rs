@@ -173,6 +173,7 @@ fn a_decimal_of_the_props_is_one_in_the_browser() {
     let Type::Object { calls, .. } = program.types.get(symbol.ty) else { panic!("a function") };
     let settings = Settings {
         is_release: false,
+        is_hot: false,
         library: &library_text,
         messages: &HashMap::new(),
         stubs: &NoStubs,

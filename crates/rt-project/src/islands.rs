@@ -1,6 +1,7 @@
 //! The islands of a project: what is wrong with them, and the modules of the browser that a build serves.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
 
 use rtc_assets::manifest::address;
 use rtc_assets::output::{Output, hashed};
@@ -20,6 +21,7 @@ use rtc_types::ir::{Callable, Program, ServerFunction};
 use crate::assets::Making;
 use crate::beacons::Beacons;
 use crate::early;
+use crate::hot::{self, Islands, Place};
 use crate::messages::{Extracted, TextFile, extracted};
 use crate::project::Project;
 use crate::source_maps::{self, Written};
@@ -51,6 +53,8 @@ pub(crate) fn prepare(graph: &mut Graph) {
 pub(crate) struct Browser {
     pub outputs: Vec<Output>,
     pub misfits: Vec<Misfit>,
+    /// What `rt dev` changes in the pages; nothing in another build.
+    pub islands: Islands,
 }
 
 /// Writes the modules of the islands of `checked`, and in their calls where each one is. A program with type errors has
@@ -59,7 +63,7 @@ pub(crate) struct Browser {
 pub(crate) fn browser<'a>(
     checked: &mut Checked,
     (own, ids, written): (&[usize], &[usize], &dyn Fn(usize) -> Written<'a>),
-    (context, files): (&Context, &dyn SourceProvider),
+    (context, files, graph): (&Context, &dyn SourceProvider, &Graph),
     making: Making<'_>,
     project: &Project,
 ) -> Browser {
@@ -87,6 +91,7 @@ pub(crate) fn browser<'a>(
     let messages = extracted(&checked.program);
     let settings = Settings {
         is_release,
+        is_hot: matches!(making, Making::Whole { .. }),
         library: &library,
         messages: &messages.ids,
         stubs: &stubs,
@@ -103,14 +108,39 @@ pub(crate) fn browser<'a>(
     if misfits.is_empty() {
         misfits = outside(checked, own, &client.live);
     }
-    let outputs = if !matches!(making, Making::Types) && misfits.is_empty() {
-        tell_server(&mut checked.program, &client, (has_links, base), written);
-        let exported = exported.iter().map(|(island, _)| *island);
-        outputs(checked, (exported, ids), (client, &messages), (base, is_release))
-    } else {
-        Vec::new()
-    };
-    Browser { outputs, misfits }
+    if matches!(making, Making::Types) || !misfits.is_empty() {
+        return Browser { misfits, ..Browser::default() };
+    }
+    let files = settings.is_hot.then(|| hot::files(checked, &client.live, (graph, ids), context));
+    let place = |files| of_dev(checked, &mut types, &exported, (&client, &messages, (base, is_release)), files);
+    let islands = files.map(place).unwrap_or_default();
+    tell_server(&mut checked.program, &client, (has_links, base), written);
+    let exported = exported.iter().map(|(island, _)| *island);
+    let outputs = outputs(checked, (exported, ids), (client, &messages), (base, is_release));
+    Browser { outputs, misfits, islands }
+}
+
+/// What `rt dev` changes of the islands `exported`, whose code is all of `files`.
+fn of_dev(
+    checked: &Checked,
+    types: &mut Interner,
+    exported: &[(&Island, Wanted)],
+    (client, messages, form): (&Client, &Extracted, (&str, bool)),
+    files: BTreeSet<PathBuf>,
+) -> Islands {
+    let runtime = client.runtime.and_then(|at| address_of(client, at, form.0)).unwrap_or_default();
+    let mut places = BTreeMap::new();
+    for (((island, wanted), at), reached) in exported.iter().zip(&client.wanted).zip(&client.reached) {
+        let Some((module, name)) = at else { continue };
+        let Some(address) = address_of(client, *module, form.0) else { continue };
+        let Some(of) = checked.program.module(island.file).map(|module| module.name.clone()) else { continue };
+        let files = messages.files(reached).unwrap_or_default();
+        let texts = files.iter().map(|file| texts_of(file, &of, form, &mut Vec::new()));
+        let given = [hot::props(checked, types, island)].into_iter().chain(texts).collect::<Vec<_>>().join(SEPARATOR);
+        let address = [address, name.clone()].join(SEPARATOR);
+        places.insert((of, wanted.export.clone()), Place { address, given });
+    }
+    Islands { runtime, places, files }
 }
 
 /// The module with the usual language of the site, if `path` is that one.
@@ -147,6 +177,7 @@ pub(crate) fn worker(
     let (is_release, files) = form(making, pages);
     let settings = Settings {
         is_release,
+        is_hot: false,
         library: &|path| of_library(path, library),
         messages: &HashMap::new(),
         stubs: &NoStubs,

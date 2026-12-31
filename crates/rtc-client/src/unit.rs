@@ -22,11 +22,13 @@ mod server;
 /// The folder of the runtime of the browser in `std/`.
 pub(crate) const RUNTIME: &str = "ui/client/";
 /// What the code of the emitter calls.
-const EMITTED: &str = "ui/client/emitted.ts";
+pub(crate) const EMITTED: &str = "ui/client/emitted.ts";
 /// What the program gets from `rt:ui`.
-const UI: &str = "ui/client/mod.ts";
+pub(crate) const UI: &str = "ui/client/mod.ts";
 /// What it gets from `rt:i18n`.
 const I18N: &str = "ui/client/i18n.ts";
+/// The calls of the server functions.
+pub(crate) const SERVER_FUNCTIONS: &str = "ui/client/fn.ts";
 /// The conversions and the operations of `rt:num`.
 const NUM: &str = "ui/client/num.ts";
 /// The modules of `std/` that the browser has in another way, by how their names start.
@@ -151,6 +153,7 @@ pub(crate) struct Loader<'p> {
     /// The symbol declared at each place of the program.
     symbols: HashMap<(usize, Span), SymbolId>,
     pub is_release: bool,
+    is_hot: bool,
     pub numbering: Numbering,
     pub problems: Vec<Problem>,
     /// The variables that some module imports.
@@ -179,6 +182,7 @@ impl<'p> Loader<'p> {
             types,
             symbols,
             is_release: settings.is_release,
+            is_hot: settings.is_hot,
             numbering: Numbering::default(),
             problems: Vec::new(),
             imported: HashSet::new(),
@@ -194,7 +198,8 @@ impl<'p> Loader<'p> {
         if self.is_of_server(file) {
             return self.of_server(file);
         }
-        let (ast, mut problems) = emit::module((self.program, &mut self.types), file, self.messages, self.is_release);
+        let (ast, mut problems) =
+            emit::module((self.program, &mut self.types), file, self.messages, (self.is_release, self.is_hot));
         self.problems.append(&mut problems);
         let mut outside = Outside::default();
         let ast = split(ast, &mut outside, &|_| Imported::Symbols(file));
@@ -702,9 +707,11 @@ fn is_pure_class(class: &Class) -> bool {
 /// The classes of the browser that do nothing else when they make an object of values.
 const PURE_CLASSES: [&str; 5] = ["Map", "Set", "WeakMap", "WeakSet", "AbortController"];
 /// The functions that only make an object: those of the emitter, and those of the library.
-const PURE_CALLS: [&str; 9] = [
+const PURE_CALLS: [&str; 11] = [
     "element",
     "@element",
+    "@kept",
+    "@keptState",
     "Symbol",
     "signal",
     "store",

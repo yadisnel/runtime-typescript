@@ -8,7 +8,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use rt_cli::dev::folder::Folder;
-use rt_cli::dev::hub::{Hub, Message, Style};
+use rt_cli::dev::hub::{Address, Hub, Message};
+use rt_cli::dev::pages::Moved;
 use rt_json_core::{Object, Value};
 use rt_std_http::dev::{CONTROL_LINE, SOCKET_LINE};
 use rt_std_http::ws::{Conn, Event, Settings, Side};
@@ -92,12 +93,20 @@ fn each_message_has_its_type_and_what_it_says() {
 }
 
 fn css(url: &str, before: &[&str]) -> String {
-    let before = before.iter().map(|url| (*url).to_owned()).collect();
-    Message::Css(Style { url: url.to_owned(), before }).text()
+    Message::Css(address(url, before)).text()
 }
 
-fn moved(old: &str, new: &str) -> (String, String) {
-    (old.to_owned(), new.to_owned())
+fn address(url: &str, before: &[&str]) -> Address {
+    Address { url: url.to_owned(), before: before.iter().map(|url| (*url).to_owned()).collect() }
+}
+
+fn steps(all: &[(&str, &str)]) -> Vec<(String, String)> {
+    all.iter().map(|(old, new)| ((*old).to_owned(), (*new).to_owned())).collect()
+}
+
+/// The style sheets that moved.
+fn moved(styles: &[(&str, &str)]) -> Moved {
+    Moved { styles: steps(styles), ..Moved::default() }
 }
 
 #[test]
@@ -110,17 +119,48 @@ fn a_style_sheet_changes_in_the_pages_that_are_open_and_in_those_that_come() {
     assert_eq!(page.text(), READY);
     hub.failed(wrong());
     assert_eq!(page.text(), WRONG);
-    hub.restyles(&[moved("a1", "a2"), moved("b1", "b2")]);
+    hub.changes(&moved(&[("a1", "a2"), ("b1", "b2")]));
     assert_eq!([page.text(), page.text(), page.text()], [READY.to_owned(), css("a2", &["a1"]), css("b2", &["b1"])]);
-    hub.restyles(&[moved("a2", "a3")]);
+    hub.changes(&moved(&[("a2", "a3")]));
     assert_eq!([page.text(), page.text()], [READY.to_owned(), css("a3", &["a1", "a2"])]);
     // The text is again the first one, which is no longer one of those before.
-    hub.restyles(&[moved("a3", "a1")]);
+    hub.changes(&moved(&[("a3", "a1")]));
     assert_eq!([page.text(), page.text()], [READY.to_owned(), css("a1", &["a2", "a3"])]);
     let mut late = Page::open(&folder);
     let expected = [READY.to_owned(), css("a1", &["a2", "a3"]), css("b2", &["b1"])];
     assert_eq!([late.text(), late.text(), late.text()], expected);
     // The pages of another build have its style sheets.
+    hub.serves(2);
+    let mut other = Page::open(&folder);
+    assert_eq!(other.text(), Message::Ready(Some(2)).text());
+    hub.building();
+    assert_eq!(other.text(), Message::Building.text());
+}
+
+#[test]
+fn the_code_of_an_island_changes_in_the_pages_that_are_open_and_in_those_that_come() {
+    let place = Place::new("islands");
+    let folder = Folder::new(&place.0).expect("a folder");
+    let hub = Hub::new(&folder.hub(), true).expect("a hub");
+    let islands = |all: &[(&str, &[&str])]| {
+        Message::Islands(all.iter().map(|(url, before)| address(url, before)).collect()).text()
+    };
+    assert_eq!(
+        islands(&[("/_a/a.2.js#A", &["/_a/a.1.js#A"])]),
+        r#"{"type":"hmr","islands":[{"url":"/_a/a.2.js#A","before":["/_a/a.1.js#A"]}]}"#
+    );
+    hub.serves(1);
+    let mut page = Page::open(&folder);
+    assert_eq!(page.text(), READY);
+    hub.changes(&Moved { styles: steps(&[("s1", "s2")]), islands: steps(&[("a1", "a2"), ("b1", "b2")]) });
+    let first = [READY.to_owned(), css("s2", &["s1"]), islands(&[("a2", &["a1"]), ("b2", &["b1"])])];
+    assert_eq!([page.text(), page.text(), page.text()], first);
+    hub.changes(&Moved { islands: steps(&[("a2", "a3")]), ..Moved::default() });
+    assert_eq!([page.text(), page.text()], [READY.to_owned(), islands(&[("a3", &["a1", "a2"])])]);
+    // A page that was on its way has the code of any of those builds.
+    let mut late = Page::open(&folder);
+    let all = [READY.to_owned(), css("s2", &["s1"]), islands(&[("a3", &["a1", "a2"]), ("b2", &["b1"])])];
+    assert_eq!([late.text(), late.text(), late.text()], all);
     hub.serves(2);
     let mut other = Page::open(&folder);
     assert_eq!(other.text(), Message::Ready(Some(2)).text());
@@ -163,7 +203,7 @@ fn without_reloads_no_page_knows_which_build_serves() {
     assert_eq!(page.text(), ready);
     hub.serves(2);
     hub.unchanged();
-    hub.restyles(&[moved("a1", "a2")]);
+    hub.changes(&moved(&[("a1", "a2")]));
     hub.building();
     assert_eq!((page.text(), page.text(), page.text()), (ready.clone(), ready.clone(), ready));
     assert_eq!(page.text(), Message::Building.text());

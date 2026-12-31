@@ -23,6 +23,7 @@ use rtc_resolve::rules::{Context, TargetKind, root_folder};
 use rtc_syntax::json::json_module_source;
 use rtc_syntax::parse::{FileKind, parse_file};
 
+use crate::hot::Islands;
 use crate::manifest::Manifest;
 use crate::pool::Threads;
 use crate::schema::character_range;
@@ -85,6 +86,8 @@ pub struct Assets {
     pub fonts: BTreeMap<usize, String>,
     /// The style sheets, by the package and the path of each one.
     pub styles: BTreeMap<String, Style>,
+    /// The islands, in a build of `rt dev`.
+    pub islands: Islands,
 }
 
 /// An image, by its name, and the widths that the pages ask for.

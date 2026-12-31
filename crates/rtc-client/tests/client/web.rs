@@ -30,6 +30,7 @@ fn made(is_release: bool) -> (Client, Vec<String>) {
     let checked = checked(&[("main.ts", ISLAND)]);
     let settings = Settings {
         is_release,
+        is_hot: false,
         library: &library_text,
         messages: &HashMap::new(),
         stubs: &NoStubs,

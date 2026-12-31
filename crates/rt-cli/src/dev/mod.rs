@@ -6,4 +6,5 @@ pub mod folder;
 pub mod hub;
 #[cfg(target_os = "linux")]
 mod inotify;
+pub mod pages;
 pub mod process;

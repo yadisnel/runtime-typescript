@@ -22,6 +22,14 @@ export const scripts: ReadonlyMap<string, string> = new Map([
   ],
   ["/styled.js", telling(`const color = getComputedStyle(document.body).color;
   const text = loads + " " + color + " " + document.styleSheets.length;`)],
+  ["/counted.js", telling(`const island = document.querySelector("rt-island");
+  const [button, input] = [island.querySelector("button"), island.querySelector("input")];
+  if (island.hasAttribute("data-r") && !globalThis.isUsed) {
+    globalThis.isUsed = true;
+    for (let at = 0; at < 5; at += 1) button.click();
+    input.value = "typed";
+  }
+  const text = [loads, island.firstElementChild.localName, button.textContent, input.value].join(" ");`)],
 ]);
 
 /** A page that tells the program what it shows: how many times it was loaded and the text over it. */

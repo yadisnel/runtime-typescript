@@ -4,6 +4,7 @@ mod effects;
 mod emit;
 mod events;
 mod fields;
+mod hot;
 mod islands;
 mod mappings;
 mod numbers;

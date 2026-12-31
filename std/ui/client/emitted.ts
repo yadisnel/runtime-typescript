@@ -15,6 +15,7 @@ export {
   url,
   urls,
 } from "./elements.ts";
+export { kept, keptState } from "./hot.ts";
 export { fits, kind, long, present, rest, same, short } from "./ops.ts";
 export { computed } from "./signals.ts";
 export {

@@ -80,19 +80,29 @@ impl<'p, 'r> Linker<'p, 'r> {
     }
 
     /// The modules with what `wanted` needs, each an export by its module and its name, and with what the modules
-    /// `run` do.
-    pub fn link(&mut self, wanted: &[Wanted], run: &[Key]) -> Linked {
+    /// `run` do. Those of `whole`, which are of the runtime, are there with all that they export.
+    pub fn link(&mut self, wanted: &[Wanted], run: &[Key], whole: &[Key]) -> Linked {
         for key in run {
             if let Some(unit) = self.unit(key) {
                 self.enliven(unit);
             }
         }
+        let kept = whole.iter().flat_map(|key| self.exports_of(key)).collect::<Vec<_>>();
+        self.pending.extend(kept.iter().map(|(_, number)| number));
         let found: Vec<Option<u32>> = wanted.iter().map(|one| self.wanted(one)).collect();
         self.pending.extend(found.iter().flatten());
         while let Some(needed) = self.pending.pop() {
             self.need(needed);
         }
-        Linked { found: found.clone(), ..self.chunks(&found, wanted) }
+        Linked { found: found.clone(), ..self.chunks(&found, wanted, &kept) }
+    }
+
+    /// What the module of `key` exports, in the order of the names.
+    fn exports_of(&mut self, key: &Key) -> Vec<(String, u32)> {
+        let Some(unit) = self.unit(key) else { return Vec::new() };
+        let mut names: Vec<String> = self.units[unit].exports.keys().cloned().collect();
+        names.sort_unstable();
+        names.into_iter().filter_map(|name| self.export(key, &name).map(|number| (name, number))).collect()
     }
 
     /// The variable of what the browser loads by its name: an island takes its props as they come in the page.
@@ -405,7 +415,7 @@ impl<'p, 'r> Linker<'p, 'r> {
         reached
     }
 
-    fn chunks(&mut self, found: &[Option<u32>], wanted: &[Wanted]) -> Linked {
+    fn chunks(&mut self, found: &[Option<u32>], wanted: &[Wanted], kept: &[(String, u32)]) -> Linked {
         let order = self.order();
         let reached: HashMap<usize, HashSet<usize>> = order.iter().map(|unit| (*unit, self.reached(*unit))).collect();
         let mut chunks: Vec<Vec<usize>> = Vec::new();
@@ -434,6 +444,13 @@ impl<'p, 'r> Linker<'p, 'r> {
         let of_unit: HashMap<usize, usize> =
             sorted.iter().enumerate().flat_map(|(at, units)| units.iter().map(move |unit| (*unit, at))).collect();
         let mut out: Vec<Chunk> = sorted.iter().map(|units| self.chunk(units, &of_unit)).collect();
+        // These come first, so that their names do not depend on what the islands take.
+        for (name, number) in kept {
+            let number = self.target(*number);
+            if let Some((unit, _)) = self.owners.get(&number) {
+                exported(&mut out[of_unit[unit]], number, name);
+            }
+        }
         let mut linked = Linked::default();
         for (number, Wanted { export: name, .. }) in found.iter().zip(wanted) {
             let of = number.map(|number| self.target(number));

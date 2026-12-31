@@ -3,8 +3,8 @@
 //! the code of each one.
 
 use rtc_swc::ast::{
-    CallExpr, Callee, Decl, Expr, ExprOrSpread, ImportSpecifier, Lit, Module, ModuleDecl, ModuleExportName, ModuleItem,
-    Pat, Prop, PropName, PropOrSpread, Stmt, Str,
+    CallExpr, Callee, Decl, ExportSpecifier, Expr, ExprOrSpread, ImportSpecifier, Lit, Module, ModuleDecl,
+    ModuleExportName, ModuleItem, NamedExport, Pat, Prop, PropName, PropOrSpread, Stmt, Str,
 };
 use rtc_swc::common::{BytePos, Span, SyntaxContext};
 use rtc_types::intern::{Interner, Type, TypeId};
@@ -27,6 +27,8 @@ const MODULE_MAPS: &str = "MODULE_MAPS";
 /// The option with the strategy of an island, and the one that loads its code with the page, which is the usual one.
 const LOAD: &str = "load";
 const WITH_PAGE: &str = "load";
+/// The one of an island that only the server writes.
+const NEVER: &str = "never";
 /// How many arguments a program gives at most: the component and the options.
 const GIVEN: usize = 2;
 
@@ -119,6 +121,53 @@ pub fn found(program: &Program, types: &mut Interner) -> Vec<Island> {
         });
     }
     out
+}
+
+/// Whether the values that `module` exports are all islands that the browser runs, so that a page has nothing of it but
+/// them.
+#[must_use]
+pub fn has_only_islands(module: &Module) -> bool {
+    let Some(name) = imported(module) else { return false };
+    let mut islands = Vec::new();
+    each(&mut module.clone(), &name, &mut |call, export| {
+        islands.extend(export.filter(|_| runs(call)).map(str::to_owned));
+    });
+    let is_island = |export: &str| islands.iter().any(|island| island == export);
+    let is_right = |item: &ModuleItem| {
+        let ModuleItem::ModuleDecl(decl) = item else { return true };
+        match decl {
+            ModuleDecl::Import(_) => true,
+            ModuleDecl::ExportDecl(export) if crate::emit::declares_only_type(&export.decl) => {
+                !matches!(export.decl, Decl::TsEnum(_))
+            }
+            ModuleDecl::ExportDecl(export) => {
+                let mut declared = Vec::new();
+                crate::names::of_decl(&export.decl, &mut declared);
+                declared.iter().all(|name| is_island(&name.sym))
+            }
+            ModuleDecl::ExportDefaultExpr(_) => is_island(DEFAULT),
+            ModuleDecl::ExportNamed(export) => {
+                export.type_only || export.src.is_none() && exports_of(export).all(|(_, name)| is_island(&name))
+            }
+            ModuleDecl::ExportAll(export) => export.type_only,
+            _ => false,
+        }
+    };
+    !islands.is_empty() && module.body.iter().all(is_right)
+}
+
+/// Whether the options of the island that `call` makes load its code sometime. Those that are not written there may say
+/// that it never does.
+fn runs(call: &CallExpr) -> bool {
+    is_with_page(call) || {
+        let Some(Expr::Object(object)) = call.args.get(1).map(|options| options.expr.as_ref()) else { return false };
+        object.props.iter().any(|option| {
+            let PropOrSpread::Prop(option) = option else { return false };
+            let Prop::KeyValue(pair) = option.as_ref() else { return false };
+            matches!(&pair.key, PropName::Ident(name) if &*name.sym == LOAD)
+                && matches!(pair.value.as_ref(), Expr::Lit(Lit::Str(text)) if text.value.to_string_lossy() != NEVER)
+        })
+    }
 }
 
 /// Whether `module` imports what makes islands.
@@ -239,16 +288,7 @@ fn exports(module: &Module) -> Vec<(String, String)> {
     for item in &module.body {
         match item {
             ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(export)) if export.src.is_none() => {
-                for specifier in &export.specifiers {
-                    let rtc_swc::ast::ExportSpecifier::Named(named) = specifier else { continue };
-                    let ModuleExportName::Ident(local) = &named.orig else { continue };
-                    let name = match &named.exported {
-                        Some(ModuleExportName::Ident(name)) => name.sym.to_string(),
-                        Some(ModuleExportName::Str(text)) => text.value.to_string_lossy().into_owned(),
-                        None => local.sym.to_string(),
-                    };
-                    out.push((local.sym.to_string(), name));
-                }
+                out.extend(exports_of(export));
             }
             ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => {
                 if let Expr::Ident(local) = export.expr.as_ref() {
@@ -259,6 +299,20 @@ fn exports(module: &Module) -> Vec<(String, String)> {
         }
     }
     out
+}
+
+/// The local names and those of the exports of `export { local as name }`, without the types.
+fn exports_of(export: &NamedExport) -> impl Iterator<Item = (String, String)> {
+    export.specifiers.iter().filter_map(|specifier| {
+        let ExportSpecifier::Named(named) = specifier else { return None };
+        let ModuleExportName::Ident(local) = named.orig.clone() else { return None };
+        let name = match &named.exported {
+            Some(ModuleExportName::Ident(name)) => name.sym.to_string(),
+            Some(ModuleExportName::Str(text)) => text.value.to_string_lossy().into_owned(),
+            None => local.sym.to_string(),
+        };
+        (!named.is_type_only).then(|| (local.sym.to_string(), name))
+    })
 }
 
 fn call_of<'e>(expr: &'e mut Expr, name: &str) -> Option<&'e mut CallExpr> {

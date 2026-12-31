@@ -73,6 +73,7 @@ fn a_worker_keeps_what_the_build_lists_and_nothing_of_one_person() {
         fs::create_dir_all(&folder).expect("a folder");
         let settings = Settings {
             is_release,
+            is_hot: false,
             library: &library_text,
             messages: &HashMap::new(),
             stubs: &NoStubs,

@@ -1,6 +1,7 @@
 //! The modules that the browser gets for the islands of a project, with the standard library
 //! of the repository.
 
+mod hot;
 mod messages;
 mod server;
 

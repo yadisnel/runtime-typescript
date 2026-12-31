@@ -80,6 +80,21 @@ touched gets no event.
 
 An island that is ready has the attribute `data-r`, and gets the event `rt:ready`, which bubbles.
 
+## Code that changes under `rt dev`
+
+The development client gives the page the event `rt:hmr`, whose `detail` is the `islands` of its message. An island that is
+interactive ends, and its new code makes it again with these values:
+
+- Each `signal` and each `store` that a declaration names, as in `const [count, setCount] = signal(0)`, has the value of
+  the one with the same name in the same component or function of the island, when the type of the value is the same: its
+  text without the names of the types. The first component of a kind takes the value of the first one, and so on.
+- Those of a module have the value of the ones with the same name in that module.
+- A field that the person changed has the same text, tick or option when the new code has one of the same element, `type`
+  and `name` in the same order. A browser gives a file only to a person, so a field of type `file` is empty.
+
+Only a value that could be a prop is kept, so a signal with a function or an object of a class begins again. An island that
+waits for its strategy takes the new code when it starts.
+
 ## Values that go through the network
 
 `crates/rtc-client/src/props.rs` gives the functions that write and read the values of a type, for the props of an island

@@ -13,6 +13,8 @@ use rt_json_core::{Object, Value, to_string};
 use rt_std_http::dev::{CONTROL_LINE, SOCKET_LINE};
 use rt_std_http::ws::{Conn, Event, Settings, Side};
 
+use super::pages::{Moved, Step};
+
 /// The longest first line of a connection.
 const LINE: u64 = 16;
 /// How long a page that does not read may keep the others waiting.
@@ -33,29 +35,44 @@ pub enum Message {
     /// Another process serves.
     Reload,
     /// A style sheet has another text.
-    Css(Style),
+    Css(Address),
+    /// Islands have other code.
+    Islands(Vec<Address>),
 }
 
-/// A style sheet that changed since the pages have their build.
+/// Something of the pages that is at another address since they have their build.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Style {
+pub struct Address {
     /// Where it is.
     pub url: String,
     /// Where it was, for each of its other texts.
     pub before: Vec<String>,
 }
 
-impl Style {
-    /// Puts in `styles` that the sheet at `old` is at `new` from now on.
-    fn moved(styles: &mut Vec<Self>, (old, new): &(String, String)) {
-        let place = styles.iter().position(|style| style.url == *old).unwrap_or_else(|| {
-            styles.push(Self { url: old.clone(), before: Vec::new() });
-            styles.len() - 1
+impl Address {
+    /// Puts in `all` that what was at `old` is at `new` from now on.
+    fn moved(all: &mut Vec<Self>, (old, new): &Step) {
+        let place = all.iter().position(|one| one.url == *old).unwrap_or_else(|| {
+            all.push(Self { url: old.clone(), before: Vec::new() });
+            all.len() - 1
         });
-        let style = &mut styles[place];
-        // A sheet may go back to a text that it had.
-        style.before.retain(|url| url != new);
-        style.before.push(std::mem::replace(&mut style.url, new.clone()));
+        let one = &mut all[place];
+        // It may go back to a text that it had.
+        one.before.retain(|url| url != new);
+        one.before.push(std::mem::replace(&mut one.url, new.clone()));
+    }
+
+    /// Puts all the `steps` in `all`, and gives those that moved.
+    fn all_moved(all: &mut Vec<Self>, steps: &[Step]) -> Vec<Self> {
+        for step in steps {
+            Self::moved(all, step);
+        }
+        all.iter().filter(|one| steps.iter().any(|(_, new)| *new == one.url)).cloned().collect()
+    }
+
+    fn members(&self) -> [(&'static str, Value); 2] {
+        let before: Vec<Value> = self.before.iter().map(|url| Value::from(url.as_str())).collect();
+        [("url", Value::from(self.url.as_str())), ("before", Value::from(before))]
     }
 }
 
@@ -68,9 +85,10 @@ impl Message {
             Self::Building => ("building", Vec::new()),
             Self::Error(diagnostics) => ("error", vec![("diagnostics", Value::from(diagnostics.clone()))]),
             Self::Reload => ("reload", Vec::new()),
-            Self::Css(Style { url, before }) => {
-                let before: Vec<Value> = before.iter().map(|url| Value::from(url.as_str())).collect();
-                ("css", vec![("url", Value::from(url.as_str())), ("before", Value::from(before))])
+            Self::Css(address) => ("css", address.members().to_vec()),
+            Self::Islands(all) => {
+                let all: Vec<Value> = all.iter().map(|one| Object::from_iter(one.members()).into()).collect();
+                ("hmr", vec![("islands", Value::from(all))])
             }
         };
         let members = [("type", Value::from(kind))].into_iter().chain(more);
@@ -103,7 +121,9 @@ struct State {
     /// The build that the pages are of.
     build: Option<u32>,
     /// The style sheets that changed since that build.
-    styles: Vec<Style>,
+    styles: Vec<Address>,
+    /// The islands whose code did.
+    islands: Vec<Address>,
     /// What the last build failed with.
     failure: Option<String>,
     /// The next number of a page.
@@ -182,27 +202,21 @@ impl Hub {
         state.failure = None;
         state.build = Some(build);
         state.styles.clear();
+        state.islands.clear();
         let text = if self.reloads { Message::Reload.text() } else { ready(&state, false) };
         state.broadcast(&text);
     }
 
-    /// Another process serves the same pages, and only the style sheets of `moved` are others: where each one was and
-    /// where it is.
-    pub fn restyles(&self, moved: &[(String, String)]) {
+    /// Another process serves the same pages, and only what is in `moved` is another thing.
+    pub fn changes(&self, moved: &Moved) {
         let mut state = locked(&self.state);
         state.failure = None;
-        let State { styles, .. } = &mut *state;
-        for one in moved {
-            Style::moved(styles, one);
-        }
-        let is_new = |style: &&Style| moved.iter().any(|(_, new)| *new == style.url);
-        let changed: Vec<Style> = state.styles.iter().filter(is_new).cloned().collect();
+        let styles = Address::all_moved(&mut state.styles, &moved.styles);
+        let islands = Address::all_moved(&mut state.islands, &moved.islands);
         let ready = ready(&state, self.reloads);
         state.broadcast(&ready);
         if self.reloads {
-            for style in changed {
-                state.broadcast(&Message::Css(style).text());
-            }
+            told(styles, islands).for_each(|text| state.broadcast(&text));
         }
     }
 
@@ -211,6 +225,12 @@ impl Hub {
     pub fn pages(&self) -> usize {
         locked(&self.state).pages.len()
     }
+}
+
+/// The messages of the style sheets and of the islands that changed.
+fn told(styles: Vec<Address>, islands: Vec<Address>) -> impl Iterator<Item = String> {
+    let islands = (!islands.is_empty()).then_some(Message::Islands(islands));
+    styles.into_iter().map(Message::Css).chain(islands).map(|message| message.text())
 }
 
 fn ready(state: &State, reloads: bool) -> String {
@@ -242,9 +262,9 @@ fn open(state: &Mutex<State>, stream: &UnixStream, reloads: bool) -> Option<u64>
     let mut state = locked(state);
     state.next += 1;
     let mut page = Page { number: state.next, protocol: Conn::new(settings), stream: stream.try_clone().ok()? };
-    // The page may have come before the last change of a style sheet.
-    let styles = state.styles.iter().filter(|_| reloads).map(|style| Message::Css(style.clone()).text());
-    let texts = [ready(&state, reloads)].into_iter().chain(styles).chain(state.failure.clone());
+    // The page may have come before the last change.
+    let changed = reloads.then(|| told(state.styles.clone(), state.islands.clone()));
+    let texts = [ready(&state, reloads)].into_iter().chain(changed.into_iter().flatten()).chain(state.failure.clone());
     let is_open = texts.into_iter().all(|text| page.send(&text));
     let number = page.number;
     is_open.then(|| state.pages.push(page)).map(|()| number)

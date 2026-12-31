@@ -8,6 +8,7 @@ use crate::support::client;
 use xtask::strict_suite::node_of_tests;
 
 const PAGE: &str = include_str!("fields.mjs");
+const DOM: &str = include_str!("page.mjs");
 
 const ISLAND: &str = r#"import { type JSX, signal } from "rt:ui";
 
@@ -56,6 +57,7 @@ fn printed(is_release: bool, change: &str) -> Vec<String> {
     fs::create_dir_all(&folder).expect("a folder");
     fs::write(folder.join("package.json"), "{\"type\":\"module\"}").expect("the package");
     fs::write(folder.join("fields.mjs"), PAGE).expect("the page");
+    fs::write(folder.join("page.mjs"), DOM).expect("its elements");
     for module in &made.modules {
         fs::write(folder.join(&module.name), &module.text).expect("a module");
     }

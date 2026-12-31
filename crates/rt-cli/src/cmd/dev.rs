@@ -1,7 +1,6 @@
 //! `rt dev`: the program runs, and each change of the project builds it again and starts it in the place of the one
 //! that serves.
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
@@ -10,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use rt_json_core::{Object, Value};
 use rt_project::analysis::analyse_with;
-use rt_project::assets::{Making, Style};
+use rt_project::assets::Making;
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
@@ -32,6 +31,7 @@ use crate::comptime;
 use crate::dev::changes::Changes;
 use crate::dev::folder::Folder;
 use crate::dev::hub::Hub;
+use crate::dev::pages::Pages;
 use crate::dev::process::{INSPECT_ADDRESS, Options, Processes, Start};
 use crate::record::Records;
 use crate::stills;
@@ -59,14 +59,11 @@ pub fn run(invocation: &Invocation) -> Output {
 #[derive(Debug)]
 struct Made {
     executable: PathBuf,
-    /// Its style sheets; none when it is the build before.
-    styles: Option<Styles>,
+    /// What its pages have; none when it is the build before.
+    pages: Option<Pages>,
     /// What the compiler warns of.
     output: Output,
 }
-
-/// The style sheets of a build, by the package and the path of each one.
-type Styles = BTreeMap<String, Style>;
 
 /// A build that failed: what the terminal shows, and the same for the browser.
 #[derive(Debug)]
@@ -102,8 +99,8 @@ fn framed(report: &Report, sources: &[Source]) -> Vec<Value> {
     report.diagnostics.iter().cloned().map(with_frame).collect()
 }
 
-/// Builds the project as it is now. The first build of a session is made again when nothing changed, to know its style
-/// sheets.
+/// Builds the project as it is now. The first build of a session is made again when nothing changed, to know what its
+/// pages have.
 fn made(invocation: &Invocation, is_first: bool) -> Result<Made, Wrong> {
     let project = project(invocation).and_then(|project| ready(invocation, project));
     let project = project.map_err(|error| unread(invocation, error))?;
@@ -113,7 +110,7 @@ fn made(invocation: &Invocation, is_first: bool) -> Result<Made, Wrong> {
     let settings = with_crates(invocation, &project, settings).map_err(|error| unread(invocation, error))?;
     let records = Records::new(&project, &settings).map_err(|error| unread(invocation, error))?;
     if let Some((executable, _)) = records.unchanged().filter(|_| !is_first) {
-        return Ok(Made { executable, styles: None, output: Output::default() });
+        return Ok(Made { executable, pages: None, output: Output::default() });
     }
     deep(|| compiled(invocation, &project, &settings, &records))
 }
@@ -154,27 +151,7 @@ fn compiled(invocation: &Invocation, project: &Project, settings: &Settings, rec
         // Writing to a string cannot fail.
         let _ = writeln!(output.err, "warning: {warning}");
     }
-    Ok(Made { executable: done.executable, styles: Some(analysis.assets.styles), output })
-}
-
-/// Whether `path` is of a style sheet, whose text is not in the program.
-fn is_sheet(path: &Path) -> bool {
-    path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("css"))
-}
-
-/// Where each style sheet that changed from `before` to `after` was and is, when nothing else did: `changed` has the
-/// files that are not as they were in `before`. The names of the classes are in the program and in its pages.
-fn restyled(before: &Styles, after: &Styles, changed: &[PathBuf]) -> Option<Vec<(String, String)>> {
-    if !changed.iter().all(|path| is_sheet(path)) || !before.keys().eq(after.keys()) {
-        return None;
-    }
-    let pairs = || before.values().zip(after.values());
-    if pairs().any(|(old, new)| old.module != new.module) {
-        return None;
-    }
-    let others = pairs().filter(|(old, new)| old.address != new.address);
-    let moved: Vec<_> = others.map(|(old, new)| (old.address.clone(), new.address.clone())).collect();
-    (!moved.is_empty()).then_some(moved)
+    Ok(Made { executable: done.executable, pages: Some(Pages::of(analysis.assets)), output })
 }
 
 /// What tells two executables apart: a build that changes one writes another file in its place.
@@ -192,12 +169,12 @@ struct Session<'a> {
     changes: Changes,
     /// The executable of the process that serves.
     serves: Stamp,
-    /// The style sheets of the pages that it has.
-    styles: Styles,
+    /// What its pages have.
+    pages: Pages,
     /// What changed since that executable was built.
     pending: Vec<PathBuf>,
-    /// The build of its pages, when only its style sheets were known to be others.
-    restyled: Option<u32>,
+    /// The build of its pages, when they took what changed without loading again.
+    kept: Option<u32>,
     /// Whether no build was tried yet.
     is_first: bool,
     /// Whether the page is still to be opened.
@@ -214,16 +191,15 @@ impl<'a> Session<'a> {
         let options = Options { project: folders.first().cloned(), ..options(invocation)? };
         let processes = Processes::new(folder, options);
         let (changes, opens) = (Changes::new(folders), invocation.has("--open"));
-        let (styles, pending) = (Styles::new(), Vec::new());
         Ok(Self {
             invocation,
             hub,
             processes,
             changes,
             serves: None,
-            styles,
-            pending,
-            restyled: None,
+            pages: Pages::default(),
+            pending: Vec::new(),
+            kept: None,
             is_first: true,
             opens,
         })
@@ -274,8 +250,8 @@ impl<'a> Session<'a> {
         let _ = made.output.print();
         let executable = stamp(&made.executable);
         if executable == self.serves && self.processes.is_serving() && !changed.iter().any(|path| is_read(path)) {
-            // A change of the program that came while a style sheet was built went in the same executable.
-            let late = self.restyled.take_if(|_| !self.pending.iter().all(|path| is_sheet(path)));
+            // A change of the program that came while the one before was built went in the same executable.
+            let late = self.kept.take_if(|_| !self.pending.iter().all(|path| self.pages.takes(path)));
             late.map_or_else(|| self.hub.unchanged(), |build| self.hub.serves(build));
             self.pending.clear();
             return Vec::new();
@@ -285,10 +261,10 @@ impl<'a> Session<'a> {
     }
 
     fn start(&mut self, made: Made, stamp: Stamp, built: Duration) -> Vec<PathBuf> {
-        let Made { executable, styles, .. } = made;
+        let Made { executable, pages, .. } = made;
         let executable = executable.as_path();
-        let styles = styles.unwrap_or_default();
-        let moved = restyled(&self.styles, &styles, &self.pending).filter(|_| self.processes.is_serving());
+        let pages = pages.unwrap_or_default();
+        let moved = self.pages.moved(&pages, &self.pending).filter(|_| self.processes.is_serving());
         if self.invocation.has("--inspect") {
             self.say(&debugger(executable));
         }
@@ -300,11 +276,11 @@ impl<'a> Session<'a> {
         });
         let message = match started {
             Ok(Start::Serves(number)) => {
-                (self.serves, self.styles) = (stamp, styles);
+                (self.serves, self.pages) = (stamp, pages);
                 self.pending.clear();
-                self.restyled = moved.as_ref().map(|_| number);
+                self.kept = moved.as_ref().map(|_| number);
                 match moved {
-                    Some(moved) => self.hub.restyles(&moved),
+                    Some(moved) => self.hub.changes(&moved),
                     None => self.hub.serves(number),
                 }
                 let url = url(place(self.invocation));

@@ -72,3 +72,33 @@ fn a_style_sheet_changes_without_loading_the_page_again() {
     save("answer.ts", "export const answer = \"1\";\n");
     shown(address, |seen| seen.starts_with("2 "));
 }
+
+#[test]
+fn an_island_changes_without_losing_its_state() {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dev-islands");
+    let _ = fs::remove_dir_all(&place);
+    let folder = place.join("project");
+    copy_folder(&root().join("e2e/programs/dev"), &folder);
+    let toolchain = Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR")));
+    let cache = place.join("cache");
+    let variables = [("XDG_CACHE_HOME", cache.to_str().expect("a text")), ("RT_CORES", "1")];
+    let server = Server::run(toolchain.rt().arg("dev").current_dir(&folder), &variables);
+    let address = server.address;
+    let island = folder.join("src/counter.tsx");
+    let first = fs::read_to_string(&island).expect("a module");
+
+    let _browser = Browser::open(&format!("http://localhost:{}/counted", address.port()), &place.join("profile"));
+    shown(address, |seen| seen == "1 p 5 typed");
+    let second = first.replace("<p>", "<section>").replace("</p>", "</section>");
+    fs::write(&island, &second).expect("saved");
+    shown(address, |seen| seen == "1 section 5 typed");
+    // A signal with another name begins again, and what was typed stays.
+    let third = second.replace("count, setCount", "total, setTotal").replace("setCount(count()", "setTotal(total()");
+    fs::write(&island, third.replace("{count()}", "{total()}")).expect("saved");
+    shown(address, |seen| seen == "1 section 0 typed");
+    // A page of the server is another page.
+    let page = folder.join("src/counted.tsx");
+    let text = fs::read_to_string(&page).expect("a module");
+    fs::write(&page, text.replace("<title>counted", "<title>counted again")).expect("saved");
+    shown(address, |seen| seen == "2 section 5 typed");
+}

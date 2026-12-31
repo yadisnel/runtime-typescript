@@ -14,6 +14,7 @@ mod durations;
 mod early;
 pub mod fix;
 pub mod hosted;
+pub mod hot;
 mod islands;
 pub mod jsonc;
 pub mod links;

@@ -1,4 +1,7 @@
+import { renderToString } from "rt:ui";
+
 import { answer } from "./answer.ts";
+import { Counted } from "./counted.tsx";
 import "./styled.css";
 import { scripts, styled, watched } from "./watched.ts";
 
@@ -37,6 +40,9 @@ export default {
     }
     if (pathname === "/styled") {
       return new Response(styled(searchParams.get("sheet") ?? ""), html);
+    }
+    if (pathname === "/counted") {
+      return new Response(await renderToString(Counted()), html);
     }
     if (request.url.endsWith("/seen")) {
       if (request.method === "POST") seen = await request.text();

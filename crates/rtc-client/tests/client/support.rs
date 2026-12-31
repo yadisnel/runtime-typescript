@@ -74,6 +74,7 @@ pub fn client(files: &[(&str, &str)], wanted: &[&str], is_release: bool) -> Clie
         wanted.iter().map(|name| Wanted { file: 0, export: (*name).to_owned(), props: None }).collect();
     let settings = Settings {
         is_release,
+        is_hot: false,
         library: &library_text,
         messages: &HashMap::new(),
         stubs: &NoStubs,

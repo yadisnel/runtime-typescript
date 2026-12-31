@@ -53,7 +53,8 @@ the builds before until the next `rt dev`, because the process that serves meanw
 
 A change is only of the style sheets when every file that changed since the build that serves ends in `.css`, and the
 program has the same sheets with the same classes. Another process starts with the new files, and the pages get `css`
-messages. After any other change they reload.
+messages. When only the code of islands changed, they get an `hmr` message, with those `css` messages if there are any.
+After any other change they reload.
 
 ### `dev overlay`
 
@@ -74,7 +75,7 @@ GET /_rt/dev/ws (WebSocket)
 ```
 
 Messages `{ type: "ready", build }`, `{ type: "building" }`, `{ type: "error", diagnostics }`, `{ type: "reload" }`,
-`{ type: "hmr", islands: [{ id, url }] }`, `{ type: "css", url, before }`; only in development builds and only from
+`{ type: "hmr", islands: [{ url, before }] }`, `{ type: "css", url, before }`; only in development builds and only from
 loopback unless `--host` is given.
 
 - `ready` is the first message of each connection. `build` is the number of the build that serves: a page of another build
@@ -89,6 +90,11 @@ loopback unless `--host` is given.
   the build of the page. The page loads the new one next to each link to one of those, and takes the old link away when
   the new sheet is there. The message goes after `ready`, also to a page that connects later, and no page gets it under
   `--no-reload`.
+- `hmr` says that islands have other code. `url` is the place of each one, as `data-i` has it, and `before` has its other
+  places since the build of the page. The page gets it when each file that changed is a style sheet or a module that the
+  server reaches only through modules whose values are all islands, and the build has the same islands, with the same
+  props, texts and runtime. Each island of the page takes its new code and keeps what `client-runtime.md` says, and a page
+  whose new code fails reloads. It goes after `ready` like `css`, and never under `--no-reload`.
 - `building` is sent when a build starts, and a build that fixes the errors without changing the program is followed by
   `ready`.
 

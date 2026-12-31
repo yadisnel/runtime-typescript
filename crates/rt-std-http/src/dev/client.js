@@ -85,10 +85,16 @@
     }
   }
 
+  /** Whether the page has an island whose code was at one of `before`. */
+  function hasIsland({ before }) {
+    const all = [...document.querySelectorAll("rt-island")];
+    return all.some((island) => before.includes(island.getAttribute("data-i")));
+  }
+
   /** The islands of the page change on their own when they know how; if not, the page reloads. */
   function changeIslands(islands) {
     const change = new CustomEvent("rt:hmr", { detail: islands, cancelable: true });
-    if (dispatchEvent(change)) location.reload();
+    if (document.dispatchEvent(change) && islands.some(hasIsland)) location.reload();
   }
 
   function take(message) {
@@ -108,6 +114,7 @@
         location.reload();
         break;
       case "hmr":
+        show(null);
         changeIslands(message.islands);
         break;
       case "css":

@@ -30,7 +30,8 @@ const RUNNER: &str = "const [runtime, ...islands] = process.argv.slice(2);\n\
     \x20 return Object.assign(new EventTarget(), {\n\
     \x20   firstChild: null, getAttribute: (key) => has[key] ?? null, setAttribute() {}, querySelectorAll: () => [],\n\
     \x20 });\n});\n\
-    globalThis.document = { readyState: 'complete', querySelectorAll: (all) => all === 'rt-island' ? nodes : [] };\n\
+    globalThis.document = Object.assign(new EventTarget(), {\n\
+    \x20 readyState: 'complete', querySelectorAll: (all) => all === 'rt-island' ? nodes : [],\n});\n\
     globalThis.reportError = (error) => console.log(String(error));\n\
     await import(`./${runtime}`);\n";
 

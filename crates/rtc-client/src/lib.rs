@@ -6,6 +6,7 @@ mod client_only;
 mod emit;
 mod enums;
 mod facts;
+mod hmr;
 pub mod islands;
 mod jsx;
 mod link;
@@ -32,6 +33,7 @@ use rtc_types::ir::Program;
 
 pub use client_only::CLIENT_ONLY;
 pub use emit::{NOT_IN_BROWSER, Problem};
+pub use hmr::shape;
 pub use link::Live;
 pub use said::{Said, module as said_module};
 pub use stubs::{Functions, NoStubs, SERVER_IN_CLIENT, Stub, Stubs};
@@ -63,6 +65,8 @@ pub struct Wanted {
 pub struct Settings<'a> {
     /// Whether the build is of the release mode: its integers wrap, and its variables have short names.
     pub is_release: bool,
+    /// Whether `rt dev` may change the code of the islands while their pages are open.
+    pub is_hot: bool,
     /// The text of a file of `std/`, by its path there.
     pub library: &'a dyn Fn(&str) -> Option<String>,
     /// The name of the messages of `rt:i18n` that a call makes, by its file and its place: their texts come beside the
@@ -129,7 +133,8 @@ pub fn write(program: &Program, wanted: &[Wanted], settings: &Settings<'_>) -> C
     let start = if settings.has_links { PAGES } else { START };
     let mut linker = Linker::new(Loader::new(program, settings), &runtime);
     let run = settings.first.iter().chain([&start]).map(|file| Key::Runtime(format!("{RUNTIME}{file}")));
-    let found = linker.link(wanted, &run.collect::<Vec<_>>());
+    let whole = if settings.is_hot { hmr::whole().to_vec() } else { Vec::new() };
+    let found = linker.link(wanted, &run.collect::<Vec<_>>(), &whole);
     let problems = std::mem::take(&mut linker.loader.problems);
     let live = linker.live();
     let reached = found.found.iter().map(|one| linker.reach(*one)).collect();
@@ -142,7 +147,7 @@ pub fn write(program: &Program, wanted: &[Wanted], settings: &Settings<'_>) -> C
 pub fn worker(program: &Program, settings: &Settings<'_>) -> String {
     let runtime = |path: &str| (settings.library)(path).and_then(|text| print::parse(&text));
     let mut linker = Linker::new(Loader::new(program, settings), &runtime);
-    let found = linker.link(&[], &[Key::Runtime(format!("{RUNTIME}{WORKER}"))]);
+    let found = linker.link(&[], &[Key::Runtime(format!("{RUNTIME}{WORKER}"))], &[]);
     written(program, found, settings).modules.pop().map(|module| module.text).unwrap_or_default()
 }
 

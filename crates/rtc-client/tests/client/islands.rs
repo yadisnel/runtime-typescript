@@ -55,6 +55,7 @@ fn with_props(props: &str) -> String {
     let library = crate::support::library_text;
     let settings = Settings {
         is_release: true,
+        is_hot: false,
         library: &library,
         messages: &HashMap::new(),
         stubs: &Likes(WireForm::Same, WireForm::Same),
@@ -162,6 +163,7 @@ fn a_server_function_is_a_stub_and_the_rest_of_its_module_stays() {
         let named = |name: &str, _: &[u8]| format!("{name}.js");
         let settings = Settings {
             is_release: false,
+            is_hot: false,
             library: &library,
             messages: &HashMap::new(),
             stubs: &stubs,

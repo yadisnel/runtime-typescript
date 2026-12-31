@@ -11,11 +11,8 @@ use rtc_types::ir::{Program, SymbolId};
 use crate::emit::{self, Problem};
 use crate::stubs::{SERVER_IN_CLIENT, Stub, is_server_only};
 use crate::tree;
-use crate::unit::{Item, Key, Loader, OTHER, Source, Unit};
+use crate::unit::{Item, Key, Loader, OTHER, SERVER_FUNCTIONS, Source, Unit};
 use crate::wire::{self, Missing, Way};
-
-/// The module of the browser with their calls.
-const SERVER_FUNCTIONS: &str = "ui/client/fn.ts";
 
 /// Whether `file` of `program` runs only on the server.
 pub(super) fn is_of_server(program: &Program, file: usize) -> bool {
