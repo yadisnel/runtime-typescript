@@ -101,6 +101,11 @@ function resource<T, S>(source: () => S, fetcher: (s: S) => Promise<T>): Resourc
 Async data that suspends the nearest `Suspense` while loading. `get` gives the value, and throws the error of the request
 when it failed. `refetch` does nothing on the server but wait for the request.
 
+A component may call `get` in its body or in its elements. When it calls it in its body and there is no value yet, the
+component is called again once there is one: its resources are the same, and the rest of its body runs as the first time, so
+its signals have their first values. In the browser, what the server wrote stays in the page until the value comes. Once
+the island is ready, a value that is on its way shows the `fallback` of the nearest `Suspense`, or nothing without one.
+
 ### `createContext`
 
 ```ts
@@ -189,7 +194,8 @@ Client only; the server renders nothing for it.
 function Head(props: { children: JSX.Element }): JSX.Element;
 ```
 
-Collects `title`, `meta`, `link` and `script` elements into the document head during streaming (the head is sent before the body when they are known before the first `Suspense`).
+Collects `title`, `meta`, `link` and `script` elements into the document head during streaming (the head is sent before the body when they are known before the first `Suspense`). What waits goes in the head with the
+block that it is in. The head has nothing of a part whose place an `ErrorBoundary` or an error page takes, unless it had gone before the error.
 
 ### `Title`
 
@@ -315,13 +321,18 @@ conversion:
 | `button` | `HTMLButtonElement` | `name`, `value` |
 | `details` | `HTMLDetailsElement` | `open` |
 | `dialog` | `HTMLDialogElement` | `open`, `returnValue`, `close` |
+| `video`, `audio` | `HTMLVideoElement`, `HTMLAudioElement` | `currentTime`, `paused`, `play` |
 | The others of HTML | `HTMLElement` | `focus`, `blur` |
 | Those of SVG | `SVGElement` | `focus`, `blur` |
 
 A handler that is written apart gives the type of its event: `JSX.TargetInputEvent<HTMLInputElement>` for `onInput`,
 `JSX.TargetKeyboardEvent<T>`, `JSX.TargetMouseEvent<T>` and `JSX.TargetSubmitEvent<T>` for those of the keyboard, the
-mouse and `onSubmit`, and `JSX.TargetEvent<T>` for the rest. `JSX.FormSubmitEvent` is that of `onSubmit` in a form.
+mouse and `onSubmit`. `TargetPointerEvent`, `TargetWheelEvent`, `TargetDragEvent`, `TargetTouchEvent`, `TargetClipboardEvent`,
+`TargetCompositionEvent`, `TargetToggleEvent`, `TargetAnimationEvent` and `TargetTransitionEvent` are those of the events with
+that name, and `JSX.TargetEvent<T>` is that of the rest. `JSX.FormSubmitEvent` is that of `onSubmit` in a form.
 
 `true` writes an attribute without a value, and `false`, `null` and `undefined` write none. In `aria-*`, `data-*`,
 `contentEditable`, `draggable` and `spellcheck` both are written, as the texts `true` and `false`. A name with a hyphen that no element has, such as `data-id`, takes a value of any type that an attribute takes. The properties of a
-`style` object are written in the order of their type, where one that sets several others comes before them.
+`style` object are written in the order of their type, where one that sets several others comes before them. One whose
+value has `;`, `{`, `}`, `<`, a control character or `url(` is left out, because it could add a rule or ask another site
+for a file. An image of the background goes in a class, or in a `style` that is a string.

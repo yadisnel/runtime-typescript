@@ -6,7 +6,7 @@ const IMPORTS: &str = "import { type JSX, signal } from \"rt:ui\";\n";
 
 /// The messages of the type errors of an island that shows `element`.
 fn wrong(element: &str) -> Vec<String> {
-    let code = format!("{IMPORTS}export const A = (): JSX.Element => {element};\nexport const all = [signal];\n");
+    let code = format!("{IMPORTS}export const A = (): JSX.Element => {element};\nexport const all = signal(0);\n");
     with_errors(&[("a.tsx", &code)]).diagnostics.into_iter().map(|found| found.message).collect()
 }
 
@@ -56,4 +56,31 @@ fn a_handler_reads_nothing_that_its_element_does_not_have() {
     let of_select = "(event: JSX.TargetEvent<HTMLSelectElement>): void => { event.currentTarget.remove(0); }";
     assert_eq!(wrong(&format!("<input onChange={{{of_select}}} />")).len(), 1);
     assert_eq!(wrong(&format!("<select onChange={{{of_select}}}></select>")), Vec::<String>::new());
+}
+
+#[test]
+fn each_event_has_what_the_browser_says_of_it() {
+    let code = format!(
+        "{IMPORTS}\
+         export function Events(): JSX.Element {{\n\
+           const [shown, show] = signal(\"\");\n\
+           const drop = (event: JSX.TargetDragEvent<HTMLElement>): void => show(event.dataTransfer?.files.item(0)?.name ?? \"\");\n\
+           return <section onDrop={{drop}} onDragOver={{(event) => event.preventDefault()}} title={{shown()}}>\n\
+             <dialog onClose={{(event) => show(event.currentTarget.returnValue)}} onCancel={{() => show(\"no\")}}></dialog>\n\
+             <textarea onPaste={{(event) => show(event.clipboardData?.getData(\"text/plain\") ?? \"\")}}></textarea>\n\
+             <video onTimeUpdate={{(event) => show(String(event.currentTarget.currentTime))}}></video>\n\
+             <p onWheel={{(event) => show(String(event.deltaY))}} onPointerCancel={{(event) => show(event.pointerType)}}\n\
+               onTouchStart={{(event) => show(String(event.touches.item(0)?.clientX))}}\n\
+               onTransitionEnd={{(event) => show(event.propertyName)}} onBeforeToggle={{(event) => show(event.newState)}}\n\
+               onContextMenu={{(event) => show(String(event.button))}}>a</p>\n\
+           </section>;\n\
+         }}\n"
+    );
+    let made = client(&[("events.tsx", &code)], &["Events"], false);
+    assert_eq!(made.problems, []);
+    let shown = text(&made, "events.js");
+    for name in ["drop", "dragover", "close", "cancel", "paste", "timeupdate", "wheel", "pointercancel", "beforetoggle"]
+    {
+        assert!(shown.contains(&format!("\"{name}\"")), "{name}: {shown}");
+    }
 }

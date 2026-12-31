@@ -68,6 +68,42 @@ export declare namespace JSX {
     readonly currentTarget: T;
   }
 
+  interface TargetPointerEvent<T extends EventTarget> extends PointerEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetWheelEvent<T extends EventTarget> extends WheelEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetDragEvent<T extends EventTarget> extends DragEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetClipboardEvent<T extends EventTarget> extends ClipboardEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetTouchEvent<T extends EventTarget> extends TouchEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetCompositionEvent<T extends EventTarget> extends CompositionEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetAnimationEvent<T extends EventTarget> extends AnimationEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetTransitionEvent<T extends EventTarget> extends TransitionEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetToggleEvent<T extends EventTarget> extends ToggleEvent {
+    readonly currentTarget: T;
+  }
+
   /** The `submit` event as the handler of a form gets it. */
   type FormSubmitEvent = TargetSubmitEvent<HTMLFormElement>;
 
@@ -75,24 +111,68 @@ export declare namespace JSX {
   interface HTMLAttributes<T extends EventTarget = HTMLElement> extends GlobalAttributes {
     onClick?: (event: TargetMouseEvent<T>) => void;
     onDblClick?: (event: TargetMouseEvent<T>) => void;
+    onAuxClick?: (event: TargetMouseEvent<T>) => void;
+    onContextMenu?: (event: TargetMouseEvent<T>) => void;
     onMouseDown?: (event: TargetMouseEvent<T>) => void;
     onMouseUp?: (event: TargetMouseEvent<T>) => void;
     onMouseEnter?: (event: TargetMouseEvent<T>) => void;
     onMouseLeave?: (event: TargetMouseEvent<T>) => void;
+    onMouseOver?: (event: TargetMouseEvent<T>) => void;
+    onMouseOut?: (event: TargetMouseEvent<T>) => void;
     onMouseMove?: (event: TargetMouseEvent<T>) => void;
+    onWheel?: (event: TargetWheelEvent<T>) => void;
+    onBeforeInput?: (event: TargetInputEvent<T>) => void;
     onInput?: (event: TargetInputEvent<T>) => void;
     onChange?: (event: TargetEvent<T>) => void;
+    onInvalid?: (event: TargetEvent<T>) => void;
+    onSelect?: (event: TargetEvent<T>) => void;
     onSubmit?: (event: TargetSubmitEvent<T>) => void;
     onReset?: (event: TargetEvent<T>) => void;
     onFocus?: (event: TargetEvent<T>) => void;
     onBlur?: (event: TargetEvent<T>) => void;
+    onFocusIn?: (event: TargetEvent<T>) => void;
+    onFocusOut?: (event: TargetEvent<T>) => void;
     onKeyDown?: (event: TargetKeyboardEvent<T>) => void;
     onKeyUp?: (event: TargetKeyboardEvent<T>) => void;
-    onPointerDown?: (event: TargetMouseEvent<T>) => void;
-    onPointerUp?: (event: TargetMouseEvent<T>) => void;
-    onPointerMove?: (event: TargetMouseEvent<T>) => void;
+    onCompositionStart?: (event: TargetCompositionEvent<T>) => void;
+    onCompositionUpdate?: (event: TargetCompositionEvent<T>) => void;
+    onCompositionEnd?: (event: TargetCompositionEvent<T>) => void;
+    onCopy?: (event: TargetClipboardEvent<T>) => void;
+    onCut?: (event: TargetClipboardEvent<T>) => void;
+    onPaste?: (event: TargetClipboardEvent<T>) => void;
+    onPointerDown?: (event: TargetPointerEvent<T>) => void;
+    onPointerUp?: (event: TargetPointerEvent<T>) => void;
+    onPointerMove?: (event: TargetPointerEvent<T>) => void;
+    onPointerEnter?: (event: TargetPointerEvent<T>) => void;
+    onPointerLeave?: (event: TargetPointerEvent<T>) => void;
+    onPointerOver?: (event: TargetPointerEvent<T>) => void;
+    onPointerOut?: (event: TargetPointerEvent<T>) => void;
+    onPointerCancel?: (event: TargetPointerEvent<T>) => void;
+    onGotPointerCapture?: (event: TargetPointerEvent<T>) => void;
+    onLostPointerCapture?: (event: TargetPointerEvent<T>) => void;
+    onTouchStart?: (event: TargetTouchEvent<T>) => void;
+    onTouchMove?: (event: TargetTouchEvent<T>) => void;
+    onTouchEnd?: (event: TargetTouchEvent<T>) => void;
+    onTouchCancel?: (event: TargetTouchEvent<T>) => void;
+    onDrag?: (event: TargetDragEvent<T>) => void;
+    onDragStart?: (event: TargetDragEvent<T>) => void;
+    onDragEnter?: (event: TargetDragEvent<T>) => void;
+    onDragOver?: (event: TargetDragEvent<T>) => void;
+    onDragLeave?: (event: TargetDragEvent<T>) => void;
+    onDragEnd?: (event: TargetDragEvent<T>) => void;
+    onDrop?: (event: TargetDragEvent<T>) => void;
     onScroll?: (event: TargetEvent<T>) => void;
-    onToggle?: (event: TargetEvent<T>) => void;
+    onScrollEnd?: (event: TargetEvent<T>) => void;
+    onBeforeToggle?: (event: TargetToggleEvent<T>) => void;
+    onToggle?: (event: TargetToggleEvent<T>) => void;
+    onAnimationStart?: (event: TargetAnimationEvent<T>) => void;
+    onAnimationIteration?: (event: TargetAnimationEvent<T>) => void;
+    onAnimationEnd?: (event: TargetAnimationEvent<T>) => void;
+    onAnimationCancel?: (event: TargetAnimationEvent<T>) => void;
+    onTransitionRun?: (event: TargetTransitionEvent<T>) => void;
+    onTransitionStart?: (event: TargetTransitionEvent<T>) => void;
+    onTransitionEnd?: (event: TargetTransitionEvent<T>) => void;
+    onTransitionCancel?: (event: TargetTransitionEvent<T>) => void;
     onLoad?: (event: TargetEvent<T>) => void;
     onError?: (event: TargetEvent<T>) => void;
   }
@@ -181,6 +261,8 @@ export declare namespace JSX {
 
   interface DialogHTMLAttributes extends HTMLAttributes<HTMLDialogElement> {
     open?: boolean;
+    onCancel?: (event: TargetEvent<HTMLDialogElement>) => void;
+    onClose?: (event: TargetEvent<HTMLDialogElement>) => void;
   }
 
   interface EmbedHTMLAttributes extends HTMLAttributes {
@@ -323,7 +405,29 @@ export declare namespace JSX {
     name?: string;
   }
 
-  interface MediaHTMLAttributes extends HTMLAttributes {
+  /** The handlers of the events of a sound or a video. */
+  interface MediaEventAttributes<T extends EventTarget> extends HTMLAttributes<T> {
+    onPlay?: (event: TargetEvent<T>) => void;
+    onPlaying?: (event: TargetEvent<T>) => void;
+    onPause?: (event: TargetEvent<T>) => void;
+    onEnded?: (event: TargetEvent<T>) => void;
+    onTimeUpdate?: (event: TargetEvent<T>) => void;
+    onDurationChange?: (event: TargetEvent<T>) => void;
+    onVolumeChange?: (event: TargetEvent<T>) => void;
+    onRateChange?: (event: TargetEvent<T>) => void;
+    onSeeking?: (event: TargetEvent<T>) => void;
+    onSeeked?: (event: TargetEvent<T>) => void;
+    onWaiting?: (event: TargetEvent<T>) => void;
+    onStalled?: (event: TargetEvent<T>) => void;
+    onProgress?: (event: TargetEvent<T>) => void;
+    onLoadStart?: (event: TargetEvent<T>) => void;
+    onLoadedMetadata?: (event: TargetEvent<T>) => void;
+    onLoadedData?: (event: TargetEvent<T>) => void;
+    onCanPlay?: (event: TargetEvent<T>) => void;
+    onCanPlayThrough?: (event: TargetEvent<T>) => void;
+  }
+
+  interface MediaHTMLAttributes extends MediaEventAttributes<HTMLAudioElement> {
     autoPlay?: boolean;
     controls?: boolean;
     loop?: boolean;
@@ -490,7 +594,7 @@ export declare namespace JSX {
     srcLang?: string;
   }
 
-  interface VideoHTMLAttributes extends HTMLAttributes {
+  interface VideoHTMLAttributes extends MediaEventAttributes<HTMLVideoElement> {
     autoPlay?: boolean;
     controls?: boolean;
     crossOrigin?: "anonymous" | "use-credentials" | "";

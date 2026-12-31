@@ -1477,6 +1477,345 @@ interface SubmitEventInit extends EventInit {
   submitter?: HTMLElement | null;
 }
 
+interface PointerEvent extends MouseEvent {
+  readonly altitudeAngle: number;
+  readonly azimuthAngle: number;
+  readonly height: number;
+  readonly isPrimary: boolean;
+  readonly persistentDeviceId: number;
+  readonly pointerId: number;
+  readonly pointerType: string;
+  readonly pressure: number;
+  readonly tangentialPressure: number;
+  readonly tiltX: number;
+  readonly tiltY: number;
+  readonly twist: number;
+  readonly width: number;
+  getCoalescedEvents(): PointerEvent[];
+  getPredictedEvents(): PointerEvent[];
+}
+declare var PointerEvent: {
+  prototype: PointerEvent;
+  new(type: string, eventInitDict?: PointerEventInit): PointerEvent;
+};
+interface PointerEventInit extends MouseEventInit {
+  altitudeAngle?: number;
+  azimuthAngle?: number;
+  coalescedEvents?: PointerEvent[];
+  height?: number;
+  isPrimary?: boolean;
+  pointerId?: number;
+  pointerType?: string;
+  predictedEvents?: PointerEvent[];
+  pressure?: number;
+  tangentialPressure?: number;
+  tiltX?: number;
+  tiltY?: number;
+  twist?: number;
+  width?: number;
+}
+interface WheelEvent extends MouseEvent {
+  readonly deltaMode: number;
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly deltaZ: number;
+  readonly DOM_DELTA_PIXEL: 0x00;
+  readonly DOM_DELTA_LINE: 0x01;
+  readonly DOM_DELTA_PAGE: 0x02;
+}
+declare var WheelEvent: {
+  prototype: WheelEvent;
+  new(type: string, eventInitDict?: WheelEventInit): WheelEvent;
+  readonly DOM_DELTA_PIXEL: 0x00;
+  readonly DOM_DELTA_LINE: 0x01;
+  readonly DOM_DELTA_PAGE: 0x02;
+};
+interface WheelEventInit extends MouseEventInit {
+  deltaMode?: number;
+  deltaX?: number;
+  deltaY?: number;
+  deltaZ?: number;
+}
+interface DragEvent extends MouseEvent {
+  readonly dataTransfer: DataTransfer | null;
+}
+declare var DragEvent: {
+  prototype: DragEvent;
+  new(type: string, eventInitDict?: DragEventInit): DragEvent;
+};
+interface DragEventInit extends MouseEventInit {
+  dataTransfer?: DataTransfer | null;
+}
+interface ClipboardEvent extends Event {
+  readonly clipboardData: DataTransfer | null;
+}
+declare var ClipboardEvent: {
+  prototype: ClipboardEvent;
+  new(type: string, eventInitDict?: ClipboardEventInit): ClipboardEvent;
+};
+interface ClipboardEventInit extends EventInit {
+  clipboardData?: DataTransfer | null;
+}
+interface TouchEvent extends UIEvent {
+  readonly altKey: boolean;
+  readonly changedTouches: TouchList;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+  readonly targetTouches: TouchList;
+  readonly touches: TouchList;
+}
+declare var TouchEvent: {
+  prototype: TouchEvent;
+  new(type: string, eventInitDict?: TouchEventInit): TouchEvent;
+};
+interface TouchEventInit extends EventModifierInit {
+  changedTouches?: Touch[];
+  targetTouches?: Touch[];
+  touches?: Touch[];
+}
+interface CompositionEvent extends UIEvent {
+  readonly data: string;
+}
+declare var CompositionEvent: {
+  prototype: CompositionEvent;
+  new(type: string, eventInitDict?: CompositionEventInit): CompositionEvent;
+};
+interface CompositionEventInit extends UIEventInit {
+  data?: string;
+}
+interface AnimationEvent extends Event {
+  readonly animationName: string;
+  readonly elapsedTime: number;
+  readonly pseudoElement: string;
+}
+declare var AnimationEvent: {
+  prototype: AnimationEvent;
+  new(type: string, animationEventInitDict?: AnimationEventInit): AnimationEvent;
+};
+interface AnimationEventInit extends EventInit {
+  animationName?: string;
+  elapsedTime?: number;
+  pseudoElement?: string;
+}
+interface TransitionEvent extends Event {
+  readonly elapsedTime: number;
+  readonly propertyName: string;
+  readonly pseudoElement: string;
+}
+declare var TransitionEvent: {
+  prototype: TransitionEvent;
+  new(type: string, transitionEventInitDict?: TransitionEventInit): TransitionEvent;
+};
+interface TransitionEventInit extends EventInit {
+  elapsedTime?: number;
+  propertyName?: string;
+  pseudoElement?: string;
+}
+interface ToggleEvent extends Event {
+  readonly newState: string;
+  readonly oldState: string;
+  readonly source: Element | null;
+}
+declare var ToggleEvent: {
+  prototype: ToggleEvent;
+  new(type: string, eventInitDict?: ToggleEventInit): ToggleEvent;
+};
+interface ToggleEventInit extends EventInit {
+  newState?: string;
+  oldState?: string;
+  source?: Element | null;
+}
+interface DataTransfer {
+  dropEffect: "none" | "copy" | "link" | "move";
+  effectAllowed: "none" | "copy" | "copyLink" | "copyMove" | "link" | "linkMove" | "move" | "all" | "uninitialized";
+  readonly files: FileList;
+  readonly items: DataTransferItemList;
+  readonly types: ReadonlyArray<string>;
+  clearData(format?: string): void;
+  getData(format: string): string;
+  setData(format: string, data: string): void;
+  setDragImage(image: Element, x: number, y: number): void;
+}
+declare var DataTransfer: {
+  prototype: DataTransfer;
+  new(): DataTransfer;
+};
+interface DataTransferItem {
+  readonly kind: string;
+  readonly type: string;
+  getAsFile(): File | null;
+  getAsString(callback: FunctionStringCallback | null): void;
+}
+declare var DataTransferItem: {
+  prototype: DataTransferItem;
+  new(): DataTransferItem;
+};
+interface DataTransferItemList {
+  readonly length: number;
+  add(data: string, type: string): DataTransferItem | null;
+  add(data: File): DataTransferItem | null;
+  clear(): void;
+  remove(index: number): void;
+  [index: number]: DataTransferItem;
+}
+declare var DataTransferItemList: {
+  prototype: DataTransferItemList;
+  new(): DataTransferItemList;
+};
+interface FunctionStringCallback {
+  (data: string): void;
+}
+interface Touch {
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly force: number;
+  readonly identifier: number;
+  readonly pageX: number;
+  readonly pageY: number;
+  readonly radiusX: number;
+  readonly radiusY: number;
+  readonly rotationAngle: number;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly target: EventTarget;
+}
+declare var Touch: {
+  prototype: Touch;
+  new(touchInitDict: TouchInit): Touch;
+};
+interface TouchInit {
+  altitudeAngle?: number;
+  azimuthAngle?: number;
+  clientX?: number;
+  clientY?: number;
+  force?: number;
+  identifier: number;
+  pageX?: number;
+  pageY?: number;
+  radiusX?: number;
+  radiusY?: number;
+  rotationAngle?: number;
+  screenX?: number;
+  screenY?: number;
+  target: EventTarget;
+}
+interface TouchList {
+  readonly length: number;
+  item(index: number): Touch | null;
+  [index: number]: Touch;
+}
+declare var TouchList: {
+  prototype: TouchList;
+  new(): TouchList;
+};
+type CanPlayTypeResult = "" | "maybe" | "probably";
+interface HTMLMediaElement extends HTMLElement {
+  autoplay: boolean;
+  readonly buffered: TimeRanges;
+  controls: boolean;
+  crossOrigin: string | null;
+  readonly currentSrc: string;
+  currentTime: number;
+  defaultMuted: boolean;
+  defaultPlaybackRate: number;
+  readonly duration: number;
+  readonly ended: boolean;
+  readonly error: MediaError | null;
+  loop: boolean;
+  muted: boolean;
+  readonly networkState: number;
+  readonly paused: boolean;
+  playbackRate: number;
+  readonly played: TimeRanges;
+  preload: "none" | "metadata" | "auto" | "";
+  preservesPitch: boolean;
+  readonly readyState: number;
+  readonly seekable: TimeRanges;
+  readonly seeking: boolean;
+  readonly sinkId: string;
+  src: string;
+  volume: number;
+  canPlayType(type: string): CanPlayTypeResult;
+  fastSeek(time: number): void;
+  load(): void;
+  pause(): void;
+  play(): Promise<void>;
+  setSinkId(sinkId: string): Promise<void>;
+  readonly NETWORK_EMPTY: 0;
+  readonly NETWORK_IDLE: 1;
+  readonly NETWORK_LOADING: 2;
+  readonly NETWORK_NO_SOURCE: 3;
+  readonly HAVE_NOTHING: 0;
+  readonly HAVE_METADATA: 1;
+  readonly HAVE_CURRENT_DATA: 2;
+  readonly HAVE_FUTURE_DATA: 3;
+  readonly HAVE_ENOUGH_DATA: 4;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLMediaElement: {
+  prototype: HTMLMediaElement;
+  new(): HTMLMediaElement;
+  readonly NETWORK_EMPTY: 0;
+  readonly NETWORK_IDLE: 1;
+  readonly NETWORK_LOADING: 2;
+  readonly NETWORK_NO_SOURCE: 3;
+  readonly HAVE_NOTHING: 0;
+  readonly HAVE_METADATA: 1;
+  readonly HAVE_CURRENT_DATA: 2;
+  readonly HAVE_FUTURE_DATA: 3;
+  readonly HAVE_ENOUGH_DATA: 4;
+};
+interface HTMLVideoElement extends HTMLMediaElement {
+  disablePictureInPicture: boolean;
+  height: number;
+  playsInline: boolean;
+  poster: string;
+  readonly videoHeight: number;
+  readonly videoWidth: number;
+  width: number;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLVideoElement: {
+  prototype: HTMLVideoElement;
+  new(): HTMLVideoElement;
+};
+interface HTMLAudioElement extends HTMLMediaElement {
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLAudioElement: {
+  prototype: HTMLAudioElement;
+  new(): HTMLAudioElement;
+};
+interface TimeRanges {
+  readonly length: number;
+  end(index: number): number;
+  start(index: number): number;
+}
+declare var TimeRanges: {
+  prototype: TimeRanges;
+  new(): TimeRanges;
+};
+interface MediaError {
+  readonly code: number;
+  readonly message: string;
+  readonly MEDIA_ERR_ABORTED: 1;
+  readonly MEDIA_ERR_NETWORK: 2;
+  readonly MEDIA_ERR_DECODE: 3;
+  readonly MEDIA_ERR_SRC_NOT_SUPPORTED: 4;
+}
+declare var MediaError: {
+  prototype: MediaError;
+  new(): MediaError;
+  readonly MEDIA_ERR_ABORTED: 1;
+  readonly MEDIA_ERR_NETWORK: 2;
+  readonly MEDIA_ERR_DECODE: 3;
+  readonly MEDIA_ERR_SRC_NOT_SUPPORTED: 4;
+};
+
 // Events of sockets.
 
 interface MessageEvent<T = any> extends Event {
