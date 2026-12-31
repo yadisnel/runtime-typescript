@@ -7,26 +7,40 @@ const COMMON: [&str; 34] = [
     "EMFILE", "ENOTTY", "ETXTBSY", "EFBIG", "ENOSPC", "ESPIPE", "EROFS", "EMLINK", "EPIPE", "EDOM", "ERANGE",
 ];
 
-/// The other errors that an operation on files or on the network gives.
+/// The other errors of POSIX, by the numbers of Linux.
 #[cfg(target_os = "linux")]
-const OTHERS: [(i32, &str); 28] = [
+const OTHERS: [(i32, &str); 47] = [
     (35, "EDEADLK"),
     (36, "ENAMETOOLONG"),
+    (37, "ENOLCK"),
     (38, "ENOSYS"),
     (39, "ENOTEMPTY"),
     (40, "ELOOP"),
+    (42, "ENOMSG"),
+    (43, "EIDRM"),
+    (60, "ENOSTR"),
+    (61, "ENODATA"),
+    (62, "ETIME"),
+    (63, "ENOSR"),
+    (67, "ENOLINK"),
     (71, "EPROTO"),
+    (72, "EMULTIHOP"),
+    (74, "EBADMSG"),
     (75, "EOVERFLOW"),
+    (84, "EILSEQ"),
     (88, "ENOTSOCK"),
     (89, "EDESTADDRREQ"),
     (90, "EMSGSIZE"),
+    (91, "EPROTOTYPE"),
     (92, "ENOPROTOOPT"),
+    (93, "EPROTONOSUPPORT"),
     (95, "EOPNOTSUPP"),
     (97, "EAFNOSUPPORT"),
     (98, "EADDRINUSE"),
     (99, "EADDRNOTAVAIL"),
     (100, "ENETDOWN"),
     (101, "ENETUNREACH"),
+    (102, "ENETRESET"),
     (103, "ECONNABORTED"),
     (104, "ECONNRESET"),
     (105, "ENOBUFS"),
@@ -36,8 +50,13 @@ const OTHERS: [(i32, &str); 28] = [
     (111, "ECONNREFUSED"),
     (112, "EHOSTDOWN"),
     (113, "EHOSTUNREACH"),
+    (114, "EALREADY"),
+    (115, "EINPROGRESS"),
     (116, "ESTALE"),
     (122, "EDQUOT"),
+    (125, "ECANCELED"),
+    (130, "EOWNERDEAD"),
+    (131, "ENOTRECOVERABLE"),
 ];
 /// The numbers of macOS, where the tests also run.
 #[cfg(not(target_os = "linux"))]
