@@ -17,6 +17,7 @@ fi
 rm -rf "$project"
 mkdir -p "$(dirname "$project")"
 cp -R examples/modules-200 "$project"
+python3 -I bench/scenarios/rebuild/route.py "$project"
 python3 -I bench/scenarios/rebuild/grow.py examples/modules-200 5 "$large"
 cpus=$(nproc)
 taskset -c "0-$((cpus < 8 ? cpus - 1 : 7))" python3 -I bench/scenarios/rebuild/measure.py \

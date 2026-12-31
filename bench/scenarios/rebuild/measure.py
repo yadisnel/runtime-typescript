@@ -2,7 +2,8 @@
 
 Usage: measure.py [--target <name>] <rt> <project>...
 
-Each project has the modules of examples/modules-200. The limits are for the first one.
+Each project has the modules of examples/modules-200, and the first one also the route of route.py. The limits are for
+the first one.
 """
 
 import argparse
@@ -20,13 +21,15 @@ import time
 ROUNDS = 10
 # The host cores.
 JOBS = "8"
-# The modules whose function changes: one that seven modules import, the most in the example, and one that only
-# `main.ts` does.
-MODULES = {"shared": "src/lib/m006.ts", "leaf": "src/lib/m174.ts"}
+# The modules whose function changes: one that seven modules import, the most in the example, one that only `main.ts`
+# does, and the long route of the first project.
+MODULES = {"shared": "src/lib/m006.ts", "leaf": "src/lib/m174.ts", "route": "src/routes/long.tsx"}
 # The line that changes at each round, and what goes around its number.
 BODY = re.compile(r"(let total = item\.id \* )\d+( \+ item\.name\.length;)")
 FIRST = 100
 STAGE = re.compile(r"^ *([0-9.]+) ms  (\S.*)$")
+# The machine code of one module, in the lines after the stages.
+MODULE = re.compile(r"^ *([0-9.]+) ms    (\S.*?)( \(cache\))?$")
 COMPILED = re.compile(r"^(\d+) of (\d+) objects compiled")
 
 # The most that the median of a stage may take, in milliseconds, with the criterion that says so.
@@ -36,11 +39,12 @@ LIMITS = {
     ("shared", "analysis"): (200, "The analysis"),
     ("shared", "lowering"): (100, "009 plan"),
     ("shared", "link"): (80, "The link"),
+    ("route", "module"): (30, "The machine code of a route of 300 lines"),
 }
 
 
-def build(command: list[str], project: pathlib.Path) -> dict[str, float]:
-    """The milliseconds of a build and of each of its stages, and the objects that it compiled."""
+def build(command: list[str], project: pathlib.Path, changed: str = "") -> dict[str, float]:
+    """The milliseconds of a build, of each of its stages and of the module `changed`, and the objects it compiled."""
     start = time.perf_counter()
     ran = subprocess.run(command, cwd=project, capture_output=True, text=True, check=False)
     whole = (time.perf_counter() - start) * 1000
@@ -49,7 +53,8 @@ def build(command: list[str], project: pathlib.Path) -> dict[str, float]:
     lines = ran.stderr.splitlines()
     stages = {found[2]: float(found[1]) for found in map(STAGE.match, lines) if found}
     compiled = {"compiled": float(found[1]) for found in map(COMPILED.match, lines) if found}
-    return {"build": whole} | stages | compiled
+    module = {"module": float(found[1]) for found in map(MODULE.match, lines) if found and found[2] == changed}
+    return {"build": whole} | stages | module | compiled
 
 
 def change(file: pathlib.Path, number: int) -> None:
@@ -71,16 +76,17 @@ def spread(rounds: list[dict[str, float]]) -> dict[str, dict[str, float]]:
 def measured(command: list[str], project: pathlib.Path) -> dict[str, object]:
     """The builds of a project, by kind."""
     rounds: dict[str, list[dict[str, float]]] = {"first": [build(command, project)], "same": []}
-    rounds |= {kind: [] for kind in MODULES}
+    modules = {kind: module for kind, module in MODULES.items() if (project / module).exists()}
+    rounds |= {kind: [] for kind in modules}
     loads = [os.getloadavg()[0]]
     # The first of each kind reads files that are not in memory yet.
     for number in range(ROUNDS + 1):
         rounds["same"].append(build(command, project))
-        for kind, module in MODULES.items():
+        for kind, module in modules.items():
             change(project / module, number)
-            rounds[kind].append(build(command, project))
+            rounds[kind].append(build(command, project, module))
         loads.append(os.getloadavg()[0])
-    for kind in ("same", *MODULES):
+    for kind in ("same", *modules):
         rounds[kind] = rounds[kind][1:]
     sources = [path for path in (project / "src").rglob("*") if path.suffix in {".ts", ".tsx"}]
     return {
