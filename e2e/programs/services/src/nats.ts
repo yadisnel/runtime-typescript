@@ -49,7 +49,7 @@ export async function messages(client: NatsClient): Promise<string[]> {
   const lines: string[] = [];
   const waiting = taken(client, "news.*", 3);
   await client.flush();
-  client.publish("news.one", "ñ\\r\\n");
+  client.publish("news.one", "ñ\r\n");
   client.publish("news.two", Bytes.from([0, 13, 10, 255]));
   const headers = new Headers([["x-one", "1"], ["x-two", "a"], ["x-two", "b"]]);
   client.publish("news.three", '{"id":7}', { headers, reply: "answers" });

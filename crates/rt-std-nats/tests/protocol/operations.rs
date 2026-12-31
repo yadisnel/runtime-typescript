@@ -154,6 +154,9 @@ fn a_message_is_written_whole_or_not_at_all() {
     assert!(write("FOO", Some("r"), &headers, "", 99).is_ok_and(|text| text.starts_with("HPUB FOO r 22 22\r\n")));
     assert_eq!(write("FOO", None, &headers, "Hello NATS!", 32), Err(Error::Payload(32)));
     assert_eq!(write("a.*", None, &[], "", 9), Err(Error::Subject));
+    // What asks for a consumer ends with its filter.
+    let consumer = "$JS.API.CONSUMER.CREATE.KV_a.b.$KV.a.>";
+    assert_eq!(write(consumer, None, &[], "", 9).as_deref(), Ok(format!("PUB {consumer} 0\r\n\r\n").as_str()));
     assert_eq!(write("a", Some("b c"), &[], "", 9), Err(Error::Subject));
     for header in [("", "a"), ("a:b", "c"), ("a b", "c"), ("ñ", "c"), ("a", "b\r\nc: d"), ("a", "b\n")] {
         assert_eq!(write("a", None, &[header], "", 99), Err(Error::Header), "{header:?}");

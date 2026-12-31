@@ -285,6 +285,9 @@ pub fn is_subject(subject: &str, wildcards: bool) -> bool {
     true
 }
 
+/// How the subjects that ask `JetStream` for a consumer begin.
+const NEW_CONSUMER: &str = "$JS.API.CONSUMER.CREATE.";
+
 /// Adds a message for the server to `out`.
 ///
 /// # Errors
@@ -298,7 +301,9 @@ pub fn publish(
     most: usize,
     out: &mut Vec<u8>,
 ) -> Result<(), Error> {
-    if !is_subject(subject, false) || reply.is_some_and(|reply| !is_subject(reply, false)) {
+    // The server takes the filter of a new consumer at the end of the subject that asks for it.
+    let has_filter = subject.starts_with(NEW_CONSUMER);
+    if !is_subject(subject, has_filter) || reply.is_some_and(|reply| !is_subject(reply, false)) {
         return Err(Error::Subject);
     }
     let mut block = String::new();
