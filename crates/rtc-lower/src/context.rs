@@ -13,6 +13,7 @@ use rtc_ir::{Function, Module, Op, Type, Value};
 use rtc_swc::ast::{Expr, Ident};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
+use rtc_types::fast_hash::Map;
 use rtc_types::intern::{Interner, TypeId};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
 use rtc_types::lists::Lists;
@@ -75,6 +76,9 @@ pub(crate) struct Facts<'a> {
     pub parses: bool,
 }
 
+/// A type with the type arguments that it names; none where nothing is generic.
+type Asked = (TypeId, Option<Vec<(u32, TypeId)>>);
+
 /// What the code of a module reads and notes while it is lowered. Each module has its own, which begins the same for all
 /// of them, so the IR of one does not depend on the others nor on the threads.
 pub(crate) struct Shared<'a> {
@@ -93,6 +97,8 @@ pub(crate) struct Shared<'a> {
     pub marks: RefCell<Marks>,
     /// The shapes that the values of each type asked about may have.
     pub admitted: RefCell<HashMap<TypeId, Rc<[ShapeId]>>>,
+    /// What each type is with the type arguments that it was asked for with.
+    pub concrete: RefCell<Map<Asked, TypeId>>,
 }
 
 impl<'a> Shared<'a> {
@@ -106,6 +112,7 @@ impl<'a> Shared<'a> {
             lists: RefCell::default(),
             marks: RefCell::new(Marks::of_build(facts.options.release)),
             admitted: RefCell::default(),
+            concrete: RefCell::default(),
         }
     }
 

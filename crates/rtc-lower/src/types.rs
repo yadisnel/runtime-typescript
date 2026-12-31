@@ -2,7 +2,7 @@
 
 use rtc_analysis::called::{implementing, standing};
 use rtc_analysis::model::FunctionId;
-use rtc_analysis::subst::{Env, apply, open};
+use rtc_analysis::subst::{Env, apply_map, open, replaced};
 use rtc_analysis::validated::DIGITS_KEY;
 use rtc_ir::Type;
 use rtc_swc::common::Span;
@@ -36,7 +36,18 @@ impl ModuleCx<'_> {
 
     /// The same, with the type arguments `env`.
     pub fn concrete_in(&self, id: TypeId, env: &Env) -> TypeId {
-        let id = apply(&mut self.shared.types.borrow_mut(), id, env);
+        let asked = (id, replaced(&mut self.shared.types.borrow_mut(), id, env));
+        if let Some(known) = self.shared.concrete.borrow().get(&asked) {
+            return *known;
+        }
+        let concrete = self.made_concrete(id, asked.1.as_deref());
+        self.shared.concrete.borrow_mut().insert(asked, concrete);
+        concrete
+    }
+
+    /// [`Self::concrete_in`] for the type arguments `map`; none when nothing is generic there.
+    fn made_concrete(&self, id: TypeId, map: Option<&[(u32, TypeId)]>) -> TypeId {
+        let id = map.map_or(id, |map| apply_map(&mut self.shared.types.borrow_mut(), id, map));
         // A type parameter may stand for the texts of a template too.
         let mut id = self.stored_texts(id);
         let types = &mut *self.shared.types.borrow_mut();

@@ -10,13 +10,25 @@ pub type Env = Vec<(String, TypeId)>;
 
 /// `ty` with the type parameters of `env` replaced.
 pub fn apply(types: &mut Interner, ty: TypeId, env: &Env) -> TypeId {
+    match replaced(types, ty, env) {
+        Some(map) => apply_map(types, ty, &map),
+        None => ty,
+    }
+}
+
+/// The type parameters that [`apply`] replaces in `ty`, each with its type argument; none when `env` has nothing.
+pub fn replaced(types: &mut Interner, ty: TypeId, env: &Env) -> Option<Vec<(u32, TypeId)>> {
     if env.is_empty() {
-        return ty;
+        return None;
     }
     let named = types.params_with(ty, |types| parameters(types, ty));
     let given = |name: &String| env.iter().rev().find(|(own, _)| own == name).map(|(_, to)| *to);
-    let map: Vec<(u32, TypeId)> = named.iter().filter_map(|(id, name)| Some((*id, given(name)?))).collect();
-    let ty = types.substitute(ty, &map);
+    Some(named.iter().filter_map(|(id, name)| Some((*id, given(name)?))).collect())
+}
+
+/// `ty` with the type parameters of `map` replaced, which [`replaced`] gave.
+pub fn apply_map(types: &mut Interner, ty: TypeId, map: &[(u32, TypeId)]) -> TypeId {
+    let ty = types.substitute(ty, map);
     types.worked_out(ty)
 }
 
