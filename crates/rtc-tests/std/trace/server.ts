@@ -1,4 +1,5 @@
 // The span of each request that the server answers.
+import { inside } from "rt:core/task_local";
 import { trace } from "rt:trace";
 import { type EndedSpan, tracing } from "rt:trace/span";
 import "rt:trace/server";
@@ -18,7 +19,7 @@ function shown(span: EndedSpan): string {
   return `${kind} ${name} [${parent}] ${own} ${events.length} ${failure ?? ""}\n  ${values}`;
 }
 
-async function answer(
+async function answered(
   url: string,
   headers: [string, string][],
   work: (ctx: Ctx, served: Served) => Promise<void>,
@@ -29,6 +30,15 @@ async function answer(
   const end = traced.begin?.(ctx, served);
   await work(ctx, served);
   end?.();
+}
+
+/** The server calls the code of each request from none. */
+function answer(
+  url: string,
+  headers: [string, string][],
+  work: (ctx: Ctx, served: Served) => Promise<void>,
+): Promise<void> {
+  return inside(0, () => answered(url, headers, work));
 }
 
 export async function run(): Promise<string> {

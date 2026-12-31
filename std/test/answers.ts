@@ -1,5 +1,7 @@
 // The answer of an application to a request of a test, as `rt:web/serve` gives it to the server.
 
+import { taskContext } from "../core/native.ts";
+import { inside } from "../core/task_local.ts";
 import { error as report } from "../lang/console.ts";
 import { retyped } from "../lang/native.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
@@ -95,7 +97,7 @@ function refused(ctx: Ctx, error: unknown): Response {
   return new Response(documentOf(status, detail), { status, headers });
 }
 
-export async function answerOf(app: Application, request: Request): Promise<Answered> {
+async function answered(app: Application, request: Request): Promise<Answered> {
   const served = new Served(0);
   // Neither the program nor its middleware sees these requests.
   const ahead = aheadOf(request, served);
@@ -126,4 +128,9 @@ export async function answerOf(app: Application, request: Request): Promise<Answ
     throw new Error("the application gave no answer");
   }
   return { response, served };
+}
+
+/** The answer to `request`. What its code has while it runs, such as its span, does not stay in the test. */
+export function answerOf(app: Application, request: Request): Promise<Answered> {
+  return inside(taskContext(), () => answered(app, request));
 }
