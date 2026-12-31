@@ -72,7 +72,11 @@ fn single_gates_build_their_steps() {
     assert_eq!(runs[1].starts_with("driver --bin "), DRIVERS_APPLY, "{runs:?}");
     assert_eq!(
         shell.lines,
-        ["cargo fmt --all --check", "cargo clippy --workspace --all-targets -- -D warnings", "shellcheck -x scripts/a.sh",]
+        [
+            "cargo fmt --all --check",
+            "cargo clippy --workspace --all-targets -- -D warnings",
+            "shellcheck -x scripts/a.sh",
+        ]
     );
     std::fs::remove_dir_all(root).expect("cleanup");
 }
