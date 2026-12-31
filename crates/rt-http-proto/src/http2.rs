@@ -642,9 +642,14 @@ impl Connection {
         let fields = match self.decoder.decode(block) {
             Ok(fields) => Some(fields),
             Err(HpackError::ListTooLarge) => None,
-            Err(_) => {
+            Err(error) => {
                 self.budget.abuse = Some(Abuse::Fields);
-                return Err(code::COMPRESSION_ERROR);
+                let is_large = error == HpackError::Expansion;
+                return Err(if is_large {
+                    code::ENHANCE_YOUR_CALM
+                } else {
+                    code::COMPRESSION_ERROR
+                });
             }
         };
         let stream = list.stream;

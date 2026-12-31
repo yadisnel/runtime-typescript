@@ -299,3 +299,13 @@ fn a_ping_is_answered_and_its_answer_is_not() {
     client.feed(&written(kind::PING, flag::ACK, 0, b"12345678"));
     assert!(client.take_output().is_empty());
 }
+
+#[test]
+fn a_small_list_of_fields_that_grows_in_the_table_closes_the_connection() {
+    let mut client = connected();
+    let stream = client.request(GET, &[], true).expect("room");
+    let name = [&[0x40, 0x7f, 0xa1, 0x1e][..], &[b'a'; 4_000], &[0]].concat();
+    let block = [name, [0x7e, 0].repeat(6_000)].concat();
+    let events = client.feed(&written(kind::HEADERS, flag::END_HEADERS, stream, &block));
+    assert_eq!(events, [Event::Failed { code: code::ENHANCE_YOUR_CALM }]);
+}

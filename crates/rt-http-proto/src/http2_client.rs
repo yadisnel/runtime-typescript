@@ -466,6 +466,7 @@ impl Client {
         let fields = match self.decoder.decode(block) {
             Ok(fields) => Ok(fields),
             Err(HpackError::ListTooLarge) => Err(code::ENHANCE_YOUR_CALM),
+            Err(HpackError::Expansion) => return Err(code::ENHANCE_YOUR_CALM),
             Err(_) => return Err(code::COMPRESSION_ERROR),
         };
         let Some(s) = self.streams.get(&stream) else { return Ok(()) };

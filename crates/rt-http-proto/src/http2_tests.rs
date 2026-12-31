@@ -590,6 +590,30 @@ fn a_list_of_fields_that_never_ends_closes_the_connection() {
 }
 
 #[test]
+fn a_list_of_fields_in_pieces_never_holds_more_than_its_limit() {
+    let mut c = Client::new();
+    let max = Settings::default().max_header_list as usize * 2;
+    c.conn.feed(&raw(kind::HEADERS, 0, 1, &[0x82]));
+    for _ in 0..100 {
+        c.conn.feed(&raw(kind::CONTINUATION, 0, 1, &[0; 16_000]));
+        let held = c.conn.continuing.as_ref().map_or(0, |unfinished| unfinished.block.capacity());
+        assert!(held <= 2 * max, "{held}");
+    }
+    assert_eq!(c.conn.abuse(), Some(Abuse::Continuations));
+}
+
+#[test]
+fn a_small_list_of_fields_that_grows_in_the_table_closes_the_connection() {
+    let mut c = Client::new();
+    let name = [&[0x40, 0x7f, 0xa1, 0x1e][..], &[b'a'; 4_000], &[0]].concat();
+    // Two bytes for each copy of the name: 24 MB of fields in a frame of 16 KiB.
+    let block = [name, [0x7e, 0].repeat(6_000)].concat();
+    let events = c.conn.feed(&raw(kind::HEADERS, flag::END_HEADERS | flag::END_STREAM, 1, &block));
+    assert_eq!(failed(&events), code::ENHANCE_YOUR_CALM);
+    assert_eq!(c.conn.abuse(), Some(Abuse::Fields));
+}
+
+#[test]
 fn the_table_of_hpack_is_the_one_announced() {
     let settings = Settings { header_table: 256, ..Settings::default() };
     let mut conn = Connection::new(settings);

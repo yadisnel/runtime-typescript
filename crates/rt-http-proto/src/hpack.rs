@@ -10,6 +10,9 @@ pub const DEFAULT_TABLE_SIZE: usize = 4096;
 
 /// What each entry costs in the table besides its name and value (RFC 7541, section 4.1).
 const ENTRY_OVERHEAD: usize = 32;
+/// How many times its limit a list may take and be read to its end. Each field past the limit still costs a copy of its
+/// name, which a block names with two octets.
+const MAX_EXPANSION: usize = 4;
 
 /// A header field: its name and value as octets.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +51,9 @@ pub enum HpackError {
     TableSize,
     /// The decoded list is larger than the decoder's limit (`SETTINGS_MAX_HEADER_LIST_SIZE`).
     ListTooLarge,
+    /// The decoded list is so much larger than the limit that the rest of the block is not read, which leaves the table
+    /// behind: a small block that repeats a large entry of the table.
+    Expansion,
 }
 
 /// The static table (RFC 7541, appendix A), from index 1.
@@ -306,6 +312,9 @@ impl Decoder {
                 kept
             };
             fields.extend(field);
+            if list > self.max_list.saturating_mul(MAX_EXPANSION) {
+                return Err(HpackError::Expansion);
+            }
         }
         if list > self.max_list { Err(HpackError::ListTooLarge) } else { Ok(fields) }
     }
@@ -622,6 +631,22 @@ mod tests {
         assert_eq!(tiny.table_size(), 38);
         tiny.decode(&hex("4003 782d 620a 3031 3233 3435 3637 3839")).expect("x-b");
         assert_eq!(tiny.table_size(), 0);
+    }
+
+    #[test]
+    fn a_block_that_grows_far_past_the_limit_is_left_in_the_middle() {
+        // A name of 4 000 bytes goes to the table; each repetition writes it again with one or two bytes.
+        let start = [&[0x40, 0x7f, 0xa1, 0x1e][..], &[b'a'; 4_000], &[0]].concat();
+        for again in [&[0xbe][..], &[0x7e, 0]] {
+            let mut d = Decoder::new(DEFAULT_TABLE_SIZE, 8_192);
+            // One past the limit is read to its end, and the next block finds the table.
+            let some = [&start[..], &again.repeat(3)].concat();
+            assert_eq!(d.decode(&some), Err(HpackError::ListTooLarge));
+            assert_eq!(d.decode(&[0xbe]).expect("the entry of the table")[0].name.len(), 4_000);
+            // The error at its end is never found.
+            let many = [&start[..], &again.repeat(4_000), &[0x80]].concat();
+            assert_eq!(d.decode(&many), Err(HpackError::Expansion));
+        }
     }
 
     #[test]
