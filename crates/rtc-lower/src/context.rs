@@ -474,9 +474,13 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         ty.map_or_else(|| self.fail(expr.span(), "an expression without a type"), |ty| Ok(self.cx.concrete(ty)))
     }
 
-    /// The IR type of `expr`.
+    /// The IR type of `expr`. A generic method read as a value has the type arguments that its place gives it.
     pub fn type_at(&mut self, expr: &Expr) -> Lower<Type> {
         let ty = self.checked(expr)?;
+        let ty = match expr {
+            Expr::Member(member) => self.cx.called_with(ty, &self.cx.given(member.span), member.span),
+            _ => ty,
+        };
         self.cx.value_type(ty, expr.span())
     }
 

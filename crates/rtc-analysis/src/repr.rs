@@ -1,7 +1,7 @@
 //! How a value of a type is held in a field, a variable or an element, with its size and its alignment: the rows of
 //! `contracts/layouts.md`.
 
-use rtc_types::intern::{Interner, Type, TypeId, is_construct_key};
+use rtc_types::intern::{Interner, Type, TypeId, made_by};
 use rtc_types::lists::Lists;
 use rtc_types::numeric::Native;
 
@@ -119,9 +119,9 @@ impl Repr {
             Type::NonPrimitive => vec![Repr::Closure, Repr::Pointer],
             Type::Class(_) => vec![Repr::Closure],
             Type::Object { calls, .. } if !calls.is_empty() => vec![Repr::Closure],
-            Type::Object { properties, .. } => match properties.as_slice() {
-                [] => vec![Repr::Any],
-                [only] if is_construct_key(&only.name) => vec![Self::held(types, only.ty)],
+            Type::Object { properties, .. } => match (properties.as_slice(), made_by(&properties)) {
+                ([], _) => vec![Repr::Any],
+                (_, Some(construct)) => vec![Self::held(types, construct)],
                 _ => {
                     let primitives = Lists::default().primitives(types, ty);
                     let held = primitives.into_iter().map(|primitive| Self::of_member(types, primitive));

@@ -155,9 +155,9 @@ impl ModuleCx<'_> {
         }
         let model = self.shared.model;
         let used = |c: ClassId, name: Option<&str>| {
-            let value = self.program().classes[c].value;
+            let is_class = |ty| self.program().class_held(&self.program().types, ty) == Some(c);
             let uses = model.uses.iter().chain(model.binding_uses.values()).flat_map(|u| &u.members);
-            uses.into_iter().any(|m| m.receiver == Some(value) && name.is_none_or(|name| m.name == name))
+            uses.into_iter().any(|m| name.is_none_or(|name| m.name == name) && m.receiver.is_some_and(is_class))
         };
         let given = |c: ClassId| {
             let mut names = model.uses.iter().chain(model.binding_uses.values()).flat_map(|u| &u.names);
@@ -207,7 +207,7 @@ impl FunctionCx<'_, '_> {
 
     /// The class that a value of type `held` is, when it can be no other.
     pub fn only_class(&self, held: TypeId) -> Option<ClassRef> {
-        let class = self.cx.program().classes.iter().position(|class| class.value == held)?;
+        let class = self.cx.program().class_held(&self.cx.shared.types.borrow(), held)?;
         let model = self.cx.shared.model;
         let inherits = |other: ClassId| other != class && model.ancestry(other).contains(&class);
         let is_open = self.cx.is_local_class(class) || (0..model.classes.len()).any(inherits);
@@ -424,7 +424,9 @@ impl FunctionCx<'_, '_> {
         bound: bool,
         span: Span,
     ) -> Lower<Value> {
-        let Some(method) = self.cx.static_function((of.class, from), Member::method(name), span)? else {
+        let given = self.cx.given(span);
+        let method = Member { args: &given, ..Member::method(name) };
+        let Some(method) = self.cx.static_function((of.class, from), method, span)? else {
             return self.fail(span, format!("the static member `{name}`"));
         };
         let member = Member::method(name);

@@ -18,7 +18,7 @@ use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
 use crate::repr::Repr;
 use crate::subst::{Env, apply, open, parts};
-use crate::uses::{CallSite, NameUse};
+use crate::uses::{CallSite, MemberUse, MemberUseKind, NameUse};
 
 /// How deep a type argument may nest (`strict::generic-depth`).
 pub const MAX_DEPTH: usize = 64;
@@ -279,6 +279,9 @@ impl Maker<'_, '_> {
                 }
             }
             self.named_values(id, file, &uses.values, &env);
+            for member in uses.members.iter().filter(|member| member.kind == MemberUseKind::Read) {
+                self.method_read(id, member, &env);
+            }
             for literal in &uses.functions {
                 if !model.has_name(*literal) || !self.is_generic(*literal) {
                     self.value(id, *literal, &env);
@@ -491,6 +494,29 @@ impl Maker<'_, '_> {
         }
     }
 
+    /// Notes `member` as a call when it is a generic method read as a value with its type arguments: `o.pick<string>`.
+    fn method_read(&mut self, from: InstanceId, member: &MemberUse, env: &Env) {
+        if !self.generic.contains(&member.name) {
+            return;
+        }
+        let place = (member.node.file, member.node.span());
+        let arguments = given(self.model, &mut self.mono.types, place, env);
+        if arguments.is_empty() || !self.is_shallow(member.node, &arguments) {
+            return;
+        }
+        let around = self.model.class_around(self.mono.instances[from].function).filter(|_| member.on_this);
+        let receiver = around.map(Receiver::This).or(member.receiver.map(Receiver::Of)).unwrap_or(Receiver::Unknown);
+        self.note(from, MethodCall { name: member.name.clone(), arguments, called: None, receiver });
+    }
+
+    fn note(&mut self, from: InstanceId, call: MethodCall) {
+        let at = *self.seen.entry(call.clone()).or_insert(self.methods.len());
+        if at == self.methods.len() {
+            self.methods.push(call);
+        }
+        self.callers.push((from, at));
+    }
+
     /// Notes the call at `span` of `callee`, a member of an object, when a class of the program has a generic method it may be.
     fn method_call(
         &mut self,
@@ -506,12 +532,7 @@ impl Maker<'_, '_> {
         let through = chosen(self.model, &mut self.mono.types, (file, callee, span), env);
         let receiver = self.receiver(from, file, callee);
         for name in names {
-            let call = MethodCall { name, arguments: arguments.to_vec(), called: through.clone(), receiver };
-            let at = *self.seen.entry(call.clone()).or_insert(self.methods.len());
-            if at == self.methods.len() {
-                self.methods.push(call);
-            }
-            self.callers.push((from, at));
+            self.note(from, MethodCall { name, arguments: arguments.to_vec(), called: through.clone(), receiver });
         }
     }
 

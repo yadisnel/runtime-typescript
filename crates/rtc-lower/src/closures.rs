@@ -222,7 +222,12 @@ impl FunctionCx<'_, '_> {
             self.is_no(crate::casts::kind_name(&self.cx.members(&ret)[0]));
             return Ok(());
         }
-        let value = if ret == Type::Void { value } else { self.taken(value, &ret, true) };
+        let value = match from {
+            _ if ret == Type::Void => value,
+            // An overload as a value: its implementation gives the results of the others too.
+            Type::Union(_) if self.cx.has_wider_list(from, &ret) => self.told(value, &ret, span)?,
+            _ => self.taken(value, &ret, true),
+        };
         self.return_value(value, span)
     }
 

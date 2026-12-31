@@ -26,10 +26,24 @@ fn held(types: &Interner, ty: TypeId, hops: usize) -> Vec<TypeId> {
     types.members(ty).into_iter().flat_map(bound).collect()
 }
 
+impl Program {
+    /// The class whose value has the type `ty`: the one of the class itself, or of `Box<string>`, which has its
+    /// `prototype`. `types` is the table of `ty`: the one of the program, or a copy with more types.
+    #[must_use]
+    pub fn class_held(&self, types: &Interner, ty: TypeId) -> Option<usize> {
+        let own = self.classes.iter().position(|class| class.value == ty);
+        own.or_else(|| {
+            let prototype = types.prototype(ty)?;
+            self.classes.iter().position(|class| types.prototype(class.value) == Some(prototype))
+        })
+    }
+}
+
 /// A class of the program that a value of type `ty` may be, and whether it can be nothing else.
 fn class_of(program: &Program, ty: TypeId) -> Option<(usize, bool)> {
     let held = held(&program.types, ty, HOPS);
-    let is_it = |ty: &TypeId| program.classes.iter().position(|class| class.library.is_none() && class.value == *ty);
+    let is_it =
+        |ty: &TypeId| program.class_held(&program.types, *ty).filter(|class| program.classes[*class].library.is_none());
     held.iter().find_map(is_it).map(|class| (class, held.len() == 1))
 }
 

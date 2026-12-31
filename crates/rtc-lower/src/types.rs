@@ -6,7 +6,7 @@ use rtc_analysis::subst::{Env, apply_map, open, replaced};
 use rtc_analysis::validated::DIGITS_KEY;
 use rtc_ir::Type;
 use rtc_swc::common::Span;
-use rtc_types::intern::{Parameter, Property, Signature, Type as Checked, TypeId, is_construct_key, well_known};
+use rtc_types::intern::{Parameter, Property, Signature, Type as Checked, TypeId, made_by, well_known};
 
 use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
@@ -187,12 +187,14 @@ impl ModuleCx<'_> {
             // A value is stored as the part that says how: the primitive of `string & { tag: 1 }`.
             Checked::Intersection(members) => self.stored_part(&members, span)?,
             Checked::Object { properties, .. } => {
-                // A type of construct signatures alone is the one of a function that makes an object.
+                // The type of what makes an object is the one of a function.
+                if let Some(construct) = made_by(&properties) {
+                    return self.value_type(construct, span);
+                }
                 match properties.as_slice() {
                     // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
                     [] => self.unknown(),
                     [only] if only.name == DIGITS_KEY => Type::Decimal,
-                    [only] if is_construct_key(&only.name) => self.value_type(only.ty, span)?,
                     _ => self.naming_itself(id, span, |cx| {
                         Ok(cx.view_type(id, &properties, span)?.unwrap_or_else(|| cx.object_type(id)))
                     })?,

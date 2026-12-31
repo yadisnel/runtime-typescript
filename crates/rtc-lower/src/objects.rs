@@ -181,7 +181,10 @@ impl FunctionCx<'_, '_> {
     /// property.
     pub fn property_type(&mut self, receivers: &[TypeId], name: &str, span: Span) -> Lower<Option<Type>> {
         let properties = self.cx.properties(receivers, name);
-        let mut members = properties.iter().map(|p| self.cx.value_type(p.ty, span)).collect::<Lower<Vec<_>>>()?;
+        // A generic method read as a value has the type arguments of the place.
+        let given = self.cx.given(span);
+        let types = properties.iter().map(|p| self.cx.called_with(p.ty, &given, span)).collect::<Vec<_>>();
+        let mut members = types.into_iter().map(|ty| self.cx.value_type(ty, span)).collect::<Lower<Vec<_>>>()?;
         if properties.iter().any(|p| p.optional) {
             members.push(Type::Undefined);
         }

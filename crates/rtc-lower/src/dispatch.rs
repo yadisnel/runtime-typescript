@@ -619,7 +619,8 @@ impl FunctionCx<'_, '_> {
             holders,
             (ty, span),
             |f, key| {
-                let member = Member::method(name);
+                let given = f.cx.given(span);
+                let member = Member { args: &given, ..Member::method(name) };
                 let overriding = f.overriding(key, member);
                 f.by_override(object, &overriding, (key, member), (ty, span), |f, owner| {
                     let value = f.method_closure(object, owner, name, span)?;
@@ -641,7 +642,8 @@ impl FunctionCx<'_, '_> {
     /// until `call`, `apply` or `bind` puts an object in its environment.
     /// `object` is one of the class, whose environment the method may need.
     fn method_closure(&mut self, object: Value, key: ClassKey, name: &str, span: Span) -> Lower<Value> {
-        let method = self.cx.member(key, Member::method(name), span)?;
+        let given = self.cx.given(span);
+        let method = self.cx.member(key, Member { args: &given, ..Member::method(name) }, span)?;
         let class = self.cx.instance(key).class;
         let info = self.cx.shared.model.method(class, name, rtc_analysis::model::FunctionKind::Method, false);
         let throws = info.and_then(|m| m.function).is_some_and(|id| self.cx.shared.model.uses_this(id));

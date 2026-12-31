@@ -137,6 +137,7 @@ impl Checker {
             }
             Expr::TsSatisfies(satisfies) => self.satisfies(satisfies),
             Expr::TsNonNull(non_null) => self.non_null_assertion(non_null, expected),
+            Expr::TsInstantiation(value) => self.instantiated_value(value),
             Expr::Fn(function) => {
                 let reported = self.diagnostics.len();
                 let ty = self.function_expression(function, expected);
@@ -604,6 +605,7 @@ impl Checker {
         let callee_type = self.callee_type(callee, &call.args, expected);
         self.give_type_arguments(given, call.type_args.as_deref());
         let ty = self.written_call(call.span, (callee, callee_type), &call.args, expected);
+        self.record_instantiated_callee(callee, call.span);
         self.build_result(callee, call.span, ty)
     }
 
@@ -1368,6 +1370,7 @@ impl Checker {
     fn resolved_callee(&self, callee: &Expr) -> crate::ir::Callee {
         match callee {
             Expr::Paren(paren) => self.resolved_callee(&paren.expr),
+            Expr::TsInstantiation(value) => self.resolved_callee(&value.expr),
             Expr::Ident(ident) => match self.lookup(&ident.sym) {
                 Some(index) => {
                     let target = self.symbols[index].alias.unwrap_or(index);

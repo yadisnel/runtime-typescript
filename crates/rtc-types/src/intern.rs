@@ -162,6 +162,20 @@ pub fn is_construct_key(name: &str) -> bool {
     name == CONSTRUCT_KEY || name == ABSTRACT_CONSTRUCT_KEY
 }
 
+/// The construct signatures of an object type with `properties` whose values are functions that make objects: it has
+/// nothing else, or it has the `prototype` of a class.
+#[must_use]
+pub fn made_by(properties: &[Property]) -> Option<TypeId> {
+    let construct = properties.iter().find(|property| is_construct_key(&property.name))?;
+    (properties.len() == 1 || prototype_of(properties).is_some()).then_some(construct.ty)
+}
+
+/// The type of the `prototype` of the static side of a class, which has `properties`.
+fn prototype_of(properties: &[Property]) -> Option<TypeId> {
+    let is_class = properties.iter().any(|property| is_construct_key(&property.name));
+    properties.iter().find(|property| is_class && property.name == "prototype").map(|property| property.ty)
+}
+
 /// What messages write for the type of a function's result inside that type: the type itself has no name.
 pub const OWN_RESULT: &str = "...";
 
@@ -1335,6 +1349,15 @@ impl Interner {
     #[must_use]
     pub fn class_shape(&self, class: u32) -> Option<TypeId> {
         self.class_shapes.get(&class).copied()
+    }
+
+    /// The type of the `prototype` of a value of type `ty`, when it is a class, with type arguments or without them.
+    pub(crate) fn prototype(&self, ty: TypeId) -> Option<TypeId> {
+        match self.get(ty) {
+            Type::Class(class) => self.class_shape(*class).filter(|shape| *shape != ty).and_then(|s| self.prototype(s)),
+            Type::Object { properties, calls } if calls.is_empty() => prototype_of(properties),
+            _ => None,
+        }
     }
 
     /// What is known of the indexed access type `id`, if it waits for a type parameter.

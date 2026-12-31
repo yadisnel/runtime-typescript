@@ -322,6 +322,7 @@ impl<'a> Functions<'a> {
             Expr::Arrow(arrow) => {
                 Some(Told { name: String::new(), length: arrow.params.iter().take_while(|pat| is_plain(pat)).count() })
             }
+            Expr::TsInstantiation(inner) => self.told((program, types), file, &inner.expr, hops),
             Expr::Class(class) => {
                 let id = class_at(program, (file, class_place(class)))?;
                 Some(self.class(id, class.ident.as_ref().map_or_else(String::new, |name| name.sym.to_string())))
@@ -344,7 +345,7 @@ impl<'a> Functions<'a> {
         name: &str,
     ) -> Option<Told> {
         let ty = program.type_of(file, object)?;
-        let (class, is_static) = match program.classes.iter().position(|class| class.value == ty) {
+        let (class, is_static) = match program.class_held(types, ty) {
             Some(class) => (class, true),
             None => (class_of(program, types, ty)?, false),
         };
@@ -392,8 +393,8 @@ fn asked<'m>(program: &Program, types: &mut Interner, file: usize, member: &'m M
     let MemberProp::Ident(name) = &member.prop else { return None };
     let name = Some(&*name.sym).filter(|name| matches!(*name, "length" | "name"))?;
     let object = program.type_of(file, &member.obj)?;
-    if let Some(class) = program.classes.iter().find(|class| class.value == object) {
-        return class.statics.iter().all(|property| property.name != name).then_some(name);
+    if let Some(class) = program.class_held(types, object) {
+        return program.classes[class].statics.iter().all(|property| property.name != name).then_some(name);
     }
     is_function_without(types, object, name).then_some(name)
 }

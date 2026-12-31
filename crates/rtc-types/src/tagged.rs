@@ -19,6 +19,7 @@ impl Checker {
         let given: Vec<TypeId> = tagged.type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
         let given = if tagged.type_params.is_none() { self.query_row(tagged) } else { given };
         let tag = self.check_expr(&tagged.tag, None);
+        self.record_instantiated_callee(&tagged.tag, tagged.span);
         let signature = if tag == well_known::ERROR { None } else { self.first_signature(tag) };
         let Some(signature) = signature else {
             self.check_parts(tagged);

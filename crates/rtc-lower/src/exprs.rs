@@ -14,10 +14,12 @@ use crate::stack_places::place_in_stack;
 use crate::strings::joined_literals;
 use crate::types::is_unit;
 
-/// `expr` without the parentheses around it.
+/// `expr` without the parentheses around it, nor the type arguments of `f<string>`, which the checker left at `f` and at
+/// its call.
 pub(crate) fn bare(expr: &Expr) -> &Expr {
     match expr {
         Expr::Paren(paren) => bare(&paren.expr),
+        Expr::TsInstantiation(inner) => bare(&inner.expr),
         expr => expr,
     }
 }
@@ -85,6 +87,8 @@ impl FunctionCx<'_, '_> {
             Expr::Fn(function) => self.function_expr(expr, function),
             Expr::TsSatisfies(inner) => self.expr(&inner.expr),
             Expr::TsConstAssertion(inner) => self.expr(&inner.expr),
+            // The checker left its type arguments at the name that it gives them to.
+            Expr::TsInstantiation(inner) => self.expr(&inner.expr),
             Expr::Yield(yielded) => self.yield_expr(expr, yielded),
             Expr::Await(wait) => self.awaited(expr, &wait.arg),
             Expr::TsAs(cast) => self.cast_expr(expr, &cast.expr),

@@ -239,9 +239,15 @@ impl Resolver<'_, '_> {
     /// The static `name` of kind `kind` in each class that `ty` may be, one that extends another included; empty when
     /// `ty` is not a class.
     fn of_class(&self, ty: TypeId, name: &str, kind: FunctionKind) -> Vec<(ClassId, Option<FunctionId>)> {
-        let Type::Class(of) = self.model.program.types.get(self.bound(ty)) else { return Vec::new() };
-        let extending = self.reach.classes.iter().filter(|c| self.model.ancestry(**c).contains(&(*of as ClassId)));
+        let Some(of) = self.held_class(ty) else { return Vec::new() };
+        let extending = self.reach.classes.iter().filter(|c| self.model.ancestry(**c).contains(&of));
         extending.map(|c| (*c, self.model.method(*c, name, kind, true).and_then(|m| m.function))).collect()
+    }
+
+    /// The class that a value of type `ty` is, with its type arguments or without them.
+    fn held_class(&self, ty: TypeId) -> Option<ClassId> {
+        let program = self.model.program;
+        program.class_held(&program.types, self.bound(ty))
     }
 
     /// What the type parameter `ty` extends, or `ty` when it is none.
@@ -254,7 +260,7 @@ impl Resolver<'_, '_> {
     /// The decision for the static `name` of a value that is a class: `this` in a static member, or a class a variable
     /// holds. The class is the one of the type or one that extends it; none when `ty` is not a class.
     fn static_member(&self, ty: TypeId, name: &str) -> Option<Decision> {
-        let Type::Class(_) = self.model.program.types.get(self.bound(ty)) else { return None };
+        self.held_class(ty)?;
         let mut held = false;
         let mut found = Vec::new();
         for (class, method) in self.of_class(ty, name, FunctionKind::Method) {

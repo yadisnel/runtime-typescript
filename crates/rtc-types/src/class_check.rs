@@ -1247,6 +1247,7 @@ impl Checker {
                 self.give_type_arguments(given, new.type_args.as_deref());
                 self.call_expected = expected;
                 let ty = self.construct_call(new, construct);
+                self.record_instantiated_callee(&new.callee, new.span);
                 self.give_type_arguments(Vec::new(), None);
                 return ty;
             }

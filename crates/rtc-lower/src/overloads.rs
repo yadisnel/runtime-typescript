@@ -148,6 +148,13 @@ impl ModuleCx<'_> {
         })
     }
 
+    /// Whether a `source` may be an array of other elements than those of the arrays that `target` has.
+    pub fn has_wider_list(&self, source: &Type, target: &Type) -> bool {
+        let is_list = |ty: &Type| matches!(ty, Type::Array(_));
+        let is_wider = |ty: &Type| is_list(ty) && !self.fits(ty, target);
+        self.members(target).iter().any(is_list) && self.members(source).iter().any(is_wider)
+    }
+
     fn union_of(&self, types: &[TypeId]) -> TypeId {
         self.shared.types.borrow_mut().union(types)
     }
@@ -190,22 +197,20 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `value`, which is a `target`, as one: an array of a wider element is the array that it was made as.
-    fn told(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+    pub fn told(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         if self.fresh.contains_key(&value) {
             return self.convert(value, target, span);
         }
         let source = self.ty(value);
-        let members = self.cx.members(&source);
-        let has_lists = self.cx.members(target).iter().any(|ty| matches!(ty, Type::Array(_)));
-        let is_wider = |f: &Self, ty: &Type| has_lists && matches!(ty, Type::Array(_)) && !f.cx.fits(ty, target);
-        if !members.iter().any(|member| is_wider(self, member)) {
+        if !self.cx.has_wider_list(&source, target) {
             return self.convert_narrowed(value, target, span);
         }
+        let members = self.cx.members(&source);
         if members.len() == 1 {
             return self.member_back(value, target, span);
         }
         self.per_member(value, target, |f, inner, member| {
-            if is_wider(f, member) {
+            if f.cx.has_wider_list(member, target) {
                 return f.member_back(inner, target, span).map(Some);
             }
             if f.cx.fits(member, target) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
