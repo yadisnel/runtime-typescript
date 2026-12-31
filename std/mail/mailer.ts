@@ -12,6 +12,8 @@ interface SendResult {
   messageId: string;
   accepted: string[];
   rejected: string[];
+  /** Those of `rejected` that the server may take later: it answered from 400 to 499. */
+  deferred: string[];
 }
 
 /**
@@ -24,7 +26,10 @@ interface SendResult {
  * ```
  */
 export abstract class Mailer {
-  /** Sends a message. The addresses that the server refuses are in `rejected`. */
+  /**
+   * Sends a message. The addresses that the server refuses are in `rejected`, and it is an error when it refuses
+   * all of them.
+   */
   abstract send(message: MailMessage): Promise<SendResult>;
   /** Connects and logs in. */
   abstract verify(): Promise<void>;
@@ -119,9 +124,15 @@ class SmtpMailer extends Mailer {
   override async send(message: MailMessage): Promise<SendResult> {
     const call = await answered(putMessage(await this.#call(SEND), message));
     const [messageId = "", ...addresses] = call.texts();
-    const count = numberOf(call.numberAt(0));
+    const taken = numberOf(call.numberAt(0));
+    const known = taken + numberOf(call.numberAt(1));
     call.end();
-    return { messageId, accepted: addresses.slice(0, count), rejected: addresses.slice(count) };
+    return {
+      messageId,
+      accepted: addresses.slice(0, taken),
+      rejected: addresses.slice(taken, known),
+      deferred: addresses.slice(known),
+    };
   }
 
   override async verify(): Promise<void> {
@@ -142,7 +153,7 @@ class TestMailer extends Mailer {
     const [messageId = "", ...accepted] = call.texts();
     call.end();
     this.sent.push(message);
-    return { messageId, accepted, rejected: [] };
+    return { messageId, accepted, rejected: [], deferred: [] };
   }
 
   override async verify(): Promise<void> {}

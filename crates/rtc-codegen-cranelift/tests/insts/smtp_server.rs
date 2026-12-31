@@ -1,5 +1,6 @@
 //! The server of the programs whose first line is `// @smtp`, which write its port as 2525. It refuses the address
-//! `nobody@…`, answers 451 to the messages of `later@…` and lets in only the user `me` with the password `secret`.
+//! `nobody@…`, defers `busy@…`, answers 451 to the messages of `later@…` and lets in only the user `me` with the
+//! password `secret`.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::{TcpListener, TcpStream};
@@ -14,6 +15,7 @@ fn answer(line: &str) -> &'static str {
         _ if line.starts_with("AUTH") => "535 no",
         _ if line.starts_with("EHLO") => "250-mail\r\n250-PIPELINING\r\n250 AUTH PLAIN",
         _ if line.starts_with("RCPT TO:<nobody@") => "550 nobody",
+        _ if line.starts_with("RCPT TO:<busy@") => "450 busy",
         _ if line.starts_with("MAIL FROM:<later@") => "451 later",
         _ => "250 ok",
     }

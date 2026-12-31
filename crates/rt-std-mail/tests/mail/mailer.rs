@@ -53,6 +53,7 @@ fn talk(stream: TcpStream, most: usize, says: &Sender<String>) -> Option<()> {
             _ if line.starts_with("AUTH") => "535 no",
             _ if line.starts_with("EHLO") => "250-mail\r\n250-PIPELINING\r\n250 AUTH PLAIN",
             _ if line.starts_with("RCPT TO:<nobody@") => "550 nobody",
+            _ if line.starts_with("RCPT TO:<busy@") => "450 busy",
             _ if line.starts_with("MAIL FROM:<later@") => "451 later",
             _ => "250 ok",
         };
@@ -63,14 +64,25 @@ fn talk(stream: TcpStream, most: usize, says: &Sender<String>) -> Option<()> {
 
 /// A server whose connections carry `most` messages each one.
 fn server(most: usize) -> (u16, Receiver<String>) {
+    server_with(most, "")
+}
+
+/// The same, which writes `goodbye` before it closes one.
+fn server_with(most: usize, goodbye: &'static str) -> (u16, Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a listener");
     let port = listener.local_addr().expect("an address").port();
     let (says, said) = channel();
     std::thread::spawn(move || {
         while let Ok((stream, _)) = listener.accept() {
+            let Ok(mut other) = stream.try_clone() else { return };
             let closed = talk(stream, most, &says);
-            if closed.is_some() && says.send("closed".to_owned()).is_err() {
-                return;
+            if closed.is_some() {
+                // The client may be gone already.
+                let _ = other.write_all(goodbye.as_bytes());
+                drop(other);
+                if says.send("closed".to_owned()).is_err() {
+                    return;
+                }
             }
         }
     });
@@ -96,6 +108,7 @@ fn message(from: &str, to: &[&str]) -> Message {
         to: to.iter().map(|to| address(to)).collect(),
         cc: Vec::new(),
         bcc: Vec::new(),
+        recipients: None,
         reply_to: None,
         subject: "Hello".to_owned(),
         text: Some("Some text".to_owned()),
@@ -126,7 +139,8 @@ fn messages_share_a_connection_that_says_goodbye() {
     let login = Some(Login::Password("me".to_owned(), "secret".to_owned()));
     for _ in 0..2 {
         let sent = run(mailer.send(&message("ops@a.example", &["x@b.example", "nobody@b.example"]), login.clone()));
-        let Sent { id, accepted, rejected } = sent.expect("a message that goes");
+        let Sent { id, accepted, rejected, deferred } = sent.expect("a message that goes");
+        assert_eq!(deferred, Vec::<String>::new());
         assert!(id.starts_with('<') && id.ends_with("@a.example>"), "{id}");
         assert_eq!((accepted, rejected), (vec!["x@b.example".to_owned()], vec!["nobody@b.example".to_owned()]));
     }
@@ -147,13 +161,37 @@ fn a_message_goes_again_when_its_old_connection_had_ended() {
 }
 
 #[test]
+fn a_message_goes_again_when_the_server_had_said_goodbye() {
+    for goodbye in ["421 4.4.2 too long\r\n", "451 4.4.2 timeout\r\n"] {
+        let (port, said) = server_with(1, goodbye);
+        let mailer = mailer(port, Security::None, None);
+        for _ in 0..3 {
+            let sent = run(mailer.send(&message("ops@a.example", &["x@b.example"]), None));
+            assert_eq!(sent.map(|sent| sent.accepted), Ok(vec!["x@b.example".to_owned()]), "{goodbye}");
+            until(&said, "closed");
+        }
+    }
+}
+
+#[test]
+fn an_address_that_has_to_wait_is_known() {
+    let (port, _said) = server(9);
+    let mailer = mailer(port, Security::None, None);
+    let try_with = |to: &[&str]| run(mailer.send(&message("ops@a.example", to), None));
+    let sent = try_with(&["x@b.example", "nobody@b.example", "busy@b.example"]).expect("a message that goes to one");
+    assert_eq!((sent.rejected.len(), sent.deferred), (2, vec!["busy@b.example".to_owned()]));
+    let busy = Err(Error::Refused(Reply { code: 450, text: "busy".to_owned() }));
+    assert_eq!(try_with(&["nobody@b.example", "busy@b.example"]), busy, "nobody gets it, and one may later");
+}
+
+#[test]
 fn what_the_server_refuses_is_an_error_and_leaves_the_connection() {
     let (port, _said) = server(9);
     let mailer = mailer(port, Security::None, None);
     let later = Error::Refused(Reply { code: 451, text: "later".to_owned() });
     assert_eq!(run(mailer.send(&message("later@a.example", &["x@b.example"]), None)), Err(later));
-    let nobody = run(mailer.send(&message("ops@a.example", &["nobody@b.example"]), None)).expect("an answer");
-    assert_eq!((nobody.accepted.len(), nobody.rejected.len()), (0, 1));
+    let nobody = Error::Refused(Reply { code: 550, text: "nobody".to_owned() });
+    assert_eq!(run(mailer.send(&message("ops@a.example", &["nobody@b.example"]), None)), Err(nobody));
     let none = run(mailer.send(&message("ops@a.example", &[]), None));
     assert_eq!(none, Err(Error::Message(mime::Error::NoRecipient)));
 }

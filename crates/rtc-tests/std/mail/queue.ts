@@ -23,7 +23,25 @@ function failing(name: string, errors: Error[]): Mailer {
       if (error !== undefined) {
         throw error;
       }
-      return { messageId: "<1@a.example>", accepted: [], rejected: ["x@b.example"] };
+      return { messageId: "<1@a.example>", accepted: [], rejected: ["x@b.example"], deferred: [] };
+    },
+    verify: async () => {},
+    close: async () => {},
+  };
+}
+
+/** A mailer whose server takes `busy@b.example` after `waits` attempts, and never `nobody@b.example`. */
+function busy(name: string, waits: i32): Mailer {
+  let left = waits;
+  return {
+    send: async ({ to, recipients }) => {
+      const wanted = recipients ?? [to].flat();
+      lines.push(`${name}: ${wanted.join(" ")} of ${[to].flat().length}`);
+      const deferred = left > 0 ? wanted.filter((one) => one.startsWith("busy")) : [];
+      left -= 1;
+      const rejected = [...deferred, ...wanted.filter((one) => one.startsWith("nobody"))];
+      const accepted = wanted.filter((one) => !rejected.includes(one));
+      return { messageId: `<${name}@a.example>`, accepted, rejected, deferred };
     },
     verify: async () => {},
     close: async () => {},
@@ -45,6 +63,9 @@ export async function run(): Promise<string> {
   await mail.queue(failing("network", [new Error("reset")]), { retries: 1 }).enqueue(MESSAGE);
   await mail.queue(failing("never", [refused(550)])).enqueue(MESSAGE);
   await mail.queue(failing("no retries", [refused(451)]), { retries: 0 }).enqueue(MESSAGE);
+  const several = { ...MESSAGE, to: ["x@b.example", "busy@b.example", "nobody@b.example"] };
+  await mail.queue(busy("waits", 1)).enqueue(several);
+  await mail.queue(busy("gives up", 9), { retries: 1 }).enqueue(several);
   try {
     await queue.enqueue({ ...MESSAGE, to: "x at b" });
   } catch (error) {

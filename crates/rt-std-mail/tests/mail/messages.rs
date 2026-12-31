@@ -15,6 +15,7 @@ pub fn message() -> Message {
         to: vec![address("ana@b.example")],
         cc: vec![],
         bcc: vec![],
+        recipients: None,
         reply_to: None,
         subject: "Welcome".into(),
         text: Some("Hello.\n".into()),
@@ -44,6 +45,18 @@ fn a_small_message_is_as_a_person_writes_it() {
     assert_eq!(built.text, expected);
     assert_eq!((built.id.as_str(), built.from.as_str()), ("<x1@shop.example>", "ops@shop.example"));
     assert_eq!(built.recipients, ["ana@b.example"]);
+}
+
+#[test]
+fn each_mailbox_gets_a_message_once() {
+    let to = ["ana@b.example", "Ana <ana@B.Example>", "Ana@b.example", "ana@b.example"].map(address).to_vec();
+    let everybody = Message { to, cc: vec![address("eva@b.example")], ..message() };
+    assert_eq!(build(&everybody).recipients, ["ana@b.example", "Ana@b.example", "eva@b.example"]);
+    let some = Message { recipients: Some(vec![address("Eva <eva@b.example>")]), ..everybody.clone() };
+    assert_eq!(build(&some).recipients, ["eva@b.example"]);
+    assert_eq!(build(&some).text, build(&everybody).text, "the headers say everybody");
+    let nobody = Message { recipients: Some(vec![]), ..everybody };
+    assert_eq!(nobody.build(NOW, "x1"), Err(Error::NoRecipient));
 }
 
 #[test]

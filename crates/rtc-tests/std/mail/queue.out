@@ -3,10 +3,17 @@ later: one 451
 network: one reset
 never: one 550
 no retries: one 451
+waits: x@b.example busy@b.example nobody@b.example of 3
+gives up: x@b.example busy@b.example nobody@b.example of 3
 wrong: ERR_MAIL_ADDRESS
 later: one goes
 network: one goes
+waits: busy@b.example of 3
+gives up: busy@b.example of 3
 sent: one 2 1!MailError: 550
 !MailError: 451
+!The server refused 1 recipients of the message <waits@a.example>
+!The server refused 1 recipients of the message <gives up@a.example>
 !The server refused 1 recipients of the message <1@a.example>
 !The server refused 1 recipients of the message <1@a.example>
+!The server refused 1 recipients of the message <gives up@a.example>

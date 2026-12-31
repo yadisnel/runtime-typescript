@@ -22,7 +22,8 @@ pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     /// Takes a mailer, the login, as [`login`] reads it, and a message, as [`message`] does. Gives how many addresses get
-    /// it; and the `Message-ID`, those addresses and the ones that the server refused.
+    /// it and how many the server refused; and the `Message-ID`, those addresses, and which of the last ones may get it
+    /// later.
     Send,
     /// Takes a mailer and the login.
     Verify,
@@ -185,12 +186,13 @@ fn optional(given: &mut Arguments) -> Option<String> {
 }
 
 /// Reads a message: how many recipients there are, copies and hidden copies, each number before its addresses; whether
-/// there is an address for the replies, a text and an HTML; how many files, each one with whether it has a type and an
+/// only some of them get it, and how many; whether there is an address for the replies, a text and an HTML; how many files, each one with whether it has a type and an
 /// identifier; and how many headers. The texts go in that order after the sender and the subject.
 fn message(given: &mut Arguments) -> Result<Message, Failure> {
     let from = address(&given.text())?;
     let subject = given.text();
     let (to, cc, bcc) = (addresses(given)?, addresses(given)?, addresses(given)?);
+    let recipients = given.flag().then(|| addresses(given)).transpose()?;
     let reply_to = optional(given).map(|text| address(&text)).transpose()?;
     let (text, html) = (optional(given), optional(given));
     let file = |given: &mut Arguments| Attachment {
@@ -201,16 +203,16 @@ fn message(given: &mut Arguments) -> Result<Message, Failure> {
     };
     let attachments = (0..given.number()).map(|_| file(given)).collect();
     let headers = (0..given.number()).map(|_| (given.text(), given.text())).collect();
-    Ok(Message { from, to, cc, bcc, reply_to, subject, text, html, attachments, headers })
+    Ok(Message { from, to, cc, bcc, recipients, reply_to, subject, text, html, attachments, headers })
 }
 
 async fn send(given: &mut Arguments) -> Given {
     let mailer = mailer(given)?;
     let login = login(given);
-    let Sent { id, accepted, rejected } = mailer.send(&message(given)?, login).await?;
-    let count = i64::try_from(accepted.len()).unwrap_or(i64::MAX);
-    let texts = [vec![id], accepted, rejected].concat();
-    Ok(Answer { numbers: vec![count], ..Answer::of_texts(texts) })
+    let Sent { id, accepted, rejected, deferred } = mailer.send(&message(given)?, login).await?;
+    let numbers = [&accepted, &rejected].map(|list| i64::try_from(list.len()).unwrap_or(i64::MAX)).to_vec();
+    let texts = [vec![id], accepted, rejected, deferred].concat();
+    Ok(Answer { numbers, ..Answer::of_texts(texts) })
 }
 
 async fn verify(given: &mut Arguments) -> Given {

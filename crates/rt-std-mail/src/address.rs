@@ -42,6 +42,13 @@ impl Address {
         &self.email
     }
 
+    /// Whether both are one mailbox. The domain has no capitals of its own (RFC 5321, section 2.4).
+    #[must_use]
+    pub fn is_same(&self, other: &Self) -> bool {
+        let local = |address: &Self| address.email.len() - address.domain().len();
+        self.email.eq_ignore_ascii_case(&other.email) && self.email[..local(self)] == other.email[..local(other)]
+    }
+
     /// The domain of the address.
     #[must_use]
     pub fn domain(&self) -> &str {

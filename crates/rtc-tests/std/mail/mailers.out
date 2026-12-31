@@ -1,12 +1,14 @@
 verify: in
-message: true [x@b.example y@b.example] [nobody@b.example]
+message: true [x@b.example y@b.example] [nobody@b.example] []
 later: ERR_SMTP_REFUSED 451 true
+nobody: ERR_SMTP_REFUSED 550 false
+some: true [y@b.example] [busy@b.example] [busy@b.example]
 no address: ERR_MAIL_ADDRESS 0 false
 a header: ERR_MAIL_MESSAGE 0 false
 password: ERR_SMTP_REFUSED 535 false
 token: ERR_SMTP_LOGIN 0 false
 no TLS: ERR_SMTP_TLS_REQUIRED 0 false
 refused: ECONNREFUSED 0 false
-test: true [x@b.example nobody@b.example y@b.example] []
+test: true [x@b.example nobody@b.example y@b.example] [] []
 test without recipients: ERR_MAIL_MESSAGE 0 false
 1 Héllo

@@ -22,9 +22,9 @@ const MESSAGE: MailMessage = {
 
 async function show(name: string, mailer: Mailer, message: MailMessage): Promise<void> {
   try {
-    const { messageId, accepted, rejected } = await mailer.send(message);
+    const { messageId, accepted, rejected, deferred } = await mailer.send(message);
     const isId = /^<[0-9a-f]{32}@a\.example>$/.test(messageId);
-    lines.push(`${name}: ${isId} [${accepted.join(" ")}] [${rejected.join(" ")}]`);
+    lines.push(`${name}: ${isId} [${accepted.join(" ")}] [${rejected.join(" ")}] [${deferred.join(" ")}]`);
   } catch (error) {
     failed(name, error);
   }
@@ -51,6 +51,8 @@ export async function run(): Promise<string> {
   await verify("verify", mailer);
   await show("message", mailer, MESSAGE);
   await show("later", mailer, { from: "later@a.example", to: "x@b.example", subject: "" });
+  await show("nobody", mailer, { ...MESSAGE, to: [], cc: [], bcc: "nobody@b.example" });
+  await show("some", mailer, { ...MESSAGE, recipients: ["y@b.example", "busy@b.example"] });
   await show("no address", mailer, { ...MESSAGE, to: "x at b" });
   await show("a header", mailer, { ...MESSAGE, headers: new HashMap([["X-One", "1\r\nBcc: a@b"]]) });
   await mailer.close();

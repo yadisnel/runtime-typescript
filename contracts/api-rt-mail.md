@@ -29,15 +29,20 @@ from 400 to 499, after which the same message may go. An error of the network ha
 ### `Mailer.prototype.send`
 
 ```ts
-send(message: MailMessage): Promise<{ messageId: string; accepted: string[]; rejected: string[] }>;
+send(message: MailMessage): Promise<{ messageId: string; accepted: string[]; rejected: string[]; deferred: string[] }>;
 ```
 
 Builds a MIME message: `multipart/alternative` with text and HTML, attachments and inline images (`cid:`), UTF-8 headers encoded per RFC 2047, `Message-ID` and `Date`.
 
 The whole message is ASCII. A text goes as it is when its lines are short, and in quoted-printable or base64 when they are
 not: the shorter of the two. A picture with a `cid` goes with the HTML in `multipart/related`, and as one more file when
-there is no HTML. The addresses of `bcc` are in no header. A header with a line break, or with the name of one that the
+there is no HTML. The addresses of `bcc` are in no header. With `recipients` the message goes to those addresses alone, and its headers
+say the same. A header with a line break, or with the name of one that the
 module writes, is an error that names it.
+
+`rejected` has the addresses that the server refused, and `deferred` those of them that it may take later, because it
+answered from 400 to 499. When it refuses all of them nobody gets the message, and that is a `MailError` with one of its
+answers: one from 400 to 499 if there is any.
 
 ### `Mailer.prototype.verify`
 
@@ -179,8 +184,9 @@ function queue(mailer: Mailer, options?: { retries?: i32; backend?: "core" | Red
 
 Sends through a server `task` with retries and backoff; a 4xx SMTP answer is retried, a 5xx is not. `retries` is 3
 by default, the first wait 1 second and each one after it twice as long. An error of the network is retried too, and one
-of the options of the mailer is not. The message that does not go is an error in the log, and so is the number of the
-recipients that the server refuses.
+of the options of the mailer is not. When the server takes some recipients and defers others, the message goes again
+only to the deferred ones. The message that does not go is an error in the log, and so is the number of the recipients
+that the server refuses.
 
 With a client of `rt:redis` or `rt:nats` as the `backend`, the messages wait in that server, and the end of the process
 loses none. `name` is what the queue is called there, `mail` by default; two queues of a program have two names.
@@ -206,7 +212,7 @@ An in-memory mailer for tests.
 ### `MailMessage`
 
 ```ts
-interface MailMessage { from: string; to: string | string[]; cc?: string | string[]; bcc?: string | string[]; replyTo?: string; subject: string; text?: string; html?: string; attachments?: { filename: string; content: Bytes; contentType?: string; cid?: string }[]; headers?: HashMap<string, string> }
+interface MailMessage { from: string; to: string | string[]; cc?: string | string[]; bcc?: string | string[]; recipients?: string[]; replyTo?: string; subject: string; text?: string; html?: string; attachments?: { filename: string; content: Bytes; contentType?: string; cid?: string }[]; headers?: HashMap<string, string> }
 ```
 
 An address is `a@b.example` or `Name <a@b.example>`, validated with the `Email` format. A domain with other

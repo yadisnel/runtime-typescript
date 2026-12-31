@@ -6,10 +6,10 @@ import type { NatsBackend, RedisBackend } from "rt:http";
 import type { Duration } from "rt:time";
 import type { Component, JSX } from "rt:ui";
 
-export interface MailMessage { from: string; to: string | string[]; cc?: string | string[]; bcc?: string | string[]; replyTo?: string; subject: string; text?: string; html?: string; attachments?: { filename: string; content: Bytes; contentType?: string; cid?: string }[]; headers?: HashMap<string, string> }
+export interface MailMessage { from: string; to: string | string[]; cc?: string | string[]; bcc?: string | string[]; recipients?: string[]; replyTo?: string; subject: string; text?: string; html?: string; attachments?: { filename: string; content: Bytes; contentType?: string; cid?: string }[]; headers?: HashMap<string, string> }
 
 export declare class Mailer {
-  send(message: MailMessage): Promise<{ messageId: string; accepted: string[]; rejected: string[] }>;
+  send(message: MailMessage): Promise<{ messageId: string; accepted: string[]; rejected: string[]; deferred: string[] }>;
   verify(): Promise<void>;
   close(): Promise<void>;
 }

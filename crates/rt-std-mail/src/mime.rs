@@ -77,6 +77,8 @@ pub struct Message {
     pub cc: Vec<Address>,
     /// Who gets a copy without the others knowing.
     pub bcc: Vec<Address>,
+    /// Who gets this one, when they are not all those of `to`, `cc` and `bcc`. The headers do not say it.
+    pub recipients: Option<Vec<Address>>,
     /// Who gets the replies.
     pub reply_to: Option<Address>,
     /// The subject.
@@ -117,12 +119,7 @@ impl Message {
     ///
     /// Any of [`Error`].
     pub fn build(&self, now: i64, unique: &str) -> Result<Built, Error> {
-        let mut recipients: Vec<String> = Vec::new();
-        for address in [&self.to, &self.cc, &self.bcc].into_iter().flatten() {
-            if !recipients.iter().any(|known| known == address.email()) {
-                recipients.push(address.email().to_owned());
-            }
-        }
+        let recipients = self.envelope();
         if recipients.is_empty() {
             return Err(Error::NoRecipient);
         }
@@ -149,6 +146,19 @@ impl Message {
         let content = self.content(unique)?;
         let text = out + &content.headers + "\r\n" + &content.body;
         Ok(Built { id, from: self.from.email().to_owned(), recipients, text })
+    }
+
+    /// The addresses of those who get the message, each one once.
+    fn envelope(&self) -> Vec<String> {
+        let everybody = || [&self.to, &self.cc, &self.bcc].into_iter().flatten().collect();
+        let wanted: Vec<&Address> = self.recipients.as_ref().map_or_else(everybody, |chosen| chosen.iter().collect());
+        let mut found: Vec<&Address> = Vec::new();
+        for address in wanted {
+            if !found.iter().any(|known| known.is_same(address)) {
+                found.push(address);
+            }
+        }
+        found.into_iter().map(|address| address.email().to_owned()).collect()
     }
 
     /// The texts, with the pictures of the HTML around them and the other files around all.

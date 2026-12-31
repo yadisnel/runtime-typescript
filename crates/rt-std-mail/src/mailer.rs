@@ -80,6 +80,23 @@ pub struct Sent {
     pub accepted: Vec<String>,
     /// The addresses that the server refused.
     pub rejected: Vec<String>,
+    /// Those of them that the server may take later.
+    pub deferred: Vec<String>,
+}
+
+impl Sent {
+    /// What a message ended with, or the answer that kept it from everybody.
+    fn of(id: String, outcome: Outcome) -> Result<Self, Reply> {
+        let Outcome { accepted, rejected, refused } = outcome;
+        let is_later = |(_, reply): &&(String, Reply)| reply.is_transient();
+        let deferred: Vec<String> = rejected.iter().filter(is_later).map(|(address, _)| address.clone()).collect();
+        // One that may go later counts more: the message is worth another attempt.
+        let nobody = || rejected.iter().find(is_later).or(rejected.first()).map(|(_, reply)| reply.clone());
+        if let Some(reply) = refused.or_else(|| if accepted.is_empty() { nobody() } else { None }) {
+            return Err(reply);
+        }
+        Ok(Self { id, accepted, rejected: rejected.into_iter().map(|(address, _)| address).collect(), deferred })
+    }
 }
 
 /// A connection that takes messages.
@@ -260,14 +277,7 @@ impl Mailer {
             None => built.text.clone(),
         };
         let outcome = self.limited(self.deliver(&built, &content, login)).await?;
-        match outcome.refused {
-            Some(reply) => Err(Error::Refused(reply)),
-            None => Ok(Sent {
-                id: built.id,
-                accepted: outcome.accepted,
-                rejected: outcome.rejected.into_iter().map(|(address, _)| address).collect(),
-            }),
-        }
+        Sent::of(built.id, outcome).map_err(Error::Refused)
     }
 
     async fn limited<T>(&self, operation: impl Future<Output = Result<T, Error>>) -> Result<T, Error> {
@@ -284,11 +294,20 @@ impl Mailer {
                 // The state of a handshake is large.
                 Taken::New => (Box::pin(Connection::connect(&self.options, login.clone())).await?, false),
             };
+            // What came while no message was on its way is the answer to none, such as a goodbye.
+            if had_waited && connection.link.has_unasked().await {
+                continue;
+            }
             match connection.send(built, content).await {
                 Ok(outcome) => {
-                    self.keep(connection, room);
+                    // In a core this also begins the read that sees what comes while the connection waits.
+                    if !connection.link.has_unasked().await {
+                        self.keep(connection, room);
+                    }
                     return Ok(outcome);
                 }
+                // The server closes the connection, which was there for long or carried many, and took nothing.
+                Err(Error::Smtp(smtp::Error::Refused(_))) if had_waited => {}
                 // The server had closed the connection, so the message did not go.
                 Err(Error::Net(_)) if had_waited && !connection.has_answered => {}
                 Err(error) => return Err(error),

@@ -18,6 +18,8 @@ export interface MailMessage {
   to: string | string[];
   cc?: string | string[];
   bcc?: string | string[];
+  /** Who gets this one, when they are not all those of `to`, `cc` and `bcc`. No header says it. */
+  recipients?: string[];
   replyTo?: string;
   subject: string;
   text?: string;
@@ -48,6 +50,10 @@ export function putMessage(call: Call, message: MailMessage): Call {
   putAddresses(call, message.to);
   putAddresses(call, message.cc);
   putAddresses(call, message.bcc);
+  call.flag(message.recipients !== undefined);
+  if (message.recipients !== undefined) {
+    putAddresses(call, message.recipients);
+  }
   putOptional(call, message.replyTo);
   putOptional(call, message.text);
   putOptional(call, message.html);
