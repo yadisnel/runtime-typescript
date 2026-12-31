@@ -29,6 +29,8 @@ mkdir -p "$tools/bin"
 if [[ ! $tools/bin/rt -ef $built ]]; then
   ln "$built" "$tools/bin/rt.$$"
   mv -f "$tools/bin/rt.$$" "$tools/bin/rt"
+  # `mv` leaves both names when they are of the same file, which another script has just put there.
+  rm -f "$tools/bin/rt.$$"
 fi
 "$tools/bin/rt" check >&2
 # The types are right in what the back end does not compile.

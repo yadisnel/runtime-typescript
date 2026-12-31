@@ -213,6 +213,9 @@ fn open_log(to: log_entry::Destination) -> Result<(), String> {
 fn host(log: log_entry::Host, source: &str) {
     rt_abi::date_entry::set_clock(clock);
     rt_abi::time_entry::set_clocks(CLOCKS);
+    rt_abi::console_entry::set_skipped(|| {
+        std::time::Duration::from_nanos(u64::try_from(rtc_codegen_harness::timer_time()).expect("a time that goes on"))
+    });
     let zones: Vec<&str> = rt_tz::names().collect();
     rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
     log_entry::set_host(log);

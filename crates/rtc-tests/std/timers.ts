@@ -68,8 +68,10 @@ export async function run(): Promise<string> {
   order();
   cleared();
   intervals();
+  const start = performance.now();
   await new Promise<void>((done) => {
     setTimeout(done, 300);
   });
+  say("the clock goes with the timers", `${performance.now() - start >= 299}`);
   return lines.join("\n");
 }
