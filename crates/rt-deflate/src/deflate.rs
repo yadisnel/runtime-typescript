@@ -657,7 +657,10 @@ mod tests {
         };
         // The block comes again 512 bytes later, and has no byte three times in a shorter distance.
         let (whole, short) = (size(512), size(511));
-        assert!(whole.iter().zip(&short).all(|(whole, short)| whole < short), "{whole:?} {short:?}");
+        assert!(
+            whole.iter().zip(&short).all(|(whole, short)| whole < short),
+            "{whole:?} {short:?}"
+        );
         assert!(short.iter().all(|size| *size >= data.len()), "{short:?}");
         assert_eq!(size(usize::MAX), size(WINDOW));
     }
