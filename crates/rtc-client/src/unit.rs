@@ -4,9 +4,9 @@
 use std::collections::{HashMap, HashSet};
 
 use rtc_swc::ast::{
-    Callee, Class, ClassDecl, ClassMember, Decl, DefaultDecl, EmptyStmt, ExportSpecifier, Expr, ExprOrSpread, FnDecl,
-    Ident, ImportSpecifier, MemberProp, Module, ModuleDecl, ModuleExportName, ModuleItem, ObjectPatProp, Pat, Prop,
-    PropOrSpread, Stmt, UnaryOp, VarDecl,
+    AssignOp, AssignTarget, Callee, Class, ClassDecl, ClassMember, Decl, DefaultDecl, EmptyStmt, ExportSpecifier, Expr,
+    ExprOrSpread, FnDecl, Ident, ImportSpecifier, MemberProp, Module, ModuleDecl, ModuleExportName, ModuleItem,
+    ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, UnaryOp, VarDecl,
 };
 use rtc_swc::common::{DUMMY_SP, Span, Spanned, SyntaxContext};
 use rtc_syntax::walk_mut::{Change, change_module};
@@ -17,7 +17,7 @@ use crate::emit::{self, Problem};
 use crate::names::{self, Numbering, binding};
 use crate::stubs::{SERVER_IN_CLIENT, Stubs, is_server_only};
 use crate::wire::{self, Missing, Way};
-use crate::{Settings, props, tree};
+use crate::{Settings, props, tree, web_globals};
 use rtc_types::WireForm;
 
 /// The folder of the runtime of the browser in `std/`.
@@ -30,9 +30,31 @@ const UI: &str = "ui/client/mod.ts";
 const I18N: &str = "ui/client/i18n.ts";
 /// The calls of the server functions.
 const SERVER_FUNCTIONS: &str = "ui/client/fn.ts";
+/// The conversions and the operations of `rt:num`.
+const NUM: &str = "ui/client/num.ts";
 /// The modules of `std/` that the browser has in another way, by how their names start.
-const IN_BROWSER: [(&str, &str); 3] =
-    [("rt:ui", UI), ("rt:i18n", I18N), ("rt:auth/passkey.ts", "ui/client/passkey.ts")];
+const IN_BROWSER: [(&str, &str); 11] = [
+    ("rt:ui", UI),
+    ("rt:i18n", I18N),
+    ("rt:auth/passkey.ts", "ui/client/passkey.ts"),
+    ("rt:num/ops.ts", NUM),
+    ("rt:num/convert.ts", NUM),
+    ("rt:num/bigint.ts", "num/bigint.ts"),
+    ("rt:num/decimal.ts", "num/decimal.ts"),
+    ("rt:num/errors.ts", "num/errors.ts"),
+    ("rt:num/parse.ts", "num/parse.ts"),
+    ("rt:num/single.ts", "num/single.ts"),
+    ("rt:result/mod.ts", RESULT),
+];
+/// The module of `rt:result`, which the browser has as the server does.
+const RESULT: &str = "result/mod.ts";
+/// What takes the place, for the modules of `std/` that the runtime takes as they are, of the ones that they import and
+/// only the server has.
+const REPLACED: [(&str, &str); 3] = [
+    ("num/native.ts", "ui/client/num_native.ts"),
+    ("lang/intl.ts", "ui/client/num_native.ts"),
+    ("result/native.ts", "ui/client/result.ts"),
+];
 /// The name, in what the emitter makes, of a variable whose number is known.
 const OTHER: &str = "@other";
 const DEFAULT: &str = "default";
@@ -59,6 +81,8 @@ pub(crate) enum Source {
     Declared(usize, Span),
     /// The object of all that a module exports.
     Whole(Key),
+    /// What the browser has with this name.
+    Global(String),
 }
 
 /// A statement of the top level.
@@ -73,6 +97,8 @@ pub(crate) struct Item {
     pub uses: Vec<u32>,
     /// Whether it does something when nothing uses what it declares.
     pub has_effect: bool,
+    /// The function of the module that it only gives a member to, as in `i32.MAX = 1`: who needs one needs the other.
+    pub member_of: Option<u32>,
     /// Whether the browser needs it.
     pub is_live: bool,
 }
@@ -93,7 +119,7 @@ impl Item {
             }
         });
         let has_effect = !is_pure_statement(&stmt);
-        Self { stmt, place, declares, uses, has_effect, is_live: false }
+        Self { stmt, place, declares, uses, has_effect, member_of: None, is_live: false }
     }
 }
 
@@ -175,7 +201,11 @@ impl<'p> Loader<'p> {
         for (name, symbol) in &module.export_symbols {
             // The value of `export default` has no place of its own.
             let source = self.source_of(*symbol);
-            unit.exports.entry(name.clone()).or_insert(source);
+            if matches!(source, Source::Global(_)) {
+                unit.exports.insert(name.clone(), source);
+            } else {
+                unit.exports.entry(name.clone()).or_insert(source);
+            }
         }
         unit
     }
@@ -193,6 +223,10 @@ impl<'p> Loader<'p> {
         let of = &self.program.symbols[symbol];
         if let Some(module) = of.namespace {
             return Source::Whole(self.key_of(module));
+        }
+        let module = self.program.module(of.file).map_or("", |module| module.name.as_str());
+        if web_globals::is_global(module, &of.name) {
+            return Source::Global(of.name.clone());
         }
         match self.key_of(of.file) {
             Key::Program(file) => Source::Declared(file, of.decl),
@@ -251,6 +285,7 @@ impl<'p> Loader<'p> {
             items.extend(self.stub(file, &local, number, symbol, &mut imports));
         }
         items.extend(ast.body.into_iter().filter_map(stmt_of).map(Item::new));
+        note_members(&mut items);
         self.imported.extend(imports.keys());
         let (stars, bare) = (outside.stars, outside.bare);
         Unit { key, items, imports, import_places, exports, stars, bare, places, is_live: false }
@@ -377,7 +412,12 @@ fn beside(path: &str, import: &str) -> Option<String> {
             part => folders.push(part),
         }
     }
-    import.starts_with('.').then(|| folders.join("/"))
+    if import == "rt:result" {
+        return Some(RESULT.to_owned());
+    }
+    let path = import.starts_with('.').then(|| folders.join("/"))?;
+    let replaced = REPLACED.iter().find(|(replaced, _)| *replaced == path);
+    Some(replaced.map_or(path, |(_, other)| (*other).to_owned()))
 }
 
 /// The statements of `ast` without its imports and exports, which go to `outside`.
@@ -563,6 +603,7 @@ impl<'u> Outer<'u> {
             {
                 let source = Source::Export(Key::Runtime(EMITTED.to_owned()), function.clone());
                 name.ctxt = self.number(None, &function, source);
+                self.places.entry(name.ctxt.binding()).or_insert(name.span);
                 name.sym = function.as_str().into();
             }
         });
@@ -579,6 +620,25 @@ impl Change for Outer<'_> {
         self.places.entry(ctxt.binding()).or_insert(member.span);
         *expr = Expr::Ident(Ident { ctxt, ..tree::ident(&name.sym) });
     }
+}
+
+/// Finds the statements that only give a member to a function of the module.
+fn note_members(items: &mut [Item]) {
+    let functions = items.iter().filter(|item| matches!(item.stmt, Stmt::Decl(Decl::Fn(_))));
+    let functions: HashSet<u32> = functions.flat_map(|item| item.declares.clone()).collect();
+    for item in items {
+        item.member_of = member_given(&item.stmt).filter(|function| functions.contains(function));
+        item.has_effect &= item.member_of.is_none();
+    }
+}
+
+/// The variable to which `stmt` gives a member whose value does nothing else.
+fn member_given(stmt: &Stmt) -> Option<u32> {
+    let Stmt::Expr(of) = stmt else { return None };
+    let Expr::Assign(assign) = of.expr.as_ref() else { return None };
+    let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left else { return None };
+    let (Expr::Ident(name), MemberProp::Ident(_)) = (member.obj.as_ref(), &member.prop) else { return None };
+    (assign.op == AssignOp::Assign && is_pure(&assign.right)).then(|| binding(name))
 }
 
 /// Whether a statement of the top level only declares something.
@@ -618,7 +678,18 @@ fn is_pure_class(class: &Class) -> bool {
 /// The classes of the browser that do nothing else when they make an object of values.
 const PURE_CLASSES: [&str; 5] = ["Map", "Set", "WeakMap", "WeakSet", "AbortController"];
 /// The functions that only make an object: those of the emitter, and those of the library.
-const PURE_CALLS: [&str; 7] = ["element", "@element", "Symbol", "signal", "store", "createContext", "defineMessages"];
+const PURE_CALLS: [&str; 9] = [
+    "element",
+    "@element",
+    "Symbol",
+    "signal",
+    "store",
+    "createContext",
+    "defineMessages",
+    // The browser has none, and only an island that needs its value is wrong.
+    "comptime",
+    "@comptime",
+];
 
 /// Whether `expr` does nothing but give its value.
 pub(crate) fn is_pure(expr: &Expr) -> bool {

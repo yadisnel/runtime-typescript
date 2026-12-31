@@ -19,6 +19,7 @@ use links::Links;
 pub use rtc_syntax::walk;
 pub use strict_calls::SCRIPT;
 use tagged::TEMPLATE_TEXTS;
+pub use web_standards::web_global;
 pub use wire::{WireForm, WireMember, WirePart};
 
 mod abstract_reads;

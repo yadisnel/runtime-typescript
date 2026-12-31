@@ -20,6 +20,11 @@ export function long<T>(value: T): T | bigint {
   return typeof value === "number" ? BigInt(value) : value;
 }
 
+/** `value` as a `number`, when it is an integer of 64 bits that a test has left with values of that type. */
+export function short<T>(value: T): T | number {
+  return typeof value === "bigint" ? Number(value) : value;
+}
+
 /** The remainder of two integers. */
 export function rest(value: number | bigint, by: number | bigint): number | bigint {
   if (by === 0 || by === 0n) {
@@ -55,7 +60,10 @@ export function present<T>(value: T | null | undefined): T {
   return value;
 }
 
-/** `typeof value`, where `value` may be an integer of 64 bits. */
+/** `typeof value`, where `value` may be an integer of 64 bits: a `bigint` that none of them holds is one. */
 export function kind(value: unknown): string {
-  return typeof value === "bigint" ? "number" : typeof value;
+  const isLong =
+    typeof value === "bigint" &&
+    (BigInt.asIntN(64, value) === value || BigInt.asUintN(64, value) === value);
+  return isLong ? "number" : typeof value;
 }

@@ -15,7 +15,7 @@ export {
   url,
   urls,
 } from "./elements.ts";
-export { fits, kind, long, present, rest, same } from "./ops.ts";
+export { fits, kind, long, present, rest, same, short } from "./ops.ts";
 export { computed } from "./signals.ts";
 export {
   address,
@@ -23,8 +23,10 @@ export {
   bytes,
   date,
   digits,
+  exact,
   instant,
   integer,
+  isExact,
   isNumber,
   number,
   numeral,

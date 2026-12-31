@@ -57,6 +57,9 @@ pub(crate) struct Linker<'p, 'r> {
     same: HashMap<u32, u32>,
     /// The object with the exports of a whole module.
     wholes: HashMap<usize, u32>,
+    /// The variable of each global of the browser that the program imports, by its name, and the name of each one.
+    globals: HashMap<String, u32>,
+    global_names: HashMap<u32, String>,
     pending: Vec<u32>,
 }
 
@@ -70,6 +73,8 @@ impl<'p, 'r> Linker<'p, 'r> {
             owners: HashMap::new(),
             same: HashMap::new(),
             wholes: HashMap::new(),
+            globals: HashMap::new(),
+            global_names: HashMap::new(),
             pending: Vec::new(),
         }
     }
@@ -150,7 +155,19 @@ impl<'p, 'r> Linker<'p, 'r> {
                 let unit = self.unit(key)?;
                 Some(self.whole(unit))
             }
+            Source::Global(name) => Some(self.global(name)),
         }
+    }
+
+    /// The variable of a global of the browser, which no module declares.
+    fn global(&mut self, name: &str) -> u32 {
+        if let Some(number) = self.globals.get(name) {
+            return *number;
+        }
+        let number = self.loader.numbering.next().binding();
+        self.globals.insert(name.to_owned(), number);
+        self.global_names.insert(number, name.to_owned());
+        number
     }
 
     fn declared(&mut self, file: usize, place: Span) -> Option<u32> {
@@ -220,6 +237,9 @@ impl<'p, 'r> Linker<'p, 'r> {
         if std::mem::replace(&mut self.units[unit].items[item].is_live, true) {
             return;
         }
+        for member in self.members_of(unit, item) {
+            self.need_item(unit, member);
+        }
         for used in self.units[unit].items[item].uses.clone() {
             self.check_members(unit, item, used);
             if let Some(source) = self.units[unit].imports.get(&used).cloned()
@@ -233,6 +253,13 @@ impl<'p, 'r> Linker<'p, 'r> {
             }
             self.pending.push(used);
         }
+    }
+
+    /// The statements that give the members of what the statement `item` of `unit` declares.
+    fn members_of(&self, unit: usize, item: usize) -> Vec<usize> {
+        let items = &self.units[unit].items;
+        let gives = |other: &Item| other.member_of.is_some_and(|function| items[item].declares.contains(&function));
+        items.iter().enumerate().filter(|(_, other)| gives(other)).map(|(at, _)| at).collect()
     }
 
     /// Reports what a statement reads of the namespace `number` and the browser does not have.
@@ -259,6 +286,7 @@ impl<'p, 'r> Linker<'p, 'r> {
                 let all = self.units[unit].items.iter().enumerate();
                 found.extend(all.filter(|(_, item)| item.has_effect).map(|(at, _)| (unit, at)));
             }
+            found.extend(self.members_of(unit, item).into_iter().map(|member| (unit, member)));
             for (unit, item) in found {
                 if items.insert((unit, item)) {
                     pending.extend(&self.units[unit].items[item].uses);
@@ -414,6 +442,10 @@ impl<'p, 'r> Linker<'p, 'r> {
                 }
                 names::each_of(&mut stmt, &mut |name| {
                     let number = self.target(binding(name));
+                    if let Some(global) = self.global_names.get(&number) {
+                        (name.sym, name.ctxt) = (global.as_str().into(), rtc_swc::common::SyntaxContext::default());
+                        return;
+                    }
                     name.ctxt = rtc_swc::common::SyntaxContext::of_binding(number);
                     let owner = self.owners.get(&number).map(|(unit, _)| of_unit[unit]);
                     if let Some(from) = owner.filter(|from| *from != at) {

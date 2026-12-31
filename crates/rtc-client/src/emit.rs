@@ -12,6 +12,7 @@ use rtc_swc::common::{DUMMY_SP, Span, Spanned};
 use rtc_syntax::walk_mut::{Change, change_module};
 use rtc_types::intern::Interner;
 use rtc_types::ir::Program;
+use rtc_types::numeric::Native;
 
 use crate::facts::{Facts, Numeric, Operands, is_of_ui, node, operator_of};
 use crate::jsx::Elements;
@@ -34,6 +35,8 @@ pub struct Problem {
 /// The code of a [`Problem`] of a construct without an equal in the browser.
 pub const NOT_IN_BROWSER: &str = "ui::not-in-browser";
 
+/// The global that runs a function in the build.
+const COMPTIME: &str = "comptime";
 /// The function that makes an island, and the modules that it is of.
 const ISLAND: &str = "island";
 pub(crate) const UI: &str = "rt:ui";
@@ -142,8 +145,14 @@ impl Change for Emit<'_> {
             self.untyped(expr);
             self.operator(expr);
         }
+        if self.facts.shortened.contains(&at) {
+            *expr = tree::runtime("short", vec![std::mem::take(expr)]);
+        }
         if let Some(is_sure) = self.facts.widened.get(&at) {
             *expr = numbers::widened(std::mem::take(expr), *is_sure);
+        }
+        if let Some(of) = self.facts.integers.get(&at) {
+            self.operation(expr, *of);
         }
     }
 
@@ -223,6 +232,18 @@ impl Emit<'_> {
         self.program.is_some_and(|program| is_of_ui(program, self.file, call, &[ISLAND]))
     }
 
+    /// Makes `expr`, the name of an operation of `rt:num`, a call that gives the one of the type `of`.
+    fn operation(&mut self, expr: &mut Expr, of: Option<Native>) {
+        let Some(of) = of else {
+            let message = "An island cannot use an operation of `rt:num` here, where the type of its integers is not \
+                           known: name it in the call."
+                .to_owned();
+            self.problems.push(Problem { file: self.file, span: expr.span(), code: NOT_IN_BROWSER, message });
+            return;
+        };
+        *expr = tree::call(std::mem::take(expr), vec![tree::text(of.name())]);
+    }
+
     /// Takes the types out of `expr`.
     fn untyped(&mut self, expr: &mut Expr) {
         let inside = match expr {
@@ -274,6 +295,14 @@ impl Emit<'_> {
     /// A call without its types. The addresses of `href` and the messages of `rt:i18n` are others in the browser.
     fn call(&self, call: &mut CallExpr) {
         call.type_args = None;
+        if let (Callee::Expr(callee), Some(program)) = (&mut call.callee, self.program)
+            && let Expr::Ident(name) = callee.as_mut()
+            && &*name.sym == COMPTIME
+            && program.symbol_of(self.file, name).is_none_or(|symbol| program.symbols[symbol].file != self.file)
+        {
+            // The browser has nothing with this name, and the linker says so when an island needs it.
+            name.sym = format!("@{COMPTIME}").into();
+        }
         if let Some(given) = self.facts.addresses.get(&call.span) {
             call.args = tree::given(given.clone());
         }
@@ -287,8 +316,11 @@ impl Emit<'_> {
         let PropOrSpread::Prop(of) = prop else { return };
         let Prop::Shorthand(name) = of.as_ref() else { return };
         let value = Expr::Ident(name.clone());
-        if let Some(is_sure) = self.facts.widened.get(&node(&value)) {
+        let at = node(&value);
+        if let Some(is_sure) = self.facts.widened.get(&at) {
             *prop = tree::property(&name.sym, numbers::widened(value, *is_sure));
+        } else if self.facts.shortened.contains(&at) {
+            *prop = tree::property(&name.sym, tree::runtime("short", vec![value]));
         }
     }
 

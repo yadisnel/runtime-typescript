@@ -181,6 +181,10 @@ fn a_server_function_is_a_stub_and_the_rest_of_its_module_stays() {
     assert_eq!(made.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(), [SERVER_IN_CLIENT]);
     assert!(made.modules.iter().all(|module| !module.text.contains("not for a browser")));
     let made = client(calls, "decimal");
+    assert_eq!(made.problems, []);
+    let shown = text(&made, "a.js");
+    assert!(shown.contains("const like = action(\"/_rt/fn/x\", numeral, exact)"), "{shown}");
+    let made = client(calls, "Blob");
     assert_eq!(made.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(), [NOT_IN_BROWSER]);
 }
 

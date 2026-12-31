@@ -94,8 +94,9 @@ impl Coder<'_> {
             ("Date", Way::Read) => "date",
             ("Date", Way::Write) => "instant",
             ("URL", Way::Read) => "address",
-            // `JSON.stringify` writes its text.
-            ("URL", Way::Write) => return Ok(None),
+            ("decimal", Way::Read) => "exact",
+            // `JSON.stringify` writes their text.
+            ("URL" | "decimal", Way::Write) => return Ok(None),
             ("Uint8Array", Way::Read) => "bytes",
             ("Uint8Array", Way::Write) => "base64",
             _ => return Err(Missing(name)),
@@ -223,6 +224,7 @@ fn is_own(member: &WireMember, has_lists: bool) -> Expr {
         ("null", _) => same(value(), tree::null()),
         ("list", _) => is_array(),
         ("object", _) => is_object(member, has_lists),
+        ("decimal", _) => tree::runtime("isExact", vec![value()]),
         (name, _) if name.starts_with(|c: char| c.is_ascii_uppercase()) => {
             tree::binary(BinaryOp::InstanceOf, value(), tree::name(name.trim_start_matches("Hash")))
         }
@@ -300,9 +302,9 @@ mod tests {
 
     #[test]
     fn a_type_that_the_browser_does_not_have_is_told() {
-        let part = WirePart { form: WireForm::Scalar("decimal"), ..WirePart::default() };
+        let part = WirePart { form: WireForm::Scalar("Blob"), ..WirePart::default() };
         let list = [WireForm::List(Box::new(part))];
-        assert_eq!(function(&list, &WireForm::At(0), Way::Read), Err(Missing("decimal")));
+        assert_eq!(function(&list, &WireForm::At(0), Way::Read), Err(Missing("Blob")));
         assert_eq!(function(&[], &WireForm::Same, Way::Write), Ok(None));
     }
 }

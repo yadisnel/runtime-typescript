@@ -74,6 +74,8 @@ struct Codec<'p> {
     named: Vec<(String, Expr)>,
 }
 
+/// The class of `rt:num` whose objects go as a text.
+const DECIMAL: (&str, &str) = ("rt:num/decimal.ts", "decimal");
 /// The value that a function changes.
 const VALUE: &str = "@value";
 
@@ -107,6 +109,9 @@ impl<'p> Codec<'p> {
             return self.of_library(&name, &arguments, path).unwrap_or_else(refused);
         }
         let opened = self.types.expand(ty);
+        if self.is_decimal(opened) {
+            return Ok(Self::by("exact"));
+        }
         match self.types.get(opened).clone() {
             Type::Number | Type::Native(Native::F32) => Ok(Self::by("number")),
             Type::Native(Native::I64 | Native::U64) | Type::BigInt | Type::BigIntLiteral(_) => Ok(Self::by("integer")),
@@ -135,6 +140,12 @@ impl<'p> Codec<'p> {
             Type::Object { properties, calls } if calls.is_empty() => self.object(ty, opened, &properties, path),
             _ => refused(),
         }
+    }
+
+    fn is_decimal(&self, opened: TypeId) -> bool {
+        let class = self.types.class_place(opened).and_then(|place| self.program.classes.get(place));
+        let module = class.and_then(|class| Some((self.program.module(class.file)?, class)));
+        module.is_some_and(|(module, class)| (module.name.as_str(), class.name.as_str()) == DECIMAL)
     }
 
     fn library(&mut self, ty: TypeId) -> Option<(String, Vec<TypeId>)> {
@@ -296,6 +307,9 @@ impl<'p> Codec<'p> {
             }];
         }
         let opened = self.types.expand(ty);
+        if self.is_decimal(opened) {
+            return vec![Kind::Text];
+        }
         match self.types.get(opened).clone() {
             Type::Undefined | Type::Void | Type::Null => vec![Kind::Nothing],
             Type::Boolean | Type::BooleanLiteral(_) => vec![Kind::Boolean],

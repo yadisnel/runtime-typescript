@@ -30,6 +30,9 @@ A page with an island has one more script, `<script type="module" src="/_a/rt.<h
   the islands of the program use of `std/ui/client/`.
 - In island code, `rt:ui` is `std/ui/client/mod.ts`. It exports the names of `std/ui/mod.ts` that an island may use, with
   the same types.
+- In island code, the web classes and functions, `WebSocket` of `rt:ws` and `EventSource` of `rt:sse` are the globals of
+  the browser, and `rt:num` and `rt:result` give what they give on the server. The integer operations of `rt:num` are
+  those of `std/ui/client/num.ts`, which take the name of the type first: `idiv(a, b)` is `idiv("i32")(a, b)`.
 - To add something to the browser, write `std/ui/client/<name>.ts` and export it from `std/ui/client/mod.ts`. If the
   server has it too, `std/ui/mod.ts` exports it with the same type. What no island uses is left out of the page.
 - What runs on a page without a call, as the router does, exports `start(): void`. The list of `std/ui/client/start.ts`
@@ -98,6 +101,7 @@ pub fn writer(program: &Program, types: &mut Interner, ty: TypeId) -> Option<Exp
 | `string`, `boolean`, `null` and the numbers of up to 32 bits | itself |
 | `number`, `f32`, `f64` | itself; `NaN`, the infinities, `-0` and the integers over 2⁵³ − 1 are `{"$n": "<its text>"}` |
 | `i64`, `u64`, `bigint` | a number, or its digits as a text or in `$n` when a `number` does not have the same value |
+| `decimal` | a text with its digits |
 | `Date` | its text in ISO 8601; `null` when it is not valid |
 | `undefined` | left out of an object; `null` in a list |
 | an array, a tuple, a `readonly` array | a list |

@@ -21,6 +21,7 @@ mod said;
 mod stubs;
 mod tree;
 mod unit;
+mod web_globals;
 mod wire;
 
 use std::collections::HashMap;

@@ -18,7 +18,7 @@ export function notNumber(text: string, type: string): SyntaxError {
   return error;
 }
 
-export function badRadix(radix: i32): RangeError {
+export function badRadix(radix: number): RangeError {
   const error = new RangeError(`The radix ${radix} is not one from 2 to 36`);
   error.code = "ERR_RADIX";
   return error;

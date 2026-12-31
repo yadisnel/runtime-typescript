@@ -9,7 +9,8 @@ use std::mem::Discriminant;
 use rtc_swc::ast::{
     ArrowFunctionBody, AssignExpr, AssignOp, AssignTarget, BinaryOp, CallExpr, Callee, Class, ClassMember, CondExpr,
     Constructor, Decl, Expr, ExprOrSpread, Function, Ident, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementName,
-    JSXExpr, MemberProp, NewExpr, ObjectPatProp, Pat, Prop, PropName, PropOrSpread, SimpleAssignTarget, Stmt, UnaryOp,
+    JSXExpr, MemberExpr, MemberProp, NewExpr, ObjectLit, ObjectPatProp, Pat, Prop, PropName, PropOrSpread,
+    SimpleAssignTarget, Stmt, UnaryExpr, UnaryOp, UpdateExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk::{
@@ -60,6 +61,8 @@ pub(crate) struct Facts {
     pub operands: HashMap<Span, Operands>,
     /// The numbers that become integers of 64 bits, and whether each is sure to be a number: an `i32 | null` is not.
     pub widened: HashMap<Node, bool>,
+    /// The names whose integers are of 64 bits, where the type that a test leaves is one of a `number`.
+    pub shortened: HashSet<Node>,
     /// The comparisons whose sides may be numbers of two representations, known only when they run.
     pub mixed: HashSet<Span>,
     /// Each `typeof` of what may be an integer of 64 bits.
@@ -70,6 +73,8 @@ pub(crate) struct Facts {
     pub literals: HashMap<Node, Constant>,
     /// What the calls that ask for the address of the page get, by their places: the fields of their type.
     pub addresses: HashMap<Span, Vec<Expr>>,
+    /// The integer type of each operation of `rt:num` that the module names, none when only its caller knows it.
+    pub integers: HashMap<Node, Option<Native>>,
 }
 
 /// The value of a literal of a native type.
@@ -93,6 +98,7 @@ pub(crate) fn read(program: &Program, types: &mut Interner, file: usize) -> Fact
         results: HashMap::new(),
         returns: Vec::new(),
         bases: Vec::new(),
+        updated: HashSet::new(),
         facts: Facts::default(),
     };
     walk_module(&mut reader, &module.ast);
@@ -111,6 +117,30 @@ pub(crate) fn is_of_ui(program: &Program, file: usize, call: &CallExpr, names: &
     names.contains(&of.name.as_str()) && program.module(of.file).is_some_and(|module| module.name.starts_with(UI))
 }
 
+/// The operations of `rt:num` whose results depend on the type of their integers are all of this module but one.
+const OPERATIONS: &str = "rt:num/ops.ts";
+const OF_ANY_TYPE: &str = "clamp";
+
+/// Whether `expr` names one of the operations of `rt:num` that need the type of their integers.
+fn is_operation(program: &Program, file: usize, expr: &Expr) -> bool {
+    let symbol = match expr {
+        Expr::Ident(name) => program.symbol_of(file, name),
+        // `num.idiv`, where `num` is the whole module.
+        Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(member), .. }) => match obj.as_ref() {
+            Expr::Ident(space) => program
+                .symbol_of(file, space)
+                .and_then(|space| program.symbols[program.target_of(space)].namespace)
+                .and_then(|module| program.module(module))
+                .and_then(|module| module.export_symbols.iter().find(|(name, _)| *name == *member.sym))
+                .map(|(_, symbol)| *symbol),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some(of) = symbol.map(|symbol| &program.symbols[program.target_of(symbol)]) else { return false };
+    of.name != OF_ANY_TYPE && program.module(of.file).is_some_and(|module| module.name == OPERATIONS)
+}
+
 struct Reader<'p> {
     program: &'p Program,
     types: &'p mut Interner,
@@ -123,6 +153,8 @@ struct Reader<'p> {
     returns: Vec<Option<TypeId>>,
     /// The signature of the constructor of the base of each class around.
     bases: Vec<Option<Signature>>,
+    /// The names that `++` and `--` change, which stay names.
+    updated: HashSet<Node>,
     facts: Facts,
 }
 
@@ -232,24 +264,16 @@ impl<'a> Visit<'a> for Reader<'_> {
             Expr::Lit(_) => self.literal(expr),
             Expr::Cond(CondExpr { cons, alt, .. }) => self.join(expr, &[cons, alt]),
             Expr::Bin(binary) => self.binary(expr, binary.op, &binary.left, &binary.right),
-            Expr::Unary(unary) => {
-                self.literal(expr);
-                let left = self.numeric(&unary.arg);
-                if unary.op == UnaryOp::TypeOf && left.is_some_and(Numeric::is_long) {
-                    self.facts.kinds.insert(unary.span);
-                }
-                self.facts.operands.insert(unary.span, Operands { left, right: None });
-            }
-            Expr::Update(update) => {
-                let left = self.numeric(&update.arg);
-                self.facts.operands.insert(update.span, Operands { left, right: None });
-            }
+            Expr::Unary(unary) => self.unary(expr, unary),
+            Expr::Update(update) => self.update(update),
             Expr::Assign(assign) => self.assignment(assign),
             Expr::Call(call) => {
                 self.address(expr, call);
                 self.call(call);
             }
             Expr::New(new) => self.new_object(new),
+            Expr::Object(object) => self.shorthands(object),
+            Expr::TsInstantiation(_) | Expr::Ident(_) | Expr::Member(_) => self.operation(expr, expr.span()),
             Expr::TsAs(as_type) => {
                 if let Some(ty) = self.type_of(expr) {
                     self.give(&as_type.expr, ty);
@@ -262,6 +286,7 @@ impl<'a> Visit<'a> for Reader<'_> {
             }
             _ => {}
         }
+        self.shorten(expr);
         walk_expr(self, expr);
     }
 }
@@ -352,6 +377,49 @@ impl Reader<'_> {
                     let is_sure = self.types.members(from).into_iter().all(is_number);
                     self.facts.widened.insert(node(expr), is_sure);
                 }
+            }
+        }
+    }
+
+    /// The type of the integers of 64 bits that `expr`, a variable or a property, is declared with.
+    fn long_of(&mut self, expr: &Expr) -> Option<Numeric> {
+        let ty = match expr {
+            Expr::Paren(paren) => return self.long_of(&paren.expr),
+            Expr::Ident(name) => {
+                let symbol = self.program.symbol_of(self.file, name)?;
+                self.program.symbols[self.program.target_of(symbol)].ty
+            }
+            Expr::Member(member) => {
+                let object = self.type_of(&member.obj)?;
+                match &member.prop {
+                    MemberProp::Ident(name) => self.property(object, &name.sym)?,
+                    MemberProp::PrivateName(name) => self.property(object, &format!("#{}", name.name))?,
+                    MemberProp::Computed(_) => return None,
+                }
+            }
+            _ => return None,
+        };
+        self.numbers(ty).filter(|of| of.is_long())
+    }
+
+    /// Notes `expr` when its value is a `bigint` and its type one of a `number`: after `kind === 0`, the type of an `i64`
+    /// is that of the literal.
+    fn shorten(&mut self, expr: &Expr) {
+        if !matches!(expr, Expr::Ident(_) | Expr::Member(_)) || self.updated.contains(&node(expr)) {
+            return;
+        }
+        if self.numeric(expr).is_some_and(|of| !of.is_long()) && self.long_of(expr).is_some() {
+            self.facts.shortened.insert(node(expr));
+        }
+    }
+
+    /// The names of `object` that are its properties and their values.
+    fn shorthands(&mut self, object: &ObjectLit) {
+        for prop in &object.props {
+            if let PropOrSpread::Prop(prop) = prop
+                && let Prop::Shorthand(name) = prop.as_ref()
+            {
+                self.shorten(&Expr::Ident(name.clone()));
             }
         }
     }
@@ -522,6 +590,21 @@ impl Reader<'_> {
         self.operator(expr.span(), op, (self.type_of(left), self.type_of(right)));
     }
 
+    fn unary(&mut self, expr: &Expr, unary: &UnaryExpr) {
+        self.literal(expr);
+        let left = self.numeric(&unary.arg);
+        if unary.op == UnaryOp::TypeOf && left.is_some_and(Numeric::is_long) {
+            self.facts.kinds.insert(unary.span);
+        }
+        self.facts.operands.insert(unary.span, Operands { left, right: None });
+    }
+
+    fn update(&mut self, update: &UpdateExpr) {
+        self.updated.insert(node(&update.arg));
+        let left = self.long_of(&update.arg).or_else(|| self.numeric(&update.arg));
+        self.facts.operands.insert(update.span, Operands { left, right: None });
+    }
+
     fn operator(&mut self, at: Span, op: BinaryOp, (left, right): (Option<TypeId>, Option<TypeId>)) {
         let numbers = |ty: Option<TypeId>| ty.and_then(|ty| self.numbers(ty));
         let operands = Operands { left: numbers(left), right: numbers(right) };
@@ -572,7 +655,28 @@ impl Reader<'_> {
         }
     }
 
+    /// Notes the type of the integers of `expr`, when it is an operation of `rt:num` whose type arguments are at `at`.
+    fn operation(&mut self, expr: &Expr, at: Span) {
+        let named = match expr {
+            Expr::Paren(paren) => return self.operation(&paren.expr, at),
+            Expr::TsInstantiation(of) => return self.operation(&of.expr, at),
+            _ => node(expr),
+        };
+        if self.facts.integers.contains_key(&named) || !is_operation(self.program, self.file, expr) {
+            return;
+        }
+        let given = self.program.type_arguments_at(self.file, at).and_then(|given| given.arguments.first());
+        let native = given.and_then(|ty| match self.types.get(*ty) {
+            Type::Native(native) => Some(*native),
+            _ => None,
+        });
+        self.facts.integers.insert(named, native);
+    }
+
     fn call(&mut self, call: &CallExpr) {
+        if let Callee::Expr(callee) = &call.callee {
+            self.operation(callee, call.span);
+        }
         let signature = match &call.callee {
             Callee::Super(_) => self.bases.last().cloned().flatten(),
             Callee::Import(_) => None,

@@ -1,5 +1,7 @@
 // The values that go through the network and that JSON does not have: `crates/rtc-client/src/props.rs` writes the calls.
 
+import { decimal } from "../../num/decimal.ts";
+
 /** What a number that JSON would change is there: its text, under this name. */
 const NUMBER = "$n";
 
@@ -52,6 +54,15 @@ export function date(value: string | number | null): Date {
 /** The milliseconds of a date, which are `null` in JSON when it is not valid. */
 export function instant(value: Date): number {
   return value.getTime();
+}
+
+/** A `decimal` from its digits. */
+export function exact(value: string): decimal {
+  return decimal.parse(value);
+}
+
+export function isExact(value: unknown): boolean {
+  return value instanceof decimal;
 }
 
 export function address(value: string): URL {

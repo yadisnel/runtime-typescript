@@ -165,6 +165,19 @@ const FUNCTIONS: [&str; 2] = [BASE64, GLOBAL_FETCH];
 /// The names of the global scope that are an object, and the module that exports it.
 pub(crate) const OBJECTS: [(&str, &str); 2] = [("crypto", CRYPTO), ("performance", PERFORMANCE)];
 
+/// Whether the export `name` of `module` is a web standard that has the same name in the global scope.
+#[must_use]
+pub fn web_global(module: &str, name: &str) -> bool {
+    // The browser has the class of these iterators without a name.
+    const UNNAMED: &str = "ReadableStreamAsyncIterator";
+    let is_class = |&(interface, class, of): &(&str, &str, &str)| (interface, class, of) == (name, name, module);
+    let has_function = || {
+        let of = FUNCTIONS.into_iter().find(|known| *known == module);
+        of.is_some_and(|module| exported_names(text_of(module)).any(|known| known == name))
+    };
+    name != UNNAMED && CLASSES.iter().any(is_class) || OBJECTS.contains(&(name, module)) || has_function()
+}
+
 /// Whether the functions of `module` are of the global scope.
 pub(crate) fn has_functions(module: &str) -> bool {
     FUNCTIONS.contains(&module)
