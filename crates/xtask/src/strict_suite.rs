@@ -379,6 +379,14 @@ pub struct Options {
     pub record: bool,
 }
 
+impl Options {
+    /// The variables that name the tools of the run, which are those of this machine when all of them are there.
+    #[must_use]
+    pub fn tools(&self) -> [&'static str; 2] {
+        if self.record { ["RT_TSC", "RT_NODE"] } else { ["RT_TSC", "RT_COMPILER"] }
+    }
+}
+
 /// The suites of programs: the language, and the notes of rt in the contracts.
 const SUITES: [&str; 2] = ["strict", "lang"];
 

@@ -298,8 +298,8 @@ fn in_linux(root: &Path, command: &[String]) -> Result<(), Error> {
     }
 }
 
-/// `strict-suite [--suite strict|lang] [--release] [--row <row>] [--code <code>]`: "no suite" without its folder
-/// folder, then the runner with the compiler of `RT_COMPILER` (`target/debug/rt` by default) and the
+/// `strict-suite [--suite strict|lang] [--release] [--row <row>] [--code <code>]`: "no suite" without its folder,
+/// then the runner with the compiler of `RT_COMPILER` (that of [`compiler`] by default) and the
 /// official compiler of `RT_TSC` (the pinned TypeScript by default); `--record` writes the expected outputs with that
 /// compiler and the Node.js of `RT_NODE` (the pinned one by default).
 fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
@@ -307,10 +307,10 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
     if let Some(suites::Plan::NoSuite(_)) = suites::plan(root, "strict-suite") {
         return run_suite_or_pending(root, shell, "strict-suite");
     }
-    // The pinned tools and rt are Linux programs: on another host the suite runs inside Linux, but for a record with
-    // tools of that host.
-    let is_native = options.record && ["RT_TSC", "RT_NODE"].iter().all(|tool| std::env::var_os(tool).is_some());
-    if !cfg!(target_os = "linux") && !is_native {
+    // The pinned tools and what rt builds are Linux programs: on another host the suite runs inside Linux, unless it
+    // names the tools of that host.
+    let is_named = |tool: &str| std::env::var_os(tool).is_some();
+    if !cfg!(target_os = "linux") && !options.tools().into_iter().all(is_named) {
         let mut command = vec!["strict-suite".to_owned()];
         command.extend(args.iter().cloned());
         return in_linux(root, &command);
@@ -319,7 +319,7 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
         Some(exe) => Ok(PathBuf::from(exe)),
         None => pinned(root),
     };
-    let rt = compiler(root, !options.record)?;
+    let rt = compiler(root, !options.record);
     let tsc = tool("RT_TSC", strict_suite::pinned_tsc).map_err(Error::Failed)?;
     let node = || tool("RT_NODE", strict_suite::pinned_node);
     let suite = root.join("crates/rtc-tests").join(options.suite.as_deref().unwrap_or("strict"));
@@ -333,24 +333,20 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
     }
 }
 
-/// The compiler that the suites run: the one of `RT_COMPILER`, or `target/debug/rt`, which is built from the code of the
-/// workspace when it `is_run`.
-fn compiler(root: &Path, is_run: bool) -> Result<PathBuf, Error> {
+/// The compiler that the suites run: the one of `RT_COMPILER`, or, when it `is_run`, that of the toolchain that the system
+/// tests install, which has the library and the runtime that a program is linked with. They share its folder.
+fn compiler(root: &Path, is_run: bool) -> PathBuf {
     if let Some(own) = std::env::var_os("RT_COMPILER") {
-        return Ok(own.into());
+        return own.into();
     }
     if is_run && root.join("crates/rt-cli").is_dir() {
-        let mut cargo = std::process::Command::new("cargo");
-        let status = cargo.args(["build", "-q", "-p", "rt-cli"]).current_dir(root).status();
-        if !ctx(status, "cargo build -p rt-cli").map_err(Error::Failed)?.success() {
-            return Err(Error::Failed("the compiler does not build".to_owned()));
-        }
+        return rt_e2e::toolchain::Toolchain::install(&root.join("target/tmp")).program_path();
     }
-    Ok(root.join("target/debug/rt"))
+    root.join("target/debug/rt")
 }
 
 /// `differential`: runs the corpora, or the programs it generates, with the compiler of `RT_COMPILER`
-/// (`target/debug/rt` by default), the official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned
+/// (that of [`compiler`] by default), the official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned
 /// ones by default. What `rt` builds runs in Linux only, so another host runs the command there.
 fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
     let options = differential::options(args).map_err(Error::Usage)?;
@@ -366,7 +362,7 @@ fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
         return in_linux(root, &command);
     }
     let tools = differential::Tools {
-        rt: compiler(root, true)?,
+        rt: compiler(root, true),
         tsc: tsc.map_or_else(|| strict_suite::pinned_tsc(root), Ok).map_err(Error::Failed)?,
         node: node.map_or_else(|| strict_suite::pinned_node(root), Ok).map_err(Error::Failed)?,
     };
@@ -378,7 +374,7 @@ fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
 }
 
 /// `test262 [--release] [--filter <text>]`: builds the selected tests with the compiler of `RT_COMPILER`
-/// (`target/debug/rt` by default) and runs them, inside Linux on another host. `--select` chooses them again with the
+/// (that of [`compiler`] by default) and runs them, inside Linux on another host. `--select` chooses them again with the
 /// official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned ones by default, which are programs
 /// of Linux.
 fn run_test262(root: &Path, args: &[String]) -> Result<(), Error> {
@@ -425,7 +421,7 @@ fn run_conformance(
         let tools = test262::Tools { tsc: tsc.map_err(Error::Failed)?, node: node.map_err(Error::Failed)? };
         select(root, &suite, &tools, threads)
     } else {
-        let rt = compiler(root, true)?;
+        let rt = compiler(root, true);
         tests(root, &suite, &options, &strict_suite::RtCompiler { rt }, threads)
     };
     print!("{}", report.map_err(Error::Failed)?);

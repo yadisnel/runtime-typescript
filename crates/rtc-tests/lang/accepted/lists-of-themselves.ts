@@ -1,3 +1,4 @@
+// milestone: M1
 // A list whose type names itself goes where one of another such type is asked for, also as what a function gives or takes.
 
 type Words = string | readonly Words[];

@@ -349,3 +349,9 @@ fn options_are_read_from_the_command_line() {
     assert!(options(&args(&["--code"])).is_err());
     assert!(options(&args(&["--fast"])).is_err());
 }
+
+#[test]
+fn a_run_needs_a_compiler_and_a_record_the_reference_engine() {
+    assert_eq!(Options::default().tools(), ["RT_TSC", "RT_COMPILER"]);
+    assert_eq!(Options { record: true, ..Options::default() }.tools(), ["RT_TSC", "RT_NODE"]);
+}

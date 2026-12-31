@@ -1130,6 +1130,7 @@ version = "0.1.0"
 dependencies = [
  "rt-cli",
  "rt-crypto",
+ "rt-e2e",
  "rt-hash",
  "rt-json-core",
  "rt-names",

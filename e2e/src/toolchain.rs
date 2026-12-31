@@ -132,10 +132,16 @@ impl Toolchain {
         done(run.current_dir(root()));
     }
 
+    /// The program of the command line.
+    #[must_use]
+    pub fn program_path(&self) -> PathBuf {
+        self.folder.join("bin").join(CLI)
+    }
+
     /// The command line, with a cache of its own.
     #[must_use]
     pub fn rt(&self) -> Command {
-        let mut command = Command::new(self.folder.join("bin").join(CLI));
+        let mut command = Command::new(self.program_path());
         command.env("XDG_CACHE_HOME", self.folder.join("cache"));
         command
     }

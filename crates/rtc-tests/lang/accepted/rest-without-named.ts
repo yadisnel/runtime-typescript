@@ -1,3 +1,4 @@
+// milestone: M1
 // The rest of an object never has the properties that its pattern names, whatever reads it afterwards.
 
 interface Options {

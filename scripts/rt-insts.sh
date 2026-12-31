@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# What `cargo xtask differential` needs of `rt build` on a machine that is not Linux: `rt check` looks at the
+# What `cargo xtask differential` and `cargo xtask strict-suite` need of `rt build` on a machine that is not Linux: `rt check` looks at the
 # types, and the executable is a script that runs the program with the test `insts` of the back end.
 #
 #   RT_COMPILER=scripts/rt-insts.sh RT_INSTS=<the test insts> RT_TSC=<tsc> RT_NODE=<node> cargo xtask differential ...
+#   RT_COMPILER=scripts/rt-insts.sh RT_INSTS=<the test insts> RT_TSC=<tsc> cargo xtask strict-suite ...
 #
 # RT_INSTS is the executable that `cargo test --no-run -p rtc-codegen-cranelift --test insts` names. RT_CHECK is the `rt`
 # that checks, `target/debug/rt` without it.
@@ -11,7 +12,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,11p' "$0" >&2
+  sed -n '2,12p' "$0" >&2
   exit 2
 }
 
