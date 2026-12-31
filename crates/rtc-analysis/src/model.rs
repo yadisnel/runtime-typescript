@@ -11,7 +11,7 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Property, Type, TypeId};
-use rtc_types::ir::{Program, SymbolId};
+use rtc_types::ir::{Program, SymbolId, SymbolKind};
 
 use crate::mono::THEN;
 use crate::uses::Uses;
@@ -333,10 +333,12 @@ impl<'p> Model<'p> {
         self.owners.get(&symbol).copied()
     }
 
-    /// Whether `symbol` is a binding of a module, which lives as long as its core.
+    /// Whether `symbol` is a binding of a module, which lives as long as its core. A variable of a block at the top of the
+    /// module is one of the function that initializes it.
     #[must_use]
     pub fn is_global(&self, symbol: SymbolId) -> bool {
-        self.owner(symbol).is_none_or(|f| self.functions[f].kind == FunctionKind::Module)
+        let is_of_module = self.owner(symbol).is_none_or(|f| self.functions[f].kind == FunctionKind::Module);
+        is_of_module && self.program.symbols[symbol].kind != SymbolKind::Local
     }
 
     /// What `expr`, an expression of `file`, names, when it is a name or a member of a module's object.
