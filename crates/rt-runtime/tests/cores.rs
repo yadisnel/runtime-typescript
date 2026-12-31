@@ -121,6 +121,34 @@ fn reads_cgroup_v1_when_v2_is_absent() {
 }
 
 #[test]
+fn the_smallest_limit_of_the_groups_above_holds() {
+    let limits = |tag: &str, cgroup: &str, files: &[(&str, &str)]| {
+        let files: Vec<_> =
+            [("proc/self/cgroup", cgroup), ("proc/meminfo", MEMINFO)].iter().chain(files).copied().collect();
+        let machine = Machine::read(Root::new(tag, &files).path(), vec![0, 1, 2, 3], no_kernel).expect("a machine");
+        (machine.cpu_quota, machine.memory_limit)
+    };
+    let slice = [
+        ("sys/fs/cgroup/app.slice/memory.max", "1073741824\n"),
+        ("sys/fs/cgroup/app.slice/cpu.max", "300000 100000\n"),
+        ("sys/fs/cgroup/app.slice/rt.service/memory.max", "max\n"),
+        ("sys/fs/cgroup/app.slice/rt.service/cpu.max", "200000 100000\n"),
+    ];
+    assert_eq!(limits("slice", "0::/app.slice/rt.service\n", &slice), (Some(2), Some(GIB)));
+    // The memory controller of the first version, in a container that sees its own group at the mount.
+    let both = [
+        ("sys/fs/cgroup/memory/memory.limit_in_bytes", "2147483648\n"),
+        ("sys/fs/cgroup/cpu/cpu.cfs_quota_us", "100000\n"),
+        ("sys/fs/cgroup/cpu/cpu.cfs_period_us", "100000\n"),
+    ];
+    let lines = "5:memory:/docker/abc\n4:cpu:/docker/abc\n0::/docker/abc\n";
+    assert_eq!(limits("both", lines, &both), (Some(1), Some(2 * GIB)));
+    // A group out of the namespace of the process.
+    let outside = [("sys/fs/cgroup/memory.max", "1073741824\n")];
+    assert_eq!(limits("outside", "0::/../../other\n", &outside), (None, Some(GIB)));
+}
+
+#[test]
 fn reads_a_machine_without_cgroup_limits() {
     let root = Root::new(
         "none",

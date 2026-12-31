@@ -203,41 +203,55 @@ fn join(dir: &str, file: &str) -> String {
     if dir.is_empty() { file.to_owned() } else { format!("{dir}/{file}") }
 }
 
-/// The folder of a cgroup v1 controller (`cpu`, `memory`), mounted at `sys/fs/cgroup/<controller list>`.
-fn v1_dir(v1: &[(String, String)], controller: &str) -> Option<String> {
-    v1.iter()
-        .find(|(controllers, _)| controllers.split(',').any(|c| c == controller))
-        .map(|(controllers, path)| join(&format!("sys/fs/cgroup/{controllers}"), path))
+/// The folders of the cgroup `path` under `mount`: its own, the ones above it, whose limits hold for it too, and the
+/// mount. A container without a namespace of cgroups has its own at the mount, and the path is the one of the machine.
+fn groups(mount: &str, path: &str) -> Vec<String> {
+    // A group out of the namespace of the process has no folder that it sees.
+    let path = if path.split('/').any(|part| part == "..") { "" } else { path };
+    Path::new(path).ancestors().map(|group| join(mount, &group.to_string_lossy())).collect()
 }
 
-/// The CPU quota and the memory limit of the cgroup v2 folder `dir`.
-fn read_v2(root: &Path, dir: &str) -> Result<(Option<u32>, Option<u64>), CoresError> {
-    let quota = match read_optional(root, &join(dir, "cpu.max"))? {
-        Some(text) => cgroup_v2_quota(&text)?,
-        None => None,
-    };
-    let limit = match read_optional(root, &join(dir, "memory.max"))? {
-        Some(text) => memory_limit(&text)?,
-        None => None,
-    };
+/// The smaller of two limits, of those that there are.
+fn smaller<T: Ord>(one: Option<T>, other: Option<T>) -> Option<T> {
+    one.into_iter().chain(other).min()
+}
+
+/// The folders of a cgroup v1 controller (`cpu`, `memory`), mounted at `sys/fs/cgroup/<controller list>`.
+fn v1_groups(v1: &[(String, String)], controller: &str) -> Vec<String> {
+    v1.iter()
+        .find(|(controllers, _)| controllers.split(',').any(|c| c == controller))
+        .map(|(controllers, path)| groups(&format!("sys/fs/cgroup/{controllers}"), path))
+        .unwrap_or_default()
+}
+
+/// The CPU quota and the memory limit of the cgroup v2 `path`.
+fn read_v2(root: &Path, path: &str) -> Result<(Option<u32>, Option<u64>), CoresError> {
+    let (mut quota, mut limit) = (None, None);
+    for group in groups("sys/fs/cgroup", path) {
+        if let Some(text) = read_optional(root, &join(&group, "cpu.max"))? {
+            quota = smaller(quota, cgroup_v2_quota(&text)?);
+        }
+        if let Some(text) = read_optional(root, &join(&group, "memory.max"))? {
+            limit = smaller(limit, memory_limit(&text)?);
+        }
+    }
     Ok((quota, limit))
 }
 
 /// The CPU quota and the memory limit of the cgroup v1 controllers.
 fn read_v1(root: &Path, v1: &[(String, String)]) -> Result<(Option<u32>, Option<u64>), CoresError> {
-    let mut quota = None;
-    if let Some(dir) = v1_dir(v1, "cpu") {
-        let quota_us = read_optional(root, &join(&dir, "cpu.cfs_quota_us"))?;
-        let period_us = read_optional(root, &join(&dir, "cpu.cfs_period_us"))?;
+    let (mut quota, mut limit) = (None, None);
+    for group in v1_groups(v1, "cpu") {
+        let quota_us = read_optional(root, &join(&group, "cpu.cfs_quota_us"))?;
+        let period_us = read_optional(root, &join(&group, "cpu.cfs_period_us"))?;
         if let (Some(q), Some(p)) = (quota_us, period_us) {
-            quota = cgroup_v1_quota(&q, &p)?;
+            quota = smaller(quota, cgroup_v1_quota(&q, &p)?);
         }
     }
-    let mut limit = None;
-    if let Some(dir) = v1_dir(v1, "memory")
-        && let Some(text) = read_optional(root, &join(&dir, "memory.limit_in_bytes"))?
-    {
-        limit = cgroup_v1_memory_limit(&text)?;
+    for group in v1_groups(v1, "memory") {
+        if let Some(text) = read_optional(root, &join(&group, "memory.limit_in_bytes"))? {
+            limit = smaller(limit, cgroup_v1_memory_limit(&text)?);
+        }
     }
     Ok((quota, limit))
 }
@@ -256,10 +270,10 @@ impl Machine {
             None => kernel_memory(),
         };
         let (v2, v1) = cgroup_paths(&read_optional(root, "proc/self/cgroup")?.unwrap_or_default());
-        let (cpu_quota, memory_limit) = match v2 {
-            Some(path) => read_v2(root, &join("sys/fs/cgroup", &path))?,
-            None => read_v1(root, &v1)?,
-        };
+        // A machine with both versions has the controllers in the first one and a path of the second.
+        let (quota, limit) = v2.map_or(Ok((None, None)), |path| read_v2(root, &path))?;
+        let (old_quota, old_limit) = read_v1(root, &v1)?;
+        let (cpu_quota, memory_limit) = (smaller(quota, old_quota), smaller(limit, old_limit));
         Ok(Machine { mask, cpu_quota, memory_total, memory_limit, nodes: read_nodes(root)? })
     }
 }

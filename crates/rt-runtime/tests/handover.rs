@@ -10,6 +10,7 @@ rt_runtime::use_engine_allocator!();
 
 use std::io::Read;
 use std::os::fd::AsFd;
+use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixListener;
 use std::time::{Duration, Instant};
 
@@ -64,6 +65,10 @@ fn paths() -> Vec<String> {
         Ok(server) => {
             if server.path() != stale {
                 failures.push("stale: another path".to_owned());
+            }
+            let mode = std::fs::metadata(&stale).expect("the socket file").permissions().mode() & 0o777;
+            if mode != 0o600 {
+                failures.push(format!("stale: others may take the listeners, {mode:o}"));
             }
         }
         Err(e) => failures.push(format!("stale: {e}")),
