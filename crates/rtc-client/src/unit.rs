@@ -15,10 +15,9 @@ use rtc_types::ir::{Program, SymbolId};
 
 use crate::emit::{self, Problem};
 use crate::names::{self, Numbering, binding};
-use crate::stubs::{SERVER_IN_CLIENT, Stubs, is_server_only};
-use crate::wire::{self, Missing, Way};
+use crate::stubs::Stubs;
 use crate::{Settings, props, tree, web_globals};
-use rtc_types::WireForm;
+mod server;
 
 /// The folder of the runtime of the browser in `std/`.
 pub(crate) const RUNTIME: &str = "ui/client/";
@@ -28,8 +27,6 @@ const EMITTED: &str = "ui/client/emitted.ts";
 const UI: &str = "ui/client/mod.ts";
 /// What it gets from `rt:i18n`.
 const I18N: &str = "ui/client/i18n.ts";
-/// The calls of the server functions.
-const SERVER_FUNCTIONS: &str = "ui/client/fn.ts";
 /// The conversions and the operations of `rt:num`.
 const NUM: &str = "ui/client/num.ts";
 /// The modules of `std/` that the browser has in another way, by how their names start.
@@ -137,6 +134,8 @@ pub(crate) struct Unit {
     pub stars: Vec<Key>,
     /// The modules imported for what they do.
     pub bare: Vec<Key>,
+    /// The modules of the server imported for what they do, each with the place of its name.
+    pub refused: Vec<(usize, Span)>,
     /// The variable declared at each place.
     pub places: HashMap<Span, u32>,
     pub is_live: bool,
@@ -192,6 +191,9 @@ impl<'p> Loader<'p> {
 
     /// The unit of a file of the program.
     pub fn of_program(&mut self, file: usize) -> Unit {
+        if self.is_of_server(file) {
+            return self.of_server(file);
+        }
         let (ast, mut problems) = emit::module((self.program, &mut self.types), file, self.messages, self.is_release);
         self.problems.append(&mut problems);
         let mut outside = Outside::default();
@@ -207,6 +209,8 @@ impl<'p> Loader<'p> {
                 unit.exports.entry(name.clone()).or_insert(source);
             }
         }
+        let of_server = module.run_imports.iter().filter(|(_, of)| self.is_of_server(*of));
+        unit.refused = of_server.map(|(place, of)| (*of, *place)).collect();
         unit
     }
 
@@ -219,26 +223,7 @@ impl<'p> Loader<'p> {
 
     /// Where the value of a symbol of the program comes from.
     fn source_of(&self, symbol: SymbolId) -> Source {
-        let symbol = self.program.target_of(symbol);
-        let of = &self.program.symbols[symbol];
-        if let Some(module) = of.namespace {
-            return Source::Whole(self.key_of(module));
-        }
-        let module = self.program.module(of.file).map_or("", |module| module.name.as_str());
-        if web_globals::is_global(module, &of.name) {
-            return Source::Global(of.name.clone());
-        }
-        match self.key_of(of.file) {
-            Key::Program(file) => Source::Declared(file, of.decl),
-            key @ Key::Runtime(_) => Source::Export(key, of.name.clone()),
-        }
-    }
-
-    /// The module of the browser of `file`: one of the runtime for those of [`IN_BROWSER`].
-    fn key_of(&self, file: usize) -> Key {
-        let name = self.program.module(file).map_or("", |module| module.name.as_str());
-        let own = IN_BROWSER.iter().find(|(start, _)| name.starts_with(start));
-        own.map_or(Key::Program(file), |(_, path)| Key::Runtime((*path).to_owned()))
+        source_of(self.program, symbol)
     }
 
     fn unit(&mut self, key: Key, mut ast: Module, outside: Outside) -> Unit {
@@ -276,10 +261,14 @@ impl<'p> Loader<'p> {
         let mut exports: HashMap<String, Source> = own.collect();
         exports.extend(outside.others);
         let places = places_of(&ast);
-        let mut outer = Outer::new(&mut self.numbering, &mut imports);
+        let mut outer = Outer::new(self.program, &mut self.numbering, &mut imports);
         change_module(&mut ast, &mut outer);
         outer.calls(&mut ast);
-        import_places.extend(outer.places);
+        let Outer { places: read, of_server, .. } = outer;
+        import_places.extend(read);
+        if let Key::Program(file) = key {
+            stubs.extend(of_server.into_iter().map(|(local, number, symbol)| (file, local, number, symbol)));
+        }
         let mut items: Vec<Item> = Vec::new();
         for (file, local, number, symbol) in stubs {
             items.extend(self.stub(file, &local, number, symbol, &mut imports));
@@ -288,47 +277,7 @@ impl<'p> Loader<'p> {
         note_members(&mut items);
         self.imported.extend(imports.keys());
         let (stars, bare) = (outside.stars, outside.bare);
-        Unit { key, items, imports, import_places, exports, stars, bare, places, is_live: false }
-    }
-
-    /// The symbol that `local`, an import of `file`, names, when its module runs only on the server.
-    fn server_symbol(&self, file: usize, local: &Ident) -> Option<SymbolId> {
-        let symbol = self.program.target_of(*self.symbols.get(&(file, local.span))?);
-        let module = self.program.module(self.program.symbols[symbol].file)?;
-        is_server_only(&module.name).then_some(symbol)
-    }
-
-    /// `const like = action("<url>", writer, reader)`, in place of the import of a server function.
-    fn stub(
-        &mut self,
-        file: usize,
-        local: &Ident,
-        number: u32,
-        symbol: SymbolId,
-        imports: &mut HashMap<u32, Source>,
-    ) -> Option<Item> {
-        let of = &self.program.symbols[symbol];
-        let Some(stub) = self.stubs.stub(of.file, &of.name) else {
-            let name = self.program.module(of.file).map_or("", |module| module.name.as_str());
-            let message = format!("`{}` of {name} runs only on the server, and an island imports it.", local.sym);
-            self.problems.push(Problem { file, span: local.span, code: SERVER_IN_CLIENT, message });
-            return None;
-        };
-        let mut change = |form: &WireForm, way: Way| match wire::function(self.stubs.forms(), form, way) {
-            Ok(code) => code.unwrap_or_else(tree::null),
-            Err(Missing(name)) => {
-                let message = format!("`{}` has a `{name}`, which the browser does not have", local.sym);
-                self.problems.push(Problem { file, span: local.span, code: emit::NOT_IN_BROWSER, message });
-                tree::null()
-            }
-        };
-        let (writer, reader) = (change(&stub.input, Way::Write), change(&stub.output, Way::Read));
-        let source = Source::Export(Key::Runtime(SERVER_FUNCTIONS.to_owned()), stub.function.to_owned());
-        let function = self.numbering.next();
-        imports.insert(function.binding(), source);
-        let call = tree::call(tree::name(OTHER), vec![tree::text(&stub.url), writer, reader]);
-        let ctxt = SyntaxContext::of_binding(number);
-        Some(self.item((&local.sym, ctxt), call, (stub.function, function), imports))
+        Unit { items, imports, exports, import_places, stars, bare, places, ..Unit::empty(key) }
     }
 
     /// The function that makes the props of type `props` of what the page has; none when they are that already.
@@ -365,7 +314,7 @@ impl<'p> Loader<'p> {
                 ident.ctxt = ctxt;
             }
         });
-        Outer::new(&mut self.numbering, imports).calls(&mut ast);
+        Outer::new(self.program, &mut self.numbering, imports).calls(&mut ast);
         let stmt = ast.body.pop().and_then(stmt_of).unwrap_or(Stmt::Empty(EmptyStmt { span: DUMMY_SP }));
         Item::new(stmt)
     }
@@ -389,6 +338,47 @@ impl<'p> Loader<'p> {
         let message = format!("An island cannot use this value of {name}, which has no code for the browser.");
         self.problems.push(Problem { file: *file, span, code: emit::NOT_IN_BROWSER, message });
     }
+}
+
+impl Unit {
+    /// One that has nothing yet.
+    fn empty(key: Key) -> Self {
+        Self {
+            key,
+            items: Vec::new(),
+            imports: HashMap::new(),
+            exports: HashMap::new(),
+            import_places: HashMap::new(),
+            stars: Vec::new(),
+            bare: Vec::new(),
+            refused: Vec::new(),
+            places: HashMap::new(),
+            is_live: false,
+        }
+    }
+}
+
+/// Where the value of a symbol of `program` comes from.
+fn source_of(program: &Program, symbol: SymbolId) -> Source {
+    let of = &program.symbols[program.target_of(symbol)];
+    if let Some(module) = of.namespace {
+        return Source::Whole(key_of(program, module));
+    }
+    let module = program.module(of.file).map_or("", |module| module.name.as_str());
+    if web_globals::is_global(module, &of.name) {
+        return Source::Global(of.name.clone());
+    }
+    match key_of(program, of.file) {
+        Key::Program(file) => Source::Declared(file, of.decl),
+        key @ Key::Runtime(_) => Source::Export(key, of.name.clone()),
+    }
+}
+
+/// The module of the browser of `file`: one of the runtime for those of [`IN_BROWSER`].
+fn key_of(program: &Program, file: usize) -> Key {
+    let name = program.module(file).map_or("", |module| module.name.as_str());
+    let own = IN_BROWSER.iter().find(|(start, _)| name.starts_with(start));
+    own.map_or(Key::Program(file), |(_, path)| Key::Runtime((*path).to_owned()))
 }
 
 /// Where the names of an import come from.
@@ -574,16 +564,26 @@ fn default_of(decl: DefaultDecl, outside: &mut Outside) -> Option<Stmt> {
 /// Makes each name from outside the module one of its imports: `space.name`, where `space` is `import * as space`, and
 /// what the emitter calls.
 struct Outer<'u> {
+    program: &'u Program,
     numbering: &'u mut Numbering,
     imports: &'u mut HashMap<u32, Source>,
     made: HashMap<(Option<u32>, String), SyntaxContext>,
     /// Where the program first reads each member of a namespace.
     places: HashMap<u32, Span>,
+    /// The members of the modules of the server, each with its number and its symbol.
+    of_server: Vec<(Ident, u32, SymbolId)>,
 }
 
 impl<'u> Outer<'u> {
-    fn new(numbering: &'u mut Numbering, imports: &'u mut HashMap<u32, Source>) -> Self {
-        Self { numbering, imports, made: HashMap::new(), places: HashMap::new() }
+    fn new(program: &'u Program, numbering: &'u mut Numbering, imports: &'u mut HashMap<u32, Source>) -> Self {
+        Self { program, numbering, imports, made: HashMap::new(), places: HashMap::new(), of_server: Vec::new() }
+    }
+
+    /// The symbol that the file `key` of the program exports as `name`.
+    fn exported(&self, key: &Key, name: &str) -> Option<SymbolId> {
+        let Key::Program(file) = key else { return None };
+        let exports = &self.program.module(*file)?.export_symbols;
+        exports.iter().find(|(export, _)| export == name).map(|(_, symbol)| self.program.target_of(*symbol))
     }
 
     fn number(&mut self, of: Option<u32>, name: &str, source: Source) -> SyntaxContext {
@@ -616,8 +616,23 @@ impl Change for Outer<'_> {
         let (Expr::Ident(space), MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop) else { return };
         let space = binding(space);
         let Some(Source::Whole(key)) = self.imports.get(&space).cloned() else { return };
-        let ctxt = self.number(Some(space), &name.sym, Source::Export(key, name.sym.to_string()));
+        let symbol = self.exported(&key, &name.sym);
+        let file = symbol.map(|symbol| self.program.symbols[symbol].file);
+        let is_of_server = file.is_some_and(|file| server::is_of_server(self.program, file));
+        let source = match symbol {
+            // Its members are read one by one too.
+            Some(symbol) if self.program.symbols[symbol].namespace.is_some() => source_of(self.program, symbol),
+            _ => Source::Export(key, name.sym.to_string()),
+        };
+        let is_new = !self.made.contains_key(&(Some(space), name.sym.to_string()));
+        let is_function = is_of_server && !matches!(source, Source::Whole(_));
+        let ctxt = self.number(Some(space), &name.sym, source);
         self.places.entry(ctxt.binding()).or_insert(member.span);
+        if let Some(symbol) = symbol.filter(|_| is_new && is_function) {
+            let local = Ident { span: member.span, ..tree::ident(&name.sym) };
+            self.imports.remove(&ctxt.binding());
+            self.of_server.push((local, ctxt.binding(), symbol));
+        }
         *expr = Expr::Ident(Ident { ctxt, ..tree::ident(&name.sym) });
     }
 }

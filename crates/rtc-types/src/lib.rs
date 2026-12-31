@@ -624,11 +624,13 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             let export_symbols = checker.export_symbols(file);
             let exported_types = checker.types_of_exported_values(file);
             let info = &checker.modules[file];
+            let run_imports = ast.as_ref().map(|ast| run_imports(&checker.links, file, ast)).unwrap_or_default();
             ast.map(|ast| ir::ModuleIr {
                 file,
                 name: info.name.clone(),
                 ast,
                 imports: info.imports.clone(),
+                run_imports,
                 exports,
                 exported_types,
                 export_symbols,
@@ -659,6 +661,17 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     program.elements = std::mem::take(&mut checker.declared.elements.calls);
     program.library_generics = interfaces_of(checker, lang_classes::interfaces());
     program
+}
+
+/// The files that the module `file` imports without names.
+fn run_imports(links: &Links, file: usize, ast: &rtc_swc::ast::Module) -> Vec<(rtc_swc::common::Span, usize)> {
+    let sources = ast.body.iter().filter_map(|item| match item {
+        rtc_swc::ast::ModuleItem::ModuleDecl(rtc_swc::ast::ModuleDecl::Import(import)) => {
+            (import.specifiers.is_empty() && !import.type_only).then_some(&import.src)
+        }
+        _ => None,
+    });
+    sources.filter_map(|src| Some((src.span, links.target(file, &src.value.to_string_lossy())?))).collect()
 }
 
 /// The interner's index of the generic type of each interface of the library that `std/lang/` has a class for.

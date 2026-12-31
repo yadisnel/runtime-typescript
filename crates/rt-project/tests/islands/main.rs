@@ -2,6 +2,7 @@
 //! of the repository.
 
 mod messages;
+mod server;
 
 use std::fs;
 use std::path::{Path, PathBuf};

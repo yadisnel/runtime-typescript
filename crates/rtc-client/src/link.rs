@@ -97,6 +97,10 @@ impl<'p, 'r> Linker<'p, 'r> {
 
     /// The variable of what the browser loads by its name: an island takes its props as they come in the page.
     fn wanted(&mut self, wanted: &Wanted) -> Option<u32> {
+        if self.loader.is_of_server(wanted.file) {
+            self.loader.refuse_wanted(wanted.file, &wanted.export);
+            return None;
+        }
         let key = Key::Program(wanted.file);
         let component = self.export(&key, &wanted.export)?;
         let Some(expr) = wanted.props.and_then(|props| self.loader.reader(props)) else { return Some(component) };
@@ -226,6 +230,11 @@ impl<'p, 'r> Linker<'p, 'r> {
                 self.need_item(unit, item);
             }
         }
+        if let Key::Program(file) = self.units[unit].key {
+            for (of, span) in std::mem::take(&mut self.units[unit].refused) {
+                self.loader.refuse(file, (None, of), span);
+            }
+        }
         for key in self.units[unit].bare.clone() {
             if let Some(other) = self.unit(&key) {
                 self.enliven(other);
@@ -305,6 +314,9 @@ impl<'p, 'r> Linker<'p, 'r> {
         let mut live = Live::default();
         for unit in self.units.iter().filter(|unit| unit.is_live) {
             let Key::Program(file) = unit.key else { continue };
+            if self.loader.is_of_server(file) {
+                continue;
+            }
             live.files.insert(file);
             let used: HashSet<u32> =
                 unit.items.iter().filter(|item| item.is_live).flat_map(|item| item.declares.clone()).collect();

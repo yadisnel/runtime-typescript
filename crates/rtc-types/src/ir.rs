@@ -151,6 +151,8 @@ pub struct ModuleIr {
     pub ast: Module,
     /// The files of the modules it imports or re-exports from.
     pub imports: Vec<usize>,
+    /// The files that it imports without names, only for what they do, each with the place of the text that names it.
+    pub run_imports: Vec<(Span, usize)>,
     /// Its exported names, each with the type of its value, or the type it names.
     pub exports: Vec<(String, TypeId)>,
     /// The exported names that are a value and also a type (a class, or a constant and an alias with one name), each

@@ -129,3 +129,7 @@ pub trait Stubs { fn stub(&self, file: usize, name: &str) -> Option<Stub>; }
 In the browser it is `const like = <function>("<url>", writer, reader)`, where `function` is a name that
 `std/ui/client/fn.ts` exports. `rtc-client` writes the call and its import. `fn.ts` has `useAction`,
 `useQuery` and `useStream`, and the implementation of `Stubs`.
+
+The browser never gets another part of a `*.server.ts`, whatever way leads to it: a name, a member of `import * as`, a
+re-export of another module, `import "./x.server.ts"` or an island declared there. Each one is
+`module::server-in-client`, and an `import type` is right.
