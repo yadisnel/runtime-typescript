@@ -4,3 +4,4 @@
 400 /page: Expected i64, received string.
 404 Not Found
 ERR_UI_CONTEXT: Only the page of a route, or `render(page, { ctx })`, has an address that its components can ask for
+An island goes to another page in the browser, and not while the server writes it

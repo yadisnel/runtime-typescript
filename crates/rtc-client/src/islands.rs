@@ -17,7 +17,7 @@ const UI: &str = "rt:ui";
 const ISLAND: &str = "island";
 const DEFAULT: &str = "default";
 /// What goes to another page, or changes the one that is on the screen, as an action may.
-const NAVIGATION: [&str; 4] = ["Link", "useRouter", "useAction", "useActionState"];
+const NAVIGATION: [&str; 5] = ["Link", "navigate", "useRouter", "useAction", "useActionState"];
 /// The module with the routes of the program, and its constant with the address of what follows the links.
 const ROUTES: &str = "rt:ui/routes.ts";
 const ROUTER: &str = "ROUTER";

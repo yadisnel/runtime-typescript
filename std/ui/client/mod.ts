@@ -43,6 +43,7 @@ export {
   untrack,
 } from "./signals.ts";
 export {
+  navigate,
   type NavigateOptions,
   type Router,
   useParams,

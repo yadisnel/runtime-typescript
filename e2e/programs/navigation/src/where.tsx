@@ -1,6 +1,7 @@
 import {
   island,
   type JSX,
+  navigate,
   signal,
   useParams,
   usePathname,
@@ -37,7 +38,7 @@ export const Moves = island((): JSX.Element => {
   return (
     <p id="moves">
       <button id="refresh" onClick={() => void router.refresh()}>refresh</button>
-      <button id="replace" onClick={() => void router.navigate("/teams/red", { replace: true })}>
+      <button id="replace" onClick={() => void navigate("/teams/red", { replace: true })}>
         replace
       </button>
       <button id="keep" onClick={() => void router.navigate("/teams/red", { scroll: false })}>

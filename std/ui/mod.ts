@@ -46,6 +46,7 @@ export { island, type IslandOptions, type Load } from "./island.ts";
 export type { JSX } from "./jsx-runtime.ts";
 export { Link, type LinkPrefetch, type LinkProps } from "./link.tsx";
 export {
+  navigate,
   type NavigateOptions,
   type Router,
   useParams,

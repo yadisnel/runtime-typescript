@@ -332,6 +332,11 @@ const router: Router = {
   prefetch: (href) => prefetch(addressOf(href)),
 };
 
+/** Goes to `url`: one of another site is loaded, as what the router cannot show. */
+export async function navigate(url: string, options?: { replace?: boolean }): Promise<void> {
+  await go({ ...options, to: URL.canParse(url) ? new URL(url) : addressOf(url) });
+}
+
 export function useRouter(): Router {
   return router;
 }

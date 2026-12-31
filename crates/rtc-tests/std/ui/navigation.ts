@@ -3,7 +3,7 @@
 // @filename: main.ts
 import { Ctx, HttpError } from "rt:http";
 import { renderToString } from "rt:ui";
-import { alone, page } from "./page.tsx";
+import { alone, moved, page } from "./page.tsx";
 
 async function shown<P extends object>(url: string, params: P): Promise<string> {
   const ctx = Ctx.of(new Request(url), params);
@@ -34,11 +34,12 @@ export async function run(): Promise<string> {
   } catch (error) {
     lines.push(error instanceof Error ? `${error.code}: ${error.message}` : "another");
   }
+  lines.push(await moved());
   return lines.join("\n");
 }
 // @filename: page.tsx
 import type { Ctx } from "rt:http";
-import { type JSX, useParams, usePathname, useRouter, useSearchParams } from "rt:ui";
+import { type JSX, navigate, useParams, usePathname, useRouter, useSearchParams } from "rt:ui";
 import { drawn } from "rt:ui/page";
 
 interface Search {
@@ -62,6 +63,15 @@ function Here(): JSX.Element {
       {path()} {params().team} {params().id + 1} {search().page ?? 1} {(search().tag ?? []).join("+")} {says}
     </p>
   );
+}
+
+export async function moved(): Promise<string> {
+  try {
+    await navigate("/a", { replace: true });
+    return "gone";
+  } catch (error) {
+    return error instanceof Error ? error.message : "another";
+  }
 }
 
 export function alone(): JSX.Element {

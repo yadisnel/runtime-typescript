@@ -60,6 +60,20 @@ const router: Router = {
 };
 
 /**
+ * Takes an island to `url`, in this site or in another one. It runs in the browser: in a handler or in an effect. A
+ * `Router` has the same for the routes of the program, whose addresses the compiler checks.
+ * @example
+ * ```ts
+ * function Next() {
+ *   return <button onClick={() => navigate("/second")}>Next</button>;
+ * }
+ * ```
+ */
+export async function navigate(_url: string, _options?: { replace?: boolean }): Promise<void> {
+  onlyInBrowser();
+}
+
+/**
  * What takes an island to another page. Its functions run in the browser: in a handler or in an effect.
  * @example
  * ```ts
