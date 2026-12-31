@@ -7,7 +7,7 @@ use rtc_ir::inst::{ConvertOp, UnaryOp};
 use rtc_ir::{Edge, Function, Inst, Module, Op, Type, Value};
 use rtc_types::fast_hash::{Map, Set};
 
-use crate::asked::{self, Leaving, Name, Questions};
+use crate::asked::{self, Chances, Leaving, Name, Questions};
 use crate::inline::tidy;
 use crate::known_members;
 
@@ -67,10 +67,7 @@ fn insts(function: &Function) -> impl Iterator<Item = &Inst> {
 /// The value of each question about a shape that the values before it answer: whether an object is of it, or the place of
 /// its shape in a list.
 fn answers(module: &Module, function: &Function, order: &[usize]) -> Map<Value, i64> {
-    let walk = Walk::new(module, function, order);
-    if !walk.may_answer() {
-        return Map::default();
-    }
+    let Some(walk) = Walk::new(module, function, order) else { return Map::default() };
     let states = asked::states(&walk, function, order);
     let mut answers = Map::default();
     for (block, facts) in states.into_iter().enumerate() {
@@ -192,26 +189,31 @@ fn take_only_arguments(function: &mut Function) -> bool {
 /// What the walks through a function need of it.
 struct Walk<'f> {
     module: &'f Module,
-    function: &'f Function,
     /// What finds each value that is another one seen in another way.
     keys: Map<Value, Key>,
     /// The questions, each with its object.
     questions: Map<Value, (Value, Asked<'f>)>,
     /// The objects that a question may learn something of.
     asked: Set<Key>,
-    /// Whether an edge gives one of them its value.
-    is_given: bool,
 }
 
 impl<'f> Walk<'f> {
-    fn new(module: &'f Module, function: &'f Function, order: &[usize]) -> Self {
-        let (keys, questions, asked) = (Map::default(), Map::default(), Set::default());
-        let mut walk = Self { module, function, keys, questions, asked, is_given: false };
+    /// What the walks need; none when nothing may answer a question: an object that the function makes or casts, or another
+    /// question about the same object.
+    fn new(module: &'f Module, function: &'f Function, order: &[usize]) -> Option<Self> {
+        let mut walk = Self { module, keys: Map::default(), questions: Map::default(), asked: Set::default() };
+        let mut chances = Chances::default();
         let mut unions = Map::default();
         for block in order {
             for inst in &function.blocks[*block].insts {
+                if let Op::Branch { cond: value, .. } | Op::Switch { value, .. } = &inst.op
+                    && let Some((object, _)) = walk.questions.get(value)
+                {
+                    chances.tell(walk.key(*object));
+                }
                 let Some(result) = inst.result else { continue };
                 match &inst.op {
+                    Op::Alloc { ty: Type::Struct(_), .. } | Op::CheckedCast { .. } => chances.tell(Key::Value(result)),
                     &Op::Convert { op: ConvertOp::Cast, arg, .. } => {
                         walk.keys.insert(result, walk.key(arg));
                     }
@@ -224,28 +226,24 @@ impl<'f> Walk<'f> {
                         walk.keys.insert(result, key);
                     }
                     &Op::InstanceOf { value, shape } => {
+                        chances.ask(walk.key(value));
                         walk.questions.insert(result, (value, Asked::Is(shape)));
                     }
                     Op::ShapeIndex { value, shapes } => {
+                        chances.ask(walk.key(*value));
                         walk.questions.insert(result, (*value, Asked::Place(shapes)));
                     }
                     _ => {}
                 }
             }
         }
+        if !chances.with_edges() {
+            return None;
+        }
         let objects = walk.questions.values().map(|(object, _)| walk.key(*object));
         let (asked, is_given) = asked::leading(function, objects, |value| walk.key(value));
-        (walk.asked, walk.is_given) = (asked, is_given);
-        walk
-    }
-
-    /// Whether something may tell a question its answer: an object that the function makes or casts, a value that an edge
-    /// gives, or another question about the same object.
-    fn may_answer(&self) -> bool {
-        let mut objects = Set::default();
-        self.is_given
-            || self.questions.values().any(|(object, _)| !objects.insert(self.key(*object)))
-            || insts(self.function).any(|inst| self.told(inst).is_some())
+        walk.asked = asked;
+        chances.may_answer(is_given).then_some(walk)
     }
 
     fn key(&self, value: Value) -> Key {

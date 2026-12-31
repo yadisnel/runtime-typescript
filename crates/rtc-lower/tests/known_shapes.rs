@@ -47,6 +47,11 @@ fn branches(text: &str) -> usize {
     run(text).blocks.iter().flat_map(|block| &block.insts).filter(|inst| matches!(inst.op, Op::Branch { .. })).count()
 }
 
+/// How many integers `run` compares, with the code of `text`: the tag of a union is one.
+fn compared(text: &str) -> usize {
+    run(text).blocks.iter().flat_map(|block| &block.insts).filter(|inst| matches!(inst.op, Op::Icmp { .. })).count()
+}
+
 /// How many times `run` asks a union for its member, in a branch or in a switch.
 fn members(text: &str) -> usize {
     let is_tag = |op: &Op| matches!(op, Op::Unary { op: UnaryOp::UnionTag, .. });
@@ -97,6 +102,35 @@ fn an_object_that_comes_from_outside_is_asked_once() {
     assert_eq!(asked("export function run(p: Point): number { return p.x + p.y * p.x; }"), once);
 }
 
+/// How many questions `run`, with two objects and a number, has with the code `body`.
+fn asked_of_two(body: &str) -> usize {
+    asked(&format!("export function run(p: Point, q: Point, n: number): number {{ let sum = 0; {body} return sum; }}"))
+}
+
+#[test]
+fn an_object_that_every_path_has_asked_is_not_asked_again() {
+    let paths = "if (n > 1) { sum = p.x; } else { sum = p.y; }";
+    let before = asked_of_two(paths);
+    assert!(before > 0);
+    assert_eq!(asked_of_two(&format!("{paths} sum += p.x;")), before);
+    let one = "if (n > 1) { sum = p.x; }";
+    assert!(asked_of_two(&format!("{one} sum += p.x;")) > asked_of_two(one), "the other path does not ask");
+}
+
+#[test]
+fn an_object_asked_before_a_loop_is_not_asked_in_it() {
+    let before = asked_of_two("sum = p.x;");
+    assert_eq!(asked_of_two("sum = p.x; for (let i = 0; i < n; i++) { sum += p.y; }"), before);
+}
+
+#[test]
+fn an_object_that_each_path_gives_after_it_was_asked_is_not_asked_again() {
+    let before = asked_of_two("sum = p.x + q.x;");
+    assert_eq!(asked_of_two("sum = p.x + q.x; const one = n > 1 ? p : q; sum += one.y;"), before);
+    let one = asked_of_two("sum = p.x;");
+    assert!(asked_of_two("sum = p.x; const one = n > 1 ? p : q; sum += one.y;") > one, "nobody asked the other one");
+}
+
 #[test]
 fn an_object_of_a_field_is_asked_each_time_that_it_is_read() {
     let of = |body: &str| asked(&format!("export function run(of: {{ p: Point }}): number {{ {body} }}"));
@@ -135,6 +169,17 @@ fn a_union_that_said_what_it_holds_is_not_asked_again() {
     assert_eq!((members(text) > 0, branches(text)), (true, 1), "the test of the program alone");
     let text = "export function run(n: number | null): number { if (n !== null) { return n + n * n; } return 0; }";
     assert_eq!(branches(text), 1);
+}
+
+#[test]
+fn a_union_that_said_what_it_holds_before_a_loop_is_not_asked_in_it() {
+    let text = |body: &str| {
+        format!(
+            "export function run(u: string | number, n: number): number {{\n  if (typeof u !== \"number\") return 0;\n  \
+             let sum = 0;\n  for (let i = 0; i < n; i++) {{ {body} }}\n  return sum;\n}}"
+        )
+    };
+    assert_eq!(compared(&text("if (typeof u === \"number\") sum += 1;")), 1, "the question before the loop alone");
 }
 
 #[test]

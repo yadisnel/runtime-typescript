@@ -6,7 +6,7 @@ use rtc_ir::inst::{BinaryOp, IntCond, UnaryOp};
 use rtc_ir::{Edge, Function, Op, Value};
 use rtc_types::fast_hash::{Map, Set};
 
-use crate::asked::{self, Leaving};
+use crate::asked::{self, Chances, Leaving};
 
 /// Some members of a union, a bit each by their tags. The last bit is for all the tags from [`LAST`] on.
 type Members = u64;
@@ -39,11 +39,8 @@ struct Questions {
 
 /// The value of each question of `function` that the tests before it answer.
 pub(crate) fn answers(function: &Function, order: &[usize]) -> Map<Value, bool> {
-    let questions = Questions::of(function, order);
     let mut answers = Map::default();
-    if questions.asked.is_empty() {
-        return answers;
-    }
+    let Some(questions) = Questions::of(function, order) else { return answers };
     for (block, facts) in asked::states(&questions, function, order).into_iter().enumerate() {
         let Some(facts) = facts else { continue };
         for result in function.blocks[block].insts.iter().filter_map(|inst| inst.result) {
@@ -65,10 +62,20 @@ fn bit(tag: i64) -> Option<Members> {
 }
 
 impl Questions {
-    fn of(function: &Function, order: &[usize]) -> Self {
+    /// The questions of `function`; none when nothing may answer one.
+    fn of(function: &Function, order: &[usize]) -> Option<Self> {
         let mut questions = Self::default();
         let mut constants = Map::default();
+        let mut chances = Chances::default();
         for inst in order.iter().flat_map(|block| &function.blocks[*block].insts) {
+            let told = match &inst.op {
+                Op::Branch { cond, .. } => questions.asked.get(cond).map(|(union, _)| *union),
+                Op::Switch { value, .. } => questions.tags.get(value).copied(),
+                _ => None,
+            };
+            if let Some(union) = told {
+                chances.tell(union);
+            }
             let Some(result) = inst.result else { continue };
             let asked = match &inst.op {
                 Op::Iconst { value, .. } => {
@@ -95,11 +102,18 @@ impl Questions {
                 }
                 _ => None,
             };
-            questions.asked.extend(asked.map(|asked| (result, asked)));
+            if let Some(asked) = asked {
+                chances.ask(asked.0);
+                questions.asked.insert(result, asked);
+            }
+        }
+        if !chances.with_edges() {
+            return None;
         }
         let unions = questions.tags.values().chain(questions.asked.values().map(|(union, _)| union)).copied();
-        (questions.read, _) = asked::leading(function, unions, |value| value);
-        questions
+        let (read, is_given) = asked::leading(function, unions, |value| value);
+        questions.read = read;
+        chances.may_answer(is_given).then_some(questions)
     }
 
     /// The edges of `op`, each with what taking it says of a union.

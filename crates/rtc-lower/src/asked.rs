@@ -91,6 +91,48 @@ pub(crate) fn leading<N: Name>(
     (all, is_given)
 }
 
+/// Whether something may answer a question of a function, seen in one walk of its code. An answer needs that something
+/// tells of the value on every path to the question. One of those paths goes through the blocks in their order, so what
+/// tells is before the question in that order.
+#[derive(Debug)]
+pub(crate) struct Chances<N> {
+    /// The values that the code so far told something of.
+    told: Set<N>,
+    /// Whether a question came after something was told of its value.
+    is_same: bool,
+    /// Whether a question came after something was told of any value: an edge may give it to the one of the question.
+    is_any: bool,
+}
+
+impl<N> Default for Chances<N> {
+    fn default() -> Self {
+        Self { told: Set::default(), is_same: false, is_any: false }
+    }
+}
+
+impl<N: Name> Chances<N> {
+    /// The code tells something of `name`.
+    pub fn tell(&mut self, name: N) {
+        self.told.insert(name);
+    }
+
+    /// The code asks about `name`.
+    pub fn ask(&mut self, name: N) {
+        self.is_any |= !self.told.is_empty();
+        self.is_same |= self.told.contains(&name);
+    }
+
+    /// Whether some question may have an answer when edges give their values to those asked about.
+    pub const fn with_edges(&self) -> bool {
+        self.is_any
+    }
+
+    /// Whether some question may have an answer; `is_given` says whether an edge gives its value to one asked about.
+    pub const fn may_answer(&self, is_given: bool) -> bool {
+        self.is_same || (self.is_any && is_given)
+    }
+}
+
 fn params<'f>(function: &'f Function, edge: &Edge) -> &'f [Param] {
     &function.blocks[edge.block.0 as usize].params
 }
