@@ -70,7 +70,7 @@ const CONTRACTS: [(&str, &[&str]); 49] = [
 ];
 
 /// The contracts with symbols that the library does not have yet: those of the specifications with tasks to do.
-const NOT_WHOLE: [&str; 4] = ["api-rt-http-server.md", "api-rt-ui.md", "api-islands.md", "api-rt-auth.md"];
+const NOT_WHOLE: [&str; 3] = ["api-rt-http-server.md", "api-rt-ui.md", "api-islands.md"];
 
 /// The module that only the code of the compiler imports, which the documentation leaves out.
 const OF_COMPILER: &str = "ffi";
@@ -189,7 +189,7 @@ fn every_module_has_a_contract_and_checks() {
     assert_eq!(modules.iter().map(String::as_str).collect::<BTreeSet<_>>(), known);
     let imports: Vec<String> =
         modules.iter().map(|name| format!("import * as {name}_ from \"rt:{name}\";\n")).collect();
-    let main = format!("{}export const used = [{}_];\n", imports.concat(), modules.join("_, "));
+    let main = format!("{}export type Used = [typeof {}_];\n", imports.concat(), modules.join("_, typeof "));
     let (own, library, _) = deep(|| split(library::check(&[("src/main.ts".to_owned(), main)])));
     let wrong: Vec<_> = own.iter().chain(&library).collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
