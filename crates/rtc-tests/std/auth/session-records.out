@@ -6,6 +6,9 @@ the cookie has the name of the record: false
 the id from before: null
 the new one: 8
 records after the end: 0
+a date comes back: 1970-01-02T00:00:00.000Z
+and a whole number: 9007199254740993
+not as a session of another type: null
 ended: null
 of another use: null
 taken by: 1

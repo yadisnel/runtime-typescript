@@ -15,4 +15,17 @@ true
 /when format: Must have the format PlainDate.
 /days/1 format: Must have the format PlainDate.
 /either type: Expected PlainDate | PlainTime, received string.
+{"at":"2026-12-30T10:20:30.123Z","end":null}
+true
+2025-12-31T22:00:00.000Z
+no problem
+2026-01-01T00:00:00.000Z
+no problem
++012026-01-01T00:00:00.000Z
+no problem
+/at format: Must have the format Date.
+/at format: Must have the format Date.
+/at format: Must have the format Date.
+/at format: Must have the format Date.
+/at format: Must have the format Date.
 1990

@@ -14,6 +14,11 @@ interface Everything {
   lasts: Duration;
 }
 
+interface Dated {
+  at: Date;
+  end: Date | null;
+}
+
 interface Loose {
   at?: Timestamp;
   end: Timestamp | null;
@@ -67,6 +72,22 @@ export function run(): string {
   lines.push(problems(() => json.parse<Loose>(
     `{"at":"","end":"x","when":"2026-13-01","days":["2026-01-31",""],"either":"now"}`,
   )));
+  const dated = json.parse<Dated>(`{"at":"2026-12-30T10:20:30.123Z","end":null}`);
+  lines.push(json.stringify(dated), String(dated.at instanceof Date));
+  for (const text of [
+    "2026-01-01T00:00:00+02:00",
+    "2026-01-01T00:00:00Z",
+    "+012026-01-01T00:00:00.000Z",
+    "2026-01-01T00:00:00",
+    "2026-01-01",
+    "2026-02-30T00:00:00Z",
+    "Thu, 01 Jan 2026 00:00:00 GMT",
+    "",
+  ]) {
+    lines.push(problems(() => {
+      lines.push(json.parse<Dated>(json.stringify({ at: text, end: null })).at.toISOString());
+    }));
+  }
   lines.push(late(`{"born":"1990-05-17"}`));
   return lines.join("\n");
 }

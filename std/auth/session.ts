@@ -2,8 +2,8 @@
 
 import * as hash from "../crypto/hash.ts";
 import { token as randomToken } from "../crypto/random.ts";
+import { json } from "../json/mod.ts";
 import { Duration } from "../time/duration.ts";
-import { is } from "../validate/mod.ts";
 import { type Middleware, middleware } from "../web/middleware.ts";
 import { programSealer } from "./program_sealer.ts";
 import type { RecordServer } from "./records.ts";
@@ -88,8 +88,8 @@ interface Kept<S> {
 
 /** The record of `text`; null for one of a program whose sessions had another type. */
 function recordOf<S>(text: string): Kept<S> | null {
-  const value: unknown = JSON.parse(text);
-  return is<Kept<S>>(value) ? value : null;
+  const read = json.tryParse<Kept<S>>(text);
+  return read.ok ? read.value : null;
 }
 
 function sealerOf(secret: Secret | Secret[] | undefined, use: string): () => Sealer {

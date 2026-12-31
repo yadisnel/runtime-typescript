@@ -59,6 +59,14 @@ export async function run(): Promise<string> {
   await sessions.destroy(browser);
   show("records after the end", await count());
 
+  const dated = session<{ since: Date; tries: i64 }>({ secret: "a secret", store: db });
+  await dated.write(browser, { since: new Date(86_400_000), tries: 9_007_199_254_740_993 });
+  const back = await dated.read(browser);
+  show("a date comes back", back?.since.toISOString());
+  show("and a whole number", back?.tries);
+  show("not as a session of another type", await sessions.read(browser));
+  await dated.destroy(browser);
+
   const records = db.records$("link");
   await records.save("a", "one", Duration.minutes(1));
   await records.save("b", "two", Duration.millis(-1));
