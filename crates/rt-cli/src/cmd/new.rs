@@ -63,7 +63,9 @@ struct New<'a> {
 fn asked(invocation: &Invocation) -> Result<New<'_>, String> {
     let given = invocation.arguments.first().ok_or("`rt new` needs the name of the project")?;
     let folder = invocation.folder().join(given);
-    let name = folder.file_name().and_then(|name| name.to_str()).unwrap_or(given).to_owned();
+    // `@scope/name` is a name, and any other path has it in its last part.
+    let last = || folder.file_name().and_then(|name| name.to_str()).unwrap_or(given);
+    let name = if is_name(given) { given } else { last() }.to_owned();
     if !is_name(&name) {
         return Err(format!("`{name}` cannot name a package; {NAME_RULE}"));
     }

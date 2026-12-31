@@ -2,6 +2,7 @@
 //! `rt dev` builds again.
 
 use std::collections::BTreeMap;
+use std::fs::DirEntry;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -86,13 +87,23 @@ pub(crate) fn folders_within(folders: &[PathBuf]) -> Vec<PathBuf> {
         let inside = entries.filter(|entry| {
             let name = entry.file_name();
             let name = name.to_string_lossy();
-            !name.starts_with('.') && !WRITTEN.contains(&&*name) && entry.path().is_dir()
+            !name.starts_with('.') && !WRITTEN.contains(&&*name) && entry.path().is_dir() && !goes_back(folder, entry)
         });
         let inside: Vec<PathBuf> = inside.map(|entry| entry.path()).collect();
         all.extend(inside);
         next += 1;
     }
     all
+}
+
+/// Whether an entry of `folder` is a link to a folder that has it inside, which would never end.
+fn goes_back(folder: &Path, entry: &DirEntry) -> bool {
+    let is_link = entry.file_type().is_ok_and(|kind| kind.is_symlink());
+    is_link
+        && entry
+            .path()
+            .canonicalize()
+            .is_ok_and(|target| folder.canonicalize().is_ok_and(|folder| folder.starts_with(target)))
 }
 
 /// Runs `check` and prints what it gives, now and after each change, until the project is gone or nobody reads.

@@ -78,7 +78,9 @@ fn bash_offers_commands_options_and_values() {
 fn info_describes_the_toolchain_and_the_project() {
     let project = Project::app(&[("user-cache/rt/c", "123"), (".rt/cache/a", "12345")]);
     let more = "[server]\nport = 8080\n[database]\nurl = \"postgres://me:secret@host/db\"\n[log]\nredact = [\"a\"]\n\
-        [tls]\nca_account = \"kid\"\nca_account_key = \"the secret\"\n";
+        [tls]\nca_account = \"kid\"\nca_account_key = \"the secret\"\n\
+        [telemetry]\nsampler = \"never\"\notlp_endpoint = \"https://a.example/secret\"\n\
+        [cache]\ncdn_purge = \"https://a.example/secret\"\n[dependencies]\n\"@a/b\" = { path = \"b\" }\n";
     project.write("rt.toml", format!("{MANIFEST}{more}").as_bytes());
     let ran = project.rt("info");
     assert_eq!((ran.code, ran.err.as_str()), (0, ""));
@@ -92,7 +94,12 @@ fn info_describes_the_toolchain_and_the_project() {
         "  log.redact = [\"a\"]\n",
         "  tls.ca_account = \"kid\"\n",
         "  tls.ca_account_key = (hidden)\n",
+        "  telemetry.sampler = \"never\"\n",
+        "  telemetry.otlp_endpoint = (hidden)\n",
+        "  cache.cdn_purge = (hidden)\n",
+        "  dependencies.\"@a/b\".path = \"b\"\n",
         "  server.hostname = \"0.0.0.0\"  (default)\n",
+        "  shutdown.drain = \"30s\"  (default)\n",
     ];
     for part in expected {
         assert!(ran.out.contains(part), "{part}: {}", ran.out);
@@ -104,6 +111,15 @@ fn info_describes_the_toolchain_and_the_project() {
     let found = value.get("project").expect("the project");
     assert_eq!(found.get("name").and_then(rt_json_core::Value::as_str), Some("app"));
     assert!(!ran.out.contains("secret") && !json.out.contains("secret"));
+}
+
+#[test]
+fn a_member_of_a_workspace_has_the_cache_of_its_workspace() {
+    let member = MANIFEST.replace("app", "member");
+    let files =
+        [("rt.toml", "[workspace]\nmembers = [\"member\"]\n"), ("member/rt.toml", &*member), (".rt/cache/a", "12345")];
+    let ran = Project::new(&files).rt_in("member", "info");
+    assert!(ran.out.contains("  cache       5 bytes\n"), "{ran:?}");
 }
 
 #[test]

@@ -125,6 +125,14 @@ fn new_takes_a_path_and_no_repository() {
 }
 
 #[test]
+fn new_takes_a_name_with_its_scope() {
+    let project = Project::new(&[("keep", "")]);
+    assert_eq!(project.rt("new @acme/tool --no-git --quiet"), Ran::new(0, "", ""));
+    assert!(read(&project, "@acme/tool/rt.toml").contains("name = \"@acme/tool\""));
+    assert!(read(&project, "@acme/tool/Dockerfile").contains("COPY dist/tool /app"));
+}
+
+#[test]
 fn new_inside_a_repository_does_not_make_another() {
     let project = Project::new(&[(".git/HEAD", "ref: refs/heads/main\n")]);
     assert_eq!(project.rt("new shop").code, 0);

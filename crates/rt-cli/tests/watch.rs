@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::io::{BufRead as _, BufReader};
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStderr, Command, Stdio};
 
@@ -128,4 +129,18 @@ fn files_that_no_check_reads_are_not_looked_at() {
     let before = Files::of(&folders);
     fs::remove_file(root.0.join("src/a.ts")).expect("removed");
     assert_ne!(Files::of(&folders), before);
+}
+
+#[test]
+fn a_link_to_a_folder_above_is_not_followed() {
+    let root = Folder::new("links", &[("src/a.ts", "1"), ("other/b.ts", "1")]);
+    let folders = [root.0.join("src")];
+    symlink("..", root.0.join("src/up")).expect("a link");
+    symlink(".", root.0.join("src/here")).expect("a link");
+    let before = Files::of(&folders);
+    root.write("other/b.ts", "another text");
+    assert_eq!(Files::of(&folders), before);
+    // Any other link is a folder of the project.
+    symlink("../other", root.0.join("src/other")).expect("a link");
+    assert_eq!(Files::of(&folders).changed_since(&before), [root.0.join("src/other/b.ts")]);
 }

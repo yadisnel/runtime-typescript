@@ -234,6 +234,54 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("security.hsts", "\"8760h\""),
     ("security.frame", "\"sameorigin\""),
     ("content.allow_html", "false"),
+    ("server.pin", "true"),
+    ("server.steer", "\"hash\""),
+    ("server.task_quota", "\"500us\""),
+    ("server.stall_threshold", "\"50ms\""),
+    ("limits.body", "\"1MiB\""),
+    ("limits.headers", "\"64KiB\""),
+    ("limits.header_count", "100"),
+    ("limits.request_timeout", "\"30s\""),
+    ("limits.header_timeout", "\"5s\""),
+    ("limits.idle_timeout", "\"75s\""),
+    ("limits.h2_streams", "100"),
+    ("limits.h2.resets_per_second", "100"),
+    ("limits.h2.pings_per_second", "10"),
+    ("limits.h2.settings_per_second", "10"),
+    ("limits.h2.window_updates_per_second", "1000"),
+    ("limits.h2.other_frames_per_second", "100"),
+    ("limits.h2.hpack_table", "\"4KiB\""),
+    ("limits.multipart_parts", "100"),
+    ("limits.multipart_files", "10"),
+    ("limits.regex_max_steps", "1000000"),
+    ("log.level", "\"info\""),
+    ("log.output", "\"stdout\""),
+    ("log.requests", "true"),
+    ("comptime.timeout", "\"30s\""),
+    ("comptime.memory", "\"2GiB\""),
+    ("observability.health", "\"/_rt/health\""),
+    ("observability.live", "\"/_rt/live\""),
+    ("observability.metrics", "\"/_rt/metrics\""),
+    ("observability.profiling", "false"),
+    ("observability.config", "false"),
+    ("observability.rum", "false"),
+    ("observability.rum.sample", "0.1"),
+    ("observability.errors.format", "\"sentry\""),
+    ("telemetry.protocol", "\"http/protobuf\""),
+    ("telemetry.sampler", "\"parent\""),
+    ("telemetry.ratio", "1"),
+    ("telemetry.export_interval", "\"5s\""),
+    ("shutdown.delay", "\"0s\""),
+    ("shutdown.drain", "\"30s\""),
+    ("gc.heap_growth", "1.0"),
+    ("gc.min_threshold", "\"8MiB\""),
+    ("gc.slice", "\"1ms\""),
+    ("gc.arena_block", "\"64KiB\""),
+    ("blocking.queue", "1024"),
+    ("tls.ca", "\"letsencrypt\""),
+    ("build.fonts.keep", "[\"U+0020-007E\"]"),
+    ("workspace.allow_cycles", "false"),
+    ("dependencies.policy.require_provenance", "false"),
 ];
 
 /// Whether a path of the schema, whose parts may be `*`, starts with `path`; gives what follows.
@@ -268,9 +316,8 @@ pub fn rules_of(path: &[&str]) -> Vec<(&'static str, Kind)> {
 pub fn is_secret(path: &str) -> bool {
     let is_database = path.starts_with("database.") && path.ends_with("url");
     is_database
-        || matches!(path, "tls.storage_key" | "tls.ca_account_key")
-        || path.starts_with("telemetry.")
-        || path.starts_with("observability.errors.")
+        || matches!(path, "tls.storage_key" | "tls.ca_account_key" | "cache.cdn_purge")
+        || matches!(path, "telemetry.otlp_endpoint" | "observability.errors.endpoint")
 }
 
 impl Kind {

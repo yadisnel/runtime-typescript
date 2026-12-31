@@ -163,6 +163,8 @@ impl Template {
         let agents = [("AGENTS.md", AGENTS), ("CLAUDE.md", CLAUDE), (".mcp.json", SERVERS)];
         let example = if self.example.iter().any(|(path, _)| there(path)) { &[][..] } else { self.example };
         let all = self.files.iter().chain(&NEW).chain(example).chain(&agents).chain(&SKILLS);
-        all.map(|(path, text)| (*path, text.replace(NAME, name))).collect()
+        // The executable has the name without its scope, and so have the image, the files and the titles.
+        let named = |path: &str| if path == MANIFEST_FILE { name } else { rt_pkg::name::parts(name).1 };
+        all.map(|(path, text)| (*path, text.replace(NAME, named(path)))).collect()
     }
 }

@@ -56,7 +56,7 @@ impl Facts {
                 name: project.manifest.text("package.name").to_owned(),
                 version: project.manifest.text("package.version").to_owned(),
                 folder: shown(&project.folder),
-                cache: bytes_in(&project.folder.join(PROJECT_CACHE)),
+                cache: bytes_in(&project.root().join(PROJECT_CACHE)),
                 configuration: configuration(project),
             }),
         }
@@ -133,7 +133,8 @@ fn configuration(project: &Project) -> Vec<(String, String, bool)> {
 
 fn settings(table: &Table, prefix: &str, out: &mut Vec<(String, String, bool)>) {
     for (key, item) in table.iter() {
-        let path = if prefix.is_empty() { key.name.clone() } else { format!("{prefix}.{}", key.name) };
+        let name = named(&key.name);
+        let path = if prefix.is_empty() { name } else { format!("{prefix}.{name}") };
         match &item.value {
             Value::Table(inner) => settings(inner, &path, out),
             value => {
@@ -142,6 +143,12 @@ fn settings(table: &Table, prefix: &str, out: &mut Vec<(String, String, bool)>) 
             }
         }
     }
+}
+
+/// The name of a key as TOML writes it: between quotes when it has other characters than those of a bare one.
+fn named(name: &str) -> String {
+    let is_bare = !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
+    if is_bare { name.to_owned() } else { quoted(name) }
 }
 
 /// A value as TOML writes it on one line.
@@ -155,7 +162,7 @@ fn toml(value: &Value) -> String {
         Value::DateTime(date) => date.clone(),
         Value::Array(items) => format!("[{}]", list(items.iter().map(|item| toml(&item.value)).collect())),
         Value::Table(table) => {
-            let pairs = table.iter().map(|(key, item)| format!("{} = {}", key.name, toml(&item.value)));
+            let pairs = table.iter().map(|(key, item)| format!("{} = {}", named(&key.name), toml(&item.value)));
             format!("{{ {} }}", list(pairs.collect()))
         }
     }

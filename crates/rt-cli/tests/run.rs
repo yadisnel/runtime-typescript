@@ -75,11 +75,12 @@ fn what_is_wrong_in_a_script_is_told_and_nothing_runs() {
 
 #[test]
 fn a_path_that_is_no_script_is_a_usage_error() {
-    let project = Project::new(&[("types.d.ts", ""), ("data.json", "{}")]);
+    let project = Project::new(&[("types.d.ts", ""), ("types.d.mts", ""), ("data.json", "{}")]);
     let usage = |message: &str| Ran::new(2, "", &format!("error: {message}\n\nSee `rt help run`.\n"));
     assert_eq!(project.rt("run"), usage("`rt run` needs the path of a script"));
     assert_eq!(project.rt("run data.json"), usage("`data.json` is not a TypeScript program"));
     assert_eq!(project.rt("run types.d.ts"), usage("`types.d.ts` is not a TypeScript program"));
+    assert_eq!(project.rt("run types.d.mts"), usage("`types.d.mts` is not a TypeScript program"));
     assert_eq!(project.rt("run gone.ts"), usage("cannot read `gone.ts`: No such file or directory (os error 2)"));
 }
 

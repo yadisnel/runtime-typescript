@@ -1,5 +1,6 @@
 //! `rt run`: a script compiled once and run with its arguments.
 
+use std::ffi::OsStr;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -59,7 +60,9 @@ fn script(invocation: &Invocation) -> Result<PathBuf, Output> {
     let given = invocation.arguments.first().ok_or_else(|| wrong("`rt run` needs the path of a script".to_owned()))?;
     let path = in_folder(invocation, given);
     let is_program = path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| EXTENSIONS.contains(&ext));
-    if !is_program || given.ends_with(".d.ts") {
+    // `a.d.ts` only declares.
+    let has_code = path.file_stem().is_some_and(|stem| Path::new(stem).extension() != Some(OsStr::new("d")));
+    if !is_program || !has_code {
         return Err(wrong(format!("`{given}` is not a TypeScript program")));
     }
     path.canonicalize().map_err(|error| wrong(format!("cannot read `{given}`: {error}")))

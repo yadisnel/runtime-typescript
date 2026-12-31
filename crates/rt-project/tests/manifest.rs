@@ -315,6 +315,23 @@ fn a_default_is_a_right_value_and_the_one_of_the_contract() {
 }
 
 #[test]
+fn every_value_that_the_contract_gives_to_an_absent_key_is_a_default() {
+    let contract = include_str!("../../../contracts/manifest-schema.md");
+    let rows = contract.lines().filter_map(|line| line.strip_prefix("| `")?.strip_suffix(" |"));
+    let mut lacking = Vec::new();
+    for row in rows {
+        let (key, rest) = row.split_once('`').expect("a key");
+        let cell = rest.rsplit(" | ").next().expect("a default");
+        // `true` is a value of TOML, and `none` or `twice the cores` say what happens.
+        let is_value = rt_toml::tree::parse(&format!("a = {}", cell.replace('`', ""))).is_ok();
+        if is_value && !DEFAULTS.iter().any(|(name, _)| *name == key) {
+            lacking.push(key);
+        }
+    }
+    assert!(lacking.is_empty(), "{lacking:?}");
+}
+
+#[test]
 fn a_rule_that_cannot_be_followed_is_refused() {
     let redirects = |rule: &str| only(&format!("[[redirects]]\n{rule}\n")).0;
     let paths = [
