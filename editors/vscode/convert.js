@@ -6,6 +6,8 @@ const vscode = require("vscode");
 const uri = (text) => vscode.Uri.parse(text);
 const position = (at) => new vscode.Position(at.line, at.character);
 const range = (of) => new vscode.Range(position(of.start), position(of.end));
+/** A range for the server: the editor writes its own as a list of two positions. */
+const sentRange = ({ start, end }) => ({ start, end });
 const location = (of) => new vscode.Location(uri(of.uri), range(of.range));
 const edit = (of) => new vscode.TextEdit(range(of.range), of.newText);
 const list = (values, one) => (values ?? []).map(one);
@@ -44,7 +46,7 @@ function diagnostic(of) {
 }
 
 /** The parts of a diagnostic that the server knows one by. */
-const sentDiagnostic = (of) => ({ range: of.range, message: of.message, code: of.code });
+const sentDiagnostic = (of) => ({ range: sentRange(of.range), message: of.message, code: of.code });
 
 function completion(of) {
   const out = new vscode.CompletionItem(of.label, of.kind === undefined ? undefined : of.kind - 1);
@@ -122,6 +124,7 @@ module.exports = {
   range,
   selection,
   sentDiagnostic,
+  sentRange,
   signatureHelp,
   uri,
   workspaceEdit,

@@ -106,7 +106,7 @@ class Server {
     if (contentChanges.length > 0 && this.has(document)) {
       this.ready?.notify("textDocument/didChange", {
         textDocument: { uri: document.uri.toString(), version: document.version },
-        contentChanges: contentChanges.map(({ range, text }) => ({ range, text })),
+        contentChanges: contentChanges.map(({ range, text }) => ({ range: convert.sentRange(range), text })),
       });
     }
   }
@@ -166,7 +166,7 @@ class Server {
       provideCodeActions: (document, range, context, token) => {
         const only = context.only && [context.only.value];
         const known = context.diagnostics.filter((one) => one.source === "rt").map(convert.sentDiagnostic);
-        const asked = { range: { start: range.start, end: range.end }, context: { diagnostics: known, only } };
+        const asked = { range: convert.sentRange(range), context: { diagnostics: known, only } };
         return this.ask("textDocument/codeAction", document, asked, token, (all) => convert.list(all, convert.action));
       },
     }));
@@ -185,7 +185,8 @@ class Server {
     }));
     add(languages.registerInlayHintsProvider(of, {
       provideInlayHints: (document, range, token) =>
-        this.ask("textDocument/inlayHint", document, { range }, token, (all) => convert.list(all, convert.inlayHint)),
+        this.ask("textDocument/inlayHint", document, { range: convert.sentRange(range) }, token, (all) =>
+          convert.list(all, convert.inlayHint)),
     }));
     add(languages.registerFoldingRangeProvider(of, {
       provideFoldingRanges: (document, _context, token) =>

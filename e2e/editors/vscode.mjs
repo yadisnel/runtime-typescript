@@ -27,6 +27,11 @@ class Range {
   constructor(start, end) {
     Object.assign(this, { start, end });
   }
+
+  /** As the editor writes it: no range of the protocol. */
+  toJSON() {
+    return [this.start, this.end];
+  }
 }
 
 class Location {
@@ -198,7 +203,7 @@ export function editor(folder, program) {
     },
     /** Applies edits to a document, the last one first, as the editor does. */
     edit(document, edits) {
-      const contentChanges = edits.map(({ range, newText }) => ({ range, text: newText }));
+      const contentChanges = edits.map(({ range, newText }) => ({ range: new Range(range.start, range.end), text: newText }));
       contentChanges.sort((a, b) => document.offset(b.range.start) - document.offset(a.range.start));
       for (const { range, text } of contentChanges) {
         const [start, end] = [document.offset(range.start), document.offset(range.end)];

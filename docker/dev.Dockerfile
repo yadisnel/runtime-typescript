@@ -52,5 +52,9 @@ RUN set -eu; \
     archive=$(fetch-pinned.sh h2spec /opt/pinned/h2spec); \
     tar -xzf "$archive" -C /usr/local/bin h2spec; rm "$archive"
 
+# The screen of the windows of VS Code, in memory. It is after the rest so that the layers before it stay as they were.
+RUN apt-get install -y --no-install-recommends xvfb xauth libxkbfile1 \
+ && apt-get clean
+
 ENV SCCACHE_DIR=/sccache
 WORKDIR /work
