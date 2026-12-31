@@ -107,6 +107,30 @@ function PasskeyPart({ isNew, page, language }: {
   );
 }
 
+/** Asks for a second factor that the account has. */
+export function Proof({ hasApp, hasPasskey, page, language }: {
+  hasApp: boolean;
+  hasPasskey: boolean;
+  page: Gated;
+  language: string;
+}): JSX.Element {
+  return (
+    <>
+      {hasPasskey ? <PasskeyPart isNew={false} page={page} language={language} /> : null}
+      {
+        hasApp
+          ? (
+              <>
+                <p>{texts.t("account.proveText", {}, language)}</p>
+                <CodeForm page={page} language={language} />
+              </>
+            )
+          : null
+      }
+    </>
+  );
+}
+
 export function Gate({ missing, page, language }: {
   missing: Missing;
   page: Gated;
@@ -144,21 +168,12 @@ export function Gate({ missing, page, language }: {
       return (
         <section class="gate">
           <h1>{texts.t("account.prove", {}, language)}</h1>
-          {
-            missing.hasPasskey
-              ? <PasskeyPart isNew={false} page={page} language={language} />
-              : null
-          }
-          {
-            missing.hasApp
-              ? (
-                  <>
-                    <p>{texts.t("account.proveText", {}, language)}</p>
-                    <CodeForm page={page} language={language} />
-                  </>
-                )
-              : null
-          }
+          <Proof
+            hasApp={missing.hasApp}
+            hasPasskey={missing.hasPasskey}
+            page={page}
+            language={language}
+          />
         </section>
       );
   }

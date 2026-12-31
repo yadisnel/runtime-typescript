@@ -4,11 +4,11 @@ import { Field, Form, type JSX, Title } from "rt:ui";
 
 import { texts } from "../../messages.ts";
 import type { Visitor } from "../../server/accounts.ts";
-import { type PasskeyInfo, passkeysOf } from "../../server/passkeys.ts";
+import { factorsOf, type PasskeyInfo, passkeysOf } from "../../server/passkeys.ts";
 import { type Membership, scopesOf } from "../../server/scopes.ts";
 import { type TokenInfo, tokensOf } from "../../server/tokens.ts";
 import { cancelToken, createScope, dropPasskey } from "../../server/web.server.ts";
-import { admitted, Gate, type Missing } from "../../ui/gate.tsx";
+import { admitted, Gate, type Missing, Proof } from "../../ui/gate.tsx";
 import { dayOf, Empty, Sure } from "../../ui/parts.tsx";
 import { AddPasskey } from "../../ui/passkeys.tsx";
 
@@ -17,6 +17,7 @@ interface Account {
   readonly scopes: readonly Membership[];
   readonly tokens: readonly TokenInfo[];
   readonly passkeys: readonly PasskeyInfo[];
+  readonly hasApp: boolean;
 }
 
 type Data = Account | Missing;
@@ -27,12 +28,13 @@ export async function loader(ctx: Ctx): Promise<Data> {
   if ("kind" in person) {
     return person;
   }
-  const [scopes, tokens, passkeys] = await Promise.all([
+  const [scopes, tokens, passkeys, { hasApp }] = await Promise.all([
     scopesOf(person.id),
     tokensOf(person.id),
     passkeysOf(person.id),
+    factorsOf(person.id),
   ]);
-  return { person, scopes, tokens, passkeys };
+  return { person, scopes, tokens, passkeys, hasApp };
 }
 
 function Scopes({ of: scopes, language }: {
@@ -144,8 +146,40 @@ function Tokens({ of: tokens, language }: {
   );
 }
 
-function Passkeys({ of: passkeys, language }: {
+function RemovePasskey({ id, language }: { id: string; language: string }): JSX.Element {
+  return (
+    <Sure
+      label={texts.t("passkeys.remove", {}, language)}
+      text={texts.t("passkeys.removeSure", {}, language)}
+    >
+      <Form action={dropPasskey}>
+        <input type="hidden" name="passkey" value={id} />
+        <button type="submit" class="danger">{texts.t("passkeys.remove", {}, language)}</button>
+      </Form>
+    </Sure>
+  );
+}
+
+function NewPasskey({ language }: { language: string }): JSX.Element {
+  return (
+    <>
+      <AddPasskey
+        page="/account"
+        text={texts.t("passkeys.create", {}, language)}
+        failed={texts.t("passkeys.failed", {}, language)}
+        name={texts.t("passkeys.usual", {}, language)}
+        label={texts.t("passkeys.name", {}, language)}
+      />
+      <noscript><p class="soft">{texts.t("passkeys.noScript", {}, language)}</p></noscript>
+    </>
+  );
+}
+
+/** The passkeys of an account. Who wants to change them has to have shown their second factor just before. */
+function Passkeys({ of: passkeys, hasApp, isFresh, language }: {
   of: readonly PasskeyInfo[];
+  hasApp: boolean;
+  isFresh: boolean;
   language: string;
 }): JSX.Element {
   return (
@@ -167,30 +201,27 @@ function Passkeys({ of: passkeys, language }: {
                           : texts.t("tokens.unused", {}, language)
                       }
                     </p>
-                    <Sure
-                      label={texts.t("passkeys.remove", {}, language)}
-                      text={texts.t("passkeys.removeSure", {}, language)}
-                    >
-                      <Form action={dropPasskey}>
-                        <input type="hidden" name="passkey" value={id} />
-                        <button type="submit" class="danger">
-                          {texts.t("passkeys.remove", {}, language)}
-                        </button>
-                      </Form>
-                    </Sure>
+                    {isFresh ? <RemovePasskey id={id} language={language} /> : null}
                   </li>
                 ))}
               </ul>
             )
       }
-      <AddPasskey
-        page="/account"
-        text={texts.t("passkeys.create", {}, language)}
-        failed={texts.t("passkeys.failed", {}, language)}
-        name={texts.t("passkeys.usual", {}, language)}
-        label={texts.t("passkeys.name", {}, language)}
-      />
-      <noscript><p class="soft">{texts.t("passkeys.noScript", {}, language)}</p></noscript>
+      {
+        isFresh
+          ? <NewPasskey language={language} />
+          : (
+              <>
+                <p>{texts.t("passkeys.change", {}, language)}</p>
+                <Proof
+                  hasApp={hasApp}
+                  hasPasskey={passkeys.length > 0}
+                  page="/account"
+                  language={language}
+                />
+              </>
+            )
+      }
     </section>
   );
 }
@@ -213,7 +244,12 @@ export default function AccountPage({ data, ctx }: { data: Data; ctx: Ctx }): JS
       </div>
       <Scopes of={data.scopes} language={language} />
       <Tokens of={data.tokens} language={language} />
-      <Passkeys of={data.passkeys} language={language} />
+      <Passkeys
+        of={data.passkeys}
+        hasApp={data.hasApp}
+        isFresh={data.person.isFresh}
+        language={language}
+      />
     </div>
   );
 }

@@ -39,4 +39,5 @@ schedule("builds", "* * * * *", drain, { overlap: "skip", timeout: BUILDS_TIME }
 schedule("old-tokens", "17 3 * * *", async () => {
   await sql`delete from tokens where expires_at < now() - interval '30 days'`.exec();
   await sql`delete from device_codes where expires_at < now()`.exec();
+  await sql`delete from ceremonies where expires_at < now()`.exec();
 });

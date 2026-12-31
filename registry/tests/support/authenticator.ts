@@ -4,7 +4,6 @@ import { Bytes } from "rt:bytes";
 import { hash, random, sign } from "rt:crypto";
 
 const SITE = "registry.test";
-const ORIGIN = "https://registry.test";
 /** Somebody is there and has shown who they are. */
 const VERIFIED = 0x05;
 const HAS_KEY = 0x40;
@@ -15,20 +14,34 @@ const ATTESTATION_HEAD = "a363666d74646e6f6e656761747453746d74a06861757468446174
 const ID_LENGTH = 20;
 const MODEL_LENGTH = 16;
 
-function clientData(type: string, challenge: string): Bytes {
-  return Bytes.from(JSON.stringify({ type, challenge, origin: ORIGIN }));
+interface Habits {
+  /** The site of the page that asks for the passkey. */
+  site?: string;
+  /** Whether it says how many times it has signed. The passkeys of many devices do not. */
+  isCounting?: boolean;
 }
 
 export class Authenticator {
   readonly #pair = sign.ed25519.generate();
   readonly #id = random.bytes(ID_LENGTH);
+  readonly #site: string;
+  readonly #isCounting: boolean;
   /** How many times it has signed. */
   count = 0;
 
+  constructor({ site = SITE, isCounting = true }: Habits = {}) {
+    this.#site = site;
+    this.#isCounting = isCounting;
+  }
+
+  #clientData(type: string, challenge: string): Bytes {
+    return Bytes.from(JSON.stringify({ type, challenge, origin: `https://${this.#site}` }));
+  }
+
   #data(flags: number, rest: Bytes): Bytes {
-    this.count += 1;
+    this.count += this.#isCounting ? 1 : 0;
     const head = Bytes.from(Uint8Array.of(flags, 0, 0, 0, this.count));
-    return Bytes.concat([hash.sha256(SITE), head, rest]);
+    return Bytes.concat([hash.sha256(this.#site), head, rest]);
   }
 
   /** Makes the passkey that a site asks for with `challenge`. */
@@ -54,7 +67,7 @@ export class Authenticator {
       rawId: id,
       type: "public-key",
       response: {
-        clientDataJSON: clientData("webauthn.create", challenge).toBase64(true),
+        clientDataJSON: this.#clientData("webauthn.create", challenge).toBase64(true),
         attestationObject: attestation.toBase64(true),
       },
     };
@@ -62,7 +75,7 @@ export class Authenticator {
 
   /** Signs what a site asks for with `challenge`. */
   authenticate(challenge: string): AuthenticationResponseJSON {
-    const client = clientData("webauthn.get", challenge);
+    const client = this.#clientData("webauthn.get", challenge);
     const data = this.#data(VERIFIED, Bytes.empty());
     const signed = Bytes.concat([data, hash.sha256(client)]);
     const id = this.#id.toBase64(true);

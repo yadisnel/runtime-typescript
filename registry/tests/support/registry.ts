@@ -24,6 +24,8 @@ export interface Manifest {
   publisher: Trusted | null;
 }
 
+const ORIGIN = "https://registry.test";
+
 /** The cookies of a browser. */
 class Browser {
   readonly #cookies = new Map<string, string>();
@@ -47,7 +49,7 @@ export const KEY = sign.ed25519.generate();
 
 function environment(): HashMap<string, string> {
   return new HashMap([
-    ["APP_ADDRESS", "https://registry.test"],
+    ["APP_ADDRESS", ORIGIN],
     ["APP_SIGNING_KEY", base64.encode(Bytes.concat([KEY.secretKey, KEY.publicKey]))],
     ["APP_SECRET", random.token()],
     ["APP_STORAGE_FOLDER", `.rt/test-objects/${random.uuid()}`],
@@ -106,8 +108,9 @@ export class Registry {
     await this.#server.close();
   }
 
+  /** Asks for a path of the registry, or for an address of another host that leads to it. */
   async ask(method: string, path: string, init: RequestInit = {}): Promise<Response> {
-    return await this.#server.fetch(`https://registry.test${path}`, { ...init, method });
+    return await this.#server.fetch(new URL(path, ORIGIN).href, { ...init, method });
   }
 
   /** Asks with a JSON body. */

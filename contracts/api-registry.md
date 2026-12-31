@@ -285,9 +285,15 @@ The pages are in English and in Spanish, by the language that the browser asks f
 JavaScript.
 
 The second factor is a passkey (`api-rt-auth.md`, `passkey`) or a code of an authenticator app, and it is good for 12
-hours. An account without one makes its first there. After that only a session with the second factor adds passkeys or
-takes them out, in `/account`, and the last second factor stays. A key of an app that nobody had confirmed when the
-account got a passkey opens nothing. The passkeys need JavaScript, and belong to the host of the registry.
+hours. An account without one makes its first there. After that only a session that has shown the second factor in the
+last 10 minutes adds passkeys or takes them out, in `/account`, and the last second factor stays. A key of an app that
+nobody had confirmed when the account got a passkey opens nothing. The passkeys need JavaScript, and belong to the host
+of `APP_ADDRESS`, whatever host a request says.
+
+The registry keeps the `challenge` of each passkey that it asks for. An answer is good once, for 5 minutes and in the
+session that asked, and a wrong one spends its `challenge` too. A session asks for 10 of them in 5 minutes at most, and
+gets a 429 for the others. The sessions are in the database, so the cookie of one that has ended opens nothing. A token
+of the API opens no page.
 
 ### `provenance`
 

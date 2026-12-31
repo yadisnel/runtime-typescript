@@ -28,6 +28,15 @@ export class Visitor {
     this.#language = language;
   }
 
+  /** Another browser with the cookies that this one has now, as who takes them. */
+  copy(): Visitor {
+    const other = new Visitor(this.#registry, this.#language);
+    for (const [name, value] of this.#cookies) {
+      other.#cookies.set(name, value);
+    }
+    return other;
+  }
+
   /** Signs in as an account, with or without its second factor. */
   async signIn(account: string, isProved = true): Promise<void> {
     const [, cookie] = await session(account, isProved);
@@ -74,8 +83,14 @@ export class Visitor {
     return { status: answer.status, path, text: await answer.text() };
   }
 
-  /** Calls an action as an island does. The page of the answer has the path that the action goes to, or its own. */
-  async call(path: string, input: object | null): Promise<Page> {
+  /** Calls an action as an island does, in the page of `origin`. The page of the answer has the path that the action
+   * goes to, or its own. */
+  async call(
+    path: string,
+    input: object | null,
+    origin: string = ORIGIN,
+    more: [string, string][] = [],
+  ): Promise<Page> {
     const token = this.#cookies.get(CSRF) ?? random.token();
     this.#cookies.set(CSRF, token);
     const headers: [string, string][] = [
@@ -83,10 +98,12 @@ export class Visitor {
       ["accept-language", this.#language],
       ["content-type", "application/json"],
       ["cookie", this.#cookie()],
-      ["origin", ORIGIN],
+      ["origin", origin],
       ["x-rt-csrf", token],
+      ...more,
     ];
-    const answer = await this.#registry.ask("POST", path, { headers, body: JSON.stringify(input) });
+    const body = JSON.stringify(input);
+    const answer = await this.#registry.ask("POST", `${origin}${path}`, { headers, body });
     this.#keepAll(answer);
     const next = answer.headers.get("x-rt-redirect") ?? path;
     return { status: answer.status, path: next, text: await answer.text() };

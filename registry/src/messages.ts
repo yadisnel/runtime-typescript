@@ -171,6 +171,8 @@ export const texts = defineMessages(
       none: "Your account has no passkeys. Load the page again.",
       taken: "Another account has this passkey",
       needsFactor: "Load the page again and show your second factor first",
+      change: "To add or remove a passkey, show your second factor again.",
+      tooMany: "You have tried too many times. Try again in 5 minutes.",
       noScript: "Passkeys need JavaScript, which is off in this browser.",
     },
     mail: {
@@ -412,6 +414,8 @@ export const texts = defineMessages(
         none: "Tu cuenta no tiene llaves de acceso. Carga la página otra vez.",
         taken: "Otra cuenta tiene esta llave",
         needsFactor: "Carga la página otra vez y demuestra antes tu segundo factor",
+        change: "Para añadir o quitar una llave, vuelve a demostrar tu segundo factor.",
+        tooMany: "Lo has intentado demasiadas veces. Vuelve a intentarlo dentro de 5 minutos.",
         noScript:
           "Las llaves de acceso necesitan JavaScript, que está desactivado en este navegador.",
       },

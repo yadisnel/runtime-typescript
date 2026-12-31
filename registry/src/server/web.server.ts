@@ -122,7 +122,11 @@ export const dropMember = formAction(
 
 export const dropPasskey = formAction(
   async (ctx, { passkey }: { passkey: string }): Promise<void> => {
-    const { id } = await sender(ctx);
+    const { id, isFresh } = await sender(ctx);
+    if (!isFresh) {
+      // The page asks for the second factor again.
+      redirect(ACCOUNT);
+    }
     await explained(remove(id, passkey), [[CONFLICT, texts.t("passkeys.last", {}, locale(ctx))]]);
     redirect(ACCOUNT);
   },

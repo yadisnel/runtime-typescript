@@ -18,6 +18,7 @@ import { explained } from "./problems.ts";
 const FORBIDDEN = 403;
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
+const TOO_MANY = 429;
 
 /** Who has a session, with or without their second factor. */
 async function signedIn(ctx: Ctx): Promise<Visitor> {
@@ -31,10 +32,11 @@ async function signedIn(ctx: Ctx): Promise<Visitor> {
 export const askNewPasskey = action(
   async (ctx: Ctx, _: null): Promise<PublicKeyCredentialCreationOptionsJSON> => {
     const person = await signedIn(ctx);
-    const why = texts.t("passkeys.needsFactor", {}, locale(ctx));
+    const language = locale(ctx);
     const allowed = authorize(secondFactor, person, "add", await factorsOf(person.id));
-    await explained(allowed, [[FORBIDDEN, why]]);
-    return await invite(ctx, person);
+    await explained(allowed, [[FORBIDDEN, texts.t("passkeys.needsFactor", {}, language)]]);
+    const why = texts.t("passkeys.tooMany", {}, language);
+    return await explained(invite(ctx, person), [[TOO_MANY, why]]);
   },
 );
 
@@ -67,10 +69,11 @@ export const addPasskey = action(
 export const askForPasskey = action(
   async (ctx: Ctx, _: null): Promise<PublicKeyCredentialRequestOptionsJSON> => {
     const person = await signedIn(ctx);
-    const why = texts.t("passkeys.none", {}, locale(ctx));
+    const language = locale(ctx);
     const allowed = authorize(secondFactor, person, "show", await factorsOf(person.id));
-    await explained(allowed, [[FORBIDDEN, why]]);
-    return await question(ctx, person.id);
+    await explained(allowed, [[FORBIDDEN, texts.t("passkeys.none", {}, language)]]);
+    const why = texts.t("passkeys.tooMany", {}, language);
+    return await explained(question(ctx, person.id), [[TOO_MANY, why]]);
   },
 );
 

@@ -7,6 +7,7 @@ const FORBIDDEN = 403;
 const NOT_FOUND = 404;
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
+const TOO_MANY = 429;
 const UNAVAILABLE = 503;
 /** For the answers that have a secret. */
 export const NOT_STORED: [string, string][] = [["cache-control", "no-store"]];
@@ -35,6 +36,10 @@ export function conflict(why: string): HttpError {
 
 export function unprocessable(why: string): HttpError {
   return new HttpError(UNPROCESSABLE, why);
+}
+
+export function tooMany(why: string): HttpError {
+  return new HttpError(TOO_MANY, why);
 }
 
 /** For what works if it is sent again. */

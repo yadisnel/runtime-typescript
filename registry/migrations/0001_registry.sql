@@ -24,6 +24,18 @@ create table passkeys (
 
 create index passkeys_account on passkeys (account);
 
+-- What the registry has asked a browser to sign. Each challenge has one answer, of the session that asked for it.
+create table ceremonies (
+  challenge text primary key,
+  account uuid not null references accounts (id) on delete cascade,
+  session text not null,
+  kind text not null check (kind in ('add', 'show')),
+  is_used boolean not null default false,
+  expires_at timestamptz not null
+);
+
+create index ceremonies_session on ceremonies (session);
+
 create table authenticators (
   account uuid primary key references accounts (id) on delete cascade,
   -- Sealed with the secret of the registry.
