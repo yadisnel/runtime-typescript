@@ -1,7 +1,7 @@
 +++
 severity = "error"
 summary = "The result of a `comptime` call has a part that cannot be written in the executable."
-help = "Return data: primitives, arrays, objects, `Map`, `Set`, `Date` or `Uint8Array`."
+help = "Return data: primitives, arrays, objects, `Map`, `Set`, `Date`, `URL` or `Uint8Array`."
 +++
 
 The build writes the result of a `comptime` call in the executable. Your program reads that data when it runs. A

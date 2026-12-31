@@ -169,11 +169,14 @@ export class URL {
     }
     const params = new URLSearchParams(this.search);
     this.#params = params;
-    params.follow$((text) => {
-      this.#href = urlSet(this.#href, QUERY, text);
-      this.#places = undefined;
-    });
+    params.belongTo$(this);
     return params;
+  }
+
+  /** Takes the text of its parameters, which have changed. */
+  query$(text: string): void {
+    this.#href = urlSet(this.#href, QUERY, text);
+    this.#places = undefined;
   }
 
   toString(): string {
@@ -257,8 +260,8 @@ class Values extends Params<string> {
 export class URLSearchParams {
   /** Each name and, after it, its value. */
   #pairs: string[] = [];
-  /** What the URL does with each change. */
-  #changed: ((text: string) => void) | undefined;
+  /** The URL that has them. It is no function that changes it, which `comptime` could not write in the executable. */
+  #url: URL | undefined;
 
   constructor(init?: string[][] | [string, string][] | Fields | string | URLSearchParams) {
     if (init === undefined) {
@@ -402,13 +405,13 @@ export class URLSearchParams {
     this.#pairs = formPairs(query.startsWith("?") ? query.slice(1) : query);
   }
 
-  /** Calls `changed` with the text of the parameters after each change. */
-  follow$(changed: (text: string) => void): void {
-    this.#changed = changed;
+  /** Tells `url` of each change. */
+  belongTo$(url: URL): void {
+    this.#url = url;
   }
 
   #tell(): void {
-    this.#changed?.(formText(this.#pairs));
+    this.#url?.query$(formText(this.#pairs));
   }
 
   #is(place: number, name: string, value: string | undefined): boolean {

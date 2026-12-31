@@ -41,7 +41,7 @@ pub struct Problem {
 /// which is another one in each process, so an object is no key of theirs.
 const COLLECTIONS: [&str; 2] = ["Map", "Set"];
 /// The other objects of the language that are written. The rest hold what only a running program has.
-const VALUES: [&str; 2] = ["Date", "Uint8Array"];
+const VALUES: [&str; 3] = ["Date", "URL", "Uint8Array"];
 
 /// The variables that the closure of `site` may not use.
 #[must_use]
