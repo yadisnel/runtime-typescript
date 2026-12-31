@@ -86,6 +86,11 @@ async function selects(): Promise<void> {
   const first = await select({ now: Promise.resolve(2) }, open.signal);
   open.abort(new Error("after"));
   lines.push(`${first.key} ${first.value}`);
+  const last = new AbortController();
+  const nothing = noted("select nothing", select({}, last.signal));
+  await turns(3);
+  last.abort(new Error("the end"));
+  await nothing;
 }
 
 export async function run(): Promise<string> {

@@ -83,7 +83,8 @@ impl FunctionCx<'_, '_> {
             all.push(Made { shape, properties });
         }
         if keys.is_empty() {
-            return self.fail(span, "one of no branches");
+            // Without branches, no promise of them is there to settle.
+            return Ok(self.unforeseen_value(&Type::Ptr));
         }
         self.choose((key, &keys), span, |f, position| {
             let building = f.build(Some(all[position].clone()), (AllocationKind::Native, span))?;
