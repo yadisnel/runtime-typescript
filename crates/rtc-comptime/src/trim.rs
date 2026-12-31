@@ -43,7 +43,9 @@ impl<'p> Preparations<'p> {
                 let is_one = if is_library(&module.name) {
                     function.name == initializer
                 } else {
-                    function.name.contains(prepare)
+                    let number = function.name.strip_prefix(&*module.name).and_then(|name| name.strip_prefix(prepare));
+                    // The functions that are written in a declaration have its name and more.
+                    number.is_some_and(|number| !number.contains('.'))
                 };
                 if !is_one {
                     continue;
