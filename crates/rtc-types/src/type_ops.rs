@@ -301,7 +301,19 @@ impl Checker {
     pub(crate) fn keys_of(&mut self, ty: TypeId) -> TypeId {
         let ty = self.types.expand(ty);
         let ty = self.put_together(ty);
-        let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
+        let properties = match self.types.get(ty).clone() {
+            Type::Object { properties, .. } => properties,
+            // What every member has.
+            Type::Union(members) => {
+                let keys: Vec<TypeId> = members.into_iter().map(|member| self.keys_of(member)).collect();
+                return self.types.shared_keys(&keys);
+            }
+            Type::Unknown | Type::Null | Type::Undefined | Type::NonPrimitive => return well_known::NEVER,
+            Type::Never => {
+                return self.types.union_in_order(&[well_known::STRING, well_known::NUMBER, well_known::SYMBOL]);
+            }
+            _ => return well_known::ERROR,
+        };
         // An index signature, an array an interface extends or members left out give keys rt does not list.
         let written = |p: &Property| !crate::intern::is_signature_key(&p.name);
         // Outside its class nothing names a private or a protected member.
@@ -334,9 +346,10 @@ impl Checker {
             TsEntityName::Ident(ident) if &*ident.sym == "this" => self.queried_this(),
             TsEntityName::Ident(ident) => {
                 let Some(s) = self.lookup(&ident.sym) else {
-                    // `type_names.rs` reports a name nothing declares.
+                    // `type_names.rs` reports a name nothing declares. One that the library has may still be declared
+                    // further down.
                     self.declared.early_queries += 1;
-                    return well_known::ERROR;
+                    return self.global_value(&ident.sym).unwrap_or(well_known::ERROR);
                 };
                 let target = self.symbols[s].alias.map(|target| self.declared_symbol(target));
                 self.type_late(target.unwrap_or(s));

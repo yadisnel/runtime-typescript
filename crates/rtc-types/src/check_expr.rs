@@ -72,7 +72,7 @@ impl Checker {
         };
         match unary.op {
             UnaryOp::Bang | UnaryOp::Delete => well_known::BOOLEAN,
-            UnaryOp::TypeOf => well_known::STRING,
+            UnaryOp::TypeOf => self.type_names(),
             UnaryOp::Void => well_known::UNDEFINED,
             // Arithmetic reads its operand: it may not be null or undefined; `-` and `~` keep a bigint a bigint.
             UnaryOp::Minus | UnaryOp::Plus | UnaryOp::Tilde => {

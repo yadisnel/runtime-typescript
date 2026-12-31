@@ -190,6 +190,7 @@ mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
+mod repeated_functions;
 mod sendable;
 mod signature;
 mod spread_tuples;

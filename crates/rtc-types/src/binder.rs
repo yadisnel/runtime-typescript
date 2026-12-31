@@ -1458,7 +1458,7 @@ impl Checker {
                 },
                 TsFnParam::Rest(rest) => Parameter {
                     name: crate::patterns::written_name(&rest.arg),
-                    ty: rest.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann)),
+                    ty: self.rest_parameter(rest),
                     optional: false,
                     rest: true,
                 },

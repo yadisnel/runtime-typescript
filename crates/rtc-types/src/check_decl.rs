@@ -393,6 +393,7 @@ impl Checker {
             })
             .collect();
         self.check_overloads(&functions);
+        self.check_repeated_exports(module);
         self.check_import_conflicts(module);
         self.check_import_aliases(module);
         self.check_type_names(module);
@@ -668,6 +669,7 @@ impl Checker {
                 self.report_numbered(codes::IMPLICIT_ANY, 7010, function.ident.span, message);
             }
         }
+        self.check_repeated_functions(decls);
         for run in decls.chunk_by(|a, b| a.zip(*b).is_some_and(|(a, b)| a.ident.sym == b.ident.sym)) {
             let declared: Vec<_> = run.iter().flatten().map(|f| (&*f.function, f.ident.span)).collect();
             self.check_overloads_fit(&declared);
@@ -722,7 +724,7 @@ impl Checker {
             }
             Pat::Assign(assign) => Parameter { optional: true, ..self.parameter(&assign.left, contextual) },
             Pat::Rest(rest) => {
-                let ty = rest.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
+                let ty = self.rest_parameter(rest);
                 Parameter { name: crate::patterns::written_name(&rest.arg), ty, optional: false, rest: true }
             }
             // A destructured parameter has the type of its annotation, or the contextual one. A context of

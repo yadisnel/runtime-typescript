@@ -166,6 +166,7 @@ impl Checker {
             kind: MemberKind::of(method.is_abstract, self.ambient),
         };
         self.check_override(id, &method.key, marks);
+        self.check_member_kind(id, method, body);
         if method.kind != MethodKind::Method {
             self.check_accessor_this(&method.function);
         }
@@ -1052,6 +1053,53 @@ impl Checker {
         self.report_official(2610, at, message);
     }
 
+    /// Whether the member `name` that class `id` inherits comes from a class of the library.
+    fn is_of_library(&self, id: u32, name: &str) -> bool {
+        let bases = std::iter::successors(self.classes[id as usize].base, |base| self.classes[*base as usize].base);
+        let having = bases
+            .take(self.classes.len())
+            .filter(|base| self.own_property(self.classes[*base as usize].instance, name).is_some());
+        having.last().is_some_and(|first| self.comes_with_rt(self.classes[first as usize].file))
+    }
+
+    /// A method over a member of the base that is none (TS2425, TS2426), and an accessor over a method (TS2423) or a field
+    /// (TS2611) of it.
+    fn check_member_kind(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, body: &[ClassMember]) {
+        let Some(name) = self.class_key_name(&method.key).filter(|_| !method.is_static) else { return };
+        // Both accessors of a pair are one member, at its first.
+        let first = body.iter().find_map(|member| match member {
+            ClassMember::Method(m) if !m.is_static && prop_name(&m.key).as_ref() == Some(&name) => Some(m.span),
+            _ => None,
+        });
+        let Some(base) = self.classes[id as usize].base.map(|base| self.classes[base as usize].clone()) else { return };
+        let inherited = self.own_property(base.instance, &name).filter(|ty| *ty != well_known::ERROR);
+        let Some(inherited) = inherited.filter(|_| first.is_none_or(|first| first == method.span)) else { return };
+        let over_method =
+            matches!(self.types.get(inherited), Type::Object { calls, .. } if calls.iter().any(|c| c.method));
+        let over_accessor = !over_method && base.prototype_members.contains(&name);
+        let (class, of) = (self.classes[id as usize].name.clone(), base.name);
+        let other = |was: &str, is: &str| {
+            format!(
+                "Class '{of}' defines instance member {was}, but extended class '{class}' defines it as instance member {is}."
+            )
+        };
+        let (official, message) = match (method.kind == MethodKind::Method, over_method, over_accessor) {
+            (true, true, _) | (false, false, true) => return,
+            (true, false, true) => (2426, other(&format!("accessor '{name}'"), "function")),
+            (true, false, false) => (2425, other(&format!("property '{name}'"), "function")),
+            (false, true, _) => (2423, other(&format!("function '{name}'"), "accessor")),
+            // What the library declares says only that the property is there.
+            (false, false, false) if base.abstract_members.contains(&name) || self.is_of_library(id, &name) => return,
+            (false, false, false) => (
+                2611,
+                format!(
+                    "'{name}' is defined as a property in class '{of}', but is overridden here in '{class}' as an accessor."
+                ),
+            ),
+        };
+        self.report_official(official, method.key.span(), message);
+    }
+
     fn check_parameter_overrides(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor) {
         let Some(base) = self.classes[id as usize].base else { return };
         let base_info = self.classes[base as usize].clone();
@@ -1488,6 +1536,10 @@ impl Checker {
             if class.is_some_and(|id| !self.classes[id as usize].derived) {
                 let message = "'super' can only be referenced in a derived class.".to_owned();
                 self.report_official(2335, at, message);
+            } else if class.is_none() && self.this_types.is_empty() {
+                let message =
+                    "'super' can only be referenced in members of derived classes or object literal expressions.";
+                self.report_official(2660, at, message.to_owned());
             } else if class.is_some_and(|id| self.classes[id as usize].extends_null) {
                 // The base of `extends null` is `null`: reading a member of it is TS2531.
                 self.report_official(2531, at, "Object is possibly 'null'.".to_owned());

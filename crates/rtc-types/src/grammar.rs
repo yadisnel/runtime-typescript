@@ -1,18 +1,18 @@
 //! Grammar errors the official compiler reports while it checks: empty type parameter and argument
 //! lists (TS1098, TS1099), an empty `extends` list (TS1097), a setter's optional parameter (TS1051), a reserved word
 //! as an enum's name (TS1359), the export of a name that is no declaration (TS2661), a `let` or `const` that
-//! redeclares a `catch` binding (TS2492), a `this` parameter on an accessor (TS2784) and the type `this` in a
-//! constructor's parameters (TS2526).
+//! redeclares a `catch` binding (TS2492), a `this` parameter on an accessor (TS2784), the type `this` in a
+//! constructor's parameters (TS2526) and a rest parameter whose type is no list (TS2370).
 
 use rtc_swc::ast::{
     CatchClause, Constructor, Decl, Expr, Function, Ident, Lit, ObjectLit, ParamOrTsParamProp, Pat, Prop, PropOrSpread,
-    Stmt, TsEnumDecl, TsInterfaceDecl, TsParamPropParam, TsType, TsTypeParamDecl, TsTypeParamInstantiation,
+    RestPat, Stmt, TsEnumDecl, TsInterfaceDecl, TsParamPropParam, TsType, TsTypeParamDecl, TsTypeParamInstantiation,
     VarDeclKind,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::Checker;
-use crate::intern::well_known;
+use crate::intern::{Type, TypeId, well_known};
 use crate::walk::{Visit, walk_stmt};
 
 /// The names an export list cannot take unless the module declares them: `undefined` and the primitive types.
@@ -91,7 +91,7 @@ impl Checker {
 impl Checker {
     /// TS1355: `as const` applies to a literal (a string, a number, a boolean, a template, an array or an object
     /// literal, a negative number) or a reference to an enum member.
-    pub(crate) fn check_const_assertion(&mut self, expr: &Expr, ty: crate::intern::TypeId) {
+    pub(crate) fn check_const_assertion(&mut self, expr: &Expr, ty: TypeId) {
         use rtc_swc::ast::{Expr, Lit, UnaryOp};
         let valid = match crate::flow::unparenthesized(expr) {
             Expr::Lit(Lit::Str(_) | Lit::Num(_) | Lit::Bool(_) | Lit::BigInt(_))
@@ -101,13 +101,27 @@ impl Checker {
             Expr::Unary(unary) => {
                 unary.op == UnaryOp::Minus && matches!(unary.arg.as_ref(), Expr::Lit(Lit::Num(_) | Lit::BigInt(_)))
             }
-            Expr::Member(_) => matches!(self.types.get(ty), crate::intern::Type::EnumMember { .. }),
+            Expr::Member(_) => matches!(self.types.get(ty), Type::EnumMember { .. }),
             _ => false,
         };
         if !valid {
             let message = "A 'const' assertion can only be applied to references to enum members, or string, number, boolean, array, or object literals.";
             self.report_official(1355, expr.span(), message.to_owned());
         }
+    }
+
+    /// The type written for a rest parameter, which takes a list: TS2370 for any other.
+    pub(crate) fn rest_parameter(&mut self, rest: &RestPat) -> TypeId {
+        let Some(annotation) = &rest.type_ann else { return well_known::ERROR };
+        let ty = self.resolve(&annotation.type_ann);
+        let list = self.types.intern(Type::Array { element: well_known::ERROR, readonly: true });
+        // An `infer` in that place only takes lists.
+        let is_inferred = matches!(annotation.type_ann.as_ref(), TsType::TsInferType(_));
+        if matches!(rest.arg.as_ref(), Pat::Ident(_)) && !is_inferred && !self.assignable(ty, list) {
+            let at = Span { lo: rest.dot3_token.lo, hi: rest.span.hi };
+            self.report_official(2370, at, "A rest parameter must be of an array type.".to_owned());
+        }
+        ty
     }
 
     /// TS2463 at each destructured parameter marked optional in a function with a body.

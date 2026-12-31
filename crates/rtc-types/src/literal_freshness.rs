@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use rtc_swc::ast::{BinaryOp, Callee, Expr, ExprOrSpread, Ident, MemberExpr, MemberProp, OptChainBase, Pat};
+use rtc_swc::ast::{BinaryOp, Callee, Expr, ExprOrSpread, Ident, MemberExpr, MemberProp, OptChainBase, Pat, UnaryOp};
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::Checker;
@@ -106,6 +106,8 @@ impl Checker {
                 OptChainBase::Call(call) => self.call_widens(&call.callee),
             },
             Expr::TsAs(_) | Expr::TsTypeAssertion(_) | Expr::TsConstAssertion(_) => false,
+            // The names that `typeof` gives are a type of their own.
+            Expr::Unary(unary) if unary.op == UnaryOp::TypeOf => false,
             // What a type parameter alone takes from a literal argument is still that literal.
             Expr::Call(call) => {
                 let Callee::Expr(callee) = &call.callee else { return true };

@@ -13,6 +13,8 @@ pub(crate) struct ImportedName {
     file: usize,
     name: String,
     span: Span,
+    /// Where the name it binds is written.
+    local: Span,
     symbol: Option<usize>,
     meaning: Meaning,
 }
@@ -77,6 +79,7 @@ impl Checker {
             file: self.file,
             name: local.sym.to_string(),
             span: local.span,
+            local: local.span,
             symbol,
             meaning: Meaning { value, ty },
         });
@@ -117,6 +120,17 @@ impl Checker {
         }
     }
 
+    /// TS2300 at each name that several imports of the module bind.
+    fn check_repeated_imports(&mut self) {
+        let own: Vec<(String, Span)> =
+            self.declared.imported.iter().filter(|i| i.file == self.file).map(|i| (i.name.clone(), i.local)).collect();
+        for (name, at) in &own {
+            if own.iter().any(|(other, place)| other == name && place != at) {
+                self.report_official(2300, *at, format!("Duplicate identifier '{name}'."));
+            }
+        }
+    }
+
     /// TS2440 at each import of the module a declaration of its own conflicts with.
     pub(crate) fn check_import_conflicts(&mut self, module: &Module) {
         let declared = declared_meanings(module);
@@ -129,6 +143,7 @@ impl Checker {
             .filter(|i| declared.iter().any(|(name, meaning)| *name == i.name && meaning.overlaps(i.meaning)))
             .map(|i| (i.name.clone(), i.span))
             .collect();
+        self.check_repeated_imports();
         for (name, span) in conflicts {
             let message = format!("Import declaration conflicts with local declaration of '{name}'.");
             self.report_official(2440, span, message);

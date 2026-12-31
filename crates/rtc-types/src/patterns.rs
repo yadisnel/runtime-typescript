@@ -412,6 +412,11 @@ impl Checker {
         }
         let properties = match self.types.get(expanded).clone() {
             Type::Object { properties, .. } => properties,
+            // What is left of each member.
+            Type::Union(members) => {
+                let left: Vec<TypeId> = members.iter().map(|member| self.object_rest(*member, taken)).collect();
+                return self.types.union(&left);
+            }
             // A class value copies its statics.
             Type::Class(id) => self.classes[id as usize].statics.clone(),
             _ => return well_known::ERROR,

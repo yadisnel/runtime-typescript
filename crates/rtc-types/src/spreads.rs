@@ -185,7 +185,8 @@ impl Checker {
         at: Span,
         argument: bool,
     ) {
-        if !object.props.iter().any(|prop| matches!(prop, PropOrSpread::Spread(_))) {
+        let has_spread = object.props.iter().any(|prop| matches!(prop, PropOrSpread::Spread(_)));
+        if !has_spread && !self.has_hidden_member(target) {
             return;
         }
         let reported = self.diagnostics.len();
@@ -195,6 +196,12 @@ impl Checker {
         if !self.has_error(ty) && !self.assignable(ty, target) {
             self.report_misfit(expr, ty, target, at, argument);
         }
+    }
+
+    /// Whether a class made `ty`, with a private or protected member that no literal has.
+    fn has_hidden_member(&self, ty: TypeId) -> bool {
+        matches!(self.types.get(ty), Type::Object { properties, .. }
+            if properties.iter().any(|property| property.access != Access::Public))
     }
 
     /// The types of the elements of a tuple whose length is known; none for any other type.

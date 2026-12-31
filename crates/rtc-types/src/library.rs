@@ -126,6 +126,15 @@ impl Checker {
         Some(self.symbols[symbol].ty)
     }
 
+    /// The type of the value that every program has under `name`.
+    pub(crate) fn global_value(&mut self, name: &str) -> Option<TypeId> {
+        if let Some(module) = self.error_module(name) {
+            let class = self.modules[module].scope.as_ref()?.value_of(name)?;
+            return Some(self.symbols[class].ty);
+        }
+        crate::builtins::global(&mut self.types, name).or_else(|| self.library_value(name))
+    }
+
     /// The module of the error classes, when `name` is one of them.
     fn error_module(&self, name: &str) -> Option<usize> {
         self.declared.errors.filter(|_| ERROR_CLASSES.contains(&name))
@@ -245,8 +254,12 @@ impl Checker {
     /// Whether the file being checked is one that comes with rt and that every program has: one of the library, or a
     /// module of the language core or of the web standards. A program does not see the names that it declares.
     pub(crate) fn is_own_declaration(&self) -> bool {
-        is_library_file(self.file)
-            || self.modules.get(self.file).is_some_and(|module| crate::lang::is_text_of_core(&module.text))
+        self.comes_with_rt(self.file)
+    }
+
+    /// Whether `file` is one of the library, or a module of the language core or of the web standards.
+    pub(crate) fn comes_with_rt(&self, file: usize) -> bool {
+        is_library_file(file) || self.modules.get(file).is_some_and(|module| crate::lang::is_text_of_core(&module.text))
     }
 
     /// What the library declares as `name` in the namespace `Intl`.

@@ -3,12 +3,12 @@
 //! static block (TS1206), a modifier `static` written twice (TS1434), a module named with a string outside a
 //! declaration file (TS1035), a property read of `f<T>` (TS1477), a type parameter named `in` (TS1359) or as a type of
 //! the language (TS2368), a type declared in a function under the name of one of its type parameters (TS2300 and TS2567),
-//! the class's type parameters in the expression it extends (TS2562), a label on a declaration (TS1344) and `import type defer * as ns` (TS1005 and TS1434).
+//! the class's type parameters in the expression it extends (TS2562), a label on a declaration (TS1344), `import type defer * as ns` (TS1005 and TS1434) and a parameter that a call must give after one it may leave out (TS1016).
 
 use rtc_swc::ast::{
     ArrowFunctionBody, Class, ClassMember, Decl, Expr, Function, ImportDecl, ImportPhase, ImportSpecifier, Lit, Module,
-    ObjectPatProp, Pat, Stmt, TsEntityName, TsFnOrConstructorType, TsFnParam, TsModuleName, TsType, TsTypeElement,
-    TsTypeParamDecl, TsTypeQueryExpr,
+    ObjectPatProp, ParamOrTsParamProp, Pat, Stmt, TsEntityName, TsFnOrConstructorType, TsFnParam, TsModuleName,
+    TsParamPropParam, TsType, TsTypeElement, TsTypeParamDecl, TsTypeQueryExpr,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 
@@ -67,6 +67,45 @@ fn signature_patterns(params: &[TsFnParam]) -> Vec<Pat> {
         TsFnParam::Ident(_) | TsFnParam::Rest(_) => None,
     };
     params.iter().filter_map(pattern).collect()
+}
+
+/// What a call does with a parameter.
+enum Need {
+    Required,
+    /// Marked with `?`.
+    Optional,
+    /// With a value of its own, or the rest.
+    Other,
+}
+
+/// What a call does with the parameter `pat`, and the place of its name.
+fn ordered(pat: &Pat) -> (Need, Span) {
+    let needed = |optional: bool| if optional { Need::Optional } else { Need::Required };
+    match pat {
+        Pat::Ident(name) => (needed(name.id.optional), name.id.span),
+        Pat::Array(array) => (needed(array.optional), array.span),
+        Pat::Object(object) => (needed(object.optional), object.span),
+        _ => (Need::Other, pat.span()),
+    }
+}
+
+fn signature_parameter(param: &TsFnParam) -> (Need, Span) {
+    match param {
+        TsFnParam::Ident(name) => ordered(&Pat::Ident(name.clone())),
+        TsFnParam::Array(array) => ordered(&Pat::Array(array.clone())),
+        TsFnParam::Object(object) => ordered(&Pat::Object(object.clone())),
+        TsFnParam::Rest(rest) => (Need::Other, rest.span),
+    }
+}
+
+fn constructor_parameter(param: &ParamOrTsParamProp) -> (Need, Span) {
+    match param {
+        ParamOrTsParamProp::Param(param) => ordered(&param.pat),
+        ParamOrTsParamProp::TsParamProp(property) => match &property.param {
+            TsParamPropParam::Ident(name) => ordered(&Pat::Ident(name.clone())),
+            TsParamPropParam::Assign(assign) => (Need::Other, assign.span),
+        },
+    }
 }
 
 /// The names `pat` gives to properties, each with that of its property and its place.
@@ -169,6 +208,7 @@ impl<'a> Visit<'a> for Rules<'_> {
         }
         if let Expr::Arrow(arrow) = expr {
             arrow.params.iter().for_each(|param| self.optional_default(param));
+            self.parameter_order(arrow.params.iter().map(ordered));
         }
         if let Expr::Arrow(arrow) = expr
             && let ArrowFunctionBody::FunctionBody(body) = arrow.body.as_ref()
@@ -191,10 +231,16 @@ impl<'a> Visit<'a> for Rules<'_> {
             walk_function(&mut read, function);
             self.unused_renamings(function.params.iter().map(|p| &p.pat), &read.0);
         }
+        self.parameter_order(function.params.iter().map(|param| ordered(&param.pat)));
         walk_function(self, function);
     }
 
     fn class(&mut self, class: &'a Class) {
+        for member in &class.body {
+            if let ClassMember::Constructor(constructor) = member {
+                self.parameter_order(constructor.params.iter().map(constructor_parameter));
+            }
+        }
         self.class_members(class);
         self.base_parameters(class);
         self.heritage_lists(class);
@@ -212,6 +258,7 @@ impl<'a> Visit<'a> for Rules<'_> {
         let mut read = ValuesRead::default();
         walk_type_element(&mut read, member);
         self.unused_renamings(signature_patterns(params).iter(), &read.0);
+        self.parameter_order(params.iter().map(signature_parameter));
         walk_type_element(self, member);
     }
 
@@ -241,6 +288,7 @@ impl<'a> Visit<'a> for Rules<'_> {
             let mut read = ValuesRead::default();
             walk_type(&mut read, ty);
             self.unused_renamings(signature_patterns(params).iter(), &read.0);
+            self.parameter_order(params.iter().map(signature_parameter));
         }
         walk_type(self, ty);
     }
@@ -249,6 +297,20 @@ impl<'a> Visit<'a> for Rules<'_> {
 impl<'t> Rules<'t> {
     fn report(&mut self, official: u32, span: Span, message: &str) {
         self.found.push((official, span, message.to_owned()));
+    }
+
+    /// TS1016 at the first parameter that a call must give after one that it may leave out.
+    fn parameter_order(&mut self, params: impl Iterator<Item = (Need, Span)>) {
+        let mut can_end = false;
+        for (need, name) in params {
+            match need {
+                Need::Optional => can_end = true,
+                Need::Required if can_end => {
+                    return self.report(1016, name, "A required parameter cannot follow an optional parameter.");
+                }
+                Need::Required | Need::Other => {}
+            }
+        }
     }
 
     /// The type parameters of a function whose body declares a type of the same name, which share the function's names:

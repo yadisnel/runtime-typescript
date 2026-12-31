@@ -83,7 +83,8 @@ impl Interner {
             .map(|param| (*param, self.constraint(*param).unwrap_or(well_known::UNKNOWN)))
             .collect();
         let plain = Signature { type_params: Vec::new(), ..signature.clone() };
-        self.substitute_signature(&plain, &known)
+        let known = self.substitute_signature(&plain, &known);
+        self.worked_out_signature(known)
     }
 }
 

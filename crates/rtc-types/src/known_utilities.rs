@@ -163,6 +163,18 @@ impl Interner {
 
     fn known_keys(&mut self, object: TypeId) -> TypeId {
         let object = self.whole(object);
+        match self.get(object).clone() {
+            Type::Object { .. } => {}
+            Type::Union(members) => {
+                let keys: Vec<TypeId> = members.into_iter().map(|member| self.known_keys(member)).collect();
+                return self.shared_keys(&keys);
+            }
+            Type::Unknown | Type::Null | Type::Undefined | Type::NonPrimitive => return well_known::NEVER,
+            Type::Never => {
+                return self.union_in_order(&[well_known::STRING, well_known::NUMBER, well_known::SYMBOL]);
+            }
+            _ => return well_known::ERROR,
+        }
         let mut keys = Vec::new();
         for property in self.declared_properties(object) {
             match property.name.as_str() {
@@ -172,6 +184,17 @@ impl Interner {
             }
         }
         self.union_in_order(&keys)
+    }
+
+    /// The keys that are in every one of `keys`, those of the members of a union.
+    pub(crate) fn shared_keys(&mut self, keys: &[TypeId]) -> TypeId {
+        let Some((first, rest)) = keys.split_first().filter(|_| !keys.contains(&well_known::ERROR)) else {
+            return well_known::ERROR;
+        };
+        let mut relations = Relations::default();
+        let mut shared = self.members_in_order(*first);
+        shared.retain(|key| rest.iter().all(|other| relations.would_fit(self, *key, *other)));
+        self.union_in_order(&shared)
     }
 
     /// The utility type `name` of `args`, which are known, when their types alone say what it is.

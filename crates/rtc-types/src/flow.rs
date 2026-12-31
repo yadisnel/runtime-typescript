@@ -369,6 +369,12 @@ impl Checker {
 
     /// The type of an `unknown` value whose `typeof` is `tag`: `object` reads as an object of no known field, or
     /// `null`.
+    /// The type of what `typeof` gives.
+    pub(crate) fn type_names(&mut self) -> TypeId {
+        let names = TYPE_NAMES.map(|name| self.types.intern(Type::StringLiteral(name.to_owned())));
+        self.types.union_in_order(&names)
+    }
+
     fn typeof_type(&mut self, tag: &str) -> TypeId {
         match tag {
             "string" => well_known::STRING,
@@ -892,6 +898,9 @@ pub(crate) fn tags_covered<'a>(
 }
 
 /// What `typeof` gives for a value of some type.
+/// The same in the order in which messages list them.
+const TYPE_NAMES: [&str; 8] = ["bigint", "boolean", "function", "number", "object", "string", "symbol", "undefined"];
+
 const ALL_TAGS: [&str; 8] = ["string", "number", "boolean", "bigint", "symbol", "undefined", "object", "function"];
 
 fn typeof_tag(ty: &Type) -> &'static str {
