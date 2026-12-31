@@ -38,6 +38,16 @@ pub(crate) const IMPLICIT_MEMBERS: [&str; 20] = [
     "handleEvent",
 ];
 
+/// The well-known symbols whose members only run when the program names them. The `String` of the language looks for them
+/// in a pattern, and that of `std` calls the methods of `RegExp` by their own names.
+const NAMED_SYMBOLS: [&str; 5] =
+    ["[Symbol.match]", "[Symbol.matchAll]", "[Symbol.replace]", "[Symbol.search]", "[Symbol.split]"];
+
+/// Whether the protocols of the language, as those of iteration and disposal, call the member `name` of an object.
+pub(crate) fn is_of_protocol(name: &str) -> bool {
+    name.starts_with("[Symbol.") && !NAMED_SYMBOLS.contains(&name)
+}
+
 /// The module of the functions that the compiler and the runtime have, and the one that reads a property of any name.
 const PROPERTY_OF: (&str, &str) = ("rt:lang/native.ts", "propertyOf");
 /// The one that calls the member [`LOCAL_TEXT`] of any object.
@@ -277,12 +287,11 @@ impl Walk<'_, '_> {
                 reached.extend(self.called(class, name, uses));
             }
             for info in infos {
-                // The iteration and disposal protocols call the members named after well-known symbols.
                 let is_read = |m: &MethodInfo| {
                     let is_named = self.found.reads_by_name || self.told.contains(&*m.name);
                     is_named && m.kind == FunctionKind::Getter && !m.is_static
                 };
-                let implicit = info.methods.iter().filter(|m| m.name.starts_with("[Symbol.") || is_read(m));
+                let implicit = info.methods.iter().filter(|m| is_of_protocol(&m.name) || is_read(m));
                 reached.extend(implicit.filter_map(|m| m.function));
             }
         }

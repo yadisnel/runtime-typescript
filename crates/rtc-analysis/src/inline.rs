@@ -11,7 +11,7 @@ use crate::devirt::{Target, Targets};
 use crate::graph::{recursive, targets_first};
 use crate::model::{FunctionId, FunctionKind, Model, Node, callee_member, member_name, peel};
 use crate::natives;
-use crate::reach::{IMPLICIT_MEMBERS, Reach};
+use crate::reach::{IMPLICIT_MEMBERS, Reach, is_of_protocol};
 use crate::uses::{CallSite, MemberUseKind, NameUse};
 use crate::validated::told_names;
 
@@ -198,7 +198,7 @@ fn used_otherwise(model: &Model<'_>, reach: &Reach) -> BTreeSet<FunctionId> {
     // A method read as a value, or that the language calls by itself, has callers that are not counted.
     let is_read = |f: &FunctionId| {
         let info = &model.functions[*f];
-        let is_named = read.contains(&*info.name) || info.name.starts_with("[Symbol.");
+        let is_named = read.contains(&*info.name) || is_of_protocol(&info.name);
         let is_told = reach.reads_by_name || told.contains(&*info.name);
         info.class.is_some() && (is_named || (is_told && info.kind == FunctionKind::Getter))
     };

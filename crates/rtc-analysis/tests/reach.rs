@@ -158,6 +158,24 @@ fn implicit_calls_reach_conversions_and_protocols() {
 }
 
 #[test]
+fn a_member_of_a_symbol_that_the_language_does_not_use_is_reached_by_its_name() {
+    const PATTERN: &str = "class Pattern { [Symbol.match](): number { return 1; } [Symbol.matchAll](): number { return 2; } \
+        [Symbol.replace](): number { return 3; } [Symbol.search](): number { return 4; } \
+        [Symbol.split](): number { return 5; } get [Symbol.toStringTag](): string { return \"\"; } }\n\
+        const pattern = new Pattern();\n";
+    let of = |last: &str| {
+        let program = program(&[("main.ts", &format!("{PATTERN}{last}"))]);
+        let mut found = reached_in_main(&program, Receivers::Types);
+        found.retain(|name| name.starts_with('['));
+        found
+    };
+    assert_eq!(of("show(pattern);\n"), set(&["[Symbol.toStringTag]"]));
+    assert_eq!(of("show(pattern[Symbol.replace]());\n"), set(&["[Symbol.replace]", "[Symbol.toStringTag]"]));
+    let read = "const split = pattern[Symbol.split];\nshow(split);\n";
+    assert_eq!(of(read), set(&["[Symbol.split]", "[Symbol.toStringTag]"]));
+}
+
+#[test]
 fn classes_and_functions_written_as_values_are_reached_where_they_are_written() {
     let text = concat!(
         "const Made = class { go(): number { return 1; } };\nconst named = function self(n: number): number { return n > 0 ? self(n - 1) : 0; };\n",
