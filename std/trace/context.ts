@@ -31,7 +31,7 @@ const BYTES: readonly string[] = Array.from(
 );
 
 /** The 16 digits of a part of an identifier. */
-export function digitsOf(part: i64): string {
+function digitsOf(part: i64): string {
   let text = "";
   for (let shift: i64 = 56; shift >= 0; shift -= 8) {
     text += BYTES[Number((part >> shift) & 0xff)] ?? "";
