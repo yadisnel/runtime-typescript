@@ -7,6 +7,7 @@ mod fields;
 mod islands;
 mod mappings;
 mod numbers;
+mod props;
 mod runs;
 mod support;
 mod web;

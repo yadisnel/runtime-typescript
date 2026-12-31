@@ -124,5 +124,6 @@ export function pages(): JSX.Element[] {
     <Suspense fallback="wait"><Shown /></Suspense>,
     <Derived />,
     <>{components.map((component) => <Dynamic component={component} name="ana" />)}</>,
+    <><Match when={1}>alone</Match><Match when={0}>never</Match><Match when="b">again</Match></>,
   ];
 }

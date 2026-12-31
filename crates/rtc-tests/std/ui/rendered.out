@@ -1,0 +1,6 @@
+200 text/html; charset=utf-8 null <!DOCTYPE html><html><head><title>first</title><meta name="og:title" content="by its name"><meta property="og:type" content="book"><meta property="og:title" content="new"><meta charset="utf-8"><meta http-equiv="refresh" content="5"><meta http-equiv="refresh" content="9"></head><body></body></html>
+404 text/html; charset=utf-8 1 none
+200 application/xhtml+xml null <b>a</b>
+200 text/html; charset=utf-8 null <title>t</title><main><p>late</p></main>
+true <title>t</title><main><template id="s0"></template>wait<!--/s0--></main>
+true
