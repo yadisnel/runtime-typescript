@@ -78,7 +78,8 @@ export async function objects(endpoint: string): Promise<string[]> {
   lines.push(await names(bucket, "o/"), await names(bucket, "o/", "/"));
   await bucket.put("o/empty", "");
   lines.push(`empty: ${(await bucket.head("o/empty"))?.size ?? -1}`);
-  lines.push(`${await bucket.get("o/none")} ${await bucket.head("o/none")}`);
+  const [none, noHead] = [await bucket.get("o/none"), await bucket.head("o/none")];
+  lines.push(`${none?.size ?? null} ${noHead?.size ?? null}`);
   await bucket.delete("o/none");
   await bucket.deleteMany(["o/one.txt", odd, "o/copy ñ", "o/empty"]);
   lines.push(`left: ${await names(bucket, "o/")}`);

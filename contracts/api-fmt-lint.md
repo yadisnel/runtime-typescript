@@ -207,6 +207,20 @@ severity: warning
 A `number` parameter named like an index or count (`i`, or a last word `index`, `count` or `len`) in a public function;
 suggests `i64` or `i32`. Public functions are those a module exports and the public methods of the classes it exports.
 
+### `lint::object-to-string`
+
+```ts
+severity: warning
+```
+
+An object whose type declares no `toString`, or a union with one, turned into a text: `value.toString()`,
+`String(value)`, `${value}`, `"" + value` and `text += value`. The text is `[object Object]`, or `[object Tag]` with a
+`[Symbol.toStringTag]`. The members a class inherits count as its own, and a `[Symbol.toPrimitive]` counts in all of
+them but `value.toString()`. A primitive, a function, an array, `unknown`, `object`, `{}` and a type parameter without a
+constraint give no finding. A conversion of a value whose type is a class and nothing else is the error
+`strict::object-coercion` of the compiler, and the rule does not repeat it. `rt fix` writes `value.toText()` for
+`value.toString()` when each object the value may be has a public `toText` that takes no argument and gives a string.
+
 ### `lint::money-float`
 
 ```ts

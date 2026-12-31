@@ -1,4 +1,5 @@
 // `rt:redis` with a cluster and with a Sentinel, while a slot moves and while the master changes.
+import { Bytes } from "rt:bytes";
 import { type Redis, redis, type RespValue } from "rt:redis";
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";
@@ -7,9 +8,12 @@ import { sleep } from "rt:timer";
 const SLOT = "12182";
 const PORTS = ["7001", "7002", "7003"];
 
+function replyText(reply: RespValue): string {
+  return reply instanceof Bytes ? reply.toText() : String(reply);
+}
+
 async function textOf(node: Redis, ...command: string[]): Promise<string> {
-  const reply: RespValue = await node.command(command);
-  return typeof reply === "string" ? reply : String(reply);
+  return replyText(await node.command(command));
 }
 
 /** Tells every master that the one with the name `id` has the slot. */
@@ -89,5 +93,5 @@ export async function sentinel(host: string): Promise<string[]> {
 }
 
 function shownList(reply: RespValue): string {
-  return Array.isArray(reply) ? reply.map(String).join(":") : String(reply);
+  return Array.isArray(reply) ? reply.map(replyText).join(":") : replyText(reply);
 }

@@ -210,7 +210,9 @@ export class LocatorExpectation {
         if (count === 1) {
           return look(state);
         }
-        const shown = listAt(state, "/shown").map((element) => String(element)).join(", ");
+        const shown = listAt(state, "/shown")
+          .filter((element) => typeof element === "string")
+          .join(", ");
         return count === 0 ? "nothing in the page is that" : `${count} elements are that: ${shown}`;
       },
       attribute,

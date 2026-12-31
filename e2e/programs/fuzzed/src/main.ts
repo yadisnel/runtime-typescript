@@ -21,7 +21,7 @@ async function told(url: string): Promise<string> {
   const socket = await ws.connect(url);
   for await (const message of socket) {
     await socket.close();
-    return String(message);
+    return typeof message === "string" ? message : message.toText();
   }
   return "";
 }

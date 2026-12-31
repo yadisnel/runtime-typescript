@@ -1,0 +1,9 @@
+warning[lint::object-to-string]: `Point` declares no `toString`, so its text does not say what it holds
+ --> src/main.ts:6:16
+  |
+6 |   return `at ${point}`;
+  |                ^^^^^ the text of any object
+  |
+  = help: Read the field you want, call the method that writes the value, or declare `toString`.
+
+1 warning

@@ -174,14 +174,14 @@ export async function buckets(client: NatsClient): Promise<string[]> {
   await client.request("$JS.API.STREAM.DELETE.KV_settings", "");
   const bucket = await client.jetstream().kv("settings");
   lines.push(
-    `${await bucket.get("a")} ${await bucket.put("a", "1")} ${await bucket.put("a", "2")}`,
+    `${(await bucket.get("a"))?.revision ?? null} ${await bucket.put("a", "1")} ${await bucket.put("a", "2")}`,
   );
   const found = await bucket.get("a");
   lines.push(`${found?.value.toText()} ${found?.revision}`);
   lines.push(`${await bucket.create("a", "x")} ${await bucket.create("b", "1")}`);
   lines.push(`${await bucket.update("a", "3", 1)} ${await bucket.update("a", "3", 2)}`);
   await bucket.delete("b");
-  lines.push(`${await bucket.get("b")} ${await bucket.create("b", "again")}`);
+  lines.push(`${(await bucket.get("b"))?.revision ?? null} ${await bucket.create("b", "again")}`);
   const seen: string[] = [];
   for await (const { key, value } of bucket.watch()) {
     seen.push(`${key}=${value === null ? "deleted" : value.toText()}`);

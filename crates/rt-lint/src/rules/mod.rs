@@ -18,6 +18,7 @@ mod secrets;
 mod shadowing;
 mod sql;
 mod tests;
+mod texts;
 mod unreachable;
 mod unused;
 
@@ -29,7 +30,7 @@ use crate::module::Module;
 pub type Rule = fn(&Module<'_>, &mut Vec<Diagnostic>);
 
 /// The rules that look at a module by itself.
-pub const OF_A_MODULE: [Rule; 26] = [
+pub const OF_A_MODULE: [Rule; 27] = [
     a11y::check,
     unused::variables,
     unused::imports,
@@ -49,6 +50,7 @@ pub const OF_A_MODULE: [Rule; 26] = [
     null::check,
     numbers::positions,
     numbers::money,
+    texts::check,
     catches::check,
     comments::unfinished,
     comments::silencers,
