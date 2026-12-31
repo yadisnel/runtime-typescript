@@ -26,7 +26,7 @@
 | `build.inline_max`, `build.embed` | size, `"auto" \| "all" \| "none"` | 100 KiB, `"auto"` |
 | `build.cpu` | `"baseline" \| "x86-64-v3" \| "native" \| …` | `"baseline"` |
 | `build.deny_warnings` | bool | false |
-| `build.cache_size` | size of the cache of the user | 10 GiB |
+| `build.cache_size` | most that the cache of the user takes, and that of the project | 10 GiB |
 | `database.url`, `database.<name>.url` | string | none |
 | `database.migrate` | bool | false; in a development build, whether there are files in `migrations/` |
 | `log.level` | a level, `off`, or several with commas, as `"info,rt:sql=debug"` | `"info"`; `RT_LOG` overrides |

@@ -205,12 +205,9 @@ fn shared(folder: &Path, parts: &Parts) -> Vec<Shared> {
     std::iter::once(standard).chain(parts.packages.iter().map(of_package)).collect()
 }
 
-/// Keeps the cache of the user under the size that the manifest gives.
-fn trim(project: &Project, settings: &Settings) {
-    let given = schema::size(project.manifest.text("build.cache_size")).unwrap_or(DEFAULT_MAX_SIZE);
-    if let Some(folder) = &settings.user_cache {
-        Store::new(folder.clone()).trim(given);
-    }
+/// The most that the cache of the user takes, and that of the project: what the manifest gives.
+fn cache_size(project: &Project) -> u64 {
+    schema::size(project.manifest.text("build.cache_size")).unwrap_or(DEFAULT_MAX_SIZE)
 }
 
 /// What the executable knows of its project when it runs (`contracts/program-object.md`).
@@ -291,12 +288,15 @@ pub fn build_with(
     let driver = Driver { backend: &*backend, store: Some(&store), shared: &shared, ..driver(settings, &version) };
     let (built, served) = thread::scope(|scope| {
         let served = scope.spawn(|| Files::made(project, assets, settings, &store));
+        // Each change adds an object. An entry that goes while this build looks for it is made again.
+        scope.spawn(|| store.trim_entries(cache_size(project)));
         let built = driver.compile(lowered).map_err(|error| refused(error, &[], |_| String::new()));
         (built, served.join().unwrap_or_else(|panic| resume_unwind(panic)))
     });
     let (built, served) = (built?, served?);
-    if shared.iter().any(|shared| shared.store.counts().1 > 0) {
-        trim(project, settings);
+    let is_larger = shared.iter().any(|shared| shared.store.counts().1 > 0);
+    if let Some(folder) = settings.user_cache.as_ref().filter(|_| is_larger) {
+        Store::new(folder.clone()).trim(cache_size(project));
     }
     // Two builds of a project write the same files, so the second waits for the first.
     let _lock = store.lock_link().map_err(|error| Failure::io(store.root(), &error))?;

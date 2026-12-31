@@ -149,7 +149,12 @@ impl Store {
     /// [`lock_link`](Self::lock_link) writes them.
     #[must_use]
     pub fn link_folder(&self, target: &str, mode: &str) -> PathBuf {
-        self.version().join("link").join(target).join(mode)
+        self.links().join(target).join(mode)
+    }
+
+    /// The folder of every [`link_folder`](Self::link_folder).
+    pub(crate) fn links(&self) -> PathBuf {
+        self.version().join("link")
     }
 
     /// Waits until no other build links with this cache, and keeps the others waiting meanwhile. If its process ends

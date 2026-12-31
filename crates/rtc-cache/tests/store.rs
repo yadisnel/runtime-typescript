@@ -181,6 +181,27 @@ fn trimming_removes_what_was_used_least_recently() {
 }
 
 #[test]
+fn trimming_a_project_leaves_its_last_link_and_what_is_no_entry() {
+    let folder = Folder::new();
+    let store = folder.store();
+    for number in 0..2 {
+        store.put(Kind::Ir, &key(number), &[number; 68]).expect("written");
+        mark(&store.path(Kind::Ir, &key(number)), SystemTime::now() - DAY * (2 - u32::from(number)));
+    }
+    let others = [store.link_folder("linux-x64", "release").join("0.o"), folder.0.join("dev/app")];
+    let before = [folder.0.join("v0/link/linux-x64/release/0.o")];
+    for path in others.iter().chain(&before) {
+        fs::create_dir_all(path.parent().expect("a folder")).expect("made");
+        fs::write(path, [0; 50]).expect("written");
+        mark(path, SystemTime::now() - DAY * 30);
+    }
+    assert_eq!(store.trim_entries(250), Trimmed::default());
+    assert_eq!(store.trim_entries(100), Trimmed { files: 2, bytes: 150 }, "the link of another version is no use");
+    assert_eq!([0, 1].map(|number| store.path(Kind::Ir, &key(number)).exists()), [false, true]);
+    assert!(others.iter().all(|path| path.exists()) && !before[0].exists());
+}
+
+#[test]
 fn trimming_removes_what_killed_builds_left() {
     let folder = Folder::new();
     let store = folder.store();
