@@ -553,9 +553,24 @@ class Harness(unittest.TestCase):
     def test_another_server_at_the_port_is_an_error(self):
         target = servers.Target("rt", (sys.executable, str(self.folder / "server.py")), "/")
         log = self.folder / "log"
-        with servers.running(target, [0], log), self.assertRaisesRegex(servers.NoServer, "something else"):
-            with servers.running(target, [0], log):
+        with servers.running(target, [0], log), mock.patch.object(servers, "STOP_SECONDS", 0.2):
+            with self.assertRaisesRegex(servers.NoServer, "something else"), servers.running(target, [0], log):
                 self.fail("a second server at the same port")
+
+    def test_a_server_waits_for_the_one_before_to_leave_the_port(self):
+        target = servers.Target("rt", (sys.executable, str(self.folder / "server.py")), "/")
+        with mock.patch.object(servers, "is_taken", side_effect=[True, True, False]) as taken:
+            with servers.running(target, [0], self.folder / "log"):
+                self.assertEqual(taken.call_count, 3)
+
+    def test_a_server_that_does_not_start_shows_its_last_lines(self):
+        log = self.folder / "log"
+        log.write_text("of another\n")
+        target = servers.Target("rt", ("sh", "-c", "for n in 1 2 3 4 5 6; do echo line $n; done; exit 3"), "/")
+        with self.assertRaises(servers.NoServer) as caught, servers.running(target, [0], log):
+            self.fail("it has ended")
+        lines = "".join(f"\n    line {number}" for number in range(2, 7))
+        self.assertEqual(str(caught.exception), f"it ended with 3 before its first answer{lines}")
 
     def test_a_server_that_never_answers_is_stopped(self):
         target = servers.Target("rt", ("sh", "-c", "trap '' TERM; while :; do sleep 0.05; done"), "/")

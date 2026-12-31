@@ -4,6 +4,7 @@ import contextlib
 import dataclasses
 import os
 import pathlib
+import socket
 import subprocess
 import time
 import urllib.error
@@ -16,7 +17,11 @@ PORT = 8080
 HEALTH = "/_rt/health"
 READY_SECONDS = 30.0
 STEP_SECONDS = 0.0005
+PORT_STEP_SECONDS = 0.05
 STOP_SECONDS = 10.0
+# What the lines that a server wrote last are, when it does not start.
+LINES_TOLD = 5
+MOST_TOLD = 4096
 OK = 200
 
 
@@ -32,6 +37,36 @@ class Target:
     command: tuple[str, ...]
     ready: str = "/plaintext"
     seconds: float | None = None
+
+
+def is_taken() -> bool:
+    """Whether a program listens at the port."""
+    try:
+        with socket.create_connection(("127.0.0.1", PORT), timeout=1):
+            return True
+    except TimeoutError:
+        # It listens, and takes no more connections.
+        return True
+    except OSError:
+        return False
+
+
+def free_port() -> None:
+    """Waits for the program before to leave the port: the next one would share its connections."""
+    end = time.monotonic() + STOP_SECONDS
+    while is_taken():
+        if time.monotonic() > end:
+            raise NoServer(f"something else listens at the port {PORT}")
+        time.sleep(PORT_STEP_SECONDS)
+
+
+def last_lines(log: pathlib.Path, start: int) -> str:
+    """The last lines that a server wrote in its log after `start`."""
+    with log.open("rb") as file:
+        file.seek(0, os.SEEK_END)
+        file.seek(max(start, file.tell() - MOST_TOLD))
+        lines = file.read().decode(errors="replace").splitlines()[-LINES_TOLD:]
+    return "".join(f"\n    {line}" for line in lines)
 
 
 def answers(path: str) -> bool:
@@ -64,16 +99,18 @@ def stop(process: subprocess.Popen) -> None:
 @contextlib.contextmanager
 def running(target: Target, cpus: list[int], log: pathlib.Path):
     """The server on its cores, ready, with the milliseconds that it took to give its first answer."""
-    if answers(target.ready):
-        raise NoServer(f"something else answers at the port {PORT}")
+    free_port()
     cores = str(len(cpus))
     environment = os.environ | {"PORT": str(PORT), "RT_CORES": cores, "CORES": cores}
     with log.open("ab") as out:
-        begin = time.monotonic()
+        begin, start = time.monotonic(), out.tell()
         command = ["taskset", "-c", machine.text_of(cpus), *target.command]
         process = subprocess.Popen(command, env=environment, stdout=out, stderr=out)
         try:
-            wait(process, target.ready, target.seconds or READY_SECONDS)
+            try:
+                wait(process, target.ready, target.seconds or READY_SECONDS)
+            except NoServer as error:
+                raise NoServer(f"{error}{last_lines(log, start)}") from None
             yield process, (time.monotonic() - begin) * 1000
         finally:
             stop(process)
