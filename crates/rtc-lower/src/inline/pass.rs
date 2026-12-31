@@ -51,14 +51,16 @@ pub(super) fn run(program: &mut Program, marks: &Marks, workers: &dyn Workers) {
     let by_name: HashMap<String, Place> = all.iter().map(|place| (name(*place), *place)).collect();
     let looks = in_parallel(workers, all.len(), |at| look(&modules, marks, &by_name, all[at]));
     let changing: HashSet<Place> = all.iter().zip(&looks).filter(|(_, look)| look.takes).map(|(at, _)| *at).collect();
-    let order = order(&all, all.iter().copied().zip(looks.into_iter().map(|look| look.named)).collect());
+    let named: HashMap<Place, Vec<Place>> = all.iter().copied().zip(looks.into_iter().map(|look| look.named)).collect();
+    let order = order(&all, &named);
     let mut takers = vec![Vec::new(); modules.len()];
     for (turn, place) in order.iter().enumerate().filter(|(_, place)| changing.contains(place)) {
         takers[place.0].push(turn);
     }
-    let turns = order.iter().enumerate().map(|(turn, place)| (*place, turn)).collect();
+    let turns: HashMap<Place, usize> = order.iter().enumerate().map(|(turn, place)| (*place, turn)).collect();
+    let levels = levels(&order, &named, &turns);
     let pass = Pass { marks, modules: modules.into_iter().map(RwLock::new).collect(), order, by_name, turns, takers };
-    let done = in_turns(workers, pass.order.len(), |before| {
+    let done = in_turns(workers, &levels, |before| {
         Turn { pass: &pass, before, module: pass.order[before.turn()].0 }.function()
     });
     let modules = pass.modules.into_iter().map(|module| module.into_inner().unwrap_or_else(PoisonError::into_inner));
@@ -112,9 +114,9 @@ fn mark(marks: &Marks, module: &str, span: Span, function: &str) -> Option<Why> 
 }
 
 /// The functions of `all`, each after those it has in `named`.
-fn order(all: &[Place], mut named: HashMap<Place, Vec<Place>>) -> Vec<Place> {
+fn order(all: &[Place], named: &HashMap<Place, Vec<Place>>) -> Vec<Place> {
     let (mut order, mut seen) = (Vec::new(), HashSet::new());
-    let mut named = |place: Place| named.remove(&place).unwrap_or_default();
+    let named = |place: Place| named.get(&place).cloned().unwrap_or_default();
     for start in all {
         if !seen.insert(*start) {
             continue;
@@ -135,6 +137,16 @@ fn order(all: &[Place], mut named: HashMap<Place, Vec<Place>>) -> Vec<Place> {
         }
     }
     order
+}
+
+/// The level of each function of `order`: over those of the functions before it that it has in `named`.
+fn levels(order: &[Place], named: &HashMap<Place, Vec<Place>>, turns: &HashMap<Place, usize>) -> Vec<usize> {
+    let mut levels: Vec<usize> = Vec::with_capacity(order.len());
+    for (turn, place) in order.iter().enumerate() {
+        let before = named[place].iter().map(|other| turns[other]).filter(|other| *other < turn);
+        levels.push(before.map(|other| levels[other] + 1).max().unwrap_or_default());
+    }
+    levels
 }
 
 /// The state that the functions share while the calls are inlined.

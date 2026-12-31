@@ -24,7 +24,7 @@ pub(super) fn summarize(
     workers: &dyn Workers,
 ) -> Vec<Built> {
     let phase = Phase::new(model, reach, flows, (following, order));
-    let done = in_turns(workers, phase.circles.len(), |before| phase.circle(before));
+    let done = in_turns(workers, &phase.levels(), |before| phase.circle(before));
     let mut summaries = vec![Summary::default(); flows.len()];
     let mut built = vec![Built::default(); flows.len()];
     let mut early = Vec::new();
@@ -91,6 +91,17 @@ impl<'m, 'p> Phase<'m, 'p> {
             }
         }
         Self { model, flows, following, order, circles, turns, none: Summary::default() }
+    }
+
+    /// The level of each circle: over those of the circles before it whose functions it names.
+    fn levels(&self) -> Vec<usize> {
+        let mut levels: Vec<usize> = Vec::with_capacity(self.circles.len());
+        for (turn, circle) in self.circles.iter().enumerate() {
+            let named = circle.iter().flat_map(|id| &self.order.named[*id]);
+            let before = named.filter_map(|id| self.turns[*id]).filter(|(other, _)| *other < turn);
+            levels.push(before.map(|(other, _)| levels[other] + 1).max().unwrap_or_default());
+        }
+        levels
     }
 
     /// The functions of a circle, built until none of their summaries changes, and those of them that asked for the

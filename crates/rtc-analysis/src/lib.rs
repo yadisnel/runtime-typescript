@@ -120,7 +120,7 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
         bindings: reach.bindings.clone(),
         reads_by_name: live.reads_by_name,
     };
-    let mut mono = mono::monomorphize(&model, &live_reach);
+    let mut mono = mono::monomorphize(&model, &live_reach, workers);
     let shapes = shapes_of(&model, &mut mono, &live.instantiated);
     let exports: BTreeSet<FunctionId> =
         roots.iter().filter_map(|(file, name)| model.function_of(model.export(*file, name)?)).collect();

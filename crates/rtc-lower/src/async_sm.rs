@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
-use rtc_analysis::parallel::{Here, Workers};
+use rtc_analysis::parallel::{Here, Workers, largest_first};
 use rtc_ir::cfg;
 use rtc_ir::inst::{ConvertOp, IntCond, Region, UnaryOp};
 use rtc_ir::regions::Regions;
@@ -64,8 +64,9 @@ pub fn split_with(program: &mut Program, workers: &dyn Workers) {
 
 /// Does `change` to each module of `program`, which sees nothing of the other ones.
 pub(crate) fn each_module(program: &mut Program, workers: &dyn Workers, change: impl Fn(&mut Module) + Sync) {
+    let order = largest_first(&program.modules.iter().map(Module::size).collect::<Vec<_>>());
     let modules: Vec<Mutex<Module>> = std::mem::take(&mut program.modules).into_iter().map(Mutex::new).collect();
-    workers.each(modules.len(), &|at| change(&mut modules[at].lock().expect("no thread stopped with a module")));
+    workers.each(modules.len(), &|at| change(&mut modules[order[at]].lock().expect("no thread stopped with a module")));
     let done = modules.into_iter().map(|module| module.into_inner().expect("no thread stopped with a module"));
     program.modules = done.collect();
 }

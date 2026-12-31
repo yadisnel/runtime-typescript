@@ -14,6 +14,7 @@ use crate::called::{chosen, function_arguments, is_of_another, key_owners, metho
 use crate::compat::admits;
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
+use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
 use crate::repr::Repr;
 use crate::subst::{Env, apply, open, parts};
@@ -54,9 +55,9 @@ pub struct Mono {
     pub types: Interner,
 }
 
-/// The instantiations of what `reach` found.
+/// The instantiations of what `reach` found. The result does not depend on `workers`.
 #[must_use]
-pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
+pub fn monomorphize(model: &Model<'_>, reach: &Reach, workers: &dyn Workers) -> Mono {
     let mut maker = Maker {
         model,
         reach,
@@ -92,7 +93,7 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
     }
     maker.run();
     maker.mark_asked();
-    merge(model, &mut maker.mono, &maker.edges);
+    merge(model, &mut maker.mono, &maker.edges, workers);
     maker.mono
 }
 
@@ -684,25 +685,36 @@ fn generic_methods(model: &Model<'_>) -> HashSet<String> {
     methods.filter(|method| method.function.is_some_and(is_generic)).map(|method| method.name.clone()).collect()
 }
 
+/// The type parameters that the code of each function with type arguments looks into.
+fn looked_into(
+    model: &Model<'_>,
+    instances: &[Instance],
+    workers: &dyn Workers,
+) -> HashMap<FunctionId, BTreeSet<String>> {
+    let functions = instances.iter().filter(|instance| !instance.env.is_empty()).map(|instance| instance.function);
+    let functions: Vec<FunctionId> = functions.collect::<BTreeSet<_>>().into_iter().collect();
+    let looked = in_parallel(workers, functions.len(), |at| {
+        // What makes the objects of a class is apart for each list of keys that their methods take.
+        let keys = made_by(model, functions[at]).map(|class| key_owners(model, class));
+        inspected(model, functions[at]).into_iter().chain(keys.unwrap_or_default()).collect()
+    });
+    functions.into_iter().zip(looked).collect()
+}
+
 /// What tells the code of one argument apart: its representation, and its type where the code looks into it.
 type ArgumentKey = (Repr, Option<TypeId>);
 
 /// Merges the instantiations whose code is the same: of one function, with arguments held the same way, not looked
 /// into, that call merged instantiations. It starts from the coarsest classes and splits them until none has two
 /// instantiations that call different classes.
-fn merge(model: &Model<'_>, mono: &mut Mono, edges: &[Vec<InstanceId>]) {
-    let mut looked: HashMap<FunctionId, BTreeSet<String>> = HashMap::new();
+fn merge(model: &Model<'_>, mono: &mut Mono, edges: &[Vec<InstanceId>], workers: &dyn Workers) {
+    let looked = looked_into(model, &mono.instances, workers);
     let mut keys: HashMap<(FunctionId, Vec<ArgumentKey>), usize> = HashMap::new();
     let mut classes: Vec<usize> = Vec::with_capacity(mono.instances.len());
     let Mono { instances, types, .. } = mono;
     for instance in instances.iter() {
-        let looked = looked.entry(instance.function).or_insert_with(|| {
-            // What makes the objects of a class is apart for each list of keys that their methods take.
-            let keys = made_by(model, instance.function).map(|class| key_owners(model, class));
-            inspected(model, instance.function).into_iter().chain(keys.unwrap_or_default()).collect()
-        });
-        let arguments =
-            instance.env.iter().map(|(name, ty)| (Repr::held(types, *ty), looked.contains(name).then_some(*ty)));
+        let is_looked = |name: &String| looked.get(&instance.function).is_some_and(|names| names.contains(name));
+        let arguments = instance.env.iter().map(|(name, ty)| (Repr::held(types, *ty), is_looked(name).then_some(*ty)));
         let next = keys.len();
         classes.push(*keys.entry((instance.function, arguments.collect())).or_insert(next));
     }

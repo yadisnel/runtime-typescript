@@ -3,6 +3,7 @@
 
 use rtc_analysis::model::Model;
 use rtc_analysis::mono::monomorphize;
+use rtc_analysis::parallel::Here;
 use rtc_analysis::reach::{Receivers, reach};
 
 mod support;
@@ -14,7 +15,7 @@ fn given(text: &str) -> Vec<String> {
     let program = program(&[("main.ts", text)]);
     let model = Model::new(&program);
     let found = reach(&model, &[], Receivers::Types);
-    let mono = monomorphize(&model, &found);
+    let mono = monomorphize(&model, &found, &Here);
     let of_made = mono.instances.iter().filter(|instance| model.functions[instance.function].name == "made");
     let shown = of_made.map(|instance| {
         let env: Vec<String> = instance.env.iter().map(|(n, ty)| format!("{n}={}", mono.types.display(*ty))).collect();

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use rtc_analysis::Analysis;
 use rtc_analysis::model::{FunctionId, Model, Node};
-use rtc_analysis::parallel::{Workers, in_parallel};
+use rtc_analysis::parallel::{Workers, in_parallel_by_size};
 use rtc_analysis::subst::Env;
 use rtc_analysis::uses::{MemberUse, MemberUseKind, Uses};
 use rtc_ir::inst::Region;
@@ -75,7 +75,8 @@ pub(crate) fn lower(
     };
     let initializers = modules.iter().filter(|module| program.runs(module.file));
     let initializers = initializers.map(|m| (initializer(&m.name), model.waits_at_top(m.file))).collect();
-    let done = in_parallel(workers, modules.len(), |at| lowered(&facts, modules[at], files));
+    let sizes: Vec<usize> = modules.iter().map(|m| (m.ast.span.hi.0 - m.ast.span.lo.0) as usize).collect();
+    let done = in_parallel_by_size(workers, &sizes, |at| lowered(&facts, modules[at], files));
     let (mut out, mut notes) = (Lowered::default(), Notes::default());
     for module in done {
         out.evaluated.extend(module.evaluated);

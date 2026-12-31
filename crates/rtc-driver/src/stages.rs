@@ -13,7 +13,7 @@ use std::time::Instant;
 use rt_abi::ABI_VERSION;
 use rtc_analysis::analyze;
 use rtc_analysis::model::Node;
-use rtc_analysis::parallel::in_parallel;
+use rtc_analysis::parallel::in_parallel_by_size;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
 use rtc_codegen_common::rt_lines;
@@ -270,7 +270,8 @@ impl Driver<'_> {
     /// The object of each module and the program object.
     fn objects(&self, program: &rtc_ir::Program) -> Result<Vec<Made>, CodegenError> {
         let modules = &program.modules;
-        let made = in_parallel(&Threads(self.options.workers), modules.len(), |index| {
+        let sizes: Vec<usize> = modules.iter().map(rtc_ir::Module::size).collect();
+        let made = in_parallel_by_size(&Threads(self.options.workers), &sizes, |index| {
             let module = &modules[index];
             let compile = || self.backend.compile_module(module, self.options);
             self.object(&module.name, self.key("module", print(module).as_bytes()), compile)

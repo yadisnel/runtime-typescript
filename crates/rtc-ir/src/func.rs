@@ -293,6 +293,12 @@ impl Module {
         own.or_else(|| self.declarations.iter().find(|d| d.name == name).map(|d| d.signature.clone()))
     }
 
+    /// How many instructions its functions have.
+    #[must_use]
+    pub fn size(&self) -> usize {
+        self.functions.iter().flat_map(|function| &function.blocks).map(|block| block.insts.len()).sum()
+    }
+
     /// The runtime function `name`.
     #[must_use]
     pub fn runtime_function(&self, name: &str) -> Option<&RuntimeFunction> {

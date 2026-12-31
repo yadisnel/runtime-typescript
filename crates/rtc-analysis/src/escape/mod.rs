@@ -191,6 +191,8 @@ struct Order {
     places: Vec<usize>,
     /// The circle of each function.
     circles: Vec<usize>,
+    /// The functions that each one names in its code.
+    named: Vec<Vec<FunctionId>>,
 }
 
 impl Order {
@@ -214,7 +216,7 @@ impl Order {
         for (place, id) in functions.iter().enumerate() {
             places[*id] = place;
         }
-        Self { functions, places, circles }
+        Self { functions, places, circles, named: edges }
     }
 
     /// Takes the next of `pending`, which are places, after the one at `last`: the rest of a circle comes before its

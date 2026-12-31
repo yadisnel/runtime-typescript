@@ -3,6 +3,7 @@
 
 use rtc_analysis::model::{FunctionKind, Model};
 use rtc_analysis::mono::{Mono, monomorphize};
+use rtc_analysis::parallel::Here;
 use rtc_analysis::reach::{Receivers, reach};
 use rtc_types::ir::Program;
 use rtc_types::{File, check};
@@ -14,7 +15,7 @@ use support::program;
 fn mono(program: &Program) -> (Model<'_>, Mono) {
     let model = Model::new(program);
     let found = reach(&model, &[], Receivers::Types);
-    let mono = monomorphize(&model, &found);
+    let mono = monomorphize(&model, &found, &Here);
     (model, mono)
 }
 

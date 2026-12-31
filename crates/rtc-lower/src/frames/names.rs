@@ -51,13 +51,15 @@ impl Uses {
                 callers.entry(called).or_default().push(name);
             }
         }
-        let all: Vec<&Function> = known.values().copied().collect();
-        let reads = in_parallel(workers, all.len(), |at| Reads::new(all[at]));
-        let reads: Map<&str, Reads> = known.keys().copied().zip(reads).collect();
+        // A function that gets no object does nothing with one, whatever the others do.
+        let given = known.iter().filter(|(_, function)| function.params.iter().any(|param| may_be_object(&param.ty)));
+        let given: Vec<(&str, &Function)> = given.map(|(name, function)| (*name, *function)).collect();
+        let reads = in_parallel(workers, given.len(), |at| Reads::new(given[at].1));
+        let reads: Map<&str, Reads> = given.iter().map(|(name, _)| *name).zip(reads).collect();
         let none = known.iter().map(|(name, f)| ((*name).to_owned(), vec![Use::default(); f.params.len()]));
         let mut out = Self(none.collect());
-        let mut pending: VecDeque<&str> = known.keys().copied().collect();
-        let mut waiting: Set<&str> = known.keys().copied().collect();
+        let mut pending: VecDeque<&str> = given.iter().map(|(name, _)| *name).collect();
+        let mut waiting: Set<&str> = pending.iter().copied().collect();
         while let Some(name) = pending.pop_front() {
             waiting.remove(name);
             let of_param = |param: &rtc_ir::Param| {
@@ -73,7 +75,7 @@ impl Uses {
             }
             out.0.insert(name.to_owned(), uses);
             for caller in callers.get(name).into_iter().flatten() {
-                if waiting.insert(caller) {
+                if reads.contains_key(caller) && waiting.insert(caller) {
                     pending.push_back(caller);
                 }
             }
