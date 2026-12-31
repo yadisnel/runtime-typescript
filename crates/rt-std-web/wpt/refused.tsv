@@ -2,7 +2,6 @@ WebCryptoAPI/crypto_key_cached_slots.https.any/000	strict::any
 WebCryptoAPI/crypto_key_cached_slots.https.any/001	strict::any
 WebCryptoAPI/historical.any/001	strict::missing-library
 WebCryptoAPI/historical.any/002	strict::missing-library
-WebCryptoAPI/randomUUID.https.any/000	strict::any
 fetch/api/headers/headers-errors.any/012	strict::throw-non-error
 fetch/api/request/request-init-stream.any/011	strict::any
 fetch/api/request/request-keepalive.any/001	strict::any

@@ -177,7 +177,8 @@ WebCryptoAPI/normalize-algorithm-name.https.any/000	algorithm: string
 WebCryptoAPI/normalize-algorithm-name.https.any/001	algorithm: string
 WebCryptoAPI/normalize-algorithm-name.https.any/002
 WebCryptoAPI/normalize-algorithm-name.https.any/003
-WebCryptoAPI/randomUUID.https.any/	3 left out	2 TS2532, 1 strict::any
+WebCryptoAPI/randomUUID.https.any/	2 left out	2 TS2532
+WebCryptoAPI/randomUUID.https.any/000
 WebCryptoAPI/secure-curves/derive_bits_keys/cfrg_curves_bits_curve448.https.any/	1 left out	1 TS1005
 WebCryptoAPI/secure-curves/derive_bits_keys/cfrg_curves_keys_curve448.https.any/	1 left out	1 TS1005
 WebCryptoAPI/secure-curves/generateKey/failures_Ed448.https.any/	1 left out	1 TS18046
