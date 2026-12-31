@@ -320,8 +320,8 @@ pub struct CopyOptions {
 ///
 /// # Errors
 ///
-/// `EISDIR` for a folder without `recursive`, `EINVAL` for a folder into itself, `EEXIST` for a file that is there without
-/// `overwrite`, or the error of the system.
+/// `EISDIR` for a folder without `recursive`, `EINVAL` for a folder into itself and for a pipe, a socket or a device,
+/// `EEXIST` for a file that is there without `overwrite`, or the error of the system.
 pub fn copy(from: &Path, to: &Path, how: CopyOptions) -> Result<(), Error> {
     check(from)?;
     check(to)?;
@@ -355,21 +355,26 @@ fn is_inside(folder: &Path, to: &Path) -> io::Result<bool> {
 }
 
 fn copy_file(from: &Path, to: &Path, overwrite: bool) -> Result<(), Error> {
-    if overwrite {
-        // Opening a file to replace it empties it, so one is never copied over itself.
-        let same = |a: Metadata, b: Metadata| (a.dev(), a.ino()) == (b.dev(), b.ino());
-        if fs::metadata(from).ok().zip(fs::metadata(to).ok()).is_some_and(|(a, b)| same(a, b)) {
-            return Ok(());
-        }
-        return fs::copy(from, to).map(drop).map_err(Error::of("copy_file_range", from));
+    let info = fs::metadata(from).map_err(Error::of("stat", from))?;
+    // Opening a pipe waits for its other end, and a device may have no end.
+    if !info.is_file() {
+        return Err(refused(EINVAL, "copy_file_range", from));
+    }
+    // Opening a file to replace it empties it, so one is never copied over itself.
+    let is_same = |other: Metadata| (info.dev(), info.ino()) == (other.dev(), other.ino());
+    if overwrite && fs::metadata(to).is_ok_and(is_same) {
+        return Ok(());
     }
     let mut source = File::open(from).map_err(Error::of("openat", from))?;
-    let info = source.metadata().map_err(Error::of("fstat", from))?;
     let mode = info.permissions().mode();
-    let opened = OpenOptions::new().write(true).create_new(true).mode(mode).open(to);
-    let mut target = opened.map_err(Error::of("openat", to))?;
+    let mut options = OpenOptions::new();
+    options.write(true).mode(mode).create(overwrite).truncate(overwrite).create_new(!overwrite);
+    let mut target = options.open(to).map_err(Error::of("openat", to))?;
     io::copy(&mut source, &mut target).map_err(Error::of("copy_file_range", from))?;
-    // The mask of the process took bits from the permissions of the new file.
+    // The mask of the process took bits from the permissions of a new file. Those of a device are not of the program.
+    if !target.metadata().map_err(Error::of("fstat", to))?.is_file() {
+        return Ok(());
+    }
     target.set_permissions(Permissions::from_mode(mode)).map_err(Error::of("fchmod", to))
 }
 

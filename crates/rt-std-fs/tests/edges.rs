@@ -40,6 +40,44 @@ fn soon<T: Send + 'static>(call: impl FnOnce() -> T + Send + 'static) -> T {
 }
 
 #[test]
+fn a_copy_does_not_wait_for_a_pipe() {
+    for overwrite in [false, true] {
+        let folder = Folder::new(if overwrite { "copy-pipe-over" } else { "copy-pipe" });
+        fs::create_dir(folder.at("d")).expect("a folder");
+        pipe(&folder.at("d/p"));
+        for (from, recursive) in [("d/p", false), ("d", true)] {
+            let (from, to) = (folder.at(from), folder.at("copy"));
+            let error = soon(move || ops::copy(&from, &to, CopyOptions { recursive, overwrite })).expect_err("a pipe");
+            let pipe = folder.at("d/p");
+            assert_eq!(system(&error), ("EINVAL", "copy_file_range", &*pipe.to_string_lossy()));
+        }
+    }
+}
+
+#[test]
+fn a_copy_that_cannot_be_written_names_its_path() {
+    let folder = Folder::new("copy-path");
+    fs::write(folder.at("a"), "1").expect("a file");
+    let to = folder.at("none/b");
+    for overwrite in [false, true] {
+        let how = CopyOptions { recursive: false, overwrite };
+        let error = ops::copy(&folder.at("a"), &to, how).expect_err("no folder");
+        assert_eq!(system(&error), ("ENOENT", "openat", &*to.to_string_lossy()), "overwrite {overwrite}");
+    }
+}
+
+#[test]
+fn a_copy_over_a_file_leaves_nothing_of_it() {
+    let folder = Folder::new("copy-over");
+    fs::write(folder.at("a"), "new").expect("a file");
+    fs::set_permissions(folder.at("a"), fs::Permissions::from_mode(0o640)).expect("the mode");
+    fs::write(folder.at("b"), "what there was before").expect("a file");
+    let how = CopyOptions { recursive: false, overwrite: true };
+    ops::copy(&folder.at("a"), &folder.at("b"), how).expect("copied");
+    assert_eq!((fs::read(folder.at("b")).expect("a file"), mode(&folder.at("b"))), (b"new".to_vec(), 0o640));
+}
+
+#[test]
 fn a_link_with_a_slash_at_its_end_is_still_a_link() {
     let folder = Folder::new("remove-slash");
     for end in ["/", "//"] {
