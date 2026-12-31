@@ -1,18 +1,43 @@
 //! The coverage of a program whose text has the line `// @covers`: what it gives ends with a line for each
 //! statement, function and way of a branch, with its place and how many times it ran.
 
-use rtc_lower::coverage::{Coverage, Place};
+use rtc_lower::coverage::{Counted, Coverage, Place};
 use rtc_types::ir::Program;
+
+use super::covered_library;
 
 /// What asks for it, in a line of its own.
 const COVERS: &str = "\n// @covers\n";
 
-pub fn is_asked(text: &str) -> bool {
+fn is_asked(text: &str) -> bool {
     text.contains(COVERS)
 }
 
-/// The places of `program`, whose main file is `text`, with their numbers.
-pub fn places(program: &Program, text: &str) -> Vec<(String, u32)> {
+/// The modules that the build of `text` counts.
+pub fn asked(text: &str) -> Counted {
+    if is_asked(text) {
+        Counted::Program
+    } else if covered_library::is_asked() {
+        Counted::Library
+    } else {
+        Counted::Nothing
+    }
+}
+
+/// The places that the test of `program`, whose main file is `text`, writes with their numbers. Those of the library
+/// are written apart.
+pub fn places(counted: Counted, program: &Program, text: &str) -> Vec<(String, u32)> {
+    match counted {
+        Counted::Nothing => Vec::new(),
+        Counted::Program => own_places(program, text),
+        Counted::Library => {
+            covered_library::keep(program);
+            Vec::new()
+        }
+    }
+}
+
+fn own_places(program: &Program, text: &str) -> Vec<(String, u32)> {
     let mut out = Vec::new();
     for module in &Coverage::of(program).modules {
         let mut add = |what: &str, place: Place| {

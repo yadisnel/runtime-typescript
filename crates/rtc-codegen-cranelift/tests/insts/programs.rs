@@ -264,10 +264,10 @@ pub fn lowered(text: &str, build: Build, kind: Kind) -> Result<Lowered, Vec<Stri
     };
     let checked = checked.link();
     assert_eq!(checked.diagnostics, []);
-    let coverage = covered::is_asked(text);
+    let coverage = covered::asked(text);
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
-    let places = if coverage { covered::places(&checked.program, &parts[main].1) } else { Vec::new() };
+    let places = covered::places(coverage, &checked.program, &parts[main].1);
     let mut analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
     if build == Build::Doubles {
         analysis.integers.clear();

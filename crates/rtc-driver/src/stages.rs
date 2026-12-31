@@ -19,6 +19,7 @@ use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptio
 use rtc_codegen_common::rt_lines;
 use rtc_comptime::find::find;
 use rtc_ir::printer::print;
+use rtc_lower::coverage::Counted;
 use rtc_lower::{ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, preempt, stack_check};
 use rtc_types::ir::{Program, ServerFunction};
 use rtc_types::{APPLICATION, File};
@@ -186,7 +187,8 @@ impl Driver<'_> {
         let sites = find(&analysis.model);
         let calls: Vec<ComptimeCall> =
             sites.iter().map(|site| ComptimeCall { node: site.node, constant: site.constant }).collect();
-        let options = rtc_lower::Options { release, coverage: self.coverage, runs: !pages.is_empty() };
+        let coverage = if self.coverage { Counted::Program } else { Counted::Nothing };
+        let options = rtc_lower::Options { release, coverage, runs: !pages.is_empty() };
         let lowered = timings.stage(Stage::Lowering, || {
             let mut lowered = lower_with(analysis, files, options, (&calls, &workers));
             if lowered.unsupported.is_empty() {

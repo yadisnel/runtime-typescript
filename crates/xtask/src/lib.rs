@@ -9,6 +9,8 @@ pub mod check_deps;
 pub mod check_rtx;
 pub mod ci;
 pub mod coverage;
+pub mod coverage_gaps;
+pub mod coverage_std;
 pub mod differential;
 pub mod fuzz;
 pub mod gates;
@@ -637,7 +639,7 @@ fn run_ci(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Err
 }
 
 fn run_coverage(root: &Path, args: &[String]) -> Result<(), Error> {
-    let usage = || Error::Usage("coverage takes --min <percent> [--unit <crate>]".to_owned());
+    let usage = || Error::Usage("coverage takes --min <percent> [--unit <crate> | --unit std]".to_owned());
     let (min, unit) = match args {
         [flag, min] if flag == "--min" => (min, None),
         [flag, min, unit_flag, unit] if flag == "--min" && unit_flag == "--unit" => (min, Some(unit.as_str())),
@@ -645,7 +647,7 @@ fn run_coverage(root: &Path, args: &[String]) -> Result<(), Error> {
     };
     let Ok(min) = min.parse::<f64>() else { return Err(usage()) };
     let summaries = coverage::run(root, min, unit).map_err(Error::Failed)?;
-    println!("coverage: {} crates at or above {min} % (target/coverage/summary.json)", summaries.len());
+    println!("coverage: {} crates and modules at or above {min} % (target/coverage/summary.json)", summaries.len());
     Ok(())
 }
 

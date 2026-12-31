@@ -11,6 +11,7 @@
 
 mod cases;
 mod covered;
+mod covered_library;
 mod examples;
 mod http_server;
 mod printing;
@@ -173,6 +174,7 @@ fn run(backend: &dyn Backend, (path, source): (&Path, &str), build: Build) -> us
             wrong.push(format!("{what} gives {given:?}, expected {expected:?}"));
         }
     }
+    covered_library::write();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     test.expected.len()
 }
@@ -287,6 +289,7 @@ pub fn main(backend: &dyn Backend, usual: Build) {
         |path: &Path| names.is_empty() || names.iter().any(|name| path.to_string_lossy().contains(name.as_str()));
     let asked: Vec<(PathBuf, &str)> = all.filter(|(path, _)| is_asked(path)).collect();
     let failed = run_each(&asked);
+    covered_library::write_others(&root.join("../../std"));
     assert_eq!(failed, 0, "{failed} files failed");
 }
 

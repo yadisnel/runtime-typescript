@@ -20,6 +20,18 @@ const LIBRARY: &str = "rt:";
 /// What a function without a name is called.
 const NAMELESS: &str = "(anonymous)";
 
+/// The modules whose code tells the runtime the places that it goes through.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Counted {
+    /// None.
+    #[default]
+    Nothing,
+    /// Those of the project, for `rt test --coverage`.
+    Program,
+    /// Those of the standard library, for its own tests.
+    Library,
+}
+
 /// What a place is, when two of them have the same text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Kind {
@@ -79,7 +91,7 @@ type Numbers = HashMap<(Kind, Span), u32>;
 /// The places of a program.
 #[derive(Clone, Debug, Default)]
 pub struct Coverage {
-    /// Its modules without those of the library.
+    /// The modules that are counted.
     pub modules: Vec<CountedModule>,
     /// The numbers of each file that is counted.
     numbers: HashMap<usize, Numbers>,
@@ -102,12 +114,31 @@ impl CountedModule {
 }
 
 impl Coverage {
-    /// The places of `program`, which have the same numbers each time.
+    /// The places of `program` without those of the library. They have the same numbers each time.
     #[must_use]
     pub fn of(program: &Program) -> Self {
+        Self::among(program, |name| !name.starts_with(LIBRARY))
+    }
+
+    /// The places that the library has in `program`.
+    #[must_use]
+    pub fn of_library(program: &Program) -> Self {
+        Self::among(program, |name| name.starts_with(LIBRARY))
+    }
+
+    /// The places of the modules that a build counts.
+    pub(crate) fn for_build(program: &Program, counted: Counted) -> Option<Self> {
+        match counted {
+            Counted::Nothing => None,
+            Counted::Program => Some(Self::of(program)),
+            Counted::Library => Some(Self::of_library(program)),
+        }
+    }
+
+    fn among(program: &Program, is_counted: impl Fn(&str) -> bool) -> Self {
         let mut all = Self::default();
         let mut start = 0;
-        for module in program.modules.iter().filter(|m| !m.name.starts_with(LIBRARY) && !m.name.ends_with(".d.ts")) {
+        for module in program.modules.iter().filter(|m| is_counted(&m.name) && !m.name.ends_with(".d.ts")) {
             let written = (&*module.name, program.rewritten.get(&module.file));
             let (counted, numbers) = CountedModule::numbered(written, &module.ast, start);
             start += u32::try_from(numbers.len()).unwrap_or(0);

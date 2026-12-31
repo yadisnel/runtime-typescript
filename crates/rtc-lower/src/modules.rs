@@ -56,7 +56,7 @@ pub(crate) fn lower(
     let facts = Facts {
         program,
         options,
-        coverage: options.coverage.then(|| crate::coverage::Coverage::of(program)),
+        coverage: crate::coverage::Coverage::for_build(program, options.coverage),
         comptime,
         analysis: &analysis,
         model,

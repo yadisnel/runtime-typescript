@@ -150,8 +150,8 @@ mod wholes;
 pub struct Options {
     /// Whether it is a release build, which has no `debugger` traps and whose integers wrap.
     pub release: bool,
-    /// Whether the code tells the runtime the places that it goes through.
-    pub coverage: bool,
+    /// The modules whose code tells the runtime the places that it goes through.
+    pub coverage: coverage::Counted,
     /// Whether the build runs functions of the program besides its calls of `comptime`.
     pub runs: bool,
 }
