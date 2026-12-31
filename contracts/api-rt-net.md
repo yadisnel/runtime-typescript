@@ -11,6 +11,8 @@ function connect(host: string, port: i32, options?: { timeout?: Duration; noDela
 Resolves through the own DNS resolver and tries the addresses with Happy Eyeballs (RFC 8305). `host` may be an
 address, and one of IPv6 may have a zone. `timeout` covers the name and the connection, and gives `ETIMEDOUT`. `noDelay` is
 on unless it is `false`. `keepAlive` is as in `setKeepAlive`. With `localAddress`, only the addresses of its family count.
+When `signal` is aborted the attempts end and its reason is thrown. If the addresses of IPv4 are known and those of IPv6
+are not, it waits 50 ms for them before it starts.
 
 A port outside 0 to 65535 throws a `RangeError` with `ERR_SOCKET_BAD_PORT`, here and in every function that takes one.
 
@@ -106,8 +108,8 @@ the connection open.
 readonly writable: WritableStream<Uint8Array>;
 ```
 
-What goes. `close` tells the other side that nothing more comes, as `shutdown("write")`. After `abort` the connection is
-closed.
+What goes. `close` tells the other side that nothing more comes, as `shutdown("write")`. `abort` makes the write in
+progress fail and closes the connection.
 
 ### `TcpStream.prototype.setNoDelay`
 
@@ -124,7 +126,7 @@ setKeepAlive(idle: Duration | null): void;
 ```
 
 After `idle` without a word from the other side, asks it once per second whether it lives, and ends the connection after ten
-questions without an answer. `null` turns it off.
+questions without an answer. A part of a second counts as a whole one. `null` turns it off.
 
 ### `TcpStream.prototype.localAddr`
 
@@ -232,7 +234,7 @@ Whether it may send to a broadcast address; without it that gives `EACCES`.
 setTtl(ttl: i32): void;
 ```
 
-How many hops its datagrams may take.
+How many hops its datagrams may take, from 1 to 255. Another number gives `EINVAL`.
 
 ### `UdpSocket.prototype.localAddr`
 
@@ -269,7 +271,8 @@ interface TlsClientOptions {
 
 `ca`, `cert`, `key` and `crl` are PEM. The certificate of the server is checked against the roots of `rt-roots`, or
 against `ca` alone when it is given. `cert`, with its chain, and `key` are for a server that asks for them. `servername` is
-the name that the server is asked for and that its certificate has to have. `minVersion` is `"1.2"` by default. After
+the name that the server is asked for and that its certificate has to have, without the zone of an address. Each name of
+`alpn` has from 1 to 255 bytes. `minVersion` is `"1.2"` by default. After
 `timeout` the operation fails with `ETIMEDOUT`.
 
 `insecureSkipVerify` accepts any certificate. A development build does it when the program asks. Any other refuses it
@@ -463,7 +466,8 @@ function connect(path: string): Promise<TcpStream>;
 ```
 
 Unix domain stream sockets share the `TcpStream` API. `localAddr` and `remoteAddr` have the path as `address`, empty
-for a side without one, and port 0.
+for a side without one, and port 0. A path of more than 107 bytes gives `ENAMETOOLONG`, and one that is empty or has a zero
+byte gives `EINVAL`, here and in `unix.listen`.
 
 ### `unix.listen`
 
