@@ -147,6 +147,48 @@ fn static_members_are_reached_without_instances() {
 }
 
 #[test]
+fn a_static_member_is_reached_when_the_receiver_may_be_its_class() {
+    const STORE: &str = "class Store { static read(): number { return 1; } static size = 1; }\n\
+        class Wide extends Store { static close(): void {} }\n\
+        const from = { read(): number { return 2; }, close(): void {}, left: 1 };\n\
+        show(from instanceof Store, from instanceof Wide);\n";
+    let is_reached = |receiver: &str| {
+        let text = format!("{STORE}function use(one: {receiver}): number {{ return one.read(); }}\nshow(use);\n");
+        let program = program(&[("main.ts", &text)]);
+        let model = Model::new(&program);
+        let found = reach(&model, &[], Receivers::Types);
+        let of_store = |id: &usize| {
+            let function = &model.functions[*id];
+            function.name == "read" && function.class.is_some_and(|class| program.classes[class].name == "Store")
+        };
+        found.functions.iter().any(of_store)
+    };
+    let of_the_class = [
+        "{ read(): number }",
+        "{ read(): number; size: number }",
+        "{ read(): number; close(): void }",
+        "{ read(): number; name: string; length: number }",
+        "{ new (): Store; read(): number }",
+        "{ read(): number; left?: number }",
+    ];
+    assert_eq!(of_the_class.map(is_reached), [true; 6]);
+    assert_eq!(["typeof from", "{ read(): number; left: number }"].map(is_reached), [false; 2]);
+}
+
+#[test]
+fn a_static_member_is_reached_through_super() {
+    let text = concat!(
+        "class Base { static make(): number { return 1; } own(): void {} }\n",
+        "class Derived extends Base { static override make(): number { return super.make(); } }\n",
+        "show(Derived.make());\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let model = Model::new(&program);
+    let found = reach(&model, &[], Receivers::Types);
+    assert_eq!(found.functions.iter().filter(|id| model.functions[**id].name == "make").count(), 2);
+}
+
+#[test]
 fn implicit_calls_reach_conversions_and_protocols() {
     let text = concat!(
         "class Span { *[Symbol.iterator](): Generator<number> { yield 1; } toString(): string { return \"\"; } other(): void {} }\n",
@@ -173,6 +215,28 @@ fn a_member_of_a_symbol_that_the_language_does_not_use_is_reached_by_its_name() 
     assert_eq!(of("show(pattern[Symbol.replace]());\n"), set(&["[Symbol.replace]", "[Symbol.toStringTag]"]));
     let read = "const split = pattern[Symbol.split];\nshow(split);\n";
     assert_eq!(of(read), set(&["[Symbol.split]", "[Symbol.toStringTag]"]));
+}
+
+#[test]
+fn a_member_of_a_sink_is_reached_where_code_calls_it_and_not_by_its_name() {
+    // The library calls those of the sinks that it gets through their interface, as `through` does.
+    let text = concat!(
+        "interface Sink { write(chunk: number): void; close?(): void }\n",
+        "class Given { total = 0; write(chunk: number): void { this.total += chunk; } close(): void {} abort(): void {} }\n",
+        "class Page { text = \"\"; write(key: string, chunk: string): void { this.text += key + chunk; } }\n",
+        "function through(sink: Sink): void { sink.write(1); sink.close?.(); }\n",
+        "through(new Given());\nshow(new Page().text);\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let model = Model::new(&program);
+    let found = reach(&model, &[], Receivers::Types);
+    let methods = |class: &str| -> BTreeSet<&str> {
+        let of = |id: &&usize| model.functions[**id].class.is_some_and(|of| program.classes[of].name == class);
+        let kept = found.functions.iter().filter(of).map(|id| &model.functions[*id]);
+        kept.filter(|function| function.kind == FunctionKind::Method).map(|function| function.name.as_str()).collect()
+    };
+    assert_eq!(methods("Given"), BTreeSet::from(["close", "write"]));
+    assert_eq!(methods("Page"), BTreeSet::new());
 }
 
 #[test]

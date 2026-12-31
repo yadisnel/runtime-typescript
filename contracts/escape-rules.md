@@ -58,6 +58,7 @@ one object to another makes what both hold live as long as the longest-lived of 
 A call of the member `name` runs the methods of the classes that the type of the receiver admits, and what the objects it
 admits hold under that name: a field of another class with the same name is not one of them. When only objects of one
 class are of that type, since it has a private or protected member, and the program makes none, the call never runs.
+A call runs a static method only when its class has every member that the type of the receiver asks for.
 `JSON.stringify` only reads its value, and calls every `toJSON` and accessor that an object inside may have.
 
 What a function throws is told apart from what it returns, also in a function that its caller gives.

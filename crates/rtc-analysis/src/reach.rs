@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use rtc_types::intern::{Type, TypeId};
+use rtc_types::intern::{ABSTRACT_CONSTRUCT_KEY, CONSTRUCT_KEY, Property, Type, TypeId, well_known};
 use rtc_types::ir::SymbolId;
 
 use crate::compat::{Admits, admits};
@@ -14,29 +14,10 @@ use crate::validated::told_names;
 
 /// The members that native code, a statement or an operator calls without naming them: the conversions to a string
 /// and JSON, the iteration and promise protocols, the cursors of the collections of `std`
-/// (`contracts/cursors.md`), and those of the sources and sinks of streams and of listeners.
-pub(crate) const IMPLICIT_MEMBERS: [&str; 20] = [
-    "toString",
-    LOCAL_TEXT,
-    "valueOf",
-    "toJSON",
-    "next",
-    "return",
-    "throw",
-    "first$",
-    "after$",
-    "value$",
-    "then",
-    "start",
-    "pull",
-    "cancel",
-    "transform",
-    "flush",
-    "write",
-    "close",
-    "abort",
-    "handleEvent",
-];
+/// (`contracts/cursors.md`). The library calls those of the sources and sinks of streams and of listeners as any
+/// other code does, with the type of their receiver.
+pub(crate) const IMPLICIT_MEMBERS: [&str; 11] =
+    ["toString", LOCAL_TEXT, "valueOf", "toJSON", "next", "return", "throw", "first$", "after$", "value$", "then"];
 
 /// The well-known symbols whose members only run when the program names them. The `String` of the language looks for them
 /// in a pattern, and that of `std` calls the methods of `RegExp` by their own names.
@@ -56,6 +37,10 @@ const LOCAL_TEXT: &str = "toLocaleString";
 /// The ones that read the properties of a value of any type to validate it.
 const VALIDATORS: [(&str, &str); 3] =
     [("rt:web/native.ts", "isValid"), ("rt:web/native.ts", "issuesOf"), ("rt:web/native.ts", "madeOf")];
+
+/// The members that every class has, beside those of every object.
+const OF_CLASSES: [&str; 8] =
+    [ABSTRACT_CONSTRUCT_KEY, CONSTRUCT_KEY, "apply", "bind", "call", "length", "name", "prototype"];
 
 /// What the use of a member tells of its receiver.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,7 +123,8 @@ struct Walk<'m, 'p> {
     local_text_of: Option<SymbolId>,
 }
 
-fn exported(model: &Model<'_>, (module, name): (&str, &str)) -> Option<SymbolId> {
+/// The symbol that a module of the library exports.
+pub(crate) fn exported(model: &Model<'_>, (module, name): (&str, &str)) -> Option<SymbolId> {
     let module = model.program.modules.iter().find(|found| found.name == module)?;
     model.export(module.file, name)
 }
@@ -293,7 +279,10 @@ impl Walk<'_, '_> {
             let Some(info) = &self.model.classes[class] else { continue };
             for method in info.methods.iter().filter(|m| m.is_static) {
                 let uses = members.get(&method.name);
-                let is_called = uses.is_some_and(|uses| uses.iter().any(|(receiver, _)| self.is_class(*receiver)));
+                // The receiver of a `super` is the instance, also in a static member.
+                let is_called = uses.is_some_and(|uses| {
+                    uses.iter().any(|(receiver, on_super)| *on_super || self.may_be_class(*receiver, class))
+                });
                 reached.extend(method.function.filter(|_| is_called));
             }
         }
@@ -341,6 +330,27 @@ impl Walk<'_, '_> {
         let instance = self.model.program.classes[class].instance;
         let fits = || admitted.object(types, &types.declared_properties(instance));
         *self.fits.entry((receiver, class)).or_insert_with(fits)
+    }
+
+    /// Whether a value of type `receiver` may be `class` itself, or one that extends it.
+    fn may_be_class(&self, receiver: Option<TypeId>, class: ClassId) -> bool {
+        self.is_class(receiver) && receiver.is_none_or(|ty| self.admits_class(ty, class))
+    }
+
+    /// Whether `receiver` asks for no member that `class` lacks. What a subclass adds is not known here, so a type
+    /// that names a class admits every one.
+    fn admits_class(&self, receiver: TypeId, class: ClassId) -> bool {
+        let types = &self.model.program.types;
+        let subclasses = (0..self.model.classes.len()).filter(|c| self.model.ancestry(*c).contains(&class));
+        let is_named = types.members(receiver).iter().any(|m| matches!(types.get(*m), Type::Class(_)));
+        let admitted = admits(types, receiver);
+        is_named || subclasses.into_iter().any(|c| admitted.object(types, &self.statics(c)))
+    }
+
+    /// The members of the value of `class`: its statics, and what every class has, of a type that says nothing.
+    fn statics(&self, class: ClassId) -> Vec<Property> {
+        let of_all = OF_CLASSES.into_iter().map(|name| Property::new(name, well_known::UNKNOWN));
+        self.model.program.classes[class].statics.iter().cloned().chain(of_all).collect()
     }
 
     /// Whether a value of type `receiver` may be a class.
