@@ -680,7 +680,7 @@ impl Connection {
             sent
         };
         if sent == 0 {
-            eprintln!("error: a file has fewer bytes than its answer said");
+            rt_abi::console_entry::complain("error: a file has fewer bytes than its answer said");
             self.protocol.borrow_mut().cut(id);
         }
         if let Some((_, record)) = self.files.borrow_mut().get_mut(&id) {

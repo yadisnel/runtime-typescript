@@ -391,7 +391,7 @@ async fn made(
     if let Err(Failure { stack, .. }) = &ended
         && !stack.is_empty()
     {
-        eprintln!("error: {} failed: {stack}", under_way.name());
+        rt_abi::console_entry::complain(&format!("error: {} failed: {stack}", under_way.name()));
     }
     (ended_with(ended, &exchange, options, accept.as_deref()), exchange.nonce())
 }

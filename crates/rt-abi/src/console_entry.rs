@@ -42,6 +42,15 @@ fn write_to_stream(text: &str, to_error: bool) {
     };
 }
 
+fn write(text: &str, to_error: bool) {
+    WRITER.get().unwrap_or(&(write_to_stream as Writer))(text, to_error);
+}
+
+/// Writes a line of the runtime to the standard error, as `console.error` does: a core does not wait for the stream.
+pub fn complain(line: &str) {
+    write(&format!("{line}\n"), true);
+}
+
 /// Writes `text`, whole lines, to the standard error when `to_error` is not 0 and to the standard output otherwise. A
 /// lone surrogate is written as U+FFFD.
 ///
@@ -52,7 +61,7 @@ fn write_to_stream(text: &str, to_error: bool) {
 pub unsafe extern "C" fn rt_console_write(text: *mut u8, to_error: u8) {
     // SAFETY: the contract of this function.
     let text = utf8_of(unsafe { bytes(object(text)) });
-    WRITER.get().unwrap_or(&(write_to_stream as Writer))(&text, to_error != 0);
+    write(&text, to_error != 0);
 }
 
 /// Starts the clock of the program with its first core.

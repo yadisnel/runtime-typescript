@@ -118,7 +118,10 @@ impl ServedAssets {
                 Some(file)
             }
             Err(error) => {
-                eprintln!("error: the asset `{}` cannot be read: {error}", path.display());
+                rt_abi::console_entry::complain(&format!(
+                    "error: the asset `{}` cannot be read: {error}",
+                    path.display()
+                ));
                 None
             }
         }

@@ -49,6 +49,7 @@ async function answer(ctx: Ctx): Promise<Response> {
     case "/left":
       noteEnd(ctx, "left");
       await after(600);
+      ctx.signal.throwIfAborted();
       return ctx.text("for nobody");
     case "/page":
       noteEnd(ctx, "page");

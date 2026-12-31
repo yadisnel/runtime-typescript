@@ -5,16 +5,24 @@ import { DOMException } from "./dom_exception.ts";
 export const LEFT_BY_CLIENT: i64 = 1;
 const TIME: i64 = 2;
 const END: i64 = 3;
+const CLIENT_LEFT = "The client has left";
 
 /** The error of the reason `left`; none for 0. */
 export function leftError(left: i64): DOMException | undefined {
   if (left === LEFT_BY_CLIENT) {
-    return new DOMException("The client has left", "AbortError");
+    return new DOMException(CLIENT_LEFT, "AbortError");
   }
   if (left === TIME) {
     return new DOMException("The time of the request is over", "TimeoutError");
   }
   return left === END ? new DOMException("The request has ended", "AbortError") : undefined;
+}
+
+/** Whether `error` says that the client of a request has left, which is no failure of the program. */
+export function isClientLeft(error: unknown): boolean {
+  return error instanceof DOMException &&
+    error.name === "AbortError" &&
+    error.message === CLIENT_LEFT;
 }
 
 /**

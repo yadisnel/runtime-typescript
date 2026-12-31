@@ -117,7 +117,9 @@ fn unhandled(rejection: &Rejection) {
         return;
     }
     let core = rt_gc::core_ctx::with(rt_gc::core_ctx::CoreContext::core_id);
-    eprintln!("error: core {core}: a promise was rejected and nothing handles it: {text}");
+    rt_abi::console_entry::complain(&format!(
+        "error: core {core}: a promise was rejected and nothing handles it: {text}"
+    ));
 }
 
 /// Gives every core what compiled code needs, from its start on: the heap and the arenas within the memory per core,

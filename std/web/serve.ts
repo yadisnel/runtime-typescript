@@ -5,6 +5,7 @@ import { Ctx } from "./context.ts";
 import { drafts } from "./drafts.ts";
 import { HttpError, statusOf } from "./http_error.ts";
 import { tell } from "./insights.ts";
+import { isClientLeft } from "./left.ts";
 import {
   requestAnswer,
   requestFail,
@@ -27,6 +28,8 @@ const ADDRESS = 3;
 /** The methods whose requests have no body: one that comes is not for the program. */
 const WITHOUT_BODY = ["GET", "HEAD"];
 const INTERNAL_ERROR = 500;
+/** The status of the line of a request whose client did not wait for its answer. */
+const CLIENT_LEFT = 499;
 /** The header with the place of a body that the request keeps. No client gets it. */
 const KEPT_BODY = ":body";
 const PROBLEM_TYPE = "application/problem+json";
@@ -112,6 +115,11 @@ function texts(headers: Iterable<[string, string]>): string[] {
 }
 
 function fail(id: number, ctx: Ctx, served: Served, error: unknown): void {
+  if (isClientLeft(error)) {
+    served.status = CLIENT_LEFT;
+    requestFail(id, CLIENT_LEFT, "", [], "");
+    return;
+  }
   const status = Number(statusOf(error));
   served.status = status;
   if (status >= INTERNAL_ERROR) {

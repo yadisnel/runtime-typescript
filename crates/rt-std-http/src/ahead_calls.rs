@@ -56,7 +56,7 @@ fn found(own: &Own, request: &Request) -> Option<Response> {
     Some(match read(&file) {
         Ok(body) => Response { body, ..response },
         Err(error) => {
-            eprintln!("error: the asset `{path}` cannot be read: {error}");
+            rt_abi::console_entry::complain(&format!("error: the asset `{path}` cannot be read: {error}"));
             Response::problem(INTERNAL_SERVER_ERROR)
         }
     })
