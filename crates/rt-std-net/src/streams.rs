@@ -209,6 +209,13 @@ pub(crate) async fn write(id: i64, data: Vec<u8>) -> Given {
     written.map(|()| Answer::default()).map_err(NetError::of("write", ""))
 }
 
+pub(crate) fn stop_writes(id: i64) {
+    if let Ok(stream) = stream(id, "write") {
+        stream.stop_writes();
+    }
+}
+
+/// Closing twice does nothing.
 pub(crate) async fn close(id: i64) -> Given {
     let Some(stream) = OPEN.with_borrow_mut(|open| open.streams.take(id)) else { return Ok(Answer::default()) };
     stream.close().await.map(|()| Answer::default()).map_err(NetError::of("close", ""))

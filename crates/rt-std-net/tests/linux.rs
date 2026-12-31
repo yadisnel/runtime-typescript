@@ -7,6 +7,8 @@ rt_runtime::use_engine_allocator!();
 
 #[path = "calls/mod.rs"]
 mod checks;
+#[path = "calls/ends.rs"]
+mod ends;
 #[path = "dns/server.rs"]
 mod server;
 
@@ -127,6 +129,7 @@ fn run_case(name: &str) -> i32 {
         check().await;
         check_unasked().await;
         Box::pin(check_calls()).await;
+        Box::pin(ends::check_ends()).await;
         checks::secured::check_options(&checks::secured::Parties::new()).await;
         // As the end of a core does, while there is a reactor.
         (rt_std_net::calls::MODULE.stop)();

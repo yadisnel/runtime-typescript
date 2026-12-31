@@ -15,6 +15,7 @@ import {
   SET_KEEP_ALIVE,
   SET_NO_DELAY,
   SHUTDOWN,
+  STOP_WRITES,
   WRITE,
 } from "./calls.ts";
 
@@ -96,6 +97,11 @@ export class Wire {
 
   shutdown(how: Side): void {
     doneNow(this.#call(SHUTDOWN).number(numberOfSide(how)));
+  }
+
+  /** Makes the writes in progress fail: the other side may read no more. */
+  stopWrites(): void {
+    doneNow(this.#call(STOP_WRITES));
   }
 
   async close(): Promise<void> {

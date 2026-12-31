@@ -24,6 +24,10 @@ export function readableOf(wire: Wire): ReadableStream<Uint8Array> {
 /** What goes. Its end tells the other side that nothing more comes; `abort` closes the connection. */
 export function writableOf(wire: Wire): WritableStream<Uint8Array> {
   return new WritableStream<Uint8Array>({
+    // `abort` waits for the write in progress, which waits for the other side.
+    start: (controller) => {
+      controller.signal.addEventListener("abort", () => wire.stopWrites(), { once: true });
+    },
     write: async (part) => {
       await wire.write(part);
     },

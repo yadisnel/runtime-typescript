@@ -82,10 +82,12 @@ pub enum Operation {
     NewServer,
     /// Takes a configuration, a certificate, its key and an OCSP response.
     Reload,
+    /// Takes a connection, whose writes in progress fail. One that is closed has none.
+    StopWrites,
 }
 
 impl Operation {
-    const ALL: [Self; 28] = [
+    const ALL: [Self; 29] = [
         Self::Connect,
         Self::ConnectUnix,
         Self::Read,
@@ -114,6 +116,7 @@ impl Operation {
         Self::AcceptTls,
         Self::NewServer,
         Self::Reload,
+        Self::StopWrites,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -173,6 +176,10 @@ fn now(asked: Asked) -> Ended {
         }
         Operation::NewServer => secured::new_server(&mut given),
         Operation::Reload => secured::reload(&mut given),
+        Operation::StopWrites => {
+            streams::stop_writes(given.number());
+            Ok(Answer::default())
+        }
         _ => Err(NetError::closed("call")),
     };
     answer.map_err(|error| failed(&error))

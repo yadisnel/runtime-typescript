@@ -34,6 +34,7 @@ export const UPGRADE: i64 = 24;
 export const ACCEPT_TLS: i64 = 25;
 export const NEW_SERVER: i64 = 26;
 export const RELOAD: i64 = 27;
+export const STOP_WRITES: i64 = 28;
 
 /** What the operations take for a number that was not given. */
 export const NONE: i64 = -1;

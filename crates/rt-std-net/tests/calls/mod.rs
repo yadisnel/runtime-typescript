@@ -8,10 +8,10 @@ use rt_abi::calls::{Answer, Asked, Buffer, Ended};
 use rt_std_net::calls::{MODULE, Operation, serve};
 
 /// A number that the program did not give.
-const NONE: i64 = -1;
-const LOCAL: &str = "127.0.0.1";
+pub const NONE: i64 = -1;
+pub const LOCAL: &str = "127.0.0.1";
 
-fn asked(operation: Operation, numbers: &[i64], texts: &[&str], data: &[u8]) -> Asked {
+pub fn asked(operation: Operation, numbers: &[i64], texts: &[&str], data: &[u8]) -> Asked {
     Asked {
         id: 0,
         operation: operation as i64,
@@ -21,21 +21,21 @@ fn asked(operation: Operation, numbers: &[i64], texts: &[&str], data: &[u8]) -> 
     }
 }
 
-fn now(operation: Operation, numbers: &[i64], texts: &[&str]) -> Ended {
+pub fn now(operation: Operation, numbers: &[i64], texts: &[&str]) -> Ended {
     (MODULE.now)(asked(operation, numbers, texts, b""))
 }
 
-async fn waited(operation: Operation, numbers: &[i64], texts: &[&str]) -> Ended {
+pub async fn waited(operation: Operation, numbers: &[i64], texts: &[&str]) -> Ended {
     serve(asked(operation, numbers, texts, b"")).await
 }
 
 /// The code and the system call of a call that failed.
-fn failure(ended: Ended) -> (String, String) {
+pub fn failure(ended: Ended) -> (String, String) {
     let texts = ended.expect_err("a failure").texts;
     (texts[1].clone(), texts[2].clone())
 }
 
-fn error(code: &str, syscall: &str) -> (String, String) {
+pub fn error(code: &str, syscall: &str) -> (String, String) {
     (code.to_owned(), syscall.to_owned())
 }
 
