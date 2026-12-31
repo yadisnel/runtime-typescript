@@ -78,7 +78,8 @@ impl<S: Read + Write> Client<S> {
     /// When the bytes are not such an answer.
     pub fn answer_of_bytes(&mut self) -> (Answer, Vec<u8>) {
         let line = self.line();
-        let status = line.strip_prefix("HTTP/1.1 ").and_then(|rest| rest.get(..3)).and_then(|code| code.parse().ok());
+        let after = ["HTTP/1.1 ", "HTTP/1.0 "].iter().find_map(|version| line.strip_prefix(version));
+        let status = after.and_then(|rest| rest.get(..3)).and_then(|code| code.parse().ok());
         let status = status.unwrap_or_else(|| panic!("no status in {line:?}"));
         let mut headers = Vec::new();
         loop {
