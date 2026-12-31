@@ -1,6 +1,7 @@
 //! Modules: one function per module that runs its top level, in post-order of the imports, and the flags
 //! of the bindings that something may read before their declaration runs.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use rtc_analysis::Analysis;
@@ -183,6 +184,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         object_names: HashMap::new(),
         adapters: HashMap::new(),
         open_types: Vec::new(),
+        compared: RefCell::default(),
         value_types: HashMap::new(),
         shape_types: HashMap::new(),
         holders: HashMap::new(),

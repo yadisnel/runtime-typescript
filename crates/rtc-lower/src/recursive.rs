@@ -70,9 +70,19 @@ impl ModuleCx<'_> {
         holders.find(|(_, held)| self.fits(source, held))
     }
 
-    /// Whether a `member` can be a `target` through one of those shapes.
+    /// Whether a `member` can be a `target` through one of those shapes. Two types that name themselves have the same pair
+    /// inside, as the lists of `A = string | A[]` and of `B = string | number | B[]`: what is being asked is taken for
+    /// true there, and what is beside it answers.
     pub fn fits_held(&self, member: &Type, target: &Type) -> bool {
-        self.held(member).is_some_and(|held| self.fits(&held, target)) || self.holder_in(member, target).is_some()
+        let pair = (member.clone(), target.clone());
+        if self.compared.borrow().contains(&pair) {
+            return true;
+        }
+        self.compared.borrow_mut().push(pair);
+        let fits =
+            self.held(member).is_some_and(|held| self.fits(&held, target)) || self.holder_in(member, target).is_some();
+        self.compared.borrow_mut().pop();
+        fits
     }
 }
 

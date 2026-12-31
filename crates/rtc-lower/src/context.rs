@@ -173,6 +173,8 @@ pub(crate) struct ModuleCx<'a> {
     pub adapters: HashMap<String, String>,
     /// The types whose IR type is being found, outermost first.
     pub open_types: Vec<TypeId>,
+    /// The types that `fits_held` compares now, a member and its target.
+    pub compared: RefCell<Vec<(Type, Type)>>,
     /// The IR type of each concrete type that was asked for while none of those was open. A type with many properties
     /// is asked for by each function that reads one of its objects.
     pub value_types: HashMap<TypeId, Type>,
