@@ -93,7 +93,7 @@ fn text(text: &str) -> Message {
 fn messages_go_and_come_until_this_side_ends() {
     let (port, thread) = server(|stream| echo(stream, "hello"));
     let socket = connect(port).expect("a WebSocket");
-    assert_eq!((socket.agreed().protocol.as_deref(), socket.agreed().compress), (Some("b"), true));
+    assert_eq!((socket.agreed().protocol.as_deref(), socket.agreed().compress), (Some("b"), Some(15)));
     assert_eq!(run(socket.next()), Ok(text("hello")), "it came with the answer");
     for message in [text("héllo"), text(&"long ".repeat(50_000)), Message::Binary(vec![0, 255, 7])] {
         run(socket.send(&message)).expect("an open connection");

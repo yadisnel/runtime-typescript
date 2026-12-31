@@ -1,5 +1,6 @@
 //! WebSocket, with the examples of RFC 6455 and RFC 7692.
 
+use rt_deflate::{Inflater, Status};
 use rt_std_http::ws::handshake::{Agreed, Refused, Request, accept};
 use rt_std_http::ws::{Conn, Event, SendError, Settings, Side, close};
 
@@ -8,7 +9,7 @@ fn mask() -> [u8; 4] {
 }
 
 fn conn(side: Side, compress: bool) -> Conn {
-    Conn::new(Settings { side, compress, max_message: 1000 })
+    Conn::new(Settings { side, compress: compress.then_some(15), max_message: 1000 })
 }
 
 fn server() -> Conn {
@@ -70,7 +71,7 @@ fn the_examples_of_compressed_messages() {
 
 #[test]
 fn messages_of_every_length_arrive_byte_by_byte() {
-    for compress in [false, true] {
+    for compress in [None, Some(8), Some(15)] {
         let settings = |side| Settings { side, compress, max_message: 1 << 20 };
         let (mut one, mut other) = (Conn::new(settings(Side::Client(mask))), Conn::new(settings(Side::Server)));
         for length in [0_u32, 1, 125, 126, 127, 65_535, 65_536, 70_000] {
@@ -79,7 +80,7 @@ fn messages_of_every_length_arrive_byte_by_byte() {
             one.send_binary(&data).expect("open");
             let sent = one.take_output();
             let got: Vec<Event> = sent.chunks(7).flat_map(|part| other.feed(part)).collect();
-            assert!(got == [Event::Binary(data.clone())], "{length} bytes, compressed {compress}");
+            assert!(got == [Event::Binary(data.clone())], "{length} bytes, compressed {compress:?}");
             other.send_binary(&data).expect("open");
             assert!(one.feed(&other.take_output()) == [Event::Binary(data)], "{length} bytes back");
         }
@@ -162,12 +163,28 @@ fn a_frame_that_breaks_the_protocol_ends_the_connection() {
 
 #[test]
 fn a_compressed_message_has_the_limit_of_what_it_says() {
-    let mut one = Conn::new(Settings { side: Side::Client(mask), compress: true, max_message: 1 << 20 });
+    let mut one = Conn::new(Settings { side: Side::Client(mask), compress: Some(15), max_message: 1 << 20 });
     one.send_text(&"a".repeat(1001)).expect("open");
     let sent = one.take_output();
     assert!(matches!(conn(Side::Server, true).feed(&sent)[..], [Event::Close { code: 1009, .. }]));
     let broken = conn(Side::Server, true).feed(&frame(0xc1, &[0xff, 0xff]));
     assert!(matches!(broken[..], [Event::Close { code: 1007, .. }]));
+}
+
+/// A reader that keeps its window, as the one of zlib, reads nothing after a final block (RFC 7692, section 7.2.3).
+#[test]
+fn no_compressed_message_ends_the_stream_of_its_reader() {
+    let mut one = conn(Side::Server, true);
+    let mut reader = Inflater::with_limit(1 << 20);
+    let text = "a message ".repeat(50);
+    for _ in 0..3 {
+        one.send_text(&text).expect("open");
+        let sent = one.take_output();
+        assert_eq!((sent[0], usize::from(sent[1])), (0xc1, sent.len() - 2), "one frame, which is short");
+        let mut got = Vec::new();
+        let (_, status) = reader.feed(&[&sent[2..], &[0, 0, 0xff, 0xff]].concat(), &mut got).expect("a stream");
+        assert_eq!((got, status == Status::Done), (text.as_bytes().to_vec(), false));
+    }
 }
 
 fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -198,7 +215,7 @@ fn the_handshake_of_the_standard() {
         ("Sec-WebSocket-Protocol", "superchat"),
     ];
     assert_eq!(answer, fields(&expected));
-    assert_eq!(agreed, Agreed { protocol: Some("superchat".to_owned()), compress: false });
+    assert_eq!(agreed, Agreed { protocol: Some("superchat".to_owned()), compress: None });
 }
 
 #[test]
@@ -220,7 +237,7 @@ fn a_request_that_is_not_of_a_websocket_is_refused() {
 fn both_sides_agree_on_the_protocol_and_the_compression() {
     let request = Request::new([7; 16], names(&["a", "b"]), true);
     let (answer, agreed) = accept("GET", &request.fields(), &names(&["b"]), true).expect("a WebSocket");
-    assert_eq!(agreed, Agreed { protocol: Some("b".to_owned()), compress: true });
+    assert_eq!(agreed, Agreed { protocol: Some("b".to_owned()), compress: Some(15) });
     assert_eq!(request.check(101, &answer), Ok(agreed));
     let (plain, _) = accept("GET", &request.fields(), &[], false).expect("a WebSocket");
     assert_eq!(request.check(101, &plain), Ok(Agreed::default()));
@@ -237,10 +254,28 @@ fn both_sides_agree_on_the_protocol_and_the_compression() {
         (101, with("Sec-WebSocket-Protocol", "c")),
         (101, with("Sec-WebSocket-Extensions", "x-other")),
         (101, with("Sec-WebSocket-Extensions", "permessage-deflate")),
+        (
+            101,
+            with("Sec-WebSocket-Extensions", "permessage-deflate; server_no_context_takeover; client_max_window_bits"),
+        ),
+        (
+            101,
+            with(
+                "Sec-WebSocket-Extensions",
+                "permessage-deflate; server_no_context_takeover; server_max_window_bits=7",
+            ),
+        ),
     ];
     for (status, fields) in wrong {
         assert!(matches!(request.check(status, &fields), Err(Refused::Answer(_))), "{status} {fields:?}");
     }
+    let window = |rest: &str| {
+        let answer = format!("permessage-deflate; server_no_context_takeover{rest}");
+        request.check(101, &with("Sec-WebSocket-Extensions", &answer)).expect("a WebSocket").compress
+    };
+    assert_eq!(window(""), Some(15));
+    assert_eq!(window("; client_max_window_bits=9"), Some(9));
+    assert_eq!(window("; server_max_window_bits=9"), Some(15), "it is the one of the messages of the server");
 }
 
 /// RFC 7692, section 7.1.
@@ -248,23 +283,33 @@ fn both_sides_agree_on_the_protocol_and_the_compression() {
 fn a_compression_that_the_server_cannot_do_is_passed_over() {
     let compresses = |offer: &str| {
         let asked = [fields(&ASKED), fields(&[("Sec-WebSocket-Extensions", offer)])].concat();
-        accept("GET", &asked, &[], true).expect("a WebSocket").1.compress
+        let (answer, agreed) = accept("GET", &asked, &[], true).expect("a WebSocket");
+        let window = agreed.compress?;
+        let extension = answer.iter().find(|(name, _)| name == "Sec-WebSocket-Extensions").expect("its extension");
+        assert_eq!(extension.1.contains("server_max_window_bits"), offer.contains("server_max_window_bits"), "{offer}");
+        assert!(
+            !extension.1.contains("server_max") || extension.1.ends_with(&format!("server_max_window_bits={window}"))
+        );
+        Some(window)
     };
-    for offer in [
-        "permessage-deflate",
-        "permessage-deflate; client_max_window_bits",
-        "x, permessage-deflate; client_max_window_bits=10; server_max_window_bits=15",
-        "permessage-deflate; server_max_window_bits=10, permessage-deflate",
+    for (offer, window) in [
+        ("permessage-deflate", 15),
+        ("permessage-deflate; client_max_window_bits", 15),
+        ("x, permessage-deflate; client_max_window_bits=10; server_max_window_bits=15", 15),
+        ("permessage-deflate; server_max_window_bits=\"10\", permessage-deflate", 10),
+        ("permessage-deflate; server_max_window_bits=8", 8),
     ] {
-        assert!(compresses(offer), "{offer}");
+        assert_eq!(compresses(offer), Some(window), "{offer}");
     }
     for offer in [
-        "permessage-deflate; server_max_window_bits=10",
+        "permessage-deflate; server_max_window_bits",
+        "permessage-deflate; server_max_window_bits=7",
+        "permessage-deflate; server_max_window_bits=09",
         "permessage-deflate; client_max_window_bits=16",
         "permessage-deflate; other",
         "permessage-deflate; client_no_context_takeover; client_no_context_takeover",
         "permessage-deflate; server_no_context_takeover=1",
     ] {
-        assert!(!compresses(offer), "{offer}");
+        assert_eq!(compresses(offer), None, "{offer}");
     }
 }

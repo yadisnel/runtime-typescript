@@ -375,7 +375,7 @@ async fn connect(mut given: Arguments) -> Given {
     let target = Target { is_tls, host, port, path, headers, protocols, compress, tls };
     let socket = Socket::connect(&target, max_message, limit).await?;
     let protocol = socket.agreed().protocol.clone().unwrap_or_default();
-    let compress = socket.agreed().compress.into();
+    let compress = socket.agreed().compress.is_some().into();
     let id = OPEN.with_borrow_mut(|open| open.sockets.add(Rc::new(socket)));
     let mut answer = Answer::of_numbers(vec![id, compress]);
     answer.texts.push(protocol);

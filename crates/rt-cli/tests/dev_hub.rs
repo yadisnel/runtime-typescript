@@ -46,7 +46,7 @@ impl Page {
         let mut stream = UnixStream::connect(folder.hub()).expect("rt dev answers");
         stream.set_read_timeout(Some(LONG)).expect("a time");
         stream.write_all(SOCKET_LINE.as_bytes()).expect("written");
-        let settings = Settings { side: Side::Client(|| [1, 2, 3, 4]), compress: false, max_message: 1 << 20 };
+        let settings = Settings { side: Side::Client(|| [1, 2, 3, 4]), compress: None, max_message: 1 << 20 };
         Self { protocol: Conn::new(settings), stream, events: Vec::new() }
     }
 

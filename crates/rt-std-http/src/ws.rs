@@ -68,8 +68,8 @@ pub enum Side {
 pub struct Settings {
     /// The side.
     pub side: Side,
-    /// Whether the two sides agreed on `permessage-deflate`.
-    pub compress: bool,
+    /// When the two sides agreed on `permessage-deflate`, the window of what this one sends: the power of two of its bytes.
+    pub compress: Option<u8>,
     /// The most bytes of a message, decompressed.
     pub max_message: usize,
 }
@@ -246,7 +246,7 @@ impl Conn {
         if self.has_sent_close || self.is_done {
             return Err(SendError::Closed);
         }
-        let shorter = self.settings.compress.then(|| deflate::compress(data));
+        let shorter = self.settings.compress.map(|bits| deflate::compress(data, bits));
         match shorter.filter(|shorter| shorter.len() < data.len()) {
             Some(shorter) => self.write_frame(RSV1 | opcode, &shorter),
             None => self.write_frame(opcode, data),
@@ -380,7 +380,7 @@ impl Conn {
         // The first frame of a message says whether it is compressed (RFC 7692, section 6).
         let starts = matches!(header.opcode(), opcode::TEXT | opcode::BINARY);
         let is_compressed = header.first & RSV1 != 0;
-        if header.first & RSV2_AND_3 != 0 || (is_compressed && !(starts && self.settings.compress)) {
+        if header.first & RSV2_AND_3 != 0 || (is_compressed && !(starts && self.settings.compress.is_some())) {
             return wrong("a reserved bit");
         }
         if header.is_control() {

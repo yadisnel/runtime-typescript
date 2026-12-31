@@ -172,6 +172,8 @@ fn common_prefix(older: &[u8], newer: &[u8], max: usize) -> usize {
 pub struct Deflater {
     level: u8,
     p: Params,
+    /// How far back a match goes.
+    window: usize,
     /// History (up to `WINDOW` already compressed bytes) followed by the pending input.
     buf: Vec<u8>,
     /// Position in `buf` of the first uncompressed byte.
@@ -188,10 +190,17 @@ impl Deflater {
     /// Compressor of level `level` (0 = stored, 1 = fast … 9 = best compression).
     #[must_use]
     pub fn new(level: u8) -> Deflater {
+        Self::with_window(level, WINDOW)
+    }
+
+    /// The same for a decoder that keeps the last `window` bytes, [`WINDOW`] at most.
+    #[must_use]
+    pub fn with_window(level: u8, window: usize) -> Deflater {
         let level = level.min(9);
         Deflater {
             level,
             p: params(level),
+            window: window.min(WINDOW),
             buf: Vec::new(),
             start: 0,
             base: 0,
@@ -264,7 +273,7 @@ impl Deflater {
     /// computed modulo 2³², so it stays right after the first 4 GiB of the stream.
     fn back(&self, i: usize, cand: u32) -> Option<usize> {
         let dist = low32(self.base + i as u64).wrapping_sub(cand - 1) as usize;
-        ((1..=WINDOW).contains(&dist) && dist <= i).then_some(dist)
+        ((1..=self.window).contains(&dist) && dist <= i).then_some(dist)
     }
 
     /// Best match at `i` (up to `end`) better than `min_len`: (length, distance).
@@ -630,6 +639,26 @@ mod tests {
         d.feed(data, &mut out);
         d.finish(&mut out);
         out
+    }
+
+    #[test]
+    fn a_match_goes_no_further_than_the_window() {
+        let block: Vec<u8> = (0..=255).chain((0..=255).rev()).collect();
+        let data = block.repeat(4);
+        let size = |window: usize| {
+            [1, 6].map(|level| {
+                let mut d = Deflater::with_window(level, window);
+                let mut out = Vec::new();
+                d.feed(&data, &mut out);
+                d.finish(&mut out);
+                assert_eq!(crate::inflate(&out).expect("a stream"), data);
+                out.len()
+            })
+        };
+        // The block comes again 512 bytes later.
+        assert!(size(512).iter().all(|size| *size < data.len() / 2), "{:?}", size(512));
+        assert!(size(511).iter().all(|size| *size > data.len() / 2), "{:?}", size(511));
+        assert_eq!(size(usize::MAX), size(WINDOW));
     }
 
     #[test]

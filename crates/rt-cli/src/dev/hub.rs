@@ -258,7 +258,7 @@ fn serve(state: &Mutex<State>, stream: &UnixStream, reloads: bool) {
 /// Adds a page and tells it what there is.
 fn open(state: &Mutex<State>, stream: &UnixStream, reloads: bool) -> Option<u64> {
     stream.set_write_timeout(Some(PATIENCE)).ok()?;
-    let settings = Settings { side: Side::Server, compress: false, max_message: MAX_MESSAGE };
+    let settings = Settings { side: Side::Server, compress: None, max_message: MAX_MESSAGE };
     let mut state = locked(state);
     state.next += 1;
     let mut page = Page { number: state.next, protocol: Conn::new(settings), stream: stream.try_clone().ok()? };

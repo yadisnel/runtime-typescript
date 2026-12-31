@@ -35,11 +35,11 @@ const HANDSHAKE: [&str; 10] = [
 ];
 
 fn client() -> Conn {
-    Conn::new(Settings { side: Side::Client(|| [1, 2, 3, 4]), compress: false, max_message: MAX_MESSAGE })
+    Conn::new(Settings { side: Side::Client(|| [1, 2, 3, 4]), compress: None, max_message: MAX_MESSAGE })
 }
 
 fn accepted(max_buffered: usize, idle_ms: Option<u64>) -> Accepted {
-    let settings = Settings { side: Side::Server, compress: false, max_message: 100 };
+    let settings = Settings { side: Side::Server, compress: None, max_message: 100 };
     Accepted::new(0, settings, Options { max_buffered, idle_ms })
 }
 

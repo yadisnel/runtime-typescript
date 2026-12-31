@@ -58,7 +58,7 @@ fn page(dev: &Dev) -> impl FnMut() -> String + use<> {
     let mut stream = UnixStream::connect(dev.sockets.join("hub")).expect("rt dev answers");
     stream.set_read_timeout(Some(LONG)).expect("a time");
     stream.write_all(SOCKET_LINE.as_bytes()).expect("written");
-    let settings = Settings { side: Side::Client(|| [0; 4]), compress: false, max_message: 1 << 20 };
+    let settings = Settings { side: Side::Client(|| [0; 4]), compress: None, max_message: 1 << 20 };
     let mut protocol = Conn::new(settings);
     let mut events = Vec::new();
     move || {

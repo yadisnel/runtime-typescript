@@ -60,7 +60,7 @@ impl Socket {
         let fields: Vec<String> = fields.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
         write!(stream, "HTTP/1.1 101 Switching Protocols\r\n{}\r\n", fields.concat()).expect("the client reads");
         stream.set_nodelay(true).expect("a connection");
-        let conn = Conn::new(Settings { side: Side::Server, compress: false, max_message: MAX_MESSAGE });
+        let conn = Conn::new(Settings { side: Side::Server, compress: None, max_message: MAX_MESSAGE });
         Self { stream, conn }
     }
 

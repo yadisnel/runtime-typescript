@@ -12,6 +12,11 @@ const VERSION: &str = "13";
 const DEFLATE: &str = "permessage-deflate";
 /// The parameters by which each side forgets the window after each message (RFC 7692, section 7.1.1).
 const FORGET: [&str; 2] = ["server_no_context_takeover", "client_no_context_takeover"];
+/// The parameters with the window of what each side sends, as a power of two (RFC 7692, section 7.1.2).
+const SERVER_WINDOW: &str = "server_max_window_bits";
+const CLIENT_WINDOW: &str = "client_max_window_bits";
+const SMALLEST_WINDOW: u8 = 8;
+const LARGEST_WINDOW: u8 = 15;
 /// The bytes of a key.
 pub const KEY: usize = 16;
 
@@ -30,8 +35,8 @@ type Fields = Vec<(String, String)>;
 pub struct Agreed {
     /// The protocol of the program, if they chose one.
     pub protocol: Option<String>,
-    /// Whether the messages may be compressed.
-    pub compress: bool,
+    /// When the messages may be compressed, the window of what this side sends: the power of two of its bytes.
+    pub compress: Option<u8>,
 }
 
 /// Why a request or an answer starts no WebSocket.
@@ -93,33 +98,52 @@ fn field(name: &str, value: impl Into<String>) -> (String, String) {
     (name.to_owned(), value.into())
 }
 
-/// Whether `offer`, an element of `Sec-WebSocket-Extensions`, is a compression that this crate can do. A server that is
-/// asked to use a window of another size cannot: its compressor has one size.
-fn is_possible(offer: &str) -> bool {
-    let mut parts = offer.split(';').map(str::trim);
-    if parts.next() != Some(DEFLATE) {
-        return false;
-    }
-    let mut seen = Vec::new();
-    parts.all(|part| {
-        let (name, value) =
-            part.split_once('=').map_or((part, None), |(name, value)| (name.trim(), Some(value.trim())));
-        let is_new = !seen.contains(&name);
-        seen.push(name);
-        is_new
-            && match (name, value) {
-                // Any window of the client is right: the one here is the largest.
-                ("client_max_window_bits", None) => true,
-                ("client_max_window_bits", Some(bits)) => is_window(bits),
-                ("server_max_window_bits", Some(bits)) => bits.trim_matches('"') == "15",
-                (name, None) => FORGET.contains(&name),
-                _ => false,
-            }
-    })
+/// What an element of `Sec-WebSocket-Extensions` says of a compression that this crate can do.
+#[derive(Default)]
+struct Deflate<'a> {
+    /// The names of its parameters.
+    names: Vec<&'a str>,
+    /// The largest window of what the server sends.
+    server: Option<u8>,
+    /// That of the client; in an offer it may have no size.
+    client: Option<u8>,
 }
 
-fn is_window(bits: &str) -> bool {
-    matches!(bits.trim_matches('"'), "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15")
+/// The compression that `element` is; none when it is another extension, or one with other parameters.
+fn deflate_of(element: &str) -> Option<Deflate<'_>> {
+    let mut parts = element.split(';').map(str::trim);
+    if parts.next() != Some(DEFLATE) {
+        return None;
+    }
+    let mut found = Deflate::default();
+    for part in parts {
+        let (name, value) =
+            part.split_once('=').map_or((part, None), |(name, value)| (name.trim(), Some(value.trim())));
+        if found.names.contains(&name) {
+            return None;
+        }
+        found.names.push(name);
+        match (name, value) {
+            (SERVER_WINDOW, Some(bits)) => found.server = Some(window(bits)?),
+            (CLIENT_WINDOW, Some(bits)) => found.client = Some(window(bits)?),
+            (CLIENT_WINDOW, None) => {}
+            (name, None) if FORGET.contains(&name) => {}
+            _ => return None,
+        }
+    }
+    Some(found)
+}
+
+fn window(bits: &str) -> Option<u8> {
+    let bits = bits.trim_matches('"');
+    let is_number = !bits.starts_with(['0', '+']);
+    bits.parse().ok().filter(|bits| is_number && (SMALLEST_WINDOW..=LARGEST_WINDOW).contains(bits))
+}
+
+/// Whether a client can read what the server answers: without its promise, each message could need the ones before it. The
+/// window of an answer has a size.
+fn is_answer(deflate: &Deflate<'_>) -> bool {
+    deflate.names.contains(&FORGET[0]) && (deflate.client.is_some() || !deflate.names.contains(&CLIENT_WINDOW))
 }
 
 /// The compression with the two parameters of [`FORGET`].
@@ -152,12 +176,15 @@ pub fn accept(
     }
     let offered = |protocol: &&String| list(fields, SEC_PROTOCOL).any(|name| name == *protocol);
     let protocol = protocols.iter().find(offered).cloned();
-    let compress = compress && list(fields, SEC_EXTENSIONS).any(is_possible);
+    let deflate = if compress { list(fields, SEC_EXTENSIONS).find_map(deflate_of) } else { None };
     let mut answer = vec![field(UPGRADE, "websocket"), field(CONNECTION, UPGRADE), field(SEC_ACCEPT, accept_of(key))];
     answer.extend(protocol.iter().map(|protocol| field(SEC_PROTOCOL, protocol)));
-    if compress {
-        answer.push(field(SEC_EXTENSIONS, deflate_offer()));
+    if let Some(deflate) = &deflate {
+        // A client that names a window needs it in the answer.
+        let window = deflate.server.map(|bits| format!("; {SERVER_WINDOW}={bits}")).unwrap_or_default();
+        answer.push(field(SEC_EXTENSIONS, deflate_offer() + &window));
     }
+    let compress = deflate.map(|deflate| deflate.server.unwrap_or(LARGEST_WINDOW));
     Ok((answer, Agreed { protocol, compress }))
 }
 
@@ -189,7 +216,8 @@ impl Request {
             fields.push(field(SEC_PROTOCOL, self.protocols.join(", ")));
         }
         if self.compress {
-            fields.push(field(SEC_EXTENSIONS, deflate_offer()));
+            // The server may ask for messages with a smaller window.
+            fields.push(field(SEC_EXTENSIONS, format!("{}; {CLIENT_WINDOW}", deflate_offer())));
         }
         fields
     }
@@ -216,11 +244,13 @@ impl Request {
         }
         let extensions: Vec<&str> = list(fields, SEC_EXTENSIONS).collect();
         let compress = match extensions.as_slice() {
-            [] => false,
-            // Without the promise of the server, each message could need the ones before it.
-            [one] if self.compress && is_possible(one) && one.contains(FORGET[0]) => true,
-            _ => return wrong("an extension that was not offered"),
+            [one] if self.compress => deflate_of(one).filter(is_answer),
+            _ => None,
         };
+        if compress.is_none() && !extensions.is_empty() {
+            return wrong("an extension that was not offered");
+        }
+        let compress = compress.map(|deflate| deflate.client.unwrap_or(LARGEST_WINDOW));
         Ok(Agreed { protocol, compress })
     }
 }
