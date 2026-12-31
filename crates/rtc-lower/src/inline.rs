@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use rtc_analysis::inline::Why;
+use rtc_analysis::inline::{MAX_SMALL_SIZE, Why};
 use rtc_analysis::model::Node;
 use rtc_analysis::parallel::{Here, Workers, in_parallel};
 use rtc_ir::{Function, Op, Program, Span, Value, import};
@@ -36,6 +36,8 @@ const MAX_WITH_CALLS: usize = 500;
 pub struct Marks {
     /// The calls, by the name of the module, the place and the function called, and why each one is inlined.
     calls: BTreeMap<(String, Span, String), Why>,
+    /// The calls through a value that the analysis inlines once the function that it holds has a name.
+    of_values: BTreeSet<(String, Span)>,
     /// The functions nothing else calls.
     once: BTreeSet<String>,
     /// The functions of the closures.
@@ -48,6 +50,7 @@ impl Marks {
     /// Adds what is inlined in another module.
     pub(crate) fn join(&mut self, next: Self) {
         self.calls.extend(next.calls);
+        self.of_values.extend(next.of_values);
         self.once.extend(next.once);
         self.closures.extend(next.closures);
         self.keeps_named |= next.keeps_named;
@@ -62,6 +65,13 @@ impl Marks {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.calls.is_empty() && self.closures.is_empty()
+    }
+
+    /// Notes that the call through a value at `span` of `module` calls `function` by its name now.
+    pub(crate) fn name_call(&mut self, module: &str, span: Span, function: &str) {
+        if self.of_values.contains(&(module.to_owned(), span)) {
+            self.calls.insert((module.to_owned(), span, function.to_owned()), Why::Small);
+        }
     }
 
     /// Whether the code of `function`, that of a closure, runs where the closure is called.
@@ -81,6 +91,17 @@ impl FunctionCx<'_, '_> {
         marks.calls.insert((self.cx.out.name.clone(), self.body.span, function.to_owned()), decision.why);
         if decision.why == Why::CalledOnce {
             marks.once.insert(function.to_owned());
+        }
+    }
+
+    /// Notes that the call through a value being lowered is inlined if the function gets a name, when the analysis says
+    /// so. Its binding still holds the function, so a long one that nothing else calls would have its code twice.
+    pub fn mark_call_of_value(&self) {
+        let node = Node::new(self.cx.file, self.source);
+        let shared = self.cx.shared;
+        let decision = shared.analysis.inlining.get(&node).filter(|decision| decision.inline);
+        if decision.is_some_and(|decision| shared.model.functions[decision.function].size < MAX_SMALL_SIZE) {
+            shared.marks.borrow_mut().of_values.insert((self.cx.out.name.clone(), self.body.span));
         }
     }
 

@@ -42,6 +42,11 @@ pub fn shape(from: &Module, to: &mut Module, shape: u32) {
     Import::new(from, to).shape(shape);
 }
 
+/// Declares in `to` the function `name` of `from`, unless it has it.
+pub fn declaration(from: &Module, to: &mut Module, name: &str) {
+    Import::new(from, to).declare(name);
+}
+
 /// The numbers that `to` gives to what `from` declares.
 struct Import<'m> {
     from: &'m Module,

@@ -18,6 +18,15 @@ name, `this` or an assertion of its type, and one for each statement that branch
 | `async` functions and generators | never: they have a state of their own |
 | Release builds | the same limits, then LLVM's own inliner |
 
+## Functions that a binding holds
+
+A release build calls by its name the function that a binding of the top level always holds, as in
+`const area = (side: number) => side * side` or `i32.tryParse = …`, and then the limits above apply to the call. The
+binding is stored once in the program, by the code that starts the modules and on every path of it, and the function
+captures nothing. Its value stays in the binding, so one with 40 instructions or more is not inlined even if nothing
+else calls it. A development build calls it through its value: with another function in the binding, only the module
+of the binding is compiled again.
+
 ## Chains of `map` and `filter`
 
 `xs.map(f).filter(g)` over an array is one loop that makes only the last array. Each function runs for an element before

@@ -100,14 +100,12 @@ function checkRadix(radix: i32): void {
   }
 }
 
-/** Why `integerOf` or `isInteger` found no `T` in a text. */
-function failure(text: string, radix: i32, type: string): NumError {
-  return isInteger(text, radix) ? outOfRange(text, type) : notNumber(text, type);
-}
-
 /** The integer that a text is, or the error that says why it is none. */
 export function parsed<T extends IntType>(text: string, radix: i32, type: string): T | NumError {
   checkRadix(radix);
-  const value = isInteger(text, radix) ? integerOf<T>(text, radix) : null;
-  return value === null ? failure(text, radix, type) : value;
+  if (!isInteger(text, radix)) {
+    return notNumber(text, type);
+  }
+  const value = integerOf<T>(text, radix);
+  return value === null ? outOfRange(text, type) : value;
 }

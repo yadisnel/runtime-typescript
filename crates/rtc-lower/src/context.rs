@@ -481,8 +481,10 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
 
     /// Adds a call that gives a `ret`.
     pub fn call_op(&mut self, op: Op, ret: Type) -> Value {
-        if let Op::Call { function, .. } = &op {
-            self.mark_call(function);
+        match &op {
+            Op::Call { function, .. } => self.mark_call(function),
+            Op::CallIndirect { .. } => self.mark_call_of_value(),
+            _ => {}
         }
         if ret == Type::Void {
             self.body.effect(op);

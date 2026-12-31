@@ -89,6 +89,7 @@ mod literal_accessors;
 mod locals;
 mod matches;
 mod math;
+pub mod module_functions;
 pub mod module_numbers;
 mod modules;
 mod new_target;

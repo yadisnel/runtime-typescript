@@ -21,7 +21,8 @@ use rtc_comptime::find::find;
 use rtc_ir::printer::print;
 use rtc_lower::coverage::Counted;
 use rtc_lower::{
-    ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, module_numbers, preempt, stack_check,
+    ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, module_functions, module_numbers,
+    preempt, stack_check,
 };
 use rtc_types::ir::{Program, ServerFunction};
 use rtc_types::{APPLICATION, File};
@@ -195,6 +196,9 @@ impl Driver<'_> {
         let lowered = timings.stage(Stage::Lowering, || {
             let mut lowered = lower_with(analysis, files, options, (&calls, &workers));
             if lowered.unsupported.is_empty() {
+                if release {
+                    module_functions::run(&mut lowered.program, &mut lowered.inlined);
+                }
                 inline::run_with(&mut lowered.program, &lowered.inlined, &workers);
                 if release {
                     module_numbers::run(&mut lowered.program);

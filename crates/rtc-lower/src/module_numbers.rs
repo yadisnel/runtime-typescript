@@ -17,7 +17,9 @@ type Numbers = BTreeMap<String, Op>;
 /// Replaces the reads of the bindings of `program` whose number is known.
 pub fn run(program: &mut Program) {
     let starts = starts(program);
-    let once = stored_once(program);
+    // A boolean may be the one that says whether another binding has its value.
+    let is_number = |ty: &Type| matches!(ty, Type::F64 | Type::F32 | Type::I32 | Type::I64);
+    let once = stored_once(program, is_number);
     let mut known = Numbers::new();
     // A number may be of others: each turn knows those that the one before gave.
     loop {
@@ -33,7 +35,7 @@ pub fn run(program: &mut Program) {
 }
 
 /// The functions that run once, when the program starts.
-fn starts(program: &Program) -> BTreeSet<String> {
+pub(crate) fn starts(program: &Program) -> BTreeSet<String> {
     let waiting = match &program.initializers {
         Initializers::Each(names) => return names.iter().cloned().collect(),
         Initializers::Waiting(name) => name,
@@ -46,15 +48,14 @@ fn starts(program: &Program) -> BTreeSet<String> {
     called.chain([waiting.clone()]).collect()
 }
 
-/// The bindings with a number that the program stores in one place.
-fn stored_once(program: &Program) -> BTreeSet<String> {
+/// The bindings of a type that `is_asked` accepts and that the program stores in one place.
+pub(crate) fn stored_once(program: &Program, is_asked: impl Fn(&Type) -> bool) -> BTreeSet<String> {
     let mut stores: BTreeMap<&str, usize> = BTreeMap::new();
     for module in &program.modules {
         for op in module.functions.iter().flat_map(ops) {
             if let Op::StoreGlobal { global, .. } = op {
                 let global = &module.globals[*global as usize];
-                // A boolean may be the one that says whether another has its value.
-                if matches!(global.ty, Type::F64 | Type::F32 | Type::I32 | Type::I64) {
+                if is_asked(&global.ty) {
                     *stores.entry(&global.name).or_default() += 1;
                 }
             }
@@ -120,7 +121,7 @@ fn arithmetic(op: BinaryOp, args: [Option<f64>; 2]) -> Option<Op> {
 }
 
 /// Whether `function` does not return without the block `at`.
-fn is_on_every_path(function: &Function, at: usize) -> bool {
+pub(crate) fn is_on_every_path(function: &Function, at: usize) -> bool {
     let mut seen = vec![false; function.blocks.len()];
     let mut pending = vec![0];
     while let Some(block) = pending.pop() {
