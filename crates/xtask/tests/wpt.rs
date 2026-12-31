@@ -352,10 +352,12 @@ fn only_the_folders_of_the_contracts_are_extracted() {
         write(&root.join("source/wpt-0").join(folder).join("testharness.js"), "");
     }
     write(&root.join("source/wpt-0/css/a.js"), "");
+    write(&root.join("source/wpt-0/fetch/api/resources/utils.js"), "");
     let fetch =
         "#!/bin/bash\n[ \"$1\" = wpt ] || exit 9\ntar -czf \"$2/archive\" -C source wpt-0 && echo \"$2/archive\"\n";
     write(&root.join("scripts/fetch-pinned.sh"), fetch);
     let suite = pinned(&root).expect("the suite");
     assert!(suite.join("url/testharness.js").is_file() && suite.join("resources/testharness.js").is_file());
+    assert!(suite.join("fetch/api/resources/utils.js").is_file());
     assert!(!suite.join("css").exists());
 }
