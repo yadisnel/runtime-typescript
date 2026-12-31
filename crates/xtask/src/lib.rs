@@ -43,7 +43,7 @@ use std::path::{Path, PathBuf};
 use gates::{Shell, System};
 
 /// Help text printed on a usage error.
-pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
+pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, programs, coverage, miri, \
 fuzz, origin, import, strict-suite, differential, bench-reference, tsc-agree, test262, wpt, check-workflows, check-rtx, \
 api-diff [<tag>], roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
 release --version <v>, release-key <name> <first day> <last day>, advisory <file.json>";
@@ -55,6 +55,7 @@ pub const COMMANDS: &[&str] = &[
     "lint",
     "check-deps",
     "test",
+    "programs",
     "coverage",
     "miri",
     "fuzz",
@@ -125,6 +126,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "fmt" => steps(ctx(gates::fmt(root), "fmt").map_err(Error::Failed)?, shell),
         "lint" => steps(ctx(gates::lint(root), "lint").map_err(Error::Failed)?, shell),
         "test" => run_tests(root, shell, rest),
+        "programs" => steps(gates::compiled(root), shell),
         "miri" => run_miri(root, shell),
         "check-deps" => run_check_deps(root),
         "api-diff" => report("api-diff", api_diff::check(root, rest.first().map(String::as_str))),

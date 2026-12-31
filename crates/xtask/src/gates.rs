@@ -209,6 +209,17 @@ pub fn lint(root: &Path) -> std::io::Result<Vec<Step>> {
     Ok(steps)
 }
 
+/// `cargo xtask programs`: every program of the system tests and every example compiles. It takes minutes, so its test is
+/// not among those of the workspace, nor in what Clippy sees of them.
+#[must_use]
+pub fn compiled(root: &Path) -> Vec<Step> {
+    let own = ["-p", "rt-cli", "--test", "programs"];
+    vec![
+        Step::new("cargo", &[&["clippy"], &own[..], &["--", "-D", "warnings"]].concat(), root),
+        Step::new("cargo", &[&["test"], &own[..]].concat(), root),
+    ]
+}
+
 /// The tests Miri runs in a crate of [`MIRI_CRATES`]. The unit tests always; of `rt-gc` and `rt-abi`, written for rt,
 /// also the integration tests, except those that start processes or need assembly.
 fn miri_targets(name: &str) -> &'static [&'static str] {

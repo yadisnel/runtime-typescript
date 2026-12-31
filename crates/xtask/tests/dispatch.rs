@@ -78,6 +78,16 @@ fn single_gates_build_their_steps() {
 }
 
 #[test]
+fn the_programs_have_a_gate_of_their_own() {
+    let root = temp("programs");
+    let mut shell = Recorder::default();
+    assert_eq!(run(&root, &mut shell, &["programs"]), Ok(()));
+    let wanted = ["cargo clippy -p rt-cli --test programs -- -D warnings", "cargo test -p rt-cli --test programs"];
+    assert_eq!(shell.lines, wanted);
+    std::fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
 fn miri_runs_on_the_crates_that_exist() {
     let root = temp("miri");
     std::fs::create_dir_all(root.join("crates/rt-gc")).expect("dir");

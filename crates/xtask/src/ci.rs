@@ -9,6 +9,7 @@ pub const FULL: &[(&str, &[&str])] = &[
     ("lint", &[]),
     ("check-deps", &[]),
     ("test", &[]),
+    ("programs", &[]),
     ("coverage", &["--min", "95"]),
     ("fuzz", &["--all", "--time", "60"]),
     ("strict-suite", &[]),
@@ -100,6 +101,12 @@ mod tests {
         let gates = FULL.iter().filter(|(name, _)| *name == "differential");
         let arguments: Vec<&[&str]> = gates.map(|(_, arguments)| *arguments).collect();
         assert_eq!(arguments, [&[][..], &["--generate", "10000"]]);
+    }
+
+    #[test]
+    fn every_program_compiles_in_the_whole_gate_and_not_in_the_quick_one() {
+        let has = |gates: &[(&str, &[&str])]| gates.iter().any(|(name, _)| *name == "programs");
+        assert!(has(FULL) && !has(&FULL[..QUICK_LEN]));
     }
 
     #[test]
