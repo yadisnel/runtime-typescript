@@ -104,3 +104,46 @@ fn the_times_change_without_opening_the_file() {
     let info = ops::stat(&path).expect("a file");
     assert_eq!((info.accessed, info.modified), (1_500_000_000, -500_000_000));
 }
+
+#[test]
+fn an_atomic_write_through_a_link_to_nothing_makes_what_it_names() {
+    let folder = Folder::new("atomic-link");
+    fs::create_dir(folder.at("d")).expect("a folder");
+    symlink("d/next", folder.at("first")).expect("a link");
+    symlink("../made", folder.at("d/next")).expect("a link");
+    ops::write(&folder.at("first"), b"1", ATOMIC).expect("written");
+    assert_eq!(fs::read(folder.at("made")).expect("a file"), b"1");
+    assert!(fs::symlink_metadata(folder.at("first")).expect("a link").is_symlink());
+    symlink("circle", folder.at("circle")).expect("a link");
+    assert_eq!(ops::write(&folder.at("circle"), b"1", ATOMIC).expect_err("a circle").code(), "ELOOP");
+}
+
+#[test]
+fn the_mask_of_the_process_counts_for_an_atomic_write() {
+    let folder = Folder::new("atomic-mask");
+    fs::OpenOptions::new().write(true).create_new(true).mode(0o777).open(folder.at("plain")).expect("a file");
+    ops::write(&folder.at("atomic"), b"1", WriteOptions { mode: Some(0o777), ..ATOMIC }).expect("written");
+    assert_eq!(mode(&folder.at("atomic")), mode(&folder.at("plain")));
+}
+
+/// The old content is of its owner alone, also while it is copied.
+#[test]
+fn an_atomic_addition_never_shows_what_a_private_file_has() {
+    const SIZE: u64 = 256 << 20;
+    let folder = Folder::new("atomic-private");
+    let path = folder.at("private");
+    let file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path).expect("a file");
+    file.set_len(SIZE).expect("the size");
+    let name = path.clone();
+    let writer = std::thread::spawn(move || ops::write(&name, b"1", WriteOptions { append: true, ..ATOMIC }));
+    let mut seen = Vec::new();
+    while !writer.is_finished() {
+        for entry in fs::read_dir(&folder.0).expect("the folder").flatten() {
+            // The temporary file may go away here.
+            seen.extend(entry.metadata().map(|info| info.mode() & 0o7777));
+        }
+    }
+    writer.join().expect("the writer").expect("written");
+    assert!(seen.iter().all(|mode| mode.trailing_zeros() >= 6), "{seen:?}");
+    assert_eq!(fs::metadata(&path).expect("a file").size(), SIZE + 1);
+}
