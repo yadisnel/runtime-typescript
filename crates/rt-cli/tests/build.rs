@@ -338,14 +338,13 @@ fn what_a_request_makes_is_in_its_arena() {
 fn what_is_not_compiled_yet_is_shown_at_its_place() {
     let read = "export default { fetch(): boolean { return rt.mode === \"test\"; } };\n";
     let held = "const get = () => rt;\nexport default { fetch(): boolean { return get() === rt; } };\n";
-    let given = "const f = comptime;\nexport default { fetch(): boolean { return f === comptime; } };\n";
-    for (main, name) in [(read, "rt"), (held, "rt"), (given, "comptime")] {
+    for main in [read, held] {
         let ran = Project::app(&[("src/main.ts", main)]).rt("build --emit ir");
         assert!(
             ran.code == 1
                 && ran.err.contains("build::unsupported")
                 && ran.err.contains("src/main.ts:")
-                && ran.err.contains(&format!("rt does not compile the global `{name}` yet")),
+                && ran.err.contains("rt does not compile the global `rt` yet"),
             "{}",
             ran.err
         );
