@@ -11,9 +11,9 @@ use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
 use rtc_types::intern::{Property, Type as Checked};
 
+use crate::building::Made;
 use crate::context::{FunctionCx, Lower};
 use crate::keys::Key;
-use crate::objects::Made;
 use crate::ssa::index;
 
 /// The function that gives the names of the properties of a type.

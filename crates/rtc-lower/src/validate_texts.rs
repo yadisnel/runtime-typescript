@@ -13,10 +13,10 @@ use rtc_types::intern::{Property, TypeId, well_known};
 use rtc_types::numeric::Native;
 
 use crate::alloc::REGION_HEAP;
+use crate::building::Made;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
 use crate::integers::{ir_type, is_unsigned};
-use crate::objects::Made;
 use crate::ssa::index;
 use crate::types::any_closure;
 use crate::validate_gen::pointer;

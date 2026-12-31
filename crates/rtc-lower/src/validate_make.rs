@@ -8,10 +8,10 @@ use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::common::Span;
 use rtc_types::intern::{Property, TypeId};
 
+use crate::building::Made;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
 use crate::integers::ir_type;
-use crate::objects::Made;
 use crate::ssa::index;
 use crate::validate_gen::Walk;
 use crate::validate_wide::wide;

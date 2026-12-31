@@ -4,9 +4,9 @@ use rtc_analysis::model::Node;
 use rtc_analysis::shapes::GETTER;
 use rtc_swc::ast::{Function, PropName};
 
+use crate::building::Building;
 use crate::context::{FunctionCx, Lower, Scope};
 use crate::functions::Source;
-use crate::objects::Building;
 
 impl FunctionCx<'_, '_> {
     /// Puts in the new object the function `function` of an accessor, whose field starts with `prefix`. Its `this` is the

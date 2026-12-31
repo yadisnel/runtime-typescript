@@ -9,9 +9,9 @@ use rtc_swc::ast::{Expr, ObjectLit, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Place, Property, TypeId};
 
+use crate::building::Building;
 use crate::context::{FunctionCx, Lower};
 use crate::integers::is_number;
-use crate::objects::Building;
 
 /// The names that what follows a spread in its literal writes.
 #[derive(Debug, Default)]

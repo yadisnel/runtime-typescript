@@ -12,8 +12,8 @@ use super::{
     kind_in_text, lines_of,
 };
 use crate::body::{Var, to};
+use crate::building::{Building, Made};
 use crate::context::{FunctionCx, Lower};
-use crate::objects::{Building, Made};
 use crate::ssa::index;
 use crate::validate_gen::pointer;
 
