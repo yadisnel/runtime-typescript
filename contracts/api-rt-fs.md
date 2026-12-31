@@ -19,8 +19,9 @@ io_uring reads in 128 KiB blocks into one buffer; `FsError` with `code` `ENOENT`
 function readText(path: string | URL, encoding?: string): Promise<string>;
 ```
 
-UTF-8 by default; other WHATWG encodings by label. A byte order mark at the start is not part of the text, and a byte
-that is not UTF-8 becomes U+FFFD.
+UTF-8 by default; other WHATWG encodings by label. A label that names none is a `RangeError` with
+`ERR_ENCODING_NOT_SUPPORTED`. A byte order mark at the start is not part of the text, and a byte that is not of the encoding
+becomes U+FFFD.
 
 ### `readJson`
 
@@ -36,8 +37,16 @@ Through `json.parse<T>`.
 function writeFile(path: string | URL, data: Bytes | Uint8Array | string | ReadableStream<Uint8Array>, options?: { mode?: i32; append?: boolean; atomic?: boolean; sync?: boolean }): Promise<void>;
 ```
 
-`atomic` writes a temporary file in the same directory, `fsync`s it and renames it. The parts of a stream go to the file as
-they come. With `atomic` they are kept in memory until the last one, and a stream that fails leaves the file as it was.
+The file is made when it is not there, and `append` adds to what it has. `mode` has the permissions of a new file, before the
+mask of the process, `0o666` without it. `sync` waits until the bytes are on the disk.
+
+`atomic` writes a temporary file in the same directory, `fsync`s it and renames it. The new file has `mode` when it is
+given, and otherwise the permissions of the one that it replaces. A symbolic link stays, and the file that it names is the
+one that is replaced or made.
+
+The parts of a stream go as they come to the file that the first one opens. A stream that fails before its first part
+leaves the file as it was. With `atomic` the parts are kept in memory until the last one, and a stream that fails at any
+of them does so too.
 
 ### `writeText`
 
@@ -77,6 +86,8 @@ function stat(path: string | URL): Promise<FileInfo>;
 function lstat(path: string | URL): Promise<FileInfo>;
 ```
 
+As `stat`, but a symbolic link gives its own information.
+
 ### `readDir`
 
 ```ts
@@ -91,6 +102,9 @@ function readDir(path: string | URL, options?: { recursive?: boolean }): AsyncIt
 function mkdir(path: string | URL, options?: { recursive?: boolean; mode?: i32 }): Promise<void>;
 ```
 
+`mode` has the permissions of the folder, before the mask of the process; without it they are `0o777`. With `recursive`
+the folders above it are made too, and a folder that is already there is no error. Without it that is `EEXIST`.
+
 ### `remove`
 
 ```ts
@@ -98,7 +112,7 @@ function remove(path: string | URL, options?: { recursive?: boolean; force?: boo
 ```
 
 Refuses `/`, the working folder of the process and the folders that contain it with `ERR_FS_UNSAFE_REMOVE`, with or without `recursive`. Of a
-symbolic link only the link is removed. `force` accepts a path that is not there.
+symbolic link only the link is removed, also when the path ends in a slash. `force` accepts a path that is not there.
 
 ### `rename`
 
@@ -106,13 +120,19 @@ symbolic link only the link is removed. `force` accepts a path that is not there
 function rename(from: string | URL, to: string | URL): Promise<void>;
 ```
 
+A file at `to` is replaced at once, and an empty folder is replaced by a folder. Between two file systems it fails with
+`EXDEV`.
+
 ### `copy`
 
 ```ts
 function copy(from: string | URL, to: string | URL, options?: { recursive?: boolean; overwrite?: boolean }): Promise<void>;
 ```
 
-`copy_file_range` when possible.
+`copy_file_range` when possible. The copy of a file has its permissions. A file that is already there gives `EEXIST`, unless
+`overwrite` replaces its content. A folder needs `recursive`, without which it gives `EISDIR`; into itself it gives
+`EINVAL`. The links inside of it are copied as links. A pipe, a socket or a device gives `EINVAL`, because its content may
+have no end. The error has the path that failed, of the two.
 
 ### `symlink`
 
@@ -120,11 +140,15 @@ function copy(from: string | URL, to: string | URL, options?: { recursive?: bool
 function symlink(target: string, path: string | URL): Promise<void>;
 ```
 
+`target` stays in the link as it is written, and nothing has to be there. A relative one starts at the folder of the link.
+
 ### `readLink`
 
 ```ts
 function readLink(path: string | URL): Promise<string>;
 ```
+
+What the link says, as it was written. A path that is no link gives `EINVAL`.
 
 ### `realPath`
 
@@ -132,11 +156,16 @@ function readLink(path: string | URL): Promise<string>;
 function realPath(path: string | URL): Promise<string>;
 ```
 
+The absolute path, without `.`, `..` or symbolic links. Every part of it has to be there.
+
 ### `chmod`
 
 ```ts
 function chmod(path: string | URL, mode: i32): Promise<void>;
 ```
+
+The permissions of the file, or of what a link names. The mask of the process does not count, and a negative `mode` is
+`EINVAL`.
 
 ### `chown`
 
@@ -144,11 +173,17 @@ function chmod(path: string | URL, mode: i32): Promise<void>;
 function chown(path: string | URL, uid: i32, gid: i32): Promise<void>;
 ```
 
+The owner and the group of the file, or of what a link names. -1 leaves the one that it has. The numbers are those of
+`stat`: an identifier above 2,147,483,647 is a negative one in both.
+
 ### `utimes`
 
 ```ts
 function utimes(path: string | URL, atime: Timestamp, mtime: Timestamp): Promise<void>;
 ```
+
+The times of the last read and of the last change, of the file or of what a link names. The file is not opened. A time that
+the system cannot count is `EINVAL`.
 
 ### `tempDir`
 
@@ -164,6 +199,9 @@ Removed when disposed (`await using`).
 function tempFile(prefix?: string, suffix?: string): Promise<TempFile>;
 ```
 
+An empty file in the temporary folder of the system, whose name has `prefix`, characters chosen at random and `suffix`. Only
+its owner may read it. It is removed when disposed (`await using`) and at the end of the process.
+
 ### `watch`
 
 ```ts
@@ -178,7 +216,7 @@ The events of inotify. `from` is the old path in a `rename`. A move into what is
 is a `remove`. A file that another replaces with a rename, as an atomic write does, gives `modify`. A folder that appears
 in a recursive watch is watched, and what it already has gives one `create` for each path. Equal events in a row may come
 as one. The iteration ends after the `remove` of the watched folder. The watch starts with the first `next` of the
-iteration and ends with it.
+iteration and ends with it. When `signal` is aborted, the `next` that waits and those after it throw its reason.
 
 `overflow` has the watched path and means that the program has to read the folder again: changes came faster than they
 were read, and some were lost or have no certain order.
@@ -210,7 +248,7 @@ read(buf: Uint8Array, position?: i64): Promise<i64>;
 
 Reads into `buf` from `position` on, and gives how many bytes it read: 0 at the end of the file, and fewer than `buf`
 holds when the file has no more or the system gives fewer. Without a `position`, or with -1, it reads where the last such
-read or write ended.
+read or write ended. Another negative one is `EINVAL`, here and in `write`.
 
 ### `FileHandle.prototype.write`
 
@@ -243,7 +281,7 @@ As `stat`, of the open file.
 truncate(length: i64): Promise<void>;
 ```
 
-Cuts the file to `length` bytes, or adds bytes of 0 up to them.
+Cuts the file to `length` bytes, or adds bytes of 0 up to them. A negative `length` is `EINVAL`.
 
 ### `FileHandle.prototype.sync`
 
@@ -285,11 +323,17 @@ Also by `await using`.
 interface FileInfo { size: i64; kind: "file" | "dir" | "symlink" | "other"; mode: i32; mtime: Timestamp; atime: Timestamp; ctime: Timestamp; birthtime: Timestamp | null; uid: i32; gid: i32; ino: u64; dev: u64; nlink: i64 }
 ```
 
+`mode` has the permissions, without the type of the file. `birthtime` is `null` on a file system that does not keep it. An
+`uid` or `gid` above 2,147,483,647 is the negative number with the same 32 bits.
+
 ### `DirEntry`
 
 ```ts
 interface DirEntry { name: string; path: string; kind: "file" | "dir" | "symlink" | "other" }
 ```
+
+`path` is the path given to `readDir` with the name after it. A link has the `kind` `"symlink"`, whatever it names. A name that
+is not UTF-8 has U+FFFD in place of what is not.
 
 ### `FsError`
 
