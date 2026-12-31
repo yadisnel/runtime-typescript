@@ -430,7 +430,7 @@ fn @main.ts#run.@arrow@4(v0: ptr, v1: str) -> str span(main.ts:56:53) {
     local s v1
 block0:
     v2 = strconst "!" span(56:72)
-    v3 = iconst.i8 0 span(56:68)
+    v3 = iconst.i8 1 span(56:68)
     v4 = call_runtime rt_string_concat(v1, v2, v3)
     return v4 span(56:53)
 }

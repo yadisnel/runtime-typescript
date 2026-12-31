@@ -63,7 +63,7 @@ block13:
 fn @main.ts#run() -> str span(main.ts:11:8) {
     local plain v3
 block0:
-    v0 = alloc_heap struct<0> span(12:23)
+    v0 = alloc_stack struct<0> span(12:23)
     v1 = fconst.f64 1.0 span(12:32)
     store_field v0, 0, v1 span(12:23)
     v2 = cast.ptr v0
@@ -74,9 +74,9 @@ block0:
     v7 = strconst " "
     v8 = iconst.i8 1
     v9 = call_runtime rt_string_concat(v6, v7, v8)
-    v10 = alloc_heap struct<1> span(13:28)
+    v10 = alloc_stack struct<1> span(13:28)
     v11 = make_closure @"main.ts#run.get value"
-    store_field.barrier v10, 0, v11
+    store_field v10, 0, v11
     v12 = cast.ptr v10
     v13 = call @main.ts#raise(v12) span(13:22)
     v14 = iconst.i32 10 span(13:10)

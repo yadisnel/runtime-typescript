@@ -63,9 +63,9 @@ block0:
     v15 = array_len v2 span(7:67)
     v16 = sitof.f64 v15
     v17 = iconst.i32 10 span(7:32)
-    v18 = iconst.i8 0
+    v18 = iconst.i8 1
     v19 = call_runtime rt_number_to_string(v16, v17, v18)
-    v20 = iconst.i8 0
+    v20 = iconst.i8 1
     v21 = call_runtime rt_string_concat(v14, v19, v20)
     return v21 span(7:10)
 }
@@ -143,11 +143,11 @@ block4(v34: array<str>):
     v35 = strconst "p" span(21:48)
     v36 = call @main.ts#prefixed(v35) span(21:39)
     v37 = iconst.i64 2 span(21:52)
-    v38 = alloc_heap array<str>, v37
+    v38 = alloc_arena array<str>, v37
     v39 = strconst "x" span(21:55)
-    array_push.barrier v38, v39 span(21:52)
+    array_push v38, v39 span(21:52)
     v40 = strconst "y" span(21:62)
-    array_push.barrier v38, v40 span(21:52)
+    array_push v38, v40 span(21:52)
     v41 = call_indirect v36(v34, v38)
     v42 = iconst.i8 1 span(21:15)
     v43 = call_runtime rt_string_concat(v15, v41, v42)

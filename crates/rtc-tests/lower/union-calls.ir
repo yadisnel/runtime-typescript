@@ -381,7 +381,7 @@ block0:
     v4 = icmp.eq v2, v3
     branch v4, block2, block3
 block1(v5: str):
-    v6 = iconst.i8 0 span(8:10)
+    v6 = iconst.i8 1 span(8:10)
     v7 = call_runtime rt_string_concat(v0, v5, v6)
     return v7 span(8:3)
 block2:

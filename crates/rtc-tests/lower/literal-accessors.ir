@@ -607,8 +607,8 @@ fn @main.ts#counter() -> ptr span(main.ts:26:1) {
     local kept v0, 0
     local calls v1, 0
 block0:
-    v0 = alloc_heap struct<6>
-    v1 = alloc_heap struct<7>
+    v0 = alloc_arena struct<6>
+    v1 = alloc_arena struct<7>
     v2 = strconst "none" span(27:14)
     store_field.barrier v0, 0, v2 span(27:3)
     v3 = iconst.i1 1
@@ -617,20 +617,20 @@ block0:
     store_field v1, 0, v4 span(28:3)
     v5 = iconst.i1 1
     store_field v1, 1, v5
-    v6 = alloc_heap struct<8> span(29:10)
-    v7 = alloc_heap struct<9>
-    store_field.barrier v7, 0, v1
-    store_field.barrier v7, 1, v0
+    v6 = alloc_arena struct<8> span(29:10)
+    v7 = alloc_arena struct<9>
+    store_field v7, 0, v1
+    store_field v7, 1, v0
     v8 = make_closure @"main.ts#counter.get value", v7
-    store_field.barrier v6, 0, v8
-    v9 = alloc_heap struct<10>
-    store_field.barrier v9, 0, v0
+    store_field v6, 0, v8
+    v9 = alloc_arena struct<10>
+    store_field v9, 0, v0
     v10 = make_closure @"main.ts#counter.set value", v9
-    store_field.barrier v6, 1, v10
-    v11 = alloc_heap struct<11>
-    store_field.barrier v11, 0, v1
+    store_field v6, 1, v10
+    v11 = alloc_arena struct<11>
+    store_field v11, 0, v1
     v12 = make_closure @"main.ts#counter.get calls", v11
-    store_field.barrier v6, 2, v12
+    store_field v6, 2, v12
     v13 = cast.ptr v6
     return v13 span(29:3)
 }
@@ -731,8 +731,8 @@ fn @main.ts#run() -> str span(main.ts:43:8) {
     local level v182
     local mixed v217
 block0:
-    v0 = alloc_heap struct<7>
-    v1 = alloc_heap struct<7>
+    v0 = alloc_arena struct<7>
+    v1 = alloc_arena struct<7>
     v2 = call @main.ts#counter() span(44:16)
     v3 = cast.struct<8> v2 span(45:18)
     v4 = load_field v3, 0
@@ -745,7 +745,7 @@ block0:
     v10 = load_field v9, 0
     v11 = call_indirect v10()
     v12 = strconst "b" span(47:17)
-    v13 = iconst.i8 0 span(47:3)
+    v13 = iconst.i8 1 span(47:3)
     v14 = call_runtime rt_string_concat(v11, v12, v13)
     v15 = cast.struct<8> v2
     v16 = load_field v15, 1
@@ -773,11 +773,11 @@ block0:
     store_field v0, 0, v36 span(49:3)
     v37 = iconst.i1 1
     store_field v0, 1, v37
-    v38 = alloc_heap struct<1> span(50:18)
-    v39 = alloc_heap struct<12>
-    store_field.barrier v39, 0, v0
+    v38 = alloc_stack struct<1> span(50:18)
+    v39 = alloc_arena struct<12>
+    store_field v39, 0, v0
     v40 = make_closure @"main.ts#run.get area", v39
-    store_field.barrier v38, 0, v40
+    store_field v38, 0, v40
     v41 = cast.ptr v38
     v42 = strconst ";" span(55:10)
     v43 = call @main.ts#area(v41) span(55:14)
@@ -789,7 +789,7 @@ block0:
     v49 = strconst " "
     v50 = iconst.i8 1
     v51 = call_runtime rt_string_concat(v48, v49, v50)
-    v52 = alloc_heap struct<2> span(55:35)
+    v52 = alloc_stack struct<2> span(55:35)
     v53 = fconst.f64 7.0 span(55:43)
     store_field v52, 0, v53 span(55:35)
     v54 = cast.ptr v52
@@ -802,7 +802,7 @@ block0:
     v61 = strconst " "
     v62 = iconst.i8 1
     v63 = call_runtime rt_string_concat(v60, v61, v62)
-    v64 = alloc_heap struct<0> span(55:56)
+    v64 = alloc_stack struct<0> span(55:56)
     v65 = fconst.f64 2.0 span(55:67)
     call @main.ts#Square.@constructor(v64, v65) span(55:56)
     v66 = cast.ptr v64
@@ -816,7 +816,7 @@ block0:
     v74 = call_runtime rt_string_concat(v35, v72, v73)
     v75 = fconst.f64 4.0 span(56:10)
     store_field v0, 0, v75 span(56:3)
-    v76 = alloc_heap struct<3> span(57:16)
+    v76 = alloc_stack struct<3> span(57:16)
     v77 = instance_of v41, struct<1>
     branch v77, block2, block3
 block1(v78: undefined):
@@ -975,15 +975,15 @@ block28(v167: f64):
     store_field v1, 0, v175 span(62:3)
     v176 = iconst.i1 1
     store_field v1, 1, v176
-    v177 = alloc_heap struct<4> span(63:24)
-    v178 = alloc_heap struct<14>
-    store_field.barrier v178, 0, v1
+    v177 = alloc_stack struct<4> span(63:24)
+    v178 = alloc_arena struct<14>
+    store_field v178, 0, v1
     v179 = make_closure @"main.ts#run.get value", v178
-    store_field.barrier v177, 0, v179
-    v180 = alloc_heap struct<15>
-    store_field.barrier v180, 0, v1
+    store_field v177, 0, v179
+    v180 = alloc_arena struct<15>
+    store_field v180, 0, v1
     v181 = make_closure @"main.ts#run.set value", v180
-    store_field.barrier v177, 1, v181
+    store_field v177, 1, v181
     v182 = cast.ptr v177
     v183 = strconst ";" span(71:10)
     v184 = call @main.ts#raise(v182) span(71:14)
@@ -1004,7 +1004,7 @@ block28(v167: f64):
     v199 = strconst " "
     v200 = iconst.i8 1
     v201 = call_runtime rt_string_concat(v198, v199, v200)
-    v202 = alloc_heap struct<5> span(71:44)
+    v202 = alloc_stack struct<5> span(71:44)
     v203 = fconst.f64 1.0 span(71:53)
     store_field v202, 0, v203 span(71:44)
     v204 = cast.ptr v202

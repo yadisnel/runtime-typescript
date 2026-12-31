@@ -701,7 +701,7 @@ fn @main.ts#Base.run(v0: struct<0>) -> void span(main.ts:36:3) {
 block0:
     v1 = load_field v0, 1 span(37:5)
     v2 = strconst "!" span(37:18)
-    v3 = iconst.i8 0 span(37:5)
+    v3 = iconst.i8 1 span(37:5)
     v4 = call_runtime rt_string_concat(v1, v2, v3)
     store_field.barrier v0, 1, v4
     return span(36:3)
@@ -712,10 +712,10 @@ fn @main.ts#Derived.@static.create(v0: str) -> ptr span(main.ts:42:3) {
     local made v1
 block0:
     v1 = call @main.ts#Base.@static.create(v0) span(43:24)
-    v2 = alloc_heap struct<1> span(44:12)
+    v2 = alloc_arena struct<1> span(44:12)
     v3 = undefined
     v4 = make_union 0, 1, v3
-    store_field.barrier v2, 0, v4
+    store_field v2, 0, v4
     v5 = instance_of v1, struct<1> span(44:29)
     branch v5, block2, block3
 block1(v6: str):
@@ -746,16 +746,16 @@ fn @main.ts#Derived.@constructor(v0: struct<1>, v1: str) -> void span(main.ts:41
     local this v0
 block0:
     v2 = strconst "<" span(51:19)
-    v3 = iconst.i8 0
+    v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v2, v1, v3)
     v5 = strconst ">"
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v4, v5, v6)
     v8 = make_union 0, 0, v7 span(52:5)
     v9 = cast.struct<0> v0
     call @main.ts#Base.@constructor(v9, v8)
-    v10 = alloc_heap struct<5> span(49:20)
-    store_field.barrier v10, 0, v0
+    v10 = alloc_arena struct<5> span(49:20)
+    store_field v10, 0, v0
     v11 = make_closure @main.ts#Derived.@constructor.@arrow, v10
     store_field.barrier v0, 2, v11 span(52:5)
     v12 = strconst "noted" span(53:17)
@@ -772,11 +772,11 @@ block0:
     v3 = cast.struct<0> v2
     v4 = call @main.ts#Base.@get.label(v3)
     v5 = strconst "/" span(49:34)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v4, v5, v6)
     v8 = load_field v0, 0 span(49:64)
     v9 = call @main.ts#Derived.#hidden(v8)
-    v10 = iconst.i8 0 span(49:34)
+    v10 = iconst.i8 1 span(49:34)
     v11 = call_runtime rt_string_concat(v7, v9, v10)
     return v11 span(49:20)
 }
@@ -809,7 +809,7 @@ block0:
     v2 = cast.struct<0> v0 span(62:11)
     call @main.ts#Base.run(v2)
     v3 = load_field v0, 1 span(63:25)
-    v4 = iconst.i8 0 span(63:17)
+    v4 = iconst.i8 1 span(63:17)
     v5 = call_runtime rt_string_concat(v3, v1, v4)
     store_field.barrier v0, 1, v5 span(63:5)
     return span(61:3)

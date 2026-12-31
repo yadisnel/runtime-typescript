@@ -477,7 +477,7 @@ block5:
     array_push.barrier v28, v29 span(18:11)
     v30 = array_len v28
     v31 = sitof.f64 v30
-    v32 = alloc_heap struct<0> span(19:22)
+    v32 = alloc_arena struct<0> span(19:22)
     call @main.ts#Labelled.@constructor(v32, v15)
     v33 = cast.ptr v32
     v34 = load_global 0 span(20:5)

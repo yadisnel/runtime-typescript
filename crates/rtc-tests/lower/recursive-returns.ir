@@ -17,12 +17,12 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 fn @main.ts#count(v0: f64) -> ptr span(main.ts:2:1) {
     local n v0
 block0:
-    v1 = alloc_heap struct<0> span(3:10)
+    v1 = alloc_arena struct<0> span(3:10)
     store_field v1, 0, v0
-    v2 = alloc_heap struct<1> span(3:21)
+    v2 = alloc_arena struct<1> span(3:21)
     store_field v2, 0, v0
     v3 = make_closure @main.ts#count.@arrow, v2
-    store_field.barrier v1, 1, v3 span(3:10)
+    store_field v1, 1, v3 span(3:10)
     v4 = cast.ptr v1
     return v4 span(3:3)
 }
@@ -40,7 +40,7 @@ block0:
 fn @main.ts#flip(v0: i1) -> ptr span(main.ts:5:1) {
     local on v0
 block0:
-    v1 = alloc_heap struct<2> span(6:10)
+    v1 = alloc_arena struct<2> span(6:10)
     store_field v1, 0, v0
     branch v0, block1, block2 span(6:23)
 block1:
@@ -50,11 +50,11 @@ block2:
     v3 = strconst "off" span(6:35)
     jump block3(v3) span(6:23)
 block3(v4: str):
-    store_field.barrier v1, 1, v4 span(6:10)
-    v5 = alloc_heap struct<3> span(6:49)
+    store_field v1, 1, v4 span(6:10)
+    v5 = alloc_arena struct<3> span(6:49)
     store_field v5, 0, v0
     v6 = make_closure @main.ts#flip.@arrow, v5
-    store_field.barrier v1, 2, v6 span(6:10)
+    store_field v1, 2, v6 span(6:10)
     v7 = cast.ptr v1
     return v7 span(6:3)
 }
@@ -71,12 +71,12 @@ block0:
 fn @main.ts#ping(v0: f64) -> ptr span(main.ts:8:1) {
     local n v0
 block0:
-    v1 = alloc_heap struct<4> span(9:10)
+    v1 = alloc_arena struct<4> span(9:10)
     store_field v1, 0, v0
-    v2 = alloc_heap struct<5> span(9:21)
+    v2 = alloc_arena struct<5> span(9:21)
     store_field v2, 0, v0
     v3 = make_closure @main.ts#ping.@arrow, v2
-    store_field.barrier v1, 1, v3 span(9:10)
+    store_field v1, 1, v3 span(9:10)
     v4 = cast.ptr v1
     return v4 span(9:3)
 }
@@ -94,18 +94,18 @@ block0:
 fn @main.ts#pong(v0: f64) -> ptr span(main.ts:11:1) {
     local n v0
 block0:
-    v1 = alloc_heap struct<6> span(12:10)
+    v1 = alloc_arena struct<6> span(12:10)
     v2 = strconst "p" span(12:18)
     v3 = iconst.i32 10
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_number_to_string(v0, v3, v4)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v2, v5, v6)
-    store_field.barrier v1, 0, v7 span(12:10)
-    v8 = alloc_heap struct<7> span(12:33)
+    store_field v1, 0, v7 span(12:10)
+    v8 = alloc_arena struct<7> span(12:33)
     store_field v8, 0, v0
     v9 = make_closure @main.ts#pong.@arrow, v8
-    store_field.barrier v1, 1, v9 span(12:10)
+    store_field v1, 1, v9 span(12:10)
     v10 = cast.ptr v1
     return v10 span(12:3)
 }
@@ -236,13 +236,13 @@ fn @main.ts#Walker.step(v0: struct<8>, v1: f64) -> ptr span(main.ts:16:3) {
 block0:
     v2 = load_field v0, 0 span(17:21)
     v3 = fadd v2, v1 span(17:16)
-    v4 = alloc_heap struct<9> span(18:12)
+    v4 = alloc_arena struct<9> span(18:12)
     store_field v4, 0, v3
-    v5 = alloc_heap struct<10> span(18:25)
+    v5 = alloc_arena struct<10> span(18:25)
     store_field v5, 0, v3
     store_field v5, 1, v1
     v6 = make_closure @main.ts#Walker.step.@arrow, v5
-    store_field.barrier v4, 1, v6 span(18:12)
+    store_field v4, 1, v6 span(18:12)
     v7 = cast.ptr v4
     return v7 span(18:5)
 }

@@ -318,7 +318,7 @@ fn @tree.ts#pair(v0: union<3>, v1: union<3>) -> array<union<1>> span(tree.ts:17:
     local second v1
 block0:
     v2 = iconst.i64 2 span(18:10)
-    v3 = alloc_arena array<union<1>>, v2
+    v3 = alloc_heap array<union<1>>, v2
     v4 = union_tag v0
     switch v4, block3 [0: block1, 1: block2]
 block1:
@@ -340,7 +340,7 @@ block3:
     v14 = make_union 1, 2, v13
     jump block4(v14)
 block4(v15: union<1>):
-    array_push v3, v15
+    array_push.barrier v3, v15
     v16 = union_tag v1
     switch v16, block7 [0: block5, 1: block6]
 block5:
@@ -362,7 +362,7 @@ block7:
     v26 = make_union 1, 2, v25
     jump block8(v26)
 block8(v27: union<1>):
-    array_push v3, v27
+    array_push.barrier v3, v27
     return v3 span(18:3)
 }
 
@@ -759,8 +759,8 @@ block0:
 fn @main.ts#run.@arrow(v0: ptr, v1: union<3>) -> closure<() -> union<2>> span(main.ts:6:17) {
     local tree v1
 block0:
-    v2 = alloc_arena struct<2> span(6:47)
-    store_field v2, 0, v1
+    v2 = alloc_heap struct<2> span(6:47)
+    store_field.barrier v2, 0, v1
     v3 = make_closure @main.ts#run.@arrow.@arrow, v2
     v4 = cast.closure<(rawptr) -> void> v3 span(6:17)
     v5 = alloc_beside struct<3>, v3

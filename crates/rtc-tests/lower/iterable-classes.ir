@@ -425,7 +425,7 @@ block34:
     call_runtime rt_tdz_fail(v53)
     unreachable
 block35:
-    v54 = alloc_heap struct<17>
+    v54 = alloc_arena struct<17>
     call @"rt:lang/iterator.ts#Listed<number>.@constructor"(v54, v0)
     v55 = cast.ptr v54
     jump block3(v55) span(480:10)
@@ -555,7 +555,7 @@ block34:
     call_runtime rt_tdz_fail(v53)
     unreachable
 block35:
-    v54 = alloc_heap struct<19>
+    v54 = alloc_arena struct<19>
     call @"rt:lang/iterator.ts#Listed<[string, number]>.@constructor"(v54, v0)
     v55 = cast.ptr v54
     jump block3(v55) span(480:10)
@@ -1702,11 +1702,11 @@ block93:
 fn @"main.ts#entriesOf<string>"(v0: array<str>) -> ptr span(main.ts:82:1) {
     local list v0
 block0:
-    v1 = alloc_heap struct<5> span(83:10)
+    v1 = alloc_arena struct<5> span(83:10)
     v2 = array_len v0 span(83:24)
     v3 = sitof.f64 v2
-    v4 = alloc_heap struct<30> span(83:32)
-    store_field.barrier v4, 0, v0
+    v4 = alloc_arena struct<30> span(83:32)
+    store_field v4, 0, v0
     v5 = make_closure @"main.ts#entriesOf<string>.@arrow", v4
     call @"main.ts#Walk<[number, string]>.@constructor"(v1, v3, v5) span(83:10)
     v6 = cast.ptr v1
@@ -1717,7 +1717,7 @@ fn @"main.ts#entriesOf<string>.@arrow"(v0: struct<30>, v1: f64) -> struct<4> spa
     local list v0, 0
     local at v1
 block0:
-    v2 = alloc_heap struct<4> span(83:40)
+    v2 = alloc_arena struct<4> span(83:40)
     store_field v2, 0, v1
     v3 = load_field v0, 0 span(83:45)
     v4 = array_len v3 span(83:49)
@@ -1746,7 +1746,7 @@ block5:
     unreachable
 block6:
     v17 = union_payload v8, 0
-    store_field.barrier v2, 1, v17 span(83:40)
+    store_field v2, 1, v17 span(83:40)
     return v2 span(83:32)
 }
 
@@ -1754,7 +1754,7 @@ fn @"main.ts#map<number, string>"(v0: struct<17>, v1: closure<(f64) -> str>) -> 
     local source v0
     local change v1
 block0:
-    v2 = alloc_heap struct<6> span(87:10)
+    v2 = alloc_arena struct<6> span(87:10)
     v3 = call @"rt:lang/iterator.ts#iteratorOf<number>"(v0) span(87:35)
     call @"main.ts#Mapped<number, string>.@constructor"(v2, v3, v1) span(87:10)
     v4 = cast.ptr v2
@@ -1765,7 +1765,7 @@ fn @"main.ts#map<[string, number], string>"(v0: struct<1>, v1: closure<(struct<0
     local source v0
     local change v1
 block0:
-    v2 = alloc_heap struct<7> span(87:10)
+    v2 = alloc_arena struct<7> span(87:10)
     v3 = call @"rt:lang/iterator.ts#iteratorOf<[string, number]>"(v0) span(87:35)
     call @"main.ts#Mapped<[string, number], string>.@constructor"(v2, v3, v1) span(87:10)
     v4 = cast.ptr v2
@@ -2107,7 +2107,7 @@ fn @main.ts#run() -> str span(main.ts:94:8) {
     local flag v984
     local list v985
 block0:
-    v0 = alloc_heap struct<2> span(95:17)
+    v0 = alloc_arena struct<2> span(95:17)
     v1 = undefined
     v2 = make_union 7, 2, v1
     call @"main.ts#Table<string, number>.@constructor"(v0, v2)
@@ -3184,7 +3184,7 @@ block286(v505: str):
     v533 = call_runtime rt_string_concat(v522, v531, v532)
     v534 = iconst.i8 1 span(101:3)
     v535 = call_runtime rt_string_concat(v168, v533, v534)
-    v536 = alloc_heap struct<2> span(102:16)
+    v536 = alloc_arena struct<2> span(102:16)
     v537 = cast.struct<1> v3
     v538 = make_union 7, 0, v537
     call @"main.ts#Table<string, number>.@constructor"(v536, v538)
@@ -3223,11 +3223,11 @@ block286(v505: str):
     v571 = iconst.i8 1 span(103:3)
     v572 = call_runtime rt_string_concat(v535, v570, v571)
     v573 = iconst.i64 2 span(104:38)
-    v574 = alloc_heap array<str>, v573
+    v574 = alloc_arena array<str>, v573
     v575 = strconst "x" span(104:39)
-    array_push.barrier v574, v575 span(104:38)
+    array_push v574, v575 span(104:38)
     v576 = strconst "y" span(104:44)
-    array_push.barrier v574, v576 span(104:38)
+    array_push v574, v576 span(104:38)
     v577 = call @"main.ts#entriesOf<string>"(v574) span(104:28)
     v578 = instance_of v577, struct<5> span(104:3)
     branch v578, block288, block289
@@ -3629,16 +3629,16 @@ block391:
     v773 = call_runtime rt_string_concat(v626, v771, v772)
     v774 = iconst.i8 1 span(105:3)
     v775 = call_runtime rt_string_concat(v612, v773, v774)
-    v776 = alloc_heap struct<3> span(106:17)
+    v776 = alloc_arena struct<3> span(106:17)
     v777 = undefined
     v778 = make_union 9, 2, v777
     call @"main.ts#Table<boolean, string[]>.@constructor"(v776, v778)
     v779 = cast.ptr v776
     v780 = iconst.i1 1 span(106:52)
     v781 = iconst.i64 1 span(106:58)
-    v782 = alloc_heap array<str>, v781
+    v782 = alloc_arena array<str>, v781
     v783 = strconst "t" span(106:59)
-    array_push.barrier v782, v783 span(106:58)
+    array_push v782, v783 span(106:58)
     v784 = cast.struct<3> v779 span(106:48)
     v785 = call @"main.ts#Table<boolean, string[]>.set"(v784, v780, v782)
     v786 = cast.struct<3> v785 span(107:36)
@@ -4144,9 +4144,9 @@ fn @main.ts#run.@arrow(v0: ptr, v1: f64) -> str span(main.ts:105:40) {
 block0:
     v2 = strconst "n" span(105:47)
     v3 = iconst.i32 10
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_number_to_string(v1, v3, v4)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v2, v5, v6)
     return v7 span(105:40)
 }
@@ -4165,10 +4165,10 @@ fn @"main.ts#Table<string, number>.@constructor"(v0: struct<2>, v1: union<7>) ->
     local this v0
 block0:
     v2 = iconst.i64 0 span(3:24)
-    v3 = alloc_heap array<str>, v2
+    v3 = alloc_arena array<str>, v2
     store_field.barrier v0, 0, v3 span(2:1)
     v4 = iconst.i64 0 span(4:23)
-    v5 = alloc_heap array<f64>, v4
+    v5 = alloc_arena array<f64>, v4
     store_field.barrier v0, 1, v5 span(2:1)
     v6 = union_tag v1 span(7:5)
     switch v6, block6 [0: block4, 1: block5]
@@ -4641,12 +4641,12 @@ block20:
 fn @"main.ts#Table<string, number>.entries"(v0: struct<2>) -> ptr span(main.ts:26:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<10> span(27:12)
+    v1 = alloc_arena struct<10> span(27:12)
     v2 = load_field v0, 0 span(27:26)
     v3 = array_len v2 span(27:32)
     v4 = sitof.f64 v3
-    v5 = alloc_heap struct<34> span(27:40)
-    store_field.barrier v5, 0, v0
+    v5 = alloc_arena struct<34> span(27:40)
+    store_field v5, 0, v0
     v6 = make_closure @"main.ts#Table<string, number>.entries.@arrow", v5
     call @"main.ts#Walk<[string, number]>.@constructor"(v1, v4, v6) span(27:12)
     v7 = cast.ptr v1
@@ -4657,7 +4657,7 @@ fn @"main.ts#Table<string, number>.entries.@arrow"(v0: struct<34>, v1: f64) -> s
     local at v1
     local this v0, 0
 block0:
-    v2 = alloc_heap struct<0> span(27:48)
+    v2 = alloc_arena struct<0> span(27:48)
     v3 = load_field v0, 0 span(27:59)
     v4 = load_field v0, 0 span(27:54)
     v5 = load_field v4, 0
@@ -4687,7 +4687,7 @@ block5:
     unreachable
 block6:
     v19 = union_payload v10, 0
-    store_field.barrier v2, 0, v19 span(27:48)
+    store_field v2, 0, v19 span(27:48)
     v20 = load_field v0, 0 span(27:75)
     v21 = load_field v0, 0 span(27:71)
     v22 = load_field v21, 1
@@ -4724,12 +4724,12 @@ block12:
 fn @"main.ts#Table<string, number>.keys"(v0: struct<2>) -> ptr span(main.ts:30:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<11> span(31:12)
+    v1 = alloc_arena struct<11> span(31:12)
     v2 = load_field v0, 0 span(31:26)
     v3 = array_len v2 span(31:32)
     v4 = sitof.f64 v3
-    v5 = alloc_heap struct<35> span(31:40)
-    store_field.barrier v5, 0, v0
+    v5 = alloc_arena struct<35> span(31:40)
+    store_field v5, 0, v0
     v6 = make_closure @"main.ts#Table<string, number>.keys.@arrow", v5
     call @"main.ts#Walk<string>.@constructor"(v1, v4, v6) span(31:12)
     v7 = cast.ptr v1
@@ -4775,12 +4775,12 @@ block6:
 fn @"main.ts#Table<string, number>.values"(v0: struct<2>) -> ptr span(main.ts:34:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<12> span(35:12)
+    v1 = alloc_arena struct<12> span(35:12)
     v2 = load_field v0, 1 span(35:26)
     v3 = array_len v2 span(35:31)
     v4 = sitof.f64 v3
-    v5 = alloc_heap struct<36> span(35:39)
-    store_field.barrier v5, 0, v0
+    v5 = alloc_arena struct<36> span(35:39)
+    store_field v5, 0, v0
     v6 = make_closure @"main.ts#Table<string, number>.values.@arrow", v5
     call @"main.ts#Walk<number>.@constructor"(v1, v4, v6) span(35:12)
     v7 = cast.ptr v1
@@ -4837,10 +4837,10 @@ fn @"main.ts#Table<boolean, string[]>.@constructor"(v0: struct<3>, v1: union<9>)
     local this v0
 block0:
     v2 = iconst.i64 0 span(3:24)
-    v3 = alloc_heap array<i1>, v2
+    v3 = alloc_arena array<i1>, v2
     store_field.barrier v0, 0, v3 span(2:1)
     v4 = iconst.i64 0 span(4:23)
-    v5 = alloc_heap array<array<str>>, v4
+    v5 = alloc_arena array<array<str>>, v4
     store_field.barrier v0, 1, v5 span(2:1)
     v6 = union_tag v1 span(7:5)
     switch v6, block6 [0: block4, 1: block5]
@@ -5306,12 +5306,12 @@ block20:
 fn @"main.ts#Table<boolean, string[]>.entries"(v0: struct<3>) -> ptr span(main.ts:26:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<14> span(27:12)
+    v1 = alloc_arena struct<14> span(27:12)
     v2 = load_field v0, 0 span(27:26)
     v3 = array_len v2 span(27:32)
     v4 = sitof.f64 v3
-    v5 = alloc_heap struct<37> span(27:40)
-    store_field.barrier v5, 0, v0
+    v5 = alloc_arena struct<37> span(27:40)
+    store_field v5, 0, v0
     v6 = make_closure @"main.ts#Table<boolean, string[]>.entries.@arrow", v5
     call @"main.ts#Walk<[boolean, string[]]>.@constructor"(v1, v4, v6) span(27:12)
     v7 = cast.ptr v1
@@ -5322,7 +5322,7 @@ fn @"main.ts#Table<boolean, string[]>.entries.@arrow"(v0: struct<37>, v1: f64) -
     local at v1
     local this v0, 0
 block0:
-    v2 = alloc_heap struct<13> span(27:48)
+    v2 = alloc_arena struct<13> span(27:48)
     v3 = load_field v0, 0 span(27:59)
     v4 = load_field v0, 0 span(27:54)
     v5 = load_field v4, 0
@@ -5382,19 +5382,19 @@ block11:
     unreachable
 block12:
     v36 = union_payload v27, 0
-    store_field.barrier v2, 1, v36 span(27:48)
+    store_field v2, 1, v36 span(27:48)
     return v2 span(27:40)
 }
 
 fn @"main.ts#Table<boolean, string[]>.keys"(v0: struct<3>) -> ptr span(main.ts:30:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<15> span(31:12)
+    v1 = alloc_arena struct<15> span(31:12)
     v2 = load_field v0, 0 span(31:26)
     v3 = array_len v2 span(31:32)
     v4 = sitof.f64 v3
-    v5 = alloc_heap struct<38> span(31:40)
-    store_field.barrier v5, 0, v0
+    v5 = alloc_arena struct<38> span(31:40)
+    store_field v5, 0, v0
     v6 = make_closure @"main.ts#Table<boolean, string[]>.keys.@arrow", v5
     call @"main.ts#Walk<boolean>.@constructor"(v1, v4, v6) span(31:12)
     v7 = cast.ptr v1
@@ -5440,12 +5440,12 @@ block6:
 fn @"main.ts#Table<boolean, string[]>.values"(v0: struct<3>) -> ptr span(main.ts:34:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<16> span(35:12)
+    v1 = alloc_arena struct<16> span(35:12)
     v2 = load_field v0, 1 span(35:26)
     v3 = array_len v2 span(35:31)
     v4 = sitof.f64 v3
-    v5 = alloc_heap struct<39> span(35:39)
-    store_field.barrier v5, 0, v0
+    v5 = alloc_arena struct<39> span(35:39)
+    store_field v5, 0, v0
     v6 = make_closure @"main.ts#Table<boolean, string[]>.values.@arrow", v5
     call @"main.ts#Walk<string[]>.@constructor"(v1, v4, v6) span(35:12)
     v7 = cast.ptr v1

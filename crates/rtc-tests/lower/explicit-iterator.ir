@@ -710,7 +710,7 @@ block10(v37: str):
     v39 = iconst.i8 1
     v40 = call_runtime rt_string_concat(v37, v38, v39)
     v41 = iconst.i64 2 span(20:39)
-    v42 = alloc_heap array<f64>, v41
+    v42 = alloc_arena array<f64>, v41
     v43 = fconst.f64 1.0 span(20:40)
     array_push v42, v43 span(20:39)
     v44 = fconst.f64 2.0 span(20:43)
@@ -733,7 +733,7 @@ block10(v37: str):
     v56 = strconst " "
     v57 = iconst.i8 1
     v58 = call_runtime rt_string_concat(v55, v56, v57)
-    v59 = alloc_heap struct<7> span(20:56)
+    v59 = alloc_arena struct<7> span(20:56)
     call @main.ts#Once.@constructor(v59)
     v60 = cast.ptr v59
     v61 = cast.struct<0> v60 span(20:50)
@@ -782,7 +782,7 @@ block0:
 
 fn @"main.ts#Once.[Symbol.iterator].@arrow"(v0: ptr) -> ptr span(main.ts:4:20) {
 block0:
-    v1 = alloc_heap struct<4> span(4:27)
+    v1 = alloc_arena struct<4> span(4:27)
     v2 = iconst.i1 1 span(4:35)
     store_field v1, 0, v2 span(4:27)
     v3 = undefined span(4:48)

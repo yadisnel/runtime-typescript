@@ -818,9 +818,9 @@ block2:
     v13 = load_field v0, 0 span(24:71)
     v14 = union_payload v1, 0 span(24:80)
     v15 = iconst.i32 10 span(24:71)
-    v16 = iconst.i8 0
+    v16 = iconst.i8 1
     v17 = call_runtime rt_number_to_string(v14, v15, v16)
-    v18 = iconst.i8 0
+    v18 = iconst.i8 1
     v19 = call_runtime rt_string_concat(v13, v17, v18)
     v20 = make_union 2, 1, v19 span(24:12)
     jump block3(v20)

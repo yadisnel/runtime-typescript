@@ -166,9 +166,9 @@ block1:
     store_field v3, 3, v7
     v8 = strconst "negative " span(18:26)
     v9 = iconst.i32 10
-    v10 = iconst.i8 0
+    v10 = iconst.i8 1
     v11 = call_runtime rt_number_to_string(v0, v9, v10)
-    v12 = iconst.i8 0
+    v12 = iconst.i8 1
     v13 = call_runtime rt_string_concat(v8, v11, v12)
     v14 = undefined span(18:11)
     v15 = make_union 1, 0, v13
