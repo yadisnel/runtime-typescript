@@ -37,7 +37,7 @@ async function failure(run: () => Promise<unknown>): Promise<string> {
 export async function strings(db: Redis): Promise<string[]> {
   const lines = [await db.ping()];
   lines.push(
-    `${await db.set("a", "ñ\\r\\n")} ${JSON.stringify(await db.get("a"))} ${await db.get("none")}`,
+    `${await db.set("a", "ñ\r\n")} ${JSON.stringify(await db.get("a"))} ${await db.get("none")}`,
   );
   await db.set("raw", Bytes.from([0, 13, 10, 255]));
   lines.push((await db.getBytes("raw"))?.toHex() ?? "nothing");
