@@ -29,14 +29,15 @@ fn source(dir: &Path, text: &str) -> PathBuf {
     path
 }
 
-/// `rt build --out <dir> [--release]`: rejects a `src/main.ts` that says `reject`, leaves two files for `two outputs`,
-/// otherwise writes one program that prints `built` and, in release, `release`.
+/// `rt build --out <dir> [--release]`: rejects a `src/main.ts` that says `reject`, leaves no program for `no program`,
+/// otherwise writes one that prints `built` and, in release, `release`, beside the lists of what it holds.
 const FAKE_RT: &str = r#"#!/bin/bash
 [ "$1" = "build" ] && [ "$2" = "--out" ] || { echo "usage" >&2; exit 2; }
 [ -f rt.toml ] && [ -f tsconfig.json ] && [ -f rt-env.d.ts ] || { echo "not a project" >&2; exit 2; }
 grep -q reject src/main.ts && { echo "error[strict::eval]: rejected" >&2; exit 1; }
 mkdir -p "$3"
-grep -q "two outputs" src/main.ts && touch "$3/extra"
+touch "$3/strict.licenses.txt" "$3/strict.sbom.json"
+grep -q "no program" src/main.ts && exit 0
 printf '#!/bin/bash\necho built\n' > "$3/strict"
 [ "$4" = "--release" ] && echo 'echo release' >> "$3/strict"
 chmod +x "$3/strict"
@@ -57,9 +58,7 @@ fn rt_builds_a_project_from_the_templates() {
         Err("error[strict::eval]: rejected\n".to_owned())
     );
     assert!(
-        rt.build(&source(&dir, "// two outputs\n"), &dir.join("work-4"), false)
-            .unwrap_err()
-            .contains("not one executable")
+        rt.build(&source(&dir, "// no program\n"), &dir.join("work-4"), false).unwrap_err().contains("left no program")
     );
     let missing = RtCompiler { rt: dir.join("no-rt") };
     assert!(missing.build(&source(&dir, "// fine\n"), &dir.join("work-5"), false).unwrap_err().contains("no-rt"));

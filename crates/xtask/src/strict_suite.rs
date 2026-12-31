@@ -32,6 +32,9 @@ pub trait Compiler {
     fn build(&self, source: &Path, out_dir: &Path, release: bool) -> Result<PathBuf, String>;
 }
 
+/// The name of each program's project, which its executable takes.
+const PROJECT_NAME: &str = "strict";
+
 /// The manifest of each program's project (`rt.toml`).
 const PROJECT_MANIFEST: &str = "[package]\nname = \"strict\"\nversion = \"0.0.0\"\n";
 
@@ -122,10 +125,12 @@ impl Compiler for RtCompiler {
         if !output.status.success() {
             return Err(String::from_utf8_lossy(&output.stderr).into_owned());
         }
-        let built: Vec<PathBuf> = std::fs::read_dir(&bin).map_err(at(&bin))?.flatten().map(|e| e.path()).collect();
-        match built.as_slice() {
-            [exe] => Ok(exe.clone()),
-            _ => Err(format!("`rt build` left {} files in {}, not one executable", built.len(), bin.display())),
+        // The lists of its licenses and of its parts are beside it.
+        let program = bin.join(PROJECT_NAME);
+        if program.is_file() {
+            Ok(program)
+        } else {
+            Err(format!("`rt build` left no program at {}", program.display()))
         }
     }
 }
