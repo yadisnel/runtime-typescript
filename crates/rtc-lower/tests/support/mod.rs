@@ -165,6 +165,13 @@ impl<'p> Machine<'p> {
     }
 }
 
+/// The type of an object of the shape `shape` in the whole program, as the generators name it.
+fn key(module: &Module, shape: u32) -> String {
+    let shape = &module.shapes[shape as usize];
+    let types: Vec<String> = shape.fields.iter().map(|field| module.identity(&field.ty)).collect();
+    format!("{}{{{}}}", shape.name, types.join(","))
+}
+
 /// The type of each value of `function` that is an object with a shape.
 fn shapes_of(module: &Module, function: &Function) -> HashMap<Value, Type> {
     let is_struct = |ty: &Type| matches!(ty, Type::Struct(_));
@@ -540,12 +547,17 @@ impl Frame<'_, '_> {
 
     /// The shape `value` is seen with: the one of the allocation or the cast that gives it, or else its own.
     fn shape(&self, value: Value) -> &Shape {
-        let shapes = &self.machine.program.modules[self.module].shapes;
+        let module = &self.machine.program.modules[self.module];
+        let shapes = &module.shapes;
         if let Some(Type::Struct(shape)) = self.types.get(&value) {
             return &shapes[*shape as usize];
         }
         let Data::Object(object) = self.get(value) else { panic!("{value} is not an object") };
-        shapes.iter().find(|s| s.name == object.shapes[0]).expect("the shape of the object")
+        (0..)
+            .zip(shapes)
+            .find(|(id, _)| key(module, *id) == object.shapes[0])
+            .map(|(_, shape)| shape)
+            .expect("the shape of the object")
     }
 
     /// The object `at` of `constant`, with those it holds.
@@ -584,7 +596,7 @@ impl Frame<'_, '_> {
         let mut shapes = Vec::new();
         let mut current = Some(shape);
         while let Some(shape) = current {
-            shapes.push(module.shapes[shape as usize].name.clone());
+            shapes.push(key(module, shape));
             current = module.shapes[shape as usize].extends;
         }
         let vtable = module.shapes[shape as usize].vtable.map(|v| &module.vtables[v as usize].slots);
@@ -696,14 +708,14 @@ impl Frame<'_, '_> {
                 Data::Int(i64::from(object(*value).fields.borrow().contains_key(&name(*value, *field))))
             }
             Op::InstanceOf { value, shape } => {
-                let name = &module.shapes[*shape as usize].name;
-                let is_of = matches!(self.get(*value), Data::Object(object) if object.shapes.contains(name));
+                let is_of =
+                    matches!(self.get(*value), Data::Object(object) if object.shapes.contains(&key(module, *shape)));
                 Data::Int(i64::from(is_of))
             }
             Op::CheckedCast { value, shape } => {
                 let name = &module.shapes[*shape as usize].name;
                 match self.get(*value) {
-                    Data::Object(object) if object.shapes.contains(name) => Data::Object(object),
+                    Data::Object(object) if object.shapes.contains(&key(module, *shape)) => Data::Object(object),
                     error @ Data::Failure(_) if name == "@error.Error" => error,
                     _ => return Err(failure("rt_checked_cast_fail", name.clone())),
                 }
@@ -899,6 +911,7 @@ impl Frame<'_, '_> {
                 Data::Object(object) => object.shapes.iter().any(|shape| shape.starts_with("@tuple.")),
                 _ => false,
             })),
+            "rt_object_is_made" => Data::Int(i64::from(matches!(self.get(args[0]), Data::Object(_)))),
             other => panic!("{other}"),
         }
     }

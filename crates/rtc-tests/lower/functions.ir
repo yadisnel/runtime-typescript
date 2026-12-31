@@ -2,6 +2,7 @@ module "main.ts"
 file "main.ts"
 union 0 = str | undefined
 union 1 = f64 | undefined
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
@@ -21,26 +22,35 @@ block1(v6: str):
     v10 = iconst.i8 1
     v11 = call_runtime rt_string_concat(v9, v0, v10)
     v12 = union_tag v2
-    switch v12, block5 [0: block4]
+    switch v12, block7 [0: block6]
 block2:
     v13 = strconst "hello" span(1:41)
     jump block1(v13) span(1:1)
 block3:
-    v14 = union_payload v1, 0
-    jump block1(v14)
+    v14 = union_tag v1
+    v15 = iconst.i32 1
+    v16 = icmp.eq v14, v15
+    branch v16, block4, block5
 block4:
-    v15 = union_payload v2, 0 span(2:10)
-    v16 = iconst.i32 10
-    v17 = iconst.i8 1
-    v18 = call_runtime rt_number_to_string(v15, v16, v17)
-    jump block6(v18)
+    v17 = strconst "string"
+    call_runtime rt_cast_fail(v17)
+    unreachable
 block5:
-    v19 = strconst "undefined"
-    jump block6(v19)
-block6(v20: str):
+    v18 = union_payload v1, 0
+    jump block1(v18)
+block6:
+    v19 = union_payload v2, 0 span(2:10)
+    v20 = iconst.i32 10
     v21 = iconst.i8 1
-    v22 = call_runtime rt_string_concat(v11, v20, v21)
-    return v22 span(2:3)
+    v22 = call_runtime rt_number_to_string(v19, v20, v21)
+    jump block8(v22)
+block7:
+    v23 = strconst "undefined"
+    jump block8(v23)
+block8(v24: str):
+    v25 = iconst.i8 1
+    v26 = call_runtime rt_string_concat(v11, v24, v25)
+    return v26 span(2:3)
 }
 
 fn @main.ts#fact(v0: f64) -> f64 span(main.ts:5:1) {

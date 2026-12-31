@@ -175,7 +175,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Throws when `value`, given for a `ty`, holds one of the members `wrong` of its type.
-    fn refuse(&mut self, value: Value, wrong: &[Type], ty: &Type) {
+    pub fn refuse(&mut self, value: Value, wrong: &[Type], ty: &Type) {
         let source = self.ty(value);
         let (refused, next) = (self.body.block(), self.body.block());
         let is_refused = self.holds(value, |member| wrong.contains(member));
@@ -346,7 +346,7 @@ impl FunctionCx<'_, '_> {
         let properties = self.cx.shared.types.borrow_mut().declared_properties(ty);
         let (join, out) = self.join(Type::I1);
         for &shape in shapes.iter() {
-            let Type::Struct(shape) = self.cx.shape_type(shape, &properties, span)? else { continue };
+            let Type::Struct(shape) = self.cx.own_shape_type(shape, span)? else { continue };
             let (yes, next) = (self.body.block(), self.body.block());
             let held = self.body.emit(Op::InstanceOf { value, shape }, Type::I1);
             self.body.branch(held, yes, next);

@@ -377,7 +377,7 @@ impl FunctionCx<'_, '_> {
             return self.fail(span, "an empty list without a type among lists");
         }
         if !self.cx.members(&ty).iter().any(|member| self.cx.fits(member, &element)) {
-            self.never(Type::Undefined);
+            self.unforeseen_value(&Type::Undefined);
             return Ok(());
         }
         let value = self.convert(value, &element, span)?;

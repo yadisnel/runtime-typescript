@@ -53,7 +53,7 @@ impl FunctionCx<'_, '_> {
                 let element = f.element(params[0], params[1], &kept);
                 let is_empty = kept == Type::Undefined && !f.cx.fits(&kept, &shown);
                 let element = if is_empty {
-                    f.never(shown.clone())
+                    f.unforeseen_value(&shown)
                 } else if f.cx.is_unknown(&shown) {
                     f.as_unknown(element, span)?
                 } else {

@@ -4,7 +4,6 @@
 use rtc_analysis::escape::Region;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::Span;
-use rtc_types::intern::{Type as Checked, TypeId, well_known};
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::instances::ClassKey;
@@ -26,28 +25,6 @@ impl ModuleCx<'_> {
         self.members(from) == [Type::Str, Type::Undefined]
             && targets.contains(&Type::Str)
             && !targets.contains(&Type::Undefined)
-    }
-
-    /// The types `of` by which a field is read, for one made with a value of type `own`: a match that is read as a list of
-    /// texts has its groups in the field, and some may be missing.
-    pub fn with_match(&self, of: Vec<TypeId>, own: TypeId) -> Vec<TypeId> {
-        let own = self.type_members(own);
-        let is_text = |ty: &TypeId| self.held_by(*ty).is_some_and(|held| held == [well_known::STRING]);
-        let is_match = |ty: &TypeId| {
-            let group = [well_known::STRING, well_known::UNDEFINED];
-            self.held_by(*ty).is_some_and(|held| held.len() == group.len() && group.iter().all(|ty| held.contains(ty)))
-        };
-        let Some(found) = own.iter().copied().find(is_match).filter(|_| !own.iter().any(is_text)) else { return of };
-        let members = of.into_iter().flat_map(|ty| self.type_members(ty));
-        members.map(|ty| if is_text(&ty) { found } else { ty }).collect()
-    }
-
-    /// The types of the elements of a list of type `ty`.
-    fn held_by(&self, ty: TypeId) -> Option<Vec<TypeId>> {
-        match self.structure(ty) {
-            Checked::Array { element, .. } => Some(self.type_members(element)),
-            _ => None,
-        }
     }
 
     /// Whether `from` is a match, or a list of them, where a list of texts is asked for, which has no room for a group

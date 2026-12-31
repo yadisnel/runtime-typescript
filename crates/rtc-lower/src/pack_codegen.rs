@@ -240,6 +240,7 @@ impl FunctionCx<'_, '_> {
             self.body.jump(done);
             self.body.go_to(other);
         }
+        self.only_of_runtime(value, span)?;
         let none = self.int(Type::I64, 0);
         self.tell_part(sink, Part::Other, none, None, span)?;
         self.body.jump(done);

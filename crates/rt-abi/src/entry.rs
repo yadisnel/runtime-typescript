@@ -10,6 +10,7 @@ use std::ptr::NonNull;
 
 use rt_gc::generations::write_barrier;
 use rt_gc::header::{Flags, Region};
+use rt_gc::object::kind;
 
 use crate::alloc::{self, allocate, region};
 use crate::bigint_entry::bigint_entry_points;
@@ -257,6 +258,18 @@ pub unsafe extern "C" fn rt_value_is_array(value: *mut u8) -> u8 {
     // SAFETY: the contract of this function.
     let id = unsafe { rt_gc::object::header(object(value)) }.type_id();
     u8::from(rt_gc::TypeInfo::is_list(id))
+}
+
+/// Whether the object `value` is of a type of the program: no string, function or object that only the runtime makes.
+///
+/// # Safety
+///
+/// `value` is a live object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_object_is_made(value: *mut u8) -> u8 {
+    // SAFETY: the contract of this function.
+    let id = unsafe { rt_gc::object::header(object(value)) }.type_id();
+    u8::from(id >= kind::FIRST_PROGRAM)
 }
 
 /// Marks the object `value` as frozen, for `Object.isFrozen`. One in read-only memory already is.
@@ -621,7 +634,7 @@ fn failure_entry_points() -> [EntryPoint; 10] {
 }
 
 /// Those of memory, texts, errors and promises.
-fn core_entry_points() -> [EntryPoint; 35] {
+fn core_entry_points() -> [EntryPoint; 36] {
     named![
         rt_alloc_heap,
         rt_alloc_arena,
@@ -637,6 +650,7 @@ fn core_entry_points() -> [EntryPoint; 35] {
         rt_number_to_string,
         rt_string_to_number,
         rt_value_is_array,
+        rt_object_is_made,
         rt_object_freeze,
         rt_array_lock,
         rt_array_write_check,

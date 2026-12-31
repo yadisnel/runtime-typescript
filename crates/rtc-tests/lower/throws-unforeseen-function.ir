@@ -1,0 +1,94 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { name: str, run: f64 }
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
+global 0 @main.ts#seen: ptr
+global 1 @main.ts#odd: ptr
+runtime rt_value_is_array(ptr) -> i8 nothrow
+runtime rt_unknown_list(ptr) -> ptr safepoint
+runtime rt_string_to_number(str) -> f64 nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_property_type_fail(str) -> void safepoint
+
+fn @main.ts#f(v0: ptr) -> f64 span(main.ts:7:1) {
+    local v v0
+block0:
+    v1 = instance_of v0, struct<0> span(8:10)
+    branch v1, block5, block6
+block1:
+    v2 = strconst "" span(8:25)
+    call_runtime rt_property_type_fail(v2)
+    unreachable
+block2:
+    v3 = fconst.f64 1.0 span(8:34)
+    v4 = fneg v3 span(8:33)
+    jump block3(v4) span(8:10)
+block3(v5: f64):
+    return v5 span(8:3)
+block4(v6: i1):
+    branch v6, block1, block2 span(8:10)
+block5:
+    v7 = iconst.i1 0
+    v8 = iconst.i1 1
+    v9 = cast.struct<0> v0
+    v10 = bor v7, v8
+    jump block4(v10)
+block6:
+    v11 = call_runtime rt_value_is_array(v0)
+    v12 = iconst.i8 0
+    v13 = icmp.ne v11, v12
+    branch v13, block7, block8
+block7:
+    v14 = call_runtime rt_unknown_list(v0)
+    v15 = cast.array<union<0>> v14
+    v16 = array_len v15
+    v17 = strconst "run"
+    v18 = call_runtime rt_string_to_number(v17)
+    v19 = ftosi.i64 v18
+    v20 = sitof.f64 v19
+    v21 = iconst.i32 10
+    v22 = iconst.i8 0
+    v23 = call_runtime rt_number_to_string(v20, v21, v22)
+    v24 = streq v23, v17
+    v25 = icmp.ult v19, v16
+    v26 = band v24, v25
+    jump block9(v26)
+block8:
+    v27 = cast.promise<union<0>> v0
+    v28 = promise_of v27
+    branch v28, block10, block11
+block9(v29: i1):
+    jump block4(v29)
+block10:
+    v30 = iconst.i1 0
+    jump block12(v30)
+block11:
+    v31 = iconst.i1 0
+    jump block4(v31)
+block12(v32: i1):
+    jump block4(v32)
+}
+
+fn @main.ts#run() -> str span(main.ts:10:8) {
+block0:
+    v0 = load_global 0 span(11:15)
+    v1 = call @main.ts#f(v0) span(11:13)
+    v2 = iconst.i32 10 span(11:10)
+    v3 = iconst.i8 1
+    v4 = call_runtime rt_number_to_string(v1, v2, v3)
+    return v4 span(11:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:3:1) {
+block0:
+    v0 = alloc_heap struct<0> span(5:13)
+    v1 = strconst "n" span(5:21)
+    store_field.barrier v0, 0, v1 span(5:13)
+    v2 = fconst.f64 5.0 span(5:31)
+    store_field v0, 1, v2 span(5:13)
+    v3 = cast.ptr v0
+    store_global 1, v3 span(5:1)
+    v4 = load_global 1 span(6:21)
+    store_global 0, v4 span(6:1)
+    return span(3:1)
+}

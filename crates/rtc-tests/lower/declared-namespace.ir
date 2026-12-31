@@ -6,6 +6,7 @@ global 0 @main.ts#pair: struct<0>
 global 1 @main.ts#point: ptr
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_property_type_fail(str) -> void safepoint
 
 fn @main.ts#run() -> str span(main.ts:17:8) {
 block0:
@@ -37,13 +38,31 @@ block0:
     v5 = strconst "b" span(15:27)
     store_field.barrier v4, 0, v5 span(15:26)
     v6 = load_global 1 span(15:32)
-    v7 = cast.struct<1> v6 span(15:38)
-    v8 = load_field v7, 0
+    v7 = instance_of v6, struct<1> span(15:38)
+    branch v7, block2, block3
+block1(v8: f64):
     v9 = load_global 1 span(15:42)
-    v10 = cast.struct<1> v9 span(15:48)
-    v11 = load_field v10, 1
-    v12 = fadd v8, v11 span(15:32)
-    store_field v4, 1, v12 span(15:26)
+    v10 = instance_of v9, struct<1> span(15:48)
+    branch v10, block5, block6
+block2:
+    v11 = cast.struct<1> v6 span(15:38)
+    v12 = load_field v11, 0
+    jump block1(v12)
+block3:
+    v13 = strconst "x"
+    call_runtime rt_property_type_fail(v13)
+    unreachable
+block4(v14: f64):
+    v15 = fadd v8, v14 span(15:32)
+    store_field v4, 1, v15 span(15:26)
     store_global 0, v4 span(15:1)
     return span(2:1)
+block5:
+    v16 = cast.struct<1> v9 span(15:48)
+    v17 = load_field v16, 1
+    jump block4(v17)
+block6:
+    v18 = strconst "y"
+    call_runtime rt_property_type_fail(v18)
+    unreachable
 }

@@ -581,7 +581,8 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             self.body.jump(done);
             self.body.go_to(other);
         }
-        // An object of the runtime, which has no property of its own to list.
+        // An object of the runtime has no property of its own to list.
+        self.only_of_runtime(value, span)?;
         let empty = self.string("{}");
         self.call_runtime("rt_string_buffer_append", vec![out.buffer, empty]);
         self.body.jump(done);

@@ -5,7 +5,7 @@ use rt_abi::object::kind;
 use rt_abi::{AMBIGUOUS, HELD_OPTIONAL, HELD_UNION};
 use rtc_analysis::layout::{Absence, FieldSpec, Layout};
 use rtc_analysis::repr::Repr;
-use rtc_ir::{Module, Type};
+use rtc_ir::{Field, Module, Type};
 
 /// The offset of the payload of a general union.
 pub const PAYLOAD_OFFSET: u32 = 8;
@@ -244,7 +244,8 @@ pub struct FieldLayout {
 /// The layout of the objects of a shape.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShapeLayout {
-    /// The name of the type in the whole program: the name of the shape and how its fields are held.
+    /// The name of the type in the whole program: the name of the shape and the types of its fields. Two shapes with
+    /// the same names may have a text and an object in the same bytes, and a program tells one from the other by it.
     pub key: String,
     /// The bytes of an object.
     pub size: u32,
@@ -264,7 +265,8 @@ impl ShapeLayout {
             absence: if field.optional { Absence::Bit } else { Absence::Never },
         });
         let specs: Vec<FieldSpec> = specs.collect();
-        let texts: Vec<String> = specs.iter().map(field_text).collect();
+        let text = |field: &Field| format!("{}{}", module.identity(&field.ty), if field.optional { "?" } else { "" });
+        let texts: Vec<String> = shape.fields.iter().map(text).collect();
         let key = format!("{}{{{}}}", shape.name, texts.join(","));
         let layout = Layout::new(&levels(module, shape.extends, specs), shape.vtable.is_some());
         let fields = layout.fields.into_iter().zip(values).map(|(placed, value)| FieldLayout {
@@ -294,38 +296,6 @@ fn levels(module: &Module, extends: Option<u32>, mut fields: Vec<FieldSpec>) -> 
     out.push(fields);
     out.reverse();
     out
-}
-
-fn field_text(field: &FieldSpec) -> String {
-    let mark = if field.absence.has_bit() { "?" } else { "" };
-    format!("{}{mark}", repr_text(&field.repr))
-}
-
-/// How a value is held, as a word of a key.
-#[must_use]
-pub fn repr_text(repr: &Repr) -> String {
-    let word = match repr {
-        Repr::Bool => "bool",
-        Repr::U8 => "u8",
-        Repr::I16 => "i16",
-        Repr::I32 => "i32",
-        Repr::U32 => "u32",
-        Repr::F32 => "f32",
-        Repr::I64 => "i64",
-        Repr::U64 => "u64",
-        Repr::F64 => "f64",
-        Repr::Pointer => "ptr",
-        Repr::BigInt => "bigint",
-        Repr::Decimal => "decimal",
-        Repr::Closure => "closure",
-        Repr::Any => "any",
-        Repr::Optional(value) => return format!("optional<{}>", repr_text(value)),
-        Repr::Union(members) => {
-            let members: Vec<String> = members.iter().map(repr_text).collect();
-            return format!("union<{}>", members.join("|"));
-        }
-    };
-    word.to_owned()
 }
 
 /// An object of a type without a shape: an array or a promise.
@@ -421,8 +391,16 @@ mod tests {
         let places: Vec<layouts::Placed> =
             layout.fields.iter().map(|f| layouts::Placed { offset: f.offset, presence: f.presence }).collect();
         assert_eq!((places, layout.size), (expected.fields.clone(), expected.layout().size));
-        assert_eq!(layout.key, "Derived{bool,i32?,ptr,closure?,i16}");
+        assert_eq!(layout.key, "Derived{i1,i32?,str,closure<()->void>?,i16}");
         assert_eq!(layout.pointers(), [layout.fields[2].offset, layout.fields[3].offset + 8]);
+    }
+
+    #[test]
+    fn two_shapes_with_other_types_in_the_same_bytes_are_two_types() {
+        let types = ["str", "ptr", "array<f64>", "array<str>", "closure<() -> str>", "closure<() -> f64>"];
+        let key = |ty: &&str| ShapeLayout::of(&module(&format!("shape 0 \"@object.1\" {{ x: {ty} }}\n")), 0).key;
+        let keys: std::collections::BTreeSet<String> = types.iter().map(key).collect();
+        assert_eq!(keys.len(), types.len(), "{keys:?}");
     }
 
     #[test]

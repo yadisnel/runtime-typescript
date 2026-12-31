@@ -48,7 +48,7 @@ impl FunctionCx<'_, '_> {
         let start = |f: &mut Self, source: Value| match f.call_plain(source, types, ITERATOR, span)? {
             Some((object, _)) => Ok(object),
             // Every object among the values of the source is a list.
-            None if f.cx.is_view(f.body.type_of(whole)) => Ok(f.never(Type::Ptr)),
+            None if f.cx.is_view(f.body.type_of(whole)) => Ok(f.unforeseen_value(&Type::Ptr)),
             None => f.fail(span, "a value that is not iterable"),
         };
         let (object, walk) = if self.cx.is_view(self.body.type_of(source)) {

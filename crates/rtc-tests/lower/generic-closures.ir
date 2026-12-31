@@ -26,6 +26,7 @@ global 0 @main.ts#swap: ptr
 global 1 @main.ts#last: ptr
 runtime rt_tdz_fail(str) -> void safepoint
 runtime rt_null_assertion_fail() -> void safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
@@ -171,8 +172,17 @@ block9:
     call_runtime rt_null_assertion_fail() span(13:12)
     unreachable
 block10:
-    v33 = union_payload v24, 0
-    return v33 span(13:5)
+    v33 = union_tag v24
+    v34 = iconst.i32 1
+    v35 = icmp.eq v33, v34
+    branch v35, block11, block12
+block11:
+    v36 = strconst "number"
+    call_runtime rt_cast_fail(v36)
+    unreachable
+block12:
+    v37 = union_payload v24, 0
+    return v37 span(13:5)
 }
 
 fn @"main.ts#outer.pick<string>"(v0: ptr, v1: array<str>, v2: f64) -> str span(main.ts:11:3) {
@@ -234,8 +244,17 @@ block9:
     call_runtime rt_null_assertion_fail() span(13:12)
     unreachable
 block10:
-    v33 = union_payload v24, 0
-    return v33 span(13:5)
+    v33 = union_tag v24
+    v34 = iconst.i32 1
+    v35 = icmp.eq v33, v34
+    branch v35, block11, block12
+block11:
+    v36 = strconst "string"
+    call_runtime rt_cast_fail(v36)
+    unreachable
+block12:
+    v37 = union_payload v24, 0
+    return v37 span(13:5)
 }
 
 fn @main.ts#outer.@arrow(v0: struct<3>) -> str span(main.ts:10:17) {
@@ -764,6 +783,9 @@ fn @main.ts#Scale.@constructor(v0: struct<18>, v1: f64) -> void span(main.ts:38:
     local this v0
 block0:
     store_field v0, 0, v1
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return
 }
 
@@ -829,9 +851,11 @@ block0:
     v3 = cast.struct<19> v0
     v4 = load_field v3, 0 span(41:85)
     v5 = load_field v4, 0
-    v6 = fmul v1, v5 span(41:72)
-    v7 = call_indirect v2(v6) span(41:67)
-    return v7 span(41:18)
+    jump block1(v5)
+block1(v6: f64):
+    v7 = fmul v1, v6 span(41:72)
+    v8 = call_indirect v2(v7) span(41:67)
+    return v8 span(41:18)
 }
 
 fn @"main.ts#Scale.apply.each<boolean>"(v0: ptr, v1: f64, v2: closure<(f64) -> i1>) -> i1 span(main.ts:41:18) {
@@ -842,9 +866,11 @@ block0:
     v3 = cast.struct<19> v0
     v4 = load_field v3, 0 span(41:85)
     v5 = load_field v4, 0
-    v6 = fmul v1, v5 span(41:72)
-    v7 = call_indirect v2(v6) span(41:67)
-    return v7 span(41:18)
+    jump block1(v5)
+block1(v6: f64):
+    v7 = fmul v1, v6 span(41:72)
+    v8 = call_indirect v2(v7) span(41:67)
+    return v8 span(41:18)
 }
 
 fn @main.ts#Scale.apply.@arrow(v0: ptr, v1: f64) -> str span(main.ts:43:52) {

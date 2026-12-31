@@ -6,6 +6,7 @@ union 1 = ptr | undefined
 union 2 = i1 | undefined
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_value_is_array(ptr) -> i8 nothrow
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
@@ -24,10 +25,10 @@ block0:
 fn @main.ts#sum(v0: union<0>) -> f64 span(main.ts:6:1) {
     local value v0
     local total v1
-    local total v89
+    local total v121
     local total v33
-    local total v86
-    local n v88
+    local total v118
+    local n v120
 block0:
     v1 = fconst.f64 0.0 span(7:15)
     v2 = call @main.ts#isIterable(v0) span(8:7)
@@ -167,45 +168,85 @@ block35:
     v78 = icmp.ne v76, v77
     branch v78, block37, block36
 block36:
-    v79 = union_payload v0, 5
-    v80 = cast.struct<0> v79
-    v81 = iconst.i64 0 span(8:26)
-    v82 = instance_of v80, struct<0>
-    v83 = cast.ptr v80
-    branch v82, block40, block39
+    v79 = union_tag v0
+    v80 = iconst.i32 0
+    v81 = icmp.eq v79, v80
+    v82 = iconst.i32 1
+    v83 = icmp.eq v79, v82
+    v84 = bor v81, v83
+    v85 = iconst.i32 2
+    v86 = icmp.eq v79, v85
+    v87 = bor v84, v86
+    v88 = iconst.i32 3
+    v89 = icmp.eq v79, v88
+    v90 = bor v87, v89
+    v91 = iconst.i32 4
+    v92 = icmp.eq v79, v91
+    v93 = bor v90, v92
+    v94 = iconst.i32 6
+    v95 = icmp.eq v79, v94
+    v96 = bor v93, v95
+    v97 = iconst.i32 7
+    v98 = icmp.eq v79, v97
+    v99 = bor v96, v98
+    v100 = iconst.i32 8
+    v101 = icmp.eq v79, v100
+    v102 = bor v99, v101
+    v103 = iconst.i32 9
+    v104 = icmp.eq v79, v103
+    v105 = bor v102, v104
+    v106 = iconst.i32 10
+    v107 = icmp.eq v79, v106
+    v108 = bor v105, v107
+    branch v108, block38, block39
 block37:
-    v84 = strconst "Iterable" span(8:42)
-    call_runtime rt_cast_fail(v84)
+    v109 = strconst "Iterable"
+    call_runtime rt_cast_fail(v109)
     unreachable
-block38(v85: ptr):
-    jump block41(v1, v81) span(8:26)
+block38:
+    v110 = strconst "object"
+    call_runtime rt_cast_fail(v110)
+    unreachable
 block39:
+    v111 = union_payload v0, 5
+    v112 = cast.struct<0> v111
+    v113 = iconst.i64 0 span(8:26)
+    v114 = instance_of v112, struct<0>
+    v115 = cast.ptr v112
+    branch v114, block42, block41
+block40(v116: ptr):
+    jump block43(v1, v113)
+block41:
+    v117 = strconst "[Symbol.iterator]"
+    call_runtime rt_property_type_fail(v117)
     unreachable
-block40:
-    jump block38(v83)
-block41(v86: f64, v87: i64):
-    branch v82, block44, block45
 block42:
-    jump block3(v86) span(8:3)
-block43(v88: f64):
-    v89 = fadd v86, v88 span(8:49)
-    jump block41(v89, v97) span(8:26)
+    jump block40(v115)
+block43(v118: f64, v119: i64):
+    branch v114, block46, block47
 block44:
-    v90 = cast.struct<0> v85
-    v91 = load_field v90, 1
-    v92 = load_field v90, 1
-    v93 = load_field v90, 2
-    v94 = call_indirect v93(v92)
-    v95 = icmp.slt v87, v94
-    branch v95, block46, block42
-block45:
-    unreachable
+    jump block3(v118) span(8:3)
+block45(v120: f64):
+    v121 = fadd v118, v120 span(8:49)
+    jump block43(v121, v130) span(8:26)
 block46:
-    v96 = iconst.i64 1
-    v97 = iadd.wrapping v87, v96
-    v98 = load_field v90, 3
-    v99 = call_indirect v98(v91, v87)
-    jump block43(v99)
+    v122 = cast.struct<0> v116
+    v123 = load_field v122, 1
+    v124 = load_field v122, 1
+    v125 = load_field v122, 2
+    v126 = call_indirect v125(v124)
+    v127 = icmp.slt v119, v126
+    branch v127, block48, block44
+block47:
+    v128 = strconst "next"
+    call_runtime rt_property_type_fail(v128)
+    unreachable
+block48:
+    v129 = iconst.i64 1
+    v130 = iadd.wrapping v119, v129
+    v131 = load_field v122, 3
+    v132 = call_indirect v131(v123, v119)
+    jump block45(v132)
 }
 
 fn @main.ts#run() -> str span(main.ts:12:8) {

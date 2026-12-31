@@ -1,5 +1,6 @@
 //! Shapes: the fixed layout of every object literal, class and tuple of the program, and how a member
-//! is read through a type. Two object types with the same fields in the same order share a shape. Object types are
+//! is read through a type. Two object types with the same fields in the same order share a shape when each field holds the
+//! same kinds of values: one that holds a text is never of the shape of one that holds an object there. Object types are
 //! structural, so a value of a type may have a wider shape than the type's own: [`Shapes::access`] tells whether one
 //! offset serves every value a type admits or the read goes by the shape id of the object.
 
@@ -10,7 +11,7 @@ use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_key, well_known};
 
 use crate::collect::{constructor_param, field_name};
-use crate::compat::admits;
+use crate::compat::{Kinds, admits, kinds_in};
 use crate::inherited::{self, rest_properties};
 use crate::key_order::in_written_order;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
@@ -49,8 +50,8 @@ pub struct Shape {
     pub args: Vec<TypeId>,
     /// Its layout.
     pub layout: Layout,
-    /// The properties its objects have, methods included. The objects that share a shape may differ in the types of
-    /// their fields, and each property has here those of all of them.
+    /// The properties its objects have, methods included. The objects that share a shape hold the same kinds of values
+    /// in each field, and each property has here the types of all of them: it is the one type that code sees them with.
     pub properties: Vec<Property>,
 }
 
@@ -58,9 +59,10 @@ pub struct Shape {
 type Owner = (ClassId, Vec<TypeId>);
 
 /// What two objects share when they have one shape: their class with its type arguments, since its methods may differ
-/// from one instantiation to another, whether they have a vtable pointer, their fields level by level, and the types of
-/// the fields that are read by the type they were made with ([`is_read_as_made`]).
-type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>, Vec<TypeId>);
+/// from one instantiation to another, whether they have a vtable pointer, their fields level by level, the kinds of
+/// values that each field holds, and the types of those that are read by the type they were made with
+/// ([`is_read_as_made`]).
+type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>, Vec<Kinds>, Vec<TypeId>);
 
 /// How a member of a value is reached.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -156,15 +158,18 @@ impl Shapes {
     ) -> ShapeId {
         let layout = Layout::new(&levels, vtable);
         let next = self.shapes.len();
-        let mut as_made = Vec::new();
+        let (mut kinds, mut as_made) = (Vec::new(), Vec::new());
         for property in &properties {
             let mut fields = member(&layout, &property.name).peekable();
-            if fields.peek().is_some() && (fields.any(|f| f.repr.has_closure()) || is_read_as_made(types, property.ty))
-            {
+            if fields.peek().is_none() {
+                continue;
+            }
+            kinds.push(kinds_in(types, property.ty));
+            if fields.any(|f| f.repr.has_closure()) || is_read_as_made(types, property.ty) {
                 as_made.push(property.ty);
             }
         }
-        let id = *self.by_fields.entry((owner.clone(), vtable, levels, as_made)).or_insert(next);
+        let id = *self.by_fields.entry((owner.clone(), vtable, levels, kinds, as_made)).or_insert(next);
         if id == next {
             let (class, args) = owner.map_or((None, Vec::new()), |(class, args)| (Some(class), args));
             self.shapes.push(Shape { class, args, layout, properties });
@@ -513,7 +518,7 @@ impl Shapes {
 
 /// Whether what a value of type `ty` holds is read by the type it was made with: a list, a promise or an `Iterable`
 /// holds its values as its own type says, so the objects of one shape have it with one type.
-pub fn is_read_as_made(types: &mut Interner, ty: TypeId) -> bool {
+fn is_read_as_made(types: &mut Interner, ty: TypeId) -> bool {
     let ty = types.expand(ty);
     types.members(ty).into_iter().any(|member| {
         if types.promised(member).is_some() {

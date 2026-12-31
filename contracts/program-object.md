@@ -20,11 +20,11 @@ order of their initializers, and changes only when one of those does.
 - A module binding is a thread-local symbol of the module that declares it, with its name in the IR; each core has its own.
 - The symbol of a function is its name in TypeScript with its module (`contracts/rt-lines.md`). A module names the functions of others, the runtime functions of
   `api-rt-abi.md` and the symbols of this table as undefined symbols.
-- The key of a type is the name of its shape and how each field is held: `cell{f64}` and `cell{ptr}` are two types. The key of
-  an array is `array<…>` with the text of the type of its elements, and that of a promise is `promise<…>` with the text
-  of the type of its value: `array<f64>`, `array<Point>`, `promise<(f64|str)>`. That text has the names of the shapes
-  and never their numbers, which are of one module. The arrays of strings are not in the table; the runtime makes them
-  too, and their id is 3.
+- The key of a type is the name of its shape and the type of each field: `cell{f64}` and `cell{str}` are two types, and
+  so are `cell{str}` and `cell{ptr}`, which take the same bytes. The key of an array is `array<…>` with the text of the
+  type of its elements, and that of a promise is `promise<…>` with the text of the type of its value: `array<f64>`,
+  `array<Point>`, `promise<(f64|str)>`. That text has the names of the shapes and never their numbers, which are of one
+  module. The arrays of strings are not in the table; the runtime makes them too, and their id is 3.
 - A module gives the table the arrays and the promises that it makes and those that are members of its unions.
 - A module gives the bytes of its constants with the places of their type ids, of their vtables and of the addresses of
   their objects. The program object writes the ids in the headers, which are immortal.

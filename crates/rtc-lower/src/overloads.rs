@@ -313,7 +313,7 @@ impl FunctionCx<'_, '_> {
         if self.cx.structure(from) == Checked::Never
             || (is_unit(&self.ty(value)) && !self.cx.fits(&Type::Undefined, &ret))
         {
-            self.body.end(Op::Unreachable);
+            self.end_unforeseen();
             return Ok(());
         }
         let members = self.cx.type_members(to);

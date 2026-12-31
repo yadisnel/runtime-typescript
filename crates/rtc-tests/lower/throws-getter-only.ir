@@ -29,34 +29,38 @@ block4:
     v11 = call_indirect v10()
     jump block1(v11)
 block5:
+    v12 = strconst "value"
+    call_runtime rt_property_type_fail(v12)
     unreachable
-block6(v12: undefined):
-    v13 = instance_of v0, struct<0> span(8:16)
-    branch v13, block10, block11
+block6(v13: undefined):
+    v14 = instance_of v0, struct<0> span(8:16)
+    branch v14, block10, block11
 block7:
-    v14 = cast.struct<0> v0 span(7:3)
-    store_field v14, 0, v4
-    v15 = undefined
-    jump block6(v15)
+    v15 = cast.struct<0> v0 span(7:3)
+    store_field v15, 0, v4
+    v16 = undefined
+    jump block6(v16)
 block8:
-    v16 = strconst "value"
-    call_runtime rt_property_type_fail(v16)
+    v17 = strconst "value"
+    call_runtime rt_property_type_fail(v17)
     unreachable
-block9(v17: f64):
-    return v17 span(8:3)
+block9(v18: f64):
+    return v18 span(8:3)
 block10:
-    v18 = cast.struct<0> v0 span(8:16)
-    v19 = load_field v18, 0
-    jump block9(v19)
+    v19 = cast.struct<0> v0 span(8:16)
+    v20 = load_field v19, 0
+    jump block9(v20)
 block11:
-    v20 = instance_of v0, struct<1>
-    branch v20, block12, block13
+    v21 = instance_of v0, struct<1>
+    branch v21, block12, block13
 block12:
-    v21 = cast.struct<1> v0
-    v22 = load_field v21, 0
-    v23 = call_indirect v22()
-    jump block9(v23)
+    v22 = cast.struct<1> v0
+    v23 = load_field v22, 0
+    v24 = call_indirect v23()
+    jump block9(v24)
 block13:
+    v25 = strconst "value"
+    call_runtime rt_property_type_fail(v25)
     unreachable
 }
 

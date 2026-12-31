@@ -236,7 +236,7 @@ impl FunctionCx<'_, '_> {
         // A value of no type that the target takes is on a path that nothing takes.
         let source = self.cx.members(&self.ty(value));
         if !source.iter().any(|member| self.cx.fits(member, &target)) {
-            return Ok(self.never(target));
+            return Ok(self.unforeseen_value(&target));
         }
         self.convert_narrowed(value, &target, span)
     }

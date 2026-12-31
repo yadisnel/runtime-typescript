@@ -4,9 +4,9 @@
 //! written, through a cast. When the shapes a type admits hold the field at different places, the code asks the object
 //! which shape it has.
 
+use std::rc::Rc;
+
 use rtc_analysis::layout::{Absence, Field as Placed};
-use rtc_analysis::repr::Repr;
-use rtc_analysis::shapes::is_read_as_made;
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, Shapes, TRACE_FIELD};
 use rtc_analysis::subst::apply;
 use rtc_ir::{Field, Op, Type, Value};
@@ -19,6 +19,7 @@ use crate::dynamic::OF_EVERY_OBJECT;
 use crate::integers::is_number;
 use crate::shape_walk::{array_index, is_accessor};
 use crate::ssa::index;
+use crate::unforeseen::{Foreseen, Side};
 
 /// A place of a field: the object seen with a shape that holds it.
 pub(crate) struct Slot {
@@ -32,7 +33,7 @@ pub(crate) struct Slot {
 }
 
 /// Where the value of a [`Slot`] is.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum At {
     /// In the field.
     Field,
@@ -40,6 +41,8 @@ pub(crate) enum At {
     Dynamic(Value),
     /// In no field: it is this length of a list.
     Length(Value),
+    /// In the field of an object of some other shape, which this function of the module reads or writes.
+    Unforeseen(Rc<str>),
 }
 
 impl<'a> ModuleCx<'a> {
@@ -58,22 +61,23 @@ impl<'a> ModuleCx<'a> {
         self.env.iter().map(|(_, ty)| *ty).collect()
     }
 
-    /// The type of the field `placed`, whose property has one of the types `of`: `undefined` marks the absence of a
-    /// field that holds a pointer.
-    fn field_type(&mut self, placed: &Placed, of: &[TypeId], span: Span) -> Lower<Type> {
-        let mut members = of.iter().map(|ty| self.value_type(*ty, span)).collect::<Lower<Vec<_>>>()?;
+    /// The type of the field `placed`, whose property has the type `of`: `undefined` marks the absence of a field that
+    /// holds a pointer.
+    fn field_type(&mut self, placed: &Placed, of: Option<TypeId>, span: Span) -> Lower<Type> {
+        let mut members = of.into_iter().map(|ty| self.value_type(ty, span)).collect::<Lower<Vec<_>>>()?;
         if placed.absence == Absence::Undefined {
             members.push(Type::Undefined);
         }
         Ok(self.union(&members))
     }
 
-    /// The IR type of `shape` with the types that its own properties have.
+    /// The IR type of `shape`. Its fields have the types of its own properties, whatever type the object is seen with, so
+    /// that a shape is one type in the whole program.
     pub fn own_shape_type(&mut self, shape: ShapeId, span: Span) -> Lower<Type> {
         if let Some(known) = self.shape_types.get(&shape) {
             return Ok(known.clone());
         }
-        let ty = self.shape_type(shape, &[], span)?;
+        let ty = self.made_shape_type(shape, span)?;
         let shapes = self.shapes();
         let mut own = shapes.shapes[shape].properties.iter().map(|property| property.ty);
         // One made by a generic function has another type for other type arguments.
@@ -84,17 +88,16 @@ impl<'a> ModuleCx<'a> {
         Ok(ty)
     }
 
-    /// The IR type of `shape`, whose fields have the types that `properties` gives, or else its own.
-    pub fn shape_type(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Type> {
+    fn made_shape_type(&mut self, shape: ShapeId, span: Span) -> Lower<Type> {
         if let Some(key) = self.shared.instances.of_shape(shape) {
             return self.class_type(key, span);
         }
-        let fields = self.fields(shape, properties, span)?;
+        let fields = self.fields(shape, span)?;
         Ok(self.shape(&format!("@object.{shape}"), fields))
     }
 
-    /// The fields of `shape`, with the types that `properties` gives, or else its own.
-    pub fn fields(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Vec<Field>> {
+    /// The fields of `shape`.
+    pub fn fields(&mut self, shape: ShapeId, span: Span) -> Lower<Vec<Field>> {
         let found = &self.shapes().shapes[shape];
         let mut fields = Vec::new();
         for placed in &found.layout.fields {
@@ -106,23 +109,8 @@ impl<'a> ModuleCx<'a> {
                 fields.push(Field { name: placed.name.clone(), ty, optional: false });
                 continue;
             }
-            let named = |p: &&Property| p.name == placed.name;
-            let fits = |p: &&Property| named(p) && Repr::held(&mut self.shared.types.borrow_mut(), p.ty) == placed.repr;
-            let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
-            let own = found.properties.iter().find(named).map(|p| p.ty);
-            // A function has the signature it was made with, and a list, a promise or an `Iterable` the type of its
-            // values: the type that reads it may ask for another.
-            let is_as_made = own.is_some_and(|ty| is_read_as_made(&mut self.shared.types.borrow_mut(), ty));
-            if is_as_made || placed.repr.has_closure() {
-                of.clear();
-            }
-            if let Some(own) = own {
-                of = self.with_match(of, own);
-            }
-            if of.is_empty() {
-                of.extend(own);
-            }
-            let ty = self.field_type(placed, &of, span)?;
+            let own = found.properties.iter().find(|property| property.name == placed.name).map(|property| property.ty);
+            let ty = self.field_type(placed, own, span)?;
             fields.push(Field { name: placed.name.clone(), ty, optional: placed.presence.is_some() });
         }
         Ok(fields)
@@ -158,8 +146,19 @@ impl ModuleCx<'_> {
         std::iter::successors(above(shape), above).count()
     }
 
+    fn position_of(&self, view: &(Type, Placed)) -> usize {
+        let Type::Struct(shape) = view.0 else { return 0 };
+        self.out.shapes[shape as usize].fields.iter().position(|f| f.name == view.1.name).unwrap_or_default()
+    }
+
+    /// The type of the field of `view`.
+    pub fn type_of_field(&self, view: &(Type, Placed)) -> Type {
+        let Type::Struct(shape) = view.0 else { return Type::Ptr };
+        self.out.shapes[shape as usize].fields[self.position_of(view)].ty.clone()
+    }
+
     /// Whether one of `views` is a superclass of the class of `shape`.
-    fn is_seen(&self, shape: u32, views: &[(Type, Placed)]) -> bool {
+    pub fn is_seen(&self, shape: u32, views: &[(Type, Placed)]) -> bool {
         let above = |shape: &u32| self.out.shapes[*shape as usize].extends;
         std::iter::successors(above(&shape), above).any(|s| views.iter().any(|view| view.0 == Type::Struct(s)))
     }
@@ -218,16 +217,9 @@ impl FunctionCx<'_, '_> {
         let names = [name, &format!("{accessor}{name}")];
         let (places, absent) = shapes.places(&self.cx.admitted_with(receivers, name), &names);
         let absent = absent || self.cx.may_lack(receivers, name);
-        let mut properties = self.cx.properties(receivers, name);
-        if name == "value" && self.cx.may_be_last_step(receivers) {
-            let types = &mut *self.cx.shared.types.borrow_mut();
-            for property in &mut properties {
-                property.ty = types.union(&[property.ty, well_known::UNDEFINED]);
-            }
-        }
         let mut views = Vec::new();
         for (shape, placed) in places {
-            views.push((self.cx.shape_type(shape, &properties, span)?, placed));
+            views.push((self.cx.own_shape_type(shape, span)?, placed));
         }
         Ok((views, absent))
     }
@@ -275,21 +267,21 @@ impl FunctionCx<'_, '_> {
         mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
     ) -> Lower<Value> {
         let (views, absent) = self.places_of(object, (receivers, name, span), accessor)?;
-        let Some((first, others)) = views.split_first() else {
-            // Either no object of these types has the field, or the program makes none of them.
-            let value = if absent { each(self, None)? } else { None };
-            if value.is_none() {
-                self.refuse_side(object, (receivers, name), accessor);
-            }
-            return Ok(value.unwrap_or_else(|| self.never(result.clone())));
-        };
-        let first_type = self.type_of_field(first);
-        if !absent && others.iter().all(|v| v.1 == first.1 && self.type_of_field(v) == first_type) {
-            let slot = self.slot(object, first);
-            let value = each(self, Some(&slot))?;
-            return Ok(value.unwrap_or_else(|| self.never(result.clone())));
-        }
+        let side = if accessor == SETTER { Side::Written } else { Side::Read };
+        let of = Foreseen { name, held: self.held_by_all(&views), views: &views, side };
         let (join, out) = self.join(result.clone());
+        if !absent && self.is_one_place(&views) {
+            if !self.is_known(object) {
+                let found = self.when_one_of(object, &views);
+                let value = self.not_foreseen(object, &of, span, &mut each)?;
+                self.finish_path(join, value);
+                self.body.go_to(found);
+            }
+            let slot = self.slot(object, &views[0]);
+            self.finish_slot(&slot, name, join, &mut each)?;
+            self.body.go_to(join);
+            return Ok(out);
+        }
         for (at, view) in views.iter().enumerate() {
             let Type::Struct(shape) = view.0 else { continue };
             // The objects of a class are those of its superclass too, which has the field at the same place.
@@ -301,60 +293,55 @@ impl FunctionCx<'_, '_> {
             self.body.branch(held, yes, next);
             self.body.go_to(yes);
             let slot = self.slot(object, view);
-            let value = each(self, Some(&slot))?;
-            self.finish_path(join, value);
+            self.finish_slot(&slot, name, join, &mut each)?;
             self.body.go_to(next);
         }
-        let value = if absent { each(self, None)? } else { None };
-        if value.is_none() {
-            self.refuse_side(object, (receivers, name), accessor);
+        if absent {
+            self.when_lacking(object, (receivers, name, span), |f| {
+                if let Some(value) = each(f, None)? {
+                    f.body.jump_with(join, value);
+                }
+                Ok(())
+            })?;
         }
-        self.finish_path(join, value);
+        if self.body.is_reached() {
+            let value = self.not_foreseen(object, &of, span, &mut each)?;
+            self.finish_path(join, value);
+        }
         self.body.go_to(join);
         Ok(out)
     }
 
-    /// Throws when `object` may have the property `name` without the side of the accessor that `wanted` names: TypeScript
-    /// accepts a read of a property that has only a setter, and a write of one with only a getter through another type.
-    fn refuse_side(&mut self, object: Value, (receivers, name): (&[TypeId], &str), wanted: &str) {
-        let (member, other, field) = match wanted {
-            GETTER => (Member::getter(name), Member::setter(name), format!("{SETTER}{name}")),
-            _ => (Member::setter(name), Member::getter(name), format!("{GETTER}{name}")),
-        };
-        let classes = self.holders(object, receivers, other).classes;
-        let is_half_class = classes.into_iter().any(|class| self.cx.owner(class, member).is_none());
-        let has = |shape: &ShapeId, name: &str| self.cx.shapes().shapes[*shape].layout.field(name).is_some();
-        let is_half = |shape: &ShapeId| has(shape, &field) && !has(shape, &format!("{wanted}{name}"));
-        let is_half_literal = self.cx.admitted(receivers).iter().any(is_half);
-        if is_half_class || is_half_literal {
+    /// Goes to `join` with what `each` makes of `slot`, and throws when it makes nothing.
+    fn finish_slot(
+        &mut self,
+        slot: &Slot,
+        name: &str,
+        join: rtc_ir::BlockId,
+        each: &mut impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
+    ) -> Lower<()> {
+        let value = each(self, Some(slot))?;
+        if value.is_none() {
             self.wrong_property(name);
         }
+        self.finish_path(join, value);
+        Ok(())
     }
 
     pub fn finish_path(&mut self, join: rtc_ir::BlockId, value: Option<Value>) {
         match value {
             Some(value) => self.body.jump_with(join, value),
-            None => self.body.end(Op::Unreachable),
+            None => self.end_unforeseen(),
         }
-    }
-
-    fn position_of(&self, view: &(Type, Placed)) -> usize {
-        let Type::Struct(shape) = view.0 else { return 0 };
-        self.cx.out.shapes[shape as usize].fields.iter().position(|f| f.name == view.1.name).unwrap_or_default()
-    }
-
-    fn type_of_field(&self, view: &(Type, Placed)) -> Type {
-        let Type::Struct(shape) = view.0 else { return Type::Ptr };
-        self.cx.out.shapes[shape as usize].fields[self.position_of(view)].ty.clone()
     }
 
     pub fn slot(&mut self, object: Value, view: &(Type, Placed)) -> Slot {
         let object = self.cast(object, &view.0);
-        let field = index(self.position_of(view));
+        let field = index(self.cx.position_of(view));
         Slot {
             object,
             field,
-            ty: self.type_of_field(view),
+            ty: self.cx.type_of_field(view),
             absence: view.1.absence,
             is_accessor: is_accessor(&view.1.name),
             at: At::Field,
@@ -502,10 +489,14 @@ impl FunctionCx<'_, '_> {
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
     /// setter.
     pub fn held_in(&mut self, slot: &Slot) -> Value {
-        match slot.at {
+        match &slot.at {
             At::Field => {}
-            At::Dynamic(at) => return self.dynamic_value(slot, at),
-            At::Length(length) => return self.whole_number(length),
+            At::Dynamic(at) => return self.dynamic_value(slot, *at),
+            At::Length(length) => return self.whole_number(*length),
+            At::Unforeseen(function) => {
+                let op = Op::Call { function: function.to_string(), args: vec![slot.object] };
+                return self.call_op(op, slot.ty.clone());
+            }
         }
         self.check_set(slot);
         let held = self.load_field(slot.object, slot.field, slot.ty.clone());
@@ -533,8 +524,13 @@ impl FunctionCx<'_, '_> {
     fn checked_for(&mut self, slot: &Slot, value: Value, name: &str, span: Span) -> Lower<Value> {
         let from = self.ty(value);
         let members = self.cx.members(&from);
-        let fitting = members.iter().filter(|member| self.cx.fits(member, &slot.ty)).count();
-        if !matches!(slot.at, At::Field) || slot.is_accessor || fitting == members.len() {
+        let takes = |f: &Self, member: &Type| {
+            f.cx.fits(member, &slot.ty)
+                || f.cx.is_match_as_texts(member, &slot.ty)
+                || f.cx.is_group_as_text(&from, &slot.ty)
+        };
+        let fitting = members.iter().filter(|member| takes(self, member)).count();
+        if !matches!(slot.at, At::Field | At::Unforeseen(_)) || slot.is_accessor || fitting == members.len() {
             return Ok(value);
         }
         // A list or a promise seen through the wider type may be the one the object takes, and so may a number that
@@ -550,7 +546,7 @@ impl FunctionCx<'_, '_> {
             return self.member_back(value, &slot.ty, span);
         }
         self.per_member(value, &slot.ty, |f, inner, member| {
-            if f.cx.fits(member, &slot.ty) && !is_other(member) {
+            if takes(f, member) && !is_other(member) {
                 return f.convert(inner, &slot.ty, span).map(Some);
             }
             if is_told(f, member) {
@@ -562,12 +558,18 @@ impl FunctionCx<'_, '_> {
     }
 
     fn write_slot(&mut self, slot: &Slot, value: Value, span: Span) -> Lower<()> {
-        match slot.at {
+        match &slot.at {
             At::Field => {}
+            At::Unforeseen(function) => {
+                let value = self.fitted(value, &slot.ty, span)?;
+                let op = Op::Call { function: function.to_string(), args: vec![slot.object, value] };
+                self.call_op(op, Type::Void);
+                return Ok(());
+            }
             At::Dynamic(at) => {
                 let unknown = self.cx.unknown();
                 let value = self.convert(value, &unknown, span)?;
-                self.store_element(slot.object, at, value);
+                self.store_element(slot.object, *at, value);
                 return Ok(());
             }
             At::Length(_) => {
@@ -619,7 +621,6 @@ impl FunctionCx<'_, '_> {
             (&Type::Undefined, span),
             |f, class| f.invoke(object, (class, member), &[value], (&Type::Undefined, span)),
             |f| {
-                let is_open = f.property_type(receivers, name, span)?.is_some_and(|ty| f.cx.is_unknown(&ty));
                 f.per_slot(object, (receivers, name, span), (SETTER, &Type::Undefined), |f, slot| {
                     // The runtime makes the objects of the error classes, with room for their own fields (JD-046).
                     let Some(slot) = slot else {
@@ -627,14 +628,8 @@ impl FunctionCx<'_, '_> {
                         return Ok(Some(f.undefined()));
                     };
                     let value = f.fresh_as(value, &slot.ty, span)?.unwrap_or(value);
-                    // A literal has no room for a property that only the one beside it has, and an object may be here
-                    // because it lacks an optional property that its shape has with another type, or has `undefined`.
-                    // A list or a promise is held as the object was made with it.
-                    let holds_other = |ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_) | Type::Undefined);
-                    let is_checked = is_open
-                        || !matches!(slot.absence, Absence::Never | Absence::Unset)
-                        || f.cx.members(&slot.ty).iter().any(holds_other);
-                    let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
+                    // The object may hold there a value of another type than the one that this code sees it with.
+                    let value = f.checked_for(slot, value, name, span)?;
                     f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))
                 })

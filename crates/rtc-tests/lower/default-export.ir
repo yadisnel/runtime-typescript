@@ -34,6 +34,9 @@ fn @named.ts#Box.@constructor(v0: struct<0>, v1: f64) -> void span(named.ts:1:16
     local this v0
 block0:
     store_field v0, 0, v1
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return
 }
 
@@ -41,10 +44,15 @@ fn @named.ts#Box.grow(v0: struct<0>) -> f64 span(named.ts:3:3) {
     local this v0
 block0:
     v1 = load_field v0, 0 span(4:12)
-    v2 = fconst.f64 1.0
-    v3 = fadd v1, v2
-    store_field v0, 0, v3
-    return v3 span(4:5)
+    jump block1(v1)
+block1(v2: f64):
+    v3 = fconst.f64 1.0
+    v4 = fadd v2, v3
+    store_field v0, 0, v4
+    v5 = undefined
+    jump block2(v5)
+block2(v6: undefined):
+    return v4 span(4:5)
 }
 
 fn @named.ts#@init() -> void span(named.ts:1:1) {
@@ -97,12 +105,14 @@ block0:
     v29 = call_runtime rt_string_concat(v26, v27, v28)
     v30 = cast.struct<0> v2 span(7:53)
     v31 = load_field v30, 0
-    v32 = iconst.i32 10 span(7:10)
-    v33 = iconst.i8 1
-    v34 = call_runtime rt_number_to_string(v31, v32, v33)
-    v35 = iconst.i8 1
-    v36 = call_runtime rt_string_concat(v29, v34, v35)
-    return v36 span(7:3)
+    jump block1(v31)
+block1(v32: f64):
+    v33 = iconst.i32 10 span(7:10)
+    v34 = iconst.i8 1
+    v35 = call_runtime rt_number_to_string(v32, v33, v34)
+    v36 = iconst.i8 1
+    v37 = call_runtime rt_string_concat(v29, v35, v36)
+    return v37 span(7:3)
 }
 
 fn @main.ts#@init() -> void span(main.ts:1:1) {

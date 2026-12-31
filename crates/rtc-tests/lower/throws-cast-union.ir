@@ -60,9 +60,11 @@ block15:
     v22 = make_union 1, 1, v21
     jump block17(v22)
 block16:
+    v23 = strconst "number | string"
+    call_runtime rt_cast_fail(v23)
     unreachable
-block17(v23: union<1>):
-    return v23 span(5:3)
+block17(v24: union<1>):
+    return v24 span(5:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:8:8) {

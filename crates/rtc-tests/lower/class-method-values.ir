@@ -7,6 +7,7 @@ shape 3 "@object.1" extends 2 vtable 1 { name: str }
 vtable 0 { hello(struct<2>, str) -> str = @main.ts#Greeter.hello }
 vtable 1 extends 0 { hello(struct<3>, str) -> str = @main.ts#Loud.hello, usual(struct<3>) -> str = @main.ts#Loud.usual }
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
@@ -124,30 +125,48 @@ block3(v43: ptr, v44: i64):
     branch v46, block4, block6
 block4:
     v47 = load_elem v1, v44
-    v48 = instance_of v47, struct<3> span(45:29)
+    v48 = instance_of v47, struct<2> span(45:29)
     branch v48, block8, block9
 block5:
     v49 = iconst.i64 1 span(44:3)
     v50 = iadd.wrapping v44, v49
-    jump block3(v59, v50)
+    jump block3(v64, v50)
 block6:
     jump block1
 block7(v51: closure<(str) -> str>):
-    v52 = cast.struct<2> v47 span(45:44)
-    v53 = load_field v52, 0
-    v54 = call @main.ts#apply(v51, v53) unwind block2 span(45:15)
-    v55 = strconst "\n" span(45:12)
-    v56 = iconst.i8 1
-    v57 = call_runtime rt_string_concat(v54, v55, v56) unwind block2
-    v58 = iconst.i8 1 span(45:5)
-    v59 = call_runtime rt_string_build(v43, v57, v58) unwind block2
-    jump block5 span(44:3)
+    v52 = instance_of v47, struct<2> span(45:44)
+    branch v52, block14, block15
 block8:
-    v60 = make_closure @main.ts#Loud.hello.@value span(45:29)
-    jump block7(v60)
+    v53 = instance_of v47, struct<3> span(45:29)
+    branch v53, block11, block12
 block9:
-    v61 = make_closure @main.ts#Greeter.hello.@value
-    jump block7(v61)
+    v54 = strconst ""
+    call_runtime rt_property_type_fail(v54) unwind block2
+    unreachable
+block10(v55: closure<(str) -> str>):
+    jump block7(v55)
+block11:
+    v56 = make_closure @main.ts#Loud.hello.@value
+    jump block10(v56)
+block12:
+    v57 = make_closure @main.ts#Greeter.hello.@value
+    jump block10(v57)
+block13(v58: str):
+    v59 = call @main.ts#apply(v51, v58) unwind block2 span(45:15)
+    v60 = strconst "\n" span(45:12)
+    v61 = iconst.i8 1
+    v62 = call_runtime rt_string_concat(v59, v60, v61) unwind block2
+    v63 = iconst.i8 1 span(45:5)
+    v64 = call_runtime rt_string_build(v43, v62, v63) unwind block2
+    jump block5 span(44:3)
+block14:
+    v65 = cast.struct<2> v47 span(45:44)
+    v66 = load_field v65, 0
+    jump block13(v66)
+block15:
+    v67 = strconst "name"
+    call_runtime rt_property_type_fail(v67) unwind block2
+    unreachable
 }
 
 fn @main.ts#Loud.hello.@value(v0: ptr, v1: str) -> str span(main.ts:45:21) {
@@ -183,6 +202,9 @@ fn @main.ts#Greeter.@constructor(v0: struct<2>, v1: str) -> void span(main.ts:3:
     local this v0
 block0:
     store_field.barrier v0, 0, v1
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return
 }
 

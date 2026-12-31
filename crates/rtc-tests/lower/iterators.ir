@@ -25,101 +25,150 @@ shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code
 union 0 = str | undefined
 union 1 = ptr | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_error_capture(ptr) -> void safepoint nothrow
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":10:8) {
     local message v1
     local options v2
-    local cause v13
+    local cause v21
     local this v0
 block0:
     v3 = strconst "Error" span(17:18)
     store_field.barrier v0, 0, v3 span(10:8)
-    v4 = union_tag v1 span(22:20)
-    v5 = iconst.i32 1
-    v6 = icmp.eq v4, v5
-    branch v6, block1, block2
-block1:
-    v7 = strconst "" span(22:31)
-    jump block3(v7) span(22:20)
+    v4 = undefined
+    jump block1(v4)
+block1(v5: undefined):
+    v6 = union_tag v1 span(22:20)
+    v7 = iconst.i32 1
+    v8 = icmp.eq v6, v7
+    branch v8, block2, block3
 block2:
-    v8 = union_payload v1, 0
-    jump block3(v8)
-block3(v9: str):
-    store_field.barrier v0, 1, v9 span(22:5)
-    v10 = union_tag v2 span(23:28)
+    v9 = strconst "" span(22:31)
+    jump block4(v9) span(22:20)
+block3:
+    v10 = union_tag v1
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
-block4(v13: union<1>):
-    v14 = union_tag v13 span(24:9)
-    v15 = iconst.i32 1
-    v16 = icmp.eq v14, v15
-    v17 = bnot v16
-    branch v17, block10, block11 span(24:5)
+block4(v13: str):
+    store_field.barrier v0, 1, v13 span(22:5)
+    v14 = undefined
+    jump block7(v14)
 block5:
-    v18 = undefined span(23:28)
-    v19 = make_union 1, 1, v18
-    jump block4(v19)
+    v15 = strconst "string" span(22:20)
+    call_runtime rt_cast_fail(v15)
+    unreachable
 block6:
-    v20 = union_payload v2, 0
-    v21 = instance_of v20, struct<0>
-    branch v21, block8, block9
-block7(v22: union<1>):
-    jump block4(v22)
-block8:
-    v23 = cast.struct<0> v20
-    v24 = load_field v23, 2
-    jump block7(v24)
+    v16 = union_payload v1, 0
+    jump block4(v16)
+block7(v17: undefined):
+    v18 = union_tag v2 span(23:28)
+    v19 = iconst.i32 1
+    v20 = icmp.eq v18, v19
+    branch v20, block9, block10
+block8(v21: union<1>):
+    v22 = union_tag v21 span(24:9)
+    v23 = iconst.i32 1
+    v24 = icmp.eq v22, v23
+    v25 = bnot v24
+    branch v25, block16, block17 span(24:5)
 block9:
-    v25 = undefined
-    v26 = make_union 1, 1, v25
-    jump block7(v26)
+    v26 = undefined span(23:28)
+    v27 = make_union 1, 1, v26
+    jump block8(v27)
 block10:
-    v27 = union_payload v13, 0 span(25:20)
-    v28 = make_union 1, 0, v27 span(25:7)
-    store_field.barrier v0, 2, v28
-    jump block12 span(24:5)
+    v28 = union_tag v2
+    v29 = iconst.i32 1
+    v30 = icmp.eq v28, v29
+    branch v30, block11, block12
 block11:
-    jump block12
+    v31 = strconst "object"
+    call_runtime rt_cast_fail(v31)
+    unreachable
 block12:
-    v29 = cast.ptr v0 span(27:18)
-    call_runtime rt_error_capture(v29) span(27:5)
+    v32 = union_payload v2, 0
+    v33 = instance_of v32, struct<0>
+    branch v33, block14, block15
+block13(v34: union<1>):
+    jump block8(v34)
+block14:
+    v35 = cast.struct<0> v32
+    v36 = load_field v35, 2
+    jump block13(v36)
+block15:
+    v37 = undefined
+    v38 = make_union 1, 1, v37
+    jump block13(v38)
+block16:
+    v39 = union_tag v21 span(25:20)
+    v40 = iconst.i32 1
+    v41 = icmp.eq v39, v40
+    branch v41, block19, block20
+block17:
+    jump block18 span(24:5)
+block18:
+    v42 = cast.ptr v0 span(27:18)
+    call_runtime rt_error_capture(v42) span(27:5)
     return span(10:8)
+block19:
+    v43 = strconst "object" span(25:20)
+    call_runtime rt_cast_fail(v43)
+    unreachable
+block20:
+    v44 = union_payload v21, 0
+    v45 = make_union 1, 0, v44 span(25:7)
+    store_field.barrier v0, 2, v45
+    v46 = undefined
+    jump block21(v46)
+block21(v47: undefined):
+    jump block18 span(24:5)
 }
 
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
     v1 = load_field v0, 0 span(33:14)
-    v2 = strconst "" span(33:23)
-    v3 = streq v1, v2 span(33:9)
-    branch v3, block1, block2 span(33:5)
+    jump block4(v1)
 block1:
-    v4 = load_field v0, 1 span(34:19)
-    return v4 span(34:7)
+    v2 = load_field v0, 1 span(34:19)
+    jump block5(v2)
 block2:
     jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(36:17)
-    v6 = strconst "" span(36:29)
-    v7 = streq v5, v6 span(36:12)
-    branch v7, block4, block5
-block4:
+    v3 = load_field v0, 1 span(36:17)
+    jump block9(v3)
+block4(v4: str):
+    v5 = strconst "" span(33:23)
+    v6 = streq v4, v5 span(33:9)
+    branch v6, block1, block2 span(33:5)
+block5(v7: str):
+    return v7 span(34:7)
+block6:
     v8 = load_field v0, 0 span(36:39)
-    jump block6(v8) span(36:12)
-block5:
+    jump block10(v8)
+block7:
     v9 = load_field v0, 0 span(36:54)
-    v10 = strconst ": " span(36:46)
-    v11 = iconst.i8 1
-    v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(36:68)
-    v14 = iconst.i8 1 span(36:46)
-    v15 = call_runtime rt_string_concat(v12, v13, v14)
-    jump block6(v15) span(36:12)
-block6(v16: str):
-    return v16 span(36:5)
+    jump block11(v9)
+block8(v10: str):
+    return v10 span(36:5)
+block9(v11: str):
+    v12 = strconst "" span(36:29)
+    v13 = streq v11, v12 span(36:12)
+    branch v13, block6, block7
+block10(v14: str):
+    jump block8(v14)
+block11(v15: str):
+    v16 = strconst ": " span(36:46)
+    v17 = iconst.i8 1
+    v18 = call_runtime rt_string_concat(v15, v16, v17)
+    v19 = load_field v0, 1 span(36:68)
+    jump block12(v19)
+block12(v20: str):
+    v21 = iconst.i8 1 span(36:46)
+    v22 = call_runtime rt_string_concat(v18, v20, v21)
+    jump block8(v22) span(36:12)
 }
 
 fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
@@ -294,6 +343,7 @@ file "rt:lang/array.ts"
 union 0 = str | undefined
 union 1 = f64 | str
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
 fn @"rt:lang/array.ts#join<number>"(v0: array<f64>, v1: union<0>) -> str span("rt:lang/array.ts":279:8) {
@@ -343,12 +393,21 @@ block9:
     v23 = strconst "," span(284:54)
     jump block11(v23) span(284:28)
 block10:
-    v24 = union_payload v1, 0 span(284:60)
-    jump block11(v24) span(284:28)
-block11(v25: str):
-    v26 = iconst.i8 1 span(284:10)
-    v27 = call_runtime rt_string_join(v12, v25, v26)
-    return v27 span(284:3)
+    v24 = union_tag v1 span(284:60)
+    v25 = iconst.i32 1
+    v26 = icmp.eq v24, v25
+    branch v26, block12, block13
+block11(v27: str):
+    v28 = iconst.i8 1 span(284:10)
+    v29 = call_runtime rt_string_join(v12, v27, v28)
+    return v29 span(284:3)
+block12:
+    v30 = strconst "string" span(284:60)
+    call_runtime rt_cast_fail(v30)
+    unreachable
+block13:
+    v31 = union_payload v1, 0
+    jump block11(v31) span(284:28)
 }
 
 fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":279:8) {
@@ -395,12 +454,21 @@ block9:
     v20 = strconst "," span(284:54)
     jump block11(v20) span(284:28)
 block10:
-    v21 = union_payload v1, 0 span(284:60)
-    jump block11(v21) span(284:28)
-block11(v22: str):
-    v23 = iconst.i8 1 span(284:10)
-    v24 = call_runtime rt_string_join(v12, v22, v23)
-    return v24 span(284:3)
+    v21 = union_tag v1 span(284:60)
+    v22 = iconst.i32 1
+    v23 = icmp.eq v21, v22
+    branch v23, block12, block13
+block11(v24: str):
+    v25 = iconst.i8 1 span(284:10)
+    v26 = call_runtime rt_string_join(v12, v24, v25)
+    return v26 span(284:3)
+block12:
+    v27 = strconst "string" span(284:60)
+    call_runtime rt_cast_fail(v27)
+    unreachable
+block13:
+    v28 = union_payload v1, 0
+    jump block11(v28) span(284:28)
 }
 
 fn @"rt:lang/array.ts#join<string | number>"(v0: array<union<1>>, v1: union<0>) -> str span("rt:lang/array.ts":279:8) {
@@ -459,12 +527,21 @@ block12:
     v27 = strconst "," span(284:54)
     jump block14(v27) span(284:28)
 block13:
-    v28 = union_payload v1, 0 span(284:60)
-    jump block14(v28) span(284:28)
-block14(v29: str):
-    v30 = iconst.i8 1 span(284:10)
-    v31 = call_runtime rt_string_join(v12, v29, v30)
-    return v31 span(284:3)
+    v28 = union_tag v1 span(284:60)
+    v29 = iconst.i32 1
+    v30 = icmp.eq v28, v29
+    branch v30, block15, block16
+block14(v31: str):
+    v32 = iconst.i8 1 span(284:10)
+    v33 = call_runtime rt_string_join(v12, v31, v32)
+    return v33 span(284:3)
+block15:
+    v34 = strconst "string" span(284:60)
+    call_runtime rt_cast_fail(v34)
+    unreachable
+block16:
+    v35 = union_payload v1, 0
+    jump block14(v35) span(284:28)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -476,35 +553,35 @@ file "main.ts"
 shape 0 "@object.1" { from: f64, to: f64 }
 shape 1 "@object.2" { at: f64, to: f64 }
 shape 2 "@object.6" { done: i1, value: f64 }
-shape 3 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-shape 4 "@object.3" { words: array<str> }
-shape 5 "@object.4" {  }
-shape 6 "@object.5" {  }
-shape 7 "@object.7" { next: closure<(union<1>) -> ptr>, return?: closure<(union<1>) -> ptr>, throw?: closure<(union<1>) -> ptr> }
-shape 8 "@object.8" { done: i1, value: union<3> }
-shape 9 "@object.9" { done?: i1, value: str }
-shape 10 "@object.11" { value: undefined, done: i1 }
-shape 11 "@object.10" { value: f64 }
-shape 12 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<3>, "@trace": ptr }
-shape 13 "@object.8" { done: i1, value: str }
+shape 3 "@object.8" { done: i1, value: undefined }
+shape 4 "@object.9" { done: i1, value: str }
+shape 5 "@object.12" { value: undefined, done: i1 }
+shape 6 "@object.10" { done?: i1, value: str }
+shape 7 "@object.11" { value: f64 }
+shape 8 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
+shape 9 "@object.3" { words: array<str> }
+shape 10 "@object.4" {  }
+shape 11 "@object.5" {  }
+shape 12 "@object.7" { next: closure<(union<1>) -> ptr>, return?: closure<(union<1>) -> ptr>, throw?: closure<(union<1>) -> ptr> }
+shape 13 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<3>, "@trace": ptr }
 shape 14 "@tuple.f64.str" { 0: f64, 1: str }
 shape 15 cell { value: array<str>, ready: i1 }
 shape 16 cell { value: f64, ready: i1 }
 shape 17 "main.ts#Words.[Symbol.iterator].next.@env" { words: struct<15>, at: struct<16> }
-shape 18 "@object.8" { done: i1, value: undefined }
 union 0 = ptr | undefined
 union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 2 = i1 | undefined
 union 3 = str | undefined
 union 4 = f64 | undefined
 union 5 = f64 | str
-vtable 0 { "@get.stack"(struct<12>) -> str = abstract, toString(struct<12>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 0 { "@get.stack"(struct<13>) -> str = abstract, toString(struct<13>) -> str = @"rt:errors.ts#Error.toString" }
 global 0 @main.ts#log: str
-declare @"rt:errors.ts#Error.toString"(struct<12>) -> str
+declare @"rt:errors.ts#Error.toString"(struct<13>) -> str
 declare @"rt:lang/array.ts#join<number>"(array<f64>, union<3>) -> str
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<3>) -> str
-declare @"rt:errors.ts#Error.@constructor"(struct<12>, union<3>, union<0>) -> void
+declare @"rt:errors.ts#Error.@constructor"(struct<13>, union<3>, union<0>) -> void
 declare @"rt:lang/array.ts#join<string | number>"(array<union<5>>, union<3>) -> str
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
@@ -516,41 +593,140 @@ runtime rt_tdz_fail(str) -> void safepoint
 
 fn @main.ts#first(v0: ptr) -> f64 span(main.ts:71:1) {
     local range v0
-    local n v10
+    local n v19
 block0:
-    v1 = cast.struct<0> v0 span(72:3)
-    v2 = call @"main.ts#Range.[Symbol.iterator]"(v1)
-    jump block1
-block1:
-    v3 = cast.struct<1> v2
-    v4 = call @main.ts#Steps.next(v3)
-    v5 = cast.struct<2> v4
-    v6 = load_field v5, 0
-    branch v6, block2, block3
+    v1 = instance_of v0, struct<0> span(72:3)
+    branch v1, block2, block3
+block1(v2: ptr):
+    jump block4
 block2:
+    v3 = cast.struct<0> v0
+    v4 = call @"main.ts#Range.[Symbol.iterator]"(v3)
+    jump block1(v4)
+block3:
+    v5 = strconst ""
+    call_runtime rt_property_type_fail(v5)
+    unreachable
+block4:
+    v6 = instance_of v2, struct<1>
+    branch v6, block7, block8
+block5:
     v7 = fconst.f64 1.0 span(73:11)
     v8 = fneg v7 span(73:10)
     return v8 span(73:3)
-block3:
-    v9 = cast.struct<2> v4 span(72:3)
-    v10 = load_field v9, 1
-    jump block4 span(72:26)
-block4:
-    v11 = cast.struct<1> v2 span(72:3)
-    v12 = call @main.ts#Steps.return(v11)
-    return v10
+block6(v9: ptr):
+    v10 = instance_of v9, struct<2> span(72:3)
+    branch v10, block10, block11
+block7:
+    v11 = cast.struct<1> v2
+    v12 = call @main.ts#Steps.next(v11)
+    jump block6(v12)
+block8:
+    v13 = strconst ""
+    call_runtime rt_property_type_fail(v13)
+    unreachable
+block9(v14: i1):
+    branch v14, block5, block12
+block10:
+    v15 = cast.struct<2> v9
+    v16 = load_field v15, 0
+    jump block9(v16)
+block11:
+    v17 = call @main.ts#@field.0(v9)
+    jump block9(v17)
+block12:
+    v18 = instance_of v9, struct<2>
+    branch v18, block14, block15
+block13(v19: f64):
+    jump block16 span(72:26)
+block14:
+    v20 = cast.struct<2> v9 span(72:3)
+    v21 = load_field v20, 1
+    jump block13(v21)
+block15:
+    v22 = call @main.ts#@field.1(v9)
+    jump block13(v22)
+block16:
+    v23 = instance_of v2, struct<1>
+    branch v23, block18, block19
+block17(v24: ptr):
+    return v19
+block18:
+    v25 = cast.struct<1> v2
+    v26 = call @main.ts#Steps.return(v25)
+    jump block17(v26)
+block19:
+    v27 = strconst ""
+    call_runtime rt_property_type_fail(v27)
+    unreachable
 }
 
-fn @main.ts#sum(v0: struct<3>) -> f64 span(main.ts:76:1) {
+fn @main.ts#@field.0(v0: ptr) -> i1 span(main.ts:72:19) {
+block0:
+    v1 = instance_of v0, struct<2>
+    branch v1, block1, block2
+block1:
+    v2 = cast.struct<2> v0
+    v3 = load_field v2, 0
+    return v3
+block2:
+    v4 = instance_of v0, struct<3>
+    branch v4, block3, block4
+block3:
+    v5 = cast.struct<3> v0
+    v6 = load_field v5, 0
+    return v6
+block4:
+    v7 = instance_of v0, struct<4>
+    branch v7, block5, block6
+block5:
+    v8 = cast.struct<4> v0
+    v9 = load_field v8, 0
+    return v9
+block6:
+    v10 = instance_of v0, struct<5>
+    branch v10, block7, block8
+block7:
+    v11 = cast.struct<5> v0
+    v12 = load_field v11, 1
+    return v12
+block8:
+    v13 = strconst "done"
+    call_runtime rt_property_type_fail(v13)
+    unreachable
+}
+
+fn @main.ts#@field.1(v0: ptr) -> f64 span(main.ts:72:19) {
+block0:
+    v1 = instance_of v0, struct<2>
+    branch v1, block1, block2
+block1:
+    v2 = cast.struct<2> v0
+    v3 = load_field v2, 1
+    return v3
+block2:
+    v4 = instance_of v0, struct<7>
+    branch v4, block3, block4
+block3:
+    v5 = cast.struct<7> v0
+    v6 = load_field v5, 0
+    return v6
+block4:
+    v7 = strconst "value"
+    call_runtime rt_property_type_fail(v7)
+    unreachable
+}
+
+fn @main.ts#sum(v0: struct<8>) -> f64 span(main.ts:76:1) {
     local range v0
     local total v1
-    local total v23
-    local total v19
-    local n v21
+    local total v24
+    local total v20
+    local n v22
 block0:
     v1 = fconst.f64 0.0 span(77:15)
     v2 = iconst.i64 0 span(78:3)
-    v3 = instance_of v0, struct<3>
+    v3 = instance_of v0, struct<8>
     v4 = cast.ptr v0
     branch v3, block3, block2
 block1(v5: ptr):
@@ -567,165 +743,179 @@ block5:
     v9 = call @"main.ts#Range.[Symbol.iterator]"(v8)
     jump block4(v9)
 block6:
-    v10 = instance_of v4, struct<4>
+    v10 = instance_of v4, struct<9>
     branch v10, block7, block8
 block7:
-    v11 = cast.struct<4> v4
+    v11 = cast.struct<9> v4
     v12 = call @"main.ts#Words.[Symbol.iterator]"(v11)
     jump block4(v12)
 block8:
-    v13 = instance_of v4, struct<5>
+    v13 = instance_of v4, struct<10>
     branch v13, block9, block10
 block9:
-    v14 = cast.struct<5> v4
+    v14 = cast.struct<10> v4
     v15 = call @"main.ts#Failing.[Symbol.iterator]"(v14)
     jump block4(v15)
 block10:
-    v16 = instance_of v4, struct<6>
+    v16 = instance_of v4, struct<11>
     branch v16, block11, block12
 block11:
-    v17 = cast.struct<6> v4
+    v17 = cast.struct<11> v4
     v18 = call @"main.ts#BadClose.[Symbol.iterator]"(v17)
     jump block4(v18)
 block12:
+    v19 = strconst ""
+    call_runtime rt_property_type_fail(v19)
     unreachable
-block13(v19: f64, v20: i64):
+block13(v20: f64, v21: i64):
     branch v3, block16, block17
 block14:
-    return v19 span(79:3)
-block15(v21: f64, v22: i64):
-    v23 = fadd v19, v21 span(78:26)
-    jump block13(v23, v22) span(78:3)
+    return v20 span(79:3)
+block15(v22: f64, v23: i64):
+    v24 = fadd v20, v22 span(78:26)
+    jump block13(v24, v23) span(78:3)
 block16:
-    v24 = cast.struct<3> v5
-    v25 = load_field v24, 1
-    v26 = load_field v24, 1
-    v27 = load_field v24, 2
-    v28 = call_indirect v27(v26)
-    v29 = icmp.slt v20, v28
-    branch v29, block18, block14
+    v25 = cast.struct<8> v5
+    v26 = load_field v25, 1
+    v27 = load_field v25, 1
+    v28 = load_field v25, 2
+    v29 = call_indirect v28(v27)
+    v30 = icmp.slt v21, v29
+    branch v30, block18, block14
 block17:
-    v30 = instance_of v5, struct<1>
-    branch v30, block20, block21
+    v31 = instance_of v5, struct<1>
+    branch v31, block20, block21
 block18:
-    v31 = iconst.i64 1
-    v32 = iadd.wrapping v20, v31
-    v33 = load_field v24, 3
-    v34 = call_indirect v33(v25, v20)
-    jump block15(v34, v32)
-block19(v35: ptr):
-    v36 = instance_of v35, struct<2>
-    branch v36, block30, block31
+    v32 = iconst.i64 1
+    v33 = iadd.wrapping v21, v32
+    v34 = load_field v25, 3
+    v35 = call_indirect v34(v26, v21)
+    jump block15(v35, v33)
+block19(v36: ptr):
+    v37 = instance_of v36, struct<2>
+    branch v37, block30, block31
 block20:
-    v37 = cast.struct<1> v5
-    v38 = call @main.ts#Steps.next(v37)
-    jump block19(v38)
+    v38 = cast.struct<1> v5
+    v39 = call @main.ts#Steps.next(v38)
+    jump block19(v39)
 block21:
-    v39 = instance_of v5, struct<5>
-    branch v39, block22, block23
+    v40 = instance_of v5, struct<10>
+    branch v40, block22, block23
 block22:
-    v40 = cast.struct<5> v5
-    v41 = call @main.ts#Failing.next(v40)
-    jump block19(v41)
+    v41 = cast.struct<10> v5
+    v42 = call @main.ts#Failing.next(v41)
+    jump block19(v42)
 block23:
-    v42 = instance_of v5, struct<6>
-    branch v42, block24, block25
+    v43 = instance_of v5, struct<11>
+    branch v43, block24, block25
 block24:
-    v43 = cast.struct<6> v5
-    v44 = call @main.ts#BadClose.next(v43)
-    jump block19(v44)
+    v44 = cast.struct<11> v5
+    v45 = call @main.ts#BadClose.next(v44)
+    jump block19(v45)
 block25:
-    v45 = instance_of v5, struct<7>
-    branch v45, block27, block28
-block26(v46: ptr):
-    jump block19(v46)
+    v46 = instance_of v5, struct<12>
+    branch v46, block27, block28
+block26(v47: ptr):
+    jump block19(v47)
 block27:
-    v47 = cast.struct<7> v5
-    v48 = load_field v47, 0
-    v49 = undefined
-    v50 = make_union 1, 10, v49
-    v51 = call_indirect v48(v50)
-    jump block26(v51)
+    v48 = cast.struct<12> v5
+    v49 = load_field v48, 0
+    v50 = undefined
+    v51 = make_union 1, 10, v50
+    v52 = call_indirect v49(v51)
+    jump block26(v52)
 block28:
+    v53 = strconst "next"
+    call_runtime rt_property_type_fail(v53)
     unreachable
-block29(v52: union<2>):
-    v53 = union_tag v52
-    switch v53, block42 [0: block41]
+block29(v54: union<2>):
+    v55 = union_tag v54
+    switch v55, block44 [0: block43]
 block30:
-    v54 = cast.struct<2> v35
-    v55 = load_field v54, 0
-    v56 = make_union 2, 0, v55
-    jump block29(v56)
+    v56 = cast.struct<2> v36
+    v57 = load_field v56, 0
+    v58 = make_union 2, 0, v57
+    jump block29(v58)
 block31:
-    v57 = instance_of v35, struct<8>
-    branch v57, block32, block33
+    v59 = instance_of v36, struct<3>
+    branch v59, block32, block33
 block32:
-    v58 = cast.struct<8> v35
-    v59 = load_field v58, 0
-    v60 = make_union 2, 0, v59
-    jump block29(v60)
+    v60 = cast.struct<3> v36
+    v61 = load_field v60, 0
+    v62 = make_union 2, 0, v61
+    jump block29(v62)
 block33:
-    v61 = instance_of v35, struct<9>
-    branch v61, block34, block35
+    v63 = instance_of v36, struct<4>
+    branch v63, block34, block35
 block34:
-    v62 = cast.struct<9> v35
-    v63 = has_field v62, 0
-    branch v63, block37, block38
+    v64 = cast.struct<4> v36
+    v65 = load_field v64, 0
+    v66 = make_union 2, 0, v65
+    jump block29(v66)
 block35:
-    v64 = instance_of v35, struct<10>
-    branch v64, block39, block40
-block36(v65: union<2>):
-    jump block29(v65)
+    v67 = instance_of v36, struct<6>
+    branch v67, block36, block37
+block36:
+    v68 = cast.struct<6> v36
+    v69 = has_field v68, 0
+    branch v69, block39, block40
 block37:
-    v66 = load_field v62, 0
-    v67 = make_union 2, 0, v66
-    jump block36(v67)
-block38:
-    v68 = undefined
-    v69 = make_union 2, 1, v68
-    jump block36(v69)
+    v70 = instance_of v36, struct<5>
+    branch v70, block41, block42
+block38(v71: union<2>):
+    jump block29(v71)
 block39:
-    v70 = cast.struct<10> v35
-    v71 = load_field v70, 1
-    v72 = make_union 2, 0, v71
-    jump block29(v72)
+    v72 = load_field v68, 0
+    v73 = make_union 2, 0, v72
+    jump block38(v73)
 block40:
-    v73 = undefined
-    v74 = make_union 2, 1, v73
-    jump block29(v74)
+    v74 = undefined
+    v75 = make_union 2, 1, v74
+    jump block38(v75)
 block41:
-    v75 = union_payload v52, 0
-    jump block43(v75)
+    v76 = cast.struct<5> v36
+    v77 = load_field v76, 1
+    v78 = make_union 2, 0, v77
+    jump block29(v78)
 block42:
-    v76 = iconst.i1 0
-    jump block43(v76)
-block43(v77: i1):
-    branch v77, block14, block44
-block44:
-    v78 = instance_of v35, struct<2>
-    branch v78, block46, block47
-block45(v79: f64):
-    jump block15(v79, v20)
-block46:
-    v80 = cast.struct<2> v35
-    v81 = load_field v80, 1
+    v79 = undefined
+    v80 = make_union 2, 1, v79
+    jump block29(v80)
+block43:
+    v81 = union_payload v54, 0
     jump block45(v81)
-block47:
-    v82 = instance_of v35, struct<11>
-    branch v82, block48, block49
+block44:
+    v82 = iconst.i1 0
+    jump block45(v82)
+block45(v83: i1):
+    branch v83, block14, block46
+block46:
+    v84 = instance_of v36, struct<2>
+    branch v84, block48, block49
+block47(v85: f64):
+    jump block15(v85, v21)
 block48:
-    v83 = cast.struct<11> v35
-    v84 = load_field v83, 0
-    jump block45(v84)
+    v86 = cast.struct<2> v36
+    v87 = load_field v86, 1
+    jump block47(v87)
 block49:
+    v88 = instance_of v36, struct<7>
+    branch v88, block50, block51
+block50:
+    v89 = cast.struct<7> v36
+    v90 = load_field v89, 0
+    jump block47(v90)
+block51:
+    v91 = strconst "value"
+    call_runtime rt_property_type_fail(v91)
     unreachable
 }
 
 fn @main.ts#jumps() -> str span(main.ts:82:1) {
     local out v0
     local out v9
-    local a v18
-    local b v39
+    local a v24
+    local b v52
 block0:
     v0 = strconst "" span(83:13)
     v1 = alloc_stack struct<0> span(84:26)
@@ -739,108 +929,203 @@ block0:
     jump block3(v5)
 block1:
     v8 = iconst.i8 1
-    v9 = call_runtime rt_string_built(v16, v8)
+    v9 = call_runtime rt_string_built(v13, v8)
     return v9 span(93:3)
 block2(v10: ptr):
     throw v10 span(84:10)
 block3(v11: ptr):
-    v12 = cast.struct<1> v7
-    v13 = call @main.ts#Steps.next(v12) unwind block2
-    v14 = cast.struct<2> v13
-    v15 = load_field v14, 0
-    branch v15, block4(v11), block5
-block4(v16: ptr):
+    v12 = instance_of v7, struct<1>
+    branch v12, block6, block7
+block4(v13: ptr):
     jump block1
-block5:
-    v17 = cast.struct<2> v13
-    v18 = load_field v17, 1
-    v19 = alloc_arena struct<0> span(85:21)
-    v20 = fconst.f64 0.0 span(85:31)
-    v21 = fconst.f64 5.0 span(85:34)
-    call @main.ts#Range.@constructor(v19, v20, v21) unwind block7 span(85:21)
-    v22 = cast.ptr v19
-    v23 = cast.struct<0> v22 span(85:5)
-    v24 = call @"main.ts#Range.[Symbol.iterator]"(v23) unwind block7
-    jump block8(v11)
+block5(v14: ptr):
+    v15 = instance_of v14, struct<2>
+    branch v15, block9, block10
 block6:
-    v25 = cast.struct<1> v7 span(84:10)
-    v26 = call @main.ts#Steps.return(v25) unwind block2
-    jump block4(v30)
-block7(v27: ptr):
-    v28 = cast.struct<1> v7
-    v29 = call @main.ts#Steps.return(v28) unwind block25
-    jump block26
-block8(v30: ptr):
-    v31 = cast.struct<1> v24 span(85:5)
-    v32 = call @main.ts#Steps.next(v31) unwind block7
-    v33 = cast.struct<2> v32
-    v34 = load_field v33, 0
-    branch v34, block9, block10
+    v16 = cast.struct<1> v7
+    v17 = call @main.ts#Steps.next(v16) unwind block2
+    jump block5(v17)
+block7:
+    v18 = strconst ""
+    call_runtime rt_property_type_fail(v18) unwind block2
+    unreachable
+block8(v19: i1):
+    branch v19, block4(v11), block11
 block9:
-    v35 = strconst "| " span(91:12)
-    v36 = iconst.i8 1 span(91:5)
-    v37 = call_runtime rt_string_build(v30, v35, v36) unwind block7
-    jump block3(v37) span(84:10)
+    v20 = cast.struct<2> v14
+    v21 = load_field v20, 0
+    jump block8(v21)
 block10:
-    v38 = cast.struct<2> v32 span(85:5)
-    v39 = load_field v38, 1
-    v40 = fcmp.gt v39, v18 span(86:11)
-    branch v40, block12, block13 span(86:7)
-block11(v41: ptr):
-    v42 = cast.struct<1> v24 span(85:5)
-    v43 = call @main.ts#Steps.return(v42) unwind block23
-    jump block24
-block12:
-    jump block15 span(86:18)
+    v22 = call @main.ts#@field.0(v14) unwind block2
+    jump block8(v22)
+block11:
+    v23 = instance_of v14, struct<2>
+    branch v23, block13, block14
+block12(v24: f64):
+    v25 = alloc_arena struct<0> span(85:21)
+    v26 = fconst.f64 0.0 span(85:31)
+    v27 = fconst.f64 5.0 span(85:34)
+    call @main.ts#Range.@constructor(v25, v26, v27) unwind block16 span(85:21)
+    v28 = cast.ptr v25
+    v29 = cast.struct<0> v28 span(85:5)
+    v30 = call @"main.ts#Range.[Symbol.iterator]"(v29) unwind block16
+    jump block17(v11)
 block13:
-    jump block14 span(86:7)
+    v31 = cast.struct<2> v14 span(84:10)
+    v32 = load_field v31, 1
+    jump block12(v32)
 block14:
-    v44 = fconst.f64 2.0 span(87:17)
-    v45 = fcmp.eq v18, v44 span(87:11)
-    branch v45, block16, block17 span(87:7)
+    v33 = call @main.ts#@field.1(v14) unwind block2
+    jump block12(v33)
 block15:
-    v46 = cast.struct<1> v24 span(85:5)
-    v47 = call @main.ts#Steps.return(v46) unwind block7
-    jump block3(v30)
-block16:
-    jump block19 span(87:20)
-block17:
-    jump block18 span(87:7)
+    v34 = instance_of v7, struct<1>
+    branch v34, block58, block59
+block16(v35: ptr):
+    v36 = instance_of v7, struct<1>
+    branch v36, block55, block56
+block17(v37: ptr):
+    v38 = instance_of v30, struct<1> span(85:5)
+    branch v38, block20, block21
 block18:
-    v48 = fconst.f64 1.0 span(88:17)
-    v49 = fcmp.eq v39, v48 span(88:11)
-    branch v49, block20, block21 span(88:7)
-block19:
-    v50 = cast.struct<1> v24 span(85:5)
-    v51 = call @main.ts#Steps.return(v50) unwind block7
-    jump block6
+    v39 = strconst "| " span(91:12)
+    v40 = iconst.i8 1 span(91:5)
+    v41 = call_runtime rt_string_build(v37, v39, v40) unwind block16
+    jump block3(v41) span(84:10)
+block19(v42: ptr):
+    v43 = instance_of v42, struct<2> span(85:5)
+    branch v43, block23, block24
 block20:
-    jump block8(v30) span(88:20)
+    v44 = cast.struct<1> v30
+    v45 = call @main.ts#Steps.next(v44) unwind block16
+    jump block19(v45)
 block21:
-    jump block22 span(88:7)
-block22:
-    v52 = iconst.i32 10 span(89:14)
-    v53 = iconst.i8 1
-    v54 = call_runtime rt_number_to_string(v18, v52, v53) unwind block11
-    v55 = iconst.i32 10
-    v56 = iconst.i8 1
-    v57 = call_runtime rt_number_to_string(v39, v55, v56) unwind block11
-    v58 = iconst.i8 1
-    v59 = call_runtime rt_string_concat(v54, v57, v58) unwind block11
-    v60 = strconst " "
-    v61 = iconst.i8 1
-    v62 = call_runtime rt_string_concat(v59, v60, v61) unwind block11
-    v63 = iconst.i8 1 span(89:7)
-    v64 = call_runtime rt_string_build(v30, v62, v63) unwind block11
-    jump block8(v64) span(85:5)
-block23(v65: ptr):
-    throw v41 unwind block7
+    v46 = strconst ""
+    call_runtime rt_property_type_fail(v46) unwind block16
+    unreachable
+block22(v47: i1):
+    branch v47, block18, block25
+block23:
+    v48 = cast.struct<2> v42
+    v49 = load_field v48, 0
+    jump block22(v49)
 block24:
-    throw v41 unwind block7
-block25(v66: ptr):
-    throw v27 unwind block2 span(84:10)
-block26:
-    throw v27 unwind block2
+    v50 = call @main.ts#@field.0(v42) unwind block16
+    jump block22(v50)
+block25:
+    v51 = instance_of v42, struct<2>
+    branch v51, block27, block28
+block26(v52: f64):
+    v53 = fcmp.gt v52, v24 span(86:11)
+    branch v53, block30, block31 span(86:7)
+block27:
+    v54 = cast.struct<2> v42 span(85:5)
+    v55 = load_field v54, 1
+    jump block26(v55)
+block28:
+    v56 = call @main.ts#@field.1(v42) unwind block16
+    jump block26(v56)
+block29(v57: ptr):
+    v58 = instance_of v30, struct<1>
+    branch v58, block44, block45
+block30:
+    jump block33 span(86:18)
+block31:
+    jump block32 span(86:7)
+block32:
+    v59 = fconst.f64 2.0 span(87:17)
+    v60 = fcmp.eq v24, v59 span(87:11)
+    branch v60, block34, block35 span(87:7)
+block33:
+    v61 = instance_of v30, struct<1> span(85:5)
+    branch v61, block47, block48
+block34:
+    jump block37 span(87:20)
+block35:
+    jump block36 span(87:7)
+block36:
+    v62 = fconst.f64 1.0 span(88:17)
+    v63 = fcmp.eq v52, v62 span(88:11)
+    branch v63, block38, block39 span(88:7)
+block37:
+    v64 = instance_of v30, struct<1> span(85:5)
+    branch v64, block50, block51
+block38:
+    jump block17(v37) span(88:20)
+block39:
+    jump block40 span(88:7)
+block40:
+    v65 = iconst.i32 10 span(89:14)
+    v66 = iconst.i8 1
+    v67 = call_runtime rt_number_to_string(v24, v65, v66) unwind block29
+    v68 = iconst.i32 10
+    v69 = iconst.i8 1
+    v70 = call_runtime rt_number_to_string(v52, v68, v69) unwind block29
+    v71 = iconst.i8 1
+    v72 = call_runtime rt_string_concat(v67, v70, v71) unwind block29
+    v73 = strconst " "
+    v74 = iconst.i8 1
+    v75 = call_runtime rt_string_concat(v72, v73, v74) unwind block29
+    v76 = iconst.i8 1 span(89:7)
+    v77 = call_runtime rt_string_build(v37, v75, v76) unwind block29
+    jump block17(v77) span(85:5)
+block41(v78: ptr):
+    throw v57 unwind block16
+block42:
+    throw v57 unwind block16
+block43(v79: ptr):
+    jump block42
+block44:
+    v80 = cast.struct<1> v30
+    v81 = call @main.ts#Steps.return(v80) unwind block41
+    jump block43(v81)
+block45:
+    v82 = strconst ""
+    call_runtime rt_property_type_fail(v82) unwind block41
+    unreachable
+block46(v83: ptr):
+    jump block3(v37)
+block47:
+    v84 = cast.struct<1> v30
+    v85 = call @main.ts#Steps.return(v84) unwind block16
+    jump block46(v85)
+block48:
+    v86 = strconst ""
+    call_runtime rt_property_type_fail(v86) unwind block16
+    unreachable
+block49(v87: ptr):
+    jump block15
+block50:
+    v88 = cast.struct<1> v30
+    v89 = call @main.ts#Steps.return(v88) unwind block16
+    jump block49(v89)
+block51:
+    v90 = strconst ""
+    call_runtime rt_property_type_fail(v90) unwind block16
+    unreachable
+block52(v91: ptr):
+    throw v35 unwind block2 span(84:10)
+block53:
+    throw v35 unwind block2
+block54(v92: ptr):
+    jump block53
+block55:
+    v93 = cast.struct<1> v7
+    v94 = call @main.ts#Steps.return(v93) unwind block52
+    jump block54(v94)
+block56:
+    v95 = strconst ""
+    call_runtime rt_property_type_fail(v95) unwind block52
+    unreachable
+block57(v96: ptr):
+    jump block4(v37)
+block58:
+    v97 = cast.struct<1> v7
+    v98 = call @main.ts#Steps.return(v97) unwind block2
+    jump block57(v98)
+block59:
+    v99 = strconst ""
+    call_runtime rt_property_type_fail(v99) unwind block2
+    unreachable
 }
 
 fn @main.ts#message(v0: closure<() -> void>) -> str span(main.ts:96:1) {
@@ -855,59 +1140,104 @@ block1(v2: ptr):
     v4 = union_tag v3 span(101:12)
     switch v4, block15 [0: block5, 1: block6, 2: block7, 3: block8, 4: block9, 5: block10, 6: block11, 7: block12, 8: block13, 9: block14]
 block2:
-    v5 = union_payload v3, 5 span(101:37)
-    v6 = cast.struct<12> v5 span(101:43)
-    v7 = load_field v6, 1
-    jump block4(v7) span(101:12)
+    v5 = union_tag v3 span(101:37)
+    v6 = iconst.i32 0
+    v7 = icmp.eq v5, v6
+    v8 = iconst.i32 1
+    v9 = icmp.eq v5, v8
+    v10 = bor v7, v9
+    v11 = iconst.i32 2
+    v12 = icmp.eq v5, v11
+    v13 = bor v10, v12
+    v14 = iconst.i32 3
+    v15 = icmp.eq v5, v14
+    v16 = bor v13, v15
+    v17 = iconst.i32 4
+    v18 = icmp.eq v5, v17
+    v19 = bor v16, v18
+    v20 = iconst.i32 6
+    v21 = icmp.eq v5, v20
+    v22 = bor v19, v21
+    v23 = iconst.i32 7
+    v24 = icmp.eq v5, v23
+    v25 = bor v22, v24
+    v26 = iconst.i32 8
+    v27 = icmp.eq v5, v26
+    v28 = bor v25, v27
+    v29 = iconst.i32 9
+    v30 = icmp.eq v5, v29
+    v31 = bor v28, v30
+    v32 = iconst.i32 10
+    v33 = icmp.eq v5, v32
+    v34 = bor v31, v33
+    branch v34, block17, block18
 block3:
-    v8 = strconst "?" span(101:53)
-    jump block4(v8) span(101:12)
-block4(v9: str):
-    return v9 span(101:5)
+    v35 = strconst "?" span(101:53)
+    jump block4(v35) span(101:12)
+block4(v36: str):
+    return v36 span(101:5)
 block5:
-    v10 = union_payload v3, 0 span(101:12)
-    v11 = iconst.i1 0
-    jump block16(v11)
+    v37 = union_payload v3, 0 span(101:12)
+    v38 = iconst.i1 0
+    jump block16(v38)
 block6:
-    v12 = union_payload v3, 1
-    v13 = iconst.i1 0
-    jump block16(v13)
+    v39 = union_payload v3, 1
+    v40 = iconst.i1 0
+    jump block16(v40)
 block7:
-    v14 = union_payload v3, 2
-    v15 = iconst.i1 0
-    jump block16(v15)
+    v41 = union_payload v3, 2
+    v42 = iconst.i1 0
+    jump block16(v42)
 block8:
-    v16 = union_payload v3, 3
-    v17 = iconst.i1 0
-    jump block16(v17)
+    v43 = union_payload v3, 3
+    v44 = iconst.i1 0
+    jump block16(v44)
 block9:
-    v18 = union_payload v3, 4
-    v19 = iconst.i1 0
-    jump block16(v19)
+    v45 = union_payload v3, 4
+    v46 = iconst.i1 0
+    jump block16(v46)
 block10:
-    v20 = union_payload v3, 5
-    v21 = instance_of v20, struct<12>
-    jump block16(v21)
+    v47 = union_payload v3, 5
+    v48 = instance_of v47, struct<13>
+    jump block16(v48)
 block11:
-    v22 = union_payload v3, 6
-    v23 = iconst.i1 0
-    jump block16(v23)
+    v49 = union_payload v3, 6
+    v50 = iconst.i1 0
+    jump block16(v50)
 block12:
-    v24 = union_payload v3, 7
-    v25 = iconst.i1 0
-    jump block16(v25)
+    v51 = union_payload v3, 7
+    v52 = iconst.i1 0
+    jump block16(v52)
 block13:
-    v26 = union_payload v3, 8
-    v27 = iconst.i1 0
-    jump block16(v27)
+    v53 = union_payload v3, 8
+    v54 = iconst.i1 0
+    jump block16(v54)
 block14:
-    v28 = iconst.i1 0
-    jump block16(v28)
+    v55 = iconst.i1 0
+    jump block16(v55)
 block15:
-    v29 = iconst.i1 0
-    jump block16(v29)
-block16(v30: i1):
-    branch v30, block2, block3
+    v56 = iconst.i1 0
+    jump block16(v56)
+block16(v57: i1):
+    branch v57, block2, block3
+block17:
+    v58 = strconst "object" span(101:37)
+    call_runtime rt_cast_fail(v58)
+    unreachable
+block18:
+    v59 = union_payload v3, 5
+    v60 = instance_of v59, struct<13> span(101:43)
+    branch v60, block20, block21
+block19(v61: str):
+    jump block4(v61) span(101:12)
+block20:
+    v62 = cast.struct<13> v59 span(101:43)
+    v63 = load_field v62, 1
+    jump block19(v63)
+block21:
+    v64 = strconst "message"
+    call_runtime rt_property_type_fail(v64)
+    unreachable
 }
 
 fn @main.ts#taken() -> str span(main.ts:105:1) {
@@ -940,14 +1270,14 @@ block0:
 
 fn @main.ts#patterns() -> str span(main.ts:115:1) {
     local a v9
-    local b v54
-    local rest v56
-    local c v80
-    local d v108
-    local e v139
-    local f v148
-    local f v157
-    local g v241
+    local b v81
+    local rest v83
+    local c v126
+    local d v169
+    local e v218
+    local f v233
+    local f v246
+    local g v356
 block0:
     v0 = alloc_stack struct<0> span(116:33)
     v1 = fconst.f64 1.0 span(116:43)
@@ -959,631 +1289,954 @@ block0:
     v6 = iconst.i1 0
     branch v6, block6(v6), block4
 block1:
-    branch v64, block29, block28
+    branch v92, block70, block69
 block2(v7: ptr, v8: i1):
-    branch v8, block25, block24
+    branch v8, block63, block62
 block3(v9: union<4>, v10: i1):
-    branch v10, block11(v10), block9
+    branch v10, block20(v10), block18
 block4:
     v11 = iconst.i1 1
-    v12 = cast.struct<1> v5
-    v13 = call @main.ts#Steps.next(v12) unwind block2(v11)
-    v14 = cast.struct<2> v13
-    v15 = load_field v14, 0
-    branch v15, block5, block7
+    v12 = instance_of v5, struct<1>
+    branch v12, block8, block9
 block5:
     jump block6(v11)
-block6(v16: i1):
-    v17 = undefined
-    v18 = make_union 4, 1, v17
-    jump block3(v18, v16)
-block7:
-    v19 = cast.struct<2> v13
-    v20 = load_field v19, 1
-    v21 = iconst.i1 0
-    v22 = make_union 4, 0, v20
-    jump block3(v22, v21)
-block8(v23: union<4>, v24: i1):
-    branch v24, block16(v24), block14
+block6(v13: i1):
+    v14 = undefined
+    v15 = make_union 4, 1, v14
+    jump block3(v15, v13)
+block7(v16: ptr):
+    v17 = instance_of v16, struct<2>
+    branch v17, block11, block12
+block8:
+    v18 = cast.struct<1> v5
+    v19 = call @main.ts#Steps.next(v18) unwind block2(v11)
+    jump block7(v19)
 block9:
-    v25 = iconst.i1 1
-    v26 = cast.struct<1> v5
-    v27 = call @main.ts#Steps.next(v26) unwind block2(v25)
-    v28 = cast.struct<2> v27
-    v29 = load_field v28, 0
-    branch v29, block10, block12
-block10:
-    jump block11(v25)
-block11(v30: i1):
-    v31 = undefined
-    v32 = make_union 4, 1, v31
-    jump block8(v32, v30)
+    v20 = strconst ""
+    call_runtime rt_property_type_fail(v20) unwind block2(v11)
+    unreachable
+block10(v21: i1):
+    branch v21, block5, block13
+block11:
+    v22 = cast.struct<2> v16
+    v23 = load_field v22, 0
+    jump block10(v23)
 block12:
-    v33 = cast.struct<2> v27
-    v34 = load_field v33, 1
-    v35 = iconst.i1 0
-    v36 = make_union 4, 0, v34
-    jump block8(v36, v35)
-block13(v37: union<4>, v38: i1):
-    v39 = union_tag v37
-    v40 = iconst.i32 1
-    v41 = icmp.eq v39, v40
-    branch v41, block19, block20
-block14:
-    v42 = iconst.i1 1
-    v43 = cast.struct<1> v5
-    v44 = call @main.ts#Steps.next(v43) unwind block2(v42)
-    v45 = cast.struct<2> v44
-    v46 = load_field v45, 0
-    branch v46, block15, block17
+    v24 = call @main.ts#@field.0(v16) unwind block2(v11)
+    jump block10(v24)
+block13:
+    v25 = instance_of v16, struct<2>
+    branch v25, block15, block16
+block14(v26: f64):
+    v27 = iconst.i1 0
+    v28 = make_union 4, 0, v26
+    jump block3(v28, v27)
 block15:
-    jump block16(v42)
-block16(v47: i1):
-    v48 = undefined
-    v49 = make_union 4, 1, v48
-    jump block13(v49, v47)
-block17:
-    v50 = cast.struct<2> v44
-    v51 = load_field v50, 1
-    v52 = iconst.i1 0
-    v53 = make_union 4, 0, v51
-    jump block13(v53, v52)
-block18(v54: f64):
-    v55 = iconst.i64 0
-    v56 = alloc_arena array<f64>, v55
-    branch v38, block22(v38), block21
+    v29 = cast.struct<2> v16
+    v30 = load_field v29, 1
+    jump block14(v30)
+block16:
+    v31 = call @main.ts#@field.1(v16) unwind block2(v11)
+    jump block14(v31)
+block17(v32: union<4>, v33: i1):
+    branch v33, block34(v33), block32
+block18:
+    v34 = iconst.i1 1
+    v35 = instance_of v5, struct<1>
+    branch v35, block22, block23
 block19:
-    v57 = fconst.f64 9.0 span(116:19)
-    jump block18(v57) span(116:3)
-block20:
-    v58 = union_payload v37, 0
-    jump block18(v58)
-block21:
-    v59 = iconst.i1 1
-    v60 = cast.struct<1> v5
-    v61 = call @main.ts#Steps.next(v60) unwind block2(v59)
-    v62 = cast.struct<2> v61
-    v63 = load_field v62, 0
-    branch v63, block22(v59), block23
-block22(v64: i1):
-    jump block1
+    jump block20(v34)
+block20(v36: i1):
+    v37 = undefined
+    v38 = make_union 4, 1, v37
+    jump block17(v38, v36)
+block21(v39: ptr):
+    v40 = instance_of v39, struct<2>
+    branch v40, block25, block26
+block22:
+    v41 = cast.struct<1> v5
+    v42 = call @main.ts#Steps.next(v41) unwind block2(v34)
+    jump block21(v42)
 block23:
-    v65 = cast.struct<2> v61
-    v66 = load_field v65, 1
-    array_push v56, v66
-    jump block21
-block24:
-    v67 = cast.struct<1> v5
-    v68 = call @main.ts#Steps.return(v67) unwind block26
-    jump block27
+    v43 = strconst ""
+    call_runtime rt_property_type_fail(v43) unwind block2(v34)
+    unreachable
+block24(v44: i1):
+    branch v44, block19, block27
 block25:
-    throw v7
-block26(v69: ptr):
-    throw v7
+    v45 = cast.struct<2> v39
+    v46 = load_field v45, 0
+    jump block24(v46)
+block26:
+    v47 = call @main.ts#@field.0(v39) unwind block2(v34)
+    jump block24(v47)
 block27:
-    jump block25
-block28:
-    v70 = cast.struct<1> v5
-    v71 = call @main.ts#Steps.return(v70)
-    jump block29
+    v48 = instance_of v39, struct<2>
+    branch v48, block29, block30
+block28(v49: f64):
+    v50 = iconst.i1 0
+    v51 = make_union 4, 0, v49
+    jump block17(v51, v50)
 block29:
-    v72 = alloc_stack struct<0> span(117:15)
-    v73 = fconst.f64 1.0 span(117:25)
-    v74 = fconst.f64 6.0 span(117:28)
-    call @main.ts#Range.@constructor(v72, v73, v74) span(117:15)
-    v75 = cast.ptr v72
-    v76 = cast.struct<0> v75 span(117:3)
-    v77 = call @"main.ts#Range.[Symbol.iterator]"(v76)
-    v78 = iconst.i1 0
-    branch v78, block35(v78), block33
+    v52 = cast.struct<2> v39
+    v53 = load_field v52, 1
+    jump block28(v53)
 block30:
-    branch v81, block42, block41
-block31(v79: ptr):
-    branch v82, block38, block37
-block32(v80: union<4>, v81: i1):
-    jump block30
+    v54 = call @main.ts#@field.1(v39) unwind block2(v34)
+    jump block28(v54)
+block31(v55: union<4>, v56: i1):
+    v57 = union_tag v55
+    v58 = iconst.i32 1
+    v59 = icmp.eq v57, v58
+    branch v59, block46, block47
+block32:
+    v60 = iconst.i1 1
+    v61 = instance_of v5, struct<1>
+    branch v61, block36, block37
 block33:
-    v82 = iconst.i1 1
-    v83 = cast.struct<1> v77
-    v84 = call @main.ts#Steps.next(v83) unwind block31
-    v85 = cast.struct<2> v84
-    v86 = load_field v85, 0
-    branch v86, block34, block36
-block34:
-    jump block35(v82)
-block35(v87: i1):
-    v88 = undefined
-    v89 = make_union 4, 1, v88
-    jump block32(v89, v87)
+    jump block34(v60)
+block34(v62: i1):
+    v63 = undefined
+    v64 = make_union 4, 1, v63
+    jump block31(v64, v62)
+block35(v65: ptr):
+    v66 = instance_of v65, struct<2>
+    branch v66, block39, block40
 block36:
-    v90 = cast.struct<2> v84
-    v91 = load_field v90, 1
-    v92 = iconst.i1 0
-    v93 = make_union 4, 0, v91
-    jump block32(v93, v92)
+    v67 = cast.struct<1> v5
+    v68 = call @main.ts#Steps.next(v67) unwind block2(v60)
+    jump block35(v68)
 block37:
-    v94 = cast.struct<1> v77
-    v95 = call @main.ts#Steps.return(v94) unwind block39
-    jump block40
-block38:
-    throw v79
-block39(v96: ptr):
-    throw v79
+    v69 = strconst ""
+    call_runtime rt_property_type_fail(v69) unwind block2(v60)
+    unreachable
+block38(v70: i1):
+    branch v70, block33, block41
+block39:
+    v71 = cast.struct<2> v65
+    v72 = load_field v71, 0
+    jump block38(v72)
 block40:
-    jump block38
+    v73 = call @main.ts#@field.0(v65) unwind block2(v60)
+    jump block38(v73)
 block41:
-    v97 = cast.struct<1> v77
-    v98 = call @main.ts#Steps.return(v97)
-    jump block42
-block42:
-    v99 = alloc_stack struct<0> span(118:22)
-    v100 = fconst.f64 1.0 span(118:32)
-    v101 = fconst.f64 2.0 span(118:35)
-    call @main.ts#Range.@constructor(v99, v100, v101) span(118:22)
-    v102 = cast.ptr v99
-    v103 = cast.struct<0> v102 span(118:3)
-    v104 = call @"main.ts#Range.[Symbol.iterator]"(v103)
-    v105 = iconst.i1 0
-    branch v105, block48(v105), block46
+    v74 = instance_of v65, struct<2>
+    branch v74, block43, block44
+block42(v75: f64):
+    v76 = iconst.i1 0
+    v77 = make_union 4, 0, v75
+    jump block31(v77, v76)
 block43:
-    branch v123, block63, block62
-block44(v106: ptr, v107: i1):
-    branch v107, block59, block58
-block45(v108: union<4>, v109: i1):
-    branch v109, block53(v109), block51
+    v78 = cast.struct<2> v65
+    v79 = load_field v78, 1
+    jump block42(v79)
+block44:
+    v80 = call @main.ts#@field.1(v65) unwind block2(v60)
+    jump block42(v80)
+block45(v81: f64):
+    v82 = iconst.i64 0
+    v83 = alloc_arena array<f64>, v82
+    branch v56, block51(v56), block50
 block46:
-    v110 = iconst.i1 1
-    v111 = cast.struct<1> v104
-    v112 = call @main.ts#Steps.next(v111) unwind block44(v110)
-    v113 = cast.struct<2> v112
-    v114 = load_field v113, 0
-    branch v114, block47, block49
+    v84 = fconst.f64 9.0 span(116:19)
+    jump block45(v84) span(116:3)
 block47:
-    jump block48(v110)
-block48(v115: i1):
-    v116 = undefined
-    v117 = make_union 4, 1, v116
-    jump block45(v117, v115)
+    v85 = union_tag v55
+    v86 = iconst.i32 1
+    v87 = icmp.eq v85, v86
+    branch v87, block48, block49
+block48:
+    v88 = strconst "number"
+    call_runtime rt_cast_fail(v88) unwind block2(v56)
+    unreachable
 block49:
-    v118 = cast.struct<2> v112
-    v119 = load_field v118, 1
-    v120 = iconst.i1 0
-    v121 = make_union 4, 0, v119
-    jump block45(v121, v120)
-block50(v122: union<4>, v123: i1):
-    v124 = union_tag v122
-    v125 = iconst.i32 1
-    v126 = icmp.eq v124, v125
-    branch v126, block56, block57
-block51:
-    v127 = iconst.i1 1
-    v128 = cast.struct<1> v104
-    v129 = call @main.ts#Steps.next(v128) unwind block44(v127)
-    v130 = cast.struct<2> v129
-    v131 = load_field v130, 0
-    branch v131, block52, block54
-block52:
-    jump block53(v127)
-block53(v132: i1):
-    v133 = undefined
-    v134 = make_union 4, 1, v133
-    jump block50(v134, v132)
+    v89 = union_payload v55, 0
+    jump block45(v89)
+block50:
+    v90 = iconst.i1 1
+    v91 = instance_of v5, struct<1>
+    branch v91, block53, block54
+block51(v92: i1):
+    jump block1
+block52(v93: ptr):
+    v94 = instance_of v93, struct<2>
+    branch v94, block56, block57
+block53:
+    v95 = cast.struct<1> v5
+    v96 = call @main.ts#Steps.next(v95) unwind block2(v90)
+    jump block52(v96)
 block54:
-    v135 = cast.struct<2> v129
-    v136 = load_field v135, 1
-    v137 = iconst.i1 0
-    v138 = make_union 4, 0, v136
-    jump block50(v138, v137)
-block55(v139: f64):
-    jump block43
+    v97 = strconst ""
+    call_runtime rt_property_type_fail(v97) unwind block2(v90)
+    unreachable
+block55(v98: i1):
+    branch v98, block51(v90), block58
 block56:
-    v140 = fconst.f64 5.0 span(118:17)
-    jump block55(v140) span(118:3)
+    v99 = cast.struct<2> v93
+    v100 = load_field v99, 0
+    jump block55(v100)
 block57:
-    v141 = union_payload v122, 0
-    jump block55(v141)
+    v101 = call @main.ts#@field.0(v93) unwind block2(v90)
+    jump block55(v101)
 block58:
-    v142 = cast.struct<1> v104
-    v143 = call @main.ts#Steps.return(v142) unwind block60
-    jump block61
-block59:
-    throw v106
-block60(v144: ptr):
-    throw v106
+    v102 = instance_of v93, struct<2>
+    branch v102, block60, block61
+block59(v103: f64):
+    array_push v83, v103
+    jump block50
+block60:
+    v104 = cast.struct<2> v93
+    v105 = load_field v104, 1
+    jump block59(v105)
 block61:
-    jump block59
+    v106 = call @main.ts#@field.1(v93) unwind block2(v90)
+    jump block59(v106)
 block62:
-    v145 = cast.struct<1> v104
-    v146 = call @main.ts#Steps.return(v145)
-    jump block63
+    v107 = instance_of v5, struct<1>
+    branch v107, block67, block68
 block63:
-    v147 = fconst.f64 0.0 span(119:31)
-    v148 = make_union 4, 0, v147 span(119:3)
-    v149 = alloc_stack struct<0> span(121:9)
-    v150 = fconst.f64 3.0 span(121:19)
-    v151 = fconst.f64 3.0 span(121:22)
-    call @main.ts#Range.@constructor(v149, v150, v151) span(121:9)
-    v152 = cast.ptr v149
-    v153 = cast.struct<0> v152 span(121:3)
-    v154 = call @"main.ts#Range.[Symbol.iterator]"(v153)
-    v155 = iconst.i1 0
-    branch v155, block69(v155), block67
-block64:
-    branch v158, block76, block75
-block65(v156: ptr):
-    branch v159, block72, block71
-block66(v157: union<4>, v158: i1):
-    jump block64
+    throw v7
+block64(v108: ptr):
+    throw v7
+block65:
+    jump block63
+block66(v109: ptr):
+    jump block65
 block67:
-    v159 = iconst.i1 1
-    v160 = cast.struct<1> v154
-    v161 = call @main.ts#Steps.next(v160) unwind block65
-    v162 = cast.struct<2> v161
-    v163 = load_field v162, 0
-    branch v163, block68, block70
+    v110 = cast.struct<1> v5
+    v111 = call @main.ts#Steps.return(v110) unwind block64
+    jump block66(v111)
 block68:
-    jump block69(v159)
-block69(v164: i1):
-    v165 = undefined
-    v166 = make_union 4, 1, v165
-    jump block66(v166, v164)
+    v112 = strconst ""
+    call_runtime rt_property_type_fail(v112) unwind block64
+    unreachable
+block69:
+    v113 = instance_of v5, struct<1>
+    branch v113, block72, block73
 block70:
-    v167 = cast.struct<2> v161
-    v168 = load_field v167, 1
-    v169 = iconst.i1 0
-    v170 = make_union 4, 0, v168
-    jump block66(v170, v169)
-block71:
-    v171 = cast.struct<1> v154
-    v172 = call @main.ts#Steps.return(v171) unwind block73
-    jump block74
+    v114 = alloc_stack struct<0> span(117:15)
+    v115 = fconst.f64 1.0 span(117:25)
+    v116 = fconst.f64 6.0 span(117:28)
+    call @main.ts#Range.@constructor(v114, v115, v116) span(117:15)
+    v117 = cast.ptr v114
+    v118 = cast.struct<0> v117 span(117:3)
+    v119 = call @"main.ts#Range.[Symbol.iterator]"(v118)
+    v120 = iconst.i1 0
+    branch v120, block79(v120), block77
+block71(v121: ptr):
+    jump block70 span(116:3)
 block72:
-    throw v156
-block73(v173: ptr):
-    throw v156
+    v122 = cast.struct<1> v5
+    v123 = call @main.ts#Steps.return(v122)
+    jump block71(v123)
+block73:
+    v124 = strconst ""
+    call_runtime rt_property_type_fail(v124)
+    unreachable
 block74:
-    jump block72
-block75:
-    v174 = cast.struct<1> v154
-    v175 = call @main.ts#Steps.return(v174)
-    jump block76
-block76:
-    v176 = alloc_stack struct<4> span(122:18)
-    v177 = iconst.i64 2 span(122:28)
-    v178 = alloc_arena array<str>, v177
-    v179 = strconst "w" span(122:29)
-    array_push v178, v179 span(122:28)
-    v180 = strconst "x" span(122:34)
-    array_push v178, v180 span(122:28)
-    call @main.ts#Words.@constructor(v176, v178) span(122:18)
-    v181 = cast.ptr v176
-    v182 = cast.struct<4> v181 span(122:3)
-    v183 = call @"main.ts#Words.[Symbol.iterator]"(v182)
-    v184 = iconst.i1 0
-    branch v184, block82(v184), block80
+    branch v127, block98, block97 span(117:3)
+block75(v125: ptr):
+    branch v128, block91, block90
+block76(v126: union<4>, v127: i1):
+    jump block74
 block77:
-    branch v187, block130, block129
-block78(v185: ptr):
-    branch v191, block113, block112
-block79(v186: union<3>, v187: i1):
-    v188 = union_tag v186
-    v189 = iconst.i32 1
-    v190 = icmp.eq v188, v189
-    branch v190, block110, block111
-block80:
-    v191 = iconst.i1 1
-    v192 = instance_of v183, struct<1>
-    branch v192, block84, block85
+    v128 = iconst.i1 1
+    v129 = instance_of v119, struct<1>
+    branch v129, block81, block82
+block78:
+    jump block79(v128)
+block79(v130: i1):
+    v131 = undefined
+    v132 = make_union 4, 1, v131
+    jump block76(v132, v130)
+block80(v133: ptr):
+    v134 = instance_of v133, struct<2>
+    branch v134, block84, block85
 block81:
-    jump block82(v191)
-block82(v193: i1):
-    v194 = undefined
-    v195 = make_union 3, 1, v194
-    jump block79(v195, v193)
-block83(v196: ptr):
-    v197 = instance_of v196, struct<2>
-    branch v197, block94, block95
+    v135 = cast.struct<1> v119
+    v136 = call @main.ts#Steps.next(v135) unwind block75
+    jump block80(v136)
+block82:
+    v137 = strconst ""
+    call_runtime rt_property_type_fail(v137) unwind block75
+    unreachable
+block83(v138: i1):
+    branch v138, block78, block86
 block84:
-    v198 = cast.struct<1> v183
-    v199 = call @main.ts#Steps.next(v198) unwind block78
-    jump block83(v199)
+    v139 = cast.struct<2> v133
+    v140 = load_field v139, 0
+    jump block83(v140)
 block85:
-    v200 = instance_of v183, struct<5>
-    branch v200, block86, block87
+    v141 = call @main.ts#@field.0(v133) unwind block75
+    jump block83(v141)
 block86:
-    v201 = cast.struct<5> v183
-    v202 = call @main.ts#Failing.next(v201) unwind block78
-    jump block83(v202)
-block87:
-    v203 = instance_of v183, struct<6>
-    branch v203, block88, block89
+    v142 = instance_of v133, struct<2>
+    branch v142, block88, block89
+block87(v143: f64):
+    v144 = iconst.i1 0
+    v145 = make_union 4, 0, v143
+    jump block76(v145, v144)
 block88:
-    v204 = cast.struct<6> v183
-    v205 = call @main.ts#BadClose.next(v204) unwind block78
-    jump block83(v205)
+    v146 = cast.struct<2> v133
+    v147 = load_field v146, 1
+    jump block87(v147)
 block89:
-    v206 = instance_of v183, struct<7>
-    branch v206, block91, block92
-block90(v207: ptr):
-    jump block83(v207)
+    v148 = call @main.ts#@field.1(v133) unwind block75
+    jump block87(v148)
+block90:
+    v149 = instance_of v119, struct<1>
+    branch v149, block95, block96
 block91:
-    v208 = cast.struct<7> v183
-    v209 = load_field v208, 0
-    v210 = undefined
-    v211 = make_union 1, 10, v210
-    v212 = call_indirect v209(v211) unwind block78
-    jump block90(v212)
-block92:
-    unreachable
-block93(v213: union<2>):
-    v214 = union_tag v213
-    switch v214, block106 [0: block105]
-block94:
-    v215 = cast.struct<2> v196
-    v216 = load_field v215, 0
-    v217 = make_union 2, 0, v216
-    jump block93(v217)
+    throw v125
+block92(v150: ptr):
+    throw v125
+block93:
+    jump block91
+block94(v151: ptr):
+    jump block93
 block95:
-    v218 = instance_of v196, struct<8>
-    branch v218, block96, block97
+    v152 = cast.struct<1> v119
+    v153 = call @main.ts#Steps.return(v152) unwind block92
+    jump block94(v153)
 block96:
-    v219 = cast.struct<8> v196
-    v220 = load_field v219, 0
-    v221 = make_union 2, 0, v220
-    jump block93(v221)
-block97:
-    v222 = instance_of v196, struct<9>
-    branch v222, block98, block99
-block98:
-    v223 = cast.struct<9> v196
-    v224 = has_field v223, 0
-    branch v224, block101, block102
-block99:
-    v225 = instance_of v196, struct<10>
-    branch v225, block103, block104
-block100(v226: union<2>):
-    jump block93(v226)
-block101:
-    v227 = load_field v223, 0
-    v228 = make_union 2, 0, v227
-    jump block100(v228)
-block102:
-    v229 = undefined
-    v230 = make_union 2, 1, v229
-    jump block100(v230)
-block103:
-    v231 = cast.struct<10> v196
-    v232 = load_field v231, 1
-    v233 = make_union 2, 0, v232
-    jump block93(v233)
-block104:
+    v154 = strconst ""
+    call_runtime rt_property_type_fail(v154) unwind block92
     unreachable
+block97:
+    v155 = instance_of v119, struct<1>
+    branch v155, block100, block101
+block98:
+    v156 = alloc_stack struct<0> span(118:22)
+    v157 = fconst.f64 1.0 span(118:32)
+    v158 = fconst.f64 2.0 span(118:35)
+    call @main.ts#Range.@constructor(v156, v157, v158) span(118:22)
+    v159 = cast.ptr v156
+    v160 = cast.struct<0> v159 span(118:3)
+    v161 = call @"main.ts#Range.[Symbol.iterator]"(v160)
+    v162 = iconst.i1 0
+    branch v162, block107(v162), block105
+block99(v163: ptr):
+    jump block98 span(117:3)
+block100:
+    v164 = cast.struct<1> v119
+    v165 = call @main.ts#Steps.return(v164)
+    jump block99(v165)
+block101:
+    v166 = strconst ""
+    call_runtime rt_property_type_fail(v166)
+    unreachable
+block102:
+    branch v193, block145, block144 span(118:3)
+block103(v167: ptr, v168: i1):
+    branch v168, block138, block137
+block104(v169: union<4>, v170: i1):
+    branch v170, block121(v170), block119
 block105:
-    v234 = union_payload v213, 0
-    jump block107(v234)
+    v171 = iconst.i1 1
+    v172 = instance_of v161, struct<1>
+    branch v172, block109, block110
 block106:
-    v235 = iconst.i1 0
-    jump block107(v235)
-block107(v236: i1):
-    branch v236, block81, block108
-block108:
-    v237 = cast.struct<13> v196
-    v238 = load_field v237, 1
-    v239 = iconst.i1 0
-    v240 = make_union 3, 0, v238
-    jump block79(v240, v239)
-block109(v241: str):
-    jump block77
+    jump block107(v171)
+block107(v173: i1):
+    v174 = undefined
+    v175 = make_union 4, 1, v174
+    jump block104(v175, v173)
+block108(v176: ptr):
+    v177 = instance_of v176, struct<2>
+    branch v177, block112, block113
+block109:
+    v178 = cast.struct<1> v161
+    v179 = call @main.ts#Steps.next(v178) unwind block103(v171)
+    jump block108(v179)
 block110:
-    v242 = strconst "none" span(122:8)
-    jump block109(v242) span(122:3)
-block111:
-    v243 = union_payload v186, 0
-    jump block109(v243)
+    v180 = strconst ""
+    call_runtime rt_property_type_fail(v180) unwind block103(v171)
+    unreachable
+block111(v181: i1):
+    branch v181, block106, block114
 block112:
-    v244 = instance_of v183, struct<1>
-    branch v244, block117, block118
+    v182 = cast.struct<2> v176
+    v183 = load_field v182, 0
+    jump block111(v183)
 block113:
-    throw v185
-block114(v245: ptr):
-    throw v185
-block115:
-    jump block113
-block116(v246: union<0>):
-    jump block115
+    v184 = call @main.ts#@field.0(v176) unwind block103(v171)
+    jump block111(v184)
+block114:
+    v185 = instance_of v176, struct<2>
+    branch v185, block116, block117
+block115(v186: f64):
+    v187 = iconst.i1 0
+    v188 = make_union 4, 0, v186
+    jump block104(v188, v187)
+block116:
+    v189 = cast.struct<2> v176
+    v190 = load_field v189, 1
+    jump block115(v190)
 block117:
-    v247 = cast.struct<1> v183
-    v248 = call @main.ts#Steps.return(v247) unwind block114
-    v249 = make_union 0, 0, v248
-    jump block116(v249)
-block118:
-    v250 = instance_of v183, struct<5>
-    branch v250, block119, block120
+    v191 = call @main.ts#@field.1(v176) unwind block103(v171)
+    jump block115(v191)
+block118(v192: union<4>, v193: i1):
+    v194 = union_tag v192
+    v195 = iconst.i32 1
+    v196 = icmp.eq v194, v195
+    branch v196, block133, block134
 block119:
-    v251 = cast.struct<5> v183
-    v252 = call @main.ts#Failing.return(v251) unwind block114
-    v253 = make_union 0, 0, v252
-    jump block116(v253)
+    v197 = iconst.i1 1
+    v198 = instance_of v161, struct<1>
+    branch v198, block123, block124
 block120:
-    v254 = instance_of v183, struct<6>
-    branch v254, block121, block122
-block121:
-    v255 = cast.struct<6> v183
-    v256 = call @main.ts#BadClose.return(v255) unwind block114
-    v257 = make_union 0, 0, v256
-    jump block116(v257)
-block122:
-    v258 = instance_of v183, struct<7>
-    branch v258, block124, block125
-block123(v259: union<0>):
-    jump block116(v259)
+    jump block121(v197)
+block121(v199: i1):
+    v200 = undefined
+    v201 = make_union 4, 1, v200
+    jump block118(v201, v199)
+block122(v202: ptr):
+    v203 = instance_of v202, struct<2>
+    branch v203, block126, block127
+block123:
+    v204 = cast.struct<1> v161
+    v205 = call @main.ts#Steps.next(v204) unwind block103(v197)
+    jump block122(v205)
 block124:
-    v260 = cast.struct<7> v183
-    v261 = has_field v260, 1
-    branch v261, block127, block128
-block125:
-    v262 = undefined
-    v263 = make_union 0, 1, v262
-    jump block123(v263)
-block126(v264: union<0>):
-    jump block123(v264)
+    v206 = strconst ""
+    call_runtime rt_property_type_fail(v206) unwind block103(v197)
+    unreachable
+block125(v207: i1):
+    branch v207, block120, block128
+block126:
+    v208 = cast.struct<2> v202
+    v209 = load_field v208, 0
+    jump block125(v209)
 block127:
-    v265 = load_field v260, 1
-    v266 = undefined
-    v267 = make_union 1, 10, v266
-    v268 = call_indirect v265(v267) unwind block114
-    v269 = make_union 0, 0, v268
-    jump block126(v269)
+    v210 = call @main.ts#@field.0(v202) unwind block103(v197)
+    jump block125(v210)
 block128:
-    v270 = undefined
-    v271 = make_union 0, 1, v270
-    jump block126(v271)
-block129:
-    v272 = instance_of v183, struct<1>
-    branch v272, block132, block133
+    v211 = instance_of v202, struct<2>
+    branch v211, block130, block131
+block129(v212: f64):
+    v213 = iconst.i1 0
+    v214 = make_union 4, 0, v212
+    jump block118(v214, v213)
 block130:
-    v273 = union_tag v9 span(123:10)
-    switch v273, block145 [0: block144]
-block131(v274: union<0>):
-    jump block130 span(122:3)
-block132:
-    v275 = cast.struct<1> v183
-    v276 = call @main.ts#Steps.return(v275)
-    v277 = make_union 0, 0, v276
-    jump block131(v277)
+    v215 = cast.struct<2> v202
+    v216 = load_field v215, 1
+    jump block129(v216)
+block131:
+    v217 = call @main.ts#@field.1(v202) unwind block103(v197)
+    jump block129(v217)
+block132(v218: f64):
+    jump block102
 block133:
-    v278 = instance_of v183, struct<5>
-    branch v278, block134, block135
+    v219 = fconst.f64 5.0 span(118:17)
+    jump block132(v219) span(118:3)
 block134:
-    v279 = cast.struct<5> v183
-    v280 = call @main.ts#Failing.return(v279)
-    v281 = make_union 0, 0, v280
-    jump block131(v281)
+    v220 = union_tag v192
+    v221 = iconst.i32 1
+    v222 = icmp.eq v220, v221
+    branch v222, block135, block136
 block135:
-    v282 = instance_of v183, struct<6>
-    branch v282, block136, block137
+    v223 = strconst "number"
+    call_runtime rt_cast_fail(v223) unwind block103(v193)
+    unreachable
 block136:
-    v283 = cast.struct<6> v183
-    v284 = call @main.ts#BadClose.return(v283)
-    v285 = make_union 0, 0, v284
-    jump block131(v285)
+    v224 = union_payload v192, 0
+    jump block132(v224)
 block137:
-    v286 = instance_of v183, struct<7>
-    branch v286, block139, block140
-block138(v287: union<0>):
-    jump block131(v287)
-block139:
-    v288 = cast.struct<7> v183
-    v289 = has_field v288, 1
-    branch v289, block142, block143
+    v225 = instance_of v161, struct<1>
+    branch v225, block142, block143
+block138:
+    throw v167
+block139(v226: ptr):
+    throw v167
 block140:
-    v290 = undefined
-    v291 = make_union 0, 1, v290
-    jump block138(v291)
-block141(v292: union<0>):
-    jump block138(v292)
+    jump block138
+block141(v227: ptr):
+    jump block140
 block142:
-    v293 = load_field v288, 1
-    v294 = undefined
-    v295 = make_union 1, 10, v294
-    v296 = call_indirect v293(v295)
-    v297 = make_union 0, 0, v296
-    jump block141(v297)
+    v228 = cast.struct<1> v161
+    v229 = call @main.ts#Steps.return(v228) unwind block139
+    jump block141(v229)
 block143:
-    v298 = undefined
-    v299 = make_union 0, 1, v298
-    jump block141(v299)
+    v230 = strconst ""
+    call_runtime rt_property_type_fail(v230) unwind block139
+    unreachable
 block144:
-    v300 = union_payload v9, 0 span(123:10)
-    v301 = iconst.i32 10
-    v302 = iconst.i8 1
-    v303 = call_runtime rt_number_to_string(v300, v301, v302)
-    jump block146(v303)
+    v231 = instance_of v161, struct<1>
+    branch v231, block147, block148
 block145:
-    v304 = strconst "undefined"
-    jump block146(v304)
-block146(v305: str):
-    v306 = strconst " "
-    v307 = iconst.i8 1
-    v308 = call_runtime rt_string_concat(v305, v306, v307)
-    v309 = iconst.i32 10
-    v310 = iconst.i8 1
-    v311 = call_runtime rt_number_to_string(v54, v309, v310)
-    v312 = iconst.i8 1
-    v313 = call_runtime rt_string_concat(v308, v311, v312)
-    v314 = strconst " "
-    v315 = iconst.i8 1
-    v316 = call_runtime rt_string_concat(v313, v314, v315)
-    v317 = undefined span(123:28)
-    v318 = make_union 3, 1, v317
-    v319 = call @"rt:lang/array.ts#join<number>"(v56, v318)
-    v320 = iconst.i8 1 span(123:10)
-    v321 = call_runtime rt_string_concat(v316, v319, v320)
-    v322 = strconst " "
-    v323 = iconst.i8 1
-    v324 = call_runtime rt_string_concat(v321, v322, v323)
-    v325 = union_tag v80
-    switch v325, block148 [0: block147]
+    v232 = fconst.f64 0.0 span(119:31)
+    v233 = make_union 4, 0, v232 span(119:3)
+    v234 = alloc_stack struct<0> span(121:9)
+    v235 = fconst.f64 3.0 span(121:19)
+    v236 = fconst.f64 3.0 span(121:22)
+    call @main.ts#Range.@constructor(v234, v235, v236) span(121:9)
+    v237 = cast.ptr v234
+    v238 = cast.struct<0> v237 span(121:3)
+    v239 = call @"main.ts#Range.[Symbol.iterator]"(v238)
+    v240 = iconst.i1 0
+    branch v240, block154(v240), block152
+block146(v241: ptr):
+    jump block145 span(118:3)
 block147:
-    v326 = union_payload v80, 0
-    v327 = iconst.i32 10
-    v328 = iconst.i8 1
-    v329 = call_runtime rt_number_to_string(v326, v327, v328)
-    jump block149(v329)
+    v242 = cast.struct<1> v161
+    v243 = call @main.ts#Steps.return(v242)
+    jump block146(v243)
 block148:
-    v330 = strconst "undefined"
-    jump block149(v330)
-block149(v331: str):
-    v332 = iconst.i8 1
-    v333 = call_runtime rt_string_concat(v324, v331, v332)
-    v334 = strconst " "
-    v335 = iconst.i8 1
-    v336 = call_runtime rt_string_concat(v333, v334, v335)
-    v337 = union_tag v108
-    switch v337, block151 [0: block150]
-block150:
-    v338 = union_payload v108, 0
-    v339 = iconst.i32 10
-    v340 = iconst.i8 1
-    v341 = call_runtime rt_number_to_string(v338, v339, v340)
-    jump block152(v341)
-block151:
-    v342 = strconst "undefined"
-    jump block152(v342)
-block152(v343: str):
-    v344 = iconst.i8 1
-    v345 = call_runtime rt_string_concat(v336, v343, v344)
-    v346 = strconst " "
-    v347 = iconst.i8 1
-    v348 = call_runtime rt_string_concat(v345, v346, v347)
-    v349 = iconst.i32 10
-    v350 = iconst.i8 1
-    v351 = call_runtime rt_number_to_string(v139, v349, v350)
-    v352 = iconst.i8 1
-    v353 = call_runtime rt_string_concat(v348, v351, v352)
-    v354 = strconst " "
-    v355 = iconst.i8 1
-    v356 = call_runtime rt_string_concat(v353, v354, v355)
-    v357 = union_tag v157
-    switch v357, block154 [0: block153]
+    v244 = strconst ""
+    call_runtime rt_property_type_fail(v244)
+    unreachable
+block149:
+    branch v247, block173, block172 span(121:3)
+block150(v245: ptr):
+    branch v248, block166, block165
+block151(v246: union<4>, v247: i1):
+    jump block149
+block152:
+    v248 = iconst.i1 1
+    v249 = instance_of v239, struct<1>
+    branch v249, block156, block157
 block153:
-    v358 = union_payload v157, 0
-    v359 = iconst.i32 10
-    v360 = iconst.i8 1
-    v361 = call_runtime rt_number_to_string(v358, v359, v360)
-    jump block155(v361)
-block154:
-    v362 = strconst "undefined"
-    jump block155(v362)
-block155(v363: str):
-    v364 = iconst.i8 1
-    v365 = call_runtime rt_string_concat(v356, v363, v364)
-    v366 = strconst " "
-    v367 = iconst.i8 1
-    v368 = call_runtime rt_string_concat(v365, v366, v367)
-    v369 = iconst.i8 1
-    v370 = call_runtime rt_string_concat(v368, v241, v369)
-    return v370 span(123:3)
+    jump block154(v248)
+block154(v250: i1):
+    v251 = undefined
+    v252 = make_union 4, 1, v251
+    jump block151(v252, v250)
+block155(v253: ptr):
+    v254 = instance_of v253, struct<2>
+    branch v254, block159, block160
+block156:
+    v255 = cast.struct<1> v239
+    v256 = call @main.ts#Steps.next(v255) unwind block150
+    jump block155(v256)
+block157:
+    v257 = strconst ""
+    call_runtime rt_property_type_fail(v257) unwind block150
+    unreachable
+block158(v258: i1):
+    branch v258, block153, block161
+block159:
+    v259 = cast.struct<2> v253
+    v260 = load_field v259, 0
+    jump block158(v260)
+block160:
+    v261 = call @main.ts#@field.0(v253) unwind block150
+    jump block158(v261)
+block161:
+    v262 = instance_of v253, struct<2>
+    branch v262, block163, block164
+block162(v263: f64):
+    v264 = iconst.i1 0
+    v265 = make_union 4, 0, v263
+    jump block151(v265, v264)
+block163:
+    v266 = cast.struct<2> v253
+    v267 = load_field v266, 1
+    jump block162(v267)
+block164:
+    v268 = call @main.ts#@field.1(v253) unwind block150
+    jump block162(v268)
+block165:
+    v269 = instance_of v239, struct<1>
+    branch v269, block170, block171
+block166:
+    throw v245
+block167(v270: ptr):
+    throw v245
+block168:
+    jump block166
+block169(v271: ptr):
+    jump block168
+block170:
+    v272 = cast.struct<1> v239
+    v273 = call @main.ts#Steps.return(v272) unwind block167
+    jump block169(v273)
+block171:
+    v274 = strconst ""
+    call_runtime rt_property_type_fail(v274) unwind block167
+    unreachable
+block172:
+    v275 = instance_of v239, struct<1>
+    branch v275, block175, block176
+block173:
+    v276 = alloc_stack struct<9> span(122:18)
+    v277 = iconst.i64 2 span(122:28)
+    v278 = alloc_arena array<str>, v277
+    v279 = strconst "w" span(122:29)
+    array_push v278, v279 span(122:28)
+    v280 = strconst "x" span(122:34)
+    array_push v278, v280 span(122:28)
+    call @main.ts#Words.@constructor(v276, v278) span(122:18)
+    v281 = cast.ptr v276
+    v282 = cast.struct<9> v281 span(122:3)
+    v283 = call @"main.ts#Words.[Symbol.iterator]"(v282)
+    v284 = iconst.i1 0
+    branch v284, block182(v284), block180
+block174(v285: ptr):
+    jump block173 span(121:3)
+block175:
+    v286 = cast.struct<1> v239
+    v287 = call @main.ts#Steps.return(v286)
+    jump block174(v287)
+block176:
+    v288 = strconst ""
+    call_runtime rt_property_type_fail(v288)
+    unreachable
+block177:
+    branch v292, block238, block237 span(122:3)
+block178(v289: ptr, v290: i1):
+    branch v290, block221, block220
+block179(v291: union<3>, v292: i1):
+    v293 = union_tag v291
+    v294 = iconst.i32 1
+    v295 = icmp.eq v293, v294
+    branch v295, block216, block217
+block180:
+    v296 = iconst.i1 1
+    v297 = instance_of v283, struct<1>
+    branch v297, block184, block185
+block181:
+    jump block182(v296)
+block182(v298: i1):
+    v299 = undefined
+    v300 = make_union 3, 1, v299
+    jump block179(v300, v298)
+block183(v301: ptr):
+    v302 = instance_of v301, struct<2>
+    branch v302, block194, block195
+block184:
+    v303 = cast.struct<1> v283
+    v304 = call @main.ts#Steps.next(v303) unwind block178(v296)
+    jump block183(v304)
+block185:
+    v305 = instance_of v283, struct<10>
+    branch v305, block186, block187
+block186:
+    v306 = cast.struct<10> v283
+    v307 = call @main.ts#Failing.next(v306) unwind block178(v296)
+    jump block183(v307)
+block187:
+    v308 = instance_of v283, struct<11>
+    branch v308, block188, block189
+block188:
+    v309 = cast.struct<11> v283
+    v310 = call @main.ts#BadClose.next(v309) unwind block178(v296)
+    jump block183(v310)
+block189:
+    v311 = instance_of v283, struct<12>
+    branch v311, block191, block192
+block190(v312: ptr):
+    jump block183(v312)
+block191:
+    v313 = cast.struct<12> v283
+    v314 = load_field v313, 0
+    v315 = undefined
+    v316 = make_union 1, 10, v315
+    v317 = call_indirect v314(v316) unwind block178(v296)
+    jump block190(v317)
+block192:
+    v318 = strconst "next"
+    call_runtime rt_property_type_fail(v318) unwind block178(v296)
+    unreachable
+block193(v319: union<2>):
+    v320 = union_tag v319
+    switch v320, block208 [0: block207]
+block194:
+    v321 = cast.struct<2> v301
+    v322 = load_field v321, 0
+    v323 = make_union 2, 0, v322
+    jump block193(v323)
+block195:
+    v324 = instance_of v301, struct<3>
+    branch v324, block196, block197
+block196:
+    v325 = cast.struct<3> v301
+    v326 = load_field v325, 0
+    v327 = make_union 2, 0, v326
+    jump block193(v327)
+block197:
+    v328 = instance_of v301, struct<4>
+    branch v328, block198, block199
+block198:
+    v329 = cast.struct<4> v301
+    v330 = load_field v329, 0
+    v331 = make_union 2, 0, v330
+    jump block193(v331)
+block199:
+    v332 = instance_of v301, struct<6>
+    branch v332, block200, block201
+block200:
+    v333 = cast.struct<6> v301
+    v334 = has_field v333, 0
+    branch v334, block203, block204
+block201:
+    v335 = instance_of v301, struct<5>
+    branch v335, block205, block206
+block202(v336: union<2>):
+    jump block193(v336)
+block203:
+    v337 = load_field v333, 0
+    v338 = make_union 2, 0, v337
+    jump block202(v338)
+block204:
+    v339 = undefined
+    v340 = make_union 2, 1, v339
+    jump block202(v340)
+block205:
+    v341 = cast.struct<5> v301
+    v342 = load_field v341, 1
+    v343 = make_union 2, 0, v342
+    jump block193(v343)
+block206:
+    v344 = strconst "done"
+    call_runtime rt_property_type_fail(v344) unwind block178(v296)
+    unreachable
+block207:
+    v345 = union_payload v319, 0
+    jump block209(v345)
+block208:
+    v346 = iconst.i1 0
+    jump block209(v346)
+block209(v347: i1):
+    branch v347, block181, block210
+block210:
+    v348 = instance_of v301, struct<4>
+    branch v348, block212, block213
+block211(v349: str):
+    v350 = iconst.i1 0
+    v351 = make_union 3, 0, v349
+    jump block179(v351, v350)
+block212:
+    v352 = cast.struct<4> v301
+    v353 = load_field v352, 1
+    jump block211(v353)
+block213:
+    v354 = instance_of v301, struct<6>
+    branch v354, block212, block214
+block214:
+    v355 = strconst "value"
+    call_runtime rt_property_type_fail(v355) unwind block178(v296)
+    unreachable
+block215(v356: str):
+    jump block177
+block216:
+    v357 = strconst "none" span(122:8)
+    jump block215(v357) span(122:3)
+block217:
+    v358 = union_tag v291
+    v359 = iconst.i32 1
+    v360 = icmp.eq v358, v359
+    branch v360, block218, block219
+block218:
+    v361 = strconst "string"
+    call_runtime rt_cast_fail(v361) unwind block178(v292)
+    unreachable
+block219:
+    v362 = union_payload v291, 0
+    jump block215(v362)
+block220:
+    v363 = instance_of v283, struct<1>
+    branch v363, block225, block226
+block221:
+    throw v289
+block222(v364: ptr):
+    throw v289
+block223:
+    jump block221
+block224(v365: union<0>):
+    jump block223
+block225:
+    v366 = cast.struct<1> v283
+    v367 = call @main.ts#Steps.return(v366) unwind block222
+    v368 = make_union 0, 0, v367
+    jump block224(v368)
+block226:
+    v369 = instance_of v283, struct<10>
+    branch v369, block227, block228
+block227:
+    v370 = cast.struct<10> v283
+    v371 = call @main.ts#Failing.return(v370) unwind block222
+    v372 = make_union 0, 0, v371
+    jump block224(v372)
+block228:
+    v373 = instance_of v283, struct<11>
+    branch v373, block229, block230
+block229:
+    v374 = cast.struct<11> v283
+    v375 = call @main.ts#BadClose.return(v374) unwind block222
+    v376 = make_union 0, 0, v375
+    jump block224(v376)
+block230:
+    v377 = instance_of v283, struct<12>
+    branch v377, block232, block233
+block231(v378: union<0>):
+    jump block224(v378)
+block232:
+    v379 = cast.struct<12> v283
+    v380 = has_field v379, 1
+    branch v380, block235, block236
+block233:
+    v381 = undefined
+    v382 = make_union 0, 1, v381
+    jump block231(v382)
+block234(v383: union<0>):
+    jump block231(v383)
+block235:
+    v384 = load_field v379, 1
+    v385 = undefined
+    v386 = make_union 1, 10, v385
+    v387 = call_indirect v384(v386) unwind block222
+    v388 = make_union 0, 0, v387
+    jump block234(v388)
+block236:
+    v389 = undefined
+    v390 = make_union 0, 1, v389
+    jump block234(v390)
+block237:
+    v391 = instance_of v283, struct<1>
+    branch v391, block240, block241
+block238:
+    v392 = union_tag v9 span(123:10)
+    switch v392, block253 [0: block252]
+block239(v393: union<0>):
+    jump block238 span(122:3)
+block240:
+    v394 = cast.struct<1> v283
+    v395 = call @main.ts#Steps.return(v394)
+    v396 = make_union 0, 0, v395
+    jump block239(v396)
+block241:
+    v397 = instance_of v283, struct<10>
+    branch v397, block242, block243
+block242:
+    v398 = cast.struct<10> v283
+    v399 = call @main.ts#Failing.return(v398)
+    v400 = make_union 0, 0, v399
+    jump block239(v400)
+block243:
+    v401 = instance_of v283, struct<11>
+    branch v401, block244, block245
+block244:
+    v402 = cast.struct<11> v283
+    v403 = call @main.ts#BadClose.return(v402)
+    v404 = make_union 0, 0, v403
+    jump block239(v404)
+block245:
+    v405 = instance_of v283, struct<12>
+    branch v405, block247, block248
+block246(v406: union<0>):
+    jump block239(v406)
+block247:
+    v407 = cast.struct<12> v283
+    v408 = has_field v407, 1
+    branch v408, block250, block251
+block248:
+    v409 = undefined
+    v410 = make_union 0, 1, v409
+    jump block246(v410)
+block249(v411: union<0>):
+    jump block246(v411)
+block250:
+    v412 = load_field v407, 1
+    v413 = undefined
+    v414 = make_union 1, 10, v413
+    v415 = call_indirect v412(v414)
+    v416 = make_union 0, 0, v415
+    jump block249(v416)
+block251:
+    v417 = undefined
+    v418 = make_union 0, 1, v417
+    jump block249(v418)
+block252:
+    v419 = union_payload v9, 0 span(123:10)
+    v420 = iconst.i32 10
+    v421 = iconst.i8 1
+    v422 = call_runtime rt_number_to_string(v419, v420, v421)
+    jump block254(v422)
+block253:
+    v423 = strconst "undefined"
+    jump block254(v423)
+block254(v424: str):
+    v425 = strconst " "
+    v426 = iconst.i8 1
+    v427 = call_runtime rt_string_concat(v424, v425, v426)
+    v428 = iconst.i32 10
+    v429 = iconst.i8 1
+    v430 = call_runtime rt_number_to_string(v81, v428, v429)
+    v431 = iconst.i8 1
+    v432 = call_runtime rt_string_concat(v427, v430, v431)
+    v433 = strconst " "
+    v434 = iconst.i8 1
+    v435 = call_runtime rt_string_concat(v432, v433, v434)
+    v436 = undefined span(123:28)
+    v437 = make_union 3, 1, v436
+    v438 = call @"rt:lang/array.ts#join<number>"(v83, v437)
+    v439 = iconst.i8 1 span(123:10)
+    v440 = call_runtime rt_string_concat(v435, v438, v439)
+    v441 = strconst " "
+    v442 = iconst.i8 1
+    v443 = call_runtime rt_string_concat(v440, v441, v442)
+    v444 = union_tag v126
+    switch v444, block256 [0: block255]
+block255:
+    v445 = union_payload v126, 0
+    v446 = iconst.i32 10
+    v447 = iconst.i8 1
+    v448 = call_runtime rt_number_to_string(v445, v446, v447)
+    jump block257(v448)
+block256:
+    v449 = strconst "undefined"
+    jump block257(v449)
+block257(v450: str):
+    v451 = iconst.i8 1
+    v452 = call_runtime rt_string_concat(v443, v450, v451)
+    v453 = strconst " "
+    v454 = iconst.i8 1
+    v455 = call_runtime rt_string_concat(v452, v453, v454)
+    v456 = union_tag v169
+    switch v456, block259 [0: block258]
+block258:
+    v457 = union_payload v169, 0
+    v458 = iconst.i32 10
+    v459 = iconst.i8 1
+    v460 = call_runtime rt_number_to_string(v457, v458, v459)
+    jump block260(v460)
+block259:
+    v461 = strconst "undefined"
+    jump block260(v461)
+block260(v462: str):
+    v463 = iconst.i8 1
+    v464 = call_runtime rt_string_concat(v455, v462, v463)
+    v465 = strconst " "
+    v466 = iconst.i8 1
+    v467 = call_runtime rt_string_concat(v464, v465, v466)
+    v468 = iconst.i32 10
+    v469 = iconst.i8 1
+    v470 = call_runtime rt_number_to_string(v218, v468, v469)
+    v471 = iconst.i8 1
+    v472 = call_runtime rt_string_concat(v467, v470, v471)
+    v473 = strconst " "
+    v474 = iconst.i8 1
+    v475 = call_runtime rt_string_concat(v472, v473, v474)
+    v476 = union_tag v246
+    switch v476, block262 [0: block261]
+block261:
+    v477 = union_payload v246, 0
+    v478 = iconst.i32 10
+    v479 = iconst.i8 1
+    v480 = call_runtime rt_number_to_string(v477, v478, v479)
+    jump block263(v480)
+block262:
+    v481 = strconst "undefined"
+    jump block263(v481)
+block263(v482: str):
+    v483 = iconst.i8 1
+    v484 = call_runtime rt_string_concat(v475, v482, v483)
+    v485 = strconst " "
+    v486 = iconst.i8 1
+    v487 = call_runtime rt_string_concat(v484, v485, v486)
+    v488 = iconst.i8 1
+    v489 = call_runtime rt_string_concat(v487, v356, v488)
+    return v489 span(123:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:126:8) {
@@ -1591,28 +2244,28 @@ fn @main.ts#run() -> str span(main.ts:126:8) {
     local out v52
     local out v61
     local out v72
-    local out v173
-    local out v244
-    local out v256
-    local out v297
+    local out v183
+    local out v261
+    local out v273
+    local out v314
+    local out v368
     local out v339
-    local out v310
-    local thrown v258
-    local next v260
-    local both v262
-    local close v264
-    local pattern v266
-    local pair v298
-    local wide v319
-    local word v122
-    local part v314
+    local thrown v275
+    local next v277
+    local both v279
+    local close v281
+    local pattern v283
+    local pair v315
+    local wide v348
+    local word v128
+    local part v343
 block0:
     v0 = alloc_stack struct<0> span(127:20)
     v1 = fconst.f64 1.0 span(127:30)
     v2 = fconst.f64 4.0 span(127:33)
     call @main.ts#Range.@constructor(v0, v1, v2) span(127:20)
     v3 = cast.ptr v0
-    v4 = cast.struct<3> v3 span(127:16)
+    v4 = cast.struct<8> v3 span(127:16)
     v5 = call @main.ts#sum(v4)
     v6 = iconst.i32 10 span(127:13)
     v7 = iconst.i8 1
@@ -1672,7 +2325,7 @@ block0:
     v59 = call_runtime rt_string_concat(v56, v57, v58)
     v60 = iconst.i8 1 span(129:3)
     v61 = call_runtime rt_string_concat(v52, v59, v60)
-    v62 = alloc_stack struct<4> span(130:22)
+    v62 = alloc_stack struct<9> span(130:22)
     v63 = iconst.i64 2 span(130:32)
     v64 = alloc_arena array<str>, v63
     v65 = strconst "a" span(130:33)
@@ -1682,7 +2335,7 @@ block0:
     call @main.ts#Words.@constructor(v62, v64) span(130:22)
     v67 = cast.ptr v62
     v68 = cast.ptr v61 span(130:3)
-    v69 = cast.struct<4> v67
+    v69 = cast.struct<9> v67
     v70 = call @"main.ts#Words.[Symbol.iterator]"(v69) unwind block2
     jump block3(v68)
 block1:
@@ -1692,7 +2345,7 @@ block1:
     v74 = alloc_arena array<str>, v73
     v75 = strconst "xy" span(131:14)
     v76 = iconst.i64 0 span(131:10)
-    jump block47(v76)
+    jump block53(v76)
 block2(v77: ptr):
     throw v77 span(130:3)
 block3(v78: ptr):
@@ -1708,523 +2361,621 @@ block6:
     v83 = call @main.ts#Steps.next(v82) unwind block2
     jump block5(v83)
 block7:
-    v84 = instance_of v70, struct<5>
+    v84 = instance_of v70, struct<10>
     branch v84, block8, block9
 block8:
-    v85 = cast.struct<5> v70
+    v85 = cast.struct<10> v70
     v86 = call @main.ts#Failing.next(v85) unwind block2
     jump block5(v86)
 block9:
-    v87 = instance_of v70, struct<6>
+    v87 = instance_of v70, struct<11>
     branch v87, block10, block11
 block10:
-    v88 = cast.struct<6> v70
+    v88 = cast.struct<11> v70
     v89 = call @main.ts#BadClose.next(v88) unwind block2
     jump block5(v89)
 block11:
-    v90 = instance_of v70, struct<7>
+    v90 = instance_of v70, struct<12>
     branch v90, block13, block14
 block12(v91: ptr):
     jump block5(v91)
 block13:
-    v92 = cast.struct<7> v70
+    v92 = cast.struct<12> v70
     v93 = load_field v92, 0
     v94 = undefined
     v95 = make_union 1, 10, v94
     v96 = call_indirect v93(v95) unwind block2
     jump block12(v96)
 block14:
+    v97 = strconst "next"
+    call_runtime rt_property_type_fail(v97) unwind block2
     unreachable
-block15(v97: union<2>):
-    v98 = union_tag v97
-    switch v98, block28 [0: block27]
+block15(v98: union<2>):
+    v99 = union_tag v98
+    switch v99, block30 [0: block29]
 block16:
-    v99 = cast.struct<2> v80
-    v100 = load_field v99, 0
-    v101 = make_union 2, 0, v100
-    jump block15(v101)
+    v100 = cast.struct<2> v80
+    v101 = load_field v100, 0
+    v102 = make_union 2, 0, v101
+    jump block15(v102)
 block17:
-    v102 = instance_of v80, struct<8>
-    branch v102, block18, block19
+    v103 = instance_of v80, struct<3>
+    branch v103, block18, block19
 block18:
-    v103 = cast.struct<8> v80
-    v104 = load_field v103, 0
-    v105 = make_union 2, 0, v104
-    jump block15(v105)
+    v104 = cast.struct<3> v80
+    v105 = load_field v104, 0
+    v106 = make_union 2, 0, v105
+    jump block15(v106)
 block19:
-    v106 = instance_of v80, struct<9>
-    branch v106, block20, block21
+    v107 = instance_of v80, struct<4>
+    branch v107, block20, block21
 block20:
-    v107 = cast.struct<9> v80
-    v108 = has_field v107, 0
-    branch v108, block23, block24
-block21:
-    v109 = instance_of v80, struct<10>
-    branch v109, block25, block26
-block22(v110: union<2>):
+    v108 = cast.struct<4> v80
+    v109 = load_field v108, 0
+    v110 = make_union 2, 0, v109
     jump block15(v110)
+block21:
+    v111 = instance_of v80, struct<6>
+    branch v111, block22, block23
+block22:
+    v112 = cast.struct<6> v80
+    v113 = has_field v112, 0
+    branch v113, block25, block26
 block23:
-    v111 = load_field v107, 0
-    v112 = make_union 2, 0, v111
-    jump block22(v112)
-block24:
-    v113 = undefined
-    v114 = make_union 2, 1, v113
-    jump block22(v114)
+    v114 = instance_of v80, struct<5>
+    branch v114, block27, block28
+block24(v115: union<2>):
+    jump block15(v115)
 block25:
-    v115 = cast.struct<10> v80
-    v116 = load_field v115, 1
+    v116 = load_field v112, 0
     v117 = make_union 2, 0, v116
-    jump block15(v117)
+    jump block24(v117)
 block26:
-    unreachable
+    v118 = undefined
+    v119 = make_union 2, 1, v118
+    jump block24(v119)
 block27:
-    v118 = union_payload v97, 0
-    jump block29(v118)
+    v120 = cast.struct<5> v80
+    v121 = load_field v120, 1
+    v122 = make_union 2, 0, v121
+    jump block15(v122)
 block28:
-    v119 = iconst.i1 0
-    jump block29(v119)
-block29(v120: i1):
-    branch v120, block4, block30
+    v123 = strconst "done"
+    call_runtime rt_property_type_fail(v123) unwind block2
+    unreachable
+block29:
+    v124 = union_payload v98, 0
+    jump block31(v124)
 block30:
-    v121 = cast.struct<13> v80
-    v122 = load_field v121, 1
-    v123 = iconst.i8 1 span(130:45)
-    v124 = call_runtime rt_string_build(v78, v122, v123) unwind block31
-    jump block3(v124) span(130:3)
-block31(v125: ptr):
-    v126 = instance_of v70, struct<1>
-    branch v126, block35, block36
-block32(v127: ptr):
-    throw v125 unwind block2
-block33:
-    throw v125 unwind block2
-block34(v128: union<0>):
-    jump block33
+    v125 = iconst.i1 0
+    jump block31(v125)
+block31(v126: i1):
+    branch v126, block4, block32
+block32:
+    v127 = instance_of v80, struct<4>
+    branch v127, block34, block35
+block33(v128: str):
+    v129 = iconst.i8 1 span(130:45)
+    v130 = call_runtime rt_string_build(v78, v128, v129) unwind block37
+    jump block3(v130) span(130:3)
+block34:
+    v131 = cast.struct<4> v80
+    v132 = load_field v131, 1
+    jump block33(v132)
 block35:
-    v129 = cast.struct<1> v70
-    v130 = call @main.ts#Steps.return(v129) unwind block32
-    v131 = make_union 0, 0, v130
-    jump block34(v131)
+    v133 = instance_of v80, struct<6>
+    branch v133, block34, block36
 block36:
-    v132 = instance_of v70, struct<5>
-    branch v132, block37, block38
-block37:
-    v133 = cast.struct<5> v70
-    v134 = call @main.ts#Failing.return(v133) unwind block32
-    v135 = make_union 0, 0, v134
-    jump block34(v135)
-block38:
-    v136 = instance_of v70, struct<6>
-    branch v136, block39, block40
+    v134 = strconst "value"
+    call_runtime rt_property_type_fail(v134) unwind block2
+    unreachable
+block37(v135: ptr):
+    v136 = instance_of v70, struct<1>
+    branch v136, block41, block42
+block38(v137: ptr):
+    throw v135 unwind block2
 block39:
-    v137 = cast.struct<6> v70
-    v138 = call @main.ts#BadClose.return(v137) unwind block32
-    v139 = make_union 0, 0, v138
-    jump block34(v139)
-block40:
-    v140 = instance_of v70, struct<7>
-    branch v140, block42, block43
-block41(v141: union<0>):
-    jump block34(v141)
+    throw v135 unwind block2
+block40(v138: union<0>):
+    jump block39
+block41:
+    v139 = cast.struct<1> v70
+    v140 = call @main.ts#Steps.return(v139) unwind block38
+    v141 = make_union 0, 0, v140
+    jump block40(v141)
 block42:
-    v142 = cast.struct<7> v70
-    v143 = has_field v142, 1
-    branch v143, block45, block46
+    v142 = instance_of v70, struct<10>
+    branch v142, block43, block44
 block43:
-    v144 = undefined
-    v145 = make_union 0, 1, v144
-    jump block41(v145)
-block44(v146: union<0>):
-    jump block41(v146)
+    v143 = cast.struct<10> v70
+    v144 = call @main.ts#Failing.return(v143) unwind block38
+    v145 = make_union 0, 0, v144
+    jump block40(v145)
+block44:
+    v146 = instance_of v70, struct<11>
+    branch v146, block45, block46
 block45:
-    v147 = load_field v142, 1
-    v148 = undefined
-    v149 = make_union 1, 10, v148
-    v150 = call_indirect v147(v149) unwind block32
-    v151 = make_union 0, 0, v150
-    jump block44(v151)
+    v147 = cast.struct<11> v70
+    v148 = call @main.ts#BadClose.return(v147) unwind block38
+    v149 = make_union 0, 0, v148
+    jump block40(v149)
 block46:
-    v152 = undefined
-    v153 = make_union 0, 1, v152
-    jump block44(v153)
-block47(v154: i64):
-    v155 = call_runtime rt_string_next(v75, v154) span(131:10)
-    v156 = iconst.i64 0
-    v157 = icmp.sge v155, v156
-    branch v157, block48, block50
+    v150 = instance_of v70, struct<12>
+    branch v150, block48, block49
+block47(v151: union<0>):
+    jump block40(v151)
 block48:
-    v158 = iconst.i8 0
-    v159 = call_runtime rt_string_symbol(v75, v154, v158)
-    array_push v74, v159
-    jump block49
+    v152 = cast.struct<12> v70
+    v153 = has_field v152, 1
+    branch v153, block51, block52
 block49:
+    v154 = undefined
+    v155 = make_union 0, 1, v154
     jump block47(v155)
-block50:
-    v160 = alloc_stack struct<4> span(131:23)
-    v161 = iconst.i64 1 span(131:33)
-    v162 = alloc_arena array<str>, v161
-    v163 = strconst "c" span(131:34)
-    array_push v162, v163 span(131:33)
-    call @main.ts#Words.@constructor(v160, v162) span(131:23)
-    v164 = cast.ptr v160
-    v165 = cast.struct<4> v164 span(131:10)
-    v166 = call @"main.ts#Words.[Symbol.iterator]"(v165)
-    jump block51
+block50(v156: union<0>):
+    jump block47(v156)
 block51:
-    v167 = instance_of v166, struct<1>
-    branch v167, block54, block55
+    v157 = load_field v152, 1
+    v158 = undefined
+    v159 = make_union 1, 10, v158
+    v160 = call_indirect v157(v159) unwind block38
+    v161 = make_union 0, 0, v160
+    jump block50(v161)
 block52:
-    v168 = strconst "d" span(131:41)
-    array_push v74, v168 span(131:10)
-    v169 = undefined span(131:46)
-    v170 = make_union 3, 1, v169
-    v171 = call @"rt:lang/array.ts#join<string>"(v74, v170)
-    v172 = iconst.i8 1 span(131:3)
-    v173 = call_runtime rt_string_concat(v72, v171, v172)
-    v174 = strconst " " span(132:10)
-    v175 = iconst.i64 2 span(132:14)
-    v176 = alloc_arena array<f64>, v175
-    v177 = fconst.f64 0.0 span(132:19)
-    array_push v176, v177 span(132:14)
-    v178 = alloc_stack struct<0> span(132:25)
-    v179 = fconst.f64 5.0 span(132:35)
-    v180 = fconst.f64 7.0 span(132:38)
-    call @main.ts#Range.@constructor(v178, v179, v180) span(132:25)
-    v181 = cast.ptr v178
-    v182 = cast.struct<0> v181 span(132:14)
-    v183 = call @"main.ts#Range.[Symbol.iterator]"(v182)
-    jump block79
-block53(v184: ptr):
-    v185 = instance_of v184, struct<2> span(131:10)
-    branch v185, block64, block65
+    v162 = undefined
+    v163 = make_union 0, 1, v162
+    jump block50(v163)
+block53(v164: i64):
+    v165 = call_runtime rt_string_next(v75, v164) span(131:10)
+    v166 = iconst.i64 0
+    v167 = icmp.sge v165, v166
+    branch v167, block54, block56
 block54:
-    v186 = cast.struct<1> v166
-    v187 = call @main.ts#Steps.next(v186)
-    jump block53(v187)
+    v168 = iconst.i8 0
+    v169 = call_runtime rt_string_symbol(v75, v164, v168)
+    array_push v74, v169
+    jump block55
 block55:
-    v188 = instance_of v166, struct<5>
-    branch v188, block56, block57
+    jump block53(v165)
 block56:
-    v189 = cast.struct<5> v166
-    v190 = call @main.ts#Failing.next(v189)
-    jump block53(v190)
+    v170 = alloc_stack struct<9> span(131:23)
+    v171 = iconst.i64 1 span(131:33)
+    v172 = alloc_arena array<str>, v171
+    v173 = strconst "c" span(131:34)
+    array_push v172, v173 span(131:33)
+    call @main.ts#Words.@constructor(v170, v172) span(131:23)
+    v174 = cast.ptr v170
+    v175 = cast.struct<9> v174 span(131:10)
+    v176 = call @"main.ts#Words.[Symbol.iterator]"(v175)
+    jump block57
 block57:
-    v191 = instance_of v166, struct<6>
-    branch v191, block58, block59
+    v177 = instance_of v176, struct<1>
+    branch v177, block60, block61
 block58:
-    v192 = cast.struct<6> v166
-    v193 = call @main.ts#BadClose.next(v192)
-    jump block53(v193)
-block59:
-    v194 = instance_of v166, struct<7>
-    branch v194, block61, block62
-block60(v195: ptr):
-    jump block53(v195)
-block61:
-    v196 = cast.struct<7> v166
-    v197 = load_field v196, 0
-    v198 = undefined
-    v199 = make_union 1, 10, v198
-    v200 = call_indirect v197(v199)
-    jump block60(v200)
-block62:
-    unreachable
-block63(v201: union<2>):
-    v202 = union_tag v201
-    switch v202, block76 [0: block75]
-block64:
-    v203 = cast.struct<2> v184
-    v204 = load_field v203, 0
-    v205 = make_union 2, 0, v204
-    jump block63(v205)
-block65:
-    v206 = instance_of v184, struct<8>
-    branch v206, block66, block67
-block66:
-    v207 = cast.struct<8> v184
-    v208 = load_field v207, 0
-    v209 = make_union 2, 0, v208
-    jump block63(v209)
-block67:
-    v210 = instance_of v184, struct<9>
-    branch v210, block68, block69
-block68:
-    v211 = cast.struct<9> v184
-    v212 = has_field v211, 0
-    branch v212, block71, block72
-block69:
-    v213 = instance_of v184, struct<10>
-    branch v213, block73, block74
-block70(v214: union<2>):
-    jump block63(v214)
-block71:
-    v215 = load_field v211, 0
-    v216 = make_union 2, 0, v215
-    jump block70(v216)
-block72:
-    v217 = undefined
-    v218 = make_union 2, 1, v217
-    jump block70(v218)
-block73:
-    v219 = cast.struct<10> v184
-    v220 = load_field v219, 1
-    v221 = make_union 2, 0, v220
-    jump block63(v221)
-block74:
-    unreachable
-block75:
-    v222 = union_payload v201, 0
-    jump block77(v222)
-block76:
-    v223 = iconst.i1 0
-    jump block77(v223)
-block77(v224: i1):
-    branch v224, block52, block78
-block78:
-    v225 = cast.struct<13> v184
-    v226 = load_field v225, 1
-    array_push v74, v226
-    jump block51
-block79:
-    v227 = cast.struct<1> v183 span(132:14)
-    v228 = call @main.ts#Steps.next(v227)
-    v229 = cast.struct<2> v228
-    v230 = load_field v229, 0
-    branch v230, block80, block81
-block80:
-    v231 = call @main.ts#tail(v176)
-    v232 = iconst.i8 1 span(132:10)
-    v233 = call_runtime rt_string_concat(v174, v231, v232)
-    v234 = strconst " "
-    v235 = iconst.i8 1
-    v236 = call_runtime rt_string_concat(v233, v234, v235)
-    v237 = call @main.ts#taken() span(132:45)
-    v238 = iconst.i8 1 span(132:10)
-    v239 = call_runtime rt_string_concat(v236, v237, v238)
-    v240 = strconst "\n"
-    v241 = iconst.i8 1
-    v242 = call_runtime rt_string_concat(v239, v240, v241)
-    v243 = iconst.i8 1 span(132:3)
-    v244 = call_runtime rt_string_concat(v173, v242, v243)
-    v245 = call @main.ts#patterns() span(133:13)
-    v246 = strconst " " span(133:10)
-    v247 = iconst.i8 1
-    v248 = call_runtime rt_string_concat(v245, v246, v247)
-    v249 = call @main.ts#taken() span(133:27)
-    v250 = iconst.i8 1 span(133:10)
-    v251 = call_runtime rt_string_concat(v248, v249, v250)
-    v252 = strconst "\n"
-    v253 = iconst.i8 1
-    v254 = call_runtime rt_string_concat(v251, v252, v253)
-    v255 = iconst.i8 1 span(133:3)
-    v256 = call_runtime rt_string_concat(v244, v254, v255)
-    v257 = make_closure @main.ts#run.@arrow span(134:26)
-    v258 = call @main.ts#message(v257) span(134:18)
-    v259 = make_closure @main.ts#run.@arrow@2 span(137:24)
-    v260 = call @main.ts#message(v259) span(137:16)
-    v261 = make_closure @main.ts#run.@arrow@3 span(140:24)
-    v262 = call @main.ts#message(v261) span(140:16)
-    v263 = make_closure @main.ts#run.@arrow@4 span(143:25)
-    v264 = call @main.ts#message(v263) span(143:17)
-    v265 = make_closure @main.ts#run.@arrow@5 span(146:27)
-    v266 = call @main.ts#message(v265) span(146:19)
-    v267 = strconst ", " span(150:10)
-    v268 = iconst.i8 1
-    v269 = call_runtime rt_string_concat(v258, v267, v268)
-    v270 = iconst.i8 1
-    v271 = call_runtime rt_string_concat(v269, v260, v270)
-    v272 = strconst ", "
-    v273 = iconst.i8 1
-    v274 = call_runtime rt_string_concat(v271, v272, v273)
-    v275 = iconst.i8 1
-    v276 = call_runtime rt_string_concat(v274, v262, v275)
-    v277 = strconst ", "
-    v278 = iconst.i8 1
-    v279 = call_runtime rt_string_concat(v276, v277, v278)
-    v280 = iconst.i8 1
-    v281 = call_runtime rt_string_concat(v279, v264, v280)
-    v282 = strconst ", "
-    v283 = iconst.i8 1
-    v284 = call_runtime rt_string_concat(v281, v282, v283)
-    v285 = iconst.i8 1
-    v286 = call_runtime rt_string_concat(v284, v266, v285)
-    v287 = strconst " "
-    v288 = iconst.i8 1
-    v289 = call_runtime rt_string_concat(v286, v287, v288)
-    v290 = call @main.ts#taken() span(150:63)
-    v291 = iconst.i8 1 span(150:10)
-    v292 = call_runtime rt_string_concat(v289, v290, v291)
-    v293 = strconst "\n"
-    v294 = iconst.i8 1
-    v295 = call_runtime rt_string_concat(v292, v293, v294)
-    v296 = iconst.i8 1 span(150:3)
-    v297 = call_runtime rt_string_concat(v256, v295, v296)
-    v298 = alloc_stack struct<14> span(151:34)
-    v299 = fconst.f64 1.0 span(151:35)
-    store_field v298, 0, v299 span(151:34)
-    v300 = strconst "two" span(151:38)
-    store_field v298, 1, v300 span(151:34)
-    v301 = iconst.i64 2 span(152:3)
-    v302 = alloc_arena array<union<5>>, v301
-    v303 = load_field v298, 0
-    v304 = make_union 5, 0, v303
-    array_push.barrier v302, v304
-    v305 = load_field v298, 1
-    v306 = make_union 5, 1, v305
-    array_push.barrier v302, v306
-    v307 = iconst.i64 0
-    jump block82(v297, v307)
-block81:
-    v308 = cast.struct<2> v228 span(132:14)
-    v309 = load_field v308, 1
-    array_push v176, v309
-    jump block79
-block82(v310: str, v311: i64):
-    v312 = array_len v302 span(152:3)
-    v313 = icmp.slt v311, v312
-    branch v313, block83, block85
-block83:
-    v314 = load_elem v302, v311
-    v315 = union_tag v314 span(152:35)
-    switch v315, block87 [0: block86]
-block84:
-    v316 = iconst.i64 1 span(152:3)
-    v317 = iadd.wrapping v311, v316
-    jump block82(v339, v317)
-block85:
-    v318 = iconst.i64 2 span(153:37)
-    v319 = alloc_arena array<union<5>>, v318
-    v320 = fconst.f64 0.0 span(153:38)
-    v321 = make_union 5, 0, v320 span(153:37)
-    array_push v319, v321
-    v322 = iconst.i64 2
-    v323 = alloc_arena array<union<5>>, v322
-    v324 = load_field v298, 0
-    v325 = make_union 5, 0, v324
-    array_push.barrier v323, v325
-    v326 = load_field v298, 1
-    v327 = make_union 5, 1, v326
-    array_push.barrier v323, v327
-    v328 = iconst.i64 0
-    jump block89(v328)
-block86:
-    v329 = union_payload v314, 0 span(152:35)
-    v330 = iconst.i32 10
-    v331 = iconst.i8 1
-    v332 = call_runtime rt_number_to_string(v329, v330, v331)
-    jump block88(v332)
-block87:
-    v333 = union_payload v314, 1
-    jump block88(v333)
-block88(v334: str):
-    v335 = strconst " "
-    v336 = iconst.i8 1
-    v337 = call_runtime rt_string_concat(v334, v335, v336)
-    v338 = iconst.i8 1 span(152:28)
-    v339 = call_runtime rt_string_concat(v310, v337, v338)
-    jump block84 span(152:3)
-block89(v340: i64):
-    v341 = array_len v323 span(153:37)
-    v342 = icmp.slt v340, v341
-    branch v342, block90, block92
-block90:
-    v343 = load_elem v323, v340
-    array_push v319, v343
+    v178 = strconst "d" span(131:41)
+    array_push v74, v178 span(131:10)
+    v179 = undefined span(131:46)
+    v180 = make_union 3, 1, v179
+    v181 = call @"rt:lang/array.ts#join<string>"(v74, v180)
+    v182 = iconst.i8 1 span(131:3)
+    v183 = call_runtime rt_string_concat(v72, v181, v182)
+    v184 = strconst " " span(132:10)
+    v185 = iconst.i64 2 span(132:14)
+    v186 = alloc_arena array<f64>, v185
+    v187 = fconst.f64 0.0 span(132:19)
+    array_push v186, v187 span(132:14)
+    v188 = alloc_stack struct<0> span(132:25)
+    v189 = fconst.f64 5.0 span(132:35)
+    v190 = fconst.f64 7.0 span(132:38)
+    call @main.ts#Range.@constructor(v188, v189, v190) span(132:25)
+    v191 = cast.ptr v188
+    v192 = cast.struct<0> v191 span(132:14)
+    v193 = call @"main.ts#Range.[Symbol.iterator]"(v192)
     jump block91
+block59(v194: ptr):
+    v195 = instance_of v194, struct<2> span(131:10)
+    branch v195, block70, block71
+block60:
+    v196 = cast.struct<1> v176
+    v197 = call @main.ts#Steps.next(v196)
+    jump block59(v197)
+block61:
+    v198 = instance_of v176, struct<10>
+    branch v198, block62, block63
+block62:
+    v199 = cast.struct<10> v176
+    v200 = call @main.ts#Failing.next(v199)
+    jump block59(v200)
+block63:
+    v201 = instance_of v176, struct<11>
+    branch v201, block64, block65
+block64:
+    v202 = cast.struct<11> v176
+    v203 = call @main.ts#BadClose.next(v202)
+    jump block59(v203)
+block65:
+    v204 = instance_of v176, struct<12>
+    branch v204, block67, block68
+block66(v205: ptr):
+    jump block59(v205)
+block67:
+    v206 = cast.struct<12> v176
+    v207 = load_field v206, 0
+    v208 = undefined
+    v209 = make_union 1, 10, v208
+    v210 = call_indirect v207(v209)
+    jump block66(v210)
+block68:
+    v211 = strconst "next"
+    call_runtime rt_property_type_fail(v211)
+    unreachable
+block69(v212: union<2>):
+    v213 = union_tag v212
+    switch v213, block84 [0: block83]
+block70:
+    v214 = cast.struct<2> v194
+    v215 = load_field v214, 0
+    v216 = make_union 2, 0, v215
+    jump block69(v216)
+block71:
+    v217 = instance_of v194, struct<3>
+    branch v217, block72, block73
+block72:
+    v218 = cast.struct<3> v194
+    v219 = load_field v218, 0
+    v220 = make_union 2, 0, v219
+    jump block69(v220)
+block73:
+    v221 = instance_of v194, struct<4>
+    branch v221, block74, block75
+block74:
+    v222 = cast.struct<4> v194
+    v223 = load_field v222, 0
+    v224 = make_union 2, 0, v223
+    jump block69(v224)
+block75:
+    v225 = instance_of v194, struct<6>
+    branch v225, block76, block77
+block76:
+    v226 = cast.struct<6> v194
+    v227 = has_field v226, 0
+    branch v227, block79, block80
+block77:
+    v228 = instance_of v194, struct<5>
+    branch v228, block81, block82
+block78(v229: union<2>):
+    jump block69(v229)
+block79:
+    v230 = load_field v226, 0
+    v231 = make_union 2, 0, v230
+    jump block78(v231)
+block80:
+    v232 = undefined
+    v233 = make_union 2, 1, v232
+    jump block78(v233)
+block81:
+    v234 = cast.struct<5> v194
+    v235 = load_field v234, 1
+    v236 = make_union 2, 0, v235
+    jump block69(v236)
+block82:
+    v237 = strconst "done"
+    call_runtime rt_property_type_fail(v237)
+    unreachable
+block83:
+    v238 = union_payload v212, 0
+    jump block85(v238)
+block84:
+    v239 = iconst.i1 0
+    jump block85(v239)
+block85(v240: i1):
+    branch v240, block58, block86
+block86:
+    v241 = instance_of v194, struct<4>
+    branch v241, block88, block89
+block87(v242: str):
+    array_push v74, v242
+    jump block57
+block88:
+    v243 = cast.struct<4> v194
+    v244 = load_field v243, 1
+    jump block87(v244)
+block89:
+    v245 = instance_of v194, struct<6>
+    branch v245, block88, block90
+block90:
+    v246 = strconst "value"
+    call_runtime rt_property_type_fail(v246)
+    unreachable
 block91:
-    v344 = iconst.i64 1
-    v345 = iadd.wrapping v340, v344
-    jump block89(v345)
+    v247 = instance_of v193, struct<1> span(132:14)
+    branch v247, block94, block95
 block92:
-    v346 = iconst.i64 0 span(154:8)
-    v347 = alloc_arena array<union<5>>, v346
-    v348 = iconst.i64 0
-    jump block93(v348)
-block93(v349: i64):
-    v350 = array_len v319
-    v351 = icmp.slt v349, v350
-    branch v351, block94, block96
+    v248 = call @main.ts#tail(v186)
+    v249 = iconst.i8 1 span(132:10)
+    v250 = call_runtime rt_string_concat(v184, v248, v249)
+    v251 = strconst " "
+    v252 = iconst.i8 1
+    v253 = call_runtime rt_string_concat(v250, v251, v252)
+    v254 = call @main.ts#taken() span(132:45)
+    v255 = iconst.i8 1 span(132:10)
+    v256 = call_runtime rt_string_concat(v253, v254, v255)
+    v257 = strconst "\n"
+    v258 = iconst.i8 1
+    v259 = call_runtime rt_string_concat(v256, v257, v258)
+    v260 = iconst.i8 1 span(132:3)
+    v261 = call_runtime rt_string_concat(v183, v259, v260)
+    v262 = call @main.ts#patterns() span(133:13)
+    v263 = strconst " " span(133:10)
+    v264 = iconst.i8 1
+    v265 = call_runtime rt_string_concat(v262, v263, v264)
+    v266 = call @main.ts#taken() span(133:27)
+    v267 = iconst.i8 1 span(133:10)
+    v268 = call_runtime rt_string_concat(v265, v266, v267)
+    v269 = strconst "\n"
+    v270 = iconst.i8 1
+    v271 = call_runtime rt_string_concat(v268, v269, v270)
+    v272 = iconst.i8 1 span(133:3)
+    v273 = call_runtime rt_string_concat(v261, v271, v272)
+    v274 = make_closure @main.ts#run.@arrow span(134:26)
+    v275 = call @main.ts#message(v274) span(134:18)
+    v276 = make_closure @main.ts#run.@arrow@2 span(137:24)
+    v277 = call @main.ts#message(v276) span(137:16)
+    v278 = make_closure @main.ts#run.@arrow@3 span(140:24)
+    v279 = call @main.ts#message(v278) span(140:16)
+    v280 = make_closure @main.ts#run.@arrow@4 span(143:25)
+    v281 = call @main.ts#message(v280) span(143:17)
+    v282 = make_closure @main.ts#run.@arrow@5 span(146:27)
+    v283 = call @main.ts#message(v282) span(146:19)
+    v284 = strconst ", " span(150:10)
+    v285 = iconst.i8 1
+    v286 = call_runtime rt_string_concat(v275, v284, v285)
+    v287 = iconst.i8 1
+    v288 = call_runtime rt_string_concat(v286, v277, v287)
+    v289 = strconst ", "
+    v290 = iconst.i8 1
+    v291 = call_runtime rt_string_concat(v288, v289, v290)
+    v292 = iconst.i8 1
+    v293 = call_runtime rt_string_concat(v291, v279, v292)
+    v294 = strconst ", "
+    v295 = iconst.i8 1
+    v296 = call_runtime rt_string_concat(v293, v294, v295)
+    v297 = iconst.i8 1
+    v298 = call_runtime rt_string_concat(v296, v281, v297)
+    v299 = strconst ", "
+    v300 = iconst.i8 1
+    v301 = call_runtime rt_string_concat(v298, v299, v300)
+    v302 = iconst.i8 1
+    v303 = call_runtime rt_string_concat(v301, v283, v302)
+    v304 = strconst " "
+    v305 = iconst.i8 1
+    v306 = call_runtime rt_string_concat(v303, v304, v305)
+    v307 = call @main.ts#taken() span(150:63)
+    v308 = iconst.i8 1 span(150:10)
+    v309 = call_runtime rt_string_concat(v306, v307, v308)
+    v310 = strconst "\n"
+    v311 = iconst.i8 1
+    v312 = call_runtime rt_string_concat(v309, v310, v311)
+    v313 = iconst.i8 1 span(150:3)
+    v314 = call_runtime rt_string_concat(v273, v312, v313)
+    v315 = alloc_stack struct<14> span(151:34)
+    v316 = fconst.f64 1.0 span(151:35)
+    store_field v315, 0, v316 span(151:34)
+    v317 = strconst "two" span(151:38)
+    store_field v315, 1, v317 span(151:34)
+    v318 = iconst.i64 2 span(152:3)
+    v319 = alloc_arena array<union<5>>, v318
+    v320 = load_field v315, 0
+    v321 = make_union 5, 0, v320
+    array_push.barrier v319, v321
+    v322 = load_field v315, 1
+    v323 = make_union 5, 1, v322
+    array_push.barrier v319, v323
+    v324 = iconst.i64 0
+    jump block103(v314, v324)
+block93(v325: ptr):
+    v326 = instance_of v325, struct<2> span(132:14)
+    branch v326, block97, block98
 block94:
-    v352 = load_elem v319, v349
-    array_push.barrier v347, v352
-    jump block95
+    v327 = cast.struct<1> v193
+    v328 = call @main.ts#Steps.next(v327)
+    jump block93(v328)
 block95:
-    v353 = iconst.i64 1
-    v354 = iadd.wrapping v349, v353
-    jump block93(v354)
-block96:
-    v355 = alloc_stack struct<0> span(154:25)
-    v356 = fconst.f64 8.0 span(154:35)
-    v357 = fconst.f64 9.0 span(154:38)
-    call @main.ts#Range.@constructor(v355, v356, v357) span(154:25)
-    v358 = cast.ptr v355
-    v359 = iconst.i64 0 span(154:8)
-    v360 = alloc_arena array<union<5>>, v359
-    v361 = cast.struct<0> v358
-    v362 = call @"main.ts#Range.[Symbol.iterator]"(v361)
-    jump block97
+    v329 = strconst ""
+    call_runtime rt_property_type_fail(v329)
+    unreachable
+block96(v330: i1):
+    branch v330, block92, block99
 block97:
-    v363 = cast.struct<1> v362
-    v364 = call @main.ts#Steps.next(v363)
-    v365 = cast.struct<2> v364
-    v366 = load_field v365, 0
-    branch v366, block98, block99
+    v331 = cast.struct<2> v325
+    v332 = load_field v331, 0
+    jump block96(v332)
 block98:
-    v367 = iconst.i64 0
-    jump block100(v367)
+    v333 = call @main.ts#@field.0(v325)
+    jump block96(v333)
 block99:
-    v368 = cast.struct<2> v364
-    v369 = load_field v368, 1
-    v370 = make_union 5, 0, v369
-    array_push.barrier v360, v370
-    jump block97
-block100(v371: i64):
-    v372 = array_len v347
-    v373 = icmp.slt v371, v372
-    branch v373, block101, block103
+    v334 = instance_of v325, struct<2>
+    branch v334, block101, block102
+block100(v335: f64):
+    array_push v186, v335
+    jump block91
 block101:
-    v374 = load_elem v347, v371
-    array_push.barrier v319, v374
-    jump block102
+    v336 = cast.struct<2> v325
+    v337 = load_field v336, 1
+    jump block100(v337)
 block102:
-    v375 = iconst.i64 1
-    v376 = iadd.wrapping v371, v375
-    jump block100(v376)
-block103:
-    v377 = iconst.i64 0
-    jump block104(v377)
-block104(v378: i64):
-    v379 = array_len v360
-    v380 = icmp.slt v378, v379
-    branch v380, block105, block107
+    v338 = call @main.ts#@field.1(v325)
+    jump block100(v338)
+block103(v339: str, v340: i64):
+    v341 = array_len v319 span(152:3)
+    v342 = icmp.slt v340, v341
+    branch v342, block104, block106
+block104:
+    v343 = load_elem v319, v340
+    v344 = union_tag v343 span(152:35)
+    switch v344, block108 [0: block107]
 block105:
-    v381 = load_elem v360, v378
-    array_push.barrier v319, v381
-    jump block106
+    v345 = iconst.i64 1 span(152:3)
+    v346 = iadd.wrapping v340, v345
+    jump block103(v368, v346)
 block106:
+    v347 = iconst.i64 2 span(153:37)
+    v348 = alloc_arena array<union<5>>, v347
+    v349 = fconst.f64 0.0 span(153:38)
+    v350 = make_union 5, 0, v349 span(153:37)
+    array_push v348, v350
+    v351 = iconst.i64 2
+    v352 = alloc_arena array<union<5>>, v351
+    v353 = load_field v315, 0
+    v354 = make_union 5, 0, v353
+    array_push.barrier v352, v354
+    v355 = load_field v315, 1
+    v356 = make_union 5, 1, v355
+    array_push.barrier v352, v356
+    v357 = iconst.i64 0
+    jump block110(v357)
+block107:
+    v358 = union_payload v343, 0 span(152:35)
+    v359 = iconst.i32 10
+    v360 = iconst.i8 1
+    v361 = call_runtime rt_number_to_string(v358, v359, v360)
+    jump block109(v361)
+block108:
+    v362 = union_payload v343, 1
+    jump block109(v362)
+block109(v363: str):
+    v364 = strconst " "
+    v365 = iconst.i8 1
+    v366 = call_runtime rt_string_concat(v363, v364, v365)
+    v367 = iconst.i8 1 span(152:28)
+    v368 = call_runtime rt_string_concat(v339, v366, v367)
+    jump block105 span(152:3)
+block110(v369: i64):
+    v370 = array_len v352 span(153:37)
+    v371 = icmp.slt v369, v370
+    branch v371, block111, block113
+block111:
+    v372 = load_elem v352, v369
+    array_push v348, v372
+    jump block112
+block112:
+    v373 = iconst.i64 1
+    v374 = iadd.wrapping v369, v373
+    jump block110(v374)
+block113:
+    v375 = iconst.i64 0 span(154:8)
+    v376 = alloc_arena array<union<5>>, v375
+    v377 = iconst.i64 0
+    jump block114(v377)
+block114(v378: i64):
+    v379 = array_len v348
+    v380 = icmp.slt v378, v379
+    branch v380, block115, block117
+block115:
+    v381 = load_elem v348, v378
+    array_push.barrier v376, v381
+    jump block116
+block116:
     v382 = iconst.i64 1
     v383 = iadd.wrapping v378, v382
-    jump block104(v383)
-block107:
-    v384 = array_len v319
-    v385 = sitof.f64 v384
-    v386 = undefined span(155:24)
-    v387 = make_union 3, 1, v386
-    v388 = call @"rt:lang/array.ts#join<string | number>"(v319, v387)
-    v389 = iconst.i8 1 span(155:10)
-    v390 = call_runtime rt_string_concat(v310, v388, v389)
-    v391 = strconst " "
-    v392 = iconst.i8 1
-    v393 = call_runtime rt_string_concat(v390, v391, v392)
-    v394 = call @main.ts#taken() span(155:34)
-    v395 = iconst.i8 1 span(155:10)
-    v396 = call_runtime rt_string_concat(v393, v394, v395)
-    return v396 span(155:3)
+    jump block114(v383)
+block117:
+    v384 = alloc_stack struct<0> span(154:25)
+    v385 = fconst.f64 8.0 span(154:35)
+    v386 = fconst.f64 9.0 span(154:38)
+    call @main.ts#Range.@constructor(v384, v385, v386) span(154:25)
+    v387 = cast.ptr v384
+    v388 = iconst.i64 0 span(154:8)
+    v389 = alloc_arena array<union<5>>, v388
+    v390 = cast.struct<0> v387
+    v391 = call @"main.ts#Range.[Symbol.iterator]"(v390)
+    jump block118
+block118:
+    v392 = instance_of v391, struct<1>
+    branch v392, block121, block122
+block119:
+    v393 = iconst.i64 0
+    jump block130(v393)
+block120(v394: ptr):
+    v395 = instance_of v394, struct<2>
+    branch v395, block124, block125
+block121:
+    v396 = cast.struct<1> v391
+    v397 = call @main.ts#Steps.next(v396)
+    jump block120(v397)
+block122:
+    v398 = strconst ""
+    call_runtime rt_property_type_fail(v398)
+    unreachable
+block123(v399: i1):
+    branch v399, block119, block126
+block124:
+    v400 = cast.struct<2> v394
+    v401 = load_field v400, 0
+    jump block123(v401)
+block125:
+    v402 = call @main.ts#@field.0(v394)
+    jump block123(v402)
+block126:
+    v403 = instance_of v394, struct<2>
+    branch v403, block128, block129
+block127(v404: f64):
+    v405 = make_union 5, 0, v404
+    array_push.barrier v389, v405
+    jump block118
+block128:
+    v406 = cast.struct<2> v394
+    v407 = load_field v406, 1
+    jump block127(v407)
+block129:
+    v408 = call @main.ts#@field.1(v394)
+    jump block127(v408)
+block130(v409: i64):
+    v410 = array_len v376
+    v411 = icmp.slt v409, v410
+    branch v411, block131, block133
+block131:
+    v412 = load_elem v376, v409
+    array_push.barrier v348, v412
+    jump block132
+block132:
+    v413 = iconst.i64 1
+    v414 = iadd.wrapping v409, v413
+    jump block130(v414)
+block133:
+    v415 = iconst.i64 0
+    jump block134(v415)
+block134(v416: i64):
+    v417 = array_len v389
+    v418 = icmp.slt v416, v417
+    branch v418, block135, block137
+block135:
+    v419 = load_elem v389, v416
+    array_push.barrier v348, v419
+    jump block136
+block136:
+    v420 = iconst.i64 1
+    v421 = iadd.wrapping v416, v420
+    jump block134(v421)
+block137:
+    v422 = array_len v348
+    v423 = sitof.f64 v422
+    v424 = undefined span(155:24)
+    v425 = make_union 3, 1, v424
+    v426 = call @"rt:lang/array.ts#join<string | number>"(v348, v425)
+    v427 = iconst.i8 1 span(155:10)
+    v428 = call_runtime rt_string_concat(v339, v426, v427)
+    v429 = strconst " "
+    v430 = iconst.i8 1
+    v431 = call_runtime rt_string_concat(v428, v429, v430)
+    v432 = call @main.ts#taken() span(155:34)
+    v433 = iconst.i8 1 span(155:10)
+    v434 = call_runtime rt_string_concat(v431, v432, v433)
+    return v434 span(155:3)
 }
 
 fn @main.ts#run.@arrow(v0: ptr) -> void span(main.ts:134:26) {
-    local n v12
+    local n v18
 block0:
     v1 = alloc_stack struct<0> span(135:21)
     v2 = fconst.f64 0.0 span(135:31)
@@ -2235,238 +2986,296 @@ block0:
     v6 = call @"main.ts#Range.[Symbol.iterator]"(v5)
     jump block1
 block1:
-    v7 = cast.struct<1> v6
-    v8 = call @main.ts#Steps.next(v7)
-    v9 = cast.struct<2> v8
-    v10 = load_field v9, 0
-    branch v10, block2, block3
+    v7 = instance_of v6, struct<1>
+    branch v7, block4, block5
 block2:
     return span(134:26)
-block3:
-    v11 = cast.struct<2> v8 span(135:5)
-    v12 = load_field v11, 1
-    v13 = alloc_arena struct<12> span(135:44)
-    v14 = undefined
-    v15 = make_union 0, 1, v14
-    store_field v13, 2, v15
-    v16 = undefined
-    v17 = make_union 3, 1, v16
-    store_field v13, 3, v17
-    v18 = strconst "body " span(135:54)
-    v19 = iconst.i32 10
-    v20 = iconst.i8 1
-    v21 = call_runtime rt_number_to_string(v12, v19, v20) unwind block4
-    v22 = iconst.i8 1
-    v23 = call_runtime rt_string_concat(v18, v21, v22) unwind block4
-    v24 = undefined span(135:44)
-    v25 = make_union 3, 0, v23
-    v26 = make_union 0, 1, v24
-    call @"rt:errors.ts#Error.@constructor"(v13, v25, v26) unwind block4
-    v27 = cast.ptr v13
-    throw v27 unwind block4 span(135:38)
-block4(v28: ptr):
-    v29 = cast.struct<1> v6 span(135:5)
-    v30 = call @main.ts#Steps.return(v29) unwind block5
-    jump block6
-block5(v31: ptr):
-    throw v28
-block6:
-    throw v28
+block3(v8: ptr):
+    v9 = instance_of v8, struct<2> span(135:5)
+    branch v9, block7, block8
+block4:
+    v10 = cast.struct<1> v6
+    v11 = call @main.ts#Steps.next(v10)
+    jump block3(v11)
+block5:
+    v12 = strconst ""
+    call_runtime rt_property_type_fail(v12)
+    unreachable
+block6(v13: i1):
+    branch v13, block2, block9
+block7:
+    v14 = cast.struct<2> v8
+    v15 = load_field v14, 0
+    jump block6(v15)
+block8:
+    v16 = call @main.ts#@field.0(v8)
+    jump block6(v16)
+block9:
+    v17 = instance_of v8, struct<2>
+    branch v17, block11, block12
+block10(v18: f64):
+    v19 = alloc_arena struct<13> span(135:44)
+    v20 = undefined
+    v21 = make_union 0, 1, v20
+    store_field v19, 2, v21
+    v22 = undefined
+    v23 = make_union 3, 1, v22
+    store_field v19, 3, v23
+    v24 = strconst "body " span(135:54)
+    v25 = iconst.i32 10
+    v26 = iconst.i8 1
+    v27 = call_runtime rt_number_to_string(v18, v25, v26) unwind block13
+    v28 = iconst.i8 1
+    v29 = call_runtime rt_string_concat(v24, v27, v28) unwind block13
+    v30 = undefined span(135:44)
+    v31 = make_union 3, 0, v29
+    v32 = make_union 0, 1, v30
+    call @"rt:errors.ts#Error.@constructor"(v19, v31, v32) unwind block13
+    v33 = cast.ptr v19
+    throw v33 unwind block13 span(135:38)
+block11:
+    v34 = cast.struct<2> v8 span(135:5)
+    v35 = load_field v34, 1
+    jump block10(v35)
+block12:
+    v36 = call @main.ts#@field.1(v8)
+    jump block10(v36)
+block13(v37: ptr):
+    v38 = instance_of v6, struct<1>
+    branch v38, block17, block18
+block14(v39: ptr):
+    throw v37
+block15:
+    throw v37
+block16(v40: ptr):
+    jump block15
+block17:
+    v41 = cast.struct<1> v6
+    v42 = call @main.ts#Steps.return(v41) unwind block14
+    jump block16(v42)
+block18:
+    v43 = strconst ""
+    call_runtime rt_property_type_fail(v43) unwind block14
+    unreachable
 }
 
 fn @main.ts#run.@arrow@2(v0: ptr) -> void span(main.ts:137:24) {
-    local text v30
+    local text v32
 block0:
-    v1 = alloc_stack struct<5> span(138:24)
+    v1 = alloc_stack struct<10> span(138:24)
     call @main.ts#Failing.@constructor(v1)
     v2 = cast.ptr v1
-    v3 = cast.struct<5> v2 span(138:5)
+    v3 = cast.struct<10> v2 span(138:5)
     v4 = call @"main.ts#Failing.[Symbol.iterator]"(v3)
     jump block1
 block1:
-    v5 = instance_of v4, struct<5>
+    v5 = instance_of v4, struct<10>
     branch v5, block4, block5
 block2:
     return span(137:24)
 block3(v6: ptr):
-    v7 = instance_of v6, struct<8> span(138:5)
+    v7 = instance_of v6, struct<4> span(138:5)
     branch v7, block9, block10
 block4:
-    v8 = cast.struct<5> v4
+    v8 = cast.struct<10> v4
     v9 = call @main.ts#Failing.next(v8)
     jump block3(v9)
 block5:
-    v10 = instance_of v4, struct<6>
+    v10 = instance_of v4, struct<11>
     branch v10, block6, block7
 block6:
-    v11 = cast.struct<6> v4
+    v11 = cast.struct<11> v4
     v12 = call @main.ts#BadClose.next(v11)
     jump block3(v12)
 block7:
+    v13 = strconst ""
+    call_runtime rt_property_type_fail(v13)
     unreachable
-block8(v13: union<2>):
-    v14 = union_tag v13
-    switch v14, block17 [0: block16]
+block8(v14: union<2>):
+    v15 = union_tag v14
+    switch v15, block17 [0: block16]
 block9:
-    v15 = cast.struct<8> v6
-    v16 = load_field v15, 0
-    v17 = make_union 2, 0, v16
-    jump block8(v17)
+    v16 = cast.struct<4> v6
+    v17 = load_field v16, 0
+    v18 = make_union 2, 0, v17
+    jump block8(v18)
 block10:
-    v18 = instance_of v6, struct<9>
-    branch v18, block11, block12
+    v19 = instance_of v6, struct<6>
+    branch v19, block11, block12
 block11:
-    v19 = cast.struct<9> v6
-    v20 = has_field v19, 0
-    branch v20, block14, block15
+    v20 = cast.struct<6> v6
+    v21 = has_field v20, 0
+    branch v21, block14, block15
 block12:
+    v22 = strconst "done"
+    call_runtime rt_property_type_fail(v22)
     unreachable
-block13(v21: union<2>):
-    jump block8(v21)
+block13(v23: union<2>):
+    jump block8(v23)
 block14:
-    v22 = load_field v19, 0
-    v23 = make_union 2, 0, v22
-    jump block13(v23)
-block15:
-    v24 = undefined
-    v25 = make_union 2, 1, v24
+    v24 = load_field v20, 0
+    v25 = make_union 2, 0, v24
     jump block13(v25)
+block15:
+    v26 = undefined
+    v27 = make_union 2, 1, v26
+    jump block13(v27)
 block16:
-    v26 = union_payload v13, 0
-    jump block18(v26)
+    v28 = union_payload v14, 0
+    jump block18(v28)
 block17:
-    v27 = iconst.i1 0
-    jump block18(v27)
-block18(v28: i1):
-    branch v28, block2, block19
+    v29 = iconst.i1 0
+    jump block18(v29)
+block18(v30: i1):
+    branch v30, block2, block19
 block19:
-    v29 = cast.struct<13> v6
-    v30 = load_field v29, 1
-    v31 = load_global 0 span(138:39)
-    v32 = iconst.i8 0
-    v33 = call_runtime rt_string_concat(v31, v30, v32) unwind block20
-    store_global 0, v33
+    v31 = instance_of v6, struct<4>
+    branch v31, block21, block22
+block20(v32: str):
+    v33 = load_global 0 span(138:39)
+    v34 = iconst.i8 0
+    v35 = call_runtime rt_string_concat(v33, v32, v34) unwind block24
+    store_global 0, v35
     jump block1 span(138:5)
-block20(v34: ptr):
-    v35 = instance_of v4, struct<5>
-    branch v35, block24, block25
-block21(v36: ptr):
-    throw v34
+block21:
+    v36 = cast.struct<4> v6
+    v37 = load_field v36, 1
+    jump block20(v37)
 block22:
-    throw v34
-block23(v37: ptr):
-    jump block22
-block24:
-    v38 = cast.struct<5> v4
-    v39 = call @main.ts#Failing.return(v38) unwind block21
-    jump block23(v39)
-block25:
-    v40 = instance_of v4, struct<6>
-    branch v40, block26, block27
+    v38 = instance_of v6, struct<6>
+    branch v38, block21, block23
+block23:
+    v39 = strconst "value"
+    call_runtime rt_property_type_fail(v39)
+    unreachable
+block24(v40: ptr):
+    v41 = instance_of v4, struct<10>
+    branch v41, block28, block29
+block25(v42: ptr):
+    throw v40
 block26:
-    v41 = cast.struct<6> v4
-    v42 = call @main.ts#BadClose.return(v41) unwind block21
-    jump block23(v42)
-block27:
+    throw v40
+block27(v43: ptr):
+    jump block26
+block28:
+    v44 = cast.struct<10> v4
+    v45 = call @main.ts#Failing.return(v44) unwind block25
+    jump block27(v45)
+block29:
+    v46 = instance_of v4, struct<11>
+    branch v46, block30, block31
+block30:
+    v47 = cast.struct<11> v4
+    v48 = call @main.ts#BadClose.return(v47) unwind block25
+    jump block27(v48)
+block31:
+    v49 = strconst ""
+    call_runtime rt_property_type_fail(v49) unwind block25
     unreachable
 }
 
 fn @main.ts#run.@arrow@3(v0: ptr) -> void span(main.ts:140:24) {
-    local n v13
+    local n v14
 block0:
-    v1 = alloc_stack struct<6> span(141:21)
+    v1 = alloc_stack struct<11> span(141:21)
     call @main.ts#BadClose.@constructor(v1)
     v2 = cast.ptr v1
-    v3 = cast.struct<6> v2 span(141:5)
+    v3 = cast.struct<11> v2 span(141:5)
     v4 = call @"main.ts#BadClose.[Symbol.iterator]"(v3)
     jump block1
 block1:
-    v5 = instance_of v4, struct<5>
+    v5 = instance_of v4, struct<10>
     branch v5, block3, block4
 block2(v6: ptr):
     v7 = instance_of v6, struct<2>
     branch v7, block8, block9
 block3:
-    v8 = cast.struct<5> v4
+    v8 = cast.struct<10> v4
     v9 = call @main.ts#Failing.next(v8)
     jump block2(v9)
 block4:
-    v10 = instance_of v4, struct<6>
+    v10 = instance_of v4, struct<11>
     branch v10, block5, block6
 block5:
-    v11 = cast.struct<6> v4
+    v11 = cast.struct<11> v4
     v12 = call @main.ts#BadClose.next(v11)
     jump block2(v12)
 block6:
+    v13 = strconst ""
+    call_runtime rt_property_type_fail(v13)
     unreachable
-block7(v13: f64):
-    v14 = alloc_arena struct<12> span(141:43)
-    v15 = undefined
-    v16 = make_union 0, 1, v15
-    store_field v14, 2, v16
-    v17 = undefined
-    v18 = make_union 3, 1, v17
-    store_field v14, 3, v18
-    v19 = strconst "first " span(141:53)
-    v20 = iconst.i32 10
-    v21 = iconst.i8 1
-    v22 = call_runtime rt_number_to_string(v13, v20, v21) unwind block12
-    v23 = iconst.i8 1
-    v24 = call_runtime rt_string_concat(v19, v22, v23) unwind block12
-    v25 = undefined span(141:43)
-    v26 = make_union 3, 0, v24
-    v27 = make_union 0, 1, v25
-    call @"rt:errors.ts#Error.@constructor"(v14, v26, v27) unwind block12
-    v28 = cast.ptr v14
-    throw v28 unwind block12 span(141:37)
+block7(v14: f64):
+    v15 = alloc_arena struct<13> span(141:43)
+    v16 = undefined
+    v17 = make_union 0, 1, v16
+    store_field v15, 2, v17
+    v18 = undefined
+    v19 = make_union 3, 1, v18
+    store_field v15, 3, v19
+    v20 = strconst "first " span(141:53)
+    v21 = iconst.i32 10
+    v22 = iconst.i8 1
+    v23 = call_runtime rt_number_to_string(v14, v21, v22) unwind block12
+    v24 = iconst.i8 1
+    v25 = call_runtime rt_string_concat(v20, v23, v24) unwind block12
+    v26 = undefined span(141:43)
+    v27 = make_union 3, 0, v25
+    v28 = make_union 0, 1, v26
+    call @"rt:errors.ts#Error.@constructor"(v15, v27, v28) unwind block12
+    v29 = cast.ptr v15
+    throw v29 unwind block12 span(141:37)
 block8:
-    v29 = cast.struct<2> v6 span(141:5)
-    v30 = load_field v29, 1
-    jump block7(v30)
+    v30 = cast.struct<2> v6 span(141:5)
+    v31 = load_field v30, 1
+    jump block7(v31)
 block9:
-    v31 = instance_of v6, struct<11>
-    branch v31, block10, block11
+    v32 = instance_of v6, struct<7>
+    branch v32, block10, block11
 block10:
-    v32 = cast.struct<11> v6
-    v33 = load_field v32, 0
-    jump block7(v33)
+    v33 = cast.struct<7> v6
+    v34 = load_field v33, 0
+    jump block7(v34)
 block11:
+    v35 = strconst "value"
+    call_runtime rt_property_type_fail(v35)
     unreachable
-block12(v34: ptr):
-    v35 = instance_of v4, struct<5>
-    branch v35, block16, block17
-block13(v36: ptr):
-    throw v34
+block12(v36: ptr):
+    v37 = instance_of v4, struct<10>
+    branch v37, block16, block17
+block13(v38: ptr):
+    throw v36
 block14:
-    throw v34
-block15(v37: ptr):
+    throw v36
+block15(v39: ptr):
     jump block14
 block16:
-    v38 = cast.struct<5> v4
-    v39 = call @main.ts#Failing.return(v38) unwind block13
-    jump block15(v39)
+    v40 = cast.struct<10> v4
+    v41 = call @main.ts#Failing.return(v40) unwind block13
+    jump block15(v41)
 block17:
-    v40 = instance_of v4, struct<6>
-    branch v40, block18, block19
+    v42 = instance_of v4, struct<11>
+    branch v42, block18, block19
 block18:
-    v41 = cast.struct<6> v4
-    v42 = call @main.ts#BadClose.return(v41) unwind block13
-    jump block15(v42)
+    v43 = cast.struct<11> v4
+    v44 = call @main.ts#BadClose.return(v43) unwind block13
+    jump block15(v44)
 block19:
+    v45 = strconst ""
+    call_runtime rt_property_type_fail(v45) unwind block13
     unreachable
 }
 
 fn @main.ts#run.@arrow@4(v0: ptr) -> void span(main.ts:143:25) {
-    local n v13
+    local n v14
 block0:
-    v1 = alloc_stack struct<6> span(144:21)
+    v1 = alloc_stack struct<11> span(144:21)
     call @main.ts#BadClose.@constructor(v1)
     v2 = cast.ptr v1
-    v3 = cast.struct<6> v2 span(144:5)
+    v3 = cast.struct<11> v2 span(144:5)
     v4 = call @"main.ts#BadClose.[Symbol.iterator]"(v3)
     jump block1
 block1:
-    v5 = instance_of v4, struct<5>
+    v5 = instance_of v4, struct<10>
     branch v5, block4, block5
 block2:
     return span(143:25)
@@ -2474,80 +3283,86 @@ block3(v6: ptr):
     v7 = instance_of v6, struct<2> span(144:5)
     branch v7, block9, block10
 block4:
-    v8 = cast.struct<5> v4
+    v8 = cast.struct<10> v4
     v9 = call @main.ts#Failing.next(v8)
     jump block3(v9)
 block5:
-    v10 = instance_of v4, struct<6>
+    v10 = instance_of v4, struct<11>
     branch v10, block6, block7
 block6:
-    v11 = cast.struct<6> v4
+    v11 = cast.struct<11> v4
     v12 = call @main.ts#BadClose.next(v11)
     jump block3(v12)
 block7:
+    v13 = strconst ""
+    call_runtime rt_property_type_fail(v13)
     unreachable
-block8(v13: f64):
-    v14 = fconst.f64 7.0 span(144:47)
-    v15 = fcmp.eq v13, v14 span(144:41)
-    branch v15, block14, block15 span(144:37)
+block8(v14: f64):
+    v15 = fconst.f64 7.0 span(144:47)
+    v16 = fcmp.eq v14, v15 span(144:41)
+    branch v16, block14, block15 span(144:37)
 block9:
-    v16 = cast.struct<2> v6 span(144:5)
-    v17 = load_field v16, 1
-    jump block8(v17)
+    v17 = cast.struct<2> v6 span(144:5)
+    v18 = load_field v17, 1
+    jump block8(v18)
 block10:
-    v18 = instance_of v6, struct<11>
-    branch v18, block11, block12
+    v19 = instance_of v6, struct<7>
+    branch v19, block11, block12
 block11:
-    v19 = cast.struct<11> v6
-    v20 = load_field v19, 0
-    jump block8(v20)
+    v20 = cast.struct<7> v6
+    v21 = load_field v20, 0
+    jump block8(v21)
 block12:
+    v22 = strconst "value"
+    call_runtime rt_property_type_fail(v22)
     unreachable
 block13:
-    v21 = instance_of v4, struct<5>
-    branch v21, block18, block19
+    v23 = instance_of v4, struct<10>
+    branch v23, block18, block19
 block14:
     jump block13 span(144:50)
 block15:
     jump block16 span(144:37)
 block16:
     jump block1 span(144:5)
-block17(v22: ptr):
+block17(v24: ptr):
     jump block2
 block18:
-    v23 = cast.struct<5> v4
-    v24 = call @main.ts#Failing.return(v23)
-    jump block17(v24)
+    v25 = cast.struct<10> v4
+    v26 = call @main.ts#Failing.return(v25)
+    jump block17(v26)
 block19:
-    v25 = instance_of v4, struct<6>
-    branch v25, block20, block21
+    v27 = instance_of v4, struct<11>
+    branch v27, block20, block21
 block20:
-    v26 = cast.struct<6> v4
-    v27 = call @main.ts#BadClose.return(v26)
-    jump block17(v27)
+    v28 = cast.struct<11> v4
+    v29 = call @main.ts#BadClose.return(v28)
+    jump block17(v29)
 block21:
+    v30 = strconst ""
+    call_runtime rt_property_type_fail(v30)
     unreachable
 }
 
 fn @main.ts#run.@arrow@5(v0: ptr) -> void span(main.ts:146:27) {
     local text v7
 block0:
-    v1 = alloc_stack struct<5> span(147:20)
+    v1 = alloc_stack struct<10> span(147:20)
     call @main.ts#Failing.@constructor(v1)
     v2 = cast.ptr v1
-    v3 = cast.struct<5> v2 span(147:5)
+    v3 = cast.struct<10> v2 span(147:5)
     v4 = call @"main.ts#Failing.[Symbol.iterator]"(v3)
     v5 = iconst.i1 0
     branch v5, block6(v5), block4
 block1:
-    branch v8, block34, block33
+    branch v8, block38, block37
 block2(v6: ptr):
-    branch v9, block25, block24
+    branch v9, block29, block28
 block3(v7: union<3>, v8: i1):
     jump block1
 block4:
     v9 = iconst.i1 1
-    v10 = instance_of v4, struct<5>
+    v10 = instance_of v4, struct<10>
     branch v10, block8, block9
 block5:
     jump block6(v9)
@@ -2556,118 +3371,138 @@ block6(v11: i1):
     v13 = make_union 3, 1, v12
     jump block3(v13, v11)
 block7(v14: ptr):
-    v15 = instance_of v14, struct<8>
+    v15 = instance_of v14, struct<4>
     branch v15, block13, block14
 block8:
-    v16 = cast.struct<5> v4
+    v16 = cast.struct<10> v4
     v17 = call @main.ts#Failing.next(v16) unwind block2
     jump block7(v17)
 block9:
-    v18 = instance_of v4, struct<6>
+    v18 = instance_of v4, struct<11>
     branch v18, block10, block11
 block10:
-    v19 = cast.struct<6> v4
+    v19 = cast.struct<11> v4
     v20 = call @main.ts#BadClose.next(v19) unwind block2
     jump block7(v20)
 block11:
+    v21 = strconst ""
+    call_runtime rt_property_type_fail(v21) unwind block2
     unreachable
-block12(v21: union<2>):
-    v22 = union_tag v21
-    switch v22, block21 [0: block20]
+block12(v22: union<2>):
+    v23 = union_tag v22
+    switch v23, block21 [0: block20]
 block13:
-    v23 = cast.struct<8> v14
-    v24 = load_field v23, 0
-    v25 = make_union 2, 0, v24
-    jump block12(v25)
+    v24 = cast.struct<4> v14
+    v25 = load_field v24, 0
+    v26 = make_union 2, 0, v25
+    jump block12(v26)
 block14:
-    v26 = instance_of v14, struct<9>
-    branch v26, block15, block16
+    v27 = instance_of v14, struct<6>
+    branch v27, block15, block16
 block15:
-    v27 = cast.struct<9> v14
-    v28 = has_field v27, 0
-    branch v28, block18, block19
+    v28 = cast.struct<6> v14
+    v29 = has_field v28, 0
+    branch v29, block18, block19
 block16:
+    v30 = strconst "done"
+    call_runtime rt_property_type_fail(v30) unwind block2
     unreachable
-block17(v29: union<2>):
-    jump block12(v29)
+block17(v31: union<2>):
+    jump block12(v31)
 block18:
-    v30 = load_field v27, 0
-    v31 = make_union 2, 0, v30
-    jump block17(v31)
-block19:
-    v32 = undefined
-    v33 = make_union 2, 1, v32
+    v32 = load_field v28, 0
+    v33 = make_union 2, 0, v32
     jump block17(v33)
+block19:
+    v34 = undefined
+    v35 = make_union 2, 1, v34
+    jump block17(v35)
 block20:
-    v34 = union_payload v21, 0
-    jump block22(v34)
+    v36 = union_payload v22, 0
+    jump block22(v36)
 block21:
-    v35 = iconst.i1 0
-    jump block22(v35)
-block22(v36: i1):
-    branch v36, block5, block23
+    v37 = iconst.i1 0
+    jump block22(v37)
+block22(v38: i1):
+    branch v38, block5, block23
 block23:
-    v37 = cast.struct<13> v14
-    v38 = load_field v37, 1
-    v39 = iconst.i1 0
-    v40 = make_union 3, 0, v38
-    jump block3(v40, v39)
-block24:
-    v41 = instance_of v4, struct<5>
-    branch v41, block29, block30
+    v39 = instance_of v14, struct<4>
+    branch v39, block25, block26
+block24(v40: str):
+    v41 = iconst.i1 0
+    v42 = make_union 3, 0, v40
+    jump block3(v42, v41)
 block25:
-    throw v6
-block26(v42: ptr):
-    throw v6
+    v43 = cast.struct<4> v14
+    v44 = load_field v43, 1
+    jump block24(v44)
+block26:
+    v45 = instance_of v14, struct<6>
+    branch v45, block25, block27
 block27:
-    jump block25
-block28(v43: ptr):
-    jump block27
+    v46 = strconst "value"
+    call_runtime rt_property_type_fail(v46) unwind block2
+    unreachable
+block28:
+    v47 = instance_of v4, struct<10>
+    branch v47, block33, block34
 block29:
-    v44 = cast.struct<5> v4
-    v45 = call @main.ts#Failing.return(v44) unwind block26
-    jump block28(v45)
-block30:
-    v46 = instance_of v4, struct<6>
-    branch v46, block31, block32
+    throw v6
+block30(v48: ptr):
+    throw v6
 block31:
-    v47 = cast.struct<6> v4
-    v48 = call @main.ts#BadClose.return(v47) unwind block26
-    jump block28(v48)
-block32:
-    unreachable
+    jump block29
+block32(v49: ptr):
+    jump block31
 block33:
-    v49 = instance_of v4, struct<5>
-    branch v49, block36, block37
+    v50 = cast.struct<10> v4
+    v51 = call @main.ts#Failing.return(v50) unwind block30
+    jump block32(v51)
 block34:
-    v50 = load_global 0 span(148:5)
-    v51 = union_tag v7
-    switch v51, block41 [0: block40]
-block35(v52: ptr):
-    jump block34 span(147:5)
+    v52 = instance_of v4, struct<11>
+    branch v52, block35, block36
+block35:
+    v53 = cast.struct<11> v4
+    v54 = call @main.ts#BadClose.return(v53) unwind block30
+    jump block32(v54)
 block36:
-    v53 = cast.struct<5> v4
-    v54 = call @main.ts#Failing.return(v53)
-    jump block35(v54)
-block37:
-    v55 = instance_of v4, struct<6>
-    branch v55, block38, block39
-block38:
-    v56 = cast.struct<6> v4
-    v57 = call @main.ts#BadClose.return(v56)
-    jump block35(v57)
-block39:
+    v55 = strconst ""
+    call_runtime rt_property_type_fail(v55) unwind block30
     unreachable
+block37:
+    v56 = instance_of v4, struct<10>
+    branch v56, block40, block41
+block38:
+    v57 = load_global 0 span(148:5)
+    v58 = union_tag v7
+    switch v58, block45 [0: block44]
+block39(v59: ptr):
+    jump block38 span(147:5)
 block40:
-    v58 = union_payload v7, 0 span(148:5)
-    jump block42(v58)
+    v60 = cast.struct<10> v4
+    v61 = call @main.ts#Failing.return(v60)
+    jump block39(v61)
 block41:
-    v59 = strconst "undefined"
-    jump block42(v59)
-block42(v60: str):
-    v61 = iconst.i8 0
-    v62 = call_runtime rt_string_concat(v50, v60, v61)
-    store_global 0, v62
+    v62 = instance_of v4, struct<11>
+    branch v62, block42, block43
+block42:
+    v63 = cast.struct<11> v4
+    v64 = call @main.ts#BadClose.return(v63)
+    jump block39(v64)
+block43:
+    v65 = strconst ""
+    call_runtime rt_property_type_fail(v65)
+    unreachable
+block44:
+    v66 = union_payload v7, 0 span(148:5)
+    jump block46(v66)
+block45:
+    v67 = strconst "undefined"
+    jump block46(v67)
+block46(v68: str):
+    v69 = iconst.i8 0
+    v70 = call_runtime rt_string_concat(v57, v68, v69)
+    store_global 0, v70
     return span(146:27)
 }
 
@@ -2677,7 +3512,13 @@ fn @main.ts#Range.@constructor(v0: struct<0>, v1: f64, v2: f64) -> void span(mai
     local this v0
 block0:
     store_field v0, 0, v1
+    v3 = undefined
+    jump block1(v3)
+block1(v4: undefined):
     store_field v0, 1, v2
+    v5 = undefined
+    jump block2(v5)
+block2(v6: undefined):
     return
 }
 
@@ -2687,23 +3528,29 @@ block0:
     v1 = load_global 0 span(10:5)
     v2 = strconst "open " span(10:12)
     v3 = load_field v0, 0 span(10:25)
-    v4 = iconst.i32 10 span(10:12)
-    v5 = iconst.i8 1
-    v6 = call_runtime rt_number_to_string(v3, v4, v5)
-    v7 = iconst.i8 1
-    v8 = call_runtime rt_string_concat(v2, v6, v7)
-    v9 = strconst " "
-    v10 = iconst.i8 1
-    v11 = call_runtime rt_string_concat(v8, v9, v10)
-    v12 = iconst.i8 0 span(10:5)
-    v13 = call_runtime rt_string_concat(v1, v11, v12)
-    store_global 0, v13
-    v14 = alloc_arena struct<1> span(11:12)
-    v15 = load_field v0, 0 span(11:27)
-    v16 = load_field v0, 1 span(11:38)
-    call @main.ts#Steps.@constructor(v14, v15, v16) span(11:12)
-    v17 = cast.ptr v14
-    return v17 span(11:5)
+    jump block1(v3)
+block1(v4: f64):
+    v5 = iconst.i32 10 span(10:12)
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_number_to_string(v4, v5, v6)
+    v8 = iconst.i8 1
+    v9 = call_runtime rt_string_concat(v2, v7, v8)
+    v10 = strconst " "
+    v11 = iconst.i8 1
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    v13 = iconst.i8 0 span(10:5)
+    v14 = call_runtime rt_string_concat(v1, v12, v13)
+    store_global 0, v14
+    v15 = alloc_arena struct<1> span(11:12)
+    v16 = load_field v0, 0 span(11:27)
+    jump block2(v16)
+block2(v17: f64):
+    v18 = load_field v0, 1 span(11:38)
+    jump block3(v18)
+block3(v19: f64):
+    call @main.ts#Steps.@constructor(v15, v17, v19) span(11:12)
+    v20 = cast.ptr v15
+    return v20 span(11:5)
 }
 
 fn @main.ts#Steps.@constructor(v0: struct<1>, v1: f64, v2: f64) -> void span(main.ts:15:1) {
@@ -2712,7 +3559,13 @@ fn @main.ts#Steps.@constructor(v0: struct<1>, v1: f64, v2: f64) -> void span(mai
     local this v0
 block0:
     store_field v0, 0, v1
+    v3 = undefined
+    jump block1(v3)
+block1(v4: undefined):
     store_field v0, 1, v2
+    v5 = undefined
+    jump block2(v5)
+block2(v6: undefined):
     return
 }
 
@@ -2720,20 +3573,31 @@ fn @main.ts#Steps.next(v0: struct<1>) -> ptr span(main.ts:20:3) {
     local this v0
 block0:
     v1 = load_field v0, 0 span(21:5)
-    v2 = fconst.f64 1.0 span(21:16)
-    v3 = fadd v1, v2 span(21:5)
-    store_field v0, 0, v3
-    v4 = alloc_arena struct<2> span(22:12)
-    v5 = load_field v0, 0 span(22:25)
-    v6 = load_field v0, 1 span(22:35)
-    v7 = fcmp.gt v5, v6 span(22:20)
-    store_field v4, 0, v7 span(22:12)
-    v8 = load_field v0, 0 span(22:51)
-    v9 = fconst.f64 1.0 span(22:56)
-    v10 = fsub v8, v9 span(22:46)
-    store_field v4, 1, v10 span(22:12)
-    v11 = cast.ptr v4
-    return v11 span(22:5)
+    jump block1(v1)
+block1(v2: f64):
+    v3 = fconst.f64 1.0 span(21:16)
+    v4 = fadd v2, v3 span(21:5)
+    store_field v0, 0, v4
+    v5 = undefined
+    jump block2(v5)
+block2(v6: undefined):
+    v7 = alloc_arena struct<2> span(22:12)
+    v8 = load_field v0, 0 span(22:25)
+    jump block3(v8)
+block3(v9: f64):
+    v10 = load_field v0, 1 span(22:35)
+    jump block4(v10)
+block4(v11: f64):
+    v12 = fcmp.gt v9, v11 span(22:20)
+    store_field v7, 0, v12 span(22:12)
+    v13 = load_field v0, 0 span(22:51)
+    jump block5(v13)
+block5(v14: f64):
+    v15 = fconst.f64 1.0 span(22:56)
+    v16 = fsub v14, v15 span(22:46)
+    store_field v7, 1, v16 span(22:12)
+    v17 = cast.ptr v7
+    return v17 span(22:5)
 }
 
 fn @main.ts#Steps.return(v0: struct<1>) -> ptr span(main.ts:24:3) {
@@ -2753,15 +3617,18 @@ block0:
     return v8 span(26:5)
 }
 
-fn @main.ts#Words.@constructor(v0: struct<4>, v1: array<str>) -> void span(main.ts:31:1) {
+fn @main.ts#Words.@constructor(v0: struct<9>, v1: array<str>) -> void span(main.ts:31:1) {
     local words v1
     local this v0
 block0:
     store_field.barrier v0, 0, v1
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return
 }
 
-fn @"main.ts#Words.[Symbol.iterator]"(v0: struct<4>) -> ptr span(main.ts:33:3) {
+fn @"main.ts#Words.[Symbol.iterator]"(v0: struct<9>) -> ptr span(main.ts:33:3) {
     local words v1, 0
     local at v2, 0
     local this v0
@@ -2769,21 +3636,23 @@ block0:
     v1 = alloc_arena struct<15>
     v2 = alloc_arena struct<16>
     v3 = load_field v0, 0 span(34:24)
-    store_field.barrier v1, 0, v3 span(34:5)
-    v4 = iconst.i1 1
-    store_field v1, 1, v4
-    v5 = fconst.f64 0.0 span(35:14)
-    store_field v2, 0, v5 span(35:5)
-    v6 = iconst.i1 1
-    store_field v2, 1, v6
-    v7 = alloc_arena struct<7> span(36:12)
-    v8 = alloc_arena struct<17>
-    store_field v8, 0, v1
-    store_field v8, 1, v2
-    v9 = make_closure @"main.ts#Words.[Symbol.iterator].next", v8
-    store_field v7, 0, v9
-    v10 = cast.ptr v7
-    return v10 span(36:5)
+    jump block1(v3)
+block1(v4: array<str>):
+    store_field.barrier v1, 0, v4 span(34:5)
+    v5 = iconst.i1 1
+    store_field v1, 1, v5
+    v6 = fconst.f64 0.0 span(35:14)
+    store_field v2, 0, v6 span(35:5)
+    v7 = iconst.i1 1
+    store_field v2, 1, v7
+    v8 = alloc_arena struct<12> span(36:12)
+    v9 = alloc_arena struct<17>
+    store_field v9, 0, v1
+    store_field v9, 1, v2
+    v10 = make_closure @"main.ts#Words.[Symbol.iterator].next", v9
+    store_field v8, 0, v10
+    v11 = cast.ptr v8
+    return v11 span(36:5)
 }
 
 fn @"main.ts#Words.[Symbol.iterator].next"(v0: struct<17>, v1: union<1>) -> ptr span(main.ts:37:7) {
@@ -2855,7 +3724,7 @@ block12:
     v35 = icmp.eq v33, v34
     branch v35, block13, block14
 block13:
-    v36 = alloc_arena struct<18> span(40:37)
+    v36 = alloc_arena struct<3> span(40:37)
     v37 = iconst.i1 1 span(40:45)
     store_field v36, 0, v37 span(40:37)
     v38 = undefined span(40:58)
@@ -2863,34 +3732,43 @@ block13:
     v39 = cast.ptr v36
     jump block15(v39) span(40:16)
 block14:
-    v40 = alloc_arena struct<13> span(40:72)
+    v40 = alloc_arena struct<4> span(40:72)
     v41 = iconst.i1 0 span(40:80)
     store_field v40, 0, v41 span(40:72)
-    v42 = union_payload v16, 0 span(40:94)
-    store_field v40, 1, v42 span(40:72)
-    v43 = cast.ptr v40
-    jump block15(v43) span(40:16)
-block15(v44: ptr):
-    return v44 span(40:9)
+    v42 = union_tag v16 span(40:94)
+    v43 = iconst.i32 1
+    v44 = icmp.eq v42, v43
+    branch v44, block16, block17
+block15(v45: ptr):
+    return v45 span(40:9)
+block16:
+    v46 = strconst "string" span(40:94)
+    call_runtime rt_cast_fail(v46)
+    unreachable
+block17:
+    v47 = union_payload v16, 0
+    store_field v40, 1, v47 span(40:72)
+    v48 = cast.ptr v40
+    jump block15(v48) span(40:16)
 }
 
-fn @main.ts#Failing.@constructor(v0: struct<5>) -> void span(main.ts:46:1) {
+fn @main.ts#Failing.@constructor(v0: struct<10>) -> void span(main.ts:46:1) {
     local this v0
 block0:
     return
 }
 
-fn @"main.ts#Failing.[Symbol.iterator]"(v0: struct<5>) -> ptr span(main.ts:47:3) {
+fn @"main.ts#Failing.[Symbol.iterator]"(v0: struct<10>) -> ptr span(main.ts:47:3) {
     local this v0
 block0:
     v1 = cast.ptr v0 span(48:12)
     return v1 span(48:5)
 }
 
-fn @main.ts#Failing.next(v0: struct<5>) -> ptr span(main.ts:50:3) {
+fn @main.ts#Failing.next(v0: struct<10>) -> ptr span(main.ts:50:3) {
     local this v0
 block0:
-    v1 = alloc_arena struct<12> span(51:11)
+    v1 = alloc_arena struct<13> span(51:11)
     v2 = undefined
     v3 = make_union 0, 1, v2
     store_field v1, 2, v3
@@ -2906,7 +3784,7 @@ block0:
     throw v10 span(51:5)
 }
 
-fn @main.ts#Failing.return(v0: struct<5>) -> ptr span(main.ts:53:3) {
+fn @main.ts#Failing.return(v0: struct<10>) -> ptr span(main.ts:53:3) {
     local this v0
 block0:
     v1 = load_global 0 span(54:5)
@@ -2914,40 +3792,40 @@ block0:
     v3 = iconst.i8 0 span(54:5)
     v4 = call_runtime rt_string_concat(v1, v2, v3)
     store_global 0, v4
-    v5 = alloc_arena struct<9> span(55:12)
+    v5 = alloc_arena struct<6> span(55:12)
     v6 = strconst "" span(55:21)
     store_field v5, 1, v6 span(55:12)
     v7 = cast.ptr v5
     return v7 span(55:5)
 }
 
-fn @main.ts#BadClose.@constructor(v0: struct<6>) -> void span(main.ts:59:1) {
+fn @main.ts#BadClose.@constructor(v0: struct<11>) -> void span(main.ts:59:1) {
     local this v0
 block0:
     return
 }
 
-fn @"main.ts#BadClose.[Symbol.iterator]"(v0: struct<6>) -> ptr span(main.ts:60:3) {
+fn @"main.ts#BadClose.[Symbol.iterator]"(v0: struct<11>) -> ptr span(main.ts:60:3) {
     local this v0
 block0:
     v1 = cast.ptr v0 span(61:12)
     return v1 span(61:5)
 }
 
-fn @main.ts#BadClose.next(v0: struct<6>) -> ptr span(main.ts:63:3) {
+fn @main.ts#BadClose.next(v0: struct<11>) -> ptr span(main.ts:63:3) {
     local this v0
 block0:
-    v1 = alloc_arena struct<11> span(64:12)
+    v1 = alloc_arena struct<7> span(64:12)
     v2 = fconst.f64 7.0 span(64:21)
     store_field v1, 0, v2 span(64:12)
     v3 = cast.ptr v1
     return v3 span(64:5)
 }
 
-fn @main.ts#BadClose.return(v0: struct<6>) -> ptr span(main.ts:66:3) {
+fn @main.ts#BadClose.return(v0: struct<11>) -> ptr span(main.ts:66:3) {
     local this v0
 block0:
-    v1 = alloc_arena struct<12> span(67:11)
+    v1 = alloc_arena struct<13> span(67:11)
     v2 = undefined
     v3 = make_union 0, 1, v2
     store_field v1, 2, v3

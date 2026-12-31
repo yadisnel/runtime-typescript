@@ -1,6 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@object.0" { kind: str, size: f64 }
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
@@ -11,7 +12,7 @@ block0:
     v1 = instance_of v0, struct<0> span(5:11)
     branch v1, block5, block6
 block1(v2: i1):
-    branch v2, block11, block10
+    branch v2, block14, block13
 block2:
     v3 = iconst.i1 1
     jump block1(v3)
@@ -22,29 +23,47 @@ block4(v5: i1):
     branch v5, block2, block3
 block5:
     v6 = strconst "circle"
-    v7 = cast.struct<0> v0
-    v8 = load_field v7, 0
-    v9 = streq v8, v6
-    branch v9, block8, block9
+    v7 = instance_of v0, struct<0>
+    branch v7, block11, block12
 block6:
-    v10 = iconst.i1 0
-    jump block4(v10)
-block7(v11: i1):
-    jump block4(v11)
+    v8 = iconst.i1 0
+    jump block4(v8)
+block7(v9: i1):
+    jump block4(v9)
 block8:
-    v12 = iconst.i1 1
-    jump block7(v12)
+    v10 = iconst.i1 1
+    jump block7(v10)
 block9:
-    v13 = iconst.i1 0
-    jump block7(v13)
-block10:
-    v14 = strconst "{ kind: \"circle\"; size: number; }"
-    call_runtime rt_cast_fail(v14)
-    unreachable
+    v11 = iconst.i1 0
+    jump block7(v11)
+block10(v12: i1):
+    branch v12, block8, block9
 block11:
-    v15 = cast.struct<0> v0 span(5:55)
-    v16 = load_field v15, 1
-    return v16 span(5:3)
+    v13 = cast.struct<0> v0
+    v14 = load_field v13, 0
+    v15 = streq v14, v6
+    jump block10(v15)
+block12:
+    v16 = strconst "kind"
+    call_runtime rt_property_type_fail(v16)
+    unreachable
+block13:
+    v17 = strconst "{ kind: \"circle\"; size: number; }"
+    call_runtime rt_cast_fail(v17)
+    unreachable
+block14:
+    v18 = instance_of v0, struct<0> span(5:55)
+    branch v18, block16, block17
+block15(v19: f64):
+    return v19 span(5:3)
+block16:
+    v20 = cast.struct<0> v0 span(5:55)
+    v21 = load_field v20, 1
+    jump block15(v21)
+block17:
+    v22 = strconst "size"
+    call_runtime rt_property_type_fail(v22)
+    unreachable
 }
 
 fn @main.ts#run() -> str span(main.ts:8:8) {

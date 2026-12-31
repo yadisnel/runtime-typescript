@@ -156,7 +156,7 @@ impl FunctionCx<'_, '_> {
                 let (own, given) = (from.without_receiver(), to.without_receiver());
                 let (this, params) = params.split_at(usize::from(to.receiver));
                 if f.takes_never(&own, &given) {
-                    f.body.end(Op::Unreachable);
+                    f.end_unforeseen();
                     return Ok(());
                 }
                 let inner = f.captured(0);

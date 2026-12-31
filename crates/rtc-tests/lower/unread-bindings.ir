@@ -12,6 +12,7 @@ global 5 @main.ts#first: ptr
 global 6 @main.ts#asked: union<0>
 global 7 @main.ts#asked.@ready: i1
 runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
@@ -76,8 +77,9 @@ block1:
 block2:
     v14 = make_union 0, 0, v11
     store_global 6, v14
-    v15 = cast.struct<0> v1 span(28:19)
-    v16 = load_field v15, 0
+    v15 = instance_of v1, struct<0> span(28:19)
+    branch v15, block4, block5
+block3(v16: f64):
     v17 = iconst.i32 10 span(28:10)
     v18 = iconst.i8 1
     v19 = call_runtime rt_number_to_string(v16, v17, v18)
@@ -121,26 +123,34 @@ block2:
     v57 = iconst.i8 1
     v58 = call_runtime rt_string_concat(v55, v56, v57)
     v59 = load_global 7 span(28:70)
-    branch v59, block4, block3
-block3:
-    v60 = strconst "asked"
-    call_runtime rt_tdz_fail(v60)
-    unreachable
+    branch v59, block7, block6
 block4:
-    v61 = load_global 6
-    v62 = union_tag v61 span(28:63)
-    switch v62, block6 [0: block5]
+    v60 = cast.struct<0> v1 span(28:19)
+    v61 = load_field v60, 0
+    jump block3(v61)
 block5:
-    v63 = union_payload v61, 0
-    v64 = strconst "object"
-    jump block7(v64)
+    v62 = strconst "n"
+    call_runtime rt_property_type_fail(v62)
+    unreachable
 block6:
-    v65 = strconst "object"
-    jump block7(v65)
-block7(v66: str):
-    v67 = iconst.i8 1 span(28:10)
-    v68 = call_runtime rt_string_concat(v58, v66, v67)
-    return v68 span(28:3)
+    v63 = strconst "asked" span(28:70)
+    call_runtime rt_tdz_fail(v63)
+    unreachable
+block7:
+    v64 = load_global 6
+    v65 = union_tag v64 span(28:63)
+    switch v65, block9 [0: block8]
+block8:
+    v66 = union_payload v64, 0
+    v67 = strconst "object"
+    jump block10(v67)
+block9:
+    v68 = strconst "object"
+    jump block10(v68)
+block10(v69: str):
+    v70 = iconst.i8 1 span(28:10)
+    v71 = call_runtime rt_string_concat(v58, v69, v70)
+    return v71 span(28:3)
 }
 
 fn @main.ts#@init() -> void span(main.ts:3:1) {

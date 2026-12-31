@@ -1,0 +1,33 @@
+method TypeError
+function 1
+class TypeError
+getter TypeError
+setter TypeError
+subclass TypeError
+subclass-field TypeError
+subclass-write TypeError
+object-as-text TypeError
+text-as-object TypeError
+1 0 true
+method TypeError
+function 2
+class TypeError
+getter TypeError
+setter TypeError
+subclass TypeError
+subclass-field TypeError
+subclass-write TypeError
+object-as-text TypeError
+text-as-object TypeError
+2 0 true
+method TypeError
+function 3
+class TypeError
+getter TypeError
+setter TypeError
+subclass TypeError
+subclass-field TypeError
+subclass-write TypeError
+object-as-text TypeError
+text-as-object TypeError
+3 0 true

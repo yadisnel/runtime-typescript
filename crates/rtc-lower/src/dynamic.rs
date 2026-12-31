@@ -494,6 +494,16 @@ impl FunctionCx<'_, '_> {
             self.body.go_to(other);
         }
         self.property_in_shapes(object, of, join, |f, name| f.is_named_key(key, name))?;
+        if let Key::Written(name) | Key::Symbol(name) = key
+            && let Some(has) = self.is_hidden(object, (of.0, name, of.1))?
+        {
+            let (hidden, other) = (self.body.block(), self.body.block());
+            self.body.branch(has, hidden, other);
+            self.body.go_to(hidden);
+            let found = self.boolean(true);
+            self.body.jump_with(join, found);
+            self.body.go_to(other);
+        }
         // An object of no shape of the program: a list, or one of the library.
         let (list, other) = (self.body.block(), self.body.block());
         let is_list = self.is_list_object(object);

@@ -107,7 +107,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     fn leave_with(&mut self, join: BlockId, given: Option<Value>) {
         match given {
             Some(given) => self.body.jump_with(join, given),
-            None => self.body.end(Op::Unreachable),
+            None => self.end_unforeseen(),
         }
     }
 
@@ -246,7 +246,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
                 f.body.end(Op::Return(None));
                 Ok(())
             })?;
-            f.body.end(Op::Unreachable);
+            f.end_unforeseen();
             Ok(())
         })?;
         Ok(self.call_op(Op::Call { function, args: vec![then] }, signature.ret))

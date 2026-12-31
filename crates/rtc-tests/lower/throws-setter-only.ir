@@ -16,14 +16,16 @@ block0:
     call @main.ts#Panel.@set.mode(v3, v2)
     v4 = cast.struct<0> v1 span(12:19)
     v5 = load_field v4, 0
-    v6 = iconst.i32 10 span(12:10)
-    v7 = iconst.i8 1
-    v8 = call_runtime rt_number_to_string(v5, v6, v7)
-    v9 = strconst " "
-    v10 = iconst.i8 1
-    v11 = call_runtime rt_string_concat(v8, v9, v10)
-    v12 = strconst "mode" span(12:33)
-    call_runtime rt_property_type_fail(v12)
+    jump block1(v5)
+block1(v6: f64):
+    v7 = iconst.i32 10 span(12:10)
+    v8 = iconst.i8 1
+    v9 = call_runtime rt_number_to_string(v6, v7, v8)
+    v10 = strconst " "
+    v11 = iconst.i8 1
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    v13 = strconst "mode" span(12:33)
+    call_runtime rt_property_type_fail(v13)
     unreachable
 }
 
@@ -32,6 +34,9 @@ fn @main.ts#Panel.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {
 block0:
     v1 = fconst.f64 0.0 span(3:10)
     store_field v0, 0, v1 span(2:1)
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return
 }
 
@@ -40,6 +45,9 @@ fn @main.ts#Panel.@set.mode(v0: struct<0>, v1: f64) -> void span(main.ts:4:3) {
     local this v0
 block0:
     store_field v0, 0, v1 span(5:5)
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return span(4:3)
 }
 

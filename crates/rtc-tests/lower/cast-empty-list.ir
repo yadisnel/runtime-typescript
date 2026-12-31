@@ -6,6 +6,8 @@ union 0 = str | undefined
 union 1 = ptr | undefined
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
+runtime rt_property_type_fail(str) -> void safepoint
 
 fn @main.ts#run() -> str span(main.ts:2:8) {
     local numbers v1
@@ -57,7 +59,7 @@ block0:
     branch v32, block4, block6
 block1(v33: union<0>):
     v34 = union_tag v33 span(9:10)
-    switch v34, block9 [0: block8]
+    switch v34, block14 [0: block13]
 block2:
     v35 = undefined span(9:42)
     v36 = make_union 0, 1, v35
@@ -79,37 +81,55 @@ block6:
     v45 = make_union 1, 1, v44
     jump block3(v45)
 block7:
-    v46 = union_payload v37, 0 span(9:42)
-    v47 = cast.struct<1> v46
-    v48 = load_field v47, 0
-    v49 = make_union 0, 0, v48
-    jump block1(v49)
+    v46 = union_tag v37 span(9:42)
+    v47 = iconst.i32 1
+    v48 = icmp.eq v46, v47
+    branch v48, block8, block9
 block8:
-    v50 = union_payload v33, 0 span(9:10)
-    jump block10(v50)
+    v49 = strconst "object"
+    call_runtime rt_cast_fail(v49)
+    unreachable
 block9:
-    v51 = strconst "undefined"
-    jump block10(v51)
+    v50 = union_payload v37, 0
+    v51 = instance_of v50, struct<1>
+    branch v51, block11, block12
 block10(v52: str):
-    v53 = iconst.i8 1
-    v54 = call_runtime rt_string_concat(v27, v52, v53)
-    v55 = strconst " "
-    v56 = iconst.i8 1
-    v57 = call_runtime rt_string_concat(v54, v55, v56)
-    v58 = load_field v13, 1 span(9:54)
-    v59 = iconst.i8 1 span(9:10)
-    v60 = call_runtime rt_string_concat(v57, v58, v59)
-    v61 = strconst " "
-    v62 = iconst.i8 1
-    v63 = call_runtime rt_string_concat(v60, v61, v62)
-    v64 = array_len v17 span(9:66)
-    v65 = sitof.f64 v64
-    v66 = iconst.i32 10 span(9:10)
-    v67 = iconst.i8 1
-    v68 = call_runtime rt_number_to_string(v65, v66, v67)
+    v53 = make_union 0, 0, v52
+    jump block1(v53)
+block11:
+    v54 = cast.struct<1> v50
+    v55 = load_field v54, 0
+    jump block10(v55)
+block12:
+    v56 = strconst "name"
+    call_runtime rt_property_type_fail(v56)
+    unreachable
+block13:
+    v57 = union_payload v33, 0 span(9:10)
+    jump block15(v57)
+block14:
+    v58 = strconst "undefined"
+    jump block15(v58)
+block15(v59: str):
+    v60 = iconst.i8 1
+    v61 = call_runtime rt_string_concat(v27, v59, v60)
+    v62 = strconst " "
+    v63 = iconst.i8 1
+    v64 = call_runtime rt_string_concat(v61, v62, v63)
+    v65 = load_field v13, 1 span(9:54)
+    v66 = iconst.i8 1 span(9:10)
+    v67 = call_runtime rt_string_concat(v64, v65, v66)
+    v68 = strconst " "
     v69 = iconst.i8 1
-    v70 = call_runtime rt_string_concat(v63, v68, v69)
-    return v70 span(9:3)
+    v70 = call_runtime rt_string_concat(v67, v68, v69)
+    v71 = array_len v17 span(9:66)
+    v72 = sitof.f64 v71
+    v73 = iconst.i32 10 span(9:10)
+    v74 = iconst.i8 1
+    v75 = call_runtime rt_number_to_string(v72, v73, v74)
+    v76 = iconst.i8 1
+    v77 = call_runtime rt_string_concat(v70, v75, v76)
+    return v77 span(9:3)
 }
 
 fn @main.ts#@init() -> void span(main.ts:2:1) {

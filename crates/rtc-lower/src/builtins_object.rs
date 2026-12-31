@@ -343,4 +343,20 @@ impl FunctionCx<'_, '_> {
         self.call_runtime("rt_property_type_fail", vec![name]);
         self.never(Type::Undefined);
     }
+
+    /// Ends a path that the types say nothing takes. An object that they do not foresee may take it (JD-136): it throws.
+    pub fn end_unforeseen(&mut self) {
+        if self.body.is_reached() {
+            self.wrong_property("");
+        }
+        self.body.end(Op::Unreachable);
+    }
+
+    /// The same where a value of type `ty` is asked for.
+    pub fn unforeseen_value(&mut self, ty: &Type) -> Value {
+        if self.body.is_reached() && !self.body.is_dead() {
+            self.wrong_property("");
+        }
+        self.never(ty.clone())
+    }
 }

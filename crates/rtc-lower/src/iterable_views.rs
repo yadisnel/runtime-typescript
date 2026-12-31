@@ -343,7 +343,7 @@ impl FunctionCx<'_, '_> {
             ty => self.cx.is_view(ty) && self.cx.viewed(ty) == Type::Undefined,
         };
         if is_empty && !self.cx.fits(&Type::Undefined, &self.ret) {
-            self.body.end(Op::Unreachable);
+            self.end_unforeseen();
             return Ok(());
         }
         let value = match &ty {

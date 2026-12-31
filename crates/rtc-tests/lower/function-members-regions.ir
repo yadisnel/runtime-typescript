@@ -3,6 +3,7 @@ file "main.ts"
 shape 0 "@object.0" { n: f64 }
 shape 1 bound { 0: closure<(rest array<ptr>) -> void>, 1: array<ptr> }
 global 0 @main.ts#kept: array<ptr>
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#make() -> ptr span(main.ts:11:1) {
@@ -52,7 +53,7 @@ block4:
 fn @main.ts#run() -> str span(main.ts:25:8) {
     local first v20
     local total v26
-    local total v36
+    local total v41
     local total v29
     local box v33
 block0:
@@ -104,19 +105,28 @@ block1(v29: f64, v30: i64):
     branch v32, block2, block4
 block2:
     v33 = load_elem v27, v30
-    v34 = cast.struct<0> v33 span(33:18)
-    v35 = load_field v34, 0
-    v36 = fadd v29, v35 span(33:5)
-    jump block3 span(32:3)
+    v34 = instance_of v33, struct<0> span(33:18)
+    branch v34, block6, block7
 block3:
-    v37 = iconst.i64 1
-    v38 = iadd.wrapping v30, v37
-    jump block1(v36, v38)
+    v35 = iconst.i64 1 span(32:3)
+    v36 = iadd.wrapping v30, v35
+    jump block1(v41, v36)
 block4:
-    v39 = iconst.i32 10 span(35:10)
-    v40 = iconst.i8 1
-    v41 = call_runtime rt_number_to_string(v29, v39, v40)
-    return v41 span(35:3)
+    v37 = iconst.i32 10 span(35:10)
+    v38 = iconst.i8 1
+    v39 = call_runtime rt_number_to_string(v29, v37, v38)
+    return v39 span(35:3)
+block5(v40: f64):
+    v41 = fadd v29, v40 span(33:5)
+    jump block3 span(32:3)
+block6:
+    v42 = cast.struct<0> v33 span(33:18)
+    v43 = load_field v42, 0
+    jump block5(v43)
+block7:
+    v44 = strconst "n"
+    call_runtime rt_property_type_fail(v44)
+    unreachable
 }
 
 fn @main.ts#make.@value(v0: ptr) -> ptr span(main.ts:26:13) {
@@ -182,6 +192,9 @@ fn @main.ts#Box.@constructor(v0: struct<0>, v1: f64) -> void span(main.ts:2:1) {
     local this v0
 block0:
     store_field v0, 0, v1 span(5:5)
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return span(2:1)
 }
 

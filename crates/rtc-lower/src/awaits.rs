@@ -120,7 +120,7 @@ impl FunctionCx<'_, '_> {
             }
             _ if !self.cx.fits(&Type::Undefined, &self.ret) => {
                 // A promise that is never fulfilled goes where one of any value is asked for.
-                self.body.end(Op::Unreachable);
+                self.end_unforeseen();
                 return Ok(());
             }
             _ => self.undefined(),
@@ -164,7 +164,7 @@ impl FunctionCx<'_, '_> {
             Settling::Promise(promise) => {
                 let settled = f.suspend(promise);
                 if f.is_never(settled, target) {
-                    f.body.end(Op::Unreachable);
+                    f.end_unforeseen();
                     return Ok(None);
                 }
                 let is_told = f.cx.is_unknown(target) || !f.cx.is_unknown(&f.ty(settled));
@@ -333,14 +333,14 @@ impl FunctionCx<'_, '_> {
             let settled = self.suspend(promise);
             // Only a promise that is never fulfilled has a value that the function does not give.
             let of = self.cx.members(&self.ty(settled));
-            let end = if ret == Type::Void {
-                Op::Return(None)
+            if ret == Type::Void {
+                self.body.end(Op::Return(None));
             } else if of.iter().any(|value| self.cx.fits(value, &ret)) {
-                Op::Return(Some(self.convert(settled, &ret, Span::default())?))
+                let value = self.convert(settled, &ret, Span::default())?;
+                self.body.end(Op::Return(Some(value)));
             } else {
-                Op::Unreachable
-            };
-            self.body.end(end);
+                self.end_unforeseen();
+            }
         }
         self.body.handler = handler;
         Ok(())

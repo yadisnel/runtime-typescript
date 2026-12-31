@@ -7,7 +7,7 @@ use crate::common::Core;
 use crate::frames::caught;
 use rt_abi::array::Array;
 use rt_abi::clone_entry::rt_clone_list;
-use rt_abi::entry::{rt_alloc_array, rt_string_from_utf8};
+use rt_abi::entry::{rt_alloc_array, rt_object_is_made, rt_string_from_utf8};
 use rt_abi::error::ErrorObject;
 use rt_abi::object::kind;
 use rt_abi::string_object::bytes;
@@ -106,6 +106,7 @@ fn list(object: *mut u8, region: u8) -> (*mut u8, Option<RootHandle>) {
     // SAFETY: a type of the program; the array has room for the object.
     unsafe {
         let list = rt_alloc_array(NODES, kind::POINTER, 8, 1, region);
+        assert_eq!(rt_object_is_made(list), 1);
         let array = NonNull::new(list).expect("an array").cast::<Array>().as_mut();
         array.elements.cast::<c_void>().cast::<*mut u8>().write(object);
         array.length = 1;

@@ -2,6 +2,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.0" {  }
 shape 1 "@object.1" {  }
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
@@ -27,6 +28,8 @@ block4:
     v8 = call @main.ts#Doubled.show(v7, v1)
     jump block1(v8)
 block5:
+    v9 = strconst ""
+    call_runtime rt_property_type_fail(v9)
     unreachable
 }
 

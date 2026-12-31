@@ -31,11 +31,6 @@ fn assert_reasons(cases: &[(&str, &str, &str)]) {
 #[test]
 fn a_construct_without_a_rule_is_named() {
     let cases = [
-        (
-            "a: { n: number }",
-            "const o = { n: 1 }; const b: { n: number | string } = o; b.n = \"x\";",
-            "a write of str where a f64 is kept",
-        ),
         ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
         (
             "a: { b: number; c: number }, k: \"b\" | \"c\"",

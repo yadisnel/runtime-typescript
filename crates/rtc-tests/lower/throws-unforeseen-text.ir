@@ -1,0 +1,67 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { d: ptr }
+shape 1 "@object.1" { x: str }
+shape 2 "@object.2" { x: ptr }
+shape 3 "@object.3" { deep: str }
+runtime rt_property_type_fail(str) -> void safepoint
+
+fn @main.ts#run() -> str span(main.ts:4:8) {
+    local texts v4
+    local wide v4
+block0:
+    v0 = alloc_stack struct<0> span(5:39)
+    v1 = alloc_arena struct<1> span(5:44)
+    v2 = strconst "a" span(5:49)
+    store_field v1, 0, v2 span(5:44)
+    v3 = cast.ptr v1
+    store_field v0, 0, v3 span(5:39)
+    v4 = cast.ptr v0
+    v5 = alloc_arena struct<2> span(7:12)
+    v6 = alloc_arena struct<3> span(7:17)
+    v7 = strconst "b" span(7:25)
+    store_field v6, 0, v7 span(7:17)
+    v8 = cast.ptr v6
+    store_field v5, 0, v8 span(7:12)
+    v9 = cast.ptr v5
+    v10 = instance_of v4, struct<0> span(7:3)
+    branch v10, block2, block3
+block1(v11: undefined):
+    v12 = instance_of v4, struct<0> span(8:16)
+    branch v12, block5, block6
+block2:
+    v13 = cast.struct<0> v4 span(7:3)
+    store_field.barrier v13, 0, v9
+    v14 = undefined
+    jump block1(v14)
+block3:
+    v15 = strconst "d"
+    call_runtime rt_property_type_fail(v15)
+    unreachable
+block4(v16: ptr):
+    v17 = instance_of v16, struct<1> span(8:18)
+    branch v17, block8, block9
+block5:
+    v18 = cast.struct<0> v4 span(8:16)
+    v19 = load_field v18, 0
+    jump block4(v19)
+block6:
+    v20 = strconst "d"
+    call_runtime rt_property_type_fail(v20)
+    unreachable
+block7(v21: str):
+    return v21 span(8:3)
+block8:
+    v22 = cast.struct<1> v16 span(8:18)
+    v23 = load_field v22, 0
+    jump block7(v23)
+block9:
+    v24 = strconst "x"
+    call_runtime rt_property_type_fail(v24)
+    unreachable
+}
+
+fn @main.ts#@init() -> void span(main.ts:4:1) {
+block0:
+    return
+}

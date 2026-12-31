@@ -429,6 +429,14 @@ extern "C" fn rt_value_is_array(value: *mut u8) -> u8;
 
 1 when the object `value` is an array or a tuple of the program.
 
+### `rt_object_is_made`
+
+```rust
+extern "C" fn rt_object_is_made(value: *mut u8) -> u8;
+```
+
+1 when the object `value` is of a type of the program, whose ids start at 256.
+
 ### `rt_array_lock`
 
 ```rust

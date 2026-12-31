@@ -16,6 +16,7 @@ shape 12 main.ts#run.@arrow.@env { add: f64 }
 shape 13 main.ts#run.@arrow.@arrow.@env { a: f64, add: f64 }
 shape 14 main.ts#run.@arrow@2.@env { add: f64 }
 union 0 = closure<() -> f64> | null
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
@@ -131,35 +132,53 @@ block8:
     v39 = fneg v38 span(27:30)
     jump block10(v39) span(27:13)
 block9:
-    v40 = union_payload v6, 0 span(27:35)
-    v41 = call_indirect v40()
-    jump block10(v41) span(27:13)
-block10(v42: f64):
-    v43 = iconst.i32 10 span(27:10)
-    v44 = iconst.i8 1
-    v45 = call_runtime rt_number_to_string(v42, v43, v44)
-    v46 = strconst " "
-    v47 = iconst.i8 1
-    v48 = call_runtime rt_string_concat(v45, v46, v47)
-    v49 = union_tag v7 span(27:46)
-    v50 = iconst.i32 1
-    v51 = icmp.eq v49, v50
-    branch v51, block11, block12
+    v40 = union_tag v6 span(27:35)
+    v41 = iconst.i32 1
+    v42 = icmp.eq v40, v41
+    branch v42, block11, block12
+block10(v43: f64):
+    v44 = iconst.i32 10 span(27:10)
+    v45 = iconst.i8 1
+    v46 = call_runtime rt_number_to_string(v43, v44, v45)
+    v47 = strconst " "
+    v48 = iconst.i8 1
+    v49 = call_runtime rt_string_concat(v46, v47, v48)
+    v50 = union_tag v7 span(27:46)
+    v51 = iconst.i32 1
+    v52 = icmp.eq v50, v51
+    branch v52, block13, block14
 block11:
-    v52 = fconst.f64 1.0 span(27:65)
-    v53 = fneg v52 span(27:64)
-    jump block13(v53) span(27:46)
+    v53 = strconst "function" span(27:35)
+    call_runtime rt_cast_fail(v53)
+    unreachable
 block12:
-    v54 = union_payload v7, 0 span(27:69)
+    v54 = union_payload v6, 0
     v55 = call_indirect v54()
-    jump block13(v55) span(27:46)
-block13(v56: f64):
-    v57 = iconst.i32 10 span(27:10)
-    v58 = iconst.i8 1
-    v59 = call_runtime rt_number_to_string(v56, v57, v58)
-    v60 = iconst.i8 1
-    v61 = call_runtime rt_string_concat(v48, v59, v60)
-    return v61 span(27:3)
+    jump block10(v55) span(27:13)
+block13:
+    v56 = fconst.f64 1.0 span(27:65)
+    v57 = fneg v56 span(27:64)
+    jump block15(v57) span(27:46)
+block14:
+    v58 = union_tag v7 span(27:69)
+    v59 = iconst.i32 1
+    v60 = icmp.eq v58, v59
+    branch v60, block16, block17
+block15(v61: f64):
+    v62 = iconst.i32 10 span(27:10)
+    v63 = iconst.i8 1
+    v64 = call_runtime rt_number_to_string(v61, v62, v63)
+    v65 = iconst.i8 1
+    v66 = call_runtime rt_string_concat(v49, v64, v65)
+    return v66 span(27:3)
+block16:
+    v67 = strconst "function" span(27:69)
+    call_runtime rt_cast_fail(v67)
+    unreachable
+block17:
+    v68 = union_payload v7, 0
+    v69 = call_indirect v68()
+    jump block15(v69) span(27:46)
 }
 
 fn @main.ts#perIteration.@arrow(v0: struct<2>) -> f64 span(main.ts:19:18) {
@@ -231,14 +250,23 @@ block8:
     v28 = fneg v27 span(38:30)
     jump block10(v28) span(38:13)
 block9:
-    v29 = union_payload v4, 0 span(38:35)
-    v30 = call_indirect v29()
-    jump block10(v30) span(38:13)
-block10(v31: f64):
-    v32 = iconst.i32 10 span(38:10)
-    v33 = iconst.i8 1
-    v34 = call_runtime rt_number_to_string(v31, v32, v33)
-    return v34 span(38:3)
+    v29 = union_tag v4 span(38:35)
+    v30 = iconst.i32 1
+    v31 = icmp.eq v29, v30
+    branch v31, block11, block12
+block10(v32: f64):
+    v33 = iconst.i32 10 span(38:10)
+    v34 = iconst.i8 1
+    v35 = call_runtime rt_number_to_string(v32, v33, v34)
+    return v35 span(38:3)
+block11:
+    v36 = strconst "function" span(38:35)
+    call_runtime rt_cast_fail(v36)
+    unreachable
+block12:
+    v37 = union_payload v4, 0
+    v38 = call_indirect v37()
+    jump block10(v38) span(38:13)
 }
 
 fn @main.ts#bumped.@arrow(v0: struct<3>) -> f64 span(main.ts:34:15) {

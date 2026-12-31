@@ -10,6 +10,7 @@ global 5 @main.ts#box.@ready: i1
 runtime rt_tdz_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_property_type_fail(str) -> void safepoint
 
 fn @main.ts#twice(v0: f64) -> f64 span(main.ts:3:1) {
     local n v0
@@ -91,8 +92,9 @@ block5:
     unreachable
 block6:
     v34 = load_global 4
-    v35 = cast.struct<0> v34 span(37:48)
-    v36 = call @"main.ts#Box<number>.again"(v35)
+    v35 = instance_of v34, struct<0> span(37:48)
+    branch v35, block8, block9
+block7(v36: f64):
     v37 = iconst.i32 10 span(37:10)
     v38 = iconst.i8 1
     v39 = call_runtime rt_number_to_string(v36, v37, v38)
@@ -102,21 +104,38 @@ block6:
     v43 = iconst.i8 1
     v44 = call_runtime rt_string_concat(v41, v42, v43)
     v45 = load_global 5 span(37:59)
-    branch v45, block8, block7
-block7:
-    v46 = strconst "box"
-    call_runtime rt_tdz_fail(v46)
-    unreachable
+    branch v45, block11, block10
 block8:
-    v47 = load_global 4
-    v48 = cast.struct<0> v47 span(37:63)
-    v49 = call @"main.ts#Box<number>.shown"(v48)
-    v50 = iconst.i32 10 span(37:10)
-    v51 = iconst.i8 1
-    v52 = call_runtime rt_number_to_string(v49, v50, v51)
-    v53 = iconst.i8 1
-    v54 = call_runtime rt_string_concat(v44, v52, v53)
-    return v54 span(37:3)
+    v46 = cast.struct<0> v34 span(37:48)
+    v47 = call @"main.ts#Box<number>.again"(v46)
+    jump block7(v47)
+block9:
+    v48 = strconst ""
+    call_runtime rt_property_type_fail(v48)
+    unreachable
+block10:
+    v49 = strconst "box" span(37:59)
+    call_runtime rt_tdz_fail(v49)
+    unreachable
+block11:
+    v50 = load_global 4
+    v51 = instance_of v50, struct<0> span(37:63)
+    branch v51, block13, block14
+block12(v52: f64):
+    v53 = iconst.i32 10 span(37:10)
+    v54 = iconst.i8 1
+    v55 = call_runtime rt_number_to_string(v52, v53, v54)
+    v56 = iconst.i8 1
+    v57 = call_runtime rt_string_concat(v44, v55, v56)
+    return v57 span(37:3)
+block13:
+    v58 = cast.struct<0> v50 span(37:63)
+    v59 = call @"main.ts#Box<number>.shown"(v58)
+    jump block12(v59)
+block14:
+    v60 = strconst ""
+    call_runtime rt_property_type_fail(v60)
+    unreachable
 }
 
 fn @"main.ts#Box<number>.@constructor"(v0: struct<0>, v1: f64) -> void span(main.ts:20:1) {
@@ -124,6 +143,9 @@ fn @"main.ts#Box<number>.@constructor"(v0: struct<0>, v1: f64) -> void span(main
     local this v0
 block0:
     store_field v0, 0, v1
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return
 }
 
@@ -138,14 +160,18 @@ fn @"main.ts#Box<number>.first"(v0: struct<0>) -> f64 span(main.ts:25:3) {
     local this v0
 block0:
     v1 = load_field v0, 0 span(26:17)
-    return v1 span(26:5)
+    jump block1(v1)
+block1(v2: f64):
+    return v2 span(26:5)
 }
 
 fn @"main.ts#Box<number>.#hidden"(v0: struct<0>) -> f64 span(main.ts:28:3) {
     local this v0
 block0:
     v1 = load_field v0, 0 span(29:17)
-    return v1 span(29:5)
+    jump block1(v1)
+block1(v2: f64):
+    return v2 span(29:5)
 }
 
 fn @"main.ts#Box<number>.shown"(v0: struct<0>) -> f64 span(main.ts:31:3) {

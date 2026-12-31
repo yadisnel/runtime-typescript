@@ -174,8 +174,8 @@ which has its static members and makes no objects: `new box(1)` is a compilation
   fulfilled one and 2 for a rejected one; `promise_value` and `promise_reason` are read only in the last two.
 - `ftosi` and `ftoui` round towards zero, give 0 for a NaN and the nearest integer of the type for a value out of its
   range.
-- Two shapes of a module with the same name are the same shape at run time, seen with fields of other types: the analysis gives
-  one shape to the objects whose fields are held the same way, and a string and an array are both a pointer.
+- Two shapes of a module with the same name and the same fields are the same shape at run time. Objects whose fields hold
+  values of other kinds have shapes of their own: a string and an object take the same bytes and are not one shape.
 
 ## Unwind edges
 

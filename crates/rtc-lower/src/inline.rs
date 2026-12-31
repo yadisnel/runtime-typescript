@@ -11,6 +11,7 @@ use rtc_analysis::model::Node;
 use rtc_ir::{Function, Op, Program, Span, Value, import};
 
 use crate::context::FunctionCx;
+use crate::known_shapes;
 
 mod environments;
 mod frame;
@@ -109,6 +110,14 @@ type Place = (usize, usize);
 /// Inlines in `program` the calls of `marks`, and removes the functions that nothing names afterwards.
 pub fn run(program: &mut Program, marks: &Marks) {
     if marks.is_empty() {
+        for module in &mut program.modules {
+            for at in 0..module.functions.len() {
+                let mut function = module.functions[at].clone();
+                if known_shapes::answer(module, &mut function) {
+                    module.functions[at] = function;
+                }
+            }
+        }
         return;
     }
     let functions = program.modules.iter().enumerate().flat_map(|(module, data)| {
@@ -187,7 +196,12 @@ impl Pass<'_> {
     fn function(&mut self, (module, at): Place) {
         let mut caller = self.program.modules[module].functions[at].clone();
         let mut taken = self.marked_calls(module, &mut caller);
-        while self.closures(module, &mut caller) {
+        // An object whose shape the code knows may go, and then the code knows what its fields hold.
+        loop {
+            let is_answered = known_shapes::answer(&self.program.modules[module], &mut caller);
+            if !self.closures(module, &mut caller) && !is_answered {
+                break;
+            }
             taken = true;
         }
         if taken {

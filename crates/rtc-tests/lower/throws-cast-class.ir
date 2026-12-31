@@ -3,6 +3,7 @@ file "main.ts"
 shape 0 "@object.0" { name: str }
 shape 1 "@object.1" extends 0 { name: str }
 runtime rt_cast_fail(str) -> void safepoint
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#bark(v0: ptr) -> str span(main.ts:12:1) {
@@ -23,9 +24,18 @@ block4:
     call_runtime rt_cast_fail(v5)
     unreachable
 block5:
-    v6 = cast.struct<1> v0 span(13:25)
-    v7 = call @main.ts#Puppy.bark(v6)
+    v6 = instance_of v0, struct<1> span(13:25)
+    branch v6, block7, block8
+block6(v7: str):
     return v7 span(13:3)
+block7:
+    v8 = cast.struct<1> v0 span(13:25)
+    v9 = call @main.ts#Puppy.bark(v8)
+    jump block6(v9)
+block8:
+    v10 = strconst ""
+    call_runtime rt_property_type_fail(v10)
+    unreachable
 }
 
 fn @main.ts#run() -> str span(main.ts:16:8) {
@@ -48,6 +58,9 @@ fn @main.ts#Dog.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {
 block0:
     v1 = strconst "Rex" span(3:10)
     store_field.barrier v0, 0, v1 span(2:1)
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return
 }
 

@@ -227,7 +227,7 @@ fn the_settings_have_the_names_of_the_types_when_the_program_shows_its_heap() {
         String::from_utf8(section.data.clone()).expect("a text")
     };
     let shown = of("observability.profiling=true\n");
-    for name in ["=Animal{i32}\n", "=Dog{i32,ptr}\n"] {
+    for name in ["=Animal{i32}\n", "=Dog{i32,str}\n"] {
         assert!(shown.contains(name), "no {name:?} in {shown:?}");
     }
     assert!(shown.starts_with("observability.profiling=true\ntype.") && shown.ends_with("\n\0"), "{shown:?}");
@@ -244,10 +244,10 @@ fn the_program_object_has_the_types() {
         assert_eq!((&*types.name, &*lines.name), ("@program", "@lines"));
         let object = Object::read(&types.bytes);
         assert_eq!(object.section_of("rt_program_types").map(|s| &*s.name), Some(".rt_types"));
-        for name in ["rt.type.Animal{i32}", "rt.type.Dog{i32,ptr}", "rt_program_init", "rt_program_roots"] {
+        for name in ["rt.type.Animal{i32}", "rt.type.Dog{i32,str}", "rt_program_init", "rt_program_roots"] {
             assert!(object.section_of(name).is_some(), "{name} on {target:?}");
         }
-        let vtable = object.section_of("rt.vtable.Dog{i32,ptr}").expect("a vtable");
+        let vtable = object.section_of("rt.vtable.Dog{i32,str}").expect("a vtable");
         let names: Vec<&str> = vtable.relocations.iter().map(|r| &*object.symbols[r.symbol].name).collect();
         assert_eq!(names, ["sound", "rt.vtable.Animal{i32}"]);
     }

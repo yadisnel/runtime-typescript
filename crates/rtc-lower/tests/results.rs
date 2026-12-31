@@ -61,13 +61,14 @@ fn insts(function: &Function) -> impl Iterator<Item = &Inst> {
     function.blocks.iter().flat_map(|block| &block.insts)
 }
 
-/// Checks that `body` calls nothing but `digit`, runs no closure and allocates no object with a shape.
+/// Checks that `body` calls nothing but `digit`, runs no closure and allocates no object with a shape. A result that is of
+/// neither class, which a wider alias may bring, has its field read by a function of the module.
 fn costs_nothing(body: &str) {
     let run = run_of(body);
     let text = || insts(&run).map(rtc_ir::printer::print_inst).collect::<Vec<_>>().join("\n");
     for inst in insts(&run) {
         let is_free = match &inst.op {
-            Op::Call { function, .. } => function == "main.ts#digit.@placed",
+            Op::Call { function, .. } => function == "main.ts#digit.@placed" || function.contains("#@field."),
             Op::CallIndirect { .. } | Op::CallVirtual { .. } | Op::MakeClosure { .. } => false,
             Op::Alloc { region, .. } => *region == Region::Stack,
             _ => true,

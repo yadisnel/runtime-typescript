@@ -257,7 +257,7 @@ impl<'a> ModuleCx<'a> {
             }
             None => None,
         };
-        let mut fields = self.fields(*shape, &[], span)?;
+        let mut fields = self.fields(*shape, span)?;
         if let Some(base) = extends {
             // A field declared again with a narrower type is the field of the superclass.
             let inherited = self.out.shapes[base as usize].fields.clone();

@@ -230,7 +230,7 @@ fn structurally_identical_types_share_a_shape() {
     let program = program(&[("main.ts", text)]);
     let (_, _, shapes) = shapes(&program);
     let ids: Vec<ShapeId> = shapes.literals.values().copied().collect();
-    assert_eq!(ids[0], ids[1], "pointers are held the same way");
+    assert_ne!(ids[0], ids[1], "a text and an object take the same bytes and are two types");
     assert_ne!(ids[0], ids[3]);
     let class = *shapes.classes.values().next().expect("the class");
     assert!(!ids.contains(&class), "a class has a shape of its own");
@@ -253,9 +253,10 @@ fn a_field_that_may_hold_a_primitive_or_a_function_keeps_its_shape_apart() {
     let with_both = |id: &&ShapeId| shapes.shapes[**id].properties.iter().any(|p| p.name == "v");
     let ids: Vec<ShapeId> = shapes.literals.values().filter(with_both).copied().collect();
     let [text, point, sized, both, apart @ ..] = ids.as_slice() else { panic!("{ids:?}") };
-    assert!([point, sized, both].into_iter().all(|id| id == text), "{ids:?}");
     let places = |id: &ShapeId| fields(&shapes, *id);
-    assert_eq!(places(text), "v@8 n@16 size 24");
+    assert_eq!(point, both, "an object is one with a property more");
+    assert!(text != point && text != sized && point != sized, "{ids:?}");
+    assert!([text, point, sized].into_iter().all(|id| places(id) == "v@8 n@16 size 24"));
     let wide: Vec<String> = apart.iter().map(places).collect();
     assert_eq!(wide, ["v@8 n@32 size 40", "v@8 n@24 size 32", "v@8 n@24 size 32", "v@8 n@24 size 32"]);
 }
@@ -330,7 +331,7 @@ fn objects_that_hold_lists_tuples_or_promises_of_two_types_have_two_shapes() {
 }
 
 #[test]
-fn a_shared_shape_has_the_types_of_all_its_objects() {
+fn a_step_with_a_value_and_the_last_one_have_two_shapes() {
     let text = concat!(
         "const end: { done: boolean; value: undefined } = { done: true, value: undefined };\n",
         "class Kept { n = 1 }\nconst step: { done: boolean; value: Kept } = { done: false, value: new Kept() };\nexport { end, step };\n",
@@ -338,7 +339,7 @@ fn a_shared_shape_has_the_types_of_all_its_objects() {
     let program = program(&[("main.ts", text)]);
     let (_, types, shapes) = shapes(&program);
     let ids: BTreeSet<ShapeId> = shapes.literals.values().copied().collect();
-    assert_eq!(ids.len(), 1);
+    assert_eq!(ids.len(), 2);
     for name in ["end", "step"] {
         assert_eq!(shapes.admitted(&types, &[type_of(&program, name)]).len(), 1, "{name}");
     }

@@ -97,7 +97,7 @@ impl FunctionCx<'_, '_> {
             // An `Iterable` that the program knows to be a text, when the type is one that a text can have.
             let whole = self.seen_through(value);
             if self.cx.members(&self.ty(whole)).contains(&Type::Str) {
-                let text = self.payload(whole, &Type::Str);
+                let text = self.convert(whole, &Type::Str, span)?;
                 return self.convert(text, target, span);
             }
         }
@@ -220,6 +220,9 @@ impl FunctionCx<'_, '_> {
             }
             [] => self.fail(span, format!("a conversion from {source} to {target}")),
             [only] if !is_any || *only != Type::F64 => {
+                if !others.is_empty() {
+                    self.refuse(value, &others, target);
+                }
                 let inner = self.payload(value, only);
                 self.convert(inner, target, span)
             }
@@ -306,7 +309,7 @@ impl FunctionCx<'_, '_> {
             let inner = self.payload(value, member);
             match each(self, inner, member)? {
                 Some(value) => self.body.jump_with(join, value),
-                None => self.body.end(Op::Unreachable),
+                None => self.is_none_of(result),
             }
         }
         self.body.go_to(join);

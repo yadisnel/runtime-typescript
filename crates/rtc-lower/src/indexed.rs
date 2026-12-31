@@ -51,7 +51,7 @@ impl FunctionCx<'_, '_> {
                 if f.cx.members(&held).iter().all(|member| f.cx.fits(member, &ty)) {
                     f.convert(element, &ty, span)
                 } else {
-                    Ok(f.never(ty.clone()))
+                    Ok(f.unforeseen_value(&ty))
                 }
             },
             |f| {

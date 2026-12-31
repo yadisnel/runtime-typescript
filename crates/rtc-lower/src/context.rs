@@ -31,6 +31,7 @@ use crate::places::Place;
 use crate::shape_walk::Objects;
 use crate::told::Told;
 use crate::tuple_lists::TupleLists;
+use crate::unforeseen::Known;
 use crate::unset::Unset;
 use crate::{Options, Unsupported, runtime};
 
@@ -165,6 +166,8 @@ pub(crate) struct ModuleCx<'a> {
     pub env: Env,
     /// The functions made so far for the values that need one.
     pub made: HashSet<String>,
+    /// The functions that read and write the fields of the objects of any shape, each with the places it knows.
+    pub unforeseen: Known,
     /// The place of each type in the names of those functions.
     pub short_names: HashMap<TypeId, usize>,
     /// The place in those names of what is known of the objects of some types.

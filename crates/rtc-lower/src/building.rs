@@ -60,7 +60,7 @@ impl FunctionCx<'_, '_> {
         span: Span,
     ) -> Lower<Building> {
         let Some(made) = made else { return self.fail(span, "an object without a shape") };
-        let ty = self.cx.shape_type(made.shape, &made.properties, span)?;
+        let ty = self.cx.own_shape_type(made.shape, span)?;
         let object = self.alloc(ty.clone(), region);
         let Type::Struct(shape) = ty else { return self.fail(span, "an object without a shape") };
         let absences = self.cx.absences(made.shape);

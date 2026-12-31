@@ -1,5 +1,5 @@
-// A primitive behind an interface that it fits, given where an interface of optional properties is asked for (JD-074): it
-// throws there, and an object goes on.
+// A primitive behind an interface that it fits, or a function behind `object`, given where an interface of optional
+// properties is asked for (JD-074): it throws there, and an object goes on.
 
 interface Size {
   width?: number;

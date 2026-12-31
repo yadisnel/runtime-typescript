@@ -258,7 +258,7 @@ fn may_be_same(has: Access, wanted: Access) -> bool {
 }
 
 /// A set of kinds of values, a bit each.
-type Kinds = u16;
+pub(crate) type Kinds = u16;
 
 const EVERY_KIND: Kinds = Kinds::MAX;
 const NOTHING: Kinds = 1;
@@ -270,6 +270,8 @@ const SYMBOL: Kinds = 1 << 5;
 const FUNCTION: Kinds = 1 << 6;
 const LIST: Kinds = 1 << 7;
 const OBJECT: Kinds = 1 << 8;
+/// `null`, where it is told from `undefined`.
+const NULL: Kinds = 1 << 9;
 
 /// How deep the results of functions and the elements of arrays are compared.
 const DEPTH: usize = 3;
@@ -517,6 +519,12 @@ fn may_hold(types: &Interner, ty: TypeId, held: Held) -> bool {
         Type::Object { calls, .. } => calls.is_empty() || held == Held::Function,
         _ => false,
     })
+}
+
+/// The kinds of values that a field of type `ty` holds, with `null` apart from `undefined`.
+pub(crate) fn kinds_in(types: &Interner, ty: TypeId) -> Kinds {
+    let one = |part: TypeId| if *types.get(part) == Type::Null { NULL } else { kind(types, part) };
+    parts(types, ty).map_or(EVERY_KIND, |parts| parts.into_iter().fold(0, |all, part| all | one(part)))
 }
 
 fn kind(types: &Interner, part: TypeId) -> Kinds {

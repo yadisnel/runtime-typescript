@@ -75,7 +75,7 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         match holders.classes.as_slice() {
             [] => return other(self),
-            [only] if !holders.others => return call(self, *only),
+            [only] if !holders.others && self.is_known(object) => return call(self, *only),
             _ => {}
         }
         let (join, out) = self.join(result.clone());
@@ -93,6 +93,8 @@ impl FunctionCx<'_, '_> {
             let value = other(self)?;
             self.body.jump_with(join, value);
         } else {
+            // What the analysis did not see that this may run does not run.
+            self.wrong_property("");
             self.body.end(Op::Unreachable);
         }
         self.body.go_to(join);
@@ -134,7 +136,8 @@ impl FunctionCx<'_, '_> {
         self.by_override(object, &overriding, (key, member), (result, span), |f, owner| {
             let method = f.cx.member(owner, member, span)?;
             if !method.is_live {
-                // Nothing calls it: an object whose method this is does not get here.
+                // Nothing that the analysis saw calls it.
+                f.wrong_property(member.name);
                 return Ok(f.never(result.clone()));
             }
             if !overriding.is_empty() && f.moves_other_list((owner, member), values, (result, span))? {
@@ -342,7 +345,7 @@ impl FunctionCx<'_, '_> {
         }
         if self.ty(value) == Type::Undefined && !self.cx.fits(&Type::Undefined, result) {
             // The method never returns: it has no value where one is asked for.
-            return Ok(self.never(result.clone()));
+            return Ok(self.unforeseen_value(result));
         }
         // A method with overloads gives what any of them does.
         let value = self.taken(value, result, true);
@@ -486,7 +489,7 @@ impl FunctionCx<'_, '_> {
                 f.invoke(object, (key, member), &values, (&result, span))
             },
             |f| {
-                let Some(held) = held else { return Ok(f.never(result.clone())) };
+                let Some(held) = held else { return Ok(f.unforeseen_value(&result)) };
                 let held = f.convert(held, &closure, span)?;
                 let args = f.after_receiver(Some(object), &whole, values.clone(), span)?;
                 Ok(f.call_op(Op::CallIndirect { closure: held, args }, signature.ret.clone()))
@@ -646,7 +649,7 @@ impl FunctionCx<'_, '_> {
         let signature =
             Signature::new(method.own_params().to_vec(), method.signature.ret.clone()).with_rest(method.rest);
         if !method.is_live {
-            return Ok(self.never(Type::Closure(Box::new(signature))));
+            return Ok(self.unforeseen_value(&Type::Closure(Box::new(signature))));
         }
         let environment = if self.cx.is_local_class(class) && !throws {
             let object = self.cast(object, &method.signature.params[0]);

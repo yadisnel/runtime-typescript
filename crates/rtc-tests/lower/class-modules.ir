@@ -50,6 +50,9 @@ block0:
     v2 = cast.struct<0> v0 span(10:5)
     call @shapes.ts#Shape.@constructor(v2)
     store_field v0, 0, v1
+    v3 = undefined
+    jump block1(v3)
+block1(v4: undefined):
     return span(8:8)
 }
 
@@ -57,9 +60,11 @@ fn @shapes.ts#Square.area(v0: struct<1>) -> f64 span(shapes.ts:13:3) {
     local this v0
 block0:
     v1 = load_field v0, 0 span(14:17)
-    v2 = fconst.f64 2.0 span(14:25)
-    v3 = fpow v1, v2 span(14:12)
-    return v3 span(14:5)
+    jump block1(v1)
+block1(v2: f64):
+    v3 = fconst.f64 2.0 span(14:25)
+    v4 = fpow v2, v3 span(14:12)
+    return v4 span(14:5)
 }
 
 fn @shapes.ts#@init() -> void span(shapes.ts:1:1) {
@@ -81,6 +86,7 @@ declare @shapes.ts#Shape.scaled(struct<0>, f64) -> f64
 declare @shapes.ts#Square.area(struct<1>) -> f64
 declare @shapes.ts#Square.@constructor(struct<1>, f64) -> void
 declare @shapes.ts#Shape.@constructor(struct<0>) -> void
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
@@ -100,7 +106,7 @@ block1(v3: f64, v4: i64):
     branch v6, block2, block4
 block2:
     v7 = load_elem v0, v4
-    v8 = instance_of v7, struct<2> span(29:18)
+    v8 = instance_of v7, struct<0> span(29:18)
     branch v8, block6, block7
 block3:
     v9 = iconst.i64 1 span(28:3)
@@ -112,20 +118,29 @@ block5(v11: f64):
     v12 = fadd v3, v11 span(29:5)
     jump block3 span(28:3)
 block6:
-    v13 = cast.struct<2> v7 span(29:18)
-    v14 = call @main.ts#Unit.area(v13)
-    jump block5(v14)
+    v13 = instance_of v7, struct<2> span(29:18)
+    branch v13, block9, block10
 block7:
-    v15 = instance_of v7, struct<1>
-    branch v15, block8, block9
-block8:
-    v16 = cast.struct<1> v7
-    v17 = call @shapes.ts#Square.area(v16)
-    jump block5(v17)
+    v14 = strconst ""
+    call_runtime rt_property_type_fail(v14)
+    unreachable
+block8(v15: f64):
+    jump block5(v15)
 block9:
-    v18 = cast.struct<3> v7
-    v19 = call @main.ts#Circle.area(v18)
-    jump block5(v19)
+    v16 = cast.struct<2> v7
+    v17 = call @main.ts#Unit.area(v16)
+    jump block8(v17)
+block10:
+    v18 = instance_of v7, struct<1>
+    branch v18, block11, block12
+block11:
+    v19 = cast.struct<1> v7
+    v20 = call @shapes.ts#Square.area(v19)
+    jump block8(v20)
+block12:
+    v21 = cast.struct<3> v7
+    v22 = call @main.ts#Circle.area(v21)
+    jump block8(v22)
 }
 
 fn @main.ts#run() -> str span(main.ts:34:8) {
@@ -257,6 +272,9 @@ block0:
     v2 = cast.struct<0> v0 span(7:5)
     call @shapes.ts#Shape.@constructor(v2)
     store_field v0, 0, v1 span(8:5)
+    v3 = undefined
+    jump block1(v3)
+block1(v4: undefined):
     return span(3:1)
 }
 
@@ -265,10 +283,12 @@ fn @main.ts#Circle.area(v0: struct<3>) -> f64 span(main.ts:11:3) {
 block0:
     v1 = fconst.f64 3.0 span(12:12)
     v2 = load_field v0, 0 span(12:21)
-    v3 = fconst.f64 2.0 span(12:31)
-    v4 = fpow v2, v3 span(12:16)
-    v5 = fmul v1, v4 span(12:12)
-    return v5 span(12:5)
+    jump block1(v2)
+block1(v3: f64):
+    v4 = fconst.f64 2.0 span(12:31)
+    v5 = fpow v3, v4 span(12:16)
+    v6 = fmul v1, v5 span(12:12)
+    return v6 span(12:5)
 }
 
 fn @main.ts#Unit.@constructor(v0: struct<2>) -> void span(main.ts:16:1) {

@@ -21,7 +21,9 @@ block2:
     v3 = cast.ptr v2
     v4 = cast.struct<0> v3 span(4:21)
     v5 = load_field v4, 0
-    return v5 span(4:3)
+    jump block3(v5)
+block3(v6: f64):
+    return v6 span(4:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:13:8) {
@@ -45,6 +47,9 @@ block1:
 block2:
     v3 = load_global 1
     store_field v0, 0, v3 span(9:1)
+    v4 = undefined
+    jump block3(v4)
+block3(v5: undefined):
     return
 }
 

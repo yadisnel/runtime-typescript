@@ -260,7 +260,7 @@ mod tests {
         let table = TypeTable::join([&other, &own]).expect("a table");
         let ids: Vec<(&str, u32, u32)> = table.types().map(|t| (&*t.entry.key, t.id, t.span)).collect();
         let expected =
-            [("A{f64}", 256, 4), ("B{f64,ptr}", 257, 1), ("C{f64}", 258, 2), ("D{f64}", 259, 1), ("cell{ptr}", 260, 1)];
+            [("A{f64}", 256, 4), ("B{f64,str}", 257, 1), ("C{f64}", 258, 2), ("D{f64}", 259, 1), ("cell{str}", 260, 1)];
         assert_eq!(ids, expected);
         assert_eq!(TypeTable::join([&own, &other]), Ok(table), "the order of the modules changes nothing");
     }

@@ -8,6 +8,7 @@ shape 4 "@object.3" extends 3 vtable 1 { name: str }
 shape 5 "@object.0" { x: f64, y: f64 }
 vtable 0 { speak(struct<3>) -> str = @main.ts#Animal.speak }
 vtable 1 extends 0 { speak(struct<4>) -> str = @main.ts#Dog.speak }
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
@@ -48,9 +49,18 @@ fn @main.ts#local.@arrow(v0: ptr, v1: closure<(str) -> ptr>) -> str span(main.ts
 block0:
     v2 = strconst "t" span(54:77)
     v3 = call_indirect v1(v2) span(54:68)
-    v4 = cast.struct<1> v3 span(54:82)
-    v5 = call @main.ts#local.Tag.full(v4)
+    v4 = instance_of v3, struct<1> span(54:82)
+    branch v4, block2, block3
+block1(v5: str):
     return v5 span(54:16)
+block2:
+    v6 = cast.struct<1> v3 span(54:82)
+    v7 = call @main.ts#local.Tag.full(v6)
+    jump block1(v7)
+block3:
+    v8 = strconst ""
+    call_runtime rt_property_type_fail(v8)
+    unreachable
 }
 
 fn @main.ts#local.Tag.@new(v0: ptr, v1: str) -> ptr span(main.ts:55:39) {
@@ -65,9 +75,9 @@ fn @main.ts#run() -> str span(main.ts:58:8) {
     local root v2
     local kinds v13
     local out v48
-    local out v52
-    local kind v58
-    local made v60
+    local out v55
+    local kind v61
+    local made v63
 block0:
     v0 = alloc_stack struct<2> span(59:16)
     v1 = strconst "root" span(59:25)
@@ -77,8 +87,9 @@ block0:
     v4 = cast.struct<2> v2 span(60:8)
     v5 = call @main.ts#Node.add(v4, v3)
     v6 = strconst "b" span(60:21)
-    v7 = cast.struct<2> v5 span(60:17)
-    v8 = call @main.ts#Node.add(v7, v6)
+    v7 = instance_of v5, struct<2> span(60:17)
+    branch v7, block2, block3
+block1(v8: ptr):
     v9 = strconst "c" span(61:12)
     v10 = cast.struct<2> v2 span(61:8)
     v11 = call @main.ts#Node.add(v10, v9)
@@ -124,58 +135,75 @@ block0:
     v48 = call_runtime rt_string_concat(v45, v46, v47)
     v49 = cast.ptr v48 span(64:3)
     v50 = iconst.i64 0
-    jump block3(v49, v50)
-block1:
-    v51 = iconst.i8 1
-    v52 = call_runtime rt_string_built(v54, v51)
-    return v52 span(68:3)
-block2(v53: ptr):
-    throw v53 span(64:3)
-block3(v54: ptr, v55: i64):
-    v56 = array_len v13
-    v57 = icmp.slt v55, v56
-    branch v57, block4, block6
+    jump block6(v49, v50)
+block2:
+    v51 = cast.struct<2> v5 span(60:17)
+    v52 = call @main.ts#Node.add(v51, v6)
+    jump block1(v52)
+block3:
+    v53 = strconst ""
+    call_runtime rt_property_type_fail(v53)
+    unreachable
 block4:
-    v58 = load_elem v13, v55
-    v59 = strconst "rex" span(65:29)
-    v60 = call @main.ts#make(v58, v59) unwind block2 span(65:18)
-    v61 = instance_of v60, struct<4> span(66:20)
-    branch v61, block8, block9
-block5:
-    v62 = iconst.i64 1 span(64:3)
-    v63 = iadd.wrapping v55, v62
-    jump block3(v80, v63)
-block6:
-    jump block1
-block7(v64: str):
-    v65 = strconst " " span(66:12)
-    v66 = iconst.i8 1
-    v67 = call_runtime rt_string_concat(v64, v65, v66) unwind block2
-    v68 = instance_of v60, struct<4> span(66:31)
-    branch v68, block11, block12 span(66:12)
+    v54 = iconst.i8 1 span(64:3)
+    v55 = call_runtime rt_string_built(v57, v54)
+    return v55 span(68:3)
+block5(v56: ptr):
+    throw v56 span(64:3)
+block6(v57: ptr, v58: i64):
+    v59 = array_len v13
+    v60 = icmp.slt v58, v59
+    branch v60, block7, block9
+block7:
+    v61 = load_elem v13, v58
+    v62 = strconst "rex" span(65:29)
+    v63 = call @main.ts#make(v61, v62) unwind block5 span(65:18)
+    v64 = instance_of v63, struct<3> span(66:20)
+    branch v64, block11, block12
 block8:
-    v69 = cast.struct<4> v60 span(66:20)
-    v70 = call @main.ts#Dog.speak(v69) unwind block2
-    jump block7(v70)
+    v65 = iconst.i64 1 span(64:3)
+    v66 = iadd.wrapping v58, v65
+    jump block6(v86, v66)
 block9:
-    v71 = cast.struct<3> v60
-    v72 = call @main.ts#Animal.speak(v71) unwind block2
-    jump block7(v72)
-block10(v73: str):
-    v74 = iconst.i8 1 span(66:12)
-    v75 = call_runtime rt_string_concat(v67, v73, v74) unwind block2
-    v76 = strconst "\n"
-    v77 = iconst.i8 1
-    v78 = call_runtime rt_string_concat(v75, v76, v77) unwind block2
-    v79 = iconst.i8 1 span(66:5)
-    v80 = call_runtime rt_string_build(v54, v78, v79) unwind block2
-    jump block5 span(64:3)
+    jump block4
+block10(v67: str):
+    v68 = strconst " " span(66:12)
+    v69 = iconst.i8 1
+    v70 = call_runtime rt_string_concat(v67, v68, v69) unwind block5
+    v71 = instance_of v63, struct<4> span(66:31)
+    branch v71, block17, block18 span(66:12)
 block11:
-    v81 = strconst "true" span(66:12)
-    jump block10(v81)
+    v72 = instance_of v63, struct<4> span(66:20)
+    branch v72, block14, block15
 block12:
-    v82 = strconst "false"
-    jump block10(v82)
+    v73 = strconst ""
+    call_runtime rt_property_type_fail(v73) unwind block5
+    unreachable
+block13(v74: str):
+    jump block10(v74)
+block14:
+    v75 = cast.struct<4> v63
+    v76 = call @main.ts#Dog.speak(v75) unwind block5
+    jump block13(v76)
+block15:
+    v77 = cast.struct<3> v63
+    v78 = call @main.ts#Animal.speak(v77) unwind block5
+    jump block13(v78)
+block16(v79: str):
+    v80 = iconst.i8 1 span(66:12)
+    v81 = call_runtime rt_string_concat(v70, v79, v80) unwind block5
+    v82 = strconst "\n"
+    v83 = iconst.i8 1
+    v84 = call_runtime rt_string_concat(v81, v82, v83) unwind block5
+    v85 = iconst.i8 1 span(66:5)
+    v86 = call_runtime rt_string_build(v57, v84, v85) unwind block5
+    jump block8 span(64:3)
+block17:
+    v87 = strconst "true" span(66:12)
+    jump block16(v87)
+block18:
+    v88 = strconst "false"
+    jump block16(v88)
 }
 
 fn @main.ts#Animal.@new(v0: ptr, v1: str) -> ptr span(main.ts:62:52) {
@@ -199,6 +227,9 @@ fn @main.ts#Animal.@constructor(v0: struct<3>, v1: str) -> void span(main.ts:30:
     local this v0
 block0:
     store_field.barrier v0, 0, v1
+    v2 = undefined
+    jump block1(v2)
+block1(v3: undefined):
     return
 }
 
@@ -206,10 +237,12 @@ fn @main.ts#Animal.speak(v0: struct<3>) -> str span(main.ts:32:3) {
     local this v0
 block0:
     v1 = load_field v0, 0 span(33:20)
-    v2 = strconst " speaks" span(33:12)
-    v3 = iconst.i8 1
-    v4 = call_runtime rt_string_concat(v1, v2, v3)
-    return v4 span(33:5)
+    jump block1(v1)
+block1(v2: str):
+    v3 = strconst " speaks" span(33:12)
+    v4 = iconst.i8 1
+    v5 = call_runtime rt_string_concat(v2, v3, v4)
+    return v5 span(33:5)
 }
 
 fn @main.ts#Dog.@constructor(v0: struct<4>, v1: str) -> void span(main.ts:37:1) {
@@ -237,7 +270,13 @@ fn @main.ts#Point.@constructor(v0: struct<5>, v1: f64, v2: f64) -> void span(mai
     local this v0
 block0:
     store_field v0, 0, v1
+    v3 = undefined
+    jump block1(v3)
+block1(v4: undefined):
     store_field v0, 1, v2
+    v5 = undefined
+    jump block2(v5)
+block2(v6: undefined):
     return
 }
 
@@ -245,9 +284,13 @@ fn @main.ts#Point.sum(v0: struct<5>) -> f64 span(main.ts:8:3) {
     local this v0
 block0:
     v1 = load_field v0, 0 span(9:17)
-    v2 = load_field v0, 1 span(9:26)
-    v3 = fadd v1, v2 span(9:12)
-    return v3 span(9:5)
+    jump block1(v1)
+block1(v2: f64):
+    v3 = load_field v0, 1 span(9:26)
+    jump block2(v3)
+block2(v4: f64):
+    v5 = fadd v2, v4 span(9:12)
+    return v5 span(9:5)
 }
 
 fn @main.ts#Node.@constructor(v0: struct<2>, v1: str) -> void span(main.ts:13:14) {
@@ -257,7 +300,13 @@ block0:
     v2 = iconst.i64 0 span(14:31)
     v3 = alloc_arena array<ptr>, v2
     store_field.barrier v0, 0, v3 span(13:14)
+    v4 = undefined
+    jump block1(v4)
+block1(v5: undefined):
     store_field.barrier v0, 1, v1
+    v6 = undefined
+    jump block2(v6)
+block2(v7: undefined):
     return
 }
 
@@ -270,52 +319,67 @@ block0:
     call @main.ts#Node.@constructor(v2, v1)
     v3 = cast.ptr v2
     v4 = load_field v0, 0 span(18:10)
-    array_push.barrier v4, v3 span(18:19)
-    v5 = array_len v4
-    v6 = sitof.f64 v5
+    jump block1(v4)
+block1(v5: array<ptr>):
+    array_push.barrier v5, v3 span(18:19)
+    v6 = array_len v5
+    v7 = sitof.f64 v6
     return v3 span(19:5)
 }
 
 fn @main.ts#Node.text(v0: struct<2>) -> str span(main.ts:21:3) {
-    local out v1
-    local out v6
-    local child v12
+    local out v2
+    local out v8
+    local child v14
     local this v0
 block0:
     v1 = load_field v0, 1 span(22:20)
-    v2 = load_field v0, 0 span(23:30)
-    v3 = cast.ptr v1 span(23:5)
-    v4 = iconst.i64 0
-    jump block3(v3, v4)
-block1:
-    v5 = iconst.i8 1
-    v6 = call_runtime rt_string_built(v8, v5)
-    return v6 span(26:5)
-block2(v7: ptr):
-    throw v7 span(23:5)
-block3(v8: ptr, v9: i64):
-    v10 = array_len v2
-    v11 = icmp.slt v9, v10
-    branch v11, block4, block6
-block4:
-    v12 = load_elem v2, v9
-    v13 = strconst "(" span(24:14)
-    v14 = cast.struct<2> v12 span(24:24)
-    v15 = call @main.ts#Node.text(v14) unwind block2
-    v16 = iconst.i8 1 span(24:14)
-    v17 = call_runtime rt_string_concat(v13, v15, v16) unwind block2
-    v18 = strconst ")"
-    v19 = iconst.i8 1
-    v20 = call_runtime rt_string_concat(v17, v18, v19) unwind block2
-    v21 = iconst.i8 1 span(24:7)
-    v22 = call_runtime rt_string_build(v8, v20, v21) unwind block2
-    jump block5 span(23:5)
-block5:
-    v23 = iconst.i64 1
-    v24 = iadd.wrapping v9, v23
-    jump block3(v22, v24)
+    jump block1(v1)
+block1(v2: str):
+    v3 = load_field v0, 0 span(23:30)
+    jump block2(v3)
+block2(v4: array<ptr>):
+    v5 = cast.ptr v2 span(23:5)
+    v6 = iconst.i64 0
+    jump block5(v5, v6)
+block3:
+    v7 = iconst.i8 1
+    v8 = call_runtime rt_string_built(v10, v7)
+    return v8 span(26:5)
+block4(v9: ptr):
+    throw v9 span(23:5)
+block5(v10: ptr, v11: i64):
+    v12 = array_len v4
+    v13 = icmp.slt v11, v12
+    branch v13, block6, block8
 block6:
-    jump block1
+    v14 = load_elem v4, v11
+    v15 = strconst "(" span(24:14)
+    v16 = instance_of v14, struct<2> span(24:24)
+    branch v16, block10, block11
+block7:
+    v17 = iconst.i64 1 span(23:5)
+    v18 = iadd.wrapping v11, v17
+    jump block5(v26, v18)
+block8:
+    jump block3
+block9(v19: str):
+    v20 = iconst.i8 1 span(24:14)
+    v21 = call_runtime rt_string_concat(v15, v19, v20) unwind block4
+    v22 = strconst ")"
+    v23 = iconst.i8 1
+    v24 = call_runtime rt_string_concat(v21, v22, v23) unwind block4
+    v25 = iconst.i8 1 span(24:7)
+    v26 = call_runtime rt_string_build(v10, v24, v25) unwind block4
+    jump block7 span(23:5)
+block10:
+    v27 = cast.struct<2> v14 span(24:24)
+    v28 = call @main.ts#Node.text(v27) unwind block4
+    jump block9(v28)
+block11:
+    v29 = strconst ""
+    call_runtime rt_property_type_fail(v29) unwind block4
+    unreachable
 }
 
 fn @main.ts#local.Tag.@constructor(v0: struct<1>, v1: ptr, v2: str) -> void span(main.ts:48:15) {
@@ -326,6 +390,9 @@ block0:
     store_field.barrier v0, 0, v1
     v3 = cast.struct<0> v1
     store_field.barrier v0, 1, v2
+    v4 = undefined
+    jump block1(v4)
+block1(v5: undefined):
     return
 }
 
@@ -336,10 +403,12 @@ block0:
     v1 = load_field v0, 0
     v2 = cast.struct<0> v1
     v3 = load_field v0, 1 span(51:19)
-    v4 = load_field v2, 0 span(51:26)
-    v5 = iconst.i8 1 span(51:14)
-    v6 = call_runtime rt_string_concat(v3, v4, v5)
-    return v6 span(51:7)
+    jump block1(v3)
+block1(v4: str):
+    v5 = load_field v2, 0 span(51:26)
+    v6 = iconst.i8 1 span(51:14)
+    v7 = call_runtime rt_string_concat(v4, v5, v6)
+    return v7 span(51:7)
 }
 
 fn @main.ts#@init() -> void span(main.ts:3:1) {
