@@ -6,6 +6,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
+use crate::delegation::Stepper;
 use crate::intern::{Property, Type, TypeId, well_known};
 use crate::overloads::is_literal;
 use crate::tuples::TupleShape;
@@ -196,6 +197,7 @@ impl Checker {
             } else {
                 counted = false;
                 self.check_iterated(ty, item.expr.span(), false);
+                self.check_sends_nothing(ty, item.expr.span(), Stepper::Spread, false);
                 elements.push(self.element_of(ty));
             }
         }

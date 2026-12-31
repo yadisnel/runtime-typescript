@@ -476,6 +476,7 @@ impl Checker {
                 let context = self.delegated_context(expected, context);
                 let source = self.check_expr(arg, context);
                 self.check_iterated(source, arg.span(), kind.is_async);
+                self.check_sends(source, sent, arg.span(), kind.is_async);
                 let element = if kind.is_async { self.awaited_element(source) } else { self.element_of(source) };
                 if let Some(target) = target
                     && !self.assignable(element, target)

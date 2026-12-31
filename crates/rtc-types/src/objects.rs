@@ -8,6 +8,7 @@ use crate::binder::Checker;
 use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
+use crate::delegation::Stepper;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, is_index_key, well_known};
 use crate::literal_accessors::{getter_annotation, is_getter_of, written_parameter};
 use crate::literal_keys::WrittenKeys;
@@ -46,6 +47,7 @@ impl Checker {
                 let iterated = self.check_expr(&element.expr, None);
                 if iterated != well_known::NEVER {
                     self.check_iterated(iterated, element.expr.span(), false);
+                    self.check_sends_nothing(iterated, element.expr.span(), Stepper::Spread, false);
                 }
                 if let Some(own) = self.tuple_elements(iterated) {
                     ends_open = false;

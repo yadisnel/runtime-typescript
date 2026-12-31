@@ -11,6 +11,7 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 use crate::attempts::Attempt;
 use crate::binder::Checker;
 use crate::codes;
+use crate::delegation::Stepper;
 use crate::flow::Fact;
 use crate::intern::{Type, TypeId, well_known};
 use crate::loop_types::Turn;
@@ -691,6 +692,7 @@ impl Checker {
         let iterated = self.check_loop_source(&head, &looping.right);
         let iterated = self.known(&looping.right, iterated);
         self.check_iterated(iterated, looping.right.span(), looping.is_await);
+        self.check_sends_nothing(iterated, looping.right.span(), Stepper::ForOf, looping.is_await);
         let element = if looping.is_await {
             self.record_delegation(iterated, (looping.span.lo, looping.right.span()), true);
             self.awaited_element(iterated)

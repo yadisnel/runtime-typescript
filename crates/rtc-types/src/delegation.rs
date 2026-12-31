@@ -21,7 +21,56 @@ const GIVEN: [&str; 8] = [
     "AsyncIterableIterator",
 ];
 
+/// Who takes the steps of an iterator and gives nothing to its `next`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stepper {
+    ForOf,
+    Spread,
+    Destructuring,
+}
+
 impl Checker {
+    /// TS2763, TS2764 and TS2765: the `next` of the iterator of `ty` asks for a value that `stepper` never gives it.
+    pub(crate) fn check_sends_nothing(&mut self, ty: TypeId, at: Span, stepper: Stepper, waits: bool) {
+        let (code, name) = match stepper {
+            Stepper::ForOf => (2763, "for-of"),
+            Stepper::Spread => (2764, "array spread"),
+            Stepper::Destructuring => (2765, "array destructuring"),
+        };
+        let Some(asked) = self.asked_beyond(ty, well_known::UNDEFINED, waits) else { return };
+        let asked = self.types.display(asked);
+        let message = format!(
+            "Cannot iterate value because the 'next' method of its iterator expects type '{asked}', but {name} will always send 'undefined'."
+        );
+        self.report_official(code, at, message);
+    }
+
+    /// TS2766: a `yield*` gives the iterator of `ty` what the generator around it is given, of type `sent` when it
+    /// declares one.
+    pub(crate) fn check_sends(&mut self, ty: TypeId, sent: Option<TypeId>, at: Span, waits: bool) {
+        let Some(sent) = sent.filter(|sent| *sent != well_known::ERROR) else { return };
+        let Some(asked) = self.asked_beyond(ty, sent, waits) else { return };
+        let (asked, sent) = (self.types.display(asked), self.types.display(sent));
+        let message = format!(
+            "Cannot delegate iteration to value because the 'next' method of its iterator expects type '{asked}', but the containing generator will always send '{sent}'."
+        );
+        self.report_official(2766, at, message);
+    }
+
+    /// The type that the `next` of an iterator of `ty` asks for, when a value of type `sent` does not fit it.
+    fn asked_beyond(&mut self, ty: TypeId, sent: TypeId, waits: bool) -> Option<TypeId> {
+        let expanded = self.types.expand(ty);
+        self.types.members(expanded).into_iter().find_map(|member| {
+            let of_async = if waits { self.iterator_by(member, ASYNC_ITERATOR) } else { None };
+            let (iterator, steps) = match of_async {
+                Some(iterator) => (iterator, Steps::Async),
+                None => (self.iterator_by(member, ITERATOR)?, Steps::Plain),
+            };
+            let asked = self.given_by_iterator(iterator, steps)?[2]?;
+            (asked != well_known::ERROR && !self.assignable(sent, asked)).then_some(asked)
+        })
+    }
+
     /// Records the types of the generator `function`, whose type is `ty`.
     pub(crate) fn record_generator(&mut self, function: &Function, ty: TypeId) {
         if !function.is_generator {
@@ -93,7 +142,9 @@ impl Checker {
             Steps::Awaited => (value.map(|ty| self.awaited(ty)), returned.map(|ty| self.awaited(ty))),
             _ => (value, returned),
         };
-        let sent = next.params.first().filter(|param| !param.rest).map(|param| param.ty);
+        let sent = next.params.first().filter(|param| !param.rest).map(|param| (param.ty, param.optional));
+        let sent =
+            sent.map(|(ty, optional)| if optional { self.types.union(&[ty, well_known::UNDEFINED]) } else { ty });
         Some([value, returned, self.library_argument(iterator, &GIVEN, 2).or(sent)])
     }
 

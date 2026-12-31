@@ -9,6 +9,7 @@ use rtc_syntax::parse::FIRST;
 
 use crate::binder::Checker;
 use crate::codes;
+use crate::delegation::Stepper;
 use crate::intern::{Access, Parameter, Place, Property, Signature, Type, TypeId, well_known};
 use crate::spread_tuples::ElementKind;
 
@@ -271,6 +272,7 @@ impl Checker {
                 Passed::Element(ty, _) => (ElementKind::Required, *ty),
                 Passed::Many(ty, own, _) => {
                     self.check_iterated(*ty, *own, false);
+                    self.check_sends_nothing(*ty, *own, Stepper::Spread, false);
                     (ElementKind::Spread, self.list_of(*ty))
                 }
             });
@@ -415,12 +417,14 @@ impl Checker {
                 let Some(rest) = param.filter(|p| p.rest) else {
                     self.report_official(2556, *at, SPREAD_OUT_OF_PLACE.to_owned());
                     self.check_iterated(*ty, *own, false);
+                    self.check_sends_nothing(*ty, *own, Stepper::Spread, false);
                     return;
                 };
                 if !self.iterable(*ty) {
                     self.report_not_iterable(*ty, *own);
                     return;
                 }
+                self.check_sends_nothing(*ty, *own, Stepper::Spread, false);
                 let (source, target) = (self.element_of(*ty), self.element_of(rest.ty));
                 self.note_lost(*at, source, target);
                 if !self.assignable(source, target) {

@@ -2,10 +2,10 @@
 // and `for await` waits for what an async one gives.
 const steps: string[] = [];
 
-function* count(to: number): Generator<number, string, number> {
+function* count(to: number): Generator<number, string, number | undefined> {
   let step = 1;
   try {
-    for (let n = 0; n < to; n += step) step = yield n;
+    for (let n = 0; n < to; n += step) step = (yield n) ?? 1;
     return "all";
   } finally {
     steps.push("closed");

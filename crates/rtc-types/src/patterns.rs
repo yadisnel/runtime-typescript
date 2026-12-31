@@ -7,6 +7,7 @@ use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
+use crate::delegation::Stepper;
 use crate::flow::Place;
 use crate::intern::{Interner, Parameter, Property, Type, TypeId, well_known};
 
@@ -311,6 +312,7 @@ impl Checker {
         if !self.iterable(ty) {
             self.report_not_iterable(ty, array.span);
         }
+        self.check_sends_nothing(ty, array.span, Stepper::Destructuring, false);
         let known = std::mem::take(&mut self.declared.narrowed_parts);
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };
