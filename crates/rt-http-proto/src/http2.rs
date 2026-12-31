@@ -62,8 +62,8 @@ mod priority;
 #[path = "http2_send.rs"]
 mod send;
 
-use self::abuse::Budget;
 pub use self::abuse::{Abuse, Rates};
+use self::abuse::{Budget, Stall};
 use self::priority::Priority;
 
 pub use self::send::SendError;
@@ -208,8 +208,8 @@ struct Stream {
     /// Data waiting for window, and whether the stream ends after it.
     pending: VecDeque<u8>,
     end_after: bool,
-    /// Since when that data waits and none of it goes.
-    stalled_since_ms: Option<u64>,
+    /// The wait of that data for the window of the stream.
+    stall: Stall,
     priority: Priority,
 }
 
@@ -247,6 +247,8 @@ pub struct Connection {
     /// The last streams that closed, and whether the server reset them.
     closed: VecDeque<(u32, bool)>,
     budget: Budget,
+    /// The wait of the streams for the window of the connection.
+    stall: Stall,
     /// The priorities of streams that have not come.
     early: VecDeque<(u32, Priority)>,
     /// The last stream that had its turn among those that share the window.
@@ -303,6 +305,7 @@ impl Connection {
             away: None,
             closed: VecDeque::new(),
             budget: Budget::new(settings.rates),
+            stall: Stall::default(),
             early: VecDeque::new(),
             last_turn: 0,
         };

@@ -157,6 +157,8 @@ pub(crate) struct Connection {
     running: Rc<Count>,
     /// Since when a piece waits for the socket.
     writing_since_ms: Cell<Option<u64>>,
+    /// The bytes that the client had taken a while after that, or when it had taken enough for the last time.
+    taken: Cell<Option<u64>>,
     /// The client sends no more.
     has_all: Cell<bool>,
     /// The server has closed its side, and what the client still sends is for nobody.
@@ -193,6 +195,7 @@ pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Enter
         uploads: RefCell::default(),
         running: Rc::default(),
         writing_since_ms: Cell::new(None),
+        taken: Cell::new(None),
         has_all: Cell::new(false),
         is_draining: Cell::new(false),
         is_over: Cell::new(false),
@@ -688,6 +691,11 @@ impl Connection {
         Ok(())
     }
 
+    fn begin_write(&self) {
+        self.writing_since_ms.set(Some(self.shared.now_ms()));
+        self.taken.set(None);
+    }
+
     /// Writes what there is until the connection ends.
     async fn write_all(&self, mut writer: Writer<'_>) {
         loop {
@@ -704,7 +712,7 @@ impl Connection {
                 Next::Bytes(output) => (output, false),
                 Next::Sealed(output) => (output, true),
                 Next::Part(part) => {
-                    self.writing_since_ms.set(Some(self.shared.now_ms()));
+                    self.begin_write();
                     self.has_moved.set(true);
                     if self.send(part, &mut writer).await.is_err() {
                         return;
@@ -716,7 +724,7 @@ impl Connection {
                 }
             };
             for piece in output.chunks(PIECE) {
-                self.writing_since_ms.set(Some(self.shared.now_ms()));
+                self.begin_write();
                 self.has_moved.set(true);
                 // One by one: a large body does not need room for all of it once more.
                 let sealed =

@@ -1,7 +1,8 @@
 //! What a client of HTTP/2 may make the server do for nothing: a budget for each second of the frames that
 //! cost the server more than the client, and the time that an answer waits for a client that does not read it.
 
-use super::{Connection, Event, code};
+use super::{Connection, Event, Stream, code};
+use crate::limits::MIN_PROGRESS;
 
 const MS_PER_SECOND: u64 = 1_000;
 /// The updates of the windows that a client may send for each frame of data: one for the stream and one for the
@@ -54,6 +55,33 @@ pub enum Abuse {
 impl Abuse {
     /// How many there are.
     pub const COUNT: usize = Abuse::Stalls as usize + 1;
+}
+
+/// Since when some data waits for a client that does not open its window, and what has gone meanwhile.
+#[derive(Debug, Default)]
+pub(super) struct Stall {
+    since_ms: Option<u64>,
+    sent: usize,
+}
+
+impl Stall {
+    pub(super) fn begin(&mut self, now_ms: u64) {
+        if self.since_ms.is_none() {
+            *self = Stall { since_ms: Some(now_ms), sent: 0 };
+        }
+    }
+
+    /// Notes data that went. A few bytes do not end the wait: a client could open its window one by one for ever.
+    pub(super) fn send(&mut self, bytes: usize) {
+        self.sent = self.sent.saturating_add(bytes);
+        if self.sent >= MIN_PROGRESS {
+            *self = Stall::default();
+        }
+    }
+
+    fn is_since(&self, since_ms: u64) -> bool {
+        self.since_ms.is_some_and(|at| at <= since_ms)
+    }
 }
 
 /// The frames that a client may still send: a second of them, which comes back as the time passes.
@@ -125,21 +153,24 @@ impl Connection {
     /// Since when an answer waits for a client that does not open its window; the oldest one.
     #[must_use]
     pub fn stalled_since_ms(&self) -> Option<u64> {
-        self.streams.values().filter_map(|stream| stream.stalled_since_ms).min()
+        let own = self.streams.values().map(|stream| &stream.stall);
+        own.chain([&self.stall]).filter_map(|stall| stall.since_ms).min()
     }
 
     /// Resets the streams whose answers wait for the client since `since_ms` or before.
     pub fn reset_stalled(&mut self, since_ms: u64) -> Vec<Event> {
-        let is_old = |at: Option<u64>| at.is_some_and(|at| at <= since_ms);
-        let old: Vec<u32> = self
-            .streams
-            .iter()
-            .filter(|(_, stream)| is_old(stream.stalled_since_ms))
-            .map(|(id, _)| *id)
-            .collect();
+        let is_whole = self.stall.is_since(since_ms);
+        let is_old = |stream: &Stream| {
+            stream.stall.is_since(since_ms) || is_whole && stream.waits_for_connection()
+        };
+        let old: Vec<u32> =
+            self.streams.iter().filter(|(_, stream)| is_old(stream)).map(|(id, _)| *id).collect();
         let mut events = Vec::new();
         for stream in old {
             self.end_with(stream, code::CANCEL, &mut events);
+        }
+        if is_whole {
+            self.stall = Stall::default();
         }
         events
     }

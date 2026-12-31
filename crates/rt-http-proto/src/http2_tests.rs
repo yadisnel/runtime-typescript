@@ -626,14 +626,14 @@ fn an_answer_that_its_client_does_not_read_is_reset() {
         c.conn.respond(stream, 200, &[], b"hello").expect("open");
     }
     assert_eq!(c.conn.stalled_since_ms(), Some(1_000));
-    // It reads something of the first one.
+    // A byte of the first one does not end its wait, and the rest of it does.
     c.conn.set_time(3_000);
     c.conn.feed(&raw(kind::WINDOW_UPDATE, 0, 1, &1_u32.to_be_bytes()));
+    assert_eq!(c.conn.stalled_since_ms(), Some(1_000));
+    c.conn.feed(&raw(kind::WINDOW_UPDATE, 0, 1, &9_u32.to_be_bytes()));
     assert_eq!(c.conn.stalled_since_ms(), Some(2_000));
     assert_eq!(c.conn.reset_stalled(1_999), []);
     assert_eq!(c.conn.reset_stalled(2_000), [Event::Reset { stream: 3, code: code::CANCEL }]);
-    // The rest of the first one goes, and nothing waits.
-    c.conn.feed(&raw(kind::WINDOW_UPDATE, 0, 1, &9_u32.to_be_bytes()));
     assert_eq!((c.conn.stalled_since_ms(), c.conn.abuse()), (None, None));
 }
 

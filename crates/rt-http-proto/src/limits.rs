@@ -11,6 +11,10 @@ pub const MAX_PIPELINED: usize = 100;
 /// would fill the memory with its answers.
 pub const MAX_OUTPUT: usize = 1 << 20;
 
+/// The fewest bytes that a client takes in each idle time while an answer waits for it. One that takes less holds the
+/// memory of the answer, and the slowest link that anybody uses takes much more.
+pub const MIN_PROGRESS: usize = 8 << 10;
+
 /// The times of the connections of a server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timeouts {

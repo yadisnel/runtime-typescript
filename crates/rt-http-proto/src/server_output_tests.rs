@@ -158,3 +158,95 @@ fn output_that_waits_for_a_window_does_not_stop_the_reads() {
     assert_eq!(ended, [1, 3, 5]);
     assert!(data[&1] == large(1) && data[&3] == large(3) && data[&5] == b"small");
 }
+
+/// The time of each update of the windows in the tests of a client that opens them little by little.
+const STEP_MS: u64 = limits::IDLE_TIMEOUT_MS - 1_000;
+
+#[test]
+fn output_does_not_wait_for_a_window_that_opens_byte_by_byte() {
+    let mut c = http2(0);
+    let found = c.feed(&get(1), 0);
+    assert_eq!(answer(&mut c, found, body_of), 1);
+    let mut cancelled = Vec::new();
+    for step in 1..=10 {
+        let now = step * STEP_MS;
+        cancelled.extend(c.expire(now));
+        c.feed(&update(1, 1), now);
+    }
+    assert_eq!(cancelled, [Incoming::Cancelled { id: 1 }]);
+}
+
+#[test]
+fn output_of_a_slow_client_that_reads_is_not_cut() {
+    let mut c = http2(0);
+    let found = c.feed(&get(1), 0);
+    assert_eq!(answer(&mut c, found, body_of), 1);
+    let mut output = Vec::new();
+    for step in 1..=6 {
+        let now = step * STEP_MS;
+        assert_eq!(c.expire(now), []);
+        c.feed(&update(1, 10_000), now);
+        output.extend(c.take_output());
+    }
+    assert_eq!(data_of(&output).0[&1], body_of(1));
+}
+
+#[test]
+fn output_does_not_wait_for_a_connection_that_opens_byte_by_byte() {
+    let mut c = http2(WIDEST);
+    for stream in [1, 3, 5] {
+        let found = c.feed(&get(stream), 0);
+        assert_eq!(answer(&mut c, found, body_of), 1);
+    }
+    let mut cancelled = Vec::new();
+    for step in 1..=10 {
+        let now = step * STEP_MS;
+        cancelled.extend(c.expire(now));
+        c.feed(&update(0, 1), now);
+    }
+    // The first one fits in the window that a connection begins with.
+    assert_eq!(cancelled, [3, 5].map(|id| Incoming::Cancelled { id }));
+    // Nothing waits, so there is no time for it.
+    assert_eq!(c.deadline_ms(), 10 * STEP_MS + limits::IDLE_TIMEOUT_MS);
+}
+
+#[test]
+fn output_that_waits_for_that_of_other_streams_is_not_cut() {
+    let mut c = http2(WIDEST);
+    for stream in [1, 3, 5] {
+        let found = c.feed(&get(stream), 0);
+        assert_eq!(answer(&mut c, found, body_of), 1);
+    }
+    let mut output = c.take_output();
+    for step in 1..=12 {
+        let now = step * STEP_MS;
+        assert_eq!(c.expire(now), [], "{step}");
+        c.feed(&update(0, 10_000), now);
+        output.extend(c.take_output());
+    }
+    let (data, ended) = data_of(&output);
+    assert_eq!(ended, [1, 3, 5]);
+    assert!(ended.iter().all(|stream| data[stream] == body_of(*stream)));
+}
+
+#[test]
+fn output_that_ends_or_that_has_all_gone_has_no_least() {
+    let mut c = http2(0);
+    let found = c.feed(&get(1), 0);
+    assert_eq!(answer(&mut c, found, |_| vec![1; 500]), 1);
+    assert_eq!(c.expire(STEP_MS), []);
+    c.feed(&update(1, 500), STEP_MS);
+    assert_eq!(data_of(&c.take_output()).1, [1]);
+    // A body in chunks that has nothing to send waits for its program, whatever its client has taken.
+    let found = c.feed(&[get(3), update(3, 100)].concat(), STEP_MS);
+    assert_eq!(found.len(), 1);
+    c.start_stream(3, 200, &[]);
+    c.stream(3, b"event");
+    assert_eq!(data_of(&c.take_output()).0[&3], b"event");
+    for step in 2..=10 {
+        c.touch(step * STEP_MS);
+        assert_eq!(c.expire(step * STEP_MS), []);
+    }
+    c.stream(3, b"event");
+    assert_eq!(data_of(&c.take_output()).0[&3], b"event");
+}

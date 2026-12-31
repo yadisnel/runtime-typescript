@@ -2,7 +2,7 @@
 //! allow (RFC 9113, section 5.2).
 
 use super::priority::PRIORITY;
-use super::{Connection, code, flag, frame, kind};
+use super::{Connection, Stall, Stream, code, flag, frame, kind};
 use crate::fields::{Answer, CONTENT_LENGTH};
 use crate::hpack::Field;
 
@@ -11,6 +11,13 @@ use crate::hpack::Field;
 pub enum SendError {
     /// The stream is not open for sending (unknown, reset, or already ended).
     Closed,
+}
+
+impl Stream {
+    /// Whether data waits that its own window lets go.
+    pub(super) fn waits_for_connection(&self) -> bool {
+        !self.pending.is_empty() && self.send_window > 0
+    }
 }
 
 impl Connection {
@@ -187,6 +194,7 @@ impl Connection {
 
     /// Writes the data that the windows allow, the most urgent first (RFC 9218, section 10).
     pub(super) fn flush(&mut self) {
+        let now = self.now_ms();
         for (whole, mut shared) in self.turns() {
             for id in whole {
                 while self.send_frame(id) {}
@@ -197,6 +205,11 @@ impl Connection {
                     shared.push_back(id);
                 }
             }
+        }
+        if self.streams.values().any(Stream::waits_for_connection) {
+            self.stall.begin(now);
+        } else {
+            self.stall = Stall::default();
         }
     }
 
@@ -210,7 +223,11 @@ impl Connection {
         let waiting = i64::try_from(s.pending.len()).unwrap_or(i64::MAX);
         let size = max.min(s.send_window).min(self.send_window).min(waiting).max(0);
         if size == 0 && waiting > 0 {
-            s.stalled_since_ms.get_or_insert(now);
+            if s.waits_for_connection() {
+                s.stall = Stall::default();
+            } else {
+                s.stall.begin(now);
+            }
             return false;
         }
         if waiting == 0 && !s.end_after {
@@ -219,7 +236,11 @@ impl Connection {
         let chunk: Vec<u8> = s.pending.drain(..usize::try_from(size).unwrap_or(0)).collect();
         s.send_window -= size;
         self.send_window -= size;
-        s.stalled_since_ms = None;
+        s.stall.send(chunk.len());
+        self.stall.send(chunk.len());
+        if s.pending.is_empty() {
+            s.stall = Stall::default();
+        }
         let (is_empty, is_last) = (s.pending.is_empty(), s.pending.is_empty() && s.end_after);
         frame(&mut self.out, kind::DATA, if is_last { flag::END_STREAM } else { 0 }, id, &chunk);
         self.budget.sent_data();

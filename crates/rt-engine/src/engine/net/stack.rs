@@ -506,6 +506,19 @@ impl ConnectedSocket {
         unsafe { self.csi().get_sockopt(level, optname, data, len) }
     }
 
+    /// How many bytes the peer has acknowledged since the connection began, as `TCP_INFO` counts them; none for a
+    /// socket of another protocol.
+    pub fn acknowledged_bytes(&self) -> Option<u64> {
+        const IPPROTO_TCP: i32 = 6;
+        const TCP_INFO: i32 = 11;
+        /// Where `tcpi_bytes_acked` is in `struct tcp_info` (linux/tcp.h).
+        const ACKED: usize = 120;
+        let mut info = [0u8; ACKED + size_of::<u64>()];
+        // SAFETY: `info` is a live array of `info.len()` writable bytes.
+        unsafe { self.get_sockopt(IPPROTO_TCP, TCP_INFO, info.as_mut_ptr(), info.len()) }.ok()?;
+        info[ACKED..].try_into().ok().map(u64::from_ne_bytes)
+    }
+
     /// The local address of the connection.
     pub fn local_address(&self) -> SocketAddress {
         self.csi().local_address()

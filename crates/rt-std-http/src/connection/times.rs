@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use rt_abi::request_entry::Left;
 use rt_http_proto::http2::Abuse;
+use rt_http_proto::limits::MIN_PROGRESS;
 use rt_http_proto::server::Response;
 use rt_runtime::{Alarm, Stopper};
 
@@ -12,6 +13,9 @@ use super::{ARRIVING, Asked, Connection, GATEWAY_TIMEOUT, LINGER_MS, REQUEST_TIM
 use crate::security::Allowed;
 use crate::traffic;
 use crate::upload::BAD_REQUEST;
+
+/// The part of the idle time after which a write that waits is looked at for the first time. Most of them end before.
+const FIRST_LOOK: u64 = 8;
 
 impl Connection {
     /// Answers the requests whose program is late, which goes on alone.
@@ -41,7 +45,9 @@ impl Connection {
     /// When the client is late with what it reads or sends, or the program with an answer.
     fn deadline_ms(&self) -> u64 {
         let idle_ms = self.shared.options.limits.connections.timeouts.idle_ms;
-        let writing = self.writing_since_ms.get().map_or(u64::MAX, |since| since.saturating_add(idle_ms));
+        // The first look says from where to count what the client takes.
+        let time = if self.taken.get().is_some() { idle_ms } else { idle_ms / FIRST_LOOK };
+        let writing = self.writing_since_ms.get().map_or(u64::MAX, |since| since.saturating_add(time));
         let usual = self.shared.options.limits.request_ms;
         let answers = self.answers.borrow().iter().map(|asked| asked.late_ms(usual)).min().unwrap_or(u64::MAX);
         let ends = self.idle_end_ms().unwrap_or(u64::MAX);
@@ -61,6 +67,32 @@ impl Connection {
             || self.streams.borrow().keys().any(|&id| protocol.takes_more(id) == Some(true))
     }
 
+    /// Whether the client of a write that waits takes [`MIN_PROGRESS`] bytes in each idle time. The write itself ends when
+    /// the system has all of a piece, which says nothing of a client that reads it slowly.
+    fn is_client_taking(&self, now: u64, stopper: &Stopper) -> bool {
+        let Some(since) = self.writing_since_ms.get() else {
+            return true;
+        };
+        let idle_ms = self.shared.options.limits.connections.timeouts.idle_ms;
+        let Some(before) = self.taken.get() else {
+            if since.saturating_add(idle_ms / FIRST_LOOK) <= now {
+                self.taken.set(Some(stopper.acknowledged_bytes().unwrap_or(0)));
+            }
+            return true;
+        };
+        if now < since.saturating_add(idle_ms) {
+            return true;
+        }
+        let taken = stopper.acknowledged_bytes().unwrap_or(0);
+        if taken.saturating_sub(before) < MIN_PROGRESS as u64 {
+            return false;
+        }
+        self.writing_since_ms.set(Some(now));
+        self.taken.set(Some(taken));
+        self.protocol.borrow_mut().touch(now);
+        true
+    }
+
     /// Ends what the client is late with. The alarm goes with the time when it rings: a later deadline does not move it.
     pub(super) fn poll_time(&self, context: &mut Context<'_>, (alarm, rings_ms): &mut (Alarm, u64), stopper: &Stopper) {
         let deadline = self.deadline_ms();
@@ -74,8 +106,7 @@ impl Connection {
         *rings_ms = u64::MAX;
         self.has_moved.set(true);
         let now = self.shared.now_ms();
-        let idle_ms = self.shared.options.limits.connections.timeouts.idle_ms;
-        if self.writing_since_ms.get().is_some_and(|since| since.saturating_add(idle_ms) <= now) {
+        if !self.is_client_taking(now, stopper) {
             stopper.stop_writing();
             return;
         }

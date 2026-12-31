@@ -399,6 +399,12 @@ impl Stopper {
         self.0.borrow_mut().shutdown_input();
     }
 
+    /// How many bytes the peer has acknowledged since the connection began; none when the system does not say.
+    #[must_use]
+    pub fn acknowledged_bytes(&self) -> Option<u64> {
+        self.0.borrow().acknowledged_bytes()
+    }
+
     /// Writes no more: the write that waits and the ones after it fail.
     pub fn stop_writing(&self) {
         self.0.borrow_mut().shutdown_output();

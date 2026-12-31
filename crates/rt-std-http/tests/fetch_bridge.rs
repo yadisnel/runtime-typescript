@@ -411,6 +411,25 @@ fn the_client_of_a_request(server: &Server) {
     assert!(headers.contains(&"strict-transport-security: max-age=31536000".to_owned()), "{headers:?}");
 }
 
+/// A client that takes longer than the idle time for each piece of an answer, and reads all the time, gets it whole.
+fn a_client_that_reads_slowly(server: &Server) {
+    const STEP: usize = 100_000;
+    let film = film();
+    let mut connection = connect(server).into_inner();
+    let request = "GET /_a/b.22222222.png HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n";
+    connection.write_all(request.as_bytes()).expect("the request");
+    let mut all = Vec::new();
+    loop {
+        let before = all.len();
+        (&mut connection).take(STEP as u64).read_to_end(&mut all).expect("the connection goes on");
+        if all.len() - before < STEP {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert!(all.ends_with(&film), "{} bytes", all.len());
+}
+
 /// Also the answers that no program sees are protected.
 fn the_headers_that_protect(server: &Server) {
     let mut connection = connect(server);
@@ -933,6 +952,7 @@ pub fn main() {
     a_request_with_a_time_of_its_own(&server);
     a_client_that_leaves_before_its_answer(&server);
     clients_that_are_late(&server);
+    a_client_that_reads_slowly(&server);
     requests_of_http2(&server);
     clients_of_http2_that_abuse(&server);
     assets_of_the_executable_and_of_a_file(&server);
