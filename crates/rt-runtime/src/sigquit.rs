@@ -19,7 +19,8 @@ fn write_stack() {
 
 /// Writes the requests of this core. It runs between two tasks, so a core that is busy writes them when it ends its turn.
 fn write_requests() {
-    eprint!("rt: {}: {}", core_id(), requests::report(Instant::now()));
+    let requests = requests::report(Instant::now());
+    rt_abi::console_entry::complain(&format!("rt: {}: {}", core_id(), requests.trim_end()));
 }
 
 /// Makes this core take the signal; every core calls it before the program runs.

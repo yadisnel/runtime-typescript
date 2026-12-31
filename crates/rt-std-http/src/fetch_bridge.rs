@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::{Duration, Instant};
 
+use rt_abi::console_entry::complain;
 use rt_abi::request_entry::{Exchange, Failure, Left, Reply};
 use rt_engine::engine::core::sleep::sleep_steady;
 use rt_gc::{Arena, TaskKind};
@@ -183,7 +184,7 @@ async fn keep(served: &'static Served) {
                 if last.as_ref().is_some_and(|last| *last != read)
                     && let Err(error) = read.as_ref().map_err(Clone::clone).and_then(|texts| files.serve(texts))
                 {
-                    eprintln!("warning: the server goes on with the certificate that it has: {error}");
+                    complain(&format!("warning: the server goes on with the certificate that it has: {error}"));
                 }
                 last = Some(read);
                 let _ = sleep_steady(FILES_PAUSE).await;
@@ -196,13 +197,13 @@ async fn keep(served: &'static Served) {
                 let before = renewing.status.clone();
                 let (wait, lines) = renewing.step(now()).await;
                 for line in lines {
-                    eprintln!("{line}");
+                    complain(&line);
                 }
                 let status = renewing.status.clone();
                 if status != before
                     && let Ok(Err(error)) = spawn_blocking(move || status.write(storage)).await
                 {
-                    eprintln!("warning: `rt tls status` has old data: {error}");
+                    complain(&format!("warning: `rt tls status` has old data: {error}"));
                 }
                 let _ = sleep_steady(wait).await;
             }
@@ -220,7 +221,7 @@ async fn accept_all(listener: &Listener, drain: &Rc<Drain>, shared: Rc<Shared>) 
             // A handover ends the listener, and other errors are of this one connection or pass when others close.
             Err(error) if error.kind() == io::ErrorKind::ConnectionAborted => break,
             Err(error) => {
-                eprintln!("error: a connection was not accepted: {error}");
+                complain(&format!("error: a connection was not accepted: {error}"));
                 // Without descriptors, the next one would fail at once.
                 let _ = sleep_steady(ACCEPT_PAUSE).await;
             }
@@ -238,7 +239,7 @@ async fn finish(drain: &Drain, limit: Duration) {
     )
     .await;
     if drain.open() > 0 {
-        eprintln!("warning: {} connections did not finish in {limit:?}", drain.open());
+        complain(&format!("warning: {} connections did not finish in {limit:?}", drain.open()));
     }
 }
 
@@ -391,7 +392,7 @@ async fn made(
     if let Err(Failure { stack, .. }) = &ended
         && !stack.is_empty()
     {
-        rt_abi::console_entry::complain(&format!("error: {} failed: {stack}", under_way.name()));
+        complain(&format!("error: {} failed: {stack}", under_way.name()));
     }
     (ended_with(ended, &exchange, options, accept.as_deref()), exchange.nonce())
 }

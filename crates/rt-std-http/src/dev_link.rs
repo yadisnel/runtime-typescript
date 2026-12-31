@@ -35,7 +35,7 @@ pub(crate) fn follow(socket: String) {
 /// until one of them ends.
 pub(crate) async fn pass(page: &Connection, socket: &str) {
     if let Err(error) = between(page, Path::new(socket)).await {
-        eprintln!("warning: a page has no connection with `rt dev`: {error}");
+        rt_abi::console_entry::complain(&format!("warning: a page has no connection with `rt dev`: {error}"));
     }
 }
 

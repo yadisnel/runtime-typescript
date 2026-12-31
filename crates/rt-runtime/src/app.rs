@@ -136,7 +136,7 @@ mod on_cores {
         });
         let errors = errors.await;
         for error in &errors {
-            eprintln!("error: {}: {error}", crate::core_id());
+            rt_abi::console_entry::complain(&format!("error: {}: {error}", crate::core_id()));
         }
         errors.is_empty()
     }
@@ -145,7 +145,7 @@ mod on_cores {
     fn reload() {
         crate::spawn(async {
             for error in run(Step::Reload).await {
-                eprintln!("error: {}: {error}", crate::core_id());
+                rt_abi::console_entry::complain(&format!("error: {}: {error}", crate::core_id()));
             }
         });
     }

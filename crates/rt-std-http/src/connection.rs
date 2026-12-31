@@ -174,7 +174,7 @@ pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Enter
     let (kind, settings) = (shared.options.protocol, shared.options.limits.connections);
     let tls = shared.options.https.map(|https| Secure::new(https.site.config())).transpose();
     let Ok(tls) = tls else {
-        eprintln!("error: a connection has no TLS: the system gave no random bytes");
+        rt_abi::console_entry::complain("error: a connection has no TLS: the system gave no random bytes");
         let _ = stream.close().await;
         return;
     };
