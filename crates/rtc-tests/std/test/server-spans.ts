@@ -12,7 +12,7 @@ export async function run(): Promise<string> {
   const goOn: (() => void)[] = [];
   tracing.isExported = true;
   tracing.export = ({ parentId }) => {
-    lines.push(`a span without a parent: ${parentId === ""}`);
+    lines.push(`a span without a parent: ${parentId === 0}`);
   };
   const answer = async (ctx: Ctx): Promise<Response> => {
     lines.push(`in the request: ${trace.current() !== undefined}`);
