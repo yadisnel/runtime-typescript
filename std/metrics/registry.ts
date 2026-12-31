@@ -41,6 +41,17 @@ const LIMIT_LABEL = "le";
 /** Goes between the values of the labels in the key of a series. */
 const BETWEEN = "\u{0}";
 
+/** The key of a series. Two lists of values never have the same one. */
+export function keyOf(values: readonly string[]): string {
+  const [only] = values;
+  if (values.length === 1 && only !== undefined) {
+    return only;
+  }
+  return values.some((value) => value.includes(BETWEEN))
+    ? JSON.stringify(values)
+    : values.join(BETWEEN);
+}
+
 function check(shape: Shape): void {
   if (!METRIC_NAME.test(shape.name)) {
     throw badMetric(`"${shape.name}" is not the name of a metric`);
@@ -97,7 +108,7 @@ export class Metric {
     if (labels !== undefined && labels.size !== names.length) {
       throw badMetric(`"${this.shape.name}" has only the labels it declares: ${names.join(", ")}`);
     }
-    const key = values.join(BETWEEN);
+    const key = keyOf(values);
     return this.#series.get(key) ?? this.#made(key, values);
   }
 

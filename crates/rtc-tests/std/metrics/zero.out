@@ -1,0 +1,2 @@
+pairs_total{one="a0b",other="c"} 2
+pairs_total{one="a",other="b0c"} 2

@@ -1,6 +1,6 @@
 // The numbers of every core together, in the text format of Prometheus 0.0.4.
 
-import type { Aggregate, Family, Series } from "./registry.ts";
+import { type Aggregate, type Family, keyOf, type Series } from "./registry.ts";
 
 function joined(one: f64, other: f64, aggregate: Aggregate): f64 {
   switch (aggregate) {
@@ -28,33 +28,30 @@ function add(to: Series, from: Series, family: Family): void {
   }
 }
 
-function isSameSeries(one: Series, other: Series): boolean {
-  return one.values.every((value, at) => value === other.values[at]);
-}
-
 function copyOf(series: Series): Series {
   return { ...series, inBucket: [...series.inBucket] };
 }
 
 /** One family for each name, with the numbers of all the cores. */
 export function merged(cores: readonly (readonly Family[])[]): Family[] {
-  const all = new Map<string, Family>();
+  const all = new Map<string, { shape: Family["shape"]; series: Map<string, Series> }>();
   for (const family of cores.flat()) {
-    const own = all.get(family.shape.name);
-    if (own === undefined) {
-      all.set(family.shape.name, { shape: family.shape, series: family.series.map(copyOf) });
-      continue;
-    }
+    const own = all.get(family.shape.name) ?? { shape: family.shape, series: new Map() };
+    all.set(family.shape.name, own);
     for (const series of family.series) {
-      const same = own.series.find((other) => isSameSeries(other, series));
+      const key = keyOf(series.values);
+      const same = own.series.get(key);
       if (same === undefined) {
-        own.series.push(copyOf(series));
+        own.series.set(key, copyOf(series));
       } else {
         add(same, series, family);
       }
     }
   }
-  return [...all.values()].sort((one, other) => one.shape.name < other.shape.name ? -1 : 1);
+  const families = [...all.values()];
+  return families
+    .map(({ shape, series }) => ({ shape, series: [...series.values()] }))
+    .sort((one, other) => one.shape.name < other.shape.name ? -1 : 1);
 }
 
 function numberText(value: f64): string {
