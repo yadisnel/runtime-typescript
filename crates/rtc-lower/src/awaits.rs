@@ -132,6 +132,19 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// Runs `expr`, whose value nobody reads. A promise given as an `object` may be settled with a value that is none:
+    /// that is no error where the program only waits for it.
+    pub fn unread(&mut self, expr: &Expr) -> Lower<()> {
+        let Expr::Await(wait) = bare(expr) else { return self.expr(expr).map(|_| ()) };
+        let ty = self.type_at(&wait.arg)?;
+        if !self.cx.members(&ty).contains(&Type::Ptr) {
+            return self.expr(expr).map(|_| ());
+        }
+        let value = self.expr(&wait.arg)?;
+        let any = self.cx.unknown();
+        self.wait_for(value, &any, expr.span()).map(|_| ())
+    }
+
     /// The value of `await arg`, which is `expr`.
     pub fn awaited(&mut self, expr: &Expr, arg: &Expr) -> Lower<Value> {
         let value = self.expr(arg)?;

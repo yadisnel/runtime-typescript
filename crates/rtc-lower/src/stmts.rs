@@ -97,7 +97,7 @@ impl FunctionCx<'_, '_> {
         match stmt {
             Stmt::Empty(_) => Ok(()),
             Stmt::Expr(stmt) if self.append_to_string(&stmt.expr)? => Ok(()),
-            Stmt::Expr(stmt) => self.expr(&stmt.expr).map(|_| ()),
+            Stmt::Expr(stmt) => self.unread(&stmt.expr),
             Stmt::Block(block) if labels.is_empty() => self.block(&block.stmts),
             Stmt::Decl(decl) => self.declaration(decl),
             Stmt::Return(stmt) => {
