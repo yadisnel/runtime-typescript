@@ -20,7 +20,9 @@ use rtc_codegen_common::rt_lines;
 use rtc_comptime::find::find;
 use rtc_ir::printer::print;
 use rtc_lower::coverage::Counted;
-use rtc_lower::{ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, preempt, stack_check};
+use rtc_lower::{
+    ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, module_numbers, preempt, stack_check,
+};
 use rtc_types::ir::{Program, ServerFunction};
 use rtc_types::{APPLICATION, File};
 
@@ -194,6 +196,9 @@ impl Driver<'_> {
             let mut lowered = lower_with(analysis, files, options, (&calls, &workers));
             if lowered.unsupported.is_empty() {
                 inline::run(&mut lowered.program, &lowered.inlined);
+                if release {
+                    module_numbers::run(&mut lowered.program);
+                }
                 frames::run(&mut lowered.program);
                 async_sm::split(&mut lowered.program);
                 preempt::add(&mut lowered.program);
