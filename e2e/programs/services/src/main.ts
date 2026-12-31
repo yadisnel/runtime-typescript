@@ -1,5 +1,6 @@
 // The libraries that speak to a service, each with a real one: `/<service>/<check>` answers what the check saw. The
 // servers are those of `e2e/compose.yaml`, by their names in its network.
+import type { Ctx } from "rt:http";
 import type { NatsClient } from "rt:nats";
 import type { Redis } from "rt:redis";
 
@@ -10,6 +11,7 @@ import * as servers from "./redis_servers.ts";
 import { sessions } from "./sessions.ts";
 import { signIns } from "./sign_in.ts";
 import * as storage from "./storage.ts";
+import * as topics from "./topics.ts";
 
 const STORAGE = new Map<string, (endpoint: string) => Promise<string[]>>([
   ["objects", storage.objects],
@@ -57,6 +59,9 @@ export async function answer(
   if (service.startsWith("mailpit")) {
     return await MAIL.get(check)?.(service);
   }
+  if (service === "topics") {
+    return await topics.shared();
+  }
   if (service === "nats") {
     const run = NATS.get(check);
     return run === undefined
@@ -81,9 +86,14 @@ export async function answer(
   return own === undefined ? undefined : await data.on(url, own);
 }
 
+await topics.share();
+
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, ctx: Ctx): Promise<Response> {
     const [, service = "", check = ""] = new URL(request.url).pathname.split("/");
+    if (service === "join") {
+      return topics.join(ctx);
+    }
     try {
       const lines = await answer(service, check, (name, port) => `${name}:${port}`);
       return lines === undefined

@@ -1,8 +1,10 @@
 // `ws.publish`: the topics of a core, and the channel that takes a message to all of them.
 import type { Bytes } from "../bytes/bytes.ts";
+import type { ChannelBackend } from "../core/backend.ts";
 import { type BroadcastChannel, channel } from "../core/channel.ts";
 
-interface Published {
+/** What `ws.publish` sends, as it goes to other processes. */
+export interface TopicMessage {
   topic: string;
   data: string | Bytes;
 }
@@ -14,15 +16,15 @@ const NAME = "rt:ws";
 
 /** Who gets the messages of each topic on this core. A topic of nobody is not here. */
 const topics: Map<string, Set<Taker>> = new Map();
-let opened: BroadcastChannel<Published> | undefined;
+let opened: BroadcastChannel<TopicMessage> | undefined;
 let isListening = false;
 
-function shared(): BroadcastChannel<Published> {
-  opened ??= channel<Published>(NAME);
+function shared(): BroadcastChannel<TopicMessage> {
+  opened ??= channel<TopicMessage>(NAME);
   return opened;
 }
 
-function deliver({ topic, data }: Published): void {
+function deliver({ topic, data }: TopicMessage): void {
   for (const take of topics.get(topic) ?? []) {
     take(data);
   }
@@ -47,6 +49,20 @@ export function leave(topic: string, take: Taker): void {
   if (takers?.size === 0) {
     topics.delete(topic);
   }
+}
+
+/**
+ * Takes the messages of `ws.publish` to every process that uses the same server, and theirs to this one. A program calls it
+ * once when it starts, before the first topic.
+ * @throws {TypeError} With the code `ERR_CHANNEL_TYPE`, when the topics are already in use.
+ * @example
+ * ```ts
+ * import { redis } from "rt:redis";
+ * ws.share(redis.channels(redis.connect("redis://127.0.0.1:6379")));
+ * ```
+ */
+export function share(backend: ChannelBackend<TopicMessage>): void {
+  opened = channel<TopicMessage>(NAME, { backend });
 }
 
 /**

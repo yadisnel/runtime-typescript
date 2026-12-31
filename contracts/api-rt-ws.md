@@ -112,6 +112,24 @@ function publish(topic: string, data: string | Bytes): Promise<void>;
 
 Copies the message to every core once and to each local subscriber (section 9.4). It is settled when every core has it, and the messages of one core keep their order.
 
+### `ws.share`
+
+```ts
+function share(backend: ChannelBackend<TopicMessage>): void;
+```
+
+Takes what `ws.publish` sends to every process that uses the same server, and theirs to the WebSockets of this one, through
+`redis.channels(client)` or `nats.channels(client)`. A program calls it once when it starts. After the first topic or the
+first message it is a `TypeError` with code `ERR_CHANNEL_TYPE`. What is published while the connection is lost does not come.
+
+### `TopicMessage`
+
+```ts
+interface TopicMessage { topic: string; data: string | Bytes }
+```
+
+What the backend of `ws.share` takes from one process to another.
+
 ### `ClientSocket`
 
 ```ts

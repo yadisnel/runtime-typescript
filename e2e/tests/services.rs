@@ -79,6 +79,16 @@ fn redis_and_valkey_answer_alike() {
 }
 
 #[test]
+fn a_topic_reaches_the_web_sockets_of_three_processes() {
+    for server in ["redis://redis:6379", "nats://nats:4222"] {
+        let shared = [("RT_CORES", "1"), ("TOPICS_SERVER", server)];
+        let others = [Server::start(&PROGRAM, &shared), Server::start(&PROGRAM, &shared)];
+        let peers = others.each_ref().map(|other| other.address.to_string()).join(",");
+        check_with(&[shared[1], ("TOPICS_PEERS", &peers)], "topics", &[("room", "joined ñ 00ff\njoined ñ 00ff")]);
+    }
+}
+
+#[test]
 fn a_cluster_is_followed_while_a_slot_moves() {
     check("redis-cluster", &[("all", "true\ntrue\nundefined 12\n1 OK 2\n1 2,2\n2 2\n3\nOK back")]);
 }
