@@ -2,6 +2,10 @@ WebCryptoAPI/crypto_key_cached_slots.https.any/000	strict::any
 WebCryptoAPI/crypto_key_cached_slots.https.any/001	strict::any
 WebCryptoAPI/historical.any/001	strict::missing-library
 WebCryptoAPI/historical.any/002	strict::missing-library
+encoding/api-basics.any/002	strict::detached-method
+encoding/api-surrogates-utf8.any/000	strict::detached-method
+encoding/streams/readable-writable-properties.any/000	strict::prototype
+encoding/streams/readable-writable-properties.any/001	strict::prototype
 fetch/api/headers/headers-errors.any/012	strict::throw-non-error
 fetch/api/request/request-init-stream.any/011	strict::any
 fetch/api/request/request-keepalive.any/001	strict::any
@@ -33,12 +37,15 @@ streams/readable-byte-streams/general.any/067	strict::unknown-escape	byobRequest
 streams/readable-byte-streams/general.any/068	strict::unknown-escape	byobRequest: unknown
 streams/readable-byte-streams/general.any/069	strict::unknown-escape	byobRequest: unknown
 streams/readable-byte-streams/general.any/070	strict::unknown-escape	byobRequest: unknown
+streams/readable-byte-streams/tee.any/000	strict::prototype
 streams/readable-streams/async-iterator.any/030	strict::any
 streams/readable-streams/bad-underlying-sources.any/021	strict::throw-non-error
 streams/readable-streams/cancel.any/002	strict::any
 streams/readable-streams/default-reader.any/009	strict::any
+streams/readable-streams/general.any/006	strict::free-this
 streams/readable-streams/patched-global.any/002	strict::prototype
 streams/readable-streams/reentrant-strategies.any/006	strict::unknown-escape	controller: ReadableStreamDefaultController<unknown>, pipeToPromise: unknown
+streams/readable-streams/tee.any/000	strict::prototype
 streams/readable-streams/tee.any/012	strict::throw-non-error
 streams/transform-streams/general.any/004	strict::any	c: TransformStreamDefaultController<unknown>
 streams/transform-streams/general.any/005	strict::any	c: TransformStreamDefaultController<unknown>
@@ -51,9 +58,11 @@ streams/transform-streams/reentrant-strategies.any/009	strict::unknown-escape	cl
 streams/transform-streams/reentrant-strategies.any/010	strict::unknown-escape	abortPromise: unknown, controller: TransformStreamDefaultController<unknown>
 streams/writable-streams/bad-strategies.any/005	strict::any
 streams/writable-streams/bad-underlying-sinks.any/007	strict::any
+streams/writable-streams/close.any/018	strict::prototype
 streams/writable-streams/count-queuing-strategy.any/001	strict::prototype	writePromiseB: unknown
 streams/writable-streams/count-queuing-strategy.any/002	strict::prototype	writePromiseB: unknown, writePromiseC: unknown, writePromiseD: unknown
 streams/writable-streams/general.any/008	strict::any
+streams/writable-streams/general.any/011	strict::free-this
 url/historical.any/007	strict::throw-non-error
 url/urlsearchparams-constructor.any/005	strict::prototype
 user-timing/structured-serialize-detail.any/000	strict::any
@@ -70,5 +79,6 @@ webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/00
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/001	strict::prototype
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/002	strict::prototype
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/011	strict::any
+webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/013	strict::prototype
 webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/003	strict::any
 webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/004	strict::any

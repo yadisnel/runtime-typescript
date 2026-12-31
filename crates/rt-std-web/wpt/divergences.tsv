@@ -1,4 +1,5 @@
 FileAPI/blob/Blob-constructor.any/000	A class of rt is no function with a length
+FileAPI/fileReader.any/000	A server has no FileReader: a Blob gives its bytes with promises
 WebCryptoAPI/historical.any/000	A program is no page that came without HTTPS, so it always has crypto.subtle
 dom/abort/event.any/000	JD-025 the reason of a signal may be undefined
 dom/abort/event.any/006	JD-025 the reason of a signal may be undefined

@@ -280,13 +280,12 @@ dom/events/EventTarget-constructible.any/	1 left out	1 TS7019
 dom/events/EventTarget-constructible.any/000	e: Event
 dom/events/EventTarget-constructible.any/001	e: Event
 dom/events/EventTarget-removeEventListener.any/	1 left out	1 TS2769
-encoding/api-basics.any/	3 left out	3 TS7006
+encoding/api-basics.any/	4 left out	3 TS7006, 1 strict::detached-method
 encoding/api-basics.any/000
 encoding/api-basics.any/001
-encoding/api-basics.any/002
 encoding/api-invalid-label.any/	1 left out	1 TS2304
 encoding/api-replacement-encodings.any/000
-encoding/api-surrogates-utf8.any/000
+encoding/api-surrogates-utf8.any/	1 left out	1 strict::detached-method
 encoding/encodeInto-tail-unmodified.any/000
 encoding/encodeInto.any/	4 left out	1 TS2345, 1 TS2740, 1 TS7015, 1 uses MessageChannel
 encoding/iso-2022-jp-decoder.any/	35 left out	35 TS2322
@@ -305,8 +304,7 @@ encoding/streams/decode-split-character.any/	3 left out	3 TS7006
 encoding/streams/decode-utf8.any/	3 left out	2 uses MessageChannel, 1 TS7006
 encoding/streams/encode-bad-chunks.any/	2 left out	1 TS2345, 1 TS7006
 encoding/streams/encode-utf8.any/	1 left out	1 TS7006
-encoding/streams/readable-writable-properties.any/000
-encoding/streams/readable-writable-properties.any/001
+encoding/streams/readable-writable-properties.any/	2 left out	2 strict::prototype
 encoding/textdecoder-arguments.any/000
 encoding/textdecoder-arguments.any/001
 encoding/textdecoder-arguments.any/002
@@ -611,8 +609,7 @@ streams/readable-byte-streams/read-min.any/016
 streams/readable-byte-streams/read-min.any/021
 streams/readable-byte-streams/read-min.any/022	controller: ReadableStreamDefaultController<unknown>
 streams/readable-byte-streams/respond-after-enqueue.any/	3 left out	3 TS18047
-streams/readable-byte-streams/tee.any/	33 left out	16 TS2322, 8 TS18048, 8 TS2345, 1 TS18047
-streams/readable-byte-streams/tee.any/000
+streams/readable-byte-streams/tee.any/	34 left out	16 TS2322, 8 TS18048, 8 TS2345, 1 TS18047, 1 strict::prototype
 streams/readable-streams/async-iterator.any/	23 left out	15 TS18046, 3 TS2722, 3 TS7006, 1 TS18048, 1 strict::any
 streams/readable-streams/async-iterator.any/001
 streams/readable-streams/async-iterator.any/002
@@ -676,9 +673,8 @@ streams/readable-streams/default-reader.any/027
 streams/readable-streams/floating-point-total-queue-size.any/	4 left out	4 TS18048
 streams/readable-streams/from.any/	24 left out	21 TS2339, 2 TS7019, 1 TS2349
 streams/readable-streams/garbage-collection.any/	5 left out	5 uses garbageCollect
-streams/readable-streams/general.any/	15 left out	7 TS2769, 2 TS2304, 1 TS2339, 1 TS2349, 1 TS2510, 1 TS2552, 1 TS7006, 1 TS7009
+streams/readable-streams/general.any/	16 left out	7 TS2769, 2 TS2304, 1 TS2339, 1 TS2349, 1 TS2510, 1 TS2552, 1 TS7006, 1 TS7009, 1 strict::free-this
 streams/readable-streams/general.any/000
-streams/readable-streams/general.any/006
 streams/readable-streams/general.any/010
 streams/readable-streams/general.any/011
 streams/readable-streams/general.any/013
@@ -708,8 +704,7 @@ streams/readable-streams/reentrant-strategies.any/001	controller: ReadableStream
 streams/readable-streams/reentrant-strategies.any/002	controller: ReadableStreamDefaultController<unknown>
 streams/readable-streams/reentrant-strategies.any/003	controller: ReadableStreamDefaultController<unknown>
 streams/readable-streams/reentrant-strategies.any/004	controller: ReadableStreamDefaultController<unknown>
-streams/readable-streams/tee.any/	13 left out	9 TS18048, 1 TS2322, 1 TS2339, 1 TS2741, 1 strict::throw-non-error
-streams/readable-streams/tee.any/000
+streams/readable-streams/tee.any/	14 left out	9 TS18048, 1 TS2322, 1 TS2339, 1 TS2741, 1 strict::prototype, 1 strict::throw-non-error
 streams/readable-streams/tee.any/001
 streams/readable-streams/tee.any/002
 streams/readable-streams/tee.any/004
@@ -837,7 +832,7 @@ streams/writable-streams/bad-underlying-sinks.any/005
 streams/writable-streams/bad-underlying-sinks.any/006	rejectSinkWritePromise: (reason?: unknown) => void
 streams/writable-streams/bad-underlying-sinks.any/013
 streams/writable-streams/byte-length-queuing-strategy.any/	1 left out	1 TS2739
-streams/writable-streams/close.any/	6 left out	6 TS2322
+streams/writable-streams/close.any/	7 left out	6 TS2322, 1 strict::prototype
 streams/writable-streams/close.any/002	controller: WritableStreamDefaultController
 streams/writable-streams/close.any/003
 streams/writable-streams/close.any/004
@@ -850,7 +845,6 @@ streams/writable-streams/close.any/011
 streams/writable-streams/close.any/014	events: unknown
 streams/writable-streams/close.any/015	events: unknown
 streams/writable-streams/close.any/016	events: unknown
-streams/writable-streams/close.any/018
 streams/writable-streams/close.any/019
 streams/writable-streams/close.any/020
 streams/writable-streams/close.any/021
@@ -877,7 +871,7 @@ streams/writable-streams/floating-point-total-queue-size.any/001	x: number
 streams/writable-streams/floating-point-total-queue-size.any/002	x: number
 streams/writable-streams/floating-point-total-queue-size.any/003	x: number
 streams/writable-streams/garbage-collection.any/	1 left out	1 uses garbageCollect
-streams/writable-streams/general.any/	3 left out	1 TS2532, 1 TS7034, 1 strict::any
+streams/writable-streams/general.any/	4 left out	1 TS2532, 1 TS7034, 1 strict::any, 1 strict::free-this
 streams/writable-streams/general.any/000
 streams/writable-streams/general.any/001
 streams/writable-streams/general.any/002
@@ -887,7 +881,6 @@ streams/writable-streams/general.any/005
 streams/writable-streams/general.any/006
 streams/writable-streams/general.any/007
 streams/writable-streams/general.any/010
-streams/writable-streams/general.any/011
 streams/writable-streams/general.any/012
 streams/writable-streams/general.any/013	events: unknown
 streams/writable-streams/general.any/015
@@ -1036,11 +1029,10 @@ webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/00
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/008
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/010
 webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/011
-webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/	11 left out	3 TS18048, 3 TS2532, 2 strict::prototype, 1 TS18046, 1 TS2348, 1 strict::any
+webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/	12 left out	3 TS18048, 3 TS2532, 3 strict::prototype, 1 TS18046, 1 TS2348, 1 strict::any
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/009
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/010
 webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/012
-webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/013
 webidl/ecmascript-binding/es-exceptions/DOMException-is-error.any/	1 left out	1 TS2550
 webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/	7 left out	3 TS2532, 2 strict::any, 1 TS18048, 1 uses document
 webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/000
