@@ -41,7 +41,25 @@ pub fn to_radix(x: f64, radix: u32) -> Result<String, RangeError> {
     if radix == 10 || !x.is_finite() || x == 0.0 {
         return Ok(to_string(x));
     }
-    Ok(double_to_radix(x, radix))
+    Ok(whole_to_radix(x, radix).unwrap_or_else(|| double_to_radix(x, radix)))
+}
+
+/// `x.toString(radix)` of a whole number that the double holds with every digit, or `None` for another one.
+fn whole_to_radix(x: f64, radix: u32) -> Option<String> {
+    let (mut left, radix) = (rt_jsnum::number::whole(x.abs())?, u64::from(radix));
+    // As many digits as bits, in base 2, and the sign.
+    let mut digits = [0; 54];
+    let mut start = digits.len();
+    while left > 0 {
+        start -= 1;
+        digits[start] = DIGITS[usize::try_from(left % radix).ok()?];
+        left /= radix;
+    }
+    if x < 0.0 {
+        start -= 1;
+        digits[start] = b'-';
+    }
+    std::str::from_utf8(&digits[start..]).ok().map(str::to_owned)
 }
 
 /// The digits of every radix.
@@ -285,4 +303,31 @@ pub fn to_precision(x: f64, precision: Option<u32>) -> Result<String, RangeError
         format!("0.{}{text}", "0".repeat(usize::try_from(-e - 1).unwrap_or(0)))
     };
     Ok(format!("{sign}{body}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{double_to_radix, whole_to_radix};
+
+    /// The numbers of a sequence with 1 to 53 bits, the last one that is exact included.
+    fn wholes() -> impl Iterator<Item = f64> {
+        let bits = (11..64).map(|shift| (0x9e37_79b9_7f4a_7c15_u64.rotate_left(shift) | 1) >> shift | 1);
+        bits.chain([(1 << 53) - 1]).map(|whole| whole.to_string().parse().unwrap())
+    }
+
+    #[test]
+    fn a_whole_number_has_the_same_digits_by_either_way() {
+        for radix in 2..=36 {
+            for x in wholes().flat_map(|whole| [whole, -whole]) {
+                assert_eq!(whole_to_radix(x, radix), Some(double_to_radix(x, radix)), "{x} in base {radix}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_fraction_and_a_number_past_the_precision_are_no_whole_numbers() {
+        for x in [0.5, -1.25, 9_007_199_254_740_992.0, -9_007_199_254_740_992.0, 1e300] {
+            assert_eq!(whole_to_radix(x, 16), None, "{x}");
+        }
+    }
 }

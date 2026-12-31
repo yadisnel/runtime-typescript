@@ -102,18 +102,24 @@ pub fn to_string(x: f64) -> String {
     of_digits(x)
 }
 
+/// The integer that `x`, which is not negative, is, when no other one is the same `f64`.
+#[must_use]
+pub fn whole(x: f64) -> Option<u64> {
+    /// Every integer under it is a `f64`.
+    const INTEGERS: f64 = (1u64 << f64::MANTISSA_DIGITS) as f64;
+    (x < INTEGERS && x.trunc() == x).then_some(x as u64)
+}
+
 /// What [`of_digits`] gives for the integers and for the numbers with few decimals, which are nearly all that a program
 /// writes, without looking for their shortest digits.
 fn short(x: f64) -> Option<String> {
-    /// Every integer under it is a `f64`.
-    const INTEGERS: f64 = (1u64 << f64::MANTISSA_DIGITS) as f64;
     /// Two numbers of 15 digits or fewer are never the same `f64`, so one that reads back as `x` is the shortest.
     const FIFTEEN_DIGITS: f64 = 1e15;
     const POWERS: [f64; 4] = [1e1, 1e2, 1e3, 1e4];
     let sign = if x < 0.0 { "-" } else { "" };
     let x = x.abs();
-    if x < INTEGERS && x.trunc() == x {
-        let whole = (x as u64).to_string();
+    if let Some(whole) = whole(x) {
+        let whole = whole.to_string();
         return Some(if sign.is_empty() { whole } else { sign.to_owned() + &whole });
     }
     for (power, places) in POWERS.into_iter().zip(1..) {
