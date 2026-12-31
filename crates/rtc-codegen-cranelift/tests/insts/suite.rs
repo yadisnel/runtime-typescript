@@ -23,7 +23,7 @@ mod smtp_server;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
 use rt_abi::log_entry;
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenOptions, ObjectFile, Target};
@@ -74,8 +74,12 @@ fn clock() -> i64 {
 /// timers.
 const CLOCKS: rt_abi::time_entry::Clocks = rt_abi::time_entry::Clocks {
     now: || 1_797_961_506_123_456_789 + rtc_codegen_harness::timer_time(),
-    monotonic: || 1_000_000_000 + rtc_codegen_harness::timer_time(),
+    monotonic: || 1_000_000_000 + LOADING.load(Ordering::Relaxed) + rtc_codegen_harness::timer_time(),
 };
+/// The nanoseconds between the start of the core and that of the program, once it is loaded.
+static LOADING: AtomicI64 = AtomicI64::new(0);
+const LOADING_TIME: i64 = 1_000_000;
+
 thread_local! {
     /// What the program wrote with `console`.
     static WRITTEN: RefCell<String> = const { RefCell::new(String::new()) };
@@ -143,6 +147,7 @@ fn run(backend: &dyn Backend, (path, source): (&Path, &str), build: Build) -> us
     let (_, own) = objects.into_iter().find(|(target, _)| *target == HOST).expect("this architecture");
     let files: Vec<&[u8]> = own.iter().map(|object| &*object.bytes).collect();
     let program = Program::load(&files);
+    LOADING.store(LOADING_TIME, Ordering::Relaxed);
     rt_abi::stack::use_thread_stack();
     let is_program = test.program.modules.iter().any(|module| module.signature_of("main.ts#run").is_some());
     let failed = match test.program.initializers {
@@ -228,9 +233,6 @@ fn open_log(to: log_entry::Destination) -> Result<(), String> {
 fn host(log: log_entry::Host, source: &str) {
     rt_abi::date_entry::set_clock(clock);
     rt_abi::time_entry::set_clocks(CLOCKS);
-    rt_abi::console_entry::set_skipped(|| {
-        std::time::Duration::from_nanos(u64::try_from(rtc_codegen_harness::timer_time()).expect("a time that goes on"))
-    });
     let zones: Vec<&str> = rt_tz::names().collect();
     rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
     log_entry::set_host(log);

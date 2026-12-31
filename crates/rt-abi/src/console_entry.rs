@@ -20,7 +20,6 @@ pub type Writer = fn(&str, bool);
 const MILLISECONDS: f64 = 1_000.0;
 
 static WRITER: OnceLock<Writer> = OnceLock::new();
-static SKIPPED: OnceLock<fn() -> Duration> = OnceLock::new();
 
 /// Sets what writes the lines of `console`, before the cores start: the log of the program. Without it each text
 /// goes to its stream in one write.
@@ -30,16 +29,6 @@ static SKIPPED: OnceLock<fn() -> Duration> = OnceLock::new();
 /// When it is set already.
 pub fn set_writer(writer: Writer) {
     assert!(WRITER.set(writer).is_ok(), "the writer of the console is set twice");
-}
-
-/// Sets what gives the time that the timers have gone over without a wait, in a host that has no reactor: the clock of
-/// `console` goes with them.
-///
-/// # Panics
-///
-/// When it is set already.
-pub fn set_skipped(skipped: fn() -> Duration) {
-    assert!(SKIPPED.set(skipped).is_ok(), "the time without a wait is set twice");
 }
 
 /// The streams are locked while they are written, so the lines of two cores do not mix. A closed stream loses the text,
@@ -85,8 +74,7 @@ fn elapsed() -> Duration {
 /// The milliseconds, with their fraction, since the first core of the process started, by a clock that never goes back.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_console_time() -> f64 {
-    let skipped = SKIPPED.get().map_or(Duration::ZERO, |skipped| skipped());
-    (elapsed() + skipped).as_secs_f64() * MILLISECONDS
+    elapsed().as_secs_f64() * MILLISECONDS
 }
 
 /// The functions of this module.

@@ -5,6 +5,7 @@
 use std::io::Write as _;
 use std::path::Path;
 use std::process::exit;
+use std::sync::atomic::Ordering;
 
 use rt_abi::log_entry;
 use rtc_codegen_common::backend::Backend;
@@ -62,6 +63,7 @@ pub fn main(backend: &dyn Backend, path: &Path, build: Build) {
     let objects = compile(backend, &program, HOST, build);
     let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();
     let loaded = Program::load(&files);
+    super::LOADING.store(super::LOADING_TIME, Ordering::Relaxed);
     rt_abi::stack::use_thread_stack();
     if matches!(program.initializers, Initializers::Waiting(_)) {
         // The harness panics when the promise of the modules is rejected.
