@@ -230,7 +230,7 @@ fn the_licenses_are_the_ones_of_what_the_program_links() {
     let titles: Vec<&str> = all.split(&"-".repeat(80)).filter_map(|part| part.trim().lines().next()).collect();
     let expected: Vec<&str> = TITLES.iter().flat_map(|(name, texts)| std::iter::repeat_n(*name, *texts)).collect();
     assert_eq!(titles, expected);
-    for text in ["Seastar Framework", "Yann Collet", "Rich Felker", "Alex Crichton"] {
+    for text in ["Seastar Framework", "Android Open Source Project", "Rich Felker", "Alex Crichton"] {
         assert!(all.contains(text), "{text}");
     }
     let pinned = include_str!("../../../rust-toolchain.toml");

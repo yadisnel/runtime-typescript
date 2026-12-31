@@ -20,12 +20,12 @@ use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::link::Link;
 use rtc_link::sections::Sections;
 
-/// The objects: a type for the collector, the initializers, no module binding and the table of lines.
+/// The objects: a type for the collector, without places, the initializers, no module binding and the table of lines.
 const PROGRAM: &str = r#"
 #![no_std]
 #[used]
 #[unsafe(link_section = ".rt_types")]
-static TYPES: [u32; 6] = [1, 300, 24, 2, 8, 17];
+static TYPES: [u32; 7] = [1, 300, 24, 2, 8, 17, 0];
 /// A table of lines without functions or files.
 #[unsafe(no_mangle)]
 static rt_program_lines: [u32; 5] = [u32::from_le_bytes(*b"RTLN"), 2, 20, 0, 20];

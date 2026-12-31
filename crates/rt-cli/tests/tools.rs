@@ -118,7 +118,9 @@ fn info_works_outside_a_project_and_not_in_a_wrong_one() {
 
 #[test]
 fn doctor_ends_in_an_environment_error_when_the_toolchain_is_not_whole() {
-    let project = Project::app(&[]);
+    let project = Project::app(&[("toolchain/bin/keep", "")]);
+    // The folder of the build may have a standard library beside `rt`.
+    std::fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
     let ran = project.rt("doctor");
     assert_eq!((ran.code, ran.err.as_str()), (3, ""));
     let line = "error    the toolchain has no standard library in `";
