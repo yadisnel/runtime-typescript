@@ -1,6 +1,6 @@
 // The calls of `crypto` to the runtime. `crates/rt-std-crypto/src/subtle/mod.rs` says what each operation
 // takes and gives.
-import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
+import { ArrayBuffer, checkView, type View } from "../lang/array_buffer.ts";
 import {
   bytesCopy,
   bytesLength,
@@ -79,6 +79,7 @@ export function partOf(source: BufferSource): Part {
   if (source instanceof ArrayBuffer) {
     return new Part(ArrayBuffer.bytesOf$(source), 0, source.byteLength);
   }
+  checkView(source);
   const length = source.byteLength;
   return new Part(
     ArrayBuffer.bytesOf$(source.buffer),

@@ -1,5 +1,5 @@
 // `crypto`: random values, and `crypto.subtle` in `subtle.ts`.
-import type { View } from "../lang/array_buffer.ts";
+import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
 import { DataView } from "../lang/data_view.ts";
 import { Float16Array, Float32Array, Float64Array, Uint8Array } from "../lang/typed_arrays.ts";
 import { randomPart, uuid } from "./crypto_call.ts";
@@ -11,6 +11,7 @@ const MOST = 65_536;
 
 function hasNoIntegers(array: View): boolean {
   return (
+    !ArrayBuffer.isView(array) ||
     array instanceof DataView ||
     array instanceof Float16Array ||
     array instanceof Float32Array ||

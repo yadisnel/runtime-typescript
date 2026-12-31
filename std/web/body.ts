@@ -1,7 +1,7 @@
 // The body of a request or of a response: what the program gave, which is read once, or a stream of it.
 import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
-import { Blob, streamOfBytes, viewed } from "./blob.ts";
+import { Blob, streamOfBytes, textOrBytes } from "./blob.ts";
 import { TextDecoder, TextEncoder } from "./encoding.ts";
 import type { FormLimits } from "./form_limits.ts";
 import { FormReader } from "./form_reader.ts";
@@ -304,7 +304,12 @@ export function bodyOf(given: BodySource | null | undefined, headers: Headers): 
     typed(blob.type);
     return new Body(blob.bytes$());
   }
-  return new Body(viewed(given).slice());
+  const content = textOrBytes(given);
+  if (typeof content === "string") {
+    typed(PLAIN_TEXT);
+    return new Body(content);
+  }
+  return new Body(content.slice());
 }
 
 /** What `Request` and `Response` share: the ways to read a body. */

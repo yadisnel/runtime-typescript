@@ -1,5 +1,5 @@
 // `CompressionStream` and `DecompressionStream` over the formats that the runtime has.
-import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
+import { ArrayBuffer, checkView, type View } from "../lang/array_buffer.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { FinalizationRegistry } from "../lang/weak.ts";
 import { viewed } from "./blob.ts";
@@ -44,11 +44,8 @@ class Codec {
   }
 
   feed(chunk: ArrayBuffer | View, output: Output): void {
-    const given: unknown = chunk;
-    if (!(given instanceof ArrayBuffer) && !ArrayBuffer.isView(given)) {
-      const error = new TypeError("A chunk is neither an ArrayBuffer nor a view of one");
-      error.code = "ERR_INVALID_ARG_TYPE";
-      throw error;
+    if (!(chunk instanceof ArrayBuffer)) {
+      checkView(chunk);
     }
     const bytes = viewed(chunk);
     if (bytes.length === 0) {

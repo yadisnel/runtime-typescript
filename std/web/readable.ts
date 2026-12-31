@@ -1,7 +1,7 @@
 // `ReadableStream` and its readers, as the Streams standard says. A stream of bytes is one whose source says
 // `type: "bytes"`: its controller is in `readable_bytes.ts`, and that of the others in `readable_default.ts`.
 import { stepsOf } from "../lang/array_async.ts";
-import type { View } from "../lang/array_buffer.ts";
+import { checkView, type View } from "../lang/array_buffer.ts";
 import { fulfilPromise, pendingPromise, rejectPromise, retyped } from "../lang/native.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import type { AbortSignal } from "./abort.ts";
@@ -523,6 +523,7 @@ export class ReadableStreamBYOBReader {
   }
 
   async read<T extends View>(view: T, options?: { min?: number }): Promise<ReadResult<T>> {
+    checkView(view);
     if (view.byteLength === 0 || view.buffer.byteLength === 0 || view.buffer.detached) {
       throw invalidState("The view has no room for bytes");
     }

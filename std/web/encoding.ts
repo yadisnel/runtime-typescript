@@ -1,6 +1,6 @@
 // `TextEncoder`, `TextDecoder` and their streams. The runtime decodes, and what a decoder keeps from one
 // chunk to the next is in a few bytes that it reads and writes.
-import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
+import { ArrayBuffer, checkView, type View } from "../lang/array_buffer.ts";
 import { bytesNew, bytesResize, type Handle, stringLength } from "../lang/native.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import {
@@ -122,6 +122,7 @@ export class TextDecoder {
       const whole = ArrayBuffer.bytesOf$(input);
       return encodingDecode(this.#number, this.#state, whole, 0, input.byteLength, asked);
     }
+    checkView(input);
     const start = input.byteLength === 0 ? 0 : input.byteOffset;
     const bytes = ArrayBuffer.bytesOf$(input.buffer);
     return encodingDecode(this.#number, this.#state, bytes, start, start + input.byteLength, asked);

@@ -38,6 +38,18 @@ export function viewed(source: ArrayBuffer | View): Uint8Array {
   return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
 }
 
+/**
+ * What `given` is where a text may go too: an object that is no buffer and no view is the text that it has, as the
+ * standard says.
+ */
+export function textOrBytes(given: ArrayBuffer | View): string | Uint8Array {
+  if (given instanceof ArrayBuffer || ArrayBuffer.isView(given)) {
+    return viewed(given);
+  }
+  const object: unknown = given;
+  return String(object);
+}
+
 /** A copy of `parts`, one after the other. */
 export function joined(parts: readonly Uint8Array[]): Uint8Array {
   const size = parts.reduce((sum, part) => sum + part.length, 0);
@@ -73,10 +85,14 @@ export class Blob {
     const encoder = new TextEncoder();
     const isNative = options.endings === "native";
     this.#bytes = joined(blobParts.map((part) => {
-      if (typeof part === "string") {
-        return encoder.encode(isNative ? part.replace(LINE_ENDS, "\n") : part);
+      if (part instanceof Blob) {
+        return part.#bytes;
       }
-      return part instanceof Blob ? part.#bytes : viewed(part);
+      const content = typeof part === "string" ? part : textOrBytes(part);
+      if (typeof content === "string") {
+        return encoder.encode(isNative ? content.replace(LINE_ENDS, "\n") : content);
+      }
+      return content;
     }));
   }
 

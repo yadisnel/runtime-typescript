@@ -1,6 +1,6 @@
 // The streams of bytes: `ReadableByteStreamController`, `ReadableStreamBYOBRequest` and the views that a
 // reader gives to be filled. The bytes go into the view of the reader when it waits for them, with no copy between.
-import { type ArrayBuffer, type View } from "../lang/array_buffer.ts";
+import { type ArrayBuffer, checkView, type View } from "../lang/array_buffer.ts";
 import { detached } from "../lang/native.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import {
@@ -112,6 +112,7 @@ export class ReadableStreamBYOBRequest {
 
   respondWithNewView(view: View): void {
     const controller = this.#owned();
+    checkView(view);
     if (view.buffer.detached) {
       throw invalidState("The buffer of the view is detached");
     }
@@ -218,6 +219,7 @@ export class ReadableByteStreamController extends ReadableController<Uint8Array>
   }
 
   enqueue(chunk: View): void {
+    checkView(chunk);
     this.#check();
     const { byteOffset, byteLength } = chunk;
     if (chunk.buffer.detached || chunk.buffer.byteLength === 0 || byteLength === 0) {

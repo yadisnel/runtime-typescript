@@ -62,6 +62,8 @@ async function binary(): Promise<void> {
   const view = new DataView(bytes.buffer, 1, 2);
   lines.push(`${socket.binaryType} ${await returned(socket, () => socket.send(view))}`);
   lines.push(await returned(socket, () => socket.send(new Uint16Array([513]))));
+  const fake = { buffer: bytes.buffer, byteOffset: 0, byteLength: 4 };
+  lines.push(`no view: ${await returned(socket, () => socket.send(fake))}`);
   const end = noted(socket);
   socket.close();
   await end;

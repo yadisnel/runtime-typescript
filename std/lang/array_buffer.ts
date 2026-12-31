@@ -69,6 +69,15 @@ export abstract class View {
   abstract over$(buffer: ArrayBuffer, byteOffset: number, byteLength: number): View;
 }
 
+/** Refuses what is no view: the type `ArrayBufferView` takes any object with its three members. */
+export function checkView(given: unknown): void {
+  if (!ArrayBuffer.isView(given)) {
+    const error = new TypeError("The value is not a view of an ArrayBuffer");
+    error.code = "ERR_INVALID_ARG_TYPE";
+    throw error;
+  }
+}
+
 export class ArrayBuffer {
   #bytes: Handle;
   #room: number;

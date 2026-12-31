@@ -48,9 +48,14 @@ function contentOf(data: string | ArrayBuffer | ArrayBufferView | Blob): string 
   if (data instanceof Blob) {
     return retyped<Octets, Uint8Array>(retyped<Blob, Own>(data).bytes$());
   }
-  return data instanceof ArrayBuffer
-    ? new Uint8Array(data)
-    : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (data instanceof ArrayBuffer) {
+    return new Uint8Array(data);
+  }
+  // An object with the members of a view that is none goes as its text, as the standard says.
+  const object: unknown = data;
+  return ArrayBuffer.isView(data)
+    ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+    : String(object);
 }
 
 /** The URL that a WebSocket connects to. */

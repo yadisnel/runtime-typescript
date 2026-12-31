@@ -14,6 +14,7 @@ Blob 4 [] [3 4 195 169]
 Blob 0 [] []
 arraybuffer ArrayBuffer [2 3]
 ArrayBuffer [1 2]
+no view: string
 close 1005 [] true true 3
 error 3
 close 1006 [] false true 3
