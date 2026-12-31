@@ -135,7 +135,7 @@ type LogFields = object;
 ```
 
 An object literal of loggable values. `Error` values are logged with name, message, code, stack and cause, and an
-`AggregateError` with its `errors` too. An object with `toJSON`, such as a `URL` or a `decimal`, is what that gives, and a
+`AggregateError` with its `errors` too. A `URL`, a `decimal` and every object with `toJSON` are what that gives, and a
 regular expression is its text. A property whose getter throws is a text with its error. A field that is
 `undefined` is left out, a `bigint` is a number with all its digits, and `NaN` and the infinities are texts. A `Map` is
 written as an object and a `Set` as a list. An object that holds itself is `"[cycle]"`, bytes are `"[3 bytes]"`, and
