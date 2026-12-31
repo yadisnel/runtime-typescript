@@ -158,6 +158,7 @@ fn open_or_take(
 ///
 /// The system error of creating, binding or listening on the socket, or an address the engine cannot take.
 pub fn listen(address: SocketAddr, options: ListenOptions) -> io::Result<Listener> {
+    crate::run::tell_backend();
     let ListenOptions { backlog, steer, name } = options;
     let engine_options = rt_engine::engine::net::api::ListenOptions {
         reuse_address: true,

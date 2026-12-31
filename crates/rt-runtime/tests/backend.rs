@@ -22,8 +22,7 @@ fn io_uring_when_the_kernel_allows_it() {
         choose(None, None, NEW),
         Ok(Choice { backend: Backend::IoUring, reason: "io_uring is available".into() })
     );
-    let line = choose(None, None, NEW).expect("choice").line();
-    assert_eq!(line, "reactor backend io_uring: io_uring is available");
+    assert_eq!(choose(None, None, NEW).expect("choice").line(), None, "the usual backend is no news");
 }
 
 #[test]

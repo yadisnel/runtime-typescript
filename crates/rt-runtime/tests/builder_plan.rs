@@ -146,7 +146,7 @@ fn the_engine_starts_with_the_runtime_options_only() {
 fn rt_reactor_reaches_the_engine_and_a_bad_one_stops_the_build() {
     let forced = Environment { rt_reactor: Some("epoll".into()), ..env(None) };
     let rt = Runtime::builder().build_on(&machine(2), &forced).expect("runtime");
-    assert_eq!(rt.backend().line(), "reactor backend epoll: RT_REACTOR asks for it");
+    assert_eq!(rt.backend().line().as_deref(), Some("reactor backend epoll: RT_REACTOR asks for it"));
     assert!(rt.engine_args("prog").contains(&"--reactor-backend=epoll".to_owned()));
     let bad = Environment { rt_reactor: Some("uring".into()), ..env(None) };
     let err = Runtime::builder().build_on(&machine(2), &bad).expect_err("error");

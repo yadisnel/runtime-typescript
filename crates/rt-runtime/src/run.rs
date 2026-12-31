@@ -49,6 +49,19 @@ pub(crate) fn core_cpus() -> &'static [Option<u32>] {
     CORE_CPUS.get().map_or(&[], Vec::as_slice)
 }
 
+/// What a program that listens logs about its reactor backend, set once by [`Runtime::run`].
+static BACKEND_LINE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// Logs the reactor backend when it is not the usual one. Only the first call of the process does something.
+pub(crate) fn tell_backend() {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| {
+        if let Some(line) = BACKEND_LINE.get().and_then(Option::as_ref) {
+            log_info!(LOG, "{}", line);
+        }
+    });
+}
+
 /// The runtime's logger, named `rt`.
 pub(crate) static LOG: LazyLock<Pin<Box<Logger>>> =
     LazyLock::new(|| Logger::new(rt_names::PRODUCT).expect("the logger `rt` is registered once, here"));
@@ -239,6 +252,7 @@ impl Runtime {
             return code;
         }
         let _ = CORE_CPUS.set(self.plan.cpus.clone());
+        let _ = BACKEND_LINE.set(self.backend.line());
         let program = crate::start::arguments().first();
         let program = program.map_or_else(|| rt_names::PRODUCT.to_owned(), |name| name.to_string_lossy().into_owned());
         let args = self.engine_args(&program);
@@ -252,10 +266,8 @@ impl Runtime {
         // The runtime's settings come from the builder and the environment, never from the engine's files.
         app.set_configuration_reader(Box::new(|_| Ok(())));
         let first_code = Arc::clone(&exit_code);
-        let backend_line = self.backend.line();
         let engine_code = app.run(args, move || {
             // Once, on core 0, before the program runs.
-            log_info!(LOG, "{}", backend_line);
             if let Err(e) = crate::signals::install() {
                 log_info!(LOG, "the signal handlers could not be installed: {:?}", e);
             }

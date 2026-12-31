@@ -28,10 +28,10 @@ pub struct Choice {
 }
 
 impl Choice {
-    /// The line the runtime logs once at startup.
+    /// The line that the runtime logs once in a program that listens; none for `io_uring`, the usual backend.
     #[must_use]
-    pub fn line(&self) -> String {
-        format!("reactor backend {}: {}", self.backend.name(), self.reason)
+    pub fn line(&self) -> Option<String> {
+        (self.backend != Backend::IoUring).then(|| format!("reactor backend {}: {}", self.backend.name(), self.reason))
     }
 }
 

@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use rt_engine::engine::core::metrics::impl_::MetricValue;
 use rt_engine::engine::core::metrics::impl_fns::get_values;
 use rt_engine::engine::core::sendfile::USES_IO_URING;
-use rt_runtime::{CoreId, Runtime, core_count, core_id};
+use rt_runtime::{CoreId, ListenOptions, Runtime, core_count, core_id};
 
 const CASE_VAR: &str = "RT_BUILDER_CASE";
 const MIB: u64 = 1 << 20;
@@ -81,6 +81,11 @@ fn run_case(name: &str) -> i32 {
             let rt = runtime(1).build().expect("build");
             rt.run(|_| async { i32::from(USES_IO_URING.load(Ordering::Relaxed)) })
         }
+        // A program that listens twice.
+        "listener" => runtime(1).build().expect("build").run(|_| async {
+            let open = || rt_runtime::listen(([127, 0, 0, 1], 0).into(), ListenOptions::default());
+            i32::from(open().is_err() || open().is_err())
+        }),
         _ => 100,
     }
 }
@@ -102,12 +107,15 @@ fn run_all() -> i32 {
     if out.status.code() != Some(0) {
         failures.push(format!("rt_cores: {}", String::from_utf8_lossy(&out.stderr)));
     }
-    // RT_REACTOR forces the backend: the runtime says so once and the engine starts with it.
-    let out = Command::new(&exe).env(CASE_VAR, "epoll").env("RT_REACTOR", "epoll").output().expect("runs");
-    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-    let said = text.matches("reactor backend epoll: RT_REACTOR asks for it").count();
-    if out.status.code() != Some(0) || said != 1 {
-        failures.push(format!("RT_REACTOR=epoll: {text}"));
+    // RT_REACTOR forces the backend and the engine starts with it. A program that listens says so once; the others
+    // write nothing of their own.
+    for (name, times) in [("epoll", 0), ("listener", 1)] {
+        let out = Command::new(&exe).env(CASE_VAR, name).env("RT_REACTOR", "epoll").output().expect("runs");
+        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        let said = text.matches("reactor backend epoll: RT_REACTOR asks for it").count();
+        if out.status.code() != Some(0) || said != times || (times == 0 && !text.is_empty()) {
+            failures.push(format!("{name} with RT_REACTOR=epoll: {text}"));
+        }
     }
     // The stall detector reports a core held for 300 ms with the stall threshold at 50 ms.
     let out = Command::new(&exe).env(CASE_VAR, "stall").output().expect("runs");
