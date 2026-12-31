@@ -4,7 +4,7 @@ use crate::api::Match;
 use crate::bytesearch;
 use crate::cursor::{Backward, Direction, Forward};
 use crate::exec;
-use crate::indexing::{AsciiInput, InputIndexer, Utf8Input};
+use crate::indexing::{AsciiInput, ElementType, InputIndexer, Utf8Input};
 use crate::insn::StartPredicate;
 use crate::insn::UnitStartPredicate;
 use crate::insn::{CompiledRegex, Insn, LoopBounds, LoopFields, unpack_char_set};
@@ -837,9 +837,11 @@ impl<'a, Input: InputIndexer> MatchAttempter<'a, Input> {
                         next_or_bt!(m);
                     }
 
-                    Insn::AsciiBracket(bitmap) => next_or_bt!(
-                        scm::MatchByteSet { bytes: bitmap }.matches(input, dir, &mut pos)
-                    ),
+                    Insn::AsciiBracket(bitmap) => {
+                        next_or_bt!(
+                            scm::MatchByteSet { bytes: bitmap }.matches(input, dir, &mut pos)
+                        )
+                    }
 
                     Insn::AsciiRanges1(bytes) => {
                         next_or_bt!(scm::MatchByteSet { bytes }.matches(input, dir, &mut pos))
@@ -861,6 +863,25 @@ impl<'a, Input: InputIndexer> MatchAttempter<'a, Input> {
                             }
                             .matches(input, dir, &mut pos)
                         )
+                    }
+
+                    &Insn::Branch(idx) => {
+                        let next = if Dir::FORWARD {
+                            input.peek_right(pos)
+                        } else {
+                            input.peek_left(pos)
+                        };
+                        let Some(next) = next else {
+                            break 'backtrack;
+                        };
+                        let ways = re.branches.iat(idx as usize);
+                        match ways.binary_search_by_key(&next.as_u32(), |way| way.0) {
+                            Ok(found) => {
+                                ip = ways[found].1 as usize;
+                                continue 'nextinsn;
+                            }
+                            Err(_) => break 'backtrack,
+                        }
                     }
 
                     Insn::MatchAny => {

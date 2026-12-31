@@ -150,6 +150,11 @@ pub enum Insn {
         secondary: JumpTarget,
     },
 
+    /// Set the IP to the one that the table at this index in
+    /// `CompiledRegex::branches` has for the next character, which is not
+    /// consumed. Fail when the table has none.
+    Branch(u32),
+
     /// Enter a capture group.
     BeginCaptureGroup(CaptureGroupID),
 
@@ -300,6 +305,10 @@ pub struct CompiledRegex {
 
     // The bracket contents, indexed by the value of the `Bracket` instruction.
     pub brackets: Vec<BracketContents>,
+
+    // The characters of each `Branch` instruction and where each one goes, in
+    // the order of the characters.
+    pub branches: Vec<Box<[(u32, JumpTarget)]>>,
 
     // The IP of each `Loop1CharBody` instruction, indexed by its id. A
     // backtrack entry names a 1-char loop by id, which is smaller than an IP.

@@ -120,11 +120,14 @@ impl Node {
         Node::CharSet(Vec::new())
     }
 
-    /// Reverse the children of \p self if in a lookbehind.
+    /// Reverse the children of \p self, or its strings, if in a lookbehind.
     /// Used as a parameter to walk_mut.
     pub fn reverse_cats(&mut self, w: &mut Walk) {
         match self {
             Node::Cat(nodes) if w.in_lookbehind => nodes.reverse(),
+            Node::StringSet { alternatives, .. } if w.in_lookbehind => {
+                alternatives.iter_mut().for_each(|text| text.reverse());
+            }
             _ => {}
         }
     }

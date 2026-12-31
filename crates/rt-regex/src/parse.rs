@@ -189,7 +189,8 @@ impl ClassSet {
                     }
                 }
                 self.codepoints.intersect(class.codepoints.intervals());
-                self.codepoints.add_set(retained_codepoints);
+                self.codepoints
+                    .add_set(Self::expand_if_icase(retained_codepoints, icase));
                 self.alternatives.intersect(&class.alternatives);
                 self.alternatives.extend(retained_alternatives);
             }
@@ -200,7 +201,7 @@ impl ClassSet {
                         retained.add_one(alternative[0]);
                     }
                 }
-                self.codepoints = retained;
+                self.codepoints = Self::expand_if_icase(retained, icase);
                 self.alternatives.intersect(&s);
             }
         }
@@ -239,6 +240,7 @@ impl ClassSet {
                         alternatives_removed.0.push(alternative.clone());
                     }
                 }
+                let codepoints_removed = Self::expand_if_icase(codepoints_removed, icase);
                 self.codepoints.remove(codepoints_removed.intervals());
                 self.codepoints.remove(class.codepoints.intervals());
                 self.alternatives.remove(&alternatives_removed);
@@ -251,6 +253,7 @@ impl ClassSet {
                         to_remove.add_one(alternative[0]);
                     }
                 }
+                let to_remove = Self::expand_if_icase(to_remove, icase);
                 self.codepoints.remove(to_remove.intervals());
                 self.alternatives.remove(&s);
             }
@@ -287,6 +290,16 @@ struct ClassSetAlternativeStrings(Vec<Box<[CodePoint]>>);
 impl ClassSetAlternativeStrings {
     fn new() -> Self {
         ClassSetAlternativeStrings(Vec::new())
+    }
+
+    /// The strings of \p strings, folded if \p icase, so that two of them that
+    /// match the same text are equal.
+    fn folded(mut strings: Vec<Box<[CodePoint]>>, icase: bool) -> Self {
+        if icase {
+            let all = strings.iter_mut().flat_map(|text| text.iter_mut());
+            all.for_each(|c| *c = unicode::fold(*c));
+        }
+        ClassSetAlternativeStrings(strings)
     }
 
     fn extend(&mut self, other: impl IntoIterator<Item = Box<[CodePoint]>>) {
@@ -1322,7 +1335,7 @@ where
                                 }
                             }
                         }
-                        Ok(ClassStringDisjunction(ClassSetAlternativeStrings(alternatives), may_contain_strings))
+                        Ok(ClassStringDisjunction(ClassSetAlternativeStrings::folded(alternatives, self.flags.icase), may_contain_strings))
                     }
                     // CharacterClassEscape :: d
                     0x64 /* d */ => {
@@ -1368,7 +1381,7 @@ where
                                 )))
                             }
                             PropertyEscapeKind::StringSet(strings) => {
-                                Ok(ClassStringDisjunction(ClassSetAlternativeStrings(strings.iter().map(|s| Box::from(*s)).collect()), true))
+                                Ok(ClassStringDisjunction(ClassSetAlternativeStrings::folded(strings.iter().map(|s| Box::from(*s)).collect(), self.flags.icase), true))
                             }
                         }
                     }

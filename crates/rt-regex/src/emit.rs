@@ -102,37 +102,86 @@ impl Emitter {
         Ok(())
     }
 
-    /// Lower a `Node::StringSet` to a right-leaning chain of `Insn::Alt` over the
-    /// alternatives.
+    /// Lower a `Node::StringSet` to a tree of the strings by their characters.
+    /// At one position only the strings of one path of the tree match, each a
+    /// prefix of the next, so trying the longer ones first keeps the order of
+    /// the set and a character that no string has costs one step.
     fn emit_string_set(&mut self, alternatives: &[Box<[u32]>], icase: bool) -> Result<(), Error> {
-        let Some((last, priors)) = alternatives.split_last() else {
+        let mut strings: Vec<&[u32]> = alternatives.iter().map(|text| &**text).collect();
+        strings.sort_unstable();
+        strings.dedup();
+        if strings.is_empty() {
             // Empty string sets always fail.
             self.emit_insn(Insn::JustFail);
             return Ok(());
-        };
-        // Instruction offsets to fix up with jumps to the string set end.
-        let mut jump_fixups: Vec<u32> = Vec::new();
-        // Iterate over all alternatives but the last.
-        for cps in priors.iter() {
-            // Start with an alt jumping to the next string.
-            let alt_idx = self.emit_insn_offset(Insn::Alt { secondary: 0 });
-            self.emit_code_point_sequence(cps, icase)?;
-            // On success, jump past the remaining alternatives.
-            // On failure, the Alt resumes at the next alternative.
-            jump_fixups.push(self.emit_insn_offset(Insn::Jump { target: 0 }));
-            let next = self.next_offset(); // where the next alternative starts
-            match self.get_insn(alt_idx) {
-                Insn::Alt { secondary } => *secondary = next,
+        }
+        self.emit_strings(&strings, 0, icase)
+    }
+
+    /// Emit what is left of \p strings, which are sorted, are different and
+    /// have the same first \p depth characters.
+    fn emit_strings(
+        &mut self,
+        strings: &[&[u32]],
+        mut depth: usize,
+        icase: bool,
+    ) -> Result<(), Error> {
+        let mut strings = strings;
+        // The alternatives to fix up with the end of these strings.
+        let mut ends: Vec<u32> = Vec::new();
+        loop {
+            if strings[0].len() == depth {
+                strings = &strings[1..];
+                if strings.is_empty() {
+                    break;
+                }
+                // The longer strings, or the one that ends here.
+                ends.push(self.emit_insn_offset(Insn::Alt { secondary: 0 }));
+            }
+            let next = strings[0][depth];
+            if strings.iter().any(|text| text[depth] != next) {
+                self.emit_branch(strings, depth, icase)?;
+                break;
+            }
+            self.emit_code_point_sequence(&[next], icase)?;
+            depth += 1;
+        }
+        // When the longer strings fail, the position is again the one where the
+        // shorter one ended, which has nothing left to match.
+        let end = self.next_offset();
+        for alt in ends {
+            match self.get_insn(alt) {
+                Insn::Alt { secondary } => *secondary = end,
                 _ => unreachable!("Instruction should be Alt"),
             }
         }
-        // Emit the last alternative.
-        // Note this naturally falls through to the end of the string set.
-        self.emit_code_point_sequence(last, icase)?;
-        // Fix up any "on success" jumps.
+        Ok(())
+    }
+
+    /// Emit a `Branch` to each group of \p strings with the same character at
+    /// \p depth, where they have more than one.
+    fn emit_branch(&mut self, strings: &[&[u32]], depth: usize, icase: bool) -> Result<(), Error> {
+        let unicode = self.result.flags.unicode_or_unicode_sets();
+        let table = self.result.branches.len();
+        let index = u32::try_from(table).map_err(|_| Error {
+            text: "Too many branches".to_string(),
+        })?;
+        self.result.branches.push(Box::default());
+        self.emit_insn(Insn::Branch(index));
+        let mut ways: Vec<(u32, u32)> = Vec::new();
+        let mut jumps: Vec<u32> = Vec::new();
+        for group in strings.chunk_by(|a, b| a[depth] == b[depth]) {
+            let start = self.next_offset();
+            let chars = unicode::expand_code_point(group[0][depth], icase, unicode);
+            ways.extend(chars.into_iter().map(|c| (c, start)));
+            self.emit_strings(group, depth, icase)?;
+            jumps.push(self.emit_insn_offset(Insn::Jump { target: 0 }));
+        }
+        ways.sort_unstable();
+        self.result.branches[table] = ways.into_boxed_slice();
         let end = self.next_offset();
-        for jump_idx in jump_fixups {
-            match self.get_insn(jump_idx) {
+        for jump in jumps {
+            match self.get_insn(jump) {
                 Insn::Jump { target } => *target = end,
                 _ => unreachable!("Instruction should be Jump"),
             }
@@ -442,6 +491,7 @@ pub fn emit(n: &ir::Regex) -> Result<CompiledRegex, Error> {
         result: CompiledRegex {
             insns: Vec::new(),
             brackets: Vec::new(),
+            branches: Vec::new(),
             loop1char_ips: Vec::new(),
             large_loop_bounds: Vec::new(),
             loops: 0,

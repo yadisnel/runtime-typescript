@@ -3424,3 +3424,62 @@ fn a_reserved_pair_is_one_character_twice() {
         test_parse_fails_flags(class, "v");
     }
 }
+
+/// With the flag `i` the strings of a class are compared folded, as its characters are.
+#[test]
+fn the_strings_of_a_class_are_folded() {
+    test_with_configs(|tc| {
+        tc.test_match_fails("[\\p{Any}--\\q{\u{212A}}]", "iv", "k");
+        tc.test_match_succeeds("[\\p{ASCII}&&\\q{\u{212A}}]", "iv", "k");
+        tc.test_match_fails("^[\\q{sk}--\\q{\u{17F}\u{212A}}]$", "iv", "sk");
+        tc.test_match_succeeds("^[\\q{SK}&&\\q{\u{17F}\u{212A}}]$", "iv", "sk");
+        tc.test_match_succeeds("^[\\q{sk}--\\q{\u{17F}\u{212A}}]$", "v", "sk");
+        tc.test_match_fails(r"[[a-z]--[\q{K}]]", "iv", "k");
+        tc.test_match_succeeds(r"[[a-z]&&[\q{K}]]", "iv", "K");
+    });
+}
+
+/// A lookbehind reads the strings of a class from their end.
+#[test]
+fn a_lookbehind_reads_the_strings_of_a_class() {
+    test_with_configs(|tc| {
+        tc.test_match_succeeds(r"(?<=[\q{abc|d}])x", "v", "abcx");
+        tc.test_match_fails(r"(?<=[\q{abc|d}])x", "v", "cbax");
+        tc.test_match_succeeds(r"(?<=^[\q{bc|abc}])x", "v", "abcx");
+    });
+}
+
+/// The longest string goes first, and a shorter one is tried when the rest does not match.
+#[test]
+fn the_strings_of_a_class_go_from_the_longest() {
+    test_with_configs(|tc| {
+        let strings = tc.compilef(r"^[\q{a|ab|abc|abd|b||xyz|xy}]", "v");
+        for (text, length) in [
+            ("abcd", 3),
+            ("abd", 3),
+            ("abx", 2),
+            ("ax", 1),
+            ("bc", 1),
+            ("q", 0),
+            ("xyw", 2),
+        ] {
+            assert_eq!(strings.match1f(text).len(), length, "{text}");
+        }
+        tc.compilef(r"^[\q{a|ab|abc}]bc$", "v").test_succeeds("abc");
+        tc.compilef(r"^[\q{a|ab|abc}]c$", "v").test_succeeds("abc");
+        tc.compilef(r"^[\q{a|ab|abc}]c$", "v").test_fails("abd");
+    });
+}
+
+/// A set of thousands of strings costs a few steps at each position and not one for each string.
+#[test]
+fn a_set_of_strings_does_not_cost_its_size() {
+    let emoji = "\u{1F468}\u{200D}\u{2764}\u{FE0F}\u{200D}\u{1F48B}\u{200D}\u{1F468}".repeat(500);
+    let units: Vec<u16> = emoji.encode_utf16().collect();
+    let all = rt_regex::Regex::with_flags(r"^\p{RGI_Emoji}+$", "v").expect("a pattern");
+    let found = all.find_from_utf16_budgeted(&units, 0, 20_000);
+    let rt_regex::BudgetedMatch::Match(found) = found else {
+        panic!("no match within the budget")
+    };
+    assert_eq!(found.range(), 0..units.len());
+}
