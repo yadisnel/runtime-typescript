@@ -150,7 +150,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         };
         let (function, ty) = self.function_named(symbol, (&kind.given, None), span)?;
         let signature = self.cx.signature_of(ty, span)?;
-        let args = self.args_after(Some(value), called.arguments, self.cx.has_rest(ty), &signature.params)?;
+        let args = self.args_after(Some(value), called.arguments, (self.cx.has_rest(ty), true), &signature.params)?;
         let is_void = signature.ret == Type::Void;
         let given = self.call_op(Op::Call { function, args }, signature.ret);
         let given = if is_void { self.undefined() } else { given };

@@ -120,7 +120,9 @@ impl FunctionCx<'_, '_> {
         let (function, ty) = self.function_named(symbol, (&given, through.as_ref()), callee.span())?;
         let signature = self.cx.signature_of(ty, callee.span())?;
         let own = signature.without_receiver();
-        let args = self.args_after(first, arguments, self.cx.has_rest(ty), &own.params)?;
+        let program = self.cx.program();
+        let is_core = program.is_core(program.symbols[symbol].file);
+        let args = self.args_after(first, arguments, (self.cx.has_rest(ty), is_core), &own.params)?;
         let args = self.after_receiver(None, &signature, args, arguments.span)?;
         Ok(self.call_op(Op::Call { function, args }, signature.ret))
     }
@@ -492,15 +494,16 @@ impl FunctionCx<'_, '_> {
     /// The arguments of a call of a function with the parameters `params`, each as its parameter takes it, with
     /// `undefined` for the ones left out and an array for the last one when it is a `rest`.
     pub fn args(&mut self, arguments: &Arguments<'_>, rest: bool, params: &[Type]) -> Lower<Vec<Value>> {
-        self.args_after(None, arguments, rest, params)
+        self.args_after(None, arguments, (rest, false), params)
     }
 
-    /// The same, after `first`, the value of the first argument when the call has it already.
+    /// The same, after `first`, the value of the first argument when the call has it already. `is_core` says whether
+    /// the function is one of the language core.
     pub fn args_after(
         &mut self,
         first: Option<Value>,
         arguments: &Arguments<'_>,
-        rest: bool,
+        (rest, is_core): (bool, bool),
         params: &[Type],
     ) -> Lower<Vec<Value>> {
         let span = arguments.span;
@@ -525,6 +528,7 @@ impl FunctionCx<'_, '_> {
         }
         let mut out = Vec::new();
         for (value, ty) in values.into_iter().zip(params) {
+            let value = if is_core { self.as_test(value, ty, span)? } else { value };
             out.push(self.convert(value, ty, span)?);
         }
         if let Some(Type::Array(element)) = params.get(plain) {

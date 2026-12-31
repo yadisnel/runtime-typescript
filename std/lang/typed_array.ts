@@ -223,10 +223,10 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return new ElementEntries<T>(this);
   }
 
-  every(predicate: (value: T, index: number, array: this) => boolean): boolean {
+  every(predicate: (value: T, index: number, array: this) => unknown): boolean {
     const length = this.checkedLength$();
     for (let index = 0; index < length && index < this.length; index += 1) {
-      if (!predicate(this.load$(index), index, this)) {
+      if (!Boolean(predicate(this.load$(index), index, this))) {
         return false;
       }
     }
@@ -242,12 +242,12 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return this;
   }
 
-  filter(predicate: (value: T, index: number, array: this) => boolean): this {
+  filter(predicate: (value: T, index: number, array: this) => unknown): this {
     const length = this.checkedLength$();
     const kept: T[] = [];
     for (let index = 0; index < length && index < this.length; index += 1) {
       const value = this.load$(index);
-      if (predicate(value, index, this)) {
+      if (Boolean(predicate(value, index, this))) {
         kept.push(value);
       }
     }
@@ -256,43 +256,43 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return made;
   }
 
-  find(predicate: (value: T, index: number, array: this) => boolean): T | undefined {
+  find(predicate: (value: T, index: number, array: this) => unknown): T | undefined {
     const length = this.checkedLength$();
     for (let index = 0; index < length && index < this.length; index += 1) {
       const value = this.load$(index);
-      if (predicate(value, index, this)) {
+      if (Boolean(predicate(value, index, this))) {
         return value;
       }
     }
     return undefined;
   }
 
-  findIndex(predicate: (value: T, index: number, array: this) => boolean): number {
+  findIndex(predicate: (value: T, index: number, array: this) => unknown): number {
     const length = this.checkedLength$();
     for (let index = 0; index < length && index < this.length; index += 1) {
-      if (predicate(this.load$(index), index, this)) {
+      if (Boolean(predicate(this.load$(index), index, this))) {
         return index;
       }
     }
     return -1;
   }
 
-  findLast(predicate: (value: T, index: number, array: this) => boolean): T | undefined {
+  findLast(predicate: (value: T, index: number, array: this) => unknown): T | undefined {
     for (let index = this.checkedLength$() - 1; index >= 0; index -= 1) {
       if (index >= this.length) {
         continue;
       }
       const value = this.load$(index);
-      if (predicate(value, index, this)) {
+      if (Boolean(predicate(value, index, this))) {
         return value;
       }
     }
     return undefined;
   }
 
-  findLastIndex(predicate: (value: T, index: number, array: this) => boolean): number {
+  findLastIndex(predicate: (value: T, index: number, array: this) => unknown): number {
     for (let index = this.checkedLength$() - 1; index >= 0; index -= 1) {
-      if (index < this.length && predicate(this.load$(index), index, this)) {
+      if (index < this.length && Boolean(predicate(this.load$(index), index, this))) {
         return index;
       }
     }
@@ -433,7 +433,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return made;
   }
 
-  some(predicate: (value: T, index: number, array: this) => boolean): boolean {
+  some(predicate: (value: T, index: number, array: this) => unknown): boolean {
     return this.findIndex(predicate) >= 0;
   }
 

@@ -8,6 +8,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{TypeId, well_known};
 use rtc_types::ir::AnyTaken;
 
+use crate::closures::Asks;
 use crate::context::{FunctionCx, Lower};
 
 impl FunctionCx<'_, '_> {
@@ -75,6 +76,6 @@ impl FunctionCx<'_, '_> {
         if asks.is_empty() {
             return Ok(value);
         }
-        self.adapted_asking((value, None), (&from, &to), &asks, span)
+        self.adapted_asking((value, None), (&from, &to), Asks { params: &asks, truth: false }, span)
     }
 }

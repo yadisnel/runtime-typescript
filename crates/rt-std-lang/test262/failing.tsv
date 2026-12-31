@@ -16,53 +16,17 @@ built-ins/Array/of/construct-this-with-the-number-of-arguments	rt build does not
 built-ins/Array/of/return-a-custom-instance	rt build does not compile the global `Array`
 built-ins/Array/of/return-a-new-array-object	rt build does not compile the global `Array`
 built-ins/Array/of/return-abrupt-from-contructor	rt build does not compile the global `Array`
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-10	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-11	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-12	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-13	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-14	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-15	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-16	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-17	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-18	it ends: [11].every(callbackfn) !== true: expected true
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-19	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-20	rt build does not compile the global `Math`
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-21	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-23	rt build does not compile the global `JSON`
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-24	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-29	it ends: [11].every(callbackfn) !== true: expected true
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-5	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-6	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-7	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-8	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-9	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-5-27	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-5-28	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-5-29	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-1	rt build does not compile the global `Object`
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-10	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-11	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-12	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-13	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-14	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-15	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-16	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-18	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-19	it ends: newArr.length: 0 is not 1
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-20	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-21	rt build does not compile the global `Math`
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-22	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-24	rt build does not compile the global `JSON`
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-25	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-30	it ends: newArr.length: 0 is not 1
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-6	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-7	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-8	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-9	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/find/return-undefined-if-predicate-returns-false-value	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/findIndex/return-negative-one-if-predicate-returns-false-value	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/findLast/return-undefined-if-predicate-returns-false-value	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/findLastIndex/return-negative-one-if-predicate-returns-false-value	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/flat/bound-function-call	rt check refuses it: type::not-assignable: Argument of type 'number[][]' is not assignable to parameter of type 'A'.
 built-ins/Array/prototype/flat/null-undefined-elements	rt build does not compile rt:lang/array.ts an empty list without a type among lists
 built-ins/Array/prototype/flatMap/thisArg-argument	it ends: The value is not of the type 'string'
@@ -92,25 +56,11 @@ built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-4	rt check refuses it: type::n
 built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-i-2	rt check refuses it: type::no-overload: No overload matches this call.
 built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-2	rt build does not compile the global `Object`
 built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-4	rt check refuses it: type::no-overload: No overload matches this call.
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-10	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-11	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-12	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-13	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-14	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-15	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-17	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-18	it ends: [11].some(callbackfn) !== true: expected true
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-19	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-20	rt build does not compile the global `Math`
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-21	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-23	rt build does not compile the global `JSON`
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-24	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-29	it ends: [11].some(callbackfn) !== true: expected true
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-5	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-6	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-7	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-8	it ends: The value is not of the type 'boolean'
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-9	it ends: The value is not of the type 'boolean'
 built-ins/Array/prototype/toLocaleString/S15.4.4.3_A1_T1	it ends: The value is not of the type 'string'
 built-ins/Array/prototype/toSpliced/deleteCount-undefined	rt build does not compile a conversion from undefined to f64
 built-ins/ArrayBuffer/length-is-absent	rt build does not compile a conversion from undefined to f64
@@ -304,18 +254,12 @@ built-ins/TypedArray/prototype/Symbol.toStringTag/BigInt/detached-buffer	rt chec
 built-ins/TypedArray/prototype/Symbol.toStringTag/BigInt/return-typedarrayname	rt check refuses it: type::no-property: Property 'name' does not exist on type 'BigInt64ArrayConstructor'.
 built-ins/TypedArray/prototype/every/callbackfn-detachbuffer	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/every/callbackfn-not-called-on-empty	rt build does not compile a variable the analysis did not find
-built-ins/TypedArray/prototype/every/callbackfn-return-does-not-change-instance	it ends: The value is not of the type 'boolean'
-built-ins/TypedArray/prototype/every/returns-false-if-any-cb-returns-false	it ends: The value is not of the type 'boolean'
 built-ins/TypedArray/prototype/every/BigInt/callbackfn-detachbuffer	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/filter/callbackfn-not-called-on-empty	rt build does not compile a variable the analysis did not find
-built-ins/TypedArray/prototype/filter/result-empty-callbackfn-returns-false	it ends: The value is not of the type 'boolean'
-built-ins/TypedArray/prototype/filter/values-are-not-cached	it ends: The value is not of the type 'boolean'
 built-ins/TypedArray/prototype/filter/BigInt/callbackfn-detachbuffer	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/filter/BigInt/callbackfn-detachbuffer-kept-undefined	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/filter/BigInt/callbackfn-not-called-on-empty	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/filter/BigInt/callbackfn-shrink-kept-undefined	it ends: expected a TypeError
-built-ins/TypedArray/prototype/filter/BigInt/result-empty-callbackfn-returns-false	it ends: The value is not of the type 'boolean'
-built-ins/TypedArray/prototype/filter/BigInt/values-are-not-cached	it ends: The value is not of the type 'boolean'
 built-ins/TypedArray/prototype/find/predicate-not-called-on-empty-array	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/find/BigInt/predicate-not-called-on-empty-array	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/findIndex/predicate-not-called-on-empty-array	rt build does not compile a variable the analysis did not find
@@ -349,9 +293,6 @@ built-ins/TypedArray/prototype/set/BigInt/array-arg-set-values	it ends: The valu
 built-ins/TypedArray/prototype/set/BigInt/typedarray-arg-set-values-same-buffer-same-type-sab	rt build does not compile the global `SharedArrayBuffer`
 built-ins/TypedArray/prototype/some/callbackfn-detachbuffer	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/some/callbackfn-not-called-on-empty	rt build does not compile a variable the analysis did not find
-built-ins/TypedArray/prototype/some/callbackfn-return-does-not-change-instance	it ends: The value is not of the type 'boolean'
-built-ins/TypedArray/prototype/some/returns-false-if-every-cb-returns-false	it ends: The value is not of the type 'boolean'
-built-ins/TypedArray/prototype/some/values-are-not-cached	it ends: The value is not of the type 'boolean'
 built-ins/TypedArray/prototype/some/BigInt/callbackfn-detachbuffer	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/sort/comparefn-call-throws	rt build does not compile a variable the analysis did not find
 built-ins/TypedArray/prototype/sort/BigInt/comparefn-call-throws	rt build does not compile a variable the analysis did not find

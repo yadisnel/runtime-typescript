@@ -20,6 +20,15 @@ use crate::types::any_closure;
 /// The captured variables, each with its place in the environment.
 type Places = Vec<(SymbolId, Place)>;
 
+/// What a function that calls another in its place does with the values that go through it.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Asks<'s> {
+    /// The places of the arguments that it asks whether they are of a type.
+    pub params: &'s [(usize, TypeId)],
+    /// Whether it gives the truth of the result in place of the result.
+    pub truth: bool,
+}
+
 impl FunctionCx<'_, '_> {
     /// The closure of a function written inside this one, called `name`, whose checker's type is `ty`.
     pub fn closure(&mut self, name: &str, source: &Source<'_>, ty: TypeId) -> Lower<Value> {
@@ -132,15 +141,26 @@ impl FunctionCx<'_, '_> {
         to: &Signature,
         span: Span,
     ) -> Lower<Value> {
-        self.adapted_asking(given, (from, to), &[], span)
+        self.adapted_asking(given, (from, to), Asks::default(), span)
     }
 
-    /// The same, which asks the argument at each place of `asks` whether it is of that type.
+    /// `value`, given to a function of the library that takes a `ty`. Where the library asks whether a value passes a
+    /// test, as `filter` does, a function that gives no `boolean` becomes the one that gives the truth of its result.
+    pub fn as_test(&mut self, value: Value, ty: &Type, span: Span) -> Lower<Value> {
+        let Type::Closure(from) = self.ty(value) else { return Ok(value) };
+        if from.ret == Type::I1 || self.cx.closure_in(ty).is_none_or(|to| to.ret != Type::I1) {
+            return Ok(value);
+        }
+        let to = Signature { ret: Type::I1, ..Signature::clone(&from) };
+        self.adapted_asking((value, None), (&from, &to), Asks { truth: true, ..Asks::default() }, span)
+    }
+
+    /// The same as `adapted_with`, for a function that also does what `asks` says.
     pub fn adapted_asking(
         &mut self,
         (closure, properties): (Value, Option<Value>),
         (from, to): (&Signature, &Signature),
-        asks: &[(usize, TypeId)],
+        asks: Asks<'_>,
         span: Span,
     ) -> Lower<Value> {
         let ty = self.ty(closure);
@@ -166,14 +186,14 @@ impl FunctionCx<'_, '_> {
                     inner = f.with_receiver(inner, *this)?;
                 }
                 f.read_by_member(params);
-                for (at, ty) in asks {
+                for (at, ty) in asks.params {
                     f.only_shape(params[*at], *ty, span)?;
                 }
                 let given = f.rearranged(params, (&given, &own), span)?;
                 let args = f.passed(&given, &own.params, span)?;
                 let args = f.after_receiver(this.first().copied(), from, args, span)?;
                 let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());
-                f.return_adapted(value, &from.ret, span)
+                if asks.truth { f.return_truth(value, span) } else { f.return_adapted(value, &from.ret, span) }
             })?;
             name
         };
@@ -185,6 +205,12 @@ impl FunctionCx<'_, '_> {
         }
         let ty = Type::Closure(Box::new(to.clone()));
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
+    }
+
+    /// Returns whether `value`, the result of the function that an adapter calls, is true.
+    fn return_truth(&mut self, value: Value, span: Span) -> Lower<()> {
+        let truth = if self.ty(value) == Type::Void { self.boolean(false) } else { self.truthy(value, span)? };
+        self.return_value(truth, span)
     }
 
     /// Returns `value`, the result of type `from` of the function that an adapter calls.

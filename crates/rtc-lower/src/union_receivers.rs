@@ -84,6 +84,7 @@ impl FunctionCx<'_, '_> {
                 Some(value) => *value,
                 None => self.undefined(),
             };
+            let value = self.as_test(value, param, span)?;
             args.push(self.convert(value, param, span)?);
         }
         let value = self.call_op(Op::Call { function: callee.name.clone(), args }, callee.ret.clone());

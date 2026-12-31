@@ -21,7 +21,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let signature = self.cx.signature_of(ty, span)?;
         let Some(Type::Array(element)) = signature.params.first() else { return self.fail(span, "a call on a tuple") };
         let list = self.elements_of_tuple(tuple, element, span)?;
-        let args = self.args_after(Some(list), called.arguments, self.cx.has_rest(ty), &signature.params)?;
+        let args = self.args_after(Some(list), called.arguments, (self.cx.has_rest(ty), true), &signature.params)?;
         let is_void = signature.ret == Type::Void;
         let given = self.call_op(Op::Call { function, args }, signature.ret);
         if is_change {
