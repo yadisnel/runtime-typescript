@@ -302,6 +302,7 @@ impl Gen {
                 nothrow: g.flag(),
             }),
             functions: self.many(Self::function),
+            reads_throw: self.flag(),
         }
     }
 

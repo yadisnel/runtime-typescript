@@ -39,6 +39,8 @@ block4(v12: ptr):
 }
 ```
 
+- `module "src/sum.ts" reads_throw` says that `load_elem` may throw in the module, and so may have an unwind block: some
+  list of the program is read as one of fewer types than its elements have.
 - The parameters of the function are the values of its entry block, `block0`, which has no parameters of its own.
   Blocks are numbered in the order they are written.
 - The attribute `async.R.R` of a function that waits goes before its span: the regions of its promise and of its state,

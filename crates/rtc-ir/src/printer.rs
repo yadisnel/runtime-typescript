@@ -80,7 +80,8 @@ fn tail(value: Option<Value>) -> String {
 /// The text of `module`.
 #[must_use]
 pub fn print(module: &Module) -> String {
-    let mut out = format!("module {}\n", quoted(&module.name));
+    let throws = if module.reads_throw { " reads_throw" } else { "" };
+    let mut out = format!("module {}{throws}\n", quoted(&module.name));
     for file in &module.files {
         line(&mut out, format_args!("file {}", quoted(file)));
     }

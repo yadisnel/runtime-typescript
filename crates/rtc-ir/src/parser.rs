@@ -20,6 +20,7 @@ pub fn parse(text: &str) -> Result<Module, ParseError> {
     let mut parser = Parser { tokens: tokens(text)?, position: 0, module: Module::default() };
     parser.keyword("module")?;
     parser.module.name = parser.name()?;
+    parser.module.reads_throw = parser.eat_word("reads_throw");
     while *parser.peek() != Token::End {
         parser.declaration()?;
     }
