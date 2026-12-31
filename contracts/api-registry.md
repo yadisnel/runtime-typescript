@@ -284,6 +284,11 @@ have verified. An administrator writes, changes and withdraws advisories in `/ad
 The pages are in English and in Spanish, by the language that the browser asks for, and their forms work without
 JavaScript.
 
+The second factor is a passkey (`api-rt-auth.md`, `passkey`) or a code of an authenticator app, and it is good for 12
+hours. An account without one makes its first there. After that only a session with the second factor adds passkeys or
+takes them out, in `/account`, and the last second factor stays. A key of an app that nobody had confirmed when the
+account got a passkey opens nothing. The passkeys need JavaScript, and belong to the host of the registry.
+
 ### `provenance`
 
 ```ts

@@ -4,16 +4,19 @@ import { Field, Form, type JSX, Title } from "rt:ui";
 
 import { texts } from "../../messages.ts";
 import type { Visitor } from "../../server/accounts.ts";
+import { type PasskeyInfo, passkeysOf } from "../../server/passkeys.ts";
 import { type Membership, scopesOf } from "../../server/scopes.ts";
 import { type TokenInfo, tokensOf } from "../../server/tokens.ts";
-import { cancelToken, createScope } from "../../server/web.server.ts";
+import { cancelToken, createScope, dropPasskey } from "../../server/web.server.ts";
 import { admitted, Gate, type Missing } from "../../ui/gate.tsx";
 import { dayOf, Empty, Sure } from "../../ui/parts.tsx";
+import { AddPasskey } from "../../ui/passkeys.tsx";
 
 interface Account {
   readonly person: Visitor;
   readonly scopes: readonly Membership[];
   readonly tokens: readonly TokenInfo[];
+  readonly passkeys: readonly PasskeyInfo[];
 }
 
 type Data = Account | Missing;
@@ -24,8 +27,12 @@ export async function loader(ctx: Ctx): Promise<Data> {
   if ("kind" in person) {
     return person;
   }
-  const [scopes, tokens] = await Promise.all([scopesOf(person.id), tokensOf(person.id)]);
-  return { person, scopes, tokens };
+  const [scopes, tokens, passkeys] = await Promise.all([
+    scopesOf(person.id),
+    tokensOf(person.id),
+    passkeysOf(person.id),
+  ]);
+  return { person, scopes, tokens, passkeys };
 }
 
 function Scopes({ of: scopes, language }: {
@@ -137,6 +144,57 @@ function Tokens({ of: tokens, language }: {
   );
 }
 
+function Passkeys({ of: passkeys, language }: {
+  of: readonly PasskeyInfo[];
+  language: string;
+}): JSX.Element {
+  return (
+    <section>
+      <h2>{texts.t("passkeys.title", {}, language)}</h2>
+      <p>{texts.t("passkeys.lead", {}, language)}</p>
+      {
+        passkeys.length === 0
+          ? null
+          : (
+              <ul class="rows">
+                {passkeys.map(({ id, label, seen_at, is_used }) => (
+                  <li>
+                    <p class="name">{label}</p>
+                    <p class="soft">
+                      {
+                        is_used
+                          ? texts.t("tokens.used", { date: dayOf(seen_at, language) }, language)
+                          : texts.t("tokens.unused", {}, language)
+                      }
+                    </p>
+                    <Sure
+                      label={texts.t("passkeys.remove", {}, language)}
+                      text={texts.t("passkeys.removeSure", {}, language)}
+                    >
+                      <Form action={dropPasskey}>
+                        <input type="hidden" name="passkey" value={id} />
+                        <button type="submit" class="danger">
+                          {texts.t("passkeys.remove", {}, language)}
+                        </button>
+                      </Form>
+                    </Sure>
+                  </li>
+                ))}
+              </ul>
+            )
+      }
+      <AddPasskey
+        page="/account"
+        text={texts.t("passkeys.create", {}, language)}
+        failed={texts.t("passkeys.failed", {}, language)}
+        name={texts.t("passkeys.usual", {}, language)}
+        label={texts.t("passkeys.name", {}, language)}
+      />
+      <noscript><p class="soft">{texts.t("passkeys.noScript", {}, language)}</p></noscript>
+    </section>
+  );
+}
+
 export default function AccountPage({ data, ctx }: { data: Data; ctx: Ctx }): JSX.Element {
   const language = locale(ctx);
   const title = texts.t("account.title", {}, language);
@@ -155,6 +213,7 @@ export default function AccountPage({ data, ctx }: { data: Data; ctx: Ctx }): JS
       </div>
       <Scopes of={data.scopes} language={language} />
       <Tokens of={data.tokens} language={language} />
+      <Passkeys of={data.passkeys} language={language} />
     </div>
   );
 }

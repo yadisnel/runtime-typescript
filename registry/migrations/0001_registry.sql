@@ -9,13 +9,15 @@ create table accounts (
 );
 
 create table passkeys (
+  -- In base64url, as the browser says it.
   id text primary key,
   account uuid not null references accounts (id) on delete cascade,
   label text not null,
+  -- In PEM.
   public_key text not null,
-  algorithm integer not null,
+  algorithm text not null,
   sign_count bigint not null,
-  credential text not null,
+  is_backup_eligible boolean not null,
   created_at timestamptz not null default now(),
   used_at timestamptz
 );

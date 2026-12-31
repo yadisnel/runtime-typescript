@@ -1,5 +1,5 @@
 // What the forms of the web pages do. Each one needs the second factor, except those that sign in.
-import { type Ctx, FnError, formAction, HttpError, redirect } from "rt:http";
+import { type Ctx, formAction, HttpError, redirect } from "rt:http";
 import { locale } from "rt:i18n";
 import type { Email, Max, MaxLength, Min, MinLength } from "rt:validate";
 
@@ -8,6 +8,8 @@ import { type Gated, prove, type Visitor, visitor } from "./accounts.ts";
 import { add, change, type Severity } from "./advisories.ts";
 import { allow, deny, isWaiting } from "./devices.ts";
 import { hasMail, sendLink } from "./links.tsx";
+import { remove } from "./passkeys.ts";
+import { explained, refused } from "./problems.ts";
 import { create, removeMember, type Role, setMember } from "./scopes.ts";
 import { check } from "./second_factor.ts";
 import { type Action, cancelOwn } from "./tokens.ts";
@@ -29,28 +31,6 @@ const CONFLICT = 409;
 const UNPROCESSABLE = 422;
 const TOO_MANY = 429;
 const ACCOUNT = "/account";
-
-function refused(status: i32, why: string): FnError {
-  return new FnError(status, "ERR_REGISTRY", why);
-}
-
-/** Does `work`, and says in the language of the page why the registry refuses it. */
-async function explained<T>(
-  work: Promise<T>,
-  reasons: readonly [status: number, why: string][],
-): Promise<T> {
-  try {
-    return await work;
-  } catch (error) {
-    const reason = error instanceof HttpError
-      ? reasons.find(([status]) => status === Number(error.status))
-      : undefined;
-    if (error instanceof HttpError && reason !== undefined) {
-      throw refused(error.status, reason[1]);
-    }
-    throw error;
-  }
-}
 
 /** Who sends a form. Without a session, or once the second factor is old, they go to where it is asked for. */
 async function sender(ctx: Ctx): Promise<Visitor> {
@@ -137,6 +117,14 @@ export const dropMember = formAction(
       [CONFLICT, texts.t("scopes.lastOwner", {}, language)],
     ]);
     redirect(member === id ? ACCOUNT : `/account/scopes/${encodeURIComponent(scope)}`);
+  },
+);
+
+export const dropPasskey = formAction(
+  async (ctx, { passkey }: { passkey: string }): Promise<void> => {
+    const { id } = await sender(ctx);
+    await explained(remove(id, passkey), [[CONFLICT, texts.t("passkeys.last", {}, locale(ctx))]]);
+    redirect(ACCOUNT);
   },
 );
 

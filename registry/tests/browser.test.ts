@@ -1,10 +1,16 @@
 // The web pages in a browser, at every width and in light and dark colours.
+import { totp } from "rt:auth";
 import { Bytes, Reader } from "rt:bytes";
+import { base32 } from "rt:encoding";
+import { mail } from "rt:mail";
+import { sql } from "rt:sql";
 import { expect, test } from "rt:test";
 import { browser } from "rt:test/browser";
 import { Duration } from "rt:time";
 
-import { manifest, publisher, withRegistry } from "./support/registry.ts";
+import { useMailer } from "../src/server/links.tsx";
+import { begin } from "../src/server/second_factor.ts";
+import { manifest, person, publisher, withRegistry } from "./support/registry.ts";
 
 const TIMEOUT = { timeout: Duration.minutes(3) };
 const WIDTHS: readonly i32[] = [390, 768, 1024, 1280, 1440];
@@ -66,6 +72,39 @@ test(
       await page.getByRole("link", { name: "@acme/dates" }).click();
       await page.getByRole("heading", { name: "@acme/dates" }).expect().toBeVisible();
       await page.getByText("rt add @acme/dates").expect().toBeVisible();
+    });
+  },
+  TIMEOUT,
+);
+
+test(
+  "somebody who signs in finds the buttons of the passkeys",
+  async () => {
+    await withRegistry(async () => {
+      const mailer = mail.test();
+      useMailer(mailer);
+      const account = await person("ann@example.com");
+      const height: i32 = 900;
+      const width: i32 = 390;
+      const page = await (await browser({ viewport: { width, height } })).page();
+      await page.goto("/account");
+      await page.getByLabel("Email address").fill("ann@example.com");
+      await page.getByRole("button", { name: "Send me a link" }).click();
+      await page.getByRole("heading", { name: "Check your email" }).expect().toBeVisible();
+      const sent = mailer.sent.at(-1)?.text ?? "";
+      await page.goto(/\/account\/link\/open\?token=[\w-]+/.exec(sent)?.[0] ?? "");
+      await page.getByRole("button", { name: "Create a passkey" }).expect().toBeVisible();
+      expect(await page.accessibility()).toEqual([]);
+
+      const uri = await begin(account, "ann@example.com");
+      const secret = base32.decode(new URL(uri).searchParams.get("secret") ?? "");
+      await page.getByLabel("Six-digit code").fill(totp.generate(secret));
+      await page.getByRole("button", { name: "Check the code" }).click();
+      await page.getByLabel("Name of the passkey").expect().toBeVisible();
+      await page.getByRole("button", { name: "Create a passkey" }).expect().toBeVisible();
+      expect(await page.accessibility()).toEqual([]);
+      expect(Number(widthOf(await page.screenshot({ fullPage: true })))).toBe(390);
+      expect((await sql`select id from passkeys`).length).toBe(0);
     });
   },
   TIMEOUT,

@@ -20,6 +20,7 @@ packages of your own organization.
 | `APP_ADDRESS` | Where people and `rt` find the registry, without a path. The tokens of GitHub Actions are asked for this address |
 | `APP_SIGNING_KEY` | The key that signs the versions. Secret |
 | `APP_SECRET` | At least 32 characters that seal the sessions and the second factors. Secret |
+| `RT_SECRET` | What seals the passkey that a browser is asked for and the errors of the forms. Every replica needs the same one; a single replica may go without it. Secret |
 | `APP_STORAGE_BUCKET`, `APP_STORAGE_REGION`, `APP_STORAGE_ENDPOINT` | The bucket. The endpoint is only for services that are not AWS |
 | `APP_STORAGE_ACCESS_KEY_ID`, `APP_STORAGE_SECRET_ACCESS_KEY` | The credentials of the bucket, when the machine does not have its own. Secret |
 | `APP_STORAGE_FOLDER` | The folder of the objects when there is no bucket |
@@ -35,7 +36,9 @@ packages of your own organization.
 | `APP_BUILDER_X64_CA`, `APP_BUILDER_X64_CERT`, `APP_BUILDER_X64_KEY` | The TLS certificates for that engine, in PEM. The same three exist for `ARM64`. The key is secret |
 | `APP_BUILDER_SLOTS` | How many containers run at once in each engine |
 
-If `APP_SECRET` changes, everybody has to sign in again and the second factors can no longer be read.
+If `APP_SECRET` changes, everybody has to sign in again and the codes of the authenticator apps can no longer be checked.
+
+Passkeys belong to the host of `APP_ADDRESS`. If it changes, nobody can use the ones that they have.
 
 ## The signing key
 
@@ -89,11 +92,12 @@ their second factor in the last 12 hours:
 update accounts set is_admin = true where email = '<address>';
 ```
 
-Somebody who loses the phone of their second factor cannot make tokens or scopes. Check who they are before you take
-the factor away:
+Somebody who loses the app and the passkeys of their second factor cannot make tokens or scopes. Check who they are
+before you take them away:
 
 ```sql
 delete from authenticators where account = (select id from accounts where email = '<address>');
+delete from passkeys where account = (select id from accounts where email = '<address>');
 ```
 
 ## Tests

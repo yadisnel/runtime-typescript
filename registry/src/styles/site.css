@@ -154,6 +154,7 @@ button, .button {
   cursor: pointer;
 }
 button:hover, .button:hover { background: var(--raised); text-decoration: none; }
+button:disabled { opacity: 0.6; cursor: default; }
 button.main, .button.main { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
 button.main:hover, .button.main:hover { text-decoration: underline; }
 button.danger { border-color: var(--danger); color: var(--danger); }

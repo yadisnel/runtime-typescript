@@ -48,7 +48,7 @@ export async function begin(account: string, name: string): Promise<string> {
   return totp.uri(opened(secret), name, ISSUER);
 }
 
-/** Whether an account has a second factor that works. */
+/** Whether an account has an app whose codes work. */
 export async function isConfirmed(account: string): Promise<boolean> {
   const row = await sql<{ is_confirmed: boolean }>`
     select is_confirmed from authenticators where account = ${account}::text::uuid
@@ -68,14 +68,17 @@ function opened(sealed: string): Bytes {
 }
 
 /** Checks a code, which is good once, whatever the person writes between its digits. The first right one confirms the
- * second factor. */
+ * second factor, unless the account has a passkey by then: somebody else may have seen the key. */
 export async function check(account: string, written: string): Promise<Verdict> {
   const code = written.replace(/\D/g, "");
   return await transaction<Verdict>(async (tx) => {
     const row = await tx.sql<AuthenticatorRow>`
       select secret, case when used_at > now() - interval '2 minutes' then used else '{}' end as used,
         failures, coalesce(blocked_until > now(), false) as is_blocked
-      from authenticators where account = ${account}::text::uuid for update
+      from authenticators
+      where account = ${account}::text::uuid
+        and (is_confirmed or not exists (select 1 from passkeys where account = ${account}::text::uuid))
+      for update
     `.maybeOne();
     if (row === undefined) {
       return "none";

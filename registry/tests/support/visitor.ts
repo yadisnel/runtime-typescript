@@ -1,6 +1,9 @@
 // Somebody with a browser without JavaScript: it keeps the cookies, sends the forms as they are and follows the answers.
+import { random } from "rt:crypto";
+
 import { session, type Registry } from "./registry.ts";
 
+const CSRF = "__Host-rt-csrf";
 const FORM = "application/x-www-form-urlencoded";
 const ORIGIN = "https://registry.test";
 const HIDDEN = /<input[^>]*type="hidden"[^>]*>/g;
@@ -36,12 +39,22 @@ export class Visitor {
     this.#cookies.set(pair.slice(0, at), pair.slice(at + 1));
   }
 
+  #keepAll(answer: Response): void {
+    for (const cookie of answer.headers.getSetCookie()) {
+      this.#keep(cookie.split(";")[0] ?? "");
+    }
+  }
+
+  #cookie(): string {
+    return [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+  }
+
   /** Asks for `path`, or sends it the form with `body` of the page at `from`. */
   async #ask(path: string, from = "", body: string | null = null): Promise<Page> {
     const headers = new Headers([
       ["accept", "text/html"],
       ["accept-language", this.#language],
-      ["cookie", [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; ")],
+      ["cookie", this.#cookie()],
     ]);
     if (body !== null) {
       headers.set("content-type", FORM);
@@ -52,15 +65,31 @@ export class Visitor {
     const answer = body === null
       ? await this.#registry.ask("GET", path, init)
       : await this.#registry.ask("POST", path, { ...init, body });
-    for (const cookie of answer.headers.getSetCookie()) {
-      this.#keep(cookie.split(";")[0] ?? "");
-    }
+    this.#keepAll(answer);
     const next = answer.headers.get("location");
     if (next !== null) {
       const { pathname, search } = new URL(next, ORIGIN);
       return await this.#ask(`${pathname}${search}`);
     }
     return { status: answer.status, path, text: await answer.text() };
+  }
+
+  /** Calls an action as an island does. The page of the answer has the path that the action goes to, or its own. */
+  async call(path: string, input: object | null): Promise<Page> {
+    const token = this.#cookies.get(CSRF) ?? random.token();
+    this.#cookies.set(CSRF, token);
+    const headers: [string, string][] = [
+      ["accept", "application/json"],
+      ["accept-language", this.#language],
+      ["content-type", "application/json"],
+      ["cookie", this.#cookie()],
+      ["origin", ORIGIN],
+      ["x-rt-csrf", token],
+    ];
+    const answer = await this.#registry.ask("POST", path, { headers, body: JSON.stringify(input) });
+    this.#keepAll(answer);
+    const next = answer.headers.get("x-rt-redirect") ?? path;
+    return { status: answer.status, path: next, text: await answer.text() };
   }
 
   async open(path: string): Promise<Page> {

@@ -5,15 +5,17 @@ import { Field, Form, type JSX } from "rt:ui";
 import { texts } from "../messages.ts";
 import { type Gated, type Visitor, visitor } from "../server/accounts.ts";
 import { hasMail } from "../server/links.tsx";
-import { begin, isConfirmed } from "../server/second_factor.ts";
+import { factorsOf } from "../server/passkeys.ts";
+import { begin } from "../server/second_factor.ts";
 import { requestLink, showCode } from "../server/web.server.ts";
+import { AddPasskey, UsePasskey } from "./passkeys.tsx";
 
 /** What is missing before the page shows itself. */
 export type Missing =
   | { readonly kind: "session" }
   | /** The account has no second factor: `address` is what its app reads. */
     { readonly kind: "factor"; readonly address: string }
-  | { readonly kind: "code" };
+  | { readonly kind: "code"; readonly hasApp: boolean; readonly hasPasskey: boolean };
 
 const GROUP = /.{1,4}/g;
 
@@ -26,8 +28,9 @@ export async function admitted(ctx: SessionContext): Promise<Visitor | Missing> 
   if (person.isProved) {
     return person;
   }
-  return await isConfirmed(person.id)
-    ? { kind: "code" }
+  const { hasApp, hasPasskey } = await factorsOf(person.id);
+  return hasApp || hasPasskey
+    ? { kind: "code", hasApp, hasPasskey }
     : { kind: "factor", address: await begin(person.id, person.name) };
 }
 
@@ -71,6 +74,39 @@ function LinkForm({ page, language }: { page: Gated; language: string }): JSX.El
   );
 }
 
+/** The button of a passkey, which does nothing without JavaScript. */
+function PasskeyPart({ isNew, page, language }: {
+  isNew: boolean;
+  page: Gated;
+  language: string;
+}): JSX.Element {
+  const failed = texts.t("passkeys.failed", {}, language);
+  return (
+    <>
+      {
+        isNew
+          ? (
+              <AddPasskey
+                page={page}
+                text={texts.t("passkeys.create", {}, language)}
+                failed={failed}
+                name={texts.t("passkeys.usual", {}, language)}
+                label={null}
+              />
+            )
+          : (
+              <UsePasskey
+                page={page}
+                text={texts.t("passkeys.use", {}, language)}
+                failed={failed}
+              />
+            )
+      }
+      <noscript><p class="soft">{texts.t("passkeys.noScript", {}, language)}</p></noscript>
+    </>
+  );
+}
+
 export function Gate({ missing, page, language }: {
   missing: Missing;
   page: Gated;
@@ -93,6 +129,9 @@ export function Gate({ missing, page, language }: {
         <section class="gate">
           <h1>{texts.t("account.setUp", {}, language)}</h1>
           <p>{texts.t("account.setUpText", {}, language)}</p>
+          <PasskeyPart isNew page={page} language={language} />
+          <h2>{texts.t("account.app", {}, language)}</h2>
+          <p>{texts.t("account.appText", {}, language)}</p>
           <dl>
             <dt>{texts.t("account.key", {}, language)}</dt>
             <dd><code>{keyIn(missing.address)}</code></dd>
@@ -105,8 +144,21 @@ export function Gate({ missing, page, language }: {
       return (
         <section class="gate">
           <h1>{texts.t("account.prove", {}, language)}</h1>
-          <p>{texts.t("account.proveText", {}, language)}</p>
-          <CodeForm page={page} language={language} />
+          {
+            missing.hasPasskey
+              ? <PasskeyPart isNew={false} page={page} language={language} />
+              : null
+          }
+          {
+            missing.hasApp
+              ? (
+                  <>
+                    <p>{texts.t("account.proveText", {}, language)}</p>
+                    <CodeForm page={page} language={language} />
+                  </>
+                )
+              : null
+          }
         </section>
       );
   }

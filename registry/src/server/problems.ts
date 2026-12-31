@@ -1,5 +1,5 @@
 // The refusals of the registry. `rt` shows their text to the person (RFC 9457, `detail`).
-import { HttpError } from "rt:http";
+import { FnError, HttpError } from "rt:http";
 
 export const BAD_REQUEST = 400;
 const UNAUTHORIZED = 401;
@@ -43,4 +43,27 @@ export function busy(why: string): HttpError {
     expose: true,
     headers: [["retry-after", RETRY_SECONDS]],
   });
+}
+
+/** What a form or a button says of a refusal of the registry. */
+export function refused(status: i32, why: string): FnError {
+  return new FnError(status, "ERR_REGISTRY", why);
+}
+
+/** Does `work`, and says in the language of the page why the registry refuses it. */
+export async function explained<T>(
+  work: Promise<T>,
+  reasons: readonly [status: number, why: string][],
+): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    const reason = error instanceof HttpError
+      ? reasons.find(([status]) => status === Number(error.status))
+      : undefined;
+    if (error instanceof HttpError && reason !== undefined) {
+      throw refused(error.status, reason[1]);
+    }
+    throw error;
+  }
 }
