@@ -1,0 +1,5 @@
+read: first, inner, last
+cut: first, inner, last
+never read: first, inner, last
+cut with a signal: AbortError
+never read with a signal: AbortError

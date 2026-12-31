@@ -2,12 +2,14 @@
 
 import { error as report } from "../lang/console.ts";
 import { retyped } from "../lang/native.ts";
-import { Body } from "../web/body.ts";
+import type { Uint8Array } from "../lang/typed_arrays.ts";
+import { Body, chunkOf } from "../web/body.ts";
 import { Ctx } from "../web/context.ts";
 import { drafts } from "../web/drafts.ts";
 import { HttpError, statusOf } from "../web/http_error.ts";
 import { tell } from "../web/insights.ts";
 import { InputError } from "../web/problem.ts";
+import { ReadableStream } from "../web/readable.ts";
 import type { Response as Answer } from "../web/response.ts";
 import type { Application } from "../web/serve.ts";
 import { Served } from "../web/served.ts";
@@ -22,13 +24,36 @@ const CLIENT = "127.0.0.1";
 /** An answer, and what goes on after it. */
 interface Answered {
   readonly response: Response;
-  readonly rest: Promise<void>;
+  readonly served: Served;
 }
 
 /** The document of an error, as `problem` of `crates/rt-std-http` writes it. */
 function documentOf(status: number, detail: string): string {
   const about = { type: "about:blank", title: reasonOf(status), status };
   return JSON.stringify(detail === "" ? about : { ...about, detail });
+}
+
+/** The body `own`, whose program knows that the client has left when nobody reads it any more, as `Served.send` says it. */
+function sent(own: Body, served: Served): Body {
+  const reader = own.reader();
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller): Promise<void> {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+        } else {
+          controller.enqueue(chunkOf(value));
+        }
+      },
+      async cancel(reason): Promise<void> {
+        served.abandon();
+        await reader.cancel(reason instanceof Error ? reason : undefined);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return new Body(null, stream);
 }
 
 /** The answer of the application, with what its context adds to it. */
@@ -45,8 +70,9 @@ async function given(app: Application, ctx: Ctx): Promise<Response> {
     // The program may answer again with the same response, so the test reads a copy of a body that is no stream.
     const own = retyped<Response, Answer>(response).body$;
     const { content } = own;
-    const isKept = own.place === undefined && !own.isStream;
-    retyped<Response, Answer>(whole).body$ = isKept ? new Body(content) : own;
+    const isOfServer = own.place !== undefined;
+    const kept = own.isStream && !isOfServer ? sent(own, ctx.served$) : new Body(content);
+    retyped<Response, Answer>(whole).body$ = isOfServer ? own : kept;
   }
   return whole;
 }
@@ -93,5 +119,5 @@ export async function answerOf(app: Application, request: Request): Promise<Answ
   if (response === undefined) {
     throw new Error("the application gave no answer");
   }
-  return { response, rest: served.rest() };
+  return { response, served };
 }

@@ -141,6 +141,13 @@ export class Page {
     return this.holes?.isShell === false && !content.isInHole;
   }
 
+  /** Tells the request that `content` goes in the page when it is ready. */
+  waits(content: Promise<unknown> | null): void {
+    if (content !== null) {
+      this.ctx?.served$.part(content);
+    }
+  }
+
   newId(): i32 {
     const id = this.#nextId;
     this.#nextId += 1;

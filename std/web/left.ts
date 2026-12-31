@@ -2,13 +2,13 @@
 import type { Call } from "../lang/calls.ts";
 import { DOMException } from "./dom_exception.ts";
 
-const CLIENT: i64 = 1;
+export const LEFT_BY_CLIENT: i64 = 1;
 const TIME: i64 = 2;
 const END: i64 = 3;
 
 /** The error of the reason `left`; none for 0. */
 export function leftError(left: i64): DOMException | undefined {
-  if (left === CLIENT) {
+  if (left === LEFT_BY_CLIENT) {
     return new DOMException("The client has left", "AbortError");
   }
   if (left === TIME) {

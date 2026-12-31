@@ -3,13 +3,20 @@
 import { environment, replaceEnvironment } from "../cli/process.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";
 import type { Application } from "../web/serve.ts";
+import type { Served } from "../web/served.ts";
+import { unattended } from "../web/unattended.ts";
 import { answerOf } from "./answers.ts";
 import { serverError } from "./errors.ts";
 import { onClose } from "./mocks.ts";
+import { testTime, testWait } from "./native.ts";
 import { isInTest } from "./report.ts";
 
 /** Where the routes are when nobody says another folder. */
 const ROUTES = "src/routes";
+/** The nanoseconds that the pages have to end when the server closes: less than what `rt test` gives to close. */
+const PATIENCE = 3e9;
+/** The milliseconds between two looks at them. */
+const STEP: i64 = 2;
 /** What a path without a host is relative to. */
 const ORIGIN = "http://localhost";
 
@@ -97,8 +104,8 @@ async function closeAll(steps: readonly Close[]): Promise<void> {
 export class TestServer {
   readonly #application: Application;
   readonly #steps: readonly Close[];
-  /** What goes on after the answers. */
-  readonly #works: Promise<void>[] = [];
+  /** The requests, which may go on after their answers. */
+  readonly #requests: Served[] = [];
   #isClosed = false;
 
   constructor(application: Application, steps: readonly Close[]) {
@@ -116,19 +123,45 @@ export class TestServer {
     if (!request.headers.has("host")) {
       request.headers.set("host", url.host);
     }
-    const { response, rest } = await answerOf(this.#application, request);
-    this.#works.push(rest);
+    const { response, served } = await answerOf(this.#application, request);
+    this.#requests.push(served);
     return response;
   }
 
-  /** Waits for what the requests left with `waitUntil`, and puts back the environment and the database. */
+  /**
+   * Waits for what the requests left with `waitUntil` and for the parts of their pages that nobody has read, and puts back
+   * the environment and the database. A part that takes more than three seconds learns that its client has left.
+   */
   async close(): Promise<void> {
     if (this.#isClosed) {
       return;
     }
     this.#isClosed = true;
-    await Promise.all(this.#works);
+    await this.#endPages();
+    await Promise.all(this.#requests.map((served) => served.rest()));
     await closeAll(this.#steps);
+  }
+
+  async #endPages(): Promise<void> {
+    const pages = this.#requests.filter((served) => served.hasParts());
+    if (pages.length === 0) {
+      return;
+    }
+    let isOver = false;
+    const wait = async (): Promise<void> => {
+      await Promise.all(pages.map((served) => served.page()));
+      isOver = true;
+    };
+    unattended(wait());
+    const end = testTime() + PATIENCE;
+    // The test may have stopped the other clock.
+    while (!isOver && testTime() < end) {
+      await testWait(STEP);
+    }
+    if (!isOver) {
+      pages.forEach((served) => served.abandon());
+      await testWait(STEP);
+    }
   }
 }
 

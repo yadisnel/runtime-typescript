@@ -2,6 +2,8 @@
 import { type Ctx, requestTimeout } from "rt:http";
 import { Duration } from "rt:time";
 
+import { page } from "./page.tsx";
+
 const notes: string[] = [];
 const short = requestTimeout(Duration.millis(300));
 
@@ -48,6 +50,9 @@ async function answer(ctx: Ctx): Promise<Response> {
       noteEnd(ctx, "left");
       await after(600);
       return ctx.text("for nobody");
+    case "/page":
+      noteEnd(ctx, "page");
+      return page(ctx);
     default:
       return ctx.text(notes.splice(0).join(", "));
   }

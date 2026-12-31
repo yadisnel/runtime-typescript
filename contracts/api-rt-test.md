@@ -185,7 +185,8 @@ The answer of the application to a request, which goes through the router, the m
 is relative to `http://localhost`, and a whole URL is for the routes of its host. An error of the application is the
 answer that a client gets, and one of the server goes to the standard error too. A redirect is the answer as it is.
 What the server adds by itself is not there: its security headers, the compression, the files of `public/` and the
-paths of the health of the process. The `url` of a server function is the one that it has in the executable.
+paths of the health of the process. The `url` of a server function is the one that it has in the executable. When the test
+cancels the body of an answer that comes in parts, `ctx.signal` is aborted, as it is when a client leaves.
 
 ### `TestServer.prototype.close`
 
@@ -193,8 +194,9 @@ paths of the health of the process. The `url` of a server function is the one th
 close(): Promise<void>;
 ```
 
-Waits for what the requests left with `waitUntil`, runs the hooks of `onStop`, closes the database and puts back the
-environment. A `fetch` after it fails.
+Waits for what the requests left with `waitUntil` and for the parts of their pages that nobody has read, runs the hooks of
+`onStop`, closes the database and puts back the environment. When some part takes more than 3 s, `ctx.signal` is aborted
+in the requests and the server closes without it. A `fetch` after it fails.
 
 ### `bench`
 

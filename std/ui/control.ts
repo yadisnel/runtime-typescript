@@ -247,6 +247,7 @@ export function Suspense(props: SuspenseProps): Element {
       return;
     }
     content.waiting.fill(block, content);
+    page.waits(block.content);
     to.place(block);
     to.element(props.fallback);
     to.raw(`<!--/s${block.id}-->`);

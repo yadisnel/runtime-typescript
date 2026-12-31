@@ -93,6 +93,7 @@ export class Holes extends PageHoles {
     const content = around.inner(around.scope);
     content.isInHole = true;
     block.content = contentOf(content, values(), () => content.element(children));
+    content.page.waits(block.content);
     content.page.blocks.push(block);
   }
 }

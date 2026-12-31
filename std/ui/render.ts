@@ -236,6 +236,7 @@ export async function opened(element: Element, { head, styles, ctx, segments }: 
   const known = typeof head === "string" ? head : await (isStill ? head.whole : soon(head));
   const last = (known ?? "") + headOfStyles(styles, ctx);
   const late = typeof head !== "string" && known === null ? head.whole : null;
+  page.waits(late);
   const taken = segments?.keeps(0) === true ? await segments.taken() : null;
   page.hasBegun = true;
   if (taken !== null) {
