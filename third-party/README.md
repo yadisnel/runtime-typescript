@@ -51,6 +51,7 @@ licenses in its folder, and `<program> --rt-licenses` prints those of what a pro
 | The JSON schemas of CycloneDX 1.6 (`CycloneDX/specification` at 1.6.1, `8a27bfd1`): `bom-1.6`, `spdx` and `jsf-0.82` | `crates/rtc-link/tests/data/` (data of the test that validates the bill of materials) | Apache-2.0 |
 | The JSON Schema of OpenAPI 3.1 documents (`https://spec.openapis.org/oas/3.1/schema/2025-09-15`) | `crates/rt-cli/tests/openapi/data/` (data of the test that validates `rt doc --openapi`) | Apache-2.0 |
 | The license of musl 1.2.5 (`COPYRIGHT` of the tag `v1.2.5` of `git.musl-libc.org`) | `crates/rtc-link/licenses/musl.txt` (text that `<app> --rt-licenses` prints) | MIT |
+| The license of the libunwind of Rust 1.98.0 (`libunwind/LICENSE.TXT` of `rust-lang/llvm-project` at `52ed14fc`) | `crates/rtc-link/licenses/libunwind.txt` (text that `<app> --rt-licenses` prints) | Apache-2.0 WITH LLVM-exception |
 | Docker's default seccomp profile (`moby/profiles` commit `9ee3204f`, `seccomp/default.json`) | `docker/seccomp-io-uring.json` (data, with the io_uring rule added) | Apache-2.0 |
 
 The tests of `rt-std-json` have the 340 files of `nst/JSONTestSuite` at `1ef36fa0` (MIT) in one text file,

@@ -201,7 +201,7 @@ fn the_schema_refuses_a_bill_with_something_wrong() {
 }
 
 /// The parts of the licenses of a program that uses `rt-dwarf`, with how many texts each one has.
-const TITLES: [(&str, usize); 20] = [
+const TITLES: [(&str, usize); 21] = [
     ("rt", 1),
     ("rt-avif", 3),
     ("rt-bcrypt", 4),
@@ -222,6 +222,7 @@ const TITLES: [(&str, usize); 20] = [
     ("rt-webp", 3),
     ("rust-std", 1),
     ("musl", 1),
+    ("libunwind", 1),
 ];
 
 #[test]
@@ -230,12 +231,15 @@ fn the_licenses_are_the_ones_of_what_the_program_links() {
     let titles: Vec<&str> = all.split(&"-".repeat(80)).filter_map(|part| part.trim().lines().next()).collect();
     let expected: Vec<&str> = TITLES.iter().flat_map(|(name, texts)| std::iter::repeat_n(*name, *texts)).collect();
     assert_eq!(titles, expected);
-    for text in ["Seastar Framework", "Android Open Source Project", "Rich Felker", "Alex Crichton"] {
+    for text in ["Seastar Framework", "Android Open Source Project", "Rich Felker", "Alex Crichton", "LLVM Exceptions"]
+    {
         assert!(all.contains(text), "{text}");
     }
     let pinned = include_str!("../../../rust-toolchain.toml");
     let version = pinned.lines().find_map(|line| line.strip_prefix("channel = ")).expect("a channel").trim_matches('"');
     assert!(all.contains(&format!("The Rust Standard Library {version} ")));
     let gnu = licenses::text(&[], Libc::Gnu);
-    assert!(!gnu.contains("Rich Felker") && !gnu.contains("rt-dwarf"));
+    for text in ["Rich Felker", "libunwind", "rt-dwarf"] {
+        assert!(!gnu.contains(text), "{text}");
+    }
 }
