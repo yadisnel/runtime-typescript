@@ -1,0 +1,87 @@
+// The two sides of TLS against OpenSSL. `PART` says which one it is, and the other variables have its certificates.
+import { env } from "rt:config";
+import { NetError, tcp, tls, type TlsStream } from "rt:net";
+import { i32 } from "rt:num";
+
+const NAME = "rt.test";
+const PROTOCOLS = ["h2", "http/1.1"];
+const HERE = "127.0.0.1";
+const minVersion = env.get("MIN_VERSION") === "1.3" ? "1.3" : "1.2";
+
+/** The next line of the other side, or what came of it before the end. */
+async function lineOf(stream: TlsStream): Promise<string> {
+  let text = "";
+  while (!text.endsWith("\n")) {
+    const piece = await stream.read();
+    if (piece === null) {
+      break;
+    }
+    text += piece.toString();
+  }
+  return text.trimEnd();
+}
+
+function shown(stream: TlsStream): string {
+  const { protocolVersion, alpnProtocol, peerCertificate } = stream;
+  return `${protocolVersion} ${alpnProtocol ?? "null"} ${peerCertificate?.subject ?? "nobody"}`;
+}
+
+function codeOf(error: unknown): string {
+  return error instanceof NetError ? error.code : String(error);
+}
+
+async function client(): Promise<string> {
+  const cert = env.get("CERT");
+  const key = env.get("KEY");
+  await using stream = await tls.connect(HERE, i32.parse(env.require("PORT")), {
+    ca: env.require("CA"),
+    ...(cert === undefined || key === undefined ? {} : { cert, key }),
+    alpn: PROTOCOLS,
+    servername: NAME,
+    minVersion,
+  });
+  await stream.write("hello\n");
+  // OpenSSL gives back the line from its end to its start.
+  const answer = await lineOf(stream);
+  if (answer === "") {
+    return "no answer";
+  }
+  return `${shown(stream)} ${answer}`;
+}
+
+async function answered(stream: TlsStream): Promise<string> {
+  const line = await lineOf(stream);
+  await stream.write(`${line.toUpperCase()}\n`);
+  await stream.close();
+  return shown(stream);
+}
+
+async function serve(): Promise<void> {
+  const clientCa = env.get("CLIENT_CA");
+  const config = tls.serverConfig({
+    cert: env.require("CERT"),
+    key: env.require("KEY"),
+    alpn: PROTOCOLS,
+    minVersion,
+    ...(clientCa === undefined ? {} : { clientCa, requireClientCert: true }),
+  });
+  const listener = tcp.listen(HERE, 0);
+  console.log(listener.localAddr.port);
+  for await (const connection of listener) {
+    try {
+      console.log(await answered(await tls.accept(connection, config)));
+    } catch (error) {
+      console.log(codeOf(error));
+    }
+  }
+}
+
+if (env.require("PART") === "server") {
+  await serve();
+} else {
+  try {
+    console.log(await client());
+  } catch (error) {
+    console.log(codeOf(error));
+  }
+}
