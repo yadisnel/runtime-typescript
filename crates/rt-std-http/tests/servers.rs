@@ -9,8 +9,8 @@ use rt_std_http::drain::Drain;
 use rt_std_http::request::now;
 use rt_std_http::servers::{Http2, Own, Wanted, has};
 
-const LISTEN: i64 = 40;
-const SERVER_OF: i64 = 42;
+const LISTEN: i64 = 41;
+const SERVER_OF: i64 = 43;
 /// The numbers of a server without options.
 const USUAL: [i64; 9] = [-1, -1, 1, -1, -1, -1, -1, -1, -1];
 
@@ -75,5 +75,5 @@ fn a_request_knows_its_server() {
 #[test]
 fn the_operations_of_others_are_not_here() {
     let is_here = |operation| has(&Asked { operation, ..Asked::default() });
-    assert_eq!([39, 40, 41, 42, 43].map(is_here), [false, true, true, true, false]);
+    assert_eq!([40, 41, 42, 43, 44].map(is_here), [false, true, true, true, false]);
 }

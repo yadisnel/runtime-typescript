@@ -172,7 +172,6 @@ pub(crate) struct Connection {
 
 /// Serves a connection until one of the sides ends it. An error of the socket ends it: there is nobody to tell.
 pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Entered), shared: Rc<Shared>) {
-    let (kind, settings) = (shared.options.protocol, shared.options.limits.connections);
     let Options { tls, https, .. } = &shared.options;
     let config = tls.as_ref().map(Tls::config).or_else(|| https.map(|https| https.site.config()));
     let tls = config.map(Secure::new).transpose();

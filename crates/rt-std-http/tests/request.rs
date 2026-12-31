@@ -23,7 +23,7 @@ const ALLOW: i64 = 16;
 const DECODE: i64 = 17;
 const SIZES: i64 = 18;
 const HINT: i64 = 33;
-const PART: i64 = 34;
+const PART: i64 = 44;
 
 fn asked(operation: i64, numbers: &[i64]) -> Asked {
     Asked { operation, numbers: numbers.to_vec(), ..Asked::default() }
