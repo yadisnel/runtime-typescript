@@ -209,6 +209,20 @@ fn prompts_are_read_one_after_the_other() {
 }
 
 #[test]
+fn a_prompt_that_an_answer_brings_is_read_once() {
+    let _core = start_process();
+    ask(false);
+    assert_eq!(READS.take(), [false]);
+    // The program goes on with the answer and asks for a password.
+    has_read("one\n".to_owned(), || ask(true));
+    assert_eq!(READS.take(), [true]);
+    has_read("two\n".to_owned(), || ask(false));
+    assert_eq!(READS.take(), [false]);
+    has_read("three\n".to_owned(), run_microtasks);
+    assert_eq!((take_ended(), READS.take()), (3, vec![]));
+}
+
+#[test]
 fn a_reload_ends_the_waits_and_one_that_was_missed_does_too() {
     let _core = start_process();
     assert_eq!(rt_reload_count(), 0);

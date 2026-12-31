@@ -1,0 +1,7 @@
+{"key":"12345","id":12,"flag":true,"count":3,"names":["a","b"],"tier":"1","level":"low"}
+{"key":"true","id":"0012","flag":"1","count":null,"names":[],"tier":null,"level":7}
+{"key":null,"id":"[1]","flag":"yes","count":5,"names":null,"tier":"2","level":"low"}
+COUNT: expected i32 | null, got "many"
+NAMES: expected string, got "[1]"
+TIER: expected "1" | "2" | null, got "3"
+LEVEL: expected "low" | 7, got "8"

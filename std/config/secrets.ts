@@ -1,28 +1,8 @@
-// The settings that nobody sees: what `rt:log` and `/_rt/config` write goes through here.
+// The settings as `/_rt/config` shows them.
 
+import { MASK } from "../log/secrets.ts";
 import type { Group } from "./spec.ts";
 import { fieldsOf } from "./tree.ts";
-
-/** What takes the place of a secret. */
-export const MASK = "***";
-
-const secrets = new Set<string>();
-
-/** Notes a value that no log has to show. */
-export function remember(secret: string): void {
-  if (secret !== "") {
-    secrets.add(secret);
-  }
-}
-
-/** A text with `***` in the place of each secret, the longest ones first. */
-export function masked(text: string): string {
-  if (secrets.size === 0) {
-    return text;
-  }
-  const longest = [...secrets].sort((a, b) => b.length - a.length);
-  return longest.reduce((shown, secret) => shown.replaceAll(secret, MASK), text);
-}
 
 /** The JSON of some settings, given as JSON, without their secrets. */
 export function shown(group: Group, json: string): string {

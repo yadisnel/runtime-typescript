@@ -132,9 +132,21 @@ export function help(cmd: AnyCommand, path: readonly string[] = []): string {
   return helpOf(commands);
 }
 
-/** What an error that ends a command says. */
+/** The causes of an error that are told: an error may be its own cause. */
+const MAX_CAUSES = 8;
+
+/** What an error that ends a command says, with its causes. */
 function textOf(error: unknown): string {
-  return error instanceof Error ? error.stack ?? error.message : String(error);
+  const parts: string[] = [];
+  let next = error;
+  while (next instanceof Error && parts.length < MAX_CAUSES) {
+    parts.push(next.stack ?? next.message);
+    next = next.cause;
+  }
+  if (!(next instanceof Error) && (next !== undefined || parts.length === 0)) {
+    parts.push(String(next));
+  }
+  return parts.join("\ncaused by: ");
 }
 
 /**

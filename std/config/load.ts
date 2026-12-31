@@ -6,8 +6,8 @@ import { err, ok, type Result } from "rt:result";
 import { ValidationError, type ValidationIssue } from "rt:validate";
 
 import { environment } from "../cli/process.ts";
+import { MASK, remember } from "../log/secrets.ts";
 import { processFolder, settingsRead } from "./native.ts";
-import { MASK, remember } from "./secrets.ts";
 import type { Group, Leaf } from "./spec.ts";
 import { fieldsOf, isObject, partsOf, textOf } from "./tree.ts";
 
@@ -60,18 +60,55 @@ function tablesOf(
   return tables;
 }
 
+/** The schemas of the types that a value may have: those of a union, or its own one. */
+function typesOf(schema: ReadonlyMap<string, string>): ReadonlyMap<string, string>[] {
+  const union = schema.get("anyOf");
+  return union === undefined
+    ? [schema]
+    : partsOf(union).flatMap((member) => typesOf(fieldsOf(member)));
+}
+
+/** The type of a JSON text, as its schema names it. */
+function typeOf(json: string): string {
+  switch (json[0]) {
+    case '"':
+      return "string";
+    case "t":
+    case "f":
+      return "boolean";
+    case "n":
+      return "null";
+    case "[":
+      return "array";
+    case "{":
+      return "object";
+    default:
+      return "number";
+  }
+}
+
 /** The JSON of a text of the environment, as a value of the type of the setting. What is not one stays a text. */
 function jsonOf(leaf: Leaf, text: string): string {
   const quoted = JSON.stringify(text);
-  const type = leaf.schema.get("type");
-  const isChoice =
-    partsOf(leaf.schema.get("enum") ?? "[]").includes(quoted) ||
-    leaf.schema.get("const") === quoted;
-  if (type === '"string"' || isChoice) {
+  const types = typesOf(leaf.schema);
+  const ofType = (name: string): ReadonlyMap<string, string> | undefined =>
+    types.find((type) => type.get("type") === `"${name}"`);
+  const isChoice = types.some((type) =>
+    partsOf(type.get("enum") ?? "[]").includes(quoted) || type.get("const") === quoted);
+  if (isChoice) {
     return quoted;
   }
-  if (type === '"array"' && !text.trimStart().startsWith("[")) {
-    const isText = fieldsOf(leaf.schema.get("items") ?? "{}").get("type") === '"string"';
+  if (ofType("string") !== undefined) {
+    // It is a text, unless another type of the union has a value that is written so.
+    const literal = literalOf(text);
+    const isOther =
+      ofType(typeOf(literal)) !== undefined ||
+      (typeOf(literal) === "number" && ofType("integer") !== undefined);
+    return isOther ? literal : quoted;
+  }
+  const list = ofType("array");
+  if (list !== undefined && text !== "null" && !text.trimStart().startsWith("[")) {
+    const isText = fieldsOf(list.get("items") ?? "{}").get("type") === '"string"';
     const parts = text === "" ? [] : text.split(",").map((part) => part.trim());
     return `[${parts.map((part) => (isText ? JSON.stringify(part) : literalOf(part))).join(",")}]`;
   }
@@ -87,6 +124,11 @@ function literalOf(text: string): string {
   }
 }
 
+/** What a person sees of a value in JSON: a text without its quotes. */
+function plain(json: string): string {
+  return json.startsWith('"') ? textOf(json) : json;
+}
+
 /** The JSON of a setting, or `undefined` when nothing gives it; `tables` has what each file says of it. */
 function leafJson(
   leaf: Leaf,
@@ -98,11 +140,14 @@ function leafJson(
   const written = tables.findLast((table) => table !== undefined);
   const json = text === undefined ? written : jsonOf(leaf, text);
   if (json === undefined) {
+    if (leaf.isSecret && leaf.usual !== undefined) {
+      remember(plain(leaf.usual));
+    }
     return leaf.usual;
   }
   reading.given.set(pointer, text === undefined ? json : JSON.stringify(text));
   if (leaf.isSecret) {
-    remember(text ?? (json.startsWith('"') ? textOf(json) : json));
+    remember(text ?? plain(json));
   }
   return json;
 }

@@ -70,6 +70,8 @@ struct Asked {
 struct State {
     /// The prompts that wait. The first one is being read.
     asked: VecDeque<Asked>,
+    /// Whether the host reads a line that it has not given yet.
+    is_reading: bool,
     /// The lines that no prompt has taken yet.
     lines: VecDeque<String>,
     reloads: i64,
@@ -105,6 +107,7 @@ fn settle(promise: NonNull<u8>) {
 /// `run_microtasks` runs, and the next prompt is read.
 pub fn has_read(line: String, run_microtasks: impl Fn()) {
     let Some(asked) = STATE.with_borrow_mut(|state| {
+        state.is_reading = false;
         state.lines.push_back(line);
         state.asked.pop_front()
     }) else {
@@ -122,8 +125,15 @@ pub fn is_asking() -> bool {
     STATE.with_borrow(|state| !state.asked.is_empty())
 }
 
+/// Reads the line of the prompt that waits first, unless one is being read. A line more would go to a later prompt, and
+/// the terminal would show a password that was asked for after a text.
 fn read_next() {
-    if let Some(is_hidden) = STATE.with_borrow(|state| state.asked.front().map(|asked| asked.is_hidden)) {
+    let next = STATE.with_borrow_mut(|state| {
+        let is_hidden = state.asked.front().filter(|_| !state.is_reading)?.is_hidden;
+        state.is_reading = true;
+        Some(is_hidden)
+    });
+    if let Some(is_hidden) = next {
         (host().read)(is_hidden);
     }
 }
@@ -234,14 +244,10 @@ pub unsafe extern "C" fn rt_terminal_write(stream: i64, text: *mut u8) {
 /// Without a host. It ends the process.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rt_terminal_wait(promise: *mut u8, is_hidden: u8) {
-    let is_first = STATE.with_borrow_mut(|state| {
-        state.asked.push_back(Asked { promise: object(promise), is_hidden: is_hidden != 0 });
-        state.asked.len() == 1
-    });
+    let asked = Asked { promise: object(promise), is_hidden: is_hidden != 0 };
+    STATE.with_borrow_mut(|state| state.asked.push_back(asked));
     hold();
-    if is_first {
-        read_next();
-    }
+    read_next();
 }
 
 /// Writes `text`, what a person has to know of the settings read after `reloads` reloads, to the standard error, and ends

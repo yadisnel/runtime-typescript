@@ -7,10 +7,11 @@ import { terminalWrite } from "../cli/native.ts";
 import { args, exit } from "../cli/process.ts";
 import { beforeListening } from "../http/lifecycle.ts";
 import { retyped } from "../lang/native.ts";
+import { masked } from "../log/secrets.ts";
 import { scrape } from "../web/scrape.ts";
 import { type ConfigSources, load, type Loaded } from "./load.ts";
 import { reloadCount, reloadWait, settingsTell } from "./native.ts";
-import { masked, shown } from "./secrets.ts";
+import { shown } from "./secrets.ts";
 import { type ConfigSpec, type Group, settingsOf } from "./spec.ts";
 
 export * as env from "./env.ts";
@@ -200,6 +201,10 @@ export function config<T>(): Readonly<T> {
  * ```
  */
 export function onConfigReload<T>(f: (next: Readonly<T>, previous: Readonly<T>) => void): void {
+  // A program that only waits for the changes has settings too, those that change.
+  if (defined !== null) {
+    loadedOnce(defined);
+  }
   listeners.push((next, previous) =>
     f(retyped<Settings, Readonly<T>>(next), retyped<Settings, Readonly<T>>(previous)));
 }

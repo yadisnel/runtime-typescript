@@ -1,0 +1,4 @@
+done{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"settings","module":"app","core":0,"name":"shop","token":"[redacted]","pin":"***","usual":"***"}
+{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"the token is ***, of 7 words","module":"app","core":0,"usual":"it is ***","pin":["***","17"]}
+[2m17:45:06.123[0m [31mERROR[0m refused[2m error="with ***"[0m
+  Refused: with ***

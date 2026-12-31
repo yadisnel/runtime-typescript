@@ -25,7 +25,7 @@ function run(cmd: AnyCommand, argv?: readonly string[]): Promise<never>;
 ```
 
 Runs the command that `argv` asks for, the process arguments by default, and ends the process with 0, or with 1 and the
-error in the standard error when it throws. The first arguments name a subcommand, with its own arguments and options.
+error in the standard error, with its causes, when it throws. The first arguments name a subcommand, with its own arguments and options.
 `--help` and `-h` print the help and `--version` the version of `cmd`, if it has one. Wrong arguments are printed, all of
 them, with the usage in the standard error, and the exit code is 2.
 
@@ -161,4 +161,5 @@ The process arguments after the program name.
 function exit(code?: i32): never;
 ```
 
-Runs the shutdown hooks then exits.
+Ends the process now with the code, once what the program has written is out. The requests that go on are cut and the functions
+of `onStop` do not run: a server ends in order with `SIGTERM`.

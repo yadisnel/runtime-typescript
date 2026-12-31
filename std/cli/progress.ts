@@ -1,7 +1,9 @@
 // The progress of a long task, in the standard error: a line that is written again in a terminal, and plain
 // lines anywhere else.
 
-import { terminalIs, terminalWrite } from "./native.ts";
+import { displayWidth } from "rt:text";
+
+import { terminalColumns, terminalIs, terminalWrite } from "./native.ts";
 import { STDERR } from "./style.ts";
 
 /** The least time between two frames, in milliseconds: 20 a second. */
@@ -12,6 +14,23 @@ const STEPS = 10;
 const TURNS = ["|", "/", "-", "\\"];
 /** Goes to the start of the line and deletes it. */
 const CLEAR = "\r\u001b[2K";
+
+/** The part of a line that fits in the terminal: only the last of several lines would be deleted by the next frame. */
+function fitted(line: string): string {
+  const columns = Number(terminalColumns(STDERR));
+  if (columns === 0 || displayWidth(line) < columns) {
+    return line;
+  }
+  let [text, width] = ["", 0];
+  for (const sign of line) {
+    width += Number(displayWidth(sign));
+    if (width >= columns) {
+      break;
+    }
+    text += sign;
+  }
+  return text;
+}
 
 /**
  * A bar in the terminal that fills as the work goes on.
@@ -76,7 +95,7 @@ export class ProgressBar {
       const now = Date.now();
       if (now - this.#drawnAt >= FRAME) {
         this.#drawnAt = now;
-        terminalWrite(STDERR, `${CLEAR}${this.#line()}`);
+        terminalWrite(STDERR, `${CLEAR}${fitted(this.#line())}`);
       }
       return;
     }
@@ -122,7 +141,8 @@ export class Spinner {
   }
 
   #draw(): void {
-    terminalWrite(STDERR, `${CLEAR}${TURNS[this.#turn % TURNS.length] ?? ""} ${this.#label}`);
+    const line = `${TURNS[this.#turn % TURNS.length] ?? ""} ${this.#label}`;
+    terminalWrite(STDERR, `${CLEAR}${fitted(line)}`);
     this.#turn += 1;
   }
 }

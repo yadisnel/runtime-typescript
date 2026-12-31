@@ -1,0 +1,3 @@
+--- stderr
+error: Failure: no copy
+caused by: Failure: no disk
