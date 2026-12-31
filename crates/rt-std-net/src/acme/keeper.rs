@@ -320,10 +320,17 @@ impl<H: Host + Clone> Keeper<H> {
     fn serve(&mut self, chain: Vec<Certificate>, key: PrivateKey, now: i64) -> Result<i64, Error> {
         let first = chain.first().ok_or(super::Error::Response("is not a chain"))?;
         let validity = Validity { not_before: first.not_before, not_after: first.not_after };
-        let stapler = Stapler::new(&chain);
-        self.staples = if matches!(stapler, Ok(None)) { i64::MAX } else { now };
         // A renewal that is due does not wait for the noise.
         self.renews = if validity.renewal(0) > now { validity.renewal(noise()?) } else { now };
+        // The one that it serves already goes on with its OCSP response.
+        let is_served = |current: &Current| {
+            current.identity.chain.iter().map(Certificate::der).eq(chain.iter().map(Certificate::der))
+        };
+        if self.current.as_ref().is_some_and(is_served) {
+            return Ok(validity.not_after);
+        }
+        let stapler = Stapler::new(&chain);
+        self.staples = if matches!(stapler, Ok(None)) { i64::MAX } else { now };
         let identity = CertifiedKey::new(chain, key);
         if validity.not_after > now {
             self.site.serve(identity.clone());

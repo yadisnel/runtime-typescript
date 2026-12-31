@@ -206,13 +206,32 @@ fn a_certificate_that_needs_a_response_and_names_nobody_is_an_error_once() {
     assert!(next > NOW + 58 * DAY);
 }
 
+/// An extension that names a responder.
+fn responder() -> Extension {
+    let place = der::sequence(&[&der::object_id(AD_OCSP), &der::tlv(0x86, b"http://ocsp.example")]);
+    extension(AUTHORITY_INFO_ACCESS, der::sequence(&[&place]))
+}
+
+#[test]
+fn a_renewal_that_fails_leaves_the_stapled_response() {
+    let (authority, place) = (Authority::default(), Place::new());
+    let (stored, issuer) = store(&place, &PrivateKey::ed25519(&[2; 32]), vec![responder()]);
+    let id = CertId::new(&stored, &issuer).expect("an id");
+    let good = respond(&id, Status::Good, NOW - 60, NOW + 80 * DAY, &PrivateKey::ed25519(&[1; 32]));
+    let good = good.expect("a response");
+    let (site, mut keeper) = process(&authority, &place);
+    run(keeper.step(NOW, async |_, _| Ok(good.clone())));
+    assert_eq!(site.config().identity.ocsp.as_ref(), Some(&good));
+    authority.down.set(true);
+    let (_, happened) = step(&mut keeper, NOW + 70 * DAY);
+    assert!(matches!(happened[..], [Happened::Failed { .. }, Happened::NotStapled { .. }]), "{happened:?}");
+    assert_eq!(site.config().identity.ocsp.as_ref(), Some(&good), "it is still current");
+}
+
 #[test]
 fn a_response_is_stapled_and_a_revoked_certificate_is_changed() {
     let (authority, place) = (Authority::default(), Place::new());
-    let method = der::object_id(AD_OCSP);
-    let place_of = der::sequence(&[&method, &der::tlv(0x86, b"http://ocsp.example")]);
-    let access = extension(AUTHORITY_INFO_ACCESS, der::sequence(&[&place_of]));
-    let (stored, issuer) = store(&place, &PrivateKey::ed25519(&[2; 32]), vec![access]);
+    let (stored, issuer) = store(&place, &PrivateKey::ed25519(&[2; 32]), vec![responder()]);
     let says = |status| {
         let id = CertId::new(&stored, &issuer).expect("an id");
         respond(&id, status, NOW - 60, NOW + 7 * DAY, &PrivateKey::ed25519(&[1; 32])).expect("a response")
