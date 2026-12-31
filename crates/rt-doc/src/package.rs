@@ -86,7 +86,9 @@ impl Item {
     /// Its name without that of what it is inside of.
     #[must_use]
     pub fn own_name(&self) -> &str {
-        self.name.rsplit_once('.').map_or(&self.name, |(_, own)| own)
+        // The name of a member such as `[Symbol.iterator]` has a dot of its own.
+        let own = self.name.rfind(".[").or_else(|| self.name.rfind('.'));
+        own.map_or(&self.name, |dot| &self.name[dot + 1..])
     }
 }
 

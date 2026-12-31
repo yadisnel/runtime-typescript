@@ -35,6 +35,22 @@ class Ruler {
 /** A ruler to measure with. */
 export const ruler = new Ruler(MOST);
 
+/** Half of a length. */
+function half(length: number): number {
+  return length / 2;
+}
+
+/** What makes lengths of others. */
+export const lengths = {
+  half,
+  MOST,
+  /** Twice a length. */
+  double: (length: number): number => length * 2,
+  third(length: number): number {
+    return length / 3;
+  },
+};
+
 /** A length, or nothing. */
 export type Length = number | undefined;
 
@@ -59,5 +75,11 @@ export class Listed extends Kept {
 
   static of(first: string): Listed {
     return new Listed(first, []);
+  }
+
+  /** Gives each one. */
+  *[Symbol.iterator](): Generator<string> {
+    yield this.first;
+    yield* this.rest;
   }
 }

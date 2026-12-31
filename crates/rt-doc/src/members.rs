@@ -4,7 +4,7 @@ use rt_lsp::handlers::bytes_of;
 use rt_lsp::names::Place;
 use rt_lsp::outline::What;
 use rtc_swc::ast::{
-    Class, ClassMember, Decl, Expr, ParamOrTsParamProp, Pat, PropName, TsInterfaceDecl, TsParamPropParam,
+    Class, ClassMember, Decl, Expr, MemberProp, ParamOrTsParamProp, Pat, PropName, TsInterfaceDecl, TsParamPropParam,
     TsTypeElement, VarDeclarator,
 };
 
@@ -45,11 +45,23 @@ pub(crate) fn member(text: &str, name: &str, what: What, signature: String, star
     Declared { doc, example, start, ..Declared::plain(name.to_owned(), what, signature) }
 }
 
-/// The name of a property that is written as a name or as a text.
-fn name_of(name: &PropName) -> Option<&str> {
+/// The name of a property that is written as a name, as a text or as a symbol of the language.
+pub(crate) fn name_of(name: &PropName) -> Option<String> {
     match name {
-        PropName::Ident(ident) => Some(&ident.sym),
-        PropName::Str(text) => text.value.as_str(),
+        PropName::Ident(ident) => Some(ident.sym.to_string()),
+        PropName::Str(text) => text.value.as_str().map(ToOwned::to_owned),
+        PropName::Computed(computed) => symbol(&computed.expr),
+        _ => None,
+    }
+}
+
+/// `[Symbol.iterator]`, for the expression inside its brackets.
+fn symbol(expr: &Expr) -> Option<String> {
+    let Expr::Member(member) = expr else { return None };
+    match (&*member.obj, &member.prop) {
+        (Expr::Ident(object), MemberProp::Ident(name)) if *object.sym == *"Symbol" => {
+            Some(format!("[Symbol.{}]", name.sym))
+        }
         _ => None,
     }
 }
@@ -57,12 +69,12 @@ fn name_of(name: &PropName) -> Option<&str> {
 pub(crate) fn of_class(text: &str, class: &Class) -> Vec<Declared> {
     let one = |item: &ClassMember| {
         let (name, what) = match item {
-            ClassMember::Constructor(_) => ("constructor", What::Constructor),
+            ClassMember::Constructor(_) => ("constructor".to_owned(), What::Constructor),
             ClassMember::Method(method) => (name_of(&method.key)?, What::Method),
             ClassMember::ClassProp(prop) => (name_of(&prop.key)?, What::Property),
             _ => return None,
         };
-        Some(member(text, name, what, of_member(text, item)?, Place::of(0, item).start))
+        Some(member(text, &name, what, of_member(text, item)?, Place::of(0, item).start))
     };
     let mut members: Vec<Declared> = class.body.iter().filter_map(one).collect();
     members.extend(class.body.iter().flat_map(|item| of_parameters(text, item)));
@@ -91,14 +103,17 @@ fn of_parameters(text: &str, item: &ClassMember) -> Vec<Declared> {
 
 fn of_interface(text: &str, interface: &TsInterfaceDecl) -> Vec<Declared> {
     let one = |item: &TsTypeElement| {
-        let (key, what) = match item {
-            TsTypeElement::TsPropertySignature(it) => (&it.key, What::Property),
-            TsTypeElement::TsGetterSignature(it) => (&it.key, What::Property),
-            TsTypeElement::TsMethodSignature(it) => (&it.key, What::Method),
+        let (key, is_computed, what) = match item {
+            TsTypeElement::TsPropertySignature(it) => (&it.key, it.computed, What::Property),
+            TsTypeElement::TsGetterSignature(it) => (&it.key, it.computed, What::Property),
+            TsTypeElement::TsMethodSignature(it) => (&it.key, it.computed, What::Method),
             _ => return None,
         };
-        let Expr::Ident(name) = &**key else { return None };
-        Some(member(text, &name.sym, what, line(text, bytes_of(item)), Place::of(0, item).start))
+        let name = match &**key {
+            Expr::Ident(name) if !is_computed => name.sym.to_string(),
+            key => symbol(key)?,
+        };
+        Some(member(text, &name, what, line(text, bytes_of(item)), Place::of(0, item).start))
     };
     interface.body.body.iter().filter_map(one).collect()
 }

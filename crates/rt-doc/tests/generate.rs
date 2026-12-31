@@ -30,7 +30,7 @@ fn every_export_has_an_entry_and_nothing_else_has() {
         .map(|module| (module.name.as_str(), module.items.iter().map(|item| item.name.as_str()).collect()))
         .collect();
     let first = vec!["metres", "join", "Rectangle", "area", "unit", "Total", "Square"];
-    let values = vec!["reader", "part", "ruler", "Length", "Listed"];
+    let values = vec!["reader", "part", "ruler", "lengths", "Length", "Listed"];
     assert_eq!(names, [("shapes", first), ("shapes/units", vec!["Metres", "metres"]), ("shapes/values", values)]);
     assert_eq!(package.modules[0].text, "The shapes and their areas. Each area is in square metres.");
     let members: Vec<&str> = item(&package, "shapes", "Total").members.iter().map(Item::own_name).collect();
@@ -196,8 +196,39 @@ fn a_class_has_the_members_of_the_classes_of_other_files_that_nothing_can_import
     let listed = members(&package(false), "shapes/values", "Listed");
     assert_eq!(
         listed,
-        ["static of(first: string): Listed", "readonly first: string", "clear(): void", "get size(): number"]
+        [
+            "static of(first: string): Listed",
+            "*[Symbol.iterator](): Generator<string>",
+            "readonly first: string",
+            "clear(): void",
+            "get size(): number"
+        ]
     );
+}
+
+#[test]
+fn a_member_named_with_a_symbol_has_its_whole_name() {
+    let package = package(false);
+    let each = &item(&package, "shapes/values", "Listed").members[1];
+    assert_eq!((each.name.as_str(), each.own_name()), ("Listed.[Symbol.iterator]", "[Symbol.iterator]"));
+    assert_eq!(each.comment.text, "Gives each one.");
+}
+
+#[test]
+fn an_object_has_what_it_is_written_with() {
+    let package = package(false);
+    assert_eq!(
+        members(&package, "shapes/values", "lengths"),
+        [
+            "half(length: number): number",
+            "MOST: number",
+            "double(length: number): number",
+            "third(length: number): number"
+        ]
+    );
+    let lengths = item(&package, "shapes/values", "lengths");
+    let said: Vec<&str> = lengths.members.iter().map(|member| member.comment.text.as_str()).collect();
+    assert_eq!(said, ["Half of a length.", "", "Twice a length.", ""]);
 }
 
 #[test]

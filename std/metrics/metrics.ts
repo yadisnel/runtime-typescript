@@ -116,6 +116,12 @@ export class Histogram {
   }
 }
 
+/**
+ * A number that only grows. Each core has its own, and Prometheus reads their sum. A name that is already there with
+ * the same labels is the same counter.
+ * @throws {TypeError} With the code `ERR_METRIC`, for a name or a label that Prometheus does not take, or a name that
+ * another metric has.
+ */
 function counter(name: string, help: string, options?: { labels?: readonly string[] }): Counter {
   const labels = options?.labels ?? [];
   return madeCounter(
@@ -123,6 +129,10 @@ function counter(name: string, help: string, options?: { labels?: readonly strin
   );
 }
 
+/**
+ * A number that goes up and down. `aggregate` says how the values of the cores become one: their sum at first.
+ * @throws {TypeError} With the code `ERR_METRIC`, as `counter` does.
+ */
 function gauge(
   name: string,
   help: string,
@@ -133,6 +143,10 @@ function gauge(
   return madeGauge(declared({ name, help, kind: "gauge", labels, aggregate, buckets: [] }));
 }
 
+/**
+ * How many values there are up to each bound. The bounds are in seconds at first, from 100 µs to 60 s.
+ * @throws {TypeError} With the code `ERR_METRIC`, as `counter` does.
+ */
 function histogram(
   name: string,
   help: string,
@@ -148,6 +162,7 @@ function histogram(
 countCore();
 countRequests();
 
+/** The text that Prometheus reads, with the metrics of every core. */
 async function collect(): Promise<string> {
   return exposition(merged(await mapCores(() => families())));
 }

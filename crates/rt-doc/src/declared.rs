@@ -76,6 +76,7 @@ pub fn declarations(text: &str, module: &Module, every: bool) -> Vec<Declared> {
     for item in &all {
         let (doc, example) = documented(text, item.start);
         for Written { name, what, signature, untyped, mut members } in written(text, item.decl) {
+            members.extend(assigned::inside(text, module, item.decl));
             members.extend(assigned::to(text, module, &name));
             let Some(name) = item.outside(&name).or_else(|| every.then_some(name)) else { continue };
             let (doc, example, start) = (doc.clone(), example.clone(), item.start);
@@ -231,7 +232,7 @@ pub(crate) fn head_end(function: &Function, end: usize) -> usize {
     function.return_type.as_ref().map_or(body, |ty| bytes_of(ty.as_ref()).end)
 }
 
-fn of_function(text: &str, function: &FnDecl) -> String {
+pub(crate) fn of_function(text: &str, function: &FnDecl) -> String {
     let bytes = bytes_of(function);
     let head = line(text, bytes.start..head_end(&function.function, bytes.end));
     head.strip_prefix("declare ").unwrap_or(&head).to_owned()
