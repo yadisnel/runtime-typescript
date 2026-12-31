@@ -179,7 +179,17 @@ class ServerClient implements PasskeyClient {
   }
 }
 
-/** What makes and uses the passkeys in the browser: `std/ui/client/passkey.ts` has the one that works there. */
+// The browser has the one of `std/ui/client/passkey.ts`.
+/**
+ * What makes and uses the passkeys in the browser, for the code of an island.
+ *
+ * @example
+ * ```ts
+ * export function added(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON> {
+ *   return passkey.client().register(options);
+ * }
+ * ```
+ */
 export function client(): PasskeyClient {
   return new ServerClient();
 }
