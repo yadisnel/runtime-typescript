@@ -2,10 +2,14 @@
 //! or what an object holds; its level is how long the values in it must live. A flow `a -> b` makes the values of
 //! `a` live as long as `b` asks, and since both may then name one object, what they hold is one node.
 
+mod targets;
+
 use std::collections::BTreeSet;
 
 use rtc_types::ir::SymbolId;
 
+use crate::escape::graph::targets::{Numbered, Set};
+use crate::escape::settled::Settled;
 use crate::model::FunctionId;
 
 /// A node of a [`Graph`].
@@ -49,15 +53,75 @@ pub enum Reason {
     OutsideRequest,
 }
 
+/// How long the values of a node must live, with the reason. A node has values of any kind, and what asks for a text
+/// says nothing of the objects that are beside it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Life {
+    /// All of them.
+    pub all: (Level, Reason),
+    /// Those that hold nothing, a text or a number: never less than the rest.
+    pub bare: (Level, Reason),
+}
+
+impl Life {
+    /// The same for every value.
+    #[must_use]
+    pub fn of_all(level: Level, reason: Reason) -> Self {
+        Self { all: (level, reason), bare: (level, reason) }
+    }
+
+    /// What it asks of the values that hold nothing, and nothing of the others.
+    #[must_use]
+    pub fn of_bare(self) -> Self {
+        Self { all: Default::default(), bare: self.bare }
+    }
+
+    /// The longer of the two for each kind of value.
+    #[must_use]
+    pub fn longer(self, other: Self) -> Self {
+        Self { all: higher(self.all, other.all), bare: higher(self.bare, other.bare) }
+    }
+
+    /// The same for every value, when those that hold nothing are in the same place as the rest.
+    #[must_use]
+    pub fn together(self) -> Self {
+        Self { all: higher(self.all, self.bare), ..self }
+    }
+
+    /// What it asks for longer than a request: nothing of the values that it does not ask it of.
+    pub fn of_core(self) -> Option<Self> {
+        match (self.all.0, self.bare.0) {
+            (Level::Core, _) => Some(self),
+            (_, Level::Core) => Some(self.of_bare()),
+            _ => None,
+        }
+    }
+}
+
+/// The ways from a value to what holds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ways {
+    /// The flows.
+    Flows,
+    /// The flows and what holds a value otherwise.
+    Held,
+    /// The same without those that only a value that holds nothing goes.
+    HeldWhole,
+}
+
 /// What a value that is called may be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Target {
-    /// A function of the program.
+    /// A function that this one makes: what it captures are variables of this one, or that this one captures too.
     Function(FunctionId),
+    /// A function that another one made: what it captures is among what its value holds.
+    Made(FunctionId),
     /// The function value the interface node of this index holds.
     Interface(Place),
     /// The function that settles the promise in a node.
     Settle(Var),
+    /// A function that settles a promise that is not known: it keeps what it gets, and gives nothing.
+    Settler,
     /// Any function.
     Unknown,
 }
@@ -94,6 +158,32 @@ pub enum Holder {
     Param(usize, bool),
     /// A captured variable, or what it holds.
     Captured(SymbolId, bool),
+    /// What the function value of one of those gives, or what that holds. What the calls of a function found so give is
+    /// here too: a function has a known number of holders.
+    Given(Source),
+    /// The same for what they throw.
+    Thrown(Source),
+}
+
+/// A [`Holder`] that is not the result of another one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Source {
+    /// The receiver, or what it holds.
+    This(bool),
+    /// A parameter, or what it holds.
+    Param(usize, bool),
+    /// A captured variable, or what it holds.
+    Captured(SymbolId, bool),
+}
+
+impl Source {
+    fn holder(self) -> Holder {
+        match self {
+            Source::This(content) => Holder::This(content),
+            Source::Param(i, content) => Holder::Param(i, content),
+            Source::Captured(s, content) => Holder::Captured(s, content),
+        }
+    }
 }
 
 /// A label's node, or the node of what it holds.
@@ -105,32 +195,75 @@ pub struct Place {
     pub content: bool,
 }
 
+impl Label {
+    /// The label whose holder stands for the functions of this one: what the calls of a function that another one gave
+    /// give or throw is among what the calls of the first give or throw.
+    pub fn first(self) -> Option<Self> {
+        let first = match self {
+            Label::CallbackReturn(holder) => Label::CallbackReturn(holder.source().holder()),
+            Label::CallbackThrow(holder) => Label::CallbackThrow(holder.source().holder()),
+            _ => return None,
+        };
+        (first != self).then_some(first)
+    }
+}
+
 impl Place {
+    /// Whether it is a variable of the function itself: its callers see only what its value holds.
+    pub fn is_own(self) -> bool {
+        !self.content && matches!(self.label, Label::Param(_) | Label::This)
+    }
+
     /// Where a function value read from this place is, when calls to it are left to the callers.
     pub fn holder(self) -> Option<Holder> {
         match self.label {
             Label::This => Some(Holder::This(self.content)),
             Label::Param(i) => Some(Holder::Param(i, self.content)),
             Label::Captured(s) => Some(Holder::Captured(s, self.content)),
+            Label::CallbackReturn(holder) => Some(Holder::Given(holder.source())),
+            Label::CallbackThrow(holder) => Some(Holder::Thrown(holder.source())),
             _ => None,
         }
     }
 }
 
 impl Holder {
-    /// Its place.
-    pub fn place(self) -> Place {
+    /// Its places.
+    pub fn places(self) -> Vec<Place> {
+        let both = |label| [false, true].map(|content| Place { label, content }).to_vec();
         match self {
-            Holder::This(content) => Place { label: Label::This, content },
-            Holder::Param(i, content) => Place { label: Label::Param(i), content },
-            Holder::Captured(s, content) => Place { label: Label::Captured(s), content },
+            Holder::This(content) => vec![Place { label: Label::This, content }],
+            Holder::Param(i, content) => vec![Place { label: Label::Param(i), content }],
+            Holder::Captured(s, content) => vec![Place { label: Label::Captured(s), content }],
+            Holder::Given(source) => both(Label::CallbackReturn(source.holder())),
+            Holder::Thrown(source) => both(Label::CallbackThrow(source.holder())),
+        }
+    }
+
+    /// The place of the first function of the calls that lead to it.
+    pub fn first_place(self) -> Place {
+        let (label, content) = match self.source() {
+            Source::This(content) => (Label::This, content),
+            Source::Param(i, content) => (Label::Param(i), content),
+            Source::Captured(s, content) => (Label::Captured(s), content),
+        };
+        Place { label, content }
+    }
+
+    /// Where the first function of the calls that lead to it is.
+    fn source(self) -> Source {
+        match self {
+            Holder::This(content) => Source::This(content),
+            Holder::Param(i, content) => Source::Param(i, content),
+            Holder::Captured(s, content) => Source::Captured(s, content),
+            Holder::Given(source) | Holder::Thrown(source) => source,
         }
     }
 }
 
 #[derive(Clone, Debug, Default)]
 struct NodeData {
-    floor: (Level, Reason),
+    floor: Life,
     /// Where its values go.
     flows: BTreeSet<Var>,
     /// What holds its values without being an alias of them: a closure for a variable it captures.
@@ -141,7 +274,12 @@ struct NodeData {
     holders: BTreeSet<Var>,
     /// Whether its values hold nothing.
     is_bare: bool,
-    targets: BTreeSet<Target>,
+    /// Whether no code reads its values.
+    is_unused: bool,
+    /// Whether native code makes its value, with the texts that it holds in the same place.
+    is_native: bool,
+    /// What its value may be when it is called.
+    targets: Set,
 }
 
 /// The graph.
@@ -150,6 +288,10 @@ pub struct Graph {
     nodes: Vec<NodeData>,
     /// The node each one was merged into.
     parents: Vec<Var>,
+    /// What the targets of the nodes stand for.
+    numbered: Numbered,
+    /// The nodes that have targets, or flows, which they did not say to the ones after them.
+    unspread: BTreeSet<Var>,
 }
 
 impl Graph {
@@ -166,8 +308,13 @@ impl Graph {
     }
 
     /// How long the values of each node must live whatever holds them.
-    pub(super) fn floors(&self) -> Vec<(Level, Reason)> {
+    pub(super) fn floors(&self) -> Vec<Life> {
         self.nodes.iter().map(|node| node.floor).collect()
+    }
+
+    /// Whether native code makes the value of `var`, with the texts in it.
+    pub(super) fn is_native(&self, var: Var) -> bool {
+        self.nodes[var].is_native
     }
 
     /// The node of what the values of `var` hold, if it has one.
@@ -203,11 +350,40 @@ impl Graph {
         self.nodes[var].is_bare = true;
     }
 
+    /// Whether the values of `var` hold nothing.
+    pub fn is_bare(&self, var: Var) -> bool {
+        self.nodes[self.find(var)].is_bare
+    }
+
+    /// Says that no code reads the values of `var`, before anything flows to it: what goes there lives as long as it asks
+    /// and shares nothing with what else goes.
+    pub fn set_unused(&mut self, var: Var) {
+        let var = self.find(var);
+        self.nodes[var].is_unused = true;
+    }
+
+    /// Whether no code reads the values of `var`.
+    pub fn is_unused(&self, var: Var) -> bool {
+        self.nodes[self.find(var)].is_unused
+    }
+
+    /// Says that native code makes the value of `var`.
+    pub fn set_native(&mut self, var: Var) {
+        let var = self.find(var);
+        self.nodes[var].is_native = true;
+    }
+
     /// Adds the flow `from -> to`; whether the graph changed.
     pub fn flow(&mut self, from: Var, to: Var) -> bool {
         let (from, to) = (self.find(from), self.find(to));
+        if self.nodes[to].is_unused {
+            return self.hold(from, to);
+        }
         if from == to || !self.nodes[from].flows.insert(to) {
             return false;
+        }
+        if !self.nodes[from].targets.is_empty() {
+            self.unspread.insert(from);
         }
         if self.nodes[from].is_bare || self.nodes[to].is_bare {
             return true;
@@ -230,6 +406,13 @@ impl Graph {
         held != holder && self.nodes[held].held_by.insert(holder)
     }
 
+    /// Makes the values of `held` that hold nothing live as long as those of `holder`; whether the graph changed.
+    pub fn hold_bare(&mut self, held: Var, holder: Var) -> bool {
+        let through = self.node();
+        self.set_bare(through);
+        self.flow(held, through) | self.hold(through, holder)
+    }
+
     /// Makes two nodes of what objects hold one; whether the graph changed.
     pub fn merge(&mut self, a: Var, b: Var) -> bool {
         let (a, b) = (self.find(a), self.find(b));
@@ -240,19 +423,27 @@ impl Graph {
         self.parents[from] = into;
         let data = std::mem::take(&mut self.nodes[from]);
         let node = &mut self.nodes[into];
-        node.floor = higher(node.floor, data.floor);
+        node.floor = node.floor.longer(data.floor);
         node.flows.extend(data.flows);
         node.held_by.extend(data.held_by);
         node.holders.extend(data.holders);
         node.is_bare &= data.is_bare;
-        node.targets.extend(data.targets);
+        node.is_unused &= data.is_unused;
+        node.is_native |= data.is_native;
+        node.targets.join(&data.targets);
+        self.unspread.insert(into);
         true
     }
 
     /// Makes the values of `var` live at least as long as `level`; whether the graph changed.
     pub fn raise(&mut self, var: Var, level: Level, reason: Reason) -> bool {
+        self.raise_to(var, Life::of_all(level, reason))
+    }
+
+    /// Makes the values of `var` live at least as long as `life`; whether the graph changed.
+    pub fn raise_to(&mut self, var: Var, life: Life) -> bool {
         let var = self.find(var);
-        let floor = higher(self.nodes[var].floor, (level, reason));
+        let floor = self.nodes[var].floor.longer(life);
         std::mem::replace(&mut self.nodes[var].floor, floor) != floor
     }
 
@@ -262,83 +453,51 @@ impl Graph {
         self.raise(var, level, reason) | self.raise(content, level, reason)
     }
 
-    /// Adds what the value of `var` may be when it is called; whether it was new.
-    pub fn target(&mut self, var: Var, target: Target) -> bool {
-        let var = self.find(var);
-        self.nodes[var].targets.insert(target)
-    }
-
-    /// What the value of `var` may be when it is called.
-    pub fn targets(&self, var: Var) -> &BTreeSet<Target> {
-        &self.nodes[self.find(var)].targets
-    }
-
-    /// Carries what values may be when called along the flows, until nothing changes.
-    pub fn spread_targets(&mut self) {
-        let mut pending: Vec<Var> = (0..self.nodes.len()).filter(|v| !self.nodes[*v].targets.is_empty()).collect();
-        while let Some(var) = pending.pop() {
-            let targets = self.nodes[var].targets.clone();
-            for to in self.nodes[var].flows.clone() {
-                let to = self.find(to);
-                let before = self.nodes[to].targets.len();
-                self.nodes[to].targets.extend(targets.iter().copied());
-                if self.nodes[to].targets.len() > before {
-                    pending.push(to);
-                }
-            }
-        }
-    }
-
-    /// The level of every node, with its reason: the highest floor among the nodes that hold its values.
-    pub fn levels(&self) -> Vec<(Level, Reason)> {
-        let mut holds: Vec<Vec<Var>> = vec![Vec::new(); self.nodes.len()];
-        for var in self.roots() {
-            for holder in self.outward(var, true) {
-                holds[holder].push(var);
-            }
-        }
-        let mut levels: Vec<(Level, Reason)> = self.nodes.iter().map(|n| n.floor).collect();
-        let mut pending: Vec<Var> = self.roots().collect();
-        while let Some(var) = pending.pop() {
-            for held in &holds[var] {
-                let level = higher(levels[*held], levels[var]);
-                if level != levels[*held] {
-                    levels[*held] = level;
-                    pending.push(*held);
-                }
-            }
-        }
-        levels
+    /// How long the values of every node must live: the longest floor among the nodes that hold them. A node whose values
+    /// hold nothing asks nothing of the other values of the ones that flow to it.
+    pub fn levels(&self) -> Vec<Life> {
+        Settled::new(self).lives([])
     }
 
     fn roots(&self) -> impl Iterator<Item = Var> + '_ {
         (0..self.nodes.len()).filter(|v| self.parents[*v] == *v)
     }
 
-    /// The nodes that ask the values of `var` to live as long as theirs: the ones they flow to, and with `held` the
-    /// ones that hold them otherwise.
-    pub(super) fn outward(&self, var: Var, held: bool) -> impl Iterator<Item = Var> + '_ {
+    /// The nodes that ask the values of `var` to live as long as theirs, along `ways`.
+    pub(super) fn outward(&self, var: Var, ways: Ways) -> impl Iterator<Item = Var> + '_ {
         let node = &self.nodes[var];
-        let other = node.held_by.iter().chain(&node.holders).filter(move |_| held);
-        node.flows.iter().chain(other).map(|v| self.find(*v))
+        let flows = node.flows.iter().map(|v| self.find(*v));
+        let flows = flows.filter(move |v| ways != Ways::HeldWhole || !self.nodes[*v].is_bare);
+        let other = node.held_by.iter().chain(&node.holders).filter(move |_| ways != Ways::Flows);
+        flows.chain(other.map(|v| self.find(*v)))
     }
 
-    /// Whether an object or a closure may hold the values of `var`.
+    /// Whether an object or a closure may hold the values of `var`. A result that no code reads holds none of them: it is
+    /// one more name for them.
     pub fn is_held(&self, var: Var) -> bool {
         let start = self.find(var);
-        let holds =
-            |v: Var| self.nodes[v].content.map(|c| self.find(c)) == Some(v) || !self.nodes[v].held_by.is_empty();
-        holds(start) || self.reached(start, false).iter().enumerate().any(|(var, reached)| *reached && holds(var))
+        let mut seen = BTreeSet::from([start]);
+        let mut pending = vec![start];
+        while let Some(current) = pending.pop() {
+            let node = &self.nodes[current];
+            let is_content = node.content.map(|content| self.find(content)) == Some(current);
+            let mut holders = node.held_by.iter().map(|holder| self.find(*holder));
+            if is_content || holders.any(|holder| !self.nodes[holder].is_unused) {
+                return true;
+            }
+            let next = node.flows.iter().chain(&node.held_by).map(|next| self.find(*next));
+            pending.extend(next.filter(|next| seen.insert(*next)));
+        }
+        false
     }
 
-    /// Whether each node is reached from `var` along flows, and with `held` along every way a value is held, `var` left
-    /// out.
-    pub fn reached(&self, var: Var, held: bool) -> Vec<bool> {
+    /// Whether each node is reached from `var` along `ways`; not `var`.
+    pub fn reached(&self, var: Var, ways: Ways) -> Vec<bool> {
         let start = self.find(var);
         let mut seen = vec![false; self.nodes.len()];
         let mut pending = vec![start];
         while let Some(current) = pending.pop() {
-            for next in self.outward(current, held) {
+            for next in self.outward(current, ways) {
                 if next != start && !std::mem::replace(&mut seen[next], true) {
                     pending.push(next);
                 }
@@ -350,7 +509,7 @@ impl Graph {
 
 /// The longer life of two; at the same level the first reason in their order, so the choice does not depend on the
 /// order the graph was built in.
-pub fn higher(a: (Level, Reason), b: (Level, Reason)) -> (Level, Reason) {
+fn higher(a: (Level, Reason), b: (Level, Reason)) -> (Level, Reason) {
     match a.0.cmp(&b.0) {
         std::cmp::Ordering::Less => b,
         std::cmp::Ordering::Greater => a,

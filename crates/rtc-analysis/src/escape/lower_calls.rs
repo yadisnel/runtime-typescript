@@ -5,10 +5,11 @@ use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp
 use rtc_types::intern::{Predicate, Type, TypeId, is_construct_key, well_known};
 use rtc_types::lang_kinds::PUSH;
 
+use crate::compat::given_by;
 use crate::escape::facts::{is_core_value, may_be_text};
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
-use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
+use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Member, Op};
 use crate::model::{
     Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel,
 };
@@ -26,6 +27,7 @@ const TO_STRING_TAG: &str = "[Symbol.toStringTag]";
 impl<'p> Lower<'_, 'p> {
     /// The call `form`; the node of its result.
     pub fn call(&mut self, form: CallForm<'p>, node: Node, join: Join) -> Option<Var> {
+        let is_unused = self.unused.take() == Some(node);
         if let CallForm::New(new) = form {
             let arguments = self.arguments(new.args.as_deref().unwrap_or_default());
             return Some(self.construct(&new.callee, arguments, node));
@@ -42,11 +44,7 @@ impl<'p> Lower<'_, 'p> {
             CallForm::Call(call) => match &call.callee {
                 Callee::Expr(callee) => (callee, call.args.as_slice()),
                 Callee::Super(_) => {
-                    let arguments = self.arguments(&call.args);
-                    let base = self.base().and_then(|(_, base)| self.model.classes[base?].as_ref());
-                    let rest = base.and_then(|base| rest_position(self.model, base.constructor));
-                    let arguments = self.packed(arguments, rest, node);
-                    self.super_call(arguments);
+                    self.super_with(&call.args, node);
                     return None;
                 }
                 Callee::Import(_) => return Some(self.global),
@@ -61,10 +59,7 @@ impl<'p> Lower<'_, 'p> {
             _ => self.arguments(arguments),
         };
         self.keep_guarded(callee, this, &arguments);
-        let text = match (self.model.named(self.file, callee), arguments.first()) {
-            (Some(Named::Native(name)), Some(first)) => self.implied_by(&name, first.value, first.ty),
-            _ => None,
-        };
+        let text = self.implied(callee, &arguments);
         let of_kinds = this.map(|this| self.calls_of_kinds(this, &arguments, node)).unwrap_or_default();
         // A callee of several function types passes its arguments through one signature.
         let ty = self.model.program.union_signature(self.file, node.span()).or_else(|| self.type_of(callee));
@@ -72,8 +67,11 @@ impl<'p> Lower<'_, 'p> {
         let rest = if self.is_native_call(&callees, callee) { None } else { self.rest(&callees, ty) };
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
-        let named = self.named_environment(callee);
-        self.push(Op::Call(CallOp { callees, this, named, arguments, rest, result, thrown: self.thrown, join }));
+        if is_unused {
+            self.push(Op::Unused(result));
+        }
+        let (named, thrown, member) = (self.named_environment(callee), self.thrown, Member::Value);
+        self.push(Op::Call(CallOp { callees, this, named, arguments, rest, result, thrown, join, member }));
         for given in text.into_iter().chain(of_kinds) {
             self.push(Op::Flow(given, result));
         }
@@ -166,7 +164,17 @@ impl<'p> Lower<'_, 'p> {
             let (result, thrown) = (self.var(), self.thrown);
             let callees = vec![CalleeOp::Native(push)];
             let (this, arguments, join) = (Some(this), arguments.to_vec(), Join::Floating);
-            self.push(Op::Call(CallOp { callees, this, arguments, rest: None, named: None, result, thrown, join }));
+            self.push(Op::Call(CallOp {
+                callees,
+                this,
+                arguments,
+                rest: None,
+                named: None,
+                result,
+                thrown,
+                join,
+                member: Member::Value,
+            }));
         }
         for function in functions {
             let receiver = Argument { value: this, spread: false, ty: None };
@@ -175,7 +183,17 @@ impl<'p> Lower<'_, 'p> {
             let arguments = self.packed(arguments, rest, node);
             let (callees, result, thrown) = (vec![CalleeOp::Functions(vec![function])], self.var(), self.thrown);
             let join = Join::Floating;
-            self.push(Op::Call(CallOp { callees, this: None, arguments, rest, named: None, result, thrown, join }));
+            self.push(Op::Call(CallOp {
+                callees,
+                this: None,
+                arguments,
+                rest,
+                named: None,
+                result,
+                thrown,
+                join,
+                member: Member::Value,
+            }));
             results.push(result);
         }
         results
@@ -248,10 +266,17 @@ impl<'p> Lower<'_, 'p> {
         }
         arguments.truncate(rest);
         while arguments.len() < rest {
-            arguments.push(Argument { value: self.var(), spread: false, ty: None });
+            arguments.push(Argument { value: self.nothing(), spread: false, ty: None });
         }
         arguments.push(Argument { value: array, spread: true, ty: None });
         arguments
+    }
+
+    /// The node of a value that is no reference.
+    fn nothing(&mut self) -> Var {
+        let value = self.var();
+        self.push(Op::Bare(value));
+        value
     }
 
     /// The node of a call's result, an allocation when native code makes it, or the code of the call.
@@ -293,7 +318,7 @@ impl<'p> Lower<'_, 'p> {
         for arg in args {
             let spread = arg.spread.is_some();
             let argument = self.argument(&arg.expr, spread);
-            out.push(argument.unwrap_or_else(|| Argument { value: self.var(), spread, ty: None }));
+            out.push(argument.unwrap_or_else(|| Argument { value: self.nothing(), spread, ty: None }));
         }
         out
     }
@@ -313,6 +338,9 @@ impl<'p> Lower<'_, 'p> {
         match self.model.named(self.file, callee) {
             Some(Named::Function(id)) => (vec![CalleeOp::Functions(vec![id])], None),
             Some(Named::Native(name)) => (vec![CalleeOp::Native(self.native_function(&name))], None),
+            Some(Named::Binding(symbol)) if self.facts.held.contains_key(&symbol) => {
+                (vec![CalleeOp::Functions(self.facts.held[&symbol].clone())], None)
+            }
             _ => {
                 let value = self.expr(callee).unwrap_or(self.global);
                 (vec![CalleeOp::Value(value)], None)
@@ -410,6 +438,15 @@ impl<'p> Lower<'_, 'p> {
         Some((class, self.model.classes[class].as_ref()?.base))
     }
 
+    /// `super(…)` with `args`.
+    fn super_with(&mut self, args: &'p [ExprOrSpread], node: Node) {
+        let arguments = self.arguments(args);
+        let base = self.base().and_then(|(_, base)| self.model.classes[base?].as_ref());
+        let rest = base.and_then(|base| rest_position(self.model, base.constructor));
+        let arguments = self.packed(arguments, rest, node);
+        self.super_call(arguments);
+    }
+
     fn super_call(&mut self, arguments: Vec<Argument>) {
         let base = self.base().and_then(|(_, base)| self.model.classes[base?].as_ref());
         let rest = base.and_then(|base| rest_position(self.model, base.constructor));
@@ -420,7 +457,17 @@ impl<'p> Lower<'_, 'p> {
         };
         let (this, result, thrown) = (Some(self.this), self.var(), self.thrown);
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, named: None, result, thrown, join }));
+        self.push(Op::Call(CallOp {
+            callees: vec![callee],
+            this,
+            arguments,
+            rest,
+            named: None,
+            result,
+            thrown,
+            join,
+            member: Member::Value,
+        }));
     }
 
     /// A derived class without a constructor passes its arguments to its base's, the array of a rest one included.
@@ -461,7 +508,17 @@ impl<'p> Lower<'_, 'p> {
         let result = if is_native { made } else { self.var() };
         let (this, thrown) = ((!is_native).then_some(made), self.thrown);
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, named: None, result, thrown, join }));
+        self.push(Op::Call(CallOp {
+            callees: vec![callee],
+            this,
+            arguments,
+            rest,
+            named: None,
+            result,
+            thrown,
+            join,
+            member: Member::Value,
+        }));
         if class.is_some_and(|class| self.model.has_then(class)) {
             // A microtask may call its `then`.
             self.push(Op::Raise(made, Level::Core, Reason::Native, true));
@@ -499,6 +556,7 @@ impl<'p> Lower<'_, 'p> {
                 result: into,
                 thrown,
                 join,
+                member: Member::Getter,
             }));
         }
         into
@@ -539,12 +597,15 @@ impl<'p> Lower<'_, 'p> {
         }
         let (this, thrown) = (Some(object), self.thrown);
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees, this, named: None, arguments, rest: None, result, thrown, join }));
+        let member = if kind == FunctionKind::Getter { Member::Getter } else { Member::Setter };
+        self.push(Op::Call(CallOp { callees, this, named: None, arguments, rest: None, result, thrown, join, member }));
     }
 
-    /// Calls the methods of the program that `name`, a member the language calls by itself, is on `this`.
-    fn implicit(&mut self, this: Var, ty: Option<TypeId>, name: &str) -> Option<Var> {
-        let methods = self.facts.methods(self.model, ty, name, FunctionKind::Method);
+    /// Calls the methods of the program that `name`, a member the language calls by itself, is on `this`; `join` says how
+    /// it waits for what they give.
+    fn implicit(&mut self, this: Var, ty: Option<TypeId>, name: &str, join: Join) -> Option<Var> {
+        let mut methods = self.facts.methods(self.model, ty, name, FunctionKind::Method);
+        methods.retain(|id| join != Join::Never || !self.facts.gives_promise(*id));
         let mut callees = vec![CalleeOp::Functions(methods.clone())];
         if self.facts.is_stored_in(self.model, ty, name) {
             let held = self.load(this);
@@ -552,11 +613,11 @@ impl<'p> Lower<'_, 'p> {
         } else if methods.is_empty() {
             return None;
         }
-        Some(self.run_on(this, callees))
+        Some(self.run_on(this, callees, Member::Value, join))
     }
 
-    /// Calls `callees` on `this` without arguments; the node of the result.
-    fn run_on(&mut self, this: Var, callees: Vec<CalleeOp>) -> Var {
+    /// Calls what `member` says of `callees` on `this` without arguments; the node of the result.
+    fn run_on(&mut self, this: Var, callees: Vec<CalleeOp>, member: Member, join: Join) -> Var {
         let (thrown, result) = (self.thrown, self.var());
         self.push(Op::Call(CallOp {
             callees,
@@ -566,9 +627,18 @@ impl<'p> Lower<'_, 'p> {
             named: None,
             result,
             thrown,
-            join: Join::Awaited,
+            join,
+            member,
         }));
         result
+    }
+
+    /// What `callee` calls of its `arguments` when it is a function of the library; gives the text of `textOf`.
+    fn implied(&mut self, callee: &Expr, arguments: &[Argument]) -> Option<Var> {
+        let Some(Named::Native(name)) = self.model.named(self.file, callee) else { return None };
+        let text = arguments.first().and_then(|first| self.implied_by(&name, first.value, first.ty));
+        self.reads_keys(&arguments[..natives::keys_of(&name).min(arguments.len())]);
+        text
     }
 
     /// What the function `name` of the library calls of its first argument `value`; gives the text of `textOf`.
@@ -579,7 +649,7 @@ impl<'p> Lower<'_, 'p> {
                 self.convert(value, ty);
             }
             "localTextOf" => {
-                let given = self.implicit(value, ty, "toLocaleString");
+                let given = self.implicit(value, ty, "toLocaleString", Join::Never);
                 let text = self.convert(value, ty);
                 if let Some(given) = given {
                     self.push(Op::Flow(given, text));
@@ -590,14 +660,14 @@ impl<'p> Lower<'_, 'p> {
             "toJsonText" => {
                 let inside = self.load(value);
                 for object in [value, inside] {
-                    self.implicit(object, None, TO_JSON);
+                    self.implicit(object, None, TO_JSON, Join::Awaited);
                 }
                 if self.facts.has_held_accessors() {
-                    self.run_on(inside, vec![CalleeOp::Value(inside)]);
+                    self.run_on(inside, vec![CalleeOp::Value(inside)], Member::Getter, Join::Awaited);
                 }
             }
             "toJsonValue" => {
-                if let Some(given) = self.implicit(value, None, TO_JSON) {
+                if let Some(given) = self.implicit(value, None, TO_JSON, Join::Awaited) {
                     self.push(Op::Raise(given, Level::Core, Reason::Native, true));
                 }
             }
@@ -613,12 +683,25 @@ impl<'p> Lower<'_, 'p> {
                     result,
                     thrown,
                     join: Join::Awaited,
+                    member: Member::Getter,
                 }));
                 self.push(Op::Raise(result, Level::Core, Reason::Native, true));
             }
             _ => {}
         }
         None
+    }
+
+    /// Runs the getters that `keys`, and the objects inside, may have: what a key is made of is read of it. A key that
+    /// holds its getters lives as long as the core, where any code may call them.
+    fn reads_keys(&mut self, keys: &[Argument]) {
+        for key in keys {
+            let inside = self.load(key.value);
+            for object in [key.value, inside] {
+                let getters = self.facts.getters(self.model);
+                self.run_on(object, vec![CalleeOp::Functions(getters)], Member::Getter, Join::Awaited);
+            }
+        }
     }
 
     /// `value` turned into a text or a number: itself when it is a string, or what its method gives.
@@ -629,13 +712,13 @@ impl<'p> Lower<'_, 'p> {
         }
         if !is_core_value(self.model, ty) {
             for name in ["toString", "valueOf", "[Symbol.toPrimitive]"] {
-                if let Some(given) = self.implicit(value, ty, name) {
+                if let Some(given) = self.implicit(value, ty, name, Join::Never) {
                     self.push(Op::Flow(given, text));
                 }
             }
             let tags = self.facts.methods(self.model, ty, TO_STRING_TAG, FunctionKind::Getter);
             if !tags.is_empty() {
-                self.run_on(value, vec![CalleeOp::Functions(tags)]);
+                self.run_on(value, vec![CalleeOp::Functions(tags)], Member::Getter, Join::Never);
             }
         }
         text
@@ -649,20 +732,22 @@ impl<'p> Lower<'_, 'p> {
         }
         // A collection of `std` gives its values without an iterator.
         for name in ["first$", "after$"] {
-            self.implicit(source, ty, name);
+            self.implicit(source, ty, name, Join::Never);
         }
-        if let Some(value) = self.implicit(source, ty, "value$") {
+        if let Some(value) = self.implicit(source, ty, "value$", Join::Never) {
             self.push(Op::Flow(value, element));
         }
-        for name in ["[Symbol.iterator]", "[Symbol.asyncIterator]"] {
-            if let Some(iterator) = self.implicit(source, ty, name) {
-                self.push(Op::Load { object: iterator, into: element });
-                if let Some(step) = self.implicit(iterator, None, "next") {
-                    self.push(Op::Load { object: step, into: element });
-                }
-                // What stops before the end closes the iterator.
-                self.implicit(iterator, None, "return");
+        // Only `for await` and `yield*` ask for an asynchronous iterator, and they come as a function that gives the steps.
+        let name = "[Symbol.iterator]";
+        let Some(iterator) = self.implicit(source, ty, name, Join::Never) else { return element };
+        self.push(Op::Load { object: iterator, into: element });
+        let given = ty.and_then(|ty| given_by(&self.model.program.types, ty, name));
+        for ty in given.map_or(vec![None], |types| types.into_iter().map(Some).collect()) {
+            if let Some(step) = self.implicit(iterator, ty, "next", Join::Never) {
+                self.push(Op::Load { object: step, into: element });
             }
+            // What stops before the end closes the iterator.
+            self.implicit(iterator, ty, "return", Join::Never);
         }
         element
     }
@@ -671,7 +756,7 @@ impl<'p> Lower<'_, 'p> {
     pub fn dispose(&mut self, value: Option<Var>) {
         if let Some(value) = value {
             for name in ["[Symbol.dispose]", "[Symbol.asyncDispose]"] {
-                self.implicit(value, None, name);
+                self.implicit(value, None, name, Join::Awaited);
             }
         }
     }
@@ -700,6 +785,7 @@ impl<'p> Lower<'_, 'p> {
             result,
             thrown,
             join,
+            member: Member::Value,
         }));
         self.push(Op::Store { value: result, object: made });
     }

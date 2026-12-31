@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use rtc_analysis::Options;
+use rtc_analysis::escape::build::MAX_FUNCTIONS_FOLLOWED;
 use rtc_analysis::escape::graph::Reason;
-use rtc_analysis::escape::{Escape, Region, Runs, Versions, analyze};
+use rtc_analysis::escape::{Escape, Region, Runs, Versions, analyze, analyze_following};
 use rtc_analysis::model::Model;
 use rtc_analysis::parallel::Here;
 use rtc_analysis::reach::{Receivers, reach};
@@ -69,6 +70,76 @@ fn every_program_of_the_corpus_has_its_regions() {
     }
     assert!(programs.len() >= 11);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The place of each allocation of the whole program when a call of a value follows at most `most` functions.
+fn followed(program: &Program, most: usize) -> BTreeMap<String, Region> {
+    let model = Model::new(program);
+    let handlers = [(0, "fetch".to_owned())];
+    let found = reach(&model, &handlers, Receivers::Types);
+    let escape = analyze_following(&model, &found, &handlers, &Options::default(), &Here, most);
+    let name = |(node, kind): (&rtc_analysis::model::Node, _)| format!("{} {} {kind:?}", node.file, node.lo);
+    escape.allocations.iter().map(|((node, kind), allocation)| (name((node, *kind)), allocation.region)).collect()
+}
+
+/// How long what is in `region` may live, at least.
+fn rank(region: Region) -> usize {
+    [Region::Stack, Region::Arena, Region::Both, Region::Heap].iter().position(|r| *r == region).expect("a region")
+}
+
+#[test]
+fn to_follow_fewer_functions_never_shortens_a_life() {
+    for path in corpus() {
+        let text = std::fs::read_to_string(&path).expect("a program");
+        let program = program(&[("main.ts", &text)]);
+        let all = followed(&program, usize::MAX);
+        for most in [0, 1, 2, MAX_FUNCTIONS_FOLLOWED] {
+            for (at, region) in followed(&program, most) {
+                assert!(
+                    rank(region) >= rank(all[&at]),
+                    "{}: {at} with {most}: {region:?}, {:?}",
+                    path.display(),
+                    all[&at]
+                );
+            }
+        }
+    }
+}
+
+/// A program that calls one of `order`, functions that another function makes, with an object.
+fn calls_one_of(order: &[usize]) -> String {
+    let made: Vec<String> =
+        order.iter().map(|n| format!("  const f{n} = (v: {{ n: number }}) => v.n * {n} + k;\n")).collect();
+    let names: Vec<String> = order.iter().map(|n| format!("f{n}")).collect();
+    format!(
+        "function make(k: number): ((v: {{ n: number }}) => number)[] {{\n{}  return [{}];\n}}\n\
+         export function fetch(): number {{\n  let sum = 0;\n  const all = make(sum);\n\
+         \x20 for (const one of all) {{ const given = {{ n: 1 }}; sum += one(given); }}\n  return sum;\n}}\n",
+        made.concat(),
+        names.join(", ")
+    )
+}
+
+#[test]
+fn a_call_of_one_of_too_many_functions_is_one_of_a_function_not_known() {
+    let given = |order: &[usize]| {
+        let text = calls_one_of(order);
+        let program = program(&[("main.ts", &text)]);
+        let at = text.lines().position(|line| line.contains("const given")).expect("the call") + 1;
+        decision(&text, &escape(&program, &[(0, "fetch".to_owned())], &[]).1, at, "object")
+    };
+    let most: Vec<usize> = (0..MAX_FUNCTIONS_FOLLOWED).collect();
+    let more: Vec<usize> = (0..=MAX_FUNCTIONS_FOLLOWED).collect();
+    assert_ne!(given(&most).0, Region::Heap);
+    assert_eq!(given(&more), (Region::Heap, Reason::UnknownCall));
+    // The order in which the functions are written changes nothing.
+    for turn in 1..more.len() {
+        let turned = |order: &[usize]| [&order[turn % order.len()..], &order[..turn % order.len()]].concat();
+        assert_eq!(given(&turned(&most)), given(&most));
+        assert_eq!(given(&turned(&more)), given(&more));
+    }
+    let back = |order: &[usize]| order.iter().rev().copied().collect::<Vec<_>>();
+    assert_eq!((given(&back(&most)), given(&back(&more))), (given(&most), given(&more)));
 }
 
 /// The region and the reason of the only allocation of kind `kind` at `at` of the program.

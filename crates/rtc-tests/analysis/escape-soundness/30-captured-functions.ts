@@ -1,5 +1,6 @@
-// A function that another one returns calls the functions it captures with what it captures, and nothing resolves those
-// calls when code that is not known calls it: what it gives them, and what it holds of what they return, is in the heap.
+// A function that another one returns calls the functions it captures with what it captures. When code that is not known may
+// call them, as those of `steps`, what it gives them and what it holds of what they return is in the heap. When the request
+// makes them all and calls them itself, all of it stays in the request.
 type Next = () => Promise<number>;
 type Step = (own: { n: number }, next: Next) => Promise<number>;
 

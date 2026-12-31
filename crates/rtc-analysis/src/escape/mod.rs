@@ -7,6 +7,7 @@ pub mod build;
 pub mod facts;
 mod generators;
 pub mod graph;
+mod held;
 mod lower;
 mod lower_calls;
 pub mod ops;
@@ -19,15 +20,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use rtc_types::ir::SymbolId;
 
 use crate::Options;
-use crate::escape::build::{Built, build};
+use crate::escape::build::{Built, Following, MAX_FUNCTIONS_FOLLOWED, build};
 use crate::escape::facts::Facts;
-use crate::escape::graph::{Label, Level, Place, Reason, Var, higher};
+use crate::escape::graph::{Label, Level, Life, Place, Reason, Var};
 use crate::escape::ops::{AllocationKind, CalleeOp, Flow, Op, SiteOp};
-use crate::escape::settled::{Life, Settled};
+use crate::escape::settled::Settled;
 use crate::escape::summary::Summary;
+use crate::graph::{components, targets_first};
 use crate::model::{FunctionId, FunctionKind, Model, Node};
 use crate::mono::THEN;
-use crate::natives::Arguments;
+use crate::natives::{Arguments, Calls, Native};
 use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
 use crate::served::{self, SERVE};
@@ -120,11 +122,27 @@ pub fn analyze(
     options: &Options,
     workers: &dyn Workers,
 ) -> Escape {
+    analyze_following(model, reach, handlers, options, workers, MAX_FUNCTIONS_FOLLOWED)
+}
+
+/// The same when a call of a value follows at most `most` functions of others.
+#[must_use]
+pub fn analyze_following(
+    model: &Model<'_>,
+    reach: &Reach,
+    handlers: &[(usize, String)],
+    options: &Options,
+    workers: &dyn Workers,
+    most: usize,
+) -> Escape {
     let facts = Facts::new(model, reach, options);
     let flows = in_parallel(workers, model.functions.len(), |id| {
         if reach.functions.contains(&id) { lower::lower(model, &facts, id) } else { Flow::default() }
     });
-    let built = summarize(model, reach, &flows);
+    let served: BTreeSet<FunctionId> = facts.served.iter().map(|served| served.function).collect();
+    let order = Order::new(&flows);
+    let following = Following { served, most };
+    let built = summarize(model, reach, &flows, (&following, &order));
     let settled = in_parallel(workers, built.len(), |id| Settled::new(&built[id].graph));
     let known = Known { model, built: &built, settled: &settled, flows: &flows };
     let mut down = Down {
@@ -133,7 +151,10 @@ pub fn analyze(
         demands: Demands::default(),
         callers: BTreeMap::new(),
         makers: known.makers(),
+        order: &order,
         pending: BTreeSet::new(),
+        open: BTreeSet::new(),
+        served: following.served.clone(),
     };
     down.start(reach, handlers, &facts);
     down.run();
@@ -162,16 +183,64 @@ pub fn analyze(
     escape
 }
 
+/// The functions in the order in which their summaries are made: those that a function names in its code come before it,
+/// and those that name each other in a circle are together.
+struct Order {
+    functions: Vec<FunctionId>,
+    /// The place of each function in the order.
+    places: Vec<usize>,
+    /// The circle of each function.
+    circles: Vec<usize>,
+}
+
+impl Order {
+    fn new(flows: &[Flow]) -> Self {
+        let named = |op: &Op| match op {
+            Op::Function(_, id) => vec![*id],
+            Op::Call(call) => {
+                let known = call.callees.iter().filter_map(|callee| match callee {
+                    CalleeOp::Functions(ids) => Some(ids),
+                    _ => None,
+                });
+                known.flatten().copied().collect()
+            }
+            _ => Vec::new(),
+        };
+        let edges: Vec<Vec<FunctionId>> = flows.iter().map(|flow| flow.ops.iter().flat_map(named).collect()).collect();
+        let circles = components(&edges);
+        let mut functions = targets_first(&edges);
+        functions.sort_by_key(|id| std::cmp::Reverse(circles[*id]));
+        let mut places = vec![0; flows.len()];
+        for (place, id) in functions.iter().enumerate() {
+            places[*id] = place;
+        }
+        Self { functions, places, circles }
+    }
+
+    /// Takes the next of `pending`, which are places, after the one at `last`: the rest of a circle comes before its
+    /// first functions again, so that each round of it has what all of them changed.
+    fn take(&self, pending: &mut BTreeSet<usize>, last: usize) -> Option<usize> {
+        let first = *pending.first()?;
+        let circle = |place: usize| self.circles[self.functions[place]];
+        let after = pending.range(last + 1..).next().copied();
+        let next = after.filter(|after| circle(*after) == circle(first)).unwrap_or(first);
+        pending.remove(&next);
+        Some(next)
+    }
+}
+
 /// The graphs of every function, built until no summary changes. The summaries only grow, so the result is the same
 /// in any order.
-fn summarize(model: &Model<'_>, reach: &Reach, flows: &[Flow]) -> Vec<Built> {
+fn summarize(model: &Model<'_>, reach: &Reach, flows: &[Flow], (following, order): (&Following, &Order)) -> Vec<Built> {
     let mut summaries = vec![Summary::default(); flows.len()];
     let mut built = vec![Built::default(); flows.len()];
     let mut dependents: Vec<BTreeSet<FunctionId>> = vec![BTreeSet::new(); flows.len()];
-    // Functions written later or deeper come first: helpers are usually below what uses them.
-    let mut pending: BTreeSet<FunctionId> = reach.functions.clone();
-    while let Some(id) = pending.pop_last() {
-        let mut graph = build(model, &flows[id], &summaries);
+    let mut pending: BTreeSet<usize> = reach.functions.iter().map(|id| order.places[*id]).collect();
+    let mut last = 0;
+    while let Some(place) = order.take(&mut pending, last) {
+        last = place;
+        let id = order.functions[place];
+        let mut graph = build(model, &flows[id], &summaries, following);
         for (callee, _) in &graph.invocations {
             dependents[*callee].insert(id);
         }
@@ -179,7 +248,7 @@ fn summarize(model: &Model<'_>, reach: &Reach, flows: &[Flow]) -> Vec<Built> {
         built[id] = graph;
         if summary != summaries[id] {
             summaries[id] = summary;
-            pending.extend(&dependents[id]);
+            pending.extend(dependents[id].iter().map(|id| order.places[*id]));
         }
     }
     built
@@ -227,18 +296,20 @@ impl Known<'_, '_> {
         let mut out: Vec<(Var, Life)> = given.collect();
         for (value, made) in made(&self.flows[id]) {
             if let Some(reason) = demands.environments.get(&made) {
-                out.push((value, (Level::Core, *reason)));
+                out.push((value, Life::of_all(Level::Core, *reason)));
             }
             // Code that is not known may call it, so what it asks of its captures may have no caller to go to.
             for (place, life) in demands.captured.get(&made).into_iter().flatten() {
-                // A function whose result must live as long is one that any code may call.
-                let place = match place.label {
-                    Label::CallbackReturn(holder) | Label::CallbackThrow(holder) => holder.place(),
-                    _ => *place,
+                // A function whose result must live as long, also a text and nothing else, is one that any code may call.
+                let (place, life) = match place.label {
+                    Label::CallbackReturn(holder) | Label::CallbackThrow(holder) => {
+                        (holder.first_place(), life.together())
+                    }
+                    _ => (*place, *life),
                 };
                 let var = self.captured(id, made, place.label);
                 let var = if place.content { var.and_then(|var| self.settled[id].content(var)) } else { var };
-                out.extend(var.map(|var| (var, *life)));
+                out.extend(var.map(|var| (var, life)));
             }
         }
         out
@@ -263,7 +334,7 @@ impl Known<'_, '_> {
                 // A parameter is a variable of the function; only what it holds is the caller's.
                 if place.content || !matches!(label, Label::Param(_) | Label::This) {
                     let known = context.levels.get(&place).copied().unwrap_or_default();
-                    asked.push((var, higher(known, (Level::Request, Reason::Caller))));
+                    asked.push((var, known.longer(Life::of_all(Level::Request, Reason::Caller))));
                 }
             }
         }
@@ -282,7 +353,13 @@ struct Down<'m, 'p> {
     demands: Demands,
     callers: BTreeMap<FunctionId, BTreeSet<FunctionId>>,
     makers: BTreeMap<FunctionId, BTreeSet<FunctionId>>,
-    pending: BTreeSet<FunctionId>,
+    order: &'m Order,
+    /// The places in the order of the functions that something new is asked of.
+    pending: BTreeSet<usize>,
+    /// The functions that code nothing is known of may call.
+    open: BTreeSet<FunctionId>,
+    /// The functions that only the server calls, whoever has them.
+    served: BTreeSet<FunctionId>,
 }
 
 impl Down<'_, '_> {
@@ -305,12 +382,13 @@ impl Down<'_, '_> {
         for id in &reach.functions {
             if self.known.model.functions[*id].kind == FunctionKind::Module {
                 self.join(*id, &Context { outside: true, ..Context::default() });
+                self.any_caller_of_given(*id);
             }
             let is_server = Some(self.known.model.functions[*id].node.file) == server;
             for leaked in &self.known.built[*id].leaked {
                 if is_server {
                     self.of_requests(*leaked);
-                } else if facts.served.iter().all(|served| served.function != *leaked) {
+                } else if !self.served.contains(leaked) {
                     self.any_caller(*leaked);
                 }
             }
@@ -321,50 +399,71 @@ impl Down<'_, '_> {
     }
 
     /// Every place of `id` at `level`.
-    fn everywhere(&self, id: FunctionId, level: (Level, Reason)) -> BTreeMap<Place, (Level, Reason)> {
-        let places = |label: &Label| [false, true].map(|content| (Place { label: *label, content }, level));
+    fn everywhere(&self, id: FunctionId, level: Level, reason: Reason) -> BTreeMap<Place, Life> {
+        let life = Life::of_all(level, reason);
+        let places = |label: &Label| [false, true].map(|content| (Place { label: *label, content }, life));
         self.known.built[id].labels.keys().flat_map(places).collect()
     }
 
     /// Only code of a request calls `id`, and it keeps nothing after it.
     fn of_requests(&mut self, id: FunctionId) {
-        let levels = self.everywhere(id, (Level::Request, Reason::Caller));
+        let levels = self.everywhere(id, Level::Request, Reason::Caller);
         self.join(id, &Context { levels, inside: true, outside: false });
+        self.any_caller_of_given(id);
     }
 
-    /// Code nothing is known of may call `id`, inside a request or outside.
+    /// Code nothing is known of may call `id`, inside a request or outside, and the functions that it gets from it.
     fn any_caller(&mut self, id: FunctionId) {
-        let levels = self.everywhere(id, (Level::Core, Reason::UnknownCaller));
+        if !self.open.insert(id) {
+            return;
+        }
+        let levels = self.everywhere(id, Level::Core, Reason::UnknownCaller);
         self.join(id, &Context { levels, inside: true, outside: true });
+        self.any_caller_of_given(id);
+    }
+
+    /// Code nothing is known of may call the functions that `id` gives to its callers.
+    fn any_caller_of_given(&mut self, id: FunctionId) {
+        let built = self.known.built;
+        for given in built[id].given.difference(&self.served.clone()) {
+            self.any_caller(*given);
+        }
     }
 
     fn join(&mut self, id: FunctionId, asked: &Context) {
-        let is_new = !self.contexts.contains_key(&id);
+        let mut is_new = !self.contexts.contains_key(&id);
         let context = self.contexts.entry(id).or_default();
-        let before = context.clone();
-        context.inside |= asked.inside;
-        context.outside |= asked.outside;
+        for (runs, asked) in [(&mut context.inside, asked.inside), (&mut context.outside, asked.outside)] {
+            is_new |= asked && !std::mem::replace(runs, *runs || asked);
+        }
         for (place, level) in &asked.levels {
             let known = context.levels.entry(*place).or_default();
-            *known = higher(*known, *level);
+            let longer = known.longer(*level);
+            is_new |= std::mem::replace(known, longer) != longer;
         }
-        if is_new || *context != before {
-            self.pending.insert(id);
+        if is_new {
+            self.pending.insert(self.order.places[id]);
         }
     }
 
     fn run(&mut self) {
-        while let Some(id) = self.pending.pop_first() {
+        // From who calls to who is called, and again from the start for what the last ones asked of the first: a function
+        // gets most of what its callers ask before its turn.
+        let mut last = self.order.functions.len();
+        while let Some(place) = self.pending.range(..last).next_back().or_else(|| self.pending.last()).copied() {
+            self.pending.remove(&place);
+            last = place;
+            let id = self.order.functions[place];
             let context = self.contexts[&id].clone();
             let nodes = &self.known.settled[id];
             let lives = self.known.lives(id, &context, &self.demands);
             self.demand(id, &lives);
             // What a task nothing waits for runs after its first suspension is outside the request.
-            let task = self.known.built[id].labels.get(&Label::Task).map(|v| lives[nodes.find(*v)].0);
+            let task = self.known.built[id].labels.get(&Label::Task).map(|v| lives[nodes.find(*v)].all.0);
             let detached = self.known.model.functions[id].is_async && task == Some(Level::Core);
             // Any code may call a function that something in the heap holds.
             for (value, made) in made(&self.known.flows[id]) {
-                if lives[nodes.find(value)].0 == Level::Core && !self.known.built[id].leaked.contains(&made) {
+                if lives[nodes.find(value)].all.0 == Level::Core && !self.known.built[id].leaked.contains(&made) {
                     self.any_caller(made);
                 }
             }
@@ -384,36 +483,41 @@ impl Down<'_, '_> {
         let cells = flow.captured.iter().map(|symbol| flow.variables[symbol]);
         // The state of a function that waits holds every value of the function, its arguments included.
         let kept = flow.sites.iter().map(|site| site.var).chain(cells).chain(flow.frame);
-        raised.extend(kept.map(|var| (var, known[nodes.find(var)])).filter(|(_, (level, _))| *level == Level::Core));
+        raised.extend(kept.filter_map(|var| Some((var, known[nodes.find(var)].of_core()?))));
         let asked = |lives: &[Life]| -> BTreeMap<Place, Life> {
             // Where that state is depends on each call: what is asked is where the values are.
             let labels = built.labels.iter().filter(|(_, var)| Some(**var) != flow.frame);
             labels
                 .flat_map(|(label, var)| places(nodes, *label, *var))
-                .map(|(place, var)| (place, lives[nodes.find(var)]))
-                .filter(|(_, (level, _))| *level == Level::Core)
+                .filter_map(|(place, var)| Some((place, lives[nodes.find(var)].of_core()?)))
                 .collect()
         };
         let places = asked(&nodes.lives(raised.iter().copied()));
         let given = built.labels.iter().filter(|(label, _)| matches!(label, Label::CallbackArgument(..)));
-        let given = given.map(|(_, var)| (*var, known[nodes.find(*var)])).filter(|(_, life)| life.0 == Level::Core);
+        let given = given.filter_map(|(_, var)| Some((*var, known[nodes.find(*var)].of_core()?)));
         let own = raised.len();
         raised.extend(given);
         let captured = if raised.len() == own { places.clone() } else { asked(&nodes.lives(raised)) };
         let state = flow.sites.iter().filter(|site| site.kind == AllocationKind::State);
-        let kept = state.map(|site| known[nodes.find(site.var)]).find(|(level, _)| *level == Level::Core);
+        let kept = state.map(|site| known[nodes.find(site.var)].all).find(|(level, _)| *level == Level::Core);
         let is_new = kept.is_some_and(|(_, reason)| self.demands.environments.insert(id, reason).is_none());
-        if self.demands.places.get(&id).is_none_or(|before| before.len() != places.len()) {
+        let in_order = |id: &FunctionId| self.order.places[*id];
+        if self.demands.places.get(&id).is_none_or(|before| size_of(before) != size_of(&places)) {
             self.demands.places.insert(id, places);
-            self.pending.extend(self.callers.get(&id).into_iter().flatten());
+            self.pending.extend(self.callers.get(&id).into_iter().flatten().map(in_order));
         }
-        if is_new || self.demands.captured.get(&id).is_none_or(|before| before.len() != captured.len()) {
+        if is_new || self.demands.captured.get(&id).is_none_or(|before| size_of(before) != size_of(&captured)) {
             self.demands.captured.insert(id, captured);
             // One that has no context yet reads what is asked of it when it gets one.
             let makers = self.makers.get(&id).into_iter().flatten();
-            self.pending.extend(makers.filter(|maker| self.contexts.contains_key(maker)));
+            self.pending.extend(makers.filter(|maker| self.contexts.contains_key(maker)).map(in_order));
         }
     }
+}
+
+/// How much `asked` asks, which only grows: more places, and in one of them all the values where it was the texts.
+fn size_of(asked: &BTreeMap<Place, Life>) -> usize {
+    asked.len() + asked.values().filter(|life| life.all.0 == Level::Core).count()
 }
 
 /// What the value of `label`, at `var`, and what it holds are.
@@ -433,7 +537,8 @@ fn exposed(model: &Model<'_>, flow: &Flow, facts: &Facts) -> Vec<FunctionId> {
     let mut out = Vec::new();
     for op in &flow.ops {
         let Op::Call(call) = op else { continue };
-        let kept = |c: &CalleeOp| matches!(c, CalleeOp::Native(native) if native.arguments == Arguments::Kept && !native.calls_none);
+        let calls_any = |native: &Native| native.arguments == Arguments::Kept && native.calls == Calls::Anything;
+        let kept = |callee: &CalleeOp| matches!(callee, CalleeOp::Native(native) if calls_any(native));
         if call.callees.iter().any(kept) {
             for argument in &call.arguments {
                 out.extend(facts.all_methods(model, argument.ty));
@@ -477,16 +582,16 @@ impl Decided<'_, '_> {
         let (flow, built, nodes) = (&flows[id], &built[id], &settled[id]);
         let lives = self.known.lives(id, context, self.demands);
         for site in &flow.sites {
-            let (region, reason) = placed(site, lives[nodes.find(site.var)], context, built);
+            let (region, reason) = placed(site, site.kind.life(lives[nodes.find(site.var)]), context, built);
             escape.allocations.insert((site.node, site.kind), Allocation { function: id, region, reason });
         }
         for symbol in &flow.captured {
-            let (level, _) = lives[nodes.find(flow.variables[symbol])];
+            let (level, _) = lives[nodes.find(flow.variables[symbol])].all;
             escape.captured.insert(*symbol, cell_region(level, context));
         }
         let info = &model.functions[id];
         let rest = lower_calls::rest_position(model, id).and_then(|at| built.labels.get(&Label::Param(at)));
-        if rest.is_some_and(|rest| lives[nodes.find(*rest)].0 == Level::Core) {
+        if rest.is_some_and(|rest| lives[nodes.find(*rest)].all.0 == Level::Core) {
             escape.kept_rests.insert(info.node);
         }
         let depends = escape.allocations.values().any(|allocation| allocation.region == Region::Both);
@@ -500,10 +605,10 @@ impl Decided<'_, '_> {
     }
 }
 
-/// Where what `site` makes goes when it must live what `life` says, and why.
-fn placed(site: &SiteOp, (level, reason): Life, context: &Context, built: &Built) -> (Region, Reason) {
+/// Where what `site` makes goes when it must live as long as `level`, and why.
+fn placed(site: &SiteOp, (level, reason): (Level, Reason), context: &Context, built: &Built) -> (Region, Reason) {
     let fits = level == Level::Frame && site.kind.has_fixed_size() && !site.in_loop;
-    // The frame is for what only variables and arguments hold (009: a store of a pointer to it is an error).
+    // The frame is for what only variables and arguments hold (a store of a pointer to it is an error).
     let held = fits && built.graph.is_held(site.var);
     match level {
         _ if fits && !held => (Region::Stack, Reason::Local),

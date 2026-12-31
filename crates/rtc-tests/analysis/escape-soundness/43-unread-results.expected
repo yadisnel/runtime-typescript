@@ -1,0 +1,11 @@
+7 array heap
+25 object heap
+26 closure heap
+26 promise heap
+26 state heap
+33 object heap
+34 closure stack
+41 object heap
+45 object arena
+46 closure stack
+48 object arena

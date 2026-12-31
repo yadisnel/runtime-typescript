@@ -6,7 +6,7 @@ use rtc_swc::ast::{Expr, YieldExpr};
 
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
-use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
+use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Member, Op};
 
 impl<'p> Lower<'_, 'p> {
     /// The state of a generator, and the object made with the function that goes on with it.
@@ -70,7 +70,17 @@ impl<'p> Lower<'_, 'p> {
     fn run_with(&mut self, callee: CalleeOp, arguments: Vec<Argument>) -> Var {
         let (thrown, result) = (self.thrown, self.var());
         let (this, named, rest, join) = (None, None, None, Join::Floating);
-        self.push(Op::Call(CallOp { callees: vec![callee], this, named, arguments, rest, result, thrown, join }));
+        self.push(Op::Call(CallOp {
+            callees: vec![callee],
+            this,
+            named,
+            arguments,
+            rest,
+            result,
+            thrown,
+            join,
+            member: Member::Value,
+        }));
         result
     }
 

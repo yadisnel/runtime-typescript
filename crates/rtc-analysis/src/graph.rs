@@ -23,8 +23,10 @@ pub fn targets_first(edges: &[Vec<usize>]) -> Vec<usize> {
     finished
 }
 
-/// The strongly connected component of each node: Kosaraju's algorithm, without recursion.
-fn components(edges: &[Vec<usize>]) -> Vec<usize> {
+/// The strongly connected component of each node: Kosaraju's algorithm, without recursion. A component that leads to
+/// another has a lower number.
+#[must_use]
+pub fn components(edges: &[Vec<usize>]) -> Vec<usize> {
     let mut back = vec![Vec::new(); edges.len()];
     for (from, targets) in edges.iter().enumerate() {
         for &to in targets {

@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 
-use crate::escape::graph::{Label, Level, Reason, Var};
-use crate::model::{FunctionId, Node};
+use crate::escape::graph::{Label, Level, Life, Reason, Var};
+use crate::model::{FunctionId, FunctionKind, Node};
 use crate::natives::Native;
 
 /// What an allocation makes.
@@ -41,6 +41,11 @@ impl AllocationKind {
     pub fn has_fixed_size(self) -> bool {
         matches!(self, Self::Object | Self::Instance | Self::Closure | Self::Cell)
     }
+
+    /// How long what it makes must live when the values of its node must live as long as `life`.
+    pub fn life(self, life: Life) -> (Level, Reason) {
+        if self == Self::String { life.bare } else { life.all }
+    }
 }
 
 /// How long the promise a call returns is waited for.
@@ -52,6 +57,8 @@ pub enum Join {
     Returned,
     /// Nothing says when it ends.
     Floating,
+    /// The value of the call cannot be a promise, so none of the functions that it may run is `async`.
+    Never,
 }
 
 /// What a call calls.
@@ -63,6 +70,32 @@ pub enum CalleeOp {
     Value(Var),
     /// Native code.
     Native(Native),
+}
+
+/// What a call runs of the functions that an object holds together.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Member {
+    /// Those that are values: no expression has an accessor as its value, so no call runs one.
+    #[default]
+    Value,
+    /// The same in a call whose value cannot be a promise.
+    Settled,
+    /// The getters: it is the read of a member.
+    Getter,
+    /// The setters: it is an assignment to a member.
+    Setter,
+}
+
+impl Member {
+    /// Whether it runs a function of kind `kind`.
+    #[must_use]
+    pub fn admits(self, kind: FunctionKind) -> bool {
+        match kind {
+            FunctionKind::Getter => self == Self::Getter,
+            FunctionKind::Setter => self == Self::Setter,
+            _ => matches!(self, Self::Value | Self::Settled),
+        }
+    }
 }
 
 /// A call.
@@ -85,6 +118,8 @@ pub struct CallOp {
     pub thrown: Var,
     /// How its promise is waited for.
     pub join: Join,
+    /// What it runs of the functions that the value it calls may be.
+    pub member: Member,
 }
 
 /// An argument of a call.
@@ -127,6 +162,8 @@ pub enum Op {
     Unknown(Var),
     /// The value holds nothing: it is a text or a number.
     Bare(Var),
+    /// No code reads the value: it is the result of a call that is a statement.
+    Unused(Var),
     /// A call.
     Call(CallOp),
 }

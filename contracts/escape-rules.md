@@ -67,12 +67,23 @@ what is assigned to it. An exported variable counts as read, and so does one who
 (`x += 1`, `x ??= y`). The value of the assignment is still that of its right side. In a development build, where a debugger
 shows the variables of the modules, the ones of the program count as read, and only those of the library do not.
 
+A function that calls a function value which its callers give says of each position whether some argument there may hold
+something, and whether some call reads the result. An argument that holds nothing, as `undefined`, joins nothing with the
+ones that other functions give in its place. A result that no call reads joins nothing either: what the function value
+returns lives as long as it asks by itself. When the call makes a promise, that nothing waits for it still counts.
+
+The code that makes the hash of a key reads the getters of the key and calls the function that it is given. It calls no
+method of the objects that the type of the key admits.
+
 A function value is resolved where it is called. The summary of a function says which functions it returns, throws or
 stores in what its callers have, and what each of those captures counts as a part of its value, so the caller that gets
 one knows its code: a closure that a request gets and calls stays in the arena of that request. When the value is stored
 in something that lives as long as the core, or is given to a function that is not known, any code may call it: what it
 returns and what is stored in its arguments is on the heap. A native function not listed in `crates/rtc-analysis/src/natives.rs` has the `nocapture` annotation only
 when its declaration says so.
+
+A call of a function value follows at most eight functions that others make. When the value may be more than eight, the call
+is one of a function that is not known: what it is given and what it returns live as long as the core.
 
 Cost rule: when a function runs both inside and outside requests and allocates in the arena, it is compiled
 twice if it is under 200 instructions, counted as `inlining.md` counts them, and with a branch on the current arena

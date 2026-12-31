@@ -12,6 +12,7 @@ use rtc_swc::common::Spanned;
 use rtc_types::intern::{Type, TypeId, well_known};
 use rtc_types::ir::SymbolId;
 
+use crate::compat::may_be_promise;
 use crate::escape::facts::{Facts, holds_nothing};
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::ops::{AllocationKind, Flow, Join, Op, SiteOp};
@@ -35,6 +36,8 @@ pub(crate) struct Lower<'m, 'p> {
     /// Every module binding and everything they hold.
     pub global: Var,
     pub loops: u32,
+    /// The call that is a statement, until it is read.
+    pub unused: Option<Node>,
 }
 
 /// The operations of function `id`.
@@ -51,6 +54,7 @@ pub(crate) fn lower(model: &Model<'_>, facts: &Facts, id: FunctionId) -> Flow {
         thrown: 0,
         global: 0,
         loops: 0,
+        unused: None,
     };
     lower.global = lower.var();
     let global = lower.global;
@@ -526,6 +530,7 @@ impl<'p> Lower<'_, 'p> {
 
     /// `expr`, whose value nothing uses.
     fn evaluate(&mut self, expr: &'p Expr) {
+        self.unused = matches!(expr, Expr::Call(_)).then(|| self.node(expr));
         self.expr(expr);
     }
 
@@ -565,9 +570,17 @@ impl<'p> Lower<'_, 'p> {
             }
             _ => {}
         }
-        let value = self.value(expr, join);
+        let value = self.value(expr, self.waited(expr, join));
         let value = value.filter(|_| self.is_reference(self.type_of(expr)) || matches!(expr, Expr::Await(_)))?;
         Some(self.bare(value, expr))
+    }
+
+    /// How the promise that `expr` makes is waited for where its value is used as `join` says: a call whose value cannot
+    /// be a promise leaves none.
+    fn waited(&self, expr: &Expr, join: Join) -> Join {
+        let is_call = matches!(expr, Expr::Call(_) | Expr::OptChain(_) | Expr::TaggedTpl(_));
+        let is_known = |ty: TypeId| !may_be_promise(&self.model.program.types, ty);
+        if join == Join::Floating && is_call && self.type_of(expr).is_some_and(is_known) { Join::Never } else { join }
     }
 
     /// `value`, the value of `expr`, in a node of its own when it is a text: what holds a text shares nothing with

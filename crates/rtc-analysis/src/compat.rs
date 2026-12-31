@@ -10,6 +10,7 @@ use rtc_types::intern::{
 };
 
 use crate::inherited::is_inherited;
+use crate::mono::THEN;
 use crate::natives;
 
 /// What values a type admits.
@@ -77,6 +78,62 @@ pub fn is_function(types: &Interner, ty: TypeId) -> bool {
 fn may_be_none(property: &Property) -> Property {
     let ty = if property.ty == well_known::NEVER { well_known::UNDEFINED } else { property.ty };
     Property { ty, ..property.clone() }
+}
+
+/// The members of a promise: an object type that asks for another one admits none.
+const OF_PROMISES: [&str; 4] = [THEN, "catch", "finally", "[Symbol.toStringTag]"];
+
+/// Whether a value of type `ty` may be a promise. What a function without a result gives may be one that its type hides.
+#[must_use]
+pub fn may_be_promise(types: &Interner, ty: TypeId) -> bool {
+    let Some(parts) = parts(types, ty) else { return true };
+    let is_of_promises = |p: &Property| p.access == Access::Public && OF_PROMISES.contains(&p.name.as_str());
+    parts.into_iter().any(|part| match types.get(part) {
+        Type::Object { properties, calls } => {
+            calls.is_empty() && properties.iter().filter(|p| !p.optional).all(is_of_promises)
+        }
+        Type::NonPrimitive | Type::Void => true,
+        _ => false,
+    })
+}
+
+/// The types of what the method `name` of a value of type `ty` gives; none when the type does not say it. A list, a
+/// text or a number has no method of the program.
+#[must_use]
+pub fn given_by(types: &Interner, ty: TypeId, name: &str) -> Option<Vec<TypeId>> {
+    let mut out = Vec::new();
+    for part in parts(types, ty)? {
+        match types.get(part) {
+            Type::Object { properties, .. } => {
+                let method = properties.iter().find(|p| p.name == name && p.access == Access::Public)?;
+                for part in parts(types, method.ty)? {
+                    match types.get(part) {
+                        Type::Object { calls, .. } if !calls.is_empty() => out.extend(calls.iter().map(|c| c.ret)),
+                        Type::Undefined => {}
+                        _ => return None,
+                    }
+                }
+            }
+            Type::NonPrimitive => return None,
+            _ => {}
+        }
+    }
+    Some(out)
+}
+
+/// Whether every call of a function of type `ty` gives a promise.
+#[must_use]
+pub fn gives_promise(types: &Interner, ty: TypeId) -> bool {
+    let has_then = |p: &Property| p.name == THEN && !p.optional;
+    let is_promise =
+        |part: TypeId| matches!(types.get(part), Type::Object { properties, .. } if properties.iter().any(has_then));
+    let is_all = |ty: TypeId, holds: &dyn Fn(TypeId) -> bool| {
+        parts(types, ty).is_some_and(|parts| !parts.is_empty() && parts.into_iter().all(holds))
+    };
+    is_all(ty, &|part| match types.get(part) {
+        Type::Object { calls, .. } => !calls.is_empty() && calls.iter().all(|call| is_all(call.ret, &is_promise)),
+        _ => false,
+    })
 }
 
 /// Whether a value of type `ty` may be one of the library or of the language core: an array, a string, a number, or
@@ -276,8 +333,21 @@ fn overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: us
         let is_empty = |ty| types.members(ty).iter().any(|ty| kind(types, *ty) == NOTHING || is_never(types, *ty));
         return is_empty(one) || is_empty(other) || overlap(types, (one, other), way, depth - 1);
     }
+    // No value of a type without a `then` is given where a promise is asked for.
+    if way == Way::Given && types.promised(other).is_some() && has_no_then(types, one) {
+        return false;
+    }
     let (Some(ones), Some(others)) = (parts(types, one), parts(types, other)) else { return true };
     ones.iter().any(|a| others.iter().any(|b| parts_overlap(types, (*a, *b), way, depth)))
+}
+
+/// Whether `ty` is made of object types that say nothing of a `then`.
+fn has_no_then(types: &Interner, ty: TypeId) -> bool {
+    let is_without = |part: &TypeId| match types.get(*part) {
+        Type::Object { properties, .. } => !properties.is_empty() && properties.iter().all(|p| p.name != THEN),
+        _ => false,
+    };
+    parts(types, ty).is_some_and(|parts| !parts.is_empty() && parts.iter().all(is_without))
 }
 
 fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: usize) -> bool {

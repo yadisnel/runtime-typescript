@@ -13,9 +13,20 @@ pub struct Native {
     pub callback: Option<Callback>,
     /// Whether it has no effect outside its receiver, its arguments and its result.
     pub pure: bool,
-    /// Whether it never calls a value it is given, now or later. The members that a function of the runtime calls by
+    /// What it calls of the values it is given, now or later. The members that a function of the runtime calls by
     /// itself, as `toJSON`, are calls of their own.
-    pub calls_none: bool,
+    pub calls: Calls,
+}
+
+/// What a native function calls of the values it is given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Calls {
+    /// None of them.
+    Nothing,
+    /// The functions among its arguments, and no method of the others.
+    Given,
+    /// Any function or method.
+    Anything,
 }
 
 /// Where a native function puts its arguments.
@@ -81,8 +92,19 @@ pub enum Callback {
     ArgumentElementToResult,
 }
 
+impl Callback {
+    /// Whether the argument at `position` is a function native code calls.
+    pub(crate) fn takes(self, position: usize) -> bool {
+        match self {
+            Callback::ArgumentElementToResult => position == 1,
+            Callback::Settled => position < 2,
+            _ => position == 0,
+        }
+    }
+}
+
 const fn native(arguments: Arguments, result: Returned) -> Native {
-    Native { arguments, result, callback: None, pure: true, calls_none: false }
+    Native { arguments, result, callback: None, pure: true, calls: Calls::Anything }
 }
 
 const fn with(callback: Callback, result: Returned) -> Native {
@@ -136,11 +158,11 @@ fn scalar_method(name: &str) -> Option<Native> {
     })
 }
 
-/// The members of the objects of the library that have no rule of their own in [`method`]. The classes of the web are
-/// modules of `std/web/`, as those of a program.
+/// The members of the objects of the library that have no rule of their own in [`method`]. The classes of the web and
+/// the generators are modules of `std/`, as those of a program.
 const OTHER_MEMBERS: &str = "\
 buffer byteLength byteOffset cause description errors flags getTimezoneOffset global isWellFormed lastIndex matchAll \
-message name return setTime source stack sticky subarray throw toSpliced union";
+message name setTime source stack sticky subarray toSpliced union";
 
 /// Whether the function `name` of the runtime lists the values of the properties of its argument.
 #[must_use]
@@ -191,7 +213,7 @@ pub fn function(name: &str) -> Native {
         "String" | "encodeURIComponent" | "decodeURIComponent" | "encodeURI" | "decodeURI" | "btoa" | "atob" => {
             native(Read, Returned::String)
         }
-        "stackOf" => Native { calls_none: true, ..native(Read, Returned::String) },
+        "stackOf" => Native { calls: Calls::Nothing, ..native(Read, Returned::String) },
         "structuredClone" => native(Read, Returned::Made),
         // The limit of the stacks is a variable of the runtime.
         "clearTimeout" | "clearInterval" | "errorStackLimit" | "errorSetStackLimit" => REPORTS,
@@ -203,7 +225,7 @@ pub fn function(name: &str) -> Native {
 const PUT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
 /// It may keep its arguments, and calls none of their methods.
-const KEEPS: Native = Native { calls_none: true, ..native(Arguments::Kept, Returned::Scalar) };
+const KEEPS: Native = Native { calls: Calls::Nothing, ..native(Arguments::Kept, Returned::Scalar) };
 
 /// The function of a `native.ts` that makes an object of its type argument with the values of a list.
 pub const RECORD_OF: &str = "recordOf";
@@ -238,19 +260,32 @@ const REPORTING: [&str; 24] = [
     "logDropped",
 ];
 
+/// How many keys the function `name` of `std/collections/native.ts` takes, its first arguments. It reads their
+/// properties, and those of the objects inside.
+#[must_use]
+pub fn keys_of(name: &str) -> usize {
+    match name {
+        "keyHash" => 1,
+        "isSameKey" | "naturalOrder" => 2,
+        _ => 0,
+    }
+}
+
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
     match name {
-        "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
+        "flatInto" | "putAt" | "fulfilPromise" | "bytesShare" => PUT_INTO,
         // The first array gets the copies of what the second one holds.
         "cloneList" => native(Arguments::FirstHolds, Returned::Made),
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
-        // core. The functions of keys call methods of the program, which may keep their object.
-        // A refinement of the program may keep the value that it checks too.
-        "keyHash" | "isSameKey" | "naturalOrder" | "isValid" | "issuesOf" => {
-            Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
-        }
+        // core.
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
+        // The function they are given calls the methods of the keys, which may keep their object.
+        _ if keys_of(name) > 0 => {
+            Native { pure: false, calls: Calls::Given, ..native(Arguments::Kept, Returned::Scalar) }
+        }
+        // A refinement of the program may keep the value that it checks.
+        "isValid" | "issuesOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         _ if REPORTING.contains(&name) => REPORTS,
         "taskContext" | "taskContextSet" => Native { pure: false, ..native(Arguments::Read, Returned::Scalar) },
@@ -263,11 +298,11 @@ fn core_function(name: &str) -> Native {
         "timerWait" | "coreWait" | "terminalWait" | "reloadWait" | "testWait" | "callStart" | "callBytes"
         | "ffiWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // Random numbers, and a hash that changes between two calls.
-        "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
-        "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
+        "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls: Calls::Nothing, ..REPORTS },
+        "cryptoHasherNew" => Native { pure: false, calls: Calls::Nothing, ..native(Arguments::Read, Returned::Fresh) },
         // The shim of a crate works on a copy when the crate keeps something.
         _ if name == "ffiFinish" || name.starts_with(SHIMS) => {
-            Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) }
+            Native { pure: false, calls: Calls::Nothing, ..native(Arguments::Read, Returned::Fresh) }
         }
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
@@ -282,10 +317,8 @@ fn core_function(name: &str) -> Native {
         "weakCell" | "cryptoStart" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
         "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
         "weakValue" | "weakDeref" => {
-            Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
+            Native { pure: false, calls: Calls::Nothing, ..native(Arguments::Read, Returned::Anything) }
         }
-        // The buffer has the bytes from then on.
-        "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
         // A row holds the values of its cells, and the function that refuses one of them throws.
         "fromTexts" | "fromValues" | "madeOf" | "rowOf" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Argument) }
@@ -301,7 +334,7 @@ fn core_function(name: &str) -> Native {
             || name == BRANCH_OF
             || lists_values(name) =>
         {
-            Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
+            Native { calls: Calls::Nothing, ..native(Arguments::ResultHolds, Returned::Fresh) }
         }
         // A method of the program may keep the locales and the options.
         "localTextOf" => Native { pure: false, ..native(Arguments::Kept, Returned::String) },
@@ -361,7 +394,7 @@ fn reading_function(name: &str) -> Native {
         _ if name.starts_with("jsonRead") || name == "fieldNames" => return json_function(name),
         _ => return web_function(name),
     };
-    Native { calls_none: true, ..native(Arguments::Read, result) }
+    Native { calls: Calls::Nothing, ..native(Arguments::Read, result) }
 }
 
 /// The same for a function of `std/json/native.ts` that reads a text. Each one moves the reader it is given.
@@ -371,7 +404,7 @@ fn json_function(name: &str) -> Native {
         "jsonReadPaths" => Returned::Made,
         _ => Returned::Scalar,
     };
-    Native { calls_none: true, pure: name == "fieldNames", ..native(Arguments::Read, result) }
+    Native { calls: Calls::Nothing, pure: name == "fieldNames", ..native(Arguments::Read, result) }
 }
 
 /// The same for a function of `std/web/native.ts`, `std/cli/native.ts` or `std/test/native.ts`.
@@ -390,17 +423,17 @@ fn web_function(name: &str) -> Native {
         | "settingsTell" | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending"
         | "testClockStart" | "testClockStep" | "testClockStop" | "testSeed" | "testTime" | "encodingPut"
         | "compressionOpen" | "compressionFeed" | "compressionFinish" | "compressionTake" | "compressionClose" => {
-            return Native { calls_none: true, ..REPORTS };
+            return Native { calls: Calls::Nothing, ..REPORTS };
         }
         "processFolder" | "settingsRead" | "terminalLine" | "testCovered" => {
-            return Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::String) };
+            return Native { pure: false, calls: Calls::Nothing, ..native(Arguments::Read, Returned::String) };
         }
         _ => return OPAQUE,
     };
     // The server gives the body of a request once, the core the timers that a test left, and a decoder keeps the end of
     // a chunk for the next one.
     Native {
-        calls_none: true,
+        calls: Calls::Nothing,
         pure: !matches!(name, "requestPart" | "testTimers" | "encodingDecode"),
         ..native(Arguments::Read, result)
     }

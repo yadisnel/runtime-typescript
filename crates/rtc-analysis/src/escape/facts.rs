@@ -8,8 +8,9 @@ use rtc_types::intern::{Property, Type, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::Options;
-use crate::compat::{admits, has_no_literal, is_function, may_be_library};
-use crate::model::{ClassId, FunctionId, FunctionKind, Model, key_name, member_name};
+use crate::compat::{admits, gives_promise, has_no_literal, is_function, may_be_library};
+use crate::escape::held;
+use crate::model::{ClassId, ClassInfo, FunctionId, FunctionKind, Model, key_name, member_name};
 use crate::reach::Reach;
 use crate::served::{self, Served};
 use crate::shapes::rest_type;
@@ -44,6 +45,10 @@ pub struct Facts {
     instantiated: BTreeMap<ClassId, Vec<Property>>,
     /// The classes with instances that have a method or an accessor of each name, their own or of an ancestor.
     members: BTreeMap<String, BTreeSet<ClassId>>,
+    /// The methods whose type says that they give a promise.
+    promising: BTreeSet<FunctionId>,
+    /// The functions that each module binding may hold, when all of them are known.
+    pub held: BTreeMap<SymbolId, Vec<FunctionId>>,
     /// The bindings of the modules that nothing reads.
     pub unread: BTreeSet<SymbolId>,
     /// The `fetch` functions that only the server calls.
@@ -61,6 +66,7 @@ impl Facts {
             captures_this: arrows_with_this(model),
             captures_object: accessors_with_this(model),
             instantiated: reach.instantiated.iter().map(|class| (*class, properties_of(model, *class))).collect(),
+            promising: promising(model),
             served: served::find(model),
             unread: unread::find(model, reach, options.debugger),
             nocapture: options.nocapture.clone(),
@@ -68,6 +74,9 @@ impl Facts {
         };
         // A function that captures one that captures something captures too, so this grows until it is stable.
         while facts.grow(model) {}
+        // A function with an environment would need the value that has it.
+        let held = held::find(model, reach).into_iter();
+        facts.held = held.filter(|(_, ids)| !ids.iter().any(|id| facts.has_environment(*id))).collect();
         facts.captured = facts.captures.iter().flatten().copied().collect();
         for uses in model.uses.iter().chain(model.binding_uses.values()) {
             facts.literals(model, uses);
@@ -329,6 +338,12 @@ impl Facts {
         methods.filter_map(|class| method(*class)).collect::<BTreeSet<_>>().into_iter().collect()
     }
 
+    /// Whether the method `id` gives nothing but a promise.
+    #[must_use]
+    pub fn gives_promise(&self, id: FunctionId) -> bool {
+        self.promising.contains(&id)
+    }
+
     /// Every method and accessor of the classes whose instances a value of type `ty` may be; none without a type.
     #[must_use]
     pub fn all_methods(&self, model: &Model<'_>, ty: Option<TypeId>) -> Vec<FunctionId> {
@@ -344,6 +359,22 @@ impl Facts {
 /// The properties of the instances of `class`.
 fn properties_of(model: &Model<'_>, class: ClassId) -> Vec<Property> {
     model.program.types.declared_properties(model.program.classes[class].instance)
+}
+
+/// The methods whose type says that they give a promise. The class that declares one says it: in a subclass, a type
+/// parameter may be a promise that is none in another.
+fn promising(model: &Model<'_>) -> BTreeSet<FunctionId> {
+    let classes = model.classes.iter().enumerate().filter_map(|(id, class)| Some((id, class.as_ref()?)));
+    let of_class = |(id, class): (ClassId, &ClassInfo<'_>)| {
+        let properties = properties_of(model, id);
+        let gives = |name: &str| {
+            let mut own = properties.iter().filter(|property| property.name == name);
+            own.next().is_some_and(|property| gives_promise(&model.program.types, property.ty))
+        };
+        let methods = class.methods.iter().filter(|m| m.kind == FunctionKind::Method && !m.is_static);
+        methods.filter(|method| gives(&method.name)).filter_map(|method| method.function).collect::<Vec<_>>()
+    };
+    classes.flat_map(of_class).collect()
 }
 
 /// Which functions are arrows whose own code uses `this`.

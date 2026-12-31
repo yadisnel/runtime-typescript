@@ -1,19 +1,12 @@
 //! A server that writes to a variable of a module which nothing reads, in each request: what it writes is in the arena of
 //! the request, so the code must not leave its address in the variable, which the collector goes over once the arena ends.
 
-use rt_gc::{Arena, CollectKind, GcParams, Heap};
-use rtc_analysis::analyze;
-use rtc_analysis::parallel::Here;
-use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
-use rtc_codegen_cranelift::Cranelift;
-use rtc_codegen_harness::Program;
-use rtc_ir::printer::print;
-use rtc_lower::{Options, async_sm, lower, preempt, stack_check};
-use rtc_types::{File, check};
+mod requests;
 
-const HEAP: usize = 64 << 20;
+use requests::{answer, compiled};
+use rtc_ir::printer::print;
+
 const REQUESTS: usize = 200;
-const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
 
 const PROGRAM: &str = r#"
 interface Page { readonly path: string; readonly lines: string[] }
@@ -59,18 +52,6 @@ export function told(): string {
 
 const HANDLERS: [&str; 3] = ["request", "keep", "told"];
 
-fn compiled(debugger: bool) -> rtc_ir::Program {
-    let files = [File { name: "main.ts", text: PROGRAM }];
-    let checked = check(&files).link();
-    assert_eq!(checked.diagnostics, []);
-    let handlers = HANDLERS.map(|name| (0, name.to_owned())).to_vec();
-    let analysis =
-        analyze(&checked.program, &rtc_analysis::Options { handlers, debugger, ..Default::default() }, &Here);
-    let lowered = lower(analysis, &files, Options { release: false, ..Options::default() });
-    assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
-    lowered.program
-}
-
 /// How many times the code of `text` stores in the variable `name` of the module.
 fn stores(text: &str, name: &str) -> usize {
     let mark = format!(" @main.ts#{name}:");
@@ -79,44 +60,20 @@ fn stores(text: &str, name: &str) -> usize {
     text.matches(&format!("store_global {number}, ")).count()
 }
 
-/// What the program answers after its requests, with a collection after each one.
-fn answer(mut program: rtc_ir::Program) -> String {
-    async_sm::split(&mut program);
-    preempt::add(&mut program);
-    stack_check::add(&mut program);
-    let objects = Cranelift.compile_program(&program, &CodegenOptions::new(HOST, BuildMode::Development));
-    let objects = objects.expect("it compiles");
-    let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();
-    let loaded = Program::load_with(&files, HEAP, GcParams { verify: true, ..GcParams::default() });
-    loaded.effect("rt_program_init");
-    for _ in 0..REQUESTS {
-        for handler in ["main.ts::request", "main.ts::keep"] {
-            let arena = loaded.run(Arena::enter);
-            loaded.effect(handler);
-            loaded.run(|| {
-                drop(arena);
-                Heap::collect(CollectKind::Minor);
-                Heap::collect(CollectKind::Major);
-            });
-        }
-    }
-    loaded.call("main.ts::told")
-}
-
 #[test]
 fn a_variable_that_nothing_reads_holds_nothing_of_a_request_that_ended() {
-    let program = compiled(false);
+    let program = compiled(PROGRAM, &HANDLERS, false);
     let text: String = program.modules.iter().map(print).collect();
     assert!(text.contains("alloc_arena"), "a request has objects in its arena");
     assert_eq!(["last", "first", "each"].map(|name| stores(&text, name)), [0, 0, 0]);
     assert!(stores(&text, "kept") > 0);
     let expected = format!("{REQUESTS} {} /pages/{REQUESTS} last of {REQUESTS}", REQUESTS * 40);
-    assert_eq!(answer(program), expected);
+    assert_eq!(answer(program, &HANDLERS[..2], REQUESTS, HANDLERS[2]), expected);
 }
 
 #[test]
 fn a_debugger_sees_what_a_variable_that_nothing_reads_has() {
-    let program = compiled(true);
+    let program = compiled(PROGRAM, &HANDLERS, true);
     let text: String = program.modules.iter().map(print).collect();
     assert!(["last", "first", "each"].iter().all(|name| stores(&text, name) > 0));
 }
