@@ -37,7 +37,7 @@ program per accepted row and one rejected program per code.
 | `import.meta.url`, `import.meta.filename`, `import.meta.dirname` | Compile-time constants |
 | Standard decorators applied by module-level functions | Applied once per core at module initialization |
 | Static imports and exports, `export *`, re-exports, type-only imports, circular imports | Module graph; temporal dead zone checked (`ReferenceError` `ERR_TDZ`) |
-| `debugger` | Breakpoint trap in development builds, nothing in release builds |
+| `debugger` | Stops at its line when a debugger traces the process, and does nothing else; a release build has no code for it |
 | `new.target` in constructors | Compile-time class id |
 | JSX with `jsxImportSource: "rt:ui"` | Calls of `rt:ui` |
 

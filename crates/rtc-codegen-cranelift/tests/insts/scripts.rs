@@ -21,8 +21,8 @@ pub fn is_script(path: &Path) -> bool {
     path.ancestors().any(|folder| folder.ends_with("accepted"))
 }
 
-/// Whether the program at `path` stops at a `debugger`, which a release build leaves out.
-pub fn stops(path: &Path) -> bool {
+/// Whether the program at `path` has a `debugger`, for which a release build has no code.
+pub fn has_debugger(path: &Path) -> bool {
     is_script(path) && std::fs::read_to_string(path).is_ok_and(|text| text.contains("debugger;"))
 }
 

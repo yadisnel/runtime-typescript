@@ -92,17 +92,17 @@ impl Build {
     }
 }
 
-/// The builds of the program at `path`: both for one of `overflow` and for one with an output of its own in a release
-/// build, and every one for a program of numbers. The others have the `usual` one, which takes the place of the
-/// development one in them all.
+/// The builds of the program at `path`: both for one of `overflow`, for one with an output of its own in a release build
+/// and for one with a `debugger`, and every one for a program of numbers. The others have the `usual` one, which takes
+/// the place of the development one in them all.
 pub fn builds(path: &Path, usual: Build) -> Vec<Build> {
     let is_in = |name: &str| path.parent().is_some_and(|folder| folder.ends_with(name));
     let mut builds = if is_in("numbers") {
         Build::ALL.to_vec()
-    } else if is_in("overflow") || path.with_extension("release.out").is_file() {
+    } else if is_in("overflow") || path.with_extension("release.out").is_file() || super::scripts::has_debugger(path) {
         vec![Build::Development, Build::Release]
     } else {
-        vec![if super::scripts::stops(path) { Build::Release } else { Build::Development }]
+        vec![Build::Development]
     };
     if usual != Build::Development {
         builds.retain(|build| ![Build::Development, usual].contains(build));

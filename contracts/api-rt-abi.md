@@ -580,6 +580,16 @@ extern "C-unwind" fn rt_stack_check();
 
 Throws `RangeError` `ERR_STACK_OVERFLOW` when less than 64 KiB of the stack of the core remain.
 
+### `rt_debugger_attached`
+
+```rust
+extern "C" fn rt_debugger_attached() -> bool;
+```
+
+Whether a debugger traces the process: the `TracerPid` of `/proc/self/status` is another number than 0. Each call reads
+the file, because a debugger can attach later. It is `false` when the file cannot be read, when the debugger is outside
+the PID namespace of the process, and on another system than Linux. Since the version 35 of the ABI.
+
 ### `rt_div_zero_fail`
 
 ```rust

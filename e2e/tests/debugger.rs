@@ -1,28 +1,30 @@
 //! `gdb` and `lldb` on an executable of `rt build`: they stop at a line of TypeScript and print the variables
-//! of the program as it writes them.
+//! of the program as it writes them, and stop by themselves at a `debugger`.
 
 #![cfg(target_os = "linux")]
 
 use std::io::Write as _;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::sync::LazyLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use rt_e2e::server::free_port;
-use rt_e2e::toolchain::Toolchain;
+use rt_e2e::toolchain::{Toolchain, done};
 
 /// How long the program may take to listen under a debugger, which reads its information first.
 const PATIENCE: Duration = Duration::from_secs(60);
 const STEP: Duration = Duration::from_millis(100);
 
-static BUILT: LazyLock<(Toolchain, PathBuf)> = LazyLock::new(|| {
+/// The toolchain, the server that the debuggers stop at a line, and the program that has a `debugger`.
+static BUILT: LazyLock<(Toolchain, PathBuf, PathBuf)> = LazyLock::new(|| {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let toolchain = Toolchain::install(folder);
-    let program = toolchain.program("debugged", &folder.join("debugged"));
-    (toolchain, program)
+    let server = toolchain.program("debugged", &folder.join("debugged"));
+    let stops = toolchain.program("stops", &folder.join("debugged"));
+    (toolchain, server, stops)
 });
 
 /// Asks for `/Ada` once something listens at `port`. The debugger ends the program before it answers.
@@ -41,10 +43,17 @@ fn ask(port: u16) {
     }
 }
 
-/// What the debugger of `rt debug` with `options` writes after `commands`.
+/// What the debugger of `rt debug` with `options` writes after `commands`, with a request to the server.
 fn session(options: &[&str], commands: &str) -> String {
-    let (toolchain, program) = &*BUILT;
-    let port = free_port();
+    // It is built before the request starts to wait for it.
+    let (program, port) = (&BUILT.1, free_port());
+    thread::spawn(move || ask(port));
+    debug(program, port, options, commands)
+}
+
+/// What the debugger of `rt debug` with `options` writes on `program` after `commands`.
+fn debug(program: &Path, port: u16, options: &[&str], commands: &str) -> String {
+    let toolchain = &BUILT.0;
     let project = program.ancestors().nth(2).expect("the folder of the project");
     let mut debugger = toolchain
         .rt()
@@ -58,7 +67,6 @@ fn session(options: &[&str], commands: &str) -> String {
         .stderr(Stdio::piped())
         .spawn()
         .expect("the debugger");
-    thread::spawn(move || ask(port));
     debugger.stdin.take().expect("its input").write_all(commands.as_bytes()).expect("written");
     let output = debugger.wait_with_output().expect("its output");
     let texts = [output.stdout, output.stderr].map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
@@ -115,4 +123,25 @@ fn lldb_prints_the_variables_of_a_line_of_typescript() {
             "[1] = \"b\"\n",
         ],
     );
+}
+
+#[test]
+fn gdb_stops_at_a_debugger_statement_and_goes_on() {
+    let commands = "set pagination off\nset confirm off\nrun\nbt 1\np total\ncontinue\nquit\n";
+    let session = debug(&BUILT.2, free_port(), &[], commands);
+    has_all(&session, &["SIGTRAP", "src/main.ts::sum (", "at ./src/main.ts:6", "$1 = 6\n", "the sum is 6\n"]);
+}
+
+#[test]
+fn lldb_stops_at_a_debugger_statement() {
+    let commands = "script lldb.debugger.SetAsync(False)\nsettings set target.disable-aslr false\n\
+                    run\nbt 1\nv total\nprocess kill\nquit\n";
+    let session = debug(&BUILT.2, free_port(), &["--lldb"], commands);
+    has_all(&session, &["SIGTRAP", "src/main.ts::sum", "at main.ts:6", "total = 6\n"]);
+}
+
+#[test]
+fn a_debugger_statement_does_nothing_without_a_debugger() {
+    let output = done(&mut Command::new(&BUILT.2));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "the sum is 6\n");
 }

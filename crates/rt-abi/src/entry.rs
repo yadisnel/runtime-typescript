@@ -95,7 +95,7 @@ pub use crate::url_entry::{
 };
 use crate::value_entry::value_entry_points;
 use crate::weak_entry::weak_entry_points;
-use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
+use crate::{backtrace, debugger, microtasks, num_format, num_parse, preempt, stack, trace};
 
 /// What a function that cannot give an object returns when all went well: it only has to differ from 0.
 pub(crate) const DONE: usize = 1;
@@ -518,6 +518,12 @@ pub extern "C" fn rt_arena_violation(object_type: u32, value_type: u32) -> ! {
     arena_store(rt_gc::generations::ArenaStore { object_type, value_type })
 }
 
+/// Whether a debugger traces the process.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_debugger_attached() -> bool {
+    debugger::is_attached()
+}
+
 /// Gives the core to the reactor until the turn of the task comes again.
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn rt_preempt_yield() {
@@ -634,7 +640,7 @@ fn failure_entry_points() -> [EntryPoint; 10] {
 }
 
 /// Those of memory, texts, errors and promises.
-fn core_entry_points() -> [EntryPoint; 36] {
+fn core_entry_points() -> [EntryPoint; 37] {
     named![
         rt_alloc_heap,
         rt_alloc_arena,
@@ -663,6 +669,7 @@ fn core_entry_points() -> [EntryPoint; 36] {
         rt_error_stack,
         rt_error_stack_limit,
         rt_error_set_stack_limit,
+        rt_debugger_attached,
         rt_preempt_yield,
         rt_promise_new,
         rt_promise_resolve,

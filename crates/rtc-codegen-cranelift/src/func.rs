@@ -336,7 +336,7 @@ impl FunctionCx<'_, '_> {
         Ok(self.named)
     }
 
-    /// Whether `debugger` stops the program.
+    /// Whether `debugger` has code, which stops the program under a debugger.
     pub fn has_breakpoints(&self) -> bool {
         self.cx.options.mode != BuildMode::Release
     }

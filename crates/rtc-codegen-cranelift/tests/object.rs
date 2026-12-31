@@ -134,10 +134,14 @@ fn every_function_has_a_frame() {
 #[test]
 fn debugger_stops_only_outside_release() {
     for (mode, stops) in [(BuildMode::Development, true), (BuildMode::Test, true), (BuildMode::Release, false)] {
-        assert_eq!(code(&object(Target::X64, mode), "stops").contains(&TRAP_X64), stops, "{mode:?}");
-        let object = object(Target::Arm64, mode);
-        let (words, _) = code(&object, "stops").as_chunks::<4>();
+        let [x64, arm64] = TARGETS.map(|target| object(target, mode));
+        assert_eq!(code(&x64, "stops").contains(&TRAP_X64), stops, "{mode:?}");
+        let (words, _) = code(&arm64, "stops").as_chunks::<4>();
         assert_eq!(words.iter().any(|word| word[2..] == TRAP_ARM64), stops, "{mode:?}");
+        for object in [x64, arm64] {
+            let asks = object.symbols.iter().any(|symbol| symbol.name == "rt_debugger_attached");
+            assert_eq!(asks, stops, "it asks for the debugger first: {mode:?}");
+        }
     }
 }
 

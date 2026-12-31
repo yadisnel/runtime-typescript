@@ -87,7 +87,7 @@ impl FunctionCx<'_, '_> {
                 let (a, b) = (self.one(args[0]), self.one(args[1]));
                 self.b.ins().fcmp(float_condition(*cond), a, b)
             }
-            Op::Breakpoint => return Ok(self.breakpoint()),
+            Op::Breakpoint => return self.breakpoint(),
             // The collector runs only inside calls and scans the frames, so a safepoint needs no code.
             Op::Safepoint => return Ok(Vec::new()),
             op => return self.memory(op, ty),
@@ -101,11 +101,16 @@ impl FunctionCx<'_, '_> {
         null_when(overflow, value)
     }
 
-    fn breakpoint(&mut self) -> Parts {
+    /// Stops at the line of the statement, and only when a debugger traces the process: the trap ends any other.
+    fn breakpoint(&mut self) -> Codegen<Parts> {
         if self.has_breakpoints() {
-            self.b.ins().debugtrap();
+            let attached = self.runtime_value(Runtime::DebuggerAttached, &[])?;
+            self.when(attached, |f| {
+                f.b.ins().debugtrap();
+                Ok(())
+            })?;
         }
-        Vec::new()
+        Ok(Vec::new())
     }
 
     /// `arg` as a `ty`. A closure is two words, its code and its environment: as an integer or a pointer it is one.
