@@ -74,7 +74,7 @@ pub struct Decision {
 pub struct Targets {
     /// The decision of each call, by its node.
     pub calls: BTreeMap<Node, Decision>,
-    /// The methods each called member may be, by the node of the member.
+    /// The methods each called member may be, and the getters that may give what it calls, by the node of the member.
     pub members: BTreeMap<Node, Vec<FunctionId>>,
 }
 
@@ -155,7 +155,9 @@ impl Resolver<'_, '_> {
             Some(member) => {
                 let decision = self.member(id, file, member);
                 let methods = decision.target.functions();
-                targets.members.insert(Node::new(file, member.span), methods.clone());
+                let getters = self.getters(id, file, member);
+                let reached = methods.iter().copied().chain(getters).collect();
+                targets.members.insert(Node::new(file, member.span), reached);
                 let kinds = self.model.program.kinds_at(file, call.span());
                 if kinds.is_empty() {
                     return decision;
@@ -215,11 +217,32 @@ impl Resolver<'_, '_> {
             return decision;
         }
         let own = matches!(peel(&member.obj), Expr::This(_)).then(|| self.model.class_around(id)).flatten();
-        let found = self.implementations(ty, own, name);
+        let found = self.implementations(ty, own, name, FunctionKind::Method);
         let held = own.is_none() && self.is_held(ty, name);
         let types = &self.model.program.types;
         let library = own.is_none() && ty.is_none_or(|ty| may_be_library(types, ty));
         self.choose(name, found, held, library)
+    }
+
+    /// The getters that may give the function that a call of `member` runs: `box.opened()`, where `opened` gives one.
+    fn getters(&mut self, id: FunctionId, file: usize, member: &rtc_swc::ast::MemberExpr) -> BTreeSet<FunctionId> {
+        let ty = self.model.program.type_of(file, &member.obj);
+        let own = matches!(peel(&member.obj), Expr::This(_)).then(|| self.model.class_around(id)).flatten();
+        let mut out = BTreeSet::new();
+        for name in self.model.member_names(file, &member.prop) {
+            let of_class = ty.map(|ty| self.of_class(ty, &name, FunctionKind::Getter)).unwrap_or_default();
+            out.extend(of_class.into_iter().filter_map(|(_, function)| function));
+            out.extend(self.implementations(ty, own, &name, FunctionKind::Getter).into_iter().map(|(_, f)| f));
+        }
+        out
+    }
+
+    /// The static `name` of kind `kind` in each class that `ty` may be, one that extends another included; empty when
+    /// `ty` is not a class.
+    fn of_class(&self, ty: TypeId, name: &str, kind: FunctionKind) -> Vec<(ClassId, Option<FunctionId>)> {
+        let Type::Class(of) = self.model.program.types.get(self.bound(ty)) else { return Vec::new() };
+        let extending = self.reach.classes.iter().filter(|c| self.model.ancestry(**c).contains(&(*of as ClassId)));
+        extending.map(|c| (*c, self.model.method(*c, name, kind, true).and_then(|m| m.function))).collect()
     }
 
     /// What the type parameter `ty` extends, or `ty` when it is none.
@@ -232,13 +255,11 @@ impl Resolver<'_, '_> {
     /// The decision for the static `name` of a value that is a class: `this` in a static member, or a class a variable
     /// holds. The class is the one of the type or one that extends it; none when `ty` is not a class.
     fn static_member(&self, ty: TypeId, name: &str) -> Option<Decision> {
-        let Type::Class(of) = self.model.program.types.get(self.bound(ty)) else { return None };
-        let extending = self.reach.classes.iter().filter(|c| self.model.ancestry(**c).contains(&(*of as ClassId)));
-        let methods = extending.map(|c| (*c, self.model.method(*c, name, FunctionKind::Method, true)));
+        let Type::Class(_) = self.model.program.types.get(self.bound(ty)) else { return None };
         let mut held = false;
         let mut found = Vec::new();
-        for (class, method) in methods {
-            match method.and_then(|m| m.function) {
+        for (class, method) in self.of_class(ty, name, FunctionKind::Method) {
+            match method {
                 Some(function) => found.push((class, function)),
                 None => held = true,
             }
@@ -268,12 +289,18 @@ impl Resolver<'_, '_> {
         }
     }
 
-    /// The classes a value of type `ty` may be, with the method `name` of each; for `this`, those of `own` and the
-    /// classes that extend it.
-    fn implementations(&mut self, ty: Option<TypeId>, own: Option<ClassId>, name: &str) -> Vec<(ClassId, FunctionId)> {
+    /// The classes a value of type `ty` may be, with the member `name` of kind `kind` of each; for `this`, those of
+    /// `own` and the classes that extend it.
+    fn implementations(
+        &mut self,
+        ty: Option<TypeId>,
+        own: Option<ClassId>,
+        name: &str,
+        kind: FunctionKind,
+    ) -> Vec<(ClassId, FunctionId)> {
         let mut out = Vec::new();
         for class in &self.reach.instantiated {
-            let method = self.model.method(*class, name, FunctionKind::Method, false);
+            let method = self.model.method(*class, name, kind, false);
             let Some(function) = method.and_then(|m| m.function) else { continue };
             let fits = if let Some(own) = own {
                 self.model.ancestry(*class).contains(&own)

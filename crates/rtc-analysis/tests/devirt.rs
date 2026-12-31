@@ -1,7 +1,8 @@
 //! Devirtualization: which calls are direct, and what the others call.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
+use rtc_analysis::dce::live;
 use rtc_analysis::devirt::{Target, Targets, Why, devirtualize, vtable};
 use rtc_analysis::model::{FunctionKind, Model};
 use rtc_analysis::reach::{Receivers, reach};
@@ -81,6 +82,24 @@ fn an_abstract_class_with_one_subclass_has_direct_calls() {
     assert_eq!(decision(&text, "p.area()"), ("direct Circle.area".to_owned(), Why::OneImplementation));
     assert_eq!(decision(&text, "f(new"), ("direct f".to_owned(), Why::Named));
     assert_eq!(decision(&text, "new Circle()"), ("direct new Circle".to_owned(), Why::Fixed));
+}
+
+#[test]
+fn the_getter_that_gives_a_called_function_is_live() {
+    let program = program(&[(
+        "main.ts",
+        concat!(
+            "class Bell { get tone(): () => string { return () => \"\"; } get other(): () => string { return () => \"\"; } \n",
+            "static get ring(): () => string { return () => \"\"; } static get rest(): () => string { return () => \"\"; } }\n",
+            "class Gong extends Bell { override get tone(): () => string { return () => \"\"; } }\n",
+            "const bells: Bell[] = [new Bell(), new Gong()];\nfor (const bell of bells) { show(bell.tone()); }\nshow(Bell.ring());\n",
+        ),
+    )]);
+    let (model, targets) = targets(&program);
+    let live = live(&model, &[], &targets);
+    let getters = live.functions.iter().filter(|id| model.functions[**id].kind == FunctionKind::Getter);
+    let named: BTreeSet<String> = getters.map(|id| shown(&model, *id)).collect();
+    assert_eq!(named, ["Bell.ring", "Bell.tone", "Gong.tone"].map(str::to_owned).into());
 }
 
 #[test]
