@@ -121,7 +121,10 @@ fn each_failure_throws_its_error() {
     // SAFETY: each one throws inside a `catch`; the names are strings.
     unsafe {
         let cast = caught(|| rt_checked_cast_fail(300, 301));
-        expect(cast, ErrorClass::Type, "ERR_BAD_CAST", "The value has the type 301, not 300");
+        let other = "The value is an object of another class than the one that is asked for";
+        expect(cast, ErrorClass::Type, "ERR_BAD_CAST", other);
+        let none = caught(|| rt_checked_cast_fail(300, 0));
+        expect(none, ErrorClass::Type, "ERR_BAD_CAST", "The value is not an object of the class that is asked for");
         let zero = caught(|| rt_div_zero_fail());
         expect(zero, ErrorClass::Range, "ERR_DIV_ZERO", "Division by zero");
         let gap = caught(|| rt_index_gap_fail(7, 3));

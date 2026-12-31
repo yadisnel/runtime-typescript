@@ -327,9 +327,14 @@ extern "C" fn throw_error(error: *mut u8) -> *mut u8 {
     std::ptr::null_mut()
 }
 
-extern "C" fn checked_cast_fail(expected_type: u32, actual_type: u32) -> *mut u8 {
-    let message = format!("The value has the type {actual_type}, not {expected_type}");
-    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &message))
+/// The ids of the types say nothing to who reads the message, and the names are not in the program.
+extern "C" fn checked_cast_fail(_expected_type: u32, actual_type: u32) -> *mut u8 {
+    let message = if actual_type == kind::FREE {
+        "The value is not an object of the class that is asked for"
+    } else {
+        "The value is an object of another class than the one that is asked for"
+    };
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", message))
 }
 
 extern "C" fn null_assertion_fail() -> *mut u8 {
