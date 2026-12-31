@@ -27,6 +27,9 @@ const FRAME_HEADER: usize = 9;
 /// The bytes of the table of HPACK, and the most that a list of fields may have.
 const TABLE: usize = 4 << 10;
 const FIELDS: usize = 64 << 10;
+/// The place of the last field that went to the table, and how many times it makes a list of 80 KB.
+const ENTRY: u8 = 0xbe;
+const PAST: usize = 20;
 /// `GET /page` of `localhost`, by the static table (RFC 7541, appendix A).
 const GET: &[u8] = b"\x82\x86\x04\x05/page\x01\x09localhost";
 
@@ -45,6 +48,16 @@ fn streams(count: u32) -> impl Iterator<Item = u32> {
     (0..count).map(|at| 2 * at + 1)
 }
 
+/// `GET /page` with a field that fills the table, and `count` times its place in it.
+fn bomb(count: usize) -> Vec<u8> {
+    const VALUE: usize = 4_000;
+    // A new name of one byte, which the table keeps, and the length of the value with a prefix of 7 bits.
+    let left = VALUE - 0x7f;
+    let low = u8::try_from(left % 128).expect("7 bits") | 0x80;
+    let high = u8::try_from(left / 128).expect("7 bits");
+    [GET, &[0x40, 1, b'x', 0x7f, low, high], &[b'y'; VALUE], &vec![ENTRY; count]].concat()
+}
+
 /// A pattern: its kind in the metrics, the error that ends the connection and what the client sends.
 struct Flood {
     kind: &'static str,
@@ -57,6 +70,7 @@ fn floods() -> Vec<Flood> {
     let calm = |kind, sent| Flood { kind, error: code::ENHANCE_YOUR_CALM, sent };
     let reset =
         |stream| [request(stream, GET), frame(kind::RST_STREAM, 0, stream, &code::CANCEL.to_be_bytes())].concat();
+    let again = |stream| request(stream, &[GET, &[ENTRY; PAST]].concat());
     let continued = |piece: &[u8], count| {
         [frame(kind::HEADERS, 0, 1, &GET[..1]), frame(kind::CONTINUATION, 0, 1, piece).repeat(count)].concat()
     };
@@ -72,6 +86,10 @@ fn floods() -> Vec<Flood> {
         calm("others", frame(kind::PRIORITY_UPDATE, 0, 0, &1_u32.to_be_bytes()).repeat(250)),
         // It asks for a table of 65,536 bytes.
         Flood { kind: "fields", error: code::COMPRESSION_ERROR, sent: request(1, b"\x3f\xe1\xff\x03") },
+        // 4 MB of fields in 5 KB.
+        calm("fields", request(1, &bomb(1_000))),
+        // Each of these gets its 431 until they are too many.
+        calm("fields", [request(1, &bomb(PAST)), streams(200).skip(1).flat_map(again).collect()].concat()),
     ]
 }
 
@@ -145,21 +163,21 @@ fn stall(address: SocketAddr) {
     assert_eq!(counted(address, "stalls"), 1);
 }
 
-/// A field that fills the table, and a thousand times its place in it: 4 MB of fields in 5 KB.
-fn bomb(address: SocketAddr) {
-    const VALUE: usize = 4_000;
-    // A new name of one byte, which the table keeps, and the length of the value with a prefix of 7 bits.
-    let left = VALUE - 0x7f;
-    let low = u8::try_from(left % 128).expect("7 bits") | 0x80;
-    let high = u8::try_from(left / 128).expect("7 bits");
-    let field = [&[0x40, 1, b'x', 0x7f, low, high][..], &[b'y'; VALUE]].concat();
+/// A list of fields past its limit gets a 431, and its connection goes on.
+fn a_large_list(address: SocketAddr) {
+    let before = counted(address, "fields");
     let mut stream = connected(address, &[]);
-    stream.write_all(&request(1, &[GET, &field, &[0xbe; 1_000]].concat())).expect("the request goes");
+    stream.write_all(&[request(1, &bomb(PAST)), request(3, GET)].concat()).expect("the requests go");
     stream.shutdown(Shutdown::Write).expect("the client ends");
     let frames = rest(stream);
-    let answer = frames.iter().find(|frame| frame.kind == kind::HEADERS).expect("an answer");
-    let fields = Decoder::new(TABLE, FIELDS).decode(&answer.payload).expect("the fields of the answer");
-    assert_eq!((&fields[0].name[..], &fields[0].value[..]), (&b":status"[..], &b"431"[..]));
+    let mut decoder = Decoder::new(TABLE, FIELDS);
+    let mut status = |stream: u32| {
+        let answer = frames.iter().find(|frame| frame.kind == kind::HEADERS && frame.stream == stream);
+        let fields = decoder.decode(&answer.expect("an answer").payload).expect("the fields of the answer");
+        String::from_utf8(fields[0].value.clone()).expect("a status")
+    };
+    assert_eq!([status(1), status(3)], ["431", "200"], "{frames:?}");
+    assert_eq!(counted(address, "fields"), before);
 }
 
 /// Asks for a page again and again until `is_over`, and gives how many answers came.
@@ -188,7 +206,7 @@ fn each_abuse_of_http2_ends_its_client_and_the_others_have_their_answers() {
         let abuses = scope.spawn(|| {
             send_all(address);
             stall(address);
-            bomb(address);
+            a_large_list(address);
         });
         let ended = abuses.join();
         is_over.store(true, Ordering::Relaxed);

@@ -235,12 +235,24 @@ fn write_int(out: &mut Vec<u8>, flags: u8, prefix: u8, n: usize) {
 
 /// Reads a string literal (RFC 7541, section 5.2).
 fn read_string(block: &[u8], at: &mut usize) -> Result<Vec<u8>, HpackError> {
+    let (raw, huffman) = raw_string(block, at)?;
+    if huffman { huffman::decode(raw) } else { Ok(raw.to_vec()) }
+}
+
+/// The length of the next string literal, which is read and not copied.
+fn skip_string(block: &[u8], at: &mut usize) -> Result<usize, HpackError> {
+    let (raw, huffman) = raw_string(block, at)?;
+    if huffman { huffman::decoded_len(raw) } else { Ok(raw.len()) }
+}
+
+/// The octets of the next string literal, and whether they are coded with Huffman.
+fn raw_string<'a>(block: &'a [u8], at: &mut usize) -> Result<(&'a [u8], bool), HpackError> {
     let huffman = block.get(*at).ok_or(HpackError::Truncated)? & 0x80 != 0;
     let len = read_int(block, at, 7)?;
     let end = at.checked_add(len).filter(|e| *e <= block.len()).ok_or(HpackError::Truncated)?;
     let raw = &block[*at..end];
     *at = end;
-    if huffman { huffman::decode(raw) } else { Ok(raw.to_vec()) }
+    Ok((raw, huffman))
 }
 
 /// Writes a string literal, coded with Huffman when that is shorter.
@@ -294,24 +306,34 @@ impl Decoder {
                 self.table.resize(size);
                 continue;
             }
-            let indexed = b & 0x80 != 0;
-            let field = if indexed {
+            let is_past = list > self.max_list;
+            let field = if b & 0x80 != 0 {
                 let (name, value) = self.table.get(read_int(block, &mut at, 7)?)?;
                 list = list.saturating_add(name.len() + value.len() + ENTRY_OVERHEAD);
-                // Past the limit nothing is copied: one octet can name an entry of 4 KiB.
+                // One octet can name an entry of 4 KiB.
                 (list <= self.max_list).then(|| Field::new(name, value))
-            } else {
-                // With indexing (01), without it (0000) or never indexed (0001).
-                let adds = b & 0x40 != 0;
-                let f = self.literal(block, &mut at, if adds { 6 } else { 4 })?;
+            } else if b & 0x40 != 0 {
+                // With indexing (01): the table gets it, also past the limit.
+                let f = self.literal(block, &mut at, 6)?;
                 list = list.saturating_add(f.size());
                 let kept = (list <= self.max_list).then(|| f.clone());
-                if adds {
-                    self.table.add(f);
-                }
+                self.table.add(f);
                 kept
+            } else if is_past {
+                list = list.saturating_add(self.skip_literal(block, &mut at)?);
+                None
+            } else {
+                // Without indexing (0000) or never indexed (0001).
+                let f = self.literal(block, &mut at, 4)?;
+                list = list.saturating_add(f.size());
+                Some(f)
             };
-            fields.extend(field);
+            if list <= self.max_list {
+                fields.extend(field);
+            } else if !is_past {
+                // Nobody gets a list past the limit: from here on the block only changes the table.
+                fields = Vec::new();
+            }
             if list > self.max_list.saturating_mul(MAX_EXPANSION) {
                 return Err(HpackError::Expansion);
             }
@@ -326,6 +348,15 @@ impl Decoder {
             i => self.table.get(i)?.0.to_vec(),
         };
         Ok(Field { name, value: read_string(block, at)? })
+    }
+
+    /// The size of a literal that does not go to the table, without copying it.
+    fn skip_literal(&self, block: &[u8], at: &mut usize) -> Result<usize, HpackError> {
+        let name = match read_int(block, at, 4)? {
+            0 => skip_string(block, at)?,
+            i => self.table.get(i)?.0.len(),
+        };
+        Ok(name + skip_string(block, at)? + ENTRY_OVERHEAD)
     }
 
     /// The octets of the dynamic table now.
@@ -646,6 +677,33 @@ mod tests {
             // The error at its end is never found.
             let many = [&start[..], &again.repeat(4_000), &[0x80]].concat();
             assert_eq!(d.decode(&many), Err(HpackError::Expansion));
+        }
+    }
+
+    #[test]
+    fn past_the_limit_a_block_only_changes_the_table() {
+        // The list passes its 80 octets with the second field.
+        let start = hex("4001 610a 3031 3233 3435 3637 3839").repeat(3);
+        let more = [
+            hex("0001 6203 3132 33"),
+            // Its name and its value coded with Huffman, and a name of the table.
+            hex("0081 1f82 6402"),
+            hex("1f2f 0131"),
+            hex("4001 6301 32"),
+        ]
+        .concat();
+        let mut d = Decoder::new(DEFAULT_TABLE_SIZE, 80);
+        assert_eq!(d.decode(&[&start[..], &more].concat()), Err(HpackError::ListTooLarge));
+        assert_eq!(d.decode(&[0xbe]), Ok(vec![Field::new(b"c", b"2")]));
+        assert_eq!(d.table_size(), 3 * 43 + 34);
+        // What is wrong there is an error all the same.
+        for (wrong, error) in [
+            ("0001 6205", HpackError::Truncated),
+            ("0001 6281 18", HpackError::Huffman),
+            ("0f7f 0131", HpackError::Index),
+        ] {
+            let mut d = Decoder::new(DEFAULT_TABLE_SIZE, 80);
+            assert_eq!(d.decode(&[&start[..], &hex(wrong)].concat()), Err(error), "{wrong}");
         }
     }
 

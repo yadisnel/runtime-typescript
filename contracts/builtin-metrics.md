@@ -44,8 +44,9 @@ bodies. `protocol` is `http/1.1` or `h2`, and a connection counts from the bytes
 request to the end of its answer. A program without a server has none of them.
 
 `rt_http2_abuse_total` counts the connections of HTTP/2 that the server ended for abusing it. `fields` is
-a list that HPACK cannot decode, and `others` the frames that change nothing. `stalls` counts streams: those whose client
-opened no window for the answer in `limits.idle_timeout`.
+a list that HPACK cannot decode, or more lists past `limits.headers` or `limits.header_count` than `resets_per_second` lets,
+and `others` the frames that change nothing. `stalls` counts streams: those whose client opened no window for the answer in
+`limits.idle_timeout`.
 
 `database` is the name that `useDatabase` gave to the database, `default` when it gave none, and is empty for a database without
 it. `statement` is the text of the query with `?` in the place of each parameter and of each list of them. A core has 500

@@ -614,6 +614,44 @@ fn a_small_list_of_fields_that_grows_in_the_table_closes_the_connection() {
 }
 
 #[test]
+fn lists_of_fields_past_their_limit_count_as_resets() {
+    let start = [(":method", "GET"), (":scheme", "https"), (":path", "/")];
+    let long = "x".repeat(300);
+    let large = [&start[..], &[("x-long", &long)]].concat();
+    let many = [&start[..], &[("x-a", ""), ("x-b", "")]].concat();
+    let settings = Settings { max_header_list: 300, max_fields: 1, ..Settings::default() };
+    for fields in [&large, &many] {
+        let mut c = Client::with(settings, &[]);
+        let refused = |c: &mut Client, stream| {
+            assert_eq!(c.headers(stream, fields, true), [Event::Refused { stream, status: 431 }]);
+            c.conn.respond(stream, 431, &[], b"").expect("an open stream");
+        };
+        for n in 0..100 {
+            refused(&mut c, 2 * n + 1);
+        }
+        // The time gives them back.
+        c.conn.set_time(10);
+        refused(&mut c, 201);
+        let events = c.headers(203, fields, true);
+        assert_eq!(
+            (failed(&events), c.conn.abuse()),
+            (code::ENHANCE_YOUR_CALM, Some(Abuse::Fields))
+        );
+    }
+    // The trailers of a request count too.
+    let mut c = Client::with(Settings { max_header_list: 300, ..Settings::default() }, &[]);
+    for n in 0..101 {
+        assert_eq!(c.conn.abuse(), None, "{n}");
+        c.headers(2 * n + 1, &start, false);
+        c.headers(2 * n + 1, &[("x-long", &long)], true);
+        if c.conn.abuse().is_none() {
+            c.conn.respond(2 * n + 1, 200, &[], b"").expect("an open stream");
+        }
+    }
+    assert_eq!(c.conn.abuse(), Some(Abuse::Fields));
+}
+
+#[test]
 fn the_table_of_hpack_is_the_one_announced() {
     let settings = Settings { header_table: 256, ..Settings::default() };
     let mut conn = Connection::new(settings);

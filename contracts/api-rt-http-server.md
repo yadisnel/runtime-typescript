@@ -662,7 +662,8 @@ answer that is being written and 16 more.
 ```
 
 HTTP/2 abuse limits with their defaults. A client has a second of each kind and gets it back as the time passes. The
-resets are those of the client and those that its errors make the server send. Each frame of data that the server sends
+resets are those of the client and those that its errors make the server send, and a list of fields past its limit counts as
+one of them besides its `431`. Each frame of data that the server sends
 gives the client two `WINDOW_UPDATE` that do not count. The other frames are `PRIORITY`, `PRIORITY_UPDATE`, `GOAWAY`, those of
 unknown types and `DATA` without data or end.
 

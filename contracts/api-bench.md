@@ -197,9 +197,9 @@ GET /plaintext with HTTP/2 while another client abuses the protocol in each know
 ```
 
 `h2load` asks with 256 connections of 16 streams. The other client opens a connection, sends resets, `CONTINUATION`, `PING`,
-`SETTINGS`, `WINDOW_UPDATE` or `PRIORITY_UPDATE` past their limits or a table of HPACK that is too large, waits until the
-server closes and goes on with the next one. A round measures four times: alone, with that client, with it and alone. The
-number of each kind is the mean of its two times.
+`SETTINGS`, `WINDOW_UPDATE`, `PRIORITY_UPDATE` or large lists of fields past their limits, or a table of HPACK that is too
+large, waits until the server closes and goes on with the next one. A round measures four times: alone, with that client,
+with it and alone. The number of each kind is the mean of its two times.
 
 With that client, at least 90 % of the requests per second that it has without it.
 

@@ -305,8 +305,25 @@ pub fn encode(bytes: &[u8]) -> Vec<u8> {
 ///
 /// [`HpackError::Huffman`] for the code of EOS, a code that does not exist, or bad padding.
 pub fn decode(bytes: &[u8]) -> Result<Vec<u8>, HpackError> {
-    let table = by_length();
     let mut out = Vec::with_capacity(bytes.len() * 8 / 5);
+    read(bytes, |symbol| out.push(symbol))?;
+    Ok(out)
+}
+
+/// The length of what [`decode`] gives for `bytes`, without writing it.
+///
+/// # Errors
+///
+/// Those of [`decode`].
+pub fn decoded_len(bytes: &[u8]) -> Result<usize, HpackError> {
+    let mut len = 0;
+    read(bytes, |_| len += 1)?;
+    Ok(len)
+}
+
+/// Gives `take` each symbol of `bytes`.
+fn read(bytes: &[u8], mut take: impl FnMut(u8)) -> Result<(), HpackError> {
+    let table = by_length();
     let mut code: u32 = 0;
     let mut len: u8 = 0;
     for byte in bytes {
@@ -318,7 +335,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<u8>, HpackError> {
                     return Err(HpackError::Huffman);
                 }
                 // Every symbol but EOS (256) is a byte.
-                out.push(sym.to_le_bytes()[0]);
+                take(sym.to_le_bytes()[0]);
                 code = 0;
                 len = 0;
             } else if len >= 30 {
@@ -330,7 +347,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<u8>, HpackError> {
     if len > 7 || code != (1u32 << len) - 1 {
         return Err(HpackError::Huffman);
     }
-    Ok(out)
+    Ok(())
 }
 
 /// The codes of each length, sorted, with their symbols.
@@ -377,6 +394,7 @@ mod tests {
             assert_eq!(encode(text.as_bytes()), coded, "{text}");
             assert_eq!(encoded_len(text.as_bytes()), coded.len());
             assert_eq!(decode(coded).expect(text), text.as_bytes());
+            assert_eq!(decoded_len(coded), Ok(text.len()));
         }
     }
 
@@ -391,6 +409,7 @@ mod tests {
     fn bad_padding_and_eos_are_refused() {
         // 'a' is 00011 (5 bits): padded with zeros instead of ones.
         assert_eq!(decode(&[0x18]), Err(HpackError::Huffman));
+        assert_eq!(decoded_len(&[0x18]), Err(HpackError::Huffman));
         // A whole byte of padding (eight ones) after a complete symbol.
         assert_eq!(decode(&[0x1f, 0xff]), Err(HpackError::Huffman));
         // EOS itself: thirty ones.

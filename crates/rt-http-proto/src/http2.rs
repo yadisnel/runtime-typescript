@@ -645,7 +645,10 @@ impl Connection {
         // The block is always decoded: the table must follow it even for a refused stream.
         let fields = match self.decoder.decode(block) {
             Ok(fields) => Some(fields),
-            Err(HpackError::ListTooLarge) => None,
+            Err(HpackError::ListTooLarge) => {
+                self.budget.spend_fields();
+                None
+            }
             Err(error) => {
                 self.budget.abuse = Some(Abuse::Fields);
                 let is_large = error == HpackError::Expansion;
@@ -673,7 +676,12 @@ impl Connection {
             return Ok(());
         }
         if let Err(StreamError(code)) = self.open(list, fields.as_deref(), events) {
-            self.reset(stream, code, events);
+            if fields.is_some() {
+                self.reset(stream, code, events);
+            } else {
+                // Its fields have been counted.
+                self.end_with(stream, code, events);
+            }
         }
         Ok(())
     }
@@ -731,6 +739,9 @@ impl Connection {
                 s.content_length = length;
                 let continues = !list.end && lists(&request.headers, "expect", "100-continue");
                 let many = request.headers.len() > self.settings.max_fields;
+                if many {
+                    self.budget.spend_fields();
+                }
                 let large = length.is_some_and(|n| n > self.settings.max_body);
                 let refused = many.then_some(431);
                 let refused = refused.or((large && !self.holds_large).then_some(CONTENT_TOO_LARGE));

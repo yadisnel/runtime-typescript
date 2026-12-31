@@ -12,7 +12,8 @@ const UPDATES_PER_DATA: u32 = 2;
 /// How many frames of each kind a client may send in a second.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rates {
-    /// Streams that end with a reset, of the client or for an error of it (CVE-2023-44487, CVE-2025-8671).
+    /// Streams that end with a reset, of the client or for an error of it (CVE-2023-44487, CVE-2025-8671), and requests
+    /// whose fields pass their limit.
     pub resets: u32,
     /// PING.
     pub pings: u32,
@@ -45,7 +46,8 @@ pub enum Abuse {
     Others,
     /// A list of fields that goes on past its limit in CONTINUATION frames.
     Continuations,
-    /// A list of fields that HPACK cannot decode, or that asks for a larger table than the limit.
+    /// A list of fields that HPACK cannot decode, or that asks for a larger table than the limit, or more lists past
+    /// their limit than [`Rates::resets`].
     Fields,
     /// An answer that waited for a window longer than the idle time ([`Connection::reset_stalled`]). It ends its stream
     /// alone, so [`Connection::abuse`] does not give it.
@@ -110,13 +112,23 @@ impl Budget {
         }
     }
 
+    /// Takes one of the resets for a request whose fields pass their limit, or notes the abuse when none is left.
+    pub(super) fn spend_fields(&mut self) {
+        self.take(Abuse::Resets, Abuse::Fields);
+    }
+
     /// Takes one of `kind`, or notes the abuse when none is left.
     pub(super) fn spend(&mut self, kind: Abuse) {
         if kind == Abuse::WindowUpdates && self.updates > 0 {
             self.updates -= 1;
             return;
         }
-        let left = self.left.get_mut(kind as usize);
+        self.take(kind, kind);
+    }
+
+    /// Takes one from what is left of `from`, or notes the abuse `kind`.
+    fn take(&mut self, from: Abuse, kind: Abuse) {
+        let left = self.left.get_mut(from as usize);
         match left.and_then(|left| left.checked_sub(MS_PER_SECOND).map(|after| *left = after)) {
             Some(()) => {}
             None => self.abuse = self.abuse.or(Some(kind)),

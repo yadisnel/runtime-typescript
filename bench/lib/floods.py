@@ -19,6 +19,9 @@ METHOD = b"\x82"
 GET = METHOD + b"\x86\x04\x0a/plaintext\x01\x09localhost"
 # A table of 65,536 bytes, which is more than the server gives.
 LARGE_TABLE = b"\x3f\xe1\xff\x03"
+# A field of 4,001 bytes that fills the table, and its place there: twenty of them are past the limit of the fields.
+ENTRY = b"\x40\x01x\x7f\xa1\x1e" + b"y" * 4_000
+PLACE = b"\xbe"
 PATIENCE = 10.0
 PIECE = 1 << 16
 
@@ -46,6 +49,9 @@ def patterns() -> dict[str, bytes]:
         "window updates": frame(WINDOW_UPDATE, 0, 0, ONE) * 2_500,
         "priority updates": frame(PRIORITY_UPDATE, 0, 0, ONE) * 250,
         "fields": request(1, LARGE_TABLE),
+        "a bomb": request(1, GET + ENTRY + PLACE * 1_000),
+        "large lists": request(1, GET + ENTRY + PLACE * 20)
+        + b"".join(request(stream, GET + PLACE * 20) for stream in streams[1:]),
     }
 
 
