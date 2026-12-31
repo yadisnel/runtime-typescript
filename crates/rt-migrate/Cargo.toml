@@ -16,5 +16,6 @@ workspace = true
 
 [dependencies]
 rtc-diag = { path = "../rtc-diag" }
+rtc-resolve = { path = "../rtc-resolve" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-syntax = { path = "../rtc-syntax" }

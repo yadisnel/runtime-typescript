@@ -9,6 +9,7 @@ mod plan;
 use std::collections::HashSet;
 
 use crate::edits::range;
+use crate::packages;
 use crate::place::{import_lines, moved, specifier};
 use crate::report::Report;
 use crate::source::{Read, read, words};
@@ -57,6 +58,7 @@ pub fn migrate(files: &[File]) -> Migrated {
         out.push(file.clone());
     }
     out.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    packages::list(&out, &mut report);
     let assets = facts.iter().flat_map(|own| &own.assets);
     let copies = assets.map(|(_, path)| (path.clone(), moved(path))).collect();
     Migrated { files: out, port, copies, report }

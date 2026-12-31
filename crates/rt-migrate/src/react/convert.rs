@@ -26,6 +26,7 @@ const MATCHER: Left = "rt has no `config` of a middleware: put it in the `middle
 const GENERATOR: Left = "a generator is not one of those functions in rt";
 const EXPORT: &str = "export ";
 const NAMED: Left = "the file has something with the name of what it needs from rt";
+const BROWSER: Left = "rt has none of the names of a browser, such as `document` and `window`";
 const CLIENT_PAGE: Left = "a page of rt runs in the server: move this component to a file of its own, and use it here";
 const SETTING: Left = "rt has no such setting for a route";
 const PARAMETERS: Left = "`paths` of rt has no parameters";
@@ -198,6 +199,10 @@ impl<'t> Converter<'t> {
         };
         if let Some(why) = code.left {
             return Err(why);
+        }
+        let is_own = |name: &String| taken.contains(name) || declared_names(part.item).contains(name);
+        if code.browser.as_ref().is_some_and(|name| !is_own(name)) {
+            return Err(BROWSER);
         }
         if !is_free(part, &code, taken) {
             return Err(NAMED);

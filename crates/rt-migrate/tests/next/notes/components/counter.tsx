@@ -14,7 +14,7 @@ export function Counter({ start }: Props) {
   const double = useMemo(() => count * 2, [count]);
   const label = count === 1 ? "note" : "notes";
   useEffect(() => {
-    document.title = `${count} ${label}`;
+    console.log(`${count} ${label}`);
   }, [count, label]);
 
   return (

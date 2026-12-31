@@ -10,6 +10,8 @@ use crate::File;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
     files: BTreeMap<String, Parts>,
+    /// The npm packages that the new one still imports, each with its files and what to do instead.
+    packages: BTreeMap<String, (BTreeSet<String>, String)>,
     /// How many lines the old project has, without the empty ones.
     lines: usize,
 }
@@ -47,6 +49,12 @@ impl Report {
         self.left((file, text), 0..text.len(), &format!("`{file}`"), why);
     }
 
+    /// Adds an npm package that `file` of the new project imports, and what to do instead.
+    pub fn package(&mut self, name: &str, file: &str, instead: String) {
+        let (files, _) = self.packages.entry(name.to_owned()).or_insert_with(|| (BTreeSet::new(), instead));
+        files.insert(format!("`{file}`"));
+    }
+
     /// How many parts are converted, and how many are left.
     #[must_use]
     pub fn counts(&self) -> (usize, usize) {
@@ -82,6 +90,13 @@ impl Report {
                     out.extend(list.iter().map(|part| format!("  - {part}\n")));
                 }
             }
+        }
+        if !self.packages.is_empty() {
+            out.push_str("\n## Packages\n\nrt does not use npm packages, and the new project still imports these:\n\n");
+        }
+        for (name, (files, instead)) in &self.packages {
+            let files: Vec<&str> = files.iter().map(String::as_str).collect();
+            let _ = writeln!(out, "- `{name}` in {}: {instead}", files.join(", "));
         }
         out
     }

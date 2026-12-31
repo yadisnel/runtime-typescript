@@ -15,6 +15,7 @@ mod values;
 
 use std::collections::{HashMap, HashSet};
 
+use crate::packages;
 use crate::place::{moved, specifier};
 use crate::report::Report;
 use crate::source::{Read, read, words};
@@ -50,6 +51,7 @@ pub fn migrate<'f>(
         out.push(file.clone());
     }
     out.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    packages::list(&out, &mut report);
     let assets = names.iter().flat_map(|names| &names.assets);
     let copies = assets.map(|(_, path)| (path.clone(), moved(path))).collect();
     Migrated { files: out, port: None, copies, report }

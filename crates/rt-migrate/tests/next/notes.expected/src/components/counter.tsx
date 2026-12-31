@@ -10,7 +10,7 @@ export const Counter = island(({ start }: Props) => {
   const double = computed(() => count() * 2);
   const label = computed(() => count() === 1 ? "note" : "notes");
   effect(() => {
-    document.title = `${count()} ${label()}`;
+    console.log(`${count()} ${label()}`);
   });
 
   return (

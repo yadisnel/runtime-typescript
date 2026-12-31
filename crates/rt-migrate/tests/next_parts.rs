@@ -246,6 +246,8 @@ fn the_state_of_an_island_is_made_of_signals() {
         "const f = useCallback(() => 1, []);\n  useLayoutEffect(() => f(), []);\n  return <p />;",
         "const f = () => 1;\n  onMount(() => f());\n  return <p />;",
     );
+    let own = "const location = \"a\";\n  return <p>{location}</p>;";
+    island(own, own);
     island(
         "const router = useRouter();\n  return <p onClick={() => router.replace(\"/\")} />;",
         "return <p onClick={() => navigate(\"/\", { replace: true })} />;",
@@ -258,6 +260,12 @@ fn a_component_that_would_not_do_the_same_is_left() {
     left_island(&format!("{state}\n  if (a) {{\n    return null;\n  }}\n  return <p />;"), "it returns earlier");
     left_island(&format!("{state}\n  return <p>{{[1].map((a) => a)}}</p>;"), "has the name of a part of its state");
     left_island("useEffect(() => {});\n  return <p />;", "it uses something of React");
+    let of_browser = "rt has none of the names of a browser";
+    left_island(
+        &format!("{state}\n  useEffect(() => {{ document.title = String(a); }}, [a]);\n  return <p />;"),
+        of_browser,
+    );
+    left_island("return <p onClick={() => window.scrollTo(0, 0)} />;", of_browser);
     left_island("const [a] = useReducer(f, 0);\n  return <p>{a}</p>;", "it uses something of React");
     left_island("const a = useOwn();\n  return <p>{a}</p>;", "it calls a hook of the project");
     left_island(

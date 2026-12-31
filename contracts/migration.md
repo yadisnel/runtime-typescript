@@ -14,6 +14,10 @@ A function is converted whole or it stays as it was. What stays keeps its import
 a diagnostic `habit::`. The report has a section for each file of the old project, with the parts that are converted and
 their new places, and the parts that are left and the reason of each one.
 
+At its end it has the npm packages that the new project still imports, with the files that do and what to use in rt: the
+modules of [npm-alternatives.md](./npm-alternatives.md), or a package of the registry, a crate or a C library when no module does what the
+package did. The packages of the framework are not there, because each part that is left has its reason.
+
 ## Express
 
 The program is read from each `express()` through the routers that it mounts with `use`, also those of other files.
@@ -115,6 +119,8 @@ These parts are left:
 - a page that calls `redirect`, whose `loader` would do it in rt;
 - an action with more than one argument;
 - a component that returns earlier for some value of its state, because a component of rt runs once;
+- a function that uses `document`, `window`, `localStorage` or another name of a browser, where `rt check` gives
+  `strict::missing-library`;
 - a name of the state that something else in the component has too;
 - `useRef`, `useReducer`, `useActionState` and the other functions of React and of Next.js that are not in the tables;
 - the other settings of a route, and a `generateStaticParams` with parameters;

@@ -19,6 +19,20 @@ const PAGE: Left = "a page of rt does not redirect: do it in its `loader`";
 const COOKIE: Left = "a cookie of rt is its text: read it with `ctx.cookies.get(name)`";
 const AGE: Left = "a cookie of rt has `expires` in the place of `maxAge`";
 
+/// The names of a browser that a component uses most, which rt does not have.
+const OF_BROWSER: [&str; 10] = [
+    "alert",
+    "confirm",
+    "document",
+    "history",
+    "localStorage",
+    "location",
+    "navigator",
+    "prompt",
+    "sessionStorage",
+    "window",
+];
+
 const ANSWER: &str = "next/server.NextResponse";
 const JSON_ANSWER: &str = "next/server.NextResponse.json";
 const REDIRECT_ANSWER: &str = "next/server.NextResponse.redirect";
@@ -135,6 +149,9 @@ impl Code<'_> {
     fn name(&mut self, expr: &Expr, name: &str) -> Option<String> {
         if self.state.contains(name) {
             return Some(format!("{name}()"));
+        }
+        if OF_BROWSER.contains(&name) {
+            self.browser.get_or_insert_with(|| name.to_owned());
         }
         if self.is_request(expr) {
             return Some(self.ctx("ctx.req"));

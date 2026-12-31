@@ -158,6 +158,8 @@ pub struct Code<'t> {
     pub gets: Gets,
     /// The elements in the place of `<Links />`.
     pub links: Vec<String>,
+    /// Whether it says a name that only a browser has, if nothing in the file declares it.
+    pub browser: Option<String>,
     /// The names whose declaration is not there any more.
     pub freed: HashSet<String>,
     /// The type of the parameters of the route.
@@ -196,6 +198,7 @@ impl<'t> Code<'t> {
             data: None,
             gets: Gets::Nothing,
             links: Vec::new(),
+            browser: None,
             freed: HashSet::new(),
             route: None,
             given: None,

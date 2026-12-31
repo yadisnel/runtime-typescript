@@ -93,6 +93,58 @@ fn files_in(folder: &Path) -> Vec<PathBuf> {
     paths.flat_map(|path| if path.is_dir() { files_in(&path) } else { vec![path] }).collect()
 }
 
+/// The code and the file of each error of `rt check` in the project of a sample, with the files that its program has
+/// besides its code.
+fn errors_of(sample: &str, framework: &str, others: &[(&str, &str)]) -> Vec<(String, String)> {
+    let project = installed(&[]);
+    copy(&samples().join(sample), &project.0.join("old"));
+    for (path, text) in others {
+        project.write(&format!("old/{path}"), text.as_bytes());
+    }
+    let ran = project.rt(&format!("migrate old --from {framework}"));
+    assert_eq!(ran.code, 0, "{sample}: {}", ran.err);
+    let checked = project.rt_in("old-rt", "check --format json");
+    let field = |line: &str, name: &str| {
+        let (_, rest) = line.split_once(&format!("\"{name}\":\"")).unwrap_or_else(|| panic!("no {name}: {line}"));
+        rest.split('"').next().unwrap_or_default().to_owned()
+    };
+    let errors: Vec<_> = checked.out.lines().map(|line| (field(line, "code"), field(line, "file"))).collect();
+    assert_eq!(checked.code, i32::from(!errors.is_empty()), "{sample}: {}", checked.err);
+    let others: Vec<&str> = checked.out.lines().filter(|line| !line.starts_with("{\"code\":\"habit::")).collect();
+    assert!(others.is_empty(), "{sample}:\n{}", others.join("\n"));
+    errors
+}
+
+/// Texts by their names: the files of a program, or the codes of its errors with the file of each one.
+type Named = &'static [(&'static str, &'static str)];
+
+/// The styles that a sample imports, which are no code.
+const OF_NOTES: Named = &[("app/globals.css", "body { margin: 0 }\n")];
+const OF_LIBRARY: Named = &[("app/styles/app.css", "body { margin: 0 }\n")];
+
+#[test]
+fn each_sample_compiles_but_where_it_has_a_habit() {
+    let of_shop: Named = &[("express-app", "src/handlers/orders.ts"), ("express-handler", "src/handlers/orders.ts")];
+    let of_notes: Named = &[("next-import", "src/routes/api/notes/[id]/index.ts"), ("next-import", "src/lib/notes.ts")];
+    let of_library: Named = &[("remix-import", "src/routes/(auth)/login.tsx")];
+    let samples: [(&str, &str, Named, Named); 4] = [
+        ("express/shop", "express", &[], of_shop),
+        ("next/notes", "next", OF_NOTES, of_notes),
+        ("next/journal", "next", &[], &[]),
+        ("remix/library", "remix", OF_LIBRARY, of_library),
+    ];
+    let mut wrong = Vec::new();
+    for (sample, framework, others, expected) in samples {
+        let found = errors_of(sample, framework, others);
+        let expected: Vec<_> =
+            expected.iter().map(|(code, file)| (format!("habit::{code}"), (*file).to_owned())).collect();
+        if found != expected {
+            wrong.push(format!("{sample}: {found:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 #[test]
 fn a_wrong_command_says_why() {
     let project = sample();
@@ -106,6 +158,18 @@ fn a_wrong_command_says_why() {
     assert_eq!(usage("migrate shop"), "error: `--from` says the framework: express, next, remix");
     assert_eq!(usage("migrate shop --from koa"), "error: `--from` is one of express, next, remix, not `koa`");
     assert_eq!(usage("migrate shop --from express --out shop"), "error: the folder `shop` is not empty");
+}
+
+#[test]
+fn the_report_names_the_packages_that_are_left() {
+    let photo = "import sharp from \"sharp\";\nimport { z } from \"zod\";\nexport const parts = [sharp, z];\n";
+    let project = installed(&[("photos/lib/photo.ts", photo)]);
+    let ran = project.rt("migrate photos --from next");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let report = read(&project, "photos-rt/migrate-report.md");
+    let (_, list) = report.split_once("\n## Packages\n").expect("the packages");
+    assert!(list.contains("- `sharp` in `src/lib/photo.ts`: rt has no module for it"), "{list}");
+    assert!(list.ends_with("- `zod` in `src/lib/photo.ts`: use rt:validate\n"), "{list}");
 }
 
 #[test]
