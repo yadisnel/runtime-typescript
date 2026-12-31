@@ -19,7 +19,7 @@ function keyOf(job: string, what: string): string {
 lead({
   read: async (job) => {
     const found = await (await bucket()).get(keyOf(job, "state"));
-    return found === null ? undefined : { state: found.value.toString(), revision: found.revision };
+    return found === null ? undefined : { state: found.value.toText(), revision: found.revision };
   },
   write: async (job, state, revision) => {
     const [kept, key] = [await bucket(), keyOf(job, "state")];
@@ -30,5 +30,5 @@ lead({
     await (await bucket()).put(keyOf(job, `runs.${place}`), line);
   },
   line: async (job, place) =>
-    (await (await bucket()).get(keyOf(job, `runs.${place}`)))?.value.toString(),
+    (await (await bucket()).get(keyOf(job, `runs.${place}`)))?.value.toText(),
 });
