@@ -41,6 +41,70 @@ impl Encoding {
     }
 }
 
+/// How many items of a request a collector that took it says that it rejected (OTLP 1.3, "Partial Success"). `name` is the
+/// field that says it in JSON. An answer that is not of the protocol rejects none.
+pub(crate) fn rejected(encoding: Encoding, name: &str, answer: &[u8]) -> u64 {
+    let count = match encoding {
+        Encoding::Protobuf => {
+            let partial = field(answer, 1);
+            partial.and_then(|partial| if let Found::Bytes(partial) = partial { field(partial, 1) } else { None })
+        }
+        .and_then(|count| if let Found::Number(count) = count { i64::try_from(count).ok() } else { None }),
+        Encoding::Json => {
+            let answer = rt_json_core::parse(answer).ok();
+            let count = answer.as_ref().and_then(|answer| answer.get("partialSuccess")?.get(name));
+            // An integer of 64 bits is a text in the JSON of protobuf.
+            count.and_then(|count| count.as_i64().or_else(|| count.as_str()?.parse().ok()))
+        }
+    };
+    count.and_then(|count| u64::try_from(count).ok()).unwrap_or_default()
+}
+
+/// What a field of a message of protobuf has.
+enum Found<'a> {
+    Number(u64),
+    Bytes(&'a [u8]),
+}
+
+fn read_varint(bytes: &mut &[u8]) -> Option<u64> {
+    let mut number = 0;
+    for shift in (0..u64::BITS).step_by(7) {
+        let (first, rest) = bytes.split_first()?;
+        *bytes = rest;
+        number |= u64::from(first & 0x7f) << shift;
+        if first & 0x80 == 0 {
+            return Some(number);
+        }
+    }
+    None
+}
+
+/// The first field `wanted` of `message`, when all that is before it is right.
+fn field(mut message: &[u8], wanted: u64) -> Option<Found<'_>> {
+    while !message.is_empty() {
+        let tag = read_varint(&mut message)?;
+        let length = match u32::try_from(tag & 7).ok()? {
+            VARINT => {
+                let number = read_varint(&mut message)?;
+                if tag >> 3 == wanted {
+                    return Some(Found::Number(number));
+                }
+                continue;
+            }
+            FIXED64 => 8,
+            LENGTH => usize::try_from(read_varint(&mut message)?).ok()?,
+            FIXED32 => 4,
+            _ => return None,
+        };
+        let (own, rest) = message.split_at_checked(length)?;
+        if tag >> 3 == wanted {
+            return Some(Found::Bytes(own));
+        }
+        message = rest;
+    }
+    None
+}
+
 /// The fields of a message of protobuf. An empty text, a 0 and a `false` are the defaults, which are not written.
 #[derive(Default)]
 pub(crate) struct Fields(pub(crate) Vec<u8>);
@@ -49,6 +113,7 @@ pub(crate) struct Fields(pub(crate) Vec<u8>);
 const VARINT: u32 = 0;
 const FIXED64: u32 = 1;
 const LENGTH: u32 = 2;
+const FIXED32: u32 = 5;
 
 impl Fields {
     fn varint(&mut self, mut number: u64) {
@@ -301,6 +366,24 @@ mod tests {
             r#""status":{"code":2,"message":"no"}}]}]}]}"#,
         );
         assert_eq!(String::from_utf8(Encoding::Json.write(&resource, &[whole()])).as_deref(), Ok(expected));
+    }
+
+    #[test]
+    fn an_answer_says_what_the_collector_rejected() {
+        let of = |encoding, answer: &[u8]| rejected(encoding, "rejectedSpans", answer);
+        let json = |answer: &str| of(Encoding::Json, answer.as_bytes());
+        assert_eq!(json(r#"{"partialSuccess":{"rejectedSpans":"7","errorMessage":"no"}}"#), 7);
+        assert_eq!(json(r#"{"partialSuccess":{"rejectedSpans":7}}"#), 7);
+        assert_eq!(["", "{}", r#"{"partialSuccess":{"rejectedSpans":"-1"}}"#].map(json), [0; 3]);
+        let protobuf = |answer: &[u8]| of(Encoding::Protobuf, answer);
+        // An unknown field of each type goes before the one that counts.
+        let unknown = b"\x18\x96\x01\x21\0\0\0\0\0\0\0\0\x2d\0\0\0\0";
+        assert_eq!(protobuf(&[unknown.as_slice(), b"\x0a\x07\x12\x02no\x08\xac\x02"].concat()), 300);
+        for wrong in [b"".as_slice(), b"\x0a\x02\x08", b"\x0a\x01\x08", b"\x08\x01", b"\x0b", &[0xff; 12]] {
+            assert_eq!(protobuf(wrong), 0, "{wrong:?}");
+        }
+        let negative = [b"\x0a\x0b\x08".as_slice(), &[0xff; 9], &[1]].concat();
+        assert_eq!(protobuf(&negative), 0);
     }
 
     #[test]

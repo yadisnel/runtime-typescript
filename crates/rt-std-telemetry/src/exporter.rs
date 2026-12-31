@@ -14,7 +14,7 @@ use rt_std_http::client::policy::Policy;
 use rt_std_http::client::proxy::Proxies;
 use rt_std_http::client::{Client, Content, Options as ClientOptions, Request};
 
-use crate::otlp::Encoding;
+use crate::otlp::{self, Encoding};
 use crate::spans::{Attributes, Buffer, MOST, Span};
 
 /// The most spans of a request.
@@ -37,6 +37,9 @@ pub trait Item: Send + 'static {
     fn body(encoding: &Self::Encoding, resource: &Attributes, items: &[Self]) -> (&'static str, Vec<u8>)
     where
         Self: Sized;
+
+    /// How many items of a request a collector says that it rejected, in the body of the answer with which it took it.
+    fn rejected(encoding: &Self::Encoding, answer: &[u8]) -> u64;
 }
 
 impl Item for Span {
@@ -49,6 +52,10 @@ impl Item for Span {
     fn body(encoding: &Encoding, resource: &Attributes, items: &[Self]) -> (&'static str, Vec<u8>) {
         (encoding.content_type(), encoding.write(resource, items))
     }
+
+    fn rejected(encoding: &Encoding, answer: &[u8]) -> u64 {
+        otlp::rejected(*encoding, "rejectedSpans", answer)
+    }
 }
 
 /// The time between two warnings of what is lost.
@@ -60,6 +67,8 @@ const ATTEMPTS: u32 = 5;
 const FIRST_WAIT: Duration = Duration::from_secs(1);
 /// The most that a collector makes the thread wait with `Retry-After`.
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
+/// The most bytes that count of the answer of a collector, which has only a message.
+const LONGEST_ANSWER: usize = 64 * 1024;
 
 /// Where the items go, and how.
 #[derive(Clone, Debug, PartialEq)]
@@ -106,10 +115,36 @@ impl<T: Item> Shared<T> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// How many items never got to a collector.
+    fn dropped(&self) -> u64 {
+        let of_buffers: u64 = self.state().buffers.iter().map(|buffer| buffer.dropped()).sum();
+        of_buffers + self.lost.load(Ordering::Relaxed)
+    }
+
     /// Waits for `time`, or until the program ends. Gives whether it does.
     fn pause(&self, time: Duration) -> bool {
         let waited = self.work.wait_timeout_while(self.state(), time, |state| !state.is_ending);
         waited.unwrap_or_else(PoisonError::into_inner).0.is_ending
+    }
+}
+
+/// What was said of the items that are lost.
+#[derive(Default)]
+struct Warnings {
+    last: Option<Instant>,
+    said: u64,
+}
+
+impl Warnings {
+    /// How many items to tell at `now`, when `dropped` are lost: at most once in a time, and what is left at the end.
+    fn due(&mut self, dropped: u64, now: Instant, is_ending: bool) -> Option<u64> {
+        let is_soon = self.last.is_some_and(|last| now.duration_since(last) < BETWEEN_WARNINGS);
+        let untold = dropped.saturating_sub(self.said);
+        if untold == 0 || (is_soon && !is_ending) {
+            return None;
+        }
+        *self = Self { last: Some(now), said: dropped };
+        Some(untold)
     }
 }
 
@@ -178,8 +213,7 @@ impl<T: Item> Exporter<T> {
     /// How many items never got to a collector: those that found a full buffer and those that no collector took.
     #[must_use]
     pub fn dropped(&self) -> u64 {
-        let of_buffers: u64 = self.shared.state().buffers.iter().map(|buffer| buffer.dropped()).sum();
-        of_buffers + self.shared.lost.load(Ordering::Relaxed)
+        self.shared.dropped()
     }
 }
 
@@ -200,7 +234,7 @@ fn run<T: Item>(shared: &Shared<T>) {
     let proxies = Proxies::from_environment(|name| std::env::var(name).ok()).unwrap_or_default();
     let policy = Policy { allow_private: true, ..Policy::default() };
     let client = Client::new(ClientOptions { proxies, policy, ..ClientOptions::default() });
-    let mut warned = None;
+    let mut warnings = Warnings::default();
     loop {
         let state = shared.state();
         let interval = state.options.interval;
@@ -214,16 +248,12 @@ fn run<T: Item>(shared: &Shared<T>) {
         let mut lost = 0;
         for batch in items.chunks(T::BATCH) {
             // The program does not wait at its end for each one that a collector that is not there would lose.
-            if (is_ending && lost > 0) || !deliver(shared, &client, &options, batch) {
-                lost += batch.len() as u64;
-            }
+            let is_given_up = is_ending && lost > 0;
+            lost += if is_given_up { batch.len() as u64 } else { deliver(shared, &client, &options, batch) };
         }
-        if lost > 0 {
-            shared.lost.fetch_add(lost, Ordering::Relaxed);
-            if warned.is_none_or(|last: Instant| last.elapsed() >= BETWEEN_WARNINGS) {
-                warned = Some(Instant::now());
-                eprintln!("warning: {}:{} did not take {lost} {} of the program", options.host, options.port, T::NAME);
-            }
+        shared.lost.fetch_add(lost, Ordering::Relaxed);
+        if let Some(count) = warnings.due(shared.dropped(), Instant::now(), is_ending) {
+            eprintln!("warning: {count} {} of the program did not get to {}:{}", T::NAME, options.host, options.port);
         }
         shared.state().done = asked;
         shared.flushed.notify_all();
@@ -236,14 +266,17 @@ fn run<T: Item>(shared: &Shared<T>) {
 /// What a collector did with a request.
 #[derive(Debug, PartialEq, Eq)]
 enum Outcome {
-    Taken,
+    /// It took the request, and its answer has this body.
+    Taken(Vec<u8>),
     Refused,
     /// It may take the request later, after the time that it says.
     Later(Option<Duration>),
 }
 
-/// Sends some items, again while the collector may take them. When the program ends they go only once more.
-fn deliver<T: Item>(shared: &Shared<T>, client: &Client, options: &Options<T::Encoding>, items: &[T]) -> bool {
+/// Sends some items, again while the collector may take them, and gives how many are lost. When the program ends they go
+/// only once more.
+fn deliver<T: Item>(shared: &Shared<T>, client: &Client, options: &Options<T::Encoding>, items: &[T]) -> u64 {
+    let all = items.len() as u64;
     let (content_type, body) = T::body(&options.encoding, &options.resource, items);
     let request = Request {
         method: "POST".to_owned(),
@@ -261,17 +294,17 @@ fn deliver<T: Item>(shared: &Shared<T>, client: &Client, options: &Options<T::En
     let mut wait = FIRST_WAIT;
     for attempt in 1..=ATTEMPTS {
         let said = match send(client, &request) {
-            Outcome::Taken => return true,
-            Outcome::Refused => return false,
+            Outcome::Taken(answer) => return T::rejected(&options.encoding, &answer).min(all),
+            Outcome::Refused => return all,
             Outcome::Later(said) => said,
         };
         if attempt == ATTEMPTS || shared.state().is_ending {
-            return false;
+            return all;
         }
         shared.pause(said.unwrap_or_else(|| jittered(wait)).min(LONGEST_WAIT));
         wait *= 2;
     }
-    false
+    all
 }
 
 /// Between a half and the whole of a time, so that the programs that lost a collector do not go back to it at once.
@@ -284,22 +317,30 @@ fn jittered(time: Duration) -> Duration {
 fn send(client: &Client, request: &Request) -> Outcome {
     let sending = async {
         let (head, mut body) = client.send(request, Some(TIMEOUT)).await?;
-        while !body.next().await?.is_empty() {}
-        Ok::<_, rt_std_net::NetError>(head)
+        let mut answer = Vec::new();
+        loop {
+            let part = body.next().await?;
+            if part.is_empty() {
+                return Ok::<_, rt_std_net::NetError>((head, answer));
+            }
+            let room = LONGEST_ANSWER - answer.len();
+            answer.extend_from_slice(&part[..part.len().min(room)]);
+        }
     };
     match pin!(sending).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(Ok(head)) => {
+        Poll::Ready(Ok((head, answer))) => {
             let after = head.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("retry-after"));
-            outcome(head.status, after.and_then(|(_, value)| value.trim().parse().ok()).map(Duration::from_secs))
+            let after = after.and_then(|(_, value)| value.trim().parse().ok()).map(Duration::from_secs);
+            outcome(head.status, answer, after)
         }
         Poll::Ready(Err(_)) | Poll::Pending => Outcome::Later(None),
     }
 }
 
 /// What a status says (OTLP 1.3, "Failures" of OTLP/HTTP).
-fn outcome(status: u16, after: Option<Duration>) -> Outcome {
+fn outcome(status: u16, answer: Vec<u8>, after: Option<Duration>) -> Outcome {
     match status {
-        200..=299 => Outcome::Taken,
+        200..=299 => Outcome::Taken(answer),
         429 | 502 | 503 | 504 => Outcome::Later(after),
         _ => Outcome::Refused,
     }
@@ -312,9 +353,25 @@ mod tests {
     #[test]
     fn only_some_statuses_are_for_later() {
         let after = Some(Duration::from_secs(2));
-        assert_eq!([outcome(200, None), outcome(202, after)], [Outcome::Taken, Outcome::Taken]);
-        assert_eq!([outcome(400, after), outcome(500, None)], [Outcome::Refused, Outcome::Refused]);
-        assert_eq!([outcome(503, after), outcome(429, None)], [Outcome::Later(after), Outcome::Later(None)]);
+        let of = |status, after| outcome(status, vec![1], after);
+        assert_eq!([of(200, None), of(202, after)], [Outcome::Taken(vec![1]), Outcome::Taken(vec![1])]);
+        assert_eq!([of(400, after), of(500, None)], [Outcome::Refused, Outcome::Refused]);
+        assert_eq!([of(503, after), of(429, None)], [Outcome::Later(after), Outcome::Later(None)]);
+    }
+
+    #[test]
+    fn what_is_lost_is_told_once_in_a_time_and_at_the_end() {
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let mut warnings = Warnings::default();
+        assert_eq!(warnings.due(0, after(0), false), None);
+        assert_eq!(warnings.due(3, after(1), false), Some(3));
+        assert_eq!(warnings.due(5, after(2), false), None);
+        // The ones of that time are told after it, also when no more are lost.
+        assert_eq!(warnings.due(5, after(61), false), Some(2));
+        assert_eq!(warnings.due(5, after(200), false), None);
+        assert_eq!(warnings.due(6, after(201), false), Some(1));
+        assert_eq!(warnings.due(9, after(202), true), Some(3));
     }
 
     #[test]

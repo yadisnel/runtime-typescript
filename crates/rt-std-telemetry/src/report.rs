@@ -85,6 +85,13 @@ impl Item for Report {
             }
         }
     }
+
+    fn rejected(format: &Format, answer: &[u8]) -> u64 {
+        match format {
+            Format::Sentry => 0,
+            Format::Otlp(encoding) => otlp::rejected(*encoding, "rejectedLogRecords", answer),
+        }
+    }
 }
 
 /// The address `text` with only its first 24 bits, or 48 when it is of IPv6.

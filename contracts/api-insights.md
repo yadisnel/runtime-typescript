@@ -35,8 +35,8 @@ A report has the stack with the names and the messages of the errors, the method
 kind; the name and the version of the program, and `deployment.environment.name` of `OTEL_RESOURCE_ATTRIBUTES`. It has no
 header, cookie, query or body, and the address of the client loses all but its first 24 bits, or 48 when it is of IPv6. The
 messages go as the program wrote them. A thread sends the reports, up to 1,000 of which wait in each
-core, with the attempts of the spans. Those that are lost are in `rt_error_reports_dropped_total`, and a line of the log
-says it once per minute.
+core, with the attempts of the spans. Those that are lost are in `rt_error_reports_dropped_total`, and a line of the
+standard error says how many at most once per minute.
 
 ### `Web Vitals`
 

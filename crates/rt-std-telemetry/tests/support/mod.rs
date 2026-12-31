@@ -32,13 +32,14 @@ fn talk(stream: TcpStream, answers: &mut impl Iterator<Item = &'static str>, say
         let answer = answers.next().unwrap_or("200 OK\r\n");
         // The test ends before the collector.
         let _ = says.send(came);
-        if write!(stream.get_mut(), "HTTP/1.1 {answer}content-length: 0\r\n\r\n").is_err() {
+        let (head, body) = answer.split_once('|').unwrap_or((answer, ""));
+        if write!(stream.get_mut(), "HTTP/1.1 {head}content-length: {}\r\n\r\n{body}", body.len()).is_err() {
             return;
         }
     }
 }
 
-/// A collector that gives `answers` and then 200, with its port and what comes to it.
+/// A collector that gives `answers`, each with its body after a `|`, and then 200, with its port and what comes to it.
 pub fn collector(answers: &'static [&'static str]) -> (u16, Receiver<(String, String)>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a listener");
     let port = listener.local_addr().expect("an address").port();

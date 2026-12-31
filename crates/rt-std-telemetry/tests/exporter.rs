@@ -71,6 +71,29 @@ fn a_busy_collector_gets_them_again_and_one_that_refuses_does_not() {
     assert_eq!((came.try_iter().count(), exporter.dropped()), (1, 1));
 }
 
+/// OTLP 1.3, "Partial Success": the collector takes the request and says how many of its spans it did not keep.
+#[test]
+fn the_spans_that_a_collector_rejects_are_lost() {
+    let (port, came) = collector(&[
+        "200 OK\r\ncontent-type: application/json\r\n|{\"partialSuccess\":{\"rejectedSpans\":\"2\",\"errorMessage\":\"no\"}}",
+        "200 OK\r\n|{\"partialSuccess\":{}}",
+        "200 OK\r\n|not what the protocol says",
+        "200 OK\r\n|\x0a\x06\x08\x03\x12\x02no",
+    ]);
+    let exporter = Exporter::<Span>::start(options(port)).expect("a thread");
+    let core = exporter.core();
+    let send = |count: usize| {
+        (0..count).for_each(|_| core.push(span("one")));
+        exporter.flush();
+        (came.try_iter().count(), exporter.dropped())
+    };
+    assert_eq!([send(3), send(3), send(3)], [(1, 2); 3]);
+    exporter.set_options(Options { encoding: Encoding::Protobuf, ..options(port) });
+    assert_eq!(send(3), (1, 5));
+    // A collector cannot reject more than it got.
+    assert_eq!(send(1), (1, 5));
+}
+
 #[test]
 fn the_end_of_the_program_sends_what_there_is() {
     let (port, came) = collector(&[]);
