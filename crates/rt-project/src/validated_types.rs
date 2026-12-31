@@ -14,7 +14,7 @@ use rtc_types::ir::Program;
 
 use crate::text_names::{Misfit, Names};
 
-/// The module of `rt:validate`, by its name in the program.
+/// The module of `rt:validate`, by its name in the program. It takes some of what it exports from others.
 const MODULE: &str = "rt:validate/mod.ts";
 /// Its functions that make a validator of their type argument.
 const FUNCTIONS: [&str; 5] = ["validate", "tryValidate", "is", "validator", "jsonSchema"];
@@ -149,11 +149,19 @@ impl Finder<'_, '_> {
 
     /// What `callee` does with the objects of a class; none when it is no function that makes a validator.
     fn classes_of(&self, callee: &Expr) -> Option<Classes> {
-        match self.home_of(callee)? {
-            (MODULE, name) if FUNCTIONS.contains(&name) => Some(Classes::Refused),
-            MSGPACK => Some(Classes::Taken),
-            _ => None,
+        if self.home_of(callee)? == MSGPACK {
+            return Some(Classes::Taken);
         }
+        self.is_validating(callee).then_some(Classes::Refused)
+    }
+
+    /// Whether `callee` is one of [`FUNCTIONS`], wherever the module takes it from.
+    fn is_validating(&self, callee: &Expr) -> bool {
+        let Names { program, .. } = self.names;
+        let Some(module) = program.modules.iter().find(|module| module.name == MODULE) else { return false };
+        let named = self.names.named(callee);
+        let own = module.export_symbols.iter().filter(|(name, _)| FUNCTIONS.contains(&name.as_str()));
+        own.map(|(_, symbol)| self.names.exported(*symbol)).any(|symbol| symbol == named)
     }
 
     /// Whether `callee` is a function of `json` that reads a text.

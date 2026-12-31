@@ -54,7 +54,8 @@ impl Names<'_> {
         self.exported(self.program.symbol_of(self.file, name)?)
     }
 
-    fn exported(&self, symbol: SymbolId) -> Option<SymbolId> {
+    /// The symbol that `symbol` leads to through the modules that export it again.
+    pub(crate) fn exported(&self, symbol: SymbolId) -> Option<SymbolId> {
         std::iter::successors(Some(symbol), |symbol| self.program.symbols[*symbol].target).last()
     }
 }
