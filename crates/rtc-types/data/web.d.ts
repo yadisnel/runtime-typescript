@@ -1038,7 +1038,27 @@ declare var Element: {
   prototype: Element;
   new(): Element;
 };
-interface HTMLElement extends Element {
+interface FocusOptions {
+  focusVisible?: boolean;
+  preventScroll?: boolean;
+}
+interface HTMLOrSVGElement {
+  autofocus: boolean;
+  nonce: string;
+  tabIndex: number;
+  blur(): void;
+  focus(options?: FocusOptions): void;
+}
+interface SVGElement extends Element, HTMLOrSVGElement {
+  readonly viewportElement: SVGElement | null;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var SVGElement: {
+  prototype: SVGElement;
+  new(): SVGElement;
+};
+interface HTMLElement extends Element, HTMLOrSVGElement {
   accessKey: string;
   readonly accessKeyLabel: string;
   autocapitalize: string;
@@ -1096,6 +1116,246 @@ declare var HTMLFormElement: {
   prototype: HTMLFormElement;
   new(): HTMLFormElement;
 };
+interface PopoverTargetAttributes {
+  popoverTargetAction: string;
+  popoverTargetElement: Element | null;
+}
+interface HTMLButtonElement extends HTMLElement, PopoverTargetAttributes {
+  command: string;
+  commandForElement: Element | null;
+  disabled: boolean;
+  readonly form: HTMLFormElement | null;
+  formAction: string;
+  formEnctype: string;
+  formMethod: string;
+  formNoValidate: boolean;
+  formTarget: string;
+  name: string;
+  type: "submit" | "reset" | "button";
+  readonly validationMessage: string;
+  readonly validity: ValidityState;
+  value: string;
+  readonly willValidate: boolean;
+  checkValidity(): boolean;
+  reportValidity(): boolean;
+  setCustomValidity(error: string): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLButtonElement: {
+  prototype: HTMLButtonElement;
+  new(): HTMLButtonElement;
+};
+interface HTMLDetailsElement extends HTMLElement {
+  name: string;
+  open: boolean;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLDetailsElement: {
+  prototype: HTMLDetailsElement;
+  new(): HTMLDetailsElement;
+};
+interface HTMLDialogElement extends HTMLElement {
+  closedBy: string;
+  open: boolean;
+  returnValue: string;
+  close(returnValue?: string): void;
+  requestClose(returnValue?: string): void;
+  show(): void;
+  showModal(): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLDialogElement: {
+  prototype: HTMLDialogElement;
+  new(): HTMLDialogElement;
+};
+interface HTMLInputElement extends HTMLElement, PopoverTargetAttributes {
+  accept: string;
+  alt: string;
+  capture: string;
+  checked: boolean;
+  defaultChecked: boolean;
+  defaultValue: string;
+  dirName: string;
+  disabled: boolean;
+  files: FileList | null;
+  readonly form: HTMLFormElement | null;
+  formAction: string;
+  formEnctype: string;
+  formMethod: string;
+  formNoValidate: boolean;
+  formTarget: string;
+  height: number;
+  indeterminate: boolean;
+  max: string;
+  maxLength: number;
+  min: string;
+  minLength: number;
+  multiple: boolean;
+  name: string;
+  pattern: string;
+  placeholder: string;
+  readOnly: boolean;
+  required: boolean;
+  selectionDirection: SelectionDirection | null;
+  selectionEnd: number | null;
+  selectionStart: number | null;
+  size: number;
+  src: string;
+  step: string;
+  type: string;
+  readonly validationMessage: string;
+  readonly validity: ValidityState;
+  value: string;
+  valueAsDate: Date | null;
+  valueAsNumber: number;
+  webkitdirectory: boolean;
+  width: number;
+  readonly willValidate: boolean;
+  checkValidity(): boolean;
+  reportValidity(): boolean;
+  select(): void;
+  setCustomValidity(error: string): void;
+  setRangeText(replacement: string): void;
+  setRangeText(replacement: string, start: number, end: number, selectionMode?: SelectionMode): void;
+  setSelectionRange(start: number | null, end: number | null, direction?: SelectionDirection): void;
+  showPicker(): void;
+  stepDown(n?: number): void;
+  stepUp(n?: number): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLInputElement: {
+  prototype: HTMLInputElement;
+  new(): HTMLInputElement;
+};
+interface HTMLTextAreaElement extends HTMLElement {
+  cols: number;
+  defaultValue: string;
+  dirName: string;
+  disabled: boolean;
+  readonly form: HTMLFormElement | null;
+  maxLength: number;
+  minLength: number;
+  name: string;
+  placeholder: string;
+  readOnly: boolean;
+  required: boolean;
+  rows: number;
+  selectionDirection: SelectionDirection;
+  selectionEnd: number;
+  selectionStart: number;
+  readonly textLength: number;
+  readonly type: string;
+  readonly validationMessage: string;
+  readonly validity: ValidityState;
+  value: string;
+  readonly willValidate: boolean;
+  wrap: string;
+  checkValidity(): boolean;
+  reportValidity(): boolean;
+  select(): void;
+  setCustomValidity(error: string): void;
+  setRangeText(replacement: string): void;
+  setRangeText(replacement: string, start: number, end: number, selectionMode?: SelectionMode): void;
+  setSelectionRange(start: number | null, end: number | null, direction?: SelectionDirection): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLTextAreaElement: {
+  prototype: HTMLTextAreaElement;
+  new(): HTMLTextAreaElement;
+};
+interface HTMLSelectElement extends HTMLElement {
+  disabled: boolean;
+  readonly form: HTMLFormElement | null;
+  length: number;
+  multiple: boolean;
+  name: string;
+  required: boolean;
+  selectedIndex: number;
+  readonly selectedOptions: HTMLCollectionOf<HTMLOptionElement>;
+  size: number;
+  readonly type: "select-one" | "select-multiple";
+  readonly validationMessage: string;
+  readonly validity: ValidityState;
+  value: string;
+  readonly willValidate: boolean;
+  checkValidity(): boolean;
+  item(index: number): HTMLOptionElement | null;
+  namedItem(name: string): HTMLOptionElement | null;
+  remove(): void;
+  remove(index: number): void;
+  reportValidity(): boolean;
+  setCustomValidity(error: string): void;
+  showPicker(): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+  [Symbol.iterator](): ArrayIterator<HTMLOptionElement>;
+}
+declare var HTMLSelectElement: {
+  prototype: HTMLSelectElement;
+  new(): HTMLSelectElement;
+};
+interface HTMLOptionElement extends HTMLElement {
+  defaultSelected: boolean;
+  disabled: boolean;
+  readonly form: HTMLFormElement | null;
+  readonly index: number;
+  label: string;
+  selected: boolean;
+  text: string;
+  value: string;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+}
+declare var HTMLOptionElement: {
+  prototype: HTMLOptionElement;
+  new(): HTMLOptionElement;
+};
+interface HTMLCollectionBase {
+  readonly length: number;
+  item(index: number): Element | null;
+  [index: number]: Element;
+  [Symbol.iterator](): ArrayIterator<Element>;
+}
+interface HTMLCollectionOf<T extends Element> extends HTMLCollectionBase {
+  item(index: number): T | null;
+  namedItem(name: string): T | null;
+  [index: number]: T;
+  [Symbol.iterator](): ArrayIterator<T>;
+}
+interface ValidityState {
+  readonly badInput: boolean;
+  readonly customError: boolean;
+  readonly patternMismatch: boolean;
+  readonly rangeOverflow: boolean;
+  readonly rangeUnderflow: boolean;
+  readonly stepMismatch: boolean;
+  readonly tooLong: boolean;
+  readonly tooShort: boolean;
+  readonly typeMismatch: boolean;
+  readonly valid: boolean;
+  readonly valueMissing: boolean;
+}
+declare var ValidityState: {
+  prototype: ValidityState;
+  new(): ValidityState;
+};
+interface FileList {
+  readonly length: number;
+  item(index: number): File | null;
+  [index: number]: File;
+  [Symbol.iterator](): ArrayIterator<File>;
+}
+declare var FileList: {
+  prototype: FileList;
+  new(): FileList;
+};
+type SelectionDirection = "backward" | "forward" | "none";
+type SelectionMode = "end" | "preserve" | "select" | "start";
 interface UIEvent extends Event {
   readonly detail: number;
 }

@@ -294,6 +294,29 @@ namespace JSX { interface IntrinsicElements { /* every HTML and SVG element with
 
 Attributes typed per element; `class` (also `className`), `style` as a string or a typed object, `on*` handlers only inside islands (`ui::client-only`).
 
+The `currentTarget` of the event that a handler gets has the type of its element, so a program reads the field without a
+conversion:
+
+```tsx
+<input value={name()} onInput={(event) => setName(event.currentTarget.value)} />
+```
+
+| Element | `currentTarget` | What it has, among others |
+| --- | --- | --- |
+| `input` | `HTMLInputElement` | `value`, `valueAsNumber`, `checked`, `files` |
+| `textarea` | `HTMLTextAreaElement` | `value`, `selectionStart`, `selectionEnd` |
+| `select` | `HTMLSelectElement` | `value`, `selectedIndex`, `selectedOptions` |
+| `form` | `HTMLFormElement` | what `new FormData` takes |
+| `button` | `HTMLButtonElement` | `name`, `value` |
+| `details` | `HTMLDetailsElement` | `open` |
+| `dialog` | `HTMLDialogElement` | `open`, `returnValue`, `close` |
+| The others of HTML | `HTMLElement` | `focus`, `blur` |
+| Those of SVG | `SVGElement` | `focus`, `blur` |
+
+A handler that is written apart gives the type of its event: `JSX.TargetInputEvent<HTMLInputElement>` for `onInput`,
+`JSX.TargetKeyboardEvent<T>`, `JSX.TargetMouseEvent<T>` and `JSX.TargetSubmitEvent<T>` for those of the keyboard, the
+mouse and `onSubmit`, and `JSX.TargetEvent<T>` for the rest. `JSX.FormSubmitEvent` is that of `onSubmit` in a form.
+
 `true` writes an attribute without a value, and `false`, `null` and `undefined` write none. In `aria-*`, `data-*`,
 `contentEditable`, `draggable` and `spellcheck` both are written, as the texts `true` and `false`. A name with a hyphen that no element has, such as `data-id`, takes a value of any type that an attribute takes. The properties of a
 `style` object are written in the order of their type, where one that sets several others comes before them.

@@ -47,30 +47,54 @@ export declare namespace JSX {
     popover?: string;
   }
 
+  /** An event as the handler of the element `T` gets it. */
+  interface TargetEvent<T extends EventTarget> extends Event {
+    readonly currentTarget: T;
+  }
+
+  interface TargetInputEvent<T extends EventTarget> extends InputEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetKeyboardEvent<T extends EventTarget> extends KeyboardEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetMouseEvent<T extends EventTarget> extends MouseEvent {
+    readonly currentTarget: T;
+  }
+
+  interface TargetSubmitEvent<T extends EventTarget> extends SubmitEvent {
+    readonly currentTarget: T;
+  }
+
+  /** The `submit` event as the handler of a form gets it. */
+  type FormSubmitEvent = TargetSubmitEvent<HTMLFormElement>;
+
   /** The handlers of the events of the browser, which only an island has. */
-  interface HTMLAttributes extends GlobalAttributes {
-    onClick?: (event: MouseEvent) => void;
-    onDblClick?: (event: MouseEvent) => void;
-    onMouseDown?: (event: MouseEvent) => void;
-    onMouseUp?: (event: MouseEvent) => void;
-    onMouseEnter?: (event: MouseEvent) => void;
-    onMouseLeave?: (event: MouseEvent) => void;
-    onMouseMove?: (event: MouseEvent) => void;
-    onInput?: (event: InputEvent) => void;
-    onChange?: (event: Event) => void;
-    onSubmit?: (event: SubmitEvent) => void;
-    onReset?: (event: Event) => void;
-    onFocus?: (event: Event) => void;
-    onBlur?: (event: Event) => void;
-    onKeyDown?: (event: KeyboardEvent) => void;
-    onKeyUp?: (event: KeyboardEvent) => void;
-    onPointerDown?: (event: MouseEvent) => void;
-    onPointerUp?: (event: MouseEvent) => void;
-    onPointerMove?: (event: MouseEvent) => void;
-    onScroll?: (event: Event) => void;
-    onToggle?: (event: Event) => void;
-    onLoad?: (event: Event) => void;
-    onError?: (event: Event) => void;
+  interface HTMLAttributes<T extends EventTarget = HTMLElement> extends GlobalAttributes {
+    onClick?: (event: TargetMouseEvent<T>) => void;
+    onDblClick?: (event: TargetMouseEvent<T>) => void;
+    onMouseDown?: (event: TargetMouseEvent<T>) => void;
+    onMouseUp?: (event: TargetMouseEvent<T>) => void;
+    onMouseEnter?: (event: TargetMouseEvent<T>) => void;
+    onMouseLeave?: (event: TargetMouseEvent<T>) => void;
+    onMouseMove?: (event: TargetMouseEvent<T>) => void;
+    onInput?: (event: TargetInputEvent<T>) => void;
+    onChange?: (event: TargetEvent<T>) => void;
+    onSubmit?: (event: TargetSubmitEvent<T>) => void;
+    onReset?: (event: TargetEvent<T>) => void;
+    onFocus?: (event: TargetEvent<T>) => void;
+    onBlur?: (event: TargetEvent<T>) => void;
+    onKeyDown?: (event: TargetKeyboardEvent<T>) => void;
+    onKeyUp?: (event: TargetKeyboardEvent<T>) => void;
+    onPointerDown?: (event: TargetMouseEvent<T>) => void;
+    onPointerUp?: (event: TargetMouseEvent<T>) => void;
+    onPointerMove?: (event: TargetMouseEvent<T>) => void;
+    onScroll?: (event: TargetEvent<T>) => void;
+    onToggle?: (event: TargetEvent<T>) => void;
+    onLoad?: (event: TargetEvent<T>) => void;
+    onError?: (event: TargetEvent<T>) => void;
   }
 
   interface AnchorHTMLAttributes extends HTMLAttributes {
@@ -117,7 +141,7 @@ export declare namespace JSX {
     target?: string;
   }
 
-  interface ButtonHTMLAttributes extends HTMLAttributes {
+  interface ButtonHTMLAttributes extends HTMLAttributes<HTMLButtonElement> {
     disabled?: boolean;
     form?: string;
     formAction?: string;
@@ -150,12 +174,12 @@ export declare namespace JSX {
     value?: string | number;
   }
 
-  interface DetailsHTMLAttributes extends HTMLAttributes {
+  interface DetailsHTMLAttributes extends HTMLAttributes<HTMLDetailsElement> {
     open?: boolean;
     name?: string;
   }
 
-  interface DialogHTMLAttributes extends HTMLAttributes {
+  interface DialogHTMLAttributes extends HTMLAttributes<HTMLDialogElement> {
     open?: boolean;
   }
 
@@ -172,7 +196,7 @@ export declare namespace JSX {
     name?: string;
   }
 
-  interface FormHTMLAttributes extends HTMLAttributes {
+  interface FormHTMLAttributes extends HTMLAttributes<HTMLFormElement> {
     action?: string;
     autoComplete?: string;
     encType?: string;
@@ -231,7 +255,7 @@ export declare namespace JSX {
     width?: string | number;
   }
 
-  interface InputHTMLAttributes extends HTMLAttributes {
+  interface InputHTMLAttributes extends HTMLAttributes<HTMLInputElement> {
     accept?: string;
     alt?: string;
     autoComplete?: string;
@@ -392,7 +416,7 @@ export declare namespace JSX {
     type?: string;
   }
 
-  interface SelectHTMLAttributes extends HTMLAttributes {
+  interface SelectHTMLAttributes extends HTMLAttributes<HTMLSelectElement> {
     autoComplete?: string;
     disabled?: boolean;
     form?: string;
@@ -431,7 +455,7 @@ export declare namespace JSX {
     shadowrootmode?: string;
   }
 
-  interface TextareaHTMLAttributes extends HTMLAttributes {
+  interface TextareaHTMLAttributes extends HTMLAttributes<HTMLTextAreaElement> {
     autoComplete?: string;
     cols?: string | number;
     disabled?: boolean;
@@ -480,7 +504,7 @@ export declare namespace JSX {
     width?: string | number;
   }
 
-  interface SVGAttributes extends HTMLAttributes {
+  interface SVGAttributes extends HTMLAttributes<SVGElement> {
     accumulate?: string;
     additive?: string;
     attributeName?: string;

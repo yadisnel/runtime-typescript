@@ -33,9 +33,8 @@ fn insert(files: &mut MemoryProvider, folder: &Path, to: &str) {
     }
 }
 
-/// The checked program of `files`, given as name and text, which must have no type errors. The first one imports the
-/// others.
-pub fn checked(files: &[(&str, &str)]) -> Checked {
+/// The checked program of `files`, given as name and text. The first one imports the others.
+pub fn with_errors(files: &[(&str, &str)]) -> Checked {
     let mut provider = MemoryProvider::default();
     insert(&mut provider, &library(), "/toolchain/std");
     for (name, text) in files {
@@ -57,7 +56,12 @@ pub fn checked(files: &[(&str, &str)]) -> Checked {
         let imports = module.imports.into_iter().filter_map(|edge| Some((edge.specifier, edge.target?)));
         Linked { file: File { name, text }, module: module.program, imports: imports.collect() }
     });
-    let checked = check_linked(linked.collect(), ENVIRONMENT);
+    check_linked(linked.collect(), ENVIRONMENT)
+}
+
+/// The checked program of `files`, which must have no type errors.
+pub fn checked(files: &[(&str, &str)]) -> Checked {
+    let checked = with_errors(files);
     assert_eq!(checked.diagnostics, [], "the program has type errors");
     checked
 }

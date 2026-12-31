@@ -1,0 +1,1 @@
+<script type="module" src="/_a/rt.js"></script><link rel="modulepreload" href="/_a/a.js"><rt-island data-i="/_a/a.js#Shown" data-p="{&quot;start&quot;:&quot;a&quot;}"><form><input value="a"><input type="checkbox" checked><input type="file"><textarea></textarea><select><option>a</option></select><button><!--[-->a<!--]--></button></form></rt-island>
