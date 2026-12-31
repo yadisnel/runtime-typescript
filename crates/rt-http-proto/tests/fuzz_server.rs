@@ -121,7 +121,7 @@ fn feed(rng: &mut Rng, seeds: &[Vec<u8>]) {
         for i in conn.feed(p, 0) {
             if let Incoming::Request { id, request } = i {
                 assert!(request.body.len() <= MAX_BODY);
-                conn.respond(id, &rt_http_proto::server::Response::problem(200));
+                conn.respond(id, rt_http_proto::server::Response::problem(200));
             }
         }
         conn.take_output();

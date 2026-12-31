@@ -611,6 +611,11 @@ else does not compile (`route::host`).
 The limits with their defaults. A request whose program does not answer in `request_timeout`, counted from when
 the request is whole, gets the status 504; what the program answers later goes to nobody.
 
+A connection of HTTP/1.1 runs 16 requests at once. The ones behind them wait inside, and each starts when one of those
+has its whole answer and its turn to go. None starts either while 1 MiB of answers waits for the client, counting the ones
+that are ready and wait for the one before them. So a client that does not read leaves in memory at most 1 MiB, the
+answer that is being written and 16 more.
+
 ### `[limits.h2]`
 
 ```ts

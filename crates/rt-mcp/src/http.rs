@@ -181,10 +181,16 @@ fn connection(mut stream: TcpStream, server: &Server) -> io::Result<()> {
         }
         let any = !waiting.is_empty();
         for (id, request) in waiting {
-            conn.respond(id, &answer(server, &request));
+            conn.respond(id, answer(server, &request));
         }
         conn.touch(now());
-        stream.write_all(&conn.take_output())?;
+        loop {
+            let output = conn.take_output();
+            if output.is_empty() {
+                break;
+            }
+            stream.write_all(&output)?;
+        }
         if conn.is_closed() {
             return Ok(());
         }

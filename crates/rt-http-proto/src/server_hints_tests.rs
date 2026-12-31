@@ -33,7 +33,7 @@ fn http1_gets_the_links_before_its_answer() {
     let mut c = conn(Protocol::Http1, GET);
     c.hint(1, &links());
     assert_eq!(text(&mut c), format!("HTTP/1.1 103 Early Hints\r\nlink: {STYLE}\r\n\r\n"));
-    c.respond(1, &ok());
+    c.respond(1, ok());
     assert!(text(&mut c).starts_with("HTTP/1.1 200 OK\r\n"));
     assert!(!c.is_closed());
     c.hint(1, &links());
@@ -45,7 +45,7 @@ fn http1_keeps_the_order_of_the_requests() {
     let mut c = conn(Protocol::Http1, &[GET, GET].concat());
     c.hint(2, &links());
     assert_eq!(text(&mut c), "");
-    c.respond(1, &ok());
+    c.respond(1, ok());
     let out = text(&mut c);
     assert!(
         out.starts_with("HTTP/1.1 200 OK") && out.contains("xHTTP/1.1 103 Early Hints"),
@@ -91,7 +91,7 @@ fn http2_gets_them_in_fields_that_end_nothing() {
     assert_eq!(out[3..9], [kind::HEADERS, flag::END_HEADERS, 0, 0, 0, 1]);
     let found = Decoder::new(4096, 1 << 14).decode(&out[9..]).expect("the fields");
     assert_eq!(found, [Field::new(":status", "103"), Field::new(LINK, STYLE)]);
-    c.respond(1, &ok());
+    c.respond(1, ok());
     assert!(!c.take_output().is_empty());
     c.hint(1, &links());
     assert!(c.take_output().is_empty(), "the answer has gone");

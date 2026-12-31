@@ -166,7 +166,7 @@ fn answer(incoming: Incoming, http: &mut Conn, version: &str) -> Vec<u8> {
         }
         let body = format!("{} {} {}", request.method, request.target, String::from_utf8_lossy(&request.body));
         let headers = vec![("x-http".to_owned(), version.to_owned())];
-        http.respond(id, &Response { status: 200, headers, body: body.into_bytes() });
+        http.respond(id, Response { status: 200, headers, body: body.into_bytes() });
     }
     Vec::new()
 }

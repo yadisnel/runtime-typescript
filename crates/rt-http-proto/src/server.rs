@@ -10,6 +10,8 @@
 mod apart;
 #[path = "server_hints.rs"]
 mod hints;
+#[path = "server_out.rs"]
+mod out;
 #[path = "server_parts.rs"]
 mod parts;
 
@@ -21,6 +23,8 @@ use crate::http1::{Limits, Request, chunk};
 use crate::http2::{self, Event as H2Event, Protocol};
 use crate::limits::{self, Timeouts};
 use crate::server1::{Asked, RequestReader, SERVER_LIMITS, encode_head, reason_phrase};
+
+use out::Output;
 
 pub use apart::Part;
 
@@ -131,24 +135,24 @@ enum Progress {
 /// The answer to a request of HTTP/1.1, kept until those before it are written.
 #[derive(Debug)]
 struct Slot {
-    bytes: Vec<u8>,
+    output: Output,
     progress: Progress,
     asked: Asked,
 }
 
 impl Slot {
     fn new(asked: Asked) -> Slot {
-        Slot { bytes: Vec::new(), progress: Progress::Waiting, asked }
+        Slot { output: Output::default(), progress: Progress::Waiting, asked }
     }
 
     /// Writes a whole answer.
-    fn respond(&mut self, r: &Response, reason: &str) {
+    fn respond(&mut self, r: Response, reason: &str) {
         let answer = Answer::new(r.status, &r.headers, self.asked.head, Some(r.body.len()))
             .with_reason(reason);
         self.asked.close |= answer.close;
-        self.bytes.extend(encode_head(&answer, self.asked, false));
+        self.output.push(encode_head(&answer, self.asked, false));
         if answer.has_body {
-            self.bytes.extend_from_slice(&r.body);
+            self.output.push(r.body);
         }
         self.progress = Progress::Done;
     }
@@ -166,16 +170,14 @@ impl Slot {
             (true, false) => Progress::UntilClose,
         };
         self.asked.close |= answer.close || self.progress == Progress::UntilClose;
-        self.bytes.extend(encode_head(&answer, self.asked, chunked));
+        self.output.push(encode_head(&answer, self.asked, chunked));
     }
 
     /// Writes more of the body.
     fn stream(&mut self, bytes: &[u8]) {
         match self.progress {
-            Progress::Chunks => {
-                self.bytes.extend(chunk(bytes));
-            }
-            Progress::UntilClose => self.bytes.extend_from_slice(bytes),
+            Progress::Chunks => self.output.push(chunk(bytes)),
+            Progress::UntilClose => self.output.push(bytes.to_vec()),
             Progress::Waiting | Progress::NoBody | Progress::Apart(_) | Progress::Done => {}
         }
     }
@@ -183,7 +185,7 @@ impl Slot {
     /// Ends the body.
     fn end(&mut self) {
         if self.progress == Progress::Chunks {
-            self.bytes.extend(chunk(&[]));
+            self.output.push(chunk(&[]));
         }
         if !matches!(self.progress, Progress::Waiting | Progress::Apart(_)) {
             self.progress = Progress::Done;
@@ -214,17 +216,12 @@ struct Http1 {
 impl Http1 {
     /// Writes in `out` the answers whose turn it is: whole ones, and what a stream has so far.
     /// Whether the connection closes after them.
-    fn flush(&mut self, out: &mut Vec<u8>) -> bool {
+    fn flush(&mut self, out: &mut Output) -> bool {
         while let Some(id) = self.order.front() {
             let Some(s) = self.slots.get_mut(id) else {
                 break;
             };
-            if out.is_empty() {
-                // A large answer does not need room for one more copy.
-                std::mem::swap(out, &mut s.bytes);
-            } else {
-                out.append(&mut s.bytes);
-            }
+            out.append(&mut s.output);
             if s.progress != Progress::Done {
                 break;
             }
@@ -239,9 +236,14 @@ impl Http1 {
         }
         let is_turn = self.order.front().is_none_or(|id| self.large == Some(*id));
         if is_turn && std::mem::take(&mut self.owes_continue) {
-            out.extend_from_slice(b"HTTP/1.1 100 Continue\r\n\r\n");
+            out.push(b"HTTP/1.1 100 Continue\r\n\r\n".to_vec());
         }
         false
+    }
+
+    /// The bytes of the answers that wait for the one before them.
+    fn behind(&self) -> usize {
+        self.slots.values().map(|slot| slot.output.len()).sum()
     }
 
     /// Whether the fields of a request are arriving.
@@ -292,7 +294,7 @@ enum Wire {
 pub struct Conn {
     settings: Settings,
     wire: Wire,
-    out: Vec<u8>,
+    out: Output,
     next_id: u32,
     last_activity_ms: u64,
     partial_since_ms: Option<u64>,
@@ -312,7 +314,7 @@ impl Conn {
         let mut c = Conn {
             settings,
             wire: Wire::Undecided(Vec::new()),
-            out: Vec::new(),
+            out: Output::default(),
             next_id: 1,
             last_activity_ms: now_ms,
             partial_since_ms: None,
@@ -348,7 +350,7 @@ impl Conn {
                 if self.settings.holds_large {
                     h2.hold_large();
                 }
-                self.out.extend(h2.take_output());
+                self.out.push(h2.take_output());
                 Wire::Http2(Box::new(h2))
             }
         };
@@ -387,7 +389,7 @@ impl Conn {
                 if self.draining {
                     h2.go_away_after_a_stream();
                 }
-                self.out.extend(h2.take_output());
+                self.out.push(h2.take_output());
                 self.take_h2(events)
             }
             Wire::Http1(_) => self.take_h1(&bytes),
@@ -408,8 +410,10 @@ impl Conn {
     }
 
     /// Whether the client has not read so much of its answers that it gets no more.
-    fn is_full(&self) -> bool {
-        self.out.len() >= limits::MAX_OUTPUT
+    #[must_use]
+    pub fn is_full(&self) -> bool {
+        let behind = if let Wire::Http1(h1) = &self.wire { h1.behind() } else { 0 };
+        self.out.len() + behind >= limits::MAX_OUTPUT
     }
 
     /// Whether the connection takes more bytes: not while [`limits::MAX_OUTPUT`] bytes wait for the client, too many
@@ -437,7 +441,7 @@ impl Conn {
                 }
                 H2Event::Body { stream, body } => found.push(Incoming::Body { id: stream, body }),
                 H2Event::Refused { stream, status } => {
-                    self.respond(stream, &Response::problem(status));
+                    self.respond(stream, Response::problem(status));
                 }
                 H2Event::Reset { stream, .. } => found.push(Incoming::Cancelled { id: stream }),
                 H2Event::GoAway { .. } => {}
@@ -491,7 +495,7 @@ impl Conn {
                     h1.owes_continue = false;
                     self.closing = true;
                     let mut slot = Slot::new(Asked { close: true, ..Asked::default() });
-                    slot.respond(&Response::problem(refused.status), "");
+                    slot.respond(Response::problem(refused.status), "");
                     slot
                 }
             };
@@ -514,7 +518,7 @@ impl Conn {
             }
             Wire::Http2(h2) => {
                 let events = h2.allow(id, max_body);
-                self.out.extend(h2.take_output());
+                self.out.push(h2.take_output());
                 self.take_h2(events)
             }
             Wire::Http1(_) | Wire::Undecided(_) | Wire::Switched(_) => Vec::new(),
@@ -548,20 +552,20 @@ impl Conn {
         if let Wire::Http2(h2) = &mut self.wire {
             // A stream that was reset has nobody to answer.
             let _closed = send(h2);
-            self.out.extend(h2.take_output());
+            self.out.push(h2.take_output());
         }
     }
 
     /// Answers request `id` whole. An id the connection no longer has, or whose answer began, is
     /// ignored. The answer to a `HEAD` has the length of the body and not the body, and the fields that
     /// are not valid or belong to the framing are left out.
-    pub fn respond(&mut self, id: u32, r: &Response) {
+    pub fn respond(&mut self, id: u32, r: Response) {
         self.respond_with_reason(id, r, "");
     }
 
     /// Answers as [`respond`](Self::respond), with `reason` as the text of the status: the usual one when it is empty
     /// or is not one, and none in HTTP/2, which has no place for it.
-    pub fn respond_with_reason(&mut self, id: u32, r: &Response, reason: &str) {
+    pub fn respond_with_reason(&mut self, id: u32, r: Response, reason: &str) {
         self.with_h2(|h2| h2.respond(id, r.status, &r.headers, &r.body));
         self.with_slot(id, |s| {
             if s.progress == Progress::Waiting {
@@ -598,7 +602,7 @@ impl Conn {
             Wire::Http1(h1) => {
                 let slot = h1.slots.get(&id)?;
                 let has_body = matches!(slot.progress, Progress::Chunks | Progress::UntilClose);
-                has_body.then_some(slot.bytes.is_empty() && self.out.is_empty())
+                has_body.then_some(slot.output.is_empty() && self.out.is_empty())
             }
             Wire::Http2(h2) => {
                 h2.takes_body(id).then(|| h2.pending(id) == 0 && self.out.is_empty())
@@ -625,11 +629,11 @@ impl Conn {
         if h1.order.len() != 1 || !h1.slots.get(&id).is_some_and(is_waiting) {
             return false;
         }
-        self.out.extend_from_slice(b"HTTP/1.1 101 Switching Protocols\r\n");
+        self.out.push(b"HTTP/1.1 101 Switching Protocols\r\n".to_vec());
         for (name, value) in fields {
-            self.out.extend_from_slice(format!("{name}: {value}\r\n").as_bytes());
+            self.out.push(format!("{name}: {value}\r\n").into_bytes());
         }
-        self.out.extend_from_slice(b"\r\n");
+        self.out.push(b"\r\n".to_vec());
         self.partial_since_ms = None;
         self.wire = Wire::Switched(h1.reader.rest().to_vec());
         true
@@ -652,13 +656,14 @@ impl Conn {
     /// Writes bytes of the other protocol.
     pub fn send(&mut self, bytes: &[u8]) {
         if self.is_switched() {
-            self.out.extend_from_slice(bytes);
+            self.out.push(bytes.to_vec());
         }
     }
 
-    /// The bytes to write.
+    /// The next bytes to write, as many times as there are some: a large body comes alone, as the server gave it.
+    /// Requests that had arrived may go on once it is no longer [`full`](Self::is_full), and [`Conn::feed`] gives them.
     pub fn take_output(&mut self) -> Vec<u8> {
-        std::mem::take(&mut self.out)
+        self.out.take()
     }
 
     /// When [`expire`](Self::expire) has something to end if nothing happens ([`Timeouts::deadline_ms`]).
@@ -687,7 +692,7 @@ impl Conn {
             && let Some(since) = now_ms.checked_sub(self.settings.timeouts.idle_ms)
         {
             let events = h2.reset_stalled(since);
-            self.out.extend(h2.take_output());
+            self.out.push(h2.take_output());
             cancelled = self.take_h2(events);
         }
         if self.settings.timeouts.deadline_ms(self.last_activity_ms, self.partial_since_ms)
@@ -740,7 +745,7 @@ impl Conn {
         match &mut self.wire {
             Wire::Http2(h2) => {
                 h2.go_away_after_a_stream();
-                self.out.extend(h2.take_output());
+                self.out.push(h2.take_output());
             }
             Wire::Http1(h1) if !h1.reader.is_partial() => {
                 let last = h1.order.back().and_then(|id| h1.slots.get_mut(id));
@@ -769,7 +774,7 @@ impl Conn {
     pub fn close(&mut self) {
         if let Wire::Http2(h2) = &mut self.wire {
             h2.go_away();
-            self.out.extend(h2.take_output());
+            self.out.push(h2.take_output());
         }
         self.closing = true;
     }

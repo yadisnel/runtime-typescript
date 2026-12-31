@@ -230,12 +230,12 @@ fn a_stream_leaves_out_the_fields_that_are_not_valid() {
 #[test]
 fn the_answer_to_a_head_has_no_body() {
     let whole = Response { status: 200, headers: Vec::new(), body: b"hello".to_vec() };
-    let out = answers(HEAD, |c, id| c.respond(id, &whole));
+    let out = answers(HEAD, |c, id| c.respond(id, whole.clone()));
     assert_eq!(out, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n");
     let sized =
         Response { status: 200, headers: vec![field("Content-Length", "7")], body: Vec::new() };
     assert_eq!(
-        answers(HEAD, |c, id| c.respond(id, &sized)),
+        answers(HEAD, |c, id| c.respond(id, sized.clone())),
         "HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n"
     );
     let out = answers(HEAD, |c, id| {
@@ -263,10 +263,10 @@ fn a_request_is_answered_once() {
         |body: &str| Response { status: 200, headers: Vec::new(), body: body.as_bytes().to_vec() };
     let mut c = Conn::new(None, ConnSettings::default(), 0);
     c.feed(two.as_bytes(), 0);
-    c.respond(2, &ok("b"));
-    c.respond(2, &ok("again"));
+    c.respond(2, ok("b"));
+    c.respond(2, ok("again"));
     c.start_stream(2, 200, &[]);
-    c.respond(1, &ok("a"));
+    c.respond(1, ok("a"));
     let out = String::from_utf8(c.take_output()).expect("text");
     assert_eq!(out.matches("HTTP/1.1 200").count(), 2, "{out}");
 }
@@ -281,8 +281,9 @@ fn a_client_of_http_1_0_gets_no_chunks() {
     });
     assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nhi");
     let whole = Response { status: 200, headers: Vec::new(), body: Vec::new() };
-    let out =
-        answers("GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n", |c, id| c.respond(id, &whole));
+    let out = answers("GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n", |c, id| {
+        c.respond(id, whole.clone());
+    });
     assert_eq!(out, "HTTP/1.1 200 OK\r\nConnection: keep-alive\r\nContent-Length: 0\r\n\r\n");
 }
 
@@ -300,7 +301,7 @@ fn a_client_that_waits_for_100_is_told_to_continue_in_its_turn() {
     let mut c = Conn::new(None, ConnSettings::default(), 0);
     assert_eq!(c.feed(format!("{GET}{expecting}").as_bytes(), 0).len(), 1);
     assert_eq!(c.take_output(), b"");
-    c.respond(1, &Response { status: 204, headers: Vec::new(), body: Vec::new() });
+    c.respond(1, Response { status: 204, headers: Vec::new(), body: Vec::new() });
     assert!(c.take_output().ends_with(b"\r\n\r\nHTTP/1.1 100 Continue\r\n\r\n"));
 }
 
@@ -582,8 +583,8 @@ fn requests_that_wait_for_their_answer_have_a_limit() {
     assert_eq!(c.deadline_ms(), 1 + IDLE_TIMEOUT_MS, "the client is not late");
     assert_eq!(c.feed(b"", 2), []);
     let ok = Response { status: 204, headers: Vec::new(), body: Vec::new() };
-    c.respond(1, &ok);
-    c.respond(2, &ok);
+    c.respond(1, ok.clone());
+    c.respond(2, ok);
     assert!(c.wants_read());
     assert_eq!(c.feed(b"", 3).len(), 2);
 }

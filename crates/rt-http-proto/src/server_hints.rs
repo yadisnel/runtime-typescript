@@ -22,11 +22,11 @@ impl Conn {
         let is_waiting =
             |slot: &&mut super::Slot| slot.progress == Progress::Waiting && !slot.asked.http10;
         let Some(slot) = h1.slots.get_mut(&id).filter(is_waiting) else { return };
-        slot.bytes.extend_from_slice(b"HTTP/1.1 103 Early Hints\r\n");
+        slot.output.push(b"HTTP/1.1 103 Early Hints\r\n".to_vec());
         for link in links {
-            slot.bytes.extend_from_slice(format!("{LINK}: {link}\r\n").as_bytes());
+            slot.output.push(format!("{LINK}: {link}\r\n").into_bytes());
         }
-        slot.bytes.extend_from_slice(b"\r\n");
+        slot.output.push(b"\r\n".to_vec());
         // No answer ends here, so the connection does not either.
         h1.flush(&mut self.out);
     }

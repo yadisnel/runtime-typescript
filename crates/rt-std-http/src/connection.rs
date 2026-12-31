@@ -15,7 +15,6 @@ use std::time::{Duration, Instant};
 use rt_abi::request_entry::{Exchange, Left};
 use rt_http_proto::http1::Request;
 use rt_http_proto::http2::Protocol;
-use rt_http_proto::limits::MAX_OUTPUT;
 use rt_http_proto::server::{Conn, Incoming, Part, Response};
 use rt_runtime::{Alarm, Reader, TcpStream, Writer, spawn, spawn_blocking};
 
@@ -118,8 +117,9 @@ pub(crate) struct Asking {
 
 /// What goes to the socket.
 enum Next {
-    /// What the protocol wrote, still open when the connection has TLS.
-    Bytes(Vec<u8>),
+    /// What the protocol wrote, still open when the connection has TLS, and whether the requests that came while the
+    /// client did not read may go on.
+    Bytes(Vec<u8>, bool),
     /// What TLS says of its own.
     Sealed(Vec<u8>),
     /// A part of a file.
@@ -433,10 +433,10 @@ impl Connection {
         let Some(answer) = moved.or_else(|| dev.answer(request, self.peer)) else { return false };
         let mut protocol = self.protocol.borrow_mut();
         match answer {
-            Answer::Whole(answer) => protocol.respond(id, &answer),
+            Answer::Whole(answer) => protocol.respond(id, answer),
             Answer::Socket(fields) => {
                 if !protocol.switch(id, &fields) {
-                    protocol.respond(id, &Response::problem(BAD_REQUEST));
+                    protocol.respond(id, Response::problem(BAD_REQUEST));
                 }
             }
         }
@@ -498,16 +498,16 @@ impl Connection {
                     let _ = self.socket.set(accepted);
                 } else {
                     let refused = Response::problem(BAD_REQUEST);
-                    protocol.respond(id, &refused);
                     record.answer_whole(&refused);
+                    protocol.respond(id, refused);
                     accepted.lose();
                 }
                 self.has_moved.set(true);
                 record.end();
             }
             None => {
-                protocol.respond_with_reason(id, &response, &reason);
                 record.answer_whole(&response);
+                protocol.respond_with_reason(id, response, &reason);
                 record.end();
             }
         }
@@ -621,9 +621,10 @@ impl Connection {
     /// What the client gets next, when there is something.
     fn next(&self) -> Option<Next> {
         let mut protocol = self.protocol.borrow_mut();
+        let was_full = protocol.is_full();
         let output = protocol.take_output();
         if !output.is_empty() {
-            return Some(Next::Bytes(output));
+            return Some(Next::Bytes(output, was_full && !protocol.is_full()));
         }
         let sealed = self.tls.as_ref().map(|tls| tls.borrow_mut().take_output()).unwrap_or_default();
         if !sealed.is_empty() {
@@ -699,7 +700,7 @@ impl Connection {
     /// Writes what there is until the connection ends.
     async fn write_all(&self, mut writer: Writer<'_>) {
         loop {
-            let (output, is_sealed) = match self.when(|| self.next()).await {
+            let (output, is_sealed, goes_on) = match self.when(|| self.next()).await {
                 Next::End => {
                     if let Some(tls) = &self.tls {
                         tls.borrow_mut().close();
@@ -709,8 +710,8 @@ impl Connection {
                     }
                     return;
                 }
-                Next::Bytes(output) => (output, false),
-                Next::Sealed(output) => (output, true),
+                Next::Bytes(output, goes_on) => (output, false, goes_on),
+                Next::Sealed(output) => (output, true, false),
                 Next::Part(part) => {
                     self.begin_write();
                     self.has_moved.set(true);
@@ -737,8 +738,7 @@ impl Connection {
             self.writing_since_ms.set(None);
             // A body in chunks waited for this.
             self.has_moved.set(true);
-            if output.len() >= MAX_OUTPUT {
-                // So did the requests that came while the client did not read.
+            if goes_on {
                 self.take(&[]);
             }
         }

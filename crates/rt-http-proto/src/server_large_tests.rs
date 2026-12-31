@@ -69,8 +69,8 @@ fn a_body_with_its_length_arrives_after_the_server_takes_it() {
     let found = c.feed(&rest, 2);
     assert_eq!(found[..1], body(id, b"abcdef"));
     assert!(matches!(&found[1..], [Incoming::Request { id: 2, .. }]), "{found:?}");
-    c.respond(id, &answer(200));
-    c.respond(2, &answer(204));
+    c.respond(id, answer(200));
+    c.respond(2, answer(204));
     let out = text(&mut c);
     assert!(out.starts_with("HTTP/1.1 200 OK") && out.contains("HTTP/1.1 204"), "{out}");
     assert!(!c.is_closed());
@@ -96,7 +96,7 @@ fn a_body_in_chunks_is_large_when_it_passes_the_limit() {
     let id = large(&c.feed(b"3\r\nde", 0));
     assert_eq!(c.allow(id, 6, 0), []);
     assert_eq!(c.feed(b"f\r\n0\r\n\r\n", 0), body(id, b"abcdef"));
-    c.respond(id, &answer(200));
+    c.respond(id, answer(200));
     assert!(!c.is_closed());
     // The server took six bytes, and the chunks bring seven.
     let mut c = conn(Protocol::Http1);
@@ -105,7 +105,7 @@ fn a_body_in_chunks_is_large_when_it_passes_the_limit() {
     let id = large(&c.feed(&bytes, 0));
     assert_eq!(c.allow(id, 6, 0), []);
     assert_eq!(c.feed(b"2\r\nfg\r\n0\r\n\r\n", 0), too_large(id));
-    c.respond(id, &answer(413));
+    c.respond(id, answer(413));
     assert!(text(&mut c).contains("Connection: close"));
     assert!(c.is_closed());
 }
@@ -120,7 +120,7 @@ fn a_body_longer_than_what_the_server_takes_is_refused_before_it_arrives() {
         }
         let id = large(&c.feed(&bytes, 0));
         assert_eq!(c.allow(id, 6, 0), too_large(id), "{framing}");
-        c.respond(id, &answer(413));
+        c.respond(id, answer(413));
         assert!(text(&mut c).starts_with("HTTP/1.1 413"));
         assert!(c.is_closed());
     }
@@ -147,7 +147,7 @@ fn a_client_that_waits_for_100_gets_it_only_when_the_server_takes_the_body() {
     // One that is answered first never gets it.
     let mut c = conn(Protocol::Http1);
     let id = large(&c.feed(&head("Content-Length: 5\r\nExpect: 100-continue"), 0));
-    c.respond(id, &answer(401));
+    c.respond(id, answer(401));
     let out = text(&mut c);
     assert!(out.starts_with("HTTP/1.1 401") && !out.contains("100 Continue"), "{out}");
 }
@@ -156,7 +156,7 @@ fn a_client_that_waits_for_100_gets_it_only_when_the_server_takes_the_body() {
 fn an_answer_before_the_body_closes_the_connection() {
     let mut c = conn(Protocol::Http1);
     let id = large(&c.feed(&head("Content-Length: 5"), 0));
-    c.respond(id, &answer(200));
+    c.respond(id, answer(200));
     let out = text(&mut c);
     assert!(out.contains("Connection: close"), "{out}");
     assert!(c.is_closed());
@@ -222,7 +222,7 @@ fn http2_gives_no_more_window_until_the_server_takes_the_body() {
     assert_eq!(c.feed(&frame(kind::DATA, 0, 1, b"f"), 0), []);
     assert_eq!(written(&mut c), [kind::WINDOW_UPDATE]);
     assert_eq!(c.feed(&frame(kind::DATA, flag::END_STREAM, 1, b"gh"), 0), body(id, b"abcdefgh"));
-    c.respond(id, &answer(204));
+    c.respond(id, answer(204));
     assert_eq!(written(&mut c), [kind::HEADERS]);
 }
 
@@ -256,7 +256,7 @@ fn http2_refuses_what_passes_the_limit_of_the_server() {
     assert_eq!(c.allow(id, 7, 0), []);
     assert_eq!(c.feed(&frame(kind::DATA, 0, 1, b"gh"), 0), too_large(id));
     assert_eq!(c.feed(&frame(kind::DATA, 0, 1, b"ij"), 0), []);
-    c.respond(id, &answer(413));
+    c.respond(id, answer(413));
     assert!(!c.is_closed());
 }
 

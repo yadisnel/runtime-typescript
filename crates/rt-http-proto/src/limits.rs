@@ -5,10 +5,11 @@ pub const HEADER_TIMEOUT_MS: u64 = 5_000;
 /// A connection with nothing to do for this long is closed.
 pub const IDLE_TIMEOUT_MS: u64 = 75_000;
 /// The most requests of a connection of HTTP/1.1 that wait for their answer; the ones behind are read
-/// once one of them has it.
-pub const MAX_PIPELINED: usize = 100;
+/// once one of them has it. The answers of all of them stay in memory when the client does not read, whatever they
+/// measure, so there are few.
+pub const MAX_PIPELINED: usize = 16;
 /// The bytes that wait for a client past which its connection takes no more from it: a client that asks and does not read
-/// would fill the memory with its answers.
+/// would fill the memory with its answers. In HTTP/1.1 those of the answers that wait for the one before them count too.
 pub const MAX_OUTPUT: usize = 1 << 20;
 
 /// The fewest bytes that a client takes in each idle time while an answer waits for it. One that takes less holds the

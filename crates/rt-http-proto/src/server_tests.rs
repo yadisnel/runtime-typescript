@@ -36,16 +36,16 @@ fn http1_answers_go_out_in_the_order_of_their_requests() {
     let mut c = h1();
     let found = c.feed(b"GET /a HTTP/1.1\r\nHost: h\r\n\r\nGET /b HTTP/1.1\r\nHost: h\r\n\r\n", 5);
     assert_eq!(ids(&found), [1, 2]);
-    c.respond(2, &ok("b"));
+    c.respond(2, ok("b"));
     assert!(c.take_output().is_empty());
-    c.respond(1, &ok("a"));
+    c.respond(1, ok("a"));
     let out = String::from_utf8(c.take_output()).expect("from_utf8 succeeds");
     assert!(out.starts_with("HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\na"), "{out}");
     assert!(out.ends_with("\r\n\r\nb"), "{out}");
     assert_eq!(out.matches("HTTP/1.1").count(), 2);
     assert!(!c.is_closed());
     // An id it no longer has is ignored.
-    c.respond(9, &ok("x"));
+    c.respond(9, ok("x"));
     assert!(c.take_output().is_empty());
 }
 
@@ -58,7 +58,7 @@ fn the_text_of_the_status_is_the_one_given_or_the_usual_one() {
     ] {
         let mut c = h1();
         c.feed(b"GET / HTTP/1.1\r\nHost: h\r\n\r\n", 0);
-        c.respond_with_reason(1, &ok(""), reason);
+        c.respond_with_reason(1, ok(""), reason);
         let out = String::from_utf8(c.take_output()).expect("from_utf8 succeeds");
         assert!(out.starts_with(line), "{out}");
     }
@@ -71,7 +71,7 @@ fn http1_connections_close_when_asked_or_refused() {
         c.feed(b"GET / HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\nGET /no HTTP/1.1\r\n", 0);
     assert_eq!(ids(&found), [1]);
     assert!(!c.is_closed());
-    c.respond(1, &ok(""));
+    c.respond(1, ok(""));
     let out = String::from_utf8(c.take_output()).expect("from_utf8 succeeds");
     assert!(out.contains("Connection: close"), "{out}");
     assert!(c.is_closed());
@@ -151,7 +151,7 @@ fn without_tls_the_first_bytes_choose_the_protocol() {
     assert_eq!(c.protocol(), Some(Protocol::Http2));
     assert_eq!(ids(&found), [1]);
     c.take_output();
-    c.respond(1, &ok("x"));
+    c.respond(1, ok("x"));
     assert!(c.take_output().ends_with(&frame(kind::DATA, flag::END_STREAM, 1, b"x")));
     let mut c = Conn::new(None, Settings::default(), 0);
     let found = c.feed(b"GET / HTTP/1.1\r\nHost: h\r\n\r\n", 0);
@@ -228,7 +228,7 @@ fn an_answer_waits_for_its_client_from_when_it_is_given() {
     assert_eq!(ids(&c.feed(&hello, 1_000)), [1]);
     // The program is slow, and the client says nothing in between.
     c.set_time(40_000);
-    c.respond(1, &ok("hello"));
+    c.respond(1, ok("hello"));
     c.touch(50_000);
     assert_eq!(c.expire(39_999 + limits::IDLE_TIMEOUT_MS), []);
     let cancelled = c.expire(40_000 + limits::IDLE_TIMEOUT_MS);
@@ -245,7 +245,7 @@ fn time_ends_the_streams_that_nobody_reads_and_the_idle_connections() {
     // No window for the answers.
     hello.extend(frame(0x4, 0, 0, &[0, 4, 0, 0, 0, 0]));
     assert_eq!(ids(&c.feed(&hello, 1_000)), [1]);
-    c.respond(1, &ok("hello"));
+    c.respond(1, ok("hello"));
     c.touch(50_000);
     assert_eq!(c.deadline_ms(), 1_000 + limits::IDLE_TIMEOUT_MS);
     assert_eq!(c.expire(limits::IDLE_TIMEOUT_MS), []);
@@ -316,7 +316,7 @@ fn a_connection_that_owes_other_answers_does_not_switch() {
     let mut c = h1();
     assert_eq!(ids(&c.feed(&[UPGRADE, UPGRADE].concat(), 0)), [1, 2]);
     assert!(!c.switch(1, &fields()) && !c.switch(2, &fields()));
-    c.respond(1, &ok(""));
+    c.respond(1, ok(""));
     assert!(!c.switch(1, &fields()) && c.switch(2, &fields()));
     // Bytes for another protocol need one, and so does an answer that began.
     let mut c = h1();
@@ -350,10 +350,10 @@ fn the_last_answer_that_a_client_waits_for_says_that_the_connection_ends() {
     c.drain();
     assert!(!c.is_idle() && !c.wants_read());
     assert_eq!(c.feed(GET, 1), []);
-    c.respond(1, &ok("a"));
+    c.respond(1, ok("a"));
     assert!(!text(&mut c).contains("Connection: close"));
     assert!(!c.is_closed());
-    c.respond(2, &ok("b"));
+    c.respond(2, ok("b"));
     assert!(text(&mut c).contains("Connection: close"));
     assert!(c.is_closed());
 }
@@ -370,7 +370,7 @@ fn a_request_that_is_arriving_is_the_last_one() {
         c.drain();
         assert!(!c.is_closed());
         assert_eq!(ids(&c.feed(&whole[cut..], 1)), [1]);
-        c.respond(1, &ok(""));
+        c.respond(1, ok(""));
         assert!(text(&mut c).contains("Connection: close") && c.is_closed());
     }
 }
@@ -383,7 +383,7 @@ fn a_connection_that_waits_ends_with_its_next_request() {
         assert!(c.is_idle() && !c.is_closed() && c.wants_read());
         assert_eq!(ids(&c.feed(GET, 1)), [1]);
         assert!(!c.is_idle());
-        c.respond(1, &ok(""));
+        c.respond(1, ok(""));
         assert!(text(&mut c).contains("Connection: close") && c.is_closed());
     }
 }
@@ -436,7 +436,7 @@ fn a_connection_of_http2_says_goodbye_and_ends_with_its_streams() {
         assert!(!c.is_idle() && !c.is_closed());
         assert_eq!(kinds(&c.take_output()), [kind::GOAWAY], "{drains_first}");
         assert_eq!(c.feed(&stream(3), 0), []);
-        c.respond(1, &ok(""));
+        c.respond(1, ok(""));
         assert!(c.is_idle() && c.is_closed());
     }
 }
@@ -445,12 +445,15 @@ fn a_connection_of_http2_says_goodbye_and_ends_with_its_streams() {
 fn a_client_that_does_not_read_its_answers_gets_no_more_of_them() {
     let mut c = h1();
     assert_eq!(ids(&c.feed(GET, 0)), [1]);
-    c.respond(1, &ok(&"~".repeat(limits::MAX_OUTPUT)));
+    c.respond(1, ok(&"~".repeat(limits::MAX_OUTPUT)));
     assert!(!c.wants_read());
     // What had arrived waits too, and it is not the client who is late.
     assert_eq!(c.feed(&[GET, GET].concat(), 1), []);
     assert_eq!(c.deadline_ms(), 1 + limits::IDLE_TIMEOUT_MS);
-    c.take_output();
+    // The head goes first, and the body still waits.
+    assert!(c.take_output().starts_with(b"HTTP/1.1 200 OK"));
+    assert!(!c.wants_read());
+    assert_eq!(c.take_output().len(), limits::MAX_OUTPUT);
     assert!(c.wants_read());
     assert_eq!(ids(&c.feed(&[], 2)), [2, 3]);
 }
@@ -462,7 +465,7 @@ fn a_connection_of_http2_waits_for_a_client_that_does_not_read() {
     assert_eq!(ids(&c.feed(&hello, 0)), [1]);
     // No window holds the fields of an answer.
     let headers = vec![("x".to_owned(), "~".repeat(limits::MAX_OUTPUT))];
-    c.respond(1, &Response { status: 200, headers, body: Vec::new() });
+    c.respond(1, Response { status: 200, headers, body: Vec::new() });
     assert!(!c.wants_read());
     c.take_output();
     assert!(c.wants_read());

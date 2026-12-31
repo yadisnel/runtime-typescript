@@ -13,8 +13,17 @@ const GET: &[u8] = b"GET / HTTP/1.1\r\nHost: h\r\n\r\n";
 const REQUESTS: u32 = 250;
 /// A few of them fill the output.
 const BODY: usize = 60_000;
+/// What a connection of HTTP/1.1 keeps at most of those answers.
+const MOST: usize = (1 << 20) + 16 * (BODY + 100);
 /// The largest window (RFC 9113, section 6.9.1).
 const WIDEST: u32 = (1 << 31) - 1;
+
+/// All that waits for the client.
+fn taken(c: &mut Conn) -> Vec<u8> {
+    std::iter::from_fn(|| Some(c.take_output()).filter(|piece| !piece.is_empty()))
+        .flatten()
+        .collect()
+}
 
 /// The answer to the request `n`, which no other one has.
 fn body_of(n: u32) -> Vec<u8> {
@@ -35,7 +44,7 @@ fn http2(window: u32) -> Conn {
     let mut c = Conn::new(Some(Protocol::Http2), Settings::default(), 0);
     let first = [&setting::INITIAL_WINDOW_SIZE.to_be_bytes()[..], &window.to_be_bytes()].concat();
     c.feed(&[PREFACE, &frame(kind::SETTINGS, 0, 0, &first)].concat(), 0);
-    c.take_output();
+    taken(&mut c);
     c
 }
 
@@ -75,7 +84,7 @@ fn answer(c: &mut Conn, found: Vec<Incoming>, body: impl Fn(u32) -> Vec<u8>) -> 
     let count = found.len();
     for incoming in found {
         let Incoming::Request { id, .. } = incoming else { panic!("{incoming:?}") };
-        c.respond(id, &whole(body(id)));
+        c.respond(id, whole(body(id)));
     }
     count
 }
@@ -90,8 +99,8 @@ fn late_output_of_http1_is_whole_and_in_order() {
         while answer(&mut c, found, body_of) > 0 {
             found = c.feed(&[], 0);
         }
-        assert!(c.out.len() < limits::MAX_OUTPUT + limits::MAX_PIPELINED * (BODY + 100));
-        let more = c.take_output();
+        assert!(c.out.len() < MOST);
+        let more = taken(&mut c);
         if more.is_empty() {
             break;
         }
@@ -104,7 +113,52 @@ fn late_output_of_http1_is_whole_and_in_order() {
     // The connection goes on.
     let found = c.feed(GET, 0);
     assert_eq!(answer(&mut c, found, body_of), 1);
-    assert!(c.take_output().ends_with(&body_of(REQUESTS + 1)));
+    assert!(taken(&mut c).ends_with(&body_of(REQUESTS + 1)));
+}
+
+#[test]
+fn a_large_body_waits_without_a_copy() {
+    let mut c = Conn::new(Some(Protocol::Http1), Settings::default(), 0);
+    let found = c.feed(&GET.repeat(3), 0);
+    let mut places = Vec::new();
+    answer(&mut c, found.into_iter().rev().collect(), |_| vec![b'x'; limits::MAX_OUTPUT]);
+    while !c.out.is_empty() {
+        let piece = c.take_output();
+        assert!(piece.len() <= limits::MAX_OUTPUT);
+        places.push(piece.len());
+    }
+    // Each body goes as it came, and its head before it.
+    assert_eq!(places.iter().filter(|length| **length == limits::MAX_OUTPUT).count(), 3);
+    assert_eq!(places.len(), 6);
+    let found = c.feed(GET, 0);
+    let [Incoming::Request { id, .. }] = found[..] else { panic!("{found:?}") };
+    let body = vec![b'x'; limits::MAX_OUTPUT];
+    let place = body.as_ptr();
+    c.respond(id, whole(body));
+    c.take_output();
+    let sent = c.take_output();
+    assert_eq!(sent.as_ptr(), place);
+}
+
+#[test]
+fn answers_that_wait_for_the_first_one_count_as_output() {
+    const PART: usize = limits::MAX_OUTPUT / 4;
+    let mut c = Conn::new(Some(Protocol::Http1), Settings::default(), 0);
+    let mut found = c.feed(&GET.repeat(5), 0);
+    let first = found.remove(0);
+    let last = found.split_off(3);
+    answer(&mut c, found, |_| vec![b'x'; PART]);
+    assert!(c.wants_read(), "three parts of four wait");
+    answer(&mut c, last, |_| vec![b'x'; PART]);
+    // Nothing goes out before the first answer, and no other request begins.
+    assert!(c.take_output().is_empty() && !c.wants_read());
+    assert_eq!(c.feed(GET, 1), []);
+    answer(&mut c, vec![first], |_| b"first".to_vec());
+    assert_eq!(c.feed(&[], 2), []);
+    let output = taken(&mut c);
+    assert_eq!(output.windows(8).filter(|word| word == b"HTTP/1.1").count(), 5);
+    assert!(c.wants_read());
+    assert_eq!(c.feed(&[], 3).len(), 1);
 }
 
 #[test]
@@ -116,14 +170,14 @@ fn late_output_of_http2_is_whole_and_in_order() {
     for &stream in &streams {
         if !c.wants_read() {
             late += 1;
-            output.extend(c.take_output());
+            output.extend(taken(&mut c));
         }
         assert!(c.wants_read());
         let found = c.feed(&get(stream), 0);
         assert_eq!(answer(&mut c, found, body_of), 1);
     }
     assert!(late > 10, "{late}");
-    output.extend(c.take_output());
+    output.extend(taken(&mut c));
     let (data, ended) = data_of(&output);
     assert_eq!(ended, streams);
     assert!(streams.iter().all(|stream| data[stream] == body_of(*stream)));
@@ -140,18 +194,18 @@ fn output_that_waits_for_a_window_does_not_stop_the_reads() {
         let found = c.feed(&get(stream), 0);
         assert_eq!(answer(&mut c, found, large), 1);
     }
-    assert!(data_of(&c.take_output()).0.is_empty());
+    assert!(data_of(&taken(&mut c)).0.is_empty());
     // The client is heard, and asks for something else before it opens the windows.
     assert!(c.wants_read());
     c.feed(&frame(kind::PING, 0, 0, &[7; 8]), 0);
-    assert_eq!(c.take_output(), frame(kind::PING, flag::ACK, 0, &[7; 8]));
+    assert_eq!(taken(&mut c), frame(kind::PING, flag::ACK, 0, &[7; 8]));
     let found = c.feed(&get(5), 0);
     assert_eq!(answer(&mut c, found, |_| b"small".to_vec()), 1);
     let mut output = Vec::new();
     for stream in [5, 0, 3, 1] {
         assert!(c.wants_read());
         c.feed(&update(stream, REST), 0);
-        output.extend(c.take_output());
+        output.extend(taken(&mut c));
     }
     let (data, mut ended) = data_of(&output);
     ended.sort_unstable();
@@ -186,7 +240,7 @@ fn output_of_a_slow_client_that_reads_is_not_cut() {
         let now = step * STEP_MS;
         assert_eq!(c.expire(now), []);
         c.feed(&update(1, 10_000), now);
-        output.extend(c.take_output());
+        output.extend(taken(&mut c));
     }
     assert_eq!(data_of(&output).0[&1], body_of(1));
 }
@@ -217,12 +271,12 @@ fn output_that_waits_for_that_of_other_streams_is_not_cut() {
         let found = c.feed(&get(stream), 0);
         assert_eq!(answer(&mut c, found, body_of), 1);
     }
-    let mut output = c.take_output();
+    let mut output = taken(&mut c);
     for step in 1..=12 {
         let now = step * STEP_MS;
         assert_eq!(c.expire(now), [], "{step}");
         c.feed(&update(0, 10_000), now);
-        output.extend(c.take_output());
+        output.extend(taken(&mut c));
     }
     let (data, ended) = data_of(&output);
     assert_eq!(ended, [1, 3, 5]);
@@ -236,17 +290,17 @@ fn output_that_ends_or_that_has_all_gone_has_no_least() {
     assert_eq!(answer(&mut c, found, |_| vec![1; 500]), 1);
     assert_eq!(c.expire(STEP_MS), []);
     c.feed(&update(1, 500), STEP_MS);
-    assert_eq!(data_of(&c.take_output()).1, [1]);
+    assert_eq!(data_of(&taken(&mut c)).1, [1]);
     // A body in chunks that has nothing to send waits for its program, whatever its client has taken.
     let found = c.feed(&[get(3), update(3, 100)].concat(), STEP_MS);
     assert_eq!(found.len(), 1);
     c.start_stream(3, 200, &[]);
     c.stream(3, b"event");
-    assert_eq!(data_of(&c.take_output()).0[&3], b"event");
+    assert_eq!(data_of(&taken(&mut c)).0[&3], b"event");
     for step in 2..=10 {
         c.touch(step * STEP_MS);
         assert_eq!(c.expire(step * STEP_MS), []);
     }
     c.stream(3, b"event");
-    assert_eq!(data_of(&c.take_output()).0[&3], b"event");
+    assert_eq!(data_of(&taken(&mut c)).0[&3], b"event");
 }

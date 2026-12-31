@@ -26,7 +26,6 @@ impl Connection {
         for &id in &late {
             let mut answer = Response::problem(GATEWAY_TIMEOUT);
             self.shared.options.security.protect(&mut answer, self.tls.is_some(), Allowed::Nothing);
-            self.protocol.borrow_mut().respond(id, &answer);
             if let Some(asked) = self.answers.borrow_mut().iter_mut().find(|asked| asked.id == id) {
                 if self.has_all.get() {
                     // The client closed its side while the program worked: the line says that it left, not that it waited.
@@ -34,6 +33,7 @@ impl Connection {
                 }
                 asked.record.answer_whole(&answer);
             }
+            self.protocol.borrow_mut().respond(id, answer);
             self.end_upload(id, Err(BAD_REQUEST));
             self.leave(id, Left::Time);
         }

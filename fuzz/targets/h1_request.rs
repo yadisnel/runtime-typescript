@@ -35,7 +35,7 @@ pub fn fuzz(data: &[u8]) {
         assert!(request.body.len() <= LIMITS.max_body);
         // What a program echoes cannot break the answer.
         let headers = request.headers.clone();
-        connection.respond(id, &Response { status: 200, headers, body: request.target.into_bytes() });
+        connection.respond(id, Response { status: 200, headers, body: request.target.into_bytes() });
     }
     let output = connection.take_output();
     if output.starts_with(b"HTTP/1.1 100") || output.is_empty() {

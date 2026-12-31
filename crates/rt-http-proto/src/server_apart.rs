@@ -74,7 +74,7 @@ impl Conn {
             }
             let answer = Answer::new(status, headers, slot.asked.head, Some(len));
             slot.asked.close |= answer.close;
-            slot.bytes.extend(encode_head(&answer, slot.asked, false));
+            slot.output.push(encode_head(&answer, slot.asked, false));
             has_body = answer.has_body && length > 0;
             slot.progress = if has_body { Progress::Apart(rest) } else { Progress::Done };
         });

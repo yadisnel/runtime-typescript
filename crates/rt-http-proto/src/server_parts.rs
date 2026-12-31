@@ -31,7 +31,7 @@ impl Conn {
             Wire::Http1(h1) if h1.in_parts && h1.large == Some(id) => h1.reader.take_part(),
             Wire::Http2(h2) => {
                 let part = h2.take_part(id);
-                self.out.extend(h2.take_output());
+                self.out.push(h2.take_output());
                 part
             }
             Wire::Http1(_) | Wire::Undecided(_) | Wire::Switched(_) => Vec::new(),

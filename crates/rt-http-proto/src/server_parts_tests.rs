@@ -20,7 +20,7 @@ fn the_parts_of_a_body_come_before_its_end() {
     // The end comes with what nobody has taken.
     assert_eq!(c.feed(b"ghi", 0), body(id, b"ghi"));
     assert_eq!(c.take_part(id), b"");
-    c.respond(id, &answer(200));
+    c.respond(id, answer(200));
     assert!(!c.is_closed());
 }
 
@@ -61,7 +61,7 @@ fn the_limit_counts_the_parts_that_the_server_has() {
     assert_eq!(c.allow_parts(id, 5, 0), []);
     assert_eq!(c.take_part(id), b"abcde");
     assert_eq!(c.feed(b"0\r\n\r\n", 0), body(id, b""));
-    c.respond(id, &answer(200));
+    c.respond(id, answer(200));
     let id = large(&c.feed(&bytes, 0));
     assert_eq!(c.allow_parts(id, 5, 0), []);
     assert_eq!(c.feed(b"0\r\n\r\n", 0), body(id, b"abcde"));

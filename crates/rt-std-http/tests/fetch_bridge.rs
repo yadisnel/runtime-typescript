@@ -465,12 +465,14 @@ fn memory_of(server: &Server) -> usize {
 /// A client that asks for much and does not read makes the server hold a few answers, and gets all once it reads.
 fn a_client_that_asks_and_does_not_read(server: &Server) {
     const REQUESTS: usize = 800;
+    /// Those of the requests that run at once, with what the program and the allocator keep of them.
+    const HELD: usize = 64;
     let mut connection = connect(server);
     let before = memory_of(server);
     send(&mut connection, b"GET /megabyte HTTP/1.1\r\nHost: a\r\n\r\n".repeat(REQUESTS).as_slice());
     std::thread::sleep(Duration::from_millis(500));
     let held = memory_of(server).saturating_sub(before);
-    assert!(held < REQUESTS / 2 * MEGABYTE, "{held}");
+    assert!(held < HELD * MEGABYTE, "{held}");
     for n in 0..REQUESTS {
         assert_eq!(answer_bytes(&mut connection).2.len(), MEGABYTE, "{n}");
     }
