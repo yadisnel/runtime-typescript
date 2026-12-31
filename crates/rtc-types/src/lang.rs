@@ -101,6 +101,9 @@ const FROM_ASYNC_LENGTH: &str = "fromAsyncLength";
 /// The function that `new Array(n).fill(value)` calls.
 const FILLED: &str = "filled";
 
+/// The globals that are numbers, whose members are those of any number.
+const NUMBERS: [&str; 2] = ["Infinity", "NaN"];
+
 /// The parameter of a function of `std/lang/` that takes the receiver of its member.
 const RECEIVER: &str = "self";
 
@@ -725,7 +728,8 @@ impl Calls<'_> {
         let MemberProp::Ident(name) = &member.prop else { return self.iterator_call(member, args, (span, result)) };
         let members = self.members;
         let takes_function = self.ends_in_function(args);
-        let (group, global, elements) = if let Some(global) = self.global(&member.obj) {
+        let holder = self.global(&member.obj).filter(|name| !NUMBERS.contains(name));
+        let (group, global, elements) = if let Some(global) = holder {
             (&members.of_global, global, None)
         } else {
             let object = self.program.type_of(self.file, &member.obj)?;

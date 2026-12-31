@@ -183,45 +183,6 @@ built-ins/Number/S15.7.2.1_A3	it ends: x2.valueOf() must return 0: NaN is not 0
 built-ins/Number/S8.12.8_A3	rt build does not compile the global `Object`
 built-ins/Number/S8.12.8_A4	rt build does not compile the global `Object`
 built-ins/Number/S9.3_A5_T1	it ends: Number(new Number()) must return 0: NaN is not 0
-built-ins/Number/prototype/toExponential/nan	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-default-radix	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-1	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-10	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-11	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-12	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-13	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-14	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-15	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-16	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-17	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-18	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-19	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-2	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-20	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-21	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-22	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-23	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-24	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-25	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-26	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-27	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-28	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-29	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-3	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-30	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-31	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-32	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-33	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-34	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-35	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-36	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-37	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-4	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-5	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-6	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-7	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-8	rt build does not compile a member of a value of type f64
-built-ins/Number/prototype/toString/numeric-literal-tostring-radix-9	rt build does not compile a member of a value of type f64
 built-ins/Object/entries/primitive-booleans	rt check refuses it: type::no-overload: No overload matches this call.
 built-ins/Object/entries/primitive-numbers	rt check refuses it: type::no-overload: No overload matches this call.
 built-ins/Object/entries/primitive-symbols	rt check refuses it: type::no-overload: No overload matches this call.
