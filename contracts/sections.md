@@ -6,7 +6,6 @@ The sections that rt adds to an executable. All are read-only and stay with `--s
 | --- | --- | --- |
 | `.rt_assets` | Embedded assets, at most 4 GiB | The object of rt |
 | `.rt_pages` | Prerendered pages | The object of rt |
-| `.rt_routes` | Route table | The object of rt |
 | `.rt_fn` | Table of server functions | The object of rt |
 | `.rt_locales` | Data of the locales, only in a program that uses `Intl` | The object of rt |
 | `.rt_zones` | Time zones that the program can name, only in a program that uses them | The object of rt |

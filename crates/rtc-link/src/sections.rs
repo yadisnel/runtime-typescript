@@ -24,8 +24,6 @@ pub struct Sections<'a> {
     pub assets: &'a [u8],
     /// `.rt_pages`.
     pub pages: &'a [u8],
-    /// `.rt_routes`.
-    pub routes: &'a [u8],
     /// `.rt_fn`.
     pub functions: &'a [u8],
     /// `.rt_locales`, the data of the locales.
@@ -40,9 +38,9 @@ pub struct Sections<'a> {
 
 impl Sections<'_> {
     /// What changes the build id, in a fixed order.
-    pub(crate) fn parts(&self) -> [&[u8]; 8] {
+    pub(crate) fn parts(&self) -> [&[u8]; 7] {
         let texts = [self.sbom.as_bytes(), self.licenses.as_bytes()];
-        [self.assets, self.pages, self.routes, self.functions, self.locales, self.zones, texts[0], texts[1]]
+        [self.assets, self.pages, self.functions, self.locales, self.zones, texts[0], texts[1]]
     }
 
     /// The object of the link with the sections.
@@ -53,7 +51,6 @@ impl Sections<'_> {
         for (name, contents) in [
             (".rt_assets", self.assets),
             (".rt_pages", self.pages),
-            (".rt_routes", self.routes),
             (".rt_fn", self.functions),
             (".rt_locales", self.locales),
             (".rt_zones", self.zones),

@@ -24,7 +24,7 @@ use rtc_driver::Lowered;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::Root;
 
-use crate::build::{Failure, Settings, locales};
+use crate::build::{Failure, Settings, locales, source_date};
 use crate::record;
 use crate::sandbox::{Limits, evaluate};
 
@@ -57,7 +57,7 @@ pub fn resolve(
         store: Some(&store),
         toolchain: &record::version(),
         heap: limits.heap(),
-        time: time(),
+        time: time()?,
         locales: &locales,
         run: &|request| evaluate(request, limits),
         schema: &|call, text| described(&analysis.checked.program, call, text),
@@ -84,9 +84,8 @@ pub fn is_unconfined(failure: &Failure) -> bool {
 }
 
 /// `SOURCE_DATE_EPOCH` in milliseconds.
-fn time() -> Option<i64> {
-    let seconds: i64 = std::env::var("SOURCE_DATE_EPOCH").ok()?.parse().ok()?;
-    seconds.checked_mul(1000)
+fn time() -> Result<Option<i64>, Failure> {
+    Ok(source_date()?.and_then(|seconds| i64::try_from(seconds).ok()?.checked_mul(1000)))
 }
 
 fn limits(manifest: &Manifest) -> Limits {

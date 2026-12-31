@@ -1,13 +1,17 @@
 //! A project with server functions, checked and lowered with `rt:http` as it is in `std/`.
 
+mod program;
 mod support;
+mod toolchain;
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write as _;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use program::{install_start, undefined};
 use rt_project::analysis::{Analysis, analyse};
 use rt_project::pool::Threads;
 use rt_project::{manifest, project};
@@ -81,6 +85,33 @@ fn the_executable_says_its_functions() {
     let file = "src/people.server.ts";
     assert_eq!(shown, [["action", file, "add"], ["query", file, "list"]]);
     assert!(lines.iter().all(|line| line[0].len() == 13), "{section}");
+}
+
+/// `dist/build.json` is also what `--rt-info` prints.
+#[test]
+fn the_manifest_has_the_functions_and_the_features_of_the_build() {
+    let project = on_disk(&[("src/main.ts", MAIN), ("src/people.server.ts", SERVER)]);
+    toolchain::install(&project);
+    install_start(&project, &BTreeSet::new());
+    let missing = undefined(&project.rt("build --target linux-arm64"));
+    install_start(&project, &missing);
+    let written = || {
+        let ran = project.rt("build --target linux-arm64");
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        fs::read_to_string(project.0.join("dist/build.json")).expect("the manifest")
+    };
+    let analysis = check(&[("src/main.ts", MAIN), ("src/people.server.ts", SERVER)]);
+    let section = rtc_driver::functions(&analysis.checked.program);
+    let names: Vec<String> =
+        section.lines().filter_map(|line| line.split_once('\t')).map(|(name, _)| format!("\"{name}\"")).collect();
+    assert_eq!(names.len(), 2);
+    let functions = format!("\"functions\":[{}]", names.join(","));
+    let manifest = written();
+    assert!(manifest.contains(&functions) && manifest.contains("\"features\":[]"), "{manifest}");
+    let settings = fs::read_to_string(project.0.join("rt.toml")).expect("the settings");
+    project.write("rt.toml", format!("{settings}\n[features]\nrtx = true\n").as_bytes());
+    let manifest = written();
+    assert!(manifest.contains(&functions) && manifest.contains("\"features\":[\"rtx\"]"), "{manifest}");
 }
 
 #[test]

@@ -12,10 +12,10 @@ Embedded as JSON in `.rt_manifest` (`sections.md`) and written to `dist/build.js
 | `mode` | `development` or `release` |
 | `backend` | `cranelift` or `llvm` |
 | `build_id` | Hex build id of the ELF note |
-| `source_date` | `SOURCE_DATE_EPOCH` used |
+| `source_date` | `SOURCE_DATE_EPOCH`, in seconds since 1970; `null` when it was not set |
 | `lock_hash` | BLAKE3 of `rt.lock` |
-| `features` | Enabled build features |
-| `functions` | Server function hashes |
+| `features` | The switches of `[features]` of `rt.toml` that are on: `rtx` |
+| `functions` | The names in the URL of the server functions, in order |
 
 ### `<app> --rt-sbom`
 

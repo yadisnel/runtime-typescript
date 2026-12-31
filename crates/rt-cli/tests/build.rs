@@ -216,6 +216,27 @@ fn a_damaged_cache_is_told() {
 }
 
 #[test]
+fn a_date_of_the_build_that_is_no_number_of_seconds_is_an_error() {
+    let project = app();
+    install(&project);
+    let build = |date: &str| {
+        let mut command = project.command(".", "build --target linux-arm64");
+        Ran::of(&command.env("SOURCE_DATE_EPOCH", date).output().expect("rt runs"))
+    };
+    for wrong in ["", "yesterday", "-1", "1.5", "2026-01-01", "253402300800"] {
+        let ran = build(wrong);
+        assert!(ran.code == 1 && ran.err.contains("`SOURCE_DATE_EPOCH`"), "{wrong}: {}", ran.err);
+        assert!(!project.0.join("dist").exists(), "{wrong}");
+    }
+    let ran = build("1767225600");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let bill = std::fs::read_to_string(project.0.join("dist/app.cdx.json")).expect("the bill");
+    assert!(bill.contains("2026-01-01T00:00:00Z"), "{bill}");
+    // It is wrong also when nothing else has changed.
+    assert_eq!(build("yesterday").code, 1);
+}
+
+#[test]
 fn a_toolchain_without_the_target_is_an_error() {
     let project = app();
     install(&project);

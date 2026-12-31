@@ -22,8 +22,7 @@ use rtc_link::sections::Sections;
 const PARTS: Sections<'static> = Sections {
     assets: b"assets",
     pages: b"",
-    routes: b"routes",
-    functions: b"",
+    functions: b"functions",
     locales: b"locales",
     zones: b"zones",
     sbom: "{}",
@@ -115,8 +114,8 @@ fn check(name: &str, target: Target, libc: Libc) {
     assert_eq!(linked.manifest, manifest.json(link.build_id()));
     assert_eq!(texts(&find(".rt_manifest").expect("a manifest")), [&*linked.manifest, "{}", "MIT"]);
     assert_eq!(find(".rt_assets").as_deref(), Some(&b"assets"[..]));
-    assert_eq!(find(".rt_routes").as_deref(), Some(&b"routes"[..]));
-    assert_eq!((find(".rt_pages"), find(".rt_fn")), (None, None));
+    assert_eq!(find(".rt_fn").as_deref(), Some(&b"functions"[..]));
+    assert_eq!(find(".rt_pages"), None);
     assert_eq!(find(".rt_lines").as_deref(), Some(&b".rt_lines"[..]));
     let note = find(".note.gnu.build-id").expect("a note");
     assert_eq!(note[note.len() - BUILD_ID_LEN..], link.build_id());

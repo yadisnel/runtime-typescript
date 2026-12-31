@@ -296,7 +296,7 @@ pub fn build_with(
     // Two builds of a project write the same files, so the second waits for the first.
     let _lock = store.lock_link().map_err(|error| Failure::io(store.root(), &error))?;
     let start = Instant::now();
-    let manifest = manifest(project, settings);
+    let manifest = manifest(project, settings, &functions)?;
     let dist = Dist::new(&settings.out, file_name(project));
     let done = |files: Vec<PathBuf>| -> Result<Done, Failure> {
         let executable = dist.executable();
@@ -376,7 +376,6 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
         locales: made.locales,
         zones: made.zones,
         pages: made.pages,
-        ..Sections::default()
     };
     let link = Link::read(inputs, made.manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
     let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
@@ -472,8 +471,30 @@ fn warnings(unsigned: &[String], built: &Built, settings: &Settings) -> Vec<Stri
     unsigned.iter().cloned().chain(damaged).chain(unwritten).chain(unmatched).collect()
 }
 
-fn manifest(project: &Project, settings: &Settings) -> Manifest {
-    Manifest {
+/// The variable that gives a build its date, so that two builds have the same bytes.
+const DATE: &str = "SOURCE_DATE_EPOCH";
+/// The first second of the year 10000, whose date has no form in the bill of materials.
+const END_OF_DATES: u64 = 253_402_300_800;
+
+/// The seconds since 1970 of `SOURCE_DATE_EPOCH`, when it is set.
+///
+/// # Errors
+///
+/// Something else than such a number.
+pub(crate) fn source_date() -> Result<Option<u64>, Failure> {
+    let Some(given) = std::env::var_os(DATE) else { return Ok(None) };
+    let given = given.to_string_lossy();
+    let seconds = given.parse().ok().filter(|seconds| *seconds < END_OF_DATES);
+    let wrong =
+        || format!("`{DATE}` is `{given}`, and it has to be the seconds since 1970 of a date before the year 10000");
+    seconds.map(Some).ok_or_else(|| Failure::Other(wrong()))
+}
+
+/// The manifest of the executable, whose section `.rt_fn` is `functions`.
+fn manifest(project: &Project, settings: &Settings, functions: &str) -> Result<Manifest, Failure> {
+    let names = functions.lines().filter_map(|line| line.split_once('\t')).map(|(name, _)| name.to_owned());
+    let rtx = project.manifest.on("features.rtx").then(|| "rtx".to_owned());
+    Ok(Manifest {
         name: project.manifest.text("package.name").to_owned(),
         version: project.manifest.text("package.version").to_owned(),
         rt: env!("CARGO_PKG_VERSION").to_owned(),
@@ -482,11 +503,11 @@ fn manifest(project: &Project, settings: &Settings) -> Manifest {
         libc: settings.libc,
         mode: if settings.code.mode == BuildMode::Release { Mode::Release } else { Mode::Development },
         backend: if settings.code.mode == BuildMode::Release { Backend::Llvm } else { Backend::Cranelift },
-        source_date: std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|seconds| seconds.parse().ok()),
+        source_date: source_date()?,
         lock: fs::read(project.root().join(LOCK_FILE)).ok(),
-        features: Vec::new(),
-        functions: Vec::new(),
-    }
+        features: rtx.into_iter().collect(),
+        functions: names.collect(),
+    })
 }
 
 /// The form of the program that `--emit` writes.

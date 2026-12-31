@@ -134,7 +134,7 @@ impl Records {
         let out = settings.out.display().to_string();
         let debug = format!("{:?}", settings.debug);
         let llvm = format!("{:?}", settings.llvm.whole().map(|key| rt_blake3::hash(&key)));
-        let date = std::env::var("SOURCE_DATE_EPOCH").unwrap_or_default();
+        let date = format!("{:?}", std::env::var_os("SOURCE_DATE_EPOCH"));
         let options = [
             ("target", settings.target.name),
             ("libc", settings.libc.name()),

@@ -41,6 +41,12 @@ impl Project {
     }
 
     pub fn rt_in(&self, folder: &str, line: &str) -> Ran {
+        let output = self.command(folder, line).output();
+        Ran::of(&output.expect("rt runs"))
+    }
+
+    /// `rt` with the arguments of `line`, in a folder of the project.
+    pub fn command(&self, folder: &str, line: &str) -> Command {
         let folder = self.0.join(folder);
         // A test that needs a toolchain leaves one here.
         let own = self.0.join("toolchain/bin/rt");
@@ -48,8 +54,8 @@ impl Project {
         command.args(line.split_whitespace()).current_dir(folder).env_remove("NO_COLOR");
         // Cargo leaves nothing among what the person has downloaded.
         command.env("CARGO_HOME", self.0.join("cargo-home"));
-        let output = command.env("XDG_CACHE_HOME", self.0.join("user-cache")).output();
-        Ran::of(&output.expect("rt runs"))
+        command.env("XDG_CACHE_HOME", self.0.join("user-cache"));
+        command
     }
 }
 
