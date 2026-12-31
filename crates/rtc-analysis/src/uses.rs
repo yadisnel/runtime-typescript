@@ -141,6 +141,9 @@ pub struct Uses<'p> {
     pub names: Vec<(SymbolId, NameUse)>,
     /// The bindings it reads as values, each with where, for the type arguments that the place gives a generic function.
     pub values: Vec<(SymbolId, Span)>,
+    /// The bindings that it gives to another one as they are, as `const old = current;` and the statement
+    /// `current = old;` do: the one that is read and the one that gets its value.
+    pub copies: Vec<(SymbolId, SymbolId)>,
     /// The members it uses.
     pub members: Vec<MemberUse>,
     /// Its calls.

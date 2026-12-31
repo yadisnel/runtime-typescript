@@ -311,6 +311,14 @@ impl<'p> Collector<'p> {
         self.uses().names.push((symbol, how));
     }
 
+    /// Records that `to` gets the value of `from`, if that is a name.
+    fn copy(&mut self, from: &'p Expr, to: &'p Ident) {
+        let Expr::Ident(from) = peel(from) else { return };
+        let to = self.model.declared(self.file, to).or_else(|| self.model.symbol(self.file, to));
+        let copy = self.model.symbol(self.file, from).zip(to);
+        self.uses().copies.extend(copy);
+    }
+
     /// Records that `ident` declares a binding here, or that a pattern assigns to it.
     fn binding(&mut self, ident: &'p Ident) {
         match self.model.declared(self.file, ident) {
@@ -505,6 +513,7 @@ impl<'p> Collector<'p> {
             self.model.binding_uses.entry(symbol).or_default();
             self.unit = Unit::Binding(symbol);
         }
+        self.copy(init, &name.id);
         let literal = self.value(init, &name.id.sym);
         self.unit = outer;
         if let Expr::New(new) = peel(init)
@@ -736,6 +745,13 @@ impl<'p> Visit<'p> for Collector<'p> {
             let node = Node::new(self.file, stmt.span());
             self.uses().loops.push(LoopSite { node, stmt });
             self.loops += 1;
+        }
+        if let Stmt::Expr(stmt) = stmt
+            && let Expr::Assign(assign) = peel(&stmt.expr)
+            && let AssignTarget::Simple(SimpleAssignTarget::Ident(name)) = &assign.left
+            && assign.op == AssignOp::Assign
+        {
+            self.copy(&assign.right, &name.id);
         }
         self.statements += 1;
         walk_stmt(self, stmt);

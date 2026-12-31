@@ -65,8 +65,10 @@ What a function throws is told apart from what it returns, also in a function th
 
 A variable of a module that some code assigns and no code that runs reads keeps nothing, and the executable does not store
 what is assigned to it. An exported variable counts as read, and so does one whose new value comes from the old one
-(`x += 1`, `x ??= y`). The value of the assignment is still that of its right side. In a development build, where a debugger
-shows the variables of the modules, the ones of the program count as read, and only those of the library do not.
+(`x += 1`, `x ??= y`). A read that only gives the variable its value back does not count: `const old = current;` and later
+`current = old;`, where the function uses the constant `old` for nothing else. The value of the assignment is still that
+of its right side. In a development build, where a debugger shows the variables of the modules, the ones of the program
+count as read, and only those of the library do not.
 
 A function that calls a function value which its callers give says of each position whether some argument there may hold
 something, and whether some call reads the result. An argument that holds nothing, as `undefined`, joins nothing with the

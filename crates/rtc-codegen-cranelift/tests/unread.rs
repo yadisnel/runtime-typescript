@@ -18,6 +18,7 @@ let last: Page | null = null;
 let first: Page = lasting(0);
 let each: string | null = null;
 let kept: Page | null = null;
+let current: Page | null = null;
 
 function page(id: number): Page {
   const lines: string[] = [];
@@ -32,6 +33,17 @@ function lasting(id: number): Page {
   return { path: `/pages/${id}`, lines: [`first of ${id}`, `last of ${id}`] };
 }
 
+/** Gives the variable its old value back, and nothing else reads it. */
+function within(made: Page): number {
+  const old = current;
+  current = made;
+  try {
+    return made.lines.length;
+  } finally {
+    current = old;
+  }
+}
+
 export function request(): void {
   asked += 1;
   const made = page(asked);
@@ -39,7 +51,7 @@ export function request(): void {
   for (each of made.lines) {
     length += 0;
   }
-  length += made.lines.length + (first = page(asked)).lines.length;
+  length += within(made) + (first = page(asked)).lines.length;
 }
 
 export function keep(): void {
@@ -66,7 +78,7 @@ fn a_variable_that_nothing_reads_holds_nothing_of_a_request_that_ended() {
     let program = compiled(PROGRAM, &HANDLERS, false, BuildMode::Development);
     let text: String = program.modules.iter().map(print).collect();
     assert!(text.contains("alloc_arena"), "a request has objects in its arena");
-    assert_eq!(["last", "first", "each"].map(|name| stores(&text, name)), [0, 0, 0]);
+    assert_eq!(["last", "first", "each", "current"].map(|name| stores(&text, name)), [0; 4]);
     assert!(stores(&text, "kept") > 0);
     let expected = format!("{REQUESTS} {} /pages/{REQUESTS} last of {REQUESTS}", REQUESTS * 40);
     assert_eq!(answer(program, BuildMode::Development, &HANDLERS[..2], REQUESTS, HANDLERS[2]), expected);
@@ -76,5 +88,5 @@ fn a_variable_that_nothing_reads_holds_nothing_of_a_request_that_ended() {
 fn a_debugger_sees_what_a_variable_that_nothing_reads_has() {
     let program = compiled(PROGRAM, &HANDLERS, true, BuildMode::Development);
     let text: String = program.modules.iter().map(print).collect();
-    assert!(["last", "first", "each"].iter().all(|name| stores(&text, name) > 0));
+    assert!(["last", "first", "each", "current"].iter().all(|name| stores(&text, name) > 0));
 }
