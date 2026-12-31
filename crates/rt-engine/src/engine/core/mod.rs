@@ -82,6 +82,7 @@ pub mod pipe;
 pub mod polymorphic_temporary_buffer;
 pub mod posix;
 pub mod preempt;
+mod preempt_request;
 pub mod prefault;
 pub mod prefetch;
 pub mod print;

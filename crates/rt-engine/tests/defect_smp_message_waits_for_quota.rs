@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use rt_engine::engine::core::future::{Future, make_ready_future};
 use rt_engine::engine::core::preempt::need_preempt;
 use rt_engine::engine::core::reactor::later;
-use rt_engine::engine::core::smp::Smp;
+use rt_engine::engine::core::smp::{Smp, SmpSubmitToOptions};
 use rt_engine::engine_thread_test_case;
 
 /// The task quota the program runs with, in milliseconds.
@@ -80,6 +80,26 @@ engine_thread_test_case!(a_message_ends_the_run_of_tasks_of_a_busy_shard, {
         assert!(after < AFTER, "round {round}: the task ran {after:?} past the message");
     }
     assert!(early <= EARLY, "{early} of {ROUNDS} tasks stopped before their message was sent");
+});
+
+// The answer of a call that nobody waits for leaves the shard that called to its task: it is read at the next poll.
+engine_thread_test_case!(the_answer_of_a_detached_call_interrupts_nothing, {
+    let mut interrupted = 0;
+    for _ in 0..ROUNDS {
+        RUNNING.store(false, SeqCst);
+        let options = SmpSubmitToOptions::default().detached();
+        let call = Smp::submit_to_with(1, options, || -> Future<()> {
+            RUNNING.store(true, SeqCst);
+            make_ready_future(())
+        });
+        while !RUNNING.load(SeqCst) {
+            std::hint::spin_loop();
+        }
+        busy(BEFORE);
+        interrupted += usize::from(need_preempt());
+        call.get().unwrap();
+    }
+    assert!(interrupted <= EARLY, "{interrupted} of {ROUNDS} answers ended a run of tasks");
 });
 
 pub(crate) fn main() {

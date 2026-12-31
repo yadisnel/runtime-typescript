@@ -124,12 +124,21 @@ pub struct SmpSubmitToOptions {
     /// Deadline for waiting on the service group before the call is processed by the remote shard;
     /// it does not bound the time the call takes to run there.
     pub timeout: SmpTimeoutTimePoint,
+    /// Whether the caller waits for the call. The answer of one that nobody waits for does not end the run of tasks of
+    /// the calling shard: it is read when the shard next polls its queues.
+    pub is_awaited: bool,
 }
 
 impl SmpSubmitToOptions {
     /// Returns options with `service_group` and `timeout`.
     pub fn new(service_group: SmpServiceGroup, timeout: SmpTimeoutTimePoint) -> Self {
-        Self { service_group, timeout }
+        Self { service_group, timeout, is_awaited: true }
+    }
+
+    /// Returns these options for a call that nobody waits for.
+    #[must_use]
+    pub fn detached(self) -> Self {
+        Self { is_awaited: false, ..self }
     }
 }
 
@@ -347,19 +356,21 @@ pub(crate) struct WorkItemBase {
     _task: crate::engine::core::task::TaskBase,
     vtable: &'static WorkItemVTable,
     ssg: SmpServiceGroup,
+    is_awaited: bool,
 }
 
 impl WorkItemBase {
     /// Returns the header of a work item of type `T` (whose first field it is) in service group
     /// `ssg`, scheduled in the current scheduling group.
     #[inline]
-    pub fn new<T: WorkItem>(ssg: SmpServiceGroup) -> Self {
+    pub fn new<T: WorkItem>(ssg: SmpServiceGroup, is_awaited: bool) -> Self {
         Self {
             _task: crate::engine::core::task::TaskBase::new::<T>(
                 crate::engine::core::scheduling::current_scheduling_group(),
             ),
             vtable: const { &WorkItemVTable::of::<T>() },
             ssg,
+            is_awaited,
         }
     }
 }
@@ -432,6 +443,16 @@ impl WorkItemPtr {
     pub unsafe fn ssg(self) -> SmpServiceGroup {
         // SAFETY: by the caller; `ssg` is set at construction and never written again.
         unsafe { (*self.0.as_ptr()).ssg }
+    }
+
+    /// Returns whether the caller waits for the item.
+    ///
+    /// # Safety
+    /// As for [`ssg`](Self::ssg).
+    #[inline]
+    pub unsafe fn is_awaited(self) -> bool {
+        // SAFETY: as in ssg.
+        unsafe { (*self.0.as_ptr()).is_awaited }
     }
 
     /// Fails the caller's promise with `ex`.
@@ -566,10 +587,10 @@ where
     R: Futurize + 'static,
     R::Output: Send,
 {
-    /// Returns the item that runs `func` through `queue` in service group `ssg`.
-    pub fn new(queue: *mut SmpMessageQueue, ssg: SmpServiceGroup, func: F) -> Self {
+    /// Returns the item that runs `func` through `queue` with the service group of `options`.
+    pub fn new(queue: *mut SmpMessageQueue, options: SmpSubmitToOptions, func: F) -> Self {
         Self {
-            _base: WorkItemBase::new::<Self>(ssg),
+            _base: WorkItemBase::new::<Self>(options.service_group, options.is_awaited),
             _queue: queue,
             _func: Some(func),
             _result: None,
@@ -729,8 +750,7 @@ impl SmpMessageQueue {
     {
         let _guard =
             crate::engine::util::critical_alloc_section::memory::ScopedCriticalAllocSection::new();
-        let wi =
-            HostBox::into_raw(HostBox::new(AsyncWorkItem::new(this, options.service_group, func)));
+        let wi = HostBox::into_raw(HostBox::new(AsyncWorkItem::new(this, options, func)));
         // SAFETY: `wi` was just allocated and is not shared yet; the sending side is this
         // shard's by the caller.
         unsafe {

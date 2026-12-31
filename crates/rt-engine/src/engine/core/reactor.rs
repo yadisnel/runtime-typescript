@@ -58,6 +58,7 @@ use crate::engine::core::memory;
 use crate::engine::core::metrics;
 use crate::engine::core::posix::{FileDesc, PosixThread, throw_system_error_on};
 use crate::engine::core::preempt::internal::PreemptionMonitor;
+use crate::engine::core::preempt_request::PreemptRequest;
 /// The backend interface and selector.
 pub use crate::engine::core::reactor_backend::{ReactorBackend, ReactorBackendSelector};
 /// The reactor configuration.
@@ -412,6 +413,11 @@ impl SchedTimePoint {
             <SteadyClockType as crate::engine::core::timer::Clock>::now(),
         ))
     }
+    /// The time of the last update of [`LowresClock`], which is of the same clock.
+    #[inline]
+    pub(crate) fn last_update() -> Self {
+        SchedTimePoint(LowresClock::now().nanos_since_epoch())
+    }
     /// The time since the clock's epoch.
     #[inline]
     pub const fn time_since_epoch(self) -> SchedDuration {
@@ -513,8 +519,8 @@ pub struct Reactor {
     /// The eventfd another shard writes to end the reactor's run of tasks at their next
     /// preemption check (see [`Reactor::preempt_from`]).
     pub(crate) _preempt_eventfd: FileDesc,
-    /// Whether a shard asked for that since the reactor last polled its queues between shards.
-    pub(crate) _preempt_asked: CacheAligned<AtomicBool>,
+    /// Whether a shard asked for that, and whether it has to.
+    pub(crate) _preempt_request: CacheAligned<PreemptRequest>,
     /// The task-quota timer.
     pub(crate) _task_quota_timer: FileDesc,
     /// The I/O backend, in a node whose address is the
@@ -3003,7 +3009,7 @@ impl Reactor {
                     _cfg: cfg,
                     _notify_eventfd: FileDesc::eventfd(0, EFD_CLOEXEC)?,
                     _preempt_eventfd: FileDesc::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)?,
-                    _preempt_asked: CacheAligned(AtomicBool::new(false)),
+                    _preempt_request: CacheAligned(PreemptRequest::new()),
                     _task_quota_timer: FileDesc::timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC)?,
                     _backend: None,
                     _active_sigmask: SigsetT::default(),
@@ -6052,7 +6058,9 @@ impl Reactor {
     /// crossings of a write). The eventfd is polled in the reactor's preemption context, so
     /// writing it makes [`need_preempt`](crate::engine::core::preempt::need_preempt) true
     /// there, as the task-quota timer does. One request stands until the reactor polls its
-    /// queues ([`Smp::poll_queues`] takes it back): the shards that ask meanwhile write nothing.
+    /// queues ([`Smp::poll_queues`] takes it back): the shards that ask meanwhile write nothing,
+    /// and neither does one that finds the reactor between two runs of tasks, where it polls
+    /// its queues anyway (see [`PreemptRequest`]).
     /// The epoll backend, which has no preemption context, polls the eventfd in its timer thread,
     /// which raises the same request.
     ///
@@ -6060,18 +6068,13 @@ impl Reactor {
     /// `this` points to a live reactor.
     pub(crate) unsafe fn preempt_from(this: *const Self) {
         // SAFETY: as in `wakeup_from`.
-        let (asked, fd) = unsafe {
+        let (request, fd) = unsafe {
             (
-                &(*std::ptr::addr_of!((*this)._preempt_asked)).0,
+                &(*std::ptr::addr_of!((*this)._preempt_request)).0,
                 (*std::ptr::addr_of!((*this)._preempt_eventfd)).get(),
             )
         };
-        // With the store in `poll_queues`, a store and then a load on each side with a full
-        // barrier between them: this shard queued its message and now reads the request, the
-        // reactor takes the request back and then reads its queues. Either this shard sees the
-        // request taken back and asks again, or the poll that took it back finds the message.
-        std::sync::atomic::fence(Ordering::SeqCst);
-        if asked.swap(true, Ordering::SeqCst) {
+        if !request.ask() {
             return;
         }
         let one: u64 = 1;
@@ -6306,9 +6309,13 @@ impl Reactor {
             // spent running tasks is never counted as idle.
             (*this).end_idle();
             Self::reset_preemption_monitor(this);
-            LowresClock::update();
-
+            // From here on a shard that sends something interrupts the run; what one sent since
+            // the last poll without interrupting anything is read now.
+            if (*std::ptr::addr_of!((*this)._preempt_request)).0.start_running() {
+                Smp::drain_queues();
+            }
             let mut t_run_completed = Self::now();
+            LowresClock::update_to(t_run_completed.time_since_epoch().count());
             // STAP_PROBE(engine, reactor_run_tasks_start);
             (*this).cpu_stall_detector().start_task_run(t_run_completed)?;
             loop {
@@ -6644,7 +6651,8 @@ impl Reactor {
                     (*this).end_idle();
                     idle_poll_start = None;
                 } else {
-                    let t = Self::now();
+                    // The clock was read before the poll, which found nothing and took no time to speak of.
+                    let t = SchedTimePoint::last_update();
                     (*this).mark_idle(t);
                     let poll_start = *idle_poll_start.get_or_insert(t);
                     // we can't run check_for_work(), because that can run tasks in the context
@@ -7139,14 +7147,25 @@ impl SmpMessageQueue {
         // Published at once, as the requests are (see `submit_item`).
         // SAFETY: by the caller; `_completed_fifo` belongs to the receiving side.
         unsafe {
+            let is_awaited = item.is_awaited();
             (*this)._completed_fifo.push(item);
-            Self::flush_response_batch(this);
+            Self::push_responses(this, is_awaited);
         }
     }
 
     /// # Safety
     /// As for [`SmpMessageQueue::respond`] (without the item).
     pub(crate) unsafe fn flush_response_batch(this: *mut Self) {
+        // SAFETY: by the caller.
+        unsafe { Self::push_responses(this, true) };
+    }
+
+    /// Publishes the responses. The calling shard is woken up if it sleeps, and interrupted if it runs tasks when
+    /// `is_awaited`.
+    ///
+    /// # Safety
+    /// As for [`SmpMessageQueue::flush_response_batch`].
+    unsafe fn push_responses(this: *mut Self, is_awaited: bool) {
         // SAFETY: by the caller; `_completed_fifo` is a receiving-side field and `_completed`
         // is shared by `&`.
         unsafe {
@@ -7157,7 +7176,11 @@ impl SmpMessageQueue {
                 if pushed == 0 {
                     return;
                 }
-                completed.maybe_wakeup();
+                if is_awaited {
+                    completed.maybe_wakeup();
+                } else {
+                    completed.wakeup();
+                }
                 fifo.drain(..pushed);
             }
         }
@@ -7403,20 +7426,24 @@ impl SmpMessageQueue {
 }
 
 impl LfQueue {
-    /// Wakes the consuming reactor if it sleeps.
+    /// Wakes the consuming reactor if it sleeps. Gives whether it slept.
+    pub(crate) fn wakeup(&self) -> bool {
+        // SAFETY: the remote reactor outlives the queues between shards.
+        unsafe { Reactor::wakeup_from(self.remote.remote) }
+    }
+
+    /// Wakes the consuming reactor if it sleeps, and asks it to end its run of tasks if it does not.
     pub(crate) fn maybe_wakeup(&self) {
         // Called after lf_queue_base::push().
         //
         // This is read-after-write, which wants memory_order_seq_cst: the barrier is in
         // `Reactor::wakeup_from`, before it reads whether the reactor sleeps. The original
         // leaves it out here and has the sleeper issue it for the whole process.
-        // SAFETY: the remote reactor outlives the queues between shards.
-        unsafe {
-            // One that is awake is asked to poll its queues before its running tasks use up
-            // their quota.
-            if !Reactor::wakeup_from(self.remote.remote) {
-                Reactor::preempt_from(self.remote.remote);
-            }
+        // One that is awake is asked to poll its queues before its running tasks use up
+        // their quota.
+        if !self.wakeup() {
+            // SAFETY: as in `wakeup`.
+            unsafe { Reactor::preempt_from(self.remote.remote) };
         }
     }
 }
@@ -9287,16 +9314,17 @@ impl Smp {
     /// Polls this shard's inter-shard queues: runs received requests and returned
     /// completions; returns `true` if any work was done.
     pub fn poll_queues() -> bool {
-        let mut got: usize = 0;
-        let me = crate::engine::core::shard_id::this_shard_id();
         // The request of another shard to poll ([`Reactor::preempt_from`]) is taken back before
         // the queues are read: a message queued after this asks again.
         // SAFETY: on this shard's reactor thread; only the atomic is reached.
-        let asked = unsafe { &(*std::ptr::addr_of!((*engine())._preempt_asked)).0 };
-        if asked.load(Ordering::Relaxed) {
-            asked.store(false, Ordering::SeqCst);
-            std::sync::atomic::fence(Ordering::SeqCst);
-        }
+        unsafe { (*std::ptr::addr_of!((*engine())._preempt_request)).0.take_back() };
+        Self::drain_queues()
+    }
+
+    /// Runs the requests received and the completions returned; returns `true` if there was any.
+    fn drain_queues() -> bool {
+        let mut got: usize = 0;
+        let me = crate::engine::core::shard_id::this_shard_id();
         for i in 0..Smp::count() {
             if me != i {
                 // SAFETY: the matrix is installed on every reactor thread before it polls;

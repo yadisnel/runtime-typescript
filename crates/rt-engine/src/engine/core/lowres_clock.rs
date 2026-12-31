@@ -183,7 +183,12 @@ thread_local! {
     // Const-initialized so that reads need no lazy-initialization guard.
     static LOWRES_NOW: Cell<i64> = const { Cell::new(0) };
     static LOWRES_SYSTEM_NOW: Cell<i64> = const { Cell::new(0) };
+    // When the wall clock was last read, by the steady one.
+    static SYSTEM_READ_AT: Cell<i64> = const { Cell::new(i64::MIN) };
 }
+
+/// The nanoseconds between two readings of the wall clock.
+const WALL_CLOCK_PERIOD: i64 = 1_000_000;
 
 #[repr(C)]
 struct Timespec {
@@ -237,8 +242,24 @@ impl LowresClock {
     /// Refreshes both low-resolution clocks of this thread.
     #[inline]
     pub fn update() {
-        LOWRES_NOW.with(|n| n.set(steady_clock_now_ns()));
-        LOWRES_SYSTEM_NOW.with(|n| n.set(system_clock_now_ns()));
+        Self::update_to(steady_clock_now_ns());
+    }
+
+    /// Refreshes both low-resolution clocks of this thread, for a caller that has just read the steady clock of the
+    /// operating system, which said `now`, in nanoseconds.
+    ///
+    /// The two advance together, so the wall clock is read again only when [`WALL_CLOCK_PERIOD`] has passed: a loop that
+    /// refreshes them all the time does not read two clocks in each turn, and a change of the wall clock is seen that
+    /// much later.
+    #[inline]
+    pub fn update_to(now: i64) {
+        let before = LOWRES_NOW.replace(now);
+        if now.saturating_sub(SYSTEM_READ_AT.get()) >= WALL_CLOCK_PERIOD {
+            SYSTEM_READ_AT.set(now);
+            LOWRES_SYSTEM_NOW.set(system_clock_now_ns());
+        } else {
+            LOWRES_SYSTEM_NOW.set(LOWRES_SYSTEM_NOW.get() + (now - before));
+        }
     }
 }
 

@@ -3,7 +3,7 @@
 use rt_abi::parcel::Parcel;
 use rt_abi::smp_entry::{Host, lost, receive, set_host};
 
-use crate::submit::try_submit_to;
+use crate::submit::notify;
 use crate::{CoreId, core_count, core_id, spawn};
 
 /// Gives the messages their host, before the cores start.
@@ -13,7 +13,7 @@ pub(crate) fn install() {
 
 /// What came runs in a turn of its own there: the core may be in one of its program now.
 fn send(core: u32, parcel: Parcel) {
-    let sent = try_submit_to(CoreId(core), move || {
+    let sent = notify(CoreId(core), move || {
         spawn(async move { receive(parcel, crate::turns::run_microtasks) });
     });
     spawn(async move {

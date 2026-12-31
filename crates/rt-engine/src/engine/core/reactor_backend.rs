@@ -45,6 +45,7 @@ use crate::engine::core::linux_aio::internal::{
 use crate::engine::core::posix::{self, FileDesc, Itimerspec, Timespec, make_sigset_mask};
 use crate::engine::core::preempt::internal::PreemptionMonitor;
 use crate::engine::core::preempt::need_preempt;
+use crate::engine::core::preempt_request::PreemptRequest;
 use crate::engine::core::reactor::internal_preempt::set_need_preempt_var;
 use crate::engine::core::reactor::{
     IoCompletion, IoCompletionImpl, Reactor, SigsetT, engine_logger, hrtimer_signal,
@@ -2227,7 +2228,7 @@ struct EpollTimerThreadState {
     preempt_eventfd: i32,
     /// Whether the request of `preempt_eventfd` still stands: the reactor takes it back when it
     /// polls its queues (see `Reactor::preempt_from`).
-    preempt_asked: *const AtomicBool,
+    preempt_request: *const PreemptRequest,
     dying: *const AtomicBool,
     highres_timer_pending: *const AtomicBool,
     preemption_monitor: *const PreemptionMonitor,
@@ -2310,7 +2311,7 @@ impl EpollTimerThreadState {
                 // A request the reactor already took back, by polling its queues after the
                 // other shard wrote, would stop the next task for nothing.
                 // SAFETY: see the type's contract.
-                preempt |= unsafe { (*self.preempt_asked).load(Ordering::SeqCst) };
+                preempt |= unsafe { (*self.preempt_request).is_asked() };
             }
             if pfds[1].revents & POLL_IN != 0 {
                 Self::read_counter(self.steady_clock_timer);
@@ -2887,7 +2888,7 @@ impl ReactorBackendEpoll {
                 task_quota_timer: (*r)._task_quota_timer.get(),
                 steady_clock_timer: (*this)._steady_clock_timer_timer_thread.get(),
                 preempt_eventfd: (*r)._preempt_eventfd.get(),
-                preempt_asked: std::ptr::addr_of!((*r)._preempt_asked.0),
+                preempt_request: std::ptr::addr_of!((*r)._preempt_request.0),
                 dying: std::ptr::addr_of!((*r)._dying),
                 highres_timer_pending: std::ptr::addr_of!((*this)._highres_timer_pending),
                 preemption_monitor: std::ptr::addr_of!((*r)._preemption_monitor),

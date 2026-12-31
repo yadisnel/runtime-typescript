@@ -4,7 +4,7 @@
 use std::future::Future as StdFuture;
 
 use rt_engine::engine::core::future::make_ready_future;
-use rt_engine::engine::core::smp::Smp;
+use rt_engine::engine::core::smp::{Smp, SmpSubmitToOptions};
 
 use crate::{CoreId, core_count};
 
@@ -21,7 +21,7 @@ pub fn submit_to<T: Send + 'static>(
     core: CoreId,
     f: impl FnOnce() -> T + Send + 'static,
 ) -> impl StdFuture<Output = T> {
-    let answer = try_submit_to(core, f);
+    let answer = submit_with(SmpSubmitToOptions::default(), core, f);
     async move {
         match answer.await {
             Ok(value) => value,
@@ -30,17 +30,26 @@ pub fn submit_to<T: Send + 'static>(
     }
 }
 
-/// [`submit_to`], with an error when the runtime stops before `core` answers.
+/// Runs `f` on `core` for a core that goes on without its answer, which does not interrupt the code that runs. The future
+/// says whether the runtime stopped before `core` ran it.
 ///
 /// # Panics
 ///
 /// Outside a core thread and for a core the runtime does not have.
-pub(crate) fn try_submit_to<T: Send + 'static>(
+pub(crate) fn notify(
+    core: CoreId,
+    f: impl FnOnce() + Send + 'static,
+) -> impl StdFuture<Output = Result<(), CoreStopped>> {
+    submit_with(SmpSubmitToOptions::default().detached(), core, f)
+}
+
+fn submit_with<T: Send + 'static>(
+    options: SmpSubmitToOptions,
     core: CoreId,
     f: impl FnOnce() -> T + Send + 'static,
 ) -> impl StdFuture<Output = Result<T, CoreStopped>> {
     let cores = core_count();
     assert!(core.0 < cores, "submit_to: {core} is not a core of the runtime, which has {cores}");
-    let answer = Smp::submit_to(core.0, move || make_ready_future(f()));
+    let answer = Smp::submit_to_with(core.0, options, move || make_ready_future(f()));
     async move { answer.await.map_err(|error| CoreStopped(format!("{error:?}"))) }
 }
