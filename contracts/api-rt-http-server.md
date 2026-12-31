@@ -1,6 +1,7 @@
 # Contract: `rt:http` server
 
-Exports of `rt:http` for serving. [Server functions](api-server-functions.md) have `query`, `action`, `stream` and `task`.
+Exports of `rt:http` for serving. [Server functions](api-server-functions.md) have `query`, `action`, `stream` and `task`,
+and [the cookies](api-rt-http-cookies.md) have a page of their own.
 
 ### `serve`
 
@@ -360,93 +361,6 @@ waitUntil(p: Promise<unknown>): void;
 
 Keeps the request alive until `p` ends, after its answer has gone to the client. It ends at the time limit of the request,
 which aborts `ctx.signal` and stops the operations of `rt:net`, `rt:fs` and the like that are left; a timer goes on. An error of `p` goes to the log.
-
-### `Cookies`
-
-```ts
-private constructor();
-```
-
-The cookies of a request, and those of its answer. What is set or deleted is read at once.
-
-### `Cookies.of`
-
-```ts
-static of(request: Headers, answer: Headers): Cookies;
-```
-
-The cookies of a request with the headers `request`. What is set goes to the headers `answer`. `ctx.cookies` is the one of
-its request.
-
-### `Cookies.prototype.get`
-
-```ts
-get(name: string): string | undefined;
-```
-
-The value of the first one with that name.
-
-### `Cookies.prototype.getAll`
-
-```ts
-getAll(): [string, string][];
-```
-
-A copy of all of them, in the order of the request; those that are set go at the end.
-
-### `Cookies.prototype.set`
-
-```ts
-set(name: string, value: string, options?: CookieOptions): void;
-```
-
-Defaults `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` (principle VI). The one set before with the same name, path and domain is
-replaced. It refuses what `serializeCookie` does.
-
-### `Cookies.prototype.delete`
-
-```ts
-delete(name: string, options?: { path?: string; domain?: string }): void;
-```
-
-The answer tells the browser to delete the one it keeps with that path and that domain.
-
-### `parseCookie`
-
-```ts
-function parseCookie(header: string): [string, string][];
-```
-
-The names and the values of a `Cookie`, in order (RFC 6265). A value goes without its quotes, and decoded when
-`decodeURIComponent` can read it. What has no `=` or no name is left out.
-
-### `serializeCookie`
-
-```ts
-function serializeCookie(name: string, value: string, options?: CookieOptions): string;
-```
-
-The value of a `Set-Cookie`. A value with a sign that no cookie has goes as `encodeURIComponent` writes it. It throws a
-`TypeError` with the code `ERR_COOKIE` for a name that is no token, an attribute with a control character or a `;`, an
-invalid date, and a cookie that browsers refuse: `sameSite: "none"` or `partitioned` without `secure`, or a name with the
-prefix `__Secure-` or `__Host-` that does not keep what the prefix says.
-
-### `CookieOptions`
-
-```ts
-interface CookieOptions {
-  domain?: string;
-  path?: string;
-  expires?: Date;
-  maxAge?: Duration;
-  secure?: boolean;
-  httpOnly?: boolean;
-  sameSite?: "strict" | "lax" | "none";
-  partitioned?: boolean;
-}
-```
-
-The attributes of a cookie. `path` is `/` by default, `sameSite` is `lax`, and `secure` and `httpOnly` are `true`.
 
 ### `cors`
 

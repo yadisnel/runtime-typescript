@@ -17,7 +17,7 @@ mod library;
 use library::{checked, modules, root, split};
 
 /// Each contract, with the modules that export what it declares.
-const CONTRACTS: [(&str, &[&str]); 49] = [
+const CONTRACTS: [(&str, &[&str]); 50] = [
     ("api-rt-comptime.md", &["comptime"]),
     ("api-rt-num.md", &["num"]),
     ("api-rt-collections.md", &["collections"]),
@@ -33,6 +33,7 @@ const CONTRACTS: [(&str, &[&str]); 49] = [
     ("api-rt-fs.md", &["fs"]),
     ("api-rt-net.md", &["net"]),
     ("api-rt-http-server.md", &["http"]),
+    ("api-rt-http-cookies.md", &["http"]),
     ("api-rt-http-client.md", &["http"]),
     ("api-rt-sse.md", &["sse"]),
     ("api-rt-ws.md", &["ws"]),
