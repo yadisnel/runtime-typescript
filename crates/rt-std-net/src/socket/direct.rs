@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::future::{Ready, poll_fn, ready};
 use std::io::{self, Read, Write};
-use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::pin::pin;
@@ -67,7 +67,7 @@ fn unix_place(address: &std::os::unix::net::SocketAddr) -> Place {
 }
 
 impl Stream {
-    pub(crate) fn connect(to: SocketAddr, from: Option<IpAddr>, wait: Option<Duration>) -> io::Result<Self> {
+    pub(crate) fn connect(to: SocketAddr, from: Option<SocketAddr>, wait: Option<Duration>) -> io::Result<Self> {
         // The standard library chooses the address of this side.
         if from.is_some() {
             return Err(io::ErrorKind::Unsupported.into());

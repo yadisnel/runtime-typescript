@@ -9,7 +9,7 @@ mod udp;
 
 use std::future::ready;
 use std::io;
-use std::net::{IpAddr, Shutdown, SocketAddr};
+use std::net::{Ipv6Addr, Shutdown, SocketAddr};
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
@@ -21,6 +21,11 @@ pub(crate) use direct::at_once;
 pub use direct::patiently;
 pub(crate) use secured::Stream as Secured;
 pub(crate) use udp::{Datagrams, interface_number};
+
+/// An address of IPv6 and its zone, of a text that has both.
+pub(crate) fn split_zone(text: &str) -> Option<(&str, &str)> {
+    text.split_once('%').filter(|(address, zone)| address.parse::<Ipv6Addr>().is_ok() && !zone.is_empty())
+}
 
 /// Where a side of a connection is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,11 +77,11 @@ pub(crate) enum Stream {
 
 impl Stream {
     /// Connects to `to`, from the address `from` when it is given, and stops after `wait`.
-    pub(crate) async fn connect(to: SocketAddr, from: Option<IpAddr>, wait: Option<Duration>) -> io::Result<Self> {
+    pub(crate) async fn connect(to: SocketAddr, from: Option<SocketAddr>, wait: Option<Duration>) -> io::Result<Self> {
         #[cfg(target_os = "linux")]
         if engine_is_ready() {
             // Whoever waits for the connection drops it after `wait`.
-            return core::Stream::connect(to, from.map(|from| SocketAddr::new(from, 0))).await.map(Self::Core);
+            return core::Stream::connect(to, from).await.map(Self::Core);
         }
         ready(direct::Stream::connect(to, from, wait)).await.map(|stream| Self::Direct(Rc::new(stream)))
     }

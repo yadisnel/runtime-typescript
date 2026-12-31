@@ -39,6 +39,8 @@ fn entropy() -> io::Result<[u8; ENTROPY_LEN]> {
 impl Stream {
     /// Starts TLS with the server `name`. The connection `under` is the caller's to close when this fails.
     pub(crate) async fn connect(under: super::Stream, client: Rc<Client>, name: &str) -> io::Result<Self> {
+        // The zone says how to reach the server from here, and no certificate has it.
+        let name = super::split_zone(name).map_or(name, |(address, _)| address);
         let session = client.session(name);
         let state = Connection::client(Arc::clone(&client.config), Some(name), now_ms(), &entropy()?, session);
         Self::start(under, Box::new(state.map_err(io::Error::other)?), Some((client, name.to_owned()))).await

@@ -13,7 +13,7 @@ use rt_engine::engine::core::reactor::engine_is_ready;
 use crate::calls::{Given, OPEN, Operation};
 use crate::error::NetError;
 use crate::link::Check;
-use crate::socket::{Listener, Listening, Place, Stream, interface_number};
+use crate::socket::{Listener, Listening, Place, Stream, interface_number, split_zone};
 use crate::{connect as eyeballs, names};
 
 /// Adds a place to an answer.
@@ -86,7 +86,7 @@ pub(crate) async fn limited<T>(
 }
 
 /// The place at `port` of an address, in the scope of its zone.
-fn place_at(address: IpAddr, port: u16, scope: u32) -> SocketAddr {
+pub(crate) fn place_at(address: IpAddr, port: u16, scope: u32) -> SocketAddr {
     match address {
         IpAddr::V6(v6) => SocketAddrV6::new(v6, port, 0, scope).into(),
         IpAddr::V4(_) => SocketAddr::new(address, port),
@@ -94,21 +94,21 @@ fn place_at(address: IpAddr, port: u16, scope: u32) -> SocketAddr {
 }
 
 /// A host without its zone, and the number of the zone: `fe80::1%eth0` is an address of the interface `eth0`.
-fn without_zone(host: &str) -> io::Result<(&str, u32)> {
-    match host.split_once('%') {
-        Some((address, zone)) if address.parse::<IpAddr>().is_ok_and(|ip| ip.is_ipv6()) => {
-            Ok((address, interface_number(zone)?))
-        }
-        _ => Ok((host, 0)),
-    }
+pub(crate) fn without_zone(host: &str) -> io::Result<(&str, u32)> {
+    split_zone(host).map_or(Ok((host, 0)), |(address, zone)| Ok((address, interface_number(zone)?)))
+}
+
+/// The place at `port` of the text of an address.
+fn read_place(text: &str, port: u16) -> io::Result<SocketAddr> {
+    let (address, scope) = without_zone(text)?;
+    let ip = address.parse().map_err(|_| io::ErrorKind::AddrNotAvailable)?;
+    Ok(place_at(ip, port, scope))
 }
 
 /// The address and the port to listen on.
 pub(crate) fn local(given: &mut Arguments, syscall: &'static str) -> Result<SocketAddr, NetError> {
     let (text, port) = (given.text(), given.given().unwrap_or_default());
-    let (address, scope) = without_zone(&text).map_err(NetError::of(syscall, &text))?;
-    let ip = address.parse().map_err(|_| io::ErrorKind::AddrNotAvailable.into());
-    Ok(place_at(ip.map_err(NetError::of(syscall, &text))?, port, scope))
+    read_place(&text, port).map_err(NetError::of(syscall, &text))
 }
 
 /// Where and how to connect.
@@ -117,7 +117,8 @@ pub(crate) struct Target {
     port: u16,
     /// How long the program waits.
     pub(crate) wait: Option<Duration>,
-    from: Option<IpAddr>,
+    /// The address of this side, with port 0.
+    from: Option<SocketAddr>,
     no_delay: bool,
     idle: Option<Duration>,
     check: Option<Check>,
@@ -133,8 +134,7 @@ impl Target {
     pub(crate) fn of(given: &mut Arguments) -> Result<Self, NetError> {
         let (host, port, wait) = (given.text(), given.given().unwrap_or_default(), time(given));
         let from = Some(given.text()).filter(|from| !from.is_empty());
-        let unusable = |_| NetError::of("bind", &host)(io::ErrorKind::AddrNotAvailable.into());
-        let from = from.map(|from| from.parse()).transpose().map_err(unusable)?;
+        let from = from.map(|from| read_place(&from, 0).map_err(NetError::of("bind", &from))).transpose()?;
         Ok(Self { port, wait, from, no_delay: given.flag(), idle: time(given), host, check: None })
     }
 

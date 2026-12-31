@@ -8,6 +8,7 @@ use crate::calls::Given;
 use crate::dns::message::{Data, Type};
 use crate::dns::{Error, Family};
 use crate::names;
+use crate::socket::split_zone;
 
 /// The types in the order of `std/net/dns.ts`.
 const TYPES: [Type; 6] = [Type::A, Type::Aaaa, Type::Cname, Type::Mx, Type::Txt, Type::Srv];
@@ -23,6 +24,9 @@ pub(crate) async fn lookup(mut given: Arguments) -> Given {
         6 => Some(Family::V6),
         _ => None,
     };
+    if split_zone(&host).is_some() && family != Some(Family::V4) {
+        return Ok(texts(&[host]));
+    }
     names::lookup(&host, family).await.map(|found| texts(&found))
 }
 

@@ -1,6 +1,7 @@
 //! What the program asks of `tls`. The two sides wait for each other, so each one is a future of its own: one in each thread
 //! on the sockets of the system, and both in one core on the engine.
 
+use std::net::{IpAddr, Ipv6Addr};
 use std::sync::mpsc::Sender;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -53,7 +54,13 @@ impl Parties {
         let authority = Identity { certificate, key };
         let issued = |serial: u8, name: &str| {
             let key = PrivateKey::ed25519(&[serial; 32]);
-            let names = vec![GeneralName::Dns(name.to_owned()), GeneralName::Ip(vec![127, 0, 0, 1])];
+            let addresses = [IpAddr::from([127, 0, 0, 1]), Ipv6Addr::LOCALHOST.into()];
+            let bytes = |address: IpAddr| match address {
+                IpAddr::V4(v4) => v4.octets().to_vec(),
+                IpAddr::V6(v6) => v6.octets().to_vec(),
+            };
+            let addresses = addresses.map(|address| GeneralName::Ip(bytes(address)));
+            let names = [vec![GeneralName::Dns(name.to_owned())], addresses.to_vec()].concat();
             let params = CertificateParams { alt_names: names, ..params(serial, name) };
             let certificate = issue(&params, &key.public_key(), &authority.certificate, &authority.key);
             Identity { certificate: certificate.expect("a certificate"), key }
@@ -188,16 +195,16 @@ pub async fn ask_side(parties: &Parties, port: i64) {
     let numbers = [vec![plain, 5_000_000_000], wants.numbers()].concat();
     let mut first = waited(Operation::Upgrade, &numbers, &texts).await.expect("a handshake");
     assert_eq!((first.numbers[2], first.numbers[3], &first.numbers[5..8]), (4, port, &[1, 1, 1][..]));
-    let subject =
-        [LOCAL, LOCAL, "http/1.1", "CN=server.test", "CN=authority", "DNS:server.test", "IP Address:127.0.0.1"];
-    assert_eq!(first.texts, subject);
+    assert_eq!(first.texts[..5], [LOCAL, LOCAL, "http/1.1", "CN=server.test", "CN=authority"]);
+    assert_eq!(first.texts[5..], ["DNS:server.test", "IP Address:127.0.0.1", "IP Address:::1"]);
     let own = &parties.server.certificate;
     assert_eq!(first.numbers[8..], [own.not_before, own.not_after, i64::try_from(own.der().len()).expect("a length")]);
     let der = Answer { bytes: std::mem::take(&mut first.bytes), ..Answer::default() };
     assert_eq!(data(der), own.der());
     check_echo(first.numbers[0]).await;
 
-    let second = connect(port, &Wants { name: LOCAL, ..known() }).await.expect("a handshake");
+    // No certificate has the zone of an address.
+    let second = connect(port, &Wants { name: "::1%lo", ..known() }).await.expect("a handshake");
     let der = Answer { bytes: second.bytes, ..Answer::default() };
     assert_eq!(data(der), parties.renewed.certificate.der(), "the certificate changed for every configuration");
     check_echo(second.numbers[0]).await;
@@ -205,7 +212,7 @@ pub async fn ask_side(parties: &Parties, port: i64) {
     let unknown = connect(port, &Wants { name: NAME, ..Wants::default() }).await;
     assert_eq!(failure(unknown), error("ERR_TLS_CERT", "tls"));
 
-    let with_own = Wants { identity: Some(&parties.client), ..known() };
+    let with_own = Wants { name: LOCAL, identity: Some(&parties.client), ..known() };
     check_echo(connect(port, &with_own).await.expect("a handshake").numbers[0]).await;
     // In TLS 1.3 the client ends its handshake before the server says no.
     let refused = connect(port, &Wants { only_13: true, ..known() }).await.expect("its side of the handshake");

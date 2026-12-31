@@ -143,6 +143,12 @@ pub async fn check_udp() {
 
     now(Operation::SetTtl, &[one[0], 3], &[]).expect("changed");
     now(Operation::SetBroadcast, &[one[0], 1], &[]).expect("changed");
+    // The zone is not a part of the name that the DNS knows.
+    let nowhere = "fe80::1%no-such-interface";
+    let lost = serve(asked(Operation::Send, &[one[0], 9], &[nowhere], b"lost")).await;
+    assert_eq!(failure(lost), error("EADDRNOTAVAIL", "send"));
+    let connected = waited(Operation::ConnectDatagrams, &[one[0], 9], &[nowhere]).await;
+    assert_eq!(failure(connected), error("EADDRNOTAVAIL", "connect"));
     for joins in [1, 0] {
         now(Operation::SetMember, &[one[0], joins], &["224.0.0.251", LOCAL]).expect("changed");
     }
@@ -159,6 +165,8 @@ pub async fn check_names() {
     let lookup = async |host: &str, family: i64| waited(Operation::Lookup, &[family], &[host]).await;
     assert_eq!(lookup("localhost", 4).await.expect("addresses").texts, [LOCAL]);
     assert_eq!(lookup("::1", 0).await.expect("addresses").texts, ["::1"]);
+    assert_eq!(lookup("fe80::1%eth0", 6).await.expect("addresses").texts, ["fe80::1%eth0"]);
+    assert_eq!(failure(lookup("fe80::1%eth0", 4).await), error("ERR_DNS_NOTFOUND", "getaddrinfo"));
     assert_eq!(failure(lookup("a name", 0).await), error("ERR_DNS_NOTFOUND", "getaddrinfo"));
     let reversed = waited(Operation::Reverse, &[], &["not an address"]).await;
     assert_eq!(failure(reversed), error("ERR_DNS_NOTFOUND", "getaddrinfo"));
