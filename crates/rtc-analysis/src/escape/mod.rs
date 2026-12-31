@@ -13,6 +13,7 @@ mod lower_calls;
 pub mod ops;
 mod patterns;
 mod settled;
+mod summaries;
 pub mod summary;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,12 +21,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use rtc_types::ir::SymbolId;
 
 use crate::Options;
-use crate::escape::build::{Built, Following, MAX_FUNCTIONS_FOLLOWED, build};
+use crate::escape::build::{Built, Following, MAX_FUNCTIONS_FOLLOWED};
 use crate::escape::facts::Facts;
 use crate::escape::graph::{Label, Level, Life, Place, Reason, Var};
 use crate::escape::ops::{AllocationKind, CalleeOp, Flow, Op, SiteOp};
 use crate::escape::settled::Settled;
-use crate::escape::summary::Summary;
 use crate::graph::{components, targets_first};
 use crate::model::{FunctionId, FunctionKind, Model, Node};
 use crate::mono::THEN;
@@ -142,7 +142,7 @@ pub fn analyze_following(
     let served: BTreeSet<FunctionId> = facts.served.iter().map(|served| served.function).collect();
     let order = Order::new(&flows);
     let following = Following { served, most };
-    let built = summarize(model, reach, &flows, (&following, &order));
+    let built = summaries::summarize(model, reach, &flows, (&following, &order), workers);
     let settled = in_parallel(workers, built.len(), |id| Settled::new(&built[id].graph));
     let known = Known { model, built: &built, settled: &settled, flows: &flows };
     let mut down = Down {
@@ -227,31 +227,6 @@ impl Order {
         pending.remove(&next);
         Some(next)
     }
-}
-
-/// The graphs of every function, built until no summary changes. The summaries only grow, so the result is the same
-/// in any order.
-fn summarize(model: &Model<'_>, reach: &Reach, flows: &[Flow], (following, order): (&Following, &Order)) -> Vec<Built> {
-    let mut summaries = vec![Summary::default(); flows.len()];
-    let mut built = vec![Built::default(); flows.len()];
-    let mut dependents: Vec<BTreeSet<FunctionId>> = vec![BTreeSet::new(); flows.len()];
-    let mut pending: BTreeSet<usize> = reach.functions.iter().map(|id| order.places[*id]).collect();
-    let mut last = 0;
-    while let Some(place) = order.take(&mut pending, last) {
-        last = place;
-        let id = order.functions[place];
-        let mut graph = build(model, &flows[id], &summaries, following);
-        for (callee, _) in &graph.invocations {
-            dependents[*callee].insert(id);
-        }
-        let summary = Summary::new(&mut graph);
-        built[id] = graph;
-        if summary != summaries[id] {
-            summaries[id] = summary;
-            pending.extend(dependents[id].iter().map(|id| order.places[*id]));
-        }
-    }
-    built
 }
 
 /// What each function asks of its callers, and of the function that makes it for what it captures: what it stores in an

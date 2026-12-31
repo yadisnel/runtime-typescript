@@ -209,7 +209,7 @@ pub fn is_of_another(
 pub fn key_owners(model: &Model<'_>, class: ClassId) -> Vec<String> {
     let types = &model.program.types;
     let mut out = Vec::new();
-    for property in types.declared_properties(model.program.classes[class].instance) {
+    for property in model.properties_of(class) {
         let Type::Object { calls, .. } = types.get(property.ty) else { continue };
         for param in calls.iter().flat_map(|call| &call.type_params) {
             let owners = types.constraint(*param).map(|constraint| parameters(types, constraint));

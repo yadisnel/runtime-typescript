@@ -16,6 +16,7 @@ use crate::devirt::{Target, Targets};
 use crate::escape::facts::is_core_value;
 use crate::model::{Body, FunctionId, FunctionKind, Model, Named, Param, callee_member, member_name, peel};
 use crate::natives::{self, Native, Returned};
+use crate::parallel::{Here, Workers, in_parallel};
 use crate::reach::Reach;
 use crate::uses::NameUse;
 
@@ -76,15 +77,22 @@ struct Given {
 /// The purity of the functions `reach` found.
 #[must_use]
 pub fn purity(model: &Model<'_>, reach: &Reach, targets: &Targets) -> Purities {
-    purity_and_writers(model, reach, targets).0
+    purity_and_writers(model, reach, targets, &Here).0
 }
 
-/// The same, with the functions that write to an object they are given, which a pure one may do.
+/// The same, with the functions that write to an object they are given, which a pure one may do. `workers` read the
+/// functions.
 #[must_use]
-pub fn purity_and_writers(model: &Model<'_>, reach: &Reach, targets: &Targets) -> (Purities, BTreeSet<FunctionId>) {
+pub fn purity_and_writers(
+    model: &Model<'_>,
+    reach: &Reach,
+    targets: &Targets,
+    workers: &dyn Workers,
+) -> (Purities, BTreeSet<FunctionId>) {
     let protocols = protocols(model);
-    let own = |id: &FunctionId| (*id, own_effects(model, *id, targets, &protocols));
-    let mut effects: BTreeMap<FunctionId, Effects> = reach.functions.iter().map(own).collect();
+    let functions: Vec<FunctionId> = reach.functions.iter().copied().collect();
+    let own = in_parallel(workers, functions.len(), |at| own_effects(model, functions[at], targets, &protocols));
+    let mut effects: BTreeMap<FunctionId, Effects> = functions.into_iter().zip(own).collect();
     // What a function does grows with what it calls, so this ends.
     loop {
         let mut changed = false;

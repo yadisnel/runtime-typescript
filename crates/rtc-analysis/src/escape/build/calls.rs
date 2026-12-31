@@ -34,7 +34,7 @@ impl Builder<'_, '_> {
 
     /// Runs function `id` with the arguments of `call`: its summary, with its places at the nodes of this graph.
     pub(super) fn invoke(&mut self, index: usize, id: FunctionId, call: &CallOp, callee: Option<Var>) {
-        let summary = &self.summaries[id];
+        let summary = (self.summaries)(id);
         let info = &self.model.functions[id];
         let mut nodes: BTreeMap<Label, Var> = BTreeMap::new();
         for label in summary.labels() {
@@ -71,7 +71,7 @@ impl Builder<'_, '_> {
             places.insert(Place { label: *label, content: false }, *node);
             places.insert(Place { label: *label, content: true }, self.graph().content(*node));
         }
-        let summary = &self.summaries[id];
+        let summary = (self.summaries)(id);
         summary.apply(self.graph(), &places);
         let at = self.invocations.len();
         let nodes = invocation.nodes.clone();
@@ -121,7 +121,7 @@ impl Builder<'_, '_> {
         let environment = self.graph().content(value);
         let is_arrow = self.model.functions[id].kind == FunctionKind::Arrow;
         let mut nodes = BTreeMap::new();
-        for label in self.summaries[id].labels() {
+        for label in (self.summaries)(id).labels() {
             let is_held = matches!(label, Label::Captured(_)) || label == Label::This && is_arrow;
             nodes.insert(label, if is_held { environment } else { self.graph().node() });
         }

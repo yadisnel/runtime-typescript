@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_swc::ast::{Expr, Prop, PropName, PropOrSpread};
-use rtc_types::intern::{Property, Type, TypeId};
+use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::Options;
@@ -44,8 +44,8 @@ pub struct Facts {
     written: BTreeSet<String>,
     /// Whether a property is written by a key whose names are not known.
     writes_any: bool,
-    /// The classes with instances, each with the properties of those.
-    instantiated: BTreeMap<ClassId, Vec<Property>>,
+    /// The classes with instances.
+    instantiated: BTreeSet<ClassId>,
     /// The classes with instances that have a method or an accessor of each name, their own or of an ancestor.
     members: BTreeMap<String, BTreeSet<ClassId>>,
     /// The methods whose type says that they give a promise.
@@ -75,7 +75,7 @@ impl Facts {
             captures: vec![BTreeSet::new(); model.functions.len()],
             captures_this: arrows_with_this(model),
             captures_object: accessors_with_this(model),
-            instantiated: reach.instantiated.iter().map(|class| (*class, properties_of(model, *class))).collect(),
+            instantiated: reach.instantiated.clone(),
             promising: promising(model),
             served: served::find(model),
             unread: unread::find(model, reach, options.debugger),
@@ -279,7 +279,7 @@ impl Facts {
         let Some(ty) = ty.filter(|ty| self.is_instance(model, *ty)) else { return false };
         let admitted = admits(types, ty);
         let is_of = |class: ClassId| {
-            admitted.object(types, &properties_of(model, class))
+            admitted.object(types, model.properties_of(class))
                 && model.method(class, name, FunctionKind::Method, false).is_some()
         };
         self.instances(model, Some(ty)).next().is_none()
@@ -292,14 +292,15 @@ impl Facts {
         let admitted = ty.map(|ty| admits(types, ty));
         let is_callable = ty.is_some_and(|ty| is_function(types, ty));
         let instances = self.instantiated.iter().filter(move |_| !is_callable);
-        let fitting = instances.filter(move |(_, own)| admitted.as_ref().is_none_or(|a| a.object(types, own)));
-        fitting.map(|(class, _)| *class)
+        let fits =
+            move |class: &ClassId| admitted.as_ref().is_none_or(|a| a.object(types, model.properties_of(*class)));
+        instances.copied().filter(fits)
     }
 
     /// The getters of the classes that have objects.
     #[must_use]
     pub fn getters(&self, model: &Model<'_>) -> Vec<FunctionId> {
-        let ancestors = self.instantiated.keys().flat_map(|class| model.ancestry(*class));
+        let ancestors = self.instantiated.iter().flat_map(|class| model.ancestry(*class));
         let methods = ancestors.filter_map(|class| model.classes[class].as_ref()).flat_map(|info| &info.methods);
         let getters = methods.filter(|method| method.kind == FunctionKind::Getter && !method.is_static);
         getters.filter_map(|method| method.function).collect::<BTreeSet<_>>().into_iter().collect()
@@ -343,7 +344,7 @@ impl Facts {
         let types = &model.program.types;
         let admitted = receiver.map(|ty| admits(types, ty));
         let is_admitted =
-            |class: &ClassId| admitted.as_ref().is_none_or(|a| a.object(types, &self.instantiated[class]));
+            |class: &ClassId| admitted.as_ref().is_none_or(|a| a.object(types, model.properties_of(*class)));
         let method = |class| model.method(class, name, kind, false).and_then(|m| m.function);
         let methods = classes.iter().filter(|class| method(**class).is_some() && is_admitted(class));
         methods.filter_map(|class| method(*class)).collect::<BTreeSet<_>>().into_iter().collect()
@@ -367,17 +368,12 @@ impl Facts {
     }
 }
 
-/// The properties of the instances of `class`.
-fn properties_of(model: &Model<'_>, class: ClassId) -> Vec<Property> {
-    model.program.types.declared_properties(model.program.classes[class].instance)
-}
-
 /// The methods whose type says that they give a promise. The class that declares one says it: in a subclass, a type
 /// parameter may be a promise that is none in another.
 fn promising(model: &Model<'_>) -> BTreeSet<FunctionId> {
     let classes = model.classes.iter().enumerate().filter_map(|(id, class)| Some((id, class.as_ref()?)));
     let of_class = |(id, class): (ClassId, &ClassInfo<'_>)| {
-        let properties = properties_of(model, id);
+        let properties = model.properties_of(id);
         let gives = |name: &str| {
             let mut own = properties.iter().filter(|property| property.name == name);
             own.next().is_some_and(|property| gives_promise(&model.program.types, property.ty))

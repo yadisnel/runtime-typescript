@@ -3,13 +3,14 @@
 //! source, and every name resolves to the function, the class or the binding it names.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::OnceLock;
 
 use rtc_swc::ast::{
     AssignPat, BindingIdent, Class, Expr, Ident, Lit, MemberExpr, MemberProp, Module, ObjectLit, OptChainBase, Pat,
     Prop, PropName, PropOrSpread, Stmt, SuperProp,
 };
 use rtc_swc::common::{BytePos, Span};
-use rtc_types::intern::{Type, TypeId};
+use rtc_types::intern::{Property, Type, TypeId};
 use rtc_types::ir::{Program, SymbolId};
 
 use crate::mono::THEN;
@@ -202,6 +203,24 @@ pub struct Model<'p> {
     pub(crate) assigned: HashSet<SymbolId>,
     /// Those of them whose new value comes from the old one, as in `x += 1`.
     pub(crate) updated: HashSet<SymbolId>,
+    pub(crate) known: Known,
+}
+
+/// What is found once when something asks for it, after the model is made.
+#[derive(Debug, Default)]
+pub(crate) struct Known {
+    /// The properties of the instances of each class.
+    properties: Vec<OnceLock<Vec<Property>>>,
+    /// The functions and the classes that some symbol always holds.
+    functions: OnceLock<HashSet<FunctionId>>,
+    classes: OnceLock<HashSet<ClassId>>,
+}
+
+impl Known {
+    /// Nothing yet, for a program of `classes` classes.
+    pub fn of(classes: usize) -> Self {
+        Self { properties: (0..classes).map(|_| OnceLock::new()).collect(), ..Self::default() }
+    }
 }
 
 impl<'p> Model<'p> {
@@ -209,6 +228,23 @@ impl<'p> Model<'p> {
     #[must_use]
     pub fn new(program: &'p Program) -> Self {
         crate::collect::collect(program)
+    }
+
+    /// The properties of the instances of `class`, in their declaration order.
+    #[must_use]
+    pub fn properties_of(&self, class: ClassId) -> &[Property] {
+        let find = || self.program.types.declared_properties(self.program.classes[class].instance);
+        self.known.properties[class].get_or_init(find)
+    }
+
+    /// Whether some symbol always holds `function`.
+    pub(crate) fn has_name(&self, function: FunctionId) -> bool {
+        self.known.functions.get_or_init(|| self.by_symbol.values().copied().collect()).contains(&function)
+    }
+
+    /// Whether some symbol always stands for `class`.
+    pub(crate) fn class_has_name(&self, class: ClassId) -> bool {
+        self.known.classes.get_or_init(|| self.class_symbols.values().copied().collect()).contains(&class)
     }
 
     /// Whether the top level of the module of `file` waits.

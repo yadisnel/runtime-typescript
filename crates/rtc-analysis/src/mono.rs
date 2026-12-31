@@ -279,8 +279,7 @@ impl Maker<'_, '_> {
             }
             self.named_values(id, file, &uses.values, &env);
             for literal in &uses.functions {
-                let named = model.by_symbol.values().any(|f| f == literal);
-                if !named || !self.is_generic(*literal) {
+                if !model.has_name(*literal) || !self.is_generic(*literal) {
                     self.value(id, *literal, &env);
                 }
             }
@@ -433,7 +432,7 @@ impl Maker<'_, '_> {
         let to = outer(self.model, Some(info.parent), env);
         if info.type_params.is_empty() {
             self.class(class, &to);
-        } else if !self.model.class_symbols.values().any(|c| *c == class) {
+        } else if !self.model.class_has_name(class) {
             self.class(class, &extended(to, &info.type_params, &[]));
         }
     }
@@ -531,10 +530,8 @@ impl Maker<'_, '_> {
             Receiver::Of(receiver) => {
                 let types = &model.program.types;
                 let admitted = admits(types, receiver);
-                let heirs = (0..model.classes.len()).filter(|heir| model.ancestry(*heir).contains(&class));
-                heirs
-                    .map(|heir| types.declared_properties(model.program.classes[heir].instance))
-                    .any(|properties| admitted.object(types, &properties))
+                let mut heirs = (0..model.classes.len()).filter(|heir| model.ancestry(*heir).contains(&class));
+                heirs.any(|heir| admitted.object(types, model.properties_of(heir)))
             }
         })
     }
@@ -619,7 +616,7 @@ impl Maker<'_, '_> {
     fn fits_receiver(&mut self, class: ClassId, name: &str, env: &Env) -> bool {
         let types = &mut self.mono.types;
         let instance = self.model.program.classes[class].instance;
-        let method = types.declared_properties(instance).into_iter().find(|property| property.name == name);
+        let method = self.model.properties_of(class).iter().find(|property| property.name == name);
         let Some(Type::Object { calls, .. }) = method.map(|method| types.get(method.ty)) else { return true };
         let wanted: Vec<TypeId> = calls.iter().filter_map(|call| call.this).collect();
         if wanted.is_empty() || wanted.len() < calls.len() {

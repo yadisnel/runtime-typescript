@@ -16,8 +16,8 @@ use rtc_types::ir::{Program, SymbolId};
 use rtc_types::walk::{Visit, walk_decl, walk_expr, walk_item, walk_jsx, walk_pat, walk_stmt};
 
 use crate::model::{
-    Body, ClassId, ClassInfo, FunctionId, FunctionInfo, FunctionKind, MethodInfo, Model, Named, Node, Param, key_name,
-    pattern_names, peel,
+    Body, ClassId, ClassInfo, FunctionId, FunctionInfo, FunctionKind, Known, MethodInfo, Model, Named, Node, Param,
+    key_name, pattern_names, peel,
 };
 use crate::uses::{CallForm, CallSite, LoopSite, MemberUse, MemberUseKind, NameUse, Uses};
 
@@ -74,6 +74,7 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
         owners: HashMap::new(),
         assigned: HashSet::new(),
         updated: HashSet::new(),
+        known: Known::of(program.classes.len()),
     };
     let mut collector = Collector {
         model,

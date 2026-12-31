@@ -83,10 +83,13 @@ pub struct Following {
     pub most: usize,
 }
 
+/// The summary of each function.
+pub type Summaries<'s> = dyn Fn(FunctionId) -> &'s Summary + 's;
+
 struct Builder<'m, 'p> {
     model: &'m Model<'p>,
     flow: &'m Flow,
-    summaries: &'m [Summary],
+    summaries: &'m Summaries<'m>,
     following: &'m Following,
     built: Built,
     calls: Vec<CallOp>,
@@ -109,7 +112,12 @@ struct Builder<'m, 'p> {
 }
 
 /// The graph of the function whose operations are `flow`.
-pub fn build(model: &Model<'_>, flow: &Flow, summaries: &[Summary], following: &Following) -> Built {
+pub fn build<'m>(
+    model: &'m Model<'_>,
+    flow: &'m Flow,
+    summaries: &'m Summaries<'m>,
+    following: &'m Following,
+) -> Built {
     let mut builder = Builder {
         model,
         flow,

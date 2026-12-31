@@ -204,8 +204,7 @@ impl Resolver<'_, '_> {
         }
         if let Some(class) = self.known_class(file, &member.obj) {
             let method = self.model.method(class, name, FunctionKind::Method, false).and_then(|m| m.function);
-            let instance = self.model.program.classes[class].instance;
-            let is_field = self.model.program.types.declared_properties(instance).iter().any(|p| p.name == name);
+            let is_field = self.model.properties_of(class).iter().any(|p| p.name == name);
             return match method {
                 Some(function) => Decision { target: Target::Direct(function), why: Why::KnownClass },
                 None if is_field => Decision { target: Target::Value, why: Why::Held },
@@ -306,10 +305,8 @@ impl Resolver<'_, '_> {
                 self.model.ancestry(*class).contains(&own)
             } else {
                 let types = &self.model.program.types;
-                let instance = types.declared_properties(self.model.program.classes[*class].instance);
-                ty.is_none_or(|ty| {
-                    self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(types, &instance)
-                })
+                let instance = self.model.properties_of(*class);
+                ty.is_none_or(|ty| self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(types, instance))
             };
             if fits {
                 out.push((*class, function));
@@ -329,9 +326,9 @@ impl Resolver<'_, '_> {
             return true;
         }
         self.reach.instantiated.iter().any(|class| {
-            let instance = types.declared_properties(self.model.program.classes[*class].instance);
+            let instance = self.model.properties_of(*class);
             let is_method = self.model.method(*class, name, FunctionKind::Method, false).is_some();
-            !is_method && has(&instance) && admitted(&instance)
+            !is_method && has(instance) && admitted(instance)
         })
     }
 

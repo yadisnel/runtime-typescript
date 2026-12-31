@@ -215,8 +215,7 @@ impl Walk<'_, '_> {
             }
             // A class expression is a value where it is written; a declared class waits for its name.
             for class in &uses.classes {
-                let named = self.model.class_symbols.values().any(|c| c == class);
-                if !named {
+                if !self.model.class_has_name(*class) {
                     self.class(*class, true);
                 }
             }
@@ -327,8 +326,7 @@ impl Walk<'_, '_> {
         let Some(receiver) = receiver else { return true };
         let types = &self.model.program.types;
         let admitted = self.admitted.entry(receiver).or_insert_with(|| admits(types, receiver));
-        let instance = self.model.program.classes[class].instance;
-        let fits = || admitted.object(types, &types.declared_properties(instance));
+        let fits = || admitted.object(types, self.model.properties_of(class));
         *self.fits.entry((receiver, class)).or_insert_with(fits)
     }
 
