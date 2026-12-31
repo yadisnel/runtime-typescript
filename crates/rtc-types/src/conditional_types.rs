@@ -125,6 +125,37 @@ impl Checker {
         }
     }
 
+    /// What `source`, given for the conditional type `target` that waits, tells of `params`: what it tells of each branch.
+    /// One that needs what an `infer` finds tells nothing.
+    pub(crate) fn infer_branches(
+        &mut self,
+        target: TypeId,
+        source: TypeId,
+        params: &[u32],
+        map: &mut Vec<(u32, TypeId)>,
+    ) {
+        let Type::Utility { name, args } = self.types.get(target).clone() else { return };
+        if !self.opens(target, source, params) {
+            return;
+        }
+        let branches = self.at_place(&name, &args, |checker, written| {
+            let TsType::TsConditionalType(conditional) = written else { return Vec::new() };
+            let taken = infer_params(&conditional.extends_type).is_empty().then_some(&conditional.true_type);
+            let branches = taken.into_iter().chain([&conditional.false_type]);
+            branches.map(|branch| checker.resolve(branch)).collect()
+        });
+        self.declared.inference_depth += 1;
+        for branch in branches.unwrap_or_default() {
+            if self.declared.found.in_parameter {
+                // What a function takes says less than any value.
+                self.infer_last(branch, source, params, map);
+            } else {
+                self.infer(branch, source, params, map);
+            }
+        }
+        self.declared.inference_depth -= 1;
+    }
+
     /// Whether some type may fit both `constraint` and `extends`, which the first does not fit: a member of `extends` does.
     fn may_fit(&mut self, constraint: TypeId, extends: TypeId) -> bool {
         self.types

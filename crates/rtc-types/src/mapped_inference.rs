@@ -29,6 +29,9 @@ impl Checker {
         }
         if crate::waiting_places::waits_at_place(name) {
             let target = self.types.intern(Type::Utility { name: name.to_owned(), args: args.to_vec() });
+            if self.types.template(target).is_none() {
+                return self.infer_branches(target, source, params, map);
+            }
             return self.infer_through_mapped((target, name, args), expanded, params, map);
         }
         let Type::Object { calls, .. } = self.types.get(expanded).clone() else { return };
@@ -63,7 +66,7 @@ impl Checker {
     }
 
     /// Infers what `source` tells of the type parameters that nothing else has told of yet.
-    fn infer_last(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+    pub(crate) fn infer_last(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         let outer = std::mem::take(&mut self.declared.told_by_mapped);
         let mut told = Vec::new();
         self.infer(target, source, params, &mut told);

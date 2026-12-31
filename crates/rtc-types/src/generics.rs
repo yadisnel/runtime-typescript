@@ -928,7 +928,7 @@ impl Checker {
 
     /// Whether inference reads the members of `target` for a value of type `source`: once for each pair, since a type
     /// whose members name it again has no end, and only so many levels in.
-    fn opens(&mut self, target: TypeId, source: TypeId, params: &[u32]) -> bool {
+    pub(crate) fn opens(&mut self, target: TypeId, source: TypeId, params: &[u32]) -> bool {
         if self.declared.inference_depth == 0 {
             self.declared.inferred_pairs.clear();
         }
@@ -1132,8 +1132,11 @@ impl Checker {
     }
 
     /// Whether a value of type `source` is of the kind of `shape`, so that one infers from the other: instances of one
-    /// generic, functions, arrays or tuples, a list for what has elements by number.
+    /// generic, functions, arrays or tuples, a list for what has elements by number, a text for a template that has it.
     fn same_shape(&mut self, shape: TypeId, source: TypeId) -> bool {
+        if matches!(self.types.get(shape), Type::Template { .. }) {
+            return self.types.template_parts(source, shape).is_some();
+        }
         // Two types that wait where the same one is written.
         if let (Type::Utility { name, .. }, Type::Utility { name: other, .. }) =
             (self.types.get(shape), self.types.get(source))

@@ -98,3 +98,16 @@ function read<K extends string>(getters: Getters<K>, key: K): K {
   return getters[`get${key}`];
 }
 console.log(read);
+
+// `infer` in a template with a union, which is one template for each member.
+type Named<T extends string, Mark extends string> = T extends `${Mark}${infer Name}` ? Name : never;
+type Parameters2<T extends string> = T extends `${infer One}/${infer Rest}` ? Named<One, "*" | ":"> | Parameters2<Rest>
+  : Named<T, "*" | ":">;
+const id: Named<":id", "*" | ":"> = "id";
+const noId: Named<":id", "*" | ":"> = "name";
+const either2: Named<":id" | "*path", "*" | ":"> = "path";
+const marked: Named<":id", "" | ":"> = ":id";
+const noMark: Named<":id", "" | ":"> = "d";
+const last: Parameters2<"/users/:id/*path"> = "path";
+const noLast: Parameters2<"/users/:id/*path"> = "users";
+console.log(id, noId, either2, marked, noMark, last, noLast);
