@@ -533,13 +533,13 @@ block0:
     v2 = cast.ptr v0
     v3 = undefined span(23:1)
     v4 = make_union 0, 1, v3
-    v5 = alloc_arena struct<1> span(25:9)
+    v5 = alloc_heap struct<1> span(25:9)
     v6 = undefined
     v7 = make_union 1, 1, v6
-    store_field v5, 2, v7
+    store_field.barrier v5, 2, v7
     v8 = undefined
     v9 = make_union 2, 1, v8
-    store_field v5, 3, v9
+    store_field.barrier v5, 3, v9
     v10 = instance_of v2, struct<0> span(25:24)
     branch v10, block3, block4
 block1(v11: ptr):

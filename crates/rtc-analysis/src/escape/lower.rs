@@ -293,9 +293,24 @@ impl<'p> Lower<'_, 'p> {
     }
 
     fn stmts(&mut self, stmts: &'p [Stmt]) {
+        let around = self.thrown;
         for stmt in stmts {
+            if matches!(stmt, Stmt::Decl(Decl::Using(_))) {
+                self.suppressing();
+            }
             self.stmt(stmt);
         }
+        self.thrown = around;
+    }
+
+    /// From here on, what is thrown leaves by the end of a `using`, whose disposal may throw too: the runtime makes a
+    /// `SuppressedError` in the heap that holds both errors, which may be of that class themselves.
+    fn suppressing(&mut self) {
+        let thrown = self.var();
+        self.push(Op::Flow(thrown, self.thrown));
+        self.push(Op::Store { value: thrown, object: thrown });
+        self.push(Op::Raise(thrown, Level::Core, Reason::Native, true));
+        self.thrown = thrown;
     }
 
     fn stmt(&mut self, stmt: &'p Stmt) {
@@ -324,7 +339,14 @@ impl<'p> Lower<'_, 'p> {
                 }
             }
             Stmt::Try(attempt) => self.attempt(attempt),
-            _ => self.looping(stmt),
+            _ => {
+                let around = self.thrown;
+                if is_using_loop(stmt) {
+                    self.suppressing();
+                }
+                self.looping(stmt);
+                self.thrown = around;
+            }
         }
     }
 
@@ -915,5 +937,14 @@ impl<'p> Lower<'_, 'p> {
             };
             self.push_store(value, made);
         }
+    }
+}
+
+/// Whether the head of the loop `stmt` declares its value with `using`.
+fn is_using_loop(stmt: &Stmt) -> bool {
+    match stmt {
+        Stmt::For(looping) => matches!(looping.init, Some(VarDeclOrExpr::UsingDecl(_))),
+        Stmt::ForOf(looping) => matches!(looping.left, ForHead::UsingDecl(_)),
+        _ => false,
     }
 }

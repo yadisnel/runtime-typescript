@@ -498,6 +498,37 @@ fn what_a_callback_returns_is_not_what_it_throws() {
 }
 
 #[test]
+fn an_error_that_leaves_by_the_end_of_a_using_is_in_the_heap() {
+    // The runtime makes a `SuppressedError` there, which holds it and the error of the disposal.
+    let text = concat!(
+        "class D { [Symbol.dispose](): void {\n",
+        "  throw new Error(\"disposal\");\n",
+        "} }\n",
+        "export function get(): void {\n",
+        "  try {\n",
+        "    WHERE {\n",
+        "      throw new RangeError(\"body\");\n",
+        "    }\n",
+        "  } catch (error) { void error; }\n",
+        "}\n",
+        "export function plain(): void {\n",
+        "  try {\n",
+        "    throw new RangeError(\"alone\");\n",
+        "  } catch (error) { void error; }\n",
+        "}\n",
+    );
+    for held in ["using d = new D();", "for (using d = new D(); ;)", "for (using d of [new D()])"] {
+        let text = text.replace("WHERE", held);
+        let program = program(&[("main.ts", &text)]);
+        let handlers = ["get", "plain"].map(|name| (0, name.to_owned()));
+        let (_, escape) = escape(&program, &handlers, &[]);
+        assert_eq!(decision(&text, &escape, 2, "instance").0, Region::Heap, "{held}");
+        assert_eq!(decision(&text, &escape, 7, "instance").0, Region::Heap, "{held}");
+        assert_ne!(decision(&text, &escape, 13, "instance").0, Region::Heap, "{held}");
+    }
+}
+
+#[test]
 fn a_field_of_another_class_is_not_the_method_of_the_same_name() {
     let text = concat!(
         "class Lazy { constructor(private readonly read: () => number) {} get(): number { return this.read(); } }\n",
