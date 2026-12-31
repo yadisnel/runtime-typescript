@@ -94,8 +94,8 @@ export async function done(call: Call): Promise<void> {
 }
 
 /** Runs a call that gives an integer. */
-export async function numberFrom(call: Call): Promise<i64> {
-  await answered(call);
+export async function numberFrom(call: Call, signal?: AbortSignal): Promise<i64> {
+  await answered(call, signal);
   const value = call.numberAt(0);
   call.end();
   return value;

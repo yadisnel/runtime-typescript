@@ -90,4 +90,4 @@ export declare const path: {
 
 export interface TempDir extends AsyncDisposable { readonly path: string }
 export interface TempFile extends AsyncDisposable { readonly path: string }
-export interface WatchEvent { kind: "create" | "modify" | "remove" | "rename"; path: string }
+export interface WatchEvent { kind: "create" | "modify" | "remove" | "rename" | "overflow"; path: string; from?: string }

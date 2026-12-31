@@ -77,8 +77,8 @@ export async function* readDir(
 }
 
 /** The next event of a watch, or nothing when what it watched is gone. */
-async function nextEvent(watch: i64): Promise<WatchEvent | undefined> {
-  const call = await answered(fsCall(WATCH_NEXT).number(watch));
+async function nextEvent(watch: i64, signal?: AbortSignal): Promise<WatchEvent | undefined> {
+  const call = await answered(fsCall(WATCH_NEXT).number(watch), signal);
   const texts = call.texts();
   const kind = WATCH_KINDS[numberOf(call.numberAt(0))] ?? "overflow";
   call.end();
@@ -91,7 +91,7 @@ async function nextEvent(watch: i64): Promise<WatchEvent | undefined> {
 }
 
 /**
- * What changes in a file or a folder, until you leave the loop.
+ * What changes in a file or a folder, until you leave the loop. When `signal` is aborted, the loop throws its reason.
  * @example
  * ```ts
  * async function follow(folder: string): Promise<void> {
@@ -103,14 +103,15 @@ async function nextEvent(watch: i64): Promise<WatchEvent | undefined> {
  */
 export async function* watch(
   path: string | URL,
-  options: { recursive?: boolean } = {},
+  options: { recursive?: boolean; signal?: AbortSignal } = {},
 ): AsyncGenerator<WatchEvent, void, unknown> {
-  const id = await numberFrom(pathCall(WATCH, pathOf(path)).flag(options.recursive ?? false));
+  const { recursive = false, signal } = options;
+  const id = await numberFrom(pathCall(WATCH, pathOf(path)).flag(recursive), signal);
   try {
-    let event = await nextEvent(id);
+    let event = await nextEvent(id, signal);
     while (event !== undefined) {
       yield event;
-      event = await nextEvent(id);
+      event = await nextEvent(id, signal);
     }
   } finally {
     endNow(fsCall(WATCH_END).number(id));

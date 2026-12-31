@@ -84,6 +84,10 @@ name = "blocking"
 path = "tests/blocking.rs"
 
 [[test]]
+name = "watched"
+path = "tests/watched.rs"
+
+[[test]]
 name = "cache"
 path = "tests/cache.rs"
 
