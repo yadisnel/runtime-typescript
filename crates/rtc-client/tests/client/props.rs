@@ -48,6 +48,7 @@ fn the_browser_reads_what_the_server_writes() {
     for (build, is_release) in [("development", false), ("release", true)] {
         let settings = Settings {
             is_release,
+            is_hot: false,
             library: &library_text,
             messages: &HashMap::new(),
             stubs: &NoStubs,
