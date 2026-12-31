@@ -7,6 +7,7 @@ null
 closed NetError EBADF write
 refused NetError ECONNREFUSED connect
 name NetError ERR_DNS_NOTFOUND getaddrinfo
+enough
 listen NetError EADDRNOTAVAIL listen
 A port is between 0 and 65535, and this one is 70000
 unix 0 true

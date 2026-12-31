@@ -9,6 +9,7 @@ interface ConnectOptions {
   timeout?: Duration;
   noDelay?: boolean;
   keepAlive?: Duration;
+  signal?: AbortSignal;
   localAddress?: string;
 }
 
@@ -39,7 +40,7 @@ export async function connect(host: string, port: i32, options: ConnectOptions =
     .text(options.localAddress ?? "")
     .flag(options.noDelay ?? true)
     .number(nanosOf(options.keepAlive));
-  return await streamFrom(call);
+  return await streamFrom(call, options.signal);
 }
 
 /**

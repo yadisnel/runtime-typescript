@@ -43,6 +43,11 @@ export async function run(): Promise<string> {
   await failure("closed", () => client.write("late"));
   await failure("refused", () => tcp.connect("127.0.0.1", port));
   await failure("name", () => tcp.connect("a name", 80));
+  try {
+    await tcp.connect("127.0.0.1", port, { signal: AbortSignal.abort(new RangeError("enough")) });
+  } catch (error) {
+    lines.push(`${error instanceof RangeError ? error.message : "another error"}`);
+  }
   await failure("listen", async () => tcp.listen("not an address", 80));
   try {
     tcp.listen("127.0.0.1", 70000);

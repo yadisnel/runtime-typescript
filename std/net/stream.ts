@@ -95,9 +95,9 @@ export function takenFrom(stream: TcpStream): i64 {
   return numberOf(stream);
 }
 
-/** Runs a call that gives a connection. */
-export async function streamFrom(call: Call): Promise<TcpStream> {
-  await answered(call);
+/** Runs a call that gives a connection, unless `signal` stops it. */
+export async function streamFrom(call: Call, signal?: AbortSignal): Promise<TcpStream> {
+  await answered(call, signal);
   const stream = connected(call.numberAt(0), addressAt(call, 1, 0), addressAt(call, 3, 1));
   call.end();
   return stream;
