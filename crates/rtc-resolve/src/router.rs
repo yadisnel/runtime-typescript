@@ -589,7 +589,7 @@ pub(crate) fn number(place: Option<usize>) -> String {
 }
 
 fn write_tree(text: &mut String, tree: &Tree, scopes: &[Option<usize>]) {
-    line(text, format_args!("\nconst TREE: readonly Place[] = ["));
+    line(text, format_args!("\nconst TREE = comptime((): readonly Place[] => ["));
     for (Node { route, fixed, parameter, rest }, scope) in tree.nodes.iter().zip(scopes) {
         // The router looks for a segment by the order of the texts of a program, which is the one of UTF-16.
         let mut fixed: Vec<&(String, usize)> = fixed.iter().collect();
@@ -603,16 +603,16 @@ fn write_tree(text: &mut String, tree: &Tree, scopes: &[Option<usize>]) {
         line(text, format_args!("    parameter: {parameter}, rest: {rest}, scope: {scope},"));
         line(text, format_args!("  }},"));
     }
-    line(text, format_args!("];"));
+    line(text, format_args!("]);"));
 }
 
 /// Writes the root of the routes of each host.
 fn write_hosts(text: &mut String, tree: &Tree) {
-    line(text, format_args!("const HOSTS: readonly Host[] = ["));
+    line(text, format_args!("const HOSTS = comptime((): readonly Host[] => ["));
     for (host, root) in &tree.hosts {
         line(text, format_args!("  {{ name: {host:?}, root: {root} }},"));
     }
-    line(text, format_args!("];"));
+    line(text, format_args!("]);"));
 }
 
 /// What goes around the handlers of a route.
@@ -705,12 +705,12 @@ pub(crate) fn parameters(pattern: &str) -> (Vec<String>, String) {
 
 /// Writes the list of the routes, whose files have the scopes `own`.
 fn write_routes(text: &mut String, files: &[File], served: &[Served<'_>], own: &[Option<usize>]) {
-    line(text, format_args!("const ROUTES: readonly Route[] = ["));
+    line(text, format_args!("const ROUTES = comptime((): readonly Route[] => ["));
     for Served { pattern, file, .. } in served {
         let methods = list(files[*file].methods.iter().map(|(method, _)| *method));
         line(text, format_args!("  {{ pattern: {pattern:?}, methods: {methods}, scope: {} }},", number(own[*file])));
     }
-    line(text, format_args!("];"));
+    line(text, format_args!("]);"));
 }
 
 /// How many bytes `text` has.

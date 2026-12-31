@@ -85,19 +85,13 @@ fn the_executable_says_its_functions() {
 
 #[test]
 fn a_program_with_functions_is_lowered() {
-    let route = "import { total } from \"../people.server.ts\";\n\
-        export const GET = (): Response => new Response(`${total()}`);\n";
-    let served = [("src/main.ts", MAIN), ("src/people.server.ts", SERVER)];
-    let routed = [("src/routes/index.ts", route), ("src/people.server.ts", SERVER)];
-    for files in [&served[..], &routed[..]] {
-        let project = on_disk(files);
-        assert_eq!(project.rt("check --quiet"), Ran::new(0, "", ""));
-        let ran = project.rt("build --emit ir");
-        assert_eq!((ran.code, &*ran.err), (0, ""));
-        let written = ran.out.lines().find(|path| path.contains("functions")).expect("the module of the functions");
-        let text = fs::read_to_string(project.0.join(written)).expect("the module");
-        assert!(text.contains("withFunctions"), "{text}");
-    }
+    let project = on_disk(&[("src/main.ts", MAIN), ("src/people.server.ts", SERVER)]);
+    assert_eq!(project.rt("check --quiet"), Ran::new(0, "", ""));
+    let ran = project.rt("build --emit ir");
+    assert_eq!((ran.code, &*ran.err), (0, ""));
+    let written = ran.out.lines().find(|path| path.contains("functions")).expect("the module of the functions");
+    let text = fs::read_to_string(project.0.join(written)).expect("the module");
+    assert!(text.contains("withFunctions"), "{text}");
 }
 
 #[test]

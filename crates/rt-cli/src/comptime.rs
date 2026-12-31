@@ -87,7 +87,8 @@ fn limits(manifest: &Manifest) -> Limits {
     Limits { memory: schema::size(manifest.text("comptime.memory")).unwrap_or(MEMORY), time }
 }
 
-/// The packages of the program, in the order in which their modules initialize.
+/// The packages of the program, in the order in which their modules initialize. The modules that the compiler writes, as
+/// the router with its tables, go with the library: nothing that they call reads a file.
 fn packages(project: &Project, analysis: &Analysis, files: &dyn SourceProvider) -> Result<Vec<Package>, Failure> {
     let context = project.context()?;
     let modules = &analysis.graph.modules;
@@ -99,7 +100,10 @@ fn packages(project: &Project, analysis: &Analysis, files: &dyn SourceProvider) 
     }
     let package = |root: &Root| {
         let of_root = |(_, id): &(usize, &usize)| modules[**id].root == *root;
-        let of: BTreeSet<usize> = analysis.typed.iter().enumerate().filter(of_root).map(|(file, _)| file).collect();
+        let own = analysis.typed.iter().enumerate().filter(of_root).map(|(file, _)| file);
+        let written = analysis.checked.program.modules.iter().map(|module| module.file);
+        let written = written.filter(|file| *root == Root::Std && is_written(*file, analysis));
+        let of: BTreeSet<usize> = own.chain(written).collect();
         let (root, patterns) = match root {
             Root::Project => (project.folder.clone(), read(&project.manifest)),
             Root::Std => (context.toolchain.clone().into(), Vec::new()),
@@ -114,6 +118,11 @@ fn packages(project: &Project, analysis: &Analysis, files: &dyn SourceProvider) 
         Ok(Package { root, patterns, files: of })
     };
     roots.into_iter().map(package).collect()
+}
+
+/// Whether the compiler writes the module at `file`, which has no source of its own.
+fn is_written(file: usize, analysis: &Analysis) -> bool {
+    file >= analysis.typed.len()
 }
 
 fn read(manifest: &Manifest) -> Vec<String> {
@@ -142,9 +151,13 @@ fn at_call(refused: &Refused, analysis: &Analysis) -> Diagnostic {
         Why::Failed(reason) => failed(reason),
         Why::Schema(what) => (Code::EncodingProto, what.clone(), None),
     };
-    let (start, end) = place_of(refused.node, analysis);
-    let span = Span { file: analysis.typed[refused.node.file], start, end };
-    let found = code.diagnostic(message).at(span, "");
+    let found = code.diagnostic(message);
+    let found = if is_written(refused.node.file, analysis) {
+        found
+    } else {
+        let (start, end) = place_of(refused.node, analysis);
+        found.at(Span { file: analysis.typed[refused.node.file], start, end }, "")
+    };
     match note {
         Some(note) => found.note(note),
         None => found,
@@ -189,13 +202,14 @@ fn failed(reason: &Reason) -> (Code, String, Option<String>) {
     }
 }
 
-/// The lines of `--explain-comptime`: each call, where its result came from and what its package read.
+/// The lines of `--explain-comptime`: each call that the project or a package has, where its result came from and what
+/// its package read.
 #[must_use]
 pub fn explained(ran: &[Ran], analysis: &Analysis) -> String {
     let mut out = String::new();
     for package in ran {
         let from = if package.is_cached { "cache" } else { "evaluated" };
-        for call in &package.calls {
+        for call in package.calls.iter().filter(|call| !is_written(call.file, analysis)) {
             // Writing to a string cannot fail.
             let _ = writeln!(out, "{}  {from}", place(*call, analysis));
         }

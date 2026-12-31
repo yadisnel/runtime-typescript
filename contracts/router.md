@@ -7,8 +7,9 @@ exports an application by default does not compile (`route::two-applications`, a
 ## What the module has
 
 - an import of each route file and of each `middleware.ts`;
-- the decision tree of the patterns (`rtc-resolve`, `route_tree.rs`) as a constant: the paths of the program are read once,
-  when it is built;
+- the decision tree of the patterns (`rtc-resolve`, `route_tree.rs`), the hosts and the list of the routes, each one the
+  result of a call of `comptime`: the build makes them, with the confinement of the calls of the project, and they are
+  read-only data of the executable. `rt build --explain-comptime` leaves them out;
 - a function for each method of each route, which makes the `Ctx` with the type that the handler declares and calls it
   inside its middleware;
 - for each page, a call that gives `std/ui/page.ts` its component inside the layouts and the error pages of its folders, its

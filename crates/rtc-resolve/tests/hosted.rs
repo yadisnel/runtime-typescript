@@ -34,7 +34,7 @@ import { list as F$0 } from "../../src/people.server.ts";
 import M$0 from "../../src/middleware.ts";
 import { GET as GET$0 } from "../../src/routes/users/[id].ts";
 
-const TREE: readonly Place[] = [
+const TREE = comptime((): readonly Place[] => [
   {
     route: -1, fixed: ["users"], after: [1],
     parameter: -1, rest: -1, scope: 0,
@@ -47,7 +47,7 @@ const TREE: readonly Place[] = [
     route: 0, fixed: [], after: [],
     parameter: -1, rest: -1, scope: 0,
   },
-];
+]);
 "#;
 const ROUTES_END: &str = r#"
 const FILES: readonly string[] = [

@@ -61,7 +61,7 @@ import { GET as GET$0 } from "rt:route/0";
 import { GET as GET$1 } from "rt:route/1";
 import { GET as GET$2, DELETE as DELETE$2 } from "rt:route/2";
 
-const TREE: readonly Place[] = [
+const TREE = comptime((): readonly Place[] => [
   {
     route: 0, fixed: ["files", "users"], after: [1, 2],
     parameter: -1, rest: -1, scope: -1,
@@ -78,15 +78,15 @@ const TREE: readonly Place[] = [
     route: 3, fixed: [], after: [],
     parameter: -1, rest: -1, scope: -1,
   },
-];
-const HOSTS: readonly Host[] = [
-];
-const ROUTES: readonly Route[] = [
+]);
+const HOSTS = comptime((): readonly Host[] => [
+]);
+const ROUTES = comptime((): readonly Route[] => [
   { pattern: "/", methods: ["GET"], scope: -1 },
   { pattern: "/files", methods: ["GET"], scope: -1 },
   { pattern: "/files/*path", methods: ["GET"], scope: -1 },
   { pattern: "/users/:id", methods: ["GET", "DELETE"], scope: -1 },
-];
+]);
 
 function within(ctx: Ctx, scope: number, inner: () => Promise<Response>): Promise<Response> {
   switch (scope) {
@@ -250,7 +250,10 @@ fn the_routes_of_a_host_have_a_root_of_their_own() {
         ("src/routes/(host=api.a.test)/v1/middleware.ts", "export default 1;\n"),
     ];
     let text = text_of(&files);
-    assert!(text.contains("const HOSTS: readonly Host[] = [\n  { name: \"api.a.test\", root: 2 },\n];\n"), "{text}");
+    assert!(
+        text.contains("const HOSTS = comptime((): readonly Host[] => [\n  { name: \"api.a.test\", root: 2 },\n]);\n"),
+        "{text}"
+    );
     let places: Vec<&str> = text.lines().map(str::trim).filter(|line| line.starts_with("route: ")).collect();
     let expected = [
         "route: -1, fixed: [\"a\"], after: [1],",

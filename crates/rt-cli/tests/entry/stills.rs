@@ -23,6 +23,8 @@ use rtc_comptime::build::{Build, Package, Refused, Why};
 use rtc_comptime::wire::{Request, answer_of};
 use rtc_comptime::worker::{Answer, HOST, Reason, give, run};
 use rtc_driver::Driver;
+use rtc_lower::Evaluated;
+use rtc_types::APPLICATION;
 
 const EVALUATE: &str = "--evaluate";
 const HEAP: u64 = 256 << 20;
@@ -125,10 +127,13 @@ fn built(project: &Project) -> Result<&'static [u8], (Reason, String)> {
     let pages = stills::routes(analysis);
     let lowered = driver.lower_with_pages(&analysis.checked.program, &analysis.files(&names), (Vec::new(), &pages));
     let mut lowered = lowered.unwrap_or_else(|error| panic!("{error:?}"));
+    // The places, the hosts and the routes of the router.
+    let is_table = |call: &&Evaluated| call.start.is_none() && call.function.starts_with(APPLICATION);
+    assert_eq!(lowered.evaluated.iter().filter(is_table).count(), 3, "{:?}", lowered.evaluated);
     let package = Package {
         root: project.folder.clone(),
         patterns: Vec::new(),
-        files: (0..names.len()).collect::<BTreeSet<_>>(),
+        files: analysis.checked.program.modules.iter().map(|module| module.file).collect::<BTreeSet<_>>(),
     };
     let build = Build {
         packages: &[package],
@@ -146,10 +151,10 @@ fn built(project: &Project) -> Result<&'static [u8], (Reason, String)> {
         let text = &analysis.sources[analysis.typed[node.file]].text;
         (reason, text[node.lo as usize - 1..node.hi as usize - 1].to_owned())
     })?;
-    // What makes the pages in the build is not of the program.
+    // What makes the pages and the tables in the build is not of the program.
     let functions = lowered.program.modules.iter().flat_map(|module| &module.functions);
-    let left: Vec<&str> =
-        functions.map(|f| &*f.name).filter(|name| name.contains("#start$") || name.contains("#take$")).collect();
+    let is_of_build = |name: &&str| ["#start$", "#take$", "#@comptime"].iter().any(|part| name.contains(part));
+    let left: Vec<&str> = functions.map(|f| &*f.name).filter(is_of_build).collect();
     assert_eq!(left, [""; 0]);
     let pages = stills::made(analysis, ran.iter().flat_map(|ran| &ran.pages)).expect("the pages");
     Ok(stills::section(pages).expect("a section").leak())
