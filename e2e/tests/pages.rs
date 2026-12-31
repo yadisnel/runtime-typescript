@@ -3,13 +3,18 @@
 
 #![cfg(target_os = "linux")]
 
+use std::net::SocketAddr;
 use std::path::Path;
+use std::process::Command;
+use std::time::{Duration, Instant};
 
 use rt_e2e::client::Client;
 use rt_e2e::server::Server;
-use rt_e2e::toolchain::Toolchain;
+use rt_e2e::toolchain::{Toolchain, done};
 
 const HTML: &str = "text/html; charset=utf-8";
+/// What the loader of `early.tsx` waits.
+const WAIT: Duration = Duration::from_millis(500);
 
 fn pages(client: &mut Client) {
     for (path, status, parts) in [
@@ -75,19 +80,36 @@ fn style_sheets(client: &mut Client) {
 
 /// While the loader of a page waits, the client hears of its sheets and of the modules of its islands.
 fn early_hints(client: &mut Client) {
+    let start = Instant::now();
     let early = client.get("/early");
     assert_eq!(early.status, 103, "{early:?}");
+    assert!(start.elapsed() < WAIT, "the hints took {:?}", start.elapsed());
     let links = early.headers.iter().filter(|(name, _)| name == "link").flat_map(|(_, value)| value.split(", "));
     let links: Vec<(&str, &str)> = links.filter_map(|link| link.strip_prefix('<')?.split_once(">; ")).collect();
     let kinds: Vec<&str> = links.iter().map(|(_, kind)| *kind).collect();
     let [sheet, module] = ["rel=preload; as=style", "rel=modulepreload"];
     assert_eq!(kinds, [sheet, sheet, module, module]);
     let page = client.answer();
+    assert!(start.elapsed() >= WAIT, "the page took {:?}", start.elapsed());
     assert_eq!(page.status, 200);
     assert!(page.body.contains(">7</button>"), "{}", page.body);
     for (path, _) in links {
         assert!(page.body.contains(&format!("\"{path}")), "the page has no {path}: {}", page.body);
         assert_eq!(client.get(path).status, 200, "{path}");
+    }
+}
+
+/// A client of HTTP/2 is told the same, in a head of its own before the one of the page.
+fn early_hints_of_http2(address: SocketAddr) {
+    let mut curl = Command::new("curl");
+    curl.args(["--silent", "--show-error", "--max-time", "30", "--http2-prior-knowledge", "--output", "/dev/null"]);
+    let output = done(curl.args(["--dump-header", "-", &format!("http://{address}/early")]));
+    let heads = String::from_utf8(output.stdout).expect("the heads are a text");
+    let heads: Vec<&str> = heads.trim_end().split("\r\n\r\n").collect();
+    let [early, page] = heads[..] else { panic!("{heads:?}") };
+    assert!(early.starts_with("HTTP/2 103") && page.starts_with("HTTP/2 200"), "{heads:?}");
+    for (kind, count) in [("rel=preload; as=style", 2), ("rel=modulepreload", 2)] {
+        assert_eq!(early.matches(kind).count(), count, "{kind}: {early}");
     }
 }
 
@@ -139,6 +161,7 @@ fn a_site_answers_with_its_pages_and_its_files() {
     streams(&mut client);
     style_sheets(&mut client);
     early_hints(&mut client);
+    early_hints_of_http2(server.address);
     images_and_fonts(&mut client);
     files_of_the_site(&mut client);
     assert_eq!(server.stop().code, Some(0));

@@ -14,7 +14,7 @@ export const Copies = island(Counter);
 
 export async function loader(_: Ctx): Promise<number> {
   await new Promise<void>((resolve) => {
-    setTimeout(resolve, 100);
+    setTimeout(resolve, 500);
   });
   return 7;
 }
