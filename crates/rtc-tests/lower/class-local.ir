@@ -1085,8 +1085,8 @@ block0:
     v4 = fconst.f64 0.0 span(140:19)
     v5 = cast.struct<25> v3 span(139:3)
     store_field v5, 1, v4
-    v6 = alloc_heap struct<26> span(142:19)
-    store_field.barrier v6, 0, v3
+    v6 = alloc_stack struct<26> span(142:19)
+    store_field v6, 0, v3
     v7 = make_closure @main.ts#@init.@arrow, v6
     call_indirect v7() span(145:7)
     v8 = cast.struct<25> v3 span(146:7)

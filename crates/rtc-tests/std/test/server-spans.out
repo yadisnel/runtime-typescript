@@ -1,0 +1,5 @@
+in the request: true
+a span without a parent: true
+in the test: false
+in the request: true
+a span without a parent: true
