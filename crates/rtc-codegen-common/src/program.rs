@@ -10,6 +10,7 @@ use crate::constants::ConstantEntry;
 use crate::data;
 use crate::names::symbol;
 use crate::objects::{ANY_PROMISE, FIRST_SLOT, SLOT_SIZE, SUPERCLASS};
+use crate::shape_places;
 use crate::type_tables::{NumberedType, TypeFragment, TypeTable};
 
 /// The name of the program object.
@@ -70,6 +71,7 @@ pub fn images(table: &TypeTable, program: &Program, fragments: &[&TypeFragment])
     let asked: BTreeSet<&String> = fragments.iter().flat_map(|fragment| &fragment.asked).collect();
     let absent = asked.into_iter().filter(|key| table.types().all(|ty| ty.entry.key != **key));
     out.extend(absent.map(|key| Image::table(format!("rt.type.{key}"), type_entry(0, 0))));
+    out.extend(shape_places::tables(table, fragments)?.into_iter().map(|(name, places)| Image::table(name, places)));
     // Nothing in the program object names the table: the runtime does.
     out.push(Image { section: Some(".rt_types"), ..Image::table("rt_program_types", table.encode()) });
     out.push(handler(program.handler.as_deref()));

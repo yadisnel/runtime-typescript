@@ -255,6 +255,7 @@ fn print_op(op: &Op) -> String {
         Op::MakeUnion { union, member, value } => format!("make_union {union}, {member}, {value}"),
         Op::UnionPayload { value, member } => format!("union_payload {value}, {member}"),
         Op::InstanceOf { value, shape } => format!("instance_of {value}, struct<{shape}>"),
+        Op::ShapeIndex { value, shapes } => format!("shape_index {value}, [{}]", structs(shapes)),
         Op::CheckedCast { value, shape } => format!("checked_cast {value}, struct<{shape}>"),
         Op::MakeClosure { function, env } => format!("make_closure @{}{}", name(function), tail(*env)),
         Op::BindClosure { closure, object } => format!("bind_closure {closure}, {object}"),
@@ -275,6 +276,11 @@ fn print_op(op: &Op) -> String {
         Op::Breakpoint => "breakpoint".to_owned(),
         op => print_memory(op).unwrap_or_else(|| print_terminator(op)),
     }
+}
+
+/// The types of the objects with `shapes`.
+fn structs(shapes: &[u32]) -> String {
+    shapes.iter().map(|shape| format!("struct<{shape}>")).collect::<Vec<_>>().join(", ")
 }
 
 fn print_memory(op: &Op) -> Option<String> {

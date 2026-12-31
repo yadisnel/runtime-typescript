@@ -18,6 +18,7 @@
 | `array_truncate` | the store of the length |
 | `make_union`, `union_tag`, `union_payload` | the representation; `union_tag` reads the header of the object when two members are pointers |
 | `instance_of` | the id in the header, compared with the range of `rt.type.<key>` |
+| `shape_index` | the id in the header less the first one of `rt.places.<hash>`, no more than its count, and the read of that place in the table |
 | `load_constant` | the address of `rt.constant.<module>.<N>`, which the program object defines |
 | `load_global`, `store_global` | `tls_value` of the binding, then `load` or `store` |
 | `call` with unwind edge | `try_call` with a landing pad that calls `rt_catch` and jumps to the block of the edge |

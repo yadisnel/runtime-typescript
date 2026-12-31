@@ -9,6 +9,7 @@ use rtc_codegen_common::objects::{
     ANY_PROMISE, ARRAY_SIZE, CAPACITY, ELEMENTS, LENGTH, UNDEFINED, VTABLE, region_argument,
 };
 use rtc_codegen_common::runtime::Runtime;
+use rtc_codegen_common::shape_places;
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_ir::inst::Region;
 use rtc_ir::{Op, Type, Value};
@@ -64,6 +65,7 @@ impl FunctionCx<'_, '_> {
                 let key = self.cx.shapes[*shape as usize].key.clone();
                 Ok(vec![self.instance_flag(&id, &key)])
             }
+            Op::ShapeIndex { value, shapes } => Ok(vec![self.shape_index(*value, shapes)]),
             Op::PromiseOf { promise, value } => {
                 let id = self.header_type(*promise);
                 let key = value.as_ref().map_or_else(|| ANY_PROMISE.to_owned(), |value| format!("promise<{value}>"));
@@ -361,6 +363,21 @@ impl FunctionCx<'_, '_> {
     fn instance_flag(&mut self, id: &Val, key: &str) -> Val {
         let test = self.is_instance(id, key);
         self.flag(&test)
+    }
+
+    /// The place in `shapes` of the shape of an object, which its table has.
+    fn shape_index(&mut self, value: Value, shapes: &[u32]) -> Val {
+        let table = Val::new(Ty::Ptr, self.cx.import(&shape_places::name(&shape_places::keys(self.cx.ir, shapes))));
+        let id = self.header_type(value);
+        let first = self.load_fixed(Ty::I32, (&table, 0));
+        let count = self.load_fixed(Ty::I32, (&table, shape_places::COUNT));
+        let distance = self.binary_op("sub", &id, &first);
+        // The place after the last one is for an object of none.
+        let distance = self.intrinsic("llvm.umin", &[&distance, &count]);
+        let distance = self.cast("zext", &distance, Ty::I64);
+        let place = self.give(Ty::Ptr, format_args!("getelementptr inbounds i16, {table}, {distance}"));
+        let place = self.load_fixed(Ty::I16, (&place, shape_places::PLACES));
+        self.cast("zext", &place, Ty::I32)
     }
 
     /// The object `value`, which throws when it is not of the class of the shape or of a subclass.

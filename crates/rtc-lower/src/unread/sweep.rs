@@ -244,6 +244,7 @@ impl Sweep<'_> {
             | Op::UnionPayload { .. }
             | Op::CheckedCast { .. }
             | Op::InstanceOf { .. }
+            | Op::ShapeIndex { .. }
             | Op::ArrayOf { .. }
             | Op::PromiseOf { .. }
             | Op::Icmp { .. }

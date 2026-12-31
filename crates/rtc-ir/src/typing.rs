@@ -306,6 +306,11 @@ impl<'a> Typing<'a> {
                 other => Err(format!("{value} is {other}, not a union")),
             },
             Op::InstanceOf { value, shape } => self.of_class(*value, *shape).map(|_| Type::I1),
+            Op::ShapeIndex { value, shapes } => {
+                ensure(!shapes.is_empty(), || "the list has no shape".to_owned())?;
+                shapes.iter().try_for_each(|shape| self.of_class(*value, *shape).map(|_| ()))?;
+                Ok(Type::I32)
+            }
             Op::CheckedCast { value, shape } => self.of_class(*value, *shape),
             Op::MakeClosure { function, env } => self.closure(function, *env),
             Op::BindClosure { closure, object } => {

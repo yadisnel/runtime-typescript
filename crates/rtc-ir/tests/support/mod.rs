@@ -191,6 +191,7 @@ impl Gen {
             24 if self.flag() => Op::PromiseOwn,
             24 if self.flag() => Op::PromiseOf { promise: value, value: self.maybe(Self::name) },
             24 if self.flag() => Op::ArrayOf { object: value, element: self.name() },
+            24 if self.flag() => Op::ShapeIndex { value, shapes: vec![field, 0] },
             24 => Op::InstanceOf { value, shape: field },
             25 if self.flag() => Op::BindClosure { closure: object, object: value },
             25 => Op::MakeClosure { function: self.name(), env: self.maybe(Self::value) },

@@ -11,6 +11,7 @@ use rtc_ir::{Inst, Module, Op, Type, UNKNOWN_ARRAY};
 
 use crate::constants::ConstantEntry;
 use crate::layout::{BuiltInLayout, ShapeLayout, ValueLayout};
+use crate::shape_places::lists_of;
 
 /// Whether `key` is that of a tuple or of an array. The key of a class ends in its fields, also when the class is a
 /// generic one named `array`.
@@ -41,6 +42,8 @@ pub struct TypeFragment {
     pub constants: Vec<ConstantEntry>,
     /// The types of list and of promise that its code asks whether an object is of, by their keys.
     pub asked: BTreeSet<String>,
+    /// The lists that its code looks for the shape of an object in, by the keys of the shapes.
+    pub lists: BTreeSet<Vec<String>>,
 }
 
 /// A type.
@@ -110,7 +113,7 @@ impl TypeFragment {
         });
         let constants = (0..).zip(&module.constants).map(|(id, constant)| ConstantEntry::new(module, id, constant));
         let constants = constants.collect::<Result<_, _>>()?;
-        Ok(Self { types, globals: own.collect(), constants, asked: asked(module) })
+        Ok(Self { types, globals: own.collect(), constants, asked: asked(module), lists: lists_of(module) })
     }
 }
 
@@ -218,6 +221,12 @@ impl TypeTable {
         self.types.get(key).map(|ty| ty.id)
     }
 
+    /// The ids of the type `key` and of its subclasses.
+    #[must_use]
+    pub fn ids(&self, key: &str) -> Option<Range<u32>> {
+        self.types.get(key).map(|ty| ty.id..ty.id + ty.span)
+    }
+
     /// The types, in the order of their keys.
     pub fn types(&self) -> impl Iterator<Item = &NumberedType> {
         self.types.values()
@@ -274,6 +283,17 @@ mod tests {
         assert_eq!(none.types, one.types, "it makes no list");
         assert_ne!(none.encode(), one.encode(), "the cache gives the program object by them");
         assert_eq!(one.asked.into_iter().collect::<Vec<_>>(), ["array<f64>"]);
+    }
+
+    #[test]
+    fn another_list_of_shapes_gives_another_fragment() {
+        let with = |shapes: &str| {
+            let code = format!("    v1 = shape_index v0, [{shapes}]\n    return\n");
+            fragment(&format!("{TREE}fn @f(v0: ptr) -> void span(m.ts:1:1) {{\nblock0:\n{code}}}"))
+        };
+        let (one, other) = (with("struct<0>, struct<1>"), with("struct<1>, struct<0>"));
+        assert_eq!(one.types, other.types);
+        assert_ne!(one.encode(), other.encode(), "the cache gives the program object by them");
     }
 
     #[test]

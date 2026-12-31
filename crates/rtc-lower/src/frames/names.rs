@@ -129,6 +129,7 @@ impl Object {
             Op::LoadField { .. }
             | Op::HasField { .. }
             | Op::InstanceOf { .. }
+            | Op::ShapeIndex { .. }
             | Op::Icmp { .. }
             | Op::ArrayOf { .. }
             | Op::PromiseOf { .. }

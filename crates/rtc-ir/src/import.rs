@@ -202,6 +202,7 @@ impl<'m> Import<'m> {
             Op::FrameSpace(types) => *types = types.iter().map(|ty| self.ty(ty)).collect(),
             Op::MakeUnion { union, .. } | Op::IntOrNull { union, .. } => *union = self.union(*union),
             Op::InstanceOf { shape, .. } | Op::CheckedCast { shape, .. } => *shape = self.shape(*shape),
+            Op::ShapeIndex { shapes, .. } => *shapes = shapes.iter().map(|shape| self.shape(*shape)).collect(),
             Op::LoadGlobal(global) | Op::StoreGlobal { global, .. } => *global = self.global(*global),
             Op::Call { function, .. } | Op::MakeClosure { function, .. } => self.declare(function),
             Op::PromiseWait { resume, .. } => self.declare(resume),

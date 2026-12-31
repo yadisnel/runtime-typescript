@@ -8,11 +8,12 @@ use rtc_analysis::layout::Field as Placed;
 use rtc_analysis::model::{ClassId, key_name};
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, TRACE_FIELD};
 use rtc_ir::inst::BinaryOp;
-use rtc_ir::{Op, Type, Value};
+use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::ast::ClassMember;
 use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 
+use crate::body::to;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::instances::ClassKey;
 use crate::objects::Slot;
@@ -47,6 +48,10 @@ pub(crate) fn property_name(name: &str) -> &str {
 pub(crate) fn array_index(name: &str) -> Option<u32> {
     name.parse::<u32>().ok().filter(|index| *index != u32::MAX && index.to_string() == name)
 }
+
+/// The most shapes that the code asks an object about one by one. With more of them it asks once for the place of its shape
+/// in a table: a test is a comparison, and the table is a read of memory and a jump that is not known.
+const ASKED_ONE_BY_ONE: usize = 4;
 
 /// What is known of the objects of some types where the IR says no more than that they are objects.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -191,6 +196,11 @@ impl FunctionCx<'_, '_> {
         }
         // An object of a class is one of its superclass too, so the class asks first.
         views.sort_by_key(|(ty, _)| std::cmp::Reverse(self.cx.ancestors(ty)));
+        // The question about a tuple changes with the others that it may be shown as (`array_reads.rs`).
+        let has_place = |(ty, _): &(Type, ShapeId)| matches!(ty, Type::Struct(_)) && !self.cx.is_tuple(ty);
+        if views.len() > ASKED_ONE_BY_ONE && views.iter().all(has_place) {
+            return self.by_place(object, &views, each);
+        }
         for (ty, id) in views {
             let Type::Struct(shape) = ty else { continue };
             let (yes, other) = (self.body.block(), self.body.block());
@@ -203,13 +213,34 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The same as `per_shape_of` for `views`, with one jump to the code of the shape of `object`.
+    fn by_place(
+        &mut self,
+        object: Value,
+        views: &[(Type, ShapeId)],
+        mut each: impl FnMut(&mut Self, &Type, ShapeId) -> Lower<()>,
+    ) -> Lower<()> {
+        let shapes = views.iter().filter_map(|(ty, _)| if let Type::Struct(shape) = ty { Some(*shape) } else { None });
+        let value = self.body.emit(Op::ShapeIndex { value: object, shapes: shapes.collect() }, Type::I32);
+        let none = self.body.block();
+        let blocks: Vec<BlockId> = views.iter().map(|_| self.body.block()).collect();
+        let cases = (0..).zip(blocks.iter().map(|block| to(*block))).collect();
+        self.body.end(Op::Switch { value, default: to(none), cases });
+        for ((ty, id), block) in views.iter().zip(blocks) {
+            self.body.go_to(block);
+            each(self, ty, *id)?;
+        }
+        self.body.go_to(none);
+        Ok(())
+    }
+
     /// Whether `object`, of one of the types `receivers`, has a property that `is_named` accepts, its methods included,
     /// in `join`; the code goes on for an object of no shape of the program.
     pub fn property_in_shapes(
         &mut self,
         object: Value,
         (receivers, span): (&[TypeId], Span),
-        join: rtc_ir::BlockId,
+        join: BlockId,
         mut is_named: impl FnMut(&mut Self, &str) -> Option<Value>,
     ) -> Lower<()> {
         self.per_shape(object, receivers, span, |f, ty, id| {

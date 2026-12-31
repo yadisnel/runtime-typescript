@@ -472,6 +472,14 @@ pub enum Op {
         /// The index of the shape.
         shape: u32,
     },
+    /// The place in a list of the first shape that an object is of, or of whose class it is of a subclass; the length of
+    /// the list when it is of none. It costs the same for any list.
+    ShapeIndex {
+        /// The value.
+        value: Value,
+        /// The indices of the shapes.
+        shapes: Vec<u32>,
+    },
     /// An object as one of the class of a shape: throws `ERR_BAD_CAST` when it is of another class.
     CheckedCast {
         /// The value.

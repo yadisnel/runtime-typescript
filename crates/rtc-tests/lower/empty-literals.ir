@@ -472,86 +472,71 @@ fn @"rt:lang/object.ts#@keys.ptr.str.o0.arena"(v0: ptr) -> array<str> span("rt:l
 block0:
     v1 = iconst.i64 0
     v2 = alloc_arena array<str>, v1
-    v3 = instance_of v0, struct<0>
-    branch v3, block2, block3
+    v3 = shape_index v0, [struct<0>, struct<1>, struct<2>, struct<3>, struct<4>, struct<5>]
+    switch v3, block2 [0: block3, 1: block4, 2: block5, 3: block6, 4: block7, 5: block8]
 block1:
     return v2
 block2:
-    v4 = cast.struct<0> v0
-    v5 = load_field v4, 3
-    v6 = union_tag v5
-    v7 = iconst.i32 0
-    v8 = icmp.eq v6, v7
-    branch v8, block4, block5
+    v4 = strconst ""
+    call_runtime rt_property_type_fail(v4)
+    unreachable
 block3:
-    v9 = instance_of v0, struct<1>
-    branch v9, block6, block7
+    v5 = cast.struct<0> v0
+    v6 = load_field v5, 3
+    v7 = union_tag v6
+    v8 = iconst.i32 0
+    v9 = icmp.eq v7, v8
+    branch v9, block9, block10
 block4:
-    v10 = strconst "code"
-    array_push v2, v10
-    jump block5
+    v10 = cast.struct<1> v0
+    v11 = load_field v10, 0
+    v12 = union_tag v11
+    v13 = iconst.i32 0
+    v14 = icmp.eq v12, v13
+    branch v14, block11, block12
 block5:
+    v15 = cast.struct<2> v0
+    v16 = strconst "size"
+    array_push v2, v16
     jump block1
 block6:
-    v11 = cast.struct<1> v0
-    v12 = load_field v11, 0
-    v13 = union_tag v12
-    v14 = iconst.i32 0
-    v15 = icmp.eq v13, v14
-    branch v15, block8, block9
+    v17 = cast.struct<3> v0
+    v18 = strconst "options"
+    array_push v2, v18
+    jump block1
 block7:
-    v16 = instance_of v0, struct<2>
-    branch v16, block12, block13
-block8:
-    v17 = strconst "name"
-    array_push v2, v17
-    jump block9
-block9:
-    v18 = cast.struct<1> v0
-    v19 = has_field v18, 1
-    branch v19, block10, block11
-block10:
-    v20 = strconst "size"
+    v19 = cast.struct<4> v0
+    v20 = strconst "name"
     array_push v2, v20
-    jump block11
-block11:
     jump block1
-block12:
-    v21 = cast.struct<2> v0
-    v22 = strconst "size"
+block8:
+    v21 = cast.struct<5> v0
+    v22 = strconst "value"
     array_push v2, v22
+    v23 = cast.struct<5> v0
+    v24 = strconst "done"
+    array_push v2, v24
     jump block1
-block13:
-    v23 = instance_of v0, struct<3>
-    branch v23, block14, block15
-block14:
-    v24 = cast.struct<3> v0
-    v25 = strconst "options"
+block9:
+    v25 = strconst "code"
     array_push v2, v25
+    jump block10
+block10:
     jump block1
-block15:
-    v26 = instance_of v0, struct<4>
-    branch v26, block16, block17
-block16:
-    v27 = cast.struct<4> v0
-    v28 = strconst "name"
-    array_push v2, v28
+block11:
+    v26 = strconst "name"
+    array_push v2, v26
+    jump block12
+block12:
+    v27 = cast.struct<1> v0
+    v28 = has_field v27, 1
+    branch v28, block13, block14
+block13:
+    v29 = strconst "size"
+    array_push v2, v29
+    jump block14
+block14:
     jump block1
-block17:
-    v29 = instance_of v0, struct<5>
-    branch v29, block18, block19
-block18:
-    v30 = cast.struct<5> v0
-    v31 = strconst "value"
-    array_push v2, v31
-    v32 = cast.struct<5> v0
-    v33 = strconst "done"
-    array_push v2, v33
-    jump block1
-block19:
-    v34 = strconst ""
-    call_runtime rt_property_type_fail(v34)
-    unreachable
 }
 
 fn @"rt:lang/object.ts#@init"() -> void span("rt:lang/object.ts":3:1) {

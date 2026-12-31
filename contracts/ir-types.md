@@ -27,7 +27,9 @@ The IR says what a union holds and `layouts.md` says how it is laid out: `union 
 
 A value of an object type is a `ptr`, since object types are structural and one of them admits objects of several
 shapes. A field is reached through a `cast` to a shape that has it, which says that the object keeps the field at the
-place that shape gives it. When the shapes of a type disagree (`ByShape`), the code asks with `instance_of`. An
+place that shape gives it. When the shapes of a type disagree (`ByShape`), the code asks with `instance_of`, or with
+`shape_index` when there are more than four: it gives the place in a list of the first shape that the object is of, and
+the length of the list for none, at the same cost for a list of any length. An
 object type that also takes a primitive is a union of `ptr` with the type of each one it takes: `{ length: number }` is
 `ptr | str`.
 
@@ -123,7 +125,7 @@ which has its static members and makes no objects: `new box(1)` is a compilation
 | Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, one closure type to another, or the bits of an integer as another of its width, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
 | Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `alloc_beside`, `alloc_place`, `frame_space`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `load_bytes`, `store_bytes`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |
-| Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of`, `checked_cast` |
+| Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of`, `shape_index`, `checked_cast` |
 | Closures | `make_closure`, `bind_closure` |
 | Calls | `call`, `call_indirect`, `call_virtual`, `call_runtime`, each with an optional unwind edge |
 | Control | `jump`, `branch`, `switch`, `return`, `throw`, `unreachable` |

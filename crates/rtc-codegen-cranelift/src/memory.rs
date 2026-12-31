@@ -7,6 +7,7 @@ use rtc_codegen_common::objects::{
     ANY_PROMISE, ARRAY_SIZE, CAPACITY, ELEMENTS, LENGTH, UNDEFINED, VTABLE, region_argument,
 };
 use rtc_codegen_common::runtime::Runtime;
+use rtc_codegen_common::shape_places;
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
@@ -65,6 +66,7 @@ impl FunctionCx<'_, '_> {
             Op::MakeUnion { union, member, value } => self.make_union(*union, *member, *value),
             Op::UnionPayload { value, member } => self.union_payload(*value, *member),
             Op::InstanceOf { value, shape } => self.instance_of(*value, *shape),
+            Op::ShapeIndex { value, shapes } => self.shape_index(*value, shapes),
             Op::PromiseOf { promise, value } => {
                 let id = self.header_type(*promise);
                 let key = value.as_ref().map_or_else(|| ANY_PROMISE.to_owned(), |value| format!("promise<{value}>"));
@@ -382,6 +384,29 @@ impl FunctionCx<'_, '_> {
         let id = self.header_type(value);
         let key = self.cx.shapes[shape as usize].key.clone();
         Ok(vec![self.is_instance(id, &key)?])
+    }
+
+    /// The place in `shapes` of the shape of an object, which its table has.
+    fn shape_index(&mut self, value: Value, shapes: &[u32]) -> Codegen<Parts> {
+        let table = self.cx.import(&shape_places::name(&shape_places::keys(self.cx.ir, shapes)))?;
+        let table = self.address(table);
+        let id = self.header_type(value);
+        let constant = MemFlagsData::trusted().with_readonly(true).with_can_move(true);
+        let first = self.b.ins().load(types::I32, constant, table, 0);
+        let count = self.b.ins().load(types::I32, constant, table, offset(shape_places::COUNT));
+        let distance = self.b.ins().isub(id, first);
+        // The place after the last one is for an object of none.
+        let distance = self.b.ins().umin(distance, count);
+        let distance = self.b.ins().uextend(types::I64, distance);
+        let twice = self.b.ins().ishl_imm_s(distance, 1);
+        let place = self.b.ins().iadd(table, twice);
+        let place = self.b.ins().load(
+            types::I16,
+            MemFlagsData::trusted().with_readonly(true),
+            place,
+            offset(shape_places::PLACES),
+        );
+        Ok(vec![self.b.ins().uextend(types::I32, place)])
     }
 
     /// The object `value`, which throws when it is not of the class of the shape or of a subclass.

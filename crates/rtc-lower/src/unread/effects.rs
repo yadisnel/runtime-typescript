@@ -133,6 +133,7 @@ pub(super) fn makes_value(op: &Op) -> bool {
         | Op::MakeUnion { .. }
         | Op::UnionPayload { .. }
         | Op::InstanceOf { .. }
+        | Op::ShapeIndex { .. }
         | Op::ArrayOf { .. }
         | Op::PromiseOf { .. }
         | Op::MakeClosure { .. }

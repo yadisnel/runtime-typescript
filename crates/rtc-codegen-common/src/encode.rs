@@ -140,6 +140,8 @@ impl Writer {
         });
         let asked: Vec<&String> = types.asked.iter().collect();
         self.list(&asked, |out, key| out.text(key));
+        let lists: Vec<&Vec<String>> = types.lists.iter().collect();
+        self.list(&lists, |out, keys| out.list(keys, |out, key| out.text(key)));
     }
 }
 
@@ -225,7 +227,8 @@ impl<'a> Reader<'a> {
             })
         })?;
         let asked = self.list(Self::text)?.into_iter().collect();
-        Some(TypeFragment { types, globals, constants, asked })
+        let lists = self.list(|from| from.list(Self::text))?.into_iter().collect();
+        Some(TypeFragment { types, globals, constants, asked, lists })
     }
 }
 
@@ -271,6 +274,7 @@ mod tests {
                     addresses: vec![(16, 0)],
                 }],
                 asked: ["array<f64>".to_owned()].into(),
+                lists: [vec!["B".to_owned(), "A".to_owned()]].into(),
             },
         }
     }

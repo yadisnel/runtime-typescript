@@ -218,6 +218,16 @@ impl Parser {
                 };
                 if head == "instance_of" { Op::InstanceOf { value, shape } } else { Op::CheckedCast { value, shape } }
             }
+            "shape_index" => {
+                let value = self.value()?;
+                self.comma()?;
+                self.punct('[')?;
+                let shapes = self.list(']', |p| match p.ty()? {
+                    Type::Struct(shape) => Ok(shape),
+                    _ => p.error("`shape_index` takes `struct` types".to_owned()),
+                })?;
+                Op::ShapeIndex { value, shapes }
+            }
             _ => return Ok(None),
         }))
     }

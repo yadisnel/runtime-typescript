@@ -15,4 +15,5 @@ pub mod parallel;
 pub mod program;
 pub mod rt_lines;
 pub mod runtime;
+pub mod shape_places;
 pub mod type_tables;

@@ -9,6 +9,7 @@ order of their initializers, and changes only when one of those does.
 | `rt.type.<key>` | Two u32 in read-only memory: the id of the type, and how many ids it and its subclasses take from that one on |
 | `rt.type.promise` | Two u32 in read-only memory: the first id of the promises and how many there are |
 | `rt.vtable.<key>` | The vtable of the class (`contracts/layouts.md`) |
+| `rt.places.<hash>` | A list of shapes that some code looks for an object in, in read-only memory: a u32 with the first id that it speaks of, a u32 with how many, and a u16 for each one with the place of its type in the list, or the length of the list for none. One more after them is for any other id. The hash is the FNV-1a of 128 bits of the keys, with a zero byte after each one |
 | `rt.constant.<module>.<N>` | The objects of the constant `N` of the module, in one block of read-only memory |
 | `rt_program_types` | The table of `TypeInfo::register_table`, in the section `.rt_types` |
 | `rt_program_init` | `extern "C-unwind" fn() -> *mut u8`: runs the initializers of the modules in order; the runtime calls it once per core. It gives null, or the promise of `rt:start#@init` when a module waits |

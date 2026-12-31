@@ -712,6 +712,11 @@ impl Frame<'_, '_> {
                     matches!(self.get(*value), Data::Object(object) if object.shapes.contains(&key(module, *shape)));
                 Data::Int(i64::from(is_of))
             }
+            Op::ShapeIndex { value, shapes } => {
+                let is_of = |shape: &u32| matches!(self.get(*value), Data::Object(object) if object.shapes.contains(&key(module, *shape)));
+                let place = shapes.iter().position(is_of).unwrap_or(shapes.len());
+                Data::Int(i64::try_from(place).expect("a place"))
+            }
             Op::CheckedCast { value, shape } => {
                 let name = &module.shapes[*shape as usize].name;
                 match self.get(*value) {

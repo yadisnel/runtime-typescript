@@ -53,6 +53,38 @@ fn members(text: &str) -> usize {
     run(text).blocks.iter().flat_map(|block| &block.insts).filter(|inst| is_tag(&inst.op)).count()
 }
 
+/// Seven types with a method each, whose text a function asks for, and an object of each one.
+fn many(ask: &str) -> String {
+    let types: Vec<String> =
+        (0..7).map(|n| format!("class T{n} {{ k{n} = {n}; name{n}(): string {{ return \"t\"; }} }}\n")).collect();
+    let types = types.concat();
+    let made: Vec<String> = (0..7).map(|n| format!("new T{n}()")).collect();
+    let made = made.join(", ");
+    format!("{types}export const all: object[] = [{made}];\nexport function run(given: object): string[] {{ {ask} }}")
+}
+
+/// How many instructions of `text` are of the kind that `is_one` tells, in the functions that give the names of the
+/// properties of an object.
+fn in_keys(text: &str, is_one: fn(&Op) -> bool) -> usize {
+    let functions = lowered(text).modules.into_iter().flat_map(|m| m.functions).filter(|f| f.name.contains("#@keys."));
+    functions.flat_map(|f| f.blocks).flat_map(|b| b.insts).filter(|inst| is_one(&inst.op)).count()
+}
+
+#[test]
+fn an_object_of_one_of_many_shapes_is_asked_once_for_its_place() {
+    let text = many("return Object.keys(given);");
+    assert!(in_keys(&text, |op| matches!(op, Op::ShapeIndex { .. })) > 0);
+    assert_eq!(in_keys(&text, |op| matches!(op, Op::InstanceOf { .. })), 0);
+}
+
+#[test]
+fn the_place_of_an_object_just_made_is_known() {
+    let text = many("return Object.keys(new T3());");
+    let run = run(&text);
+    let asked = run.blocks.iter().flat_map(|b| &b.insts).any(|i| matches!(i.op, Op::ShapeIndex { .. }));
+    assert!(!asked);
+}
+
 #[test]
 fn an_object_just_made_is_not_asked() {
     assert_eq!(asked("export function run(): number { const p: Point = { x: 1, y: 2 }; return p.x + p.y; }"), 0);

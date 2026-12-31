@@ -122,6 +122,7 @@ impl Op {
             | Op::MakeUnion { value, .. }
             | Op::UnionPayload { value, .. }
             | Op::InstanceOf { value, .. }
+            | Op::ShapeIndex { value, .. }
             | Op::CheckedCast { value, .. }
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
@@ -175,6 +176,7 @@ impl Op {
             | Op::MakeUnion { value, .. }
             | Op::UnionPayload { value, .. }
             | Op::InstanceOf { value, .. }
+            | Op::ShapeIndex { value, .. }
             | Op::CheckedCast { value, .. }
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
