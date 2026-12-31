@@ -10,6 +10,7 @@ use rtc_analysis::escape::build::MAX_FUNCTIONS_FOLLOWED;
 use rtc_analysis::escape::graph::Reason;
 use rtc_analysis::escape::{Escape, Region, Runs, Versions, analyze, analyze_following};
 use rtc_analysis::model::Model;
+use rtc_analysis::mono::monomorphize;
 use rtc_analysis::parallel::Here;
 use rtc_analysis::reach::{Receivers, reach};
 use rtc_types::ir::Program;
@@ -25,7 +26,8 @@ fn escape<'p>(program: &'p Program, handlers: &[(usize, String)], nocapture: &[&
     let model = Model::new(program);
     let found = reach(&model, handlers, Receivers::Types);
     let nocapture = nocapture.iter().map(|n| (*n).to_owned()).collect();
-    let escape = analyze(&model, &found, handlers, &Options { nocapture, ..Options::default() }, &Here);
+    let options = Options { nocapture, ..Options::default() };
+    let escape = analyze(&model, &found, handlers, &options, &monomorphize(&model, &found), &Here);
     (model, escape)
 }
 
@@ -77,7 +79,8 @@ fn followed(program: &Program, most: usize) -> BTreeMap<String, Region> {
     let model = Model::new(program);
     let handlers = [(0, "fetch".to_owned())];
     let found = reach(&model, &handlers, Receivers::Types);
-    let escape = analyze_following(&model, &found, &handlers, &Options::default(), &Here, most);
+    let mono = monomorphize(&model, &found);
+    let escape = analyze_following(&model, &found, &handlers, &Options::default(), &mono, &Here, most);
     let name = |(node, kind): (&rtc_analysis::model::Node, _)| format!("{} {} {kind:?}", node.file, node.lo);
     escape.allocations.iter().map(|((node, kind), allocation)| (name((node, *kind)), allocation.region)).collect()
 }
@@ -471,9 +474,10 @@ fn a_large_program_is_analysed_in_any_number_of_threads_alike() {
     let program = check(&files).link().program;
     let model = Model::new(&program);
     let found = reach(&model, &[], Receivers::Types);
-    let one = analyze(&model, &found, &[], &Options::default(), &Here);
+    let mono = monomorphize(&model, &found);
+    let one = analyze(&model, &found, &[], &Options::default(), &mono, &Here);
     assert!(one.functions.len() > 200, "{}", one.functions.len());
-    assert_eq!(one, analyze(&model, &found, &[], &Options::default(), &Threads(7)));
+    assert_eq!(one, analyze(&model, &found, &[], &Options::default(), &mono, &Threads(7)));
 }
 
 #[test]

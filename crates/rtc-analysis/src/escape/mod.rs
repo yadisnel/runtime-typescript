@@ -34,7 +34,7 @@ use crate::escape::settled::Settled;
 use crate::escape::versions::{ForRequests, Versions as Doubled};
 use crate::graph::{components, targets_first};
 use crate::model::{FunctionId, FunctionKind, Model, Node};
-use crate::mono::THEN;
+use crate::mono::{Mono, THEN};
 use crate::natives::{Arguments, Calls, Native};
 use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
@@ -121,16 +121,18 @@ struct Context {
 }
 
 /// Analyses the functions `reach` found. `handlers` are the exports the server calls with a request, each a file and
-/// a name; `options` what else the build knows; `workers` reads the functions.
+/// a name; `options` what else the build knows; `mono` has the types that the program gives to its generic code; `workers`
+/// reads the functions.
 #[must_use]
 pub fn analyze(
     model: &Model<'_>,
     reach: &Reach,
     handlers: &[(usize, String)],
     options: &Options,
+    mono: &Mono,
     workers: &dyn Workers,
 ) -> Escape {
-    analyze_following(model, reach, handlers, options, workers, MAX_FUNCTIONS_FOLLOWED)
+    analyze_following(model, reach, handlers, options, mono, workers, MAX_FUNCTIONS_FOLLOWED)
 }
 
 /// The same when a call of a value follows at most `most` functions of others.
@@ -140,6 +142,7 @@ pub fn analyze_following(
     reach: &Reach,
     handlers: &[(usize, String)],
     options: &Options,
+    mono: &Mono,
     workers: &dyn Workers,
     most: usize,
 ) -> Escape {
@@ -149,7 +152,7 @@ pub fn analyze_following(
     });
     let served: BTreeSet<FunctionId> = facts.served.iter().map(|served| served.function).collect();
     let mut order = Order::new(&flows);
-    let forms = Forms::new(model, &facts, &mut flows);
+    let forms = Forms::new((model, mono), &facts, &mut flows);
     let following = Following { served, forms, most };
     let built = summaries::summarize(model, reach, &flows, (&following, &order), workers);
     let doubled = Doubled::new(model, reach, &flows);

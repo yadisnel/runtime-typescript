@@ -291,7 +291,9 @@ impl Builder<'_, '_> {
                 }
                 CalleeOp::Value(var) => {
                     let targets = self.built.graph.targets(*var);
-                    if targets.iter().filter(|target| matches!(target, Target::Made(_))).count() > self.following.most {
+                    let is_followed =
+                        |target: &&Target| matches!(target, Target::Made(_)) && self.is_run(call, **target);
+                    if targets.iter().filter(is_followed).count() > self.following.most {
                         self.run(index, call, Some(*var), Target::Unknown);
                         continue;
                     }
@@ -690,7 +692,7 @@ impl Builder<'_, '_> {
                 thrown: call.thrown,
                 join: Join::Floating,
                 member: Member::Value,
-                form: None,
+                form: Form::Any,
                 node: None,
             });
         }

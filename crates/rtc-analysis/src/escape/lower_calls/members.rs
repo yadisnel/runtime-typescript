@@ -2,6 +2,7 @@
 
 use rtc_types::intern::TypeId;
 
+use crate::escape::forms::Form;
 use crate::escape::graph::Var;
 use crate::escape::lower::Lower;
 use crate::escape::ops::{Argument, CallOp, CalleeOp, Join, Member, Op};
@@ -39,7 +40,7 @@ impl Lower<'_, '_> {
                 thrown,
                 join,
                 member: Member::Getter,
-                form: None,
+                form: Form::Any,
                 node: None,
             }));
         }
@@ -95,7 +96,7 @@ impl Lower<'_, '_> {
             thrown,
             join,
             member,
-            form: None,
+            form: Form::Any,
             node: None,
         }));
     }

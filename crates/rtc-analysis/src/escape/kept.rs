@@ -12,13 +12,13 @@ use crate::escape::ops::{Argument, CalleeOp, Op};
 use crate::validated::{guard_of, guarded_argument, is_primitive};
 
 impl Lower<'_, '_> {
-    /// The type of the first parameter of `ty`, what a call of a value calls.
+    /// The form of a call of a value of type `ty`, by the type of its first parameter.
     pub fn form(&self, callees: &[CalleeOp], arguments: &[Argument], ty: TypeId) -> Form {
         let is_value = callees.iter().any(|callee| matches!(callee, CalleeOp::Value(_)));
         if !is_value || arguments.first().is_none_or(|first| first.spread) {
-            return None;
+            return Form::Any;
         }
-        first_taken(&self.model.program.types, ty)
+        first_taken(&self.model.program.types, ty).map_or(Form::Any, Form::Taking)
     }
 
     /// Whether a call gives the text of a value that holds nothing, as `String(4)`: no method of the value runs, so

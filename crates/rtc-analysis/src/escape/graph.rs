@@ -201,8 +201,8 @@ impl Label {
     /// give or throw is among what the calls of the first give or throw, and so is that of the calls of each form.
     pub fn first(self) -> Option<Self> {
         let first = match self {
-            Label::CallbackReturn(holder, _) => Label::CallbackReturn(holder.source().holder(), None),
-            Label::CallbackThrow(holder, _) => Label::CallbackThrow(holder.source().holder(), None),
+            Label::CallbackReturn(holder, _) => Label::CallbackReturn(holder.source().holder(), Form::Any),
+            Label::CallbackThrow(holder, _) => Label::CallbackThrow(holder.source().holder(), Form::Any),
             _ => return None,
         };
         (first != self).then_some(first)
@@ -236,8 +236,8 @@ impl Holder {
             Holder::This(content) => vec![Place { label: Label::This, content }],
             Holder::Param(i, content) => vec![Place { label: Label::Param(i), content }],
             Holder::Captured(s, content) => vec![Place { label: Label::Captured(s), content }],
-            Holder::Given(source) => both(Label::CallbackReturn(source.holder(), None)),
-            Holder::Thrown(source) => both(Label::CallbackThrow(source.holder(), None)),
+            Holder::Given(source) => both(Label::CallbackReturn(source.holder(), Form::Any)),
+            Holder::Thrown(source) => both(Label::CallbackThrow(source.holder(), Form::Any)),
         }
     }
 

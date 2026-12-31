@@ -80,13 +80,6 @@ pub fn is_function(types: &Interner, ty: TypeId) -> bool {
     })
 }
 
-/// Whether every value of `ty` is an object that is no function: nothing else tells two types apart by their classes.
-#[must_use]
-pub fn is_plain_object(types: &Interner, ty: TypeId) -> bool {
-    let is_plain = |part: &TypeId| matches!(types.get(*part), Type::Object { calls, .. } if calls.is_empty());
-    parts(types, ty).is_some_and(|parts| !parts.is_empty() && parts.iter().all(is_plain))
-}
-
 /// The type of the first parameter of a function of type `ty`, when it has one signature and that is no rest one.
 #[must_use]
 pub fn first_taken(types: &Interner, ty: TypeId) -> Option<TypeId> {
@@ -614,6 +607,18 @@ fn may_hold(types: &Interner, ty: TypeId, held: Held) -> bool {
 pub(crate) fn kinds_in(types: &Interner, ty: TypeId) -> Kinds {
     let one = |part: TypeId| if *types.get(part) == Type::Null { NULL } else { kind(types, part) };
     parts(types, ty).map_or(EVERY_KIND, |parts| parts.into_iter().fold(0, |all, part| all | one(part)))
+}
+
+/// Whether some kind of value is of both types.
+#[must_use]
+pub fn share_some_kind(types: &Interner, one: TypeId, other: TypeId) -> bool {
+    kinds_in(types, one) & kinds_in(types, other) != 0
+}
+
+/// Whether the only values that may be of both types are objects that are no function and no list.
+#[must_use]
+pub fn share_only_objects(types: &Interner, one: TypeId, other: TypeId) -> bool {
+    kinds_in(types, one) & kinds_in(types, other) == OBJECT
 }
 
 fn kind(types: &Interner, part: TypeId) -> Kinds {

@@ -123,7 +123,7 @@ pub struct CallOp {
     pub node: Option<Node>,
     /// What it runs of the functions that the value it calls may be.
     pub member: Member,
-    /// Which of those it never runs, by the type of its first argument.
+    /// Which of those it never runs.
     pub form: Form,
 }
 

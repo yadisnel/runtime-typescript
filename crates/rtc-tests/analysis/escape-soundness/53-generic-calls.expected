@@ -1,0 +1,13 @@
+23 array heap
+30 object arena
+31 object stack
+33 closure arena
+33 object arena
+44 object heap
+48 array heap
+49 object stack
+54 object heap
+55 object stack
+56 closure arena
+56 object arena
+62 instance heap

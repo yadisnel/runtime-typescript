@@ -4,11 +4,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_swc::ast::{Expr, Prop, PropName, PropOrSpread};
-use rtc_types::intern::{Type, TypeId};
+use rtc_types::intern::{Interner, Type, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::Options;
-use crate::compat::{admits, gives_promise, has_no_literal, is_function, may_be_library};
+use crate::compat::{
+    admits, gives_promise, has_no_literal, is_function, may_be_library, share_only_objects, share_some_kind,
+};
 use crate::escape::held;
 use crate::model::{ClassId, ClassInfo, FunctionId, FunctionKind, Model, key_name, member_name};
 use crate::reach::{Reach, exported};
@@ -278,7 +280,7 @@ impl Facts {
     /// class with that field.
     #[must_use]
     pub fn is_stored_in(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
-        let is_instance = ty.is_some_and(|ty| self.is_instance(model, ty));
+        let is_instance = ty.is_some_and(|ty| self.is_instance(&model.program.types, ty));
         let in_literal = !is_instance && self.stored.contains(name);
         let Some(classes) = self.fields.get(name) else { return in_literal };
         in_literal || self.instances(model, ty).any(|c| model.ancestry(c).iter().any(|c| classes.contains(c)))
@@ -286,18 +288,21 @@ impl Facts {
 
     /// Whether every object of type `ty` is an instance of a class. In doubt it is not, and what its methods are given
     /// is kept for as long as the program may read it.
-    fn is_instance(&self, model: &Model<'_>, ty: TypeId) -> bool {
-        has_no_literal(&model.program.types, ty, |name| {
+    fn is_instance(&self, types: &Interner, ty: TypeId) -> bool {
+        has_no_literal(types, ty, |name| {
             self.writes_any || self.written.contains(name) || self.fields.contains_key(name)
         })
     }
 
-    /// Whether no object is of the types `one` and `other` at once: one of them has only instances, and no class with
-    /// objects is of both.
+    /// Whether no value is of the types `one` and `other` at once: no kind of value is of both, or only objects are, one of
+    /// the types has only instances, and no class with objects is of both. `types` has the types of the program, and
+    /// may have more.
     #[must_use]
-    pub fn are_apart(&self, model: &Model<'_>, one: TypeId, other: TypeId) -> bool {
-        let types = &model.program.types;
-        if !self.is_instance(model, one) && !self.is_instance(model, other) {
+    pub fn are_apart(&self, (model, types): (&Model<'_>, &Interner), one: TypeId, other: TypeId) -> bool {
+        if !share_only_objects(types, one, other) {
+            return !share_some_kind(types, one, other);
+        }
+        if !self.is_instance(types, one) && !self.is_instance(types, other) {
             return false;
         }
         let [one, other] = [one, other].map(|ty| admits(types, ty));
@@ -309,7 +314,7 @@ impl Facts {
     #[must_use]
     pub fn has_no_receiver(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
         let types = &model.program.types;
-        let Some(ty) = ty.filter(|ty| self.is_instance(model, *ty)) else { return false };
+        let Some(ty) = ty.filter(|ty| self.is_instance(types, *ty)) else { return false };
         let admitted = admits(types, ty);
         let is_of = |class: ClassId| {
             admitted.object(types, model.properties_of(class))
@@ -354,7 +359,7 @@ impl Facts {
     /// Whether `name` is an accessor of an object literal that a value of type `ty` may be.
     #[must_use]
     pub fn is_held_accessor_in(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
-        self.is_held_accessor(name) && !ty.is_some_and(|ty| self.is_instance(model, ty))
+        self.is_held_accessor(name) && !ty.is_some_and(|ty| self.is_instance(&model.program.types, ty))
     }
 
     /// Whether some object literal has an accessor.

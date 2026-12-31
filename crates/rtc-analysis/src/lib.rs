@@ -126,7 +126,7 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
     let exports: BTreeSet<FunctionId> =
         roots.iter().filter_map(|(file, name)| model.function_of(model.export(*file, name)?)).collect();
     let inlining = inline::decide(&model, &live_reach, &targets, &exports);
-    let escape = escape::analyze(&model, &live_reach, handlers, options, workers);
+    let escape = escape::analyze(&model, &live_reach, handlers, options, &mono, workers);
     let (purity, writers) = purity::purity_and_writers(&model, &live_reach, &targets, workers);
     let stale =
         stale::Stale::of(&model, &live_reach, &stale::Calls { targets: &targets, purity: &purity, writers: &writers });

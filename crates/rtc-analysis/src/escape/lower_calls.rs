@@ -9,6 +9,7 @@ use rtc_types::lang_kinds::PUSH;
 
 use crate::compat::given_by;
 use crate::escape::facts::{is_core_value, may_be_text};
+use crate::escape::forms::Form;
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Member, Op};
@@ -85,7 +86,7 @@ impl<'p> Lower<'_, 'p> {
             self.push(Op::Unused(result));
         }
         let (named, member) = (self.named_environment(callee), Member::Value);
-        let tells = ty.and_then(|ty| self.form(&callees, &arguments, ty));
+        let tells = ty.map_or(Form::Any, |ty| self.form(&callees, &arguments, ty));
         let is_named = matches!(self.model.named(self.file, callee), Some(Named::Function(_)));
         let node = (is_named && matches!(form, CallForm::Call(_))).then_some(node);
         self.push(Op::Call(CallOp {
@@ -155,7 +156,7 @@ impl<'p> Lower<'_, 'p> {
                 thrown,
                 join,
                 member: Member::Value,
-                form: None,
+                form: Form::Any,
                 node: None,
             }));
         }
@@ -176,7 +177,7 @@ impl<'p> Lower<'_, 'p> {
                 thrown,
                 join,
                 member: Member::Value,
-                form: None,
+                form: Form::Any,
                 node: None,
             }));
             results.push(result);
@@ -391,7 +392,7 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member: Member::Value,
-            form: None,
+            form: Form::Any,
             node: None,
         }));
     }
@@ -444,7 +445,7 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member: Member::Value,
-            form: None,
+            form: Form::Any,
             node: None,
         }));
         if class.is_some_and(|class| self.model.has_then(class)) {
@@ -482,7 +483,7 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member,
-            form: None,
+            form: Form::Any,
             node: None,
         }));
         result
@@ -539,7 +540,7 @@ impl<'p> Lower<'_, 'p> {
                     thrown,
                     join: Join::Awaited,
                     member: Member::Getter,
-                    form: None,
+                    form: Form::Any,
                     node: None,
                 }));
                 self.push(Op::Raise(result, Level::Core, Reason::Native, true));
@@ -644,7 +645,7 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member: Member::Value,
-            form: None,
+            form: Form::Any,
             node: None,
         }));
         self.push(Op::Store { value: result, object: made });

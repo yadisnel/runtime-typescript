@@ -4,6 +4,7 @@
 
 use rtc_swc::ast::{Expr, YieldExpr};
 
+use crate::escape::forms::Form;
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Member, Op};
@@ -80,7 +81,7 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member: Member::Value,
-            form: None,
+            form: Form::Any,
             node: None,
         }));
         result
