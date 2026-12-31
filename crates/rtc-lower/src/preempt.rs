@@ -1,19 +1,27 @@
 //! Preemption points: a loop polls the flag of the reactor on each turn, and so does each call of a
 //! recursion, so no code runs for long without a poll. A function without loops that does not call itself ends by
 //! itself and has no poll.
+//!
+//! Another request may run at a poll, so the code of the standard library has one only where it runs code of the program,
+//! which could do the same: a map that packs its entries or a list that moves its elements is never seen halfway.
 
 use std::collections::HashMap;
 
 use rtc_analysis::graph::recursive;
-use rtc_ir::{Function, Inst, Op, Program};
+use rtc_ir::{Block, Function, Inst, Op, Program, is_of_library};
+
+/// The structures that compare their keys with functions of the program, also while they move their entries.
+const STRUCTURES: &str = "rt:collections/";
 
 /// Adds the preemption points to every function of `program`.
 pub fn add(program: &mut Program) {
     let recursive = recursive_functions(program);
-    let functions = program.modules.iter_mut().flat_map(|m| &mut m.functions);
-    for (function, recursive) in functions.zip(recursive) {
-        let mut places = loop_places(function);
-        if recursive {
+    let functions =
+        program.modules.iter_mut().flat_map(|m| m.functions.iter_mut().map(|function| (&m.files, function)));
+    for ((files, function), recursive) in functions.zip(recursive) {
+        let backs = backs(function).into_iter().filter(|back| may_stop(function, files, back));
+        let mut places: Vec<(usize, usize)> = backs.map(|back| back.place).collect();
+        if recursive && !is_of_library(files, function.span) {
             places.push((0, 0));
         }
         places.sort_unstable();
@@ -27,9 +35,9 @@ pub fn add(program: &mut Program) {
     }
 }
 
-/// A place for the poll of each loop: before the jump that goes back, or at the start of the loop when an error is what
+/// The jumps that go back, with a place for the poll of each one: before the jump that goes back, or at the start of the loop when an error is what
 /// goes back.
-fn loop_places(function: &Function) -> Vec<(usize, usize)> {
+fn backs(function: &Function) -> Vec<Back> {
     #[derive(Clone, Copy, PartialEq)]
     enum State {
         New,
@@ -62,12 +70,59 @@ fn loop_places(function: &Function) -> Vec<(usize, usize)> {
                 stack.push((target, edges(target)));
             }
             // An unwind edge has no place of its own in the block it leaves.
-            State::Open if at == 0 && function.blocks[block].insts.len() > 1 => out.push((target, 0)),
-            State::Open => out.push((block, at)),
+            State::Open if at == 0 && function.blocks[block].insts.len() > 1 => {
+                out.push(Back { last: block, first: target, place: (target, 0) });
+            }
+            State::Open => out.push(Back { last: block, first: target, place: (block, at) }),
             State::Done => {}
         }
     }
     out
+}
+
+/// A jump that goes back.
+struct Back {
+    /// The block that it leaves, and the first one of its loop.
+    last: usize,
+    first: usize,
+    /// The block and the position of its poll.
+    place: (usize, usize),
+}
+
+/// Whether another request may run each time that `back` starts its loop again.
+fn may_stop(function: &Function, files: &[String], back: &Back) -> bool {
+    let Some(jump) = function.blocks[back.last].insts.last() else { return true };
+    if !is_of_library(files, jump.span) {
+        return true;
+    }
+    let is_structure = files[jump.span.file as usize].starts_with(STRUCTURES);
+    !is_structure && loop_of(function, back).into_iter().any(|block| runs_program(&function.blocks[block], files))
+}
+
+/// Whether `block` has code of the program, or a call that may reach it.
+fn runs_program(block: &Block, files: &[String]) -> bool {
+    block.insts.iter().any(|inst| {
+        matches!(inst.op, Op::CallIndirect { .. } | Op::CallVirtual { .. }) || !is_of_library(files, inst.span)
+    })
+}
+
+/// The blocks of the loop of `back`, without those of the loops around it.
+fn loop_of(function: &Function, back: &Back) -> Vec<usize> {
+    let mut before = vec![Vec::new(); function.blocks.len()];
+    for (from, block) in function.blocks.iter().enumerate() {
+        for edge in block.insts.iter().flat_map(|inst| inst.op.edges().into_iter().chain(&inst.unwind)) {
+            before[edge.block.0 as usize].push(from);
+        }
+    }
+    let mut blocks = vec![back.first];
+    let mut pending = vec![back.last];
+    while let Some(block) = pending.pop() {
+        if !blocks.contains(&block) {
+            blocks.push(block);
+            pending.extend(&before[block]);
+        }
+    }
+    blocks
 }
 
 /// Whether each function of the program, in order, can be called again before it returns. A call of a closure or of a

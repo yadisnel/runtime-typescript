@@ -43,8 +43,8 @@ pub fn verify(module: &Module) -> Result<(), Vec<VerifyError>> {
     if errors.is_empty() { Ok(()) } else { Err(errors) }
 }
 
-/// Checks `module` after the preemption pass: what [`verify`] checks, and that every loop polls the reactor on every
-/// way around it, which is where the collector can stop it too.
+/// Checks `module` after the preemption pass: what [`verify`] checks, and that every loop of the program polls the
+/// reactor on every way around it, which is where the collector can stop it too.
 ///
 /// # Errors
 ///
@@ -53,7 +53,7 @@ pub fn verify(module: &Module) -> Result<(), Vec<VerifyError>> {
 pub fn verify_scheduled(module: &Module) -> Result<(), Vec<VerifyError>> {
     verify(module)?;
     let unpolled = module.functions.iter().filter_map(|function| {
-        let block = Cfg::new(function).unpolled_loop(function)?;
+        let block = Cfg::new(function).unpolled_loop(function, &module.files)?;
         let place = format!("@{} block{block}", function.name);
         Some(VerifyError { place, message: "a loop goes through it without a `preempt_check`".to_owned() })
     });

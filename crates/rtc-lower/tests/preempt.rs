@@ -121,3 +121,72 @@ block0:
 }"]);
     assert_eq!(polls(&program), [("method", 0, 0), ("through", 0, 0), ("closed", 0, 0)]);
 }
+
+/// The file of the library `file` and one of the program, `m.ts`.
+fn with_library(file: &str, text: &str) -> Program {
+    let module = parse(&format!("module m\nfile m.ts\nfile \"{file}\"\n{text}")).expect("a module");
+    let mut program = Program { modules: vec![module], ..Program::default() };
+    preempt::add(&mut program);
+    assert_eq!(verify_scheduled(&program.modules[0]), Ok(()), "{}", print(&program.modules[0]));
+    program
+}
+
+#[test]
+fn a_loop_of_the_library_that_runs_nothing_of_the_program_ends_first() {
+    let text = "declare @g() -> void
+fn @moves(v0: i1) -> void span(\"rt:lang/array.ts\":1:1) {
+block0:
+    jump block1
+block1:
+    call @g()
+    branch v0, block1, block2 span(\"rt:lang/array.ts\":4:3)
+block2:
+    return
+}
+fn @inlined(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    jump block1
+block1:
+    branch v0, block1, block2 span(\"rt:lang/array.ts\":4:3)
+block2:
+    branch v0, block1, block3 span(m.ts:9:1)
+block3:
+    return
+}
+fn @again(v0: i1) -> void span(\"rt:lang/array.ts\":1:1) {
+block0:
+    call @again(v0)
+    return
+}";
+    assert_eq!(polls(&with_library("rt:lang/array.ts", text)), [("inlined", 2, 0)]);
+}
+
+#[test]
+fn a_loop_of_the_library_that_calls_the_program_polls() {
+    let text = |file: &str| {
+        format!(
+            "fn @each(v0: closure<() -> void>, v1: i1) -> void span(\"{file}\":1:1) {{
+block0:
+    jump block1
+block1:
+    call_indirect v0()
+    branch v1, block1, block2 span(\"{file}\":4:3)
+block2:
+    return
+}}
+fn @inlined(v0: i32, v1: i1) -> void span(m.ts:1:1) {{
+block0:
+    jump block1
+block1:
+    v2 = iadd.wrapping v0, v0 span(m.ts:5:5)
+    branch v1, block1, block2 span(\"{file}\":4:3)
+block2:
+    return
+}}"
+        )
+    };
+    let polled = |file: &str| polls(&with_library(file, &text(file))).len();
+    assert_eq!(polled("rt:lang/array.ts"), 2);
+    // Their functions compare the keys while the entries are in motion.
+    assert_eq!(polled("rt:collections/structures/table.ts"), 0);
+}

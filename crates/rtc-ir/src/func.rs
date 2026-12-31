@@ -71,6 +71,15 @@ pub struct Module {
     pub functions: Vec<Function>,
 }
 
+/// What the names of the files of the standard library start with.
+const LIBRARY: &str = "rt:";
+
+/// Whether the code at `span` is of the standard library; `files` are those of its module.
+#[must_use]
+pub fn is_of_library(files: &[String], span: Span) -> bool {
+    files.get(span.file as usize).is_some_and(|file| file.starts_with(LIBRARY))
+}
+
 /// The shape of an object: its fields in layout order, those of the superclass first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shape {

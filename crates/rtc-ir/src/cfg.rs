@@ -4,7 +4,7 @@
 //! receives the error. The graph therefore splits each block after every such instruction: its nodes are these
 //! pieces, and dominance between them is exact.
 
-use crate::func::Function;
+use crate::func::{Function, is_of_library};
 use crate::inst::{Op, Value};
 
 /// A place of a function: a node of the graph, and a position in it.
@@ -107,13 +107,15 @@ impl Cfg {
         self.nodes.blocks_of(&self.order)
     }
 
-    /// The first block of the text that a loop can go through without a `preempt_check`.
+    /// The first block of the text that a loop can go through without a `preempt_check`. A loop of the standard library,
+    /// whose jumps are of its `files`, may have none.
     #[must_use]
-    pub fn unpolled_loop(&self, function: &Function) -> Option<usize> {
+    pub fn unpolled_loop(&self, function: &Function, files: &[String]) -> Option<usize> {
         let mut polls = vec![false; self.nodes.blocks.len()];
         for (data, nodes) in function.blocks.iter().zip(&self.nodes.of_insts) {
             for (inst, &node) in data.insts.iter().zip(nodes) {
-                polls[node] |= matches!(inst.op, Op::PreemptCheck);
+                let is_free = || !inst.op.edges().is_empty() && is_of_library(files, inst.span);
+                polls[node] |= matches!(inst.op, Op::PreemptCheck) || is_free();
             }
         }
         // A node that no loop without polls goes through loses its predecessors one after the other.

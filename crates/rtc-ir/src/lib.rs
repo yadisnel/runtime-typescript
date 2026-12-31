@@ -23,7 +23,7 @@ pub mod verify;
 pub use constant::{Constant, ConstantObject, Item};
 pub use func::{
     Block, Declaration, Field, Function, Global, Initializers, InlinedCall, Local, Module, Param, Program,
-    RuntimeFunction, Shape, Slot, Span, Suspends, UNKNOWN_ARRAY, Vtable,
+    RuntimeFunction, Shape, Slot, Span, Suspends, UNKNOWN_ARRAY, Vtable, is_of_library,
 };
 pub use inst::{BlockId, Edge, Inst, Op, Value};
 pub use types::{Signature, Type};

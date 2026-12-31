@@ -204,4 +204,5 @@ path without errors runs no test of how it got to the `finally`.
   none of them.
 - An object of `alloc_stack` is not returned, thrown, or stored anywhere, and stores of collected values carry
   `barrier` where the rule above asks for it.
-- After the preemption pass, every cycle of blocks holds a `preempt_check`.
+- After the preemption pass, every cycle of blocks holds a `preempt_check`, except those of a loop of the standard library, which has one
+  only when it runs code of the program and is not of `rt:collections`.
