@@ -1,5 +1,5 @@
-//! The external audit that a release waits for: every area of `external-scope.md` has the
-//! report of an independent auditor, and every finding of those reports is fixed or answered.
+//! The security audit that a release waits for: every area of `security-scope.md` has a
+//! report, and every finding of those reports is fixed or answered.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -8,9 +8,9 @@ use std::path::Path;
 /// The variable that says in which folder the reports are.
 pub const FOLDER_VARIABLE: &str = "RT_AUDITS";
 /// What the audit covers.
-const SCOPE: &str = "external-scope.md";
-/// What the name of the report of an external auditor has after its date.
-const REPORT: &str = "-external-";
+const SCOPE: &str = "security-scope.md";
+/// What the name of a report has after its date.
+const REPORT: &str = "-security-";
 const AREAS: &str = "Areas";
 const FINDINGS: &str = "Findings";
 /// How the state of a finding that needs nothing else starts, before the commit or the reason.
@@ -40,7 +40,7 @@ fn open(text: &str) -> Vec<&str> {
     findings.filter(|row| !row.last().is_some_and(|state| is_closed(state))).map(|row| row[0]).collect()
 }
 
-/// Whether the external audit whose reports are in `folder` has ended.
+/// Whether the security audit whose reports are in `folder` has ended.
 ///
 /// # Errors
 ///
@@ -66,5 +66,5 @@ pub fn has_ended(folder: &Path) -> Result<(), String> {
         left.extend(open(&report).into_iter().map(|finding| format!("{finding} of {name} is open")));
     }
     left.extend(wanted.into_iter().filter(|area| !covered.contains(*area)).map(|area| format!("{area} has no report")));
-    if left.is_empty() { Ok(()) } else { Err(format!("a release waits for the external audit: {}", left.join(", "))) }
+    if left.is_empty() { Ok(()) } else { Err(format!("a release waits for the security audit: {}", left.join(", "))) }
 }

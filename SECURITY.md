@@ -21,4 +21,10 @@ Each fixed vulnerability is published as a [GitHub security advisory](https://gi
 and in the advisory feed of the registry, under the name `rt`. `rt audit` reads that feed: it tells you whether your version
 of rt, or that of a package of your `rt.lock`, is affected.
 
+## Audits
+
+Nobody outside the project has audited rt, its TLS and its cryptography included. The project audits them itself before
+the first release, with the public test vectors of each algorithm and with fuzzing. If your use needs an independent audit,
+take this into account.
+
 The [threat model](docs/security/threat-model.md) says what rt protects in each of its parts.

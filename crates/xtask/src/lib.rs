@@ -211,9 +211,9 @@ fn output(root: &Path, program: &str, arguments: &[&str]) -> Result<String, Stri
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
-/// Where the reports of the external audit are, from the variable that names the folder.
+/// Where the reports of the security audit are, from the variable that names the folder.
 fn audits() -> Result<PathBuf, Error> {
-    let missing = || Error::Failed(format!("`{}` has to say the folder of the external audit", audit::FOLDER_VARIABLE));
+    let missing = || Error::Failed(format!("`{}` has to say the folder of the security audit", audit::FOLDER_VARIABLE));
     std::env::var_os(audit::FOLDER_VARIABLE).map(PathBuf::from).ok_or_else(missing)
 }
 

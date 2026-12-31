@@ -30,7 +30,7 @@ const LLVM_CRATE: &str = "crates/rtc-codegen-llvm";
 pub struct Plan<'a> {
     /// The root of the repository.
     pub root: &'a Path,
-    /// The folder with the reports of the external audit.
+    /// The folder with the reports of the security audit.
     pub audits: &'a Path,
     /// The folder with the archive and the manifest of each host, in `<folder>/<host>/`.
     pub folder: &'a Path,
@@ -295,7 +295,7 @@ pub fn prepare(plan: &Plan<'_>, vault: &Vault) -> Result<Vec<PathBuf>, String> {
 ///
 /// # Errors
 ///
-/// When the external audit has not ended, the owner does not say so, or `gh` does not publish it.
+/// When the security audit has not ended, the owner does not say so, or `gh` does not publish it.
 pub fn publish(plan: &Plan<'_>, files: &[PathBuf], publisher: &mut Publisher<'_>) -> Result<(), String> {
     crate::audit::has_ended(plan.audits)?;
     let (tag, repository) = (format!("v{}", plan.version), RELEASES.trim_end_matches("/releases"));
