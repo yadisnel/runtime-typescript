@@ -25,13 +25,16 @@ must_use_candidate = "allow"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
-debug = "line-tables-only"
+# Every program of rt links the runtime: its lines would be 70 MiB of each development build, and 90 MiB of bitcode to read
+# in each release build. The names of the functions stay.
+debug = false
 
 # For the long runs of xtask: optimized, and built in much less time than a release.
 [profile.fast]
 inherits = "release"
 lto = false
 codegen-units = 16
+debug = "line-tables-only"
 
 # The binary `rt` of the toolchain: its language server answers a request that panics and goes on. The runtime
 # that a program links with is built with `release`, where a panic ends the process.

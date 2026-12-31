@@ -67,10 +67,11 @@ rt-<version>-linux-<arch>.tar.zst: LICENSE, bin/{rt,llvm-profdata}, lib/rt/<targ
 ```
 
 The layout of an installed toolchain. `bin/rt` is a static executable, so it runs on every distribution.
-`librt_runtime.a` has the runtime and the crates of the library, `librt_runtime.bc` has them as bitcode for the release builds
-, and `librt_profile.a` writes the profile of a program, which `bin/llvm-profdata` reads. `sysroot/` has the objects and libraries of musl that the
-pinned Rust toolchain brings. `licenses/` has the license and the notices of each copied crate and of what the Rust
-toolchain links.
+`librt_runtime.a` has the runtime and the crates of the library for the development builds, and `librt_runtime.bc` has
+them as bitcode for the release builds: both with the names of their functions and without the lines of their code.
+`librt_profile.a` writes the profile of a program, which `bin/llvm-profdata` reads. `sysroot/` has the objects and
+libraries of musl that the pinned Rust toolchain brings. `licenses/` has the license and the notices of each copied
+crate and of what the Rust toolchain links.
 
 ### `cargo xtask toolchain`
 
