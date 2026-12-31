@@ -180,6 +180,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         unsupported: Vec::new(),
         names: HashMap::new(),
         class_shapes: HashMap::new(),
+        members: HashMap::new(),
         env: Env::new(),
         made: HashSet::new(),
         unforeseen: HashMap::new(),

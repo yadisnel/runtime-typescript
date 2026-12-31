@@ -22,6 +22,7 @@ use crate::assign::written_name;
 use crate::body::{Body, Var};
 use crate::captures::Captures;
 use crate::class_env::ClassRef;
+use crate::classes::{Callable, SlotMember};
 use crate::constants::Written;
 use crate::exceptions::Cleanup;
 use crate::inline::Marks;
@@ -162,6 +163,9 @@ pub(crate) struct ModuleCx<'a> {
     pub names: HashMap<String, usize>,
     /// The shape of the instances of each class the module uses.
     pub class_shapes: HashMap<ClassKey, u32>,
+    /// The members of those classes that were asked for without type arguments of a call while no type was open. Each use of
+    /// an object asks for the member that it calls.
+    pub members: HashMap<SlotMember, Callable>,
     /// The type arguments in force in the code being lowered.
     pub env: Env,
     /// The functions made so far for the values that need one.

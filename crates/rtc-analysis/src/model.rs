@@ -49,7 +49,7 @@ impl Node {
 }
 
 /// What a function of the model is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FunctionKind {
     /// The initialization of a module.
     Module,

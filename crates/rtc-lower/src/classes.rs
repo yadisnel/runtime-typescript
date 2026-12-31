@@ -128,12 +128,23 @@ impl<'a> ModuleCx<'a> {
 
     /// The member `member` that the class `key` declares itself.
     pub fn member(&mut self, key: ClassKey, member: Member<'_>, span: Span) -> Lower<Callable> {
+        let is_plain = member.args.is_empty() && member.called.is_none() && self.open_types.is_empty();
+        let asked = is_plain.then(|| (key, member.name.to_owned(), member.kind));
+        if let Some(known) = asked.as_ref().and_then(|asked| self.members.get(asked)).cloned() {
+            // A class that could not be made fails again.
+            self.class_type(key, span)?;
+            return Ok(known);
+        }
         let ClassInstance { class, env, .. } = self.instance(key);
         let property = self.properties(&[self.instance_type(key)], member.name).into_iter().next();
         let this = self.class_type(key, span)?;
         let mut callable = self.member_of(*class, member, (false, env), property, span)?;
         callable.signature.params.insert(0, this);
-        Ok(self.outside(*class, callable))
+        let callable = self.outside(*class, callable);
+        if let Some(asked) = asked {
+            self.members.insert(asked, callable.clone());
+        }
+        Ok(callable)
     }
 
     /// The static member `member` that `class` declares itself.
