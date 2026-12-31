@@ -30,7 +30,7 @@ const DOCS = {
           params: [{ name: "text", text: "The day." }],
           returns: "The day that it says.",
           throws: [{ type: "RangeError", text: "When it is no day." }],
-          examples: ["parse(\"2026-12-30\");"],
+          examples: ['parse("2026-12-30");'],
           deprecated: null,
           tags: [],
           from: null,
@@ -63,16 +63,16 @@ test("the first page and the search find a package", async () => {
     const visitor = new Visitor(registry);
     has(await visitor.open("/"), "There are no packages yet");
     await published(registry);
-    has(await visitor.open("/"), "Recently published", "href=\"/@acme/dates\"");
+    has(await visitor.open("/"), "Recently published", 'href="/@acme/dates"');
     has(
       await visitor.open("/search?q=calendar"),
       "1 package",
-      "href=\"/@acme/dates\"",
-      "value=\"calendar\"",
+      'href="/@acme/dates"',
+      'value="calendar"',
     );
     has(await visitor.open("/search?q=%22%3E%3Cb%3E"), "No packages found", "&quot;&gt;&lt;b&gt;");
     const spanish = await new Visitor(registry, "es").open("/search");
-    has(spanish, "<html lang=\"es\"", "1 paquete", "Buscar paquetes");
+    has(spanish, '<html lang="es"', "1 paquete", "Buscar paquetes");
   });
 });
 
@@ -82,8 +82,8 @@ test("the page of a package has its readme, its versions and its dependencies", 
     const visitor = new Visitor(registry);
     const page = await visitor.open("/@acme/dates");
     expect(page.status).toBe(200);
-    has(page, "rt add @acme/dates", "Reads the days", "href=\"/@acme/zones\"", "^1.2");
-    has(page, "Not verified", "linux-x64", "Waiting", "href=\"https://git.example/acme/dates\"");
+    has(page, "rt add @acme/dates", "Reads the days", 'href="/@acme/zones"', "^1.2");
+    has(page, "Not verified", "linux-x64", "Waiting", 'href="https://git.example/acme/dates"');
     has(page, "&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(page.text.includes("javascript:")).toBe(false);
 
@@ -99,10 +99,10 @@ test("the page of a package has its readme, its versions and its dependencies", 
 
     const headers: [string, string][] = [["authorization", `Bearer ${token}`]];
     await Promise.all(["1.0.0", "1.1.0-beta.1"].map(async (version) => {
-        const path = `/api/v1/packages/acme/dates/${version}/yanked`;
-        const answer = await registry.send("PUT", path, { yanked: true }, headers);
-        expect(answer.status < 300).toBe(true);
-      }));
+      const path = `/api/v1/packages/acme/dates/${version}/yanked`;
+      const answer = await registry.send("PUT", path, { yanked: true }, headers);
+      expect(answer.status < 300).toBe(true);
+    }));
     has(await visitor.open("/@acme/dates"), "All the versions of this package are withdrawn");
   });
 });
@@ -131,7 +131,7 @@ test("the documentation of a version comes with its build", async () => {
     await sql`update documents set json_key = ${key}`.exec();
     const page = await visitor.open(path);
     has(page, "<strong>days</strong>", "function parse(text: string): Day", "RangeError");
-    has(page, "href=\"#parse\"", "The day that it says.", "parse(\"2026-12-30\");");
+    has(page, 'href="#parse"', "The day that it says.", 'parse("2026-12-30");');
     has(await visitor.open(`${path}?module=src%2Fzones.ts`), "The zones.", "exports nothing");
     expect((await visitor.open(`${path}?module=other.ts`)).status).toBe(404);
   });
@@ -152,7 +152,7 @@ test("somebody sets up their second factor and makes a scope", async () => {
 
     has(
       await visitor.send(account, "Create the scope", [["name", "Upper"]]),
-      "role=\"alert\"",
+      'role="alert"',
       "Upper",
     );
     const scope = await visitor.send(account, "Create the scope", [["name", "acme"]]);

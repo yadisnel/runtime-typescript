@@ -42,9 +42,9 @@ function functionOf(name: string): string {
 /** The lines of a `case` that follows the commands written: `at` is the names of those found. */
 function steps(places: readonly Place[]): string[] {
   return places.filter((place) => place.path.length > 1).map((place) => {
-      const [before, last] = [place.path.slice(0, -1).join(" "), place.path.at(-1) ?? ""];
-      return `      ${quoted(`${before} ${last}`)}) at="$at $word" ;;`;
-    });
+    const [before, last] = [place.path.slice(0, -1).join(" "), place.path.at(-1) ?? ""];
+    return `      ${quoted(`${before} ${last}`)}) at="$at $word" ;;`;
+  });
 }
 
 function bash(name: string, places: readonly Place[]): string {
@@ -98,15 +98,13 @@ compdef ${functionOf(name)} ${quoted(name)}
 function fish(name: string, places: readonly Place[]): string {
   const at = `__fish${functionOf(name)}_at`;
   const moves = places.filter((place) => place.path.length > 1).map((place) => {
-      return `      case ${quoted(place.path.join(" "))}\n        set at "$at $word"`;
-    });
+    return `      case ${quoted(place.path.join(" "))}\n        set at "$at $word"`;
+  });
   const lines = places.flatMap((place) => place.words.map(({ word, description }) => {
-        const what = word.startsWith("--")
-          ? `-l ${quoted(word.slice(2))}`
-          : `-f -a ${quoted(word)}`;
-        const condition = quoted(`test (${at}) = "${place.path.join(" ")}"`);
-        return `complete -c ${quoted(name)} -n ${condition} ${what} -d ${quoted(description.replaceAll("\n", " "))}`;
-      }));
+    const what = word.startsWith("--") ? `-l ${quoted(word.slice(2))}` : `-f -a ${quoted(word)}`;
+    const condition = quoted(`test (${at}) = "${place.path.join(" ")}"`);
+    return `complete -c ${quoted(name)} -n ${condition} ${what} -d ${quoted(description.replaceAll("\n", " "))}`;
+  }));
   const body = moves.length === 0
     ? ""
     : `  for word in (commandline -opc)[2..-1]\n    switch "$at $word"\n${moves.join("\n")}\n    end\n  end\n`;

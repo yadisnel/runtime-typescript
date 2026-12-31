@@ -18,8 +18,8 @@ The style has these rules:
 
 - The layout depends on the program, on its comments and on its blank lines. A line break of the source changes nothing,
   except after a decorator, where the next line stays the next line.
-- Two spaces of indentation, double quotes, a semicolon at the end of each statement, 100 columns, and a trailing comma in
-  a list that takes several lines. The type arguments of a reference or of a call have none, because TypeScript refuses it
+- Two spaces of indentation, a semicolon at the end of each statement, 100 columns, and a trailing comma in a list that
+  takes several lines. The type arguments of a reference or of a call have none, because TypeScript refuses it
   (TS1009).
 - A list goes on one line when it fits and one item per line otherwise. A list of numbers fills its lines. The last
   argument of a call opens on the line of the call when it is a function, an object or an array.
@@ -29,7 +29,10 @@ The style has these rules:
   lines around it stay in their place, and the imports on each side are sorted apart.
 - One blank line at most, and none at the start or the end of a block.
 - Parentheses are kept as they are written, none added and none removed. Empty statements and empty members are removed.
-- The text of strings, templates and comments never changes, so a long one passes the 100 columns.
+- A string goes between double quotes, or between single ones when it has more double quotes than single ones, and only
+  the quotes that need it are escaped.
+- The text of strings, templates and comments never changes, so a long one passes the 100 columns. A template breaks
+  nothing that comes before it on its line.
 - Lines end in a line feed, and the file ends in one. A byte order mark is kept.
 
 The command parses its own output and writes it only when the program and the comments are the same as in the source.

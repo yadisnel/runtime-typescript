@@ -72,13 +72,13 @@ function areEntriesEqual(
 ): boolean {
   const left = [...given];
   return given.length === expected.length && expected.every(([key, value]) => {
-      const at = left.findIndex(([other, held]) =>
-        areEqual(other, key, mode, around) && areEqual(held, value, mode, around));
-      if (at >= 0) {
-        left.splice(at, 1);
-      }
-      return at >= 0;
-    });
+    const at = left.findIndex(([other, held]) =>
+      areEqual(other, key, mode, around) && areEqual(held, value, mode, around));
+    if (at >= 0) {
+      left.splice(at, 1);
+    }
+    return at >= 0;
+  });
 }
 
 function areFieldsEqual(

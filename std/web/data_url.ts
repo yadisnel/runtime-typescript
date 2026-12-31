@@ -18,7 +18,7 @@ function trimmed(text: string): string {
 
 /** The value of a parameter written between quotes. */
 function unquoted(text: string): string {
-  const end = /^"(?:[^"\\]|\\[^])*/.exec(text)?.[0] ?? "\"";
+  const end = /^"(?:[^"\\]|\\[^])*/.exec(text)?.[0] ?? '"';
   return end.slice(1).replace(/\\([^])/g, "$1");
 }
 
@@ -41,8 +41,8 @@ export function mimeType(text: string): string | undefined {
     const equals = part.indexOf("=");
     const name = trimmed(part.slice(0, Math.max(equals, 0))).toLowerCase();
     const given = part.slice(equals + 1);
-    const value = given.startsWith("\"") ? unquoted(given) : trimmed(given);
-    const isGiven = given.startsWith("\"") || value !== "";
+    const value = given.startsWith('"') ? unquoted(given) : trimmed(given);
+    const isGiven = given.startsWith('"') || value !== "";
     if (isGiven && isToken(name) && !values.has(name) && /^[\t\x20-\x7e\x80-\xff]*$/.test(value)) {
       values.set(name, value);
     }

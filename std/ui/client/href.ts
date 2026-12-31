@@ -16,15 +16,15 @@ export function href(
   query: Iterable<[string, Value]> = [],
 ): string {
   const segments = pattern.split("/").map((part) => {
-      if (!part.startsWith(":") && !part.startsWith("*")) {
-        return part;
-      }
-      const name = part.slice(1);
-      const given = params[name];
-      // An empty list has no segment, which is refused as an empty one.
-      const all = Array.isArray(given) && given.length > 0 ? given : [given];
-      return all.map((one) => segment(name, one as Value | undefined)).join("/");
-    });
+    if (!part.startsWith(":") && !part.startsWith("*")) {
+      return part;
+    }
+    const name = part.slice(1);
+    const given = params[name];
+    // An empty list has no segment, which is refused as an empty one.
+    const all = Array.isArray(given) && given.length > 0 ? given : [given];
+    return all.map((one) => segment(name, one as Value | undefined)).join("/");
+  });
   const search = new URLSearchParams([...query].map(([name, value]) => [name, String(value)]));
   search.sort();
   const text = search.toString();

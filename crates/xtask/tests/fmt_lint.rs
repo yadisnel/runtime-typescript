@@ -68,6 +68,16 @@ fn the_programs_of_the_repository_are_formatted_and_linted() {
     assert_eq!(gate(&gates::fmt(&root).expect("steps")), Ok(()));
     assert!(gate(&gates::lint(&root).expect("steps")).is_err());
     main("const a = 1;\nexport { a };\n");
+    // The programs of the system tests and the templates of `rt new` have the format, and no rules of their own.
+    for dir in ["e2e/programs/app/src", "crates/rt-project/templates/api"] {
+        let file = root.join(dir).join("main.ts");
+        fs::create_dir_all(root.join(dir)).expect("dir");
+        fs::write(&file, "const a=1;\nexport { a };\n").expect("program");
+        assert!(gate(&gates::fmt(&root).expect("steps")).is_err(), "{dir}");
+        fs::write(&file, "const a = 1;\nexport { a };\n").expect("program");
+        assert_eq!(gate(&gates::fmt(&root).expect("steps")), Ok(()), "{dir}");
+    }
+    assert_eq!(gate(&gates::lint(&root).expect("steps")), Ok(()));
     // A program that no project has is not left without its rules.
     fs::create_dir_all(root.join("std")).expect("dir");
     fs::write(root.join("std/loose.ts"), "export {};\n").expect("program");

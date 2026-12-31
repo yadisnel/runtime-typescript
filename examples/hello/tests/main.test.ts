@@ -9,6 +9,6 @@ async function read(path: string): Promise<string> {
 
 test("each address has its answer", async () => {
   expect(await read("/")).toBe("200 Hello, world!");
-  expect(await read("/json")).toBe("200 {\"message\":\"Hello, world!\"}");
+  expect(await read("/json")).toBe('200 {"message":"Hello, world!"}');
   expect(await read("/other")).toBe("404 Not found");
 });

@@ -41,15 +41,15 @@ function addressOf(pattern: string, values: readonly string[]): string {
   const start = pattern.startsWith("//") ? pattern.indexOf("/", 2) : 0;
   let next = 0;
   const parts = pattern.slice(start).split("/").flatMap((part) => {
-      if (part.startsWith("*")) {
-        return values.slice(next).map((value) => encodeURIComponent(value));
-      }
-      if (!part.startsWith(":")) {
-        return [part];
-      }
-      next += 1;
-      return [encodeURIComponent(elementAt(values, next - 1))];
-    });
+    if (part.startsWith("*")) {
+      return values.slice(next).map((value) => encodeURIComponent(value));
+    }
+    if (!part.startsWith(":")) {
+      return [part];
+    }
+    next += 1;
+    return [encodeURIComponent(elementAt(values, next - 1))];
+  });
   return pattern.slice(0, start) + parts.join("/");
 }
 

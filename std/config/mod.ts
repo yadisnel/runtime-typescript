@@ -70,8 +70,8 @@ export function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T> {
   defined = {
     settings,
     load: (reloads) => load<T>(settings, {}, reloads).map(({ value, warnings }) => {
-        return { value: retyped<T, Settings>(value), json: JSON.stringify(value), warnings };
-      }),
+      return { value: retyped<T, Settings>(value), json: JSON.stringify(value), warnings };
+    }),
   };
   current = null;
   scrape.config = async () => configJson();

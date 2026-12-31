@@ -199,9 +199,7 @@ function drawn(heads: readonly string[], rows: readonly string[][]): string {
     rows.reduce((most, row) => Math.max(most, (row[at] ?? "").length), head.length) + 2);
   const line = (left: string, middle: string, right: string): string =>
     left + widths.map((width) => "─".repeat(width)).join(middle) + right;
-  const row = (
-    cells: readonly string[],
-  ): string => `│${cells.map((cell, at) => ` ${cell}`.padEnd(widths[at] ?? 0)).join("│")}│`;
+  const row = (cells: readonly string[]): string => `│${cells.map((cell, at) => ` ${cell}`.padEnd(widths[at] ?? 0)).join("│")}│`;
   return [
     line("┌", "┬", "┐"),
     row(heads),

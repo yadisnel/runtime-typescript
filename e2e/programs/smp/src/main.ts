@@ -22,9 +22,9 @@ class Refused extends Error {
 async function sum(core: i32): Promise<number> {
   const numbers = Array.from({ length: CALLS }, (_, at) => at);
   const answers = await Promise.all(numbers.map((number) => submitTo(core, () => {
-          calls += 1;
-          return { core: coreId(), double: number * 2 };
-        })));
+    calls += 1;
+    return { core: coreId(), double: number * 2 };
+  })));
   if (answers.some((answer) => answer.core !== core)) {
     throw new Error("another core answered");
   }

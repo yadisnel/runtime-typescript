@@ -1,9 +1,9 @@
 // The values of an entry as JSON. An entry is written whatever its fields have: what JSON has no
 // text for gets one that says what it was.
 
-const REDACTED = "\"[redacted]\"";
-const CYCLE = "\"[cycle]\"";
-const TOO_DEEP = "\"[...]\"";
+const REDACTED = '"[redacted]"';
+const CYCLE = '"[cycle]"';
+const TOO_DEEP = '"[...]"';
 /** The levels of objects that are written. */
 const MAX_DEPTH = 16;
 
@@ -38,7 +38,7 @@ export class ValueWriter {
     if (typeof value === "object") {
       return this.#object(value);
     }
-    return typeof value === "function" ? "\"[function]\"" : JSON.stringify(String(value));
+    return typeof value === "function" ? '"[function]"' : JSON.stringify(String(value));
   }
 
   #object(value: object): string {

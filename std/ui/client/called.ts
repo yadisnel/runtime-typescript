@@ -14,7 +14,7 @@ export function watchCalls(watcher: Watcher): void {
 export function called(call: Promise<{ readonly fresh: Promise<unknown> }>): void {
   // The error is for who made the call.
   const ended = call.then(async ({ fresh }) => {
-      await fresh;
-    }).catch(() => {});
+    await fresh;
+  }).catch(() => {});
   watchers.forEach((watcher) => watcher(ended));
 }

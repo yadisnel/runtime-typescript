@@ -78,7 +78,7 @@ function placeOf(css: string, marks: string, start: number): number {
       quote = char === quote ? "" : quote;
     } else if (depth === 0 && marks.includes(char)) {
       return at;
-    } else if (char === "\"" || char === "'") {
+    } else if (char === '"' || char === "'") {
       quote = char;
     } else if (OPENING.includes(char)) {
       depth += 1;

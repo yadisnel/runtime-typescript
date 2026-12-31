@@ -5,17 +5,17 @@ import { type Block, blocksOf, type Inline, inlinesOf } from "../src/lib/markdow
 /** The blocks as one line each, which is easier to compare. */
 function plain(inlines: readonly Inline[]): string {
   return inlines.map((one) => {
-      switch (one.kind) {
-        case "text":
-          return one.text;
-        case "code":
-          return `<c ${one.text}>`;
-        case "link":
-          return `<${one.href} ${plain(one.inside)}>`;
-        default:
-          return `<${one.kind} ${plain(one.inside)}>`;
-      }
-    }).join("");
+    switch (one.kind) {
+      case "text":
+        return one.text;
+      case "code":
+        return `<c ${one.text}>`;
+      case "link":
+        return `<${one.href} ${plain(one.inside)}>`;
+      default:
+        return `<${one.kind} ${plain(one.inside)}>`;
+    }
+  }).join("");
 }
 
 function shown(block: Block): string {
@@ -48,10 +48,10 @@ test("a readme has headings, paragraphs, code, lists, quotes, tables and rules",
     "h2 Use",
   ]);
   expect(read("```ts\nconst a = 1;\n\n# no\n```\nafter")).toEqual([
-    "code \"const a = 1;\\n\\n# no\"",
+    'code "const a = 1;\\n\\n# no"',
     "p after",
   ]);
-  expect(read("~~~\nnever closed")).toEqual(["code \"never closed\""]);
+  expect(read("~~~\nnever closed")).toEqual(['code "never closed"']);
   expect(read("- one\n  more\n  - inside\n- two\n\n1. first\n2) second")).toEqual([
     "ul 0:one more|1:inside|0:two",
     "ol 0:first|0:second",
@@ -65,9 +65,9 @@ test("a text has code, emphasis and links", () => {
   expect(plain(inlinesOf("a `b*c*` **d _e_** *f* 2*3*4 snake_case_name"))).toBe(
     "a <c b*c*> <strong d <em e>> <em f> 2*3*4 snake_case_name",
   );
-  expect(
-    plain(inlinesOf("[docs](https://a.test/x \"title\") <https://b.test> http://c.test.")),
-  ).toBe("<https://a.test/x docs> <https://b.test https://b.test> <http://c.test http://c.test>.");
+  expect(plain(inlinesOf('[docs](https://a.test/x "title") <https://b.test> http://c.test.'))).toBe(
+    "<https://a.test/x docs> <https://b.test https://b.test> <http://c.test http://c.test>.",
+  );
   expect(plain(inlinesOf("[![Build](https://a.test/b.svg)](https://a.test) ![Cat](cat.png)"))).toBe(
     "<https://a.test Build> Cat",
   );

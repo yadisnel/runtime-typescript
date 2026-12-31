@@ -2,7 +2,9 @@
 import { type Ctx, HttpError, onRequestError } from "rt:http";
 
 onRequestError((error, { method, path, traceId }, { kind }) => {
-  console.error(`told: ${kind} ${method} ${path} ${traceId.length} ${error.name}: ${error.message}`);
+  console.error(
+    `told: ${kind} ${method} ${path} ${traceId.length} ${error.name}: ${error.message}`,
+  );
   if (path === "/closed") {
     throw new Error("the observer fails");
   }

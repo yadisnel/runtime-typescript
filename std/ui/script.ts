@@ -29,8 +29,8 @@ const TAG = /(<\/?s)(cript)/gi;
 const START =
   "{let s=document.currentScript,t=s.previousSibling,r=()=>{s.replaceWith(t.content);t.remove()}," +
   "i=()=>(self.requestIdleCallback||setTimeout)(r);";
-const WHEN_READ = "document.readyState==\"loading\"?addEventListener(\"DOMContentLoaded\",r):r()}";
-const WHEN_LOADED = "document.readyState==\"complete\"?i():addEventListener(\"load\",i)}";
+const WHEN_READ = 'document.readyState=="loading"?addEventListener("DOMContentLoaded",r):r()}';
+const WHEN_LOADED = 'document.readyState=="complete"?i():addEventListener("load",i)}';
 const WHEN_IDLE = "i()}";
 
 /**

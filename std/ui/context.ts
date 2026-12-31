@@ -26,9 +26,9 @@ export class Context<T> {
   constructor(defaultValue: T) {
     this.defaultValue = defaultValue;
     this.Provider = (props) => new Html((to) => {
-        const inside = new Around(this, new Given(props.value), around());
-        within(inside, () => to.element(props.children));
-      });
+      const inside = new Around(this, new Given(props.value), around());
+      within(inside, () => to.element(props.children));
+    });
   }
 }
 

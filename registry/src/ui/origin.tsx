@@ -86,29 +86,27 @@ export function Builds({ of: builds, language }: {
     <section>
       <h2>{texts.t("builds.title", {}, language)}</h2>
       <ul class="rows">{builds.map(({ target, toolchain, state, tests, log }) => {
-          const about = testsText(tests, language);
-          return (
-            <li>
-              <div class="pair">
-                <span class="name">{target}</span>
-                <Label tone={TONES[state]}>{stateText(state, language)}</Label>
-              </div>
-              <p class="soft">
-                {about === null ? `rt ${toolchain}` : `rt ${toolchain} · ${about}`}
-              </p>
-              {
-                log === ""
-                  ? null
-                  : (
-                      <details>
-                        <summary>{texts.t("builds.log", {}, language)}</summary>
-                        <pre tabIndex={0}><code>{log}</code></pre>
-                      </details>
-                    )
-              }
-            </li>
-          );
-        })}</ul>
+        const about = testsText(tests, language);
+        return (
+          <li>
+            <div class="pair">
+              <span class="name">{target}</span>
+              <Label tone={TONES[state]}>{stateText(state, language)}</Label>
+            </div>
+            <p class="soft">{about === null ? `rt ${toolchain}` : `rt ${toolchain} · ${about}`}</p>
+            {
+              log === ""
+                ? null
+                : (
+                    <details>
+                      <summary>{texts.t("builds.log", {}, language)}</summary>
+                      <pre tabIndex={0}><code>{log}</code></pre>
+                    </details>
+                  )
+            }
+          </li>
+        );
+      })}</ul>
     </section>
   );
 }

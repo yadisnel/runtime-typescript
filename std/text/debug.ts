@@ -1,11 +1,11 @@
 import type { Formattable } from "./builder.ts";
 import { keysOf, shownOf } from "./native.ts";
 
-const ESCAPED = "\"\\\n\r\t";
-const ESCAPES: readonly string[] = ["\\\"", "\\\\", "\\n", "\\r", "\\t"];
+const ESCAPED = '"\\\n\r\t';
+const ESCAPES: readonly string[] = ['\\"', "\\\\", "\\n", "\\r", "\\t"];
 
 function quoted(text: string): string {
-  let out = "\"";
+  let out = '"';
   for (const c of text) {
     out += ESCAPES[ESCAPED.indexOf(c)] ?? c;
   }

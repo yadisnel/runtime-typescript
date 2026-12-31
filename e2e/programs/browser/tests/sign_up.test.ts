@@ -61,7 +61,7 @@ for (const engine of ["chromium", "firefox"] as const) {
         await page.getByText(/^(?:es-ES dark 640|no script)$/).expect().toBeVisible();
         return new TextDecoder().decode((await page.trace()).toUint8Array());
       };
-      expect(await seen({})).toContain("\"text\":\"ready 1\"");
+      expect(await seen({})).toContain('"text":"ready 1"');
       expect((await seen({ javaScript: false })).includes("ready 1")).toBe(false);
       await server.close();
     },

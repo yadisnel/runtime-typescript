@@ -73,11 +73,11 @@ export class Blob {
     const encoder = new TextEncoder();
     const isNative = options.endings === "native";
     this.#bytes = joined(blobParts.map((part) => {
-        if (typeof part === "string") {
-          return encoder.encode(isNative ? part.replace(LINE_ENDS, "\n") : part);
-        }
-        return part instanceof Blob ? part.#bytes : viewed(part);
-      }));
+      if (typeof part === "string") {
+        return encoder.encode(isNative ? part.replace(LINE_ENDS, "\n") : part);
+      }
+      return part instanceof Blob ? part.#bytes : viewed(part);
+    }));
   }
 
   get size(): number {

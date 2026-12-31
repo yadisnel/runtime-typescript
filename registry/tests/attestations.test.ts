@@ -122,17 +122,15 @@ test("a workflow publishes a version that says where it was built", async () => 
     const github = await GitHub.open(registry);
     const { token: person } = await publisher("acme");
     await registry.publish(person, trusting());
-    expect((await statements(registry, "1.0.0")).join("")).toContain(
-      "\"builder\":{\"id\":\"local\"}",
-    );
+    expect((await statements(registry, "1.0.0")).join("")).toContain('"builder":{"id":"local"}');
 
     const given = await exchanged(registry, await github.token());
-    expect(given).toContain("\"expires_in\":900");
+    expect(given).toContain('"expires_in":900');
     const token = tokenIn(given);
     const next = manifest("1.1.0");
     expect((await registry.publish(token, next)).status).toBe(202);
     const listed = await registry.text(DATES);
-    expect(listed).toContain("\"provenance\":\"verified\"");
+    expect(listed).toContain('"provenance":"verified"');
     const [statement = ""] = await statements(registry, "1.1.0");
     expect(statement).toContain(IDENTITY.sha);
     expect(statement).toContain("https://github.com/acme/dates/actions/runs/1000/attempts/1");
@@ -189,9 +187,7 @@ test("only the workflow of the package gets a token", async () => {
   await withRegistry(async (registry) => {
     const github = await GitHub.open(registry);
     const { token } = await publisher("acme");
-    expect(await exchanged(registry, await github.token())).toContain(
-      "\"error\":\"invalid_target\"",
-    );
+    expect(await exchanged(registry, await github.token())).toContain('"error":"invalid_target"');
     await registry.publish(token, trusting());
     const wrong: [typeof CLAIMS, string][] = [
       [{ ...CLAIMS, repository: "eve/dates" }, "invalid_target"],
@@ -236,9 +232,7 @@ test("the key before ends when there is a new one, and stays in the list", async
     `.exec();
     // The key of the settings is there since the start, so nothing changes.
     await enrol();
-    expect((await registry.text("/.well-known/rt-registry-keys")).includes("\"until\"")).toBe(
-      false,
-    );
+    expect((await registry.text("/.well-known/rt-registry-keys")).includes('"until"')).toBe(false);
 
     // As if this were the first start with the key of the settings.
     await sql`alter table signing_keys disable trigger signing_keys_stay`.exec();
@@ -250,7 +244,7 @@ test("the key before ends when there is a new one, and stays in the list", async
     const current = base64.encode(KEY.publicKey);
     expect(keys).toBe(
       `200 {"keys":[{"key":"${current}","from":"2026-12-29T10:00:00Z"},` +
-        "{\"key\":\"b2xk\",\"from\":\"2026-01-01T00:00:00Z\",\"until\":\"2026-12-29T11:00:00Z\"}]}",
+        '{"key":"b2xk","from":"2026-01-01T00:00:00Z","until":"2026-12-29T11:00:00Z"}]}',
     );
     expect(await transaction((tx) => maySign(tx, now))).toBe(true);
     expect(await transaction((tx) => maySign(tx, Timestamp.parse("2026-12-29T09:59:59Z")))).toBe(

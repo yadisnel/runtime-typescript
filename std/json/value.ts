@@ -129,9 +129,9 @@ export function areEqual(a: JsonValue, b: JsonValue): boolean {
   }
   if (a instanceof JsonObject) {
     return b instanceof JsonObject && a.size === b.size && a.entries().every(([key, value]) => {
-          const other = b.get(key);
-          return other !== undefined && areEqual(value, other);
-        });
+      const other = b.get(key);
+      return other !== undefined && areEqual(value, other);
+    });
   }
   return a === b;
 }

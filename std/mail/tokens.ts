@@ -90,7 +90,7 @@ function endOfTag(html: string, start: number): number {
     const char = html.charAt(at);
     if (quote !== "") {
       quote = char === quote ? "" : quote;
-    } else if (char === "\"" || char === "'") {
+    } else if (char === '"' || char === "'") {
       quote = char;
     } else if (char === ">") {
       return at + 1;

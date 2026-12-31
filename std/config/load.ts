@@ -66,11 +66,11 @@ function jsonOf(leaf: Leaf, text: string): string {
   const isChoice =
     partsOf(leaf.schema.get("enum") ?? "[]").includes(quoted) ||
     leaf.schema.get("const") === quoted;
-  if (type === "\"string\"" || isChoice) {
+  if (type === '"string"' || isChoice) {
     return quoted;
   }
-  if (type === "\"array\"" && !text.trimStart().startsWith("[")) {
-    const isText = fieldsOf(leaf.schema.get("items") ?? "{}").get("type") === "\"string\"";
+  if (type === '"array"' && !text.trimStart().startsWith("[")) {
+    const isText = fieldsOf(leaf.schema.get("items") ?? "{}").get("type") === '"string"';
     const parts = text === "" ? [] : text.split(",").map((part) => part.trim());
     return `[${parts.map((part) => (isText ? JSON.stringify(part) : literalOf(part))).join(",")}]`;
   }
@@ -101,7 +101,7 @@ function leafJson(
   }
   reading.given.set(pointer, text === undefined ? json : JSON.stringify(text));
   if (leaf.isSecret) {
-    remember(text ?? (json.startsWith("\"") ? textOf(json) : json));
+    remember(text ?? (json.startsWith('"') ? textOf(json) : json));
   }
   return json;
 }

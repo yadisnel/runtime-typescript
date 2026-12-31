@@ -13,9 +13,9 @@ type ExchangeError = "invalid_target" | "invalid_request";
 
 /** What the exchange gives: a token, or the error of RFC 8693 with its reason. */
 type Exchange = { readonly token: string } | {
-    readonly error: ExchangeError;
-    readonly why: string;
-  };
+  readonly error: ExchangeError;
+  readonly why: string;
+};
 
 interface PublisherRow {
   package: i64;

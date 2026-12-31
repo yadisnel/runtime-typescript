@@ -45,9 +45,9 @@ export function href<P extends RoutePattern>(
 ): TypedHref {
   const given = new Map<string, unknown>(Object.entries(params));
   const segments = String(pattern).split("/").map((part) => {
-      const isRest = part.startsWith("*");
-      return isRest || part.startsWith(":") ? filled(part.slice(1), isRest, given) : part;
-    });
+    const isRest = part.startsWith("*");
+    return isRest || part.startsWith(":") ? filled(part.slice(1), isRest, given) : part;
+  });
   let address = segments.join("/");
   if (query !== undefined && query.size > 0) {
     const search = new URLSearchParams();

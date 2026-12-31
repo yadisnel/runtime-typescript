@@ -62,9 +62,7 @@ async function lock(tx: Transaction, dialect: Dialect): Promise<void> {
     await tx.sql`select pg_advisory_xact_lock(hashtext('rt_migrations'))`;
   } else if (dialect === "mysql") {
     // It belongs to the connection: a statement of the schema ends a transaction in MySQL.
-    const { locked } = await tx.sql<
-      Locked
-    >`select get_lock('rt_migrations', ${LOCK_SECONDS}) as locked`.one();
+    const { locked } = await tx.sql<Locked>`select get_lock('rt_migrations', ${LOCK_SECONDS}) as locked`.one();
     if (locked !== 1) {
       throw new SqlError("the database gives no lock for its migrations", "ERR_SQL_QUERY");
     }
@@ -79,16 +77,10 @@ async function unlock(tx: Transaction, dialect: Dialect): Promise<void> {
 
 async function hasTable(tx: Transaction, dialect: Dialect): Promise<boolean> {
   const question = dialect === "sqlite"
-    ? tx.sql<
-        Counted
-      >`select count(*) as count from sqlite_master where type = 'table' and name = 'rt_migrations'`
+    ? tx.sql<Counted>`select count(*) as count from sqlite_master where type = 'table' and name = 'rt_migrations'`
     : dialect === "mysql"
-    ? tx.sql<
-        Counted
-      >`select count(*) as count from information_schema.tables where table_schema = database() and table_name = 'rt_migrations'`
-    : tx.sql<
-        Counted
-      >`select count(*) as count from information_schema.tables where table_schema = current_schema() and table_name = 'rt_migrations'`;
+    ? tx.sql<Counted>`select count(*) as count from information_schema.tables where table_schema = database() and table_name = 'rt_migrations'`
+    : tx.sql<Counted>`select count(*) as count from information_schema.tables where table_schema = current_schema() and table_name = 'rt_migrations'`;
   const { count } = await question.one();
   return count > 0;
 }

@@ -163,16 +163,17 @@ impl<'a> Printer<'a> {
         let mut parts = Vec::new();
         let objects = types.iter().filter(|ty| bracketed(ty)).count();
         let commented = self.commented(types.last().map_or(0, |last| start(last.as_ref())));
+        let beside = objects > 0 && types.len() - objects <= 1 && !commented;
         for (at, ty) in types.iter().enumerate() {
             let ty = self.ty(ty);
             match at {
                 0 => parts.push(ty),
+                _ if beside => parts.extend([Doc::Text(" "), Doc::Text(mark), ty]),
                 _ => parts.extend([Doc::Line, Doc::Text(mark), indent(ty)]),
             }
         }
-        if objects > 0 && types.len() - objects <= 1 && !commented {
-            let flat = parts.into_iter().map(|part| if matches!(part, Doc::Line) { Doc::Text(" ") } else { part });
-            return cat(flat.collect());
+        if beside {
+            return cat(parts);
         }
         group(indent(cat([vec![Doc::Soft, Doc::Either(mark, "")], parts].concat())))
     }

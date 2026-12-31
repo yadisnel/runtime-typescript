@@ -100,6 +100,6 @@ test("a statement of something else is refused", () => {
 
 test("the statement of a person says that nobody checked it", () => {
   const text = localStatement(SUBJECT, DAY);
-  expect(text).toContain("\"builder\":{\"id\":\"local\"}");
-  expect(text).toContain("\"verified\":false");
+  expect(text).toContain('"builder":{"id":"local"}');
+  expect(text).toContain('"verified":false');
 });

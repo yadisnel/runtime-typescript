@@ -76,17 +76,17 @@ function engineOf(target: Target): HttpClient {
     throw new EngineError(`the registry has no engine for ${target}`);
   }
   const known = engines.get(target) ?? httpClient({
-      baseUrl: url,
-      timeout: CALL,
-      // The engine is in the network of the registry, and nobody else says its address.
-      allowPrivate: true,
-      followRedirects: 0,
-      tls: {
-        ...(ca === undefined ? {} : { ca }),
-        ...(cert === undefined ? {} : { cert }),
-        ...(key === undefined ? {} : { key }),
-      },
-    });
+    baseUrl: url,
+    timeout: CALL,
+    // The engine is in the network of the registry, and nobody else says its address.
+    allowPrivate: true,
+    followRedirects: 0,
+    tls: {
+      ...(ca === undefined ? {} : { ca }),
+      ...(cert === undefined ? {} : { cert }),
+      ...(key === undefined ? {} : { key }),
+    },
+  });
   engines.set(target, known);
   return known;
 }

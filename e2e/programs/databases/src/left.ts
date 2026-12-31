@@ -31,12 +31,8 @@ export async function sleeps(db: Database, name: string): Promise<string[]> {
 
 async function running(db: Database, name: string): Promise<i64> {
   const query = name === "postgres"
-    ? db.sql<
-        Counted
-      >`select count(*) as n from pg_stat_activity where state = 'active' and query like '%pg_sleep(60)'`
-    : db.sql<
-        Counted
-      >`select count(*) as n from information_schema.processlist where info like 'select sleep(60)%'`;
+    ? db.sql<Counted>`select count(*) as n from pg_stat_activity where state = 'active' and query like '%pg_sleep(60)'`
+    : db.sql<Counted>`select count(*) as n from information_schema.processlist where info like 'select sleep(60)%'`;
   const { n } = await query.one();
   return n;
 }

@@ -53,10 +53,10 @@ async function listed(ctx: Ctx, path: string): Promise<Response> {
   const { pathname } = ctx.url;
   const base = pathname.endsWith("/") ? pathname : `${pathname}/`;
   const items = names.toSorted().map((name) => {
-      const end = name.endsWith("/") ? "/" : "";
-      const address = `${base}${encodeURIComponent(name.slice(0, name.length - end.length))}${end}`;
-      return `<li><a href="${escapeHtml(address)}">${escapeHtml(name)}</a></li>\n`;
-    });
+    const end = name.endsWith("/") ? "/" : "";
+    const address = `${base}${encodeURIComponent(name.slice(0, name.length - end.length))}${end}`;
+    return `<li><a href="${escapeHtml(address)}">${escapeHtml(name)}</a></li>\n`;
+  });
   const title = escapeHtml(pathname);
   return ctx.html(
     `<!doctype html>\n<meta charset="utf-8">\n<title>${title}</title>\n<h1>${title}</h1>\n<ul>\n${items.join("")}</ul>\n`,

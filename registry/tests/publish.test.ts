@@ -39,7 +39,7 @@ test("a package is published, listed, signed and downloaded", async () => {
     const [version] = found.versions;
     expect(found.versions.length).toBe(1);
     expect(version?.checksum).toBe(checksum);
-    expect(JSON.stringify(version?.dependencies)).toBe("{\"@acme/zones\":\"^1.2\"}");
+    expect(JSON.stringify(version?.dependencies)).toBe('{"@acme/zones":"^1.2"}');
     expect([version?.yanked, version?.provenance]).toEqual([false, "unverified"]);
 
     const { signature = { key: "", value: "" }, published = "" } = version ?? {};
@@ -67,12 +67,12 @@ test("the container of a check has no rights and leaves", async () => {
     const [made] = registry.engine.made;
     expect(made?.script).toBe("verify");
     for (const part of [
-      "\"CapDrop\":[\"ALL\"]",
-      "\"SecurityOpt\":[\"no-new-privileges:true\"]",
-      "\"User\":\"10001:10001\"",
-      "\"NetworkMode\":\"rt-registry\"",
-      "\"PidsLimit\":",
-      "\"Memory\":",
+      '"CapDrop":["ALL"]',
+      '"SecurityOpt":["no-new-privileges:true"]',
+      '"User":"10001:10001"',
+      '"NetworkMode":"rt-registry"',
+      '"PidsLimit":',
+      '"Memory":',
     ]) {
       expect(made?.json ?? "").toContain(part);
     }
@@ -107,7 +107,7 @@ test("a package that is wrong is refused with its reason", async () => {
     ];
     const wrong = await registry.ask("PUT", `${DATES}/1.0.0`, { headers, body: "nothing" });
     expect(wrong.status).toBe(422);
-    expect(await wrong.text()).toContain("\"detail\":\"the package has a wrong archive\"");
+    expect(await wrong.text()).toContain('"detail":"the package has a wrong archive"');
     const other = await registry.publish(token, manifest(), "acme/other/1.0.0");
     expect(`${other.status} ${await other.text()}`).toContain("422");
     const version = await registry.publish(token, manifest(), "acme/dates/2.0.0");
@@ -159,14 +159,14 @@ test("a version that is withdrawn stays for the locks", async () => {
       return (await registry.send("PUT", path, { yanked }, headers)).status;
     };
     const search = (): Promise<string> => registry.text("/api/v1/search?q=dates");
-    expect(await search()).toContain("\"version\":\"1.1.0\"");
+    expect(await search()).toContain('"version":"1.1.0"');
     expect(await yank("1.1.0", true)).toBe(204);
-    expect(await search()).toContain("\"description\":\"Reads the days\",\"version\":\"1.0.0\"");
+    expect(await search()).toContain('"description":"Reads the days","version":"1.0.0"');
     expect((await registry.ask("GET", `${DATES}/1.1.0/archive`)).status).toBe(200);
     expect(await yank("1.0.0", true)).toBe(204);
-    expect(await search()).toContain("{\"total\":0,");
+    expect(await search()).toContain('{"total":0,');
     expect(await yank("1.1.0", false)).toBe(204);
-    expect(await search()).toContain("\"version\":\"1.1.0\"");
+    expect(await search()).toContain('"version":"1.1.0"');
     expect(await yank("9.0.0", true)).toBe(404);
   });
 });
@@ -181,7 +181,7 @@ test("a search finds names, keywords and descriptions", async () => {
     await registry.publish(token, zones);
     const found = async (query: string): Promise<string[]> => {
       const text = await registry.text(`/api/v1/search?${query}`);
-      return text.split("\"name\":\"").slice(1).map((part) => part.slice(0, part.indexOf("\"")));
+      return text.split('"name":"').slice(1).map((part) => part.slice(0, part.indexOf('"')));
     };
     expect(await found("q=dates")).toEqual(["@acme/dates"]);
     expect(await found("q=reading+day")).toEqual(["@acme/dates"]);
@@ -190,6 +190,6 @@ test("a search finds names, keywords and descriptions", async () => {
     expect(await found("q=nothing")).toEqual([]);
     expect((await found("")).length).toBe(2);
     expect(await found("page=2")).toEqual([]);
-    expect(await registry.text("/api/v1/search?page=2")).toContain("{\"total\":2,\"page\":2");
+    expect(await registry.text("/api/v1/search?page=2")).toContain('{"total":2,"page":2');
   });
 });

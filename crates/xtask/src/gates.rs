@@ -128,6 +128,10 @@ pub fn run_all(shell: &mut dyn Shell, steps: &[Step]) -> Result<(), String> {
 /// The folders with programs of the repository.
 const PROGRAMS: [&str; 3] = ["std", "registry", "examples"];
 
+/// The folders whose programs have the format and no lint: some are wrong on purpose, and the templates are parts of
+/// projects.
+const FORMATTED: [&str; 2] = ["e2e/programs", "crates/rt-project/templates"];
+
 /// A step that runs `rt`, built from this tree, on programs of `root`. Cargo looks for its configuration from the folder
 /// it runs in, so a `root` outside this tree needs the path of ours: without it the build is incremental and has no
 /// `sccache`.
@@ -138,7 +142,7 @@ fn rt(root: &Path, args: &[&str]) -> Step {
     Step::new("cargo", &[&run, args].concat(), root)
 }
 
-/// The files of a folder of [`PROGRAMS`], those that `rt` formats and lints.
+/// The files of a folder that `rt` formats or lints.
 fn programs(root: &Path, dir: &str) -> std::io::Result<Vec<PathBuf>> {
     let mut found = files(&root.join(dir))?;
     found.retain(|file| file.extension().is_some_and(|extension| extension == "ts" || extension == "tsx"));
@@ -153,7 +157,7 @@ fn programs(root: &Path, dir: &str) -> std::io::Result<Vec<PathBuf>> {
 pub fn fmt(root: &Path) -> std::io::Result<Vec<Step>> {
     let mut steps = vec![Step::new("cargo", &["fmt", "--all", "--check"], root)];
     let mut dirs = Vec::new();
-    for dir in PROGRAMS {
+    for dir in PROGRAMS.into_iter().chain(FORMATTED) {
         if !programs(root, dir)?.is_empty() {
             dirs.push(dir);
         }

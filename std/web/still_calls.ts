@@ -42,16 +42,16 @@ export function currentPage(served: Served, address: string): StillPage | undefi
   }
   const headers = call.texts();
   const body = place === NOWHERE ? new Body(bytesFrom(call, length)) : new Body(null, undefined, {
-        place: Number(place),
-        length: Number(length),
-        isCoded: true,
-        open: () => {
-          const read = asked(served, address, true);
-          const bytes = bytesFrom(read, read.numberAt(LENGTH));
-          read.end();
-          return streamOfBytes(bytes);
-        },
-      });
+    place: Number(place),
+    length: Number(length),
+    isCoded: true,
+    open: () => {
+      const read = asked(served, address, true);
+      const bytes = bytesFrom(read, read.numberAt(LENGTH));
+      read.end();
+      return streamOfBytes(bytes);
+    },
+  });
   call.end();
   return { headers, body };
 }

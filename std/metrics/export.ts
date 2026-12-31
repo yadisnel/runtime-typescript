@@ -65,7 +65,7 @@ function numberText(value: f64): string {
 }
 
 function labelText(name: string, value: string): string {
-  const text = value.replaceAll("\\", "\\\\").replaceAll("\"", "\\\"").replaceAll("\n", "\\n");
+  const text = value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("\n", "\\n");
   return `${name}="${text}"`;
 }
 

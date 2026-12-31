@@ -39,7 +39,7 @@ function characterOf(option: string | undefined, usual: string): string {
 function formOf<T>(options: CsvOptions<T>): Form {
   const form = {
     delimiter: characterOf(options.delimiter, ","),
-    quote: characterOf(options.quote, "\""),
+    quote: characterOf(options.quote, '"'),
     trim: options.trim ?? false,
   };
   if (form.delimiter === form.quote) {

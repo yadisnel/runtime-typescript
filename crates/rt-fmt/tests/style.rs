@@ -15,7 +15,6 @@ fn ts(before: &str, after: &str) {
 #[test]
 fn quotes_semicolons_and_indentation() {
     ts("const a = 'x'\nif(a){\n\tf( a )\n}", "const a = \"x\";\nif (a) {\n  f(a);\n}\n");
-    ts(r#"f('say "hi"', 'it\'s')"#, "f(\"say \\\"hi\\\"\", \"it's\");\n");
     ts("let a = 1, b\nlet c, d", "let a = 1,\n  b;\nlet c, d;\n");
     ts("for(await using a=f();a.n;)g()", "for (await using a = f(); a.n;) g();\n");
 }
@@ -175,4 +174,50 @@ fn no_comma_follows_the_last_type_argument() {
     ts(&before, &after);
     let (before, after) = (format!("type A<{long}, {long}> = 1;"), format!("type A<\n  {long},\n  {long},\n> = 1;\n"));
     ts(&before, &after);
+}
+
+#[test]
+fn a_function_inside_the_call_of_an_arrow_is_one_level_deep() {
+    ts("bench('a', (b) => b.iter(() => { f() }))", "bench(\"a\", (b) => b.iter(() => {\n  f();\n}));\n");
+    ts("f(g(() => { a }))", "f(g(() => {\n  a;\n}));\n");
+    ts("x = a && b.every(() => { c })", "x = a && b.every(() => {\n  c;\n});\n");
+    ts("x = a ? b : f(() => { c })", "x = a ? b : f(() => {\n  c;\n});\n");
+    ts("if (a) f(() => { c })", "if (a) f(() => {\n  c;\n});\n");
+    let long = "a".repeat(88);
+    ts(
+        &format!("f((b) => {long}(() => {{ c }}), d)"),
+        &format!("f(\n  (b) =>\n    {long}(() => {{\n      c;\n    }}),\n  d,\n);\n"),
+    );
+}
+
+#[test]
+fn an_object_type_on_the_line_of_the_others_is_one_level_deep() {
+    ts("type A = B & {\n/** C. */\nc: D }", "type A = B & {\n  /** C. */\n  c: D;\n};\n");
+    let long = "a".repeat(60);
+    ts(
+        &format!("type A = {{ b: 1 }} | {{ {long}: 1; {long}b: 2 }}"),
+        &format!("type A = {{ b: 1 }} | {{\n  {long}: 1;\n  {long}b: 2;\n}};\n"),
+    );
+}
+
+#[test]
+fn a_long_template_does_not_break_what_comes_before_it() {
+    let long = "s ".repeat(60);
+    for before in ["const { a } = await b.sql", "await b.sql<World>", "const [a, b] = ", "f(a, b).sql<A, B>"] {
+        let line = format!("{before}`{long}${{c}}`.one();\n");
+        ts(&line, &line);
+    }
+    // What does not fit without the template breaks still.
+    let (a, b) = ("a".repeat(50), "b".repeat(50));
+    ts(&format!("const {{ {a}, {b} }} = c`{long}`"), &format!("const {{\n  {a},\n  {b},\n}} = c`{long}`;\n"));
+}
+
+#[test]
+fn a_string_has_the_quotes_that_need_fewer_escapes() {
+    ts(r#"f("{\"a\":1}", '{"a":1}')"#, "f('{\"a\":1}', '{\"a\":1}');\n");
+    ts(r#"f('it\'s', "it's", 'a')"#, "f(\"it's\", \"it's\", \"a\");\n");
+    // With as many of each, the double ones.
+    ts(r#"f('"\'', "\"'")"#, "f(\"\\\"'\", \"\\\"'\");\n");
+    ts(r#"f('\\"\n', "\\\"\u{41}")"#, "f('\\\\\"\\n', '\\\\\"\\u{41}');\n");
+    ts(r#"type A = '"' | 'b'"#, "type A = '\"' | \"b\";\n");
 }

@@ -7,6 +7,9 @@ use crate::doc::Doc;
 /// The columns of a level of indentation.
 const STEP: usize = 2;
 
+/// What a template starts with.
+const TICK: &str = "`";
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Flat,
@@ -51,6 +54,7 @@ impl<'a> Renderer<'a> {
             Doc::Nil | Doc::Break => {}
             Doc::Text(text) => self.write(text),
             Doc::Owned(text) => self.write(&text),
+            Doc::Template => self.write(TICK),
             Doc::Verbatim(text) => self.verbatim(&text),
             Doc::Line if mode == Mode::Flat => self.write(" "),
             Doc::Soft if mode == Mode::Flat => {}
@@ -65,7 +69,8 @@ impl<'a> Renderer<'a> {
                 self.stack.extend(parts.iter().rev().map(|doc| Pending { indent, mode, doc: doc.clone() }));
             }
             Doc::Indent(inner) => {
-                self.stack.push(Pending { indent: indent + STEP, mode, doc: inner.as_ref().clone() });
+                let step = if mode == Mode::Broken || inner.starts_line() { STEP } else { 0 };
+                self.stack.push(Pending { indent: indent + step, mode, doc: inner.as_ref().clone() });
             }
             Doc::Group(inner, breaks) => {
                 let flat = Pending { indent, mode: Mode::Flat, doc: inner.as_ref().clone() };
@@ -150,6 +155,9 @@ impl<'a> Renderer<'a> {
                     Some(at) => return columns(&text[..at]) <= left,
                     None => text.as_ref(),
                 },
+                // What comes before a template is measured without it.
+                Doc::Template if rest < self.stack.len() => return true,
+                Doc::Template => TICK,
                 Doc::Line | Doc::Soft if mode == Mode::Broken => return true,
                 Doc::Hard | Doc::Blank => return true,
                 Doc::Line => " ",

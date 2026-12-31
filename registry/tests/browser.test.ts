@@ -38,13 +38,13 @@ for (const colorScheme of ["light", "dark"] as const) {
           const height: i32 = 900;
           const window = await browser({ colorScheme, viewport: { width, height } });
           const wrong = await Promise.all(PATHS.map(async (path) => {
-              const page = await window.page();
-              await page.goto(path);
-              const found = await page.accessibility();
-              const broken = found.map(({ rule, element }) => `${path} ${rule} ${element}`);
-              const wide = widthOf(await page.screenshot({ fullPage: true }));
-              return wide > Number(width) ? [...broken, `${path} is ${wide} wide`] : broken;
-            }));
+            const page = await window.page();
+            await page.goto(path);
+            const found = await page.accessibility();
+            const broken = found.map(({ rule, element }) => `${path} ${rule} ${element}`);
+            const wide = widthOf(await page.screenshot({ fullPage: true }));
+            return wide > Number(width) ? [...broken, `${path} is ${wide} wide`] : broken;
+          }));
           expect(wrong.flat().join("\n")).toBe("");
         });
       },

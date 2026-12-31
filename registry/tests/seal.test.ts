@@ -83,11 +83,11 @@ test("an envelope covers the type and the payload with their lengths", () => {
   const example = preAuthentication("http://example.com/HelloWorld", Bytes.from("hello world"));
   expect(example.toText()).toBe("DSSEv1 29 http://example.com/HelloWorld 11 hello world");
   const key = signer();
-  const { payload, payloadType, signatures } = envelopeOf(key, "{\"a\":\"ñ\"}");
+  const { payload, payloadType, signatures } = envelopeOf(key, '{"a":"ñ"}');
   const [signature] = signatures;
   expect(signature?.keyid).toBe(key.id);
   const covered = preAuthentication(payloadType, base64.decode(payload));
-  expect(covered.toText()).toBe("DSSEv1 28 application/vnd.in-toto+json 10 {\"a\":\"ñ\"}");
+  expect(covered.toText()).toBe('DSSEv1 28 application/vnd.in-toto+json 10 {"a":"ñ"}');
   expect(sign.ed25519.verify(key.publicKey, covered, base64.decode(signature?.sig ?? ""))).toBe(
     true,
   );

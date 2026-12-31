@@ -45,11 +45,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       const server = await testServer({ database: "memory" });
       const window = await browser({ colorScheme });
       const broken = await Promise.all(["/", "/sign-in", "/sign-up"].map(async (path) => {
-          const page = await window.page();
-          await page.goto(path);
-          const found = await page.accessibility();
-          return found.map(({ rule, element }) => `${path} ${rule} ${element}`);
-        }));
+        const page = await window.page();
+        await page.goto(path);
+        const found = await page.accessibility();
+        return found.map(({ rule, element }) => `${path} ${rule} ${element}`);
+      }));
       expect(broken.flat().join("\n")).toBe("");
       await server.close();
     },

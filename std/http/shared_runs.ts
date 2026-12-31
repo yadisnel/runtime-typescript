@@ -27,7 +27,7 @@ const names = new Set<string>();
 export function taskName(name: string | undefined): string {
   if (name === undefined || !NAME.test(name)) {
     throw new RangeError(
-      "A task with a shared queue needs a `name` of letters, digits, \"_\" and \"-\", which is the same in every process",
+      'A task with a shared queue needs a `name` of letters, digits, "_" and "-", which is the same in every process',
     );
   }
   if (names.has(name)) {

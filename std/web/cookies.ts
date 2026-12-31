@@ -7,7 +7,7 @@ const ROOT = "/";
 /** What a name has besides letters and digits (RFC 9110, section 5.6.2). */
 const SIGNS_OF_A_NAME = "!#$%&'*+-.^_`|~";
 /** What a value does not have, of the visible characters; `%` is the sign of the ones that are encoded. */
-const NOT_OF_A_VALUE = "\"%,;\\";
+const NOT_OF_A_VALUE = '"%,;\\';
 const FIRST_VISIBLE = 0x21;
 const LAST_VISIBLE = 0x7e;
 const SPACE = 0x20;
@@ -169,7 +169,7 @@ export function parseCookie(header: string): [string, string][] {
     const name = equals < 0 ? "" : pair.slice(0, equals).trim();
     if (name !== "") {
       const value = pair.slice(equals + 1).trim();
-      const isQuoted = value.length > 1 && value.startsWith("\"") && value.endsWith("\"");
+      const isQuoted = value.length > 1 && value.startsWith('"') && value.endsWith('"');
       found.push([name, decoded(isQuoted ? value.slice(1, -1) : value)]);
     }
   }

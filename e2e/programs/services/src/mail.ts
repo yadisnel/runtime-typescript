@@ -19,7 +19,7 @@ const MESSAGE: MailMessage = {
   replyTo: "help@a.example",
   subject: "Año nuevo, a subject that is long enough for more than one line of the headers: ☀☀☀",
   text: "Hello, Ñ.\\n.\\n..two dots\\n",
-  html: "<p>Hello, <b>Ñ</b><img src=\"cid:logo\"></p>",
+  html: '<p>Hello, <b>Ñ</b><img src="cid:logo"></p>',
   attachments: [
     {
       filename: "datos ñ.bin",

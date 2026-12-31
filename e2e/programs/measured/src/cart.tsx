@@ -5,4 +5,7 @@ function pressed(): void {
 }
 
 /** An island whose button fails. */
-export const Fails = island(() => <button type="button" onClick={pressed}>Fail</button>, { name: "cart" });
+export const Fails = island(
+  () => <button type="button" onClick={pressed}>Fail</button>,
+  { name: "cart" },
+);

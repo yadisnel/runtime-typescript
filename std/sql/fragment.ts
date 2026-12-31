@@ -8,9 +8,9 @@ export type SqlValue = SqlScalar | SqlValue[] | SqlFragment;
 
 /** What makes a query. */
 type Part = { readonly kind: "text"; readonly text: string } | {
-    readonly kind: "value";
-    readonly value: Parameter;
-  } | { readonly kind: "name"; readonly name: string } | { readonly kind: "nothing" };
+  readonly kind: "value";
+  readonly value: Parameter;
+} | { readonly kind: "name"; readonly name: string } | { readonly kind: "nothing" };
 
 export type Dialect = "postgres" | "mysql" | "sqlite";
 

@@ -104,7 +104,7 @@ function styleOf(blur: string | null, style: string | StyleProperties | undefine
 function preload(image: ImageAsset, sources: Sources | undefined, sizes: string): Element {
   return new Html((to) => {
     const content = to.inner(to.scope);
-    content.raw("<link rel=\"preload\" as=\"image\" fetchpriority=\"high\"");
+    content.raw('<link rel="preload" as="image" fetchpriority="high"');
     if (sources === undefined) {
       url(content, "href", image.url);
     } else {
@@ -207,7 +207,7 @@ export function Font({ font, display = "swap" }: FontProps): JSX.Element {
   return new Html((to) => {
     const content = to.inner(to.scope);
     const nonce = to.page.ctx?.cspNonce ?? "";
-    content.raw("<link rel=\"preload\" as=\"font\"");
+    content.raw('<link rel="preload" as="font"');
     attribute(content, "type", `font/${font.url.slice(font.url.lastIndexOf(".") + 1)}`);
     url(content, "href", font.url);
     // A browser asks for a font without the cookies, also from the same site.

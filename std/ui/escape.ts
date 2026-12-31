@@ -48,11 +48,11 @@ export function safeValue(name: string, value: string): string {
 /** The list of the URLs of an image, each with its size, that a page has in place of `value`. */
 export function safeUrls(value: string): string {
   const safe = value.split(", ").map((one) => {
-      const trimmed = one.trim();
-      const end = trimmed.search(/\s/);
-      const link = end < 0 ? trimmed : trimmed.slice(0, end);
-      return safeUrl(link, true) + trimmed.slice(link.length);
-    });
+    const trimmed = one.trim();
+    const end = trimmed.search(/\s/);
+    const link = end < 0 ? trimmed : trimmed.slice(0, end);
+    return safeUrl(link, true) + trimmed.slice(link.length);
+  });
   return safe.join(", ");
 }
 

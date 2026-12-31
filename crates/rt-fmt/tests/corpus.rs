@@ -84,7 +84,8 @@ fn sweep(roots: &[&str], least: usize) {
 
 #[test]
 fn the_sources_of_the_repository_keep_their_program() {
-    sweep(&["std", "registry", "examples", "crates/rtc-tests", "crates/rt-cli"], 500);
+    let roots = ["std", "registry", "examples", "e2e", "crates/rt-project", "crates/rtc-tests", "crates/rt-cli"];
+    sweep(&roots, 500);
 }
 
 #[test]

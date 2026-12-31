@@ -42,6 +42,6 @@ export function join(backend: ChannelBackend<Change>): void {
   };
   // What it missed while nobody listened may be any tag.
   detached(listen(backend, CHANNEL, heard, async () => {
-      await mapCores(() => changeAll());
-    }));
+    await mapCores(() => changeAll());
+  }));
 }

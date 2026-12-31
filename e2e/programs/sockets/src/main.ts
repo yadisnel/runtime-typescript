@@ -16,30 +16,29 @@ function after(millis: number): Promise<void> {
 }
 
 function echo(ctx: Ctx): Response {
-  return ws.upgrade<Visitor>(ctx, {
-    open: (s) => {
-      s.data.name = s.protocol;
-      s.send(`hello ${s.data.name}`);
+  return ws.upgrade<Visitor>(
+    ctx,
+    {
+      open: (s) => {
+        s.data.name = s.protocol;
+        s.send(`hello ${s.data.name}`);
+      },
+      message: async (s, data) => {
+        // Two messages that come together are still answered in their order.
+        await after(data === "slow" ? 100 : 0);
+        s.data.messages += 1;
+        if (data === "leave") {
+          s.close(3001, `after ${s.data.messages}`);
+        } else if (data === "fail") {
+          throw new Error("the handler failed");
+        } else {
+          s.send(data);
+        }
+      },
+      close: (s, code, reason) => console.error(`closed ${s.data.name} ${code} ${reason}`),
     },
-    message: async (s, data) => {
-      // Two messages that come together are still answered in their order.
-      await after(data === "slow" ? 100 : 0);
-      s.data.messages += 1;
-      if (data === "leave") {
-        s.close(3001, `after ${s.data.messages}`);
-      } else if (data === "fail") {
-        throw new Error("the handler failed");
-      } else {
-        s.send(data);
-      }
-    },
-    close: (s, code, reason) => console.error(`closed ${s.data.name} ${code} ${reason}`),
-  }, {
-    protocols: ["a", "b"],
-    maxMessage: 1000,
-    compress: true,
-    data: { name: "", messages: 0 },
-  });
+    { protocols: ["a", "b"], maxMessage: 1000, compress: true, data: { name: "", messages: 0 } },
+  );
 }
 
 /** Never waits, so that a client that does not read fills what may wait for it. */

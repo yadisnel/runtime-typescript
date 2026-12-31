@@ -11,6 +11,8 @@ pub enum Doc<'a> {
     Text(&'a str),
     /// Text made by the printer, without line breaks.
     Owned(Rc<str>),
+    /// The start of a template, whose text no line break before it makes shorter.
+    Template,
     /// Text whose line breaks are part of the program: nothing is indented after them.
     Verbatim(Rc<str>),
     /// A space, or a line break when its group breaks.
@@ -31,7 +33,8 @@ pub enum Doc<'a> {
     Cat(Rc<[Self]>, bool),
     /// On one line when it fits, and whether it breaks in any case.
     Group(Rc<Self>, bool),
-    /// Two columns to the right after each line break.
+    /// Two columns to the right after each line break. In a group on one line it does so only when it starts with a line
+    /// break: a function that takes several lines at the end of that line is as deep as the line.
     Indent(Rc<Self>),
     /// A list whose last item may stay open on the line where the list starts.
     Hug(Rc<Hug<'a>>),
@@ -62,6 +65,16 @@ impl Doc<'_> {
     #[must_use]
     pub const fn is_nil(&self) -> bool {
         matches!(self, Self::Nil)
+    }
+
+    /// Whether it starts with a line break that no group chooses.
+    #[must_use]
+    pub fn starts_line(&self) -> bool {
+        match self {
+            Self::Hard | Self::Blank => true,
+            Self::Cat(parts, _) => parts.first().is_some_and(Self::starts_line),
+            _ => false,
+        }
     }
 
     /// The same, open: it breaks as if it did not fit.

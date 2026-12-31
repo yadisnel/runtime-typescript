@@ -24,27 +24,24 @@ impl<'a> Printer<'a> {
         }
     }
 
-    /// A string between double quotes.
+    /// A string between double quotes, or between single ones when it has more double quotes than single ones.
     pub fn string(&self, str: &Str) -> Doc<'a> {
         let raw = self.source.slice(str.span);
-        let Some(inner) = raw.strip_prefix('\'').and_then(|r| r.strip_suffix('\'')) else {
-            return if raw.contains('\n') { Doc::Verbatim(raw.into()) } else { Doc::Text(raw) };
-        };
+        let inner = ['"', '\''].into_iter().find_map(|quote| raw.strip_prefix(quote)?.strip_suffix(quote));
+        let Some(inner) = inner else { return verbatim(raw) };
+        let count = |quote| inner.matches(quote).count();
+        let quote = if count('"') > count('\'') { '\'' } else { '"' };
         let mut text = String::with_capacity(raw.len());
-        text.push('"');
+        text.push(quote);
         let mut chars = inner.chars();
         while let Some(c) = chars.next() {
-            match c {
-                '"' => text.push_str("\\\""),
-                '\\' => match chars.next() {
-                    Some('\'') => text.push('\''),
-                    Some(escaped) => text.extend(['\\', escaped]),
-                    None => text.push('\\'),
-                },
-                other => text.push(other),
+            let (c, escaped) = if c == '\\' { (chars.next().unwrap_or(c), true) } else { (c, false) };
+            if c == quote || escaped && !matches!(c, '"' | '\'') {
+                text.push('\\');
             }
+            text.push(c);
         }
-        text.push('"');
+        text.push(quote);
         if text.contains('\n') { Doc::Verbatim(text.into()) } else { Doc::Owned(text.into()) }
     }
 
@@ -62,7 +59,7 @@ impl<'a> Printer<'a> {
     /// A template: its texts as they are, and between them what is written on one line or, when it takes more, as it
     /// was.
     pub fn template(&mut self, span: Span, texts: &'a [TplElement], holes: &[Hole<'a>]) -> Doc<'a> {
-        let mut parts = vec![Doc::Text("`")];
+        let mut parts = vec![Doc::Template];
         for (text, hole) in texts.iter().zip(holes.iter().map(Some).chain([None])) {
             parts.push(verbatim(self.source.slice(text.span)));
             let Some(hole) = hole else { continue };

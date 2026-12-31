@@ -49,21 +49,21 @@ export function island<P extends object>(
   const named = name === undefined ? "" : ` data-n="${escapedValue(name)}"`;
   const start = `<rt-island data-i="${file}${SEPARATOR}${own}"${loads}${named} data-p="`;
   return (props) => new Html((to) => {
-      if (to.isIsland) {
-        // Its code is a part of the island around it.
-        writeComponent(to, () => component(props));
-        return;
-      }
-      to.page.script(runtime, to);
-      tellParams(to);
-      if (load === "load") {
-        to.page.preload(file, to);
-      }
-      to.raw(`${start}${escapedValue(JSON.stringify(props, wired))}">`);
-      const content = to.inner(to.scope);
-      content.isIsland = true;
-      writeComponent(content, () => component(props));
-      to.join(content);
-      to.raw("</rt-island>");
-    });
+    if (to.isIsland) {
+      // Its code is a part of the island around it.
+      writeComponent(to, () => component(props));
+      return;
+    }
+    to.page.script(runtime, to);
+    tellParams(to);
+    if (load === "load") {
+      to.page.preload(file, to);
+    }
+    to.raw(`${start}${escapedValue(JSON.stringify(props, wired))}">`);
+    const content = to.inner(to.scope);
+    content.isIsland = true;
+    writeComponent(content, () => component(props));
+    to.join(content);
+    to.raw("</rt-island>");
+  });
 }

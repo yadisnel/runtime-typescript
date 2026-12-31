@@ -19,11 +19,11 @@ export type Caller = {
   readonly scope: string;
   readonly actions: readonly string[];
 } | {
-    readonly kind: "workflow";
-    readonly scope: string;
-    readonly name: string;
-    readonly identity: WorkflowIdentity;
-  };
+  readonly kind: "workflow";
+  readonly scope: string;
+  readonly name: string;
+  readonly identity: WorkflowIdentity;
+};
 
 interface TokenRow {
   account: string | null;

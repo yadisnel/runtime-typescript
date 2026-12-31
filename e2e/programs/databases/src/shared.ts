@@ -64,9 +64,7 @@ export async function queries(db: Database, name: string): Promise<string[]> {
   const first = await db.sql`insert into users (id, name, score) values (${1}, ${"Ana"}, ${1.5})`.exec();
   lines.push(`inserted ${first.rowsAffected}`);
   const more = [{ id: 2, name: "Eva'; --" }, { id: 3, name: "日本 🎉" }];
-  const {
-    rowsAffected,
-  } = await db.sql`insert into users (id, name) ${sql.values(more, ["id", "name"])}`.exec();
+  const { rowsAffected } = await db.sql`insert into users (id, name) ${sql.values(more, ["id", "name"])}`.exec();
   lines.push(`inserted ${rowsAffected}`);
   for (const user of await db.sql<User>`select id, name, score from users order by id`) {
     lines.push(`${user.id} ${user.name} ${user.score}`);
@@ -114,10 +112,8 @@ export async function types(db: Database, name: string): Promise<string[]> {
   await db.sql`insert into everything values (${true}, ${-7}, ${large}, ${0.1}, ${decimal.parse("-12.5000")},
     ${"ñ\n"}, ${Bytes.from("ab")}, ${Timestamp.parse("2026-12-29T10:20:30.123456Z")},
     ${new PlainDate(2024, 2, 29)}, ${new PlainTime(1, 2, 3)}, ${PlainDateTime.parse("1980-12-31T23:59:59.5")},
-    ${"{\"street\":\"Mayor\",\"numbers\":[1,2.5]}"}, ${null})`;
-  const row = await db.sql<
-    Everything
-  >`select flag, small, large, real_one, exact, body, data, moment, day, hour, local,
+    ${'{"street":"Mayor","numbers":[1,2.5]}'}, ${null})`;
+  const row = await db.sql<Everything>`select flag, small, large, real_one, exact, body, data, moment, day, hour, local,
     note, absent from everything`.one();
   await db.sql`drop table everything`;
   return [
@@ -166,16 +162,16 @@ export async function transactions(db: Database): Promise<string[]> {
     await tx.sql`insert into users (id, name) values (${1}, ${"a"})`;
   });
   const undone = await failure(() => db.transaction(async (tx) => {
-        await tx.sql`insert into users (id, name) values (${2}, ${"b"})`;
-        throw new Error("no");
-      }));
+    await tx.sql`insert into users (id, name) values (${2}, ${"b"})`;
+    throw new Error("no");
+  }));
   lines.push(`${undone} ${await count(db)}`);
   await db.transaction(
     async (tx) => {
       const inner = await failure(() => tx.savepoint(async (nested) => {
-            await nested.sql`insert into users (id, name) values (${3}, ${"c"})`;
-            await nested.sql`insert into users (id, name) values (${4}, ${"a"})`;
-          }));
+        await nested.sql`insert into users (id, name) values (${3}, ${"c"})`;
+        await nested.sql`insert into users (id, name) values (${4}, ${"a"})`;
+      }));
       lines.push(inner);
       await tx.savepoint((nested) =>
         nested.sql`insert into users (id, name) values (${5}, ${"e"})`.exec());

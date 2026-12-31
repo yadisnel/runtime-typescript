@@ -71,9 +71,9 @@ function parameter(ctx: Ctx, name: string): string {
 function takes(accept: string, format: Format): boolean {
   const names = format === "jpeg" ? ["image/jpeg", "image/*", "*/*"] : [`image/${format}`];
   return accept.split(",").some((one) => {
-      const [name = "", ...parameters] = one.split(";").map((part) => part.trim().toLowerCase());
-      return names.includes(name) && !parameters.some((part) => /^q=0(\.0*)?$/.test(part));
-    });
+    const [name = "", ...parameters] = one.split(";").map((part) => part.trim().toLowerCase());
+    return names.includes(name) && !parameters.some((part) => /^q=0(\.0*)?$/.test(part));
+  });
 }
 
 function hashOf(text: string): string {

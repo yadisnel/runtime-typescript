@@ -1,4 +1,5 @@
 import { expect, test } from "rt:test";
+
 import { sum } from "./sum.ts";
 
 test("adds", () => {

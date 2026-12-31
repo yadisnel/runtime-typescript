@@ -14,10 +14,10 @@ export function partsOf(json: string): string[] {
     if (isText) {
       if (char === "\\") {
         at += 1;
-      } else if (char === "\"") {
+      } else if (char === '"') {
         isText = false;
       }
-    } else if (char === "\"") {
+    } else if (char === '"') {
       isText = true;
     } else if (char === "{" || char === "[") {
       depth += 1;
@@ -42,7 +42,7 @@ export function isObject(json: string): boolean {
 /** Where the text at the start of `json` ends. */
 function endOfText(json: string): number {
   let at = 1;
-  while (at < json.length && json[at] !== "\"") {
+  while (at < json.length && json[at] !== '"') {
     at += json[at] === "\\" ? 2 : 1;
   }
   return at + 1;
@@ -54,9 +54,9 @@ export function fieldsOf(json: string): Map<string, string> {
     return new Map();
   }
   return new Map(partsOf(json).map((part): [string, string] => {
-      const end = endOfText(part);
-      return [textOf(part.slice(0, end)), part.slice(end + 1)];
-    }));
+    const end = endOfText(part);
+    return [textOf(part.slice(0, end)), part.slice(end + 1)];
+  }));
 }
 
 /** The text of a JSON string. */

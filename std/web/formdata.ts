@@ -161,7 +161,7 @@ export class FormData {
 
 /** A name in the header of a part (HTML, "multipart/form-data encoding algorithm"). */
 function escaped(name: string): string {
-  return name.replaceAll("\n", "%0A").replaceAll("\r", "%0D").replaceAll("\"", "%22");
+  return name.replaceAll("\n", "%0A").replaceAll("\r", "%0D").replaceAll('"', "%22");
 }
 
 function lines(text: string): string {

@@ -58,8 +58,8 @@ test("a person allows a machine, which gets one token", async () => {
     const { device_code, user_code, verification_uri } = await started(registry);
     expect(verification_uri).toBe("https://registry.test/device");
     expect(/^[B-DF-HJ-NP-TV-XZ]{4}-[B-DF-HJ-NP-TV-XZ]{4}$/.test(user_code)).toBe(true);
-    expect(await redeemed(registry, device_code)).toBe("400 {\"error\":\"authorization_pending\"}");
-    expect(await redeemed(registry, device_code)).toBe("400 {\"error\":\"slow_down\"}");
+    expect(await redeemed(registry, device_code)).toBe('400 {"error":"authorization_pending"}');
+    expect(await redeemed(registry, device_code)).toBe('400 {"error":"slow_down"}');
 
     // However the person writes it.
     const written = user_code.toLowerCase().replace("-", " ");
@@ -69,7 +69,7 @@ test("a person allows a machine, which gets one token", async () => {
     const given = await redeemed(registry, device_code);
     const [, token = ""] = /"access_token":"(rtr_[^"]+)"/.exec(given) ?? [];
     expect(given.startsWith("200 ")).toBe(true);
-    expect(await redeemed(registry, device_code)).toBe("400 {\"error\":\"invalid_grant\"}");
+    expect(await redeemed(registry, device_code)).toBe('400 {"error":"invalid_grant"}');
 
     expect((await registry.publish(token, manifest())).status).toBe(202);
     const headers: [string, string][] = [["authorization", `Bearer ${token}`]];
@@ -88,10 +88,10 @@ test("a code that is refused or old gives nothing", async () => {
     const allowed = { account: eve, scope: "acme", actions: ["publish" as const], days };
     expect(await refusal(allow(first.user_code, allowed))).toContain("you are not in `acme`");
     await deny(first.user_code);
-    expect(await redeemed(registry, first.device_code)).toBe("400 {\"error\":\"access_denied\"}");
+    expect(await redeemed(registry, first.device_code)).toBe('400 {"error":"access_denied"}');
     const second = await started(registry);
     await sql`update device_codes set expires_at = now() - interval '1 second'`.exec();
-    expect(await redeemed(registry, second.device_code)).toBe("400 {\"error\":\"expired_token\"}");
+    expect(await redeemed(registry, second.device_code)).toBe('400 {"error":"expired_token"}');
     const late = allow(second.user_code, { ...allowed, account });
     expect(await refusal(late)).toContain("it has ended");
   });

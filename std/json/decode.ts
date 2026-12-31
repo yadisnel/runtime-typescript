@@ -80,11 +80,11 @@ function problems(
   const places = parts.filter((_, index) => index % PARTS === 0);
   const paths = jsonReadPaths(text, reader, places);
   return errorOf(parts.map((part, index) => {
-      if (index % PARTS !== 0) {
-        return part;
-      }
-      const path = elementAt(paths, index / PARTS);
-      // A field that is missing has the name of the type: the text does not have it.
-      return parts[index + 1] === "required" ? pointers?.get(path) ?? path : path;
-    }));
+    if (index % PARTS !== 0) {
+      return part;
+    }
+    const path = elementAt(paths, index / PARTS);
+    // A field that is missing has the name of the type: the text does not have it.
+    return parts[index + 1] === "required" ? pointers?.get(path) ?? path : path;
+  }));
 }

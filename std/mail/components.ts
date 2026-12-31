@@ -26,7 +26,7 @@ const HEADINGS = { 1: ["28px", "36px"], 2: ["22px", "30px"], 3: ["18px", "26px"]
 /** A client shows the start of the message in the list: these characters, which take no room, keep the rest out of it. */
 const FILLER = "&#847;&zwnj;&nbsp;";
 const FILLER_COUNT = 90;
-const TABLE = "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"";
+const TABLE = '<table role="presentation" cellpadding="0" cellspacing="0" border="0"';
 
 /** The value as CSS takes it, or an empty text when it could end its declaration. */
 function checked(name: string, value: string | undefined): string {
@@ -80,8 +80,8 @@ function around(start: string, children: Element, end: string): Element {
 export function Email({ lang, children }: { lang?: string; children: Element }): Element {
   const head =
     `<html${attribute("lang", lang)}><head><meta charset="utf-8">` +
-    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-    "<meta name=\"x-apple-disable-message-reformatting\"></head>";
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="x-apple-disable-message-reformatting"></head>';
   const body = style([["margin", NO_SPACE], ["padding", NO_SPACE], ["width", "100%"]]);
   const column = style([["width", "100%"], ["max-width", `${WIDTH}px`]]);
   const cell = style([

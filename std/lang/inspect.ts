@@ -31,8 +31,8 @@ function isPlainName(name: string): boolean {
 function quoted(text: string): string {
   let quote = "'";
   if (text.includes("'")) {
-    if (!text.includes("\"")) {
-      quote = "\"";
+    if (!text.includes('"')) {
+      quote = '"';
     } else if (!text.includes("`") && !text.includes("${")) {
       quote = "`";
     }
@@ -216,10 +216,7 @@ export class Inspector {
     const names = Object.keys(value);
     const values: unknown[] = Object.values(value);
     const parts = names.map(
-      (
-        name,
-        index,
-      ) => `${isPlainName(name) ? name : quoted(name)}: ${this.#held(values[index], level)}`,
+      (name, index) => `${isPlainName(name) ? name : quoted(name)}: ${this.#held(values[index], level)}`,
     );
     return this.#braced(parts, "{", level);
   }
@@ -281,12 +278,12 @@ export class Inspector {
       const row = parts.slice(first, Math.min(first + columns, count));
       const last = row.length - 1;
       rows.push(row.map((part, at) => {
-            const width = room[at] ?? 0;
-            if (at === last) {
-              return isAtRight ? part.padStart(width - SEPARATOR) : part;
-            }
-            return isAtRight ? `${part}, `.padStart(width) : `${part}, `.padEnd(width);
-          }).join(""));
+        const width = room[at] ?? 0;
+        if (at === last) {
+          return isAtRight ? part.padStart(width - SEPARATOR) : part;
+        }
+        return isAtRight ? `${part}, `.padStart(width) : `${part}, `.padEnd(width);
+      }).join(""));
     }
     return rows.concat(parts.slice(count));
   }

@@ -4,12 +4,12 @@
 import { i32 } from "rt:num";
 
 export type Inline = { readonly kind: "text"; readonly text: string } | {
-    readonly kind: "code";
-    readonly text: string;
-  } | { readonly kind: "strong"; readonly inside: readonly Inline[] } | {
-    readonly kind: "em";
-    readonly inside: readonly Inline[];
-  } | { readonly kind: "link"; readonly href: string; readonly inside: readonly Inline[] };
+  readonly kind: "code";
+  readonly text: string;
+} | { readonly kind: "strong"; readonly inside: readonly Inline[] } | {
+  readonly kind: "em";
+  readonly inside: readonly Inline[];
+} | { readonly kind: "link"; readonly href: string; readonly inside: readonly Inline[] };
 
 interface Item {
   /** How many lists it is inside of. */
@@ -22,16 +22,16 @@ export type Block = {
   readonly level: i32;
   readonly inside: readonly Inline[];
 } | { readonly kind: "paragraph"; readonly inside: readonly Inline[] } | {
-    readonly kind: "code";
-    readonly text: string;
-  } | { readonly kind: "list"; readonly isOrdered: boolean; readonly items: readonly Item[] } | {
-    readonly kind: "quote";
-    readonly blocks: readonly Block[];
-  } | {
-    readonly kind: "table";
-    readonly head: readonly (readonly Inline[])[];
-    readonly rows: readonly (readonly (readonly Inline[])[])[];
-  } | { readonly kind: "rule" };
+  readonly kind: "code";
+  readonly text: string;
+} | { readonly kind: "list"; readonly isOrdered: boolean; readonly items: readonly Item[] } | {
+  readonly kind: "quote";
+  readonly blocks: readonly Block[];
+} | {
+  readonly kind: "table";
+  readonly head: readonly (readonly Inline[])[];
+  readonly rows: readonly (readonly (readonly Inline[])[])[];
+} | { readonly kind: "rule" };
 
 /** Each part refuses the sign that starts it, so that a text of only that sign is read once. */
 const INLINE = new RegExp(

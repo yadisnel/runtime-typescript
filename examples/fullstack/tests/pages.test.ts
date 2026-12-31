@@ -25,7 +25,7 @@ test("somebody signs up, signs out and signs in", async () => {
   expect(wrong.path).toBe("/sign-in");
   expect(wrong.text.includes("The address or the password is wrong")).toBe(true);
   expect(wrong.text.includes("ada@example.com")).toBe(true);
-  expect(wrong.text.includes("wrong\"")).toBe(false);
+  expect(wrong.text.includes('wrong"')).toBe(false);
   const right = await other.send(wrong, 0, [["email", "ada@example.com"], ["password", SECRET]]);
   expect(right.path).toBe("/tasks");
   await server.close();
@@ -43,7 +43,7 @@ test("an address has one account, and a password is long", async () => {
     ["password", "short"],
   ]);
   expect(short.path).toBe("/sign-up");
-  expect(short.text.includes("aria-invalid=\"true\"")).toBe(true);
+  expect(short.text.includes('aria-invalid="true"')).toBe(true);
   await server.close();
 });
 
@@ -60,7 +60,7 @@ test("a person adds, changes and deletes a task", async () => {
     ["done", "true"],
   ]);
   expect(changed.text.includes("Read them")).toBe(true);
-  expect(changed.text.includes("class=\"done\"")).toBe(true);
+  expect(changed.text.includes('class="done"')).toBe(true);
 
   const grace = new Visitor(server);
   await signedUp(grace, "Grace");
@@ -94,7 +94,7 @@ test("everybody reads what somebody says", async () => {
 test("the pages are in the language of the visitor", async () => {
   const server = await testServer({ database: "memory" });
   const { text } = await new Visitor(server, "es-ES,es;q=0.9").open("/sign-in");
-  expect(text.includes("<html lang=\"es\">")).toBe(true);
+  expect(text.includes('<html lang="es">')).toBe(true);
   expect(text.includes("Contraseña")).toBe(true);
   await server.close();
 });
@@ -104,8 +104,8 @@ test("a search engine finds the public pages and what each one is", async () => 
   const visitor = new Visitor(server, "es");
   const home = await visitor.open("/");
   expect(home.text.includes("<title>Tasks and talk</title>")).toBe(true);
-  expect(home.text.includes("name=\"description\" content=\"Una lista")).toBe(true);
-  expect(home.text.includes("/manifest.webmanifest\"")).toBe(true);
+  expect(home.text.includes('name="description" content="Una lista')).toBe(true);
+  expect(home.text.includes('/manifest.webmanifest"')).toBe(true);
   const sitemap = await visitor.open("/sitemap.xml");
   expect(sitemap.text.includes("<loc>http://localhost/sign-up</loc>")).toBe(true);
   const robots = await visitor.open("/robots.txt");

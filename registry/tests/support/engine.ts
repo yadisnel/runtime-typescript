@@ -44,7 +44,7 @@ export class Engine {
   /** How the next containers of `test.sh` end. */
   testCode = 0;
   /** What the server of GitHub answers for its keys. */
-  jwks = "{\"keys\":[]}";
+  jwks = '{"keys":[]}';
   /** The addresses that it says a person has. */
   emails = "[]";
   readonly #containers = new Map<string, Container>();

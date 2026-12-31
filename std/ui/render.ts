@@ -11,8 +11,8 @@ const HTML_TYPE = "text/html; charset=utf-8";
 const OK: i32 = 200;
 /** Puts the content of a block in its place, and its elements of the head before the others: the first title wins. */
 const SWAP =
-  "$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g(\"s\"),t=g(\"t\"),h=g(\"h\"),n;" +
-  "while((n=a.nextSibling).data!=\"/s\"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();" +
+  '$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;' +
+  'while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();' +
   "h&&(document.head.prepend(h.content),h.remove())};";
 
 /** Puts at the end of the head what is in the `template` before the script. */

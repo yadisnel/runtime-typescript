@@ -25,9 +25,7 @@ export class SqlRecords implements RecordStore {
 
   async load(name: string): Promise<string | null> {
     const db = await this.#ready();
-    const query = db.sql<
-      Row
-    >`select content from rt_records where kind = ${this.#use} and name = ${name} and expires > ${now()}`;
+    const query = db.sql<Row>`select content from rt_records where kind = ${this.#use} and name = ${name} and expires > ${now()}`;
     return (await query.maybeOne())?.content ?? null;
   }
 
@@ -53,9 +51,7 @@ export class SqlRecords implements RecordStore {
 
   async #removed(name: string): Promise<boolean> {
     const db = await this.#ready();
-    const {
-      rowsAffected,
-    } = await db.sql`delete from rt_records where kind = ${this.#use} and name = ${name}`.exec();
+    const { rowsAffected } = await db.sql`delete from rt_records where kind = ${this.#use} and name = ${name}`.exec();
     return rowsAffected === 1;
   }
 
