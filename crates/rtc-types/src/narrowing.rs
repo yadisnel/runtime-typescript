@@ -83,7 +83,7 @@ impl Checker {
     }
 
     /// The members of a type, `boolean` as `true` and `false`.
-    fn split(&mut self, ty: TypeId) -> Vec<TypeId> {
+    pub(crate) fn split(&mut self, ty: TypeId) -> Vec<TypeId> {
         // An alias that names itself stands for its members.
         let ty = self.opened(ty);
         let split = |m| if m == well_known::BOOLEAN { vec![well_known::TRUE, well_known::FALSE] } else { vec![m] };

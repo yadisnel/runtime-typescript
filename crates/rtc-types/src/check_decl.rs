@@ -317,7 +317,8 @@ impl Checker {
         {
             self.declare_deferred(name, alias.type_params.as_deref().cloned(), (*alias.type_ann).clone());
         }
-        if self.names_type(item, ty) {
+        // `{}` is what is left of `unknown` without `null`: no empty type of the environment gives it a name.
+        if self.names_type(item, ty) && !(self.is_environment() && self.types.is_empty_object(ty)) {
             let shown = self.shown_name(name);
             if self.is_own_declaration() {
                 self.types.set_library_name(ty, shown);

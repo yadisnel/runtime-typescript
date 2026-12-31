@@ -9,6 +9,15 @@ use crate::binder::Checker;
 use crate::flow::Fact;
 use crate::intern::{Parameter, Predicate, PredicateTarget, Signature, Type, TypeId, well_known};
 
+/// What `returned` holds inside its `satisfies`, which the official compiler looks through here and not in a condition.
+fn without_satisfies(returned: &Expr) -> &Expr {
+    match returned {
+        Expr::Paren(paren) => without_satisfies(&paren.expr),
+        Expr::TsSatisfies(value) => without_satisfies(&value.expr),
+        _ => returned,
+    }
+}
+
 impl Checker {
     /// The predicate a return annotation states, about one of `params` or `this`: TS1225 for a name that is no
     /// parameter, TS2677 for a type the parameter's type does not take.
@@ -56,6 +65,7 @@ impl Checker {
         {
             return;
         }
+        let returned = without_satisfies(returned);
         let parameters = context.parameters.clone();
         let predicate = parameters.into_iter().enumerate().find_map(|(position, symbol)| {
             let told = self.refinement(returned, symbol?)?;
@@ -75,7 +85,7 @@ impl Checker {
         let before = self.narrowed(symbol).unwrap_or(declared);
         let about = |facts: Vec<Fact>| facts.into_iter().rev().find(|(s, _)| *s == symbol).map(|(_, ty)| ty);
         let told = about(self.facts(returned, true)).unwrap_or(before);
-        if told == declared {
+        if told == declared || told == self.opened(declared) {
             return None;
         }
         self.push_facts(vec![(symbol, told)]);

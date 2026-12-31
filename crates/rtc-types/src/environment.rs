@@ -29,6 +29,11 @@ impl Checker {
         self.diagnostics.retain(|d| d.file != index);
     }
 
+    /// Whether the module being checked is the one of the declarations of the environment.
+    pub(crate) fn is_environment(&self) -> bool {
+        self.modules.get(self.file).is_some_and(|module| module.name == NAME)
+    }
+
     /// The scopes a name is looked for in, the innermost first and the environment last.
     pub(crate) fn visible_scopes(&self) -> impl Iterator<Item = &Scope> {
         let environment = self.declared.environment.and_then(|index| self.modules[index].scope.as_ref());

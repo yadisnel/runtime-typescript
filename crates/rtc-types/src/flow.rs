@@ -8,7 +8,7 @@ use rtc_swc::ast::{AssignTargetPat, BinaryOp, Expr, Lit, ObjectPatProp, Pat, Una
 
 use crate::binder::{BodyRuns, Checker, ReturnContext, Symbol, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
-use crate::optional_chains::{is_chain, property_read};
+use crate::optional_chains::property_read;
 
 /// What a condition tells about one name: its symbol and its type where the condition has the value it was asked for.
 pub(crate) type Fact = (usize, TypeId);
@@ -218,89 +218,8 @@ impl Checker {
         }
     }
 
-    /// `name === value` for a literal, `null` or `undefined`: what `name` may hold.
-    fn value_equality(&mut self, left: &Expr, right: &Expr, equal: bool, loose: bool) -> Option<Fact> {
-        let (name, other) = match (self.reference(left), self.reference(right)) {
-            (Some(name), _) => (name, right),
-            (_, Some(name)) => (name, left),
-            _ => return None,
-        };
-        let (symbol, ty) = name;
-        let matched: Option<TypeId> = if is_undefined(other) {
-            Some(well_known::UNDEFINED)
-        } else if let Expr::Lit(Lit::Null(_)) = other {
-            Some(well_known::NULL)
-        } else {
-            self.unit_value(other)
-        };
-        let value = matched?;
-        // The chain may be what stopped: nothing is known of the property.
-        let read = if self.reference(left).is_some() { left } else { right };
-        if equal && value == well_known::UNDEFINED && is_chain(read) && !self.types.members(ty).contains(&value) {
-            return None;
-        }
-        let nullish = value == well_known::NULL || value == well_known::UNDEFINED;
-        let kept = if equal {
-            if loose && nullish {
-                self.filter(ty, |types, m| {
-                    types
-                        .conjuncts(m)
-                        .iter()
-                        .any(|part| matches!(types.get(*part), Type::Null | Type::Undefined | Type::Param(_)))
-                })
-            } else if let Some(open) = self.open_equal_to(ty, value) {
-                open
-            } else if self.types.members(ty).contains(&value) || self.assignable(value, ty) {
-                value
-            } else if nullish {
-                // A value of a type without it is never equal to it; what the type is may not be known yet.
-                let open = |t: &Type| {
-                    matches!(t, Type::Unknown | Type::Error | Type::Void | Type::Param(_) | Type::Utility { .. })
-                };
-                let members = self.types.members(ty);
-                if members.iter().any(|m| open(self.types.get(*m))) { value } else { well_known::NEVER }
-            } else {
-                ty
-            }
-        } else {
-            self.other_than(ty, value, loose)
-        };
-        Some((symbol, kept))
-    }
-
-    /// What is left of `ty` when it does not equal `value`.
-    fn other_than(&mut self, ty: TypeId, value: TypeId, loose: bool) -> TypeId {
-        if value != well_known::NULL && value != well_known::UNDEFINED {
-            // A regular expression has the type of every other one: what differs from it may still be one.
-            return if self.is_unit(value) { self.filter(ty, |_, m| m != value) } else { ty };
-        }
-        let ty = self.spelled_out(ty);
-        let other = |m| loose && (m == well_known::NULL || m == well_known::UNDEFINED);
-        let kept = self.filter(ty, |types, m| !types.conjuncts(m).iter().any(|part| *part == value || other(*part)));
-        if loose { self.present(kept) } else { self.without_one(ty, kept, value) }
-    }
-
-    /// What is left of `ty` when it equals `value`, where a type parameter in it may: the parameter and the value
-    /// at once when its constraint is a union, which the value chooses from, and the parameter alone otherwise.
-    fn open_equal_to(&mut self, ty: TypeId, value: TypeId) -> Option<TypeId> {
-        let members = self.types.members(ty);
-        let is_open =
-            |m: &TypeId| self.types.conjuncts(*m).iter().any(|p| matches!(self.types.get(*p), Type::Param(_)));
-        if !members.iter().any(is_open) {
-            return None;
-        }
-        let chooses = |types: &crate::intern::Interner, m: TypeId| match types.get(m) {
-            Type::Param(param) => types.constraint(*param).is_some_and(|c| types.members(c).len() > 1),
-            _ => true,
-        };
-        let met = |m| if chooses(&self.types, m) { self.types.intersect(&[m, value]) } else { m };
-        let kept: Vec<TypeId> = members.into_iter().map(met).collect();
-        let kept = self.types.union(&kept);
-        (kept != well_known::NEVER).then_some(kept)
-    }
-
     /// `unknown` as the union a test for `null` or `undefined` narrows: `{} | null | undefined`.
-    fn spelled_out(&mut self, ty: TypeId) -> TypeId {
+    pub(crate) fn spelled_out(&mut self, ty: TypeId) -> TypeId {
         if ty != well_known::UNKNOWN {
             return ty;
         }
@@ -310,7 +229,7 @@ impl Checker {
 
     /// The type of an operand with a single value: a literal, or anything whose type is one (`Mode.On`, a `const`
     /// that holds a literal), which narrows as the literal does.
-    fn unit_value(&mut self, operand: &Expr) -> Option<TypeId> {
+    pub(crate) fn unit_value(&mut self, operand: &Expr) -> Option<TypeId> {
         match operand {
             Expr::Lit(lit) => Some(self.literal_type(lit)),
             _ => self.ir.type_of(self.file, operand).filter(|ty| self.is_unit(*ty)),
@@ -399,7 +318,7 @@ impl Checker {
 
     /// `kept`, what `ty` leaves without `value`, `null` or `undefined`, with each type parameter in it known not to be
     /// `value`: `T & ({} | null)` where it might also be the other one, which `ty` does not say.
-    fn without_one(&mut self, ty: TypeId, kept: TypeId, value: TypeId) -> TypeId {
+    pub(crate) fn without_one(&mut self, ty: TypeId, kept: TypeId, value: TypeId) -> TypeId {
         let other = if value == well_known::NULL { well_known::UNDEFINED } else { well_known::NULL };
         let may_be_other = self.types.members(kept).into_iter().any(|member| {
             let bounds = self.types.conjuncts(member).into_iter().map(|part| match self.types.get(part) {
@@ -514,74 +433,6 @@ impl Checker {
             _ => return None,
         };
         self.lookup(&name.sym).is_none().then_some(kind)
-    }
-
-    /// `"key" in name`, as the official compiler narrows it: the members of a union that have the key (or that do
-    /// not, where it does not hold); an object without the key, or `unknown`, gains it with the type `unknown`.
-    fn in_test(&mut self, key: &Expr, operand: &Expr, truthy: bool) -> Option<Fact> {
-        if let Expr::PrivateName(name) = key {
-            return self.private_test(name, operand, truthy);
-        }
-        let key = self.member_key_name(key, true)?;
-        let (symbol, ty) = self.reference(operand)?;
-        if ty == well_known::ERROR {
-            return None;
-        }
-        let has = |types: &crate::intern::Interner, member: TypeId| matches!(types.get(member), Type::Object { properties, .. } if properties.iter().any(|p| p.name == key));
-        let is_union = matches!(self.types.get(ty), Type::Union(_));
-        let known = if is_union { self.members_with(ty, &key, true) } else { Vec::new() };
-        if !known.is_empty() {
-            let kept = if truthy { known } else { self.members_with(ty, &key, false) };
-            return Some((symbol, self.types.union(&kept)));
-        }
-        if !truthy || has(&self.types, ty) {
-            return None;
-        }
-        if matches!(self.types.get(ty), Type::Union(_) | Type::Param(_) | Type::Intersection(_)) {
-            if self.property(ty, &key).is_some() {
-                return None;
-            }
-            let properties = vec![crate::intern::Property::new(&key, well_known::UNKNOWN)];
-            let holder = self.types.intern(Type::Object { properties, calls: Vec::new() });
-            return Some((symbol, self.types.intersect(&[ty, holder])));
-        }
-        let (mut properties, calls) = match self.types.get(ty).clone() {
-            Type::Object { properties, calls } => (properties, calls),
-            Type::Unknown | Type::NonPrimitive => (Vec::new(), Vec::new()),
-            _ => return None,
-        };
-        properties.push(crate::intern::Property {
-            name: key,
-            ty: well_known::UNKNOWN,
-            optional: false,
-            readonly: false,
-            access: crate::intern::Access::Public,
-            place: crate::intern::Place::Own,
-            setter: None,
-            key: None,
-        });
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        Some((symbol, self.types.intern(Type::Object { properties, calls })))
-    }
-
-    /// The members of the union `ty` that may have the property `key`, or that may lack it: an optional one may be there
-    /// or not, unless it only says what the literals beside this one have.
-    fn members_with(&mut self, ty: TypeId, key: &str, present: bool) -> Vec<TypeId> {
-        let members = self.types.members(ty).into_iter();
-        members.filter(|member| self.may_have(*member, key, present)).collect()
-    }
-
-    fn may_have(&mut self, member: TypeId, key: &str, present: bool) -> bool {
-        let opened = self.types.expand(member);
-        let Type::Object { properties, .. } = self.types.get(opened).clone() else {
-            return self.property(opened, key).is_some() == present;
-        };
-        match properties.iter().find(|p| p.name == key) {
-            Some(own) if present => own.place != crate::intern::Place::Absent,
-            Some(own) => own.optional,
-            // An index signature says that the property may be there, and it may be missing.
-            None => !present || self.types.index_for(&properties, key).is_some(),
-        }
     }
 
     /// `Array.isArray(name)` when it is true: the array members of a union, the readonly ones included. `None` for a type
@@ -872,7 +723,7 @@ impl Checker {
     }
 
     /// The members of `ty` that `keep` keeps, `boolean` split into `true` and `false`.
-    fn filter(&mut self, ty: TypeId, keep: impl Fn(&crate::intern::Interner, TypeId) -> bool) -> TypeId {
+    pub(crate) fn filter(&mut self, ty: TypeId, keep: impl Fn(&crate::intern::Interner, TypeId) -> bool) -> TypeId {
         if ty == well_known::ERROR {
             return ty;
         }
@@ -963,12 +814,22 @@ pub(crate) fn is_undefined(expr: &Expr) -> bool {
 pub(crate) fn truthiness(types: &crate::intern::Interner, id: TypeId) -> Option<bool> {
     match types.get(id) {
         Type::Intersection(members) => members.iter().find_map(|m| truthiness(types, *m)),
+        // A type parameter is one of the members of its constraint.
+        Type::Param(param) => {
+            let bound = types.constraint(*param).filter(|bound| *bound != id)?;
+            let mut members = types.members(bound).into_iter().map(|member| truthiness(types, member));
+            let first = members.next()??;
+            members.all(|member| member == Some(first)).then_some(first)
+        }
+        Type::EnumMember { value, .. } => truthiness(types, *value),
+        // Any value but `null` and `undefined` is a `{}`: a `0` and an empty text too.
+        Type::Object { properties, calls } if properties.is_empty() && calls.is_empty() => None,
         Type::Undefined | Type::Null | Type::Void => Some(false),
         Type::BooleanLiteral(value) => Some(*value),
         Type::NumberLiteral(bits) => Some(f64::from_bits(*bits) != 0.0 && !f64::from_bits(*bits).is_nan()),
         Type::BigIntLiteral(digits) => Some(digits != "0"),
         Type::StringLiteral(text) => Some(!text.is_empty()),
-        Type::Object { .. } | Type::NonPrimitive | Type::Array { .. } | Type::Tuple { .. } => Some(true),
+        Type::Object { .. } | Type::NonPrimitive | Type::Array { .. } | Type::Tuple { .. } | Type::Symbol => Some(true),
         _ => None,
     }
 }

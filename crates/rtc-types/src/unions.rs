@@ -31,22 +31,22 @@ impl Checker {
         // A name of the library may stand for a union: `IteratorResult<T, TReturn>`.
         let opened = self.opened(ty);
         let ty = self.types.expand(opened);
-        let Type::Union(members) = self.types.get(ty).clone() else { return None };
+        let members = self.types.members(ty);
+        // The declared type tells whether the property tells its members apart, also once one of them is left.
+        let declared = self.opened(self.symbols[symbol].ty);
+        let declared = self.types.expand(declared);
+        let whole = if matches!(self.types.get(declared), Type::Union(_)) { declared } else { ty };
+        if !self.tells_apart(whole, &key) {
+            return None;
+        }
         let mut held = Vec::new();
         for candidate in members.iter().filter(|m| **m != well_known::NULL && **m != well_known::UNDEFINED) {
             held.push((*candidate, self.property(*candidate, &key)?));
         }
-        let (_, first) = *held.first()?;
-        let parts: Vec<TypeId> = held.iter().flat_map(|(_, ty)| self.types.members(*ty)).collect();
-        if held.iter().all(|(_, ty)| *ty == first)
-            || !parts.iter().any(|part| *part == well_known::BOOLEAN || self.is_unit(*part))
-        {
-            return None;
-        }
         let mut kept: Vec<TypeId> = Vec::new();
         for (candidate, ty) in held {
-            let may = |part: &TypeId| crate::flow::truthiness(&self.types, *part) != Some(!truthy);
-            if self.types.members(ty).iter().any(may) {
+            let parts: Vec<TypeId> = self.types.members(ty).into_iter().map(|part| self.types.expand(part)).collect();
+            if parts.iter().any(|part| crate::flow::truthiness(&self.types, *part) != Some(!truthy)) {
                 kept.push(candidate);
             }
         }
@@ -55,6 +55,15 @@ impl Checker {
             kept.extend(members.into_iter().filter(|m| *m == well_known::NULL || *m == well_known::UNDEFINED));
         }
         Some((symbol, self.types.union(&kept)))
+    }
+
+    /// Whether the objects of the union `ty` differ in the type of their property `key`, which is a value in one of them.
+    fn tells_apart(&mut self, ty: TypeId, key: &str) -> bool {
+        let objects = self.types.members(ty).into_iter();
+        let objects = objects.filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED);
+        let held: Vec<TypeId> = objects.filter_map(|object| self.property(object, key)).collect();
+        let is_value = |part: TypeId| part == well_known::BOOLEAN || self.is_unit(part);
+        held.iter().any(|ty| *ty != held[0]) && held.iter().any(|ty| self.types.members(*ty).into_iter().any(is_value))
     }
 
     /// What a `switch` clause tells: about its discriminant, and about the object whose property a `const`
@@ -91,8 +100,9 @@ impl Checker {
         let kept = self.chosen(ty, (key.as_deref(), chain), own, all);
         // A name declared with a single type is not told by its property.
         let declared = self.opened(self.symbols[symbol].ty);
-        let is_single =
-            key.is_some() && matches!(self.types.members(declared)[..], [only] if self.choices(only).len() == 1);
+        let there = |ty: &TypeId| *ty != well_known::NULL && *ty != well_known::UNDEFINED;
+        let objects: Vec<TypeId> = self.types.members(declared).into_iter().filter(there).collect();
+        let is_single = key.is_some() && matches!(objects[..], [only] if self.choices(only).len() == 1);
         (!is_single || kept != well_known::NEVER).then_some((symbol, kept))
     }
 

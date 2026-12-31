@@ -1576,6 +1576,11 @@ impl Interner {
         }
     }
 
+    /// Whether `id` is `{}`.
+    pub(crate) fn is_empty_object(&self, id: TypeId) -> bool {
+        matches!(self.get(id), Type::Object { properties, calls } if properties.is_empty() && calls.is_empty())
+    }
+
     /// Records that the program writes the object type `id` as it is.
     pub(crate) fn set_written(&mut self, id: TypeId) {
         self.written.insert(id, ());
