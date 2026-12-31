@@ -3,9 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::escape::build::{Built, Given};
-use crate::escape::graph::{Graph, Holder, Label, Life, Place, Target, Var, Ways};
-use crate::escape::ops::Member;
+use crate::escape::build::{Built, Called, Given};
+use crate::escape::graph::{Graph, Label, Life, Place, Target, Var, Ways};
 
 /// The summary of a function.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -22,7 +21,7 @@ pub struct Summary {
     /// What the value of each place may be when it is called, besides what the callers give.
     targets: Vec<BTreeSet<Target>>,
     /// The function values of its places it calls, with what it gives them.
-    callbacks: Vec<((Holder, Member), Given)>,
+    callbacks: Vec<(Called, Given)>,
 }
 
 impl Summary {
@@ -74,7 +73,7 @@ impl Summary {
     }
 
     /// The function values of its places it calls, with the most arguments.
-    pub fn callbacks(&self) -> Vec<((Holder, Member), Given)> {
+    pub fn callbacks(&self) -> Vec<(Called, Given)> {
         self.callbacks.clone()
     }
 

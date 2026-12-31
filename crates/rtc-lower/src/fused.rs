@@ -45,7 +45,7 @@ impl FunctionCx<'_, '_> {
         let (mut call, mut region) = (call, None);
         let source = loop {
             let Some((symbol, link)) = self.fusible(call)? else { return Ok(None) };
-            region = region.or(self.result_region(symbol));
+            region = region.or(self.result_region(symbol, call.span));
             links.push(link);
             let list = &*call.args[0].expr;
             match peel(list) {
@@ -84,9 +84,10 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Where the function `symbol` of the library makes the array it gives.
-    fn result_region(&self, symbol: SymbolId) -> Option<Region> {
+    fn result_region(&self, symbol: SymbolId, call: Span) -> Option<Region> {
         let shared = self.cx.shared;
-        let info = &shared.model.functions[*shared.functions.get(&symbol)?];
+        let id = *shared.functions.get(&symbol)?;
+        let info = &shared.model.functions[id];
         let Body::Block(stmts) = info.body else { return None };
         let made = stmts.iter().find_map(|stmt| match stmt {
             Stmt::Decl(Decl::Var(var)) => var.decls.iter().find_map(|decl| match decl.init.as_deref().map(peel) {
@@ -96,7 +97,10 @@ impl FunctionCx<'_, '_> {
             _ => None,
         })?;
         let node = Node::new(info.node.file, made);
-        shared.analysis.escape.allocations.get(&(node, AllocationKind::Array)).map(|found| found.region)
+        let escape = &shared.analysis.escape;
+        let is_for_requests = self.cx.is_for_requests(id, call);
+        let made = if is_for_requests { &escape.for_requests.allocations } else { &escape.allocations };
+        made.get(&(node, AllocationKind::Array)).map(|found| found.region)
     }
 
     fn one_loop(&mut self, list: Value, links: &[Link<'_>], region: Region) -> Lower<Value> {

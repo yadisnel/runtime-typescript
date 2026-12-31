@@ -18,6 +18,7 @@ use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
 use crate::coverage::Kind;
 use crate::destructure::Mode;
 use crate::exceptions::Exit;
+use crate::instances::for_requests;
 use crate::overloads::{Entry, implementation_name};
 use crate::places::Place;
 use crate::receivers::has_receiver;
@@ -342,8 +343,29 @@ impl FunctionCx<'_, '_> {
     pub fn function_named(
         &mut self,
         symbol: SymbolId,
+        through: (&[TypeId], Option<&CheckedSignature>),
+        span: Span,
+    ) -> Lower<(String, TypeId)> {
+        self.version_named(symbol, through, span, None)
+    }
+
+    /// The same for the call at `call` of the function by its name, which runs the version that the analysis says.
+    pub fn function_called(
+        &mut self,
+        symbol: SymbolId,
+        through: (&[TypeId], Option<&CheckedSignature>),
+        span: Span,
+        call: Span,
+    ) -> Lower<(String, TypeId)> {
+        self.version_named(symbol, through, span, Some(call))
+    }
+
+    fn version_named(
+        &mut self,
+        symbol: SymbolId,
         (given, called): (&[TypeId], Option<&CheckedSignature>),
         span: Span,
+        call: Option<Span>,
     ) -> Lower<(String, TypeId)> {
         let shared = self.cx.shared;
         let info = &self.cx.program().symbols[symbol];
@@ -365,10 +387,12 @@ impl FunctionCx<'_, '_> {
             return self.fail(span, "a function the analysis did not find");
         };
         let ty = self.cx.instantiated(info.ty, &env, function);
+        let is_for_requests = function.zip(call).is_some_and(|(id, call)| self.cx.is_for_requests(id, call));
+        let name = if is_for_requests { for_requests(name) } else { name.to_owned() };
         if info.file != self.cx.file {
             let signature = self.cx.signature_of(ty, span)?;
-            self.cx.declare(name, signature);
+            self.cx.declare(&name, signature);
         }
-        Ok((name.to_owned(), ty))
+        Ok((name, ty))
     }
 }

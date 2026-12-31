@@ -39,6 +39,8 @@ impl Lower<'_, '_> {
                 thrown,
                 join,
                 member: Member::Getter,
+                form: None,
+                node: None,
             }));
         }
         into
@@ -83,6 +85,18 @@ impl Lower<'_, '_> {
         let (this, thrown) = (Some(object), self.thrown);
         let join = Join::Floating;
         let member = if kind == FunctionKind::Getter { Member::Getter } else { Member::Setter };
-        self.push(Op::Call(CallOp { callees, this, named: None, arguments, rest: None, result, thrown, join, member }));
+        self.push(Op::Call(CallOp {
+            callees,
+            this,
+            named: None,
+            arguments,
+            rest: None,
+            result,
+            thrown,
+            join,
+            member,
+            form: None,
+            node: None,
+        }));
     }
 }

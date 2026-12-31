@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 
+use crate::escape::forms::Form;
 use crate::escape::graph::{Label, Level, Life, Reason, Var};
 use crate::model::{FunctionId, FunctionKind, Node};
 use crate::natives::Native;
@@ -118,8 +119,12 @@ pub struct CallOp {
     pub thrown: Var,
     /// How its promise is waited for.
     pub join: Join,
+    /// The call in the source, when it calls one function by its name.
+    pub node: Option<Node>,
     /// What it runs of the functions that the value it calls may be.
     pub member: Member,
+    /// Which of those it never runs, by the type of its first argument.
+    pub form: Form,
 }
 
 /// An argument of a call.

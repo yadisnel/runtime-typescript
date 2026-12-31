@@ -175,6 +175,8 @@ pub(crate) struct ModuleCx<'a> {
     pub members: HashMap<SlotMember, Callable>,
     /// The type arguments in force in the code being lowered.
     pub env: Env,
+    /// Whether the function being lowered is the version for requests of one that has two.
+    pub for_requests: bool,
     /// The functions made so far for the values that need one.
     pub made: HashSet<String>,
     /// The functions that read and write the fields of the objects of any shape, each with the places it knows.

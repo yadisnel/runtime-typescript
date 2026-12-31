@@ -5,27 +5,33 @@
 
 pub mod build;
 pub mod facts;
+pub mod forms;
 mod generators;
 pub mod graph;
 mod held;
+mod kept;
 mod lower;
 mod lower_calls;
 pub mod ops;
 mod patterns;
+mod rests;
 mod settled;
 mod summaries;
 pub mod summary;
+pub mod versions;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_types::ir::SymbolId;
 
 use crate::Options;
-use crate::escape::build::{Built, Following, MAX_FUNCTIONS_FOLLOWED};
+use crate::escape::build::{Built, Following, Invoked, MAX_FUNCTIONS_FOLLOWED};
 use crate::escape::facts::Facts;
+use crate::escape::forms::Forms;
 use crate::escape::graph::{Label, Level, Life, Place, Reason, Var};
 use crate::escape::ops::{AllocationKind, CalleeOp, Flow, Op, SiteOp};
 use crate::escape::settled::Settled;
+use crate::escape::versions::{ForRequests, Versions as Doubled};
 use crate::graph::{components, targets_first};
 use crate::model::{FunctionId, FunctionKind, Model, Node};
 use crate::mono::THEN;
@@ -100,6 +106,8 @@ pub struct Escape {
     pub kept_rests: BTreeSet<Node>,
     /// Where each function runs.
     pub functions: BTreeMap<FunctionId, Runs>,
+    /// The functions with a version for the calls of a request.
+    pub for_requests: ForRequests,
     /// The variables of the modules that nothing reads: an assignment to one stores nothing.
     pub unread: BTreeSet<SymbolId>,
 }
@@ -136,15 +144,19 @@ pub fn analyze_following(
     most: usize,
 ) -> Escape {
     let facts = Facts::new(model, reach, options);
-    let flows = in_parallel(workers, model.functions.len(), |id| {
+    let mut flows = in_parallel(workers, model.functions.len(), |id| {
         if reach.functions.contains(&id) { lower::lower(model, &facts, id) } else { Flow::default() }
     });
     let served: BTreeSet<FunctionId> = facts.served.iter().map(|served| served.function).collect();
-    let order = Order::new(&flows);
-    let following = Following { served, most };
+    let mut order = Order::new(&flows);
+    let forms = Forms::new(model, &facts, &mut flows);
+    let following = Following { served, forms, most };
     let built = summaries::summarize(model, reach, &flows, (&following, &order), workers);
+    let doubled = Doubled::new(model, reach, &flows);
+    let (built, flows) = (doubled.extended(built), doubled.extended(flows));
+    order.extend(&doubled);
     let settled = in_parallel(workers, built.len(), |id| Settled::new(&built[id].graph));
-    let known = Known { model, built: &built, settled: &settled, flows: &flows };
+    let known = Known { model, built: &built, settled: &settled, flows: &flows, doubled: &doubled };
     let mut down = Down {
         known,
         contexts: BTreeMap::new(),
@@ -160,7 +172,8 @@ pub fn analyze_following(
     down.run();
     // A function nothing here calls is called by native code. Those that it calls come after it: they have a caller.
     for id in order.functions.iter().rev().filter(|id| reach.functions.contains(id)) {
-        if !down.contexts.contains_key(id) {
+        let for_requests = doubled.for_requests(*id);
+        if !down.contexts.contains_key(id) && for_requests.is_none_or(|id| !down.contexts.contains_key(&id)) {
             down.any_caller(*id);
             down.run();
         }
@@ -168,20 +181,30 @@ pub fn analyze_following(
     let contexts = std::mem::take(&mut down.contexts);
     let decided = Decided { known, demands: &down.demands };
     let contexts: Vec<(FunctionId, Context)> = contexts.into_iter().collect();
+    let two: BTreeSet<FunctionId> = doubled.with_both(contexts.iter().map(|(id, _)| *id));
     let mut escape = Escape { unread: facts.unread.clone(), ..Escape::default() };
-    for part in in_parallel(workers, contexts.len(), |at| decided.function(contexts[at].0, &contexts[at].1)) {
+    for part in in_parallel(workers, contexts.len(), |at| decided.version(&contexts[at], &two)) {
         escape.join(part);
     }
-    // Also those that nothing calls: another one that nothing calls may name them, and where it is made it captures them.
-    for id in (0..model.functions.len()).filter(|id| !facts.has_environment(*id)) {
-        escape.constant.insert(model.functions[id].node);
-    }
-    for (symbol, id) in &model.by_symbol {
-        if escape.constant.contains(&model.functions[*id].node) {
-            escape.captured.entry(*symbol).or_insert(Region::Heap);
+    escape.for_requests.functions = two;
+    escape.keep_constants(model, &facts);
+    escape
+}
+
+impl Escape {
+    /// Notes the functions without an environment, which the program has made already, and the names that hold them.
+    fn keep_constants(&mut self, model: &Model<'_>, facts: &Facts) {
+        // Also those that nothing calls: another one that nothing calls may name them, and where it is made it
+        // captures them.
+        for id in (0..model.functions.len()).filter(|id| !facts.has_environment(*id)) {
+            self.constant.insert(model.functions[id].node);
+        }
+        for (symbol, id) in &model.by_symbol {
+            if self.constant.contains(&model.functions[*id].node) {
+                self.captured.entry(*symbol).or_insert(Region::Heap);
+            }
         }
     }
-    escape
 }
 
 /// The functions in the order in which their summaries are made: those that a function names in its code come before it,
@@ -220,6 +243,17 @@ impl Order {
         Self { functions, places, circles, named: edges }
     }
 
+    /// Puts each version after its function.
+    fn extend(&mut self, doubled: &Doubled) {
+        self.circles = doubled.extended(std::mem::take(&mut self.circles));
+        let with_version = |id: &FunctionId| [Some(*id), doubled.for_requests(*id)];
+        self.functions = self.functions.iter().flat_map(with_version).flatten().collect();
+        self.places = vec![0; self.functions.len()];
+        for (place, id) in self.functions.iter().enumerate() {
+            self.places[*id] = place;
+        }
+    }
+
     /// Takes the next of `pending`, which are places, after the one at `last`: the rest of a circle comes before its
     /// first functions again, so that each round of it has what all of them changed.
     fn take(&self, pending: &mut BTreeSet<usize>, last: usize) -> Option<usize> {
@@ -242,6 +276,9 @@ struct Demands {
     captured: BTreeMap<FunctionId, BTreeMap<Place, Life>>,
     /// The functions whose state is in the heap, so the environment it holds must be there too.
     environments: BTreeMap<FunctionId, Reason>,
+    /// The calls, by their function and their place in its invocations, that ask a function with two versions for
+    /// something that outlives the request.
+    longer: BTreeSet<(FunctionId, usize)>,
 }
 
 /// What the first phase knows of every function.
@@ -251,9 +288,26 @@ struct Known<'m, 'p> {
     built: &'m [Built],
     settled: &'m [Settled],
     flows: &'m [Flow],
+    doubled: &'m Doubled,
 }
 
 impl Known<'_, '_> {
+    /// What the call `invoked`, at the place `at` of those of `id`, runs: the version for requests of a function that has
+    /// it while the call asks for nothing longer.
+    fn callee(&self, (id, at): (FunctionId, usize), invoked: &Invoked, demands: &Demands) -> FunctionId {
+        let version = self.doubled.for_requests(invoked.function);
+        let version = version.filter(|_| invoked.node.is_some() && !demands.longer.contains(&(id, at)));
+        version.unwrap_or(invoked.function)
+    }
+
+    /// Whether `id` makes something on the heap because its callers ask for `levels`.
+    fn makes_longer(&self, id: FunctionId, levels: &BTreeMap<Place, Life>, demands: &Demands) -> bool {
+        let context = Context { levels: levels.clone(), inside: true, outside: false };
+        let lives = self.lives(id, &context, demands);
+        let nodes = &self.settled[id];
+        self.flows[id].sites.iter().any(|site| site.kind.life(lives[nodes.find(site.var)]).0 == Level::Core)
+    }
+
     /// The functions that make the value of each one.
     fn makers(&self) -> BTreeMap<FunctionId, BTreeSet<FunctionId>> {
         let mut makers: BTreeMap<FunctionId, BTreeSet<FunctionId>> = BTreeMap::new();
@@ -267,8 +321,10 @@ impl Known<'_, '_> {
 
     /// How long the functions that `id` calls ask what it gives them to live, and those it makes what they capture.
     fn demanded(&self, id: FunctionId, demands: &Demands) -> Vec<(Var, Life)> {
-        let calls = self.built[id].invocations.iter();
-        let calls = calls.filter_map(|(callee, places)| Some((demands.places.get(callee)?, places)));
+        let calls = self.built[id].invocations.iter().enumerate();
+        let calls = calls.filter_map(|(at, invoked)| {
+            Some((demands.places.get(&self.callee((id, at), invoked, demands))?, &invoked.places))
+        });
         let given =
             calls.flat_map(|(asked, places)| places.iter().filter_map(|(place, var)| Some((*var, *asked.get(place)?))));
         let mut out: Vec<(Var, Life)> = given.collect();
@@ -280,7 +336,7 @@ impl Known<'_, '_> {
             for (place, life) in demands.captured.get(&made).into_iter().flatten() {
                 // A function whose result must live as long, also a text and nothing else, is one that any code may call.
                 let (place, life) = match place.label {
-                    Label::CallbackReturn(holder) | Label::CallbackThrow(holder) => {
+                    Label::CallbackReturn(holder, _) | Label::CallbackThrow(holder, _) => {
                         (holder.first_place(), life.together())
                     }
                     _ => (*place, *life),
@@ -438,20 +494,35 @@ impl Down<'_, '_> {
             self.demand(id, &lives);
             // What a task nothing waits for runs after its first suspension is outside the request.
             let task = self.known.built[id].labels.get(&Label::Task).map(|v| lives[nodes.find(*v)].all.0);
-            let detached = self.known.model.functions[id].is_async && task == Some(Level::Core);
+            let detached =
+                self.known.model.functions[self.known.doubled.source(id)].is_async && task == Some(Level::Core);
             // Any code may call a function that something in the heap holds.
             for (value, made) in made(&self.known.flows[id]) {
                 if lives[nodes.find(value)].all.0 == Level::Core && !self.known.built[id].leaked.contains(&made) {
                     self.any_caller(made);
                 }
             }
-            for (callee, places) in &self.known.built[id].invocations {
-                let levels = places.iter().map(|(place, var)| (*place, lives[nodes.find(*var)])).collect();
+            for (at, invoked) in self.known.built[id].invocations.iter().enumerate() {
+                let places = invoked.places.iter();
+                let levels = places.map(|(place, var)| (*place, lives[nodes.find(*var)])).collect();
+                let callee = self.version((id, at), invoked, &levels);
                 let asked = Context { levels, inside: context.inside, outside: context.outside || detached };
-                self.callers.entry(*callee).or_default().insert(id);
-                self.join(*callee, &asked);
+                self.callers.entry(callee).or_default().insert(id);
+                self.join(callee, &asked);
             }
         }
+    }
+
+    /// What the call `invoked` runs, when its values live what `levels` says. A call that goes to the usual version asks
+    /// again for what that one needs.
+    fn version(&mut self, of: (FunctionId, usize), invoked: &Invoked, levels: &BTreeMap<Place, Life>) -> FunctionId {
+        let callee = self.known.callee(of, invoked, &self.demands);
+        if callee == invoked.function || !self.known.makes_longer(callee, levels, &self.demands) {
+            return callee;
+        }
+        self.demands.longer.insert(of);
+        self.pending.insert(self.order.places[of.0]);
+        invoked.function
     }
 
     /// Finds what `id` asks of its callers and its makers, when its values live what `known` says.
@@ -534,6 +605,8 @@ impl Escape {
         self.constant.extend(part.constant);
         self.kept_rests.extend(part.kept_rests);
         self.functions.extend(part.functions);
+        self.for_requests.allocations.extend(part.for_requests.allocations);
+        self.for_requests.calls.extend(part.for_requests.calls);
     }
 }
 
@@ -553,22 +626,41 @@ struct Decided<'m, 'p> {
 }
 
 impl Decided<'_, '_> {
+    /// The decisions for `id`, a function or its version for requests, when its callers ask `context`. When every call
+    /// of a function runs the version for requests, and it is not one of `two`, that version is the function.
+    fn version(&self, (id, context): &(FunctionId, Context), two: &BTreeSet<FunctionId>) -> Escape {
+        let mut escape = self.function(*id, context);
+        let doubled = self.known.doubled;
+        let is_apart = doubled.is_for_requests(*id) && two.contains(&doubled.source(*id));
+        if is_apart {
+            let allocations = std::mem::take(&mut escape.allocations);
+            escape = Escape { kept_rests: escape.kept_rests, ..Escape::default() };
+            escape.for_requests.allocations = allocations;
+        }
+        for (at, invoked) in self.known.built[*id].invocations.iter().enumerate() {
+            let is_shorter = self.known.callee((*id, at), invoked, self.demands) != invoked.function;
+            let node = invoked.node.filter(|_| is_shorter && two.contains(&invoked.function));
+            escape.for_requests.calls.extend(node.map(|node| (is_apart, node)));
+        }
+        escape
+    }
+
     /// The regions of what the function `id` makes when its callers ask `context`.
     fn function(&self, id: FunctionId, context: &Context) -> Escape {
         let mut escape = Escape::default();
-        let Known { model, built, settled, flows } = self.known;
-        let (flow, built, nodes) = (&flows[id], &built[id], &settled[id]);
+        let Known { model, built, settled, flows, doubled } = self.known;
+        let (flow, built, nodes, function) = (&flows[id], &built[id], &settled[id], doubled.source(id));
         let lives = self.known.lives(id, context, self.demands);
         for site in &flow.sites {
             let (region, reason) = placed(site, site.kind.life(lives[nodes.find(site.var)]), context, built);
-            escape.allocations.insert((site.node, site.kind), Allocation { function: id, region, reason });
+            escape.allocations.insert((site.node, site.kind), Allocation { function, region, reason });
         }
         for symbol in &flow.captured {
             let (level, _) = lives[nodes.find(flow.variables[symbol])].all;
             escape.captured.insert(*symbol, cell_region(level, context));
         }
-        let info = &model.functions[id];
-        let rest = lower_calls::rest_position(model, id).and_then(|at| built.labels.get(&Label::Param(at)));
+        let info = &model.functions[function];
+        let rest = rests::rest_position(model, function).and_then(|at| built.labels.get(&Label::Param(at)));
         if rest.is_some_and(|rest| lives[nodes.find(*rest)].all.0 == Level::Core) {
             escape.kept_rests.insert(info.node);
         }
@@ -578,7 +670,7 @@ impl Decided<'_, '_> {
             (true, true) => Versions::Two,
             (true, false) => Versions::Branch,
         };
-        escape.functions.insert(id, Runs { inside: context.inside, outside: context.outside, versions });
+        escape.functions.insert(function, Runs { inside: context.inside, outside: context.outside, versions });
         escape
     }
 }

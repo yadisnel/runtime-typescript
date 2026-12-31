@@ -2,11 +2,11 @@
 //! analysis reads the source, so it does not see the objects the lowering adds. One of them that holds a value goes
 //! where the value is, and a value that one of them may hold leaves the frame.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use rtc_analysis::escape::Region as Decision;
 use rtc_analysis::escape::ops::AllocationKind;
-use rtc_analysis::model::Node;
+use rtc_analysis::escape::{Allocation, Region as Decision};
+use rtc_analysis::model::{FunctionId, Node};
 use rtc_ir::inst::Region;
 use rtc_ir::{Function, Module, Op, Program, Signature, Type, Value};
 use rtc_swc::common::Span;
@@ -44,8 +44,20 @@ impl ModuleCx<'_> {
         if kind == AllocationKind::Closure && escape.constant.contains(&node) {
             return Ok(Decision::Heap);
         }
-        let found = escape.allocations.get(&(node, kind));
+        let found = self.allocations().get(&(node, kind));
         found.map_or_else(|| self.fail(span, "an allocation the analysis did not find"), |found| Ok(found.region))
+    }
+
+    /// The allocations of the version of the function being lowered.
+    pub fn allocations(&self) -> &BTreeMap<(Node, AllocationKind), Allocation> {
+        let escape = &self.shared.analysis.escape;
+        if self.for_requests { &escape.for_requests.allocations } else { &escape.allocations }
+    }
+
+    /// Whether the call at `call` of the function `id` by its name runs its version for requests.
+    pub fn is_for_requests(&self, id: FunctionId, call: Span) -> bool {
+        let versions = &self.shared.analysis.escape.for_requests;
+        versions.functions.contains(&id) && versions.calls.contains(&(self.for_requests, Node::new(self.file, call)))
     }
 
     /// Where the cell of the captured variable `symbol` goes.

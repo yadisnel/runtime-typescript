@@ -98,6 +98,9 @@ impl Instances {
             let name = names.unique(name);
             let name = if implements(model, instance.function) { entry_name(&name) } else { name };
             out.names.insert(name.clone());
+            if analysis.escape.for_requests.functions.contains(&instance.function) {
+                out.names.insert(for_requests(&name));
+            }
             out.functions.entry(instance.function).or_default().push((instance.env.clone(), name));
         }
         out
@@ -157,6 +160,11 @@ impl Instances {
     pub fn is_name(&self, name: &str) -> bool {
         self.names.contains(name)
     }
+}
+
+/// The name of the version for requests of the function `name`, which no stack tells apart.
+pub(crate) fn for_requests(name: &str) -> String {
+    format!("{name}.@request")
 }
 
 /// Whether the code of `id`, which is not a declaration of a module, is apart from the closure that makes it: a member

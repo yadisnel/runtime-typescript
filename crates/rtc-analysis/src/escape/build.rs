@@ -6,11 +6,12 @@ mod calls;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::escape::forms::{Form, Forms};
 use crate::escape::graph::{Graph, Holder, Label, Level, Place, Reason, Target, Var, Ways};
-use crate::escape::lower_calls::rest_position;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Flow, Join, Member, Op};
+use crate::escape::rests::rest_position;
 use crate::escape::summary::Summary;
-use crate::model::{FunctionId, Model};
+use crate::model::{FunctionId, Model, Node};
 use crate::natives::{Arguments, Callback, Calls, Native, Returned};
 
 /// The graph of a function, with what the second phase asks of it.
@@ -20,15 +21,18 @@ pub struct Built {
     pub graph: Graph,
     /// The nodes its callers see.
     pub labels: BTreeMap<Label, Var>,
-    /// The calls of functions of the program: each callee with the node its places are in this graph.
-    pub invocations: Vec<(FunctionId, BTreeMap<Place, Var>)>,
+    /// The calls of functions of the program.
+    pub invocations: Vec<Invoked>,
     /// The function values its callers give that it calls.
-    pub callbacks: BTreeMap<(Holder, Member), Given>,
+    pub callbacks: BTreeMap<Called, Given>,
     /// The functions that code not known may call.
     pub leaked: BTreeSet<FunctionId>,
     /// The functions that its callers may call, because its places hold them.
     pub given: BTreeSet<FunctionId>,
 }
+
+/// The function values of a place that a function calls: where they are, what runs of them and the form of the calls.
+pub type Called = (Holder, Member, Form);
 
 /// What a function gives to a function value that it calls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -57,6 +61,17 @@ impl Given {
     }
 }
 
+/// A call of a function of the program, for the second phase.
+#[derive(Clone, Debug)]
+pub struct Invoked {
+    /// The function.
+    pub function: FunctionId,
+    /// The node of each of its places in the graph of who calls it.
+    pub places: BTreeMap<Place, Var>,
+    /// The call in the source, when this is only that one and it names the function.
+    pub node: Option<Node>,
+}
+
 /// A call of a function of the program, with the node of each of its labels.
 struct Invocation {
     id: FunctionId,
@@ -79,6 +94,8 @@ pub const MAX_FUNCTIONS_FOLLOWED: usize = 8;
 pub struct Following {
     /// The functions that only the server calls.
     pub served: BTreeSet<FunctionId>,
+    /// The functions that each call of a value never runs.
+    pub forms: Forms,
     /// The most functions of others that one call follows.
     pub most: usize,
 }
@@ -346,7 +363,8 @@ impl Builder<'_, '_> {
             Target::Function(id) | Target::Made(id) => {
                 let info = &self.model.functions[id];
                 let is_promise = info.is_async && !info.is_generator;
-                member.admits(info.kind) && !(is_promise && call.join == Join::Never)
+                let may_run = self.following.forms.may_run(call.form, id);
+                member.admits(info.kind) && !(is_promise && call.join == Join::Never) && may_run
             }
             Target::Settle(_) | Target::Settler => !matches!(member, Member::Getter | Member::Setter),
             Target::Interface(_) | Target::Unknown => true,
@@ -381,7 +399,7 @@ impl Builder<'_, '_> {
             Member::Value if call.join == Join::Never => Member::Settled,
             member => member,
         };
-        if self.built.callbacks.get(&(holder, member)).is_some_and(|given| given.rest != call.rest) {
+        if self.built.callbacks.get(&(holder, member, call.form)).is_some_and(|given| given.rest != call.rest) {
             // It is called as functions of two types, so its callers do not know what a position is.
             return self.unknown(call, callee);
         }
@@ -390,11 +408,11 @@ impl Builder<'_, '_> {
             if !self.built.graph.is_bare(argument.value) {
                 whole |= Given::bit(position);
             }
-            let to = self.label(Label::CallbackArgument(holder, position));
+            let to = self.label(Label::CallbackArgument(holder, call.form, position));
             self.graph().flow(argument.value, to);
         }
         let (floats, is_read) = (call.join == Join::Floating, !self.built.graph.is_unused(call.result));
-        let given = self.built.callbacks.entry((holder, member)).or_default();
+        let given = self.built.callbacks.entry((holder, member, call.form)).or_default();
         *given = Given {
             count: given.count.max(call.arguments.len()),
             rest: call.rest,
@@ -402,29 +420,34 @@ impl Builder<'_, '_> {
             whole: given.whole | whole,
             is_read: given.is_read || is_read,
         };
-        for (label, into) in [(Label::CallbackReturn(holder), call.result), (Label::CallbackThrow(holder), call.thrown)]
-        {
+        let results = [Label::CallbackReturn(holder, call.form), Label::CallbackThrow(holder, call.form)];
+        for (label, into) in results.into_iter().zip([call.result, call.thrown]) {
             let given = self.label(label);
             self.graph().flow(given, into);
         }
     }
 
-    /// Says of the nodes of the calls of `holder` what every one of them says: which arguments hold nothing, and that
+    /// Says of the nodes of the calls of `form` of `holder` what every one of them says: which arguments hold nothing, and that
     /// the result is not read. All of them have the same nodes.
-    fn given_nodes(&mut self, holder: Holder, callbacks: &[((Holder, Member), Given)], nodes: &BTreeMap<Label, Var>) {
+    fn given_nodes(
+        &mut self,
+        (holder, form): (Holder, Form),
+        callbacks: &[(Called, Given)],
+        nodes: &BTreeMap<Label, Var>,
+    ) {
         let mut all = Given::default();
-        for (_, given) in callbacks.iter().filter(|((other, _), _)| *other == holder) {
+        for (_, given) in callbacks.iter().filter(|((other, _, of), _)| (*other, *of) == (holder, form)) {
             all.count = all.count.max(given.count);
             all.whole |= given.whole;
             all.is_read |= given.is_read;
         }
         for position in (0..all.count).filter(|position| all.is_bare(*position)) {
-            if let Some(argument) = nodes.get(&Label::CallbackArgument(holder, position)) {
+            if let Some(argument) = nodes.get(&Label::CallbackArgument(holder, form, position)) {
                 self.graph().set_bare(*argument);
             }
         }
         if !all.is_read
-            && let Some(result) = nodes.get(&Label::CallbackReturn(holder))
+            && let Some(result) = nodes.get(&Label::CallbackReturn(holder, form))
         {
             self.graph().set_unused(*result);
         }
@@ -434,25 +457,26 @@ impl Builder<'_, '_> {
     fn given_calls(
         &mut self,
         invocation: usize,
-        callbacks: &[((Holder, Member), Given)],
+        callbacks: &[(Called, Given)],
         nodes: &BTreeMap<Label, Var>,
         places: &BTreeMap<Place, Var>,
     ) {
-        for (holder, _) in callbacks.iter().map(|(key, _)| *key) {
-            self.given_nodes(holder, callbacks, nodes);
+        for (holder, _, form) in callbacks.iter().map(|(key, _)| *key) {
+            self.given_nodes((holder, form), callbacks, nodes);
         }
-        for ((holder, member), Given { count, rest, floats, .. }) in callbacks.iter().copied() {
+        for ((holder, member, form), Given { count, rest, floats, .. }) in callbacks.iter().copied() {
             let join = match member {
                 Member::Settled => Join::Never,
                 _ if floats => Join::Floating,
                 _ => self.invocations[invocation].join,
             };
-            let argument = |i| nodes.get(&Label::CallbackArgument(holder, i)).copied();
+            let argument = |i| nodes.get(&Label::CallbackArgument(holder, form, i)).copied();
             let arguments = (0..count).filter_map(argument).enumerate();
             let arguments = arguments.map(|(i, value)| Argument { value, spread: rest == Some(i), ty: None });
             let callees = holder.places().into_iter().filter_map(|place| places.get(&place));
             let callees: Vec<CalleeOp> = callees.map(|callee| CalleeOp::Value(*callee)).collect();
-            let [result, thrown] = [Label::CallbackReturn(holder), Label::CallbackThrow(holder)].map(|l| nodes[&l]);
+            let [result, thrown] =
+                [Label::CallbackReturn(holder, form), Label::CallbackThrow(holder, form)].map(|l| nodes[&l]);
             self.within.insert(self.calls.len(), invocation);
             self.calls.push(CallOp {
                 callees,
@@ -464,6 +488,8 @@ impl Builder<'_, '_> {
                 thrown,
                 join,
                 member,
+                form,
+                node: None,
             });
         }
     }
@@ -664,6 +690,8 @@ impl Builder<'_, '_> {
                 thrown: call.thrown,
                 join: Join::Floating,
                 member: Member::Value,
+                form: None,
+                node: None,
             });
         }
     }

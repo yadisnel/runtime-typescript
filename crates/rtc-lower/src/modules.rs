@@ -24,7 +24,7 @@ use crate::constants::Written;
 use crate::context::{Facts, FunctionCx, Lower, ModuleCx, Notes, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
-use crate::instances::Instances;
+use crate::instances::{Instances, for_requests};
 use crate::matches::REGEXPS;
 use crate::told::Told;
 use crate::unset::Unset;
@@ -183,6 +183,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         class_shapes: HashMap::new(),
         members: HashMap::new(),
         env: Env::new(),
+        for_requests: false,
         made: HashSet::new(),
         unforeseen: HashMap::new(),
         short_names: HashMap::new(),
@@ -302,7 +303,12 @@ impl ModuleCx<'_> {
         for (env, name) in instances.into_iter().flatten() {
             let ty = self.instantiated(self.program().symbols[symbol].ty, env, id);
             self.env.clone_from(env);
-            let done = functions::lower(self, name.clone(), &source, ty, None);
+            let mut done = functions::lower(self, name.clone(), &source, ty, None);
+            if done.is_ok() && id.is_some_and(|id| shared.analysis.escape.for_requests.functions.contains(&id)) {
+                self.for_requests = true;
+                done = functions::lower(self, for_requests(name), &source, ty, None);
+                self.for_requests = false;
+            }
             self.env.clear();
             done?;
         }

@@ -36,8 +36,8 @@ pub(super) fn summarize(
     }
     let mut dependents: Vec<BTreeSet<FunctionId>> = vec![BTreeSet::new(); flows.len()];
     for (id, graph) in built.iter().enumerate() {
-        for (callee, _) in &graph.invocations {
-            dependents[*callee].insert(id);
+        for invoked in &graph.invocations {
+            dependents[invoked.function].insert(id);
         }
     }
     // A function may run one of a later circle, which others give it.
@@ -48,8 +48,8 @@ pub(super) fn summarize(
         last = place;
         let id = order.functions[place];
         let mut graph = build(model, &flows[id], &|id| &summaries[id], following);
-        for (callee, _) in &graph.invocations {
-            dependents[*callee].insert(id);
+        for invoked in &graph.invocations {
+            dependents[invoked.function].insert(id);
         }
         let summary = Summary::new(&mut graph);
         built[id] = graph;
@@ -133,7 +133,7 @@ impl<'m, 'p> Phase<'m, 'p> {
             let is_other = summary != made[at].1;
             made[at] = (graph, summary);
             if is_other {
-                let calls = |graph: &Built| graph.invocations.iter().any(|(callee, _)| *callee == id);
+                let calls = |graph: &Built| graph.invocations.iter().any(|invoked| invoked.function == id);
                 let callers = own.iter().zip(&made).filter(|(_, (graph, _))| calls(graph));
                 pending.extend(callers.map(|(caller, _)| self.order.places[*caller]));
             }

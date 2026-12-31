@@ -80,6 +80,8 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member: Member::Value,
+            form: None,
+            node: None,
         }));
         result
     }

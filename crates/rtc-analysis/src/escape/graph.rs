@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 
 use rtc_types::ir::SymbolId;
 
+use crate::escape::forms::Form;
 use crate::escape::graph::targets::{Numbered, Set};
 use crate::escape::settled::Settled;
 use crate::model::FunctionId;
@@ -142,11 +143,11 @@ pub enum Label {
     /// The task it runs in: how long the `async` functions it starts may run.
     Task,
     /// An argument, by position, of the calls it makes to a function value its callers give.
-    CallbackArgument(Holder, usize),
+    CallbackArgument(Holder, Form, usize),
     /// The result of those calls.
-    CallbackReturn(Holder),
+    CallbackReturn(Holder, Form),
     /// What it throws.
-    CallbackThrow(Holder),
+    CallbackThrow(Holder, Form),
 }
 
 /// Where a function value its callers give is.
@@ -197,11 +198,11 @@ pub struct Place {
 
 impl Label {
     /// The label whose holder stands for the functions of this one: what the calls of a function that another one gave
-    /// give or throw is among what the calls of the first give or throw.
+    /// give or throw is among what the calls of the first give or throw, and so is that of the calls of each form.
     pub fn first(self) -> Option<Self> {
         let first = match self {
-            Label::CallbackReturn(holder) => Label::CallbackReturn(holder.source().holder()),
-            Label::CallbackThrow(holder) => Label::CallbackThrow(holder.source().holder()),
+            Label::CallbackReturn(holder, _) => Label::CallbackReturn(holder.source().holder(), None),
+            Label::CallbackThrow(holder, _) => Label::CallbackThrow(holder.source().holder(), None),
             _ => return None,
         };
         (first != self).then_some(first)
@@ -220,8 +221,8 @@ impl Place {
             Label::This => Some(Holder::This(self.content)),
             Label::Param(i) => Some(Holder::Param(i, self.content)),
             Label::Captured(s) => Some(Holder::Captured(s, self.content)),
-            Label::CallbackReturn(holder) => Some(Holder::Given(holder.source())),
-            Label::CallbackThrow(holder) => Some(Holder::Thrown(holder.source())),
+            Label::CallbackReturn(holder, _) => Some(Holder::Given(holder.source())),
+            Label::CallbackThrow(holder, _) => Some(Holder::Thrown(holder.source())),
             _ => None,
         }
     }
@@ -235,8 +236,8 @@ impl Holder {
             Holder::This(content) => vec![Place { label: Label::This, content }],
             Holder::Param(i, content) => vec![Place { label: Label::Param(i), content }],
             Holder::Captured(s, content) => vec![Place { label: Label::Captured(s), content }],
-            Holder::Given(source) => both(Label::CallbackReturn(source.holder())),
-            Holder::Thrown(source) => both(Label::CallbackThrow(source.holder())),
+            Holder::Given(source) => both(Label::CallbackReturn(source.holder(), None)),
+            Holder::Thrown(source) => both(Label::CallbackThrow(source.holder(), None)),
         }
     }
 

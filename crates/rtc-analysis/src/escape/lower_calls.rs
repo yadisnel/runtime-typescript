@@ -4,22 +4,20 @@
 mod members;
 
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, TaggedTpl};
-use rtc_types::intern::{Predicate, Type, TypeId, is_construct_key, well_known};
+use rtc_types::intern::TypeId;
 use rtc_types::lang_kinds::PUSH;
 
 use crate::compat::given_by;
-use crate::escape::facts::{holds_nothing, is_core_value, may_be_text};
+use crate::escape::facts::{is_core_value, may_be_text};
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Member, Op};
-use crate::model::{
-    Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel,
-};
+use crate::escape::rests::rest_position;
+use crate::model::{ClassId, FunctionId, FunctionKind, Named, Node, callee_member, member_name, peel};
 use crate::natives::{self, Arguments, Native, Returned};
 use crate::served::FETCH;
 use crate::templates;
 use crate::uses::CallForm;
-use crate::validated::{guard_of, guarded_argument, is_primitive};
 
 /// The method that gives what `JSON.stringify` writes in place of an object.
 const TO_JSON: &str = "toJSON";
@@ -55,6 +53,19 @@ impl<'p> Lower<'_, 'p> {
             CallForm::Tagged(tagged) => (&tagged.tag, &[][..]),
             CallForm::New(_) => return None,
         };
+        Some(self.call_of(form, callee, arguments, node, join, is_unused))
+    }
+
+    /// The call of `callee` that `form` makes, whose result nothing takes when it `is_unused`.
+    fn call_of(
+        &mut self,
+        form: CallForm<'p>,
+        callee: &'p Expr,
+        arguments: &'p [ExprOrSpread],
+        node: Node,
+        join: Join,
+        is_unused: bool,
+    ) -> Var {
         let (callees, this) = self.callees(callee);
         let arguments = match form {
             CallForm::Tagged(tagged) => self.tagged_arguments(tagged),
@@ -74,80 +85,26 @@ impl<'p> Lower<'_, 'p> {
             self.push(Op::Unused(result));
         }
         let (named, member) = (self.named_environment(callee), Member::Value);
-        self.push(Op::Call(CallOp { callees, this, named, arguments, rest, result, thrown, join, member }));
+        let tells = ty.and_then(|ty| self.form(&callees, &arguments, ty));
+        let is_named = matches!(self.model.named(self.file, callee), Some(Named::Function(_)));
+        let node = (is_named && matches!(form, CallForm::Call(_))).then_some(node);
+        self.push(Op::Call(CallOp {
+            callees,
+            this,
+            named,
+            arguments,
+            rest,
+            result,
+            thrown,
+            join,
+            member,
+            form: tells,
+            node,
+        }));
         for given in text.into_iter().chain(of_kinds) {
             self.push(Op::Flow(given, result));
         }
-        Some(result)
-    }
-
-    /// Whether a call gives the text of a value that holds nothing, as `String(4)`: no method of the value runs, so
-    /// what `String` throws for the objects of other calls does not come from this one.
-    fn is_text_of_bare(&self, callees: &[CalleeOp], arguments: &[Argument]) -> bool {
-        let [CalleeOp::Functions(ids)] = callees else { return false };
-        let is_bare = |argument: &Argument| !argument.spread && holds_nothing(self.model, argument.ty);
-        ids.len() == 1 && self.facts.gives_text(ids[0]) && arguments.iter().all(is_bare)
-    }
-
-    /// Where what a call throws goes. The text of a value that holds nothing throws nothing of the program, and keeps
-    /// none of the `arguments`: it only may give one as its `result`.
-    fn thrown_by(&mut self, callees: &[CalleeOp], arguments: &mut [Argument], result: Var) -> Var {
-        if !self.is_text_of_bare(callees, arguments) {
-            return self.thrown;
-        }
-        for argument in arguments {
-            self.push(Op::Flow(argument.value, result));
-            argument.value = self.nothing();
-        }
-        self.var()
-    }
-
-    /// Moves to the heap `this`, the object that a function of type `ty` is called on, when the type says what its
-    /// `this` is: the object goes to the code of the function.
-    fn keep_this(&mut self, this: Option<Var>, ty: Option<TypeId>) {
-        let (Some(this), Some(ty)) = (this, ty) else { return };
-        let types = &self.model.program.types;
-        let declares = |member: &TypeId| match types.get(*member) {
-            Type::Object { calls, .. } => calls.iter().any(|call| call.this.is_some_and(|ty| ty != well_known::VOID)),
-            _ => false,
-        };
-        if types.members(ty).iter().any(declares) {
-            self.push(Op::Raise(this, Level::Core, Reason::UnknownCall, true));
-        }
-    }
-
-    /// Moves to the heap the argument that a type guard makes a value of its type of: the new one holds what is inside.
-    fn keep_guarded(&mut self, callee: &Expr, this: Option<Var>, arguments: &[Argument]) {
-        self.keep_for_guards(this, arguments);
-        let types = &self.model.program.types;
-        let Some((at, told)) = guarded_argument(self.model, self.file, callee) else { return };
-        let is_open = |ty: &TypeId| matches!(types.get(*ty), Type::Unknown | Type::Param(_));
-        let Some(argument) = arguments.get(at) else { return };
-        let takes_any = argument.ty.is_none_or(|ty| types.members(ty).iter().any(is_open));
-        if takes_any && !types.members(told).iter().all(|ty| is_primitive(types, *ty)) {
-            self.push(Op::Raise(argument.value, Level::Core, Reason::Native, true));
-        }
-    }
-
-    /// The same for a call given a type guard, as `values.filter(isUser)`: what it calls may make one of any value of
-    /// the receiver or of the other arguments.
-    fn keep_for_guards(&mut self, this: Option<Var>, arguments: &[Argument]) {
-        let is_guard = |argument: &&Argument| argument.ty.is_some_and(|ty| self.makes_values(ty));
-        let (guards, others): (Vec<&Argument>, Vec<&Argument>) = arguments.iter().partition(is_guard);
-        if guards.is_empty() {
-            return;
-        }
-        for value in this.into_iter().chain(others.into_iter().map(|argument| argument.value)) {
-            self.push(Op::Raise(value, Level::Core, Reason::Native, true));
-        }
-    }
-
-    /// Whether a function of type `ty` is a type guard that takes a value of no known type for an object of one.
-    fn makes_values(&self, ty: TypeId) -> bool {
-        let types = &self.model.program.types;
-        let Some((Predicate { ty: Some(told), .. }, Some(from))) = guard_of(types, ty) else { return false };
-        let is_open = |ty: &TypeId| matches!(types.get(*ty), Type::Unknown | Type::Param(_));
-        types.members(from).iter().any(is_open) && !types.members(told).iter().all(|ty| is_primitive(types, *ty))
+        result
     }
 
     /// The arguments of the function of a tagged template.
@@ -198,6 +155,8 @@ impl<'p> Lower<'_, 'p> {
                 thrown,
                 join,
                 member: Member::Value,
+                form: None,
+                node: None,
             }));
         }
         for function in functions {
@@ -217,6 +176,8 @@ impl<'p> Lower<'_, 'p> {
                 thrown,
                 join,
                 member: Member::Value,
+                form: None,
+                node: None,
             }));
             results.push(result);
         }
@@ -235,69 +196,8 @@ impl<'p> Lower<'_, 'p> {
         !of_interface && callees.iter().all(|callee| matches!(callee, CalleeOp::Native(_)))
     }
 
-    /// The position of the rest parameter of what a call calls, whose type is `ty`: the caller goes by the type, which
-    /// can ask for other parameters than the function has.
-    fn rest(&self, callees: &[CalleeOp], ty: Option<TypeId>) -> Option<usize> {
-        let types = &self.model.program.types;
-        let calls = |member: TypeId| {
-            let shape = match types.get(member) {
-                Type::Instance { generic, .. } => types.generic_body(*generic),
-                _ => member,
-            };
-            let Type::Object { calls, .. } = types.get(shape) else { return None };
-            (!calls.is_empty()).then_some(calls)
-        };
-        if let Some(calls) = ty.and_then(|ty| types.members(ty).into_iter().find_map(calls)) {
-            return calls.iter().find_map(|call| call.params.iter().position(|param| param.rest));
-        }
-        callees.iter().find_map(|callee| match callee {
-            CalleeOp::Functions(ids) => ids.iter().find_map(|id| rest_position(self.model, *id)),
-            _ => None,
-        })
-    }
-
-    /// The position of the rest parameter of the constructor that a `new` at `node` calls through the value `callee`.
-    fn rest_of_constructor(&self, callee: &Expr, node: Node) -> Option<usize> {
-        let program = self.model.program;
-        if let Some(joined) = program.union_signature(self.file, node.span()) {
-            return self.rest(&[], Some(joined));
-        }
-        let of_member = |member: TypeId| {
-            if let Some(class) = program.classes.iter().find(|class| class.value == member) {
-                let mut calls = class.overloads.iter().chain([&class.construct]);
-                return calls.find_map(|call| call.params.iter().position(|param| param.rest));
-            }
-            let shape = match program.types.get(member) {
-                Type::Instance { generic, .. } => program.types.generic_body(*generic),
-                _ => member,
-            };
-            let Type::Object { properties, .. } = program.types.get(shape) else { return None };
-            let construct = properties.iter().find(|property| is_construct_key(&property.name))?;
-            self.rest(&[], Some(construct.ty))
-        };
-        program.types.members(self.type_of(callee)?).into_iter().find_map(of_member)
-    }
-
-    /// The arguments with those from the position `rest` on in the array the caller makes of them at `node`.
-    fn packed(&mut self, mut arguments: Vec<Argument>, rest: Option<usize>, node: Node) -> Vec<Argument> {
-        let Some(rest) = rest else { return arguments };
-        let array = self.site(node, AllocationKind::Array);
-        for (position, argument) in arguments.iter().enumerate() {
-            if position >= rest || argument.spread {
-                let value = if argument.spread { self.load(argument.value) } else { argument.value };
-                self.push(Op::Store { value, object: array });
-            }
-        }
-        arguments.truncate(rest);
-        while arguments.len() < rest {
-            arguments.push(Argument { value: self.nothing(), spread: false, ty: None });
-        }
-        arguments.push(Argument { value: array, spread: true, ty: None });
-        arguments
-    }
-
     /// The node of a value that is no reference.
-    fn nothing(&mut self) -> Var {
+    pub fn nothing(&mut self) -> Var {
         let value = self.var();
         self.push(Op::Bare(value));
         value
@@ -491,6 +391,8 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member: Member::Value,
+            form: None,
+            node: None,
         }));
     }
 
@@ -542,6 +444,8 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member: Member::Value,
+            form: None,
+            node: None,
         }));
         if class.is_some_and(|class| self.model.has_then(class)) {
             // A microtask may call its `then`.
@@ -578,6 +482,8 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member,
+            form: None,
+            node: None,
         }));
         result
     }
@@ -633,6 +539,8 @@ impl<'p> Lower<'_, 'p> {
                     thrown,
                     join: Join::Awaited,
                     member: Member::Getter,
+                    form: None,
+                    node: None,
                 }));
                 self.push(Op::Raise(result, Level::Core, Reason::Native, true));
             }
@@ -736,28 +644,11 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join,
             member: Member::Value,
+            form: None,
+            node: None,
         }));
         self.push(Op::Store { value: result, object: made });
     }
-}
-
-/// The position of the rest parameter of the function `id`; the constructor a class does not write has that of its
-/// superclass.
-pub fn rest_position(model: &Model<'_>, id: FunctionId) -> Option<usize> {
-    let own = |id: FunctionId| {
-        let is_rest = |param: &Param<'_>| matches!(param, Param::Pattern(rtc_swc::ast::Pat::Rest(_)));
-        model.functions[id].params.iter().position(is_rest)
-    };
-    let Body::Class(_) = model.functions[id].body else { return own(id) };
-    let ancestry = model.functions[id].class.map(|class| model.ancestry(class)).unwrap_or_default();
-    let mut constructors = ancestry.iter().filter_map(|class| Some(model.classes[*class].as_ref()?.constructor));
-    let is_written = |id: &FunctionId| match model.functions[*id].body {
-        Body::Class(class) => {
-            class.body.iter().any(|m| matches!(m, rtc_swc::ast::ClassMember::Constructor(c) if c.body.is_some()))
-        }
-        _ => false,
-    };
-    constructors.find(is_written).and_then(own)
 }
 
 /// A native function of the class a class of the program extends.

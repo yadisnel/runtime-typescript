@@ -292,6 +292,19 @@ impl Facts {
         })
     }
 
+    /// Whether no object is of the types `one` and `other` at once: one of them has only instances, and no class with
+    /// objects is of both.
+    #[must_use]
+    pub fn are_apart(&self, model: &Model<'_>, one: TypeId, other: TypeId) -> bool {
+        let types = &model.program.types;
+        if !self.is_instance(model, one) && !self.is_instance(model, other) {
+            return false;
+        }
+        let [one, other] = [one, other].map(|ty| admits(types, ty));
+        let mut objects = self.instantiated.iter().map(|class| model.properties_of(*class));
+        !objects.any(|own| one.object(types, own) && other.object(types, own))
+    }
+
     /// Whether the member `name` of a value of type `ty` is a method of classes without instances: nothing calls it.
     #[must_use]
     pub fn has_no_receiver(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {

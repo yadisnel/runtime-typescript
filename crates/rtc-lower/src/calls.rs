@@ -117,7 +117,7 @@ impl FunctionCx<'_, '_> {
             lists => return self.call_for_each_array((symbol, lists), first, arguments),
         };
         let through = self.cx.chosen(callee, arguments.span);
-        let (function, ty) = self.function_named(symbol, (&given, through.as_ref()), callee.span())?;
+        let (function, ty) = self.function_called(symbol, (&given, through.as_ref()), callee.span(), arguments.span)?;
         let signature = self.cx.signature_of(ty, callee.span())?;
         let own = signature.without_receiver();
         let program = self.cx.program();

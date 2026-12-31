@@ -61,7 +61,7 @@ impl FunctionCx<'_, '_> {
         let mut strings = Vec::new();
         for string in found {
             let Some(Place::Value(var)) = self.places.get(&string.variable).copied() else { continue };
-            let allocations = &self.cx.shared.analysis.escape.allocations;
+            let allocations = self.cx.allocations();
             let decisions = string.appends.iter().map(|text| allocations.get(&(*text, AllocationKind::String)));
             let is_heap = decisions.into_iter().any(|found| found.is_none_or(|found| found.region == Region::Heap));
             let region = if is_heap { REGION_HEAP } else { REGION_ARENA };

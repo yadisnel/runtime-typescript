@@ -80,6 +80,30 @@ pub fn is_function(types: &Interner, ty: TypeId) -> bool {
     })
 }
 
+/// Whether every value of `ty` is an object that is no function: nothing else tells two types apart by their classes.
+#[must_use]
+pub fn is_plain_object(types: &Interner, ty: TypeId) -> bool {
+    let is_plain = |part: &TypeId| matches!(types.get(*part), Type::Object { calls, .. } if calls.is_empty());
+    parts(types, ty).is_some_and(|parts| !parts.is_empty() && parts.iter().all(is_plain))
+}
+
+/// The type of the first parameter of a function of type `ty`, when it has one signature and that is no rest one.
+#[must_use]
+pub fn first_taken(types: &Interner, ty: TypeId) -> Option<TypeId> {
+    let mut found = None;
+    for part in parts(types, ty)? {
+        match types.get(part) {
+            Type::Object { calls, .. } if found.is_none() => {
+                let [call] = calls.as_slice() else { return None };
+                found = Some(call.params.first().filter(|first| !first.rest && !first.optional)?.ty);
+            }
+            Type::Undefined | Type::Null => {}
+            _ => return None,
+        }
+    }
+    found
+}
+
 /// The property `property` of the last step of an iterator: a generator that never returns has one when it is closed.
 fn may_be_none(property: &Property) -> Property {
     let ty = if property.ty == well_known::NEVER { well_known::UNDEFINED } else { property.ty };

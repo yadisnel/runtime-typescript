@@ -756,3 +756,37 @@ fn the_tables_of_a_map_go_to_the_heap_in_a_program_with_a_weak_map() {
     let moved = to_heap.filter(|(at, _)| beside.get(*at) == Some(&Region::Heap)).count();
     assert!(moved > 0, "{alone:#?}\n{beside:#?}");
 }
+
+/// Where `filter` of the library makes its array when the program is `text`: in its usual version, and in the one for
+/// requests when it has both.
+fn regions_of_filter(text: &str) -> (Region, Option<Region>) {
+    let program = program(&[("main.ts", text)]);
+    let (model, escape) = escape(&program, &[(0, "fetch".to_owned())], &[]);
+    let filter = |function: usize| {
+        let info = &model.functions[function];
+        info.name == "filter"
+            && program.modules.iter().any(|m| m.file == info.node.file && m.name == "rt:lang/array.ts")
+    };
+    let found = |allocations: &BTreeMap<_, rtc_analysis::escape::Allocation>| {
+        allocations.values().find(|allocation| filter(allocation.function)).map(|allocation| allocation.region)
+    };
+    let versions = &escape.for_requests;
+    assert_eq!(versions.functions.iter().any(|id| filter(*id)), found(&versions.allocations).is_some());
+    (found(&escape.allocations).expect("the usual version"), found(&versions.allocations))
+}
+
+#[test]
+fn a_function_of_the_library_has_a_version_for_requests_when_some_call_keeps_what_it_makes_and_another_does_not() {
+    const ENDS: &str = "[1, 2].filter((n) => n > 1).length";
+    const KEPT: &str = "(kept = [{ n: 1 }].filter((one) => one.n > 1)).length";
+    let given = |parts: &[&str]| {
+        let sum = parts.join(" + ");
+        regions_of_filter(&format!(
+            "let kept: {{ n: number }}[] = [];\nexport function fetch(): number {{ return {sum} + kept.length; }}\n"
+        ))
+    };
+    assert_eq!(given(&[ENDS]), (Region::Arena, None));
+    assert_eq!(given(&[KEPT]), (Region::Heap, None));
+    assert_eq!(given(&[ENDS, KEPT]), (Region::Heap, Some(Region::Arena)));
+    assert_eq!(given(&[KEPT, ENDS]), (Region::Heap, Some(Region::Arena)));
+}

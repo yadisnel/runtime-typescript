@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::escape::build::{Builder, Invocation};
+use crate::escape::build::{Builder, Invocation, Invoked};
 use crate::escape::graph::{Label, Place, Var};
 use crate::escape::ops::{CallOp, Join};
 use crate::model::{FunctionId, FunctionKind};
@@ -20,6 +20,7 @@ impl Builder<'_, '_> {
     /// followed along every path between them, whose number grows with the power of their depth.
     pub(super) fn run_again(&mut self, invocation: usize, call: &CallOp, callee: Option<Var>) {
         let (id, nodes) = (self.invocations[invocation].id, self.invocations[invocation].nodes.clone());
+        self.built.invocations[invocation].node = None;
         self.keep_environment(callee, self.model.functions[id].is_generator, nodes.get(&Label::Task).copied());
         if let (Some(this), Some(to)) = (call.this, nodes.get(&Label::This)) {
             self.graph().flow(this, *to);
@@ -50,9 +51,10 @@ impl Builder<'_, '_> {
                 Label::Return => call.result,
                 Label::Throw => call.thrown,
                 Label::Task => self.task(call.join),
-                Label::Param(_) | Label::CallbackArgument(..) | Label::CallbackReturn(_) | Label::CallbackThrow(_) => {
-                    self.graph().node()
-                }
+                Label::Param(_)
+                | Label::CallbackArgument(..)
+                | Label::CallbackReturn(..)
+                | Label::CallbackThrow(..) => self.graph().node(),
             };
             nodes.insert(label, node);
         }
@@ -60,7 +62,8 @@ impl Builder<'_, '_> {
         self.pass(id, call, &nodes);
         let own = self.invocations.len();
         let root = self.within.get(&index).map_or(own, |within| self.invocations[*within].root);
-        self.begin(Invocation { id, nodes, root, join: call.join, environment: None });
+        let at = self.begin(Invocation { id, nodes, root, join: call.join, environment: None });
+        self.built.invocations[at].node = call.node;
     }
 
     /// Adds what `invocation` does; its index.
@@ -80,7 +83,7 @@ impl Builder<'_, '_> {
         }
         self.invocations.push(invocation);
         self.given_calls(at, &summary.callbacks(), &nodes, &places);
-        self.built.invocations.push((id, places));
+        self.built.invocations.push(Invoked { function: id, places, node: None });
         at
     }
 
