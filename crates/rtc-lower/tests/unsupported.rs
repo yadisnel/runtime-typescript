@@ -192,6 +192,8 @@ fn assert_reasons_after_a_copy(programs: &[(&str, Option<&str>)]) {
     );
     let found = programs.iter().map(|(more, expected)| {
         let mut found = reasons_of(&format!("{read}{more}\n"));
+        // Without the modules of the library, which a program that `rt check` refuses does not get.
+        found.retain(|what| what != "the method `join` of an array");
         found.dedup();
         (more, expected, found)
     });

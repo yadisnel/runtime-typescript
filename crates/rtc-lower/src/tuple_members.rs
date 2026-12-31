@@ -3,20 +3,17 @@
 
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::Span;
-use rtc_types::lang_kinds::is_change;
+use rtc_types::lang_kinds::{changes_length, is_change};
 
 use crate::context::{FunctionCx, Lower};
 use crate::kinds::{Called, Kind};
 use crate::ssa::index;
 
-/// The members that change the elements of an array and not how many it has.
-const KEEP_LENGTH: [&str; 4] = ["copyWithin", "fill", "reverse", "sort"];
-
 impl<'m, 'a> FunctionCx<'m, 'a> {
     /// The call when the receiver is `tuple`.
     pub fn call_of_tuple(&mut self, tuple: Value, kind: &Kind, called: &Called<'_, 'm, 'a>) -> Lower<Value> {
         let (span, is_change) = (called.arguments.span, is_change(&called.name));
-        let symbol = kind.symbol.filter(|_| !is_change || KEEP_LENGTH.contains(&called.name.as_str()));
+        let symbol = kind.symbol.filter(|_| !changes_length(&called.name));
         let Some(symbol) = symbol else {
             return self.fail(span, format!("`{}` on a tuple, which changes how many elements it has", called.name));
         };

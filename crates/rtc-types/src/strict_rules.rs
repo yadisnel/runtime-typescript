@@ -94,6 +94,8 @@ pub(crate) struct Rules<'a> {
     pub unique_symbols: Vec<Span>,
     /// The `new Array(n)` that a `.fill(value)` leaves without holes.
     pub filled_arrays: Vec<Span>,
+    /// The names of modules that only say where a member is, as `shapes` in `shapes.area`.
+    pub module_names: Vec<Span>,
 }
 
 impl<'a> Rules<'a> {
@@ -113,6 +115,7 @@ impl<'a> Rules<'a> {
             object_members: Vec::new(),
             unique_symbols: Vec::new(),
             filled_arrays: Vec::new(),
+            module_names: Vec::new(),
             satisfies: 0,
             decorators: Vec::new(),
         }
@@ -593,6 +596,13 @@ impl<'a> Visit<'a> for Rules<'a> {
         self.object_members.pop();
         self.class_members.pop();
         self.this.pop();
+    }
+
+    fn pat(&mut self, pat: &'a Pat) {
+        if let Pat::Expr(target) = pat {
+            crate::tuple_rules::write_rule(self, target);
+        }
+        crate::walk::walk_pat(self, pat);
     }
 
     fn ts_type(&mut self, ty: &'a TsType) {

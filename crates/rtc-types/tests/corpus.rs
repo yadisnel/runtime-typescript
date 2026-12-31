@@ -13,6 +13,9 @@ use rtc_syntax::source_map::LineIndex;
 use rtc_types::codes::{CODES, STRICT_OFFICIAL};
 use rtc_types::{File, check};
 
+/// Rules of rt over programs that the official compiler takes. The programs of the corpus have them beside its errors.
+const ONLY_OF_RT: [&str; 2] = ["strict::tuple-as-array", "strict::tuple-size"];
+
 /// `[file:]line:column TS<number>` lines, as the official compiler reported them; the file is the program's own
 /// when it has one file.
 fn expected(path: &Path, single: &str) -> Vec<(String, u32, u32, u32)> {
@@ -73,6 +76,7 @@ fn difference(path: &Path) -> Option<String> {
     let mut got: Vec<(String, u32, u32, &str, u32)> = checked
         .diagnostics
         .iter()
+        .filter(|d| !ONLY_OF_RT.contains(&d.code))
         .map(|d| {
             let (file, text) = &files[d.file];
             let at = LineIndex::new(text).position(d.start);

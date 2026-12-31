@@ -33,6 +33,15 @@ pub fn is_change(name: &str) -> bool {
     CHANGES.contains(&name)
 }
 
+/// The members that change an array and not how many elements it has.
+const KEEP_LENGTH: [&str; 4] = ["copyWithin", "fill", "reverse", "sort"];
+
+/// Whether the member `name` of an array changes how many elements it has.
+#[must_use]
+pub fn changes_length(name: &str) -> bool {
+    is_change(name) && !KEEP_LENGTH.contains(&name)
+}
+
 impl Calls<'_> {
     /// Records what the call at `span` of the member `name` of `object` with `args`, which gives a `result`, runs for
     /// each kind of receiver of the library that a value of its type may be.

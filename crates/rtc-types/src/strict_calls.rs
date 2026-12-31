@@ -1,6 +1,8 @@
 //! The strict-mode rules over expressions: calls, `new`, members, assignments, operators and `await`.
 
-use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, Lit, MemberExpr, MemberProp, NewExpr, UnaryOp};
+use rtc_swc::ast::{
+    CallExpr, Callee, Expr, ExprOrSpread, Lit, MemberExpr, MemberProp, NewExpr, OptChainBase, UnaryExpr, UnaryOp,
+};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::annex_b;
@@ -11,6 +13,23 @@ use crate::ir::SymbolKind;
 use crate::strict_rules::{Rules, assigned_member, is_import, is_loose, is_nullish_literal, strip};
 use crate::walk::{Visit, walk_expr};
 
+/// `[1, , 2]` has no value at an index.
+fn holes_rule(rules: &mut Rules<'_>, at: Span) {
+    let message = "an array literal with holes has no value at some indices".to_owned();
+    rules.emit_at("strict::array-holes", at, message, "array holes".to_owned());
+}
+
+/// `delete` takes a field away from an object.
+fn delete_rule(rules: &mut Rules<'_>, unary: &UnaryExpr) {
+    let owner = match strip(&unary.arg) {
+        Expr::Member(member) => rules.type_of(&member.obj).map(|ty| rules.type_name(ty)),
+        _ => None,
+    };
+    let label = owner.map_or_else(|| "removes a field".to_owned(), |o| format!("removes a field of '{o}'"));
+    let message = "'delete' changes the shape of an object".to_owned();
+    rules.emit_at("strict::delete", unary.span, message, label);
+}
+
 /// The rules that look at one expression.
 pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
     crate::any_use::any_rule(rules, expr);
@@ -20,25 +39,15 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             new_rules(rules, new);
             untold_collection(rules, expr, new);
         }
-        Expr::Array(array) if array.elems.iter().any(Option::is_none) => {
-            let message = "an array literal with holes has no value at some indices".to_owned();
-            rules.emit_at("strict::array-holes", array.span, message, "array holes".to_owned());
-        }
-        Expr::Unary(unary) if unary.op == UnaryOp::Delete => {
-            let owner = match strip(&unary.arg) {
-                Expr::Member(member) => rules.type_of(&member.obj).map(|ty| rules.type_name(ty)),
-                _ => None,
-            };
-            let label = owner.map_or_else(|| "removes a field".to_owned(), |o| format!("removes a field of '{o}'"));
-            let message = "'delete' changes the shape of an object".to_owned();
-            rules.emit_at("strict::delete", unary.span, message, label);
-        }
+        Expr::Array(array) if array.elems.iter().any(Option::is_none) => holes_rule(rules, array.span),
+        Expr::Unary(unary) if unary.op == UnaryOp::Delete => delete_rule(rules, unary),
         Expr::Ident(ident) if &*ident.sym == "arguments" && rules.functions > 0 && !rules.is_bound(ident) => {
             let message = "'arguments' is an array-like object of the call".to_owned();
             rules.emit_at("strict::arguments", ident.span, message, "'arguments'".to_owned());
         }
         Expr::Ident(ident) => {
             annex_b::global_rule(rules, expr);
+            crate::module_values::ident_rule(rules, ident);
             if rules.is_global(expr, &ident.sym) {
                 named_rule(rules, &ident.sym, ident.span);
             }
@@ -51,12 +60,22 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             }
         }
         Expr::Assign(assign) => {
+            crate::tuple_rules::assign_rule(rules, &assign.left);
             if let Some(member) = assigned_member(&assign.left) {
                 assign_rules(rules, member, assign.span);
             }
         }
         Expr::Member(member) => member_rules(rules, member),
-        Expr::Object(object) => spread_rules(rules, object),
+        Expr::OptChain(chain) => {
+            if let OptChainBase::Member(member) = chain.base.as_ref() {
+                member_rules(rules, member);
+            }
+        }
+        Expr::Update(update) => crate::tuple_rules::write_rule(rules, &update.arg),
+        Expr::Object(object) => {
+            spread_rules(rules, object);
+            crate::module_values::shorthand_rule(rules, object);
+        }
         Expr::Tpl(_) | Expr::Bin(_) => coercion_rules(rules, expr),
         Expr::TsAs(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
         Expr::TsTypeAssertion(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
@@ -305,6 +324,8 @@ fn member_rules(rules: &mut Rules<'_>, member: &MemberExpr) {
         named_rule(rules, &name.sym, member.span);
     }
     annex_b::member_rule(rules, member);
+    crate::tuple_rules::member_rule(rules, member);
+    crate::module_values::member_rule(rules, member);
 }
 
 /// `(0, eval)(…)`: a sequence that ends with the global `eval`.

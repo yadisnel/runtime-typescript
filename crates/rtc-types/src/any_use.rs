@@ -14,7 +14,7 @@ use crate::Diagnostic;
 use crate::any_lost::is_asked;
 use crate::binder::{Checker, offset};
 use crate::intern::{Signature, TypeId, well_known};
-use crate::ir::{AnyTaken, Program};
+use crate::ir::{AnyTaken, Lost, LostKind, Program};
 use crate::links::Links;
 use crate::strict_rules::{Rules, strip};
 
@@ -32,7 +32,7 @@ pub(crate) fn keep_uses(
     (program, written): (&Program, usize),
     links: &Links,
 ) {
-    found.extend(program.lost_any().into_iter().filter(|(file, ..)| *file < written).map(|lost| told(program, lost)));
+    found.extend(program.lost().into_iter().filter(|(file, ..)| *file < written).map(|lost| told(program, lost)));
     let is_use = |one: &Diagnostic| one.label == USE || one.label == LOST;
     if !found.iter().any(is_use) {
         return;
@@ -49,23 +49,21 @@ pub(crate) fn keep_uses(
     }
 }
 
-/// The diagnostic of a value of type `from` in `file` that loses an `any` where a `to` is.
-fn told(program: &Program, (file, span, from, to): (usize, rtc_swc::common::Span, TypeId, TypeId)) -> Diagnostic {
+/// The diagnostic of what is lost at `span` in `file`.
+fn told(program: &Program, (file, span, Lost { kind, from, to }): (usize, rtc_swc::common::Span, Lost)) -> Diagnostic {
     let shown = |ty: TypeId| program.types.name(ty).map_or_else(|| program.types.display(ty), str::to_owned);
+    let (start, end, official) = (offset(span.lo), offset(span.hi), 0);
+    if kind == LostKind::Tuple {
+        let message = "an array that can be written does not take a tuple".to_owned();
+        let label = format!("'{}' given as '{}'", shown(from), shown(to));
+        return Diagnostic { code: "strict::tuple-as-array", file, start, end, message, label, official };
+    }
     let message = if from == well_known::ERROR {
         format!("a value of type 'any' cannot be checked to be of type '{}'", shown(to))
     } else {
         format!("type '{}' has an 'any' where type '{}' has another type", shown(from), shown(to))
     };
-    Diagnostic {
-        code: "strict::any",
-        file,
-        start: offset(span.lo),
-        end: offset(span.hi),
-        message,
-        label: LOST.to_owned(),
-        official: 0,
-    }
+    Diagnostic { code: "strict::any", file, start, end, message, label: LOST.to_owned(), official }
 }
 
 impl Checker {
@@ -75,14 +73,20 @@ impl Checker {
         if ty == well_known::ERROR {
             let is_told = !is_asked(target) || self.is_checkable(target);
             self.ir.any_taken(self.file, expr, (is_told && is_asked(target)).then_some(AnyTaken::Value(target)));
-            self.ir.lost_any(self.file, expr.span(), (!is_told).then_some((ty, target)));
+            let lost = Lost { kind: LostKind::Any, from: ty, to: target };
+            self.ir.lost(self.file, expr.span(), (!is_told).then_some(lost));
             return;
         }
         let (taken, is_lost) = match (self.function_alone(ty), self.function_alone(target)) {
             (Some(own), Some(asked)) => (self.any_parameters(&own, &asked), self.loses_result(&own, &asked)),
             _ => (Some(Vec::new()), self.loses_any(ty, target)),
         };
-        self.ir.lost_any(self.file, expr.span(), (is_lost || taken.is_none()).then_some((ty, target)));
+        let lost = if is_lost || taken.is_none() {
+            Some(Lost { kind: LostKind::Any, from: ty, to: target })
+        } else {
+            self.tuple_lost_of(expr, ty, target)
+        };
+        self.ir.lost(self.file, expr.span(), lost);
         let taken = taken.filter(|asked| !asked.is_empty()).map(AnyTaken::Parameters);
         self.ir.any_taken(self.file, expr, taken);
     }

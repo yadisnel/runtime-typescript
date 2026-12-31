@@ -67,6 +67,9 @@ program per accepted row and one rejected program per code.
 | A member, a call, arithmetic, `<`, `>` or `for…of` on a value that the library gives as `any`: `error.message` in `promise.catch((error) => error.message)` | `strict::any` | `error instanceof Error ? error.message : ""`. Where a type is asked for, the value is checked when the program runs (JD-103). It is reported once the program has no other error, because an expression with an error has this type too |
 | Index with a dynamic key on an object (`obj[k]`, `k: string`) | `strict::dynamic-key` | `HashMap<K, V>` from `rt:collections` |
 | Index signatures `{ [k: string]: T }`, in a class too, and `Record<string, T>` | `strict::index-signature` | `HashMap<string, T>` |
+| `push`, `pop`, `shift`, `unshift` or `splice` of a tuple, called or read, a write of its `length`, and a write at an index that is any `number`: `pair.push(1)`. A tuple with optional elements or with a rest takes them | `strict::tuple-size` | An array, or a new one: `[...pair, 1]` |
+| A tuple where an array that can be written is asked for, alone or inside another type: `[number, number]` as `number[]`, `[number, number][]` as `number[][]` | `strict::tuple-as-array` | `[...pair]`, or `readonly number[]` where it is asked for |
+| The name of a module as a value, with `import * as shapes`: `draw(shapes)`, `const { area } = shapes` | `strict::module-value` | `shapes.area` |
 | `delete obj.x` | `strict::delete` | Declare the field optional and set it to `undefined`, or use a map |
 | Adding a property not in the type | `strict::add-property` | Declare the field, optional if needed |
 | An interface that extends an array type and adds a property to it | `strict::array-property` | An object type with the array in a field |

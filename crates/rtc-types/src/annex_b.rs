@@ -86,7 +86,7 @@ pub(crate) fn undeclared(is_date: bool, name: &str) -> Option<(String, String)> 
 }
 
 /// The name that a member expression reads, by a dot or by a literal in brackets.
-fn name_of(member: &MemberExpr) -> Option<(String, Span)> {
+pub(crate) fn name_of(member: &MemberExpr) -> Option<(String, Span)> {
     match &member.prop {
         MemberProp::Ident(name) => Some((name.sym.to_string(), name.span)),
         MemberProp::Computed(key) => match key.expr.as_ref() {

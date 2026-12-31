@@ -126,7 +126,10 @@ impl Checker {
                 self.bind_pattern_in(&assign.left, piece, binding, origin.with_default());
             }
             // The rest of an array pattern is a binding element like the others (TS7031 when untyped).
-            Pat::Rest(rest) => self.bind_pattern_in(&rest.arg, ty, binding, origin),
+            Pat::Rest(rest) => {
+                self.bind_pattern_in(&rest.arg, ty, binding, origin);
+                self.record_rest(rest.arg.span());
+            }
             Pat::Expr(expr) => self.assign_piece(expr, ty),
             Pat::Invalid(_) => {}
         }

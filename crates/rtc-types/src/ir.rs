@@ -187,6 +187,23 @@ pub struct Narrowed {
     pub passes: bool,
 }
 
+/// What a value of type `from` loses where a `to` is asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Lost {
+    pub kind: LostKind,
+    pub from: TypeId,
+    pub to: TypeId,
+}
+
+/// What no other type can say of a value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LostKind {
+    /// It has an `any` inside, where the other type has another one.
+    Any,
+    /// It is a tuple, or has one, where the other type has an array that can be written.
+    Tuple,
+}
+
 /// What the checker records while it checks.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Tables {
@@ -196,8 +213,8 @@ pub(crate) struct Tables {
     narrowed_reads: HashMap<(usize, Span), Narrowed>,
     /// The names of the variables and of the properties that get the value of one of those reads as it is.
     pub(crate) given_as_is: HashSet<String>,
-    /// Where a value with an `any` inside goes to a type that has another one there: the two types.
-    lost_any: HashMap<(usize, Span), (TypeId, TypeId)>,
+    /// Where a value goes to a type that does not hold what it is.
+    lost: HashMap<(usize, Span), Lost>,
     references: HashMap<(usize, Span), SymbolId>,
     /// The names as keys of the constants that hold a symbol of their own.
     unique_keys: HashMap<SymbolId, String>,
@@ -238,7 +255,7 @@ enum Replaced {
     Expression(NodeKey, TypeId),
     AnyTaken(NodeKey, AnyTaken),
     NarrowedRead((usize, Span), Narrowed),
-    LostAny((usize, Span), (TypeId, TypeId)),
+    Lost((usize, Span), Lost),
     Reference((usize, Span), SymbolId),
     Call((usize, Span), Callee),
     ArrayPattern((usize, Span), TypeId),
@@ -295,14 +312,19 @@ impl Tables {
         self.narrowed_reads.get(&(file, span)).copied()
     }
 
-    /// Records the types that lose an `any` at `span` in `file`, or that nothing loses one there.
-    pub(crate) fn lost_any(&mut self, file: usize, span: Span, lost: Option<(TypeId, TypeId)>) {
+    /// Records what is lost at `span` in `file`, or that nothing is.
+    pub(crate) fn lost(&mut self, file: usize, span: Span, lost: Option<Lost>) {
         let key = (file, span);
         let before = match lost {
-            Some(lost) => self.lost_any.insert(key, lost),
-            None => self.lost_any.remove(&key),
+            Some(lost) => self.lost.insert(key, lost),
+            None => self.lost.remove(&key),
         };
-        self.keep(before.map(|lost| Replaced::LostAny(key, lost)));
+        self.keep(before.map(|lost| Replaced::Lost(key, lost)));
+    }
+
+    /// What is lost at `span` in `file`.
+    pub(crate) fn lost_at(&self, file: usize, span: Span) -> Option<Lost> {
+        self.lost.get(&(file, span)).copied()
     }
 
     /// Records the symbol a name reference in `file` resolves to.
@@ -425,8 +447,8 @@ impl Tables {
                 Replaced::NarrowedRead(key, read) => {
                     self.narrowed_reads.insert(key, read);
                 }
-                Replaced::LostAny(key, lost) => {
-                    self.lost_any.insert(key, lost);
+                Replaced::Lost(key, lost) => {
+                    self.lost.insert(key, lost);
                 }
                 Replaced::Reference(key, symbol) => {
                     self.references.insert(key, symbol);
@@ -805,10 +827,10 @@ impl Program {
         self.tables.type_of(file, expr)
     }
 
-    /// Each place where a value with an `any` inside goes to a type that has another one there, in the order of the
-    /// files and of the places: the file, the span and the two types.
-    pub(crate) fn lost_any(&self) -> Vec<(usize, Span, TypeId, TypeId)> {
-        let lost = self.tables.lost_any.iter().map(|((file, span), (from, to))| (*file, *span, *from, *to));
+    /// Each place where a value goes to a type that does not hold what it is, in the order of the files and of the
+    /// places: the file, the span and what is lost.
+    pub(crate) fn lost(&self) -> Vec<(usize, Span, Lost)> {
+        let lost = self.tables.lost.iter().map(|((file, span), lost)| (*file, *span, *lost));
         let mut lost: Vec<_> = lost.collect();
         lost.sort_unstable_by_key(|(file, span, ..)| (*file, span.lo, span.hi));
         lost

@@ -1,1 +1,1 @@
-error[build::unsupported]
+error[strict::tuple-size]

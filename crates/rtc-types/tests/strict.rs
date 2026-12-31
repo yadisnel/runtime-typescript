@@ -497,6 +497,132 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export function f<T extends string>(all: T[], one: T): T[] {\n  return all.concat(one, all);\n}\n", "", 0, 0),
     ("export const a = [1, \"a\"].concat([2], \"b\");\nexport const b = \"a\".concat(\"b\");\n", "", 0, 0),
     ("export function f(all: unknown[], one: unknown): unknown[] {\n  return all.concat(one, [1]);\n}\n", "", 0, 0),
+    ("const p: [number, number] = [1, 2];\np.push(1);\nexport { p };\n", "strict::tuple-size", 2, 3),
+    ("const p: [number, number] = [1, 2];\np.pop();\nexport { p };\n", "strict::tuple-size", 2, 3),
+    ("const p: [number, number] = [1, 2];\np.shift();\nexport { p };\n", "strict::tuple-size", 2, 3),
+    ("const p: [number, number] = [1, 2];\np.unshift(1);\nexport { p };\n", "strict::tuple-size", 2, 3),
+    ("const p: [number, number] = [1, 2];\np.splice(0, 1);\nexport { p };\n", "strict::tuple-size", 2, 3),
+    (
+        "export function f(p: [number, number] | undefined, i: number): void {\n  p?.push(i);\n}\n",
+        "strict::tuple-size",
+        2,
+        6,
+    ),
+    (
+        "export function f(p: [number, number] | number[], i: number): void {\n  p.push(i);\n}\n",
+        "strict::tuple-size",
+        2,
+        5,
+    ),
+    (
+        "export function f(p: { at: [number, number] }, i: number): void {\n  p.at.push(i);\n}\n",
+        "strict::tuple-size",
+        2,
+        8,
+    ),
+    ("export function f(p: [number, number], i: number): void {\n  p[\"push\"](i);\n}\n", "strict::tuple-size", 2, 5),
+    (
+        "export function f(p: [number, number] & { a?: number }, i: number): void {\n  p.push(i);\n}\n",
+        "strict::tuple-size",
+        2,
+        5,
+    ),
+    ("export function f<T extends [number, number]>(p: T): void {\n  p.push(1);\n}\n", "strict::tuple-size", 2, 5),
+    ("const p: [number, number] = [1, 2];\nexport const add = p.push;\n", "strict::tuple-size", 2, 22),
+    ("export function f(p: [number, number], i: number): void {\n  p[i] = 1;\n}\n", "strict::tuple-size", 2, 3),
+    (
+        "export function f(p: [number, number] | number[], i: number): void {\n  p[i] = 1;\n}\n",
+        "strict::tuple-size",
+        2,
+        3,
+    ),
+    ("export function f(p: [number, number], i: number): void {\n  [p[i]] = [1];\n}\n", "strict::tuple-size", 2, 4),
+    ("export function f(p: [number, number], i: number): void {\n  p[i]!++;\n}\n", "strict::tuple-size", 2, 3),
+    ("export function f(p: [number, number], i: number): void {\n  (p[i]) = 1;\n}\n", "strict::tuple-size", 2, 4),
+    (
+        "export function f(p: [number, number], i: number): void {\n  for (p[i] of [1]) {\n  }\n}\n",
+        "strict::tuple-size",
+        2,
+        8,
+    ),
+    ("const p: [number, number] = [1, 2];\np.length = 2;\nexport { p };\n", "strict::tuple-size", 2, 1),
+    (
+        "export function f(p: [number, number], i: number): void {\n  p.sort();\n  p.fill(i);\n  p[0] = i;\n}\n",
+        "",
+        0,
+        0,
+    ),
+    ("export function f(p: [number, number], i: 0 | 1): void {\n  p[i] = 1;\n}\n", "", 0, 0),
+    ("export function f(p: [number, number?], i: number): void {\n  p.push(i);\n  p[i] = 1;\n}\n", "", 0, 0),
+    ("export function f(p: [number, ...number[]], i: number): void {\n  p.push(i);\n  p[i] = 1;\n}\n", "", 0, 0),
+    ("export function f(p: number[], i: number): void {\n  p.push(i);\n  p[i] = 1;\n}\n", "", 0, 0),
+    ("const p: [number, number] = [1, 2];\nexport const a: number[] = p;\n", "strict::tuple-as-array", 2, 28),
+    (
+        "const p: [number, number] = [1, 2];\ndeclare function f(a: number[]): void;\nf(p);\nexport { p };\n",
+        "strict::tuple-as-array",
+        3,
+        3,
+    ),
+    (
+        "const p: [number, number] = [1, 2];\ndeclare function f<T>(a: T[]): void;\nf(p);\nexport { p };\n",
+        "strict::tuple-as-array",
+        3,
+        3,
+    ),
+    ("const p: [number, number] = [1, 2];\nexport const a = p as number[];\n", "strict::tuple-as-array", 2, 18),
+    ("const p: [number, number] = [1, 2];\nexport const a: string | number[] = p;\n", "strict::tuple-as-array", 2, 37),
+    (
+        "const p: [number, number] = [1, 2];\nexport const a: { b: number[] } = { b: p };\n",
+        "strict::tuple-as-array",
+        2,
+        40,
+    ),
+    ("export const f = (p: { b: [number, number] }): { b: number[] } => p;\n", "strict::tuple-as-array", 1, 67),
+    ("export const f = (p: [number, number][]): number[][] => p;\n", "strict::tuple-as-array", 1, 57),
+    ("export const f = <T extends [number, number]>(p: T): number[] => p;\n", "strict::tuple-as-array", 1, 66),
+    (
+        "declare function g(a: number[]): void;\nexport const f: (p: [number, number]) => void = g;\n",
+        "strict::tuple-as-array",
+        2,
+        49,
+    ),
+    (
+        "export function f(p: [number, number] | null): number[] {\n  return p ?? [];\n}\n",
+        "strict::tuple-as-array",
+        2,
+        10,
+    ),
+    (
+        "const p: [number, number] = [1, 2];\nexport const a: readonly number[] = p;\nexport const b: number[] = [...p];\n",
+        "",
+        0,
+        0,
+    ),
+    ("const p: [number, number] = [1, 2];\nexport const a: [number, number] | number[] = p;\n", "", 0, 0),
+    (
+        "const p: [number, number] = [1, 2];\ndeclare function f(...all: number[]): void;\nf(1, 2);\nf(...p);\n",
+        "",
+        0,
+        0,
+    ),
+    ("export const a: number[] | string[] | [boolean, string] = [1, 2];\n", "", 0, 0),
+    ("export const a: { b: number[] | [boolean, string] } = { b: [1, 2] };\n", "", 0, 0),
+    (
+        "export const f = (p: [number, number]): number[][] | [[boolean, string]] => [p, [1]];\n",
+        "strict::tuple-as-array",
+        1,
+        77,
+    ),
+    ("export function f(p: [number, number], a: number[]): void {\n  [...a] = p;\n}\n", "", 0, 0),
+    (
+        "const all = (...values: number[]): number => values.length;\nexport const f: (...of: [number, number]) => number = all;\n",
+        "",
+        0,
+        0,
+    ),
+    ("export const f = (p: [number, number?], q: [number, ...number[]]): number[][] => [p, q];\n", "", 0, 0),
+    ("export const f = (all: number[][]): number[][] => [[1, 2], []].concat(all);\n", "", 0, 0),
+    ("export const f = (s?: string): string | undefined => s?.substr(1);\n", "strict::annex-b", 1, 57),
     ("export default interface Row extends Array<string> {\n  a: 1;\n}\n", "strict::array-property", 1, 26),
     ("interface Row<T> extends Array<T> {}\nexport type { Row };\n", "", 0, 0),
     ("export const map: { [k: string]: number } = {};\n", "strict::index-signature", 1, 21),
@@ -667,4 +793,31 @@ fn the_typed_arrays_of_std_may_have_elements() {
     // Alone, the module does not have its base, so its `override` are errors, and a part with one has no strict rules.
     let other = text.replace("override ", "");
     assert_eq!(signatures(&other), 1);
+}
+
+#[test]
+fn a_module_is_no_value() {
+    let of = |text: &str| {
+        let shapes = "export const area = 3;\nexport type Size = number;\nexport function draw(): void {}\n";
+        let files = [
+            ("main.ts", format!("import * as shapes from \"./shapes.ts\";\n{text}")),
+            ("shapes.ts", shapes.to_owned()),
+        ];
+        let found = diagnostics(&files.map(|(name, text)| (name.to_owned(), text)));
+        found.into_iter().map(|d| (d.0, d.2, d.3)).collect::<Vec<_>>()
+    };
+    let refused = |line, column| vec![("strict::module-value".to_owned(), line, column)];
+    assert_eq!(of("declare function draw(a: unknown): void;\ndraw(shapes);\n"), refused(3, 6));
+    assert_eq!(of("export const { area } = shapes;\n"), refused(2, 25));
+    assert_eq!(of("export const all = { shapes };\n"), refused(2, 22));
+    assert_eq!(of("export const all = { ...shapes };\n"), refused(2, 25));
+    assert_eq!(of("export const names = Object.keys(shapes);\n"), refused(2, 34));
+    assert_eq!(of("export const has = \"area\" in shapes;\n"), refused(2, 30));
+    for text in [
+        "export const area = shapes.area + shapes[\"area\"] + (shapes).area;\nshapes.draw();\n",
+        "export { shapes };\n",
+        "export type All = typeof shapes;\nexport const size: shapes.Size = 1;\n",
+    ] {
+        assert_eq!(of(text), [], "{text}");
+    }
 }

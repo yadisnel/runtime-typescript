@@ -277,7 +277,7 @@ impl Checker {
         }
         let given = self.tuple_of(&elements);
         if let (Some(first), Some(last)) = (passed.first(), passed.last()) {
-            self.record_lost(Span { lo: first.span().lo, hi: last.span().hi }, given, rest);
+            self.record_together(Span { lo: first.span().lo, hi: last.span().hi }, given, rest);
         }
         if self.has_error(given) || self.assignable(given, rest) {
             return;
@@ -387,10 +387,10 @@ impl Checker {
         passed
     }
 
-    /// Records that one of the values that the spread at `at` passes has an `any` where `target` has another type.
+    /// Records what one of the values that the spread at `at` passes loses where a `target` is asked for.
     fn note_lost(&mut self, at: Span, ty: TypeId, target: TypeId) {
-        if self.loses_any(ty, target) {
-            self.ir.lost_any(self.file, at, Some((ty, target)));
+        if let Some(lost) = self.lost_in(ty, target) {
+            self.ir.lost(self.file, at, Some(lost));
         }
     }
 

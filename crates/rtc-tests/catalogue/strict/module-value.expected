@@ -1,0 +1,9 @@
+error[strict::module-value]: a module is not a value when the program runs
+ --> src/main.ts:2:18
+  |
+2 | const { area } = shapes;
+  |                  ^^^^^^ 'shapes' names a module
+  |
+  = help: Read each member from the name of the module, as `shapes.area`, or put the ones you need in an object.
+
+1 error

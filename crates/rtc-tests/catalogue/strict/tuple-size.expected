@@ -1,0 +1,9 @@
+error[strict::tuple-size]: 'push' changes how many elements a tuple has
+ --> src/main.ts:2:6
+  |
+2 | pair.push(3);
+  |      ^^^^ the type of 'pair' is '[number, number]'
+  |
+  = help: Declare the value as an array, or make another one with `[...pair, value]`.
+
+1 error

@@ -1,31 +1,115 @@
 //! The values of type `any` inside another type (`strict::any`): a `Promise<any>` given where a `Promise<Box>` is. An
 //! `any` that goes alone to another type is asked what it holds when the program runs (`any_use.rs`). What a promise, a
 //! list, a property or the result of a function will hold cannot be asked there, so the program does not compile.
+//!
+//! The same walk finds the tuples given where an array that can be written is (`strict::tuple-as-array`).
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::ExprOrSpread;
+use rtc_swc::ast::{Expr, ExprOrSpread, ObjectLit, Prop, PropOrSpread};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
+use crate::flow::unparenthesized;
 use crate::intern::{NUMBER_INDEX_KEY, STRING_INDEX_KEY, Signature, Type, TypeId, well_known};
+use crate::ir::{Lost, LostKind};
 
 /// How many pairs of types one comparison looks at: a type that holds a wider one of itself has no end.
 const MOST_PAIRS: usize = 4096;
 
-/// What each pair of types compared gave; the ones being compared count as fine.
-type Seen = HashMap<(TypeId, TypeId), bool>;
+/// One walk over two types.
+struct Seen {
+    /// What it looks for.
+    kind: LostKind,
+    /// What each pair of types compared gave; the ones being compared count as fine.
+    pairs: HashMap<(TypeId, TypeId), bool>,
+}
+
+impl Seen {
+    fn of(kind: LostKind) -> Self {
+        Self { kind, pairs: HashMap::new() }
+    }
+}
 
 /// Whether a value of type `any` has to be asked whether it is a `ty`.
 pub(crate) fn is_asked(ty: TypeId) -> bool {
     ![well_known::ERROR, well_known::UNKNOWN, well_known::VOID].contains(&ty)
 }
 
+/// Whether `object` writes an array literal in one of its properties.
+fn has_list(object: &ObjectLit) -> bool {
+    object.props.iter().any(|prop| match prop {
+        PropOrSpread::Prop(prop) => match prop.as_ref() {
+            Prop::KeyValue(property) => match unparenthesized(&property.value) {
+                Expr::Array(_) => true,
+                Expr::Object(inner) => has_list(inner),
+                _ => false,
+            },
+            _ => false,
+        },
+        PropOrSpread::Spread(_) => false,
+    })
+}
+
 impl Checker {
-    /// Records whether what is at `at`, of type `ty`, has an `any` where `target` has another type.
+    /// Records what the value at `at`, of type `ty`, loses where a `target` is asked for.
     pub(crate) fn record_lost(&mut self, at: Span, ty: TypeId, target: TypeId) {
-        let lost = self.loses_any(ty, target).then_some((ty, target));
-        self.ir.lost_any(self.file, at, lost);
+        let lost = self.lost_in(ty, target);
+        self.ir.lost(self.file, at, lost);
+    }
+
+    /// What a value of type `ty` loses where a `target` is asked for.
+    pub(crate) fn lost_in(&mut self, ty: TypeId, target: TypeId) -> Option<Lost> {
+        if self.loses_any(ty, target) {
+            return Some(Lost { kind: LostKind::Any, from: ty, to: target });
+        }
+        self.tuple_lost_in(ty, target)
+    }
+
+    /// The same when `ty` is a tuple, or has one, where `target` has an array that can be written. One that does not fit
+    /// is a type error.
+    pub(crate) fn tuple_lost_in(&mut self, ty: TypeId, target: TypeId) -> Option<Lost> {
+        let is_lost = self.loses(ty, target, &mut Seen::of(LostKind::Tuple)) && self.would_fit(ty, target);
+        is_lost.then_some(Lost { kind: LostKind::Tuple, from: ty, to: target })
+    }
+
+    /// The same for the tuple `given` that the arguments at `at` make for the parameter of type `rest` that takes them all.
+    /// The call puts them in an array when the parameter is one.
+    pub(crate) fn record_together(&mut self, at: Span, given: TypeId, rest: TypeId) {
+        if !self.is_array(rest) || self.loses_any(given, rest) {
+            return self.record_lost(at, given, rest);
+        }
+        let (element, asked) = (self.element_of(given), self.element_of(rest));
+        let lost = self.tuple_lost_in(element, asked);
+        self.ir.lost(self.file, at, lost);
+    }
+
+    /// The same for the rest of an array pattern, which is an array of its own: it goes to the name or the member at `at`.
+    pub(crate) fn record_rest(&mut self, at: Span) {
+        if let Some(Lost { kind: LostKind::Tuple, from, to }) = self.ir.lost_at(self.file, at) {
+            self.record_together(at, from, to);
+        }
+    }
+
+    /// The tuple that `expr`, of type `ty`, loses where a `target` is asked for. An array literal is made as what is asked
+    /// for, so only its items can.
+    pub(crate) fn tuple_lost_of(&mut self, expr: &Expr, ty: TypeId, target: TypeId) -> Option<Lost> {
+        match unparenthesized(expr) {
+            Expr::Array(array) => {
+                let expanded = self.types.expand(target);
+                let asked = self.element_of(expanded);
+                array.elems.iter().flatten().filter(|item| item.spread.is_none()).find_map(|item| {
+                    let own = self.ir.type_of(self.file, &item.expr)?;
+                    self.tuple_lost_of(&item.expr, own, asked)
+                })
+            }
+            Expr::Cond(cond) => [&cond.cons, &cond.alt].into_iter().find_map(|way| {
+                let own = self.ir.type_of(self.file, way)?;
+                self.tuple_lost_of(way, own, target)
+            }),
+            Expr::Object(object) if has_list(object) => None,
+            _ => self.tuple_lost_in(ty, target),
+        }
     }
 
     /// Records whether the call with the arguments `args` infers an `any` for a type parameter whose constraint has
@@ -37,22 +121,22 @@ impl Checker {
             let constraint = self.types.constraint(*param)?;
             let constraint = self.types.substitute(constraint, &given);
             let constraint = self.settle(constraint);
-            self.loses_any(*ty, constraint).then_some((*ty, constraint))
+            self.loses_any(*ty, constraint).then_some(Lost { kind: LostKind::Any, from: *ty, to: constraint })
         });
         if found.is_some() {
             let at = Span { lo: first.expr.span().lo, hi: last.expr.span().hi };
-            self.ir.lost_any(self.file, at, found);
+            self.ir.lost(self.file, at, found);
         }
     }
 
     /// Whether a value of type `ty` has an `any` where `target` has another type.
     pub(crate) fn loses_any(&mut self, ty: TypeId, target: TypeId) -> bool {
-        self.loses(ty, target, &mut Seen::new())
+        self.loses(ty, target, &mut Seen::of(LostKind::Any))
     }
 
     /// The same for a function of type `ty`, whose parameters of the first level are asked when it is called.
     pub(crate) fn loses_result(&mut self, own: &Signature, target: &Signature) -> bool {
-        self.loses_in_call(own, target, true, &mut Seen::new())
+        self.loses_in_call(own, target, true, &mut Seen::of(LostKind::Any))
     }
 
     fn loses(&mut self, given: TypeId, taken: TypeId, seen: &mut Seen) -> bool {
@@ -61,21 +145,21 @@ impl Checker {
             return false;
         }
         if given == well_known::ERROR {
-            return is_asked(taken);
+            return seen.kind == LostKind::Any && is_asked(taken);
         }
         if self.is_flat(given) || self.is_flat(taken) {
             return false;
         }
-        if let Some(known) = seen.get(&(given, taken)) {
+        if let Some(known) = seen.pairs.get(&(given, taken)) {
             return *known;
         }
-        // Nothing says that the rest has no `any`.
-        if seen.len() >= MOST_PAIRS {
-            return true;
+        // Nothing says that the rest has no `any`. The build finds a tuple that is there.
+        if seen.pairs.len() >= MOST_PAIRS {
+            return seen.kind == LostKind::Any;
         }
-        seen.insert((given, taken), false);
+        seen.pairs.insert((given, taken), false);
         let lost = self.loses_in_type(given, taken, seen);
-        seen.insert((given, taken), lost);
+        seen.pairs.insert((given, taken), lost);
         lost
     }
 
@@ -143,6 +227,15 @@ impl Checker {
                 let fitting: Vec<TypeId> = parts.into_iter().filter(|part| self.would_fit(*part, taken)).collect();
                 !fitting.is_empty() && fitting.into_iter().all(|part| self.loses(part, taken, seen))
             }
+            (Type::Param(param), _) if seen.kind == LostKind::Tuple => {
+                self.types.constraint(param).is_some_and(|bound| self.loses(bound, taken, seen))
+            }
+            // A tuple whose length is not fixed is laid out as an array.
+            (Type::Tuple { shape, .. }, Type::Array { readonly: false, .. })
+                if seen.kind == LostKind::Tuple && shape.is_fixed() =>
+            {
+                true
+            }
             (Type::Tuple { elements: own, .. }, Type::Tuple { elements: asked, .. }) if own.len() == asked.len() => {
                 own.into_iter().zip(asked).any(|(own, asked)| self.loses(own, asked, seen))
             }
@@ -195,7 +288,9 @@ impl Checker {
         for at in 0..own.params.len().min(asked.params.len()) {
             let (gives, takes) = (&asked.params[at], &own.params[at]);
             let (mut gives_ty, mut takes_ty) = (gives.ty, takes.ty);
-            if gives.rest != takes.rest {
+            // The call makes the array of a rest parameter.
+            let is_made = seen.kind == LostKind::Tuple && gives.rest && takes.rest && self.is_array(takes_ty);
+            if gives.rest != takes.rest || is_made {
                 gives_ty = if gives.rest { self.element_of(gives_ty) } else { gives_ty };
                 takes_ty = if takes.rest { self.element_of(takes_ty) } else { takes_ty };
             }
@@ -214,6 +309,11 @@ impl Checker {
         }
         let map = crate::relate::given_by(&mut self.types, own, asked);
         self.types.substitute_signature(&Signature { type_params: Vec::new(), ..own.clone() }, &map)
+    }
+
+    fn is_array(&mut self, ty: TypeId) -> bool {
+        let ty = self.types.expand(ty);
+        matches!(self.types.get(ty), Type::Array { .. })
     }
 
     /// Whether the values of `ty` hold no other value: a number, a text, `undefined`.

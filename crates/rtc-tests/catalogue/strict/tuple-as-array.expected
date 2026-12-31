@@ -1,0 +1,9 @@
+error[strict::tuple-as-array]: an array that can be written does not take a tuple
+ --> src/main.ts:5:17
+  |
+5 | console.log(sum(pair));
+  |                 ^^^^ '[number, number]' given as 'number[]'
+  |
+  = help: Give a new array, as `[...pair]`, or ask for a `readonly` array.
+
+1 error

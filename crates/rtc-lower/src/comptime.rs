@@ -56,8 +56,8 @@ pub struct Evaluated {
     /// Whether the result is the text of a call of `protobuf.schema`, the one at `node`. The program gets the fields of the
     /// message in its place.
     pub is_schema: bool,
-    /// The function that gives the promise for which the build waits before it calls this one, for the pages of a route
-    ///. Their text is not of the program.
+    /// The function that gives the promise for which the build waits before it calls this one, for the pages of a route.
+    /// Their text is not of the program.
     pub start: Option<String>,
 }
 
