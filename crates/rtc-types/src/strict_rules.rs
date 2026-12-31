@@ -24,11 +24,14 @@ pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic
     let mut out = Vec::new();
     let (mut scratch, functions) = (None, std::cell::OnceCell::new());
     // A declaration file declares the library's types; the rules are for the program's code.
-    for module in program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")) {
+    let modules: Vec<_> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
+    let dotted: Vec<Option<Module>> = modules.iter().map(|m| crate::literal_members::dotted(&m.ast)).collect();
+    for (module, dotted) in modules.into_iter().zip(&dotted) {
+        let ast = dotted.as_ref().unwrap_or(&module.ast);
         let mut rules = Rules::new((program, &functions), module.file, &module.name, texts[module.file]);
         rules.scratch = scratch;
-        rules.module_level(&module.ast);
-        walk_module(&mut rules, &module.ast);
+        rules.module_level(ast);
+        walk_module(&mut rules, ast);
         scratch = rules.scratch.take();
         let items: Vec<(u32, u32)> =
             module.ast.body.iter().map(|item| (offset(item.span().lo), offset(item.span().hi))).collect();

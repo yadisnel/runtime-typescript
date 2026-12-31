@@ -1,27 +1,29 @@
 //! The place that a stack gives to an expression, which is the one that V8 gives (`contracts/stack-format.md`).
 
-use rtc_swc::ast::{Callee, Expr, MemberProp, OptChainBase, SuperProp, TsTypeParamInstantiation};
+use rtc_swc::ast::{Callee, Expr, MemberExpr, MemberProp, OptChainBase, SuperProp, TsTypeParamInstantiation};
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 /// The two characters of the `?.` before the arguments of a call.
 const OPTIONAL: u32 = 2;
 
-/// The start of the name that `prop` writes.
-fn name_in(prop: &MemberProp) -> Option<BytePos> {
-    if let MemberProp::Ident(name) = prop { Some(name.span.lo) } else { None }
+/// The start of the name that `member` writes after a dot. One in brackets, which the checker leaves as a name too, is
+/// not the end of the member: its `]` is.
+fn name_in(member: &MemberExpr) -> Option<BytePos> {
+    let MemberProp::Ident(name) = &member.prop else { return None };
+    (name.span.hi == member.span.hi).then_some(name.span.lo)
 }
 
 /// The start of the name that `expr` ends in: that of `b` in `a.b`.
 fn name_of(expr: &Expr) -> Option<BytePos> {
     match expr {
         Expr::Ident(name) => Some(name.span.lo),
-        Expr::Member(member) => name_in(&member.prop),
+        Expr::Member(member) => name_in(member),
         Expr::SuperProp(member) => match &member.prop {
             SuperProp::Ident(name) => Some(name.span.lo),
             SuperProp::Computed(_) => None,
         },
         Expr::OptChain(chain) => match &*chain.base {
-            OptChainBase::Member(member) => name_in(&member.prop),
+            OptChainBase::Member(member) => name_in(member),
             OptChainBase::Call(_) => None,
         },
         Expr::TsNonNull(inner) => name_of(&inner.expr),

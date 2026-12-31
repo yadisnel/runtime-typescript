@@ -144,6 +144,7 @@ mod literal_candidates;
 mod literal_freshness;
 mod literal_indexes;
 mod literal_keys;
+mod literal_members;
 mod loop_types;
 mod mapped_inference;
 mod mapped_relations;

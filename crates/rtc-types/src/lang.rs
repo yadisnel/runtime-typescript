@@ -237,6 +237,7 @@ pub(crate) struct Members {
 pub(crate) fn link(program: &mut Program) {
     // The class of a global that the program names may be in a module that nothing imports.
     program.join_unused();
+    program.modules.iter_mut().for_each(|module| crate::literal_members::after_dots(&mut module.ast));
     let constants = crate::arities::constants(program);
     let mut modules = program.take_modules();
     crate::global_object::change(program, &mut modules);
