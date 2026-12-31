@@ -12,7 +12,7 @@ import { close, type Element, inside, Place, put } from "./elements.ts";
 import { fail } from "./failures.ts";
 import { keeping, valuesOf } from "./hot.ts";
 import { restore, tell, written } from "./kept.ts";
-import { Mismatch, onError, own, root, untrack } from "./signals.ts";
+import { Mismatch, onError, own, root, Suspended, untrack } from "./signals.ts";
 import { LANGUAGE, say } from "./texts.ts";
 
 export const TAG = "rt-island";
@@ -77,7 +77,12 @@ function mount(
       end = dispose;
       const island = own();
       [island.key, island.value] = [LANGUAGE, textsOf(node)[0]];
-      onError((error) => fail(node, error));
+      onError((error) => {
+        // What waits without a `Suspense` around has nothing in its place.
+        if (!(error instanceof Suspended)) {
+          fail(node, error);
+        }
+      });
       const place = new Place(node, isWritten ? node.firstChild : null, isWritten);
       const show = (): void => put(place, inside(node, render));
       untrack(isDevelopment ? () => keeping(node, values, show) : show);

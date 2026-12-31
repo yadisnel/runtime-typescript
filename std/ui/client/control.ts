@@ -1,9 +1,11 @@
 // The components of `rt:ui` in the browser: those that choose, repeat, wait and handle errors.
 import { type DomNode, document } from "./dom.ts";
-import { child, clear, type Element, Live, Place, put, View } from "./elements.ts";
+import { called, child, clear, type Element, Live, Place, put, View } from "./elements.ts";
 import {
   computed,
   effect,
+  errorOf,
+  Mismatch,
   onCleanup,
   onError,
   type Owner,
@@ -204,7 +206,7 @@ export function Match<T>(props: { when: T; children: Element }): Element {
 export function Dynamic<P extends object>(props: { component: Component<P> } & P): Element {
   return new Live(() => {
     const { component } = props;
-    return untrack(() => component(props));
+    return called(() => component(props), (given) => given);
   });
 }
 
@@ -261,8 +263,23 @@ export function ErrorBoundary(props: ErrorBoundaryProps): Element {
   return new View((to) => {
     const [error, setError] = signal<Error | null>(null);
     const inside = own().inner();
-    owned(inside, () => onError((thrown) => setError(thrown)));
-    const content = new View((place) => owned(inside, () => put(place, props.children)));
+    owned(inside, () => onError((thrown) => {
+      if (thrown instanceof Suspended) {
+        // It is of the `Suspense` around.
+        throw thrown;
+      }
+      setError(thrown);
+    }));
+    const content = new View((place) => owned(inside, () => {
+      try {
+        put(place, props.children);
+      } catch (thrown) {
+        if (thrown instanceof Mismatch) {
+          throw thrown;
+        }
+        inside.fail(errorOf(thrown));
+      }
+    }));
     child(to, () => {
       const thrown = error();
       if (thrown === null) {
@@ -296,7 +313,13 @@ export function Suspense(props: { fallback: Element; children: Element }): Eleme
     owned(inside, () => put(to, props.children));
     const end = to.mark("]");
     const away = document.createElement("template");
-    const isWaiting = computed(() => waits() > 0);
+    // What the server wrote stays until the values come.
+    let isHeld = to.isWritten && untrack(waits) > 0;
+    const isWaiting = computed(() => {
+      const isEmpty = waits() === 0;
+      isHeld = isHeld && !isEmpty;
+      return !isEmpty && !isHeld;
+    });
     effect(() => {
       const isAway = isWaiting();
       const parent = isAway ? away : start.parentNode;

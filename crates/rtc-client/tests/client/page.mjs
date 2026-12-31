@@ -32,6 +32,7 @@ export class Node {
   }
 
   insertBefore(node, next) {
+    node.parentNode?.removeChild(node);
     node.parentNode = this;
     this.childNodes.splice(next === null ? this.childNodes.length : this.childNodes.indexOf(next), 0, node);
     return node;
@@ -67,6 +68,8 @@ export class Element extends Node {
   namespaceURI = "http://www.w3.org/1999/xhtml";
   /** What someone put in the field; none while its attributes say it. */
   put = { value: null, checked: null, selected: null };
+  /** Whether a video has no sound. Its attribute says it only when the page comes with it. */
+  muted = false;
   #attributes = new Map();
 
   constructor(localName) {
@@ -130,6 +133,8 @@ export class Element extends Node {
   set value(value) {
     if (this.localName === "select") {
       this.querySelectorAll("option").forEach((option) => (option.put.selected = option.value === value));
+    } else if (this.getAttribute("type") === "range") {
+      this.put.value = String(Math.min(Number(value), Number(this.getAttribute("max") ?? 100)));
     } else {
       this.put.value = value;
     }
@@ -149,6 +154,13 @@ export class Element extends Node {
 
   get selected() {
     return this.put.selected ?? this.hasAttribute("selected");
+  }
+
+  set selected(isSelected) {
+    if (isSelected && this.parentNode?.localName === "select") {
+      this.parentNode.querySelectorAll("option").forEach((option) => (option.put.selected = false));
+    }
+    this.put.selected = isSelected;
   }
 }
 

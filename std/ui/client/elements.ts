@@ -2,10 +2,11 @@
 // takes the node that the server wrote; after that, and on a page without it, it makes the node.
 import { declaration, isAttribute, safeUrls, safeValue } from "../escape.ts";
 import type { StyleProperties } from "../style.ts";
+import { Asked } from "./asked.ts";
 import { document, type DomElement, type DomField, type DomNode, type DomText } from "./dom.ts";
 import { fail } from "./failures.ts";
 import { isChanged } from "./kept.ts";
-import { effect, Mismatch, onCleanup, untrack } from "./signals.ts";
+import { effect, Mismatch, onCleanup, own, owned, signal, Suspended, untrack } from "./signals.ts";
 
 export const ELEMENT = 1;
 const TEXT = 3;
@@ -214,6 +215,20 @@ function take(to: Place, value: Element): void {
   }
 }
 
+/** Leaves what the server wrote for a value that the browser has to wait for; the comment that ends it. */
+function pass(to: Place): DomNode {
+  let depth = 0;
+  for (let node = to.next; node !== null; node = node.nextSibling) {
+    const data = node.nodeType === COMMENT ? (node as DomText).data : "";
+    if (data === END && depth === 0) {
+      to.next = node.nextSibling;
+      return node;
+    }
+    depth += data === START ? 1 : data === END ? -1 : 0;
+  }
+  throw mismatch(`<!--${END}-->`, null);
+}
+
 /** A value, which is put again each time that what it reads changes. */
 export function child(to: Place, read: () => Element): void {
   const start = to.mark(START);
@@ -222,7 +237,15 @@ export function child(to: Place, read: () => Element): void {
   let hadText = false;
   effect(() => {
     const { nextSibling, parentNode } = start;
-    const value = inside(parentNode, read);
+    let value: Element;
+    try {
+      value = inside(parentNode, read);
+    } catch (error) {
+      if (end === null && error instanceof Suspended) {
+        end = pass(to);
+      }
+      throw error;
+    }
     const isPlain = isText(value);
     if (end === null) {
       take(to, value);
@@ -249,39 +272,108 @@ function written(value: Element): string {
 
 /** The text of an element that holds nothing else. */
 export function texts(inside: Place, read: () => Element): void {
-  const node = inside.parent;
+  const node = inside.parent as DomElement;
   let last = inside.isWritten ? node.textContent : null;
+  let isFirst = true;
   effect(() => {
     const value = written(read());
     if (value !== last) {
       node.textContent = value;
       last = value;
+      // Once a person writes in it, its text is only what it begins with.
+      if (!isFirst && node.localName === "textarea" && (node as DomField).value !== value) {
+        (node as DomField).value = value;
+      }
     }
+    isFirst = false;
   });
   inside.next = null;
 }
 
+/** What `run` gives, once the value that `first` waits for is there. */
+function later(run: () => Element, first: Suspended): Element {
+  const [turn, setTurn] = signal(0);
+  let thrown: Suspended | null = first;
+  const wait = (waits: Suspended): Suspended => {
+    waits.until.then(() => setTurn((count) => count + 1));
+    return waits;
+  };
+  return new Live(() => {
+    turn();
+    const waits = thrown;
+    thrown = null;
+    if (waits !== null) {
+      throw wait(waits);
+    }
+    try {
+      return run();
+    } catch (error) {
+      throw error instanceof Suspended ? wait(error) : error;
+    }
+  });
+}
+
+/** Calls a component, and gives `use` what it shows. */
+export function called<T>(call: () => Element, use: (given: Element) => T): T {
+  const keeper = own();
+  const owner = keeper.inner();
+  onCleanup(() => owner.end());
+  const asked = new Asked(keeper);
+  const run = (): Element => asked.run(call);
+  return owned(owner, () => {
+    let given: Element;
+    try {
+      given = run();
+    } catch (error) {
+      if (!(error instanceof Suspended)) {
+        throw error;
+      }
+      // What it made before it waited is of no use.
+      owner.end();
+      given = later(run, error);
+    }
+    return use(given);
+  });
+}
+
 /** What a component gives. Its own reads do not run it again: the ones of its elements do. */
 export function component(to: Place, call: () => Element): void {
-  const given = inside(to.parent, () => untrack(call));
-  if (given instanceof Live) {
-    put(to, given);
-    return;
+  called(
+    () => inside(to.parent, call),
+    (given) => {
+      if (given instanceof Live) {
+        put(to, given);
+        return;
+      }
+      to.mark(START);
+      untrack(() => put(to, given));
+      to.mark(END);
+    },
+  );
+}
+
+/** The state of an element that its attribute says only when the element comes to the page. */
+function change(node: DomField, name: string, value: AttributeValue): void {
+  if (name === "value") {
+    const text = String(value ?? "");
+    if (node.value !== text) {
+      node.value = text;
+    }
+  } else if (name === "checked") {
+    node.checked = value === true;
+  } else if (name === "selected") {
+    node.selected = value === true;
+  } else if (name === "muted") {
+    node.muted = value === true;
   }
-  to.mark(START);
-  untrack(() => put(to, given));
-  to.mark(END);
 }
 
 export function write(node: DomElement, name: string, value: AttributeValue): void {
-  if (name === "value" || name === "checked") {
-    const field = node as DomField;
-    if (name === "checked") {
-      field.checked = value === true;
-    } else if (field.value !== String(value ?? "")) {
-      field.value = String(value ?? "");
-    }
-  }
+  change(node as DomField, name, value);
+  say(node, name, value);
+}
+
+function say(node: DomElement, name: string, value: AttributeValue): void {
   if (value === null || value === undefined || value === false) {
     node.removeAttribute(name);
   } else {
@@ -297,13 +389,17 @@ export function attribute(inside: Place, name: string, read: () => AttributeValu
   const node = inside.parent as DomElement;
   // `tell` says it to the island, once it listens.
   let isKept = inside.isWritten && (name === "value" || name === "checked") && isChanged(node);
+  // An option knows only by its list whether a person chose it.
+  let isSaid = inside.isWritten && (name === "selected" || name === "muted");
   effect(() => {
     const value = read();
-    if (isKept) {
-      isKept = false;
-    } else {
+    if (isSaid) {
+      say(node, name, value);
+    } else if (!isKept) {
       write(node, name, value);
     }
+    isKept = false;
+    isSaid = false;
   });
 }
 

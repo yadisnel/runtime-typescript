@@ -49,7 +49,9 @@ export interface DomField extends DomElement {
   value: string;
   checked: boolean;
   /** Of an option. */
-  readonly selected: boolean;
+  selected: boolean;
+  /** Of a sound or a video. */
+  muted: boolean;
 }
 
 export interface DomForm extends DomElement {
@@ -181,6 +183,7 @@ export declare const IntersectionObserver: new (seen: (all: readonly Seen[]) => 
 /** What reads and writes of an object do. */
 export interface Traps {
   get(target: object, key: string | symbol): unknown;
+  has(target: object, key: string | symbol): boolean;
   set(target: object, key: string | symbol, value: unknown): boolean;
   deleteProperty(target: object, key: string | symbol): boolean;
   ownKeys(target: object): readonly (string | symbol)[];
@@ -189,6 +192,7 @@ export interface Traps {
 export declare const Proxy: new (target: object, traps: Traps) => object;
 export declare const Reflect: {
   get(target: object, key: string | symbol): unknown;
+  has(target: object, key: string | symbol): boolean;
   set(target: object, key: string | symbol, value: unknown): boolean;
   deleteProperty(target: object, key: string | symbol): boolean;
   ownKeys(target: object): readonly (string | symbol)[];

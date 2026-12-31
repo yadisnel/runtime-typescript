@@ -128,6 +128,8 @@ impl<'f> Elements<'f> {
             }
         }
         let mut children = None;
+        // A field takes its value as its type and its limits say.
+        all.sort_by_key(|(name, _)| is_state(name));
         for (prop, source) in all {
             if prop == CHILDREN {
                 children = Some(plain(source));
@@ -267,6 +269,11 @@ fn plain(source: Source) -> Expr {
     }
 }
 
+/// Whether an attribute says only the first state of an element, which has the later ones in a property.
+fn is_state(name: &str) -> bool {
+    matches!(name, "value" | "checked" | "muted")
+}
+
 fn write_attribute(body: &mut Body<'_>, prop: &str, source: Source) {
     let how = jsx_html::written(prop);
     let name = jsx_html::attribute(prop);
@@ -281,8 +288,7 @@ fn write_attribute(body: &mut Body<'_>, prop: &str, source: Source) {
         Source::Text(text) => Some(text.as_str()).filter(|text| !(is_url && text.contains(':'))),
         Source::Value(_) => None,
     };
-    let is_state = matches!(name.as_str(), "value" | "checked");
-    if let Some(fixed) = fixed.filter(|_| !is_state) {
+    if let Some(fixed) = fixed.filter(|_| !is_state(&name)) {
         return body.call("fixed", vec![tree::text(&name), tree::text(fixed)]);
     }
     let read = tree::giving(&[], plain(source));

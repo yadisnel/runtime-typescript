@@ -58,6 +58,8 @@ function onError(f: (error: Error) => void): void;
 What the owner does with an error of its effects. Without one, the error goes to the owner around it, and from the island
 to `reportError`.
 
+A component that throws when it is put in the page, or whose `onMount` throws, gives its error to the owner around it too.
+
 An effect runs after the code that changes its signals, once for all of them. An effect that reads a value of a `computed`
 runs only when that value changes.
 
@@ -78,6 +80,10 @@ does not go back to the first value of its component. When the island starts, ea
 and `change`, so a handler that copies the field to a signal has the value that the page shows. A field that nobody
 touched gets no event.
 
+The state that a person can change is in a property of the element and not in its attribute: `value` of a field, the text of
+a `textarea`, `checked`, `selected` and `muted`. The runtime writes both, so a signal that changes later has its value in
+the page, whatever the person did before.
+
 An island that is ready has the attribute `data-r`, and gets the event `rt:ready`, which bubbles.
 
 ## Code that changes under `rt dev`
@@ -92,7 +98,8 @@ interactive ends, and its new code makes it again with these values:
 - A field that the person changed has the same text, tick or option when the new code has one of the same element, `type`
   and `name` in the same order. A browser gives a file only to a person, so a field of type `file` is empty.
 
-Only a value that could be a prop is kept, so a signal with a function or an object of a class begins again. An island that
+Only a value that could be a prop is kept, so a signal with a function or an object of a class begins again. So do
+those of a component that waits for a value in its body. An island that
 waits for its strategy takes the new code when it starts.
 
 ## Values that go through the network

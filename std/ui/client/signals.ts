@@ -86,7 +86,7 @@ export class Owner {
   }
 }
 
-function errorOf(thrown: unknown): Error {
+export function errorOf(thrown: unknown): Error {
   return thrown instanceof Error ? thrown : new Error(String(thrown));
 }
 
@@ -109,7 +109,7 @@ class Cell {
   read(): void {
     this.refresh();
     const now = reader;
-    if (now !== null && !now.#sources.includes(this)) {
+    if (now !== null && !this.#readers.has(now)) {
       now.#sources.push(this);
       this.#readers.add(now);
     }
@@ -174,6 +174,14 @@ class Cell {
       source.#readers.delete(this);
     }
   }
+
+  /** Leaves what it reads until somebody asks for its value again. */
+  rest(): void {
+    if (this.#readers.size === 0) {
+      this.leave();
+      this.#state = DIRTY;
+    }
+  }
 }
 
 /** What reads signals now. */
@@ -182,6 +190,8 @@ let owner: Owner | null = null;
 /** The effects that wait for their turn. */
 let waiting: Cell[] = [];
 let isScheduled = false;
+/** How many `batch` are one inside another now. */
+let batches = 0;
 
 function schedule(effect: Cell): void {
   waiting.push(effect);
@@ -276,6 +286,8 @@ export function computed<T>(f: () => T): () => T {
     },
     false,
   );
+  // What it reads may last longer than the island.
+  onCleanup(() => cell.rest());
   return () => {
     cell.read();
     if (known === null) {
@@ -316,8 +328,14 @@ export function effect(f: () => void | (() => void)): void {
 
 /** Runs `f`, and the effects of all that it changed before it returns. */
 export function batch<T>(f: () => T): T {
-  const given = f();
-  if (reader === null) {
+  batches += 1;
+  let given: T;
+  try {
+    given = f();
+  } finally {
+    batches -= 1;
+  }
+  if (reader === null && batches === 0) {
     flush();
   }
   return given;
@@ -341,10 +359,24 @@ export function onCleanup(f: () => void): void {
 /** Runs `f` once, when the elements of the component are in the page. */
 export function onMount(f: () => void | (() => void)): void {
   const inside = owner;
+  let isGone = false;
+  onCleanup(() => {
+    isGone = true;
+  });
   queueMicrotask(() => {
-    const end = owned(inside, f);
-    if (typeof end === "function") {
-      inside?.add(end);
+    if (isGone) {
+      return;
+    }
+    try {
+      const end = owned(inside, f);
+      if (typeof end === "function") {
+        inside?.add(end);
+      }
+    } catch (error) {
+      if (inside === null) {
+        throw error;
+      }
+      inside.fail(errorOf(error));
     }
   });
 }

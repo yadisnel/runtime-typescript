@@ -1,4 +1,5 @@
 // The data that a component waits for, in the browser. It is asked for again when what `source` reads changes.
+import { requests } from "./calls.ts";
 import { effect, signal, Suspended, untrack } from "./signals.ts";
 
 export interface ResourceState {
@@ -9,11 +10,32 @@ export interface ResourceState {
 
 export type Resource<T> = [get: () => T, state: ResourceState];
 
+/** What a call of `resource` was given. */
+interface Asked<T, S> {
+  readonly source: () => S;
+  readonly fetcher: (source: S) => Promise<T>;
+}
+
+/** A resource, and what takes the arguments of the same call when its component is called again. */
+interface Made<T, S> {
+  readonly given: Resource<T>;
+  readonly follow: (asked: Asked<T, S>) => void;
+}
+
+export function resource<T, S>(source: () => S, fetcher: (source: S) => Promise<T>): Resource<T> {
+  const asked = { source, fetcher };
+  const made = requests()?.take<Made<T, S>>(() => make(asked), ({ follow }) => follow(asked));
+  return (made ?? make(asked)).given;
+}
+
 /**
  * One request is on its way, and at most another one waits for its end: however many times it is asked for again, the value
  * comes from a request that started after.
  */
-export function resource<T, S>(source: () => S, fetcher: (source: S) => Promise<T>): Resource<T> {
+function make<T, S>(first: Asked<T, S>): Made<T, S> {
+  const [asked, setAsked] = signal(first);
+  /** The new source gives what the one before gave, whose request is on its way or has ended. */
+  let isSame = false;
   const [known, setKnown] = signal<{ value: T } | null>(null);
   const [error, setError] = signal<Error | undefined>(undefined);
   const [isLoading, setLoading] = signal(true);
@@ -27,6 +49,7 @@ export function resource<T, S>(source: () => S, fetcher: (source: S) => Promise<
     const own = turn;
     let given: { value: T } | Error;
     try {
+      const { source, fetcher } = untrack(asked);
       given = { value: await fetcher(untrack(source)) };
     } catch (thrown) {
       given = thrown instanceof Error ? thrown : new Error(`A request threw ${String(thrown)}`);
@@ -65,7 +88,11 @@ export function resource<T, S>(source: () => S, fetcher: (source: S) => Promise<
     return next;
   };
   effect(() => {
-    source();
+    asked().source();
+    if (isSame) {
+      isSame = false;
+      return;
+    }
     turn += 1;
     next = null;
     untrack(start);
@@ -81,5 +108,9 @@ export function resource<T, S>(source: () => S, fetcher: (source: S) => Promise<
     }
     return now.value;
   };
-  return [get, { loading: isLoading, error, refetch }];
+  const follow = (again: Asked<T, S>): void => {
+    isSame = true;
+    setAsked(again);
+  };
+  return { given: [get, { loading: isLoading, error, refetch }], follow };
 }

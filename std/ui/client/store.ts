@@ -67,20 +67,30 @@ export function store<T extends object>(initial: T): [state: T, set: SetStoreFun
         of(key).read();
         return watched(Reflect.get(target, key));
       },
+      has(target, key) {
+        of(key).read();
+        return Reflect.has(target, key);
+      },
       set(target, key, value) {
         check();
         const before = Reflect.get(target, key);
+        const isNew = !Reflect.has(target, key);
         const keys = Reflect.ownKeys(target).length;
         const length = Array.isArray(target) ? target.length : 0;
         const isSet = Reflect.set(target, key, value);
-        if (!Object.is(before, value)) {
+        if (isNew || !Object.is(before, value)) {
           all.get(key)?.add();
         }
         if (Reflect.ownKeys(target).length !== keys) {
           all.get(KEYS)?.add();
         }
         if (Array.isArray(target) && target.length !== length) {
-          all.get("length")?.add();
+          if (key !== "length") {
+            all.get("length")?.add();
+          }
+          for (let place = target.length; place < length; place += 1) {
+            all.get(String(place))?.add();
+          }
         }
         return isSet;
       },
