@@ -1,9 +1,9 @@
-//! The module graph: reachability from the entry points, ECMAScript post-order, cycles,
-//! server-only modules, `module::server-in-client` and `module::tdz-certain`.
+//! The module graph: reachability from the entry points, ECMAScript post-order, cycles
+//! and `module::tdz-certain`.
 
 use rtc_resolve::codes;
 use rtc_resolve::entries::entries;
-use rtc_resolve::graph::{Graph, build, server_in_client};
+use rtc_resolve::graph::{Graph, build};
 use rtc_resolve::provider::MemoryProvider;
 use rtc_resolve::rules::Context;
 
@@ -128,29 +128,6 @@ fn modules_initialize_in_post_order_and_cycles_are_found() {
 }
 
 #[test]
-fn server_modules_are_marked_and_kept_out_of_client_code() {
-    let g = graph(&[
-        (
-            "src/main.ts",
-            "import { Island } from \"./island\";\nimport { save } from \"./data.server\";\nexport { Island, save };\n",
-        ),
-        ("src/island.tsx", "import { load } from \"./helper\";\nexport const Island = () => load();\n"),
-        ("src/helper.ts", "import { load } from \"./data.server\";\nexport { load };\n"),
-        ("src/data.server.ts", "export function load() { return 1; }\nexport function save() {}\n"),
-    ]);
-    let server = g.modules.iter().find(|m| m.path == "src/data.server.ts").expect("the server module");
-    assert!(server.server_only);
-    let island = g.modules.iter().position(|m| m.path == "src/island.tsx").expect("the island");
-    let found = server_in_client(&g, &[island], &|_, _| false);
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!((found[0].code, found[0].module.as_str()), (codes::SERVER_IN_CLIENT, "src/helper.ts"));
-    assert!(server_in_client(&g, &[island], &|_, _| true).is_empty(), "044 may allow an import");
-    let main = g.modules.iter().position(|m| m.path == "src/main.ts").expect("main");
-    assert!(server_in_client(&g, &[], &|_, _| false).is_empty());
-    assert_eq!(server_in_client(&g, &[main], &|_, _| false).len(), 2, "main and helper import it");
-}
-
-#[test]
 fn a_certain_read_before_initialization_is_reported() {
     let g = graph(&[
         ("src/main.ts", "import \"./a\";\n"),
@@ -259,18 +236,6 @@ fn an_entry_that_another_entry_imports_runs_once() {
     assert_eq!(g.entries.len(), 3);
     assert_eq!(paths(&g, &g.order), ["src/routes/index.tsx", "src/main.ts", "src/self.server.ts"]);
     assert_eq!(paths(&g, &g.cycles[0]), ["src/self.server.ts"], "a module that imports itself");
-}
-
-#[test]
-fn islands_reached_twice_are_walked_once() {
-    let g = graph(&[
-        ("src/main.ts", "import \"./i\";\n"),
-        ("src/i.tsx", "import \"./j\";\nimport type { T } from \"./t.server\";\nimport \"./gone\";\n"),
-        ("src/j.ts", "import \"./i\";\n"),
-        ("src/t.server.ts", "export type T = 1;\n"),
-    ]);
-    let island = g.modules.iter().position(|m| m.path == "src/i.tsx").expect("island");
-    assert!(server_in_client(&g, &[island, island], &|_, _| false).is_empty(), "a type import does not ship");
 }
 
 #[test]

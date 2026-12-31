@@ -57,7 +57,7 @@ const ELSEWHERE: [(Code, &str, &str); 55] = [
     (Code::ModulePackageCycle, "crates/rt-cli/tests/packages/workspaces.rs", "module::package-cycle"),
     (Code::ModuleRtxExperimental, "crates/rt-cli/tests/rtx.rs", "module::rtx-experimental"),
     (Code::ModuleRtxStable, "crates/rt-cli/tests/rtx.rs", "module::rtx-stable"),
-    (Code::ModuleServerInClient, "crates/rtc-resolve/tests/graph.rs", "codes::SERVER_IN_CLIENT"),
+    (Code::ModuleServerInClient, "crates/rt-project/tests/islands/server.rs", "Code::ModuleServerInClient"),
     (Code::ProjectLock, "crates/rt-pkg/tests/lock.rs", "project::lock"),
     (Code::ProjectManifest, "crates/rt-project/tests/manifest.rs", "project::manifest"),
     (Code::ProjectTsconfigDrift, "crates/rt-cli/tests/check.rs", "project::tsconfig-drift"),

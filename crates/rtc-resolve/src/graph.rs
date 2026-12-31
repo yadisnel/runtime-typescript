@@ -1,6 +1,6 @@
 //! The module graph: the modules reachable from the entry points, parsed, their imports
-//! resolved, the order in which they initialize (ECMAScript's post-order over value imports), the import cycles, the
-//! server-only modules and the reads of `module::tdz-certain`.
+//! resolved, the order in which they initialize (ECMAScript's post-order over value imports), the import cycles and
+//! the reads of `module::tdz-certain`.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
@@ -44,8 +44,6 @@ pub struct GraphModule {
     pub kind: TargetKind,
     /// Its entry kind, for an entry point.
     pub entry: Option<EntryKind>,
-    /// Whether it is a `*.server.ts` module, which never reaches client code.
-    pub server_only: bool,
     /// Its bytes.
     pub source: Vec<u8>,
     /// Its syntax tree, when it parsed.
@@ -189,17 +187,8 @@ fn add(
     queue: &mut VecDeque<usize>,
 ) -> usize {
     *ids.entry((root.clone(), path.clone())).or_insert_with(|| {
-        let server_only = path.ends_with(".server.ts");
-        let module = GraphModule {
-            root,
-            path,
-            kind,
-            entry: None,
-            server_only,
-            source: Vec::new(),
-            program: None,
-            imports: Vec::new(),
-        };
+        let module =
+            GraphModule { root, path, kind, entry: None, source: Vec::new(), program: None, imports: Vec::new() };
         graph.modules.push(module);
         queue.push_back(graph.modules.len() - 1);
         graph.modules.len() - 1
@@ -524,45 +513,6 @@ fn tdz_reads(graph: &Graph) -> Vec<GraphDiagnostic> {
                     index: id,
                     start: read.start,
                     end: read.end,
-                });
-            }
-        }
-    }
-    found
-}
-
-/// The imports of server-only modules that client code reaches: from the island modules through value
-/// imports, every import of a `*.server.ts` module that `allowed` does not accept (`allowed` accepts its queries, actions and
-/// streams) is `module::server-in-client`.
-pub fn server_in_client(
-    graph: &Graph,
-    islands: &[usize],
-    allowed: &dyn Fn(&GraphModule, &Edge) -> bool,
-) -> Vec<GraphDiagnostic> {
-    let mut seen = vec![false; graph.modules.len()];
-    let mut queue: VecDeque<usize> = islands.iter().copied().collect();
-    let mut found = Vec::new();
-    while let Some(id) = queue.pop_front() {
-        if std::mem::replace(&mut seen[id], true) {
-            continue;
-        }
-        let module = &graph.modules[id];
-        for edge in module.imports.iter().filter(|e| e.kind == ImportKind::Value) {
-            let Some(target) = edge.target else { continue };
-            if !graph.modules[target].server_only {
-                queue.push_back(target);
-            } else if !allowed(module, edge) {
-                let message = format!(
-                    "{} imports {}, which runs only on the server, into code that reaches the browser",
-                    module.path, graph.modules[target].path
-                );
-                found.push(GraphDiagnostic {
-                    code: codes::SERVER_IN_CLIENT,
-                    message,
-                    module: module.path.clone(),
-                    index: id,
-                    start: edge.start,
-                    end: edge.end,
                 });
             }
         }
