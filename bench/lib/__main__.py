@@ -21,6 +21,7 @@ import scenarios
 import servers
 import slowdown
 import special
+import tools
 import stats
 
 MOST_REPEATS = 3
@@ -69,6 +70,11 @@ def measured(asked, target: servers.Target, client, cpus: list[int], made: dict)
             return special.prepare_ms(list(target.command), cpus, os.environ["DATABASE_URL"])
         if name == "locales":
             return special.growth(pathlib.Path(target.command[0]))
+        if name == "tools":
+            rt, folder = target.command
+            return tools.times(rt, pathlib.Path(folder), cpus, 1 if asked.smoke else None)
+        if name == "resolver":
+            return special.resolve_ms(list(target.command), cpus)
         log = pathlib.Path(os.devnull) if scenarios.ALL[name].writes_much else LOG
         with servers.running(target, cpus, log) as (process, startup_ms):
             if name == "slow-clients":

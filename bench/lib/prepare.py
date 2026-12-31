@@ -9,6 +9,7 @@ import tarfile
 import zipfile
 
 import special
+import tools
 
 ONLINE = {"CARGO_NET_OFFLINE": "false"}
 # The bytes of the file that `limits` reads.
@@ -179,6 +180,20 @@ def queries(root: pathlib.Path) -> dict:
     return {"command": [str(rt), "sql", "prepare", "-C", str(copy)], "version": output([rt, "--version"], root)}
 
 
+def projects(root: pathlib.Path) -> dict:
+    """rt, and the projects that its commands are measured with."""
+    rt, folder = installed(root), root / "target/bench/tools"
+    tools.make(root, rt, folder)
+    return {"command": [str(rt), str(folder)], "version": output([rt, "--version"], root)}
+
+
+def resolver(root: pathlib.Path) -> dict:
+    """The choice of the versions of a graph of packages."""
+    output(["cargo", "build", "--release", "--locked", "-p", "rt-pkg", "--example", "resolve_bench"], root)
+    rustc = output(["rustc", "--version"], root)
+    return {"command": [str(root / "target/release/examples/resolve_bench")], "version": rustc}
+
+
 def development(root: pathlib.Path, folder: str) -> dict:
     """A project of rt under `rt dev`, with the route that `dev-cycle` saves."""
     rt, copy = copied(root, folder)
@@ -202,6 +217,8 @@ MAKERS = {
     "rt command": command,
     "rt sql": queries,
     "locales": locales,
+    "rt tools": projects,
+    "resolver": resolver,
     "limits": limits,
     "sockets": lambda root: project(root, "bench/apps/sockets"),
 }

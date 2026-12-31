@@ -23,6 +23,7 @@ import scenarios  # noqa: E402
 import servers  # noqa: E402
 import slowdown  # noqa: E402
 import special  # noqa: E402
+import tools  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location("bench_main", LIB / "__main__.py")
 bench = importlib.util.module_from_spec(SPEC)
@@ -377,6 +378,42 @@ class Harness(unittest.TestCase):
             (self.folder / name).write_bytes(bytes(size))
         metrics = self.metrics_of("locales", "locales", [str(self.folder)])
         self.assertEqual(metrics, {f"{language} KiB": 2.0 for language in special.LANGUAGES})
+
+    def test_the_resolver_says_its_own_time(self):
+        self.assertEqual(self.metrics_of("resolver", "resolver", ["echo", "12.5"]), {"resolve_ms": 12.5})
+        with self.assertRaisesRegex(loads.FailedLoad, "ended with 1"):
+            special.resolve_ms(["false"], [0])
+
+    def commands(self, answers: str) -> list[str]:
+        """A false rt that answers as `answers`, a `case` of the shell on its command, and the projects."""
+        rt = self.folder / "rt"
+        rt.write_text(f'#!/bin/sh\necho "$3 $(ls -A "$2")" >> {self.folder}/asked\ncase "$3" in {answers} esac\n')
+        rt.chmod(0o755)
+        for _, project, *_ in tools.COMMANDS:
+            (self.folder / project / tools.KEPT).mkdir(parents=True)
+        return [str(rt), str(self.folder)]
+
+    ANSWERS = (
+        "lint) echo nothing found;; check) echo no errors;; test) echo 1000 passed, 0 failed in 1.25 s;; "
+        "build) sleep 0.01;; doc) echo documentation of 3 modules;;"
+    )
+
+    def test_each_command_of_rt_is_measured_in_its_project(self):
+        metrics = self.metrics_of("tools", "rt tools", self.commands(self.ANSWERS))
+        self.assertEqual(list(metrics), [metric for metric, *_ in tools.COMMANDS])
+        self.assertEqual(metrics["suite_ms"], 1250.0)
+        self.assertGreaterEqual(metrics["pages_ms"], 10.0)
+        asked = (self.folder / "asked").read_text(encoding="utf-8").splitlines()
+        # What rt keeps is there for the commands that use it, and not for those that start from nothing.
+        self.assertIn("lint .rt", asked)
+        self.assertEqual([line for line in asked if line.startswith("doc")], ["doc "] * 3)
+
+    def test_a_command_of_rt_that_fails_is_not_measured(self):
+        for answers, reason in (("*) echo wrong; exit 3;;", "ended with 3: wrong"), ("*) echo else;;", "does not say")):
+            with self.subTest(reason), self.assertRaisesRegex(loads.FailedLoad, reason):
+                tools.times(*self.commands(answers)[:1], self.folder, [0], 1)
+            for _, project, *_ in tools.COMMANDS:
+                (self.folder / project / tools.KEPT).rmdir()
 
     def prepares(self, said: str) -> dict[str, float]:
         """The numbers of the scenario of the queries, with a command that says `said`."""

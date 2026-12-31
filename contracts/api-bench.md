@@ -195,6 +195,26 @@ A release build with the data of one language, and with that of each of ten more
 The program writes dates and amounts of money and compares texts, so the executable has all the data of its languages. Each
 one adds under 400 KiB.
 
+### `scenario tools`
+
+```ts
+The commands of rt on 8 cores, each in a project of its own
+```
+
+- `rt lint` of `examples/modules-200` takes under 300 ms, and `rt check --boundaries` of a workspace of 30 members under
+  300 ms. Each is the median of 7 runs after one that is not counted.
+- 1,000 small tests in 50 files run in under 2 s, as `rt test` says it: without the compilation.
+- `rt build` of a site of 1,000 pages of Markdown, and `rt doc` of the standard library, take under 10 s with nothing kept
+  from another time. Each is the median of 3 runs.
+
+### `scenario resolver`
+
+```ts
+The versions of 300 packages, with 10 versions each and up to 5 dependencies for each version
+```
+
+The metadata of the packages is in memory, as after the first read of a registry. The median of 21 runs is under 200 ms.
+
 ### `scenario reference`
 
 ```ts

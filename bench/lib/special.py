@@ -154,6 +154,15 @@ def prepare_ms(command: list[str], cpus: list[int], address: str) -> dict[str, f
     return {"prepare_ms": statistics.median(times)}
 
 
+def resolve_ms(command: list[str], cpus: list[int]) -> dict[str, float]:
+    """The median that the program of the graph writes."""
+    pinned = ["taskset", "-c", machine.text_of(cpus), *command]
+    ran = subprocess.run(pinned, stdout=subprocess.PIPE, text=True, check=False)
+    if ran.returncode != 0:
+        raise loads.FailedLoad(f"the resolver ended with {ran.returncode}")
+    return {"resolve_ms": float(ran.stdout)}
+
+
 def growth(folder: pathlib.Path) -> dict[str, float]:
     """What the executable of `folder` grows with each language."""
     alone = (folder / ALONE).stat().st_size

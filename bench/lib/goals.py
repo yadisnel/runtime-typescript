@@ -41,6 +41,14 @@ GOALS = {
     "command": Goal("command_ms", 20, "rt command"),
     "prepare": Goal("prepare_ms", 5000, "rt sql"),
     "locales": Goal(" KiB", 400, "locales"),
+    "tools": (
+        Goal("lint_ms", 300, "rt tools"),
+        Goal("boundaries_ms", 300, "rt tools"),
+        Goal("suite_ms", 2_000, "rt tools"),
+        Goal("pages_ms", 10_000, "rt tools"),
+        Goal("doc_ms", 10_000, "rt tools"),
+    ),
+    "resolver": Goal("resolve_ms", 200, "resolver"),
 }
 
 

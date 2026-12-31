@@ -18,6 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
 import loads  # noqa: E402
 import prepare  # noqa: E402
 import special  # noqa: E402
+import tools  # noqa: E402
 
 TOOL = '#!/bin/sh\necho "$0 $*" >> "$BENCH_CALLS"\necho "{answer}"\n'
 
@@ -190,6 +191,22 @@ class Programs(unittest.TestCase):
         queries = re.findall(r"`([^`]+)`", text)
         self.assertEqual((len(queries), len(set(queries))), (special.QUERIES, special.QUERIES))
         self.assertEqual(text.count("export async function"), special.QUERIES)
+
+    def test_the_projects_of_the_commands_are_made_again(self):
+        rt = write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))
+        write(self.root / "target/tmp/toolchain/std/rt.toml", "")
+        write(self.root / "examples/modules-200/rt.toml", "")
+        write(self.root / "examples/modules-200/.rt/old", "")
+        folder = self.root / "target/bench/tools"
+        write(folder / "old", "")
+        made = prepare.make(self.root, ["rt tools"])["rt tools"]
+        self.assertEqual(made, {"command": [str(rt), str(folder)], "version": "rt 0.1.0"})
+        self.assertFalse((folder / "old").exists() or (folder / "modules-200/.rt").exists())
+        self.assertTrue((folder / "std/rt.toml").is_file())
+        self.assertEqual(len(list((folder / "workspace/members").iterdir())), tools.MEMBERS)
+        self.assertEqual(len(list((folder / "pages/src/routes/pages").iterdir())), tools.PAGES)
+        tests = "".join(file.read_text(encoding="utf-8") for file in (folder / "suite/tests").iterdir())
+        self.assertEqual(tests.count("\ntest("), 1_000)
 
     def test_a_project_in_development_has_the_route_that_is_saved(self):
         rt = write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))

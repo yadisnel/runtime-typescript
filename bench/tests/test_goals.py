@@ -66,6 +66,11 @@ class Goals(unittest.TestCase):
         wanted = ["- es KiB of locales: under 400, met", "- ja KiB of locales: under 400, not met"]
         self.assertEqual(found, wanted)
 
+    def test_each_command_of_rt_has_its_limit(self):
+        found = goals.lines(result("tools", **{"rt tools": {"lint_ms": 299.0, "suite_ms": 2001.0}}))
+        wanted = ["- lint_ms of rt tools: under 300, met", "- suite_ms of rt tools: under 2000, not met"]
+        self.assertEqual(found, wanted)
+
     def test_a_result_without_the_program_has_no_goals(self):
         self.assertEqual(goals.lines(result("json", node={"json requests_per_second": 1.0})), [])
         self.assertEqual(goals.lines(result("reference", rt={"startup_ms": 1.0})), [])
