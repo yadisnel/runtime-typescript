@@ -1176,11 +1176,12 @@ impl Checker {
     pub(crate) fn new_instance(&mut self, new: &rtc_swc::ast::NewExpr, expected: Option<TypeId>) -> TypeId {
         self.check_type_arguments(new.type_args.as_deref());
         let callee = self.check_expr(&new.callee, None);
+        let callee = self.defined(&new.callee, callee);
         let args = new.args.as_deref().unwrap_or_default();
         let Type::Class(id) = *self.types.get(callee) else {
             // A value with construct signatures (`new (s: string) => T`) is called through them.
-            if let Some(construct) = self.construct_signatures(callee) {
-                if self.own_property(callee, crate::intern::ABSTRACT_CONSTRUCT_KEY).is_some() {
+            if let Some(construct) = self.construct_signatures(callee).or_else(|| self.union_construct(callee)) {
+                if self.makes_abstract(callee) {
                     let message = "Cannot create an instance of an abstract class.".to_owned();
                     self.report(codes::ABSTRACT, new.span, message);
                 }

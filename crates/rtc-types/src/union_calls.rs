@@ -42,6 +42,45 @@ impl Checker {
         Some(self.types.intern(Type::Object { properties: Vec::new(), calls }))
     }
 
+    /// What a `new` of a union of classes calls: the constructors of its members, when one signature answers for all.
+    pub(crate) fn union_construct(&mut self, ty: TypeId) -> Option<TypeId> {
+        let mut constructors = Vec::new();
+        for member in self.members_to_construct(ty)? {
+            constructors.push(match *self.types.get(member) {
+                Type::Class(id) => {
+                    let calls = self.classes[id as usize].constructs();
+                    self.types.intern(Type::Object { properties: Vec::new(), calls })
+                }
+                _ => self.construct_signatures(member)?,
+            });
+        }
+        let joined = self.types.union(&constructors);
+        let is_one = !matches!(self.types.get(joined), Type::Union(_));
+        (is_one || self.union_callee(&constructors).is_some()).then_some(joined)
+    }
+
+    /// Whether a `new` of a value of type `ty`, which is not a class, may be of an abstract one.
+    pub(crate) fn makes_abstract(&mut self, ty: TypeId) -> bool {
+        let members = self.members_to_construct(ty).unwrap_or_else(|| vec![ty]);
+        members.into_iter().any(|member| match *self.types.get(member) {
+            Type::Class(id) => self.classes[id as usize].is_abstract,
+            _ => self.own_property(member, crate::intern::ABSTRACT_CONSTRUCT_KEY).is_some(),
+        })
+    }
+
+    /// The members of a union, or of the one that a type parameter extends.
+    fn members_to_construct(&mut self, ty: TypeId) -> Option<Vec<TypeId>> {
+        let opened = self.types.expand(ty);
+        match self.types.get(opened).clone() {
+            Type::Union(members) => Some(members),
+            Type::Param(param) => {
+                let constraint = self.types.constraint(param).filter(|constraint| *constraint != opened)?;
+                self.members_to_construct(constraint)
+            }
+            _ => None,
+        }
+    }
+
     /// Whether a signature takes any arguments: `(...args: any[])`.
     fn takes_anything(&self, signature: &Signature) -> bool {
         let [Parameter { ty, rest: true, .. }] = signature.params.as_slice() else { return false };

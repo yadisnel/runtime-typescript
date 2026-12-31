@@ -52,9 +52,6 @@ impl FunctionCx<'_, '_> {
         let arguments =
             Arguments { args: new.args.as_deref().unwrap_or_default(), span: new.span, by_native: false, texts: None };
         let Some(of) = self.class_value(&new.callee)? else {
-            if self.cx.named(&new.callee).is_none() && !matches!(bare(&new.callee), Expr::Ident(_) | Expr::This(_)) {
-                return self.fail(new.span, "a `new` of this value");
-            }
             if self.cx.is_generic_class(self.checked(&new.callee)?) {
                 return self.fail(new.span, "a `new` of a generic class that is a value");
             }
@@ -285,10 +282,11 @@ impl FunctionCx<'_, '_> {
     /// A class as a value: a function that makes an object of it.
     pub fn constructor_value(&mut self, of: ClassRef, span: Span) -> Lower<Value> {
         let Some(key) = self.cx.key_at(of.class, span) else { return self.generic_class_value(of, span) };
-        let params = self.cx.constructor(key, span)?.own_params().to_vec();
+        let constructor = self.cx.constructor(key, span)?;
+        let signature = Signature::new(constructor.own_params().to_vec(), Type::Ptr).with_rest(constructor.rest);
         let name = format!("{}.@new", self.cx.instance(key).name);
         let is_local = of.environment.is_some();
-        self.closure_of(name, (Signature::new(params, Type::Ptr), of.environment), span, |f, params| {
+        self.closure_of(name, (signature, of.environment), span, |f, params| {
             // What the analysis does not know the class of holds its arguments for as long as the core lives.
             let (object, constructor) = f.empty_object(key, Region::Heap, span)?;
             let environment = f.env.filter(|_| is_local);

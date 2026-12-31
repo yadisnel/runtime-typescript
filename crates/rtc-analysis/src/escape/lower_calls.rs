@@ -2,7 +2,7 @@
 //! accesses to members that run an accessor.
 
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, TaggedTpl};
-use rtc_types::intern::{Predicate, Type, TypeId, well_known};
+use rtc_types::intern::{Predicate, Type, TypeId, is_construct_key, well_known};
 use rtc_types::lang_kinds::PUSH;
 
 use crate::escape::facts::{is_core_value, may_be_text};
@@ -214,6 +214,28 @@ impl<'p> Lower<'_, 'p> {
         })
     }
 
+    /// The position of the rest parameter of the constructor that a `new` at `node` calls through the value `callee`.
+    fn rest_of_constructor(&self, callee: &Expr, node: Node) -> Option<usize> {
+        let program = self.model.program;
+        if let Some(joined) = program.union_signature(self.file, node.span()) {
+            return self.rest(&[], Some(joined));
+        }
+        let of_member = |member: TypeId| {
+            if let Some(class) = program.classes.iter().find(|class| class.value == member) {
+                let mut calls = class.overloads.iter().chain([&class.construct]);
+                return calls.find_map(|call| call.params.iter().position(|param| param.rest));
+            }
+            let shape = match program.types.get(member) {
+                Type::Instance { generic, .. } => program.types.generic_body(*generic),
+                _ => member,
+            };
+            let Type::Object { properties, .. } = program.types.get(shape) else { return None };
+            let construct = properties.iter().find(|property| is_construct_key(&property.name))?;
+            self.rest(&[], Some(construct.ty))
+        };
+        program.types.members(self.type_of(callee)?).into_iter().find_map(of_member)
+    }
+
     /// The arguments with those from the position `rest` on in the array the caller makes of them at `node`.
     fn packed(&mut self, mut arguments: Vec<Argument>, rest: Option<usize>, node: Node) -> Vec<Argument> {
         let Some(rest) = rest else { return arguments };
@@ -420,6 +442,7 @@ impl<'p> Lower<'_, 'p> {
     fn construct(&mut self, callee: &'p Expr, arguments: Vec<Argument>, node: Node) -> Var {
         let named = self.model.named(self.file, callee);
         let class = if let Some(Named::Class(class)) = named { Some(class) } else { None };
+        let rest = if named.is_none() { self.rest_of_constructor(callee, node) } else { None };
         let (callee, kind) = match named {
             Some(Named::Class(class)) => match &self.model.classes[class] {
                 Some(info) => (CalleeOp::Functions(vec![info.constructor]), AllocationKind::Instance),
@@ -431,7 +454,7 @@ impl<'p> Lower<'_, 'p> {
                 (CalleeOp::Native(natives::OPAQUE), AllocationKind::Native)
             }
         };
-        let rest = self.rest(std::slice::from_ref(&callee), None);
+        let rest = self.rest(std::slice::from_ref(&callee), None).or(rest);
         let arguments = self.packed(arguments, rest, node);
         let made = self.site(node, kind);
         let is_native = matches!(callee, CalleeOp::Native(_));
