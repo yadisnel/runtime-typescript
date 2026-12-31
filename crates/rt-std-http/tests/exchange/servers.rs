@@ -16,6 +16,8 @@ use rt_x509::{Certificate, Name, PrivateKey, oid};
 
 /// The longest wait for something that has to happen.
 const LONG: Duration = Duration::from_secs(20);
+/// More than a client needs to read what came.
+const APART: Duration = Duration::from_millis(200);
 
 /// A server of this program.
 pub struct Server {
@@ -78,6 +80,29 @@ pub fn scripted(scripts: Vec<Vec<&'static str>>) -> Server {
         }
     });
     Server { port, seen, ended }
+}
+
+/// A server that answers `answer` to the first request of each connection, and says it when it has sent `late` too, for
+/// which nobody asked.
+pub fn unasked(answer: &'static str, late: &'static str) -> Server {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a listener");
+    let port = listener.local_addr().expect("an address").port();
+    let (says, ended) = channel();
+    std::thread::spawn(move || {
+        let mut open = Vec::new();
+        while let Ok((mut stream, _)) = listener.accept() {
+            if read_request(&mut stream).is_none() {
+                continue;
+            }
+            let _ = stream.write_all(answer.as_bytes());
+            // The client reads the two apart.
+            std::thread::sleep(APART);
+            let _ = stream.write_all(late.as_bytes());
+            open.push(stream);
+            let _ = says.send(());
+        }
+    });
+    Server { port, seen: Arc::default(), ended }
 }
 
 /// A server that answers `answer` to the head of a request, waits until the client leaves and says it.

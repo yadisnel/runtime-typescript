@@ -19,7 +19,7 @@ use rt_std_http::client::{Body, Client, Content, Head, Options, Request, Stats};
 use rt_std_net::dns::config::{Config, Hosts};
 use rt_std_net::link::patiently;
 use rt_std_net::{ClientOptions, NetError, configure};
-use servers::{Authority, early, scripted, secure};
+use servers::{Authority, early, scripted, secure, unasked};
 
 /// The longest wait for something that has to happen.
 const LONG: Duration = Duration::from_secs(20);
@@ -274,6 +274,20 @@ fn a_request_goes_again_when_its_old_connection_had_ended() {
     let server = scripted(vec![vec![], vec![OK]]);
     let error = ask(&Client::new(options()), &request("GET", server.port, "")).expect_err("no answer");
     assert!(["ERR_HTTP_PROTOCOL", "ECONNRESET", "EPIPE"].contains(&error.code), "{error}");
+}
+
+#[test]
+fn an_answer_that_nobody_asked_for_is_of_no_request() {
+    let late = "HTTP/1.1 408 Request Timeout\r\nContent-Length: 0\r\n\r\n";
+    for method in ["GET", "POST"] {
+        let server = unasked(OK, late);
+        let client = Client::new(options());
+        ask(&client, &request("GET", server.port, "")).expect("an answer");
+        server.wait_for_end(1);
+        let (head, body) = ask(&client, &request(method, server.port, "")).expect("an answer");
+        assert_eq!((head.status, body.as_str()), (200, "ok"), "{method}");
+        assert_eq!(client.stats(), stats(1, 1, 2, 0));
+    }
 }
 
 #[test]

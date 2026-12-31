@@ -187,6 +187,10 @@ impl Lease {
 
     /// Leaves the connection for another request.
     pub(super) fn give_back(mut self) {
+        // In a core this also begins the read that sees what comes while the connection waits.
+        if self.link.as_ref().is_some_and(Link::has_unasked) {
+            return;
+        }
         if let Some(link) = self.link.take() {
             self.server.idle.borrow_mut().push(Idle { link, since: Instant::now() });
             self.server.changes.wake();
@@ -281,7 +285,14 @@ impl Pool {
             }
         }
         server.close_idle(|idle| idle.since.elapsed() >= self.0.idle);
-        let link = server.idle.borrow_mut().pop()?.link;
-        Some(Taken::Http1(Lease { link: Some(link), server: Rc::clone(server), pool: Rc::clone(&self.0) }))
+        loop {
+            let link = server.idle.borrow_mut().pop()?.link;
+            // What came while no request waited is the answer to none (RFC 9112, section 9.2).
+            let is_wrong = link.has_unasked();
+            let lease = Lease { link: Some(link), server: Rc::clone(server), pool: Rc::clone(&self.0) };
+            if !is_wrong {
+                return Some(Taken::Http1(lease));
+            }
+        }
     }
 }
