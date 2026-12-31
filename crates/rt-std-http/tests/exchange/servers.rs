@@ -152,12 +152,23 @@ impl Authority {
     }
 }
 
-fn answer(incoming: Incoming, http: &mut Conn, version: &str) {
+/// The target whose answer [`secure`] leaves in the middle, over HTTP/2, with a reset that names no error.
+pub const CUT: &str = "/cut";
+
+/// Answers a request; the bytes that go after what `http` writes.
+fn answer(incoming: Incoming, http: &mut Conn, version: &str) -> Vec<u8> {
     if let Incoming::Request { id, request } = incoming {
+        if request.target == CUT {
+            http.start_stream(id, 200, &[]);
+            http.stream(id, b"half");
+            // RST_STREAM with NO_ERROR (RFC 9113, section 6.4).
+            return [&[0, 0, 4, 3, 0][..], &id.to_be_bytes(), &[0; 4]].concat();
+        }
         let body = format!("{} {} {}", request.method, request.target, String::from_utf8_lossy(&request.body));
         let headers = vec![("x-http".to_owned(), version.to_owned())];
         http.respond(id, &Response { status: 200, headers, body: body.into_bytes() });
     }
+    Vec::new()
 }
 
 /// Serves a connection until the client leaves.
@@ -178,10 +189,11 @@ fn serve(mut stream: TcpStream, config: Arc<ServerConfig>) -> std::io::Result<()
             let version = if tls.alpn_protocol() == Some(b"h2") { "2" } else { "1" };
             let http = http.get_or_insert_with(|| Conn::new(Some(protocol), Settings::default(), 0));
             let read = tls.read();
+            let mut after = Vec::new();
             for incoming in http.feed(&read, 0) {
-                answer(incoming, http, version);
+                after.extend(answer(incoming, http, version));
             }
-            tls.write(&http.take_output()).map_err(std::io::Error::other)?;
+            tls.write(&[http.take_output(), after].concat()).map_err(std::io::Error::other)?;
         }
         stream.write_all(&tls.take_output())?;
         fed.map_err(std::io::Error::other)?;

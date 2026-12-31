@@ -19,7 +19,7 @@ use rt_std_http::client::{Body, Client, Content, Head, Options, Request, Stats};
 use rt_std_net::dns::config::{Config, Hosts};
 use rt_std_net::link::patiently;
 use rt_std_net::{ClientOptions, NetError, configure};
-use servers::{Authority, early, scripted, secure, unasked};
+use servers::{Authority, CUT, early, scripted, secure, unasked};
 
 /// The longest wait for something that has to happen.
 const LONG: Duration = Duration::from_secs(20);
@@ -415,6 +415,15 @@ fn https_uses_one_connection_of_http2_or_several_of_http1() {
         }
         client.close();
     }
+}
+
+#[test]
+fn an_answer_of_http2_that_is_reset_is_not_whole() {
+    let authority = Authority::new();
+    let server = secure(&authority);
+    let client = Client::new(tls_options(&authority, true));
+    let cut = Request { path: CUT.to_owned(), ..tls_request("GET", server.port, "") };
+    assert_eq!(ask(&client, &cut).expect_err("half of a body").code, "ERR_HTTP_PROTOCOL");
 }
 
 #[test]

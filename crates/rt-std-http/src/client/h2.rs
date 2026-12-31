@@ -19,8 +19,6 @@ use super::{Again, Content, Failure, Head, Kind, Request, broken};
 
 /// The server did nothing with the request (RFC 9113, section 7).
 const REFUSED_STREAM: u32 = 7;
-/// The server answered and wants no more of the request (section 8.1).
-const NO_ERROR: u32 = 0;
 
 /// What waits for each request.
 #[derive(Default)]
@@ -318,7 +316,8 @@ impl Body {
                     self.shared.flush().await?;
                     return Ok(data);
                 }
-                Event::End { .. } | Event::Reset { code: NO_ERROR, .. } => self.has_ended = true,
+                Event::End { .. } => self.has_ended = true,
+                // Before the end the answer is not whole, also when the server names no error.
                 Event::Reset { code, .. } => {
                     self.has_ended = true;
                     return Err(reset(code).error);
