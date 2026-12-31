@@ -84,7 +84,7 @@ fn what_the_toolchain_lacks_is_an_error() {
     fs::remove_dir(at("std")).expect("removed");
     fs::remove_file(at("lib/rt/linux-x64-musl/librt_runtime.bc")).expect("removed");
     fs::remove_dir(at("sysroot/musl-linux-arm64/lib")).expect("removed");
-    let fix = "install rt again with `rt upgrade`";
+    let fix = "install rt again with `rt upgrade --reinstall`";
     let shown = |path: &Path| path.display().to_string();
     let library = format!("the toolchain has no standard library in `{}`", shown(&at("std")));
     let x64 = shown(&at("lib/rt/linux-x64-musl/librt_runtime.bc"));

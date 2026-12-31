@@ -60,6 +60,16 @@ rt upgrade --rollback
 
 Switches back to the version that was in use before.
 
+### `rt upgrade --reinstall`
+
+```ts
+rt upgrade --reinstall
+```
+
+Downloads the version in use again, verifies it and puts its files in the place of the ones that are there. It is for an
+installation that has lost files or has changed ones, which `rt doctor` finds. The old files stay until the new ones are
+whole.
+
 ### `toolchain archive`
 
 ```ts

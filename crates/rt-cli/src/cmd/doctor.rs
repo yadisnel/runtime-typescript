@@ -162,7 +162,7 @@ fn kernel((io_uring, reason): &(bool, String)) -> Check {
 }
 
 /// The command that installs the toolchain again.
-const REINSTALL: &str = "install rt again with `rt upgrade`";
+const REINSTALL: &str = "install rt again with `rt upgrade --reinstall`";
 
 fn library(machine: &Machine) -> Check {
     let folder = machine.toolchain.join("std");

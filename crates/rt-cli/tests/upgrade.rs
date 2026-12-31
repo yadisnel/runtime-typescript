@@ -42,6 +42,9 @@ fn what_is_not_an_upgrade_is_an_error_of_use() {
     for (options, wrong) in [
         ("--rollback --version 1.2.3", "`--rollback` goes without other options"),
         ("--rollback --channel stable", "`--rollback` goes without other options"),
+        ("--reinstall --rollback", "`--rollback` goes without other options"),
+        ("--reinstall --version 1.2.3", "`--reinstall` goes without other options"),
+        ("--reinstall --channel stable", "`--reinstall` goes without other options"),
         ("--version 1.2.3 --channel nightly", "`--version` and `--channel` do not go together"),
         ("--version last", "`last` is not a version: it is written like `1.2.3`"),
         ("--channel beta", "`--channel` is one of stable, nightly, not `beta`"),
@@ -73,6 +76,7 @@ fn an_upgrade_that_fails_leaves_the_version_in_use() {
     let offline = rt(&home, NOWHERE, "upgrade --offline");
     let why = "error: a release is downloaded, and the command runs without a network\n";
     assert_eq!(offline, Ran::new(3, "", why));
+    assert_eq!(rt(&home, NOWHERE, "upgrade --offline --reinstall"), Ran::new(3, "", why));
     let unreachable = rt(&home, NOWHERE, "upgrade");
     assert_eq!((unreachable.code, unreachable.out.as_str()), (3, ""), "{}", unreachable.err);
     let asked = Arc::new(Mutex::new(Vec::new()));
@@ -85,7 +89,9 @@ fn an_upgrade_that_fails_leaves_the_version_in_use() {
     assert_eq!(rt(&home, &place, "upgrade"), Ran::new(1, "", none));
     assert_eq!(rt(&home, &format!("{place}/"), "upgrade --channel nightly"), Ran::new(1, "", none));
     assert_eq!(rt(&home, &place, "upgrade --version 9.0.0"), Ran::new(1, "", "error: there is no release 9.0.0\n"));
-    let paths = ["/latest/download/", "/download/nightly/", "/download/v9.0.0/"].map(|at| format!("{at}manifest.json"));
+    assert_eq!(rt(&home, &place, "upgrade --reinstall"), Ran::new(1, "", "error: there is no release 1.0.0\n"));
+    let paths = ["/latest/download/", "/download/nightly/", "/download/v9.0.0/", "/download/v1.0.0/"]
+        .map(|at| format!("{at}manifest.json"));
     assert_eq!(*asked.lock().expect("the paths"), paths);
     // A manifest that nobody signed.
     let unsigned = serve(|_| (200, Vec::new(), b"{}".to_vec()));

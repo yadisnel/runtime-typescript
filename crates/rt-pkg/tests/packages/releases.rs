@@ -262,6 +262,28 @@ fn an_upgrade_installs_the_release_and_a_rollback_goes_back() {
 }
 
 #[test]
+fn a_version_in_use_that_lost_files_is_installed_again() {
+    let (folder, home, link) = home(&["0.2.0", "0.1.0"]);
+    let keys = [key()];
+    let again =
+        |address: &str| home.reinstall(&mut Client::new().expect("a client"), &Source { address, keys: &keys }, HOST);
+    let library = folder.0.join("0.2.0/std/http/mod.ts");
+    let (address, _) = published(shelf("/download/v0.2.0", "0.2.0"));
+    // An upgrade only looks at the number of the version.
+    assert_eq!(upgrade(&home, &address, &Which::Version("0.2.0".to_owned())), Ok(Done::Same("0.2.0".to_owned())));
+    assert!(!library.exists());
+    let (nothing, _) = published(Vec::new());
+    assert_eq!(again(&nothing), Err(Failure::Refused("there is no release 0.2.0".to_owned())));
+    assert_eq!(fs::read_to_string(&link).expect("rt"), "0.2.0");
+    assert_eq!(again(&address), Ok(Done::Again("0.2.0".to_owned())));
+    assert!(library.is_file());
+    assert_eq!((home.current(), home.previous()), (Some("0.2.0".to_owned()), None));
+    let entries = fs::read_dir(&folder.0).expect("the folder").flatten();
+    let hidden = entries.filter(|entry| entry.file_name().to_string_lossy().starts_with('.'));
+    assert_eq!(hidden.count(), 0);
+}
+
+#[test]
 fn a_version_and_the_channel_nightly_have_their_own_places() {
     let (_folder, home, _) = home(&["0.3.0", "0.1.0"]);
     let places =

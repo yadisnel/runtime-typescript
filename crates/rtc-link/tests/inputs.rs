@@ -85,7 +85,7 @@ fn a_target_the_toolchain_lacks_is_one_error() {
     assert_eq!(errors.len(), 1);
     assert_eq!(errors[0].code, Code::BuildTargetMissing.name());
     assert!(errors[0].message.contains("no files for `linux-arm64`"), "{}", errors[0].message);
-    assert!(errors[0].help.as_deref().is_some_and(|help| help.contains("`rt upgrade`")));
+    assert!(errors[0].help.as_deref().is_some_and(|help| help.contains("`rt upgrade --reinstall`")));
 }
 
 #[test]

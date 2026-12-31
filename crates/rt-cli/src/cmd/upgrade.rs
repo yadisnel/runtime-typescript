@@ -16,15 +16,26 @@ const HOST: Target = if cfg!(target_arch = "x86_64") { LINUX_X64 } else { LINUX_
 /// The variable with the address of a copy of the releases. The keys are the same for it.
 const PLACE: &str = "RELEASES";
 
+/// What was asked for.
+enum Asked {
+    /// The version of before.
+    Back,
+    /// The files of the version in use.
+    Again,
+    /// A release.
+    Release(Which),
+}
+
 /// Installs a release and uses it, or goes back to the version of before.
 pub fn run(invocation: &Invocation) -> Output {
-    let which = match which(invocation) {
-        Ok(which) => which,
+    let asked = match asked(invocation) {
+        Ok(asked) => asked,
         Err(message) => return Output::usage(&UsageError { message, command: Some(invocation.command.name) }),
     };
-    match upgraded(invocation, which.as_ref()) {
+    match upgraded(invocation, &asked) {
         Ok(_) if invocation.has("--quiet") => Output::default(),
         Ok(Done::Same(version)) => Output::text(format!("rt {version} is the version in use\n")),
+        Ok(Done::Again(version)) => Output::text(format!("rt {version} is installed again\n")),
         Ok(Done::Changed { from, to }) => {
             Output::text(format!("rt {to} is in use; `rt upgrade --rollback` goes back to {from}\n"))
         }
@@ -33,26 +44,33 @@ pub fn run(invocation: &Invocation) -> Output {
     }
 }
 
-/// The release that was asked for; nothing to go back.
-fn which(invocation: &Invocation) -> Result<Option<Which>, String> {
+fn asked(invocation: &Invocation) -> Result<Asked, String> {
     let (version, channel) = (invocation.value("--version"), invocation.value("--channel"));
+    let has_release = version.is_some() || channel.is_some();
+    let is_again = invocation.has("--reinstall");
     if invocation.has("--rollback") {
-        let is_alone = version.is_none() && channel.is_none();
-        return if is_alone { Ok(None) } else { Err("`--rollback` goes without other options".to_owned()) };
+        let is_alone = !has_release && !is_again;
+        return if is_alone { Ok(Asked::Back) } else { Err("`--rollback` goes without other options".to_owned()) };
     }
-    match (version, channel) {
+    if is_again {
+        return if has_release { Err("`--reinstall` goes without other options".to_owned()) } else { Ok(Asked::Again) };
+    }
+    let which = match (version, channel) {
         (Some(_), Some(_)) => Err("`--version` and `--channel` do not go together".to_owned()),
-        (Some(version), None) if Version::parse(version).is_some() => Ok(Some(Which::Version(version.to_owned()))),
+        (Some(version), None) if Version::parse(version).is_some() => Ok(Which::Version(version.to_owned())),
         (Some(version), None) => Err(format!("`{version}` is not a version: it is written like `1.2.3`")),
-        (None, Some("nightly")) => Ok(Some(Which::Nightly)),
-        (None, _) => Ok(Some(Which::Stable)),
-    }
+        (None, Some("nightly")) => Ok(Which::Nightly),
+        (None, _) => Ok(Which::Stable),
+    };
+    which.map(Asked::Release)
 }
 
-fn upgraded(invocation: &Invocation, which: Option<&Which>) -> Result<Done, Failure> {
+fn upgraded(invocation: &Invocation, asked: &Asked) -> Result<Done, Failure> {
     let home = Home::of(&toolchain())?;
-    let Some(which) = which else { return home.roll_back() };
-    let is_here = matches!(which, Which::Version(version) if home.has(version));
+    if matches!(asked, Asked::Back) {
+        return home.roll_back();
+    }
+    let is_here = matches!(asked, Asked::Release(Which::Version(version)) if home.has(version));
     if invocation.offline() && !is_here {
         return Err(Failure::Machine("a release is downloaded, and the command runs without a network".to_owned()));
     }
@@ -60,5 +78,8 @@ fn upgraded(invocation: &Invocation, which: Option<&Which>) -> Result<Done, Fail
     let keys = keys().map_err(Failure::Refused)?;
     let source = Source { address: place.trim_end_matches('/'), keys: &keys };
     let mut client = Client::new().map_err(Failure::Machine)?;
-    home.upgrade(&mut client, &source, which, HOST.name)
+    match asked {
+        Asked::Release(which) => home.upgrade(&mut client, &source, which, HOST.name),
+        _ => home.reinstall(&mut client, &source, HOST.name),
+    }
 }

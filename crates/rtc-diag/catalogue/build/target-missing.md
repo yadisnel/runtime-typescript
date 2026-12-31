@@ -1,7 +1,7 @@
 +++
 severity = "error"
 summary = "The toolchain does not have the files to build for this target."
-help = "Run `rt upgrade`, which installs the files of every target."
+help = "Run `rt upgrade --reinstall`, which installs the files of every target again."
 +++
 
 An executable needs the runtime, the standard library and the C library compiled for its architecture. The toolchain

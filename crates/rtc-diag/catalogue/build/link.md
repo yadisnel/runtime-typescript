@@ -9,4 +9,4 @@ This error names the file with the problem and says what is wrong in it. The usu
 no file has, for example because its static archive was built without one of its parts, or for another architecture.
 
 The modules of your program and the files of rt always fit together. If the error names one of them, the toolchain or its
-cache is damaged: `rt clean` empties the cache and `rt upgrade` installs the toolchain again.
+cache is damaged: `rt clean` empties the cache and `rt upgrade --reinstall` installs the toolchain again.

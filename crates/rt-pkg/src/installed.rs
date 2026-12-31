@@ -130,6 +130,8 @@ pub fn is_older(manifest: &Manifest, current: &str) -> bool {
 pub enum Done {
     /// The version asked for is the one in use.
     Same(String),
+    /// The files of the version in use are those of its release again.
+    Again(String),
     /// Another version is in use; the one before is kept.
     Changed {
         /// The one in use until now.
@@ -186,17 +188,26 @@ impl Home {
     ///
     /// When a file cannot be written.
     pub fn add(&self, version: &str, files: &Files) -> Result<(), Failure> {
-        let new = self.folder.join(format!(".new-{}", process::id()));
-        let done = write(&new, files).and_then(|()| {
-            let place = self.folder.join(version);
-            // What is left of an installation without its program.
-            if place.exists() {
-                on(&place, fs::remove_dir_all(&place))?;
+        let hidden = |name: &str| self.folder.join(format!(".{name}-{}", process::id()));
+        let (new, old) = (hidden("new"), hidden("old"));
+        let done = write(&new, files).and_then(|()| Self::exchange(&new, &old, &self.folder.join(version)));
+        for left in [new, old] {
+            if left.exists() {
+                on(&left, fs::remove_dir_all(&left))?;
             }
-            on(&place, fs::rename(&new, &place))
-        });
-        if done.is_err() && new.exists() {
-            on(&new, fs::remove_dir_all(&new))?;
+        }
+        done
+    }
+
+    /// Puts the folder `new` in a `place`, whose files go to `old` and come back when that fails.
+    fn exchange(new: &Path, old: &Path, place: &Path) -> Result<(), Failure> {
+        let has_files = place.exists();
+        if has_files {
+            on(place, fs::rename(place, old))?;
+        }
+        let done = on(place, fs::rename(new, place));
+        if has_files && done.is_err() {
+            on(place, fs::rename(old, place))?;
         }
         done
     }
@@ -248,6 +259,18 @@ impl Home {
             self.add(&manifest.version, &source.files(client, &manifest, host)?)?;
         }
         self.changed(from, &manifest.version)
+    }
+
+    /// Installs the version in use again, over its files.
+    ///
+    /// # Errors
+    ///
+    /// When its release is not there or is not to be trusted, or the network or the disk fail. The files stay the same.
+    pub fn reinstall(&self, client: &mut Client, source: &Source<'_>, host: &str) -> Result<Done, Failure> {
+        let version = self.current().unwrap_or_default();
+        let manifest = source.manifest(client, &Which::Version(version.clone()))?;
+        self.add(&version, &source.files(client, &manifest, host)?)?;
+        Ok(Done::Again(version))
     }
 
     /// Goes back to the version that was in use before.

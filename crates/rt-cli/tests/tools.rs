@@ -124,7 +124,7 @@ fn doctor_ends_in_an_environment_error_when_the_toolchain_is_not_whole() {
     let ran = project.rt("doctor");
     assert_eq!((ran.code, ran.err.as_str()), (3, ""));
     let line = "error    the toolchain has no standard library in `";
-    let fix = "`\n         fix: install rt again with `rt upgrade`\n";
+    let fix = "`\n         fix: install rt again with `rt upgrade --reinstall`\n";
     assert!(ran.out.contains(line) && ran.out.contains(fix), "{}", ran.out);
     let quiet = project.rt("doctor --quiet");
     assert!(

@@ -625,6 +625,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             OptionSpec { name: "--version", value: Some("version"), help: "the version, instead of the last one" },
             OptionSpec { name: "--channel", value: Some("stable|nightly"), help: "where the last one is looked for" },
             OptionSpec { name: "--rollback", value: None, help: "go back to the version that was in use before" },
+            OptionSpec { name: "--reinstall", value: None, help: "download the files of the version in use again" },
         ],
         max_arguments: 0,
         run: cmd::upgrade::run,
