@@ -191,8 +191,8 @@ fn every_way_to_write_the_handler_is_a_request() {
         // Others may get the object, or the function.
         ("const app = { FETCH };\nexport default app;\nexport const other = [app];", Region::Both),
         ("const app = { FETCH };\napp.fetch();\nexport default app;", Region::Both),
-        ("export default { FETCH, other() { return this; } };", Region::Both),
-        ("export default { FETCH, other() { return () => this; } };", Region::Both),
+        ("export default { FETCH, other(this: object) { return this; } };", Region::Both),
+        ("export default { FETCH, other(this: object) { return () => this; } };", Region::Both),
         ("export default { ...{ n: 1 }, FETCH };", Region::Both),
     ] {
         let handler = handler.replace("FETCH", FETCH);

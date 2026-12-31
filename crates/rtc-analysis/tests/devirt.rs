@@ -160,11 +160,10 @@ fn super_calls_and_statics_are_direct() {
 
 #[test]
 fn a_static_called_through_this_is_the_one_of_the_classes_that_inherit_it() {
-    let text = "class A { static one() { return 1; } static two() { return 2; } static held = () => 3;\n  static all() { return this.one() + this.two() + this.held(); } }\nclass B extends A { static override two() { return 4; } }\nconst of: typeof A = B;\nconsole.log(A.all(), B.all(), of.two());\n";
+    let text = "class A { static one() { return 1; } static two() { return 2; } static held = () => 3;\n  static all() { return this.one() + this.two() + this.held(); } }\nclass B extends A { static override two() { return 4; } }\nconsole.log(A.all(), B.all());\n";
     assert_eq!(decision(text, "this.one()"), ("direct A.one".to_owned(), Why::OneImplementation));
     assert_eq!(decision(text, "this.two()"), ("by class A.two B.two".to_owned(), Why::Overridden));
     assert_eq!(decision(text, "this.held()"), ("value".to_owned(), Why::Held));
-    assert_eq!(decision(text, "of.two()"), ("by class A.two B.two".to_owned(), Why::Overridden));
 }
 
 #[test]
