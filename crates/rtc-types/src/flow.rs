@@ -859,6 +859,8 @@ fn possible_tags(types: &crate::intern::Interner, id: TypeId) -> Vec<&'static st
         // A type that waits for a type parameter: what is known of it.
         Type::Utility { .. } => types.bounds(id).map(|bounds| bounds.read),
         Type::Unknown | Type::Error => None,
+        // A member of an enum is its value.
+        Type::EnumMember { value, .. } if *value != id => return possible_tags(types, *value),
         ty => return vec![typeof_tag(ty)],
     };
     match known {
