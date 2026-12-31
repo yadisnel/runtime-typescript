@@ -64,6 +64,12 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<()> {
         let ty = self.ty(source);
         match &ty {
+            // The list of a `[]`: no value is of the type of its elements, and the body has nothing to run with.
+            Type::Array(element)
+                if **element == Type::Undefined && self.cx.element_types(types, 0) == [well_known::NEVER] =>
+            {
+                Ok(())
+            }
             Type::Array(element) => self.each_index(source, 0, |f, at, next, exit| {
                 let value = f.element(source, at, element);
                 f.read_at(value, (source, at));

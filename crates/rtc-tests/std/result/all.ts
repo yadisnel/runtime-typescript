@@ -26,6 +26,7 @@ export function run(): string {
   out.push(shown(both, ([n, name]) => `${n + 1} ${name.toUpperCase()}`));
   out.push(shown(pair(4, ""), ([n, name]) => `${n} ${name}`));
   out.push(shown(pair(0, ""), ([n, name]) => `${n} ${name}`));
+  out.push(`${Result.all([]).unwrap().length}`);
   const errors = Result.all([ok(1), ok(2)]);
   out.push(errors.ok ? `${errors.value[1]}` : "never");
   return out.join("\n");
