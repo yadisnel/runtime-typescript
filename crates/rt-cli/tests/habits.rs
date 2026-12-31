@@ -14,7 +14,7 @@ use rtc_diag::Code;
 #[path = "support/library.rs"]
 mod library;
 
-use library::{checked, declared_folder, modules, root, split};
+use library::{checked, modules, root, split};
 
 /// Each contract, with the modules that export what it declares.
 const CONTRACTS: [(&str, &[&str]); 49] = [
@@ -70,7 +70,10 @@ const CONTRACTS: [(&str, &[&str]); 49] = [
 ];
 
 /// The contracts with symbols that the library does not have yet: those of the specifications with tasks to do.
-const NOT_WHOLE: [&str; 3] = ["api-rt-http-server.md", "api-rt-ui.md", "api-islands.md"];
+const NOT_WHOLE: [&str; 1] = ["api-rt-ui.md"];
+
+/// The declarations of the modules, as their contracts write them.
+const DECLARED: &str = "crates/rtc-tests/std";
 
 /// The module that only the code of the compiler imports, which the documentation leaves out.
 const OF_COMPILER: &str = "ffi";
@@ -78,6 +81,12 @@ const OF_COMPILER: &str = "ffi";
 /// What a contract writes that is no export of a module: the exports of a route, its options and its files, the tables of
 /// `rt.toml`, and the namespace of the elements, which `contracts/api-rt-ui.md` describes with a comment.
 const NOT_EXPORTS: [&str; 6] = ["export ", "declare ", "route option ", "src/", "[", "namespace "];
+
+/// The folder with what a contract is compared with: the declarations of a module, or the module without them.
+fn declared_folder(name: &str) -> PathBuf {
+    let declared = root().join(DECLARED).join(name);
+    if declared.join("mod.ts").is_file() { declared } else { root().join("std").join(name) }
+}
 
 /// A text with one space where it has any white space.
 fn flat(text: &str) -> String {

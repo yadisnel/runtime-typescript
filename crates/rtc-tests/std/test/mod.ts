@@ -44,7 +44,7 @@ export declare class TestServer {
 
 // What the contracts name and do not declare.
 
-export interface MockClock { advance(d: Duration): Promise<void>; set(t: Timestamp): void; restore(): void }
+export interface MockClock { advance(d: Duration): Promise<void>; set(t: Timestamp): Promise<void>; runAll(): Promise<void> }
 export interface MockFetch { readonly calls: Request[]; restore(): void }
-export interface MockFn<A extends unknown[], R> { (...a: A): R; readonly calls: A[] }
+export interface MockFn<A extends unknown[], R> { readonly fn: (...a: A) => R; readonly calls: A[]; readonly returns: R[]; mockImplementation(impl: (...a: A) => R): void }
 export interface Bencher { iter(f: () => void | Promise<void>): Promise<void> }

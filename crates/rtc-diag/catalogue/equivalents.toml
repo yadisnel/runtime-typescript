@@ -1470,7 +1470,7 @@ rt = "`serveDir` of `rt:http`"
 notes = "The files of `public/` are served without it."
 example = '''
 import { route, router, serveDir } from "rt:http";
-export const app = router([route("/files/*", { GET: serveDir("files") })]);
+export const app = router([route("/files/*path", { GET: serveDir("files") })]);
 '''
 
 [[equivalent]]
@@ -1809,7 +1809,11 @@ notes = "The options cover the base address, the headers, the timeout and the re
 example = '''
 import { httpClient } from "rt:http";
 import { Duration } from "rt:time";
-export const api = httpClient({ baseUrl: "https://example.com", timeout: Duration.seconds(5), retries: 2 });
+export const api = httpClient({
+  baseUrl: "https://example.com",
+  timeout: Duration.seconds(5),
+  retry: { attempts: 2 },
+});
 '''
 
 [[equivalent]]
@@ -3661,12 +3665,12 @@ export const suite = "counter";
 from = ["jest.fn", "vi.fn", "sinon.stub"]
 framework = "Jest and Vitest"
 rt = "`mockFn` of `rt:test`"
-notes = "`calls` has the arguments of each call."
+notes = "`fn` is the function to give, and `calls` has the arguments of each call."
 example = '''
 import { expect, mockFn, test } from "rt:test";
 test("calls back", () => {
   const callback = mockFn((n: number) => n * 2);
-  callback(2);
+  callback.fn(2);
   expect(callback.calls.length).toEqual(1);
 });
 export const suite = "calls";
@@ -3676,14 +3680,13 @@ export const suite = "calls";
 from = ["jest.useFakeTimers", "vi.useFakeTimers"]
 framework = "Jest and Vitest"
 rt = "`mockClock` of `rt:test`"
-notes = "`advance` runs the timers that are due."
+notes = "`advance` runs the timers that are due. The clock goes on by itself when the test ends."
 example = '''
 import { mockClock, test } from "rt:test";
 import { Duration } from "rt:time";
 test("waits", async () => {
   const clock = mockClock();
   await clock.advance(Duration.minutes(5));
-  clock.restore();
 });
 export const suite = "time";
 '''
