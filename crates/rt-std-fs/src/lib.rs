@@ -15,6 +15,7 @@ mod error;
 mod handle;
 pub mod ops;
 pub mod temp;
+mod times;
 pub mod watch;
 #[cfg(target_os = "linux")]
 pub mod watching;

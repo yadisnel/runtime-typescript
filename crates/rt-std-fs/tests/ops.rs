@@ -156,7 +156,7 @@ fn times_mode_and_owner_change() {
         assert!(info.changed > 1_600_000_000_000_000_000);
     }
     assert_eq!(failure(ops::set_times(&path, i128::MAX, 0)), ("EINVAL", "utimensat"));
-    assert_eq!(failure(ops::set_times(&folder.at("none"), 0, 0)), ("ENOENT", "openat"));
+    assert_eq!(failure(ops::set_times(&folder.at("none"), 0, 0)), ("ENOENT", "utimensat"));
     ops::set_mode(&path, 0o751).expect("the mode");
     let info = ops::stat(&path).expect("a file");
     assert_eq!(info.mode, 0o751);

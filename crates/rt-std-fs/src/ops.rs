@@ -1,12 +1,13 @@
 //! The operations on paths and whole files. Each one is a call that may block.
 
-use std::fs::{self, DirBuilder, File, FileTimes, Metadata, OpenOptions, Permissions};
+use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, Permissions};
 use std::io::{self, Read as _};
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::error::Error;
+use crate::times;
 use crate::write::Writing;
 
 /// Refuses the paths that the system cannot take.
@@ -46,7 +47,7 @@ impl From<fs::FileType> for Kind {
 /// A time as nanoseconds since the epoch.
 pub type Nanoseconds = i128;
 
-const SECOND: Nanoseconds = 1_000_000_000;
+pub(crate) const SECOND: Nanoseconds = 1_000_000_000;
 
 /// What the system knows of a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,19 +104,6 @@ fn since_epoch(time: SystemTime) -> Nanoseconds {
         Ok(after) => signed(after.as_nanos()),
         Err(before) => -signed(before.duration().as_nanos()),
     }
-}
-
-/// The time at `nanoseconds`, or nothing outside the range of the system.
-fn system_time(nanoseconds: Nanoseconds) -> Option<SystemTime> {
-    let seconds = u64::try_from(nanoseconds.div_euclid(SECOND).unsigned_abs()).ok()?;
-    let rest = u32::try_from(nanoseconds.rem_euclid(SECOND)).ok()?;
-    let whole = std::time::Duration::from_secs(seconds);
-    let start = if nanoseconds < 0 {
-        SystemTime::UNIX_EPOCH.checked_sub(whole)?
-    } else {
-        SystemTime::UNIX_EPOCH.checked_add(whole)?
-    };
-    start.checked_add(std::time::Duration::from_nanos(rest.into()))
 }
 
 /// The content of a file.
@@ -339,7 +327,7 @@ pub fn copy(from: &Path, to: &Path, how: CopyOptions) -> Result<(), Error> {
 
 /// The numbers of two errors, the same on every system.
 const EISDIR: i32 = 21;
-const EINVAL: i32 = 22;
+pub(crate) const EINVAL: i32 = 22;
 
 fn refused(errno: i32, syscall: &'static str, path: &Path) -> Error {
     Error::of(syscall, path)(io::Error::from_raw_os_error(errno))
@@ -467,9 +455,5 @@ pub fn set_owner(path: &Path, user: Option<u32>, group: Option<u32>) -> Result<(
 /// `EINVAL` for a time that the system cannot keep, or the error of the system.
 pub fn set_times(path: &Path, accessed: Nanoseconds, modified: Nanoseconds) -> Result<(), Error> {
     check(path)?;
-    let times = system_time(accessed).zip(system_time(modified));
-    let (accessed, modified) = times.ok_or_else(|| refused(EINVAL, "utimensat", path))?;
-    let file = File::open(path).map_err(Error::of("openat", path))?;
-    let times = FileTimes::new().set_accessed(accessed).set_modified(modified);
-    file.set_times(times).map_err(Error::of("utimensat", path))
+    times::set(path, accessed, modified).map_err(Error::of("utimensat", path))
 }

@@ -1647,6 +1647,33 @@ pub fn set_this_thread_nice(nice: i32) -> std::io::Result<()> {
     }
 }
 
+/// Changes the time of the last read and that of the last change of the file at `path`, through its links, each one in
+/// seconds since the epoch and nanoseconds. It does not open the file: its owner may have no permission to read it, and
+/// opening a pipe waits for its other end.
+///
+/// # Errors
+///
+/// A path with a NUL byte, or the error of `utimensat`.
+pub fn set_file_times(
+    path: &std::path::Path,
+    accessed: (i64, i64),
+    modified: (i64, i64),
+) -> std::io::Result<()> {
+    const AT_FDCWD: i32 = -100;
+    unsafe extern "C" {
+        fn utimensat(folder: i32, path: *const c_char, times: *const [i64; 2], flags: i32) -> i32;
+    }
+    let path = std::ffi::CString::new(std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()))?;
+    let times = [[accessed.0, accessed.1], [modified.0, modified.1]];
+    // SAFETY: a NUL-terminated path and two `struct timespec`, each one of two integers of 64 bits, which live until the
+    // call ends.
+    if unsafe { utimensat(AT_FDCWD, path.as_ptr(), times.as_ptr(), 0) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
 /// Ends the process with exit code `code` at once, with `_exit(2)`: no destructor, no `atexit`
 /// handler and no flush of C streams runs, so the other threads (the cores still running) cannot
 /// observe a process half torn down. For a fatal error on one thread, such as a panic on a core.
