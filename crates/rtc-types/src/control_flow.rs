@@ -698,6 +698,11 @@ impl Checker {
             self.element_of(iterated)
         };
         let element = self.opened_elements(&looping.left, &looping.right, element);
+        if let ForHead::VarDecl(var) = &head
+            && var.kind == rtc_swc::ast::VarDeclKind::Const
+        {
+            self.note_elements(&var.decls[0].name, &looping.right);
+        }
         self.check_each(&looping.body, |c| match &looping.left {
             ForHead::VarDecl(var) => c.bind_loop_variable(var, element),
             // An existing name or member the loop assigns.

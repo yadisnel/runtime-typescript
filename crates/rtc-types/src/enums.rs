@@ -205,6 +205,12 @@ impl Checker {
         ty
     }
 
+    /// The type of enum `id`: any of its members.
+    pub(crate) fn enum_with(&mut self, id: u32) -> Option<TypeId> {
+        let members: Vec<TypeId> = self.enum_irs.get(&id)?.members.iter().map(|(_, ty)| *ty).collect();
+        Some(self.types.union_in_order(&members))
+    }
+
     /// The index of an enum by the span of its name.
     fn enum_id(&mut self, decl: &TsEnumDecl) -> u32 {
         let next = u32::try_from(self.enum_ids.len()).expect("fewer enums than u32::MAX");

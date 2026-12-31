@@ -12,6 +12,7 @@ use rtc_syntax::parse::FIRST;
 
 use crate::Diagnostic;
 use crate::codes;
+use crate::inferred_results::GivenValue;
 use crate::intern::{Interner, Parameter, Predicate, Property, Signature, Type, TypeId, well_known};
 use crate::relate::Relations;
 use crate::type_order::Declared;
@@ -148,6 +149,8 @@ pub(crate) struct DeclaredState {
     pub pattern_place: Option<crate::flow::Place>,
     /// The variables that hold the `true` or `false` last written in them.
     pub fresh_booleans: HashSet<usize>,
+    /// Which values have literals that no annotation says.
+    pub fresh: crate::literal_freshness::Fresh,
     /// The variables without an annotation whose initializer is being checked.
     pub initializing: Vec<usize>,
     /// What the context expects of the class expression being checked.
@@ -445,14 +448,16 @@ pub(crate) struct ReturnContext {
     pub expected_yield: Option<TypeId>,
     /// What the context says a caller sends to a generator, without an annotation: the value of its `yield`.
     pub expected_sent: Option<TypeId>,
-    /// The types of its `return` expressions, for an inferred return type.
-    pub returned: Vec<TypeId>,
+    /// What its `return` expressions give, for an inferred return type.
+    pub returned: Vec<GivenValue>,
+    /// Whether a `return` of its own has no value.
+    pub returns_nothing: bool,
     /// The depth of the function's own scope: a name declared at a lower depth is read later, when it is called.
     pub scope: usize,
     /// Whether the function is `async`, a generator, or both.
     pub kind: crate::lib_types::FunctionKind,
-    /// The types of its `yield` expressions, for an inferred generator type.
-    pub yielded: Vec<TypeId>,
+    /// What its `yield` expressions give, for an inferred generator type.
+    pub yielded: Vec<GivenValue>,
     /// What the place of each of its `yield` expressions expects the value sent there to be.
     pub asked: Vec<TypeId>,
     /// When its body runs.

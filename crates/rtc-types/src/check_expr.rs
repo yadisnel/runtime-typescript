@@ -615,6 +615,7 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
         expected: Option<TypeId>,
     ) -> TypeId {
+        self.note_parameters(callee, args);
         self.call_expected = expected;
         let ty = self.call_type(span, callee, callee_type, args);
         self.check_option_result(ty, span);

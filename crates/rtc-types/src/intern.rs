@@ -196,13 +196,15 @@ pub struct Signature {
     pub method: bool,
     /// The type its `this` parameter declares, which its receiver must have at each call. It is no argument.
     pub this: Option<TypeId>,
+    /// Whether its result has literals that no annotation says: they widen where a variable takes them.
+    pub is_fresh: bool,
 }
 
 impl Signature {
     /// The signature of a function value with these parameters and this result.
     #[must_use]
     pub fn new(params: Vec<Parameter>, ret: TypeId) -> Self {
-        Self { params, ret, type_params: Vec::new(), predicate: None, method: false, this: None }
+        Self { params, ret, type_params: Vec::new(), predicate: None, method: false, this: None, is_fresh: false }
     }
 }
 
@@ -1550,7 +1552,8 @@ impl Interner {
         let ret = self.substitute(signature.ret, &own);
         let predicate = signature.predicate.map(|p| Predicate { ty: p.ty.map(|ty| self.substitute(ty, &own)), ..p });
         let this = signature.this.map(|ty| self.substitute(ty, &own));
-        Signature { params, ret, type_params, predicate, method: signature.method, this }
+        let (method, is_fresh) = (signature.method, signature.is_fresh);
+        Signature { params, ret, type_params, predicate, method, this, is_fresh }
     }
 
     /// The name an interface or an alias gives the type, if one does.

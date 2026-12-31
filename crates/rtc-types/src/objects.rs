@@ -18,6 +18,8 @@ pub(crate) struct FoundMember {
     name: String,
     key: Span,
     pub ty: TypeId,
+    /// Whether it is a getter whose literals no annotation says.
+    is_fresh: bool,
 }
 
 impl Checker {
@@ -46,14 +48,12 @@ impl Checker {
                     self.check_iterated(iterated, element.expr.span(), false);
                 }
                 if let Some(own) = self.tuple_elements(iterated) {
-                    let in_tuple = context.tuple.is_some();
                     ends_open = false;
-                    elements.extend(own.into_iter().map(|ty| if in_tuple { ty } else { self.types.widen(ty) }));
+                    elements.extend(own);
                 } else {
                     ends_open = counted;
                     counted = false;
-                    let element = self.element_of(iterated);
-                    elements.push(self.types.widen(element));
+                    elements.push(self.element_of(iterated));
                 }
                 continue;
             }
@@ -143,6 +143,8 @@ impl Checker {
         let found = self.check_methods(object, this, expected);
         let ty = self.with_found_members(ty, &found);
         let ty = self.with_setters(object, ty);
+        let read = found.into_iter().filter(|member| member.is_fresh).map(|member| (ty, member.name));
+        self.declared.fresh.properties.extend(read);
         self.after_spreads(parts, ty)
     }
 
@@ -382,7 +384,7 @@ impl Checker {
                 let key = method.key.span();
                 self.name_place(&name, key, key);
                 self.check_own_result(key, ty, reported);
-                Some(FoundMember { name, key, ty })
+                Some(FoundMember { name, key, ty, is_fresh: false })
             }
             Prop::Getter(getter) => {
                 self.check_accessor_this(&getter.function);
@@ -394,8 +396,8 @@ impl Checker {
                 let ty = self.check_callable(&[], body, annotation, None);
                 self.pop_this();
                 let name = prop_name(&getter.key).filter(|_| annotation.is_none())?;
-                let ty = self.first_signature(ty)?.ret;
-                Some(FoundMember { name, key: getter.key.span(), ty })
+                let signature = self.first_signature(ty)?;
+                Some(FoundMember { name, key: getter.key.span(), ty: signature.ret, is_fresh: signature.is_fresh })
             }
             Prop::Setter(setter) => {
                 let has_getter = object.props.iter().any(|p| is_getter_of(p, &setter.key));

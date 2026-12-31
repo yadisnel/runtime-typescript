@@ -221,7 +221,11 @@ impl Checker {
         ty: TypeId,
     ) {
         let ty = if kind == MethodKind::Getter {
-            self.first_signature(ty).map_or(well_known::ERROR, |s| s.ret)
+            let signature = self.first_signature(ty);
+            if signature.as_ref().is_some_and(|s| s.is_fresh) {
+                self.declared.fresh.members.insert((id, is_static, name.clone()));
+            }
+            signature.map_or(well_known::ERROR, |s| s.ret)
         } else {
             let ty = self.with_type_params(function.type_params.as_deref(), |c| {
                 let this = c.declared_this(function);
@@ -406,6 +410,9 @@ impl Checker {
                 let ty = c.check_expr(value, None);
                 let ty = if prop.readonly { ty } else { c.widen_value(value, ty) };
                 let key = (id, prop.is_static, format!("#{}", prop.key.name));
+                if prop.readonly {
+                    c.note_field(key.clone(), value);
+                }
                 c.declared.inferred_members.insert(key, ty);
             }
         });
@@ -872,6 +879,9 @@ impl Checker {
         let Type::Object { calls, .. } = self.types.get(ty) else { return };
         let Some(ret) = calls.first().map(|call| call.ret).filter(|ret| *ret != well_known::ERROR) else { return };
         let place = (self.file, function.span);
+        if calls.first().is_some_and(|call| call.is_fresh) {
+            self.declared.fresh.results.insert(place);
+        }
         self.declared
             .inferred_predicates
             .extend(calls.first().and_then(|call| call.predicate).map(|told| (place, told)));

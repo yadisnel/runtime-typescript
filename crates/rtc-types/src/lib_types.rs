@@ -5,6 +5,7 @@
 use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
+use crate::inferred_results::GivenValue;
 use crate::intern::{Type, TypeId, ValueTypes, well_known};
 use crate::thenables::Awaiting;
 
@@ -464,6 +465,7 @@ impl Checker {
         // The value of `yield` is what the caller sends back: the declared generator's third argument.
         let sent = declared.and_then(|d| self.library_argument(d, &["Generator", "AsyncGenerator"], 2));
         let mut result = sent.or(expected_sent).unwrap_or(well_known::ERROR);
+        let mut given = None;
         let ty = match (&value.arg, target) {
             (Some(arg), Some(target)) if !value.delegate => {
                 self.check_given(arg, target, arg.span(), kind.is_async.then_some(Awaiting::Yielded))
@@ -492,7 +494,8 @@ impl Checker {
                 let ty = self.check_expr(arg, expected);
                 let ty = if kind.is_async { self.awaited_at(ty, arg.span(), Awaiting::Yielded) } else { ty };
                 let kept = expected.is_some_and(|expected| self.context_keeps(expected, ty));
-                if kept { ty } else { self.types.widen(ty) }
+                given = Some(self.given_value(arg, ty, kept));
+                ty
             }
             // A bare `yield` yields `undefined`, which the generator's yield type must take.
             (None, target) => self.bare_yield(value.span, target),
@@ -500,7 +503,7 @@ impl Checker {
         let asked = context.filter(|ty| *ty != well_known::ERROR && !value.delegate);
         if let Some(context) = self.returns.last_mut() {
             context.asked.extend(asked);
-            context.yielded.push(ty);
+            context.yielded.push(given.unwrap_or(GivenValue::of(ty)));
         }
         result
     }

@@ -7,8 +7,9 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::{BodyRuns, Checker, ResultLiterals, ReturnContext, SymbolKind};
+use crate::binder::{BodyRuns, Checker, ReturnContext, SymbolKind};
 use crate::codes;
+use crate::inferred_results::GivenValue;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::patterns::Binding;
 use crate::thenables::Awaiting;
@@ -691,7 +692,8 @@ impl Checker {
             let inferred = c.declared.inferred_predicates.get(&(c.file, function.span)).copied();
             let predicate = c.predicate(function.return_type.as_deref(), &params).or(inferred);
             let this = c.declared_this(function);
-            Signature { type_params, predicate, this, ..Signature::new(params, ret) }
+            let is_fresh = c.declared.fresh.results.contains(&(c.file, function.span));
+            Signature { type_params, predicate, this, is_fresh, ..Signature::new(params, ret) }
         })
     }
 
@@ -1195,6 +1197,9 @@ impl Checker {
         }
         self.record_destructured_aliases(kind, declarator);
         if kind == VarDeclKind::Const {
+            if let Some(init) = declarator.init.as_deref().filter(|_| declared.is_none()) {
+                self.note_elements(&declarator.name, init);
+            }
             self.record_destructured_group(&declarator.name, ty);
         }
     }
@@ -1285,6 +1290,9 @@ impl Checker {
                 }
                 if let Some(init) = &declarator.init {
                     self.note_freshness(index, init);
+                    if declared.is_none() {
+                        self.note_literals(index, init);
+                    }
                 }
                 self.narrow_initialized(given, index);
             }
@@ -1398,33 +1406,14 @@ impl Checker {
         expr: &rtc_swc::ast::Expr,
         declared: Option<TypeId>,
         kind: crate::lib_types::FunctionKind,
-    ) -> TypeId {
+    ) -> GivenValue {
         if let Some(target) = declared {
             let target = self.return_target(kind, target);
             self.check_given(expr, target, expr.span(), kind.is_async.then_some(Awaiting::Returned));
             self.pass_declared(expr, target);
-            return target;
+            return GivenValue::of(target);
         }
         self.undeclared_result(expr, kind, true)
-    }
-
-    /// The type of a value a function without an annotation returns: its literals stay where the context expects them.
-    /// The only value it returns may give it a predicate.
-    fn undeclared_result(
-        &mut self,
-        expr: &rtc_swc::ast::Expr,
-        kind: crate::lib_types::FunctionKind,
-        is_only: bool,
-    ) -> TypeId {
-        let (expected, literals) = self.returns.last().map(|r| (r.expected, r.literals)).unwrap_or_default();
-        let ty = self.check_returning(|c| c.check_expr(expr, expected));
-        if is_only {
-            self.refine_parameter(expr, ty);
-        }
-        let ty = if kind.is_async { self.awaited(ty) } else { ty };
-        let kept =
-            literals == ResultLiterals::AsExpected && expected.is_some_and(|expected| self.context_keeps(expected, ty));
-        if kept { ty } else { self.widen_value(expr, ty) }
     }
 
     /// A returned or yielded value against what the function must give: one that is awaited may be a promise of it. Each
@@ -1474,7 +1463,7 @@ impl Checker {
     }
 
     /// Runs `check` over a value the innermost function returns.
-    fn check_returning(&mut self, check: impl FnOnce(&mut Self) -> TypeId) -> TypeId {
+    pub(crate) fn check_returning(&mut self, check: impl FnOnce(&mut Self) -> TypeId) -> TypeId {
         if let Some(function) = self.returns.last_mut() {
             function.returning = true;
         }
@@ -1508,18 +1497,21 @@ impl Checker {
                 let message = self.not_assignable(well_known::UNDEFINED, target, false);
                 self.report(codes::NOT_ASSIGNABLE, keyword, message);
             }
+            if let Some(context) = self.returns.last_mut() {
+                context.returns_nothing = true;
+            }
             return;
         };
-        let ty = if let Some(target) = declared {
+        let value = if let Some(target) = declared {
             let target = self.return_target(kind, target);
             self.check_given(arg, target, keyword, kind.is_async.then_some(Awaiting::Returned));
             self.pass_declared(arg, target);
-            target
+            GivenValue::of(target)
         } else {
             self.undeclared_result(arg, kind, is_only)
         };
         if let Some(context) = self.returns.last_mut() {
-            context.returned.push(ty);
+            context.returned.push(value);
         }
     }
 
@@ -1652,7 +1644,7 @@ impl Checker {
             parameters: params.iter().map(|pat| self.named_parameter(pat)).collect(),
             ..ReturnContext::default()
         };
-        let (expression_type, context, ends) = self.check_function_body(body, context);
+        let (expression_value, context, ends) = self.check_function_body(body, context);
         self.pop_scope();
         if let (Some(Body::Block(stmts)), Some(at), Some(target)) = (body, declared_at, declared)
             && !kind.is_generator
@@ -1660,56 +1652,31 @@ impl Checker {
             let target = self.return_target(kind, target);
             self.check_all_paths_return(stmts, at, target, ends);
         }
-        let ret = match (declared, expression_type) {
-            (Some(target), _) => target,
-            (None, Some(ty)) => {
-                let ty = self.returned_as(ty, context.expected);
-                self.inferred_return(kind, ty, (well_known::NEVER, None))
-            }
+        let (ret, is_fresh) = match (declared, expression_value) {
+            (Some(target), _) => (target, false),
+            (None, Some(value)) => self.expression_return(value, &context),
             (None, None) => self.block_return(body, &context, ends),
         };
         let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
         let predicate = predicate.or(context.refined.filter(|_| ret == well_known::BOOLEAN));
-        self.callable(Signature { predicate, ..Signature::new(signature_params, ret) })
+        self.callable(Signature { predicate, is_fresh, ..Signature::new(signature_params, ret) })
     }
 
-    /// Checks `body` as that of the function `context` tells of: the type of one that is an expression, what is known of
+    /// Checks `body` as that of the function `context` tells of: what one that is an expression gives, what is known of
     /// the function then, and whether its end is reached.
     fn check_function_body(
         &mut self,
         body: Option<Body<'_>>,
         context: ReturnContext,
-    ) -> (Option<TypeId>, ReturnContext, bool) {
+    ) -> (Option<GivenValue>, ReturnContext, bool) {
         let (declared, kind) = (context.declared, context.kind);
-        let mut expression_type = None;
+        let mut expression_value = None;
         let (context, ends) = self.in_function(context, |c| match body {
             Some(Body::Block(stmts)) => c.check_body(stmts),
-            Some(Body::Expr(expr)) => expression_type = Some(c.expression_body(expr, declared, kind)),
+            Some(Body::Expr(expr)) => expression_value = Some(c.expression_body(expr, declared, kind)),
             None => {}
         });
-        (expression_type, context, ends)
-    }
-
-    /// The return type a block body without an annotation gives its function: the union of what it returns, `void`
-    /// without a value, and `never` for a function expression with no `return` whose end is never reached.
-    fn block_return(&mut self, body: Option<Body<'_>>, context: &ReturnContext, ends: bool) -> TypeId {
-        let kind = context.kind;
-        let unreachable_end = matches!(body, Some(Body::Block(_))) && !ends;
-        let never = kind.is_expression && unreachable_end && !context.has_return;
-        let nothing = if never { well_known::NEVER } else { well_known::VOID };
-        // A function that returns values and whose end may be reached also returns `undefined` there.
-        let mut returned = context.returned.clone();
-        if !returned.is_empty() && !unreachable_end && !kind.is_generator {
-            returned.push(well_known::UNDEFINED);
-        }
-        let returned = if returned.is_empty() { nothing } else { self.types.union(&returned) };
-        let returned = if kind.is_generator { returned } else { self.returned_as(returned, context.expected) };
-        let yielded = self.types.union(&context.yielded);
-        let sent = match context.asked.as_slice() {
-            [] => context.expected_sent,
-            asked => Some(self.types.intersect(asked)),
-        };
-        self.inferred_return(kind, returned, (yielded, sent))
+        (expression_value, context, ends)
     }
 
     /// Checks the default of a parameter, which runs when the function is called, as its body does.
