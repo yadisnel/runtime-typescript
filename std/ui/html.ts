@@ -74,11 +74,19 @@ interface Scope {
   readonly boundary: Handler | null;
 }
 
+function noNonce(): Error {
+  const error = new Error(
+    "A script or a style of a page of `render` needs the nonce of its request: `render(page, { ctx })`",
+  );
+  error.code = "ERR_UI_CONTEXT";
+  return error;
+}
+
 /** What is known of a page while it is rendered. */
 export class Page {
   /** Whether nothing is sent before everything is known, so no block has a fallback. */
   readonly isWhole: boolean;
-  /** That of the request, for a page of a route. */
+  /** That of the request; none for a page that is of no request. */
   readonly ctx: Ctx | null;
   /** Whether the headers of the answer have gone. */
   hasBegun = false;
@@ -98,13 +106,24 @@ export class Page {
   /** What the head has of them already. */
   #sent = 0;
   #nextId: i32 = 0;
+  /** The nonce when it is not that of `ctx`; `null` when the page is an answer to a request that nobody has given. */
+  readonly #nonce: string | null | undefined;
 
-  constructor(isWhole: boolean, ctx: Ctx | null) {
+  constructor(isWhole: boolean, ctx: Ctx | null, nonce?: string | null) {
     this.isWhole = isWhole;
     this.ctx = ctx;
+    this.#nonce = nonce;
     const holes = ctx?.holes$;
     this.holes = holes instanceof Holes ? holes : null;
     this.#nextId = this.holes?.nextId ?? 0;
+  }
+
+  /** The nonce that the policy of the page has for its scripts and its styles; empty for a page without a policy. */
+  get nonce(): string {
+    if (this.#nonce === null) {
+      throw noNonce();
+    }
+    return this.#nonce ?? this.ctx?.cspNonce ?? "";
   }
 
   get title(): Output | null {

@@ -60,7 +60,7 @@ export type Page<D> = Component<{ data: D; ctx: Ctx }>;
 
 export type Loader<P extends object, D> = (ctx: Ctx<P>) => D | Promise<D>;
 
-export declare function render(element: JSX.Element, options?: { status?: i32; headers?: HeadersInit; stream?: boolean }): Response;
+export declare function render(element: JSX.Element, options?: { status?: i32; headers?: HeadersInit; ctx?: Ctx; stream?: boolean }): Response;
 
 export declare function renderToString(element: JSX.Element): Promise<string>;
 

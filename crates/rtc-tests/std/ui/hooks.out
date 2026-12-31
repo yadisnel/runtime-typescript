@@ -1,2 +1,2 @@
 <main><template id="s0"></template>wait<!--/s0--><form>none none nobody false false null ""false undefined An island calls an action in the browser, and not while the server writes it</form></main><template id="t0"><p>Ada at /ada there</p></template><script>$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script>
-ERR_UI_CONTEXT: Only a page of a route has an address that its components can ask for
+ERR_UI_CONTEXT: Only the page of a route, or `render(page, { ctx })`, has an address that its components can ask for

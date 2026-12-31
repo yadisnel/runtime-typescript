@@ -61,7 +61,7 @@ function checked({ src, integrity, children }: ScriptProps): void {
 }
 
 function nonceOf(to: Output): string | null {
-  const nonce = to.page.ctx?.cspNonce ?? "";
+  const { nonce } = to.page;
   return nonce === "" ? null : nonce;
 }
 

@@ -170,8 +170,8 @@ A `Script` has either `src` or its code inside. The strategy says when it runs:
 
 A browser runs a script whose `integrity` it does not understand, so one without a hash of `sha256`, `sha384` or `sha512`
 throws a `TypeError`, and so does an `integrity` without `src`. The element has `crossorigin="anonymous"`, without which the
-hash of a file of another site is not checked. The nonce is that of the page of a route: what `render` and `cachedComponent`
-give has none.
+hash of a file of another site is not checked. The nonce is that of the request of the page, also inside a `cachedComponent`,
+whose HTML gets the one of each page. `render` needs the `ctx` of the request for it. What `renderToString` gives has none.
 
 ### `Early Hints`
 

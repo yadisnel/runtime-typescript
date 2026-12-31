@@ -1,6 +1,7 @@
 // The page that an element is: whole, or in the chunks in which it is sent.
 // @internal
 
+import { forgetFlash } from "../http/fn/flash_cookie.ts";
 import type { Ctx } from "../web/context.ts";
 import { type Block, type Element, Output, Page } from "./html.ts";
 import type { Segments } from "./segments.ts";
@@ -61,7 +62,9 @@ interface Around {
 export interface RenderOptions {
   status?: i32;
   headers?: HeadersInit;
-  /** Whether what waits goes after the rest of the page. By default it does. */
+  /** The request that the page answers. Its scripts and its styles have its nonce, and its forms the token of its browser. */
+  ctx?: Ctx;
+  /** Whether what waits goes after the rest of the page. By default it does in a page with `ctx`; no other one can. */
   stream?: boolean;
 }
 
@@ -113,7 +116,12 @@ function withHead(html: string, head: string): string {
  * ```
  */
 export async function renderToString(element: Element): Promise<string> {
-  const output = started(element, new Page(true, null));
+  return await shellIn(element, new Page(true, null));
+}
+
+/** What `page` begins with when `element` is what it shows: all of it, for a whole page. */
+async function shellIn(element: Element, page: Page): Promise<string> {
+  const output = started(element, page);
   if (output.waiting !== null) {
     await output.waiting.settled();
   }
@@ -260,49 +268,59 @@ async function nothingAfter(shell: { settled(): Promise<void> }): Promise<string
   return "";
 }
 
-/** The chunks of a page: what is around the blocks that wait, and each one when it is ready, in any order. */
-export async function* chunksOf(element: Element): AsyncGenerator<string, void, void> {
-  const { shell, rest } = await opened(element, {
-    head: "",
-    styles: NO_STYLES,
-    ctx: null,
-    segments: null,
-  });
-  yield shell;
-  if (rest !== null) {
-    yield* rest;
-  }
-}
-
-async function* encoded(element: Element, isStream: boolean): AsyncGenerator<
-  Uint8Array,
+/** The chunks of `page`: what is around the blocks that wait, and each one when it is ready, in any order. */
+export async function* chunksOf(element: Element, page = new Page(false, null)): AsyncGenerator<
+  string,
   void,
   void
 > {
-  const encoder = new TextEncoder();
-  if (!isStream) {
-    yield encoder.encode(await renderToString(element));
-    return;
+  yield await shellIn(element, page);
+  page.hasBegun = true;
+  if (page.blocks.length > 0) {
+    yield* restOf(page, { late: null, open: scriptOf(page.nonce), isShared: false });
   }
-  for await (const chunk of chunksOf(element)) {
+}
+
+/** The page of an answer that has gone up to its headers. Without a request it is whole, for no script of it would run. */
+function answerOf(ctx: Ctx | undefined, isStream: boolean): Page {
+  if (ctx === undefined) {
+    return new Page(true, null, null);
+  }
+  const { isStill$: isStill } = ctx;
+  if (!isStill) {
+    forgetFlash(ctx);
+  }
+  // The policy has the nonce of a request only when somebody reads it before the headers go.
+  const page = new Page(isStill || !isStream, ctx, ctx.cspNonce);
+  page.hasBegun = true;
+  return page;
+}
+
+async function* encoded(element: Element, page: Page): AsyncGenerator<Uint8Array, void, void> {
+  const encoder = new TextEncoder();
+  for await (const chunk of chunksOf(element, page)) {
     yield encoder.encode(chunk);
   }
 }
 
 /**
- * The answer with a page that is not of a route.
+ * The answer with a page that is not of a route. With the `ctx` of the request, what waits goes after the rest of the page,
+ * and its scripts run under the policy of the answer. Without it the page goes whole, and a `Script`, a `Font` or a `Form`
+ * inside is an error.
  * @example
  * ```ts
- * export function GET(): Response {
- *   return render(<p>Hello</p>, { status: 200 });
+ * import type { Ctx } from "rt:http";
+ * export function GET(ctx: Ctx): Response {
+ *   return render(<p>Hello</p>, { ctx, status: 200 });
  * }
  * ```
  */
 export function render(element: Element, options: RenderOptions = {}): Response {
-  const { status = OK, stream = true } = options;
+  const { status = OK, stream = true, ctx } = options;
   const headers = new Headers(options.headers);
   if (!headers.has(TYPE)) {
     headers.set(TYPE, HTML_TYPE);
   }
-  return new Response(ReadableStream.from(encoded(element, stream)), { status, headers });
+  const page = answerOf(ctx, stream);
+  return new Response(ReadableStream.from(encoded(element, page)), { status, headers });
 }

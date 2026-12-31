@@ -37,7 +37,7 @@ function ctxOf(to: Output): Ctx {
   const { ctx } = to.page;
   if (ctx === null) {
     const error = new Error(
-      "A `Form` goes in the page of a route, which has the request that it asks",
+      "A `Form` asks for the request: it goes in the page of a route, or in `render(page, { ctx })`",
     );
     error.code = NO_CONTEXT;
     throw error;

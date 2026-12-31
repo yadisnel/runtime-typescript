@@ -206,7 +206,7 @@ export interface FontProps {
 export function Font({ font, display = "swap" }: FontProps): JSX.Element {
   return new Html((to) => {
     const content = to.inner(to.scope);
-    const nonce = to.page.ctx?.cspNonce ?? "";
+    const { nonce } = to.page;
     content.raw('<link rel="preload" as="font"');
     attribute(content, "type", `font/${font.url.slice(font.url.lastIndexOf(".") + 1)}`);
     url(content, "href", font.url);

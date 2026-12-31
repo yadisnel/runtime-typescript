@@ -11,6 +11,8 @@ interface Written {
   html: string;
   title: string | null;
   head: [key: string, html: string][];
+  /** What it has in the place of the nonce of each page; empty when it has no script and no style. */
+  mark: string;
 }
 
 /** How long the HTML of a component is kept, and its tags. */
@@ -24,17 +26,34 @@ const ALONE = { choice: null, boundary: null };
 
 /** Its page is one of its own: what is around the component is not among its props, so it does not see it. */
 async function rendered(component: () => Child): Promise<Written> {
-  const page = new Page(true, null);
+  const mark = crypto.randomUUID();
+  const page = new Page(true, null, mark);
   const output = new Output(page, ALONE);
   within(null, () => writeComponent(output, () => waiting(component())));
   if (output.waiting !== null) {
     await output.waiting.settled();
   }
+  const html = output.text();
+  const head = page.head.map(([key, content]): [string, string] => [key, content.text()]);
+  const isMarked = html.includes(mark) || head.some(([, one]) => one.includes(mark));
   return {
-    html: output.text(),
+    html,
     title: page.title === null ? null : page.title.text(),
-    head: page.head.map(([key, content]) => [key, content.text()]),
+    head,
+    mark: isMarked ? mark : "",
   };
+}
+
+/** What `written` has, with the nonce of `page` in its scripts and its styles. */
+function ofPage(written: Written, page: Page): Written {
+  const { html, head, mark } = written;
+  if (mark === "") {
+    return written;
+  }
+  const { nonce } = page;
+  const attribute = nonce === "" ? "" : ` nonce="${nonce}"`;
+  const given = (text: string): string => text.replaceAll(` nonce="${mark}"`, attribute);
+  return { ...written, html: given(html), head: head.map(([key, one]) => [key, given(one)]) };
 }
 
 function raw(to: Output, html: string): Output {
@@ -43,8 +62,9 @@ function raw(to: Output, html: string): Output {
   return content;
 }
 
-function element({ html, title, head }: Written): Html {
+function element(written: Written): Html {
   return new Html((to) => {
+    const { html, title, head } = ofPage(written, to.page);
     to.raw(html);
     if (title !== null) {
       to.page.title = raw(to, title);

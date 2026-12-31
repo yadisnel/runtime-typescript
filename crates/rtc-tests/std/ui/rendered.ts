@@ -1,5 +1,6 @@
 // The answer with a page that is not of a route, and the elements of its head.
 // @filename: main.ts
+import { Ctx } from "rt:http";
 import { render, unsafeHTML } from "rt:ui";
 import { Heads, Later } from "./page.tsx";
 
@@ -13,11 +14,12 @@ export async function run(): Promise<string> {
     await shown(render(Heads())),
     await shown(render("none", { status: 404, headers: { "x-a": "1" } })),
     await shown(render(unsafeHTML("<b>a</b>"), { headers: [["content-type", "application/xhtml+xml"]] })),
-    await shown(render(Later(), { stream: false })),
+    await shown(render(Later())),
+    await shown(render(Later(), { ctx: Ctx.of(new Request("https://a.example/"), {}), stream: false })),
   ];
   const parts: string[] = [];
   const decoder = new TextDecoder();
-  for await (const part of render(Later()).body ?? []) {
+  for await (const part of render(Later(), { ctx: Ctx.of(new Request("https://a.example/"), {}) }).body ?? []) {
     parts.push(decoder.decode(part));
   }
   lines.push(`${parts.length > 1} ${parts[0] ?? ""}`, String(parts.slice(1).join("").includes("<p>late</p>")));

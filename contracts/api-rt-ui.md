@@ -216,8 +216,8 @@ function Form(props: { action: AnyAction } & Omit<JSX.FormHTMLAttributes, "actio
 A form bound to a server action that works without JavaScript and becomes a `fetch` call when an island includes it.
 The action is one of `action` or `formAction`. The form has the CSRF token of the browser in a hidden field, unless the
 action has `csrf: false`. In a part of the page that goes after the headers of the answer, a script with the nonce of the
-page keeps the token of a browser that had none. Outside the page of a route there is no request to take the token from, and
-the error has the code `ERR_UI_CONTEXT`.
+page keeps the token of a browser that had none. A page of `render` has the request when it is given its `ctx`. In any other
+one there is no request to take the token from, and the error has the code `ERR_UI_CONTEXT`.
 
 ### `unsafeHTML`
 
@@ -272,11 +272,16 @@ Exported by a `.tsx` route as `loader`; runs on the server before rendering. It 
 ### `render`
 
 ```ts
-function render(element: JSX.Element, options?: { status?: i32; headers?: HeadersInit; stream?: boolean }): Response;
+function render(element: JSX.Element, options?: { status?: i32; headers?: HeadersInit; ctx?: Ctx; stream?: boolean }): Response;
 ```
 
-Renders a component tree to an HTML response outside route files. What waits goes after the rest of the page, unless
-`stream` is `false`. The status and the headers are those of `options`, since they go before anything is rendered.
+Renders a component tree to an HTML response outside route files. The status and the headers are those of `options`, since
+they go before anything is rendered.
+
+`ctx` is the request that the page answers. With it, what waits goes after the rest of the page, unless `stream` is `false`,
+and the scripts and the styles that `rt:ui` writes have the nonce of the policy of the answer. Without it nobody knows the
+nonce, and the usual policy would refuse them. So the page goes when all of it is known, and a `Script` or a `Font` inside is
+an error with the code `ERR_UI_CONTEXT`.
 
 ### `renderToString`
 

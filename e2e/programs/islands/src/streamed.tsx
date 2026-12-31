@@ -1,15 +1,15 @@
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";
-import { type JSX, Suspense, unsafeHTML } from "rt:ui";
+import { type JSX, Script, Suspense } from "rt:ui";
 
 import { Likes } from "./likes.tsx";
 
 /** Tells the program when both islands are ready. */
-const told = `<script type="module">
+const told = `(async () => {
 const ready = () => document.querySelectorAll("rt-island[data-r]").length;
 while (ready() < 2) { await new Promise((next) => setTimeout(next, 10)); }
 await fetch("/seen", { method: "POST", body: "streamed " + ready() });
-</script>`;
+})()`;
 
 /** The browser may ask for the module of the first island and run it before the second one comes. */
 async function After({ time }: { time: string }): Promise<JSX.Element> {
@@ -24,7 +24,7 @@ export function Streamed(): JSX.Element {
       <body>
         <Suspense fallback="first"><After time="50ms" /></Suspense>
         <Suspense fallback="second"><After time="1500ms" /></Suspense>
-        {unsafeHTML(told)}
+        <Script>{told}</Script>
       </body>
     </html>
   );

@@ -2,5 +2,6 @@
 404 text/html; charset=utf-8 1 none
 200 application/xhtml+xml null <b>a</b>
 200 text/html; charset=utf-8 null <title>t</title><main><p>late</p></main>
+200 text/html; charset=utf-8 null <title>t</title><main><p>late</p></main>
 true <title>t</title><main><template id="s0"></template>wait<!--/s0--></main>
 true

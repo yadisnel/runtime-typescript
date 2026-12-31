@@ -1,0 +1,16 @@
+read before the page: true
+<main><template id="s0"></template>wait<!--/s0--><template id="s1"></template>wait<!--/s1--></main><template id="t0"><p>first</p></template><script nonce="one">$rs=(i,g=x=>document.getElementById(x+i))=>{let a=g("s"),t=g("t"),h=g("h"),n;while((n=a.nextSibling).data!="/s"+i)n.remove();n.remove();a.replaceWith(t.content);t.remove();h&&(document.head.prepend(h.content),h.remove())};$rs(0)</script><template id="t1"><p>second</p></template><script nonce="one">$rs(1)</script>
+5 of 5
+5 of 5
+1 of 1
+1 of 1
+6 of 6
+6 of 6
+6 of 6
+6 of 6
+false
+false
+<main><p>first</p><p>second</p></main>
+ERR_UI_CONTEXT A script or a style of a page of `render` needs the nonce of its request: `render(page, { ctx })`
+ERR_UI_CONTEXT A script or a style of a page of `render` needs the nonce of its request: `render(page, { ctx })`
+ERR_UI_CONTEXT A script or a style of a page of `render` needs the nonce of its request: `render(page, { ctx })`

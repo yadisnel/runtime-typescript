@@ -6,7 +6,7 @@ import { Ctx } from "rt:http";
 import { withFunctions } from "rt:http/functions";
 import { renderToString } from "rt:ui";
 import { join, open, save } from "./a.server.ts";
-import { alone, held, late, lateJoins, joins, whole } from "./app.tsx";
+import { alone, held, late, lateJoins, joins, rendered, whole } from "./app.tsx";
 
 function page(ctx: Ctx): Promise<Response> {
   switch (ctx.url.pathname) {
@@ -18,6 +18,8 @@ function page(ctx: Ctx): Promise<Response> {
       return held(ctx);
     case "/late-joins":
       return lateJoins(ctx);
+    case "/rendered":
+      return rendered(ctx);
     default:
       return whole(ctx);
   }
@@ -90,6 +92,9 @@ export async function run(): Promise<string> {
   lines.push(await shown("/held", KNOWN));
   lines.push(await sent("/held", "email=taken&age=3&pass=x&rt-form=one"));
   lines.push(await sent("/held", "email=ana&age=3&pass=x"));
+  // The headers of what `render` gives go before its forms are written.
+  lines.push(await shown("/rendered", null), await shown("/rendered", KNOWN));
+  lines.push(await sent("/rendered", "email=taken&age=3&pass=x"));
   try {
     lines.push(await renderToString(alone()));
   } catch (error) {
@@ -119,7 +124,7 @@ export const save = action((_: Ctx, input: { text: string }) => input.text);
 export const open = action((_: Ctx, input: { text: string }) => input.text, { csrf: false });
 // @filename: app.tsx
 import type { ActionResult, Ctx } from "rt:http";
-import { Field, Form, island, type JSX, useActionState } from "rt:ui";
+import { Field, Form, island, type JSX, render, useActionState } from "rt:ui";
 import { Arriving, begun, drawn, Suspense } from "rt:ui/page";
 import { join, open, save } from "./a.server.ts";
 
@@ -189,6 +194,10 @@ function pair(): JSX.Element {
 
 export function joins(ctx: Ctx): Promise<Response> {
   return drawn(ctx, () => <html><body>{pair()}</body></html>, []);
+}
+
+export async function rendered(ctx: Ctx): Promise<Response> {
+  return render(<main><Form action={join}>Join</Form></main>, { ctx });
 }
 
 export function late(ctx: Ctx): Promise<Response> {

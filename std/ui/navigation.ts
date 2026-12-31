@@ -37,7 +37,7 @@ export function request(): Ctx {
   const ctx = requestOfComponent();
   if (ctx === null) {
     const error = new Error(
-      "Only a page of a route has an address that its components can ask for",
+      "Only the page of a route, or `render(page, { ctx })`, has an address that its components can ask for",
     );
     error.code = NO_CONTEXT;
     throw error;
