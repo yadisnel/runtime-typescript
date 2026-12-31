@@ -19,7 +19,6 @@ LIMBS_COUNT = 12
 LIMBS_START = 16
 ARRAY_KIND = 3
 POINTERS_KIND = 7
-NUMBERS = {}
 
 STRING = r"^string \*$"
 ARRAY = r"^.*\[\] \*$"
@@ -62,12 +61,9 @@ def raw(value):
 
 def numbers(target):
     """The names of the types of the program by the number in the header of their objects."""
-    program = target.GetExecutable().fullpath
-    if program not in NUMBERS:
-        members = target.FindFirstType("rt_types").GetEnumMembers()
-        found = [members.GetTypeEnumMemberAtIndex(index) for index in range(members.GetSize())]
-        NUMBERS[program] = {member.GetValueAsUnsigned(): member.GetName() for member in found}
-    return NUMBERS[program]
+    members = target.FindFirstType("rt_types").GetEnumMembers()
+    found = [members.GetTypeEnumMemberAtIndex(index) for index in range(members.GetSize())]
+    return {member.GetValueAsUnsigned(): member.GetName() for member in found}
 
 
 def is_known(value, address, kind):

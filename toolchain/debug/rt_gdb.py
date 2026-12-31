@@ -23,7 +23,6 @@ ANY_OBJECT = "object"
 STRING_KIND = 2
 ARRAY_KIND = 3
 POINTERS_KIND = 7
-NUMBERS = {}
 
 
 def number_at(address, size=4):
@@ -32,14 +31,10 @@ def number_at(address, size=4):
 
 def numbers():
     """The names of the types of the program by the number in the header of their objects."""
-    program = gdb.current_progspace().filename
-    if program not in NUMBERS:
-        try:
-            fields = gdb.lookup_type("enum rt_types").fields()
-        except gdb.error:
-            fields = []
-        NUMBERS[program] = {field.enumval: field.name for field in fields}
-    return NUMBERS[program]
+    try:
+        return {field.enumval: field.name for field in gdb.lookup_type("enum rt_types").fields()}
+    except gdb.error:
+        return {}
 
 
 def is_known(address):
