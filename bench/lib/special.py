@@ -191,7 +191,8 @@ def client_rate(
         ran = subprocess.run(pinned, env=given | {"SECONDS": str(lasting)}, capture_output=True, text=True, check=False)
         if ran.returncode != 0:
             raise loads.FailedLoad(f"the client ended with {ran.returncode}: {ran.stderr.strip()[:300]}")
-    return {"requests_per_second": float(ran.stdout)}
+    # The program of rt runs in each core, and each one writes what it had.
+    return {"requests_per_second": sum(float(line) for line in ran.stdout.split())}
 
 
 def save_route(project: pathlib.Path, number: int) -> None:

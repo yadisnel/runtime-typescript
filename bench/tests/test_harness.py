@@ -425,6 +425,12 @@ class Harness(unittest.TestCase):
         with self.assertRaisesRegex(loads.FailedLoad, "ended with 1"):
             special.resolve_ms(["false"], [0])
 
+    def test_a_client_has_the_answers_of_all_its_cores(self):
+        with mock.patch.object(special.machine, "text_of", return_value="0"), mock.patch.object(
+            special.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="1500.5\n499.5\n")
+        ):
+            self.assertEqual(special.client_rate(["client"], [0, 1], "address"), {"requests_per_second": 2000.0})
+
     def commands(self, answers: str) -> list[str]:
         """A false rt that answers as `answers`, a `case` of the shell on its command, and the projects."""
         rt = self.folder / "rt"

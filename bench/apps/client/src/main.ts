@@ -1,11 +1,11 @@
 // The same requests as `bench/apps/reqwest`, with the client of rt: asks for UPSTREAM with WORKERS requests at a time
-// during SECONDS, and writes how many answers came in a second.
+// during SECONDS. Each of the CORES has its part of them, and writes how many answers it had in a second.
 import { env } from "rt:config";
 
 const MILLIS_IN_A_SECOND = 1000;
 
 const upstream = env.require("UPSTREAM");
-const workers = Number(env.require("WORKERS"));
+const workers = Math.ceil(Number(env.require("WORKERS")) / Number(env.require("CORES")));
 const millis = Number(env.require("SECONDS")) * MILLIS_IN_A_SECOND;
 
 /** The answers of one worker until `end`. */
