@@ -1,6 +1,6 @@
 //! The code of a function in the place of a call of it.
 
-use rtc_ir::cfg::Cfg;
+use rtc_ir::cfg;
 use rtc_ir::{Block, BlockId, Edge, Function, InlinedCall, Inst, Module, Op, Param, Span, Type, Value};
 use rtc_types::fast_hash::{Map, Set};
 
@@ -196,14 +196,16 @@ pub(super) fn replace(function: &mut Function, values: &Map<Value, Value>) {
 /// Removes the blocks that nothing reaches, the calls without code and the units without a use, and numbers the blocks
 /// and the values in the order of the text.
 pub(crate) fn tidy(function: &mut Function) {
-    let cfg = Cfg::new(function);
-    let order = cfg.blocks_in_order();
-    let numbers: Map<u32, u32> = (0..).zip(&order).map(|(new, old)| (index(*old), new)).collect();
+    let order = cfg::blocks_in_order(function);
+    let mut numbers = vec![0; function.blocks.len()];
+    for (new, old) in order.iter().enumerate() {
+        numbers[*old] = index(new);
+    }
     let mut blocks: Vec<Option<Block>> = std::mem::take(&mut function.blocks).into_iter().map(Some).collect();
     function.blocks = order.iter().filter_map(|block| blocks[*block].take()).collect();
     for inst in function.blocks.iter_mut().flat_map(|block| &mut block.insts) {
         for edge in inst.all_edges_mut() {
-            edge.block = BlockId(numbers[&edge.block.0]);
+            edge.block = BlockId(numbers[edge.block.0 as usize]);
         }
     }
     crate::ssa::remove_unused_constants(&mut function.blocks);

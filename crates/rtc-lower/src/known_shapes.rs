@@ -2,7 +2,7 @@
 //! answer one, since a wider alias may leave another object in a place; what the values went through does: an object that
 //! was just made, or one that a test on every path to here found to be of a shape. An object keeps its shape for ever.
 
-use rtc_ir::cfg::Cfg;
+use rtc_ir::cfg;
 use rtc_ir::inst::{ConvertOp, UnaryOp};
 use rtc_ir::{Edge, Function, Inst, Module, Op, Type, Value};
 use rtc_types::fast_hash::{Map, Set};
@@ -84,7 +84,7 @@ pub(crate) fn answered(module: &Module, function: &Function) -> Map<Value, bool>
     if !asks_shapes && !asks_members {
         return Map::default();
     }
-    let order = Cfg::new(function).blocks_in_order();
+    let order = cfg::blocks_in_order(function);
     let mut answers = if asks_shapes { answers(module, function, &order) } else { Map::default() };
     if asks_members {
         answers.extend(known_members::answers(function, &order));
@@ -112,7 +112,12 @@ pub(crate) fn answer(function: &mut Function, answers: &Map<Value, bool>) -> boo
             inst.op = Op::Jump(edge);
         }
     }
-    let used: Set<Value> = insts(function).flat_map(Inst::uses).collect();
+    let mut used: Set<Value> = Set::default();
+    for inst in insts(function) {
+        inst.each_use(|value| {
+            used.insert(value);
+        });
+    }
     for block in &mut function.blocks {
         block
             .insts

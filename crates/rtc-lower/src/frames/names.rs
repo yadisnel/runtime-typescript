@@ -92,9 +92,7 @@ impl Reads {
         let mut reads: Map<Value, Vec<Place>> = Map::default();
         for (block, data) in function.blocks.iter().enumerate() {
             for (position, inst) in data.insts.iter().enumerate() {
-                for value in inst.uses() {
-                    reads.entry(value).or_default().push((block, position));
-                }
+                inst.each_use(|value| reads.entry(value).or_default().push((block, position)));
             }
         }
         Self(reads)

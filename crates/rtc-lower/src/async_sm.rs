@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
 use rtc_analysis::parallel::{Here, Workers};
-use rtc_ir::cfg::Cfg;
+use rtc_ir::cfg;
 use rtc_ir::inst::{ConvertOp, IntCond, Region, UnaryOp};
 use rtc_ir::regions::Regions;
 use rtc_ir::typing::Typing;
@@ -43,10 +43,8 @@ pub fn split(program: &mut Program) {
 ///
 /// As [`split`].
 pub fn split_with(program: &mut Program, workers: &dyn Workers) {
-    crate::array_reads::change(program);
-    let modules: Vec<Mutex<Module>> = std::mem::take(&mut program.modules).into_iter().map(Mutex::new).collect();
-    workers.each(modules.len(), &|at| {
-        let module = &mut *modules[at].lock().expect("no thread stopped with a module");
+    crate::array_reads::change(program, workers);
+    each_module(program, workers, |module| {
         let mut position = 0;
         while position < module.functions.len() {
             let Some(region) = module.functions[position].suspends else {
@@ -61,9 +59,15 @@ pub fn split_with(program: &mut Program, workers: &dyn Workers) {
             position += count;
         }
     });
+    crate::promise_reads::change(program);
+}
+
+/// Does `change` to each module of `program`, which sees nothing of the other ones.
+pub(crate) fn each_module(program: &mut Program, workers: &dyn Workers, change: impl Fn(&mut Module) + Sync) {
+    let modules: Vec<Mutex<Module>> = std::mem::take(&mut program.modules).into_iter().map(Mutex::new).collect();
+    workers.each(modules.len(), &|at| change(&mut modules[at].lock().expect("no thread stopped with a module")));
     let done = modules.into_iter().map(|module| module.into_inner().expect("no thread stopped with a module"));
     program.modules = done.collect();
-    crate::promise_reads::change(program);
 }
 
 /// What an `async` function or a generator becomes.
@@ -705,21 +709,16 @@ impl<'c, 'm> Copy<'c, 'm> {
 /// The type of each value of `function`; `void` for those of the blocks that no path reaches.
 pub(crate) fn types_of(module: &Module, function: &Function) -> Vec<Type> {
     let mut typing = Typing::new(module, function);
-    let mut types = BTreeMap::new();
-    let of_blocks = function.blocks.iter().flat_map(|block| &block.params);
-    types.extend(function.params.iter().chain(of_blocks).map(|param| (param.value, param.ty.clone())));
-    for block in Cfg::new(function).blocks_in_order() {
+    for block in cfg::blocks_in_order(function) {
         for inst in &function.blocks[block].insts {
             let Some(value) = inst.result else { continue };
             let ty = typing.op(&inst.op);
             let ty = ty.unwrap_or_else(|error| panic!("`{}` has a value without a type: {error:?}", function.name));
-            typing.define(value, ty.clone());
-            types.insert(value, ty);
+            typing.define(value, ty);
         }
     }
     let results = function.blocks.iter().flat_map(|block| &block.insts).filter_map(|inst| inst.result);
-    let count = types.keys().copied().chain(results).max().map_or(0, |last| last.0 + 1);
-    (0..count).map(|value| types.remove(&Value(value)).unwrap_or(Type::Void)).collect()
+    typing.into_types(results.max().map_or(0, |last| last.0 as usize + 1))
 }
 
 /// The values that `edge` needs: its arguments, and what its block reads and does not define.
@@ -739,8 +738,10 @@ pub(crate) fn live_values(function: &Function) -> Vec<BTreeSet<Value>> {
                 if let Some(value) = inst.result {
                     now.remove(&value);
                 }
-                now.extend(inst.op.operands());
-                now.extend(inst.all_edges().into_iter().flat_map(|edge| entering(&live, edge)));
+                inst.each_use(|value| {
+                    now.insert(value);
+                });
+                inst.each_edge(|edge| now.extend(&live[edge.block.0 as usize]));
             }
             for param in &block.params {
                 now.remove(&param.value);

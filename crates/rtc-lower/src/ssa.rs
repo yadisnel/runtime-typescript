@@ -262,12 +262,16 @@ impl Construction {
 /// Drops the constants nothing reads: `null` and `undefined`, the value of an expression whose value does not matter, and
 /// the texts that are part of a longer one.
 pub(crate) fn remove_unused_constants(blocks: &mut [Block]) {
-    let used: BTreeSet<Value> = blocks.iter().flat_map(|b| &b.insts).flat_map(Inst::uses).collect();
-    for block in blocks {
-        block.insts.retain(|inst| {
-            let is_constant = matches!(inst.op, Op::Null | Op::Undefined | Op::Strconst(_));
-            !is_constant || inst.result.is_some_and(|value| used.contains(&value))
+    let is_constant = |inst: &Inst| matches!(inst.op, Op::Null | Op::Undefined | Op::Strconst(_));
+    let mut unused: BTreeSet<Value> = BTreeSet::new();
+    unused.extend(blocks.iter().flat_map(|b| &b.insts).filter(|inst| is_constant(inst)).filter_map(|inst| inst.result));
+    for inst in blocks.iter().flat_map(|b| &b.insts) {
+        inst.each_use(|value| {
+            unused.remove(&value);
         });
+    }
+    for block in blocks {
+        block.insts.retain(|inst| !is_constant(inst) || inst.result.is_some_and(|value| !unused.contains(&value)));
     }
 }
 

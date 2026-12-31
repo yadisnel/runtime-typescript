@@ -44,6 +44,14 @@ impl<'a> Typing<'a> {
         self.types[index] = Some(ty);
     }
 
+    /// The type of each of the first values of the function, at least `count`; `void` for one without a definition.
+    #[must_use]
+    pub fn into_types(self, count: usize) -> Vec<Type> {
+        let missing = count.saturating_sub(self.types.len());
+        let types = self.types.into_iter().map(|ty| ty.unwrap_or(Type::Void));
+        types.chain(std::iter::repeat_n(Type::Void, missing)).collect()
+    }
+
     /// The type of `value`.
     ///
     /// # Errors

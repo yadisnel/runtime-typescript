@@ -4,10 +4,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use rtc_analysis::parallel::Workers;
 use rtc_ir::inst::{ConvertOp, UnaryOp};
 use rtc_ir::{Declaration, Edge, Function, Inst, Module, Op, Program, Signature, Type, Value};
 
-use crate::async_sm::types_of;
+use crate::async_sm::{each_module, types_of};
 use crate::body::Body;
 use crate::dynamic::UNKNOWN_LIST;
 use crate::inline::tidy;
@@ -90,7 +91,7 @@ impl Access {
 type Names = BTreeMap<(Text, Access), String>;
 
 /// Changes the accesses of `program`.
-pub(crate) fn change(program: &mut Program) {
+pub(crate) fn change(program: &mut Program, workers: &dyn Workers) {
     let (tuples, positions) = Tuples::new(program);
     let conversions = conversions(program, READS);
     let made: BTreeSet<Text> = program.modules.iter().flat_map(made_in).collect();
@@ -111,9 +112,9 @@ pub(crate) fn change(program: &mut Program) {
             names.extend(next.map(|name| ((shown.clone(), access), name)));
         }
     }
-    for module in &mut program.modules {
+    each_module(program, workers, |module| {
         change_module(module, (&names, &tuples), &|element| arrays_of(element, &steps, &made));
-    }
+    });
     for (module, function) in added.into_iter().chain(positions) {
         let module = &mut program.modules[module];
         declare_calls(module, &function);

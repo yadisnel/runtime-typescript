@@ -48,52 +48,75 @@ impl Op {
     /// The edges it leaves by, without the unwind edge.
     #[must_use]
     pub fn edges(&self) -> Vec<&Edge> {
+        let mut edges = Vec::new();
+        self.each_edge(|edge| edges.push(edge));
+        edges
+    }
+
+    /// Gives `take` each of [`Op::edges`].
+    pub fn each_edge<'o>(&'o self, mut take: impl FnMut(&'o Edge)) {
         match self {
             Op::Jump(edge)
             | Op::Begin { then: edge }
             | Op::Yield { then: edge, .. }
-            | Op::Suspend { then: edge, .. } => {
-                vec![edge]
+            | Op::Suspend { then: edge, .. } => take(edge),
+            Op::Branch { then, otherwise, .. } => {
+                take(then);
+                take(otherwise);
             }
-            Op::Branch { then, otherwise, .. } => vec![then, otherwise],
-            Op::Switch { default, cases, .. } => [default].into_iter().chain(cases.iter().map(|(_, e)| e)).collect(),
-            _ => Vec::new(),
+            Op::Switch { default, cases, .. } => {
+                take(default);
+                for (_, edge) in cases {
+                    take(edge);
+                }
+            }
+            _ => {}
         }
     }
 
     /// The values it reads, without the arguments of its edges.
     #[must_use]
     pub fn operands(&self) -> Vec<Value> {
+        let mut operands = Vec::new();
+        self.each_operand(|value| operands.push(value));
+        operands
+    }
+
+    /// Gives `take` each of [`Op::operands`].
+    pub fn each_operand(&self, mut take: impl FnMut(Value)) {
+        let mut all = |values: &[Value]| values.iter().copied().for_each(&mut take);
         match self {
             Op::Int { args, .. }
             | Op::IntOrNull { args, .. }
             | Op::Binary { args, .. }
             | Op::Icmp { args, .. }
-            | Op::Fcmp { args, .. } => args.to_vec(),
-            Op::Unary { arg, .. } | Op::Convert { arg, .. } => vec![*arg],
+            | Op::Fcmp { args, .. } => all(args),
             Op::Alloc { capacity: value, .. } | Op::MakeClosure { env: value, .. } | Op::Return(value) => {
-                value.iter().copied().collect()
+                all(value.as_slice());
             }
-            Op::StoreField { object, value, .. } | Op::BindClosure { closure: object, object: value } => {
-                vec![*object, *value]
-            }
-            Op::LoadElem { array, index } | Op::LoadBytes { array, at: index, .. } => vec![*array, *index],
+            Op::StoreField { object: a, value: b, .. }
+            | Op::BindClosure { closure: a, object: b }
+            | Op::LoadElem { array: a, index: b }
+            | Op::LoadBytes { array: a, at: b, .. }
+            | Op::ArrayPush { array: a, value: b, .. }
+            | Op::ArrayTruncate { array: a, length: b }
+            | Op::PromiseReject { promise: a, error: b }
+            | Op::PromiseWait { promise: a, state: b, .. } => all(&[*a, *b]),
             Op::StoreElem { array, index, value, .. } | Op::StoreBytes { array, at: index, value, .. } => {
-                vec![*array, *index, *value]
+                all(&[*array, *index, *value]);
             }
-            Op::ArrayPush { array, value, .. } => vec![*array, *value],
-            Op::ArrayTruncate { array, length } => vec![*array, *length],
-            Op::Call { args, .. } | Op::CallRuntime { args, .. } => args.clone(),
+            Op::Call { args, .. } | Op::CallRuntime { args, .. } => all(args),
             Op::CallIndirect { closure: callee, args } | Op::CallVirtual { object: callee, args, .. } => {
-                [*callee].into_iter().chain(args.iter().copied()).collect()
+                all(&[*callee]);
+                all(args);
             }
             Op::PromiseResolve { promise: first, value: rest } | Op::Yield { value: first, tell: rest, .. } => {
-                [*first].into_iter().chain(*rest).collect()
+                all(&[*first]);
+                all(rest.as_slice());
             }
-            Op::PromiseReject { promise, error: other } | Op::PromiseWait { promise, state: other, .. } => {
-                vec![*promise, *other]
-            }
-            Op::LoadField { object: value, .. }
+            Op::Unary { arg: value, .. }
+            | Op::Convert { arg: value, .. }
+            | Op::LoadField { object: value, .. }
             | Op::HasField { object: value, .. }
             | Op::StoreGlobal { value, .. }
             | Op::MakeUnion { value, .. }
@@ -105,8 +128,8 @@ impl Op {
             | Op::Throw(value)
             | Op::PromiseOf { promise: value, .. }
             | Op::ArrayOf { object: value, .. }
-            | Op::Suspend { promise: value, .. } => vec![*value],
-            _ => Vec::new(),
+            | Op::Suspend { promise: value, .. } => all(&[*value]),
+            _ => {}
         }
     }
 }
@@ -168,14 +191,29 @@ impl Inst {
     /// Every edge it leaves by, the unwind edge last.
     #[must_use]
     pub fn all_edges(&self) -> Vec<&Edge> {
-        self.op.edges().into_iter().chain(&self.unwind).collect()
+        let mut edges = Vec::new();
+        self.each_edge(|edge| edges.push(edge));
+        edges
+    }
+
+    /// Gives `take` each of [`Inst::all_edges`].
+    pub fn each_edge<'i>(&'i self, mut take: impl FnMut(&'i Edge)) {
+        self.op.each_edge(&mut take);
+        self.unwind.iter().for_each(take);
     }
 
     /// Every value it reads, the arguments of its edges included.
     #[must_use]
     pub fn uses(&self) -> Vec<Value> {
-        let edges = self.all_edges();
-        self.op.operands().into_iter().chain(edges.iter().flat_map(|e| e.args.iter().copied())).collect()
+        let mut uses = Vec::new();
+        self.each_use(|value| uses.push(value));
+        uses
+    }
+
+    /// Gives `take` each of [`Inst::uses`].
+    pub fn each_use(&self, mut take: impl FnMut(Value)) {
+        self.op.each_operand(&mut take);
+        self.each_edge(|edge| edge.args.iter().for_each(|value| take(*value)));
     }
 
     /// Replaces every value it reads, the arguments of its edges included, by what `map` gives for it.

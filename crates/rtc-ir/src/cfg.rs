@@ -17,70 +17,101 @@ struct Place {
 /// The graph of a function whose edges all go to blocks it has.
 #[derive(Debug)]
 pub struct Cfg {
-    /// The node each instruction is in, by block and position.
-    nodes: Vec<Vec<usize>>,
-    /// The first node of each block.
-    firsts: Vec<usize>,
+    nodes: Nodes,
     /// The immediate dominator of each node; none for the nodes no path reaches.
     dominators: Vec<Option<usize>>,
     /// The order in which a walk finishes the nodes, reversed: a node comes after its dominators.
     order: Vec<usize>,
+}
+
+/// The nodes of a function and where each one goes.
+#[derive(Debug)]
+struct Nodes {
+    /// The node each instruction is in, by block and position.
+    of_insts: Vec<Vec<usize>>,
+    /// The first node of each block.
+    firsts: Vec<usize>,
     /// The block of each node.
     blocks: Vec<usize>,
     /// The nodes each one goes to.
     successors: Vec<Vec<usize>>,
 }
 
-impl Cfg {
-    /// The graph of `function`.
-    #[must_use]
-    pub fn new(function: &Function) -> Self {
-        let mut nodes = Vec::new();
-        let mut firsts = Vec::new();
+impl Nodes {
+    fn new(function: &Function) -> Self {
+        let mut of_insts = Vec::with_capacity(function.blocks.len());
+        let mut firsts = Vec::with_capacity(function.blocks.len());
         let mut blocks = Vec::new();
         for (block, data) in function.blocks.iter().enumerate() {
             firsts.push(blocks.len());
             blocks.push(block);
-            let mut of_block = Vec::new();
+            let mut of_block = Vec::with_capacity(data.insts.len());
             for inst in &data.insts {
                 of_block.push(blocks.len() - 1);
                 if inst.unwind.is_some() && !inst.op.is_terminator() {
                     blocks.push(block);
                 }
             }
-            nodes.push(of_block);
+            of_insts.push(of_block);
         }
         let mut successors: Vec<Vec<usize>> = vec![Vec::new(); blocks.len()];
         for (block, data) in function.blocks.iter().enumerate() {
-            for (inst, &node) in data.insts.iter().zip(&nodes[block]) {
-                successors[node].extend(inst.all_edges().iter().map(|e| firsts[e.block.0 as usize]));
+            for (inst, &node) in data.insts.iter().zip(&of_insts[block]) {
+                inst.each_edge(|edge| successors[node].push(firsts[edge.block.0 as usize]));
                 if inst.unwind.is_some() && !inst.op.is_terminator() {
                     successors[node].push(node + 1);
                 }
             }
         }
-        let order = reverse_postorder(&successors);
-        let dominators = dominators(&successors, &order);
-        Self { nodes, firsts, dominators, order, blocks, successors }
+        Self { of_insts, firsts, blocks, successors }
+    }
+
+    /// The blocks of `order`, some of its nodes, by the first node of each.
+    fn blocks_of(&self, order: &[usize]) -> Vec<usize> {
+        order
+            .iter()
+            .map(|node| (self.blocks[*node], node))
+            .filter(|(b, n)| self.firsts[*b] == **n)
+            .map(|(b, _)| b)
+            .collect()
+    }
+}
+
+/// The blocks of `function` that a path from the entry reaches, each after the blocks that dominate it: those of
+/// [`Cfg::blocks_in_order`], without the rest of the graph.
+#[must_use]
+pub fn blocks_in_order(function: &Function) -> Vec<usize> {
+    let nodes = Nodes::new(function);
+    nodes.blocks_of(&reverse_postorder(&nodes.successors))
+}
+
+impl Cfg {
+    /// The graph of `function`.
+    #[must_use]
+    pub fn new(function: &Function) -> Self {
+        let nodes = Nodes::new(function);
+        let order = reverse_postorder(&nodes.successors);
+        let dominators = dominators(&nodes.successors, &order);
+        Self { nodes, dominators, order }
     }
 
     /// Whether a path from the entry reaches the block.
     #[must_use]
     pub fn is_reachable(&self, block: usize) -> bool {
-        self.dominators[self.firsts[block]].is_some()
+        self.dominators[self.nodes.firsts[block]].is_some()
     }
 
     /// The reachable blocks, each after the blocks that dominate it.
     #[must_use]
     pub fn blocks_in_order(&self) -> Vec<usize> {
-        self.order.iter().filter(|n| self.firsts[self.blocks[**n]] == **n).map(|n| self.blocks[*n]).collect()
+        self.nodes.blocks_of(&self.order)
     }
 
     /// The first block of the text that a loop can go through without a `preempt_check`.
     #[must_use]
     pub fn unpolled_loop(&self, function: &Function) -> Option<usize> {
-        let mut polls = vec![false; self.blocks.len()];
-        for (data, nodes) in function.blocks.iter().zip(&self.nodes) {
+        let mut polls = vec![false; self.nodes.blocks.len()];
+        for (data, nodes) in function.blocks.iter().zip(&self.nodes.of_insts) {
             for (inst, &node) in data.insts.iter().zip(nodes) {
                 polls[node] |= matches!(inst.op, Op::PreemptCheck);
             }
@@ -89,7 +120,7 @@ impl Cfg {
         let mut waits = vec![0_usize; polls.len()];
         let silent = |node: &usize| !polls[*node];
         for node in (0..polls.len()).filter(silent) {
-            for &next in &self.successors[node] {
+            for &next in &self.nodes.successors[node] {
                 waits[next] += 1;
             }
         }
@@ -97,14 +128,14 @@ impl Cfg {
         let mut left: Vec<bool> = polls.iter().map(|p| !p).collect();
         while let Some(node) = free.pop() {
             left[node] = false;
-            for &next in &self.successors[node] {
+            for &next in &self.nodes.successors[node] {
                 waits[next] -= 1;
                 if waits[next] == 0 && left[next] {
                     free.push(next);
                 }
             }
         }
-        left.iter().position(|l| *l).map(|node| self.blocks[node])
+        left.iter().position(|l| *l).map(|node| self.nodes.blocks[node])
     }
 
     fn dominates(&self, a: Place, b: Place) -> bool {
@@ -140,12 +171,12 @@ impl Definitions {
         }
         for (block, data) in function.blocks.iter().enumerate() {
             for param in &data.params {
-                out.define(block, param.value, Place { node: cfg.firsts[block], position: 0 });
+                out.define(block, param.value, Place { node: cfg.nodes.firsts[block], position: 0 });
             }
             for (position, inst) in data.insts.iter().enumerate() {
                 let Some(value) = inst.result else { continue };
                 // The value of an instruction that can unwind is in the piece of the block after it.
-                let node = cfg.nodes[block][position] + usize::from(inst.unwind.is_some());
+                let node = cfg.nodes.of_insts[block][position] + usize::from(inst.unwind.is_some());
                 out.define(block, value, Place { node, position: position + 1 });
             }
         }
@@ -173,7 +204,7 @@ impl Definitions {
     /// Whether `value` exists on every path that reaches the instruction at `position` of `block`.
     #[must_use]
     pub fn reaches(&self, cfg: &Cfg, value: Value, block: usize, position: usize) -> bool {
-        let use_at = Place { node: cfg.nodes[block][position], position };
+        let use_at = Place { node: cfg.nodes.of_insts[block][position], position };
         self.places.get(value.0 as usize).copied().flatten().is_some_and(|place| cfg.dominates(place, use_at))
     }
 }
