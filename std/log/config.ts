@@ -11,6 +11,8 @@ const SECRETS = ["password", "token", "authorization", "cookie", "secret"];
 /** The bytes of a file before it is replaced, and the old files that stay, when `rotate` does not say them. */
 const MAX_BYTES: i64 = 104_857_600;
 const KEPT: i32 = 5;
+/** In place of the bytes: the output stays as it is when a core has chosen one already. */
+const UNLESS_CHOSEN: i64 = -1;
 const LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];
 
 interface LogRotation {
@@ -84,7 +86,7 @@ export const state = new State();
 const OUTPUT = programSetting("log.output");
 if (OUTPUT !== "") {
   const isFile = OUTPUT !== "stdout" && OUTPUT !== "stderr";
-  open(OUTPUT, isFile, 0, 0);
+  open(OUTPUT, isFile, UNLESS_CHOSEN, 0);
 }
 
 function checkSample(sample: Record<LogLevel, f64>): void {

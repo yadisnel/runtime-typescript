@@ -18,8 +18,9 @@ const FATAL_EXIT_CODE: i32 = 1;
 
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 
-/// Where the log goes now. Every core says it when its modules start, and only the first one that says it changes it.
-static DESTINATION: Mutex<Destination> = Mutex::new(Destination::Stdout);
+/// Where the log goes, once a core has said it. Every core says it when its modules start, and only the first one that
+/// says it changes it.
+static DESTINATION: Mutex<Option<Destination>> = Mutex::new(None);
 
 thread_local! {
     static CORE: RefCell<Option<CoreLog>> = const { RefCell::new(None) };
@@ -88,9 +89,9 @@ fn end(line: &str) {
     exit_immediately(FATAL_EXIT_CODE);
 }
 
-fn open(destination: Destination) -> Result<(), String> {
+fn open(destination: Destination, wins: bool) -> Result<(), String> {
     let mut current = DESTINATION.lock().unwrap_or_else(PoisonError::into_inner);
-    if *current == destination {
+    if current.as_ref().is_some_and(|now| !wins || *now == destination) {
         return Ok(());
     }
     let output = match &destination {
@@ -103,7 +104,7 @@ fn open(destination: Destination) -> Result<(), String> {
     };
     let flusher = flusher().ok_or("the system gives no thread for the log")?;
     flusher.set_output(output);
-    *current = destination;
+    *current = Some(destination);
     Ok(())
 }
 

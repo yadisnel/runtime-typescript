@@ -1,5 +1,9 @@
 done{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"scalars","module":"app","core":0,"text":"a \"b\"","n":1.5,"long":9007199254740993,"big":1180591620717411303424,"none":null,"nan":"NaN","yes":true}
 {"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"objects","module":"app","core":0,"list":[1,"two",[3]],"map":{"k":1},"set":["x"],"at":"1970-01-01T00:00:00.000Z","bytes":"[3 bytes]","cycle":{"name":"a","self":"[cycle]"}}
+{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"with a text of their own","module":"app","core":0,"url":"https://a.example/b?c=1","price":"1.50","time_":"PT1.5S","all":[["k",1]],"pattern":"/a+/g","words":"[4 bytes]"}
+{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"getters","module":"app","core":0,"id":1,"left":"[TypeError: not now]"}
+{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"getters inside","module":"app","core":0,"failing":{"id":1,"left":"[TypeError: not now]"},"broken":{}}
+{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"several","module":"app","core":0,"error":{"name":"AggregateError","message":"all","stack":"AggregateError: \u001b[2J all","errors":[{"name":"TypeError","message":"one","stack":"TypeError: inner"}]}}
 {"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"two\nlines","module":"app","core":0,"msg_":"own","f":"[function]"}
 {"time":"2026-12-22T17:45:06.123456Z","level":"warn","msg":"hidden","module":"app","core":0,"Password":"[redacted]","user":{"token":"[redacted]","id":7},"list":[{"cookie":"[redacted]"}],"map":{"secret":"[redacted]"}}
 {"time":"2026-12-22T17:45:06.123456Z","level":"warn","msg":"more","module":"app","core":0,"iban":"[redacted]","token":"[redacted]","id":1}
@@ -15,7 +19,10 @@ done{"time":"2026-12-22T17:45:06.123456Z","level":"info","msg":"scalars","module
 {"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"failed","module":"app","core":0,"error":{"name":"Failure","message":"broken","code":"ERR_FAILURE","stack":"Failure: broken\n    at one","cause":{"name":"TypeError","message":"inner","stack":"TypeError: inner"}}}
 2026-12-22T17:45:06.123456Z INFO  app: a text word=w words="two words" n=1 "a key"="" token=[redacted]
 2026-12-22T17:45:06.123456Z INFO  app: "a\tb"
+2026-12-22T17:45:06.123456Z INFO  app: "quiet \u009b2J" sign="\u009b2J"
 2026-12-22T17:45:06.123456Z ERROR app: failed error={"name":"Failure","message":"broken","code":"ERR_FAILURE","stack":"Failure: broken\n    at one","cause":{"name":"TypeError","message":"inner","stack":"TypeError: inner"}}
 [2m17:45:06.123[0m [33mWARN [0m pretty[2m word=w[0m
+[2m17:45:06.123[0m [33mWARN [0m quiet[2m error="all"[0m
+  AggregateError: \u001b[2J all
 [2m17:45:06.123[0m [31mERROR[0m failed[2m error="broken"[0m
   Failure: broken

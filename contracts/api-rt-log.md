@@ -105,14 +105,15 @@ wrong. `RT_LOG` wins over `level`, and the options win over the table `[log]` of
 
 - `format` is `json` unless the options or `rt.toml` say another one. `text` has the time, the level, the module, the
   message and the fields as `name=value`. `pretty` has colours and the stacks of the errors in lines of their own, and is
-  the one that a development build has at first.
+  the one that a development build has at first. In both, the signs that a terminal takes as orders are written as `\u009b`.
 - `level` has a level, `off`, or several parts with commas: `info,rt:sql=debug`. Another word is a `TypeError` with code
   `ERR_LOG_LEVEL`.
 - `output` is `stdout` at first. A file is made if it is not there and grows from its end. With `rotate` it is replaced
   before it passes `maxBytes` (100 MiB), and `keep` (5) of the old ones stay, `app.log.1` the last one. A file that does
   not open is an `Error` with code `ERR_LOG_OUTPUT`, and a number out of range a `RangeError` with code `ERR_OUT_OF_RANGE`.
 - `redact` adds names to `password`, `token`, `authorization`, `cookie` and `secret`. A field with one of them, in any case
-  and at any depth, is written as `"[redacted]"`.
+  and at any depth, is written as `"[redacted]"`. The settings that `rt:config` has as secrets are `***` in every
+  text of an entry; one of less than four letters, only where it is the whole text.
 - `sample` is the part of the entries of each level that is written, from 0 to 1. `fatal` is always written.
 - `includeSource` adds `source`, the file and the line of the call.
 
@@ -133,7 +134,9 @@ From the least to the most serious one.
 type LogFields = object;
 ```
 
-An object literal of loggable values. `Error` values are logged with name, message, code, stack and cause. A field that is
+An object literal of loggable values. `Error` values are logged with name, message, code, stack and cause, and an
+`AggregateError` with its `errors` too. An object with `toJSON`, such as a `URL` or a `decimal`, is what that gives, and a
+regular expression is its text. A property whose getter throws is a text with its error. A field that is
 `undefined` is left out, a `bigint` is a number with all its digits, and `NaN` and the infinities are texts. A `Map` is
 written as an object and a `Set` as a list. An object that holds itself is `"[cycle]"`, bytes are `"[3 bytes]"`, and
 under 16 levels of objects there is `"[...]"`. A field with a name of the entry, such as `msg`, is written with `_` after it.

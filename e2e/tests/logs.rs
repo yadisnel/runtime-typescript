@@ -66,13 +66,31 @@ fn a_fatal_entry_is_the_last_one_and_the_code_is_1() {
     assert!(last.contains(r#""level":"fatal","msg":"the end""#) && last.contains(r#""message":"no disk""#), "{last}");
 }
 
-#[test]
-fn a_file_is_replaced_before_it_is_too_long_and_two_old_ones_stay() {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("logs-files");
+/// An empty folder with a name.
+fn empty(name: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     if folder.exists() {
         fs::remove_dir_all(&folder).expect("the folder of the run before");
     }
     fs::create_dir_all(&folder).expect("a folder");
+    folder
+}
+
+#[test]
+fn a_core_that_starts_later_does_not_take_the_entries_back_to_the_file_of_the_project() {
+    let folder = empty("logs-output");
+    let built = folder.join("built");
+    let program = Toolchain::install(&folder).program("log-output", &built);
+    done(Command::new(program).env("RT_CORES", "2").current_dir(&folder));
+    let text = |name| fs::read_to_string(folder.join(name)).expect("a file of the log");
+    assert_eq!(text("program.log").lines().count(), 100);
+    // What a core says before the program chooses goes there: nothing here.
+    assert_eq!(text("project.log"), "");
+}
+
+#[test]
+fn a_file_is_replaced_before_it_is_too_long_and_two_old_ones_stay() {
+    let folder = empty("logs-files");
     let output = done(run("files=debug").current_dir(&folder));
     assert!(lines(&output).iter().all(|line| line.starts_with("line ")));
     let mut names: Vec<String> = fs::read_dir(&folder)

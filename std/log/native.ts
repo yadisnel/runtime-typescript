@@ -8,7 +8,7 @@ export declare function logChange(options: string): void;
 export declare function logFatal(line: string): void;
 /**
  * Sends the entries from then on to `stdout`, to `stderr` or to the file `output`, which is replaced at `maxBytes` when
- * it is over 0 and leaves `keep` old files. It gives the error of the system, or an empty text.
+ * it is over 0 and leaves `keep` old files. Under 0, nothing changes when a call before said an output. It gives the error of the system, or an empty text.
  */
 export declare function logOpen(output: string, isFile: boolean, maxBytes: i64, keep: i32): string;
 /** What a key of `rt.toml`, as `log.level`, or a variable of the environment says, or an empty text. */

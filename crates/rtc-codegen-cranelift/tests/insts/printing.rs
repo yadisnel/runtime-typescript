@@ -29,7 +29,7 @@ const SCRIPT: Kind = Kind { is_script: true, is_native: true };
 /// The log goes to the standard error, where a server has it apart from what the program prints.
 const LOG: log_entry::Host = log_entry::Host {
     write: |line| eprintln!("{line}"),
-    open: |_| Ok(()),
+    open: |_, _| Ok(()),
     end: |line| eprintln!("{line}"),
     setting: |_| None,
     dropped: || 0,

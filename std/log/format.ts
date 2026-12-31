@@ -3,6 +3,7 @@
 import type { SpanContext } from "../trace/context.ts";
 import { ValueWriter } from "./json.ts";
 import { ERROR, WARN, levelAt } from "./levels.ts";
+import { masked } from "./secrets.ts";
 
 export type LogFormat = "json" | "text" | "pretty";
 
@@ -68,6 +69,20 @@ function isWord(text: string): boolean {
   return /^[^\s"=\p{Cc}]+$/u.test(text);
 }
 
+function codeOf(sign: string): string {
+  return `\\u${sign.charCodeAt(0).toString(16).padStart(4, "0")}`;
+}
+
+/** A line without the signs over the ASCII ones that a terminal takes as orders, which JSON leaves as they are. */
+function quiet(line: string): string {
+  return line.replace(/[\u{7f}-\u{9f}]/gu, codeOf);
+}
+
+/** The stack of an error without orders for the terminal, which its message may have. */
+function quietStack(stack: string): string {
+  return masked(stack).replace(/[^\P{Cc}\n\t]/gu, codeOf).replaceAll("\n", "\n  ");
+}
+
 /** The message in one line: another line in it would look like another entry. */
 function oneLine(message: string): string {
   return /\p{Cc}/u.test(message) ? JSON.stringify(message) : message;
@@ -97,7 +112,7 @@ function text(entry: Entry, writer: ValueWriter): string {
       );
     }
   }
-  return `${line}\n`;
+  return `${quiet(line)}\n`;
 }
 
 /** An entry for a terminal: with colours, and the stacks of the errors in lines of their own. */
@@ -113,14 +128,14 @@ function pretty(entry: Entry, writer: ValueWriter): string {
     const value = entry.values[at];
     const written = value === undefined ? "" : writer.field(name, value);
     if (value instanceof Error && written.startsWith("{")) {
-      line += `${DIM}${pair(name, JSON.stringify(value.message))}${PLAIN}`;
-      stacks += `  ${(value.stack ?? value.name).replaceAll("\n", "\n  ")}\n`;
+      line += `${DIM}${pair(name, JSON.stringify(masked(value.message)))}${PLAIN}`;
+      stacks += `  ${quietStack(value.stack ?? value.name)}\n`;
     } else if (value !== undefined) {
       const isShort = typeof value === "string" && isWord(value);
       line += `${DIM}${pair(name, isShort ? written.slice(1, -1) : written)}${PLAIN}`;
     }
   }
-  return `${line}\n${stacks}`;
+  return `${quiet(line)}\n${stacks}`;
 }
 
 /** The text of an entry, which ends with the end of its line. */

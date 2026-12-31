@@ -1,4 +1,7 @@
+import { HashMap } from "rt:collections";
 import { type LogLevel, configureLog, log, logger } from "rt:log";
+import { decimal } from "rt:num";
+import { Duration } from "rt:time";
 
 /** Whether a call throws an error with this code. */
 function codeOf(call: () => void): string {
@@ -26,6 +29,18 @@ class Inner extends TypeError {
   }
 }
 
+class Broken {
+  get part(): string {
+    throw new RangeError("no part");
+  }
+}
+
+class Several extends AggregateError {
+  override get stack(): string {
+    return "AggregateError: \u{1b}[2J all";
+  }
+}
+
 const LONG: i64 = 9007199254740993;
 
 function values(): void {
@@ -41,6 +56,23 @@ function values(): void {
     bytes: new Uint8Array(3),
     cycle,
   });
+  log.info("with a text of their own", {
+    url: new URL("https://a.example/b?c=1"),
+    price: decimal.from("1.50"),
+    time: Duration.millis(1500),
+    all: new HashMap([["k", 1]]),
+    pattern: /a+/g,
+    words: new Uint16Array(2),
+  });
+  const failing = {
+    id: 1,
+    get left(): string {
+      throw new TypeError("not now");
+    },
+  };
+  log.info("getters", failing);
+  log.info("getters inside", { failing, broken: new Broken() });
+  log.info("several", { error: new Several([new Inner("one")], "all") });
   log.info("two\nlines", { msg: "own", f: () => 1 });
 }
 
@@ -86,9 +118,11 @@ function formats(): void {
   configureLog({ format: "text" });
   log.info("a text", { word: "w", words: "two words", n: 1, "a key": "", token: "t" });
   log.info("a\tb");
+  log.info("quiet \u{9b}2J", { sign: "\u{9b}2J" });
   errors();
   configureLog({ format: "pretty" });
   log.warn("pretty", { word: "w" });
+  log.warn("quiet", { error: new Several([], "all") });
   errors();
   configureLog({ format: "json" });
 }

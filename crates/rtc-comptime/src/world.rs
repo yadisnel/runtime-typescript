@@ -107,7 +107,7 @@ const CORE: smp_entry::Host = smp_entry::Host { id: || 0, count: || 1, send: |_,
 /// The log of a closure goes with what its build says, and nothing of the machine changes it.
 const LOG: Host = Host {
     write: log,
-    open: |to| match to {
+    open: |to, _| match to {
         Destination::File { .. } => stop(Reason::Denied(Denied::Write)),
         Destination::Stdout | Destination::Stderr => Ok(()),
     },

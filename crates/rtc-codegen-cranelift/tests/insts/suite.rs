@@ -221,7 +221,7 @@ fn keep_line(line: &str) {
     keep_written(line, false);
 }
 
-fn open_log(to: log_entry::Destination) -> Result<(), String> {
+fn open_log(to: log_entry::Destination, _: bool) -> Result<(), String> {
     match to {
         log_entry::Destination::File { path, .. } if path.starts_with("/none/") => Err("no such folder".to_owned()),
         _ => Ok(()),

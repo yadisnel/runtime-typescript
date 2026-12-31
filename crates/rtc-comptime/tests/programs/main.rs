@@ -80,7 +80,7 @@ fn use_sections() {
 
 /// Gives this process one core, and a log without settings which writes nothing.
 fn use_hosts() {
-    let host = log_entry::Host { write: |_| {}, open: |_| Ok(()), end: |_| {}, setting: |_| None, dropped: || 0 };
+    let host = log_entry::Host { write: |_| {}, open: |_, _| Ok(()), end: |_| {}, setting: |_| None, dropped: || 0 };
     log_entry::set_host(host);
     smp_entry::set_host(smp_entry::Host { id: || 0, count: || 1, send: |_, _| {} });
 }

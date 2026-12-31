@@ -4,6 +4,7 @@ import { current } from "../trace/span.ts";
 import { state } from "./config.ts";
 import { countDropped } from "./dropped.ts";
 import { type Entry, formatted } from "./format.ts";
+import { valuesOf } from "./json.ts";
 import {
   DEBUG,
   ERROR,
@@ -25,6 +26,7 @@ import {
   remainderOf,
   timeNow,
 } from "./native.ts";
+import { masked } from "./secrets.ts";
 
 /** The fields that go with the message of a line. */
 export type LogFields = object;
@@ -33,6 +35,9 @@ export type LogFields = object;
 const ROOT = "app";
 const NANOS_OF_MILLISECOND: i64 = 1_000_000;
 const NANOS_OF_MICROSECOND: i64 = 1_000;
+/** The files of this module in a stack, and where the place starts in a line without the name of a function. */
+const OWN_FILES = "rt:log/";
+const PLACE = 7;
 /** The bytes of a time up to its milliseconds, without the `Z`. */
 const TO_MILLISECONDS = -1;
 
@@ -46,11 +51,17 @@ function now(): string {
   return `${date.toISOString().slice(0, TO_MILLISECONDS)}${`${rest}`.padStart(3, "0")}Z`;
 }
 
-/** The place of the call of the program: the first one of the stack that is not of this file. */
+/** The place of the call of the program: the first one of the stack that is not of this module. */
 function callSite(): string | undefined {
   const lines = (new Error().stack ?? "").split("\n").filter((line) => line.startsWith("    at "));
-  const own = lines.find((line) => !line.includes("log/logger.ts"));
-  return own === undefined ? undefined : /\(?([^\s()]+:\d+):\d+\)?$/u.exec(own)?.[1];
+  const own = lines.find((line) => !line.includes(OWN_FILES));
+  if (own === undefined) {
+    return undefined;
+  }
+  // The place is between brackets after the name of a function. A folder may have brackets and blanks too.
+  const start = own.indexOf(" (");
+  const place = start < 0 ? own.slice(PLACE) : own.slice(start + 2, -1);
+  return place.slice(0, place.lastIndexOf(":"));
 }
 
 /**
@@ -128,8 +139,9 @@ export class Logger {
   /** The fields of the logger with others, which win. */
   #with(fields: LogFields): ReadonlyMap<string, unknown> {
     const all = new Map<string, unknown>(this.#bound);
-    const values: unknown[] = Object.values(fields);
-    for (const [at, name] of Object.keys(fields).entries()) {
+    const names = Object.keys(fields);
+    const values = valuesOf(fields, names);
+    for (const [at, name] of names.entries()) {
       all.set(name, values[at]);
     }
     return all;
@@ -147,7 +159,7 @@ export class Logger {
     const entry: Entry = {
       time: now(),
       level,
-      message,
+      message: masked(message),
       module: this.#module,
       core: coreId(),
       span: current()?.context,

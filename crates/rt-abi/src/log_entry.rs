@@ -37,8 +37,9 @@ pub enum Destination {
 pub struct Host {
     /// Gives an entry, a whole line, to the thread that writes.
     pub write: fn(&str),
-    /// Writes the entries of now, and sends the next ones somewhere else. The text of the error when it cannot.
-    pub open: fn(Destination) -> Result<(), String>,
+    /// Writes the entries of now, and sends the next ones somewhere else. The text of the error when it cannot. The one of
+    /// the project says `false`: it does not go before one that the program said.
+    pub open: fn(Destination, bool) -> Result<(), String>,
     /// Writes an entry and all those before it, and ends the process with the code 1.
     pub end: fn(&str),
     /// The value of a variable of the environment or of a key of `rt.toml`.
@@ -153,7 +154,7 @@ unsafe extern "C" fn log_open(output: *mut u8, is_file: u8, max_bytes: i64, keep
         "stderr" => Destination::Stderr,
         _ => Destination::Stdout,
     };
-    string(&(host().open)(destination).err().unwrap_or_default(), to)
+    string(&(host().open)(destination, max_bytes >= 0).err().unwrap_or_default(), to)
 }
 
 unsafe extern "C" fn program_setting(name: *mut u8, to: u8) -> *mut u8 {
@@ -164,8 +165,8 @@ unsafe extern "C" fn program_setting(name: *mut u8, to: u8) -> *mut u8 {
 
 throwing! {
     /// Sends the next entries to the file `output` when `is_file` is not 0, and else to the standard error or output, by
-    /// its name. A file is replaced at `max_bytes`, when that is over 0, and `keep` of the old ones stay. It gives the
-    /// text of the error, empty without one.
+    /// its name. A file is replaced at `max_bytes`, when that is over 0, and `keep` of the old ones stay. With `max_bytes`
+    /// under 0 nothing changes when a call before said where. It gives the text of the error, empty without one.
     fn rt_log_open(output: *mut u8, is_file: u8, max_bytes: i64, keep: i32, region: u8) -> *mut u8 = log_open;
 }
 
