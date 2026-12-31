@@ -274,6 +274,10 @@ name = "attacks"
 path = "security/attacks.rs"
 
 [[test]]
+name = "policies"
+path = "security/policies.rs"
+
+[[test]]
 name = "warnings"
 path = "security/warnings.rs"
 

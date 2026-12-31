@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<title>What the policy of each page lets run</title>
+<iframe title="The page" width="1200" height="800"></iframe>
+<script src="/own/walk.js"></script>
+<script>
+const shown = () => (inside().body?.innerText ?? "").replace(/\s+/g, " ");
+
+/** Tells how many styles of a page work, and whether its scripts have put `text` in it and marked it. */
+async function look(path, text, isMarked) {
+  await open(path);
+  await until(() => shown().includes(text), `${text} in ${path}`);
+  if (isMarked) {
+    await until(() => inside().documentElement.dataset.read === "yes", `the script of ${path}`);
+  }
+  const styles = [...inside().querySelectorAll("style")];
+  const working = styles.filter(({ sheet }) => sheet !== null && sheet.cssRules.length > 0);
+  say(`${path} ${working.length} of ${styles.length}`);
+}
+
+walk(async () => {
+  const pages = JSON.parse(await (await fetch("/own/pages")).text());
+  for (const [path, text, isMarked] of pages) {
+    await look(path, text, isMarked);
+  }
+  // A page whose policy refuses its script: the browser has to tell of it.
+  await open("/own/refused");
+  say(`refused ${inside().documentElement.dataset.read ?? "nothing"}`);
+});
+</script>
+</html>
