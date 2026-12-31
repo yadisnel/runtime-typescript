@@ -69,6 +69,53 @@ These parts are left:
 - the result of `safeParse` when the program does something else with it, such as `error.flatten()` or the `path` of an
   issue, which is a text in rt.
 
+## The database
+
+The schema of Drizzle or of Prisma becomes the first migration of the new project, `migrations/0001_schema.sql`, with the
+names that the library gives to its constraints and indexes, and `rt sql prepare` checks the queries with it. Each table
+that a query reads has a type with the name of its model. A query becomes a template `sql` with its columns by their names, whose
+values are parameters.
+
+A function is converted with all its queries or it stays as it was. The client of the library becomes a database of rt
+with the same name, which is also the one that `sql` uses. When a function stays, the client and its schema stay for it,
+and the other functions use a second constant, `database`, beside the client. With SQLite and an address that the program
+has written, `rt.toml` has it in `[database]`.
+
+A database that has those tables already must not run that migration: its `[database]` has `migrate = false`.
+
+These parts are left in both libraries, because no single SQL query does the same or the text of the query is not known:
+
+- a relation that is read or written with its row: `with` and `include`, a nested `create` or `connect`;
+- a condition, an order or a list of columns that is not written in the call, such as one in a variable;
+- a value that may be `undefined`, which both libraries leave out of the query;
+- a query that is not awaited where it is written, such as those of a `Promise.all`;
+- a column of a type that rt does not read as the library does: a date in MySQL, a date in SQLite, JSON, and a type of the
+  program;
+- a function that takes the client as an argument.
+
+A schema is converted whole. When a table has something that is not in the lists below, the schema and all the queries stay.
+
+### Drizzle
+
+| Drizzle | rt |
+|---------|----|
+| `pgTable`, `mysqlTable` and `sqliteTable` with their columns, `pgEnum` | `create table`, `create type` |
+| `.primaryKey()`, `.notNull()`, `.unique()`, `.default(value)`, `.defaultNow()`, `.references(() => t.id, { onDelete })` | the same in SQL |
+| `index`, `uniqueIndex`, `unique` and `primaryKey` of the table | `create index`, a constraint |
+| `drizzle(…)` with its driver | `postgres.connect(…)`, `mysql.connect(…)` or `sqlite.open(…)`, and `useDatabase(db)` |
+| `typeof books.$inferSelect`, `InferSelectModel<typeof books>` | the type of the table |
+| `db.select().from(books)`, and with the columns `{ id: books.id }` | ``db.sql<Book>`select … from books` `` |
+| `.where(…)` with `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike`, `isNull`, `isNotNull`, `inArray`, `between`, `and`, `or`, `not` | `where …` |
+| `.innerJoin(t, …)` with the columns written | `join t on …` |
+| `.orderBy(asc(…), desc(…))`, `.limit(n)`, `.offset(n)` | `order by`, `limit`, `offset` |
+| `db.insert(books).values({ … })`, `.returning()` | `insert into …`, `returning …` |
+| `db.update(books).set({ … }).where(…)`, `db.delete(books).where(…)` | `update …`, `delete from …` |
+| `db.query.books.findFirst({ where, orderBy })`, `findMany` | `.maybeOne()` with `limit 1`, the list |
+| `db.transaction(async (tx) => …)` | the same, with the queries of `tx` |
+
+`$default`, `$onUpdate`, `onConflictDoUpdate`, `leftJoin`, `groupBy`, a subquery, `$count`, `prepare`, `notInArray`, a
+template `sql` of Drizzle inside a query, and what a driver gives after a change without `returning` are left.
+
 ## Express
 
 The program is read from each `express()` through the routers that it mounts with `use`, also those of other files.

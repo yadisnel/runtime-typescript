@@ -54,7 +54,7 @@ pub fn migrate<'f>(
     packages::list(&out, &mut report);
     let assets = names.iter().flat_map(|names| &names.assets);
     let copies = assets.map(|(_, path)| (path.clone(), moved(path))).collect();
-    Migrated { files: out, port: None, copies, report }
+    Migrated { files: out, port: None, copies, database: None, report }
 }
 
 /// A file with its changes made, at its new place.

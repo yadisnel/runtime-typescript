@@ -1,7 +1,10 @@
 //! What a project has for its data, whatever its framework is: the schemas and the queries of a library are converted in
 //! their files, before the framework moves them.
 
+mod drizzle;
 mod facts;
+mod reader;
+mod sql;
 mod zod;
 
 use std::collections::HashSet;
@@ -25,13 +28,35 @@ struct Texts {
     imports: Imports,
 }
 
+/// What a project has for its database.
+struct Database {
+    migration: String,
+    /// The address for `rt.toml`, when the program has it written.
+    url: Option<String>,
+}
+
+/// The conversion of the library of a database.
+struct Made {
+    texts: Vec<Texts>,
+    database: Database,
+}
+
+/// Where the statements that make the tables go.
+const MIGRATION: &str = "migrations/0001_schema.sql";
+
 /// Converts the data of a project, and the rest with `framework`. Its specifiers may start with `alias`.
 pub fn through(files: &[File], alias: Option<&Alias>, framework: impl Fn(&[File]) -> Migrated) -> Migrated {
     let mut report = Report::of(files);
     let changed = zod(files, alias, &mut report);
+    let (changed, database) = of_database(&changed, alias, &mut report);
     let mut migrated = framework(&changed);
     report.join(migrated.report);
     migrated.report = report;
+    if let Some(own) = database {
+        migrated.files.push(File { path: MIGRATION.to_owned(), text: own.migration });
+        migrated.files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+        migrated.database = own.url;
+    }
     migrated
 }
 
@@ -39,6 +64,14 @@ fn zod(files: &[File], alias: Option<&Alias>, report: &mut Report) -> Vec<File> 
     let modules: Vec<Read<'_>> = files.iter().filter_map(read).collect();
     let texts = zod::convert(&modules, alias, report);
     made(files, &modules, &texts, report)
+}
+
+fn of_database(files: &[File], alias: Option<&Alias>, report: &mut Report) -> (Vec<File>, Option<Database>) {
+    let modules: Vec<Read<'_>> = files.iter().filter_map(read).collect();
+    match drizzle::convert(&modules, alias, report) {
+        Some(own) => (made(files, &modules, &own.texts, report), Some(own.database)),
+        None => (files.to_vec(), None),
+    }
 }
 
 /// The files with their changes made.

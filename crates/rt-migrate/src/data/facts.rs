@@ -39,6 +39,7 @@ pub struct Key {
 pub struct Declared<'m, T> {
     pub value: &'m T,
     pub at: Range<usize>,
+    pub is_exported: bool,
 }
 
 /// The names of a file.
@@ -147,7 +148,7 @@ impl<'m> Facts<'m> {
             }
             Decl::TsTypeAlias(own) => {
                 name(&own.id.sym);
-                let declared = Declared { value: own.type_ann.as_ref(), at };
+                let declared = Declared { value: own.type_ann.as_ref(), at, is_exported };
                 self.types.insert(own.id.sym.to_string(), declared);
             }
             Decl::Var(own) => self.variables(own, &at, is_exported),
@@ -164,7 +165,7 @@ impl<'m> Facts<'m> {
             }
             // One of several in a statement does not go out of it alone.
             if let (Some(value), VarDeclKind::Const, 1) = (declarator.init.as_deref(), own.kind, own.decls.len()) {
-                let declared = Declared { value, at: at.clone() };
+                let declared = Declared { value, at: at.clone(), is_exported };
                 self.consts.insert(name.sym.to_string(), declared);
             }
         }

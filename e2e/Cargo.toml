@@ -98,6 +98,10 @@ path = "tests/checked_sql.rs"
 required-features = ["databases"]
 
 [[test]]
+name = "converted"
+path = "tests/converted.rs"
+
+[[test]]
 name = "served"
 path = "tests/served.rs"
 

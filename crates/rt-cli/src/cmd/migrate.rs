@@ -101,6 +101,7 @@ impl Asked {
         let mut files = DEFAULT.files(&name_of(&self.to), |_| true);
         for (_, text) in files.iter_mut().filter(|(path, _)| *path == MANIFEST_FILE) {
             text.extend(migrated.port.map(|port| format!("\n[server]\nport = {port}\n")));
+            text.extend(migrated.database.as_ref().map(|url| format!("\n[database]\nurl = {url:?}\n")));
         }
         files.extend(migrated.files.iter().map(|file| (file.path.as_str(), file.text.clone())));
         write(&self.to, &files)?;
@@ -126,14 +127,20 @@ fn sources(folder: &Path) -> Result<Vec<File>, (PathBuf, io::Error)> {
 
 /// The project converted, in the style of `rt fmt`.
 fn migrated(convert: Convert, files: &[File]) -> Migrated {
-    let Migrated { files, port, copies, report } = convert(files);
+    let made = convert(files);
     let formatted = |file: File| {
-        let kind = if file.path.ends_with('x') { FileKind::Tsx } else { FileKind::Ts };
+        let end = Path::new(&file.path).extension().and_then(|end| end.to_str());
+        let kind = match end {
+            Some("ts") => FileKind::Ts,
+            Some("tsx") => FileKind::Tsx,
+            // The statements of a migration.
+            _ => return file,
+        };
         // One with a syntax error stays as it was, and the report has it.
         let text = format(&file.text, kind).unwrap_or(file.text);
         File { path: file.path, text }
     };
-    Migrated { files: files.into_iter().map(formatted).collect(), port, copies, report }
+    Migrated { files: made.files.into_iter().map(formatted).collect(), ..made }
 }
 
 /// Copies a folder with what it has, when there is one.

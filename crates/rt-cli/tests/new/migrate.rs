@@ -127,11 +127,12 @@ fn each_sample_compiles_but_where_it_has_a_habit() {
     let of_shop: Named = &[("express-app", "src/handlers/orders.ts"), ("express-handler", "src/handlers/orders.ts")];
     let of_notes: Named = &[("next-import", "src/routes/api/notes/[id]/index.ts"), ("next-import", "src/lib/notes.ts")];
     let of_library: Named = &[("remix-import", "src/routes/(auth)/login.tsx")];
-    let samples: [(&str, &str, Named, Named); 4] = [
+    let samples: [(&str, &str, Named, Named); 5] = [
         ("express/shop", "express", &[], of_shop),
         ("next/notes", "next", OF_NOTES, of_notes),
         ("next/journal", "next", &[], &[]),
         ("remix/library", "remix", OF_LIBRARY, of_library),
+        ("express/library", "express", &[], &[]),
     ];
     let mut wrong = Vec::new();
     for (sample, framework, others, expected) in samples {
@@ -143,6 +144,29 @@ fn each_sample_compiles_but_where_it_has_a_habit() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Converts a sample with its database, whose queries are right for the tables of its migration.
+#[track_caller]
+fn has_right_queries(sample: &str, url: &str, count: usize) {
+    let project = installed(&[]);
+    copy(&samples().join(sample), &project.0.join("old"));
+    let ran = project.rt("migrate old --from express");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let manifest = read(&project, "old-rt/rt.toml");
+    assert!(manifest.ends_with(&format!("\n[database]\nurl = \"{url}\"\n")), "{manifest}");
+    let ran = project.rt_in("old-rt", "sql prepare");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.err.contains(&format!("prepared {count} queries")), "{}", ran.err);
+    for command in ["check", "fmt --check"] {
+        let ran = project.rt_in("old-rt", command);
+        assert_eq!(ran.code, 0, "{command}: {}{}", ran.out, ran.err);
+    }
+}
+
+#[test]
+fn the_queries_of_drizzle_are_right_for_its_migration() {
+    has_right_queries("express/library", "sqlite:library.db", 7);
 }
 
 #[test]

@@ -57,6 +57,13 @@ fn a_shop_of_express_becomes_a_project_with_routes() {
 }
 
 #[test]
+fn a_library_of_express_keeps_its_tables_and_its_checks() {
+    let made = converts("express/library", express::migrate);
+    assert_eq!(made.port, Some(4100));
+    assert!(made.database.is_some_and(|own| own.starts_with("sqlite:")));
+}
+
+#[test]
 fn the_notes_of_next_become_a_project_with_pages_actions_and_islands() {
     assert_eq!(converts("next/notes", next::migrate).port, None);
 }

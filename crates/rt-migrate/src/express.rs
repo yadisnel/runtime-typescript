@@ -67,7 +67,7 @@ fn routed(files: &[File]) -> Migrated {
     packages::list(&out, &mut report);
     let assets = facts.iter().flat_map(|own| &own.assets);
     let copies = assets.map(|(_, path)| (path.clone(), moved(path))).collect();
-    Migrated { files: out, port, copies, report }
+    Migrated { files: out, port, copies, database: None, report }
 }
 
 /// The files with their changes made and their imports at their new places.

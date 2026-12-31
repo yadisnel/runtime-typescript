@@ -1,0 +1,25 @@
+GET	/books		200	[]
+POST	/authors	{"name": "Ana María"}	201	{"id":1,"name":"Ana María"}
+POST	/authors	{"name": ""}	400	{"error":"the author is not right"}
+POST	/authors	{"name": 7}	400	{"error":"the author is not right"}
+POST	/authors	{"name": "O'Neil"}	201	{"id":2,"name":"O'Neil"}
+POST	/books	{"title": "It's \"late\"", "authorId": 1, "pages": 310}	201	{"id":1,"title":"It's \"late\"","authorId":1,"pages":310,"isLent":false}
+POST	/books	{"title": "Late trains", "authorId": 2, "pages": 120}	201	{"id":2,"title":"Late trains","authorId":2,"pages":120,"isLent":false}
+POST	/books	{"title": "A 100% plan", "authorId": 2, "pages": null}	201	{"id":3,"title":"A 100% plan","authorId":2,"pages":null,"isLent":false}
+POST	/books	{"title": "x", "authorId": 0, "pages": 1}	400	{"error":"the book is not right"}
+POST	/books	{"title": "x", "authorId": 1.5, "pages": 1}	400	{"error":"the book is not right"}
+POST	/books	{"title": "x", "authorId": 1}	400	{"error":"the book is not right"}
+GET	/books		200	[{"id":1,"title":"It's \"late\"","author":"Ana María"},{"id":2,"title":"Late trains","author":"O'Neil"}]
+GET	/books?text=late		200	[{"id":1,"title":"It's \"late\"","author":"Ana María"},{"id":2,"title":"Late trains","author":"O'Neil"}]
+GET	/books?text=late&pages=200		200	[{"id":1,"title":"It's \"late\"","author":"Ana María"}]
+GET	/books?text=%25		200	[{"id":1,"title":"It's \"late\"","author":"Ana María"},{"id":2,"title":"Late trains","author":"O'Neil"}]
+GET	/books/1		200	{"id":1,"title":"It's \"late\"","authorId":1,"pages":310,"isLent":false}
+GET	/books/3		200	{"id":3,"title":"A 100% plan","authorId":2,"pages":null,"isLent":false}
+GET	/books/9		404	{"error":"there is no such book"}
+POST	/books/1/loan		200	{"id":1,"title":"It's \"late\"","authorId":1,"pages":310,"isLent":true}
+POST	/books/1/loan		409	{"error":"nobody can take it"}
+GET	/books/1		200	{"id":1,"title":"It's \"late\"","authorId":1,"pages":310,"isLent":true}
+DELETE	/books/2		204	
+DELETE	/books/2		204	
+GET	/books/2		404	{"error":"there is no such book"}
+GET	/books		200	[{"id":1,"title":"It's \"late\"","author":"Ana María"}]

@@ -35,6 +35,8 @@ pub struct Migrated {
     pub files: Vec<File>,
     /// The port that the server listened on, when the program had it written.
     pub port: Option<u16>,
+    /// The address of the database for `rt.toml`, when the program had it written.
+    pub database: Option<String>,
     /// The files that are not code and that the program imports, from the old project to the new one.
     pub copies: BTreeMap<String, String>,
     /// What was converted and what is left.
