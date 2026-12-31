@@ -15,7 +15,6 @@ pub mod client;
 pub mod compress;
 #[cfg(target_os = "linux")]
 mod connection;
-pub mod date;
 pub mod decode;
 pub mod dev;
 #[cfg(target_os = "linux")]
@@ -51,3 +50,5 @@ pub mod traffic;
 pub mod upload;
 mod waits;
 pub mod ws;
+
+pub use rt_std_net::date;

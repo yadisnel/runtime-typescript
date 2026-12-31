@@ -37,6 +37,8 @@ pub enum Fault {
     NoNonce,
     /// A new order is refused, with a time to wait.
     Busy,
+    /// As [`Fault::Busy`], with a date far away.
+    BusyUntil,
     /// The proof is not accepted.
     BadProof,
     /// The authorization was refused before.
@@ -255,11 +257,12 @@ impl Authority {
     }
 
     fn new_order(&self, payload: &[u8]) -> Response {
-        if self.fault(Fault::Busy) {
+        if self.fault(Fault::Busy) || self.fault(Fault::BusyUntil) {
             let body = r#"{"type":"urn:ietf:params:acme:error:rateLimited","detail":"too\nmany","subproblems":[
                 {"type":"x","detail":"slow","identifier":{"type":"dns","value":"a.example"}}]}"#;
             let mut response = self.respond(429, body);
-            response.headers.push(("Retry-After".to_owned(), " 3600 ".to_owned()));
+            let until = if self.fault(Fault::Busy) { " 3600 " } else { "Fri, 31 Dec 9999 23:59:59 GMT" };
+            response.headers.push(("Retry-After".to_owned(), until.to_owned()));
             return response;
         }
         let payload = json(payload);

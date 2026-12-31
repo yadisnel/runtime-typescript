@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::future::Future;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rt_json_core::{Value, parse, to_string};
 use rt_x509::csr::CertificateRequest;
@@ -12,6 +12,7 @@ use rt_x509::{Certificate, Name, PrivateKey, verify_hostname};
 use super::challenges::{Kind, Proof};
 use super::jose::{AccountKey, External, Identity, base64url, object};
 use super::{Error, Problem};
+use crate::date;
 
 /// The times a request is sent when the authority does not take its nonce.
 const NONCES: usize = 5;
@@ -64,9 +65,15 @@ impl Response {
         self.headers.iter().find(|(header, _)| header.eq_ignore_ascii_case(name)).map(|(_, value)| value.trim())
     }
 
-    /// `Retry-After` in seconds. An authority that writes a date gets the waits of the client.
+    /// `Retry-After`, which has seconds or a date (RFC 9110, section 10.2.3).
     fn retry_after(&self) -> Option<Duration> {
-        self.header("retry-after")?.parse().ok().map(Duration::from_secs)
+        let text = self.header("retry-after")?;
+        if let Ok(seconds) = text.parse() {
+            return Some(Duration::from_secs(seconds));
+        }
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
+        let then = date::read(text, i64::try_from(now).ok()?)?;
+        Some(Duration::from_secs(u64::try_from(then).unwrap_or(0).saturating_sub(now)))
     }
 
     fn json(&self) -> Result<Value, Error> {

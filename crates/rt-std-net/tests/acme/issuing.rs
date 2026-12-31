@@ -129,6 +129,9 @@ fn a_refusal_says_why_and_for_how_long() {
     assert_eq!(error.to_string(), text);
     assert_eq!(authority.log.borrow().iter().filter(|line| *line == "Post new-order").count(), 1);
 
+    let until = obtain(&Authority::with(Fault::BusyUntil)).unwrap_err().retry_after().expect("a date is a time too");
+    assert!(until > Duration::from_hours(7000 * 365 * 24));
+
     let Err(Error::Refused(problem)) = client(&Authority::with(Fault::NoDirectory)) else { panic!("no directory") };
     assert_eq!((problem.status, problem.kind.as_str(), problem.retry_after), (503, "", None));
 }

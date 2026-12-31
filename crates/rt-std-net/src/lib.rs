@@ -8,6 +8,7 @@ mod asks;
 pub mod calls;
 pub mod connect;
 mod datagrams;
+pub mod date;
 pub mod dns;
 mod error;
 pub mod link;
