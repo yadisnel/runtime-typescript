@@ -16,7 +16,7 @@ const WEBP_QUALITY: u8 = 80;
 const BLUR: u32 = 16;
 const BLUR_QUALITY: u8 = 40;
 /// Changes when the same image would give other bytes, so that no build takes those of a compiler before.
-const RECIPE: &str = "image 1";
+const RECIPE: &str = "image 2";
 
 /// Where the files of other builds are kept, by a key that has all that they depend on.
 pub trait Kept: Sync {

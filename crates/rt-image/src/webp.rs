@@ -4,6 +4,7 @@ use std::io::Cursor;
 
 use rt_webp::{ColorType, DecodingError, EncoderParams, EncodingError, WebPDecoder, WebPEncoder};
 
+use crate::colour::Profile;
 use crate::{CHANNELS, Error, Image, checked_area};
 
 /// The best quality of a file with loss.
@@ -40,11 +41,15 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
     let has_alpha = decoder.has_alpha();
     let mut samples = vec![0; area * if has_alpha { CHANNELS } else { CHANNELS - 1 }];
     decoder.read_image(&mut samples).map_err(refused)?;
-    let pixels = if has_alpha {
+    let mut pixels = if has_alpha {
         samples
     } else {
         samples.as_chunks::<3>().0.iter().flat_map(|&[red, green, blue]| [red, green, blue, u8::MAX]).collect()
     };
+    // One that cannot be read is no reason to have no image.
+    if let Some(profile) = decoder.icc_profile().ok().flatten().and_then(|icc| Profile::of(&icc)) {
+        profile.apply(&mut pixels);
+    }
     Image::new(width, height, pixels).ok_or(Error::Truncated)
 }
 

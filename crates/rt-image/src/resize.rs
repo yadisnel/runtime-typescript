@@ -60,7 +60,7 @@ fn lanczos(x: f64) -> f64 {
 }
 
 /// `value`, under 2 to the power of 31, as the nearest integer. After this sum its last bits are those of the integer.
-fn rounded(value: f64) -> i64 {
+pub(crate) fn rounded(value: f64) -> i64 {
     const MAGIC: f64 = 6_755_399_441_055_744.0;
     let [a, b, c, d, ..] = (value + MAGIC).to_bits().to_le_bytes();
     i32::from_le_bytes([a, b, c, d]).into()

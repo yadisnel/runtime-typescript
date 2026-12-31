@@ -3,6 +3,7 @@
 pub use rt_jpeg::BEST;
 use rt_jpeg::{Decoder, ImageInfo, PixelFormat};
 
+use crate::colour::Profile;
 use crate::{CHANNELS, Error, Image, checked_area, index};
 
 /// What a JPEG begins with.
@@ -43,7 +44,10 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
     let (width, height) = (info.width.into(), info.height.into());
     checked_area(width, height, most)?;
     let samples = decoder.decode().map_err(refused)?;
-    let pixels = pixels(info.pixel_format, &samples);
+    let mut pixels = pixels(info.pixel_format, &samples);
+    if let Some(profile) = decoder.icc_profile().and_then(|icc| Profile::of(&icc)) {
+        profile.apply(pixels.as_flattened_mut());
+    }
     let turn = turn(decoder.exif_data());
     if turn == Turn::default() {
         return Image::new(width, height, pixels.into_flattened()).ok_or(Error::Truncated);

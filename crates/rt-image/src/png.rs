@@ -1,8 +1,9 @@
-//! PNG (ISO/IEC 15948): every kind of colour and depth, with or without interlacing. The colours are taken as sRGB.
+//! PNG (ISO/IEC 15948): every kind of colour and depth, with or without interlacing.
 
 use rt_deflate::zlib;
 
 use crate::bytes::Bytes;
+use crate::colour::Profile;
 use crate::{CHANNELS, Error, Image, checked_area, index};
 
 /// What a PNG begins with.
@@ -11,6 +12,8 @@ pub const SIGNATURE: [u8; 8] = *b"\x89PNG\r\n\x1a\n";
 const LEVEL: u8 = 9;
 /// The level of what somebody waits for.
 const SOON: u8 = 6;
+/// The bytes of the largest profile that is read.
+const MOST_PROFILE: u64 = 4 << 20;
 /// The bytes of a chunk besides its data: the length, the name and the checksum.
 const NAME: usize = 4;
 /// The seven passes of an interlaced image: where each one starts and how far apart its pixels are, across and down.
@@ -140,6 +143,8 @@ struct Extra {
     palette: Vec<u8>,
     /// The alpha of each colour of the palette, or the samples of the one that is not seen.
     clear: Vec<u8>,
+    /// How the colours become those of sRGB.
+    profile: Option<Profile>,
 }
 
 /// The pixels of the PNG `file`, which may have at most `most`.
@@ -158,6 +163,7 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
         match &name {
             b"PLTE" => extra.palette = data.to_vec(),
             b"tRNS" => extra.clear = data.to_vec(),
+            b"iCCP" => extra.profile = profile(data),
             b"IDAT" => packed.extend_from_slice(data),
             b"IEND" => break,
             // A chunk whose name begins in upper case changes what the others mean.
@@ -178,7 +184,19 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
         draw(&header, pass, own, &extra, &mut pixels)?;
         rest = after;
     }
+    if let Some(profile) = &extra.profile {
+        profile.apply(&mut pixels);
+    }
     Image::new(header.width, header.height, pixels).ok_or(Error::Truncated)
+}
+
+/// The profile of the chunk `data`: its name, a zero, the number of the compression and the profile.
+fn profile(data: &[u8]) -> Option<Profile> {
+    let name = data.iter().position(|byte| *byte == 0)?;
+    let packed = data.get(name + 1..)?.strip_prefix(&[0])?;
+    let mut icc = Vec::new();
+    zlib::ZlibDecoder::with_limit(MOST_PROFILE).feed(packed, &mut icc).ok()?;
+    Profile::of(&icc)
 }
 
 fn unpacked(packed: &[u8], length: usize) -> Result<Vec<u8>, Error> {

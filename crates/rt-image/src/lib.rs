@@ -4,6 +4,7 @@
 
 pub mod avif;
 mod bytes;
+mod colour;
 pub mod gif;
 pub mod jpeg;
 pub mod png;
@@ -18,7 +19,7 @@ use std::fmt;
 /// The bytes of a pixel: red, green, blue and alpha, which does not multiply the others.
 pub const CHANNELS: usize = 4;
 
-/// The pixels of an image, by rows from the top.
+/// The pixels of an image, by rows from the top, with the colours of sRGB.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
     width: u32,
