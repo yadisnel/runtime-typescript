@@ -1,6 +1,6 @@
 //! The numbers whose exact digits are written, which takes long, are few, and every tie is among them.
 
-use super::{digits, may_be_halfway, nearest_even, of_digits, short, to_string};
+use super::{Short, digits, may_be_halfway, nearest_even, of_digits, short, to_string};
 
 /// Checks that `x` has the digits that its exact value gives.
 fn check(x: f64) {
@@ -56,7 +56,7 @@ fn has_short(x: f64) -> bool {
     let text = short(x);
     let sign = if x < 0.0 { "-" } else { "" };
     if let Some(text) = &text {
-        assert_eq!(*text, format!("{sign}{}", of_digits(x.abs())), "{x:e}");
+        assert_eq!(text.to_string(), format!("{sign}{}", of_digits(x.abs())), "{x:e}");
     }
     text.is_some()
 }
@@ -101,4 +101,26 @@ fn a_short_text_keeps_its_zeros_and_its_sign() {
     {
         assert_eq!(to_string(x), text);
     }
+}
+
+#[test]
+fn the_text_of_an_integer_has_all_its_digits() {
+    for value in [0, 7, 10, 1_000, i64::MAX, -1, -10, i64::MIN] {
+        assert_eq!(Short::integer(value < 0, value.unsigned_abs()).to_string(), value.to_string());
+    }
+    // The second one is no `f64`.
+    for value in [u64::MAX, 9_007_199_254_740_993] {
+        assert_eq!(Short::integer(false, value).bytes(), value.to_string().as_bytes());
+    }
+}
+
+#[test]
+fn a_number_that_is_not_finite_has_no_short_text() {
+    for x in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(short(x).is_none());
+    }
+    assert_eq!(
+        [f64::NAN, f64::INFINITY, f64::NEG_INFINITY].map(to_string),
+        ["NaN", "Infinity", "-Infinity"]
+    );
 }

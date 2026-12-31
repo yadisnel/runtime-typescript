@@ -87,14 +87,11 @@ pub fn to_string(x: f64) -> String {
     if x.is_nan() {
         return "NaN".to_owned();
     }
-    if x == 0.0 {
-        return "0".to_owned();
-    }
     if x.is_infinite() {
         return if x > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
     }
     if let Some(text) = short(x) {
-        return text;
+        return text.to_string();
     }
     if x < 0.0 {
         return format!("-{}", to_string(-x));
@@ -110,17 +107,84 @@ pub fn whole(x: f64) -> Option<u64> {
     (x < INTEGERS && x.trunc() == x).then_some(x as u64)
 }
 
-/// What [`of_digits`] gives for the integers and for the numbers with few decimals, which are nearly all that a program
-/// writes, without looking for their shortest digits.
-fn short(x: f64) -> Option<String> {
+/// The text of a number, without memory of its own.
+#[derive(Clone, Copy, Debug)]
+pub struct Short {
+    bytes: [u8; Self::MOST],
+    start: usize,
+}
+
+impl Short {
+    /// The digits of the greatest `u64`, a sign and a point, and room for the zeros before the decimals.
+    const MOST: usize = 24;
+
+    const fn new() -> Self {
+        Self { bytes: [0; Self::MOST], start: Self::MOST }
+    }
+
+    const fn put(&mut self, byte: u8) {
+        self.start -= 1;
+        self.bytes[self.start] = byte;
+    }
+
+    /// Writes the last digits of `left` before the others, at least `places` of them, and gives the rest.
+    const fn put_digits(&mut self, mut left: u64, places: u32) -> u64 {
+        let mut written = 0;
+        while written < places {
+            self.put(b'0' + (left % 10) as u8);
+            left /= 10;
+            written += 1;
+        }
+        left
+    }
+
+    /// The text of an integer, with its sign.
+    #[must_use]
+    pub const fn integer(is_negative: bool, value: u64) -> Self {
+        Self::decimal(is_negative, value, 0)
+    }
+
+    /// The text of `value` with its last `places` digits after the point.
+    const fn decimal(is_negative: bool, value: u64, places: u32) -> Self {
+        let mut text = Self::new();
+        let mut left = value;
+        if places > 0 {
+            left = text.put_digits(left, places);
+            text.put(b'.');
+        }
+        left = text.put_digits(left, 1);
+        while left > 0 {
+            left = text.put_digits(left, 1);
+        }
+        if is_negative {
+            text.put(b'-');
+        }
+        text
+    }
+
+    /// The text, which is ASCII.
+    #[must_use]
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes[self.start..]
+    }
+}
+
+impl std::fmt::Display for Short {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(std::str::from_utf8(self.bytes()).unwrap_or_default())
+    }
+}
+
+/// `Number::toString(x)` in base 10 for the integers and for the numbers with few decimals, which are nearly all that a
+/// program writes, without looking for their shortest digits.
+#[must_use]
+pub fn short(x: f64) -> Option<Short> {
     /// Two numbers of 15 digits or fewer are never the same `f64`, so one that reads back as `x` is the shortest.
     const FIFTEEN_DIGITS: f64 = 1e15;
     const POWERS: [f64; 4] = [1e1, 1e2, 1e3, 1e4];
-    let sign = if x < 0.0 { "-" } else { "" };
-    let x = x.abs();
+    let (is_negative, x) = (x < 0.0, x.abs());
     if let Some(whole) = whole(x) {
-        let whole = whole.to_string();
-        return Some(if sign.is_empty() { whole } else { sign.to_owned() + &whole });
+        return Some(Short::integer(is_negative, whole));
     }
     for (power, places) in POWERS.into_iter().zip(1..) {
         // The product may be rounded. The quotient is the `f64` that the decimal is read as.
@@ -129,8 +193,7 @@ fn short(x: f64) -> Option<String> {
             return None;
         }
         if scaled / power == x {
-            let (scaled, power) = (scaled as u64, power as u64);
-            return Some(format!("{sign}{}.{:0places$}", scaled / power, scaled % power));
+            return Some(Short::decimal(is_negative, scaled as u64, places));
         }
     }
     None

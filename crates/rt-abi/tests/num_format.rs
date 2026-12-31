@@ -3,8 +3,7 @@
 //! NaN, the infinities, the extremes of `f64`, subnormals, ties, powers of ten), and each must be the same here.
 
 use rt_abi::num_format::{
-    RangeError, integer_to_string, to_exponential, to_fixed, to_int32, to_precision, to_radix, to_string, to_uint32,
-    unsigned_to_string,
+    RangeError, to_exponential, to_fixed, to_int32, to_precision, to_radix, to_string, to_uint32,
 };
 
 /// The result of `op` with `arg` on `x`, as the reference engine writes it (`RangeError` for a thrown one).
@@ -49,13 +48,4 @@ fn arguments_out_of_range_are_range_errors() {
     assert!(to_exponential(1.0, Some(101)).is_err());
     assert!(to_precision(1.0, Some(0)).is_err() && to_precision(1.0, Some(101)).is_err());
     assert_eq!(to_precision(1.5, None), Ok("1.5".to_owned()));
-}
-
-#[test]
-fn integer_types_print_their_exact_value() {
-    assert_eq!(integer_to_string(i64::MIN), "-9223372036854775808");
-    assert_eq!(integer_to_string(i64::MAX), "9223372036854775807");
-    assert_eq!(integer_to_string(0), "0");
-    assert_eq!(unsigned_to_string(u64::MAX), "18446744073709551615");
-    assert_eq!(unsigned_to_string(9_007_199_254_740_993), "9007199254740993");
 }

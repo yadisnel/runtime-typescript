@@ -170,6 +170,60 @@ pub fn from_units(units: &[u16], region: Region) -> Result<NonNull<u8>, MakeErro
     from_wtf8(JsString::from_utf16(units)?.as_wtf8(), region)
 }
 
+/// A string with `text`, which is short and ASCII.
+///
+/// # Errors
+///
+/// [`OutOfMemory`] when the heap has no room.
+pub(crate) fn from_ascii(text: &[u8], region: Region) -> Result<NonNull<u8>, OutOfMemory> {
+    let length = u32::try_from(text.len()).map_err(|_| OutOfMemory { size: text.len() })?;
+    make(length, (length, FLAG_ASCII), region, |bytes| bytes.copy_from_slice(text))
+}
+
+/// The texts of `strings` with `separator` between them, or nothing when one of them is not ASCII: then its characters may
+/// join those of the next one.
+///
+/// # Safety
+///
+/// `separator` and every one of `strings` are live strings.
+pub(crate) unsafe fn joined_ascii(
+    strings: &[NonNull<u8>],
+    separator: NonNull<u8>,
+    region: Region,
+) -> Option<Result<NonNull<u8>, MakeError>> {
+    // SAFETY: the caller's contract.
+    let (between, mut flags) = unsafe { (bytes(separator), fields(separator).flags) };
+    let mut length = between.len() as u64 * strings.len().saturating_sub(1) as u64;
+    for string in strings {
+        // SAFETY: the caller's contract.
+        let own = unsafe { fields(*string) };
+        flags &= own.flags;
+        length += u64::from(own.byte_length);
+    }
+    if flags & FLAG_ASCII == 0 {
+        return None;
+    }
+    let length = match check_byte_length(length) {
+        Ok(length) => length,
+        Err(error) => return Some(Err(error.into())),
+    };
+    let made = make(length, (length, FLAG_ASCII), region, |out| {
+        let mut at = 0;
+        let mut put = |piece: &[u8]| {
+            out[at..at + piece.len()].copy_from_slice(piece);
+            at += piece.len();
+        };
+        for (place, string) in strings.iter().enumerate() {
+            if place > 0 && !between.is_empty() {
+                put(between);
+            }
+            // SAFETY: the caller's contract.
+            put(unsafe { bytes(*string) });
+        }
+    });
+    Some(made.map_err(MakeError::from))
+}
+
 /// A string of the heap with a short text of the runtime.
 ///
 /// # Errors

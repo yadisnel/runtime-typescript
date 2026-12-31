@@ -165,18 +165,6 @@ pub fn to_fixed(x: f64, digits: u32) -> Result<String, RangeError> {
     Ok(rt_jsnum::number::to_fixed(x, digits as usize))
 }
 
-/// The exact decimal value of a signed integer type (`i8` to `i64` widen to it), as rt prints them.
-#[must_use]
-pub fn integer_to_string(v: i64) -> String {
-    v.to_string()
-}
-
-/// The exact decimal value of an unsigned integer type (`u8` to `u64` widen to it), as rt prints them.
-#[must_use]
-pub fn unsigned_to_string(v: u64) -> String {
-    v.to_string()
-}
-
 /// `ToInt32(x)`.
 #[must_use]
 pub fn to_int32(x: f64) -> i32 {

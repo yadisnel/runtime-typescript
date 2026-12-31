@@ -30,6 +30,8 @@ use crate::turns::Owner;
 use crate::unwind::throwing;
 use crate::url_entry::text;
 
+/// The integers that the arguments of a call have room for from the first one: few calls have more.
+const NUMBERS: usize = 16;
 /// An element of an array of `u8`.
 const BYTE: (u32, u32) = (kind::RAW, 1);
 
@@ -503,7 +505,12 @@ pub unsafe extern "C" fn rt_call_new(module: i64, operation: i64) -> i64 {
 /// Adds an integer to the arguments of the call `id`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_call_put_number(id: i64, value: i64) {
-    with_new(id, |asked| asked.numbers.push(value));
+    with_new(id, |asked| {
+        if asked.numbers.is_empty() {
+            asked.numbers.reserve(NUMBERS);
+        }
+        asked.numbers.push(value);
+    });
 }
 
 /// Adds a text to the arguments of the call `id`.

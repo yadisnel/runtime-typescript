@@ -9,13 +9,16 @@ use rt_gc::generations::write_barrier;
 use rt_gc::header::Region;
 use rt_gc::object::{header, kind};
 use rt_gc::{Heap, OutOfMemory};
+use rt_jsnum::number::Short;
 use rt_std_lang::wtf8::{decode, encode, utf16_of};
 
 use crate::alloc::{grow, new_array};
 use crate::array::Array;
 use crate::byte_search::index_of_byte;
 use crate::string::{FLAG_ASCII, FLAG_LONE_SURROGATES, check_byte_length, joined_pair, joins};
-use crate::string_object::{Literal, MakeError, bytes, concat, fields, fits, from_pieces, from_wtf8, locate, make};
+use crate::string_object::{
+    Literal, MakeError, bytes, concat, fields, fits, from_ascii, from_pieces, from_wtf8, joined_ascii, locate, make,
+};
 use crate::text::{Part, fill, parts, trim, unit_matches, units};
 
 /// An element that is a pointer.
@@ -51,6 +54,14 @@ pub(crate) fn new_string(text: &[u8], region: Region) -> Made {
     };
     // SAFETY: the address of a static.
     Ok(unsafe { NonNull::new_unchecked(literal) })
+}
+
+/// A string with the text of a number.
+pub(crate) fn new_number(text: &Short, region: Region) -> Result<NonNull<u8>, OutOfMemory> {
+    match text.bytes() {
+        [digit @ 0..128] => Ok(NonNull::from(&CHARACTERS[usize::from(*digit)]).cast()),
+        digits => from_ascii(digits, region),
+    }
 }
 
 /// The array of the strings with these texts.
@@ -483,12 +494,18 @@ pub(crate) unsafe fn strings_of<'a>(array: NonNull<u8>) -> &'a [NonNull<u8>] {
 /// `array` is a live array of strings and `separator` a live string.
 pub(crate) unsafe fn join(array: NonNull<u8>, separator: NonNull<u8>, region: Region) -> Made {
     // SAFETY: the caller's contract.
-    let (strings, separator) = unsafe { (strings_of(array), bytes(separator)) };
+    let strings = unsafe { strings_of(array) };
     if let [only] = strings {
         // SAFETY: a string of the array.
         let only = unsafe { Str::new(*only) };
         return only.part(only.bytes, region);
     }
+    // SAFETY: the caller's contract, and the strings of the array are live.
+    if let Some(joined) = unsafe { joined_ascii(strings, separator, region) } {
+        return joined;
+    }
+    // SAFETY: the caller's contract.
+    let separator = unsafe { bytes(separator) };
     let pieces = strings.iter().enumerate().flat_map(|(at, string)| {
         // SAFETY: as above.
         [if at == 0 { &[][..] } else { separator }, unsafe { bytes(*string) }]

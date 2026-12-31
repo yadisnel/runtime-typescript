@@ -6,11 +6,12 @@
 
 use std::ptr::NonNull;
 
+use rt_jsnum::number::Short;
+
 use crate::alloc::region;
 use crate::entry::{DONE, EntryPoint, named, object, or_throw, thrown};
 use crate::error::ErrorClass;
 use crate::fail::{error, memory_error, string_error};
-use crate::num_format;
 use crate::string_methods::{self as methods, Str};
 use crate::string_object::MakeError;
 use crate::unwind::throwing;
@@ -255,11 +256,11 @@ unsafe extern "C" fn built(held: *mut u8, to: u8) -> *mut u8 {
 }
 
 extern "C" fn integer_to_string(value: i64, to: u8) -> *mut u8 {
-    made(methods::new_string(num_format::integer_to_string(value).as_bytes(), region(to)))
+    or_throw(methods::new_number(&Short::integer(value < 0, value.unsigned_abs()), region(to)), memory_error)
 }
 
 extern "C" fn unsigned_to_string(value: u64, to: u8) -> *mut u8 {
-    made(methods::new_string(num_format::unsigned_to_string(value).as_bytes(), region(to)))
+    or_throw(methods::new_number(&Short::integer(false, value), region(to)), memory_error)
 }
 
 throwing! {

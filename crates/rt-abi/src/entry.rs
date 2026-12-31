@@ -71,6 +71,7 @@ pub use crate::string_entry::{
     rt_string_slice, rt_string_split, rt_string_starts_with, rt_string_substring, rt_string_symbol,
     rt_string_to_lower_case, rt_string_to_upper_case, rt_string_to_well_formed, rt_string_trim, rt_unsigned_to_string,
 };
+use crate::string_methods;
 use crate::string_object::{self, bytes};
 use crate::symbol::symbol_entry_points;
 use crate::test_entry::test_entry_points;
@@ -196,6 +197,11 @@ unsafe extern "C" fn string_concat(a: *mut u8, b: *mut u8, to: u8) -> *mut u8 {
 }
 
 extern "C" fn number_to_string(value: f64, radix: u32, to: u8) -> *mut u8 {
+    if radix == 10
+        && let Some(text) = rt_jsnum::number::short(value)
+    {
+        return or_throw(string_methods::new_number(&text, region(to)), memory_error);
+    }
     match num_format::to_radix(value, radix) {
         Ok(text) => or_throw(string_object::from_utf8(text.as_bytes(), region(to)), string_error),
         Err(failure) => thrown(error(ErrorClass::Range, "ERR_RADIX", &failure.0)),

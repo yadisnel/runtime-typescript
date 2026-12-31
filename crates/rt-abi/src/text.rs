@@ -49,6 +49,11 @@ fn extend(needle: &[u16], borders: &[usize], mut matched: usize, unit: u16) -> u
 /// `bytes` without the white space and the line terminators at the sides of `sides`. No lone surrogate is one, so the
 /// UTF-8 before the first one is all there is to read from the start.
 pub(crate) fn trim(mut bytes: &[u8], sides: u32) -> &[u8] {
+    // Most strings start and end with a visible ASCII character, and nothing has to be read to know that.
+    let is_kept = |side: u32, byte: Option<&u8>| sides & side == 0 || byte.is_none_or(u8::is_ascii_graphic);
+    if is_kept(TRIM_START, bytes.first()) && is_kept(TRIM_END, bytes.last()) {
+        return bytes;
+    }
     if sides & TRIM_START != 0 {
         let start = bytes.utf8_chunks().next().map_or("", |chunk| chunk.valid());
         bytes = &bytes[start.len() - start.trim_start_matches(is_space).len()..];
