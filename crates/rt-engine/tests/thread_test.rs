@@ -11,7 +11,7 @@ rt_engine::use_engine_allocator!();
 use std::time::Duration;
 
 use rt_engine::engine::core::do_with::do_with;
-use rt_engine::engine::core::future::ExceptionPtr;
+use rt_engine::engine::core::future::{ExceptionPtr, Future, make_ready_future};
 use rt_engine::engine::core::loop_::parallel_for_each;
 use rt_engine::engine::core::semaphore::Semaphore;
 use rt_engine::engine::core::sleep::sleep_steady as sleep;
@@ -184,6 +184,27 @@ engine_test_case!(test_thread_custom_stack_size, {
     let attr = ThreadAttributes { stack_size: 16384, ..ThreadAttributes::default() };
     async_with_attributes(attr, move || concat(x, y)).then(|xy: Sstring| {
         assert_eq!(xy, "xy");
+    })
+});
+
+// A shard that makes one thread after another gives them the same stack, and one of another size gets its own.
+engine_test_case!(the_stack_of_a_thread_that_ended_is_used_again, {
+    fn stack_of_a_thread(stack_size: usize) -> Future<usize> {
+        async_with_attributes(
+            ThreadAttributes { stack_size, ..ThreadAttributes::default() },
+            || {
+                let here = 0_u8;
+                make_ready_future((&raw const here).addr())
+            },
+        )
+    }
+    const SIZE: usize = 1 << 18;
+    stack_of_a_thread(SIZE).then(|first| {
+        stack_of_a_thread(SIZE).then(move |second| {
+            assert_eq!(first, second);
+            stack_of_a_thread(2 * SIZE)
+                .then(move |other| assert!(first.abs_diff(other) >= SIZE / 2))
+        })
     })
 });
 

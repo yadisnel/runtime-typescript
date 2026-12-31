@@ -495,27 +495,86 @@ pub struct ThreadAttributes {
     pub stack_size: usize,
 }
 
-/// The owned stack memory of a thread, freed on drop.
-struct StackHolder {
+/// The memory of a stack, whose lowest page is protected.
+#[derive(Clone, Copy)]
+struct Stack {
     ptr: NonNull<u8>,
+    size: usize,
     /// The id of the stack registration with Valgrind.
     valgrind_id: i32,
 }
 
+impl Stack {
+    /// Deregisters the stack and frees it.
+    ///
+    /// # Safety
+    /// `make_stack` made it and nothing uses it, now or later.
+    unsafe fn release(self) {
+        let start = self.ptr.as_ptr().cast::<c_void>();
+        // SAFETY: the first page of a stack that was allocated with aligned_alloc in make_stack.
+        unsafe {
+            let mp_result = mprotect(start, getpagesize() as usize, PROT_READ | PROT_WRITE);
+            assert!(mp_result == 0);
+            valgrind_stack_deregister(self.valgrind_id);
+            free(start);
+        }
+    }
+}
+
+/// The owned stack of a thread. When it drops, the shard keeps it for another thread, or frees it.
+struct StackHolder(Stack);
+
 impl StackHolder {
     #[inline]
     fn get(&self) -> *mut u8 {
-        self.ptr.as_ptr()
+        self.0.ptr.as_ptr()
     }
 }
 
 impl Drop for StackHolder {
-    /// Deregisters the stack and frees it.
     fn drop(&mut self) {
-        valgrind_stack_deregister(self.valgrind_id);
-        // SAFETY: the stack was allocated with aligned_alloc in make_stack.
-        unsafe { free(self.ptr.as_ptr() as *mut c_void) };
+        // While the OS thread ends there may be nowhere to keep it.
+        if let Some(stack) =
+            SPARE_STACKS.try_with(|spare| spare.keep(self.0)).unwrap_or(Some(self.0))
+        {
+            // SAFETY: the stack of this holder or one that was kept, whose threads have ended.
+            unsafe { stack.release() };
+        }
     }
+}
+
+/// How many stacks a shard keeps for its next threads.
+const MAX_SPARE_STACKS: usize = 2;
+
+/// The stacks of threads that ended, still protected. Protecting a page and taking the protection away are two system
+/// calls that also interrupt the other CPUs of the process, so a shard that makes one thread after another gives each of
+/// them the stack of the one before.
+struct SpareStacks([Cell<Option<Stack>>; MAX_SPARE_STACKS]);
+
+impl SpareStacks {
+    /// Keeps `stack` in the first place, and gives the one that was kept before all the others when there is no place
+    /// for it any more: those of another size that nobody asks for leave in this way.
+    fn keep(&self, stack: Stack) -> Option<Stack> {
+        self.0.iter().try_fold(stack, |moved, place| place.replace(Some(moved)))
+    }
+
+    /// Takes a stack of `size` bytes, if there is one.
+    fn take(&self, size: usize) -> Option<Stack> {
+        self.0.iter().find(|place| place.get().is_some_and(|stack| stack.size == size))?.take()
+    }
+}
+
+impl Drop for SpareStacks {
+    fn drop(&mut self) {
+        for stack in self.0.iter().filter_map(Cell::take) {
+            // SAFETY: the threads of the stacks that are kept have ended.
+            unsafe { stack.release() };
+        }
+    }
+}
+
+thread_local! {
+    static SPARE_STACKS: SpareStacks = const { SpareStacks([const { Cell::new(None) }; MAX_SPARE_STACKS]) };
 }
 
 /// Registers a stack with Valgrind. The client request is not issued, which is what it
@@ -669,9 +728,12 @@ impl ThreadContext {
         }
     }
 
-    /// Takes the memory of a stack and protects its lowest page. Nothing else stops an overflow of native code or of a
+    /// Takes the stack of a thread that ended, or the memory of a new one and protects its lowest page. Nothing else stops an overflow of native code or of a
     /// compiled function that does not recurse: without the page it writes into the heap below, in any build.
     fn make_stack(stack_size: usize) -> Result<StackHolder, ExceptionPtr> {
+        if let Some(stack) = SPARE_STACKS.with(|spare| spare.take(stack_size)) {
+            return Ok(StackHolder(stack));
+        }
         // SAFETY: plain syscall wrapper.
         let page_size = unsafe { getpagesize() } as usize;
         // SAFETY: aligned_alloc with a power-of-two alignment.
@@ -679,23 +741,25 @@ impl ThreadContext {
         let Some(ptr) = NonNull::new(mem) else {
             return Err(make_exception_ptr(std::io::Error::from(std::io::ErrorKind::OutOfMemory)));
         };
-        // SAFETY: mem is a block of stack_size bytes.
-        let valgrind_id = valgrind_stack_register(mem, unsafe { mem.add(stack_size) });
-        let stack = StackHolder { ptr, valgrind_id };
         #[cfg(engine_asan_enabled)]
         // Avoid an AddressSanitizer false positive due to garbage on the stack
         // SAFETY: the block is stack_size bytes long.
         unsafe {
-            ptr::write_bytes(stack.get(), 0, stack_size)
+            ptr::write_bytes(mem, 0, stack_size)
         };
 
         // SAFETY: the first page of the block belongs to us.
-        let mp_status = unsafe { mprotect(stack.get() as *mut c_void, page_size, PROT_READ) };
+        let mp_status = unsafe { mprotect(mem.cast::<c_void>(), page_size, PROT_READ) };
         if mp_status != 0 {
-            return Err(make_exception_ptr(std::io::Error::last_os_error()));
+            let error = std::io::Error::last_os_error();
+            // SAFETY: allocated above, and nothing uses it.
+            unsafe { free(mem.cast::<c_void>()) };
+            return Err(make_exception_ptr(error));
         }
 
-        Ok(stack)
+        // SAFETY: mem is a block of stack_size bytes.
+        let valgrind_id = valgrind_stack_register(mem, unsafe { mem.add(stack_size) });
+        Ok(StackHolder(Stack { ptr, size: stack_size, valgrind_id }))
     }
 
     /// Prepares the thread's stack and runs it until it first switches out.
@@ -895,15 +959,6 @@ impl ThreadContext {
 
 impl Drop for ThreadContext {
     fn drop(&mut self) {
-        // SAFETY: getpagesize/mprotect on the first page of our stack.
-        let mp_result = unsafe {
-            mprotect(
-                self.stack.get() as *mut c_void,
-                getpagesize() as usize,
-                PROT_READ | PROT_WRITE,
-            )
-        };
-        assert!(mp_result == 0);
         self.all_threads_erase();
     }
 }
