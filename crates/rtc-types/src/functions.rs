@@ -1,6 +1,6 @@
 //! The server functions of a program: what its `*.server.ts` files export that `query`, `action`,
 //! `formAction` or `stream` of `rt:http` made. A module that no one writes gives them to the server, between it and the
-//! application.
+//! application. In a program of tests it gives them to `testServer`, between it and the module that `rt test` writes.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -9,6 +9,7 @@ use crate::File;
 use crate::binder::Checker;
 use crate::codes;
 use crate::ir::{Callable, FunctionKind, ServerFunction, ServerFunctions};
+use crate::links::Links;
 use crate::signature::Signatures;
 use crate::wire::{Coder, Former, PARTS, WireForm};
 
@@ -28,6 +29,10 @@ const ANSWERS_SPECIFIER: &str = "rt:http/functions";
 pub(crate) const SERVE_SPECIFIER: &str = "rt:web/serve";
 pub(crate) const SERVE: &str = "rt:web/serve.ts";
 
+/// The module that gives an application to the tests of a program, and its specifier.
+const HOST: &str = "rt:test/host.ts";
+const HOST_SPECIFIER: &str = "rt:test/host";
+
 const HEAD: &str = "import { serve as start, type Application } from \"rt:web/serve\";
 import { withFunctions, type Exported } from \"rt:http/functions\";
 ";
@@ -39,6 +44,40 @@ export function serve(application: Application): Promise<void> {
   return start(whole);
 }
 ";
+
+const HEAD_OF_TESTS: &str = "import { host as start, type Open } from \"rt:test/host\";
+import { type Exported } from \"rt:http/functions\";
+";
+const TAIL_OF_TESTS: &str = "];
+
+export function host(open: Open): void {
+  start(open, ALL);
+}
+";
+
+/// The place of [`FUNCTIONS`] in a program.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Between {
+    /// Its index.
+    pub file: usize,
+    /// The index of the module that calls it: the one of the application, or the one that `rt test` writes.
+    pub caller: usize,
+    /// Whether it is the second one.
+    pub is_of_tests: bool,
+}
+
+/// The module of `files` that gives an application to the tests of a program, if it has one. Only what `rt test` and
+/// `rt mcp` write imports [`HOST`].
+pub(crate) fn host(files: &[File<'_>], links: &Links) -> Option<usize> {
+    let host = files.iter().position(|file| file.name == HOST)?;
+    let own = files.iter().enumerate().filter(|(_, file)| !file.name.starts_with(LIBRARY));
+    own.map(|(at, _)| at).find(|at| links.target(*at, HOST_SPECIFIER) == Some(host))
+}
+
+/// Makes what `caller` imports from [`HOST`] come from the module `functions`.
+pub(crate) fn go_between(links: &mut Links, caller: usize, functions: usize) {
+    links.lead(caller, HOST_SPECIFIER, functions);
+}
 
 /// The digits of base 32 (RFC 4648), in lower case.
 const DIGITS: &[u8; 32] = b"abcdefghijklmnopqrstuvwxyz234567";
@@ -58,7 +97,7 @@ fn is_server_only(name: &str) -> bool {
 /// The modules that the imports of [`FUNCTIONS`] lead to; the one of the file `n` is `rt:fn/n`.
 pub(crate) fn imports(files: &[File<'_>]) -> HashMap<String, usize> {
     let at = |name: &str| files.iter().position(|file| file.name == name);
-    let library = [(SERVE_SPECIFIER, SERVE), (ANSWERS_SPECIFIER, ANSWERS)];
+    let library = [(SERVE_SPECIFIER, SERVE), (ANSWERS_SPECIFIER, ANSWERS), (HOST_SPECIFIER, HOST)];
     let library = library.into_iter().filter_map(|(specifier, name)| Some((specifier.to_owned(), at(name)?)));
     let own = files.iter().enumerate().filter(|(_, file)| is_server_only(file.name));
     library.chain(own.map(|(at, _)| (specifier(at), at))).collect()
@@ -158,9 +197,10 @@ pub(crate) fn forms(checker: &mut Checker, found: &mut [ServerFunction]) -> Vec<
     former.finish()
 }
 
-/// The text of [`FUNCTIONS`], with the `code` of the values of each function.
-pub(crate) fn text(files: &[File<'_>], found: &[ServerFunction], code: &str) -> String {
-    let mut out = HEAD.to_owned();
+/// The text of [`FUNCTIONS`], with the `code` of the values of each function, for the server or for the tests.
+pub(crate) fn text(files: &[File<'_>], found: &[ServerFunction], code: &str, is_of_tests: bool) -> String {
+    let (head, tail) = if is_of_tests { (HEAD_OF_TESTS, TAIL_OF_TESTS) } else { (HEAD, TAIL) };
+    let mut out = head.to_owned();
     for (at, function) in found.iter().enumerate() {
         let (export, from) = (&function.export, specifier(function.file));
         writeln!(out, "import {{ {export} as f{at} }} from {from:?};").expect("a text takes what is written in it");
@@ -174,6 +214,6 @@ pub(crate) fn text(files: &[File<'_>], found: &[ServerFunction], code: &str) -> 
         writeln!(out, "  {{ name: {:?}, label: {label:?}, of: f{at} }},", function.name)
             .expect("a text takes what is written in it");
     }
-    out.push_str(TAIL);
+    out.push_str(tail);
     out
 }

@@ -26,7 +26,10 @@ test("somebody signs up, signs out and signs in", async () => {
   expect(wrong.text.includes("The address or the password is wrong")).toBe(true);
   expect(wrong.text.includes("ada@example.com")).toBe(true);
   expect(wrong.text.includes('wrong"')).toBe(false);
-  const right = await other.send(wrong, 0, [["email", "ada@example.com"], ["password", SECRET]]);
+  const unknown = await other.send(wrong, 0, [["email", "eve@example.com"], ["password", SECRET]]);
+  expect(unknown.path).toBe("/sign-in");
+  expect(unknown.text.includes("The address or the password is wrong")).toBe(true);
+  const right = await other.send(unknown, 0, [["email", "ada@example.com"], ["password", SECRET]]);
   expect(right.path).toBe("/tasks");
   await server.close();
 });

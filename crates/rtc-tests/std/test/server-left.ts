@@ -5,14 +5,15 @@
 
 import { onStop } from "rt:http";
 import { expect, test, testServer } from "rt:test";
-import { type Ctx, host, routed } from "rt:test/hosted";
+import { host } from "rt:test/host";
+import { type Ctx, routed } from "rt:test/hosted";
 import { file, main } from "rt:test/runner";
 
 let stops = 0;
 
 export async function run(): Promise<string> {
   const answer = async (ctx: Ctx): Promise<Response> => ctx.notFound();
-  host(() => routed({ hosts: [], tree: [], routes: [] }, answer, (_, __, inner) => inner()), []);
+  host(() => routed({ hosts: [], tree: [], routes: [] }, answer, (_, __, inner) => inner()));
   onStop(() => {
     stops += 1;
   });

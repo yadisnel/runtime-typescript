@@ -4,10 +4,10 @@ import { HashMap } from "rt:collections";
 import { env } from "rt:config";
 import { HttpError, middleware, onStart, onStop } from "rt:http";
 import { testServer } from "rt:test";
+import { host } from "rt:test/host";
 import {
   called,
   type Ctx,
-  host,
   type Host,
   type Place,
   type Route,
@@ -100,10 +100,7 @@ async function wrong(what: string, asked: () => Promise<unknown>): Promise<void>
 
 export async function run(): Promise<string> {
   await wrong("without an application", () => testServer());
-  host(
-    (folder) => routed({ hosts: HOSTS, tree: served(TREE, FILES, folder), routes: ROUTES }, answer, within),
-    [],
-  );
+  host((folder) => routed({ hosts: HOSTS, tree: served(TREE, FILES, folder), routes: ROUTES }, answer, within));
   onStart(() => {
     lines.push("start");
   });

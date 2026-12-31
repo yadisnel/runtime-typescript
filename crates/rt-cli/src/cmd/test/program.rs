@@ -134,7 +134,6 @@ pub fn program(invocation: &Invocation, project: &Project, kind: Kind) -> Result
 
 /// The folder of the program that calls a route, in that of the project.
 const ROUTE_FOLDER: &str = ".rt/mcp/program";
-const ROUTE_MAIN: &str = "import \"./application.ts\";\nimport { main } from \"rt:test/route\";\n\nawait main();\n";
 
 /// Builds the program that sends the request of its first argument to the application of the project.
 ///
@@ -147,13 +146,18 @@ pub fn route_program(invocation: &Invocation, project: &Project) -> Result<PathB
     let text = hosted(project, &back, threads, &Disk).map_err(|error| without_project(invocation, error))?;
     let text = text.ok_or_else(|| Output::error("the project has no routes and no application", exit::FAILURE))?;
     let folder = project.folder.join(ROUTE_FOLDER);
-    let modules = [(APPLICATION.to_owned(), text), (MAIN.to_owned(), ROUTE_MAIN.to_owned())];
-    write(&folder, &modules).map_err(|error| {
+    write(&folder, &route_modules(text)).map_err(|error| {
         Output::error(&format!("cannot write in `{}`: {error}", folder.display()), exit::ENVIRONMENT)
     })?;
     let runtime = Kind::Tests.runtime();
     let settings = Settings { out: folder.clone(), runtime, ..settings(invocation, project) };
     executable_of(invocation, project, &folder.join(MAIN), settings).map(|(executable, _)| executable)
+}
+
+/// The modules of the program that calls a route, with the `application` of the project.
+fn route_modules(application: String) -> [(String, String); 2] {
+    let main = format!("import \"./{APPLICATION}\";\nimport {{ main }} from \"rt:test/route\";\n\nawait main();\n");
+    [(APPLICATION.to_owned(), application), (MAIN.to_owned(), main)]
 }
 
 /// The module of the application, when a test of the project opens it.
@@ -296,7 +300,7 @@ fn write(folder: &Path, modules: &[(String, String)]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, modules, of_examples};
+    use super::{Kind, modules, of_examples, route_modules};
     use rt_doc::examples::{Examples, Program};
 
     #[test]
@@ -333,6 +337,12 @@ mod tests {
         let main = "import { main } from \"rt:test/runner\";\nimport \"./application.tsx\";\nimport \"./file0.ts\";\n\
                     import \"../../tests/a.ts\";\n\nawait main();\n";
         assert_eq!(modules[2].1, main);
+    }
+
+    #[test]
+    fn the_program_of_a_route_has_the_application_that_it_imports() {
+        let [(application, _), (_, main)] = route_modules("host();\n".to_owned());
+        assert!(main.starts_with(&format!("import \"./{application}\";\n")), "{main}");
     }
 
     #[test]

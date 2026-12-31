@@ -1,0 +1,6 @@
+
+rt-test {"kind":"start","name":"opens a page","timeout":15000}
+
+rt-test {"kind":"end","name":"opens a page","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"done","cover":""}

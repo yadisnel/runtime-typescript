@@ -185,8 +185,7 @@ The answer of the application to a request, which goes through the router, the m
 is relative to `http://localhost`, and a whole URL is for the routes of its host. An error of the application is the
 answer that a client gets, and one of the server goes to the standard error too. A redirect is the answer as it is.
 What the server adds by itself is not there: its security headers, the compression, the files of `public/` and the
-paths of the health of the process. The `url` of a server function is valid in the test, and is not the one of the
-executable.
+paths of the health of the process. The `url` of a server function is the one that it has in the executable.
 
 ### `TestServer.prototype.close`
 

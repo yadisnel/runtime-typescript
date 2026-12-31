@@ -212,6 +212,45 @@ fn the_browser_can_call_the_functions_of_a_program_without_an_application() {
     assert_eq!(alone.callable.all.iter().map(|one| one.export.as_str()).collect::<Vec<_>>(), ["list"]);
 }
 
+/// The program that `rt test` writes: a module of it gives the application to the tests, and the functions go between them,
+/// with the names that the same program has when it is built.
+#[test]
+fn the_tests_of_a_program_have_its_functions() {
+    let server = "import { query } from \"rt:http/functions\";\nexport const list = query((text: string) => text);";
+    let application = "import { host } from \"rt:test/host\";\nimport \"./likes.server.ts\";\nhost(() => 1);";
+    let library = "import type { Exported } from \"rt:http/functions\";\nexport type Open = () => number;
+export function host(open: Open, all: readonly Exported[] = []): void { all.at(open()); }";
+    let linked = |name, text, imports: Vec<(&str, usize)>| Linked {
+        file: File { name, text },
+        module: parse_file(str::as_bytes(text), FileKind::Ts).program,
+        imports: imports.into_iter().map(|(specifier, at)| (specifier.to_owned(), at)).collect::<HashMap<_, _>>(),
+    };
+    let main = "import \"./application.ts\";\nimport \"./a.test.ts\";";
+    let program = vec![
+        linked("run:.rt/test/main.ts", main, vec![("./application.ts", 1), ("./a.test.ts", 5)]),
+        linked(".rt/test/application.ts", application, vec![("rt:test/host", 3), ("./likes.server.ts", 2)]),
+        linked("likes.server.ts", server, vec![("rt:http/functions", 4)]),
+        linked("rt:test/host.ts", library, vec![("rt:http/functions", 4)]),
+        linked(ANSWERS, LIBRARY, Vec::new()),
+        linked(
+            "a.test.ts",
+            "import { list } from \"./likes.server.ts\";\nlist.call(\"\");",
+            vec![("./likes.server.ts", 2)],
+        ),
+    ];
+    let checked = check_linked(program, ENVIRONMENT);
+    assert_eq!(checked.diagnostics, []);
+    let program = checked.link().program;
+    let written = program.functions.as_ref().expect("the functions");
+    let built = check_program(MAIN, "likes.server.ts", server).link().program.functions.expect("those of the build");
+    assert_eq!(written.all[0].name, built.all[0].name);
+    assert_eq!(program.callable.all[0].name, built.all[0].name);
+    assert!(written.text.contains("f0.wire$.coder = {"), "{}", written.text);
+    let place = |name: &str| program.modules.iter().position(|module| module.name == name).expect("the module");
+    let order = ["likes.server.ts", FUNCTIONS, ".rt/test/application.ts", "a.test.ts"].map(place);
+    assert!(order.is_sorted(), "{order:?}");
+}
+
 #[test]
 fn a_name_is_a_hash_in_base_32() {
     let name = name_of("export const list = query((text: string) => text);");

@@ -42,7 +42,7 @@ export async function find(email: string, secret: string): Promise<Person | null
   const known = await sql<Known>`
     select id, email, name, password from people where email = ${email.toLowerCase()}
   `.maybeOne();
-  const isRight = await password.verify(known?.password ?? await nobody, secret);
+  const isRight = await password.verify(secret, known?.password ?? await nobody);
   return known !== undefined && isRight
     ? { id: known.id, email: known.email, name: known.name }
     : null;

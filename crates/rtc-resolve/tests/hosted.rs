@@ -17,20 +17,19 @@ fn text_of(files: &[(&str, &str)]) -> Result<Option<String>, String> {
     hosted(&graph, &found, "../../").map_err(|wrong| format!("{}: {}", wrong.module, wrong.message))
 }
 
-/// The application of a route inside a middleware, with a server function.
+/// The application of a route inside a middleware, in a project with a file of server functions.
 const ROUTES: &str = r#"import {
   called,
-  type Candidate,
   type Ctx,
   type Host,
-  host,
   type Place,
   type Route,
   routed,
   served,
   through,
 } from "rt:test/hosted";
-import { list as F$0 } from "../../src/people.server.ts";
+import { host } from "rt:test/host";
+import "../../src/people.server.ts";
 import M$0 from "../../src/middleware.ts";
 import { GET as GET$0 } from "../../src/routes/users/[id].ts";
 
@@ -54,14 +53,7 @@ const FILES: readonly string[] = [
   "src/routes/users/[id].ts",
 ];
 
-const FUNCTIONS: readonly Candidate[] = [
-  { name: "NAME", label: "src/people.server.ts#list", of: F$0 },
-];
-
-host(
-  (folder) => routed({ hosts: HOSTS, tree: served(TREE, FILES, folder), routes: ROUTES }, answer, within),
-  FUNCTIONS,
-);
+host((folder) => routed({ hosts: HOSTS, tree: served(TREE, FILES, folder), routes: ROUTES }, answer, within));
 "#;
 
 #[test]
@@ -76,10 +68,6 @@ fn the_routes_are_given_with_their_files() {
     ]);
     let text = text.expect("right files").expect("an application");
     assert!(text.starts_with(ROUTES), "{text}");
-    let (before, after) = text.split_once("{ name: \"").expect("a function");
-    let (name, after) = after.split_once('"').expect("its name");
-    assert!(name.len() == 16 && name.bytes().all(|byte| byte.is_ascii_hexdigit()), "{name}");
-    let text = format!("{before}{{ name: \"NAME\"{after}");
     assert!(text.ends_with(ROUTES_END), "{text}");
     assert!(!text.contains("rt:route/") && !text.contains("rt:web/") && !text.contains("export"), "{text}");
 }
@@ -98,16 +86,16 @@ fn the_pages_are_given_with_the_others() {
     for own in ["\"src/routes/index.tsx\",", "\"src/routes/robots.ts\",", "\"src/routes/users.ts\","] {
         assert!(text.contains(own), "{own}: {text}");
     }
-    assert!(text.contains(", answer, within, REFUSALS),\n") && !text.contains("{refusals}"), "{text}");
+    assert!(text.contains(", answer, within, REFUSALS));\n") && !text.contains("{refusals}"), "{text}");
     assert!(!text.contains("rt:route/") && !text.contains("rt:web/") && !text.contains("export"), "{text}");
 }
 
 #[test]
 fn the_main_module_is_given_when_it_exports_an_application() {
     let text = text_of(&[("src/main.ts", "export default { fetch() {} };\n")]).expect("right files");
-    let expected = "import { type Candidate, host, whole } from \"rt:test/hosted\";\n\
-                    import application from \"../../src/main.ts\";\n\nconst FUNCTIONS: readonly Candidate[] = [\n];\n\n\
-                    host((folder) => whole(application, folder), FUNCTIONS);\n";
+    let expected = "import { whole } from \"rt:test/hosted\";\nimport { host } from \"rt:test/host\";\n\
+                    import application from \"../../src/main.ts\";\n\n\
+                    host((folder) => whole(application, folder));\n";
     assert_eq!(text.as_deref(), Some(expected));
 }
 

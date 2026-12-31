@@ -208,10 +208,13 @@ function chunkOf(block: Block, content: Output, start: string | null, isShared: 
 
 /** The text of `late`, if nothing outside the program has to come before it. */
 async function soon(late: Late): Promise<string | null> {
-  const turn = new Promise<null>((resolve) => {
-    setTimeout(() => resolve(null), 0);
-  });
-  return await Promise.race([late.whole, turn]);
+  const turn = Promise.withResolvers<null>();
+  const timer = setTimeout(() => turn.resolve(null), 0);
+  try {
+    return await Promise.race([late.whole, turn.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Whether nothing comes after the first chunk, whose text says which blocks wait. */

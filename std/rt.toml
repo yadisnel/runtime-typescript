@@ -116,6 +116,7 @@ read = ["rt.toml"]
 "./test/browser" = "test/browser.ts"
 "./test/database" = "test/database.ts"
 "./test/database_server" = "test/database_server.ts"
+"./test/host" = "test/host.ts"
 "./test/hosted" = "test/hosted.ts"
 "./test/route" = "test/route.ts"
 "./test/runner" = "test/runner.ts"

@@ -41,6 +41,13 @@ impl Links {
         }
     }
 
+    /// Makes `specifier` lead from the file `from` to the module `target`, in a program that has a module graph.
+    pub fn lead(&mut self, from: usize, specifier: &str, target: usize) {
+        if let Self::Resolved(of_file) = self {
+            of_file[from].insert(specifier.to_owned(), target);
+        }
+    }
+
     /// Whether an import that leads nowhere is still to be reported.
     pub const fn reports_missing(&self) -> bool {
         matches!(self, Self::Names(..))

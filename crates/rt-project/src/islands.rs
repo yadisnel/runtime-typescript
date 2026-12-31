@@ -10,13 +10,12 @@ use rtc_client::props::{NotSerializable, check};
 use rtc_client::{Client, Functions, Live, NoStubs, Problem, Settings, Wanted, misplaced, said_module, write};
 use rtc_diag::Code;
 use rtc_resolve::graph::Graph;
-use rtc_resolve::hosted::function_name;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind, root_folder};
 use rtc_resolve::worker::Worker;
 use rtc_types::Checked;
 use rtc_types::intern::Interner;
-use rtc_types::ir::{Callable, Program, ServerFunction};
+use rtc_types::ir::Program;
 
 use crate::assets::Making;
 use crate::beacons::Beacons;
@@ -34,8 +33,6 @@ const SEPARATOR: &str = "#";
 const USUAL: &str = "ui/client/usual.ts";
 /// What the name of the file with the texts of the base locale has in the place of a language.
 const BASE: &str = "texts";
-/// The module that serves the functions in the program of the tests.
-const HOSTED: &str = "rt:test/hosted.ts";
 
 /// Gives each call of `island` in the modules of `graph` the argument with the place of its code.
 pub(crate) fn prepare(graph: &mut Graph) {
@@ -85,7 +82,7 @@ pub(crate) fn browser<'a>(
     };
     let (is_release, base) = form(making, base_path);
     let served = |name: &str, bytes: &[u8]| hashed(&format!("{name}.js"), bytes);
-    let callable = callable(&checked.program);
+    let callable = checked.program.callable.clone();
     let stubs = Functions { all: &callable.all, forms: &callable.forms, base: base_path };
     let first = beacons.files();
     let messages = extracted(&checked.program);
@@ -187,20 +184,6 @@ pub(crate) fn worker(
     };
     let code = rtc_client::worker(program, &settings);
     Some(SiteWorker { rules, code, files: files.to_owned(), pages: pages.to_owned() })
-}
-
-/// The server functions that the islands may call, by the names that they have in their URLs.
-fn callable(program: &Program) -> Callable {
-    if program.modules.iter().all(|module| module.name != HOSTED) {
-        return program.callable.clone();
-    }
-    // The module of the application of the tests is written before there are types, which the usual names have.
-    let named = |function: &ServerFunction| {
-        let path = program.module(function.file).map_or("", |module| module.name.as_str());
-        ServerFunction { name: function_name(path, &function.export), ..function.clone() }
-    };
-    let Callable { all, forms } = &program.callable;
-    Callable { all: all.iter().map(named).collect(), forms: forms.clone() }
 }
 
 /// Writes in the code of the server where the runtime of `client` is, when the pages have links, and the source maps of

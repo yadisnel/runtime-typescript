@@ -442,14 +442,15 @@ fn check_functions<'t>(
     checker: &mut binder::Checker,
     files: &mut [File<'t>],
     modules: &mut [Option<rtc_swc::ast::Module>],
-    late: [usize; 2],
+    between: functions::Between,
     text: &'t std::cell::OnceCell<String>,
 ) -> ir::ServerFunctions {
-    let [functions, _] = late;
+    let late = [between.file, between.caller];
+    let functions = between.file;
     let mut all = functions::find(checker, files);
     let code = functions::code(checker, &all);
     let forms = functions::forms(checker, &mut all);
-    let text = text.get_or_init(|| functions::text(files, &all, &code));
+    let text = text.get_or_init(|| functions::text(files, &all, &code, between.is_of_tests));
     files[functions].text = text;
     checker.modules[functions].text.clone_from(text);
     modules[functions] = parse(&files[functions]);
@@ -471,7 +472,7 @@ fn join_toolchain<'r>(
     files: &mut Vec<File<'r>>,
     modules: &mut Vec<Option<rtc_swc::ast::Module>>,
     router: Option<&'r Router>,
-) -> (Option<application::Application<'r>>, Option<usize>) {
+) -> (Option<application::Application<'r>>, Option<functions::Between>) {
     let joining = lang::modules_for(files, router.is_some());
     let places = files.iter().chain(&joining).enumerate().map(|(at, file)| (file.name, at)).collect();
     for file in joining {
@@ -481,18 +482,23 @@ fn join_toolchain<'r>(
     }
     // Only the module graph knows where each import of the application leads.
     let has_functions = functions::may_have(files) && !checker.links.reports_missing();
-    let functions = has_functions.then_some(files.len());
-    let place = files.len() + usize::from(has_functions);
+    let (file, place) = (files.len(), files.len() + usize::from(has_functions));
     let application = application::find(files, modules, place, router);
-    let functions = functions.filter(|_| application.is_some());
-    if functions.is_some() {
+    let caller = application.map(|application| application.file);
+    let host = functions::host(files, &checker.links).filter(|_| caller.is_none());
+    let between = caller.or(host).filter(|_| has_functions);
+    let between = between.map(|caller| functions::Between { file, caller, is_of_tests: host.is_some() });
+    if between.is_some() {
         checker.links.push(FUNCTIONS, functions::imports(files));
         modules.push(None);
         files.push(File { name: FUNCTIONS, text: "" });
     }
+    if let Some(between) = between.filter(|between| between.is_of_tests) {
+        functions::go_between(&mut checker.links, between.caller, between.file);
+    }
     if let Some(application) = application {
         let file = File { name: APPLICATION, text: application.text() };
-        checker.links.push(APPLICATION, application.imports(files, functions));
+        checker.links.push(APPLICATION, application.imports(files, between.map(|between| between.file)));
         modules.push(parse(&file));
         files.push(file);
     }
@@ -502,7 +508,7 @@ fn join_toolchain<'r>(
         files.push(File { name: library::ERRORS_NAME, text: ERRORS });
         modules.extend(files.last().map(parse));
     }
-    (application, functions)
+    (application, between)
 }
 
 /// Checks the modules of a program whose imports lead where `links` says, and again without its decorators when it has
@@ -577,16 +583,16 @@ fn check_texts<'r>(
     let text_of_functions = std::cell::OnceCell::new();
     let mut files = files.to_vec();
     let written = files.len();
-    let (application, functions) = join_toolchain(&mut checker, &mut files, &mut modules, router);
+    let (application, between) = join_toolchain(&mut checker, &mut files, &mut modules, router);
     checker.modules = files.iter().map(module_info).collect();
     if let Some((text, rows)) = environment {
         checker.declare_environment(text);
         checker.declare_query_rows(rows);
     }
     checker.record_value_types();
-    let late = application.zip(functions).map(|(application, functions)| [functions, application.file]);
+    let late = between.map(|between| [between.file, between.caller]);
     check_modules(&mut checker, &modules, late.as_ref().map_or(&[], |late| late));
-    let functions = late.map(|late| check_functions(&mut checker, &mut files, &mut modules, late, &text_of_functions));
+    let functions = between.map(|own| check_functions(&mut checker, &mut files, &mut modules, own, &text_of_functions));
     checker.report_deferred_reads();
     checker.settle_elements();
     checker.settle_untyped_reads();
@@ -609,7 +615,7 @@ fn check_texts<'r>(
     program.callable = callable;
     program.application = served.and_then(|application| application.main());
     program.router = router.map(|router| router.text.clone());
-    program.functions = functions.filter(|_| served.is_some());
+    program.functions = functions.filter(|_| served.is_some() || application.is_none());
     tidy(&mut diagnostics, &std::mem::take(&mut checker.declared.parse_errors));
     let unused = unused_directives(&files[..written], &diagnostics);
     diagnostics.extend(unused);
