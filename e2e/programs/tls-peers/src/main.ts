@@ -16,7 +16,7 @@ async function lineOf(stream: TlsStream): Promise<string> {
     if (piece === null) {
       break;
     }
-    text += piece.toString();
+    text += piece.toText();
   }
   return text.trimEnd();
 }
