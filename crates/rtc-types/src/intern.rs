@@ -1147,6 +1147,27 @@ impl Interner {
         self.record_opened(to, generic, given);
     }
 
+    /// Notes that `to`, what `from` is once its utility types are worked out, comes from the instance and from the type
+    /// arguments that `from` does, each of them worked out with `work`. A `Promise<URL>` is still a promise then.
+    pub(crate) fn carry_worked_out(
+        &mut self,
+        from: TypeId,
+        to: TypeId,
+        work: &mut dyn FnMut(&mut Self, TypeId) -> TypeId,
+    ) {
+        if from == to {
+            return;
+        }
+        if let Some((generic, arguments)) = self.opened.get(&from).cloned().flatten() {
+            let given = arguments.into_iter().map(|ty| work(self, ty)).collect();
+            self.record_opened(to, generic, given);
+        }
+        if let Some(arguments) = self.origins.get(&from).cloned() {
+            let given = arguments.map(|own| own.into_iter().map(|(param, ty)| (param, work(self, ty))).collect());
+            self.record_origin(to, given);
+        }
+    }
+
     /// Notes of `to`, what `from` is with the types of `map`, what is known of `from`, while it waits for a type
     /// parameter still.
     fn carry_bounds(&mut self, from: TypeId, to: TypeId, map: &[(u32, TypeId)]) {

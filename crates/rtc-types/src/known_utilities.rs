@@ -73,7 +73,9 @@ impl Interner {
                 let properties =
                     properties.into_iter().map(|p| Property { ty: self.work_out(p.ty, done), ..p }).collect();
                 let calls = calls.into_iter().map(|call| self.work_out_signature(call, done)).collect();
-                self.object_like(ty, Type::Object { properties, calls })
+                let object = self.object_like(ty, Type::Object { properties, calls });
+                self.carry_worked_out(ty, object, &mut |types, argument| types.work_out(argument, done));
+                object
             }
             _ => ty,
         };
