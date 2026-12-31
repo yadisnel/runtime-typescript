@@ -154,7 +154,7 @@ impl<'f> Splice<'f> {
                     let (value, span) = returned(&mut self.function.blocks[*block]);
                     let args = value.filter(|_| result.is_some()).into_iter().collect();
                     let op = Op::Jump(Edge { block: BlockId(index(next)), args });
-                    let jump = Inst { result: None, op, unwind: None, js: None, span };
+                    let jump = Inst { result: None, op, unwind: None, span };
                     self.function.blocks[*block].insts.push(jump);
                 }
                 let params = result.map(|value| Param { value, ty: ty.clone() }).into_iter().collect();

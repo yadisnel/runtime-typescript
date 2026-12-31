@@ -256,7 +256,7 @@ impl FunctionCx<'_, '_> {
         let args = params[1..].iter().map(|p| p.value).collect();
         let result = (signature.ret != Type::Void).then(|| Value(index(params.len())));
         let span = self.body.span;
-        let inst = |result, op| Inst { result, op, unwind: None, js: None, span };
+        let inst = |result, op| Inst { result, op, unwind: None, span };
         let insts = vec![inst(result, Op::Call { function, args }), inst(None, Op::Return(result))];
         let blocks = vec![Block { params: Vec::new(), insts }];
         Function {

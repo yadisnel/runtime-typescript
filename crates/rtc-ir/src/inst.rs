@@ -235,16 +235,6 @@ named! {
     }
 }
 
-named! {
-    /// How the island emitter computes an instruction with 64-bit integers.
-    JsNumber {
-        /// As a `number`: its values are shown to stay within ±(2^53 − 1).
-        Number = "number",
-        /// As a `bigint`.
-        BigInt = "bigint",
-    }
-}
-
 impl Region {
     /// The region of a promise in the text format, after a point; none for the regions that take no promise.
     #[must_use]
@@ -645,8 +635,6 @@ pub struct Inst {
     pub op: Op,
     /// The block that receives the error it throws, without it the error leaves the function.
     pub unwind: Option<Edge>,
-    /// How the island emitter computes it.
-    pub js: Option<JsNumber>,
     /// Its place in the source.
     pub span: Span,
 }

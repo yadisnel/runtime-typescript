@@ -12,7 +12,7 @@ use rtc_analysis::parallel::Here;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::{verify, verify_scheduled};
-use rtc_lower::{Lowered, Options, async_sm, frames, inline, js_lowering, lower, preempt, stack_check};
+use rtc_lower::{Lowered, Options, async_sm, frames, inline, lower, preempt, stack_check};
 use rtc_types::{File, check};
 use support::Machine;
 
@@ -118,7 +118,7 @@ fn problems(path: &Path, bless: bool) -> Vec<String> {
     wrong
 }
 
-/// What the program gives, the same with its `async` functions split, marked for JavaScript and with its safepoints.
+/// What the program gives, the same with its `async` functions split and with its safepoints.
 fn run_in_every_form(name: &str, lowered: &Lowered) -> Result<String, (String, String)> {
     let mut split = lowered.program.clone();
     async_sm::split(&mut split);
@@ -126,9 +126,6 @@ fn run_in_every_form(name: &str, lowered: &Lowered) -> Result<String, (String, S
         assert_eq!(verify(module), Ok(()), "{name}\n{}", print(module));
     }
     let ran = Machine::new(&split).run("main.ts#run");
-    let mut marked = split.clone();
-    js_lowering::mark(&mut marked);
-    assert_eq!(Machine::new(&marked).run("main.ts#run"), ran, "{name}, marked for JavaScript");
     let mut scheduled = split;
     preempt::add(&mut scheduled);
     stack_check::add(&mut scheduled);

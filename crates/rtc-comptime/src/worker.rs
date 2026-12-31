@@ -139,7 +139,7 @@ fn kept(module: &mut Module, name: String, call: Op, ret: &Type) {
     let fields = vec![field("value", ret), field("error", &Type::Ptr)];
     module.shapes.push(Shape { name: format!("{name}.@result"), extends: None, vtable: None, fields });
     let span = Span { file: 0, line: 1, column: 1, call: 0 };
-    let inst = |result: Option<u32>, op| Inst { result: result.map(Value), op, unwind: None, js: None, span };
+    let inst = |result: Option<u32>, op| Inst { result: result.map(Value), op, unwind: None, span };
     let is_collected = [module.is_collected(ret), true];
     let made = |object: u32, value: u32, field: u32| {
         let barrier = is_collected[field as usize];

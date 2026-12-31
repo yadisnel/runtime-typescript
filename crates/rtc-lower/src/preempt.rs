@@ -22,7 +22,7 @@ pub fn add(program: &mut Program) {
         for (block, position) in places.into_iter().rev() {
             let insts = &mut function.blocks[block].insts;
             let span = insts.get(position).map_or(function.span, |i| i.span);
-            insts.insert(position, Inst { result: None, op: Op::PreemptCheck, unwind: None, js: None, span });
+            insts.insert(position, Inst { result: None, op: Op::PreemptCheck, unwind: None, span });
         }
     }
 }

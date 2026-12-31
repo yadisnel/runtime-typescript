@@ -669,7 +669,7 @@ impl<'c, 'm> Copy<'c, 'm> {
                 let value = self.body.new_value(*ty);
                 let op = Op::Unary { op: UnaryOp::PromiseValue, arg: promise };
                 let (result, span) = (Some(value), self.body.span);
-                self.body.push_inst(Inst { result, op, unwind, js: None, span });
+                self.body.push_inst(Inst { result, op, unwind, span });
                 vec![value]
             }
             _ => Vec::new(),

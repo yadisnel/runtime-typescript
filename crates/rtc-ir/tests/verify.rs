@@ -106,7 +106,7 @@ fn safepoints_are_the_calls_the_allocations_and_the_polls() {
     assert_eq!(found, expected);
     let call = |name: &str| {
         let op = Op::CallRuntime { function: name.to_owned(), args: Vec::new() };
-        module.is_safepoint(&Inst { result: None, op, unwind: None, js: None, span: Span::default() })
+        module.is_safepoint(&Inst { result: None, op, unwind: None, span: Span::default() })
     };
     assert_eq!([call("rt_string_concat"), call("rt_now"), call("unknown")], [true, false, true]);
 }

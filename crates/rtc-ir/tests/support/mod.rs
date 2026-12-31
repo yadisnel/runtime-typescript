@@ -2,7 +2,7 @@
 //! instruction, with random operands. The modules are well-formed text, not programs the verifier accepts.
 
 use rt_types::Rng;
-use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Overflow, Region, UnaryOp};
+use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, Region, UnaryOp};
 use rtc_ir::text::Wtf8;
 use rtc_ir::types::SIMPLE_TYPES;
 use rtc_ir::{
@@ -236,7 +236,6 @@ impl Gen {
             }),
             op,
             unwind: self.maybe(Self::edge),
-            js: self.maybe(|g| g.pick(JsNumber::ALL)),
             span: if self.flag() { self.span() } else { Span { file: 0, line: 1, column: 1, call: 0 } },
         }
     }
@@ -308,7 +307,7 @@ impl Gen {
     /// A module of one function that holds `op`.
     pub fn module_of(op: Op) -> Module {
         let span = Span { file: 0, line: 1, column: 1, call: 0 };
-        let inst = Inst { result: Some(Value(1)), op, unwind: None, js: None, span };
+        let inst = Inst { result: Some(Value(1)), op, unwind: None, span };
         Module {
             name: "m".to_owned(),
             files: vec!["m.ts".to_owned()],

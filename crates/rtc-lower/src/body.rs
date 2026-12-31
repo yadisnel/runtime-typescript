@@ -184,7 +184,7 @@ impl Body {
     fn inst(&mut self, result: Option<Value>, op: Op) {
         let span = self.span;
         let unwind = self.handler.filter(|_| self.can_throw(&op)).map(to);
-        self.push(Item::Inst(Inst { result, op, unwind, js: None, span }));
+        self.push(Item::Inst(Inst { result, op, unwind, span }));
     }
 
     /// Whether `op` can throw here: a write of an array may, when it is shown as one of another element or is a copy. `array_reads` takes the edge away from those that cannot.
@@ -256,7 +256,7 @@ impl Body {
     /// The same for a store in a tuple that may be shown as one of wider elements, which has no room for every value.
     pub fn checked_store(&mut self, op: Op) {
         let (span, unwind) = (self.span, self.handler.map(to));
-        self.push(Item::Inst(Inst { result: None, op, unwind, js: None, span }));
+        self.push(Item::Inst(Inst { result: None, op, unwind, span }));
     }
 
     /// Ends the current block. What is lowered after it goes to a block no path reaches, which the SSA form drops.

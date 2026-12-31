@@ -51,7 +51,7 @@ block4(v12: ptr):
 - `inlined @f span(src/f.ts:1:1) at(src/main.ts:4:5)` before the variables says that the function has the code of `f`,
   whose call was at the second place. The calls count from 1. `in 2` at the end of a span or of a `local` says that the
   code or the variable comes from the call 2, and at the end of `at` that the call was itself in that code.
-- An instruction is written `[value =] name operands [unwind block] [js(number)] [span(line:column)]`. Its span is
+- An instruction is written `[value =] name operands [unwind block] [span(line:column)]`. Its span is
   written when it differs from the one of the instruction before it, starting from the span of the function. It names
   the file, `span(src/other.ts:4:9)`, when the file is not the one of the function.
 - `constant N` has some objects that refer to one another, the one that `load_constant` gives first. Each one is its

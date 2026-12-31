@@ -222,8 +222,7 @@ pub(crate) fn print_place(local: &Local) -> String {
 pub fn print_inst(inst: &Inst) -> String {
     let result = inst.result.map_or_else(String::new, |v| format!("{v} = "));
     let unwind = inst.unwind.as_ref().map_or_else(String::new, |edge| format!(" unwind {edge}"));
-    let js = inst.js.map_or_else(String::new, |js| format!(" js({})", js.name()));
-    format!("{result}{}{unwind}{js}", print_op(&inst.op))
+    format!("{result}{}{unwind}", print_op(&inst.op))
 }
 
 fn print_op(op: &Op) -> String {

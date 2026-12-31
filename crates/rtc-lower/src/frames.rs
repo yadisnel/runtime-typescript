@@ -264,7 +264,7 @@ impl Pass<'_> {
             next += 1;
             let types = self.types_of_result(module, called(call).unwrap_or_default());
             self.put_in(module, &mut call.op, place);
-            let space = Inst { result: Some(place), op: Op::FrameSpace(types), unwind: None, js: None, span };
+            let space = Inst { result: Some(place), op: Op::FrameSpace(types), unwind: None, span };
             function.blocks[*block].insts.insert(*position, space);
         }
         tidy(&mut function);

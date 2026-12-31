@@ -4,7 +4,7 @@ use crate::func::{
     Block, Declaration, Field, Function, Global, InlinedCall, Local, Module, Param, RuntimeFunction, Shape, Slot, Span,
     Suspends, Vtable,
 };
-use crate::inst::{BlockId, Edge, Inst, JsNumber, Region, Value};
+use crate::inst::{BlockId, Edge, Inst, Region, Value};
 pub use crate::lexer::ParseError;
 use crate::lexer::{Token, tokens};
 use crate::types::{RECEIVER, REST, SIMPLE_TYPES, Signature, Type};
@@ -445,20 +445,10 @@ impl Parser {
         }
         let op = self.op()?;
         let unwind = if self.eat_word("unwind") { Some(self.edge()?) } else { None };
-        let js = if self.eat_word("js") { Some(self.js()?) } else { None };
         if self.eat_word("span") {
             *last = self.span(Some(file))?;
         }
-        Ok(Inst { result, op, unwind, js, span: *last })
-    }
-
-    fn js(&mut self) -> Parsed<JsNumber> {
-        self.punct('(')?;
-        let word = self.word()?;
-        let js =
-            JsNumber::from_name(&word).map_or_else(|| self.error(format!("`{word}` is not a JavaScript type")), Ok);
-        self.punct(')')?;
-        js
+        Ok(Inst { result, op, unwind, span: *last })
     }
 }
 

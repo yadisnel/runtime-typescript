@@ -326,7 +326,7 @@ impl Writer<'_, '_> {
         let span = span.unwrap_or(Span { file: 0, line: 1, column: 1, call: 0 });
         let mut code = Code { module: &self.out, span, insts: Vec::new() };
         let value = code.item(item, &ty);
-        code.insts.push(Inst { result: None, op: Op::Return(Some(value)), unwind: None, js: None, span });
+        code.insts.push(Inst { result: None, op: Op::Return(Some(value)), unwind: None, span });
         let blocks = vec![Block { params: Vec::new(), insts: code.insts }];
         self.out.functions.push(Function {
             name: name.to_owned(),
@@ -357,7 +357,7 @@ struct Code<'m> {
 impl Code<'_> {
     fn emit(&mut self, op: Op) -> Value {
         let value = Value(u32::try_from(self.insts.len()).unwrap_or(u32::MAX));
-        self.insts.push(Inst { result: Some(value), op, unwind: None, js: None, span: self.span });
+        self.insts.push(Inst { result: Some(value), op, unwind: None, span: self.span });
         value
     }
 

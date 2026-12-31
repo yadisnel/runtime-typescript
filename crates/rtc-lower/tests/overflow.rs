@@ -1,5 +1,5 @@
 //! The native integers in a running program: each program of
-//! `crates/rtc-tests/overflow` gives its `.out` in every build. One that starts with `// @throws: <code>` throws that
+//! `crates/rtc-tests/overflow` and of `crates/rtc-tests/lower/js` gives its `.out` in every build. One that starts with `// @throws: <code>` throws that
 //! code in a development build, and gives its `.release.out` in a release one.
 
 #[path = "support/native.rs"]
@@ -10,15 +10,13 @@ use std::path::{Path, PathBuf};
 
 use native::lowered;
 use rtc_ir::verify::verify;
-use rtc_lower::{Options, js_lowering};
+use rtc_lower::Options;
 use support::Machine;
 
 /// What the program gives, or the code it throws.
 fn given(text: &str, release: bool) -> Result<String, String> {
-    let mut lowered = lowered(text, Options { release, ..Options::default() });
+    let lowered = lowered(text, Options { release, ..Options::default() });
     assert_eq!(lowered.unsupported, []);
-    // The interpreter checks that a `number` has every value marked so.
-    js_lowering::mark(&mut lowered.program);
     for module in &lowered.program.modules {
         assert_eq!(verify(module), Ok(()), "{}", rtc_ir::printer::print(module));
     }
@@ -26,8 +24,10 @@ fn given(text: &str, release: bool) -> Result<String, String> {
 }
 
 fn programs() -> Vec<PathBuf> {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtc-tests/overflow");
-    let entries = std::fs::read_dir(folder).expect("the programs").map(|e| e.expect("an entry").path());
+    let folders = ["../rtc-tests/overflow", "../rtc-tests/lower/js"];
+    let folders = folders.into_iter().map(|folder| Path::new(env!("CARGO_MANIFEST_DIR")).join(folder));
+    let entries = folders.flat_map(|folder| std::fs::read_dir(folder).expect("the programs"));
+    let entries = entries.map(|entry| entry.expect("an entry").path());
     let mut out: Vec<PathBuf> = entries.filter(|p| p.extension().is_some_and(|e| e == "ts")).collect();
     out.sort();
     out

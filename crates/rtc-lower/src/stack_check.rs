@@ -20,7 +20,7 @@ pub fn add(program: &mut Program) {
             }
             checks = true;
             let op = Op::CallRuntime { function: CHECK.to_owned(), args: Vec::new() };
-            let check = Inst { result: None, op, unwind: None, js: None, span: function.span };
+            let check = Inst { result: None, op, unwind: None, span: function.span };
             function.blocks[0].insts.insert(0, check);
         }
         if checks {

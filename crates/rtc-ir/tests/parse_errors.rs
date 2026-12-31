@@ -67,7 +67,6 @@ fn an_instruction_names_what_is_wrong_in_it() {
         ("jump 1", "expected a block, found `1`"),
         ("instance_of v1, array<i1>", "`instance_of` takes a `struct` type"),
         ("checked_cast v1, ptr", "`checked_cast` takes a `struct` type"),
-        ("iconst.i64 1 js(decimal)", "`decimal` is not a JavaScript type"),
         ("safepoint span(x:1)", "`x` is not a line"),
         ("safepoint span(o.ts:1:1)", "the file `o.ts` is not declared"),
     ];
