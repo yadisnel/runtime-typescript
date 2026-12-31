@@ -59,6 +59,12 @@ const X = -2;
 const Y = -3;
 const N = -1;
 const E = -2;
+/** The kinds of key of COSE, and the curves of the first two. */
+const OKP = 1;
+const EC2 = 2;
+const RSA = 3;
+const P256 = 1;
+const ED25519 = 6;
 
 function refused(message: string): SyntaxError {
   return new SyntaxError(message);
@@ -73,14 +79,14 @@ function hexOf(key: CborMap, label: number): string {
 }
 
 function pemOfCose(algorithm: PasskeyAlgorithm, key: CborMap): string | null {
-  const kind = `${String(key.get(KTY))} ${algorithm === "RS256" ? "" : String(key.get(CRV))}`;
+  const [kind, curve] = [key.get(KTY), key.get(CRV)];
   switch (algorithm) {
     case "ES256":
-      return kind === "2 1" ? p256Key(hexOf(key, X), hexOf(key, Y)) : null;
+      return kind === EC2 && curve === P256 ? p256Key(hexOf(key, X), hexOf(key, Y)) : null;
     case "EdDSA":
-      return kind === "1 6" ? ed25519Key(hexOf(key, X)) : null;
+      return kind === OKP && curve === ED25519 ? ed25519Key(hexOf(key, X)) : null;
     case "RS256":
-      return kind === "3 " ? rsaKey(hexOf(key, N), hexOf(key, E)) : null;
+      return kind === RSA ? rsaKey(hexOf(key, N), hexOf(key, E)) : null;
   }
 }
 

@@ -21,6 +21,7 @@ the type of the other ceremony: ERR_PASSKEY_CEREMONY
 another id: ERR_PASSKEY_RESPONSE
 cut: ERR_PASSKEY_RESPONSE
 something after: ERR_PASSKEY_RESPONSE
+the kind of key as a text: ERR_PASSKEY_RESPONSE
 not base64url: ERR_PASSKEY_RESPONSE
 another attestation signature: ERR_PASSKEY_SIGNATURE
 another signature: ERR_PASSKEY_SIGNATURE

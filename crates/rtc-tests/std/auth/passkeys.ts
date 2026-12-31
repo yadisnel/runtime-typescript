@@ -110,6 +110,10 @@ function refused(): void {
   const longer = bytesOf(object).toHex().replace("617574684461746158a4", "617574684461746158a5");
   const after = Bytes.from(Uint8Array.fromHex(`${longer}00`)).toBase64(true);
   show("something after", outcome(() => register(withObject(vector, after)).algorithm));
+  // The key says its kind with the text "2" instead of the number, so `authData` is a byte longer.
+  const worded = longer.replace("a5010203262001", "a501613203262001");
+  const text = Bytes.from(Uint8Array.fromHex(worded)).toBase64(true);
+  show("the kind of key as a text", outcome(() => register(withObject(vector, text)).algorithm));
   show("not base64url", outcome(() => register(withObject(vector, "a+/=")).algorithm));
 }
 
