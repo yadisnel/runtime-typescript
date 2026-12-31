@@ -25,7 +25,9 @@ pub use refused::Refused;
 use refused::{REFUSED, changed, listed, strict_rule, table};
 
 use crate::ctx;
-use crate::judge::{Candidate, Judged, Source, Types, each, kept, place, selection, typed, write};
+use crate::judge::{
+    Candidate, DIVERGENCES, Judged, Source, Types, diverging, each, kept, place, selection, typed, write,
+};
 use crate::strict_suite::{Compiler, extract_pinned};
 use crate::temp::TempDir;
 pub use crate::test262::{Options, Tools};
@@ -34,8 +36,6 @@ pub use crate::test262::{Options, Tools};
 pub const FOLDER: &str = "crates/rt-std-web/wpt";
 /// The harness with types, in [`FOLDER`].
 const HARNESS: &str = "harness.ts";
-/// The tests kept that rt does not pass and why, in [`FOLDER`].
-const DIVERGENCES: &str = "divergences.tsv";
 /// The folders of the suite with tests of the contracts.
 const FOLDERS: [&str; 17] = [
     "FileAPI",
@@ -346,21 +346,9 @@ pub fn groups(selection: &str, filter: &str) -> Vec<Group> {
 ///
 /// A line of `divergences` without a reason or whose test is not kept.
 pub fn split(selection: &str, divergences: &str, filter: &str) -> Result<(Vec<Group>, Vec<Group>), String> {
-    let mut apart = BTreeSet::new();
-    for line in divergences.lines() {
-        let (name, reason) = line.split_once('\t').unwrap_or((line, ""));
-        if reason.trim().is_empty() {
-            return Err(format!("{DIVERGENCES}: {name} has no reason"));
-        }
-        apart.insert(name);
-    }
-    let name = |line: &str| line.split('\t').next().unwrap_or_default().to_owned();
+    let apart = diverging(selection, divergences)?;
     let (diverge, together): (Vec<&str>, Vec<&str>) =
-        selection.lines().partition(|line| apart.contains(name(line).as_str()));
-    let found: BTreeSet<String> = diverge.iter().map(|line| name(line)).collect();
-    if let Some(absent) = apart.iter().find(|name| !found.contains(**name)) {
-        return Err(format!("{DIVERGENCES}: {absent} is not in the selection"));
-    }
+        selection.lines().partition(|line| line.split('\t').next().is_some_and(|name| apart.contains(name)));
     let diverge = diverge.iter().flat_map(|line| groups(line, filter)).collect();
     Ok((groups(&together.join("\n"), filter), diverge))
 }

@@ -83,7 +83,8 @@ fn a_collection_that_says_nothing_of_what_it_holds_takes_its_types() {
         "a = [new Map<unknown, unknown>(), new Array<unknown>(), new Array<unknown>(3), \
          new WeakMap<WeakKey, unknown>()];"
     );
-    let said = "new Set(); new WeakSet(); new Map(entries); new Array(n); new Array(1, 2); new Array(\"a\"); new Other(); o.Set(); Map();";
+    let said = "new Set(); new WeakSet(); new Map(entries); new Array(n); new Array(1, 2); new Array(\"a\"); new Other(); o.Set(); Map(); \
+                let held = new Array(); held[0] = 1;";
     assert_eq!(plain(said), said);
 }
 
@@ -327,12 +328,20 @@ fn the_tests_kept_are_built_and_run() {
     };
     assert!(run("", false).unwrap_err().contains("selection.tsv"));
     write(&root.join(FOLDER).join("selection.tsv"), "a/\t1 left out\t1 negative\na/bad\na/fails\na/good\n");
-    assert_eq!(run("good", false), Ok("test262: 1 passed, 0 failed\n".to_owned()));
-    assert!(run("good", true).unwrap_err().ends_with("test262: 0 passed, 1 failed\n"));
+    assert!(run("", false).unwrap_err().contains("divergences.tsv"));
+    let diverge = |text: &str| write(&root.join(FOLDER).join("divergences.tsv"), text);
+    diverge("");
+    assert_eq!(run("good", false), Ok("test262: 1 passed, 0 failed; 0 divergences\n".to_owned()));
+    assert!(run("good", true).unwrap_err().ends_with("test262: 0 passed, 1 failed; 0 divergences\n"));
     let report = run("", false).unwrap_err();
     assert!(report.starts_with("test262: a/bad FAILED: type::mismatch\ntest262: a/fails FAILED: "), "{report}");
-    assert!(report.ends_with(": wrong\ntest262: 1 passed, 2 failed\n"), "{report}");
+    assert!(report.ends_with(": wrong\ntest262: 1 passed, 2 failed; 0 divergences\n"), "{report}");
     assert!(run("absent", false).unwrap_err().contains("`absent`"));
+    diverge("a/bad\tJD-1\na/fails\tJD-2\n");
+    assert_eq!(run("", false), Ok("test262: 1 passed, 0 failed; 2 divergences\n".to_owned()));
+    diverge("a/bad\tJD-1\na/fails\tJD-2\na/good\tJD-3\n");
+    let report = run("", false).unwrap_err();
+    assert!(report.starts_with("test262: a/good passes and is in divergences.tsv\n"), "{report}");
 }
 
 #[test]

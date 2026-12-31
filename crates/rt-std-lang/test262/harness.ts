@@ -5,8 +5,9 @@ export class Test262Error extends Error {
   override name = "Test262Error";
 }
 
-function fail(expected: string, message: string | undefined): never {
-  throw new Test262Error(message === undefined ? expected : `${message}: ${expected}`);
+function fail(expected: string, message: unknown): never {
+  const said = typeof message === "string" ? message : shown(message);
+  throw new Test262Error(message === undefined ? expected : `${said}: ${expected}`);
 }
 
 function shown(value: unknown): string {
@@ -25,20 +26,21 @@ export function compareArray(actual: ArrayLike<unknown>, expected: ArrayLike<unk
   return true;
 }
 
-export const assert = {
-  ok(value: boolean, message?: string): void {
+/** A class and not an object, because rt compiles no generic method of an object. */
+export class assert {
+  static ok(value: boolean, message?: unknown): void {
     if (!value) fail("expected true", message);
-  },
-  sameValue(actual: unknown, expected: unknown, message?: string): void {
+  }
+  static sameValue(actual: unknown, expected: unknown, message?: unknown): void {
     if (!Object.is(actual, expected)) fail(`${shown(actual)} is not ${shown(expected)}`, message);
-  },
-  notSameValue(actual: unknown, unexpected: unknown, message?: string): void {
+  }
+  static notSameValue(actual: unknown, unexpected: unknown, message?: unknown): void {
     if (Object.is(actual, unexpected)) fail(`it is ${shown(unexpected)}`, message);
-  },
-  compareArray(actual: ArrayLike<unknown>, expected: ArrayLike<unknown>, message?: string): void {
+  }
+  static compareArray(actual: ArrayLike<unknown>, expected: ArrayLike<unknown>, message?: unknown): void {
     if (!compareArray(actual, expected)) fail("the arrays differ", message);
-  },
-  throws(name: string, run: () => unknown, message?: string): void {
+  }
+  static throws(name: string, run: () => unknown, message?: unknown): void {
     try {
       run();
     } catch (error) {
@@ -46,8 +48,8 @@ export const assert = {
       fail(`expected a ${name}, not another error`, message);
     }
     fail(`expected a ${name}`, message);
-  },
-  async throwsAsync(name: string, run: () => PromiseLike<unknown>, message?: string): Promise<void> {
+  }
+  static async throwsAsync(name: string, run: () => PromiseLike<unknown>, message?: unknown): Promise<void> {
     const promise = run();
     try {
       await promise;
@@ -56,8 +58,8 @@ export const assert = {
       fail(`expected a ${name}, not another error`, message);
     }
     fail(`expected a ${name}`, message);
-  },
-  compareIterator<T>(iterator: Iterator<T>, validators: ((value: T) => void)[], message?: string): void {
+  }
+  static compareIterator<T>(iterator: Iterator<T>, validators: ((value: T) => void)[], message?: unknown): void {
     for (const validate of validators) {
       const step = iterator.next();
       if (step.done === true) fail(`expected ${validators.length} values`, message);
@@ -65,8 +67,8 @@ export const assert = {
     }
     const last = iterator.next();
     if (last.done !== true || last.value !== undefined) fail(`expected only ${validators.length} values`, message);
-  },
-};
+  }
+}
 
 export async function asyncTest(run: () => Promise<unknown>): Promise<void> {
   await run();
@@ -100,7 +102,7 @@ export function $DETACHBUFFER(buffer: ArrayBuffer): void {
   buffer.transfer();
 }
 
-export function checkSequence(sequence: readonly number[], message?: string): void {
+export function checkSequence(sequence: readonly number[], message?: unknown): void {
   sequence.forEach((step, at) => {
     if (step !== at + 1) fail(`steps in the order ${sequence.join(",")}`, message);
   });
@@ -109,7 +111,7 @@ export function checkSequence(sequence: readonly number[], message?: string): vo
 export function checkSettledPromises<T>(
   settled: readonly PromiseSettledResult<T>[],
   expected: readonly PromiseSettledResult<T>[],
-  message?: string,
+  message?: unknown,
 ): void {
   const wanted = expected.values();
   for (const result of settled) {

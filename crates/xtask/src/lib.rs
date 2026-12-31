@@ -374,9 +374,9 @@ fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
 }
 
 /// `test262 [--release] [--filter <text>]`: builds the selected tests with the compiler of `RT_COMPILER`
-/// (that of [`compiler`] by default) and runs them, inside Linux on another host. `--select` chooses them again with the
-/// official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned ones by default, which are programs
-/// of Linux.
+/// (that of [`compiler`] by default) and runs them, inside Linux on another host when `RT_COMPILER` names none that
+/// builds for it, as `scripts/rt-insts.sh` does. `--select` chooses them again with the official compiler of `RT_TSC`
+/// and the reference engine of `RT_NODE`, the pinned ones by default, which are programs of Linux.
 fn run_test262(root: &Path, args: &[String]) -> Result<(), Error> {
     let options = test262::options("test262", args).map_err(Error::Usage)?;
     if !options.select && !root.join(test262::FOLDER).is_dir() {
@@ -407,14 +407,17 @@ fn run_conformance(
 ) -> Result<(), Error> {
     let options = test262::options(name, args).map_err(Error::Usage)?;
     let (tsc, node) = (std::env::var_os("RT_TSC"), std::env::var_os("RT_NODE"));
-    let is_native = options.select && tsc.is_some() && node.is_some();
+    let has_compiler = std::env::var_os("RT_COMPILER").is_some();
+    let is_native = if options.select { tsc.is_some() && node.is_some() } else { has_compiler };
     if !cfg!(target_os = "linux") && !is_native {
         let mut command = vec![name.to_owned()];
         command.extend(args.iter().cloned());
         return in_linux(root, &command);
     }
     let suite = pinned(root).map_err(Error::Failed)?;
-    let threads = std::thread::available_parallelism().map_or(1, |cores| cores.get().div_ceil(2));
+    let limit = std::env::var("RT_WORKERS").ok();
+    let half = std::thread::available_parallelism().map_or(1, |cores| cores.get().div_ceil(2));
+    let threads = tsc_agree::workers(limit.as_deref(), half);
     let report = if options.select {
         let tsc = tsc.map_or_else(|| strict_suite::pinned_tsc(root), |exe| Ok(exe.into()));
         let node = node.map_or_else(|| strict_suite::pinned_node(root), |exe| Ok(exe.into()));

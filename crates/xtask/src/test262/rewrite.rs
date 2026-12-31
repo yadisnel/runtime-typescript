@@ -276,6 +276,13 @@ pub(crate) fn with_types(tokens: &[Token<'_>], at: usize) -> Option<String> {
     (is_made && (is_empty || has_length)).then(|| format!("{class}<{types}>"))
 }
 
+/// Whether the array made at `at` is the value of a variable without a type: `const held = new Array()`. The official
+/// compiler lets the test read numbers from it.
+fn is_held(tokens: &[Token<'_>], at: usize) -> bool {
+    let before = |count: usize| at.checked_sub(count).map_or("", |at| tokens[at].text);
+    tokens[at].text == "Array" && before(2) == "=" && matches!(before(4), "var" | "let" | "const")
+}
+
 /// The names of the harness that a test may use.
 const NAMES: [&str; 30] = [
     "$DETACHBUFFER",
@@ -318,7 +325,7 @@ pub fn rewrite(text: &str, harness: &str, types: &[(String, String)]) -> String 
     let tokens = tokens(&text);
     let word = |at: usize| tokens.get(at).map_or("", |token| token.text);
     let change = |at: usize| {
-        if let Some(class) = with_types(&tokens, at) {
+        if let Some(class) = with_types(&tokens, at).filter(|_| !is_held(&tokens, at)) {
             return Some(class);
         }
         let member = at > 0 && word(at - 1) == ".";

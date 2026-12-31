@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::ctx;
 use crate::tsc_agree::{Finding, parse_tsc_output};
 
+/// The tests kept that rt does not pass and why, beside the selection.
+pub(crate) const DIVERGENCES: &str = "divergences.tsv";
 /// The codes of the official compiler for a name whose type it cannot infer.
 const NO_TYPE: [u32; 3] = [7005, 7006, 7034];
 
@@ -224,6 +226,27 @@ pub fn selection(judged: &[Judged]) -> String {
         out.push_str(&kept);
     }
     out
+}
+
+/// The tests that the text of `divergences.tsv` names, a line `<test>\t<reason>` for each one.
+///
+/// # Errors
+///
+/// A line without a reason or whose test is not in the text `selection` of `selection.tsv`.
+pub fn diverging<'a>(selection: &str, divergences: &'a str) -> Result<BTreeSet<&'a str>, String> {
+    let mut apart = BTreeSet::new();
+    for line in divergences.lines() {
+        let (name, reason) = line.split_once('\t').unwrap_or((line, ""));
+        if reason.trim().is_empty() {
+            return Err(format!("{DIVERGENCES}: {name} has no reason"));
+        }
+        apart.insert(name);
+    }
+    let found: BTreeSet<&str> = selection.lines().filter_map(|line| line.split('\t').next()).collect();
+    match apart.iter().find(|name| !found.contains(**name)) {
+        Some(absent) => Err(format!("{DIVERGENCES}: {absent} is not in the selection")),
+        None => Ok(apart),
+    }
 }
 
 /// The tests kept in the text of `selection.tsv` whose name has `filter`, with their types.

@@ -7,7 +7,9 @@
 //! how many tests of each folder were left out and why. A test that the official compiler accepts and rt's checker
 //! refuses with a type error stays: it is a defect of rt.
 //!
-//! Without it, it builds and runs the tests kept: each one ends with code 0 when it passes.
+//! Without it, it builds and runs the tests kept: each one ends with code 0 when it passes. Those of `divergences.tsv`,
+//! a line `<test>\t<reason>` for each one that rt does not pass on purpose, have to fail: one that passes is no
+//! divergence any more.
 
 pub(crate) mod rewrite;
 
@@ -19,7 +21,7 @@ use std::process::Command;
 pub use rewrite::{rewrite, unlisted};
 
 use crate::ctx;
-use crate::judge::{Candidate, Source, each, place, typed, write};
+use crate::judge::{Candidate, DIVERGENCES, Source, diverging, each, place, typed, write};
 pub use crate::judge::{Judged, Types, kept, selection};
 use crate::strict_suite::{Compiler, extract_pinned};
 use crate::temp::TempDir;
@@ -435,7 +437,8 @@ pub fn write_selection(root: &Path, suite: &Path, tools: &Tools, threads: usize)
 ///
 /// # Errors
 ///
-/// The tests that fail, no test with the text of the filter, and a selection that does not read.
+/// The tests that fail, a divergence that passes, no test with the text of the filter, and a selection or divergences
+/// that do not read.
 pub fn command(
     root: &Path,
     suite: &Path,
@@ -448,19 +451,27 @@ pub fn command(
         ctx(std::fs::read_to_string(&path), path.display())
     };
     let (selection, harness) = (read("selection.tsv")?, read(HARNESS)?);
+    let divergences = read(DIVERGENCES)?;
+    let apart = diverging(&selection, &divergences)?;
     let tests = kept(&selection, &options.filter);
     if tests.is_empty() {
         return Err(format!("test262: no test kept has `{}` in its name", options.filter));
     }
     let run = Run { suite, harness, compiler, release: options.release };
     let results = each(tests.len(), threads, |at| run.test(&tests[at].0, &tests[at].1));
-    let mut report = String::new();
+    let (mut report, mut failed, mut diverge) = (String::new(), 0, 0);
     for ((name, _), result) in tests.iter().zip(&results) {
-        if let Err(why) = result {
-            let _ = writeln!(report, "test262: {name} FAILED: {why}");
-        }
+        let is_apart = apart.contains(name.as_str());
+        diverge += usize::from(is_apart);
+        let problem = match result {
+            Err(why) if !is_apart => format!("FAILED: {why}"),
+            Ok(()) if is_apart => format!("passes and is in {DIVERGENCES}"),
+            _ => continue,
+        };
+        failed += 1;
+        let _ = writeln!(report, "test262: {name} {problem}");
     }
-    let failed = results.iter().filter(|result| result.is_err()).count();
-    let _ = writeln!(report, "test262: {} passed, {failed} failed", tests.len() - failed);
+    let passed = results.iter().filter(|result| result.is_ok()).count();
+    let _ = writeln!(report, "test262: {passed} passed, {failed} failed; {diverge} divergences");
     if failed == 0 { Ok(report) } else { Err(report) }
 }
