@@ -267,3 +267,19 @@ fn the_method_that_gives_an_iterator_is_a_function_for_what_may_be_a_list() {
         assert_eq!(of(ty), ".", "{ty}");
     }
 }
+
+#[test]
+fn a_comment_adds_nothing_to_a_program() {
+    let symbols = |text: &str| checked(text).symbols.into_iter().map(|symbol| symbol.name).collect::<Vec<_>>();
+    let code = "export const one = 1;\n";
+    let used = "export const all = [1].map((n) => n);\n";
+    for comment in
+        ["// calls fetch and then Response, like Promise\n", "/* [1].map(f) and\n Headers */\n", "// an Error\n"]
+    {
+        for code in [code, used] {
+            assert_eq!(symbols(&format!("{code}{comment}")), symbols(code), "{code}{comment}");
+        }
+    }
+    let after_a_link = "export const link = \"http://a.b\"; export const all = [1].map((n) => n);\n";
+    assert!(names(&checked(after_a_link)).contains(&ARRAY), "what follows a `//` in a text is code");
+}

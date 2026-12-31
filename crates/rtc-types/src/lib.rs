@@ -58,6 +58,7 @@ mod class_reads;
 mod class_values;
 mod classes;
 pub mod codes;
+mod comments;
 mod comparable;
 mod complexity;
 mod conditional_types;
@@ -377,7 +378,7 @@ pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
     parse_file(file.text.as_bytes(), kind_of(file)).program
 }
 
-fn kind_of(file: &File<'_>) -> FileKind {
+pub(crate) fn kind_of(file: &File<'_>) -> FileKind {
     let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
     if file.name.ends_with(".d.ts") {
         FileKind::Dts
@@ -511,7 +512,7 @@ fn join_toolchain<'r>(
         modules.push(parse(&file));
         files.push(file);
     }
-    if files.iter().any(|file| file.text.contains("Error")) {
+    if files.iter().any(|file| comments::is_in_code(file, |text| text.contains("Error"))) {
         checker.declared.errors = Some(files.len());
         checker.links.push(library::ERRORS_NAME, HashMap::new());
         files.push(File { name: library::ERRORS_NAME, text: ERRORS });
