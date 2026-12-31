@@ -75,6 +75,7 @@ fn the_programs_of_the_library_say_the_same_on_the_engine() {
         ("auth/sessions", ""),
         ("collections/cores", ""),
         ("fs/files", ""),
+        ("fs/limits", ""),
         ("fs/stat", ""),
         ("net/sockets", ""),
         ("http/client", ""),

@@ -5,14 +5,23 @@ import { json } from "../json/mod.ts";
 import type { Call } from "../lang/calls.ts";
 import {
   answered,
+  APPENDS,
   checked,
   COPY,
+  CREATES,
   done,
+  EMPTIES,
+  endNow,
   EXISTS,
+  fsCall,
+  HANDLE_CLOSE,
+  HANDLE_SYNC,
+  HANDLE_WRITE,
   MAKE_FOLDER,
   MAKE_LINK,
   NONE,
   numberFrom,
+  OPEN,
   pathCall,
   READ,
   READ_LINK,
@@ -23,6 +32,7 @@ import {
   SET_OWNER,
   textFrom,
   WRITE,
+  WRITES,
 } from "./calls.ts";
 import { wrapped } from "./native.ts";
 import { fromFileUrl } from "./path.ts";
@@ -103,20 +113,37 @@ export async function readJson<T>(path: string | URL): Promise<T> {
   return json.parse<T>(await readText(path));
 }
 
-/** Writes the parts of a stream as they come. */
+/**
+ * Writes the parts of a stream as they come, all to the file that the first one opens: another program may give the path
+ * to another file, and the mode of the new one may not let it be opened again.
+ */
 async function writeParts(
-  path: string | URL,
+  path: string,
   parts: ReadableStream<Uint8Array>,
   options: WriteOptions,
 ): Promise<void> {
-  const { sync = false, ...first } = options;
-  let append = first.append ?? false;
-  for await (const part of parts) {
-    await writeFile(path, part, { ...first, append });
-    append = true;
+  const how = CREATES + (options.append === true ? APPENDS : WRITES + EMPTIES);
+  const opened = (): Promise<i64> =>
+    numberFrom(pathCall(OPEN, path).number(how).number(modeOf(options.mode)));
+  let file: i64 = NONE;
+  try {
+    for await (const part of parts) {
+      if (file === NONE) {
+        file = await opened();
+      }
+      await numberFrom(fsCall(HANDLE_WRITE).number(file).number(NONE).bytes(partOfAny(part)));
+    }
+    if (file === NONE) {
+      file = await opened();
+    }
+    if (options.sync === true) {
+      await done(fsCall(HANDLE_SYNC).number(file));
+    }
+  } finally {
+    if (file !== NONE) {
+      endNow(fsCall(HANDLE_CLOSE).number(file));
+    }
   }
-  // The last one is empty: it makes the file of a stream without parts, and sends all of it to the disk.
-  await writeFile(path, Bytes.empty(), { ...first, append, sync });
 }
 
 /**
@@ -136,7 +163,7 @@ export async function writeFile(
 ): Promise<void> {
   if (data instanceof ReadableStream) {
     if (options.atomic !== true) {
-      await writeParts(path, data, options);
+      await writeParts(checked(pathOf(path)), data, options);
       return;
     }
     await writeFile(path, await new Response(data).bytes(), options);

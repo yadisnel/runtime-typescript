@@ -1,0 +1,15 @@
+truncate: EINVAL ftruncate $/numbers
+write: EINVAL pwrite $/numbers
+read: EINVAL pread $/numbers
+readable: EINVAL pread $/numbers
+from where it was: 0123456789
+what is there: 0123456789
+chmod: EINVAL chmod $/numbers
+mkdir: EINVAL mkdir $/d
+open: EINVAL openat $/new
+writeFile: EINVAL openat $/new
+nothing new: false false
+the same owner: true
+a stream: abc 256
+a stream without a part: RangeError undefined
+what it leaves: 4

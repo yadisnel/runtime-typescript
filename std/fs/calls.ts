@@ -39,6 +39,15 @@ export const HANDLE_TRUNCATE: i64 = 30;
 export const HANDLE_SYNC: i64 = 31;
 export const HANDLE_CLOSE: i64 = 32;
 
+/** The bits of `OpenHow` in `crates/rt-std-fs/src/handle.rs`. */
+export const READS: i64 = 1;
+export const WRITES: i64 = 2;
+export const APPENDS: i64 = 4;
+export const CREATES: i64 = 8;
+export const EMPTIES: i64 = 16;
+export const IS_NEW: i64 = 32;
+export const IS_DIRECT: i64 = 64;
+
 /** What the operations take for an integer that was not given. */
 export const NONE: i64 = -1;
 

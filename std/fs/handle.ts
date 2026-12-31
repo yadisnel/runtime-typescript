@@ -5,7 +5,10 @@ import { bytesCopy } from "../bytes/native.ts";
 import type { Call } from "../lang/calls.ts";
 import {
   answered,
+  APPENDS,
+  CREATES,
   done,
+  EMPTIES,
   endNow,
   fsCall,
   HANDLE_CLOSE,
@@ -15,10 +18,14 @@ import {
   HANDLE_SYNC,
   HANDLE_TRUNCATE,
   HANDLE_WRITE,
+  IS_DIRECT,
+  IS_NEW,
   NONE,
   numberFrom,
   OPEN,
   pathCall,
+  READS,
+  WRITES,
 } from "./calls.ts";
 import { bytesFrom, dataOf, modeOf, pathOf } from "./file.ts";
 import { type FileInfo, infoFrom } from "./info.ts";
@@ -31,15 +38,6 @@ interface OpenOptions {
   /** Whether the reads and the writes go to the disk without the cache of the system. */
   readonly direct?: boolean;
 }
-
-/** The bits of `OpenHow` in `crates/rt-std-fs/src/handle.rs`. */
-const READS: i64 = 1;
-const WRITES: i64 = 2;
-const APPENDS: i64 = 4;
-const CREATES: i64 = 8;
-const EMPTIES: i64 = 16;
-const IS_NEW: i64 = 32;
-const IS_DIRECT: i64 = 64;
 
 /** The most bytes of a part of `readable`. */
 const PART: i64 = 65_536;
