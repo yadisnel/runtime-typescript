@@ -17,7 +17,7 @@ import type { SessionContext, SessionIdentity } from "./session.ts";
 export type Ceremony = "register" | "authenticate";
 
 /** What a program asks for. */
-export interface Question {
+interface Question {
   readonly kind: Ceremony;
   readonly challenge: string;
   readonly isVerificationRequired: boolean;
