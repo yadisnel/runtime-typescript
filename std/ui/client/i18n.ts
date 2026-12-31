@@ -13,7 +13,7 @@ import {
 } from "../../i18n/formatters.ts";
 import { lookup } from "../../i18n/negotiate.ts";
 import { type Part, partsOf } from "../../i18n/pattern.ts";
-import { type Variable, Variables, Writer } from "../../i18n/writer.ts";
+import { type Objects, type Variable, Variables, Writer } from "../../i18n/writer.ts";
 import { own } from "./signals.ts";
 import { addTexts, BASE, LANGUAGE, type Languages, languagesOf } from "./texts.ts";
 import { usual } from "./usual.ts";
@@ -36,11 +36,12 @@ function partsOfText(text: string): readonly Part[] {
   return parts;
 }
 
-function dated(value: Variable, locale: string, options: Intl.DateTimeFormatOptions):
-  | string
-  | null {
-  return value instanceof Date ? formatInstant(value.getTime(), locale, options) : null;
-}
+const OBJECTS: Objects = {
+  date(value: Variable, locale: string, options: Intl.DateTimeFormatOptions): string | null {
+    return value instanceof Date ? formatInstant(value.getTime(), locale, options) : null;
+  },
+  number: () => null,
+};
 
 /** The texts of `tree` by their path. */
 function textsOf(tree: Tree, before: string = ""): Record<string, string> {
@@ -62,24 +63,27 @@ export class Messages {
     this.#languages = languages;
   }
 
-  /** The texts of the translation nearest to a locale; none when it is the base. */
-  #nearest(locale: string): ReadonlyMap<string, string> | undefined {
+  /** The locale of the translation nearest to another one, or `BASE`. */
+  #nearest(locale: string): string {
     const translations = [...this.#languages.keys()].filter((one) => one !== BASE);
-    const found = lookup(locale, translations);
-    return found === undefined ? undefined : this.#languages.get(found);
+    return lookup(locale, translations) ?? BASE;
   }
 
   t(key: string, vars: object = NONE, locale: string = usual): string {
-    const text = this.#nearest(locale)?.get(key) ?? this.#languages.get(BASE)?.get(key);
+    const nearest = this.#nearest(locale);
+    const translated = nearest === BASE ? undefined : this.#languages.get(nearest)?.get(key);
+    const text = translated ?? this.#languages.get(BASE)?.get(key);
     if (text === undefined) {
       throw keyError(key);
     }
     const variables = new Variables(Object.keys(vars), Object.values(vars) as Variable[]);
-    return new Writer(variables, locale, dated).text(partsOfText(text), 0);
+    // The texts of the base locale are in the language of the project.
+    const language = translated === undefined ? usual : nearest;
+    return new Writer(variables, locale, language, OBJECTS).text(partsOfText(text));
   }
 
   has(key: string, locale: string): boolean {
-    return this.#nearest(locale)?.has(key) ?? this.#languages.get(BASE)?.has(key) ?? false;
+    return this.#languages.get(this.#nearest(locale))?.has(key) ?? false;
   }
 }
 

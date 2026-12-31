@@ -25,4 +25,9 @@ SyntaxError ERR_I18N_SYNTAX The brace at 0 has no name after it
 SyntaxError ERR_I18N_SYNTAX `lots` is not a case of the placeholder at 0
 TypeError ERR_I18N_PLACEHOLDER The message takes a value for `n`
 TypeError ERR_I18N_PLACEHOLDER The message takes a number for `n`
+90.071.992.547.409,93 €
+# is 9,007,199,254,740,993
+1 item
+0 items
+1 item
 false true false true

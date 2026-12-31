@@ -33,12 +33,15 @@ const SPANISH: [string, string] = ["accept-language", "xx, es-MX;q=0.9, fr;q=0.5
 
 export async function run(): Promise<string> {
   const lines = [locale(), locale(ctxOf("/", [])), locale(ctxOf("/", [SPANISH]))];
-  for (const cookie of ["fr", "zz", "no-tag-", "cart", "es-a", "%", ""]) {
+  for (const cookie of ["fr", "es-u-nu-arab", "zz", "no-tag-", "cart", "es-a", "%", ""]) {
     const headers: Headers = [SPANISH, ["cookie", `locale=${cookie}`]];
     lines.push(`"${cookie}": ${locale(ctxOf("/", headers))}`);
   }
   // A header with what is no tag is read all the same.
   lines.push(locale(ctxOf("/", [["accept-language", "cart, es-a, *, 1;q=0.9, fr;q=0.5"]])));
+  // Only the first ranges of a header are read.
+  const long = `${"xx, ".repeat(70)}fr`;
+  lines.push(locale(ctxOf("/", [["accept-language", long]])));
   // The path says nothing in a project without `i18n.routing`.
   lines.push(locale(ctxOf("/fr/cart", [SPANISH])));
   lines.push(set("fr"), set("zz"), set("no tag"));

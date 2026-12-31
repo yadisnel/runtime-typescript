@@ -113,8 +113,8 @@ impl<'p> Reader<'p, '_> {
         let expr = plain(expr);
         let info = self.named(file, expr).map(|symbol| &self.program.symbols[symbol]);
         match info.and_then(|info| self.values.get(&(info.file, info.decl))) {
-            Some(value) => (value.file, plain(value.expr)),
-            None => (file, expr),
+            Some(value) if value.is_constant => (value.file, plain(value.expr)),
+            _ => (file, expr),
         }
     }
 

@@ -19,8 +19,8 @@ Messages are texts in the syntax of ICU MessageFormat 1, in a tree of any depth.
 
 | Placeholder | Takes | Gives |
 | --- | --- | --- |
-| `{name}` | Any value | Its text; a number is written as the locale writes it |
-| `{n, number}` | A number | The number. The styles are `integer`, `percent`, `::percent`, `::currency/EUR`, `::compact-short` and `::compact-long` |
+| `{name}` | Any value | Its text; a number or a `decimal` is written as the locale writes it |
+| `{n, number}` | A number or a `decimal` | The number. The styles are `integer`, `percent`, `::percent`, `::currency/EUR`, `::compact-short` and `::compact-long` |
 | `{d, date}`, `{d, time}` | `Date`, `Timestamp`, `ZonedDateTime` or `PlainDate` | The date or the time. The styles are `short`, `medium` (without one), `long` and `full` |
 | `{n, plural, one {…} other {…}}` | A number | The message of its case: `=5` for one number, or a category of CLDR. `offset:1` after the comma is taken from the number before its category is looked for |
 | `{n, selectordinal, …}` | A number | The same with the categories of an order |
@@ -45,7 +45,8 @@ placeholders of the text in every locale (`i18n::placeholder`). With a key or me
 runs, a variable that is missing or is of another type throws `ERR_I18N_PLACEHOLDER`.
 
 The text is that of the translation nearest to `locale` by lookup (`es` for `es-MX`), or else that of the base locale. Its
-numbers and dates are written as in `locale`, which is `locale()` when the call gives none.
+numbers and dates are written as in `locale`, which is `locale()` when the call gives none. The case of a plural is that of
+the language of the text, which for the base locale is `[i18n] default`.
 
 ### `Messages.prototype.has`
 
@@ -75,7 +76,8 @@ function locale(ctx?: Ctx): string;
 ```
 
 The request locale: from the first segment of the path (`/es/…`) when `[i18n] routing = "prefix"` and it is one of the
-locales of the project, else the `locale` cookie, else `Accept-Language` matched against `[i18n] locales`, else the default.
+locales of the project, else the `locale` cookie, else `Accept-Language` matched against `[i18n] locales`, else the default. It
+is always one of the locales of the project: what a tag asks for beside its language, as in `es-u-nu-arab`, is left out.
 
 The path of the request is not changed: the routes of `/es/cart` and `/fr/cart` are those of a folder `[locale]`.
 
@@ -98,7 +100,8 @@ function negotiate(acceptLanguage: string, available: readonly string[], fallbac
 ```
 
 The first of `available` that RFC 4647 lookup finds for the ranges of the header, the ones with the greatest weight first, or
-`fallback`. A range with the weight 0, or with one that is not a weight, is left out, and `*` finds nothing.
+`fallback`. A range with the weight 0, or with one that is not a weight, is left out, and `*` finds nothing. Only the
+first 64 ranges of a header are read, here and in `locale`.
 
 ### `formatNumber`
 

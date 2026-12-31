@@ -13,9 +13,12 @@ const HAS_PREFIX = programSetting("i18n.routing") === "prefix";
 
 let usual = "";
 
-/** The nearest locale of the project to one of `tags`, or the one of the project when it has none. */
-function embedded(tags: readonly string[]): string {
-  return new Intl.NumberFormat([...tags]).resolvedOptions().locale;
+/** What a tag asks for beside its language, as the digits of `es-u-nu-arab`. */
+const EXTENSION = /-u-.*$/;
+
+/** The nearest locale of the project to `tag`, or the one of the project when it has none. */
+function embedded(tag?: string): string {
+  return new Intl.NumberFormat(tag).resolvedOptions().locale.replace(EXTENSION, "");
 }
 
 /** Whether the project has `tag`, or one that is nearest to it. A visitor may send any text, which may be no tag. */
@@ -33,7 +36,7 @@ function isEmbedded(tag: string): boolean {
 /** The locale of what no request asks for: `i18n.default`. */
 export function currentLocale(): string {
   if (usual === "") {
-    usual = embedded([]);
+    usual = embedded();
   }
   return usual;
 }
@@ -51,16 +54,18 @@ export function locale(ctx?: Ctx): string {
   }
   if (HAS_PREFIX) {
     const [, first = ""] = ctx.url.pathname.split("/", 2);
-    if (isEmbedded(first)) {
-      return embedded([first]);
+    // A segment as `es-offers` is a tag too, and no locale of the project.
+    const found = isEmbedded(first) ? embedded(first) : "";
+    if (first !== "" && found.toLowerCase() === first.toLowerCase()) {
+      return found;
     }
   }
   const chosen = ctx.cookies.get(COOKIE);
   if (chosen !== undefined && isEmbedded(chosen)) {
-    return embedded([chosen]);
+    return embedded(chosen);
   }
-  const asked = rangesOf(ctx.headers.get("accept-language") ?? "").filter(isEmbedded);
-  return asked.length === 0 ? currentLocale() : embedded(asked);
+  const asked = rangesOf(ctx.headers.get("accept-language") ?? "").find(isEmbedded);
+  return asked === undefined ? currentLocale() : embedded(asked);
 }
 
 /**

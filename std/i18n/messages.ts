@@ -1,5 +1,6 @@
 // The messages of an application: a tree of texts in the base locale, and its translations.
 
+import { decimal } from "rt:num";
 import { PlainDate, Timestamp, ZonedDateTime } from "rt:time";
 
 import { keysOf, shownOf } from "../text/native.ts";
@@ -8,7 +9,7 @@ import { formatDate } from "./format.ts";
 import { lookup } from "./negotiate.ts";
 import { type Part, partsOf } from "./pattern.ts";
 import { currentLocale } from "./request.ts";
-import { type Variable, Variables, Writer } from "./writer.ts";
+import { type Objects, type Variable, Variables, Writer } from "./writer.ts";
 
 /** Texts by their key, or other trees. */
 export type MessageTree<M> = {
@@ -31,19 +32,22 @@ function variablesOf(given: object | undefined): Variables {
     : new Variables(keysOf(given), shownOf<object, Variable>(given));
 }
 
-function dated(value: Variable, locale: string, options: Intl.DateTimeFormatOptions):
-  | string
-  | null {
-  if (
-    value instanceof Date ||
-    value instanceof Timestamp ||
-    value instanceof ZonedDateTime ||
-    value instanceof PlainDate
-  ) {
-    return formatDate(value, { ...options, locale });
-  }
-  return null;
-}
+const OBJECTS: Objects = {
+  date(value: Variable, locale: string, options: Intl.DateTimeFormatOptions): string | null {
+    if (
+      value instanceof Date ||
+      value instanceof Timestamp ||
+      value instanceof ZonedDateTime ||
+      value instanceof PlainDate
+    ) {
+      return formatDate(value, { ...options, locale });
+    }
+    return null;
+  },
+  number(value: Variable, locale: string, options: Intl.NumberFormatOptions): string | null {
+    return value instanceof decimal ? value.format(locale, options) : null;
+  },
+};
 
 /** The texts of a tree by their path, and what each one has once it is read. */
 class Table {
@@ -111,26 +115,29 @@ export class Messages<M> {
     return new Messages<M>(base, translations);
   }
 
-  /** The table of the translation nearest to a locale; none when it is the base. */
-  #tableOf(locale: string): Table | undefined {
-    const found = this.#tables.get(locale);
-    if (found !== undefined) {
-      return found;
-    }
-    const nearest = lookup(locale, this.#locales);
+  /** The locale of the translation nearest to another one; none when it is the base. */
+  #nearest(locale: string): string | undefined {
+    return this.#tables.has(locale) ? locale : lookup(locale, this.#locales);
+  }
+
+  #tableOf(nearest: string | undefined): Table | undefined {
     return nearest === undefined ? undefined : this.#tables.get(nearest);
   }
 
   t<K extends KeyOf<M>>(key: K, vars?: VarsOf<M, K>, locale: string = currentLocale()): string {
-    const parts = this.#tableOf(locale)?.parts(key) ?? this.#base.parts(key);
+    const nearest = this.#nearest(locale);
+    const translated = this.#tableOf(nearest)?.parts(key);
+    const parts = translated ?? this.#base.parts(key);
     if (parts === undefined) {
       throw keyError(key);
     }
-    return new Writer(variablesOf(vars), locale, dated).text(parts, 0);
+    // The texts of the base locale are in the language of the project.
+    const language = translated === undefined ? currentLocale() : nearest ?? locale;
+    return new Writer(variablesOf(vars), locale, language, OBJECTS).text(parts);
   }
 
   has(key: string, locale: string): boolean {
-    return this.#tableOf(locale)?.has(key) ?? this.#base.has(key);
+    return this.#tableOf(this.#nearest(locale))?.has(key) ?? this.#base.has(key);
   }
 }
 

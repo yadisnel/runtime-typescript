@@ -1,4 +1,5 @@
 import { defineMessages, type Messages } from "rt:i18n";
+import { decimal } from "rt:num";
 import { Timestamp } from "rt:time";
 
 // The messages of an application in three locales.
@@ -32,6 +33,8 @@ const texts = defineMessages(en, {
     },
   },
 });
+
+const english = defineMessages({ left: "{n, plural, one {# item} other {# items}}" }, {});
 
 function items(of: Messages<typeof en>, locale: string): string {
   return [0, 1, 2, 5, 11, 100].map((count) => of.t("cart.items", { count }, locale)).join(" | ");
@@ -85,6 +88,13 @@ export function run(): string {
     texts.t("late", undefined, "es"),
     broken(),
     missing(),
+    // A decimal and an integer of 64 bits keep their digits.
+    texts.t("sum", { total: decimal.from("90071992547409.93") }, "es"),
+    texts.t("hashes", { n: 9_007_199_254_740_993n }, "en"),
+    // A text without a translation has the plurals of its own language: zero is singular in French.
+    texts.t("cart.items", { count: 1 }, "fr"),
+    english.t("left", { n: 0 }, "fr"),
+    english.t("left", { n: 1 }, "ja"),
     `${texts.has("late", "es")} ${texts.has("late", "en")} ${texts.has("nothing", "en")} ${texts.has("cart.title", "es-AR")}`,
   ];
   return out.join("\n");

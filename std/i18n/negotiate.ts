@@ -1,12 +1,14 @@
 // The locale of a visitor: RFC 4647 lookup over `Accept-Language`.
 
 const ANY = "*";
+/** The most ranges that are read of a header: a browser sends fewer, and each one has its cost. */
+const MOST_RANGES = 64;
 const WEIGHT = /^q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/i;
 
 /** The ranges of the header, the one with the greatest weight first; those with the same one stay in their order. */
 export function rangesOf(header: string): string[] {
   const ranges: { range: string; weight: number }[] = [];
-  for (const item of header.split(",")) {
+  for (const item of header.split(",", MOST_RANGES)) {
     const [range = "", ...parameters] = item.split(";").map((part) => part.trim());
     const given = parameters
       .map((parameter) => WEIGHT.exec(parameter)?.[1])

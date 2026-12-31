@@ -2,6 +2,7 @@ en-US
 en-US
 es-MX
 "fr": fr
+"es-u-nu-arab": es
 "zz": es-MX
 "no-tag-": es-MX
 "cart": es-MX
@@ -9,6 +10,7 @@ es-MX
 "%": es-MX
 "": es-MX
 fr
+en-US
 es-MX
 nothing, locale=fr; Path=/; Expires=...; HttpOnly; Secure; SameSite=Lax, then fr
 RangeError undefined The project has no locale `zz`, no cookie, then en-US

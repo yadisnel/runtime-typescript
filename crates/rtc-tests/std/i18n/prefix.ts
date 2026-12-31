@@ -12,6 +12,6 @@ function of(path: string): string {
 
 export function run(): string {
   // A first segment that is no locale leaves it to the cookie.
-  const paths = ["/es", "/es/cart", "/ES/cart", "/es-MX/cart", "/", "/cart/es", "/zz/cart", "/%/cart", "//es"];
+  const paths = ["/es", "/es/cart", "/ES/cart", "/es-MX/cart", "/", "/cart/es", "/zz/cart", "/es-offers/cart", "/%/cart", "//es"];
   return paths.map(of).join("\n");
 }
