@@ -150,11 +150,11 @@ At most `N` graphemes in a string or `N` elements in an array.
 ### `Pattern`
 
 ```ts
-type Pattern<R extends string> = { readonly __pattern?: R };
+type Pattern<R extends string> = { readonly __pattern?: { readonly [pattern in R]: true } };
 ```
 
 A string with a match of the regular expression `R`, which has the flag `u` and is checked at compile time
-(`validate::pattern`). `^` and `$` ask for the whole string.
+(`validate::pattern`). `^` and `$` ask for the whole string. A string with several of them has a match of each one.
 
 ### `Email`
 
@@ -209,10 +209,12 @@ A `number` without decimals.
 ### `Custom`
 
 ```ts
-type Custom<Name extends string> = { readonly __custom?: Name };
+type Custom<Name extends string> = { readonly __custom?: { readonly [name in Name]: true } };
 ```
 
-A value that the check of the refinement `Name` accepts, which `custom` declares.
+A value that the check of the refinement `Name` accepts, which `custom` declares. A type may have several of them:
+they see a value without other issues, one after another, up to the first that gives a message. Two
+limits of the same name, as in `Min<0> & Min<18>`, or two formats are an error of compilation (`validate::type`).
 
 ### `custom`
 

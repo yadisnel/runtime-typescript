@@ -44,7 +44,7 @@ export type MaxLength<N extends number> = { readonly __maxLength?: N };
  * console.log(is<string & Pattern<"^[A-Z]{3}$">>("EUR")); // true
  * ```
  */
-export type Pattern<R extends string> = { readonly __pattern?: R };
+export type Pattern<R extends string> = { readonly __pattern?: { readonly [pattern in R]: true } };
 
 /**
  * An address that `<input type=email>` accepts.
@@ -108,4 +108,4 @@ export type Integer = { readonly __integer?: true };
  * console.log(is<number & Custom<"even">>(3)); // false
  * ```
  */
-export type Custom<Name extends string> = { readonly __custom?: Name };
+export type Custom<Name extends string> = { readonly __custom?: { readonly [name in Name]: true } };

@@ -28,9 +28,9 @@ type Min<N extends number> = { readonly __min?: N };
 type Max<N extends number> = { readonly __max?: N };
 type MinLength<N extends number> = { readonly __minLength?: N };
 type MaxLength<N extends number> = { readonly __maxLength?: N };
-type Pattern<R extends string> = { readonly __pattern?: R };
+type Pattern<R extends string> = { readonly __pattern?: { readonly [pattern in R]: true } };
 type Format<R extends string> = { readonly __format?: R };
-type Custom<R extends string> = { readonly __custom?: R };
+type Custom<R extends string> = { readonly __custom?: { readonly [name in R]: true } };
 type Trim = { readonly __trim?: true };
 type Integer = { readonly __integer?: true };
 ";
@@ -97,8 +97,11 @@ fn the_brands_give_the_refinements() {
     let named = of("string & Format<\"uuid\"> & Custom<\"mine\">").refinements;
     assert_eq!((named.formats, named.custom), (vec!["uuid".to_owned()], vec!["mine".to_owned()]));
     assert!(of("Point").refinements.is_empty() && !number.is_empty());
-    // A limit that is no literal says nothing that can be checked.
-    for ty in ["number & Min<number>", "string & Pattern<string>"] {
+    let several = of("string & Pattern<\"^a\"> & Pattern<\"b$\"> & Custom<\"one\"> & Custom<\"two\">").refinements;
+    assert_eq!(several.patterns, ["^a", "b$"]);
+    assert_eq!(several.custom, ["one", "two"]);
+    // A limit that is no literal says nothing that can be checked, nor do two of one name.
+    for ty in ["number & Min<number>", "number & Min<0> & Min<18>", "string & Format<\"uuid\"> & Format<\"email\">"] {
         assert!(inside(ty).is_err(), "{ty}");
     }
 }

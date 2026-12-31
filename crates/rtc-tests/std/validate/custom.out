@@ -12,3 +12,8 @@ ok
  custom short  ab  is long
  custom short The refinement "short" is for another type
 2
+ pattern ^a Must match the pattern ^a.,  pattern b$ Must match the pattern b$.
+ok
+ custom short CDE is long
+ custom low CD is not low
+ok

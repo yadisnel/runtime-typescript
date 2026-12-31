@@ -264,16 +264,23 @@ impl Refinements {
                 Type::StringLiteral(text) => Some(text.clone()),
                 _ => None,
             };
-            values.iter().map(text).collect::<Option<Vec<String>>>()
+            // Two literals that differ leave no type.
+            values.iter().map(text).collect::<Option<Vec<String>>>().filter(|texts| !texts.is_empty())
+        };
+        // Each name is a key, so that the names of several brands are together in their intersection.
+        let names = || {
+            let keys: Vec<String> = types.declared_properties(brand.ty).into_iter().map(|key| key.name).collect();
+            let is_known = !keys.is_empty() && !keys.iter().any(|key| key == STRING_INDEX_KEY);
+            is_known.then_some(keys)
         };
         match brand.name.as_str() {
             "__min" => self.min = Some(number()?),
             "__max" => self.max = Some(number()?),
             "__minLength" => self.min_length = Some(number()?),
             "__maxLength" => self.max_length = Some(number()?),
-            "__pattern" => self.patterns.extend(texts()?),
+            "__pattern" => self.patterns.extend(names()?),
             "__format" => self.formats.extend(texts()?),
-            "__custom" => self.custom.extend(texts()?),
+            "__custom" => self.custom.extend(names()?),
             "__trim" => self.trim = true,
             _ => self.integer = true,
         }

@@ -2,7 +2,7 @@
 //! is one, and another that notes every problem. The first stops at the first problem and allocates nothing. The second
 //! runs only when the first said no.
 
-use rtc_analysis::json_schema::{self, literal_text, shown};
+use rtc_analysis::json_schema::{self, exact, literal_text, shown};
 use rtc_analysis::text_forms::asked_of_texts;
 use rtc_analysis::validated::{Asked, Classes, FROM_VALUES, Kind, Refinements, asked_with};
 use rtc_ir::inst::{BinaryOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
@@ -736,9 +736,4 @@ pub(crate) fn expected_of(members: &[Asked]) -> String {
         }
     }
     words.join(" | ")
-}
-
-/// A limit of an integer type, or the number after it, as a `number`: exact, since it is a power of two or fits.
-pub(crate) fn exact(limit: i128) -> f64 {
-    limit.to_string().parse().unwrap_or(f64::NAN)
 }

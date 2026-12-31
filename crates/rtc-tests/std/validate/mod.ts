@@ -28,7 +28,7 @@ export type MinLength<N extends number> = { readonly __minLength?: N };
 
 export type MaxLength<N extends number> = { readonly __maxLength?: N };
 
-export type Pattern<R extends string> = { readonly __pattern?: R };
+export type Pattern<R extends string> = { readonly __pattern?: { readonly [pattern in R]: true } };
 
 export type Email = string & { readonly __format?: "email" };
 
@@ -42,7 +42,7 @@ export type Trim = { readonly __trim?: true };
 
 export type Integer = { readonly __integer?: true };
 
-export type Custom<Name extends string> = { readonly __custom?: Name };
+export type Custom<Name extends string> = { readonly __custom?: { readonly [name in Name]: true } };
 
 export declare function custom<T>(name: string, check: (v: T) => string | null): Refinement<T>;
 

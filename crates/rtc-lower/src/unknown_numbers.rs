@@ -2,6 +2,7 @@
 //! to 2^53, which it has one by one. Past them, an `i64` holds an integer of 64 bits that it has room for, and a `u64` the
 //! rest. `===` and the keys of the collections compare the values, whichever of the three holds them.
 
+use rtc_analysis::json_schema::exact;
 use rtc_ir::inst::{BinaryOp as Bin, ConvertOp, FloatCond, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::Span;
@@ -10,7 +11,6 @@ use rtc_types::numeric::Native;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::integers::{ir_type, is_number, may_widen, native_of};
 use crate::types::any_closure;
-use crate::validate_gen::exact;
 
 /// 2^53, the last integer up to which a `number` has them all.
 const LAST_EXACT: i64 = 1 << 53;

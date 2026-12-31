@@ -1,4 +1,4 @@
-import { type Custom, custom, tryValidate, type Trim, validate } from "rt:validate";
+import { type Custom, custom, type Pattern, tryValidate, type Trim, validate } from "rt:validate";
 
 // The refinements that a program declares.
 
@@ -35,5 +35,10 @@ export function run(): string {
   lines.push(issues<string & Trim & Custom<"short">>("  ab  "), issues<string & Custom<"short">>(" ab "));
   lines.push(issues<number & Custom<"short">>(1));
   lines.push(`${validate<Range & Custom<"ordered">>(JSON.parse('{"from":1,"to":2}')).to}`);
+  custom<string>("low", (text) => (text === text.toLowerCase() ? null : `${text} is not low`));
+  type Name = string & Pattern<"^a">;
+  type Both = string & Custom<"short"> & Custom<"low">;
+  lines.push(issues<Name & Pattern<"b$">>("CDE"), issues<Name & Pattern<"b$">>("ab"));
+  lines.push(issues<Both>("CDE"), issues<Both>("CD"), issues<Both>("cd"));
   return lines.join("\n");
 }

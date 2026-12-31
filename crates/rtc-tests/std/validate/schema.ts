@@ -50,5 +50,8 @@ export function run(): string {
   const lines = [JSON.stringify(jsonSchema<All>(), null, 1), JSON.stringify(jsonSchema<Tree>())];
   lines.push(JSON.stringify(jsonSchema<u8 | null>()));
   lines.push(JSON.stringify(jsonSchema<Times>()));
+  // A limit out of the range of the type says nothing.
+  lines.push(JSON.stringify(jsonSchema<u32 & Min<-5> & Max<1e12>>()));
+  lines.push(JSON.stringify(jsonSchema<string & Pattern<"^a"> & Pattern<"b$">>()));
   return lines.join("\n");
 }

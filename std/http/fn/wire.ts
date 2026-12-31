@@ -22,7 +22,9 @@ const GREATEST_U64 = 0xffff_ffff_ffff_ffffn;
 
 /** The numbers that JSON does not have. */
 export type Special = "NaN" | "Infinity" | "-Infinity" | "-0";
-type Named<Name extends string> = string & { readonly __custom?: Name };
+type Named<Name extends string> = string & {
+  readonly __custom?: { readonly [name in Name]: true };
+};
 export type LongText = Named<"rt:i64">;
 export type UnsignedText = Named<"rt:u64">;
 export type BigText = Named<"rt:bigint">;

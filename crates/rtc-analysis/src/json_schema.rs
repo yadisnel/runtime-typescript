@@ -305,14 +305,19 @@ fn number(kind: &Kind, refinements: &Refinements) -> Vec<String> {
     let range = if let Kind::Native(native) = kind { native.range() } else { None };
     let is_integer = range.is_some() || refinements.integer;
     let mut members = vec![typed(if is_integer { "integer" } else { "number" })];
-    let limits = [
-        ("minimum", refinements.min, range.map(|(least, _)| least)),
-        ("maximum", refinements.max, range.map(|(_, greatest)| greatest)),
-    ];
-    for (name, asked, held) in limits {
-        // A limit out of the range of the type changes nothing in what the type takes, nor in what the schema does.
+    let (least, greatest) = range.unzip();
+    // A limit out of the range of the type changes nothing in what the type takes.
+    let min = refinements.min.filter(|min| least.is_none_or(|least| *min > exact(least)));
+    let max = refinements.max.filter(|max| greatest.is_none_or(|greatest| *max < exact(greatest)));
+    for (name, asked, held) in [("minimum", min, least), ("maximum", max, greatest)] {
         let limit = asked.map(|limit| limit.to_string()).or_else(|| held.map(|limit| limit.to_string()));
         members.extend(limit.map(|limit| format!("\"{name}\":{limit}")));
     }
     members
+}
+
+/// A limit of an integer type, or the number after it, as a `number`: exact, since it is a power of two or fits.
+#[must_use]
+pub fn exact(limit: i128) -> f64 {
+    limit.to_string().parse().unwrap_or(f64::NAN)
 }
