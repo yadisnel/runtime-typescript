@@ -9,6 +9,8 @@ use super::turns::Turns;
 
 /// The longest datagram.
 const LONGEST: usize = 64 * 1024;
+/// The most hops that a datagram can take.
+const MOST_HOPS: u32 = 255;
 
 pub(crate) struct Datagrams {
     socket: UdpSocket,
@@ -61,7 +63,13 @@ impl Datagrams {
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
                 #[cfg(target_os = "linux")]
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => match &self.ready {
-                    Some(ready) => ready.wait(what).await?,
+                    Some(ready) => {
+                        let waited = ready.wait(what).await;
+                        // The end of the socket ends the wait with an error that says less.
+                        if !self.is_closed.get() {
+                            waited?;
+                        }
+                    }
                     None => return Err(e),
                 },
                 ended => return ended,
@@ -117,7 +125,15 @@ impl Datagrams {
         self.socket.set_broadcast(on)
     }
 
+    /// The hops of its datagrams, those of IPv4 and, for a socket of IPv6, also those of its own.
     pub(crate) fn set_ttl(&self, ttl: u32) -> io::Result<()> {
+        if !(1..=MOST_HOPS).contains(&ttl) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        #[cfg(target_os = "linux")]
+        if self.address()?.is_ipv6() {
+            ready::set_hops(&self.socket, ttl)?;
+        }
         self.socket.set_ttl(ttl)
     }
 
@@ -168,6 +184,8 @@ mod ready {
     const SOCK_CLOEXEC: i32 = 0o2_000_000;
     const SOL_SOCKET: i32 = 1;
     const SO_REUSEPORT: i32 = 15;
+    const IPPROTO_IPV6: i32 = 41;
+    const IPV6_UNICAST_HOPS: i32 = 16;
 
     /// What says when a socket is ready, on a descriptor of its own.
     pub(super) struct Ready(Rc<std::cell::RefCell<PollableFd>>);
@@ -202,6 +220,13 @@ mod ready {
         }
     }
 
+    /// Changes the hops of the datagrams of IPv6.
+    pub(super) fn set_hops(socket: &UdpSocket, hops: u32) -> io::Result<()> {
+        let descriptor = FileDesc::from(OwnedFd::from(socket.try_clone()?));
+        let hops = i32::try_from(hops).map_err(io::Error::other)?;
+        descriptor.setsockopt_int(IPPROTO_IPV6, IPV6_UNICAST_HOPS, hops).map(drop).map_err(|e| io_error(&e))
+    }
+
     /// A socket on an address that others may use too, with `SO_REUSEPORT`.
     pub(super) fn bind_shared(address: SocketAddr) -> io::Result<UdpSocket> {
         let place = engine_address(address)?;
@@ -209,5 +234,25 @@ mod ready {
         socket.setsockopt_int(SOL_SOCKET, SO_REUSEPORT, 1).map_err(|e| io_error(&e))?;
         socket.bind_address(&place).map_err(|e| io_error(&e))?;
         socket.as_fd().try_clone_to_owned().map(UdpSocket::from)
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::os::fd::OwnedFd;
+
+    use rt_engine::engine::core::posix::FileDesc;
+
+    use super::*;
+
+    #[test]
+    fn a_socket_of_ipv6_changes_the_hops_of_both_families() {
+        const HOPS: [(i32, i32); 2] = [(0, 2), (41, 16)];
+        let socket = Datagrams::bind("[::]:0".parse().expect("an address"), false, false).expect("a socket");
+        socket.set_ttl(7).expect("changed");
+        let descriptor = FileDesc::from(OwnedFd::from(socket.socket.try_clone().expect("another descriptor")));
+        for (level, name) in HOPS {
+            assert!(matches!(descriptor.getsockopt_int(level, name), Ok(7)), "option {name} of {level}");
+        }
     }
 }

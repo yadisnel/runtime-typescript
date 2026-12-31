@@ -147,6 +147,9 @@ pub async fn check_udp() {
     assert_eq!(data(waited(Operation::Receive, &[one[0]], &[]).await.expect("a datagram")), b"back");
 
     now(Operation::SetTtl, &[one[0], 3], &[]).expect("changed");
+    for hops in [0, 256, NONE] {
+        assert_eq!(failure(now(Operation::SetTtl, &[one[0], hops], &[])), error("EINVAL", "setsockopt"));
+    }
     now(Operation::SetBroadcast, &[one[0], 1], &[]).expect("changed");
     // The zone is not a part of the name that the DNS knows.
     let nowhere = "fe80::1%no-such-interface";
