@@ -10,6 +10,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::bounded;
 use crate::temp::TempDir;
 
 /// The code the rejected program `name` shows: `num::literal-range` for `num-literal-range`, and a code of the family
@@ -123,7 +124,7 @@ impl Compiler for RtCompiler {
         if release {
             command.arg("--release");
         }
-        let output = crate::ctx(crate::bounded::output(&mut command), self.rt.display())?;
+        let output = crate::ctx(bounded::output(&mut command), self.rt.display())?;
         if !output.status.success() {
             return Err(String::from_utf8_lossy(&output.stderr).into_owned());
         }
@@ -503,7 +504,7 @@ fn check_accepted(folder: &Path, row: &str, compiler: &dyn Compiler, release: bo
     // The executable is in the work folder, which lasts until the end.
     let work = work_dir(row)?;
     let exe = compiler.build(&source_of(folder, row), &work, release).map_err(|d| format!("does not compile:\n{d}"))?;
-    let output = Command::new(&exe).env_remove("TZ").output().map_err(at(&exe))?;
+    let output = crate::ctx(bounded::output(bounded::on_one_core(&exe).env_remove("TZ")), exe.display())?;
     if !output.status.success() {
         return Err(format!("{} (stderr {:?})", output.status, String::from_utf8_lossy(&output.stderr)));
     }
