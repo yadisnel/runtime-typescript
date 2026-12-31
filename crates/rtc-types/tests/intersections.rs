@@ -2,6 +2,7 @@
 //! that grows each time it is opened, ends.
 
 use rtc_types::intern::{Interner, Type, TypeId, well_known};
+use rtc_types::numeric::Native;
 
 /// `type Child = string | false | Child[]`, and the array of it.
 fn child(types: &mut Interner) -> (TypeId, TypeId) {
@@ -51,6 +52,17 @@ fn a_branded_primitive_stays_in_a_union_with_its_brand() {
     let both = types.union(&[list, branded]);
     assert_eq!(types.members(both).len(), 2);
     assert_eq!(types.union(&[well_known::NUMBER, branded]), well_known::NUMBER);
+}
+
+#[test]
+fn a_native_type_meets_the_literals_that_it_has() {
+    let mut types = Interner::default();
+    let native = types.intern(Type::Native(Native::U8));
+    let [held, far, broken] = [255.0_f64, 256.0, 0.5].map(|n| types.intern(Type::NumberLiteral(n.to_bits())));
+    assert_eq!(types.intersect(&[native, held]), held);
+    assert_eq!(types.intersect(&[held, native]), held);
+    assert_eq!(types.intersect(&[native, far]), well_known::NEVER);
+    assert_eq!(types.intersect(&[native, broken]), well_known::NEVER);
 }
 
 #[test]

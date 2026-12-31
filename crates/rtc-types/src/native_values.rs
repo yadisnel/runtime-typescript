@@ -97,6 +97,13 @@ impl Checker {
         self.report(code, at, message);
     }
 
+    /// The type that `given` tells an inference beside the other `members` of an intersection: a literal of a number is
+    /// one of the native type among them, which is the type that the value has there.
+    pub(crate) fn written_as_native(&self, given: TypeId, members: &[TypeId]) -> TypeId {
+        let is_literal = matches!(self.types.get(given), Type::NumberLiteral(_));
+        members.iter().copied().find(|member| is_literal && self.native(*member).is_some()).unwrap_or(given)
+    }
+
     /// What types the literals among the operands of an arithmetic operator: the native type its result is given to.
     /// `/` and `**` give a `number` whatever they take.
     pub(crate) fn operand_context(&self, op: BinaryOp, expected: Option<TypeId>) -> Option<TypeId> {

@@ -186,7 +186,7 @@ impl Interner {
     }
 
     /// Two primitives: a literal and its primitive give the literal, a native type and `number` the native one, whose
-    /// `typeof` is the same, and `undefined` and `void` give `undefined`.
+    /// `typeof` is the same, a native type and one of its literals the literal, and `undefined` and `void` give `undefined`.
     fn meet_plain(&mut self, left: TypeId, right: TypeId) -> Meeting {
         if let Some(met) = self.meet_template(left, right).or_else(|| self.meet_template(right, left)) {
             return met;
@@ -197,6 +197,9 @@ impl Interner {
             | (Type::BigIntLiteral(_), Type::BigInt)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::Undefined, Type::Void) => true,
+            (Type::NumberLiteral(bits), Type::Native(native)) => {
+                native.takes_literal(crate::numeric::Literal::of_number(f64::from_bits(*bits))).is_ok()
+            }
             (Type::EnumMember { value, .. }, wide) => *value == other || self.widened(*value) == Some(wide),
             _ => false,
         };

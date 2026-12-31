@@ -915,6 +915,7 @@ impl Checker {
             return;
         }
         let source = if left.len() == given.len() { source } else { self.types.intersect(&left) };
+        let source = self.written_as_native(source, members);
         let is_open = |ty: &TypeId| matches!(self.types.get(*ty), Type::Param(param) if params.contains(param));
         let (open, mut wanted): (Vec<TypeId>, Vec<TypeId>) =
             members.iter().filter(|member| !given.contains(member)).partition(|member| is_open(member));

@@ -105,6 +105,23 @@ const FORMS: &[(&str, &str)] = &[
     ("export const a: u8 | i32 = 300; export const b: i32 | string = \"a\"; export const c: number | i32 = 1.5;", ""),
     ("enum Size { Small = 1, Large = 1000 } export const a: i32 = Size.Large;", ""),
     ("enum Size { Small = 1, Large = 1000 } export const a: u8 = Size.Large;", "num::literal-range"),
+    // A literal beside a native type in what a union of functions takes.
+    (
+        "class Held { or(other: i32): i32 { return other; } } class Gone { or<T>(other: T): T { return other; } } export function f(a: Held | Gone): i32 { return a.or(0); }",
+        "",
+    ),
+    (
+        "class Held { or(other: i32): i32 { return other; } } class Gone { or<T>(other: T): T { return other; } } export function f(a: Held | Gone): i32 { return a.or(0.5); }",
+        "num::literal-fraction",
+    ),
+    (
+        "class Held { or(other: i32): i32 { return other; } } class Gone { or<T>(other: T): T { return other; } } export function f(a: Held | Gone, b: i32): i32 { return a.or(b); }",
+        "",
+    ),
+    (
+        "class Held { or(other: i32): i32 { return other; } } class Gone { or<T>(other: T): T { return other; } } export function f(a: Held | Gone, b: i64): void { a.or(b); }",
+        "type::not-assignable",
+    ),
     // Operators.
     ("export function f(a: i32, b: i32): i32 { return a / b; }", "num::implicit-narrowing"),
     ("export function f(a: i32, b: i32): i32 { return a ** b; }", "num::implicit-narrowing"),
