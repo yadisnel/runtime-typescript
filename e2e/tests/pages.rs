@@ -103,7 +103,7 @@ fn early_hints(client: &mut Client) {
     let page = client.answer();
     assert!(start.elapsed() >= WAIT, "the page took {:?}", start.elapsed());
     assert_eq!(page.status, 200);
-    assert!(page.body.contains(">7</button>"), "{}", page.body);
+    assert!(page.body.contains("><!--[-->7<!--]--></button>"), "{}", page.body);
     for (path, _) in links {
         assert!(page.body.contains(&format!("\"{path}")), "the page has no {path}: {}", page.body);
         assert_eq!(client.get(path).status, 200, "{path}");
