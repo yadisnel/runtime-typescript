@@ -454,10 +454,6 @@ async fn run(exchange: Rc<Exchange>, owner: Owner, shared: Rc<Shared>, since_ms:
         exchange.told().await;
     }
     exchange.settle(async { _ = sleep_steady(GRACE).await }).await;
-    // The arena of the request ends with the task, so the task ends after its code.
-    while owner.is_parked() {
-        owner.free().await;
-    }
     exchange.close();
 }
 

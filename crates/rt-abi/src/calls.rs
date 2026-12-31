@@ -22,6 +22,7 @@ use crate::alloc::{new_array, region};
 use crate::bytes::{bytes_of, resize};
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::{memory_error, string_error};
+use crate::microtasks;
 use crate::promise::resolve;
 use crate::request_entry::Left;
 use crate::string_methods::{list_of, new_string};
@@ -359,14 +360,20 @@ pub fn refuse(owner: Owner, left: Left) {
     CALLS.with_borrow_mut(|calls| calls.refused.push((owner, left)));
 }
 
-/// Waits until no operation of the request `owner` runs that it may not leave in the middle.
+/// Wakes who waits for the operations of a request: the code that went on after them has run.
+pub(crate) fn code_ran() {
+    CALLS.with_borrow_mut(|calls| calls.settling.drain(..).for_each(Waker::wake));
+}
+
+/// Waits until no operation of the request `owner` runs that it may not leave in the middle, and none of its code waits to
+/// run: after an operation it may start another one, or give something back.
 pub async fn settled(owner: Owner) {
     poll_fn(|context| {
         CALLS.with_borrow_mut(|calls| {
             let is_held = |call: &Call| {
                 call.owner == owner && call.at_end != AtEnd::Stops && matches!(call.state, State::Started(..))
             };
-            if calls.all.values().any(is_held) {
+            if calls.all.values().any(is_held) || microtasks::has_code_of(owner) {
                 calls.settling.push(context.waker().clone());
                 return Poll::Pending;
             }

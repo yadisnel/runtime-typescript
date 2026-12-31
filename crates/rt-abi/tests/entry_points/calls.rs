@@ -366,6 +366,38 @@ fn a_request_that_ends_waits_for_what_the_program_gives_back() {
     assert!(calls::finish(last, Ok(Answer::default())));
     assert!(settled.as_mut().poll(&mut context).is_pending());
     assert!(calls::finish(closes, Ok(Answer::default())));
+    microtasks::run();
+    assert!(settled.poll(&mut context).is_ready());
+}
+
+thread_local! {
+    static UNDOES: Cell<i64> = const { Cell::new(0) };
+}
+
+/// What the program does after an operation that stopped: it starts another one.
+extern "C-unwind" fn undo(_: *mut u8) {
+    let call = new_call_of(FOLLOWS);
+    started(call);
+    UNDOES.set(call);
+}
+
+#[test]
+fn a_request_that_ends_waits_for_the_code_that_an_operation_lets_go_on() {
+    let _core = start_calls();
+    let owner = Owner::request();
+    let exchange = Exchange::new(Received::default(), owner);
+    let count = Arc::new(Count::default());
+    let waker = Waker::from(Arc::clone(&count));
+    let mut context = Context::from_waker(&waker);
+    let mut settled = pin!(exchange.settle(std::future::pending()));
+    turns::run(owner, ROOM, || {
+        microtasks::enqueue_function(undo);
+        assert!(settled.as_mut().poll(&mut context).is_pending(), "its code has not run yet");
+    });
+    assert!(count.0.load(Ordering::Relaxed) > 0, "the end of its code wakes who waits");
+    assert!(settled.as_mut().poll(&mut context).is_pending());
+    assert!(calls::finish(UNDOES.get(), Ok(Answer::default())));
+    microtasks::run();
     assert!(settled.poll(&mut context).is_ready());
 }
 

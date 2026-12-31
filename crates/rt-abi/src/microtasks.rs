@@ -101,6 +101,11 @@ pub fn is_pending() -> bool {
     with_queue(|queue| !queue.is_empty())
 }
 
+/// Whether code of `owner` waits to run: a microtask, or a turn that is parked.
+pub(crate) fn has_code_of(owner: Owner) -> bool {
+    owner.is_parked() || with_queue(|queue| queue.iter().any(|task| task.owner == owner))
+}
+
 /// Queues `f` with `env`.
 ///
 /// # Safety
@@ -156,6 +161,7 @@ pub fn run() -> usize {
         // A program may be told of a rejection, and then its code goes on.
         crate::rejection::check();
         if !is_pending() {
+            crate::calls::code_ran();
             return count;
         }
     }
