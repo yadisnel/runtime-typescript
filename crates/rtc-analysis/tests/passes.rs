@@ -91,7 +91,7 @@ fn functions_that_change_the_outside_are_impure() {
         "const cache = { n: 1 };\nclass W { constructor(o: { n: number }) { o.n = 2; } }\nexport function f(): W { return new W(cache); }\n",
         "class A { toString(): string { show(1); return \"\"; } }\nexport function f(xs: A[]): string { return xs.join(); }\nexport const a = [new A()];\n",
         "class A { valueOf(): number { show(1); return 1; } }\nexport function f(a: A, b: A): boolean { return a < b; }\nexport const a = new A();\n",
-        "class E extends Error { override get message(): string { show(1); return \"\"; } }\nexport function f(e: Error): string { return `${e}`; }\nexport const e = new E();\n",
+        "class E extends Error { override toString(): string { show(1); return \"\"; } }\nexport function f(e: Error): string { return `${e}`; }\nexport const e = new E();\n",
         "class A { valueOf(): number { show(1); return 1; } }\nexport function f(a: A): number { return +a; }\nexport const a = new A();\n",
         "class A { toString(): string { show(1); return \"\"; } }\nexport function f(a: A, s: string): string { s += a; return s; }\nexport const a = new A();\n",
         "function* g(): Generator<number, void, unknown> { show(1); yield 1; }\nexport function f(): number { let n = 0; for (const x of g()) { n += x; } return n; }\n",
