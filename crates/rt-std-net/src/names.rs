@@ -64,6 +64,11 @@ pub(crate) async fn lookup(host: &str, family: Option<Family>) -> Result<Vec<IpA
     with_resolver!(resolver => resolver.lookup(host, family))
 }
 
+/// The addresses of `host` for a connection, and whether they are all: see [`Resolver::lookup_soon`].
+pub(crate) async fn lookup_soon(host: &str) -> Result<(Vec<IpAddr>, bool), NetError> {
+    with_resolver!(resolver => resolver.lookup_soon(host))
+}
+
 pub(crate) async fn resolve(host: &str, kind: Type) -> Result<Answer, NetError> {
     with_resolver!(resolver => resolver.resolve(host, kind))
 }

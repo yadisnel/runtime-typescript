@@ -6,4 +6,5 @@ mod generated;
 mod lookups;
 mod messages;
 mod server;
+mod soon;
 mod streams;

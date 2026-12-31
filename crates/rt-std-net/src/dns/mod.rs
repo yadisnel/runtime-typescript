@@ -17,5 +17,5 @@ pub mod system;
 
 pub use direct::{Direct, ask_by_udp};
 pub use error::Error;
-pub use resolver::{Answer, Family, Resolver, Transport};
+pub use resolver::{Answer, Family, RESOLUTION_DELAY, Resolver, Transport};
 pub use stream::ask_by_tcp;

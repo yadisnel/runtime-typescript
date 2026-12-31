@@ -145,10 +145,21 @@ impl Target {
     /// Finds the host and connects to the first of its addresses that answers.
     async fn reach(&self) -> Result<Stream, NetError> {
         let (name, scope) = without_zone(&self.host).map_err(NetError::of("connect", &self.place()))?;
-        let found = names::lookup(name, None).await?;
+        let (found, is_whole) = names::lookup_soon(name).await?;
+        let reached = self.reach_one(&found, scope).await;
+        if is_whole || reached.is_ok() {
+            return reached;
+        }
+        // The addresses that were late are the last hope.
+        let Ok(mut rest) = names::lookup(name, None).await else { return reached };
+        rest.retain(|address| !found.contains(address));
+        if rest.is_empty() { reached } else { self.reach_one(&rest, scope).await }
+    }
+
+    /// Connects to the first of `found` that answers.
+    async fn reach_one(&self, found: &[IpAddr], scope: u32) -> Result<Stream, NetError> {
         let usable = |address: &IpAddr| self.from.is_none_or(|from| from.is_ipv4() == address.is_ipv4());
-        let found: Vec<IpAddr> = found.into_iter().filter(usable).collect();
-        let found = self.checked(found)?;
+        let found = self.checked(found.iter().copied().filter(usable).collect())?;
         let attempt = |address| Stream::connect(place_at(address, self.port, scope), self.from, self.wait);
         eyeballs::connect(&found, attempt, sleep).await.map_err(NetError::of("connect", &self.place()))
     }
@@ -198,7 +209,6 @@ pub(crate) async fn write(id: i64, data: Vec<u8>) -> Given {
     written.map(|()| Answer::default()).map_err(NetError::of("write", ""))
 }
 
-/// Closing twice does nothing.
 pub(crate) async fn close(id: i64) -> Given {
     let Some(stream) = OPEN.with_borrow_mut(|open| open.streams.take(id)) else { return Ok(Answer::default()) };
     stream.close().await.map(|()| Answer::default()).map_err(NetError::of("close", ""))

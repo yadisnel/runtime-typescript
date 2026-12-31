@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::future::{Future, poll_fn};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::pin::pin;
+use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::task::Poll;
 use std::time::{Duration, Instant};
@@ -17,6 +17,8 @@ use crate::dns::name::Name;
 
 /// How many times an alias is followed with a new query.
 const MOST_ALIASES: usize = 8;
+/// How long a connection waits for the addresses of IPv6 when it has those of IPv4 (RFC 8305, section 3).
+pub const RESOLUTION_DELAY: Duration = Duration::from_millis(50);
 
 /// What moves the messages.
 pub trait Transport {
@@ -35,6 +37,11 @@ pub trait Transport {
     ///
     /// That of the system, or [`io::ErrorKind::TimedOut`] after `wait`.
     fn tcp(&self, server: SocketAddr, query: &[u8], wait: Duration) -> impl Future<Output = io::Result<Vec<u8>>>;
+
+    /// Waits. Where every operation ends the first time that it is polled, no time comes.
+    fn pause(&self, _time: Duration) -> impl Future<Output = ()> {
+        std::future::pending()
+    }
 
     /// The time.
     fn now(&self) -> Instant {
@@ -86,10 +93,24 @@ impl<T: Transport> Resolver<T> {
     ///
     /// [`Error::NotFound`] when it has none, [`Error::NoServer`] when that is not known.
     pub async fn lookup(&self, host: &str, family: Option<Family>) -> Result<Vec<IpAddr>, Error> {
+        self.search(host, family, false).await.map(|(found, _)| found)
+    }
+
+    /// As [`Resolver::lookup`] with both families, for a connection: when the addresses of IPv4 are there, it waits
+    /// [`RESOLUTION_DELAY`] at most for those of IPv6. Says too whether the addresses are all.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Resolver::lookup`].
+    pub async fn lookup_soon(&self, host: &str) -> Result<(Vec<IpAddr>, bool), Error> {
+        self.search(host, None, true).await
+    }
+
+    async fn search(&self, host: &str, family: Option<Family>, is_hurried: bool) -> Result<(Vec<IpAddr>, bool), Error> {
         let wanted = |address: &IpAddr| family.is_none_or(|family| address.is_ipv4() == (family == Family::V4));
         let missing = || Error::NotFound(host.to_owned());
         if let Ok(address) = host.parse::<IpAddr>() {
-            return if wanted(&address) { Ok(vec![address]) } else { Err(missing()) };
+            return if wanted(&address) { Ok((vec![address], true)) } else { Err(missing()) };
         }
         let name = Name::parse(host).ok_or_else(missing)?;
         let config = Rc::clone(&self.config.borrow());
@@ -100,22 +121,34 @@ impl<T: Transport> Resolver<T> {
         if !known.is_empty() {
             let mut found: Vec<IpAddr> = known.iter().copied().filter(wanted).collect();
             found.sort_by_key(IpAddr::is_ipv6);
-            return Some(found).filter(|found| !found.is_empty()).ok_or_else(missing);
+            return if found.is_empty() { Err(missing()) } else { Ok((found, true)) };
         }
         for candidate in candidates(host, &name, &config.0) {
-            let found = self.addresses(&config.0, &candidate, family).await?;
+            let (found, is_whole) = self.addresses(&config.0, &candidate, family, is_hurried).await?;
             if !found.is_empty() {
-                return Ok(found);
+                return Ok((found, is_whole));
             }
         }
         Err(missing())
     }
 
-    async fn addresses(&self, config: &Config, name: &Name, family: Option<Family>) -> Result<Vec<IpAddr>, Error> {
+    async fn addresses(
+        &self,
+        config: &Config,
+        name: &Name,
+        family: Option<Family>,
+        is_hurried: bool,
+    ) -> Result<(Vec<IpAddr>, bool), Error> {
         let ask = async |kind, skipped| {
             if family == Some(skipped) { Ok(None) } else { self.find(config, name, kind).await.map(Some) }
         };
-        let (v4, v6) = both(ask(Type::A, Family::V6), ask(Type::Aaaa, Family::V4)).await;
+        let limit = |v4: &Result<Option<Entry>, Error>| {
+            let is_enough = matches!(v4, Ok(Some(entry)) if !entry.records.is_empty());
+            (is_hurried && is_enough).then(|| self.transport.pause(RESOLUTION_DELAY))
+        };
+        let (v4, v6) = both(ask(Type::A, Family::V6), ask(Type::Aaaa, Family::V4), limit).await;
+        let is_whole = v6.is_some();
+        let v6 = v6.unwrap_or(Ok(None));
         // One family is enough when the servers fail with the other.
         let failure = v4.as_ref().err().or(v6.as_ref().err()).cloned();
         let entries = [v4, v6].into_iter().flatten().flatten();
@@ -125,7 +158,7 @@ impl<T: Transport> Resolver<T> {
             .collect();
         match failure {
             Some(e) if found.is_empty() => Err(e),
-            _ => Ok(found),
+            _ => Ok((found, is_whole)),
         }
     }
 
@@ -204,14 +237,20 @@ impl<T: Transport> Resolver<T> {
     }
 }
 
-/// Waits for two futures at once.
-async fn both<A, B>(first: impl Future<Output = A>, second: impl Future<Output = B>) -> (A, B) {
+/// Waits for two futures at once. What `limit` gives for the first one is how long the second one has from then on.
+async fn both<A, B, L: Future<Output = ()>>(
+    first: impl Future<Output = A>,
+    second: impl Future<Output = B>,
+    limit: impl Fn(&A) -> Option<L>,
+) -> (A, Option<B>) {
     let (mut first, mut second) = (pin!(first), pin!(second));
     let (mut one, mut other) = (None, None);
+    let mut end: Option<Pin<Box<L>>> = None;
     poll_fn(|context| {
         if one.is_none()
             && let Poll::Ready(value) = first.as_mut().poll(context)
         {
+            end = limit(&value).map(Box::pin);
             one = Some(value);
         }
         if other.is_none()
@@ -219,12 +258,10 @@ async fn both<A, B>(first: impl Future<Output = A>, second: impl Future<Output =
         {
             other = Some(value);
         }
-        match (one.take(), other.take()) {
-            (Some(a), Some(b)) => Poll::Ready((a, b)),
-            (a, b) => {
-                (one, other) = (a, b);
-                Poll::Pending
-            }
+        let is_over = other.is_some() || end.as_mut().is_some_and(|end| end.as_mut().poll(context).is_ready());
+        match one.take_if(|_| is_over) {
+            Some(value) => Poll::Ready((value, other.take())),
+            None => Poll::Pending,
         }
     })
     .await

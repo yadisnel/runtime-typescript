@@ -39,6 +39,10 @@ impl Transport for Network {
         let query = query.to_vec();
         spawn_blocking(move || ask_by_tcp(server, &query, wait)).await.map_err(io::Error::other)?
     }
+
+    async fn pause(&self, time: Duration) {
+        crate::streams::sleep(time).await;
+    }
 }
 
 async fn exchange(server: SocketAddr, query: &[u8], wait: Duration) -> io::Result<Vec<u8>> {
