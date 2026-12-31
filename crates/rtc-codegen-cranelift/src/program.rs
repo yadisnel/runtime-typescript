@@ -37,6 +37,7 @@ pub(crate) fn compile(
     program.roots(&globals)?;
     let mut product = program.object.finish();
     dwarf::add_scripts(&mut product.object);
+    dwarf::add_numbers(&mut product.object, &table)?;
     let bytes = product.emit().map_err(|error| CodegenError::new(NAME, error.to_string()))?;
     Ok(ObjectFile { name: NAME.to_owned(), bytes, lines: LineFragment::default(), types: TypeFragment::default() })
 }

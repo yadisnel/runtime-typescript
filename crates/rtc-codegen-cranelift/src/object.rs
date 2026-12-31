@@ -162,6 +162,15 @@ impl<'m> ModuleCx<'m> {
         u32::try_from(self.spans.len() - 1).unwrap_or(u32::MAX >> 1)
     }
 
+    /// Two numbers more for the place of the source of the last one: the first is of one instruction only, whose code
+    /// is known by it, and the second of those that follow.
+    pub fn mark(&mut self) -> (u32, u32) {
+        let last = self.spans.last().copied().unwrap_or_default();
+        self.spans.extend([last, last]);
+        let after = u32::try_from(self.spans.len() - 1).unwrap_or(u32::MAX >> 1);
+        (after - 1, after)
+    }
+
     /// Defines the bindings of the module and writes its object.
     pub fn finish(mut self, functions: Vec<Compiled<'_>>) -> Result<ObjectFile, CodegenError> {
         let mut globals = Vec::new();
@@ -188,7 +197,7 @@ impl<'m> ModuleCx<'m> {
             variables: done.variables.clone(),
         });
         let described: Vec<FunctionDebug<'_>> = described.collect();
-        dwarf::add(&mut product.object, (self.ir, &self.ir.files), &described, &globals)?;
+        dwarf::add(&mut product.object, (self.ir, &self.ir.files), &described, &globals, &dwarf::made(self.ir))?;
         let functions = functions.into_iter().map(|done| done.lines).collect();
         let bytes = product.emit();
         Ok(ObjectFile {

@@ -8,6 +8,7 @@ use rt_dwarf::write::{AttributeValue, DwarfUnit, UnitEntryId};
 use rtc_analysis::repr::Repr;
 use rtc_ir::{Module, Signature, Type};
 
+use crate::dwarf::numbers::alias;
 use crate::layout::{self, PAYLOAD_OFFSET, ShapeLayout, ValueLayout, WORD, is_unit};
 use crate::names::symbol;
 
@@ -157,6 +158,13 @@ impl<'a> Types<'a> {
             self.value(out, ty, entry);
         }
         Some(entry)
+    }
+
+    /// Gives the type of the objects of `ty` the name that the unit of the program has for its number.
+    pub(super) fn numbered(&mut self, out: &mut DwarfUnit, ty: &Type) {
+        if let Some(name) = alias(self.module, ty) {
+            self.renamed(out, &name, ty);
+        }
     }
 
     /// A type with another name for the values of `ty`.

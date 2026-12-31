@@ -25,12 +25,16 @@ pub fn keys(module: &Module, shapes: &[u32]) -> Vec<String> {
 /// The symbol of the table of the list with `keys`: the same in every module with that list.
 #[must_use]
 pub fn name(keys: &[String]) -> String {
+    format!("rt.places.{:032x}", hash(keys))
+}
+
+/// The hash of a list of keys, with a zero byte after each one.
+pub(crate) fn hash(keys: &[String]) -> u128 {
     /// The offset and the prime of FNV-1a of 128 bits.
     const OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
     const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
     let bytes = keys.iter().flat_map(|key| key.bytes().chain([0]));
-    let hash = bytes.fold(OFFSET, |hash, byte| (hash ^ u128::from(byte)).wrapping_mul(PRIME));
-    format!("rt.places.{hash:032x}")
+    bytes.fold(OFFSET, |hash, byte| (hash ^ u128::from(byte)).wrapping_mul(PRIME))
 }
 
 /// The tables that the code of the modules with these fragments reads, by name.

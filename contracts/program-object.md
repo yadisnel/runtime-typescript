@@ -17,7 +17,8 @@ order of their initializers, and changes only when one of those does.
 | `rt_program_handler` | The address, in read-only memory, of the `extern "C-unwind" fn() -> *mut u8` that starts the `fetch` of the program for the request that `rt_request_taken` names, or zero in a program that serves nothing. The promise it gives is never rejected |
 | `rt_program_settings` | What the tables `server`, `limits`, `gc`, `blocking` and `jobs` of `rt.toml` set, with `security.headers`, `security.csp`, `security.hsts` and `security.frame`, as a C string with a line `key=value` for each key that the project gives. The sizes are in bytes, the times in microseconds and `server.hostname` is an address. `routing.base_path`, `routing.trailing_slash` and `routing.rules` have the paths: a rule for each `[[redirects]]` and then for each `[[rewrites]]`, with U+001E between them. Each one has, with U+001F between its fields, `permanent`, `temporary` or `rewrite`, its source, its destination and its conditions, whose type, key and value have U+001D between them. A development build has the line `build.mode=development` too, and a program with `observability.profiling` a line `type.<id>=<name>` for each of its types. A program that calls `defineConfig` has `config.defined=true` |
 
-- The section `.debug_gdb_scripts` names the script `rt_gdb.py` (`contracts/dwarf.md`).
+- The section `.debug_gdb_scripts` names the script `rt_gdb.py`, and `.debug_info` has the numbers of the types for
+  the debuggers (`contracts/dwarf.md`).
 - A module binding is a thread-local symbol of the module that declares it, with its name in the IR; each core has its own.
 - The symbol of a function is its name in TypeScript with its module (`contracts/rt-lines.md`). A module names the functions of others, the runtime functions of
   `api-rt-abi.md` and the symbols of this table as undefined symbols.

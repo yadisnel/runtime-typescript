@@ -10,7 +10,7 @@ use rtc_codegen_common::runtime::Runtime;
 use rtc_codegen_common::shape_places;
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
-use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
+use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, SourceLoc, types};
 use rtc_ir::inst::Region;
 use rtc_ir::{Op, Type, Value};
 
@@ -247,8 +247,8 @@ impl FunctionCx<'_, '_> {
         let object = match region {
             Region::Stack => {
                 let (slot, place) = self.slot(size);
-                let header = self.frame_object(place, id, size);
-                self.in_frame.insert(place, (slot, header));
+                let made = self.frame_object(place, id, size);
+                self.in_frame.insert(place, (slot, made));
                 place
             }
             Region::Place => {
@@ -278,16 +278,19 @@ impl FunctionCx<'_, '_> {
     }
 
     /// An object at `object`, in a frame: its header says that no collector manages it, and its fields are zero.
-    /// Gives the header.
-    fn frame_object(&mut self, object: ir::Value, id: ir::Value, size: u32) -> ir::Value {
+    /// Gives the number of the place of the source of the store of the header.
+    fn frame_object(&mut self, object: ir::Value, id: ir::Value, size: u32) -> u32 {
         let id = self.b.ins().uextend(types::I64, id);
         let header = self.b.ins().bor_imm_s(id, frame_header().cast_signed());
+        let (own, after) = self.cx.mark();
+        self.b.set_srcloc(SourceLoc::new(own));
         self.b.ins().store(MemFlagsData::trusted(), header, object, 0);
+        self.b.set_srcloc(SourceLoc::new(after));
         let zero = self.int(types::I64, 0);
         for at in (WORD..size).step_by(WORD as usize) {
             self.b.ins().store(MemFlagsData::trusted(), zero, object, offset(at));
         }
-        header
+        own
     }
 
     /// The type id of the elements of an array and their size, as the runtime takes them.

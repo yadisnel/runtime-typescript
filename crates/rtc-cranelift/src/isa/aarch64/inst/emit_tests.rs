@@ -6085,7 +6085,11 @@ fn test_aarch64_binemit() {
         "br x3",
     ));
 
-    insns.push((Inst::Brk, "00003ED4", "brk #0xf000"));
+    insns.push((
+        Inst::Brk,
+        "481680D2010000D4A10080D2481080D2010000D41F2003D5",
+        "tkill gettid, #5 ; x0, x1, x8",
+    ));
 
     insns.push((
         Inst::Adr {

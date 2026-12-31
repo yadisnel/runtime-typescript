@@ -3628,7 +3628,14 @@ impl MachInstEmit for Inst {
                 sink.put4(0xd503201f);
             }
             &Inst::Brk => {
-                sink.put4(0xd43e0000);
+                // `brk` leaves the counter at itself, and `gdb` stops there for ever. The thread sends itself the
+                // signal of a breakpoint instead: the counter is then after the call, and any debugger goes on.
+                sink.put4(0xd2801648); // movz x8, #178 (gettid)
+                sink.put4(0xd4000001); // svc #0
+                sink.put4(0xd28000a1); // movz x1, #5 (SIGTRAP)
+                sink.put4(0xd2801048); // movz x8, #130 (tkill)
+                sink.put4(0xd4000001); // svc #0
+                sink.put4(0xd503201f); // nop, where the debugger stops
             }
             &Inst::Udf { trap_code } => {
                 sink.add_trap(trap_code);

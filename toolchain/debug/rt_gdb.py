@@ -19,6 +19,55 @@ PROMISE_STATES = ["pending", "fulfilled", "rejected"]
 LIMBS_NEGATIVE = 8
 LIMBS_COUNT = 12
 LIMBS_START = 16
+ANY_OBJECT = "object"
+STRING_KIND = 2
+ARRAY_KIND = 3
+POINTERS_KIND = 7
+NUMBERS = {}
+
+
+def number_at(address, size=4):
+    return int.from_bytes(gdb.selected_inferior().read_memory(address, size), "little")
+
+
+def numbers():
+    """The names of the types of the program by the number in the header of their objects."""
+    program = gdb.current_progspace().filename
+    if program not in NUMBERS:
+        try:
+            fields = gdb.lookup_type("enum rt_types").fields()
+        except gdb.error:
+            fields = []
+        NUMBERS[program] = {field.enumval: field.name for field in fields}
+    return NUMBERS[program]
+
+
+def is_known(address):
+    """Whether the object at `address` is what its number says: other arrays of the runtime have that of `string[]`."""
+    if number_at(address) != ARRAY_KIND:
+        return True
+    elements = number_at(address + 24, 8)
+    return elements != 0 and number_at(elements + 8) == POINTERS_KIND
+
+
+def real(value):
+    """`value`, the address of an object of any type, as one of the type in its header; None when it has none."""
+    address = int(value)
+    if address in UNITS:
+        return None
+    try:
+        name = numbers().get(number_at(address))
+        if name is None or not is_known(address):
+            return None
+        return value.cast(gdb.lookup_type(name).strip_typedefs())
+    except gdb.error:
+        return None
+
+
+def is_any_object(kind):
+    """Whether `kind` is the type of an address of an object of any type."""
+    kind = kind.strip_typedefs()
+    return kind.code == gdb.TYPE_CODE_PTR and kind.target().strip_typedefs().name == ANY_OBJECT
 
 
 def field_names(kind):
@@ -133,6 +182,19 @@ class Object:
             yield name, self.value[name]
 
 
+class AnyObject:
+    """The fields of an object of the type that its header says."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def to_string(self):
+        return self.value.type.name
+
+    def children(self):
+        return Object(self.value).children()
+
+
 class Union:
     """The member that a union with a tag holds."""
 
@@ -192,6 +254,11 @@ def of_pointer(value):
     is_array = target.name.endswith("[]") and field_names(target) == ARRAY_FIELDS
     if int(value) in UNITS:
         return Text(UNITS[int(value)])
+    if target.name == ANY_OBJECT:
+        found = real(value)
+        if found is None:
+            return None
+        return of_pointer(found) or Text(f"({found.type.target().name} *) {int(found):#x}")
     if is_string:
         return String(value)
     return Array(value) if is_array else None
@@ -199,6 +266,9 @@ def of_pointer(value):
 
 def of_structure(value, kind):
     names = field_names(kind)
+    if kind.name == ANY_OBJECT and value.address is not None:
+        found = real(value.address)
+        return None if found is None else of_pointer(found) or AnyObject(found.dereference())
     if names == ["tag", "value"] or names == ["tag"]:
         return Union(value)
     if names == CLOSURE_FIELDS and "=>" in (kind.name or ""):
@@ -237,4 +307,16 @@ class Printers(gdb.printing.PrettyPrinter):
         return of_named(value)
 
 
+class Real(gdb.Function):
+    """$rt(value): an object of any type as one of the type that it has, whose fields `p $rt(user).name` reads."""
+
+    def __init__(self):
+        super().__init__("rt")
+
+    def invoke(self, value):
+        found = real(value) if is_any_object(value.type) else None
+        return value if found is None else found
+
+
+Real()
 gdb.printing.register_pretty_printer(gdb.current_objfile(), Printers(), replace=True)

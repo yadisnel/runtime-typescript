@@ -17,10 +17,14 @@ MOST_BYTES = 1024
 LIMBS_NEGATIVE = 8
 LIMBS_COUNT = 12
 LIMBS_START = 16
+ARRAY_KIND = 3
+POINTERS_KIND = 7
+NUMBERS = {}
 
 STRING = r"^string \*$"
 ARRAY = r"^.*\[\] \*$"
 OBJECT = r"^[^*]* \*$"
+ANY_OBJECT = r"^object( \*)?$"
 CLOSURE = r"^\(.*\) => .*$"
 PROMISE = r"^Promise<.*>$"
 UNION = r"^.* \| .*$"
@@ -54,6 +58,51 @@ def text(value, address):
 
 def raw(value):
     return value.GetNonSyntheticValue()
+
+
+def numbers(target):
+    """The names of the types of the program by the number in the header of their objects."""
+    program = target.GetExecutable().fullpath
+    if program not in NUMBERS:
+        members = target.FindFirstType("rt_types").GetEnumMembers()
+        found = [members.GetTypeEnumMemberAtIndex(index) for index in range(members.GetSize())]
+        NUMBERS[program] = {member.GetValueAsUnsigned(): member.GetName() for member in found}
+    return NUMBERS[program]
+
+
+def is_known(value, address, kind):
+    """Whether the object at `address` is what its number says: other arrays of the runtime have that of `string[]`."""
+    if kind != ARRAY_KIND:
+        return True
+    elements = number(value, address + 24, 8)
+    return bool(elements) and number(value, elements + 8, 4) == POINTERS_KIND
+
+
+def real(value):
+    """`value`, an object of any type or its address, as the address of one of the type that its header says; None when
+    none says it."""
+    pointer = raw(value)
+    if not pointer.GetType().GetCanonicalType().IsPointerType():
+        pointer = pointer.AddressOf()
+    address = pointer.GetValueAsUnsigned()
+    if address in UNITS:
+        return None
+    kind = number(value, address, 4)
+    name = numbers(value.GetTarget()).get(kind)
+    if name is None or not is_known(value, address, kind):
+        return None
+    found = value.GetTarget().FindFirstType(name)
+    return pointer.Cast(found.GetCanonicalType()) if found.IsValid() else None
+
+
+def any_object_summary(value, state):
+    """The type that the header of an object says, or the text of a string."""
+    unit = UNITS.get(raw(value).GetValueAsUnsigned()) if raw(value).GetType().IsPointerType() else None
+    found = None if unit else real(value)
+    if found is None:
+        return unit or ""
+    name = found.GetType().GetName()
+    return string_summary(found, state) if name == "string *" else f"({name})"
 
 
 def string_summary(value, _state):
@@ -118,6 +167,34 @@ def union_summary(value, _state):
     return held.GetSummary() or held.GetValue() or ""
 
 
+class RealFields:
+    """The fields of an object of any type, which `v user->name` reads too."""
+
+    def __init__(self, value, _state):
+        self.value = value
+        self.object = raw(value)
+        self.update()
+
+    def update(self):
+        found = real(self.value)
+        self.object = raw(self.value) if found is None else found
+        if found is not None and found.GetType().GetName().endswith("[] *"):
+            self.object = found.GetSyntheticValue()
+        return False
+
+    def num_children(self):
+        return self.object.GetNumChildren()
+
+    def has_children(self):
+        return self.num_children() > 0
+
+    def get_child_index(self, name):
+        return self.object.GetIndexOfChildWithName(name)
+
+    def get_child_at_index(self, index):
+        return self.object.GetChildAtIndex(index)
+
+
 class ArrayElements:
     """The elements of an array as its children."""
 
@@ -158,6 +235,7 @@ def __lldb_init_module(debugger, _state):
     """Adds the summaries; of two that take a type, lldb uses the last one."""
     summaries = [
         (OBJECT, object_summary),
+        (ANY_OBJECT, any_object_summary),
         (UNION, union_summary),
         (STRING, string_summary),
         (ARRAY, array_summary),
@@ -170,5 +248,8 @@ def __lldb_init_module(debugger, _state):
         debugger.HandleCommand(
             f'type summary add -w {CATEGORY} -e -x "{pattern}" -F {__name__}.{summary.__name__}'
         )
-    debugger.HandleCommand(f'type synthetic add -w {CATEGORY} -x "{ARRAY}" -l {__name__}.ArrayElements')
+    for pattern, children in [(ARRAY, ArrayElements), (ANY_OBJECT, RealFields)]:
+        debugger.HandleCommand(
+            f'type synthetic add -w {CATEGORY} -x "{pattern}" -l {__name__}.{children.__name__}'
+        )
     debugger.HandleCommand(f"type category enable {CATEGORY}")

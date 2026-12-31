@@ -16,7 +16,7 @@ use rtc_cranelift::module::{DataId, FuncId, Module as _};
 use rtc_cranelift::{Context, MachBufferFinalized, MachExceptionHandler};
 use rtc_ir::cfg::Cfg;
 use rtc_ir::typing::Typing;
-use rtc_ir::{Edge, Function, Inst, Op, Span, Type, Value};
+use rtc_ir::{ConvertOp, Edge, Function, Inst, Op, Span, Type, Value};
 
 use crate::object::{At as _, ModuleCx, clif};
 use crate::variables;
@@ -32,11 +32,15 @@ const SLOT_ALIGN: u8 = 4;
 pub(crate) struct Named {
     pub value: Value,
     pub ty: Type,
+    /// The type of the object it points to, when the code made it an object of any type here.
+    pub object: Option<Type>,
     /// The label of its first scalar.
     pub first: u32,
-    /// The place of the frame that has the object it points to, when no other object uses that place. The label is then
-    /// the one of the first word of the object, which goes there as the object is made.
-    pub slot: Option<StackSlot>,
+    /// The place of the frame that has the object it points to, when no other object uses that place, and the number of
+    /// the place of the source that only the store of its header has. The value has no label then: the code has the
+    /// address in no register when each access adds the offset to the one of the frame, and the optimizer joins the
+    /// headers of two objects of one type.
+    pub slot: Option<(StackSlot, u32)>,
 }
 
 /// A function on its way to Cranelift IR.
@@ -58,8 +62,11 @@ pub(crate) struct FunctionCx<'f, 'm> {
     pub optional_tags: HashMap<ir::Value, (ir::Value, Vec<i64>)>,
     /// The values that hold variables.
     variables: HashSet<Value>,
-    /// The place of the frame of each object that has one for itself, by its address, and the first word that goes there.
-    pub in_frame: HashMap<ir::Value, (StackSlot, ir::Value)>,
+    /// The operand of each cast to an object of any type.
+    casts: HashMap<Value, Value>,
+    /// The place of the frame of each object that has one for itself, by its address, and the number of the place of
+    /// the source of the store of its header.
+    pub in_frame: HashMap<ir::Value, (StackSlot, u32)>,
     /// Those with a definition.
     named: Vec<Named>,
     labels: u32,
@@ -109,21 +116,23 @@ impl FunctionCx<'_, '_> {
     /// Follows the scalars of a value that holds a variable, so that the debugger knows where they are.
     fn label(&mut self, value: Value, parts: &[ir::Value]) {
         let Ok(ty) = self.typing.of(value).cloned() else { return };
-        let first = self.labels;
-        if let [address] = parts
-            && let Some((slot, header)) = self.in_frame.get(address).copied()
-        {
-            // The code has the address in no register when each access adds the offset to the one of the frame.
-            self.b.set_val_label(header, ValueLabel::from_u32(first));
-            self.labels += 1;
-            self.named.push(Named { value, ty, first, slot: Some(slot) });
+        let object = if ty == Type::Ptr { self.object_of(value) } else { None };
+        let slot = if let [address] = parts { self.in_frame.get(address).copied() } else { None };
+        self.named.push(Named { value, ty, object, first: self.labels, slot });
+        if slot.is_some() {
             return;
         }
-        self.named.push(Named { value, ty, first, slot: None });
         for part in parts {
             self.b.set_val_label(*part, ValueLabel::from_u32(self.labels));
             self.labels += 1;
         }
+    }
+
+    /// The type of the object that `value`, an object of any type, was before its casts.
+    fn object_of(&self, value: Value) -> Option<Type> {
+        let steps = std::iter::successors(self.casts.get(&value), |from| self.casts.get(from));
+        let known = steps.filter_map(|from| self.typing.of(*from).ok()).find(|ty| **ty != Type::Ptr)?;
+        matches!(known, Type::Struct(_) | Type::Array(_) | Type::Promise(_) | Type::Str).then(|| known.clone())
     }
 
     /// The Cranelift block of an edge, with its arguments after `first`.
@@ -349,6 +358,16 @@ pub(crate) struct Translated {
     named: Vec<Named>,
 }
 
+/// The operand of each cast of `function` to an object of any type, by its result.
+fn casts(function: &Function) -> HashMap<Value, Value> {
+    let insts = function.blocks.iter().flat_map(|block| &block.insts);
+    let cast = |inst: &Inst| match &inst.op {
+        Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg } => Some((inst.result?, *arg)),
+        _ => None,
+    };
+    insts.filter_map(cast).collect()
+}
+
 /// The Cranelift IR of `function`, whose symbol is `id`.
 pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: FuncId) -> Codegen<Translated> {
     if function.suspends.is_some() {
@@ -377,6 +396,7 @@ pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: F
         buffers: HashMap::new(),
         optional_tags: HashMap::new(),
         variables: function.locals.iter().map(|local| local.value).collect(),
+        casts: casts(function),
         in_frame: HashMap::new(),
         named: Vec::new(),
         labels: 0,

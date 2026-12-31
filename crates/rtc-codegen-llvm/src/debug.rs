@@ -174,7 +174,8 @@ pub(crate) fn object(
     let globals: Vec<(u32, SymbolId)> =
         kept.map(|(id, global)| (id, import(global.name.clone(), SymbolKind::Tls))).collect();
     if !functions.is_empty() || !globals.is_empty() {
-        dwarf::add(&mut object, (module, &lines.files), &functions, &globals)?;
+        // Nothing leads a debugger to an object of a release build of this back end: it has no variables.
+        dwarf::add(&mut object, (module, &lines.files), &functions, &globals, &[])?;
     }
     drop(functions);
     let types = TypeFragment::of(module).map_err(failed)?;

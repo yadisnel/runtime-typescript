@@ -1532,6 +1532,18 @@ pub fn make_sigset_mask(signo: i32) -> SigsetT {
     set
 }
 
+/// Lets `signo` reach the calling thread, which the runtime blocks in every one of its threads.
+///
+/// # Errors
+///
+/// When the system refuses the signal set.
+pub fn unblock_signal(signo: i32) -> Result<(), ExceptionPtr> {
+    use crate::engine::core::reactor::{SIG_UNBLOCK, pthread_sigmask};
+    let mask = make_sigset_mask(signo);
+    // SAFETY: `mask` is a valid signal set.
+    throw_pthread_error(unsafe { pthread_sigmask(SIG_UNBLOCK, &mask, std::ptr::null_mut()) })
+}
+
 /// A signal set holding every signal.
 #[inline]
 pub fn make_full_sigset_mask() -> SigsetT {

@@ -1011,7 +1011,13 @@ fn aarch64_get_operands(inst: &mut Inst, collector: &mut impl OperandVisitor) {
             collector.reg_use(rn);
         }
         Inst::Nop0 | Inst::Nop4 => {}
-        Inst::Brk => {}
+        Inst::Brk => {
+            let clobbers = PRegSet::empty()
+                .with(regs::xreg_preg(0))
+                .with(regs::xreg_preg(1))
+                .with(regs::xreg_preg(8));
+            collector.reg_clobbers(clobbers);
+        }
         Inst::Udf { .. } => {}
         Inst::TrapIf { kind, .. } => match kind {
             CondBrKind::Zero(rt, _) | CondBrKind::NotZero(rt, _) => collector.reg_use(rt),
@@ -2998,7 +3004,7 @@ impl Inst {
                 let rn = pretty_print_reg(rn);
                 format!("br {rn}")
             }
-            &Inst::Brk => "brk #0xf000".to_string(),
+            &Inst::Brk => "tkill gettid, #5 ; x0, x1, x8".to_string(),
             &Inst::Udf { .. } => "udf #0xc11f".to_string(),
             &Inst::TrapIf {
                 ref kind,

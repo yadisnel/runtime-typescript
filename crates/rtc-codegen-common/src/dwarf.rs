@@ -7,6 +7,7 @@ const SCRIPTS_SECTION: &[u8] = b".debug_gdb_scripts";
 const PYTHON_SCRIPT: &[u8] = b"\x01rt_gdb.py\0";
 
 mod inlined;
+mod numbers;
 mod places;
 mod types;
 
@@ -27,6 +28,7 @@ use crate::dwarf::types::Types;
 use crate::names::frame;
 use crate::rt_lines::FunctionLines;
 
+pub use crate::dwarf::numbers::{add_numbers, made};
 pub use crate::dwarf::places::{Holder, Place, Register, Whereabouts};
 
 const ENCODING: Encoding = Encoding { address_size: 8, format: Format::Dwarf32, version: 5 };
@@ -105,7 +107,8 @@ pub fn add_scripts(object: &mut Object<'_>) {
 }
 
 /// Adds to `object`, the object of `module`, the sections that describe `functions` and `globals`, the bindings of the
-/// module by their index. `files` are those that the places of the code name.
+/// module by their index. `files` are those that the places of the code name, and `made` the types of the objects that
+/// a debugger finds by the number in their header.
 ///
 /// # Errors
 ///
@@ -115,6 +118,7 @@ pub fn add(
     (module, files): (&Module, &[String]),
     functions: &[FunctionDebug<'_>],
     globals: &[(u32, SymbolId)],
+    made: &[Type],
 ) -> Result<(), CodegenError> {
     let failed = |message: String| CodegenError::new(&*module.name, message);
     let mut unit = Unit::new(module, files);
@@ -125,6 +129,9 @@ pub fn add(
         unit.global(*global, *symbol);
     }
     unit.ranges(functions);
+    for ty in made {
+        unit.types.numbered(&mut unit.dwarf, ty);
+    }
     let empty = Section { bytes: EndianVec::new(LittleEndian), relocations: Vec::new() };
     let mut sections = Sections::new(empty);
     unit.dwarf.write(&mut sections).map_err(|error| failed(error.to_string()))?;
