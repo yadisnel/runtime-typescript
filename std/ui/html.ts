@@ -7,6 +7,8 @@ import { BASE_PATH } from "./routes.ts";
 
 /** The name of the `meta` with what a form that the browser sent itself left. */
 const LEFT = "rt-left";
+/** What the title of a page is kept by. */
+export const TITLE = "title";
 
 export type Element =
   | Html
@@ -92,9 +94,8 @@ export class Page {
   hasBegun = false;
   /** Those of a page with a shell. */
   readonly holes: Holes | null;
-  #title: Output | null = null;
   /** The elements of the head by what each one is; a later one takes the place of an earlier one. */
-  head: [key: string, content: Output][] = [];
+  #head: (readonly [key: string, content: Output])[] = [];
   /** The blocks whose places are in what was written, and whose content is still to be sent. */
   readonly blocks: Block[] = [];
   /** The module that the islands start with, once one is written. */
@@ -126,16 +127,6 @@ export class Page {
     return this.#nonce ?? this.ctx?.cspNonce ?? "";
   }
 
-  get title(): Output | null {
-    return this.#title;
-  }
-
-  set title(content: Output | null) {
-    if (content === null || !this.#isInShell(content)) {
-      this.#title = content;
-    }
-  }
-
   /** Whether the shell that the browser has gives `content` already. */
   #isInShell(content: Output): boolean {
     return this.holes?.isShell === false && !content.isInHole;
@@ -157,14 +148,11 @@ export class Page {
     return id;
   }
 
+  /** Puts `content` in the head, in the place of what `key` had; an empty one has no other like it. */
   keep(key: string, content: Output): void {
-    if (this.#isInShell(content)) {
-      return;
+    if (!this.#isInShell(content)) {
+      this.#head.push([key, content]);
     }
-    if (key !== "") {
-      this.head = this.head.filter(([known]) => known !== key);
-    }
-    this.head.push([key, content]);
   }
 
   /** Puts `html`, which something of `from` needs, in the head, in the place of what `key` had. */
@@ -203,20 +191,28 @@ export class Page {
     return `<meta name="${LEFT}" content="${escapedValue(left)}">`;
   }
 
-  /** Takes the elements of the head that no chunk has had. */
+  /** Takes the elements of the head that are known and that no chunk has had. */
+  taken(): (readonly [key: string, content: Output])[] {
+    const shown = this.#head.filter(([, content]) => !content.isLeftOut());
+    this.#head = shown.filter(([, content]) => !content.isKnown());
+    const known = shown.filter(([, content]) => content.isKnown());
+    return known.filter(([key], place) =>
+      key === "" || known.findLastIndex(([other]) => other === key) === place);
+  }
+
+  /** The HTML of the elements of the head that no chunk has had. What waits goes with the chunk that has it. */
   takeHead(): string {
-    const title = this.#title === null ? "" : `<title>${this.#title.text()}</title>`;
+    const taken = this.taken();
+    const titles = taken.filter(([key]) => key === TITLE);
+    const others = taken.filter(([key]) => key !== TITLE);
     // A copy of the ones that are left would be on the heap: the server makes copies of lists too, and keeps them.
     let modules = "";
     for (let place = this.#sent; place < this.#modules.length; place += 1) {
       modules += `<link rel="modulepreload" href="${this.#modules[place]}">`;
     }
     this.#sent = this.#modules.length;
-    const head = this.head.map(([, content]) => content.text()).join("");
-    const all = title + head + modules + this.#takeLeft();
-    this.#title = null;
-    this.head = [];
-    return all;
+    const head = [...titles, ...others].map(([, content]) => content.text()).join("");
+    return head + modules + this.#takeLeft();
   }
 }
 
@@ -262,6 +258,7 @@ class Waiting {
     try {
       await this.settled();
     } catch (error) {
+      content.leaveOut();
       return handler.fallback(errorOf(error));
     }
     return new Html((to) => to.join(content));
@@ -288,6 +285,7 @@ export async function contentOf(
     }
     return content;
   } catch (error) {
+    content.leaveOut();
     const { choice, boundary } = content.scope;
     if (boundary === null) {
       throw error;
@@ -321,6 +319,8 @@ export class Output {
   readonly #place: i32;
   /** How many there are inside this one. */
   #count: i32 = 0;
+  /** Whether something else takes its place, because a part of it failed. */
+  #isOut = false;
 
   constructor(page: Page, scope: Scope, outer: Output | null = null, place: i32 = 0) {
     this.page = page;
@@ -344,6 +344,26 @@ export class Output {
     content.isIsland = this.isIsland;
     content.isInHole = this.isInHole;
     return content;
+  }
+
+  /** Something else takes the place of this output: the head has nothing of it. */
+  leaveOut(): void {
+    this.#isOut = true;
+  }
+
+  /** Whether the page does not have this output, or one that it is inside of. */
+  isLeftOut(): boolean {
+    return this.#isOut || this.#outer?.isLeftOut() === true;
+  }
+
+  /** Whether every part is known. */
+  isKnown(): boolean {
+    return this.#parts.every((part) => {
+      if (part instanceof Output) {
+        return part.isKnown();
+      }
+      return !(part instanceof Gap) || part.content?.isKnown() === true;
+    });
   }
 
   /** The places of this output and of those around it, which are the same each time that the page is rendered. */

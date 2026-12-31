@@ -1,6 +1,6 @@
 // The elements of the head that components give.
 import { type AttributeValue, attribute } from "./elements.ts";
-import { type Element, Html } from "./html.ts";
+import { type Element, Html, TITLE } from "./html.ts";
 import type { JSX } from "./jsx-runtime.ts";
 
 /** A `meta` with one of these takes the place of the earlier one with the same. */
@@ -32,8 +32,10 @@ export function Head(props: { children: Element }): Element {
 export function Title(props: { children: Element }): Element {
   return new Html((to) => {
     const content = to.inner(to.scope);
+    content.raw("<title>");
     content.element(props.children);
-    to.page.title = content;
+    content.raw("</title>");
+    to.page.keep(TITLE, content);
     to.wait(content.waiting);
   });
 }

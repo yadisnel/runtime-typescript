@@ -192,6 +192,7 @@ export function ErrorBoundary(props: ErrorBoundaryProps): Element {
       content.element(props.children);
     } catch (error) {
       content.waiting?.abandon();
+      content.leaveOut();
       to.element(handler.fallback(errorOf(error)));
       to.close();
       return;

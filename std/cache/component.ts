@@ -9,7 +9,6 @@ import type { CacheLife } from "./life.ts";
 /** What a component wrote: its place in the page, and what it put in the head by the key of each element. */
 interface Written {
   html: string;
-  title: string | null;
   head: [key: string, html: string][];
   /** What it has in the place of the nonce of each page; empty when it has no script and no style. */
   mark: string;
@@ -34,14 +33,9 @@ async function rendered(component: () => Child): Promise<Written> {
     await output.waiting.settled();
   }
   const html = output.text();
-  const head = page.head.map(([key, content]): [string, string] => [key, content.text()]);
+  const head = page.taken().map(([key, content]): [string, string] => [key, content.text()]);
   const isMarked = html.includes(mark) || head.some(([, one]) => one.includes(mark));
-  return {
-    html,
-    title: page.title === null ? null : page.title.text(),
-    head,
-    mark: isMarked ? mark : "",
-  };
+  return { html, head, mark: isMarked ? mark : "" };
 }
 
 /** What `written` has, with the nonce of `page` in its scripts and its styles. */
@@ -64,11 +58,8 @@ function raw(to: Output, html: string): Output {
 
 function element(written: Written): Html {
   return new Html((to) => {
-    const { html, title, head } = ofPage(written, to.page);
+    const { html, head } = ofPage(written, to.page);
     to.raw(html);
-    if (title !== null) {
-      to.page.title = raw(to, title);
-    }
     for (const [key, one] of head) {
       to.page.keep(key, raw(to, one));
     }

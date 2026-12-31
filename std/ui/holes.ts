@@ -71,6 +71,8 @@ export class Holes extends PageHoles {
         throw error;
       }
     }
+    // The request renders it again, with what it puts in the head.
+    content.leaveOut();
     const id = around.page.newId();
     this.#ids.set(around.path(), id);
     return new Html((to) => {
