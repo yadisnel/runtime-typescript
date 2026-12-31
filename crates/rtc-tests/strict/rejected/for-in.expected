@@ -7,4 +7,13 @@ error[strict::for-in]: 'for…in' walks the keys of an object at run time
   = help: Use `for…of` over `Object.keys(value)`, or over a map.
   |   for (const key of Object.keys(totals)) {
 
-1 error
+error[strict::for-in]: 'for…in' walks the keys of an object at run time
+ --> src/main.ts:7:1
+  |
+7 | for (const place in names) {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ 'for…in' loop
+  |
+  = help: Use `for…of` over `Object.keys(value)`, or over a map.
+  |   for (const place of Object.keys(names)) {
+
+2 errors

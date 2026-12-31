@@ -1580,9 +1580,11 @@ impl Checker {
         let around = std::mem::replace(&mut self.exits.dead, false);
         let frames = self.narrowing.len();
         self.push_facts(Vec::new());
+        let elements = self.elements_here();
         check(self);
         self.narrowing.truncate(frames);
         if is_later {
+            self.restore_elements(elements);
             for index in self.declared.inner_marks.split_off(marks) {
                 self.symbols[index].assigned &= self.symbols[index].depth >= scope;
             }

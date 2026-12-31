@@ -10,13 +10,15 @@ use crate::intern::{Type, TypeId, well_known};
 pub(crate) struct Candidates {
     /// What the values given for it are together.
     given: Option<TypeId>,
+    /// The type of each of them.
+    values: Vec<TypeId>,
     /// The types that functions take where the parameter is what they are given.
     taken: Vec<TypeId>,
 }
 
 impl Candidates {
     fn given(ty: TypeId) -> Self {
-        Self { given: Some(ty), taken: Vec::new() }
+        Self { given: Some(ty), values: vec![ty], taken: Vec::new() }
     }
 }
 
@@ -43,6 +45,7 @@ impl Checker {
         if is_taken {
             candidates.taken.push(source);
         } else {
+            candidates.values.push(source);
             candidates.given = Some(candidates.given.map_or(source, |known| self.wider_candidate(known, source)));
         }
         let chosen = self.chosen_candidate(&candidates).unwrap_or(source);
@@ -53,13 +56,15 @@ impl Checker {
         }
     }
 
-    /// What `candidates` say together: the values, when what they are fits something that a function takes; otherwise the
-    /// narrowest type of those taken.
+    /// What `candidates` say together: the values, when what they are fits something that a function takes and each of
+    /// them fits it; otherwise the narrowest type of those taken.
     fn chosen_candidate(&mut self, candidates: &Candidates) -> Option<TypeId> {
         let given = candidates.given;
         let decides = |c: &mut Self, given: TypeId| {
             candidates.taken.is_empty()
-                || given != well_known::NEVER && candidates.taken.iter().any(|taken| c.assignable(given, *taken))
+                || given != well_known::NEVER
+                    && candidates.taken.iter().any(|taken| c.assignable(given, *taken))
+                    && candidates.values.iter().all(|value| c.assignable(*value, given))
         };
         if let Some(given) = given.filter(|given| decides(self, *given)) {
             return Some(given);

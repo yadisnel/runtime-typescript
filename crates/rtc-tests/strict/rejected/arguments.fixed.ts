@@ -4,3 +4,4 @@ function count(...values: number[]): number {
 }
 
 console.log(count(1, 2));
+console.log(count.name);

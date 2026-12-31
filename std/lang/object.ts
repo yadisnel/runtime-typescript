@@ -28,13 +28,18 @@ export function freeze<Self>(object: Self): Self {
 }
 
 export function hasOwn<Self, Key>(object: Self, key: Key): boolean {
+  return propertyIsEnumerable(object, key) || (textOf(key) === "length" && isList(object));
+}
+
+/** Whether `for…in` gives the name `key`. The declarations have it in `Object.prototype` alone. */
+export function propertyIsEnumerable<Self, Key>(object: Self, key: Key): boolean {
   const wanted = textOf(key);
   for (const name of keysOf(object)) {
     if (name === wanted) {
       return true;
     }
   }
-  return wanted === "length" && isList(object);
+  return false;
 }
 
 export function is<T>(first: T, second: T): boolean {

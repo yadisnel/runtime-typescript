@@ -89,7 +89,13 @@ impl Checker {
         let kind = context.kind;
         let unreachable_end = matches!(body, Some(Body::Block(_))) && !ends;
         let never = kind.is_expression && unreachable_end && !context.has_return;
-        let nothing = if never { well_known::NEVER } else { well_known::VOID };
+        // One without a value gives `undefined` where the context takes it.
+        let takes_nothing = |ty: TypeId| self.types.members(ty).contains(&well_known::UNDEFINED);
+        let nothing = match (never, context.expected.is_some_and(takes_nothing)) {
+            (true, _) => well_known::NEVER,
+            (false, true) => well_known::UNDEFINED,
+            (false, false) => well_known::VOID,
+        };
         // A function that returns values also returns `undefined` at a `return` without one, and at its end.
         let mut returned = context.returned.clone();
         if !returned.is_empty() && (!unreachable_end || context.returns_nothing) {

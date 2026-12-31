@@ -1,10 +1,12 @@
 //! The names of the library of TypeScript that rt does not have: a program that names one gets
 //! `strict::missing-library`, with what takes its place when there is something.
 
-use rtc_swc::ast::Ident;
+use rtc_swc::ast::{Expr, Ident};
+use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
 use crate::builtins::{lib_type, lib_value};
+use crate::strict_rules::{Rules, strip};
 
 /// The code of the rule.
 pub(crate) const MISSING: &str = "strict::missing-library";
@@ -14,6 +16,9 @@ const MODELLED: [&str; 2] = ["Function", "Object"];
 
 /// The values that a rule of their own rejects.
 const RULED: [&str; 6] = ["Function", "Proxy", "Reflect", "escape", "eval", "unescape"];
+
+/// The class whose type the library needs for `ArrayBufferLike`, and whose objects rt does not have (JD-137).
+const SHARED: &str = "SharedArrayBuffer";
 
 /// What to use in place of a name that has something in its place.
 const INSTEAD: [(&str, &str); 4] = [
@@ -29,6 +34,15 @@ pub(crate) fn is_missing_type(name: &str) -> bool {
         && !MODELLED.contains(&name)
         && !crate::utility_types::is_utility_name(name)
         && !crate::library::declares(name)
+}
+
+/// Reports `SharedArrayBuffer` read as a value.
+pub(crate) fn shared_rule(rules: &mut Rules<'_>, expr: &Expr) {
+    if rules.is_global(expr, SHARED) {
+        let message = format!("rt does not have '{SHARED}' of the library of TypeScript");
+        let instead = "use 'ArrayBuffer', and send it to another core through a 'channel' of 'rt:core'";
+        rules.emit_at(MISSING, strip(expr).span(), message, instead.to_owned());
+    }
 }
 
 impl Checker {

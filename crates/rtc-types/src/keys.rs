@@ -128,7 +128,7 @@ impl Checker {
         let name = self.literal_name(key);
         let is_place = name.as_ref().map_or_else(
             || matches!(self.types.get(key), Type::Number | Type::Native(_)),
-            |name| name.parse::<f64>().is_ok(),
+            |name| crate::enum_constants::is_number_name(name),
         );
         if is_place && is_text {
             let message = "Index signature in type 'String' only permits reading.".to_owned();

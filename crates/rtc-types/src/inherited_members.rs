@@ -2,13 +2,18 @@
 //! `const sized: { valueOf(): unknown } = {}`. The objects of rt have no prototype with functions, so there is none to call
 //! or to read. Where the name is of a constant that holds a literal or a new object, the program tells so, and it is an
 //! error (`strict::inherited-member`); behind any other name the read throws. `toString()` and `toLocaleString()` have a
-//! text to give.
+//! text to give. `hasOwnProperty` and `propertyIsEnumerable` that no type of the program declares are the same error,
+//! with `Object.hasOwn` in their place.
 
 use std::collections::BTreeSet;
 
-use rtc_swc::ast::{CallExpr, Callee, Expr, MemberExpr, MemberProp, Pat, Prop, PropOrSpread, VarDecl, VarDeclKind};
+use rtc_swc::ast::{
+    CallExpr, Callee, Expr, MemberExpr, MemberProp, Pat, Prop, PropOrSpread, UnaryOp, VarDecl, VarDeclKind,
+};
 use rtc_swc::common::{Span, Spanned};
 
+use crate::class_reads::OWN_TESTS;
+use crate::intern::well_known;
 use crate::strict_rules::{Rules, strip};
 
 /// The code of the error.
@@ -28,6 +33,9 @@ pub(crate) struct Known {
     constants: Vec<(Span, BTreeSet<String>)>,
     /// The members that a call without arguments takes a text from.
     texts: Vec<Span>,
+    /// The `value.hasOwnProperty` that a program asks with and rt knows: the one that `call` calls, and that of a
+    /// `typeof`.
+    pub(crate) asked: Vec<Span>,
 }
 
 /// The name of a property that a literal writes, and where.
@@ -83,6 +91,32 @@ fn note_text(rules: &mut Rules<'_>, call: &CallExpr) {
     }
 }
 
+/// Reports a `value.hasOwnProperty` that only `Object` declares.
+fn own_test_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
+    let MemberProp::Ident(name) = &member.prop else { return };
+    // `Object.prototype` has them, and `strict::prototype` reports what rt has not of it.
+    let is_of_prototype = matches!(strip(&member.obj), Expr::Member(object)
+        if matches!(&object.prop, MemberProp::Ident(name) if &*name.sym == "prototype"));
+    if !OWN_TESTS.contains(&&*name.sym)
+        || is_of_prototype
+        || rules.is_reported(member.span)
+        || rules.inherited.asked.contains(&member.span)
+    {
+        return;
+    }
+    let Some(object) = rules.type_of(&member.obj).filter(|ty| *ty != well_known::ERROR) else { return };
+    let program = rules.program;
+    let types = rules.scratch.get_or_insert_with(|| program.types.clone());
+    let is_declared = types.members(object).into_iter().all(|member| {
+        let member = types.expand(member);
+        types.declared_properties(member).iter().any(|property| *property.name == *name.sym)
+    });
+    if !is_declared {
+        let message = format!("the objects of rt inherit no '{}'", name.sym);
+        rules.emit_at(INHERITED_MEMBER, name.span, message, "write 'Object.hasOwn(value, name)'".to_owned());
+    }
+}
+
 /// Reports `member` when its object has none of its own.
 fn member_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
     let MemberProp::Ident(name) = &member.prop else { return };
@@ -109,7 +143,14 @@ fn member_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
 pub(crate) fn rule(rules: &mut Rules<'_>, expr: &Expr) {
     match expr {
         Expr::Call(call) => note_text(rules, call),
-        Expr::Member(member) => member_rule(rules, member),
+        // `strict::detached-method` settles the `typeof` of a method whose text it knows.
+        Expr::Unary(unary) if unary.op == UnaryOp::TypeOf && rules.settled.contains(&strip(&unary.arg).span()) => {
+            rules.inherited.asked.push(strip(&unary.arg).span());
+        }
+        Expr::Member(member) => {
+            own_test_rule(rules, member);
+            member_rule(rules, member);
+        }
         _ => {}
     }
 }

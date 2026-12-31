@@ -16,7 +16,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::function_members::is_fixed_in_functions;
-use crate::intern::{Interner, Place, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Interner, Place, Property, Signature, Type, TypeId, is_construct_key, well_known};
 use crate::library_classes::PROTOTYPE;
 use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
@@ -509,7 +509,7 @@ impl Checker {
         if let Some(&assigned) = self.declared.auto_lets.typed.get(&index) {
             return self.auto_typed_read(index, ident, assigned, deferred);
         }
-        if let Some(ty) = self.evolving_read(index, ident, deferred) {
+        if let Some(ty) = self.evolving_read(index, ident, late) {
             return ty;
         }
         let symbol = &self.symbols[index];
@@ -906,8 +906,8 @@ impl Checker {
     /// `text["length"]`: the member of that name, or the element when the name is a position (`pair["0"]`); TS7015 for
     /// any other name.
     fn indexed_by_name(&mut self, object: TypeId, name: &str, at: Span) -> TypeId {
-        if let Some(position) = name.parse::<u32>().ok().filter(|position| position.to_string() == name) {
-            let position = self.types.intern(Type::NumberLiteral(f64::from(position).to_bits()));
+        if let Some(position) = name.parse::<f64>().ok().filter(|_| crate::enum_constants::is_number_name(name)) {
+            let position = self.types.intern(Type::NumberLiteral(position.to_bits()));
             return self.indexed(object, position, at);
         }
         self.property(object, name).unwrap_or_else(|| self.report_not_number(at))
@@ -951,6 +951,13 @@ impl Checker {
         self.own_property(interface, name)
     }
 
+    /// The member `name` that every function has, when a type with `properties` and `calls` is one: a value that only
+    /// `new` calls is a function too.
+    fn member_of_function(&mut self, (properties, calls): (&[Property], &[Signature]), name: &str) -> Option<TypeId> {
+        let is_function = !calls.is_empty() || properties.iter().any(|p| is_construct_key(&p.name));
+        if is_function { self.types.function_member(calls, name) } else { None }
+    }
+
     /// The same as the type of `object` says it.
     pub(crate) fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
@@ -969,7 +976,7 @@ impl Checker {
                     .find(|p| p.name == name)
                     .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty });
                 own.or_else(|| self.index_member(&properties, name))
-                    .or_else(|| if calls.is_empty() { None } else { self.types.function_member(&calls, name) })
+                    .or_else(|| self.member_of_function((&properties, &calls), name))
                     .or_else(|| builtins::object_member(&mut self.types, name))
             }
             Type::String | Type::Template { .. } | Type::StringLiteral(_) => {
@@ -2051,7 +2058,10 @@ impl Checker {
             Expr::Tpl(_) => Some(self.types.intern(Type::StringLiteral(String::new()))),
             _ => None,
         };
-        self.check_expr(key, context)
+        let ty = self.check_expr(key, context);
+        let is_place = matches!(key, Expr::Ident(name)
+            if self.lookup(&name.sym).is_some_and(|name| self.declared.place_names.contains(&name)));
+        if is_place { well_known::NUMBER } else { ty }
     }
 
     /// Whether a context asks for the texts a template makes: a literal or a template literal type, or a type parameter
@@ -2559,6 +2569,7 @@ impl Checker {
     /// assignments before it left, `undefined` before any, and from a nested function, where that cannot be
     /// followed, TS7005 at the read and TS7034 once at the declaration.
     fn auto_typed_read(&mut self, index: usize, ident: &Ident, assigned: bool, deferred: bool) -> TypeId {
+        let grows = self.declared.growing_read.take_if(|at| *at == ident.span.lo).is_some();
         // An inner function may assign it too.
         let is_assigned = assigned || self.last_assigned(index).is_some();
         if !is_assigned && (deferred || self.exits.dead) {
@@ -2571,7 +2582,6 @@ impl Checker {
         let here = self.narrowed(index);
         if !deferred {
             let held = here.unwrap_or(well_known::UNDEFINED);
-            let grows = self.declared.growing_read.take_if(|at| *at == ident.span.lo).is_some();
             if grows && self.types.members(held).contains(&well_known::UNDEFINED) {
                 // The official compiler takes `x.length` and `x.push(…)` for uses of an array.
                 let message = format!("Variable '{}' is used before being assigned.", ident.sym);
@@ -2585,6 +2595,13 @@ impl Checker {
         if let Some(ty) = here.filter(|_| self.symbols[index].assigned) {
             self.note_untyped_read(index, ident, ty);
             return ty;
+        }
+        // The official compiler asks no type of `x.length` and `x[i] = v` there: it has what it was given so far.
+        if let Some(held) = self.held_so_far(index).filter(|_| grows) {
+            let held = self.types.without_undefined(held);
+            self.note_untyped_read(index, ident, held);
+            self.note_read_of_later(index);
+            return held;
         }
         self.report_unfollowed(index, ident, "any");
         well_known::ERROR

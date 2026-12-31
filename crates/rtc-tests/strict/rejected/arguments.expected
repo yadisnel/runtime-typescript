@@ -6,4 +6,12 @@ error[strict::arguments]: 'arguments' is an array-like object of the call
   |
   = help: Use a rest parameter: `...values: T[]`.
 
-1 error
+error[strict::arguments]: a function does not have the 'caller' of its last call
+ --> src/main.ts:7:19
+  |
+7 | console.log(count.caller);
+  |                   ^^^^^^ 'caller'
+  |
+  = help: Use a rest parameter: `...values: T[]`.
+
+2 errors

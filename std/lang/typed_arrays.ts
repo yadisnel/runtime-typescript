@@ -14,7 +14,7 @@ import {
   bytesToHex,
   retyped,
 } from "./native.ts";
-import { noBigint, noNumber, TypedArray, valuesFrom, valuesLike } from "./typed_array.ts";
+import { bigintElement, numberElement, TypedArray, valuesFrom, valuesLike } from "./typed_array.ts";
 
 /** The letters of a base64 text. */
 type Alphabet = "base64" | "base64url";
@@ -73,14 +73,14 @@ export class Int8Array extends TypedArray<0, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Int8Array {
-    return new Int8Array(valuesFrom<U, number>(source, map));
+    return new Int8Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Int8Array {
-    return new Int8Array(valuesLike<U, number>(source, map, noNumber));
+    return new Int8Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -89,6 +89,10 @@ export class Int8Array extends TypedArray<0, number> {
 
   protected make$(length: number): this {
     return retyped<Int8Array, this>(new Int8Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Int8Array, this>(Int8Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -108,14 +112,14 @@ export class Uint8Array extends TypedArray<1, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Uint8Array {
-    return new Uint8Array(valuesFrom<U, number>(source, map));
+    return new Uint8Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Uint8Array {
-    return new Uint8Array(valuesLike<U, number>(source, map, noNumber));
+    return new Uint8Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   static fromBase64(text: string, options?: DecodeOptions): Uint8Array {
@@ -172,6 +176,10 @@ export class Uint8Array extends TypedArray<1, number> {
     return retyped<Uint8Array, this>(new Uint8Array(length));
   }
 
+  protected like$(source: Sized): this {
+    return retyped<Uint8Array, this>(Uint8Array.from$like(source));
+  }
+
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Uint8Array, this>(new Uint8Array(buffer, byteOffset, length));
   }
@@ -189,14 +197,14 @@ export class Uint8ClampedArray extends TypedArray<2, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Uint8ClampedArray {
-    return new Uint8ClampedArray(valuesFrom<U, number>(source, map));
+    return new Uint8ClampedArray(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Uint8ClampedArray {
-    return new Uint8ClampedArray(valuesLike<U, number>(source, map, noNumber));
+    return new Uint8ClampedArray(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -205,6 +213,10 @@ export class Uint8ClampedArray extends TypedArray<2, number> {
 
   protected make$(length: number): this {
     return retyped<Uint8ClampedArray, this>(new Uint8ClampedArray(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Uint8ClampedArray, this>(Uint8ClampedArray.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -224,14 +236,14 @@ export class Int16Array extends TypedArray<3, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Int16Array {
-    return new Int16Array(valuesFrom<U, number>(source, map));
+    return new Int16Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Int16Array {
-    return new Int16Array(valuesLike<U, number>(source, map, noNumber));
+    return new Int16Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -240,6 +252,10 @@ export class Int16Array extends TypedArray<3, number> {
 
   protected make$(length: number): this {
     return retyped<Int16Array, this>(new Int16Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Int16Array, this>(Int16Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -259,14 +275,14 @@ export class Uint16Array extends TypedArray<4, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Uint16Array {
-    return new Uint16Array(valuesFrom<U, number>(source, map));
+    return new Uint16Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Uint16Array {
-    return new Uint16Array(valuesLike<U, number>(source, map, noNumber));
+    return new Uint16Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -275,6 +291,10 @@ export class Uint16Array extends TypedArray<4, number> {
 
   protected make$(length: number): this {
     return retyped<Uint16Array, this>(new Uint16Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Uint16Array, this>(Uint16Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -294,14 +314,14 @@ export class Int32Array extends TypedArray<5, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Int32Array {
-    return new Int32Array(valuesFrom<U, number>(source, map));
+    return new Int32Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Int32Array {
-    return new Int32Array(valuesLike<U, number>(source, map, noNumber));
+    return new Int32Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -310,6 +330,10 @@ export class Int32Array extends TypedArray<5, number> {
 
   protected make$(length: number): this {
     return retyped<Int32Array, this>(new Int32Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Int32Array, this>(Int32Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -329,14 +353,14 @@ export class Uint32Array extends TypedArray<6, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Uint32Array {
-    return new Uint32Array(valuesFrom<U, number>(source, map));
+    return new Uint32Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Uint32Array {
-    return new Uint32Array(valuesLike<U, number>(source, map, noNumber));
+    return new Uint32Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -345,6 +369,10 @@ export class Uint32Array extends TypedArray<6, number> {
 
   protected make$(length: number): this {
     return retyped<Uint32Array, this>(new Uint32Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Uint32Array, this>(Uint32Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -364,14 +392,14 @@ export class Float16Array extends TypedArray<7, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Float16Array {
-    return new Float16Array(valuesFrom<U, number>(source, map));
+    return new Float16Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Float16Array {
-    return new Float16Array(valuesLike<U, number>(source, map, noNumber));
+    return new Float16Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -380,6 +408,10 @@ export class Float16Array extends TypedArray<7, number> {
 
   protected make$(length: number): this {
     return retyped<Float16Array, this>(new Float16Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Float16Array, this>(Float16Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -399,14 +431,14 @@ export class Float32Array extends TypedArray<8, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Float32Array {
-    return new Float32Array(valuesFrom<U, number>(source, map));
+    return new Float32Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Float32Array {
-    return new Float32Array(valuesLike<U, number>(source, map, noNumber));
+    return new Float32Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -415,6 +447,10 @@ export class Float32Array extends TypedArray<8, number> {
 
   protected make$(length: number): this {
     return retyped<Float32Array, this>(new Float32Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Float32Array, this>(Float32Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -434,14 +470,14 @@ export class Float64Array extends TypedArray<9, number> {
     source: Iterable<U>,
     map?: (value: U, index: number) => number,
   ): Float64Array {
-    return new Float64Array(valuesFrom<U, number>(source, map));
+    return new Float64Array(valuesFrom<U, number>(source, map, numberElement));
   }
 
   static from$like<U = number>(
     source: Sized,
     map?: (value: U, index: number) => number,
   ): Float64Array {
-    return new Float64Array(valuesLike<U, number>(source, map, noNumber));
+    return new Float64Array(valuesLike<U, number>(source, map, numberElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -450,6 +486,10 @@ export class Float64Array extends TypedArray<9, number> {
 
   protected make$(length: number): this {
     return retyped<Float64Array, this>(new Float64Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<Float64Array, this>(Float64Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -469,14 +509,14 @@ export class BigInt64Array extends TypedArray<10, bigint> {
     source: Iterable<U>,
     map?: (value: U, index: number) => bigint,
   ): BigInt64Array {
-    return new BigInt64Array(valuesFrom<U, bigint>(source, map));
+    return new BigInt64Array(valuesFrom<U, bigint>(source, map, bigintElement));
   }
 
   static from$like<U = bigint>(
     source: Sized,
     map?: (value: U, index: number) => bigint,
   ): BigInt64Array {
-    return new BigInt64Array(valuesLike<U, bigint>(source, map, noBigint));
+    return new BigInt64Array(valuesLike<U, bigint>(source, map, bigintElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -485,6 +525,10 @@ export class BigInt64Array extends TypedArray<10, bigint> {
 
   protected make$(length: number): this {
     return retyped<BigInt64Array, this>(new BigInt64Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<BigInt64Array, this>(BigInt64Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
@@ -504,14 +548,14 @@ export class BigUint64Array extends TypedArray<11, bigint> {
     source: Iterable<U>,
     map?: (value: U, index: number) => bigint,
   ): BigUint64Array {
-    return new BigUint64Array(valuesFrom<U, bigint>(source, map));
+    return new BigUint64Array(valuesFrom<U, bigint>(source, map, bigintElement));
   }
 
   static from$like<U = bigint>(
     source: Sized,
     map?: (value: U, index: number) => bigint,
   ): BigUint64Array {
-    return new BigUint64Array(valuesLike<U, bigint>(source, map, noBigint));
+    return new BigUint64Array(valuesLike<U, bigint>(source, map, bigintElement));
   }
 
   get [Symbol.toStringTag](): string {
@@ -520,6 +564,10 @@ export class BigUint64Array extends TypedArray<11, bigint> {
 
   protected make$(length: number): this {
     return retyped<BigUint64Array, this>(new BigUint64Array(length));
+  }
+
+  protected like$(source: Sized): this {
+    return retyped<BigUint64Array, this>(BigUint64Array.from$like(source));
   }
 
   protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {

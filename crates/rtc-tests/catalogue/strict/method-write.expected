@@ -1,0 +1,9 @@
+error[strict::method-write]: the method 'close' belongs to the class, and an object has no place for another one
+ --> src/main.ts:7:1
+  |
+7 | door.close = () => "locked";
+  | ^^^^^^^^^^ 'close' is a method
+  |
+  = help: Declare a field that holds the function, as in `close: () => void = …`, or write a subclass with the method.
+
+1 error

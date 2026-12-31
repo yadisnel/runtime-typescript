@@ -67,7 +67,7 @@ impl FunctionCx<'_, '_> {
         }
         let mut raw = Vec::new();
         for quasi in &template.quasis {
-            raw.push(self.string(&quasi.raw));
+            raw.push(self.string(&rtc_types::written_text(&quasi.raw)));
         }
         let raw = self.list_of(&raw);
         self.freeze(raw);

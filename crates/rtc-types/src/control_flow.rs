@@ -13,7 +13,7 @@ use crate::binder::Checker;
 use crate::codes;
 use crate::delegation::Stepper;
 use crate::flow::Fact;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{NUMBER_INDEX_KEY, Type, TypeId, well_known};
 use crate::loop_types::Turn;
 use crate::truthiness::Guarded;
 
@@ -649,13 +649,28 @@ impl Checker {
         } else {
             well_known::STRING
         };
+        let (known, is_list) = (self.declared.place_names.len(), self.has_places(object));
         self.check_each(&looping.body, |c| match &looping.left {
-            ForHead::VarDecl(var) => c.bind_loop_variable(var, name),
+            ForHead::VarDecl(var) => {
+                c.bind_loop_variable(var, name);
+                if let Some(Pat::Ident(variable)) = var.decls.first().map(|one| &one.name).filter(|_| is_list) {
+                    let variable = c.lookup(&variable.id.sym);
+                    c.declared.place_names.extend(variable);
+                }
+            }
             // What an object of an unknown type names is unknown too.
             head @ ForHead::Pat(_) if object == well_known::ERROR => c.assign_loop_head(head, object),
             head @ ForHead::Pat(_) => c.assign_loop_head(head, name),
             ForHead::UsingDecl(_) => {}
         });
+        self.declared.place_names.truncate(known);
+    }
+
+    /// Whether the names of the properties of a value of type `ty` are places, which are read as numbers.
+    fn has_places(&mut self, ty: TypeId) -> bool {
+        let ty = self.types.expand(ty);
+        matches!(self.types.get(ty), Type::Array { .. } | Type::Tuple { .. })
+            || self.own_property(ty, NUMBER_INDEX_KEY).is_some()
     }
 
     /// TS2491 for a head that takes a name apart: a `for…in` gives it a string.

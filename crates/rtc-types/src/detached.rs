@@ -15,6 +15,15 @@ use crate::strict_rules::{Rules, strip};
 /// The members of those values that are no methods.
 const DATA: [&str; 7] = ["description", "groups", "index", "indices", "input", "length", "raw"];
 
+/// The property that the classes of typed arrays have, and no other class of the library.
+const ELEMENT_SIZE: &str = "BYTES_PER_ELEMENT";
+
+/// The functions of `Array` that make an object of the class they are called on.
+const MAKERS_OF_ARRAY: [&str; 3] = ["from", "fromAsync", "of"];
+
+/// The members of a class that are no methods.
+const OF_CLASSES: [&str; 2] = ["length", "name"];
+
 /// The methods that every function has.
 const OF_FUNCTIONS: [&str; 4] = ["apply", "bind", "call", "toString"];
 
@@ -41,7 +50,7 @@ fn owner(program: &Program, types: &mut Interner, ty: TypeId, name: &str) -> Opt
         return Some(Owner::Library(interface.to_owned()));
     }
     let expanded = types.expand(ty);
-    let is_data = DATA.contains(&name) || name.parse::<u32>().is_ok();
+    let is_data = DATA.contains(&name) || crate::enum_constants::is_number_name(name);
     let of_value = |what| (!is_data).then_some(Owner::Runtime(what));
     match types.get(expanded) {
         ty if ty.is_text() => of_value("a string"),
@@ -60,6 +69,11 @@ fn owner(program: &Program, types: &mut Interner, ty: TypeId, name: &str) -> Opt
     }
 }
 
+/// Whether `name` is a method of a value of type `ty` that rt holds without a class.
+pub(crate) fn is_of_runtime(program: &Program, types: &mut Interner, ty: TypeId, name: &str) -> bool {
+    matches!(owner(program, types, ty, name), Some(Owner::Runtime(_)))
+}
+
 /// Whether the class of `std/` for the interface `interface` writes its method `name` with type parameters.
 fn is_generic(program: &Program, types: &mut Interner, interface: &str, name: &str) -> bool {
     let class = program.classes.iter().find(|class| class.name == interface && program.is_core(class.file));
@@ -72,7 +86,7 @@ fn is_generic(program: &Program, types: &mut Interner, interface: &str, name: &s
 }
 
 /// The members of the type `ty` that have members of their own.
-fn holders(types: &Interner, ty: TypeId) -> Vec<TypeId> {
+pub(crate) fn holders(types: &Interner, ty: TypeId) -> Vec<TypeId> {
     let bound = |ty: TypeId| match types.get(ty) {
         Type::Param(param) => types.members(types.constraint(*param).unwrap_or(ty)),
         _ => vec![ty],
@@ -136,7 +150,12 @@ pub(crate) fn rule(rules: &mut Rules<'_>, expr: &Expr) {
             OptChainBase::Member(member) if !rules.settled.contains(&chain.span) => value(rules, member, chain.span),
             OptChainBase::Member(_) => {}
         },
-        Expr::Member(member) if !rules.settled.contains(&member.span) => value(rules, member, member.span),
+        Expr::Member(member) => {
+            if !rules.settled.contains(&member.span) {
+                value(rules, member, member.span);
+            }
+            borrowed_rule(rules, member);
+        }
         _ => {}
     }
 }
@@ -149,10 +168,43 @@ fn settle(rules: &mut Rules<'_>, callee: &Expr) {
 
 /// Reports `member`, read at `span` as a value, when it is one of those methods.
 fn value(rules: &mut Rules<'_>, member: &MemberExpr, span: Span) {
-    let Some(name) = written(&member.prop).filter(|_| !rules.is_reported(span)) else { return };
-    if let Some(object) = rules.type_of(&member.obj) {
-        report(rules, object, &name, span);
+    let is_known = rules.is_reported(span) || rules.inherited.asked.contains(&member.span);
+    let Some(name) = written(&member.prop).filter(|_| !is_known) else { return };
+    let Some(object) = rules.type_of(&member.obj) else { return };
+    let is_method = !OF_CLASSES.contains(&name.as_str());
+    if is_method && rules.is_global(&member.obj, "Promise") || makes_of_receiver(rules, object, &name) {
+        return report_maker(rules, member, &name, span);
     }
+    report(rules, object, &name, span);
+}
+
+fn report_maker(rules: &mut Rules<'_>, member: &MemberExpr, name: &str, span: Span) {
+    let owner = rules.source(member.obj.span()).to_owned();
+    let message = format!("the method '{name}' makes an object of the class that it is called on");
+    rules.emit_at("strict::detached-method", span, message, format!("call it on '{owner}'"));
+}
+
+/// Reports the `Array.of` of `Array.of.call(Other)`, `Array.of.apply(…)` and `Array.of.bind(…)`.
+fn borrowed_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
+    let is_borrow = matches!(&member.prop, MemberProp::Ident(name) if ["apply", "bind", "call"].contains(&&*name.sym));
+    let Expr::Member(borrowed) = strip(&member.obj) else { return };
+    let Some(name) = written(&borrowed.prop).filter(|name| MAKERS_OF_ARRAY.contains(&name.as_str())) else { return };
+    if is_borrow && rules.is_global(&borrowed.obj, "Array") && !rules.is_reported(borrowed.span) {
+        report_maker(rules, borrowed, &name, borrowed.span);
+    }
+}
+
+/// Whether `name` is `from` or `of` of a class of typed arrays, of type `ty`, which call the class that they are read of.
+/// In JavaScript too, they do nothing without that class.
+fn makes_of_receiver(rules: &mut Rules<'_>, ty: TypeId, name: &str) -> bool {
+    let program = rules.program;
+    let types = rules.scratch.get_or_insert_with(|| program.types.clone());
+    ["from", "of"].contains(&name)
+        && holders(types, ty).into_iter().any(|ty| {
+            let properties = types.object_properties(ty).unwrap_or_default();
+            properties.iter().any(|property| property.name == ELEMENT_SIZE)
+                && properties.iter().any(|property| property.name == name)
+        })
 }
 
 /// Reports the methods that the pattern `pattern` takes out of an object.

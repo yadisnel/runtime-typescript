@@ -1,11 +1,12 @@
 //! Arrays that begin empty and without a type: `const r = []` holds what `r.push(v)`, `r.unshift(v)` and
-//! `r[i] = v` put in it before a read. A read that comes before any of them, or from a nested function, where that
-//! cannot be followed, is TS7005 at the read and TS7034 once at the declaration.
+//! `r[i] = v` put in it before a read. A read that comes before any of them, or from a nested function where that
+//! cannot be followed, is TS7005 at the read and TS7034 once at the declaration. A function that is a value and is made
+//! after the last assignment of a `let` follows it from what it held there.
 
 use rtc_swc::ast::{AssignTarget, Expr, ExprOrSpread, Ident, MemberExpr, MemberProp, OptChainBase, SimpleAssignTarget};
 use rtc_swc::common::BytePos;
 
-use crate::binder::Checker;
+use crate::binder::{BodyRuns, Checker, ReturnContext, SymbolKind};
 use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
 
@@ -18,6 +19,8 @@ pub struct Followed {
     ever: Vec<TypeId>,
     /// The other arrays that the variable was assigned.
     assigned: Vec<TypeId>,
+    /// The types of the elements that its reads saw.
+    seen: Vec<TypeId>,
     /// The reads where its elements were not known yet, each with its file.
     open_reads: Vec<(usize, Ident)>,
 }
@@ -61,10 +64,35 @@ impl Checker {
         }
     }
 
-    /// The type a read of symbol `index` sees when its elements are followed.
-    pub(crate) fn evolving_read(&mut self, index: usize, ident: &Ident, deferred: bool) -> Option<TypeId> {
+    /// Whether the elements of symbol `index` are followed here: in the function that declares it, in one that runs where
+    /// it is written, and for a `let` in a function that is a value and is made after its last assignment.
+    fn is_followed_here(&self, index: usize) -> bool {
+        let symbol = &self.symbols[index];
+        let runs_later = |function: &ReturnContext| function.scope > symbol.depth && function.runs != BodyRuns::Here;
+        let captured = self.returns.iter().any(runs_later);
+        !captured || symbol.kind == SymbolKind::Let && self.reaches_here(index)
+    }
+
+    /// The elements that each followed array holds here.
+    pub(crate) fn elements_here(&self) -> Vec<(usize, Vec<TypeId>)> {
+        self.declared.evolving.iter().map(|(index, followed)| (*index, followed.now.clone())).collect()
+    }
+
+    /// Goes back to the elements that [`Self::elements_here`] gave, at the end of a function that runs later.
+    pub(crate) fn restore_elements(&mut self, held: Vec<(usize, Vec<TypeId>)>) {
+        for (index, elements) in held {
+            if let Some(followed) = self.declared.evolving.get_mut(&index) {
+                followed.now = elements;
+            }
+        }
+    }
+
+    /// The type a read of symbol `index` sees when its elements are followed; `late` when it is in code checked out of
+    /// its turn.
+    pub(crate) fn evolving_read(&mut self, index: usize, ident: &Ident, late: bool) -> Option<TypeId> {
         let elements = self.declared.evolving.get(&index)?.now.clone();
         let grows = self.declared.growing_read.take_if(|at: &mut BytePos| *at == ident.span.lo).is_some();
+        let deferred = late || !self.is_followed_here(index);
         let open = self.open_array();
         // Assigned another array, it has that one's type.
         if let Some(ty) = self.narrowed(index).filter(|ty| *ty != open && !deferred) {
@@ -84,6 +112,11 @@ impl Checker {
             return Some(open);
         }
         let element = self.types.union(&elements);
+        if let Some(followed) =
+            self.declared.evolving.get_mut(&index).filter(|followed| !followed.seen.contains(&element))
+        {
+            followed.seen.push(element);
+        }
         Some(self.types.intern(Type::Array { element, readonly: false }))
     }
 
@@ -94,6 +127,12 @@ impl Checker {
         if ty != well_known::ERROR && !held.contains(&ty) {
             held.push(ty);
         }
+    }
+
+    /// What the `let` of symbol `index`, which has no type, was given in the code checked so far, if anything.
+    pub(crate) fn held_so_far(&mut self, index: usize) -> Option<TypeId> {
+        let held = self.declared.auto_lets.held.get(&index)?.clone();
+        (!held.is_empty()).then(|| self.types.union(&held))
     }
 
     /// What each `let` without a type may hold.
@@ -147,12 +186,10 @@ impl Checker {
         }
     }
 
-    /// The symbol of `expr` when its elements are followed here: a function that runs later adds none.
+    /// The symbol of `expr` when its elements are followed.
     fn followed(&self, expr: &Expr) -> Option<usize> {
         let Expr::Ident(name) = crate::flow::unparenthesized(expr) else { return None };
-        let index = self.lookup(&name.sym).filter(|index| self.declared.evolving.contains_key(index))?;
-        let deferred = self.returns.last().is_some_and(|function| self.symbols[index].depth < function.scope);
-        (!deferred).then_some(index)
+        self.lookup(&name.sym).filter(|index| self.declared.evolving.contains_key(index))
     }
 
     /// At the head of a loop: the followed arrays its body adds elements to.
@@ -168,10 +205,15 @@ impl Checker {
         self.declared.growing_in_loops.pop();
     }
 
+    /// Notes an element of type `ty` put in the array `index`. One that a function puts where the array is not followed
+    /// is in no read, and the place of the array has room for it.
     fn add_element(&mut self, index: usize, ty: TypeId) {
         let widened = self.types.widen(ty);
+        let is_followed = self.is_followed_here(index);
         if let Some(followed) = self.declared.evolving.get_mut(&index) {
-            followed.now.push(widened);
+            if is_followed {
+                followed.now.push(widened);
+            }
             if !followed.ever.contains(&widened) {
                 followed.ever.push(widened);
             }
@@ -267,9 +309,12 @@ impl Checker {
     /// place in memory has. The reads that added to it before it was known have that type too: as an array of `any`, the
     /// promise in `r.push(promise)` went to the array as one of another value, which the array refused.
     pub(crate) fn settle_elements(&mut self) {
-        for (index, Followed { ever, mut assigned, open_reads, .. }) in std::mem::take(&mut self.declared.evolving) {
+        for (index, Followed { ever, mut assigned, seen, open_reads, .. }) in
+            std::mem::take(&mut self.declared.evolving)
+        {
             if !ever.is_empty() {
                 let element = self.types.union(&ever);
+                self.ir.has_narrow_lists |= seen.iter().any(|seen| *seen != element);
                 assigned.push(self.types.intern(Type::Array { element, readonly: false }));
             }
             if let [whole] = assigned[..] {

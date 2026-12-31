@@ -119,7 +119,7 @@ export function parseFloat(text: string): number {
 }
 
 export function parseInt(text: string, radix?: number): number {
-  return numberParseInt(text, radix ?? 0);
+  return numberParseInt(text, (radix ?? 0) | 0);
 }
 
 /** The copy of a value in a list is that of a list with it, whatever its type is. */

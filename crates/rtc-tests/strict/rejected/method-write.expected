@@ -1,0 +1,17 @@
+error[strict::method-write]: the field 'close' has the name of a method of the class 'Door'
+ --> src/main.ts:9:12
+  |
+9 |   override close = (): string => "barred";
+  |            ^^^^^ write the method 'close'
+  |
+  = help: Declare a field that holds the function, as in `close: () => void = …`, or write a subclass with the method.
+
+error[strict::method-write]: the method 'close' belongs to the class, and an object has no place for another one
+  --> src/main.ts:13:1
+   |
+13 | door.close = () => "locked";
+   | ^^^^^^^^^^ 'close' is a method
+   |
+   = help: Declare a field that holds the function, as in `close: () => void = …`, or write a subclass with the method.
+
+2 errors

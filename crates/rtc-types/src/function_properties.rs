@@ -15,9 +15,12 @@ use rtc_syntax::walk_mut::{Change, change_module};
 
 use crate::expando::assigned_member;
 use crate::function_objects::{Carried, Maker, MemberNames, NamedMembers, written_out};
-use crate::intern::TypeId;
+use crate::intern::{Type, TypeId};
 use crate::ir::{ModuleIr, Program, SymbolId, SymbolInfo, SymbolKind};
 use crate::walk::{Visit, walk_expr, walk_module};
+
+/// The start of the names of the modules of the library.
+const LIBRARY: &str = "rt:";
 
 /// A property of a function: the function, and the name.
 type Key = (SymbolId, String);
@@ -56,6 +59,8 @@ pub(crate) fn change(program: &mut Program, modules: &mut [ModuleIr]) {
     let Writes { counts, functions, .. } = writes;
     let names: Vec<MemberNames> = modules.iter().map(|module| names_of(program, module, &known)).collect();
     let is_read = |name: &str| names.iter().any(|of| of.read.contains(name));
+    // The library lists the properties of its own objects.
+    let is_listed = modules.iter().zip(&names).any(|(module, of)| of.lists && !module.name.starts_with(LIBRARY));
     let is_written = |name: &str| names.iter().any(|of| of.written.contains(name));
     let mut carried: HashMap<SymbolId, Vec<Carried>> = HashMap::new();
     let places = properties.into_iter().map(|property| {
@@ -66,7 +71,8 @@ pub(crate) fn change(program: &mut Program, modules: &mut [ModuleIr]) {
             Some(function) => Place { symbol: *function, declared_at: None, is_constant },
             None => declared(program, &property, is_constant),
         };
-        if is_read(&property.name) {
+        // Only a use that names it tells the types of a generic function.
+        if is_read(&property.name) || is_listed && !is_generic(program, property.ty) {
             let (name, ty, symbol) = (property.name, property.ty, place.symbol);
             carried.entry(property.function).or_default().push(Carried { name, ty, symbol, is_constant });
         }
@@ -82,6 +88,11 @@ pub(crate) fn change(program: &mut Program, modules: &mut [ModuleIr]) {
         let files = uses.files;
         module.keeps(files);
     }
+}
+
+/// Whether a value of type `ty` is a function with type parameters.
+fn is_generic(program: &Program, ty: TypeId) -> bool {
+    matches!(program.types.get(ty), Type::Object { calls, .. } if calls.iter().any(|call| !call.type_params.is_empty()))
 }
 
 /// The members that `module` names, those of the variables of the properties left out.

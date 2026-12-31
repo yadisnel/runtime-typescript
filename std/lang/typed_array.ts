@@ -18,6 +18,7 @@ import { numberText } from "./intl.ts";
 import { elementsLike, Iterator, type Sized } from "./iterator.ts";
 import {
   type Handle,
+  bigintFromString,
   bytesCopy,
   bytesLength,
   bytesLoad,
@@ -32,6 +33,7 @@ import {
   retyped,
   stringJoin,
   textOf,
+  toNumber,
 } from "./native.ts";
 
 /** The shared part of the typed arrays. `Kind` is the number of a class and `T` the type of the value of an element. */
@@ -99,6 +101,8 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
 
   /** An array of the same class with `length` zeros. */
   protected abstract make$(length: number): this;
+  /** An array of the same class with the elements of `source`, which has a length and is not iterable. */
+  protected abstract like$(source: Sized): this;
   /** An array of the same class over `buffer`. */
   protected abstract view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this;
 
@@ -409,17 +413,18 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return this;
   }
 
-  set(source: TypedArray<number, T> | readonly T[], offset?: number): void {
+  set(source: TypedArray<number, T> | readonly T[] | Sized, offset?: number): void {
     const at = offset === undefined ? 0 : integer(offset);
     if (at < 0) {
       throw outOfRange("offset is out of bounds");
     }
     const length = this.checkedLength$();
-    const count = source instanceof TypedArray ? source.checkedLength$() : source.length;
+    const values = isWritten<T>(source) ? source : this.like$(source);
+    const count = values instanceof TypedArray ? values.checkedLength$() : values.length;
     if (at + count > length) {
       throw outOfRange("offset is out of bounds");
     }
-    this.#write(source, at, count);
+    this.#write(values, at, count);
   }
 
   slice(start?: number, end?: number): this {
@@ -588,6 +593,13 @@ function isTyped<T extends number | bigint>(
   return source instanceof TypedArray;
 }
 
+/** Whether `source` is an array, typed or not, and not another object with a length. */
+function isWritten<T extends number | bigint>(
+  source: TypedArray<number, T> | readonly T[] | Sized,
+): source is TypedArray<number, T> | readonly T[] {
+  return source instanceof TypedArray || isArrayValue(source);
+}
+
 /** The elements of `source`, read now when an iterator gives them. */
 function elementsOf<T extends number | bigint>(
   source: TypedArray<number, T> | readonly T[] | Iterable<T>,
@@ -601,26 +613,28 @@ function elementsOf<T extends number | bigint>(
 /** What `from` of a class of typed arrays reads from `source`, each value changed by `map`. */
 export function valuesFrom<U, T extends number | bigint>(
   source: Iterable<U>,
-  map?: (value: U, index: number) => T,
+  map: ((value: U, index: number) => T) | undefined,
+  convert: (value: U) => T,
 ): T[] {
   const values: T[] = [];
   let index = 0;
   // `map` can change what `source` holds: every value is read first.
   for (const value of [...source]) {
-    values.push(map === undefined ? retyped<U, T>(value) : map(value, index));
+    values.push(map === undefined ? convert(value) : map(value, index));
     index += 1;
   }
   return values;
 }
 
-/** The same for a `source` that has a length and is not iterable; `none` is the element of a place without one. */
+/** The same for a `source` that has a length and is not iterable. `convert` gets `undefined` for a place without a
+ * value. */
 export function valuesLike<U, T extends number | bigint>(
   source: Sized,
   map: ((value: U, index: number) => T) | undefined,
-  none: () => T,
+  convert: (value: U | undefined) => T,
 ): T[] {
   if (source instanceof TypedArray) {
-    return valuesFrom<U, T>(retyped<Sized, Iterable<U>>(source), map);
+    return valuesFrom<U, T>(retyped<Sized, Iterable<U>>(source), map, convert);
   }
   const values: T[] = [];
   let index = 0;
@@ -628,19 +642,32 @@ export function valuesLike<U, T extends number | bigint>(
     if (map !== undefined) {
       values.push(map(retyped<U | undefined, U>(value), index));
     } else {
-      values.push(value === undefined ? none() : retyped<U, T>(value));
+      values.push(convert(value));
     }
     index += 1;
   }
   return values;
 }
 
-/** What `undefined` is as a number. */
-export function noNumber(): number {
-  return NaN;
+/** `value` as an element of an array of numbers. */
+export function numberElement<U>(value: U): number {
+  if (typeof value === "bigint") {
+    throw new TypeError("Cannot convert a BigInt value to a number");
+  }
+  return toNumber(value);
 }
 
-/** `undefined` is no `bigint`. */
-export function noBigint(): bigint {
-  throw new TypeError("Cannot convert undefined to a BigInt");
+/** `value` as an element of an array of `bigint`: no number is one. */
+export function bigintElement<U>(value: U): bigint {
+  if (typeof value === "bigint") {
+    return value;
+  }
+  if (typeof value === "boolean") {
+    return value ? 1n : 0n;
+  }
+  if (typeof value === "number" || typeof value === "symbol" || value === undefined || value === null) {
+    throw new TypeError(`Cannot convert ${String(value)} to a BigInt`);
+  }
+  // A sum with a text asks an object for its primitive value.
+  return bigintFromString("" + value);
 }

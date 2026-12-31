@@ -333,9 +333,11 @@ pub fn lib_value(name: &str) -> bool {
 pub fn object_member(types: &mut Interner, name: &str) -> Option<TypeId> {
     match name {
         "toString" | "toLocaleString" => Some(function(types, &[], well_known::STRING)),
-        "valueOf" | "hasOwnProperty" | "isPrototypeOf" | "propertyIsEnumerable" | "constructor" => {
-            Some(well_known::ERROR)
+        "hasOwnProperty" | "propertyIsEnumerable" => {
+            let key = types.union(&[well_known::STRING, well_known::NUMBER, well_known::SYMBOL]);
+            Some(function(types, &[("v", key, false, false)], well_known::BOOLEAN))
         }
+        "valueOf" | "isPrototypeOf" | "constructor" => Some(well_known::ERROR),
         _ => None,
     }
 }

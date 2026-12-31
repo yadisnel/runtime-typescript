@@ -4,6 +4,6 @@ error[strict::generic-member]: the generic method 'first' of an object literal h
 2 |   first<T>(items: T[]): T | undefined {
   |   ^^^^^ 'first' takes type parameters
   |
-  = help: Write a class with the method, which can implement the interface, and make an object of it.
+  = help: Write a class with the method and make an object of it, or give a type to what holds the function, as in `const held: (value: number) => number = same`.
 
 1 error

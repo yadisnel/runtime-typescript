@@ -84,7 +84,7 @@ export class ArrayBuffer {
   #isResizable: boolean;
   #isDetached: boolean = false;
 
-  constructor(length: number, options?: { maxByteLength?: number }) {
+  constructor(length = 0, options?: { maxByteLength?: number }) {
     const size = toIndex(length, "array buffer length");
     const most = options?.maxByteLength;
     this.#isResizable = most !== undefined;
@@ -143,7 +143,8 @@ export class ArrayBuffer {
     return ArrayBuffer.withBytes$(made);
   }
 
-  resize(length: number): void {
+  resize(newLength?: number): void {
+    const length = newLength ?? 0;
     if (!this.#isResizable) {
       const error = new TypeError("The ArrayBuffer is not resizable");
       error.code = "ERR_NOT_RESIZABLE";

@@ -1,5 +1,6 @@
 //! `C.prototype` and `value.constructor`, which give an object that rt does not have (`strict::prototype`). What a
-//! program asks with them and rt knows stays: `value.constructor === C` and `Object.prototype.toString.call(value)`.
+//! program asks with them and rt knows stays: `value.constructor === C`, `Object.prototype.toString.call(value)` and
+//! `Object.prototype.hasOwnProperty.call(value, name)`.
 
 use rtc_swc::ast::{BinExpr, BinaryOp, Callee, Expr, MemberExpr, MemberProp};
 use rtc_swc::common::Spanned;
@@ -20,11 +21,15 @@ fn read<'e>(expr: &'e Expr, name: &str) -> Option<&'e MemberExpr> {
 pub(crate) fn rule(rules: &mut Rules<'_>, expr: &Expr) {
     match expr {
         Expr::Call(call) => {
-            if let Callee::Expr(callee) = &call.callee
-                && let Some(prototype) = tag_of(callee)
+            let Callee::Expr(callee) = &call.callee else { return };
+            if let Some(prototype) = tag_of(callee)
                 && rules.is_global(&prototype.obj, "Object")
             {
                 rules.settled.push(prototype.span);
+            }
+            if let Some((method, _)) = own_test(callee, |object| rules.is_global(object, "Object")) {
+                rules.settled.push(strip(&method.obj).span());
+                rules.inherited.asked.push(method.span);
             }
         }
         Expr::Bin(test) if matches!(test.op, BinaryOp::EqEqEq | BinaryOp::NotEqEq) => class_test(rules, test),
@@ -45,6 +50,21 @@ pub(crate) fn rule(rules: &mut Rules<'_>, expr: &Expr) {
 /// The `Object.prototype` of `Object.prototype.toString.call`.
 fn tag_of(callee: &Expr) -> Option<&MemberExpr> {
     read(&read(&read(callee, "call")?.obj, "toString")?.obj, "prototype")
+}
+
+/// The methods of every object that ask for a property of the object they are called on.
+pub(crate) const OWN_TESTS: [&str; 2] = ["hasOwnProperty", "propertyIsEnumerable"];
+
+/// The `Object.prototype.hasOwnProperty` of `Object.prototype.hasOwnProperty.call` and its name, or the same of
+/// `propertyIsEnumerable`; `{}` may be in the place of `Object.prototype`. `is_object` tells the global `Object`.
+pub(crate) fn own_test(callee: &Expr, is_object: impl Fn(&Expr) -> bool) -> Option<(&MemberExpr, &'static str)> {
+    let method = &read(callee, "call")?.obj;
+    let (member, name) = OWN_TESTS.iter().find_map(|name| Some((read(method, name)?, *name)))?;
+    let is_of_object = match strip(&member.obj) {
+        Expr::Object(object) => object.props.is_empty(),
+        object => read(object, "prototype").is_some_and(|prototype| is_object(&prototype.obj)),
+    };
+    is_of_object.then_some((member, name))
 }
 
 /// Notes the `value.constructor` of a comparison with a class.
@@ -75,7 +95,12 @@ fn is_class_value(rules: &Rules<'_>, ty: TypeId) -> bool {
 
 /// Whether `expr` is a class or a function, which have a `prototype` of their own.
 fn is_class(rules: &mut Rules<'_>, expr: &Expr) -> bool {
-    if matches!(strip(expr), Expr::Ident(name) if !rules.is_bound(name)) {
+    let is_global = match strip(expr) {
+        Expr::Ident(name) => !rules.is_bound(name),
+        Expr::Member(member) => rules.is_global(&member.obj, "Intl"),
+        _ => false,
+    };
+    if is_global {
         return true;
     }
     let Some(ty) = rules.type_of(expr) else { return false };

@@ -75,6 +75,11 @@ impl Checker {
         function.max(field.map_or(0, |(_, frames)| *frames))
     }
 
+    /// Whether what the code that declares `symbol` tells of it holds here.
+    pub(crate) fn reaches_here(&self, symbol: usize) -> bool {
+        self.frames_that_reach(symbol) == 0
+    }
+
     /// What `test` tells when it is `truthy` (or falsy).
     pub fn facts(&mut self, test: &Expr, truthy: bool) -> Vec<Fact> {
         match test {

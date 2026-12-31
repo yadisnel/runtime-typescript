@@ -50,6 +50,7 @@ impl Checker {
         } else {
             self.record_any(expr, source, target);
         }
+        self.record_function_value(expr, source, target);
         target
     }
 

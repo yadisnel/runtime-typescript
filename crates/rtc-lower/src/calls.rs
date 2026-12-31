@@ -533,6 +533,11 @@ impl FunctionCx<'_, '_> {
         }
         if let Some(Type::Array(element)) = params.get(plain) {
             out.push(self.rest_array(over, rest, element, arguments)?);
+        } else {
+            // No parameter takes them, as the `thisArg` of a function without a `this`: they only run.
+            for arg in rest {
+                self.expr(&arg.expr)?;
+            }
         }
         Ok(out)
     }

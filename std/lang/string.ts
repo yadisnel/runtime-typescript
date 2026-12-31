@@ -5,9 +5,12 @@
 // An index becomes a whole number when the runtime takes it, 0 for a NaN.
 
 import { comparedTexts } from "./intl.ts";
+import { elementsLike, type Sized } from "./iterator.ts";
 import {
   integer,
+  isList,
   localeChecked,
+  retyped,
   stringCharAt,
   stringCharCodeAt,
   stringCodePointAt,
@@ -30,6 +33,7 @@ import {
   stringToUpperCase,
   stringToWellFormed,
   stringTrim,
+  textOf,
 } from "./native.ts";
 
 /** Past the end of every string. */
@@ -52,6 +56,25 @@ export function fromCodePoint(...points: number[]): string {
   for (const point of points) {
     // A number with decimals is no code point, and neither is -1.
     text += stringFromCodePoint(integer(point) === point ? point : -1);
+  }
+  return text;
+}
+
+/** What a call that is not of a template gives: the texts of `template.raw` with one of `parts` after each but the last. */
+export function raw(
+  template: { readonly raw: readonly string[] | Sized },
+  ...parts: unknown[]
+): string {
+  const given = template.raw;
+  const texts = isList(given)
+    ? retyped<readonly string[] | Sized, readonly string[]>(given)
+    : elementsLike<string>(given);
+  let text = "";
+  for (let place = 0; place < texts.length; place += 1) {
+    text += textOf(texts[place]);
+    if (place < parts.length && place < texts.length - 1) {
+      text += textOf(parts[place]);
+    }
   }
   return text;
 }

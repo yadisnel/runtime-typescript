@@ -4,6 +4,14 @@ error[strict::inherited-member]: the object of 'apple' has no 'valueOf' of its o
 9 | console.log(apple.valueOf());
   |                   ^^^^^^^ only its type declares it
   |
-  = help: Write the method in the object or in its class.
+  = help: Write the method in the object or in its class, or ask for a property with `Object.hasOwn(value, name)`.
 
-1 error
+error[strict::inherited-member]: the objects of rt inherit no 'hasOwnProperty'
+  --> src/main.ts:10:19
+   |
+10 | console.log(apple.hasOwnProperty("price"));
+   |                   ^^^^^^^^^^^^^^ write 'Object.hasOwn(value, name)'
+   |
+   = help: Write the method in the object or in its class, or ask for a property with `Object.hasOwn(value, name)`.
+
+2 errors

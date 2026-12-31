@@ -25,19 +25,25 @@ impl Interner {
             && [Some(signature.ret), predicate, signature.this].into_iter().flatten().all(is_told)
     }
 
-    /// `signature` as the one of a function that is a value: any value goes where a type parameter was. None when its
-    /// code depends on the type arguments.
+    /// `signature` as the one of a function that is a value: what a type parameter extends goes where it was, or any
+    /// value. None when its code depends on the type arguments.
     pub fn as_value(&mut self, signature: &Signature) -> Option<Signature> {
         if !self.takes_any_argument(signature) {
             return None;
         }
         let any: Vec<(u32, TypeId)> = signature.type_params.iter().map(|own| (*own, well_known::UNKNOWN)).collect();
-        Some(self.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &any))
+        let stands = |own: &u32| {
+            let ty = self.constraint(*own).map(|ty| self.substitute(ty, &any));
+            (*own, ty.filter(|ty| *ty != well_known::NEVER).unwrap_or(well_known::UNKNOWN))
+        };
+        let stands: Vec<(u32, TypeId)> = signature.type_params.iter().map(stands).collect();
+        Some(self.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &stands))
     }
 
     /// Whether a function of type `ty` depends on its type arguments. One with overloads has one code that answers for all
     /// of them, with the constraints in the place of its type parameters.
-    fn needs_type_arguments(&self, ty: TypeId) -> bool {
+    #[must_use]
+    pub fn needs_type_arguments(&self, ty: TypeId) -> bool {
         self.members(ty).into_iter().any(|member| match self.get(member) {
             Type::Object { calls, .. } => matches!(calls.as_slice(), [only] if !self.takes_any_argument(only)),
             Type::Instance { generic, .. } if self.generic_body(*generic) != member => {

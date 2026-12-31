@@ -530,7 +530,7 @@ interface Int8ArrayConstructor {
   from(elements: Iterable<number>): Int8Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int8Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Int8Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int8Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int8Array<ArrayBuffer>;
 }
 declare var Int8Array: Int8ArrayConstructor;
 
@@ -605,7 +605,7 @@ interface Uint8ArrayConstructor {
   from(elements: Iterable<number>): Uint8Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint8Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Uint8Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint8Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint8Array<ArrayBuffer>;
   fromBase64(
     string: string,
     options?: {
@@ -678,7 +678,7 @@ interface Uint8ClampedArrayConstructor {
   from(elements: Iterable<number>): Uint8ClampedArray<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Uint8ClampedArray<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
 }
 declare var Uint8ClampedArray: Uint8ClampedArrayConstructor;
 
@@ -743,7 +743,7 @@ interface Int16ArrayConstructor {
   from(elements: Iterable<number>): Int16Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int16Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Int16Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int16Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int16Array<ArrayBuffer>;
 }
 declare var Int16Array: Int16ArrayConstructor;
 
@@ -808,7 +808,7 @@ interface Uint16ArrayConstructor {
   from(elements: Iterable<number>): Uint16Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint16Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Uint16Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint16Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint16Array<ArrayBuffer>;
 }
 declare var Uint16Array: Uint16ArrayConstructor;
 
@@ -873,7 +873,7 @@ interface Int32ArrayConstructor {
   from(elements: Iterable<number>): Int32Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int32Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Int32Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int32Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int32Array<ArrayBuffer>;
 }
 declare var Int32Array: Int32ArrayConstructor;
 
@@ -938,7 +938,7 @@ interface Uint32ArrayConstructor {
   from(elements: Iterable<number>): Uint32Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint32Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Uint32Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint32Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint32Array<ArrayBuffer>;
 }
 declare var Uint32Array: Uint32ArrayConstructor;
 
@@ -999,7 +999,7 @@ interface Float16ArrayConstructor {
   readonly BYTES_PER_ELEMENT: number;
   of(...items: number[]): Float16Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Float16Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
   from(elements: Iterable<number>): Float16Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
 }
@@ -1065,7 +1065,7 @@ interface Float32ArrayConstructor {
   from(elements: Iterable<number>): Float32Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float32Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Float32Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float32Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float32Array<ArrayBuffer>;
 }
 declare var Float32Array: Float32ArrayConstructor;
 
@@ -1130,7 +1130,7 @@ interface Float64ArrayConstructor {
   from(elements: Iterable<number>): Float64Array<ArrayBuffer>;
   from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float64Array<ArrayBuffer>;
   from(arrayLike: ArrayLike<number>): Float64Array<ArrayBuffer>;
-  from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float64Array<ArrayBuffer>;
+  from<T>(arrayLike: ArrayLike<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float64Array<ArrayBuffer>;
 }
 declare var Float64Array: Float64ArrayConstructor;
 
@@ -1286,6 +1286,7 @@ interface PromiseConstructor {
 declare var Promise: PromiseConstructor;
 
 interface String {
+  readonly [index: number]: string;
   [Symbol.iterator](): StringIterator<string>;
   toString(): string;
   charAt(pos: number): string;

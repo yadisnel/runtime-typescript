@@ -14,10 +14,13 @@ use rtc_types::codes::{CODES, STRICT_OFFICIAL};
 use rtc_types::{File, check};
 
 /// Rules of rt over programs that the official compiler takes. The programs of the corpus have them beside its errors.
-const ONLY_OF_RT: [&str; 5] = [
+const ONLY_OF_RT: [&str; 8] = [
     "strict::class-value",
     "strict::function-constant",
     "strict::generic-member",
+    "strict::global-object",
+    "strict::inherited-member",
+    "strict::method-write",
     "strict::tuple-as-array",
     "strict::tuple-size",
 ];

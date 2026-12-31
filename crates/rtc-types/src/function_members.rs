@@ -30,7 +30,8 @@ impl Interner {
                 let bound = self.bound(last);
                 Some(self.method(bound))
             }
-            ("call" | "apply" | "bind" | "prototype", _) => Some(well_known::ERROR),
+            // `arguments` and `caller` say who called it and with what: `strict::arguments` reports them.
+            ("call" | "apply" | "bind" | "prototype" | "arguments" | "caller", _) => Some(well_known::ERROR),
             _ => None,
         }
     }
@@ -42,8 +43,8 @@ impl Interner {
     /// The signatures of `bind`: one for each number of arguments that a call can give before the function has them
     /// all.
     fn bound(&mut self, signature: &Signature) -> Vec<Signature> {
-        let this = receiver(signature);
         let own = self.without_type_params(signature);
+        let this = receiver(&own);
         let whole = self.method(vec![Signature { this: None, ..own.clone() }]);
         let mut out = vec![called(this.clone(), Vec::new(), whole)];
         for count in 1..=own.params.len() {

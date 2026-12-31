@@ -20,6 +20,7 @@ import {
   integer,
   isArrayValue,
   localTextOf,
+  retyped,
   stringJoin,
   textOf,
   toNumber,
@@ -72,6 +73,14 @@ export function fromLength<T, U>(
   for (const value of elementsLike<T>(items)) {
     out.push(change(value, index));
     index += 1;
+  }
+  return out;
+}
+
+export function fromLength$1<T>(items: Sized): T[] {
+  const out: T[] = [];
+  for (const value of elementsLike<T>(items)) {
+    out.push(retyped<T | undefined, T>(value));
   }
   return out;
 }
@@ -288,9 +297,14 @@ export function keys<T>(self: readonly T[]): Iterator<number> {
   return new ListKeys<T>(self);
 }
 
-export function lastIndexOf<T>(self: readonly T[], value: T, from?: number): number {
+export function lastIndexOf$1<T>(self: readonly T[], value: T): number {
+  return lastIndexOf(self, value, self.length - 1);
+}
+
+/** `undefined` is the place 0. */
+export function lastIndexOf<T>(self: readonly T[], value: T, from: number | undefined): number {
   const length = self.length;
-  const start = from === undefined ? length - 1 : integer(from);
+  const start = integer(from ?? 0);
   for (
     let index = start < 0 ? length + start : start < length ? start : length - 1;
     index >= 0;
@@ -446,10 +460,15 @@ function removed(count: number, start: number, length: number): number {
   return whole < length - start ? whole : length - start;
 }
 
-export function splice<T>(self: T[], start: number, removing: number, ...items: T[]): T[] {
+export function splice<T>(
+  self: T[],
+  start: number,
+  removing: number | undefined,
+  ...items: T[]
+): T[] {
   const length = self.length;
   const from = position(start, length);
-  const taken = removed(removing, from, length);
+  const taken = removed(removing ?? 0, from, length);
   const out = slice(self, from, from + taken);
   const rest = slice(self, from + taken);
   self.length = from;
@@ -473,7 +492,7 @@ export function toReversed<T>(self: readonly T[]): T[] {
 export function toSpliced<T>(
   self: readonly T[],
   start: number,
-  removing: number,
+  removing: number | undefined,
   ...items: T[]
 ): T[] {
   const copied = slice(self);
@@ -591,8 +610,8 @@ export function sort$0<T>(self: T[]): T[] {
   return rewritten(self, orderedByText(self));
 }
 
-export function sort<T>(self: T[], compare: (a: T, b: T) => number): T[] {
-  return rewritten(self, ordered(self, compare));
+export function sort<T>(self: T[], compare: ((a: T, b: T) => number) | undefined): T[] {
+  return rewritten(self, toSorted(self, compare));
 }
 
 export function toSorted$0<T>(self: readonly T[]): T[] {
@@ -642,8 +661,11 @@ export function toString<T>(self: readonly T[]): string {
   return join(self);
 }
 
-export function toSorted<T>(self: readonly T[], compare: (a: T, b: T) => number): T[] {
-  return ordered(self, compare);
+export function toSorted<T>(
+  self: readonly T[],
+  compare: ((a: T, b: T) => number) | undefined,
+): T[] {
+  return compare === undefined ? orderedByText(self) : ordered(self, compare);
 }
 
 export function values<T>(self: readonly T[]): Iterator<T> {

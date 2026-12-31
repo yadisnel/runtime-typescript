@@ -1234,6 +1234,22 @@ impl Interner {
         !own.is_empty() && own.iter().map(|p| &p.name).eq(other.iter().map(|p| &p.name))
     }
 
+    /// Whether the object type `object` has the members of the reference `list`, with properties named by numbers for its
+    /// index signature: `{ length: 1, 0: "a" }` is an `ArrayLike<string>`.
+    pub(crate) fn has_elements_of(&mut self, object: TypeId, list: TypeId) -> bool {
+        let opened = self.expand(list);
+        let (Type::Object { properties: own, .. }, Type::Object { properties: wanted, .. }) =
+            (self.get(object), self.get(opened))
+        else {
+            return false;
+        };
+        let has = |name: &str| match name {
+            NUMBER_INDEX_KEY => own.iter().any(|p| crate::enum_constants::is_number_name(&p.name)),
+            name => own.iter().any(|p| p.name == name),
+        };
+        wanted.iter().any(|p| p.name == NUMBER_INDEX_KEY) && wanted.iter().all(|p| has(&p.name))
+    }
+
     /// Whether the reference `source` opens into an object with each of the members of the reference `wanted`.
     pub(crate) fn has_each_member_of(&mut self, source: TypeId, wanted: TypeId) -> bool {
         let (source, wanted) = (self.expand(source), self.expand(wanted));

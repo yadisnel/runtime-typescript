@@ -7,3 +7,4 @@ interface Priced {
 const apple: Priced = { price: 2 };
 
 console.log(apple.valueOf());
+console.log(apple.hasOwnProperty("price"));

@@ -87,6 +87,8 @@ pub(crate) struct Rules<'a> {
     pub module_names: Vec<Span>,
     /// The reads of `globalThis`, of a method, of a `prototype` or of a `constructor` that rt has where they are.
     pub settled: Vec<Span>,
+    /// The functions that an expression calls, tags with, decorates with or takes a member of.
+    pub used_functions: Vec<Span>,
     /// The functions of the program, for the `length` and the `name` of one.
     pub functions_told: &'a std::cell::OnceCell<Functions<'a>>,
     /// What `strict::inherited-member` knows of the module.
@@ -118,6 +120,7 @@ impl<'a> Rules<'a> {
             filled_arrays: Vec::new(),
             module_names: Vec::new(),
             settled: Vec::new(),
+            used_functions: Vec::new(),
             functions_told,
             inherited: crate::inherited_members::Known::default(),
             satisfies: 0,
@@ -247,6 +250,7 @@ impl<'a> Rules<'a> {
                 }
             }
             Stmt::With(with) => {
+                crate::global_values::settle(self, &with.obj);
                 let end = self.after_paren(with.obj.span().hi);
                 let message = "'with' hides which object a name comes from".to_owned();
                 self.emit("strict::with", offset(with.span.lo), end, message, "'with' statement".to_owned());
@@ -536,6 +540,7 @@ impl<'a> Visit<'a> for Rules<'a> {
                 self.unique_symbol_constants(var);
                 crate::class_values::declared(self, var);
                 crate::inherited_members::note_constants(self, var);
+                var.decls.iter().for_each(|declarator| crate::global_values::pattern_rule(self, declarator));
             }
             Decl::Fn(function) => {
                 self.function_names.push(function.ident.sym.to_string());
@@ -594,6 +599,8 @@ impl<'a> Visit<'a> for Rules<'a> {
     }
 
     fn class(&mut self, class: &'a Class) {
+        crate::generic_reads::note_decorators(self, class);
+        crate::method_writes::field_rule(self, class);
         for member in &class.body {
             if let rtc_swc::ast::ClassMember::TsIndexSignature(signature) = member {
                 // The typed arrays of `std/lang/` have elements, which the compiler reads by their index.

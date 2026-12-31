@@ -14,7 +14,7 @@ use rtc_syntax::walk_mut::change_expressions;
 
 use crate::classes::prop_name;
 use crate::global_object::text;
-use crate::intern::{Interner, Type, TypeId, well_known};
+use crate::intern::{Interner, Type, TypeId, is_construct_key, well_known};
 use crate::ir::{ModuleIr, Program};
 use crate::strict_rules::{Rules, assigned_member, strip};
 use crate::walk::{Visit, walk_constructor, walk_decl, walk_expr, walk_item, walk_module};
@@ -24,6 +24,61 @@ const HOPS: usize = 16;
 
 /// The name of what `export default` has without one.
 const DEFAULT: &str = "default";
+
+/// The classes and the functions of the global scope that a program reads by their names, each with its `length`.
+const GLOBALS: [(&str, usize); 45] = [
+    ("AggregateError", 2),
+    ("Array", 1),
+    ("ArrayBuffer", 1),
+    ("BigInt", 1),
+    ("BigInt64Array", 3),
+    ("BigUint64Array", 3),
+    ("Boolean", 1),
+    ("DataView", 1),
+    ("Date", 7),
+    ("Error", 1),
+    ("EvalError", 1),
+    ("FinalizationRegistry", 1),
+    ("Float16Array", 3),
+    ("Float32Array", 3),
+    ("Float64Array", 3),
+    ("Function", 1),
+    ("Int16Array", 3),
+    ("Int32Array", 3),
+    ("Int8Array", 3),
+    ("Iterator", 0),
+    ("Map", 0),
+    ("Number", 1),
+    ("Object", 1),
+    ("Promise", 1),
+    ("Proxy", 2),
+    ("RangeError", 1),
+    ("ReferenceError", 1),
+    ("RegExp", 2),
+    ("Set", 0),
+    ("String", 1),
+    ("Symbol", 0),
+    ("SyntaxError", 1),
+    ("TypeError", 1),
+    ("URIError", 1),
+    ("Uint16Array", 3),
+    ("Uint32Array", 3),
+    ("Uint8Array", 3),
+    ("Uint8ClampedArray", 3),
+    ("WeakMap", 0),
+    ("WeakRef", 1),
+    ("WeakSet", 0),
+    ("isFinite", 1),
+    ("isNaN", 1),
+    ("parseFloat", 1),
+    ("parseInt", 2),
+];
+
+/// What the global `name` says of itself.
+fn of_global(name: &str) -> Option<Told> {
+    let (_, length) = GLOBALS.iter().find(|(known, _)| *known == name)?;
+    Some(Told { name: name.to_owned(), length: *length })
+}
 
 /// What a function says of itself.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -237,7 +292,8 @@ impl<'a> Functions<'a> {
     fn told(&self, (program, types): (&Program, &mut Interner), file: usize, expr: &Expr, hops: usize) -> Option<Told> {
         match strip(expr) {
             Expr::Ident(name) => {
-                let symbol = &program.symbols[program.target_of(program.symbol_of(file, name)?)];
+                let Some(symbol) = program.symbol_of(file, name) else { return of_global(&name.sym) };
+                let symbol = &program.symbols[program.target_of(symbol)];
                 if symbol.decl == DUMMY_SP {
                     return self.defaults.get(&symbol.file).cloned();
                 }
@@ -347,7 +403,8 @@ fn is_function_without(types: &mut Interner, ty: TypeId, name: &str) -> bool {
     let ty = types.expand(ty);
     match types.get(ty).clone() {
         Type::Object { calls, properties } => {
-            !calls.is_empty() && properties.iter().all(|property| property.name != name)
+            let is_function = !calls.is_empty() || properties.iter().any(|property| is_construct_key(&property.name));
+            is_function && properties.iter().all(|property| property.name != name)
         }
         Type::Union(members) => members.into_iter().all(|member| is_function_without(types, member, name)),
         _ => false,

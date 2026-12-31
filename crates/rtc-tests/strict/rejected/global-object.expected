@@ -6,4 +6,12 @@ error[strict::global-object]: 'globalThis' as a value has members that only runs
   |
   = help: Name the global: `Math`, or `globalThis.Math`.
 
-1 error
+error[strict::global-object]: no value holds the global 'Math'
+ --> src/main.ts:4:24
+  |
+4 | const clock: unknown = Math;
+  |                        ^^^^ name one of its members, as 'Math.max'
+  |
+  = help: Name the global: `Math`, or `globalThis.Math`.
+
+2 errors

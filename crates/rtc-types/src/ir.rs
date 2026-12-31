@@ -289,6 +289,8 @@ pub(crate) struct Tables {
     kinds: HashMap<(usize, Span), Vec<KindCall>>,
     /// Whether one of them, or a write of `length`, may be of an array seen as an object.
     has_called_lists: bool,
+    /// Whether a list that began empty is read somewhere as one of fewer types than it holds in the end.
+    pub(crate) has_narrow_lists: bool,
     contexts: HashMap<(usize, Span), TypeId>,
     /// The types of the functions with a body that have overloads, by the span of the function.
     implementations: HashMap<(usize, Span), TypeId>,
@@ -1125,6 +1127,13 @@ impl Program {
             current = self.classes[c].base;
         }
         false
+    }
+
+    /// Whether a list that began empty is read somewhere as one of fewer types than it holds in the end, so that the read
+    /// of one of its elements may throw.
+    #[must_use]
+    pub fn has_narrow_lists(&self) -> bool {
+        self.tables.has_narrow_lists
     }
 
     /// The instantiation made at the call of `file` at `span`, if any.

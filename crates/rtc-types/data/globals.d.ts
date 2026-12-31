@@ -216,8 +216,10 @@ interface ObjectConstructor {
   setPrototypeOf(o: any, proto: object | null): any;
   values<T>(o: { [s: string]: T; } | ArrayLike<T>): T[];
   values<T extends object>(o: T): T[keyof T][];
+  values(o: number | boolean | bigint | symbol): unknown[];
   entries<T>(o: { [s: string]: T; } | ArrayLike<T>): [string, T][];
   entries<T extends object>(o: T): [string, T[keyof T]][];
+  entries(o: number | boolean | bigint | symbol): [string, unknown][];
   getOwnPropertyDescriptors<T>(o: T): { [P in keyof T]: TypedPropertyDescriptor<T[P]>; } & { [x: string]: PropertyDescriptor; };
   fromEntries<T = any>(entries: Iterable<readonly [PropertyKey, T]>): { [k: string]: T; };
   fromEntries(entries: Iterable<readonly any[]>): any;

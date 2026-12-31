@@ -55,6 +55,11 @@ impl Checker {
         }
     }
 
+    /// Notes that a function that runs later reads the variable `index`, which may hold then what later code gives it.
+    pub(crate) fn note_read_of_later(&mut self, index: usize) {
+        self.declared.untyped_reads.changed.insert(index);
+    }
+
     /// Notes that `taker` gets the value of `expr`; whether it is one of these reads.
     pub(crate) fn note_taker(&mut self, expr: &Expr, taker: Taker) -> bool {
         let Expr::Ident(name) = crate::flow::unparenthesized(expr) else { return false };

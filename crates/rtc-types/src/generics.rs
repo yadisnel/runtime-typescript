@@ -1155,7 +1155,9 @@ impl Checker {
             (Type::Object { calls: a, .. }, Type::Object { calls: b, .. }) => a.is_empty() == b.is_empty(),
             (Type::Object { .. }, Type::Instance { .. }) => self.types.has_members_of(shape, source),
             (Type::Array { .. } | Type::Tuple { .. }, Type::Array { .. } | Type::Tuple { .. }) => true,
-            (Type::Instance { .. }, Type::Object { .. }) => self.types.has_members_of(source, shape),
+            (Type::Instance { .. }, Type::Object { .. }) => {
+                self.types.has_members_of(source, shape) || self.types.has_elements_of(source, shape)
+            }
             (Type::Instance { .. }, Type::Instance { .. }) => self.types.has_each_member_of(source, shape),
             _ => false,
         }

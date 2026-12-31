@@ -480,6 +480,9 @@ export function iteratorOf<T>(self: Iterable<T>): AnyIterator<T> {
   return listedLength(self) < 0 ? self[Symbol.iterator]() : new Listed<T>(self);
 }
 
+/** The most elements that an array has. */
+const MOST_ELEMENTS = 4294967295;
+
 /** Something with a length and a property for each of its places, which is not iterable. */
 export interface Sized {
   readonly length: number;
@@ -490,6 +493,9 @@ export function elementsLike<T>(items: Sized): (T | undefined)[] {
   const keys = keysOf(items);
   const values: unknown[] = valuesOf(items);
   const length = integer(items.length);
+  if (length > MOST_ELEMENTS) {
+    throw new RangeError(`Invalid array length: ${length}`);
+  }
   const out: (T | undefined)[] = [];
   for (let index = 0; index < length; index += 1) {
     const at = placeOf(keys, index);

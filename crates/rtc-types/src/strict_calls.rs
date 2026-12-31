@@ -41,14 +41,22 @@ fn loose_rule(rules: &mut Rules<'_>, binary: &BinExpr) {
     rules.emit_at("strict::loose-equality", binary.span, message, "loose comparison".to_owned());
 }
 
-/// The rules that look at one expression.
-pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
+/// The rules about what a name or a member that `expr` reads is.
+fn read_rules(rules: &mut Rules<'_>, expr: &Expr) {
     crate::any_use::any_rule(rules, expr);
     crate::global_object::rule(rules, expr);
+    crate::global_values::rule(rules, expr);
     crate::class_reads::rule(rules, expr);
     crate::detached::rule(rules, expr);
     crate::class_values::rule(rules, expr);
     crate::inherited_members::rule(rules, expr);
+    crate::missing_names::shared_rule(rules, expr);
+    crate::generic_reads::rule(rules, expr);
+}
+
+/// The rules that look at one expression.
+pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
+    read_rules(rules, expr);
     match expr {
         Expr::Call(call) => call_rules(rules, call),
         Expr::New(new) => {
@@ -73,6 +81,7 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             crate::tuple_rules::assign_rule(rules, &assign.left);
             if let Some(member) = assigned_member(&assign.left) {
                 assign_rules(rules, member, assign.span);
+                crate::method_writes::assign_rule(rules, member);
             }
         }
         Expr::Member(member) => {
@@ -179,15 +188,27 @@ fn global_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) -> b
 
 /// Calls of `Object.assign`, of the prototype functions of `Object`, of `Reflect` and of `Proxy.revocable`.
 fn object_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) {
-    if is_global_member(rules, callee, "Object", "assign") {
+    if is_global_member(rules, callee, "Object", crate::assigned::ASSIGN) {
+        if let Some(list) = call.args.iter().find(|arg| arg.spread.is_some()) {
+            let message = "'Object.assign' with a list of objects gives fields that no type says".to_owned();
+            rules.emit_at("strict::object-assign", list.expr.span(), message, "a list of objects".to_owned());
+            return;
+        }
         let onto = call.args.first().map(|a| strip(&a.expr));
-        if !matches!(onto, Some(Expr::Object(_))) {
+        if let ([_], Some(Expr::Object(_))) = (call.args.as_slice(), onto) {
+            let message = "'Object.assign' with one object copies nothing to it".to_owned();
+            rules.emit_at("strict::object-assign", call.span, message, "write the object alone".to_owned());
+        } else if !matches!(onto, Some(Expr::Object(_))) {
             let label = onto.map_or_else(
                 || "assigns onto an object".to_owned(),
                 |e| format!("assigns onto '{}'", rules.source(e.span())),
             );
             let message = "'Object.assign' writes fields onto an existing object".to_owned();
             rules.emit_at("strict::object-assign", call.span, message, label);
+        } else {
+            for source in &call.args[1..] {
+                spread_rule(rules, &source.expr, source.expr.span());
+            }
         }
     } else if is_global_member(rules, callee, "Object", "setPrototypeOf") {
         prototype(rules, call.span);
@@ -325,6 +346,18 @@ fn assign_rules(rules: &mut Rules<'_>, member: &MemberExpr, assign: Span) {
     }
 }
 
+/// `f.arguments` and `f.caller` of a function, which say how it was called.
+fn call_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
+    let MemberProp::Ident(name) = &member.prop else { return };
+    let is_of_call = matches!(&*name.sym, "arguments" | "caller");
+    let has_none = rules.type_of(&Expr::Member(member.clone())) == Some(well_known::ERROR);
+    let Some(object) = rules.type_of(&member.obj).filter(|_| is_of_call && has_none) else { return };
+    if crate::detached::is_function(&mut rules.program.types.clone(), object) {
+        let message = format!("a function does not have the '{}' of its last call", name.sym);
+        rules.emit_at("strict::arguments", name.span, message, format!("'{}'", name.sym));
+    }
+}
+
 /// A read of `__proto__`.
 fn member_rules(rules: &mut Rules<'_>, member: &MemberExpr) {
     if matches!(&member.prop, MemberProp::Ident(p) if &*p.sym == "__proto__") {
@@ -333,6 +366,7 @@ fn member_rules(rules: &mut Rules<'_>, member: &MemberExpr) {
     if let (true, MemberProp::Ident(name)) = (rules.is_global(&member.obj, "globalThis"), &member.prop) {
         named_rule(rules, &name.sym, member.span);
     }
+    call_rule(rules, member);
     annex_b::member_rule(rules, member);
     crate::tuple_rules::member_rule(rules, member);
     crate::module_values::member_rule(rules, member);
@@ -521,26 +555,52 @@ fn object_rules(rules: &mut Rules<'_>, expr: &Expr, object: &rtc_swc::ast::Objec
     }
 }
 
+/// Reports a spread of `expr`, an object of a class of the library with methods, as a `Map`: its members are of the class.
+/// The fields of an error are of its own, and an interface without methods, as `CryptoKey`, may be a literal.
+fn library_spread(rules: &mut Rules<'_>, expr: &Expr, span: Span) {
+    let Some(ty) = rules.type_of(expr) else { return };
+    let program = rules.program;
+    let types = rules.scratch.get_or_insert_with(|| program.types.clone());
+    let named = crate::detached::holders(types, ty).into_iter().find_map(|ty| {
+        let (interface, _) = program.library_interface_in(types, ty)?;
+        let is_class = |class: &&crate::ir::ClassIr| class.name == interface && program.is_core(class.file);
+        let class = program.classes.iter().find(is_class)?;
+        let members = types.object_properties(class.instance).unwrap_or_default();
+        // A program cannot name the members of the library that end in `$`.
+        let is_shared = |member: &&crate::intern::Property| {
+            member.place == crate::intern::Place::Prototype && !member.name.ends_with('$')
+        };
+        let mut shared = members.iter().filter(is_shared);
+        let has_methods = shared.any(|member| crate::detached::is_function(types, member.ty));
+        (has_methods && class.name != crate::method_writes::ITERATOR && !program.declares_errors(class.file))
+            .then(|| class.name.clone())
+    });
+    if let Some(name) = named {
+        let message = format!("the members of a '{name}' are of its class, and a spread copies none");
+        let label = format!("spread of '{}'", rules.source(expr.span()));
+        rules.emit_at("strict::object-spread", span, message, label);
+    }
+}
+
 /// A spread of a value whose type is a type parameter or `unknown` (`strict::object-spread`).
 fn spread_rules(rules: &mut Rules<'_>, object: &rtc_swc::ast::ObjectLit) {
     for prop in &object.props {
         let rtc_swc::ast::PropOrSpread::Spread(spread) = prop else { continue };
         let span = Span { lo: spread.dot3_token.lo, hi: spread.expr.span().hi };
-        crate::class_values::spread(rules, &spread.expr, span);
-        let Some(ty) = rules.type_of(&spread.expr) else { continue };
-        let of = match rules.program.types.get(ty) {
-            Type::Param(_) => format!("of the type parameter '{}'", rules.program.types.display(ty)),
-            Type::Unknown => "of type 'unknown'".to_owned(),
-            _ => continue,
-        };
-        let label = format!("spread of '{}', {of}", rules.source(spread.expr.span()));
-        let message = "the object spread has no known type".to_owned();
-        rules.emit(
-            "strict::object-spread",
-            offset(spread.dot3_token.lo),
-            offset(spread.expr.span().hi),
-            message,
-            label,
-        );
+        spread_rule(rules, &spread.expr, span);
     }
+}
+
+/// The same for `expr`, whose properties the object of `...expr` or of `Object.assign` gets, reported at `span`.
+fn spread_rule(rules: &mut Rules<'_>, expr: &Expr, span: Span) {
+    crate::class_values::spread(rules, expr, span);
+    library_spread(rules, expr, span);
+    let Some(ty) = rules.type_of(expr) else { return };
+    let of = match rules.program.types.get(ty) {
+        Type::Param(_) => format!("of the type parameter '{}'", rules.program.types.display(ty)),
+        Type::Unknown => "of type 'unknown'".to_owned(),
+        _ => return,
+    };
+    let label = format!("spread of '{}', {of}", rules.source(expr.span()));
+    rules.emit_at("strict::object-spread", span, "the object spread has no known type".to_owned(), label);
 }

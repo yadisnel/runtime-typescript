@@ -4,3 +4,4 @@ function count(): number {
 }
 
 console.log(count());
+console.log(count.caller);

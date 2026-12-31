@@ -66,7 +66,7 @@ export function parseFloat(text: string): number {
 }
 
 export function parseInt(text: string, radix?: number): number {
-  return numberParseInt(text, radix ?? 0);
+  return numberParseInt(text, (radix ?? 0) | 0);
 }
 
 export function toExponential(self: number, digits?: number): string {

@@ -172,12 +172,27 @@ impl Checker {
             return;
         }
         let both = self.generic_given(ty, expected).or_else(|| self.generic_class_given(ty, expected));
-        let Some((given, context)) = both else { return };
+        let Some((given, context)) = both else { return self.record_for_any(value, ty, expected) };
         let mut told = self.told_by_parameters(&given, &context);
         let untold = |param: &u32| told.iter().all(|(known, _)| known != param);
         let open: Vec<u32> = given.type_params.iter().copied().filter(untold).collect();
         self.infer(given.ret, context.ret, &open, &mut told);
         let arguments = self.with_constraints(&given, &told);
+        self.record_value_arguments(value, &arguments);
+    }
+
+    /// Records the type arguments of a generic function that depends on them given where any value goes: what each one
+    /// extends, or `unknown`.
+    fn record_for_any(&mut self, value: &Expr, ty: TypeId, expected: TypeId) {
+        if self.types.expand(expected) != well_known::UNKNOWN || !self.types.needs_type_arguments(ty) {
+            return;
+        }
+        let Some(given) = self.lone_function(ty).filter(|s| !s.type_params.is_empty()) else { return };
+        let arguments = self.with_constraints(&given, &Vec::new());
+        self.record_value_arguments(value, &arguments);
+    }
+
+    fn record_value_arguments(&mut self, value: &Expr, arguments: &[(u32, TypeId)]) {
         let parameters = arguments.iter().map(|(param, _)| self.type_param(*param).name.clone()).collect();
         // A literal needs no code of its own.
         let arguments = arguments.iter().map(|(_, ty)| self.types.widen(*ty)).collect();

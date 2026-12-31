@@ -21,6 +21,9 @@ use crate::walk::{Visit, walk_expr, walk_pat};
 /// Where the spans of the functions made here end: past any text, so that no function of the program has the same one.
 const MADE: u32 = 1 << 31;
 
+/// The functions of `Object` that give all the properties of a value.
+const LISTINGS: [&str; 4] = ["entries", "getOwnPropertyNames", "keys", "values"];
+
 /// What a program does with members, whatever the object is.
 #[derive(Default)]
 pub(crate) struct MemberNames {
@@ -31,6 +34,8 @@ pub(crate) struct MemberNames {
     /// The places of the names that are no values: what a call calls, the tag of a template, or the object of
     /// a member.
     pub in_place: HashSet<Span>,
+    /// Whether it lists the properties of a value, as `Object.keys` does, which reads every name.
+    pub lists: bool,
 }
 
 /// Finds them in a module.
@@ -48,6 +53,8 @@ impl NamedMembers<'_> {
             return;
         }
         let Some(name) = written_name(member) else { return };
+        let is_of_object = matches!(unparenthesized(&member.obj), Expr::Ident(object) if &*object.sym == "Object");
+        self.names.lists |= is_of_object && LISTINGS.contains(&name.as_str());
         if is_written {
             self.names.written.insert(name.clone());
         }

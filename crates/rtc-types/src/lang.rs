@@ -5,9 +5,9 @@
 use std::collections::HashMap;
 
 use rtc_swc::ast::{
-    CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, Lit, MemberExpr, MemberProp, Module, ModuleDecl,
-    ModuleItem, NewExpr, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt, TaggedTpl, Tpl,
-    TplElement, TsEntityName, TsType,
+    CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, IdentName, Lit, MemberExpr, MemberProp, Module,
+    ModuleDecl, ModuleItem, NewExpr, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt,
+    TaggedTpl, Tpl, TplElement, TsEntityName, TsType,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk_mut::change_expressions;
@@ -94,6 +94,9 @@ const RETURNED: &str = "Returned";
 
 /// The name of the member that `new` calls.
 const NEW: &str = "new";
+
+/// The classes whose objects wrap a value: `new String(value)` is `String(value)` (JD-138).
+const WRAPPERS: [&str; 3] = ["Boolean", "Number", "String"];
 
 /// The member that `Array.from` calls for something with a length that is not iterable.
 const FROM_LENGTH: &str = "fromLength";
@@ -244,6 +247,7 @@ pub(crate) fn link(program: &mut Program) {
     let constants = crate::arities::constants(program);
     let mut modules = program.take_modules();
     crate::global_object::change(program, &mut modules);
+    crate::global_values::change(program, &mut modules);
     crate::arities::change(program, &mut modules, &constants);
     crate::detached::change(program, &mut modules);
     crate::lazy_imports::change(program, &mut modules);
@@ -355,9 +359,15 @@ fn forwarded(program: &Program, file: usize, function: &Function) -> Option<Nati
     program.declares_natives(info.file).then_some(native)
 }
 
+/// The text of a template as it is written, with the end of each line as `\n`.
+#[must_use]
+pub fn written_text(raw: &str) -> String {
+    raw.replace("\r\n", "\n").replace('\r', "\n")
+}
+
 /// The template of `tagged` with its texts as they are written, which is what `String.raw` gives.
 fn as_written(tagged: &TaggedTpl) -> Tpl {
-    let text = |quasi: &TplElement| TplElement { cooked: Some(quasi.raw.clone().into()), ..quasi.clone() };
+    let text = |quasi: &TplElement| TplElement { cooked: Some(written_text(&quasi.raw).into()), ..quasi.clone() };
     Tpl { span: tagged.span, exprs: tagged.tpl.exprs.clone(), quasis: tagged.tpl.quasis.iter().map(text).collect() }
 }
 
@@ -378,6 +388,12 @@ impl Calls<'_> {
         if let Some(change) = self.of_intl(expr, given) {
             *expr = change;
         }
+        if let (Expr::Call(call), Some(given)) = (&*expr, given)
+            && let Some(literal) = crate::assigned::literal(call, |object| self.global(object) == Some("Object"))
+        {
+            *expr = Expr::Object(literal);
+            self.program.set_type(self.file, expr, given);
+        }
         match expr {
             Expr::Call(call) => self.call(call, given),
             Expr::OptChain(chain) => self.chain(chain, given),
@@ -391,6 +407,15 @@ impl Calls<'_> {
                 let template = Expr::Tpl(as_written(tagged));
                 self.program.set_type(self.file, &template, well_known::STRING);
                 *expr = template;
+            }
+            Expr::New(new) if self.global(&new.callee).is_some_and(|name| WRAPPERS.contains(&name)) => {
+                let (callee, args) = (Callee::Expr(new.callee.clone()), new.args.take().unwrap_or_default());
+                let mut call = CallExpr { span: new.span, ctxt: new.ctxt, callee, args, type_args: None };
+                self.call(&mut call, given);
+                *expr = Expr::Call(call);
+                if let Some(given) = given {
+                    self.program.set_type(self.file, expr, given);
+                }
             }
             Expr::New(new) => {
                 if let Some(call) = self.construction(new, given) {
@@ -521,13 +546,28 @@ impl Calls<'_> {
         self.used.extend(self.classes.read(self.program, self.file, name));
     }
 
+    /// Makes the callee of `Object.prototype.hasOwnProperty.call(value, name)` the function of `Object` that asks it.
+    fn own_test(&self, call: &mut CallExpr) {
+        let Callee::Expr(callee) = &mut call.callee else { return };
+        let is_object = |object: &Expr| self.global(object) == Some("Object");
+        let Some((method, name)) = crate::class_reads::own_test(callee, is_object) else { return };
+        let span = method.span;
+        let function = if name == "hasOwnProperty" { "hasOwn" } else { name };
+        let named = |name: &str| IdentName { span, sym: name.into() };
+        let prop = MemberProp::Ident(named(function));
+        let member = MemberExpr { span, obj: Box::new(Expr::Ident(named("Object").into())), prop };
+        **callee = Expr::Member(member);
+    }
+
     fn call(&mut self, call: &mut CallExpr, given: Option<TypeId>) {
         self.regexp_call(call);
+        crate::bound_callbacks::bind(self.program, self.file, call);
         let is_plain = call.args.iter().all(|arg| arg.spread.is_none());
         if let Callee::Expr(callee) = &mut call.callee {
             self.classes.choose_from(self.program, self.file, (callee, &call.args));
             self.choose_method(callee, is_plain.then_some(call.args.len()), (call.span, given));
         }
+        self.own_test(call);
         let Callee::Expr(callee) = &call.callee else { return };
         if let Some((name, length)) = self.filled(callee, &call.args, (call.span, given)) {
             call.args.insert(0, length);
@@ -893,7 +933,7 @@ impl Calls<'_> {
     }
 
     /// The name of the global of the library that `expr` is.
-    fn global<'e>(&self, expr: &'e Expr) -> Option<&'e str> {
+    pub(crate) fn global<'e>(&self, expr: &'e Expr) -> Option<&'e str> {
         let Expr::Ident(name) = unparenthesized(expr) else { return None };
         self.program.symbol_of(self.file, name).is_none().then_some(&*name.sym)
     }
