@@ -15,8 +15,9 @@ use rtc_cranelift::ir::{
 use rtc_cranelift::module::{DataId, FuncId, Module as _};
 use rtc_cranelift::{Context, MachBufferFinalized, MachExceptionHandler};
 use rtc_ir::cfg::Cfg;
+use rtc_ir::inst::ConvertOp;
 use rtc_ir::typing::Typing;
-use rtc_ir::{ConvertOp, Edge, Function, Inst, Op, Span, Type, Value};
+use rtc_ir::{Edge, Function, Inst, Op, Span, Type, Value};
 
 use crate::object::{At as _, ModuleCx, clif};
 use crate::variables;
