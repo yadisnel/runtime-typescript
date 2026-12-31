@@ -3,7 +3,7 @@ import { session } from "rt:auth";
 import { Bytes } from "rt:bytes";
 import { LruCache } from "rt:cache";
 import { HashMap } from "rt:collections";
-import { env } from "rt:config";
+import { defineConfig, env, loadConfig } from "rt:config";
 import { base64 } from "rt:encoding";
 import { Ctx } from "rt:http";
 import { defineMessages } from "rt:i18n";
@@ -11,7 +11,7 @@ import { log } from "rt:log";
 import { metrics } from "rt:metrics";
 import { i32 } from "rt:num";
 import { format, re } from "rt:text";
-import { formatHttpDate, Timestamp, ZonedDateTime } from "rt:time";
+import { Duration, formatHttpDate, Timestamp, ZonedDateTime } from "rt:time";
 import { trace } from "rt:trace";
 
 const ROUNDS = 7;
@@ -165,6 +165,70 @@ function silent(calls: number): number {
   return right;
 }
 
+const VALUES = 1_000_000;
+const integers: i32[] = Array.from(
+  { length: VALUES },
+  (_, place): i32 => i32.wrapping(place & 0xff),
+);
+const numbers: number[] = Array.from({ length: VALUES }, (_, place) => place & 0xff);
+/** What the values of a list give. */
+const TOTAL = numbers.reduce((sum, value) => sum + value, 0);
+
+function integerSum(times: number): number {
+  let right = 0;
+  for (let time = 0; time < times; time += 1) {
+    let sum: i64 = 0;
+    for (const value of integers) {
+      sum += value;
+    }
+    right += Number(sum) === TOTAL ? VALUES : 0;
+  }
+  return right;
+}
+
+function numberSum(times: number): number {
+  let right = 0;
+  for (let time = 0; time < times; time += 1) {
+    let sum = 0;
+    for (const value of numbers) {
+      sum += value;
+    }
+    right += sum === TOTAL ? VALUES : 0;
+  }
+  return right;
+}
+
+interface Settings {
+  port: i32;
+  hostname: string;
+  logLevel: "debug" | "info" | "warn";
+  timeout: Duration;
+  database: { url: string; poolSize: i32; password: string };
+  features: { signUp: boolean; origins: string[] };
+}
+
+const settings = defineConfig<Settings>({
+  port: { default: 3000, env: "PORT" },
+  hostname: { default: "0.0.0.0" },
+  logLevel: { default: "info" },
+  timeout: { default: Duration.seconds(30) },
+  database: {
+    url: { default: "postgres://localhost/shop" },
+    poolSize: { default: 10 },
+    password: { default: "", secret: true },
+  },
+  features: { signUp: { default: true }, origins: { default: ["https://shop.example.com"] } },
+});
+
+/** Reads the settings of a program as its start does. */
+function configured(calls: number): number {
+  let right = 0;
+  for (let call = 0; call < calls; call += 1) {
+    right += loadConfig(settings).isOk() ? 1 : 0;
+  }
+  return right;
+}
+
 const texts = defineMessages({ greeting: "Hello, {name}, you are in {city}" }, {});
 
 function translated(calls: number): number {
@@ -232,6 +296,9 @@ await measure("day", 1, 1_000_000, days);
 await measure("tryParse", 1, 10_000_000, refused);
 await measure("thrown", 1, 100_000, thrown);
 await measure("log", 1, 100_000_000, silent);
+await measure("i32Sum", VALUES, 100, integerSum);
+await measure("numberSum", VALUES, 100, numberSum);
+await measure("config", 1, 1_000, configured);
 await measure("message", 1, 1_000_000, translated);
 await measure("counter", 1, 100_000_000, counted);
 await measure("awaited", 1, 1_000_000, awaited);

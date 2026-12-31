@@ -9,8 +9,14 @@ mkdir -p target/bench
 cp -R bench/micro/services "$project"
 target/tmp/toolchain/bin/rt build --release -C "$project"
 head -c 1G /dev/zero >"$project/large"
-env RT_CORES=1 REDIS=redis://redis:6379 STORAGE=http://minio:9000 LARGE="$project/large" \
-  "$project/dist/services" >"$project/rt.json"
+export RT_CORES=1 REDIS=redis://redis:6379 STORAGE=http://minio:9000 LARGE="$project/large"
+export MAIL=mailpit NATS=nats://nats:4222
+PEER=1 "$project/dist/services" &
+first=$!
+PEER=2 "$project/dist/services" &
+second=$!
+trap 'kill "$first" "$second"' EXIT
+"$project/dist/services" >"$project/rt.json"
 rm "$project/large"
 echo "$OTHER" >"$project/other.json"
 python3 -I bench/micro/judge.py services "$project/rt.json" "$project/other.json"

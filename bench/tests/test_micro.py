@@ -28,7 +28,7 @@ def rounds(value: float) -> list[float]:
 def times(**changed: float) -> dict:
     """What a program that is at half of each limit gives."""
     own = {series: limit / 2 for series, limit in judge.CALLS.items()}
-    own |= {"thrown": 1_000.0, "map": 10.0, "awaited": 50.0, "span": 150.0}
+    own |= {"thrown": 1_000.0, "map": 10.0, "awaited": 50.0, "span": 150.0, "i32Sum": 1.0, "numberSum": 5.0}
     return {series: rounds(value) for series, value in (own | changed).items()}
 
 
@@ -54,6 +54,9 @@ class Calls(unittest.TestCase):
     def test_the_ratios_are_those_of_a_throw_and_of_the_map_of_node(self):
         self.assertEqual(over(times(thrown=100.0)), ["tryParse / thrown"])
         self.assertEqual(over(times(), node=19.0), ["map of rt / of node"])
+
+    def test_a_sum_of_i32_is_four_times_faster_than_one_of_numbers(self):
+        self.assertEqual(over(times(numberSum=3.9)), ["sum of i32 / of number"])
 
     def test_the_program_measures_every_series_that_has_a_limit(self):
         text = (MICRO / "calls/src/main.ts").read_text(encoding="utf-8")
@@ -84,9 +87,10 @@ class Machine(unittest.TestCase):
             judge.measures("render", given | {"html": "<p>2 <img></p>"}, react)
 
     def test_the_clients_of_the_services_are_judged_by_the_tools_of_each_one(self):
-        rt = {"get": rounds(90.0), "upload": rounds(109.0)}
+        rt = {"get": rounds(90.0), "upload": rounds(109.0), "mails": rounds(4_999.0), "broadcast": rounds(0.9)}
         found = judge.measures("services", rt, {"get": rounds(100.0), "upload": rounds(100.0)})
         self.assertTrue(all(value <= limit for _, value, limit in found))
+        rt |= {"mails": rounds(5_001.0), "broadcast": rounds(1.1)}
         found = judge.measures("services", rt, {"get": rounds(101.0), "upload": rounds(99.0)})
         self.assertTrue(all(value > limit for _, value, limit in found))
 

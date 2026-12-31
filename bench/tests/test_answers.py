@@ -26,6 +26,8 @@ class Answers(unittest.TestCase):
             "/queries?queries=2": json.dumps([ROW, ROW]),
             "/updates?queries=1": json.dumps([ROW]),
             "/fortunes": fortunes(),
+            "/_rt/img?src=picture&w=640": "\ufffdPNG\r\n",
+            "/_rt/fn/abc?i=7": "7",
         }
         for address, body in right.items():
             self.assertTrue(answers.is_right(address, body), address)
@@ -33,6 +35,8 @@ class Answers(unittest.TestCase):
     def test_the_wrong_ones_do_not(self):
         wrong = [
             ("/plaintext", "hello"),
+            ("/_rt/img?src=picture&w=640", "no picture"),
+            ("/_rt/fn/abc?i=7", "8"),
             ("/json", '{"message":"hello"}'),
             ("/db", '{"id":1,"randomnumber":2}'),
             ("/db", '{"id":0,"randomNumber":2}'),

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Compares the clients of rt with `redis-benchmark` and with `aws s3 cp`, against the same Redis and the same MinIO, in
-# containers of their own. Runs on the machine, idle, after `scripts/test-linux.sh -- cargo test --release -p rt-e2e
-# --test m0_hello` installed the toolchain. `judge.py` writes bench/results/<date>-micro-services.json and fails when a
-# limit is not met.
+# containers of their own, and measures the emails to a Mailpit and the messages between processes through NATS. Runs on
+# the machine, idle, after `scripts/test-linux.sh -- cargo test --release -p rt-e2e --test m0_hello` installed the
+# toolchain. `judge.py` writes bench/results/<date>-micro-services.json and fails when a limit is not met.
 set -euo pipefail
 
 readonly aws=amazon/aws-cli:2.44.11@sha256:6162148aefc9176c2c8612bd0f6380fbf2ca50b8fe8d0c787a3ff63be155e83a
@@ -11,7 +11,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 project="rt-bench-$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
 compose=(docker compose --project-name "$project" -f "$root/e2e/compose.yaml" -f "$root/e2e/compose.private.yaml")
 trap '"${compose[@]}" down --volumes >&2' EXIT
-"${compose[@]}" up --detach --wait redis minio >&2
+"${compose[@]}" up --detach --wait redis minio nats mailpit >&2
 
 # The text of the numbers that it gets, as a list of JSON.
 list() {

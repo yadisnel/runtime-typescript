@@ -42,7 +42,11 @@ def is_right(address: str, body: str) -> bool:
         return has_all and body.startswith(FORTUNES_BEGIN) and body.endswith(JAPANESE)
     if parts.path in ("/still", "/"):
         return body.startswith("<!DOCTYPE html>") and body.endswith("</html>")
+    if parts.path == "/_rt/img":
+        return body[1:4] == "PNG"
     value = json.loads(body)
+    if parts.path.startswith("/_rt/fn/"):
+        return value == int(urllib.parse.parse_qs(parts.query)["i"][0])
     if parts.path == "/json":
         return value == {"message": HELLO}
     if parts.path == "/db":
@@ -54,7 +58,8 @@ def is_right(address: str, body: str) -> bool:
 def check(port: int, address: str) -> None:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{address}", timeout=SECONDS) as answer:
-            body = answer.read().decode()
+            # A picture is no text, and its first letters are.
+            body = answer.read().decode(errors="replace")
         right = is_right(address, body)
     except (OSError, ValueError) as error:
         raise WrongAnswer(f"{address}: {error}") from error

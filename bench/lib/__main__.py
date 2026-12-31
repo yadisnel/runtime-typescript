@@ -81,6 +81,8 @@ def measured(asked, target: servers.Target, client, cpus: list[int], made: dict)
                 return special.slow_clients(process.pid, servers.PORT)
             if name == "reads":
                 return scenarios.beside_reads(client)
+            if name == "query":
+                return scenarios.beside_query(client)
             if name == "sockets":
                 return special.sockets(process.pid, made["sockets"]["command"], client.cpus, servers.PORT)
             if name == "profile":

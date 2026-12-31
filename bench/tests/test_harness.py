@@ -34,7 +34,18 @@ import http.server, os
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         page = b"<!DOCTYPE html><html></html>"
-        body = {"/": page, "/still": page, "/read": b"5", "/logged": b"Hello, World!", "/plaintext": b"Hello, World!", "/json": b'{"message":"Hello, World!"}'}.get(self.path, b"")
+        hello = b"Hello, World!"
+        body = {
+            "/_rt/fn": b'{"functions":["abc"]}',
+            "/_rt/fn/abc?i=7": b"7",
+            "/_rt/img?src=picture&w=640": b"\\x89PNG",
+            "/": page,
+            "/still": page,
+            "/read": b"5",
+            "/logged": hello,
+            "/plaintext": hello,
+            "/json": b'{"message":"Hello, World!"}',
+        }.get(self.path, b"")
         self.send_response(200)
         self.send_header("content-length", str(len(body)))
         self.end_headers()
@@ -329,10 +340,23 @@ class Harness(unittest.TestCase):
         self.assertFalse((self.folder / "servers.log").exists(), "the lines of the server are kept")
 
     def test_a_page_has_its_latency_at_half_of_its_own_maximum(self):
-        for scenario, program, load in (("still", "limits", "still"), ("shell", "fullstack server", "home")):
+        pages = ("still", "limits", "still"), ("image", "limits", "image"), ("shell", "fullstack server", "home")
+        for scenario, program, load in pages:
             self.assertEqual(self.metrics_of(scenario, program)[f"{load} at 50 % p99_ms"], 2.0)
             (self.folder / "results" / next(iter(os.listdir(self.folder / "results")))).unlink()
         self.assertIn("-q 500 --latency-correction", self.calls.read_text(encoding="utf-8"))
+
+    def test_a_query_is_measured_next_to_a_route(self):
+        metrics = self.metrics_of("query", "limits")
+        self.assertEqual(metrics, {"route p50_ms": 1.0, "query p50_ms": 1.0, "added_ms": 0.0})
+        self.assertIn("/_rt/fn/abc?i=7", self.calls.read_text(encoding="utf-8"))
+
+    def test_a_server_without_functions_measures_no_query(self):
+        text = SERVER.replace("send_response(200)", "send_response(403 if self.path == '/_rt/fn' else 200)")
+        (self.folder / "server.py").write_text(text, encoding="utf-8")
+        self.made["limits"] = {"command": [sys.executable, str(self.folder / "server.py")], "version": "1"}
+        self.assertEqual(self.run_bench("query", "--rounds", "1")[0], 0)
+        self.assertIn("which function it has: HTTP Error 403", self.result()["targets"]["limits"]["reason"])
 
     def test_the_short_requests_go_while_the_server_reads(self):
         slow = f"#!/bin/sh\nsleep 0.5\ncat {self.folder / 'oha.json'}\n"

@@ -154,7 +154,12 @@ class Programs(unittest.TestCase):
             made = prepare.make(self.root, ["limits", "fullstack server"])
         built = self.root / "target/bench"
         self.assertEqual((built / "large").read_bytes(), bytes(10))
-        self.assertEqual(made["limits"]["command"], ["env", f"LARGE={built / 'large'}", f"{built}/limits/dist/limits"])
+        self.assertEqual(
+            made["limits"]["command"],
+            ["env", f"PICTURES={built / 'pictures'}", "env", f"LARGE={built / 'large'}", f"{built}/limits/dist/limits"],
+        )
+        drawn = (built / "pictures/picture").read_bytes()
+        self.assertTrue(drawn.startswith(b"\x89PNG") and drawn.endswith(b"IEND\xaeB`\x82"))
         database = f"DATABASE={built / 'fullstack/bench.db'}"
         self.assertEqual(made["fullstack server"]["command"], ["env", database, f"{built}/fullstack/dist/fullstack"])
 

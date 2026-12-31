@@ -137,6 +137,22 @@ A prerendered page, at 50 % of the measured maximum
 
 p99 under 1 ms.
 
+### `scenario image`
+
+```ts
+A picture of 1,200 × 800 at 640 points, which `imageRoute` keeps since the first request, at 50 % of the measured maximum
+```
+
+p99 under 1 ms.
+
+### `scenario query`
+
+```ts
+2,000 requests per second of a query whose function gives back its input, and as many of a route that answers a text
+```
+
+The median of the query is under 100 µs over that of the route.
+
 ### `scenario shell`
 
 ```ts

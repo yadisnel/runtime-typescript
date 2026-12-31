@@ -2,6 +2,7 @@
 
 import concurrent.futures
 import dataclasses
+import json
 import pathlib
 import statistics
 import subprocess
@@ -27,6 +28,9 @@ SHORT_CONNECTIONS = 64
 SHORT_RATE = 2000
 READ = "/read"
 READ_PATIENCE = 30
+# The names of the server functions of a program, and the address of each one.
+FUNCTIONS = "/_rt/fn"
+IMAGE = "/_rt/img?src=picture&w=640"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -81,6 +85,8 @@ ALL = {
     "profile": Scenario({}, programs=("rt profiled",)),
     "log": Scenario({"plaintext": Load("/plaintext"), "logged": Load("/logged")}, programs=("limits",), writes_much=True),
     "still": Scenario({"still": Load("/still")}, (0.5,), LIMIT_SECONDS, "still", programs=("limits",)),
+    "image": Scenario({"image": Load(IMAGE)}, (0.5,), LIMIT_SECONDS, "image", programs=("limits",)),
+    "query": Scenario({}, programs=("limits",)),
     "shell": Scenario({"home": Load("/")}, (0.5,), LIMIT_SECONDS, "home", programs=("fullstack server",), ready="/"),
     "reads": Scenario({}, programs=("limits",)),
     "sockets": Scenario({}, programs=("limits",), helpers=("sockets",)),
@@ -195,6 +201,26 @@ def beside_reads(client: Client) -> dict[str, float]:
         except OSError as error:
             raise loads.FailedLoad(f"the server does not read its file: {error}") from error
     return {"reads": count} | {name: value for name, value in numbers.items() if name.endswith("_ms")}
+
+
+def query_address() -> str:
+    """The address of the only server function of the program, with its input."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{servers.PORT}{FUNCTIONS}", timeout=READ_PATIENCE) as answer:
+            (name,) = json.load(answer)["functions"]
+    except (OSError, ValueError) as error:
+        raise loads.FailedLoad(f"the server does not say which function it has: {error}") from error
+    return f"{FUNCTIONS}/{name}?i=7"
+
+
+def beside_query(client: Client) -> dict[str, float]:
+    """What a query whose function does nothing takes more than a route that does nothing, at the same rate."""
+    found = {}
+    for name, path in (("route", SHORT), ("query", query_address())):
+        answers.check(servers.PORT, path)
+        load = Load(path, SHORT_CONNECTIONS)
+        found[f"{name} p50_ms"] = client.steady(load, SHORT_RATE, load.seconds)["p50_ms"]
+    return found | {"added_ms": found["query p50_ms"] - found["route p50_ms"]}
 
 
 def round_of(scenario: Scenario, client: Client, startup_ms: float) -> dict[str, float]:

@@ -30,6 +30,7 @@ CALLS = {
     "message": 150.0,
     "counter": 3.0,
     "session": 2_000.0,
+    "config": 1_000_000.0,
 }
 SPAN = 200.0
 TRIP = 2_000.0
@@ -82,6 +83,8 @@ def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, 
         return [
             ("gets of redis-benchmark / of rt", median(other, "get") / median(rt, "get"), 1 / 0.9),
             ("upload of rt / of aws s3 cp", median(rt, "upload") / median(other, "upload"), 1.1),
+            ("milliseconds of 1,000 emails", median(rt, "mails"), 5_000.0),
+            ("milliseconds of a message to two more processes", median(rt, "broadcast"), 1.0),
         ]
     if name == "typed-json":
         work = [("read", "parse", 1.0), ("written", "stringify", 1.5)]
@@ -104,6 +107,7 @@ def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, 
             *((f"nanoseconds of {series}", median(rt, series), limit) for series, limit in CALLS.items()),
             ("nanoseconds of a span", median(rt, "span") - median(rt, "awaited"), SPAN),
             ("tryParse / thrown", median(rt, "tryParse") / median(rt, "thrown"), 1 / 100),
+            ("sum of i32 / of number", median(rt, "i32Sum") / median(rt, "numberSum"), 1 / 4),
             ("map of rt / of node", median(rt, "map") / median(other, "map"), 1 / 2),
         ]
     if name == "cores":

@@ -90,7 +90,7 @@ def make(root: pathlib.Path, rt: pathlib.Path, folder: pathlib.Path) -> None:
 
 
 # The metric of each command, its project, its arguments, how many times it runs, whether what rt keeps is removed
-# before each one, and what it says when it did the work, with the seconds that it says when they are the ones that count.
+# before each one, and what it says when it did the work, with the seconds that it says when those are what counts.
 COMMANDS = (
     ("lint_ms", MODULES, ("lint",), 7, False, "nothing found"),
     ("boundaries_ms", "workspace", ("check", "--boundaries"), 7, False, "no errors"),

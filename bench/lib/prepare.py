@@ -4,9 +4,11 @@ import json
 import os
 import pathlib
 import shutil
+import struct
 import subprocess
 import tarfile
 import zipfile
+import zlib
 
 import special
 import tools
@@ -14,6 +16,8 @@ import tools
 ONLINE = {"CARGO_NET_OFFLINE": "false"}
 # The bytes of the file that `limits` reads.
 LARGE = 100_000_000
+# The points of its picture.
+PICTURE = (1_200, 800)
 # The languages of the program that grows with each one.
 LOCALES = 'locales = ["en"]'
 # The queries of a shop, each with its parameter. The number makes each one different.
@@ -135,12 +139,26 @@ def given(program: dict, name: str, value: pathlib.Path) -> dict:
     return program | {"command": ["env", f"{name}={value}", *program["command"]]}
 
 
+def chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def picture(width: int, height: int) -> bytes:
+    """A PNG with another colour in each point."""
+    rows = (bytes(b for x in range(width) for b in (x & 255, y & 255, (x * y) >> 8 & 255)) for y in range(height))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    body = zlib.compress(b"".join(b"\0" + row for row in rows))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
+
+
 def limits(root: pathlib.Path) -> dict:
-    """The server of the scenarios with a limit of their own, and the file that it reads."""
+    """The server of the scenarios with a limit of their own, the file that it reads and the folder of its picture."""
     program = project(root, "bench/apps/limits")
-    file = root / "target/bench/large"
+    file, folder = root / "target/bench/large", root / "target/bench/pictures"
     file.write_bytes(bytes(LARGE))
-    return given(program, "LARGE", file)
+    folder.mkdir(exist_ok=True)
+    (folder / "picture").write_bytes(picture(*PICTURE))
+    return given(given(program, "LARGE", file), "PICTURES", folder)
 
 
 def fullstack_server(root: pathlib.Path) -> dict:
