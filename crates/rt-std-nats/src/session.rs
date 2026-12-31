@@ -9,7 +9,7 @@ use rt_std_net::link::{Every, Limit, Link, detach, has_core, random, sleep};
 use rt_std_net::wait::{Slot, Waiters};
 use rt_std_net::{ClientOptions, NetError};
 
-use crate::client::{Client, Event, Login};
+use crate::client::{Client, Event, Login, Refused};
 use crate::error::Error;
 use crate::proto::{self, Message};
 use crate::servers::{Server, Servers};
@@ -76,6 +76,18 @@ struct Inbox {
     bytes: usize,
     is_over: bool,
     error: Option<Error>,
+    /// Whether it may have any number of bytes: whoever asked for these messages said how many.
+    is_asked: bool,
+    /// Who waits for the next message. Each subscription has its own, so that a message wakes only those that hear it.
+    changes: Rc<Waiters>,
+}
+
+impl Inbox {
+    fn end(&mut self, error: Option<Error>) {
+        self.is_over = true;
+        self.error = error;
+        self.changes.wake();
+    }
 }
 
 /// A client with its connection.
@@ -85,7 +97,10 @@ pub struct Session {
     servers: RefCell<Servers>,
     link: RefCell<Option<Link>>,
     inboxes: RefCell<BTreeMap<u64, Inbox>>,
-    changes: Waiters,
+    /// Who waits until the program has read all.
+    reads: Waiters,
+    /// Why the server refused a message, until a flush says it.
+    refused: RefCell<Option<String>>,
     ended: RefCell<Option<Error>>,
     has_output: Cell<bool>,
     /// The bytes that the server has not taken.
@@ -122,7 +137,8 @@ impl Session {
             options,
             link: RefCell::default(),
             inboxes: RefCell::default(),
-            changes: Waiters::default(),
+            reads: Waiters::default(),
+            refused: RefCell::default(),
             ended: RefCell::default(),
             has_output: Cell::default(),
             writing: Cell::default(),
@@ -303,8 +319,25 @@ impl Session {
                     self.hang_up();
                 }
             }
-            // The refused operation gives no messages and no reply. The login was before.
-            Event::Refused(_) | Event::Hello(_) | Event::Ready => {}
+            Event::Refused(refused) => self.refuse(refused),
+            // The login was before.
+            Event::Hello(_) | Event::Ready => {}
+        }
+    }
+
+    /// Tells who waits for something that the server does not permit. A message has nobody, so the next flush says it.
+    fn refuse(&self, Refused { reason, subscriptions, requests }: Refused<Rc<Slot<Answer>>>) {
+        if subscriptions.is_empty() && requests.is_empty() {
+            self.refused.replace(Some(reason));
+            return;
+        }
+        for sid in subscriptions {
+            if let Some(inbox) = self.inboxes.borrow_mut().get_mut(&sid) {
+                inbox.end(Some(Error::Refused(reason.clone())));
+            }
+        }
+        for who in requests {
+            who.settle(Err(Error::Refused(reason.clone())));
         }
     }
 
@@ -313,14 +346,16 @@ impl Session {
         if let Some(inbox) = self.inboxes.borrow_mut().get_mut(&sid).filter(|inbox| !inbox.is_over) {
             inbox.bytes += message.payload.len();
             inbox.messages.push_back(message);
-            is_slow = inbox.bytes > MOST_BYTES;
-            inbox.is_over = is_last || is_slow;
-            inbox.error = is_slow.then_some(Error::Slow);
+            is_slow = inbox.bytes > MOST_BYTES && !inbox.is_asked;
+            if is_last || is_slow {
+                inbox.end(is_slow.then_some(Error::Slow));
+            } else {
+                inbox.changes.wake();
+            }
         }
         if is_slow {
             self.client.borrow_mut().unsubscribe(sid);
         }
-        self.changes.wake();
     }
 
     /// Whether the program has not closed it and it has a connection or waits for one.
@@ -396,18 +431,39 @@ impl Session {
     ///
     /// Any of [`Error`].
     pub fn subscribe(self: &Rc<Self>, subject: &str, queue: Option<&str>, most: Option<u64>) -> Result<u64, Error> {
+        self.hear(subject, queue, most, Inbox::default())
+    }
+
+    /// Subscribes to a subject for messages that the program asks for by their number, whatever their bytes are.
+    ///
+    /// # Errors
+    ///
+    /// Any of [`Error`].
+    pub fn subscribe_to_asked(self: &Rc<Self>, subject: &str) -> Result<u64, Error> {
+        self.hear(subject, None, None, Inbox { is_asked: true, ..Inbox::default() })
+    }
+
+    fn hear(
+        self: &Rc<Self>,
+        subject: &str,
+        queue: Option<&str>,
+        most: Option<u64>,
+        inbox: Inbox,
+    ) -> Result<u64, Error> {
         self.checked()?;
         let sid = self.client.borrow_mut().subscribe(subject, queue, most)?;
-        self.inboxes.borrow_mut().insert(sid, Inbox::default());
+        self.inboxes.borrow_mut().insert(sid, inbox);
         self.write_later();
         Ok(sid)
     }
 
     /// Ends a subscription.
     pub fn unsubscribe(self: &Rc<Self>, sid: u64) {
-        self.inboxes.borrow_mut().remove(&sid);
+        if let Some(mut inbox) = self.inboxes.borrow_mut().remove(&sid) {
+            inbox.end(None);
+        }
         self.client.borrow_mut().unsubscribe(sid);
-        self.changes.wake();
+        self.reads.wake();
         self.write_later();
     }
 
@@ -419,7 +475,9 @@ impl Session {
     pub async fn next(self: &Rc<Self>, sid: u64) -> Result<Option<Message>, Error> {
         self.pump(|| self.inboxes.borrow().get(&sid).is_none_or(|inbox| inbox.is_over || !inbox.messages.is_empty()))
             .await;
-        self.changes.until(|| self.next_now(sid)).await
+        let known = self.inboxes.borrow().get(&sid).map(|inbox| Rc::clone(&inbox.changes));
+        let Some(changes) = known else { return Ok(None) };
+        changes.until(|| self.next_now(sid)).await
     }
 
     fn next_now(&self, sid: u64) -> Option<Result<Option<Message>, Error>> {
@@ -429,7 +487,7 @@ impl Session {
             inbox.bytes -= message.payload.len();
             if inbox.is_over {
                 // The end of the client may wait for this.
-                self.changes.wake();
+                self.reads.wake();
             }
             return Some(Ok(Some(message)));
         }
@@ -465,13 +523,15 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// Any of [`Error`]. Without a connection it is `ECONNRESET`.
+    /// Any of [`Error`]. Without a connection it is `ECONNRESET`, and [`Error::Refused`] when the server refused a message
+    /// since the last time.
     pub async fn flush(self: &Rc<Self>) -> Result<(), Error> {
         self.checked()?;
         let slot = Rc::new(Slot::default());
         let asked = self.client.borrow_mut().flush(Rc::clone(&slot));
         asked.map_err(|_| is_closed_by_server())?;
-        self.answer(&slot).await.map(drop)
+        self.answer(&slot).await?;
+        self.refused.take().map_or(Ok(()), |reason| Err(Error::Refused(reason)))
     }
 
     /// Ends the subscriptions after the messages on their way, and closes the client when the program has read them.
@@ -486,13 +546,14 @@ impl Session {
         asked.map_err(|_| is_closed_by_server())?;
         self.answer(&slot).await?;
         for inbox in self.inboxes.borrow_mut().values_mut() {
-            inbox.is_over = true;
+            // One that has ended keeps its error.
+            let error = inbox.error.take();
+            inbox.end(error);
         }
-        self.changes.wake();
         // What the program publishes for those messages goes before the end.
         if has_core() {
             let is_read = || self.inboxes.borrow().values().all(|inbox| inbox.messages.is_empty()).then_some(());
-            self.changes.until(is_read).await;
+            self.reads.until(is_read).await;
         }
         let slot = Rc::new(Slot::default());
         let asked = self.client.borrow_mut().flush(Rc::clone(&slot));
@@ -518,7 +579,10 @@ impl Session {
         for who in self.client.borrow_mut().take_requests() {
             who.settle(Err(error.clone()));
         }
-        self.changes.wake();
+        for inbox in self.inboxes.borrow().values() {
+            inbox.changes.wake();
+        }
+        self.reads.wake();
     }
 }
 

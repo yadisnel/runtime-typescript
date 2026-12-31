@@ -13,6 +13,8 @@ pub enum Error {
     Net(NetError),
     /// The server, a message or a subject is of no use.
     Protocol(proto::Error),
+    /// The server refused a message or a subscription, with its reason, and the connection goes on.
+    Refused(String),
     /// `JetStream` refused the request.
     JetStream(jetstream::Error),
     /// A consumer is of no use, with the reason.
@@ -34,7 +36,7 @@ impl Error {
         match self {
             Self::Net(error) => error.code,
             Self::Protocol(proto::Error::Malformed | proto::Error::TooLong) => "ERR_NATS_PROTOCOL",
-            Self::Protocol(proto::Error::Server(_)) => "ERR_NATS_SERVER",
+            Self::Protocol(proto::Error::Server(_)) | Self::Refused(_) => "ERR_NATS_SERVER",
             Self::Protocol(proto::Error::Subject) => "ERR_NATS_SUBJECT",
             Self::Protocol(proto::Error::Header) => "ERR_NATS_HEADER",
             Self::Protocol(proto::Error::Payload(_)) => "ERR_NATS_PAYLOAD",
@@ -53,6 +55,7 @@ impl fmt::Display for Error {
         match self {
             Self::Net(error) => error.fmt(f),
             Self::Protocol(error) => error.fmt(f),
+            Self::Refused(text) => write!(f, "the server refused it: {text}"),
             Self::JetStream(error) => error.fmt(f),
             Self::Consumer(text) => write!(f, "the consumer cannot give messages: {text}"),
             Self::NoResponders => f.write_str("nobody hears the subject of the request"),

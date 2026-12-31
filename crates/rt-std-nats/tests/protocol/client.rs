@@ -225,12 +225,39 @@ fn the_server_and_the_client_ask_whether_the_other_is_there() {
     assert_eq!(client.next_event(), Err(Error::Malformed), "nobody asked for the last one");
 }
 
+/// The subscriptions and the requests that an error of the server ends.
+fn refused(client: &mut Client<u32>, text: &str) -> (Vec<u64>, Vec<u32>) {
+    client.feed(format!("-ERR '{text}'\r\n").as_bytes());
+    let Some(Event::Refused(refused)) = next(client) else { panic!("{text}") };
+    assert_eq!(refused.reason, text);
+    (refused.subscriptions, refused.requests)
+}
+
+#[test]
+fn what_the_server_does_not_permit_ends() {
+    let mut client = ready();
+    client.subscribe("a.*", None, None).expect("a subscription");
+    client.subscribe("a.*", Some("q"), None).expect("a subscription");
+    client.subscribe("b", None, None).expect("a subscription");
+    client.request("sum", &[], b"", 7).expect("a request");
+    client.request("other", &[], b"", 8).expect("a request");
+    let subscription = "Permissions Violation for Subscription to";
+    assert_eq!(refused(&mut client, &format!("{subscription} \"a.*\" using queue \"q\"")), (vec![2], vec![]));
+    assert_eq!(refused(&mut client, &format!("{subscription} \"a.*\"")), (vec![1], vec![]));
+    assert_eq!(refused(&mut client, "Permissions Violation for Publish to \"sum\""), (vec![], vec![7]));
+    // Without the subscription of the replies no request has one.
+    let (subscriptions, requests) = refused(&mut client, &format!("{subscription} \"_INBOX.id.*\""));
+    assert_eq!((subscriptions.len(), requests), (1, vec![8]));
+    client.disconnected();
+    let again = connect(&mut client, Login::None);
+    assert!(again.contains("SUB b ") && !again.contains("a.*"), "{again}");
+}
+
 #[test]
 fn an_error_closes_the_connection_or_not() {
     let mut client = ready();
     for text in ["Permissions Violation for Publish to \"a\"", "Invalid Subject"] {
-        client.feed(format!("-ERR '{text}'\r\n").as_bytes());
-        assert_eq!(next(&mut client), Some(Event::Refused(text.into())));
+        assert_eq!(refused(&mut client, text), (vec![], vec![]));
     }
     client.feed(b"INFO {\"ldm\":true}\r\n-ERR 'Stale Connection'\r\n");
     assert!(matches!(next(&mut client), Some(Event::Info(Info { is_leaving: true, .. }))));

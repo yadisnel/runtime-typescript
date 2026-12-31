@@ -99,7 +99,7 @@ impl Puller {
         let inbox = format!("_INBOX.{}", unique()?);
         Ok(Self {
             session: Rc::clone(session),
-            sid: session.subscribe(&inbox, None, None)?,
+            sid: session.subscribe_to_asked(&inbox)?,
             inbox,
             subject: jetstream::next(stream, name),
             pull: RefCell::new(Pull::new(0)),

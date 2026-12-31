@@ -101,8 +101,7 @@ impl Bucket {
             base64::decode(text.as_bytes(), Base64 { url: false, strict: true }).map_err(|_| Error::Malformed)
         };
         let headers = bytes("hdrs")?;
-        let headers =
-            if headers.is_empty() { Headers::new() } else { read_headers(&headers).map_err(|_| Error::Malformed)?.1 };
+        let (_, headers) = read_headers(&headers);
         let subject = message.get("subject").and_then(Value::as_str).ok_or(Error::Malformed)?;
         let revision = message.get("seq").and_then(Value::as_u64).ok_or(Error::Malformed)?;
         let key = self.key(subject).ok_or(Error::Malformed)?;

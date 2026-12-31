@@ -90,18 +90,37 @@ fn bytes_of_another_form_are_an_error() {
         "MSG a 1 1\r\nabc",
         "HMSG a 1 5\r\n",
         "HMSG a 1 5 4\r\n",
-        "HMSG a 1 4 4\r\nabcd\r\n",
-        "HMSG a 1 12 12\r\nNATS/2.0\r\n\r\n\r\n",
-        "HMSG a 1 15 15\r\nNATS/1.0\r\na\r\n\r\n\r\n",
-        "HMSG a 1 14 14\r\nNATS/1.0 x\r\n\r\n\r\n",
-        "HMSG a 1 10 10\r\nNATS/1.0\r\n\r\n",
     ] {
         assert_eq!(read(bytes.as_bytes()), Err(Error::Malformed), "{bytes:?}");
     }
-    assert_eq!(read(b"MSG \xff 1 0\r\n\r\n"), Err(Error::Malformed));
     assert_eq!(read(b"MSG a 1 67108865\r\n"), Err(Error::TooLong));
     assert_eq!(read(b"MSG a 1 67108864\r\n"), Ok(vec![]));
     assert_eq!(read(&vec![b'a'; 1024 * 1024 + 1]), Err(Error::TooLong));
+}
+
+#[test]
+fn what_another_program_wrote_does_not_close_the_connection() {
+    let one = |bytes: &[u8]| match read(bytes).as_deref() {
+        Ok([Operation::Message(1, message)]) => message.clone(),
+        other => panic!("a message: {other:?}"),
+    };
+    assert_eq!(one(b"MSG \xff 1 0\r\n\r\n").subject, "\u{fffd}");
+    for (lines, status, headers) in [
+        ("NATS/2.0\r\n", None, vec![]),
+        ("NATS/1.0 x\r\n", None, vec![]),
+        ("NATS/1.0\r\n", None, vec![]),
+        ("abcd", None, vec![]),
+        (
+            "NATS/1.0\r\na\r\nb c: 1\r\n: 2\r\nd: \u{e9}\r\ne: 1\n2\r\nf:\r\n\r\n",
+            None,
+            vec![("d", "\u{e9}"), ("f", "")],
+        ),
+        ("NATS/1.0 503\r\n\r\n", Some((503, String::new())), vec![]),
+    ] {
+        let bytes = format!("HMSG a 1 {0} {0}\r\n{lines}\r\n", lines.len());
+        let expected = Message { status, ..message("a", None, &headers, "") };
+        assert_eq!(one(bytes.as_bytes()), expected, "{lines:?}");
+    }
 }
 
 #[test]

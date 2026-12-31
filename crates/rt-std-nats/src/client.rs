@@ -77,7 +77,25 @@ pub enum Event<W> {
     /// The server has read all that came before the flush.
     Flushed(W),
     /// The server refused an operation and the connection goes on.
-    Refused(String),
+    Refused(Refused<W>),
+}
+
+/// What an error of the server ends.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Refused<W> {
+    /// The reason of the server.
+    pub reason: String,
+    /// The subscriptions that it does not permit.
+    pub subscriptions: Vec<u64>,
+    /// Those that wait for a reply that will not come.
+    pub requests: Vec<W>,
+}
+
+/// A request that waits for its reply.
+#[derive(Debug)]
+struct Asked<W> {
+    subject: String,
+    who: W,
 }
 
 #[derive(Debug)]
@@ -132,7 +150,7 @@ pub struct Client<W> {
     inbox: String,
     /// The subscription of the replies, from the first request.
     inbox_sid: Option<u64>,
-    requests: BTreeMap<u64, W>,
+    requests: BTreeMap<u64, Asked<W>>,
     last_request: u64,
     pings: VecDeque<Ping<W>>,
 }
@@ -296,18 +314,18 @@ impl<W> Client<W> {
             return Err((error, who));
         }
         self.last_request = number;
-        self.requests.insert(number, who);
+        self.requests.insert(number, Asked { subject: subject.to_owned(), who });
         Ok(number)
     }
 
     /// Stops waiting for the reply to a request.
     pub fn cancel(&mut self, request: u64) -> Option<W> {
-        self.requests.remove(&request)
+        self.requests.remove(&request).map(|asked| asked.who)
     }
 
     /// Those that wait for the reply to a request, which will not come.
     pub fn take_requests(&mut self) -> Vec<W> {
-        std::mem::take(&mut self.requests).into_values().collect()
+        std::mem::take(&mut self.requests).into_values().map(|asked| asked.who).collect()
     }
 
     /// Asks the server to say when it has read all that came before.
@@ -387,9 +405,34 @@ impl<W> Client<W> {
             }
             Operation::Pong => self.pong()?,
             Operation::Ok => None,
-            Operation::Error(text) if is_harmless(&text) => Some(Event::Refused(text)),
+            Operation::Error(text) if is_harmless(&text) => Some(Event::Refused(self.refused(text))),
             Operation::Error(text) => return Err(Error::Server(text)),
         })
+    }
+
+    /// What an error leaves without a use: `Permissions Violation for Subscription to "a.b" using queue "c"`, or
+    /// `Permissions Violation for Publish to "a.b"`.
+    fn refused(&mut self, reason: String) -> Refused<W> {
+        let kind = reason.to_ascii_lowercase();
+        let mut quoted = reason.split('"').skip(1).step_by(2);
+        let (subject, queue) = (quoted.next(), quoted.next());
+        let mut refused = Refused { reason: String::new(), subscriptions: Vec::new(), requests: Vec::new() };
+        if kind.contains("for subscription to") {
+            let known = self.subscriptions.extract_if(.., |_, subscription| {
+                Some(subscription.subject.as_str()) == subject && subscription.queue.as_deref() == queue
+            });
+            refused.subscriptions = known.map(|(sid, _)| sid).collect();
+        } else if kind.contains("for publish to") {
+            let known = self.requests.extract_if(.., |_, asked| Some(asked.subject.as_str()) == subject);
+            refused.requests = known.map(|(_, asked)| asked.who).collect();
+        }
+        if self.inbox_sid.is_some_and(|sid| refused.subscriptions.contains(&sid)) {
+            // No reply can come.
+            self.inbox_sid = None;
+            refused.requests = self.take_requests();
+        }
+        refused.reason = reason;
+        refused
     }
 
     fn pong(&mut self) -> Result<Option<Event<W>>, Error> {
@@ -407,7 +450,7 @@ impl<W> Client<W> {
     fn message(&mut self, sid: u64, message: Message) -> Option<Event<W>> {
         if Some(sid) == self.inbox_sid {
             let number = message.subject.strip_prefix(&self.inbox)?.strip_prefix('.')?.parse().ok()?;
-            let who = self.requests.remove(&number)?;
+            let who = self.requests.remove(&number)?.who;
             let is_heard = message.status.as_ref().is_none_or(|(code, _)| *code != NO_RESPONDERS);
             return Some(Event::Reply(who, is_heard.then_some(message)));
         }

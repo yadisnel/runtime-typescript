@@ -147,9 +147,8 @@ fn the_reply_to_a_key_is_its_last_change() {
     assert_eq!(read(""), Ok(Some(entry(Some(b"")))));
     // `NATS/1.0`, `KV-Operation: DEL` and an empty line, in base64.
     assert_eq!(read(r#","hdrs":"TkFUUy8xLjANCktWLU9wZXJhdGlvbjogREVMDQoNCg==""#), Ok(Some(entry(None))));
-    for wrong in [r#","data":"?""#, r#","hdrs":"aGk=""#] {
-        assert_eq!(read(wrong), Err(Error::Malformed), "{wrong}");
-    }
+    assert_eq!(read(r#","hdrs":"aGk=""#), Ok(Some(entry(Some(b"")))), "headers that another program wrote");
+    assert_eq!(read(r#","data":"?""#), Err(Error::Malformed));
     for wrong in [
         "{}",
         r#"{"message":{"seq":1}}"#,

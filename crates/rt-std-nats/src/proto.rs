@@ -174,21 +174,26 @@ fn pending(words: &[&str], has_headers: bool) -> Result<Pending, Error> {
     Ok(Pending { sid: number(sid)?, message, headers, length })
 }
 
-/// The status and the headers of a message.
-pub(crate) fn read_headers(bytes: &[u8]) -> Result<(Option<(u16, String)>, Headers), Error> {
-    let text = std::str::from_utf8(bytes).map_err(|_| Error::Malformed)?;
-    let text = text.strip_suffix("\r\n\r\n").ok_or(Error::Malformed)?;
+/// Whether `Headers` takes a header.
+fn is_header(name: &str, value: &str) -> bool {
+    let fits = |byte: u8| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte);
+    !name.is_empty() && name.bytes().all(fits) && !value.contains(['\0', '\r', '\n'])
+}
+
+/// The status and the headers of a message. The server does not look at what another program wrote there, so a line that
+/// is not a header is left out: the message and the connection are good.
+pub(crate) fn read_headers(bytes: &[u8]) -> (Option<(u16, String)>, Headers) {
+    let text = String::from_utf8_lossy(bytes);
     let mut lines = text.split("\r\n");
-    let first = lines.next().and_then(|first| first.strip_prefix(HEADERS_START)).ok_or(Error::Malformed)?.trim();
-    let status = if first.is_empty() {
-        None
-    } else {
-        let (code, text) = first.split_once(' ').unwrap_or((first, ""));
-        Some((number(code)?, text.trim().to_owned()))
-    };
-    let headers =
-        lines.map(|line| line.split_once(':').map(|(name, value)| (name.to_owned(), value.trim().to_owned())));
-    Ok((status, headers.collect::<Option<_>>().ok_or(Error::Malformed)?))
+    let first = lines.next().and_then(|first| first.strip_prefix(HEADERS_START)).unwrap_or_default().trim();
+    let (code, said) = first.split_once(' ').unwrap_or((first, ""));
+    let status = number(code).ok().map(|code| (code, said.trim().to_owned()));
+    let headers = lines.filter_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        let value = value.trim();
+        is_header(name, value).then(|| (name.to_owned(), value.to_owned()))
+    });
+    (status, headers.collect())
 }
 
 fn operation(line: &str) -> Result<Result<Operation, Pending>, Error> {
@@ -233,8 +238,9 @@ impl Decoder {
     pub fn next_operation(&mut self) -> Result<Option<Operation>, Error> {
         if self.pending.is_none() {
             let Some(line) = self.line()? else { return Ok(None) };
-            let line = std::str::from_utf8(&self.buffer[line]).map_err(|_| Error::Malformed)?;
-            match operation(line)? {
+            // Another program may publish to a subject that is not UTF-8.
+            let line = String::from_utf8_lossy(&self.buffer[line]);
+            match operation(&line)? {
                 Ok(operation) => return Ok(Some(operation)),
                 Err(pending) => self.pending = Some(pending),
             }
@@ -248,7 +254,7 @@ impl Decoder {
         self.seen = self.at;
         let Some(Pending { sid, mut message, headers, .. }) = self.pending.take() else { return Ok(None) };
         if headers > 0 {
-            (message.status, message.headers) = read_headers(&self.buffer[start..start + headers])?;
+            (message.status, message.headers) = read_headers(&self.buffer[start..start + headers]);
         }
         message.payload = self.buffer[start + headers..end].to_vec();
         Ok(Some(Operation::Message(sid, message)))

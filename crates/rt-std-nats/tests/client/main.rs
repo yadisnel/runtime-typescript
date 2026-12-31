@@ -70,6 +70,30 @@ fn a_subscription_gives_its_messages_and_ends_with_the_client() {
 }
 
 #[test]
+fn what_the_server_does_not_permit_is_an_error() {
+    let server = serve(|line| {
+        let error = |what: &str| format!("-ERR 'Permissions Violation for {what}'\r\n");
+        Some(match word(line, 0) {
+            "SUB" if word(line, 1) == "secret" => error("Subscription to \"secret\""),
+            "PUB" if word(line, 1) == "ask" => error("Publish to \"ask\""),
+            "PUB" => error("Publish to \"told\""),
+            _ => String::new(),
+        })
+    });
+    let session = session(&server);
+    let sid = session.subscribe("secret", None, None).expect("a subscription");
+    let refused = run(session.next(sid)).expect_err("no permission");
+    assert_eq!(refused.code(), "ERR_NATS_SERVER");
+    assert!(refused.to_string().contains("Subscription to \"secret\""), "{refused}");
+    let asked = run(session.request("ask", &[], b"", WAIT)).expect_err("no permission");
+    assert!(asked.to_string().contains("Publish to \"ask\""), "{asked}");
+    session.publish("told", None, &[], b"1").expect("a message on its way");
+    let told = run(session.flush()).expect_err("no permission");
+    assert!(told.to_string().contains("Publish to \"told\""), "{told}");
+    assert_eq!(run(session.flush()), Ok(()), "it is said once");
+}
+
+#[test]
 fn a_request_gets_its_reply_or_knows_that_nobody_hears_it() {
     let server = serve(|line| {
         Some(match line {
