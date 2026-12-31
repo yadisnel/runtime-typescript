@@ -129,7 +129,13 @@ export class PerformanceMeasure extends PerformanceEntry {
 export class Performance extends EventTarget {
   /** In the order of their start. */
   #entries: PerformanceEntry[] = [];
-  readonly timeOrigin: number = Date.now() - performanceNow();
+  /** Known when it is first read: a page of the build has no date. */
+  #origin: number | undefined;
+
+  get timeOrigin(): number {
+    this.#origin ??= Date.now() - performanceNow();
+    return this.#origin;
+  }
 
   override get [Symbol.toStringTag](): string {
     return "Performance";
