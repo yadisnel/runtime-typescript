@@ -2,6 +2,9 @@ id=1; Path=/; HttpOnly; Secure; SameSite=Lax
 id=1; Path=/a b; SameSite=Strict
 id=1; Domain=example.com; Path=/; HttpOnly; Secure; SameSite=None; Partitioned
 id=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax
+id=1; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax
+id=1; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=1; HttpOnly; Secure; SameSite=Lax
+id=1; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax
 __Host-id=1; Path=/; HttpOnly; Secure; SameSite=Lax
 __Secure-id=1; Domain=example.com; Path=/; HttpOnly; Secure; SameSite=Lax
 v= true

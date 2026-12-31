@@ -1,5 +1,6 @@
 // `parseCookie` and `serializeCookie`: the defaults, what they refuse, and the values that go and come back.
 import { type CookieOptions, parseCookie, serializeCookie } from "rt:http";
+import { Duration } from "rt:time";
 
 function written(name: string, value: string, options?: CookieOptions): string {
   try {
@@ -24,6 +25,9 @@ export function run(): string {
     written("id", "1", { secure: false, httpOnly: false, sameSite: "strict", path: "/a b" }),
     written("id", "1", { sameSite: "none", partitioned: true, domain: "example.com" }),
     written("id", "", { expires: new Date(0) }),
+    written("id", "1", { maxAge: Duration.days(30) }),
+    written("id", "1", { expires: new Date(0), maxAge: Duration.millis(1999) }),
+    written("id", "1", { maxAge: Duration.ZERO }),
     written("__Host-id", "1"),
     written("__Secure-id", "1", { domain: "example.com" }),
     ...back,

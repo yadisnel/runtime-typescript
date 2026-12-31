@@ -15,12 +15,21 @@ const SPACE = 0x20;
 /** Whether a cookie goes with the requests that come from other sites. */
 export type SameSite = "strict" | "lax" | "none";
 
+/** What the cookies read of a `Duration`: an application that has none does not have its module. */
+interface Lasting {
+  totalSeconds(): number;
+}
+
 /** Where a cookie goes, and how long it lasts. */
 export interface CookieOptions {
   domain?: string;
   /** `/` by default. */
   path?: string;
   expires?: Date;
+  /**
+   * The `Duration` that the browser keeps it, in whole seconds. It counts before `expires`, and zero deletes the cookie.
+   */
+  maxAge?: Lasting;
   /** Whether it only goes in HTTPS, which is so by default. */
   secure?: boolean;
   /** Whether the scripts of the page cannot read it, which is so by default. */
@@ -130,6 +139,9 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
       throw refused(`The cookie ${name} expires at an invalid date`);
     }
     out += `; Expires=${options.expires.toUTCString()}`;
+  }
+  if (options.maxAge !== undefined) {
+    out += `; Max-Age=${Math.trunc(options.maxAge.totalSeconds())}`;
   }
   if (options.httpOnly ?? true) {
     out += "; HttpOnly";
