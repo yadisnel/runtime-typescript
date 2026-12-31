@@ -5,7 +5,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rtc_ir::{Function, Initializers, Module, Op, Program, import};
-use rtc_lower::is_library;
+use rtc_lower::{CHANGING, is_library};
 
 /// The start of the name that the compiler gives to a binding of its own, after that of the module.
 const OWN: &str = "#@";
@@ -70,6 +70,8 @@ pub struct Trimmed {
     pub program: Program,
     /// The bindings of the program that are read and have no declaration that the build can run.
     pub unknown: BTreeSet<String>,
+    /// Those that the program assigns again. Each process has them with the value of their declaration at first.
+    pub changing: BTreeSet<String>,
     /// The functions of the modules of the program that only the build may need: those reached and those that run a
     /// declaration.
     pub removable: BTreeSet<String>,
@@ -103,6 +105,7 @@ pub fn trim(program: &Program, functions: &[&str], prepare: &str) -> Trimmed {
         out: Trimmed {
             program: Program { modules, initializers: Initializers::Each(Vec::new()), ..Program::default() },
             unknown: BTreeSet::new(),
+            changing: BTreeSet::new(),
             removable: BTreeSet::new(),
         },
         seen: HashSet::new(),
@@ -136,7 +139,12 @@ impl Trim<'_> {
 
     fn binding(&mut self, name: &str) {
         match self.preparations.by_binding.get(name) {
-            Some(functions) => self.pending.extend(functions.iter().map(|name| (*name).to_owned())),
+            Some(functions) => {
+                if functions.iter().any(|function| function.contains(CHANGING)) {
+                    self.out.changing.insert(name.trim_end_matches(READY).to_owned());
+                }
+                self.pending.extend(functions.iter().map(|name| (*name).to_owned()));
+            }
             None if is_library(name) || name.contains(OWN) => {}
             None => drop(self.out.unknown.insert(name.trim_end_matches(READY).to_owned())),
         }

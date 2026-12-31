@@ -129,9 +129,11 @@ impl Build<'_> {
         calls: &[&Evaluated],
     ) -> Result<(Request, BTreeSet<String>), Refused> {
         let names: Vec<&str> = calls.iter().copied().flat_map(functions).collect();
-        let Trimmed { program: needed, unknown, removable } = trim(program, &names, PREPARE);
-        if !unknown.is_empty() {
-            return Err(unknown_of(program, calls));
+        let Trimmed { program: needed, unknown, changing, removable } = trim(program, &names, PREPARE);
+        if !(unknown.is_empty() && changing.is_empty())
+            && let Some(refused) = unknown_of(program, calls)
+        {
+            return Err(refused);
         }
         let evaluation = |call: &&Evaluated| Evaluation {
             function: call.function.clone(),
@@ -178,15 +180,18 @@ fn pages(results: &mut Results, calls: &[&Evaluated]) -> Vec<String> {
     pages.iter().filter_map(text).collect()
 }
 
-/// The first of `calls` that needs a variable without a value, with its name in its module.
-fn unknown_of(program: &Program, calls: &[&Evaluated]) -> Refused {
-    let first = calls.iter().find_map(|call| {
-        let name = trim(program, &functions(call).collect::<Vec<_>>(), PREPARE).unknown.pop_first()?;
-        Some((call.node, name))
-    });
-    let (node, name) = first.unwrap_or_else(|| (calls[0].node, String::new()));
-    let name = name.rsplit('#').next().unwrap_or_default().to_owned();
-    Refused { node, why: Why::Unknown(name) }
+/// The first of `calls` that needs a variable without a value, with its name in its module. One that the program assigns
+/// again has none for a closure of `comptime`, whose result would depend on what ran before. For a page it has the value of
+/// its declaration, as in a server that starts.
+fn unknown_of(program: &Program, calls: &[&Evaluated]) -> Option<Refused> {
+    calls.iter().find_map(|call| {
+        let Trimmed { mut unknown, mut changing, .. } = trim(program, &functions(call).collect::<Vec<_>>(), PREPARE);
+        if call.start.is_none() {
+            unknown.append(&mut changing);
+        }
+        let name = unknown.pop_first()?.rsplit('#').next().unwrap_or_default().to_owned();
+        Some(Refused { node: call.node, why: Why::Unknown(name) })
+    })
 }
 
 /// The functions that the runtime calls.

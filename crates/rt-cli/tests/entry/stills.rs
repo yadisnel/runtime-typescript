@@ -45,9 +45,11 @@ export const revalidate = \"10m\";
 export async function paths(): Promise<{ slug: string }[]> {
   return [{ slug: \"first\" }, { slug: \"a b\" }];
 }
+let made = 0;
 export default async function Post(props: { ctx: Ctx<{ slug: string }> }): Promise<JSX.Element> {
   await Promise.resolve();
-  return <h1>Post {props.ctx.params.slug}</h1>;
+  made += 1;
+  return <h1>Post {made} {props.ctx.params.slug}</h1>;
 }
 ";
 /// One that is of each request, which the build does not make.
@@ -192,8 +194,9 @@ fn a_build_makes_the_pages_that_ask_for_it() {
     let home = text(section, "/");
     assert!(home.contains("<a href=\"https://shop.example/\">here</a>"), "{home}");
     assert!(!home.contains("nonce="), "{home}");
-    assert!(text(section, "/posts/first").contains("first</h1>"));
-    assert!(text(section, "/posts/a%20b").contains("a b</h1>"));
+    // The variable of the module starts with the value of its declaration, and the pages are made in their order.
+    assert!(text(section, "/posts/first").contains("<h1>Post 1 first</h1>"));
+    assert!(text(section, "/posts/a%20b").contains("<h1>Post 2 a b</h1>"));
     assert_eq!(Page::find(section, "/now"), None);
     assert_eq!(Page::find(section, "/posts/other"), None);
 }

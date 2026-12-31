@@ -22,6 +22,8 @@ use crate::modules::bindings;
 
 /// What the name of a function that runs a declaration has after the name of its module.
 pub const PREPARE: &str = "#@prepare";
+/// The same for the declaration of a variable that the program assigns again. It starts as [`PREPARE`].
+pub const CHANGING: &str = "#@prepare-changing";
 /// The same for a function that evaluates a call.
 const EVALUATE: &str = "#@comptime";
 /// The start of the names of the modules of the library, whose top level the build runs whole.
@@ -122,8 +124,9 @@ fn declarations(item: &ModuleItem) -> Vec<ModuleItem> {
 }
 
 impl ModuleCx<'_> {
-    /// A function for each declaration of a value of the module, in their order. One that waits, or whose binding the
-    /// program assigns again, has none, so a closure that needs it is refused.
+    /// A function for each declaration of a value of the module, in their order. One that waits has none, so
+    /// what needs it is refused. A binding that the program assigns again is told in the name: a page of the build may use
+    /// it, and a closure of `comptime` may not.
     pub fn preparations(&mut self, module: &ModuleIr) {
         let runs = self.shared.options.runs || !self.shared.comptime.is_empty();
         if !runs || is_library(&module.name) {
@@ -135,10 +138,11 @@ impl ModuleCx<'_> {
             let model = self.shared.model;
             let is_assigned =
                 bindings(&item, module, self.shared.symbols).into_iter().any(|symbol| model.is_assigned(symbol));
-            if awaits.0 || is_assigned {
+            if awaits.0 {
                 continue;
             }
-            let name = self.unique_name(format!("{}{PREPARE}", self.out.name));
+            let kind = if is_assigned { CHANGING } else { PREPARE };
+            let name = self.unique_name(format!("{}{kind}", self.out.name));
             let signature = Signature::new(Vec::new(), Type::Void);
             let done = emit(self, name, item.span(), &signature, None, |function, _| {
                 function.item(&item, module)?;

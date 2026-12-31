@@ -225,6 +225,25 @@ fn a_binding_without_a_value_is_told_at_its_call() {
     assert_eq!((refused.node.file, refused.why), (0, Why::Unknown("port".to_owned())));
 }
 
+/// What the call gives would depend on what the program did before.
+#[test]
+fn a_binding_that_changes_has_no_value_for_a_call() {
+    let project = Project::new("changing");
+    let text = "module \"main.ts\"\nfile \"main.ts\"\nglobal 0 @main.ts#port: i32\n";
+    let prepare = "\nfn @main.ts#@prepare-changing() -> void span(main.ts:1:1) {\nblock0:\n    v0 = iconst.i32 1\n    \
+                   store_global 0, v0\n    return\n}\n";
+    let functions = [
+        giving("main.ts", "run", "v0 = call @main.ts#@comptime()"),
+        giving("main.ts", "@comptime", "v0 = call @main.ts#helper()"),
+        giving("main.ts", "helper", "v0 = load_global 0"),
+        prepare.to_owned(),
+    ];
+    let mut whole = program();
+    whole.modules[0] = module(&format!("{text}{}", functions.concat()));
+    let refused = project.resolve(&mut whole, &|request| Ok(project.results(request))).expect_err("an unknown value");
+    assert_eq!((refused.node.file, refused.why), (0, Why::Unknown("port".to_owned())));
+}
+
 #[test]
 fn a_program_without_a_cache_runs_its_calls() {
     let project = Project::new("none");
