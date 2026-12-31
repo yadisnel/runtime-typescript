@@ -20,11 +20,15 @@ Synchronous: hashing runs on the core (it is fast and bounded by the input size)
 function sha384(data: Bytes | Uint8Array | string): Bytes;
 ```
 
+The SHA-384 digest of `data`: 48 bytes.
+
 ### `hash.sha512`
 
 ```ts
 function sha512(data: Bytes | Uint8Array | string): Bytes;
 ```
+
+The SHA-512 digest of `data`: 64 bytes.
 
 ### `hash.blake3`
 
@@ -47,6 +51,8 @@ Incremental: `update(data)`, `digest()`. After a `digest()` more data can come, 
 ```ts
 function sign(algorithm: "sha256" | "sha384" | "sha512", key: Bytes, data: Bytes | Uint8Array | string): Bytes;
 ```
+
+The HMAC of `data` with `key`, of 32, 48 or 64 bytes as the hash (RFC 2104).
 
 ### `hmac.verify`
 

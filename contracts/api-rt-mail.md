@@ -53,6 +53,8 @@ Connects and authenticates.
 close(): Promise<void>;
 ```
 
+Closes the connections that carry no message.
+
 ### `mail.render`
 
 ```ts

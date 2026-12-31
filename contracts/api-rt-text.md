@@ -27,11 +27,15 @@ field that is not given, throws `SyntaxError` `ERR_FORMAT`.
 function formatTo(out: StringBuilder, template: string, ...args: Formattable[]): void;
 ```
 
+Appends to `out` what `format` gives for `template` and `args`.
+
 ### `StringBuilder`
 
 ```ts
 constructor(capacity?: i64);
 ```
+
+An empty builder. `capacity`, how many units the program expects, does not change the text nor puts a limit to it.
 
 ### `StringBuilder.prototype.append`
 
@@ -39,17 +43,23 @@ constructor(capacity?: i64);
 append(s: string | Formattable): this;
 ```
 
+Adds the text of `s` at the end and gives the builder back.
+
 ### `StringBuilder.prototype.appendLine`
 
 ```ts
 appendLine(s?: string): this;
 ```
 
+Adds `s`, or nothing, and a `\n`.
+
 ### `StringBuilder.prototype.appendChar`
 
 ```ts
 appendChar(codePoint: i32): this;
 ```
+
+Adds the character of a code point. A number that is not a code point is a `RangeError`.
 
 ### `StringBuilder.prototype.length`
 
@@ -65,11 +75,15 @@ UTF-16 length of the content.
 readonly byteLength: i64;
 ```
 
+How many bytes the text has in UTF-8. O(n).
+
 ### `StringBuilder.prototype.clear`
 
 ```ts
 clear(): void;
 ```
+
+Empties the builder.
 
 ### `StringBuilder.prototype.toString`
 
@@ -203,11 +217,15 @@ UAX #29 extended grapheme clusters.
 function graphemeCount(s: string): i64;
 ```
 
+How many extended grapheme clusters `s` has: `graphemes(s)` without their texts.
+
 ### `codePoints`
 
 ```ts
 function codePoints(s: string): IteratorObject<i32>;
 ```
+
+The code points of `s` in order. A surrogate without its pair is one of them.
 
 ### `words`
 
@@ -231,11 +249,15 @@ UAX #11 East Asian width, emoji as 2.
 function normalize(s: string, form: "NFC" | "NFD" | "NFKC" | "NFKD"): string;
 ```
 
+The text of `s` in the normal form `form` (UAX #15).
+
 ### `isNormalized`
 
 ```ts
 function isNormalized(s: string, form: "NFC" | "NFD" | "NFKC" | "NFKD"): boolean;
 ```
+
+Whether `normalize(s, form)` is `s`.
 
 ### `caseFold`
 
@@ -251,6 +273,8 @@ Unicode full case folding for case-insensitive comparison.
 function equalsIgnoreCase(a: string, b: string): boolean;
 ```
 
+Whether both texts have the same `caseFold`: `Straße` and `STRASSE` are equal.
+
 ### `slugify`
 
 ```ts
@@ -265,11 +289,17 @@ Transliterates Latin, Greek and Cyrillic letters to ASCII (`Árbol` becomes `arb
 function camelCase(s: string): string;
 ```
 
+The words of `s` joined `likeThis`. A word ends at what is no letter, number or mark, and before a capital that follows a
+small letter or a number. Of several capitals together the last one starts a word when a small letter follows it: `HTTPRequest`
+has two words.
+
 ### `pascalCase`
 
 ```ts
 function pascalCase(s: string): string;
 ```
+
+The words of `s` joined `LikeThis`.
 
 ### `snakeCase`
 
@@ -277,11 +307,15 @@ function pascalCase(s: string): string;
 function snakeCase(s: string): string;
 ```
 
+The words of `s` joined `like_this`.
+
 ### `kebabCase`
 
 ```ts
 function kebabCase(s: string): string;
 ```
+
+The words of `s` joined `like-this`.
 
 ### `titleCase`
 
@@ -289,13 +323,16 @@ function kebabCase(s: string): string;
 function titleCase(s: string, locale?: string): string;
 ```
 
+Each word of `s` with a capital and the rest in lower case, by the rules of `locale`.
+
 ### `shorten`
 
 ```ts
 function shorten(s: string, maxGraphemes: i64, ellipsis?: string): string;
 ```
 
-Never splits a grapheme.
+The first graphemes of `s` and then `ellipsis`, `…` unless it is given, with `maxGraphemes` graphemes in all. A text that fits stays
+as it is, and an ellipsis longer than `maxGraphemes` is cut to it. Never splits a grapheme.
 
 ### `wrap`
 
@@ -311,11 +348,15 @@ By display width.
 function dedent(s: string): string;
 ```
 
+`s` without the spaces and tabs that all its lines start with. A line of spaces alone becomes empty and does not count.
+
 ### `indent`
 
 ```ts
 function indent(s: string, prefix: string): string;
 ```
+
+`s` with `prefix` before each line that is not blank.
 
 ### `escapeHtml`
 
@@ -355,6 +396,8 @@ Normalized Jaro-Winkler.
 private constructor();
 ```
 
+`Template.compile` makes it.
+
 ### `Template.compile`
 
 ```ts
@@ -383,3 +426,5 @@ Values are inserted as text; no HTML escaping (use `rt:ui` for HTML).
 ```ts
 renderTo(out: StringBuilder, vars: Vars): void;
 ```
+
+Appends to `out` what `render` gives for `vars`.

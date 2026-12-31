@@ -66,17 +66,24 @@ The decoder of `T` is made by the compiler and takes the names of the text as da
 parse(text: string | Bytes): T;
 ```
 
+The value that `text` has, with the names of the codec and with its defaults in the fields that are missing. Text that is
+not JSON is a `SyntaxError`, and a value that is not a `T` a `ValidationError` whose pointers have the names of the text.
+
 ### `Codec.prototype.tryParse`
 
 ```ts
 tryParse(text: string | Bytes): Result<T, ValidationError | SyntaxError>;
 ```
 
+The same as `parse`, with those two errors in the `Err`.
+
 ### `Codec.prototype.stringify`
 
 ```ts
 stringify(value: T): string;
 ```
+
+The JSON of `value` with the names of the codec and without the fields of `skip`.
 
 ### `JsonValue`
 

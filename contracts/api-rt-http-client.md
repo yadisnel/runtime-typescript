@@ -20,6 +20,8 @@ A proxy is `http://user:password@host:port` or `https://…`. Each variable may 
 private constructor();
 ```
 
+`http.client` makes it.
+
 ### `HttpClient.prototype.request`
 
 ```ts
@@ -34,11 +36,15 @@ Returns a standard `Response` whose body streams from the socket.
 get(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
 
+`request` with the method `GET`. A `json` or a `body` in `init` is a `TypeError`.
+
 ### `HttpClient.prototype.post`
 
 ```ts
 post(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
+
+`request` with the method `POST`.
 
 ### `HttpClient.prototype.put`
 
@@ -46,11 +52,15 @@ post(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 put(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
 
+`request` with the method `PUT`.
+
 ### `HttpClient.prototype.patch`
 
 ```ts
 patch(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
+
+`request` with the method `PATCH`.
 
 ### `HttpClient.prototype.delete`
 
@@ -58,11 +68,15 @@ patch(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 delete(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
 
+`request` with the method `DELETE`.
+
 ### `HttpClient.prototype.head`
 
 ```ts
 head(url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
+
+`request` with the method `HEAD`. The answer has no body, and `json` or `body` in `init` is a `TypeError`.
 
 ### `HttpClient.prototype.getJson`
 
@@ -111,11 +125,15 @@ A cookie of a `CookieJar`. `domain` has no dot before it, `hostOnly` says that t
 constructor();
 ```
 
+An empty jar.
+
 ### `CookieJar.prototype.get`
 
 ```ts
 get(url: string | URL): Cookie[];
 ```
+
+The cookies that a request to `url` sends: the ones of the longest path first, and then the oldest.
 
 ### `CookieJar.prototype.set`
 
@@ -130,6 +148,8 @@ RFC 6265 storage rules, including domain and path matching and `Max-Age`. A cook
 ```ts
 clear(): void;
 ```
+
+Takes out every cookie.
 
 ### `CookieJar.prototype.toJSON`
 
@@ -153,11 +173,16 @@ The cookies that have not ended, with the oldest first.
 static fromJSON(data: CookieJarData): CookieJar;
 ```
 
+A jar with the cookies that `toJSON` gave.
+
 ### `HttpClientError`
 
 ```ts
 class HttpClientError extends Error { status: i32; url: string; body: string; code: "ERR_HTTP_STATUS" }
 ```
+
+What `getJson` and `postJson` throw for an answer without a status of success. It has the status, the URL that answered and
+the text of the body.
 
 ### `ClientRequestInit`
 

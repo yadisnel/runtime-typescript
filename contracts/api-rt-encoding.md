@@ -99,7 +99,8 @@ The rows of RFC 4180, whose lines may end in CR LF, LF or CR. A line with nothin
 - `columns`: the properties of the columns, in place of the names of the header.
 - `trim`: whether the fields without quotes lose the white space at their ends.
 
-Each row is validated against `T`, whose properties are read from their texts. A field with nothing and without
+Each row is validated against `T`, whose properties are read from their texts. Columns with the same name are the
+elements of one property, a list. A field with nothing and without
 quotes is no value for a property that may have none. The `ValidationError` has the issues of every row, and their path
 starts with the place of the row, from 0. A text that is not CSV and a row with more or fewer fields than there are
 columns are a `SyntaxError` `ERR_CSV`, with the position.
@@ -112,7 +113,8 @@ function stringify<T>(rows: Iterable<T>, options?: CsvOptions<T>): string;
 
 One line for each row, which ends in CR LF. The first has the names of the columns unless `header` is `false`. The columns
 are the properties of `T` in the order of its declaration, or those of `columns`. A field has quotes when it needs them.
-A property without a value is a field with nothing. A value that is no text, boolean nor finite number is a `TypeError`
+A property without a value is a field with nothing, and one with quotes where it is the only column: a line with nothing
+is no row. A value that is no text, boolean nor finite number is a `TypeError`
 `ERR_CSV_VALUE`.
 
 ### `csv.reader`

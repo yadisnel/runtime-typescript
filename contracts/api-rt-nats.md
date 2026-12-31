@@ -32,6 +32,8 @@ publish(subject: string, data: string | Bytes, options?: { headers?: Headers; re
 The names of the headers go in lower case, as `Headers` has them, except those of the server, which go as it looks for
 them: `Nats-Msg-Id`, `Nats-Rollup`, `Nats-TTL`.
 
+The message goes out on its own, and `flush` waits until the server has it. A wrong subject is a `NatsError`.
+
 ### `NatsClient.prototype.subscribe`
 
 ```ts
@@ -71,11 +73,15 @@ Ends the subscriptions, waits until the program reads the messages on their way,
 close(): Promise<void>;
 ```
 
+Closes the connection at once and ends the subscriptions. What is still to send or to read is lost; `drain` waits for it.
+
 ### `NatsClient.prototype.jetstream`
 
 ```ts
 jetstream(): JetStream;
 ```
+
+The JetStream of the server, over the same connection.
 
 ### `NatsMessage`
 
@@ -106,6 +112,9 @@ Reads the content as JSON and checks that it is a `T`, as `validate` of `rt:vali
 ```ts
 publish(subject: string, data: string | Bytes, options?: { msgId?: string; expect?: { lastSequence?: i64 } }): Promise<{ stream: string; seq: i64; duplicate: boolean }>;
 ```
+
+Publishes a message and waits until a stream has it. `msgId` lets the stream drop a second copy, whose answer has
+`duplicate`. With `expect.lastSequence` the server refuses the message when the last one of the stream is another.
 
 ### `JetStream.prototype.addStream`
 
@@ -230,6 +239,8 @@ when somebody has changed the key since.
 ```ts
 delete(key: string): Promise<void>;
 ```
+
+Marks `key` as deleted: `get` gives `null` and `watch` tells of it. A key that does not exist is no error.
 
 ### `KvBucket.prototype.watch`
 

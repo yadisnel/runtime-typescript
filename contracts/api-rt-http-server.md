@@ -64,6 +64,8 @@ of `next`, and one without a key that `Out` has and is not optional, throw a `Ty
 private constructor();
 ```
 
+The server makes the context of each request.
+
 ### `Ctx.of`
 
 ```ts
@@ -79,6 +81,8 @@ request that it gives to the program.
 readonly req: Request;
 ```
 
+The request. In a page that is made once for every client, reading it is an error.
+
 ### `Ctx.prototype.url`
 
 ```ts
@@ -92,6 +96,8 @@ Parsed once.
 ```ts
 readonly method: string;
 ```
+
+The method of the request.
 
 ### `Ctx.prototype.params`
 
@@ -124,11 +130,15 @@ Decodes JSON, form or multipart bodies into `B` by content type with validation;
 readonly headers: Headers;
 ```
 
+The headers of the request.
+
 ### `Ctx.prototype.cookies`
 
 ```ts
 readonly cookies: Cookies;
 ```
+
+The cookies of the request, and the way to set those of the answer.
 
 ### `Ctx.prototype.ip`
 
@@ -179,6 +189,8 @@ nothing after it, has no key to set.
 get<K extends keyof S>(key: K): S[K];
 ```
 
+The value that a middleware before this step gave to `key` with `set`.
+
 ### `Ctx.prototype.state`
 
 ```ts
@@ -193,11 +205,16 @@ The values set by middleware, typed.
 json<T>(value: T, init?: ResponseInit): Response;
 ```
 
+An answer with the JSON of `value` and the type `application/json`, unless `init` has another. A value without a form in
+JSON is a `TypeError`.
+
 ### `Ctx.prototype.text`
 
 ```ts
 text(body: string, init?: ResponseInit): Response;
 ```
+
+The same with the text `body` and the type `text/plain; charset=utf-8`.
 
 ### `Ctx.prototype.html`
 
@@ -235,6 +252,8 @@ Renders the nearest `_error.tsx` or a plain 404.
 ```ts
 status(code: i32, body?: string): Response;
 ```
+
+An answer with the status `code`, and with `body` as plain text when it is given.
 
 ### `Ctx.prototype.stream`
 

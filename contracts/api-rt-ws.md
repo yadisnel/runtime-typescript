@@ -136,6 +136,8 @@ What the backend of `ws.share` takes from one process to another.
 private constructor();
 ```
 
+`ws.connect` makes it.
+
 ### `ClientSocket.prototype.send`
 
 ```ts
@@ -165,6 +167,8 @@ The messages until the end of the WebSocket. A connection that ends without a wo
 ```ts
 readonly protocol: string;
 ```
+
+The protocol that the server chose, empty for none.
 
 ### `WebSocket`
 
