@@ -10,7 +10,7 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 18] = [
+const TABLES: [&str; 19] = [
     "server.",
     "limits.",
     "gc.",
@@ -29,6 +29,7 @@ const TABLES: [&str; 18] = [
     "storage.inline_types",
     "i18n.routing",
     "tls.",
+    "http.client.",
 ];
 
 /// The value as the runtime reads it. The manifest has checked it against the schema.
@@ -83,8 +84,13 @@ pub fn of(manifest: &Manifest) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::of;
+    use std::collections::BTreeSet;
+    use std::fs;
+    use std::path::Path;
+
+    use super::{TABLES, of};
     use crate::manifest::read;
+    use crate::schema::SCHEMA;
 
     fn settings(text: &str) -> String {
         of(&read(&format!("[package]\nname = \"a\"\nversion = \"1.0.0\"\n{text}"), 0).expect("a right manifest"))
@@ -103,6 +109,39 @@ mod tests {
         assert_eq!(settings("[database]\nurl = \"sqlite:a\"\nmigrate = true"), "database.migrate=true\n");
         let proxies = "[server]\ntrust_proxy = [\"10.0.0.0/8\", \"::1/128\"]";
         assert_eq!(settings(proxies), "server.trust_proxy=10.0.0.0/8,::1/128\n");
+    }
+
+    /// The names between quotes after each `call(` of the modules of `folder`.
+    fn asked(folder: &Path, call: &str, out: &mut BTreeSet<String>) {
+        for entry in fs::read_dir(folder).expect("a folder of the library").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                asked(&path, call, out);
+            } else if path.extension().is_some_and(|extension| extension == "ts") {
+                let text = fs::read_to_string(&path).expect("a module");
+                out.extend(text.split(call).skip(1).filter_map(|rest| Some(rest.split_once('"')?.0.to_owned())));
+            }
+        }
+    }
+
+    #[test]
+    fn the_program_has_each_setting_that_the_library_reads() {
+        let mut names = BTreeSet::new();
+        for call in ["programSetting(\"", "blocksOf(\"", "timeOf(\""] {
+            asked(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std"), call, &mut names);
+        }
+        assert!(names.contains("http.client.deny") && names.contains("jobs.leader"), "{names:?}");
+        let of_project = names.iter().filter(|name| SCHEMA.iter().any(|(key, _)| key == name));
+        let lost: Vec<&String> = of_project
+            .filter(|name| {
+                !name.starts_with("routing.")
+                    && *name != "package.version"
+                    && !TABLES.iter().any(|table| name.starts_with(table))
+            })
+            .collect();
+        assert_eq!(lost, Vec::<&String>::new());
+        let blocks = "[http.client]\nallow = [\"10.0.0.0/8\", \"::1/128\"]\ndeny = [\"192.0.2.0/24\"]";
+        assert_eq!(settings(blocks), "http.client.allow=10.0.0.0/8,::1/128\nhttp.client.deny=192.0.2.0/24\n");
     }
 
     #[test]
