@@ -23,7 +23,7 @@ const O_CLOEXEC: i32 = 0o2_000_000;
 const F_SETPIPE_SZ: i32 = 1031;
 const F_GETPIPE_SZ: i32 = 1032;
 
-/// Set when the reactors run on io_uring; read by [`sendfile`] to choose how to send.
+/// Set when the reactors run on io_uring; read by `sendfile` to choose how to send.
 pub static USES_IO_URING: AtomicBool = AtomicBool::new(false);
 
 unsafe extern "C" {

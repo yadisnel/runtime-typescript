@@ -248,7 +248,7 @@ impl LowresClock {
     /// Refreshes both low-resolution clocks of this thread, for a caller that has just read the steady clock of the
     /// operating system, which said `now`, in nanoseconds.
     ///
-    /// The two advance together, so the wall clock is read again only when [`WALL_CLOCK_PERIOD`] has passed: a loop that
+    /// The two advance together, so the wall clock is read again only when `WALL_CLOCK_PERIOD` has passed: a loop that
     /// refreshes them all the time does not read two clocks in each turn, and a change of the wall clock is seen that
     /// much later.
     #[inline]

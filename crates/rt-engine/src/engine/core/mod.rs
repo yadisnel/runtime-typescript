@@ -13,7 +13,7 @@
 //! [`fair_queue`]), threads with their own stacks ([`thread`]), synchronisation primitives
 //! ([`semaphore`], [`gate`], [`condition_variable`], [`shared_mutex`]), containers and smart
 //! pointers tuned for single-shard use ([`circular_buffer`], [`chunked_fifo`], [`shared_ptr`],
-//! [`sstring`]), and the metrics layer ([`metrics`], [`prometheus`], [`scollectd`]).
+//! [`sstring`]), and the metrics layer ([`metrics`], [`prometheus`]).
 
 pub mod abort_on_ebadf;
 pub mod abort_on_expiry;

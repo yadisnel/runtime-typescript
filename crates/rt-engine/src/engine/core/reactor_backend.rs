@@ -448,7 +448,7 @@ pub struct SmpWakeupAioCompletion {
 
 /// The linux-aio context of the preempting events: the task-quota timer, the high resolution
 /// timer and the request of another shard to poll the queues between shards
-/// ([`Reactor::preempt_from`]). Its completion ring is the reactor's preemption monitor, so a
+/// (`Reactor::preempt_from`). Its completion ring is the reactor's preemption monitor, so a
 /// completion queued by the kernel makes [`need_preempt`] return `true`.
 pub struct PreemptIoContext {
     /// The reactor.

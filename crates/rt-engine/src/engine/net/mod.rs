@@ -1,15 +1,11 @@
-//! Networking: the socket API, the POSIX stack over kernel sockets, the native user-space
-//! TCP/IP stack, DNS resolution and TLS.
+//! Networking: the socket API and the POSIX stack over kernel sockets.
 //!
 //! - [`api`] and [`stack`] define the public handles (connected sockets, listeners, datagram
 //!   channels, interfaces) and the [`NetworkStack`](api::NetworkStack) each shard owns.
 //! - [`posix_stack`] implements them over non-blocking kernel sockets.
-//! - The native stack ([`native_stack`], [`net`], [`ip`], [`tcp`], [`udp`], [`arp`],
-//!   [`dhcp`], with the [`virtio`] and [`dpdk`] devices) runs TCP/IP in user space, one
-//!   queue per shard, steering each flow to the shard that owns it.
+//! - [`fd_passing`] sends descriptors to another process over a Unix socket.
 //! - [`inet_address`], [`socket_address`], [`socket_defs`] and the wire address types give
-//!   the address model; `dns` resolves names with c-ares (feature `dns`) and `tls` layers
-//!   GnuTLS sessions over connected sockets (feature `tls`).
+//!   the address model.
 //!
 //! Every object belongs to the shard that created it; moving data between shards goes
 //! through explicit cross-shard submission.
@@ -23,7 +19,6 @@ pub mod hash;
 pub mod inet_address;
 pub mod ipv4_address;
 pub mod ipv6_address;
-// The link layer of the native stack keeps the name `net` inside `net`.
 pub mod node_ptr;
 pub mod packet;
 pub mod packet_data_source;

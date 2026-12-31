@@ -8,8 +8,8 @@
 //! order), and [`Transport`].
 //!
 //! Most constructors, `Display` and `Hash` of these types live in
-//! [`socket_address`](crate::engine::net::socket_address),
-//! [`inet_address`](crate::engine::net::inet_address) and [`ip`](crate::engine::net::ip).
+//! [`socket_address`](crate::engine::net::socket_address) and
+//! [`inet_address`](crate::engine::net::inet_address).
 
 use std::ffi::{CString, c_void};
 use std::fmt;

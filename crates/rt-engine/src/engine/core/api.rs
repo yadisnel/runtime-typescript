@@ -13,8 +13,7 @@
 //! Related modules: [`future`](crate::engine::core::future) (futures and promises),
 //! [`memory`](crate::engine::core::memory) (the per-shard allocator),
 //! [`smp`](crate::engine::core::smp) (multicore support), [`thread`](crate::engine::core::thread)
-//! (stackful threads on a reactor), [`rpc`](crate::engine::rpc) (request/response protocols) and
-//! [`websocket`](crate::engine::websocket) (an experimental WebSocket server).
+//! (stackful threads on a reactor) and [`websocket`](crate::engine::websocket) (an experimental WebSocket server).
 
 // Types named by the signatures below.
 pub use crate::engine::core::file::{File, FileOpenOptions, StatData};

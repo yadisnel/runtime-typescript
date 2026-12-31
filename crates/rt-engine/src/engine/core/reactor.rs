@@ -9470,7 +9470,7 @@ pub fn listen_with(sa: SocketAddress, opts: ListenOptions) -> Result<ServerSocke
 }
 
 /// Makes a listener of `fd`, a TCP socket already bound to `sa` and listening, with the current
-/// shard's network stack (see [`NetworkStack::listen_from_fd`](crate::engine::net::api::NetworkStack::listen_from_fd)).
+/// shard's network stack (see [`NetworkStack::listen_from_fd`]).
 ///
 /// # Errors
 ///
