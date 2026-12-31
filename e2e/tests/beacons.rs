@@ -99,3 +99,17 @@ fn a_browser_sends_how_its_page_went_and_the_error_of_its_island() {
         thread::sleep(STEP);
     }
 }
+
+#[test]
+fn each_vital_is_the_one_of_a_visit_in_both_browsers() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vitals");
+    let _ = std::fs::remove_dir_all(&folder);
+    let toolchain = Toolchain::install(&folder);
+    let project = folder.join("program");
+    let program = toolchain.program_set("measured", &project, "\n[observability]\nrum = { sample = 1 }\n");
+    assert!(program.starts_with(&project), "{}", program.display());
+    let output = toolchain.rt().args(["test", "tests/vitals.test.ts"]).current_dir(&project).output().expect("rt runs");
+    let out = String::from_utf8_lossy(&output.stdout) + String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{out}");
+    assert!(out.contains("2 passed, 0 failed"), "{out}");
+}
