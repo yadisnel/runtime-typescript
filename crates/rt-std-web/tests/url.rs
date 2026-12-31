@@ -163,6 +163,9 @@ fn a_text_that_is_said_to_be_the_one_of_its_url_is() {
     let given = cases(&tests).into_iter().flat_map(|test| [field(test, "input"), field(test, "href")]).flatten();
     let own = given.filter(|text| is_checked(text)).count();
     assert!(own > 100, "{own}");
+    for host in ["xn--", "xn--a", "a.xn--zz.example", "xn--caf-dma.example", "axn--a.example"] {
+        is_checked(&format!("https://{host}/"));
+    }
     // Each character in each part.
     let forms: [fn(char) -> String; 6] = [
         |c| format!("https://shop{c}.example/"),

@@ -35,9 +35,11 @@ fn split(text: &str, place: Places) -> (&str, &str) {
     text.split_at(end.unwrap_or(text.len()))
 }
 
-/// Whether the host is a domain. The last label of one starts with a letter here, so it is no number of an address.
+/// Whether the host is a domain. The last label of one starts with a letter here, so it is no number of an address. Only the
+/// parser knows whether a label in Punycode is right.
 fn is_domain(host: &str) -> bool {
     host.rsplit('.').next().is_some_and(|label| label.starts_with(|c: char| c.is_ascii_alphabetic()))
+        && !host.split('.').any(|label| label.starts_with("xn--"))
 }
 
 /// Whether `digits` are a port as a URL writes it, other than the one of its scheme.
