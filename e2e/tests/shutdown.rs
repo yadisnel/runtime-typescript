@@ -2,7 +2,9 @@
 
 #![cfg(target_os = "linux")]
 
+use std::io::{BufRead as _, BufReader};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -18,12 +20,18 @@ const DRAIN: Duration = Duration::from_secs(2);
 /// Enough for the server to read what was sent.
 const MOMENT: Duration = Duration::from_millis(150);
 
-fn program() -> &'static Path {
-    static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
-    PROGRAM.get_or_init(|| {
+/// The program `lifecycle`, which is a server, and `worker`, which is none.
+fn programs() -> &'static [PathBuf; 2] {
+    static PROGRAMS: OnceLock<[PathBuf; 2]> = OnceLock::new();
+    PROGRAMS.get_or_init(|| {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
-        Toolchain::install(folder).program("lifecycle", &folder.join("shutdown"))
+        let toolchain = Toolchain::install(folder);
+        ["lifecycle", "worker"].map(|name| toolchain.program(name, &folder.join("shutdown")))
     })
+}
+
+fn program() -> &'static Path {
+    &programs()[0]
 }
 
 fn started(cores: &str) -> Server {
@@ -91,6 +99,36 @@ fn a_hook_that_fails_ends_the_process_with_1() {
     let (ended, took) = ended_after("/hangs-at-the-end");
     assert_eq!(ended.code, Some(1));
     assert!(ended.errors.contains("did not end in 2s") && took >= DRAIN, "{took:?} {}", ended.errors);
+}
+
+/// Runs `worker` until it writes `line`, sends it a signal, and gives its code and what it writes after.
+fn worker_ended(argument: &str, line: &str) -> (Option<i32>, Vec<String>) {
+    let mut command = Command::new(&programs()[1]);
+    command.arg(argument).env_clear().env("RT_CORES", "1").stdin(Stdio::null()).stderr(Stdio::piped());
+    let mut process = command.spawn().expect("the program");
+    let mut lines = BufReader::new(process.stderr.take().expect("its errors")).lines().map_while(Result::ok);
+    assert!(lines.any(|written| written == line), "it does not write {line}");
+    let id = process.id().to_string();
+    assert!(Command::new("kill").args(["-TERM", &id]).status().expect("a signal").success());
+    let begin = Instant::now();
+    while process.try_wait().expect("its state").is_none() {
+        if begin.elapsed() > DRAIN * 2 {
+            process.kill().expect("a process");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(begin.elapsed() < DRAIN, "it waits for what never ends: {:?}", begin.elapsed());
+    (process.wait().expect("its end").code(), lines.collect())
+}
+
+#[test]
+fn a_program_without_a_server_does_not_wait_for_its_timers() {
+    assert_eq!(worker_ended("busy", "working"), (Some(0), vec!["stopped".to_owned()]));
+}
+
+#[test]
+fn a_start_that_does_not_end_does_not_keep_the_process() {
+    assert_eq!(worker_ended("stuck", "starting"), (Some(0), vec!["stopped".to_owned()]));
 }
 
 #[test]

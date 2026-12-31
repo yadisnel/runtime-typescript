@@ -226,7 +226,7 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
         serve().await
     } else {
         app::start_hooks().await;
-        work_ends().await;
+        until_the_end(program.settings.drain()).await;
         0
     };
     let went_well = app::stop_hooks(program.settings.drain()).await;
@@ -236,16 +236,48 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
     if status == 0 && !went_well { HOOK_EXIT_CODE } else { status }
 }
 
-/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation
-/// of a native module, no job of a crate and no answer to come from another core.
+/// Waits until the core of a program without a server has nothing to do. When the process has to end before, no timer
+/// keeps it, as one that repeats would for ever, and what is under way has `limit` to end.
 #[cfg(target_os = "linux")]
-async fn work_ends() {
+async fn until_the_end(limit: std::time::Duration) {
+    if first(work_ends(true), app::ending()).await {
+        return;
+    }
+    let mut alarm = crate::Alarm::default();
+    alarm.set(limit);
+    first(work_ends(false), std::future::poll_fn(|context| alarm.poll_rung(context))).await;
+}
+
+/// Waits for `one` or for `other`; whether `one` ended.
+#[cfg(target_os = "linux")]
+async fn first(one: impl Future<Output = ()>, other: impl Future<Output = ()>) -> bool {
+    use std::task::Poll;
+    let (mut one, mut other) = (std::pin::pin!(one), std::pin::pin!(other));
+    std::future::poll_fn(|context| match one.as_mut().poll(context) {
+        Poll::Ready(()) => Poll::Ready(true),
+        Poll::Pending => other.as_mut().poll(context).map(|()| false),
+    })
+    .await
+}
+
+/// Waits until the core has no slow work that something waits for, no operation of a native module, no job of a crate, no
+/// answer to come from another core and, unless `has_timers` says that they do not count, no timer that may still run a
+/// callback.
+#[cfg(target_os = "linux")]
+async fn work_ends(has_timers: bool) {
     use rt_abi::{calls, ffi_entry, jobs, smp_entry, timers};
-    let is_idle =
-        || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle() && smp_entry::is_idle();
+    let is_idle = || {
+        (!has_timers || timers::is_idle())
+            && jobs::is_idle()
+            && calls::is_idle()
+            && ffi_entry::is_idle()
+            && smp_entry::is_idle()
+    };
     // What goes on after any of them may start another one, and so may a callback that yielded.
     while !is_idle() || crate::Owner::CORE.is_parked() {
-        timers::Idle.await;
+        if has_timers {
+            timers::Idle.await;
+        }
         jobs::Idle.await;
         calls::Idle.await;
         ffi_entry::Idle.await;

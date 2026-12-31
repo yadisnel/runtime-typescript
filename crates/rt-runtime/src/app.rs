@@ -53,7 +53,7 @@ pub fn handover_of(mut arguments: Vec<OsString>) -> Result<(Vec<OsString>, Optio
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) use on_cores::{configure, follow_reloads, wake_all};
+pub(crate) use on_cores::{configure, ending, follow_reloads, wake_all};
 #[cfg(target_os = "linux")]
 pub use on_cores::{core_is_ready, is_ready, is_replacing, ready, start_hooks, stop_hooks, take_listeners};
 
@@ -115,11 +115,23 @@ mod on_cores {
         until(|| CONFIGURED_CORES.load(Ordering::Acquire) == crate::core_count() || is_ready()).await;
     }
 
-    /// Runs the hooks of the start. A process that cannot start ends.
+    /// Runs the hooks of the start. A process that cannot start ends. When the process has to end before they do, it does
+    /// not wait for them: one may never end.
     pub async fn start_hooks() {
-        if let Some(error) = run(Step::Start).await.first() {
+        let mut hooks = std::pin::pin!(run(Step::Start));
+        let mut end = std::pin::pin!(ending());
+        let errors = poll_fn(|context| match hooks.as_mut().poll(context) {
+            Poll::Ready(errors) => Poll::Ready(errors),
+            Poll::Pending => end.as_mut().poll(context).map(|()| Vec::new()),
+        });
+        if let Some(error) = errors.await.first() {
             rt_abi::fail::end_uncaught(error);
         }
+    }
+
+    /// Waits until the process has to end.
+    pub(crate) async fn ending() {
+        until(|| phase() >= Phase::Draining).await;
     }
 
     /// Runs the hooks of the end for `limit` at most; whether all of them went well.
