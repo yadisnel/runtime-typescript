@@ -7,7 +7,7 @@ use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Ended, Module, Table};
 
 use crate::error::Error;
 use crate::handle::{Handle, OpenHow};
-use crate::ops::{self, CopyOptions, Info, Kind, Nanoseconds, RemoveOptions, Walk, WriteOptions};
+use crate::ops::{self, CopyOptions, EINVAL, Info, Kind, Nanoseconds, RemoveOptions, Walk, WriteOptions};
 use crate::temp::Temporaries;
 use crate::way::{self, blocking};
 
@@ -131,6 +131,8 @@ impl Operation {
 
 /// How many names of a folder an answer has.
 const BATCH: usize = 256;
+/// An integer that the program did not give.
+const NONE: i64 = -1;
 const NANOS_PER_SECOND: Nanoseconds = 1_000_000_000;
 
 /// What the program has open in a core.
@@ -159,6 +161,29 @@ fn path_text(path: &Path) -> String {
 /// A count as the program takes it.
 fn count<T: TryInto<i64>>(value: T) -> i64 {
     value.try_into().unwrap_or(i64::MAX)
+}
+
+/// The next integer of `syscall`, or nothing for the -1 of one that the program did not give.
+///
+/// # Errors
+///
+/// `EINVAL` for another one that the operation does not take, as a negative one.
+fn given_to<T: TryFrom<i64>>(syscall: &'static str, path: &Path, given: &mut Arguments) -> Result<Option<T>, Error> {
+    let number = given.number();
+    if number == NONE {
+        return Ok(None);
+    }
+    T::try_from(number).map(Some).map_err(|_| Error::system(EINVAL, syscall, path))
+}
+
+/// The next integer of `syscall`, which the program has to give.
+fn needed<T: TryFrom<i64>>(syscall: &'static str, path: &Path, given: &mut Arguments) -> Result<T, Error> {
+    given_to(syscall, path, given)?.ok_or_else(|| Error::system(EINVAL, syscall, path))
+}
+
+/// The next user or group: its 32 bits, as `stat` gives them, or nothing for -1.
+fn owner(given: &mut Arguments) -> Option<u32> {
+    i32::try_from(given.number()).ok().filter(|&id| i64::from(id) != NONE).map(i32::cast_unsigned)
 }
 
 fn time(given: &mut Arguments) -> Nanoseconds {
@@ -268,7 +293,8 @@ async fn about_file(operation: Operation, mut given: Arguments) -> Given {
         return way::read(path).await.map(Answer::of_bytes);
     }
     if operation == Operation::Write {
-        let (mode, append, atomic, sync) = (given.given(), given.flag(), given.flag(), given.flag());
+        let mode = given_to("openat", &path, &mut given)?;
+        let (append, atomic, sync) = (given.flag(), given.flag(), given.flag());
         let how = WriteOptions { mode, append, atomic, sync };
         return way::write(path, given.data(), how).await.map(|()| Answer::default());
     }
@@ -290,7 +316,10 @@ async fn change(operation: Operation, mut given: Arguments) -> Given {
     let path = PathBuf::from(given.text());
     let name = path.clone();
     let changed = blocking(&path, move || match operation {
-        Operation::MakeFolder => ops::make_folder(&name, given.flag(), given.given()),
+        Operation::MakeFolder => {
+            let recursive = given.flag();
+            ops::make_folder(&name, recursive, given_to("mkdir", &name, &mut given)?)
+        }
         Operation::Remove => {
             let how = RemoveOptions { recursive: given.flag(), force: given.flag() };
             let folder = std::env::current_dir().ok();
@@ -302,8 +331,8 @@ async fn change(operation: Operation, mut given: Arguments) -> Given {
             ops::copy(&name, Path::new(&given.text()), how)
         }
         Operation::MakeLink => ops::make_link(&name, Path::new(&given.text())),
-        Operation::SetMode => ops::set_mode(&name, given.given().unwrap_or_default()),
-        Operation::SetOwner => ops::set_owner(&name, given.given(), given.given()),
+        Operation::SetMode => ops::set_mode(&name, needed("chmod", &name, &mut given)?),
+        Operation::SetOwner => ops::set_owner(&name, owner(&mut given), owner(&mut given)),
         Operation::SetTimes => ops::set_times(&name, time(&mut given), time(&mut given)),
         _ => Err(closed()),
     });
@@ -368,7 +397,8 @@ async fn watch(operation: Operation, mut given: Arguments) -> Given {
 async fn open(mut given: Arguments) -> Given {
     let path = PathBuf::from(given.text());
     let how = OpenHow::from_bits(given.number());
-    let handle = Handle::open(path, how, given.given()).await?;
+    let mode = given_to("openat", &path, &mut given)?;
+    let handle = Handle::open(path, how, mode).await?;
     Ok(Answer::of_numbers(vec![OPEN.with_borrow_mut(|open| open.handles.add(handle))]))
 }
 
@@ -377,17 +407,19 @@ async fn on_handle(operation: Operation, mut given: Arguments) -> Given {
     let handle = OPEN.with_borrow(|open| open.handles.get(id).cloned()).ok_or_else(closed)?;
     match operation {
         Operation::HandleRead => {
-            let length = given.given().unwrap_or_default();
-            handle.read(length, given.given()).await.map(Answer::of_bytes)
+            let length = needed("read", &handle.path, &mut given)?;
+            let at = given_to("pread", &handle.path, &mut given)?;
+            handle.read(length, at).await.map(Answer::of_bytes)
         }
         Operation::HandleWrite => {
-            let at = given.given();
+            let at = given_to("pwrite", &handle.path, &mut given)?;
             handle.write(given.data(), at).await.map(|written| Answer::of_numbers(vec![count(written)]))
         }
         Operation::HandleReadAll => handle.read_all().await.map(Answer::of_bytes),
         Operation::HandleStat => handle.info().await.map(|info| Answer::of_numbers(numbers_of(&info))),
         Operation::HandleTruncate => {
-            handle.truncate(given.given().unwrap_or_default()).await.map(|()| Answer::default())
+            let length = needed("ftruncate", &handle.path, &mut given)?;
+            handle.truncate(length).await.map(|()| Answer::default())
         }
         _ => handle.sync().await.map(|()| Answer::default()),
     }

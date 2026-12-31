@@ -71,7 +71,7 @@ impl OpenHow {
 #[derive(Clone)]
 pub(crate) struct Handle {
     file: Arc<File>,
-    path: Arc<Path>,
+    pub(crate) path: Arc<Path>,
     positioned: Option<Positioned>,
     /// Whether the memory of its reads and writes must be aligned.
     is_direct: bool,

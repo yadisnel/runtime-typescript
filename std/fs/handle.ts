@@ -118,9 +118,9 @@ export class FileHandle {
    * The bytes of the file as a stream, which leaves the file open. With `start` or `end` it reads those positions, and
    * without them it goes on from the last read.
    */
-  readable({ start, end }: ReadRange = {}): ReadableStream<Uint8Array> {
-    const hasRange = start !== undefined || end !== undefined;
-    let next = start ?? 0;
+  readable({ start = NONE, end }: ReadRange = {}): ReadableStream<Uint8Array> {
+    const hasRange = start !== NONE || end !== undefined;
+    let next = start === NONE ? 0 : start;
     return new ReadableStream<Uint8Array>(
       {
         pull: async (controller) => {
