@@ -4,11 +4,12 @@
 #![cfg(target_os = "linux")]
 
 use std::io::{BufRead as _, BufReader, Write as _};
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use rt_e2e::browser::shown;
-use rt_e2e::server::Server;
+use rt_e2e::server::{Server, free_port};
 use rt_e2e::toolchain::Toolchain;
 use rt_json_core::Value;
 
@@ -91,12 +92,16 @@ fn an_island_registers_a_passkey_and_signs_in_with_it() {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("passkeys");
     let _ = std::fs::remove_dir_all(&place);
     let program = Toolchain::install(&place).program("passkeys", &place);
-    let server = Server::start(&program, &[("RT_CORES", "1"), ("RT_SECRET", "a secret that only this test has")]);
+    let port = free_port();
+    let origin = format!("http://localhost:{port}");
+    // The questions are in the memory of the process, which both cores share.
+    let variables = [("RT_CORES", "2"), ("RT_SECRET", "a secret that only this test has"), ("ORIGIN", origin.as_str())];
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let server = Server::run_on(&mut Command::new(&program), &variables, address);
     let mut browser = DevTools::open(&place.join("profile"));
     browser.send("WebAuthn.enable", "{}");
     browser.send("WebAuthn.addVirtualAuthenticator", AUTHENTICATOR);
-    let url = format!(r#"{{"url":"http://localhost:{}/"}}"#, server.address.port());
-    browser.send("Page.navigate", &url);
+    browser.send("Page.navigate", &format!(r#"{{"url":"{origin}/"}}"#));
     let seen = shown(server.address, |seen| seen.ends_with("end"));
     let lines: Vec<&str> = seen.lines().collect();
     assert_eq!(
@@ -111,4 +116,21 @@ fn an_island_registers_a_passkey_and_signs_in_with_it() {
             "end",
         ]
     );
+}
+
+#[test]
+fn a_program_that_does_not_say_its_origin_does_not_start() {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("passkeys-origin");
+    let _ = std::fs::remove_dir_all(&place);
+    let program = Toolchain::install(&place).program("passkeys", &place);
+    for (origin, why) in
+        [("", "`origin` is empty"), ("http://shop.example", "passkeys need HTTPS outside of localhost")]
+    {
+        let mut command = Command::new(&program);
+        command.env_clear().env("PORT", free_port().to_string()).env("ORIGIN", origin);
+        let ended = command.output().expect("the program runs");
+        let errors = String::from_utf8_lossy(&ended.stderr);
+        assert!(!ended.status.success(), "{origin:?}: {errors}");
+        assert!(errors.contains(why), "{origin:?}: {errors}");
+    }
 }

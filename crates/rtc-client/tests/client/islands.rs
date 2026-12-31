@@ -144,11 +144,11 @@ fn an_island_has_the_client_of_the_passkeys_and_no_more_of_them() {
     assert!(text(&good, "rt.js").contains("credentials.create"), "{}", text(&good, "rt.js"));
     assert!(good.modules.iter().all(|module| !module.text.contains("__Host-passkey")));
     // What no island reaches stays on the server.
-    let both = "function f(): number { return 1; }\nexport const g = passkey.registrationOptions;";
+    let both = "function f(): number { return 1; }\nexport const g = passkey.server;";
     assert_eq!(made(both).problems, []);
-    let code = "function f(): unknown { return passkey.registrationOptions; }";
+    let code = "function f(): unknown { return passkey.server; }";
     let problems: Vec<_> = made(code).problems.into_iter().map(|problem| (problem.code, problem.message)).collect();
-    let message = "An island cannot use `registrationOptions`, which has no code for the browser.";
+    let message = "An island cannot use `server`, which has no code for the browser.";
     assert_eq!(problems, [(NOT_IN_BROWSER, message.to_owned())]);
 }
 

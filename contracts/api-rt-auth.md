@@ -245,23 +245,51 @@ function uri(secret: Bytes, account: string, issuer: string): string;
 
 `otpauth://` URI for QR codes.
 
-### `passkey.registrationOptions`
+### `passkey.server`
 
 ```ts
-function registrationOptions(ctx: Ctx, user: { id: Bytes; name: string; displayName: string }, options?: { residentKey?: "required" | "preferred"; userVerification?: "required" | "preferred" }): Promise<PublicKeyCredentialCreationOptionsJSON>;
+function server(options: { origin: string; session: SessionManager<S>; rpId?: string; name?: string; store?: RedisBackend | Database }): Passkeys;
 ```
 
-Creates the `challenge` value, which waits for 5 minutes in the sealed cookie `__Host-passkey`, and the options for `navigator.credentials.create`. It asks for ES256, EdDSA
+The passkeys of a site. A program makes it in a constant of a module, so what is wrong in the options stops the program when it
+starts:
+
+```ts
+export const passkeys = passkey.server({ origin: env.require("ORIGIN"), session: sessions, store: database() });
+```
+
+`origin` is where browsers find the program, such as `https://shop.example`, and comes from its settings. The host of a request is
+never used, because who sends the request writes it. `rpId` is the domain that the passkeys belong to: the host of `origin`, or a
+domain that it is in, which its other hosts then share. The passkeys of a domain do not work in another one. `name` is what the
+browser shows, and is `rpId` by default. `PasskeyError` `ERR_PASSKEY_ORIGIN` is the error of an `origin` that is empty, that has
+a path, a user or an IP address, or that is not of HTTPS outside of `localhost`, and of an `rpId` that `origin` is not in.
+
+Each question to a browser has a `challenge` value that is good for one answer, right or wrong. It belongs to the browser that
+asked, which has a random value in the cookie `__Host-passkey`, and to its session in `session`: the answer is refused after the
+session ends, after `regenerate`, and in another session. Who has no session yet, as in a sign-in, answers without one. A session
+has one question at a time, and a new one takes the place of the one before.
+
+`store` is where the questions wait. By default it is the memory of the process, which all its cores share, with room for
+100,000 questions. Replicas need a server that they share, of `rt:redis` or `rt:sql`: without one, an answer that gets to a process that did
+not ask is refused with `ERR_PASSKEY_STORE`, and so is one that comes after the process starts again.
+
+### `Passkeys.prototype.registrationOptions`
+
+```ts
+registrationOptions(ctx: Ctx, user: { id: Bytes; name: string; displayName: string }, options?: { residentKey?: "required" | "preferred"; userVerification?: "required" | "preferred" }): Promise<PublicKeyCredentialCreationOptionsJSON>;
+```
+
+Asks for a new passkey, for 5 minutes, and gives the options for `navigator.credentials.create`. It asks for ES256, EdDSA
 and RS256 keys, and for no attestation. `userVerification` is `required` by default, and so is `residentKey`, without which the person has to give
 a name to sign in. The id of a user has from 1 to 64 bytes (`RangeError`), and says nothing of the person.
 
-The cookie has the secret of the program, `RT_SECRET`, as the sessions do. The site is the host of the request, and its origin
-is of HTTPS except in `localhost`, as browsers ask, also when a proxy takes the TLS off.
+A program lets somebody add a passkey only when they have just signed in or shown another factor. Otherwise who takes a session
+adds a passkey of their own, and keeps the account after the session ends.
 
-### `passkey.verifyRegistration`
+### `Passkeys.prototype.verifyRegistration`
 
 ```ts
-function verifyRegistration(ctx: Ctx, response: RegistrationResponseJSON): Promise<StoredCredential>;
+verifyRegistration(ctx: Ctx, response: RegistrationResponseJSON): Promise<StoredCredential>;
 ```
 
 Checks origin, RP id hash, the `challenge` value, flags and attestation; returns the credential to store, with its key in PEM. The
@@ -269,31 +297,36 @@ errors are `PasskeyError`:
 
 - `ERR_PASSKEY_RESPONSE`: an answer that is cut or not well formed, of an algorithm or a format of attestation that `passkey` does
   not have, or of another credential.
-- `ERR_PASSKEY_CEREMONY`: an answer without the cookie of its ceremony, or a second one for it, another `challenge`, origin or site, a page in a frame of another origin, or a person that the
+- `ERR_PASSKEY_CEREMONY`: an answer that nobody waits for, because it is late, is a second one, or comes from another browser or
+  session; one with another `challenge`, origin or site; one of a page in a frame of another origin; or one of a person that the
   authenticator did not verify.
+- `ERR_PASSKEY_STORE`: an answer to a question that is in the memory of another process.
 - `ERR_PASSKEY_SIGNATURE`: a signature that is not of the key.
 - `ERR_PASSKEY_COUNTER`: a passkey that may have been copied.
 
 A `packed` attestation is checked with its certificate, or with the key of the credential when it has none. Nobody says which
 authorities are good, so it does not prove the model of the authenticator, whose number is in `aaguid`.
 
-### `passkey.authenticationOptions`
+### `Passkeys.prototype.authenticationOptions`
 
 ```ts
-function authenticationOptions(ctx: Ctx, options?: { allowCredentials?: Bytes[]; conditional?: boolean; userVerification?: "required" | "preferred" }): Promise<PublicKeyCredentialRequestOptionsJSON>;
+authenticationOptions(ctx: Ctx, options?: { allowCredentials?: Bytes[]; conditional?: boolean; userVerification?: "required" | "preferred" }): Promise<PublicKeyCredentialRequestOptionsJSON>;
 ```
 
 The options for `navigator.credentials.get`. Without `allowCredentials` the person chooses one of the passkeys of the site.
 With `conditional` they have `mediation: "conditional"`, and the browser shows the passkeys in a field of the page with
 `autocomplete="webauthn"`. That page may be open for a while, so its `challenge` waits for an hour.
 
-### `passkey.verifyAuthentication`
+### `Passkeys.prototype.verifyAuthentication`
 
 ```ts
-function verifyAuthentication(ctx: Ctx, response: AuthenticationResponseJSON, credential: StoredCredential): Promise<{ newSignCount: u32; isBackedUp: boolean }>;
+verifyAuthentication(ctx: Ctx, response: AuthenticationResponseJSON, credential: StoredCredential | undefined): Promise<{ newSignCount: u32; isBackedUp: boolean }>;
 ```
 
-Checks the signature and the signature counter, with the errors of `passkey.verifyRegistration`. A counter that does not go on is
+`credential` is the one with the `rawId` of the answer, or `undefined` when the program has none, which is
+`ERR_PASSKEY_RESPONSE` and spends the question too.
+
+Checks the signature and the signature counter, with the errors of `verifyRegistration`. A counter that does not go on is
 `ERR_PASSKEY_COUNTER`, except when it is always 0, as in the authenticators that do not count.
 
 ### `passkey.client`
@@ -309,8 +342,8 @@ An island calls them when the person asks for it, with the options that a server
 another one. A second ceremony ends the first with `AbortError`, so a button works while a field offers the passkeys. What
 the browser says comes as it is: `NotAllowedError` when the person says no or the time ends, and `InvalidStateError` for a
 device that has a passkey of that person. The `code` is `ERR_PASSKEY_BROWSER` in a browser without passkeys, in a page that
-is not of HTTPS nor of `localhost`, and on the server, which renders the island and has none. The other functions of
-`passkey` run on the server: an island that uses one is `ui::not-in-browser`.
+is not of HTTPS nor of `localhost`, and on the server, which renders the island and has none. `passkey.server`
+runs on the server: an island that uses it is `ui::not-in-browser`.
 
 ### `magicLink.send`
 

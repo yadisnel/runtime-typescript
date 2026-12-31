@@ -113,10 +113,12 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_OAUTH_PROVIDER` | `OAuthError` | Request that the provider refused, or answer that is not one of OAuth |
 | `ERR_OAUTH_STATE` | `OAuthError` | Return of a sign-in that did not start in this browser |
 | `ERR_PASSKEY_BROWSER` | `PasskeyError` | Use of `passkey.client` where there are no passkeys: on the server or in a browser without them |
-| `ERR_PASSKEY_CEREMONY` | `PasskeyError` | Answer of a passkey of another ceremony, site or page, or without the person |
+| `ERR_PASSKEY_CEREMONY` | `PasskeyError` | Answer of a passkey that nobody waits for, of another site or page, or without the person |
 | `ERR_PASSKEY_COUNTER` | `PasskeyError` | Passkey whose count of signatures does not go on |
+| `ERR_PASSKEY_ORIGIN` | `PasskeyError` | `passkey.server` without an origin of HTTPS or `localhost`, or with an `rpId` that the origin is not in |
 | `ERR_PASSKEY_RESPONSE` | `PasskeyError` | Answer of a passkey that is not well formed, or of an algorithm that there is not |
 | `ERR_PASSKEY_SIGNATURE` | `PasskeyError` | Answer of a passkey that its key did not sign |
+| `ERR_PASSKEY_STORE` | `PasskeyError` | Answer of a passkey to a question that is in the memory of another process |
 | `ERR_SESSION_TOO_LARGE` | `SessionError` | Session that does not fit in a cookie |
 | `ERR_MIGRATION` | `SqlError` | The files of the migrations are not the ones that were applied, or have no order |
 | `ERR_MIGRATION_CHANGED` | `SqlError` | An applied migration file changed |

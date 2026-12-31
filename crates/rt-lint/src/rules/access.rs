@@ -18,14 +18,13 @@ const SERVER_FUNCTIONS: [&str; 3] = ["query", "action", "stream"];
 /// The values of `ctx.state` that come from the session.
 const FROM_SESSION: [&str; 2] = ["session", "user"];
 /// The functions of the library that tell who asks, or whether a signature is right.
-const CHECKS: [(&str, &str); 13] = [
+const CHECKS: [(&str, &str); 12] = [
     ("rt:auth", "authorize"),
     ("rt:auth", "can"),
     ("rt:auth", "password.verify"),
     ("rt:auth", "signedCookie.unsign"),
     ("rt:auth", "jwt.verify"),
     ("rt:auth", "totp.verify"),
-    ("rt:auth", "passkey.verifyAuthentication"),
     ("rt:auth", "magicLink.verify"),
     ("rt:crypto", "hmac.verify"),
     ("rt:crypto", "sign.ed25519.verify"),
@@ -161,6 +160,7 @@ impl<'f, 'm, 'a> Run<'f, 'm, 'a> {
             self.authorized |= (from, name.as_str()) == ("rt:auth", "authorize");
             self.checked |= CHECKS.contains(&(from, name.as_str()));
         }
+        self.checked |= checks_passkey(module, callee);
         if reads_session(module, callee) {
             self.reads_session(call.span);
         }
@@ -253,6 +253,13 @@ fn reads_session(module: &Module<'_>, callee: &Expr) -> bool {
         Some("require") => is_of_ctx(module, &member.obj, "auth") || is_made_by(module, &member.obj, "rt:auth", "auth"),
         _ => false,
     }
+}
+
+/// Whether a call checks the answer of a passkey: `passkeys.verifyAuthentication(ctx, answer, credential)`.
+fn checks_passkey(module: &Module<'_>, callee: &Expr) -> bool {
+    let Expr::Member(member) = bare(callee) else { return false };
+    member_name(&member.prop) == Some("verifyAuthentication")
+        && (module.type_name(&member.obj) == "Passkeys" || is_made_by(module, &member.obj, "rt:auth", "passkey.server"))
 }
 
 fn turns_drafts_on(module: &Module<'_>, callee: &Expr) -> bool {

@@ -4,7 +4,9 @@ import {
   passkey,
   type PasskeyClient,
   PasskeyError,
+  type Passkeys,
   type PublicKeyCredentialCreationOptionsJSON,
+  session,
 } from "rt:auth";
 import { Bytes } from "rt:bytes";
 import { hash, sign } from "rt:crypto";
@@ -22,18 +24,18 @@ function show<T>(name: string, value: T): void {
   lines.push(`${name}: ${String(value)}`);
 }
 
-/** A browser that keeps the cookie of the ceremony. */
+/** A browser that keeps the cookie of the ceremony, and asks for a page of any host. */
 class Browser {
-  readonly site: string;
+  readonly page: string;
   cookie = "";
 
-  constructor(site: string) {
-    this.site = site;
+  constructor(page: string) {
+    this.page = page;
   }
 
   async ask<T>(use: (ctx: Ctx) => Promise<T>): Promise<T> {
     const headers: [string, string][] = this.cookie === "" ? [] : [["cookie", this.cookie]];
-    const ctx = Ctx.of(new Request(this.site, { headers }), {});
+    const ctx = Ctx.of(new Request(this.page, { headers }), {});
     try {
       return await use(ctx);
     } finally {
@@ -138,75 +140,80 @@ async function outcome(action: () => Promise<string>): Promise<string> {
   }
 }
 
+const sessions = session<{ userId: string }>({ secret: "a secret" });
+
 const user = { id: Bytes.from("7"), name: "ana@example.org", displayName: "Ana" };
 
-async function ceremonies(site: string, origin: string): Promise<void> {
-  const browser = new Browser(site);
-  const { hostname } = new URL(site);
-  const device = new Authenticator(hostname, origin);
-  const creation = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
-  show("site", `${creation.rp.id} ${creation.pubKeyCredParams.map(({ alg }) => alg).join(" ")}`);
+/** The ceremonies of the site at `origin`, whose requests get to the program as `page`. */
+async function ceremonies(page: string, origin: string, rpId: string): Promise<void> {
+  const site = passkey.server({ origin, rpId, session: sessions });
+  const browser = new Browser(page);
+  const device = new Authenticator(rpId, origin);
+  const creation = await browser.ask((ctx) => site.registrationOptions(ctx, user));
+  show("site", `${creation.rp.id} ${creation.rp.name} ${creation.pubKeyCredParams.map(({ alg }) => alg).join(" ")}`);
   show(
     "selection",
     `${creation.authenticatorSelection.residentKey} ${creation.authenticatorSelection.userVerification}`,
   );
   show("the cookie shows the challenge", browser.cookie.includes(creation.challenge));
   const answer = device.register(creation.challenge);
-  const credential = await browser.ask((ctx) => passkey.verifyRegistration(ctx, answer));
+  const credential = await browser.ask((ctx) => site.verifyRegistration(ctx, answer));
   show("credential", `${credential.algorithm} ${credential.id.equals(ID)} ${credential.signCount}`);
   show("the same answer again", await outcome(async () => {
-    await browser.ask((ctx) => passkey.verifyRegistration(ctx, answer));
+    await browser.ask((ctx) => site.verifyRegistration(ctx, answer));
     return "accepted";
   }));
 
   const request = await browser.ask((ctx) =>
-    passkey.authenticationOptions(ctx, { allowCredentials: [ID] }));
+    site.authenticationOptions(ctx, { allowCredentials: [ID] }));
   show("asks for", request.allowCredentials.map(({ id }) => id === ID.toBase64(true)).join(" "));
   const signed = device.signIn(request.challenge);
-  const done = await browser.ask((ctx) => passkey.verifyAuthentication(ctx, signed, credential));
+  const done = await browser.ask((ctx) => site.verifyAuthentication(ctx, signed, credential));
   show("count", done.newSignCount);
 }
 
 async function refusals(): Promise<void> {
-  const site = "https://example.org/";
+  const page = "https://example.org/";
+  const site: Passkeys = passkey.server({ origin: "https://example.org", name: "Example", session: sessions });
   const device = new Authenticator("example.org", "https://example.org");
-  const browser = new Browser(site);
-  const again = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
+  const browser = new Browser(page);
+  const again = await browser.ask((ctx) => site.registrationOptions(ctx, user));
   const credential = await browser.ask((ctx) =>
-    passkey.verifyRegistration(ctx, device.register(again.challenge)));
+    site.verifyRegistration(ctx, device.register(again.challenge)));
   const tried = async (from: Browser, challenge: string): Promise<string> =>
     await outcome(
-      async () => `count ${(await from.ask((ctx) => passkey.verifyAuthentication(ctx, device.signIn(challenge), credential))).newSignCount}`,
+      async () => `count ${(await from.ask((ctx) => site.verifyAuthentication(ctx, device.signIn(challenge), credential))).newSignCount}`,
     );
 
-  const first = await browser.ask((ctx) => passkey.authenticationOptions(ctx));
-  show("without its cookie", await tried(new Browser(site), first.challenge));
+  const first = await browser.ask((ctx) => site.authenticationOptions(ctx));
+  show("without its cookie", await tried(new Browser(page), first.challenge));
+  await browser.ask((ctx) => site.authenticationOptions(ctx));
   show("another challenge", await tried(browser, "AAAA"));
-  const other = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
+  const other = await browser.ask((ctx) => site.registrationOptions(ctx, user));
   show("the cookie of the other ceremony", await tried(browser, other.challenge));
   browser.cookie = `${COOKIE}=changed`;
   show("a changed cookie", await tried(browser, "AAAA"));
 
   device.flags = PRESENT;
-  const strict = await browser.ask((ctx) => passkey.authenticationOptions(ctx));
+  const strict = await browser.ask((ctx) => site.authenticationOptions(ctx));
   show("without the person", await tried(browser, strict.challenge));
   const lax = await browser.ask((ctx) =>
-    passkey.authenticationOptions(ctx, { userVerification: "preferred" }));
+    site.authenticationOptions(ctx, { userVerification: "preferred" }));
   show("which is only preferred", await tried(browser, lax.challenge));
 
   const waiting = await browser.ask((ctx) =>
-    passkey.authenticationOptions(ctx, { conditional: true }));
+    site.authenticationOptions(ctx, { conditional: true }));
   show("in a field", `${waiting.mediation} ${waiting.timeout} ${waiting.allowCredentials.length}`);
   for (const id of [Bytes.empty(), Bytes.from(new Uint8Array(65))]) {
     show(
       `an id of ${id.length} bytes`,
       await outcome(async () =>
-        (await browser.ask((ctx) => passkey.registrationOptions(ctx, { ...user, id }))).user.id),
+        (await browser.ask((ctx) => site.registrationOptions(ctx, { ...user, id }))).user.id),
     );
   }
   // The server renders the islands that have a client, and only a browser runs its ceremonies.
   const client: PasskeyClient = passkey.client();
-  const asked = browser.ask((ctx) => passkey.registrationOptions(ctx, user));
+  const asked = browser.ask((ctx) => site.registrationOptions(ctx, user));
   const onServer: PublicKeyCredentialCreationOptionsJSON = await asked;
   show(
     "a passkey made on the server",
@@ -217,10 +224,12 @@ async function refusals(): Promise<void> {
 
 export async function run(): Promise<string> {
   lines.length = 0;
-  await ceremonies("https://example.org/", "https://example.org");
-  // Behind a proxy that takes the TLS off, and in the machine of who writes the program.
-  await ceremonies("http://example.org:8443/", "https://example.org:8443");
-  await ceremonies("http://localhost:3000/", "http://localhost:3000");
+  await ceremonies("https://example.org/", "https://example.org", "example.org");
+  // Behind a proxy that takes the TLS off and gives another host, in the machine of who writes the program, and with
+  // the passkeys of all the hosts of a domain.
+  await ceremonies("http://10.0.0.7:8443/", "https://example.org:8443", "example.org");
+  await ceremonies("http://localhost:3000/", "http://localhost:3000", "localhost");
+  await ceremonies("https://evil.example/", "https://shop.example.org", "example.org");
   await refusals();
   return lines.join("\n");
 }

@@ -1,0 +1,56 @@
+the first answer: signed in
+the same one: ERR_PASSKEY_CEREMONY
+with the cookies of before: ERR_PASSKEY_CEREMONY
+three at once: 1
+a wrong one: ERR_PASSKEY_CEREMONY
+the right one after it: ERR_PASSKEY_CEREMONY
+of a passkey that nobody has: ERR_PASSKEY_RESPONSE
+the right one after that: ERR_PASSKEY_CEREMONY
+to the last question: signed in
+to the one before, without a session: signed in
+asked before the sign-in: ERR_PASSKEY_CEREMONY
+in its session: signed in
+after a change of the session: signed in
+after another id of the session: ERR_PASSKEY_CEREMONY
+after the end of the session: ERR_PASSKEY_CEREMONY
+in another session of the person: ERR_PASSKEY_CEREMONY
+without the cookie of the question: ERR_PASSKEY_CEREMONY
+which waits for its browser: signed in
+to the question before the last: ERR_PASSKEY_CEREMONY
+which spends the last one too: ERR_PASSKEY_CEREMONY
+to the question of a new passkey: ERR_PASSKEY_CEREMONY
+minutes: 5
+the store has the value of the cookie: false
+the cookie has the challenge: false
+after its time: ERR_PASSKEY_CEREMONY
+questions of a session that asks twenty times: 1
+in a page of another site: ERR_PASSKEY_CEREMONY
+in another host: ERR_PASSKEY_CEREMONY
+in a page without TLS: ERR_PASSKEY_CEREMONY
+in a process that did not ask: ERR_PASSKEY_STORE
+the cookie "": ERR_PASSKEY_CEREMONY
+the cookie ".": ERR_PASSKEY_CEREMONY
+the cookie "changed": ERR_PASSKEY_CEREMONY
+the cookie without its process: ERR_PASSKEY_CEREMONY
+two replicas with one store at once: 1
+a replica that did not ask: signed in
+origin "https://example.org": good
+origin "https://example.org:8443/": good
+origin "http://localhost:3000": good
+origin "http://shop.localhost": good
+origin "": ERR_PASSKEY_ORIGIN `origin` is empty: it is where browsers find the program, such as https://shop.example
+origin "example.org": ERR_PASSKEY_ORIGIN `origin` is "example.org", which is not an address such as https://shop.example
+origin "http://example.org": ERR_PASSKEY_ORIGIN `origin` is "http://example.org", and passkeys need HTTPS outside of localhost
+origin "https://example.org/shop": ERR_PASSKEY_ORIGIN `origin` is "https://example.org/shop", which has more than a scheme, a host and a port
+origin "https://example.org/?a": ERR_PASSKEY_ORIGIN `origin` is "https://example.org/?a", which has more than a scheme, a host and a port
+origin "https://ana@example.org": ERR_PASSKEY_ORIGIN `origin` is "https://ana@example.org", which has more than a scheme, a host and a port
+origin "https://192.0.2.7": ERR_PASSKEY_ORIGIN `origin` is "https://192.0.2.7", and an IP address has no passkeys
+origin "https://[2001:db8::7]": ERR_PASSKEY_ORIGIN `origin` is "https://[2001:db8::7]", and an IP address has no passkeys
+origin "ftp://example.org": ERR_PASSKEY_ORIGIN `origin` is "ftp://example.org", and passkeys need HTTPS outside of localhost
+rpId "example.org": good
+rpId "shop.example.org": good
+rpId "": ERR_PASSKEY_ORIGIN `rpId` is "", and shop.example.org is not in that domain
+rpId "org": ERR_PASSKEY_ORIGIN `rpId` is "org", and shop.example.org is not in that domain
+rpId "ample.org": ERR_PASSKEY_ORIGIN `rpId` is "ample.org", and shop.example.org is not in that domain
+rpId ".example.org": ERR_PASSKEY_ORIGIN `rpId` is ".example.org", and shop.example.org is not in that domain
+rpId "evil.example": ERR_PASSKEY_ORIGIN `rpId` is "evil.example", and shop.example.org is not in that domain

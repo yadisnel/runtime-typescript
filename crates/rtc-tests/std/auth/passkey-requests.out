@@ -1,18 +1,25 @@
-site: example.org -7 -8 -257
+site: example.org example.org -7 -8 -257
 selection: required required
 the cookie shows the challenge: false
 credential: EdDSA true 1
 the same answer again: ERR_PASSKEY_CEREMONY
 asks for: true
 count: 2
-site: example.org -7 -8 -257
+site: example.org example.org -7 -8 -257
 selection: required required
 the cookie shows the challenge: false
 credential: EdDSA true 1
 the same answer again: ERR_PASSKEY_CEREMONY
 asks for: true
 count: 2
-site: localhost -7 -8 -257
+site: localhost localhost -7 -8 -257
+selection: required required
+the cookie shows the challenge: false
+credential: EdDSA true 1
+the same answer again: ERR_PASSKEY_CEREMONY
+asks for: true
+count: 2
+site: example.org example.org -7 -8 -257
 selection: required required
 the cookie shows the challenge: false
 credential: EdDSA true 1

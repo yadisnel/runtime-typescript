@@ -1,4 +1,5 @@
-import { authorize, policy } from "rt:auth";
+import { authorize, passkey, type Passkeys, policy, session } from "rt:auth";
+import type { AuthenticationResponseJSON, StoredCredential } from "rt:auth";
 import { draftMode } from "rt:cache";
 import { hmac } from "rt:crypto";
 import type { Ctx } from "rt:http";
@@ -13,6 +14,16 @@ export function signed(ctx: Ctx, key: Uint8Array, mac: Uint8Array): void {
   if (hmac.verify("sha256", key, ctx.req.url, mac)) {
     turnOn(ctx);
   }
+}
+const people = session<{ id: string }>({ secret: "a secret of the tests" });
+const passkeys = passkey.server({ origin: "https://shop.example", session: people });
+export async function shown(ctx: Ctx, answer: AuthenticationResponseJSON, known: StoredCredential): Promise<void> {
+  await passkeys.verifyAuthentication(ctx, answer, known);
+  turnOn(ctx);
+}
+export async function shownTo(site: Passkeys, ctx: Ctx, answer: AuthenticationResponseJSON): Promise<void> {
+  await site.verifyAuthentication(ctx, answer, undefined);
+  turnOn(ctx);
 }
 export function off(ctx: Ctx): boolean {
   draftMode(ctx).disable();

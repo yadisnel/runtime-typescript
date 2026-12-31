@@ -27,17 +27,18 @@ export { type IdTokenClaims, OAuthError, type OAuthTokens } from "./oauth_flow.t
 export * as magicLink from "./magic.ts";
 export * as oauth from "./oauth_client.ts";
 export * as passkey from "./passkey.ts";
-export type {
-  PasskeyClient,
-  PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-} from "./passkey.ts";
+export type { PasskeyClient } from "./passkey.ts";
 export {
   type AuthenticationResponseJSON,
   PasskeyError,
   type RegistrationResponseJSON,
   type StoredCredential,
 } from "./passkey_ceremony.ts";
+export type {
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "./passkey_options.ts";
+export { Passkeys, type PasskeyServerOptions } from "./passkeys.ts";
 export * as password from "./password.ts";
 export type { RecordServer, RecordStore } from "./records.ts";
 export {
@@ -45,6 +46,7 @@ export {
   session,
   type SessionContext,
   SessionError,
+  type SessionIdentity,
   SessionManager,
   type SessionOptions,
   type SessionStore,

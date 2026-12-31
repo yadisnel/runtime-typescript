@@ -86,6 +86,8 @@ either.
 | --- | --- |
 | Spoofing | A token without a signature, or signed with another algorithm, is accepted |
 | Spoofing | A sign-in that somebody else began is finished by the user |
+| Spoofing | The answer of a passkey is sent again, or from another session |
+| Spoofing | A request with another host makes the program take the passkeys of another site |
 | Tampering | A value of a request becomes part of the text of a SQL query |
 | Tampering | A value of another type goes through where the program expects its own |
 | Repudiation | Nobody can tell which query a request made |
@@ -103,6 +105,7 @@ and the accounts of the authors, and the ways in are each upload and each archiv
 | Class | Threat |
 | --- | --- |
 | Spoofing | Somebody publishes with a stolen password or token |
+| Spoofing | Who takes a session adds a second factor of their own |
 | Tampering | The registry, or somebody in between, serves another archive |
 | Tampering | A published version changes its contents |
 | Repudiation | Nobody knows from which sources a package was made |

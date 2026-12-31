@@ -22,6 +22,12 @@ export interface SessionContext {
   readonly cookies: CookieJar;
 }
 
+/** What tells a session from the others, for what belongs to one of them. */
+export interface SessionIdentity {
+  /** The id of the session of a request, which is another one after `regenerate`; null when it has none. */
+  id$(ctx: SessionContext): Promise<string | null>;
+}
+
 /** Where the server keeps the sessions. The name of a record is not the id of its cookie, but a hash of it. */
 export interface SessionStore {
   load(name: string): Promise<string | null>;
@@ -112,7 +118,7 @@ function storeOf(given: "cookie" | SessionStore | RecordServer): SessionStore | 
  * }
  * ```
  */
-export class SessionManager<S> {
+export class SessionManager<S> implements SessionIdentity {
   readonly #sealer: () => Sealer;
   readonly #cookie: string;
   readonly #ttl: Duration;
@@ -171,6 +177,10 @@ export class SessionManager<S> {
       await this.#keep(ctx, { ...found.record, id: randomToken() });
       await this.#store?.remove(nameOf(found.record.id));
     }
+  }
+
+  async id$(ctx: SessionContext): Promise<string | null> {
+    return (await this.#find(ctx))?.record.id ?? null;
   }
 
   /** Puts the session of the request in the state of its context. */

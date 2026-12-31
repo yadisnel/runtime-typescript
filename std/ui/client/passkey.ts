@@ -1,13 +1,13 @@
+import type {
+  AuthenticationResponseJSON,
+  RegistrationResponseJSON,
+} from "../../auth/passkey_ceremony.ts";
 // `passkey` of `rt:auth` in the browser: `client` alone, since the rest of it runs on the server. `rtc-client` puts this
 // module in the place of `std/auth/passkey.ts`.
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
-} from "../../auth/passkey.ts";
-import type {
-  AuthenticationResponseJSON,
-  RegistrationResponseJSON,
-} from "../../auth/passkey_ceremony.ts";
+} from "../../auth/passkey_options.ts";
 import { type DomCredential, type DomCredentials, navigator } from "./dom.ts";
 
 const ABSENT = "ERR_PASSKEY_BROWSER";

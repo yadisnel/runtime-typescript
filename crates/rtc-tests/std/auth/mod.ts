@@ -64,12 +64,16 @@ export declare const totp: {
 };
 
 export declare const passkey: {
+  server<S>(options: { origin: string; session: SessionManager<S>; rpId?: string; name?: string; store?: RedisBackend | Database }): Passkeys;
+  client(): { register(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON>; authenticate(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponseJSON> };
+};
+
+export declare class Passkeys {
   registrationOptions(ctx: Ctx, user: { id: Bytes; name: string; displayName: string }, options?: { residentKey?: "required" | "preferred"; userVerification?: "required" | "preferred" }): Promise<PublicKeyCredentialCreationOptionsJSON>;
   verifyRegistration(ctx: Ctx, response: RegistrationResponseJSON): Promise<StoredCredential>;
   authenticationOptions(ctx: Ctx, options?: { allowCredentials?: Bytes[]; conditional?: boolean; userVerification?: "required" | "preferred" }): Promise<PublicKeyCredentialRequestOptionsJSON>;
-  verifyAuthentication(ctx: Ctx, response: AuthenticationResponseJSON, credential: StoredCredential): Promise<{ newSignCount: u32; isBackedUp: boolean }>;
-  client(): { register(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON>; authenticate(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponseJSON> };
-};
+  verifyAuthentication(ctx: Ctx, response: AuthenticationResponseJSON, credential: StoredCredential | undefined): Promise<{ newSignCount: u32; isBackedUp: boolean }>;
+}
 
 export declare const magicLink: {
   send(ctx: Ctx, email: Email, options: { mailer: Mailer; from: string; subject: string; template: Component<{ url: string }>; url: string; redirectTo?: string; store?: RedisBackend | Database }): Promise<void>;
