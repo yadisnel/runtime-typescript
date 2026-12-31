@@ -22,8 +22,11 @@ export function score015(item: Item015): number {
   for (const tag of item.tags) {
     total += tag.charCodeAt(0) % 7;
   }
-  total += score006({ id: item.id, name: item.name, tags: item.tags } as Item006);
-  total += score014({ id: item.id, name: item.name, tags: item.tags } as Item014);
+  if (item.tags.length === 0) return total;
+  // The modules before this one see a tag less each time, so that the calls end soon.
+  const tags = item.tags.slice(1);
+  total += score006({ id: item.id, name: item.name, tags } as Item006);
+  total += score014({ id: item.id, name: item.name, tags } as Item014);
   return item.weight === undefined ? total : total * item.weight;
 }
 
