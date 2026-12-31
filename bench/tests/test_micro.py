@@ -82,6 +82,13 @@ class Machine(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "not the same"):
             judge.measures("render", given | {"html": "<p>2 <img></p>"}, react)
 
+    def test_the_clients_of_the_services_are_judged_by_the_tools_of_each_one(self):
+        rt = {"get": rounds(90.0), "upload": rounds(109.0)}
+        found = judge.measures("services", rt, {"get": rounds(100.0), "upload": rounds(100.0)})
+        self.assertTrue(all(value <= limit for _, value, limit in found))
+        found = judge.measures("services", rt, {"get": rounds(101.0), "upload": rounds(99.0)})
+        self.assertTrue(all(value > limit for _, value, limit in found))
+
 
 if __name__ == "__main__":
     unittest.main()

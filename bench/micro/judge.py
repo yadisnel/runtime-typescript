@@ -1,6 +1,6 @@
 """Compares the medians of a micro-benchmark with its limit, writes them down and fails when it is not met.
 
-Usage: judge.py <name> <rt.json> [<other.json>], where the other one is of Node, of React or of Rust.
+Usage: judge.py <name> <rt.json> [<other.json>], where the other one is of Node, of React, of Rust or of the tools of a service.
 """
 
 import datetime
@@ -75,6 +75,11 @@ def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, 
         if plain(rt["html"]) != plain(other["html"]):
             sys.exit("micro: the two pages are not the same")
         return [("rt / React", median(rt, "render") / median(other, "render"), 1 / 5)]
+    if name == "services" and other is not None:
+        return [
+            ("gets of redis-benchmark / of rt", median(other, "get") / median(rt, "get"), 1 / 0.9),
+            ("upload of rt / of aws s3 cp", median(rt, "upload") / median(other, "upload"), 1.1),
+        ]
     if name == "typed-json":
         work = [("read", "parse", 1.0), ("written", "stringify", 1.5)]
         # A nanosecond for each byte is 1 GB/s.
