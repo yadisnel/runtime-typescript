@@ -92,7 +92,7 @@ fn style_sheets(client: &mut Client) {
 /// While the loader of a page waits, the client hears of its sheets and of the modules of its islands.
 fn early_hints(client: &mut Client) {
     let start = Instant::now();
-    let early = client.get("/early");
+    let early = client.first_head("/early");
     assert_eq!(early.status, 103, "{early:?}");
     assert!(start.elapsed() < WAIT, "the hints took {:?}", start.elapsed());
     let links = early.headers.iter().filter(|(name, _)| name == "link").flat_map(|(_, value)| value.split(", "));

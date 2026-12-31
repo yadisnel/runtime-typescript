@@ -44,7 +44,11 @@ pub fn done(command: &mut Command) -> Output {
 fn copy(from: &Path, to: &Path) {
     let folder = to.parent().expect("a file in a folder");
     fs::create_dir_all(folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display()));
-    fs::copy(from, to).unwrap_or_else(|error| panic!("{} -> {}: {error}", from.display(), to.display()));
+    // In its place at once: a program that is running keeps its file, which nobody may write.
+    let part = to.with_file_name(format!("{}.part", to.file_name().expect("a name").to_string_lossy()));
+    fs::copy(from, &part)
+        .and_then(|_| fs::rename(&part, to))
+        .unwrap_or_else(|error| panic!("{} -> {}: {error}", from.display(), to.display()));
 }
 
 /// Copies the folder `from`, with what it has, to `to`.
