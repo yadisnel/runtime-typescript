@@ -533,6 +533,7 @@ fields:
 - `method`, and `route` with the pattern of the route, such as `/users/:id`. A request without a route has `path`, without
   its query. A path may have what is of one person, so a request with a route does not have it.
 - `status`: that of the answer. It is 499 when the client leaves before the answer, as nginx writes it, also when the time of the request ends later.
+  The error that tells the program so is written nowhere.
 - `duration_ms`: the milliseconds from when the server has the request to the end of its answer.
 - `bytes`: those of the body that the server has sent.
 
