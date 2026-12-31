@@ -185,3 +185,24 @@ impl Answer {
         }
     }
 }
+
+/// The name of a header as the server looks for it. `Headers` has its names in lower case, and the server tells
+/// `nats-msg-id` from `Nats-Msg-Id`, which is the only one that it obeys.
+#[must_use]
+pub fn header_name(name: &str) -> String {
+    let is_of_the_server = name.get(..5).is_some_and(|start| start.eq_ignore_ascii_case("nats-"));
+    if !is_of_the_server {
+        return name.to_owned();
+    }
+    let word = |word: &str| {
+        if word.eq_ignore_ascii_case("ttl") {
+            return word.to_ascii_uppercase();
+        }
+        let mut word = word.to_ascii_lowercase();
+        if let Some(first) = word.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        word
+    };
+    name.split('-').map(word).collect::<Vec<String>>().join("-")
+}

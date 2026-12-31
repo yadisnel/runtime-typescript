@@ -223,7 +223,7 @@ fn wait(given: &mut Arguments) -> Duration {
 }
 
 fn headers(given: &mut Arguments) -> Vec<(String, String)> {
-    (0..given.number()).map(|_| (given.text(), given.text())).collect()
+    (0..given.number()).map(|_| (jetstream::header_name(&given.text()), given.text())).collect()
 }
 
 fn borrowed(headers: &[(String, String)]) -> Vec<(&str, &str)> {

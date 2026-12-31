@@ -139,10 +139,13 @@ export async function jetstream(client: NatsClient): Promise<string[]> {
     lines.push(`${message.text()} ${message.seq} ${message.deliveries}`);
     message.nak();
   }
+  // The server says nothing of the order between a message that comes again and a new one.
+  const rest: string[] = [];
   for await (const message of worker.fetch({ max: 10, expires: SHORT })) {
-    lines.push(`${message.text()} ${message.seq} ${message.deliveries}`);
+    rest.push(`${message.text()} ${message.seq} ${message.deliveries}`);
     message.ack();
   }
+  lines.push(...rest.sort());
   await client.flush();
   let left = 0;
   for await (const _ of worker.fetch({ expires: SHORT })) {
@@ -203,12 +206,11 @@ export async function figures(client: NatsClient): Promise<string[]> {
     `rt_nats_request_duration_seconds_count{operation="request"}`,
   ];
   return await counted(series, async () => {
-    const heard = client.subscribe("figures", { max: 2 });
+    const heard = taken(client, "figures", 2);
+    await client.flush();
     client.publish("figures", "one");
     client.publish("figures", "two");
-    for await (const message of heard) {
-      message.text();
-    }
+    await heard;
     await failure(() => client.request("figures.nobody", "x"));
   });
 }

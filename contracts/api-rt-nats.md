@@ -29,6 +29,9 @@ published without a connection waits for one, up to 8 MiB. `nkey` is the seed of
 publish(subject: string, data: string | Bytes, options?: { headers?: Headers; reply?: string }): void;
 ```
 
+The names of the headers go in lower case, as `Headers` has them, except those of the server, which go as it looks for
+them: `Nats-Msg-Id`, `Nats-Rollup`, `Nats-TTL`.
+
 ### `NatsClient.prototype.subscribe`
 
 ```ts

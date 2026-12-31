@@ -2,7 +2,7 @@
 
 use rt_json_core::{Object, Value, parse};
 use rt_std_nats::jetstream::{
-    Answer, Delivery, Error, Published, consumer, is_name, message_get, next, published, reply, stream,
+    Answer, Delivery, Error, Published, consumer, header_name, is_name, message_get, next, published, reply, stream,
 };
 use rt_std_nats::kv::{Bucket, DELETE, Entry};
 use rt_std_nats::proto::Message;
@@ -183,4 +183,26 @@ fn a_message_of_a_watch_is_a_change() {
     }
     assert_eq!(change(Message { reply: None, ..message.clone() }), None);
     assert_eq!(change(Message { subject: "other".into(), ..message }), None);
+}
+
+#[test]
+fn a_header_of_the_server_has_the_name_that_it_looks_for() {
+    let names = [
+        "Nats-Msg-Id",
+        "Nats-Expected-Stream",
+        "Nats-Expected-Last-Msg-Id",
+        "Nats-Expected-Last-Sequence",
+        "Nats-Expected-Last-Subject-Sequence",
+        "Nats-Rollup",
+        "Nats-TTL",
+        "Nats-Schedule-TTL",
+    ];
+    for name in names {
+        assert_eq!(header_name(&name.to_lowercase()), name);
+        assert_eq!(header_name(name), name);
+    }
+    for name in ["x-one", "traceparent", "nats", "ñats-a", "", "X-Nats-Msg-Id"] {
+        assert_eq!(header_name(name), name);
+    }
+    assert_eq!(header_name("nats--a"), "Nats--A");
 }
