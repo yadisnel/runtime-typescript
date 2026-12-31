@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::support::{Project, Ran};
 use rt_pkg::archive::{checksum, unpack};
-use rt_pkg_test::{Answer, Asked, manifest, serve};
+use rt_pkg_test::{Answer, Asked, Registry, manifest, serve};
 
 /// A registry that gives these answers in their order, and what it was asked.
 struct Desk {
@@ -153,6 +153,51 @@ fn a_package_is_published_with_its_files_and_nothing_else() {
     assert_eq!(asked[0].field("authorization"), Some("Bearer secret-1"));
     let files = unpack(&asked[0].body).expect("an archive");
     assert_eq!(files.keys().collect::<Vec<_>>(), ["README.md", "rt.toml", "src/mod.ts"]);
+}
+
+#[test]
+fn a_published_package_keeps_what_it_exports_and_what_is_internal() {
+    let registry = Registry::new();
+    let exports = "\n[package.exports]\n\".\" = \"src/mod.ts\"\n\"./testing\" = \"src/testing.ts\"\n";
+    let text = manifest("@acme/dates", "1.2.0", "") + &registry.table() + exports;
+    let days = "/** @internal */\nexport const secret = 1;\n\n/** The first day. */\nexport const day = 1;\n\n\
+                /** What no entry point exports. */\nexport const hidden = 2;\n";
+    let project = Project::new(&[
+        ("rt.toml", &text),
+        ("src/mod.ts", "export { day, secret } from \"./days\";\n"),
+        ("src/testing.ts", "/** A day for tests. */\nexport const sample = 1;\n"),
+        ("src/days.ts", days),
+    ]);
+    assert_eq!(rt(&project, "publish --dry-run", None).code, 0);
+    let archive = ".rt/publish/dates-1.2.0.tar.zst";
+    let files = unpack(&fs::read(project.0.join(archive)).expect("the archive")).expect("an archive");
+    registry.put("@acme/dates", "1.2.0", "", "", &files);
+
+    let shop = manifest("shop", "1.0.0", "\"@acme/dates\" = \"1\"") + &registry.table();
+    project.write("shop/rt.toml", shop.as_bytes());
+    let check = |main: &str| {
+        project.write("shop/src/main.ts", main.as_bytes());
+        let ran = project.rt_in("shop", "check");
+        (ran.code, ran.err.lines().next().unwrap_or_default().to_owned())
+    };
+    let message = "error[module::not-exported]: `@acme/dates/src/days` is not an export of `@acme/dates`, which exports \
+                   `.`, `./testing`";
+    let found = check("import { hidden } from \"@acme/dates/src/days\";\nconsole.log(hidden);\n");
+    assert_eq!(found, (1, message.to_owned()));
+    let message = "error[module::internal]: `secret` is marked `@internal`: only `@acme/dates` uses it";
+    let found = check("import { secret } from \"@acme/dates\";\nconsole.log(secret);\n");
+    assert_eq!(found, (1, message.to_owned()));
+    let right = "import { day } from \"@acme/dates\";\nimport { sample } from \"@acme/dates/testing\";\n\
+                 console.log(day, sample);\n";
+    assert_eq!(check(right).0, 0);
+
+    // The registry makes the documentation from the archive.
+    assert_eq!(rt(&project, &format!("unpack {archive} --out copy"), None).code, 0);
+    let told = project.rt_in("copy", "doc --json").out;
+    for name in ["@acme/dates", "@acme/dates/testing", "day", "sample"] {
+        assert!(told.contains(&format!("\"name\":\"{name}\"")), "{name} is not in {told}");
+    }
+    assert!(!told.contains("secret") && !told.contains("hidden"), "{told}");
 }
 
 #[test]
