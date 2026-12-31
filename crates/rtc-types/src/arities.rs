@@ -339,12 +339,18 @@ fn asked<'m>(program: &Program, types: &mut Interner, file: usize, member: &'m M
     if let Some(class) = program.classes.iter().find(|class| class.value == object) {
         return class.statics.iter().all(|property| property.name != name).then_some(name);
     }
-    let object = types.expand(object);
-    match types.get(object) {
-        Type::Object { calls, properties } if !calls.is_empty() => {
-            properties.iter().all(|property| property.name != name).then_some(name)
+    is_function_without(types, object, name).then_some(name)
+}
+
+/// Whether every value of type `ty` is a function without a property `name`.
+fn is_function_without(types: &mut Interner, ty: TypeId, name: &str) -> bool {
+    let ty = types.expand(ty);
+    match types.get(ty).clone() {
+        Type::Object { calls, properties } => {
+            !calls.is_empty() && properties.iter().all(|property| property.name != name)
         }
-        _ => None,
+        Type::Union(members) => members.into_iter().all(|member| is_function_without(types, member, name)),
+        _ => false,
     }
 }
 

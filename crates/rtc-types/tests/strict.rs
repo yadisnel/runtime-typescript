@@ -808,6 +808,12 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const o = { constructor: 1 };\nexport const c = o.constructor;\n", "", 0, 0),
     ("export function f(g: () => void): string {\n  return g.name;\n}\n", "strict::function-constant", 2, 10),
     (
+        "const a = (x: number): number => x;\nconst b = (): number => 1;\nconst f = Math.random() > 0.5 ? a : b;\nexport const n = f.length;\n",
+        "strict::function-constant",
+        4,
+        18,
+    ),
+    (
         "let g = (a: number): number => a;\ng = (): number => 1;\nexport const n = g.length;\n",
         "strict::function-constant",
         3,
