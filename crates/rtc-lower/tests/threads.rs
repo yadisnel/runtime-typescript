@@ -1,11 +1,12 @@
 //! The IR does not depend on the threads that lower the modules, nor on the module that is lowered first.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::{Here, Workers};
-use rtc_lower::{Lowered, Options, lower_with};
+use rtc_lower::{Lowered, Options, inline, lower_with};
 use rtc_types::{File, check};
 
 /// A thread for each piece, the last piece first.
@@ -28,6 +29,25 @@ struct Backwards;
 impl Workers for Backwards {
     fn each(&self, count: usize, work: &(dyn Fn(usize) + Sync)) {
         (0..count).rev().for_each(work);
+    }
+}
+
+/// A few threads, which take the next piece when they end one.
+struct Few;
+
+impl Workers for Few {
+    fn each(&self, count: usize, work: &(dyn Fn(usize) + Sync)) {
+        let next = AtomicUsize::new(0);
+        let take = || {
+            while let Some(piece) = Some(next.fetch_add(1, Ordering::Relaxed)).filter(|piece| *piece < count) {
+                work(piece);
+            }
+        };
+        thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(take);
+            }
+        });
     }
 }
 
@@ -60,6 +80,22 @@ fn assert_same(name: &str, text: &str) {
         assert_eq!(printed(&given), printed(&expected), "{name}");
         assert_eq!(given.unsupported, expected.unsupported, "{name}");
         assert_eq!(given.inlined, expected.inlined, "{name}");
+    }
+    assert_same_inlined(name, &expected);
+}
+
+/// The IR of the program with its calls inlined by `workers`.
+fn inlined(lowered: &Lowered, workers: &dyn Workers) -> Vec<String> {
+    let mut lowered = lowered.clone();
+    inline::run_with(&mut lowered.program, &lowered.inlined, workers);
+    printed(&lowered)
+}
+
+fn assert_same_inlined(name: &str, lowered: &Lowered) {
+    let expected = inlined(lowered, &Here);
+    let workers: [&dyn Workers; 2] = [&Backwards, &Few];
+    for workers in workers {
+        assert_eq!(inlined(lowered, workers), expected, "{name}, with its calls inlined");
     }
 }
 
