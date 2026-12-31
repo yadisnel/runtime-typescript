@@ -3,6 +3,7 @@ HTTP client and the time from a save to its answer under `rt dev`."""
 
 import os
 import pathlib
+import re
 import resource
 import shutil
 import socket
@@ -11,6 +12,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 
 import loads
 import machine
@@ -28,6 +30,11 @@ CLIENT_WARM_UP_SECONDS = 2
 CLIENT_WORKERS = 256
 ROUTE = "/bench"
 ROUTE_FILE = pathlib.Path("src/routes/bench.ts")
+# The module that the most others import, seven of them, with its type.
+SHARED_FILE = pathlib.Path("src/lib/m006.ts")
+SHARED_TYPE = "export interface Item006 {\n"
+SHARED_FIELD = re.compile(r"^  added\d+\?: string;\n", re.MULTILINE)
+SHARED_FUNCTION = "\nexport function shown(): string {\n"
 # The first build of the project, with nothing in its cache.
 BUILD_SECONDS = 300.0
 SAVES = 10
@@ -193,6 +200,21 @@ def save_route(project: pathlib.Path, number: int) -> None:
     (project / ROUTE_FILE).write_text(text, encoding="utf-8")
 
 
+def save_shared(project: pathlib.Path, number: int) -> None:
+    """Writes the shared module with another field in the type that it exports, and with objects of another type in the
+    function whose result is the answer of the route, `number`. The types that others read and the instances of the
+    generic functions of the library change, so a build can keep little of the one before."""
+    file = project / SHARED_FILE
+    text = SHARED_FIELD.sub("", file.read_text(encoding="utf-8")).partition(SHARED_FUNCTION)[0]
+    text = text.replace(SHARED_TYPE, f"{SHARED_TYPE}  added{number}?: string;\n", 1)
+    made = f"[{{ value{number}: {number} }}].map((one) => ({{ text{number}: String(one.value{number}) }}))"
+    body = f"  return {made}.map((one) => one.text{number}).join(\"\");\n}}\n"
+    file.write_text(text + SHARED_FUNCTION + body, encoding="utf-8")
+    route = "import { shown } from \"../lib/m006\";\n\nexport const GET = (): Response => new Response(shown());\n"
+    if (project / ROUTE_FILE).read_text(encoding="utf-8") != route:
+        (project / ROUTE_FILE).write_text(route, encoding="utf-8")
+
+
 def answer(port: int) -> str:
     """What the route answers, or nothing while no program does."""
     try:
@@ -202,10 +224,10 @@ def answer(port: int) -> str:
         return ""
 
 
-def save_ms(project: pathlib.Path, port: int, number: int) -> float:
-    """The milliseconds from a save of the route to its new answer."""
+def save_ms(project: pathlib.Path, port: int, number: int, save: Callable[[pathlib.Path, int], None]) -> float:
+    """The milliseconds from what `save` writes to the new answer of the route."""
     begin = time.monotonic()
-    save_route(project, number)
+    save(project, number)
     while answer(port) != str(number):
         if time.monotonic() - begin > SAVE_SECONDS:
             raise loads.FailedLoad(f"the save {number} is not served in {SAVE_SECONDS:.0f} s")
@@ -214,8 +236,13 @@ def save_ms(project: pathlib.Path, port: int, number: int) -> float:
 
 
 def dev_cycle(project: pathlib.Path, port: int, saves: int = SAVES) -> dict[str, float]:
-    """The median of the saves of a round. The first one, whose build has less in its cache, does not count."""
-    # The rounds before have left a number in the file, and the first save has to change it.
+    """The median of the saves of a round, of the route and of the exported type of a module that others import. The
+    first one of each, whose build has less in its cache, does not count."""
+    # The rounds before have left a number in the files, and the first save has to change it.
     last = int(answer(port) or 0)
-    save_ms(project, port, last + 1)
-    return {"save_to_answer_ms": statistics.median(save_ms(project, port, last + 2 + turn) for turn in range(saves))}
+    found = {}
+    for name, save in (("save_to_answer_ms", save_route), ("exported type save_to_answer_ms", save_shared)):
+        save_ms(project, port, last + 1, save)
+        found[name] = statistics.median(save_ms(project, port, last + 2 + turn, save) for turn in range(saves))
+        last += saves + 1
+    return found

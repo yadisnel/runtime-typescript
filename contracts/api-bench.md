@@ -100,7 +100,11 @@ Memory per in-flight request: a few KiB (under 8 KiB).
 The project gets a route `src/routes/bench.ts` that answers a number. A round starts `rt dev`, saves the file once without
 counting it and then ten times with another number, and its result is the median of the ten.
 
-Under 300 ms.
+The same round then saves `src/lib/m006.ts`, whose type others import, once and ten times more. Each save adds another
+field to the type that it exports and makes objects of new types, and the route answers with the number that they hold.
+The median of those ten is `exported type save_to_answer_ms`.
+
+Both under 300 ms.
 
 ### `scenario client`
 

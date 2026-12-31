@@ -60,7 +60,10 @@ import http.server, os, pathlib, re, sys
 route = pathlib.Path(sys.argv[-1]) / "src/routes/bench.ts"
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        number = re.search("[0-9]+", route.read_text()) if self.path == "/bench" else None
+        text = route.read_text() if self.path == "/bench" else ""
+        if "lib/m006" in text:
+            text = (route.parents[1] / "lib/m006.ts").read_text().partition("value")[2]
+        number = re.search("[0-9]+", text)
         body = number.group().encode() if number else b"another"
         self.send_response(200)
         self.send_header("content-length", str(len(body)))
@@ -69,6 +72,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_): pass
 http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forever()
 """
+SHARED = "export interface Item006 {\n  readonly id: number;\n}\n"
 STUBS = {
     "taskset": '#!/bin/sh\nshift 2\nexec "$@"\n',
     "wrk": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\necho "Requests/sec: ${BENCH_RATE:-1000.0}"\n',
@@ -522,6 +526,8 @@ class Harness(unittest.TestCase):
         project = self.folder / "modules-200"
         (project / "src/routes").mkdir(parents=True)
         special.save_route(project, 0)
+        (project / "src/lib").mkdir()
+        (project / special.SHARED_FILE).write_text(SHARED, encoding="utf-8")
         (self.folder / "development.py").write_text(DEVELOPMENT, encoding="utf-8")
         command = [sys.executable, str(self.folder / "development.py"), str(project)]
         self.made["modules-200"] = {"command": command, "version": "1"}
@@ -530,10 +536,21 @@ class Harness(unittest.TestCase):
     def test_each_round_saves_the_route_and_waits_for_its_answer(self):
         project = self.develops()
         self.assertEqual(self.run_bench("dev-cycle", "--rounds", "2")[0], 0)
-        found = self.result()["targets"]["modules-200"]["metrics"]["save_to_answer_ms"]
-        self.assertTrue(len(found["rounds"]) == 2 and min(found["rounds"]) > 0, found)
-        # Eleven saves in each round, and no number twice.
-        self.assertIn("new Response(\"22\")", (project / special.ROUTE_FILE).read_text(encoding="utf-8"))
+        metrics = self.result()["targets"]["modules-200"]["metrics"]
+        self.assertEqual(set(metrics), {"save_to_answer_ms", "exported type save_to_answer_ms"})
+        for found in metrics.values():
+            self.assertTrue(len(found["rounds"]) == 2 and min(found["rounds"]) > 0, found)
+        # Eleven saves of each file in each round, and no number twice.
+        self.assertIn("value44: 44", (project / special.SHARED_FILE).read_text(encoding="utf-8"))
+
+    def test_a_save_of_the_shared_module_changes_the_type_that_others_import(self):
+        project = self.develops()
+        special.save_shared(project, 7)
+        special.save_shared(project, 8)
+        text = (project / special.SHARED_FILE).read_text(encoding="utf-8")
+        self.assertIn("export interface Item006 {\n  added8?: string;\n  readonly id: number;\n}", text)
+        self.assertEqual((text.count("added"), text.count("export function shown")), (1, 1))
+        self.assertIn("lib/m006", (project / special.ROUTE_FILE).read_text(encoding="utf-8"))
 
     def test_a_save_that_is_not_served_is_no_measure(self):
         self.develops()
