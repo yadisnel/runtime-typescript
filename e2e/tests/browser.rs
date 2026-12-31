@@ -84,6 +84,8 @@ fn a_browser_with_a_window_needs_a_screen() {
 fn each_rule_of_accessibility_tells_its_page_and_not_the_mended_one() {
     let (code, out) = rt(&project("rules"), "test tests/a11y.test.ts");
     assert_eq!(code, Some(0), "{out}");
+    // The 56 rules in the two browsers.
+    assert!(out.contains("112 passed, 0 failed"), "{out}");
 }
 
 #[test]
