@@ -68,3 +68,18 @@ fn miri_replays_the_targets_that_load_no_machine_code() {
     assert!(error.contains("binary.rs"), "{error}");
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn every_target_names_crates_of_the_workspace_and_has_seeds() {
+    let root = xtask::repository_root();
+    let targets = xtask::fuzz::targets(&root).expect("the targets");
+    assert!(!targets.is_empty());
+    for name in targets {
+        let source = fs::read_to_string(root.join(format!("fuzz/targets/{name}.rs"))).expect("a target");
+        for krate in xtask::fuzz::crates_of(&source) {
+            assert!(root.join("crates").join(&krate).join("Cargo.toml").is_file(), "{name} names `{krate}`");
+        }
+        let seeds = fs::read_dir(root.join("fuzz/corpus").join(&name)).expect("a folder of seeds");
+        assert!(seeds.count() > 0, "{name} has no seeds");
+    }
+}

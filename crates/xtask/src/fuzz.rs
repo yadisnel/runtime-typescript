@@ -62,7 +62,9 @@ pub fn miri_targets(root: &Path) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-fn crates_of(source: &str) -> Vec<String> {
+/// The workspace crates that the first line of a target names.
+#[must_use]
+pub fn crates_of(source: &str) -> Vec<String> {
     let header = source.lines().find_map(|l| l.strip_prefix("//! crates:")).unwrap_or_default();
     header.split(',').map(str::trim).filter(|c| !c.is_empty()).map(str::to_owned).collect()
 }

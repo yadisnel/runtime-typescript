@@ -1,4 +1,4 @@
-//! crates: rtc-content rtc-syntax
+//! crates: rtc-content, rtc-syntax
 //! MDX: any text gives a module without errors of syntax, or a problem with a line of the text.
 
 use rtc_content::Options;
