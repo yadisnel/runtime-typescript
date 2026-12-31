@@ -1,0 +1,9 @@
+error[strict::detached-method]: the method 'slice' of an array is no value that a program can hold
+ --> src/main.ts:2:13
+  |
+2 | console.log([].slice.call(bytes, 1).length);
+  |             ^^^^^^^^ read without a call
+  |
+  = help: Call it on its object: `list.slice(1)`, or write `(from: number) => list.slice(from)`.
+
+1 error

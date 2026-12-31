@@ -1,0 +1,9 @@
+error[strict::global-object]: 'globalThis' as a value has members that only runs tell
+ --> src/main.ts:1:27
+  |
+1 | const names = Object.keys(globalThis);
+  |                           ^^^^^^^^^^ the global object as a value
+  |
+  = help: Name the global: `Math`, or `globalThis.Math`.
+
+1 error

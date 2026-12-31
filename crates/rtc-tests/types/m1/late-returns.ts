@@ -9,6 +9,6 @@ class A {
 }
 const b: string = new A().first();
 function early(x: A) { const w: string = x.second(); const v: string = x.held; const u: string = x.got; }
-const d = { m() { return 1; }, n() { return this.m(); } };
+const d = new (class { m() { return 1; } n() { return this.m(); } })();
 const e: string = d.m();
 export { a, b, e };

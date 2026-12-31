@@ -235,7 +235,13 @@ pub(crate) struct Members {
 /// Makes each call of a member of the core a call of its function, in a program without errors, and takes out the
 /// modules that nothing imports.
 pub(crate) fn link(program: &mut Program) {
+    // The class of a global that the program names may be in a module that nothing imports.
+    program.join_unused();
+    let constants = crate::arities::constants(program);
     let mut modules = program.take_modules();
+    crate::global_object::change(program, &mut modules);
+    crate::arities::change(program, &mut modules, &constants);
+    crate::detached::change(program, &mut modules);
     crate::jsx_calls::change(program, &mut modules);
     crate::enum_objects::change(program, &mut modules);
     crate::function_properties::change(program, &mut modules);

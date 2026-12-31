@@ -78,6 +78,7 @@ program per accepted row and one rejected program per code.
 | `new Function`, `Function` constructor | `strict::function-constructor` | None |
 | `with` | `strict::with` | Name the object explicitly |
 | `Proxy`, `Reflect` | `strict::proxy` | Classes, composition, or a map |
+| `X.prototype`, and `value.constructor` outside of `value.constructor === X`. `Object.prototype.toString.call(value)` stays | `strict::prototype` | `value.method()`, `value.constructor === X` or `value instanceof X` |
 | Prototype mutation (`__proto__`, `Object.setPrototypeOf`, `X.prototype.m = …`, `Object.defineProperty`), and the members of `Object` that read a prototype, a descriptor or whether an object can change (`create`, `getPrototypeOf`, `getOwnPropertyNames`, `seal` and the rest) | `strict::prototype` | Composition or a subclass |
 | `Object.fromEntries`, `Object.groupBy` | `strict::index-signature` | `HashMap<string, T>` |
 | Members of Annex B of ECMAScript (`substr`, `escape`, `getYear`, `__defineGetter__`) | `strict::annex-b` | The member that replaces it |
@@ -88,14 +89,19 @@ program per accepted row and one rejected program per code.
 | `namespace` and `module` blocks | `strict::namespace` | ES modules |
 | `var` | `strict::var` | `let` or `const` |
 | `arguments` | `strict::arguments` | Rest parameters |
-| `this` outside a class method, accessor, constructor, a function that declares its type or an arrow inside them | `strict::free-this` | Pass the value as a parameter |
+| `this` outside a class method, accessor, constructor, a getter or setter of an object literal, a function that declares its type or an arrow inside them. A method of an object literal has no `this` unless it declares it | `strict::free-this` | Pass the value as a parameter, name the constant that holds the object, or write a class |
 | `for…in` | `strict::for-in` | `for…of` over `Object.keys(obj)` or over a map |
 | `new Array(n)` without elements, array holes `[1, , 3]` | `strict::array-holes` | `Array.from({ length: n }, f)` or `new Array<T>(n).fill(v)` |
 | Types `Function`, `Object`, `{}` as value types | `strict::opaque-type` | A function type, an object type or `unknown` |
 | Mixins and class factories (a function returning a class) | `strict::class-factory` | Composition or generics |
+| A static member read of a value that may hold several classes (`shape.sides` with `shape: typeof Shape`, when another class extends `Shape`). The name of the class, `this`, and a name whose type is a class of a module that no other extends say which one it is | `strict::class-value` | The name of the class, or an object with the values |
+| A spread of a class, and the rest of a pattern that takes one apart (`const { unit, ...others } = Shape`) | `strict::object-spread` | `{ unit: Shape.unit }` |
 | `experimentalDecorators`, legacy decorators, decorator metadata emit | `strict::legacy-decorator` | Standard decorators |
 | Symbols other than the well-known ones and `unique symbol` constants | `strict::symbol` | A string literal key or a class field |
 | Writes to `globalThis` | `strict::global-write` | A module-level binding |
+| `globalThis` as a value: an alias, an argument, `Object.keys(globalThis)`, `globalThis[key]`. `globalThis.name`, `"name" in globalThis` and `typeof globalThis` are constants of the program | `strict::global-object` | The name of the global |
+| A method of a string, a number, an array, a promise or a function read without a call (`[].slice.call(x)`, `promise.then.bind(promise)`, `const { then } = promise`), and a generic one of the library (`map.get`). `typeof` of one is `"function"` | `strict::detached-method` | A call on the object, `Array.from(x)`, or an arrow function that calls it |
+| The `length` or the `name` of a function that the program does not name: of a parameter, a field or an element of a list | `strict::function-constant` | The number or the name beside the function |
 | `label:` on a non-loop statement used with `continue` | `strict::label` | Restructure the loop |
 | Getters and setters with side effects on module-level shared data | `strict::shared-mutation` | Keep mutable state per core |
 | Throwing a value that is not an `Error` | `strict::throw-non-error` | `throw new Error(…)` or a subclass |

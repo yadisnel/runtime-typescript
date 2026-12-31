@@ -1,7 +1,8 @@
 //! The strict-mode rules over expressions: calls, `new`, members, assignments, operators and `await`.
 
 use rtc_swc::ast::{
-    CallExpr, Callee, Expr, ExprOrSpread, Lit, MemberExpr, MemberProp, NewExpr, OptChainBase, UnaryExpr, UnaryOp,
+    BinExpr, CallExpr, Callee, Expr, ExprOrSpread, Lit, MemberExpr, MemberProp, NewExpr, OptChainBase, UnaryExpr,
+    UnaryOp,
 };
 use rtc_swc::common::{Span, Spanned};
 
@@ -30,9 +31,23 @@ fn delete_rule(rules: &mut Rules<'_>, unary: &UnaryExpr) {
     rules.emit_at("strict::delete", unary.span, message, label);
 }
 
+/// `==` and `!=` between values that are not `null` or `undefined`.
+fn loose_rule(rules: &mut Rules<'_>, binary: &BinExpr) {
+    if is_nullish_literal(&binary.left) || is_nullish_literal(&binary.right) {
+        return;
+    }
+    let op = if binary.op == rtc_swc::ast::BinaryOp::EqEq { "==" } else { "!=" };
+    let message = format!("'{op}' between values that are not 'null' or 'undefined' coerces their types");
+    rules.emit_at("strict::loose-equality", binary.span, message, "loose comparison".to_owned());
+}
+
 /// The rules that look at one expression.
 pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
     crate::any_use::any_rule(rules, expr);
+    crate::global_object::rule(rules, expr);
+    crate::class_reads::rule(rules, expr);
+    crate::detached::rule(rules, expr);
+    crate::class_values::rule(rules, expr);
     match expr {
         Expr::Call(call) => call_rules(rules, call),
         Expr::New(new) => {
@@ -52,30 +67,24 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
                 named_rule(rules, &ident.sym, ident.span);
             }
         }
-        Expr::Bin(binary) if is_loose(binary.op) => {
-            if !is_nullish_literal(&binary.left) && !is_nullish_literal(&binary.right) {
-                let op = if binary.op == rtc_swc::ast::BinaryOp::EqEq { "==" } else { "!=" };
-                let message = format!("'{op}' between values that are not 'null' or 'undefined' coerces their types");
-                rules.emit_at("strict::loose-equality", binary.span, message, "loose comparison".to_owned());
-            }
-        }
+        Expr::Bin(binary) if is_loose(binary.op) => loose_rule(rules, binary),
         Expr::Assign(assign) => {
             crate::tuple_rules::assign_rule(rules, &assign.left);
             if let Some(member) = assigned_member(&assign.left) {
                 assign_rules(rules, member, assign.span);
             }
         }
-        Expr::Member(member) => member_rules(rules, member),
+        Expr::Member(member) => {
+            crate::arities::rule(rules, member);
+            member_rules(rules, member);
+        }
         Expr::OptChain(chain) => {
             if let OptChainBase::Member(member) = chain.base.as_ref() {
                 member_rules(rules, member);
             }
         }
         Expr::Update(update) => crate::tuple_rules::write_rule(rules, &update.arg),
-        Expr::Object(object) => {
-            spread_rules(rules, object);
-            crate::module_values::shorthand_rule(rules, object);
-        }
+        Expr::Object(object) => object_rules(rules, object),
         Expr::Tpl(_) | Expr::Bin(_) => coercion_rules(rules, expr),
         Expr::TsAs(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
         Expr::TsTypeAssertion(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
@@ -291,6 +300,7 @@ fn assign_rules(rules: &mut Rules<'_>, member: &MemberExpr, assign: Span) {
     if rules.is_global(obj, "globalThis") {
         let message = "writing to 'globalThis' shares state through a global".to_owned();
         rules.emit("strict::global-write", from_obj, end, message, "write to 'globalThis'".to_owned());
+        rules.settled.push(obj.span());
         return;
     }
     let field = match &member.prop {
@@ -501,10 +511,17 @@ fn generic_rules(rules: &mut Rules<'_>, span: Span) {
     }
 }
 
+fn object_rules(rules: &mut Rules<'_>, object: &rtc_swc::ast::ObjectLit) {
+    spread_rules(rules, object);
+    crate::module_values::shorthand_rule(rules, object);
+}
+
 /// A spread of a value whose type is a type parameter or `unknown` (`strict::object-spread`).
 fn spread_rules(rules: &mut Rules<'_>, object: &rtc_swc::ast::ObjectLit) {
     for prop in &object.props {
         let rtc_swc::ast::PropOrSpread::Spread(spread) = prop else { continue };
+        let span = Span { lo: spread.dot3_token.lo, hi: spread.expr.span().hi };
+        crate::class_values::spread(rules, &spread.expr, span);
         let Some(ty) = rules.type_of(&spread.expr) else { continue };
         let of = match rules.program.types.get(ty) {
             Type::Param(_) => format!("of the type parameter '{}'", rules.program.types.display(ty)),

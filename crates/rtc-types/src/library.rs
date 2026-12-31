@@ -271,6 +271,11 @@ impl Checker {
         Some(self.symbols[symbol].ty)
     }
 
+    /// Whether the global scope has a value named `name`.
+    pub(crate) fn has_library_value(&mut self, name: &str) -> bool {
+        self.error_module(name).is_some() || ERROR_CLASSES.contains(&name) || self.library_value(name).is_some()
+    }
+
     /// The type of the member `name` of an array of `element`, as the library declares it.
     pub(crate) fn array_member(&mut self, element: TypeId, readonly: bool, name: &str) -> Option<TypeId> {
         let this = self.types.intern(Type::Array { element, readonly });

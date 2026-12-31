@@ -1,0 +1,9 @@
+error[strict::function-constant]: a value of a function type does not say the 'length' of the function it holds
+ --> src/main.ts:2:10
+  |
+2 |   return handler.length;
+  |          ^^^^^^^^^^^^^^ any function of this type
+  |
+  = help: Pass the number or the name beside the function.
+
+1 error

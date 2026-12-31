@@ -435,7 +435,11 @@ impl Checker {
             c.with_receiver(ty, this)
         });
         let ids = self.type_param_list(function.type_params.as_deref());
-        self.generic_signature(ty, ids)
+        let ty = self.generic_signature(ty, ids);
+        if function.is_async || function.is_generator {
+            self.ir.coroutine(self.file, function.span, ty);
+        }
+        ty
     }
 
     /// A setter of an object literal: its parameter has the type of the property of `this`, which a getter of the same

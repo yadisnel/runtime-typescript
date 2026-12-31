@@ -1,0 +1,9 @@
+error[strict::class-value]: the code does not say which class this value holds
+ --> src/main.ts:8:10
+  |
+8 |   return shape.sides;
+  |          ^^^^^^^^^^^ static member 'sides' of a value of type 'typeof Shape'
+  |
+  = help: Name the class, `Circle.sides`, or give the code what it needs in an object: `{ sides: Circle.sides }`.
+
+1 error

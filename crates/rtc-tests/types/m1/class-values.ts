@@ -17,7 +17,7 @@ named(Flat);
 const wrongStatic: { origin: number } = Point;
 const holds = Point.hasOwnProperty("x");
 const shown: string = Point.name + Point.length;
-const prototype: Point = Point.prototype;
+const instance: Point = new Flat(1);
 let base = Point;
 base = Flat;
 abstract class Shape {
@@ -82,5 +82,5 @@ class Special implements Handler {
   }
   call = (value: Flat & { z: number }) => console.log(value.z);
 }
-export { wrongStatic, holds, shown, prototype, base, abstractValue, concreteValue, guarded, open, twice, same };
+export { wrongStatic, holds, shown, instance, base, abstractValue, concreteValue, guarded, open, twice, same };
 export { copied, both, absent, kept, lost, Special };

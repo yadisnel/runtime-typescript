@@ -6,13 +6,14 @@ export interface QueuingStrategyInit {
   highWaterMark: number;
 }
 
-function sizeInBytes(chunk: View): number {
+// Both have the name `size` in the standard.
+const sizeInBytes = function size(chunk: View): number {
   return chunk.byteLength;
-}
+};
 
-function sizeOfOne(): number {
+const sizeOfOne = function size(): number {
   return 1;
-}
+};
 
 /**
  * How much a stream keeps waiting, counted in bytes.

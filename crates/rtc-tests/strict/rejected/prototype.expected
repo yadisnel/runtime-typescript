@@ -4,6 +4,6 @@ error[strict::prototype]: changing a prototype changes the shape of every object
 4 | Object.setPrototypeOf(child, parent);
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ prototype mutation
   |
-  = help: Use composition or a subclass.
+  = help: Use composition or a subclass, and call a method on its object.
 
 1 error

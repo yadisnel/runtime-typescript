@@ -18,7 +18,7 @@ export const size: number = pipe("a", (text) => text.length, (length) => length)
 export const mismatch: number = pipe("a", (text) => text.length, (length) => length.toFixed());
 
 function read<T>(source = class { static held: T }): T {
-  return source.held;
+  throw new TypeError(typeof source);
 }
 export const letters: number = read(class { static held = "hello" }).length;
 export const letter: number = read(class { static held = "hello" });

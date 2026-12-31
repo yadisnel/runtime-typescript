@@ -27,6 +27,38 @@ fn a_list_method_that_returns_this_gives_the_interface_that_extends_the_list() {
     assert_eq!(lines(NAMED_LIST), [5]);
 }
 
+#[test]
+fn what_the_strict_language_leaves_out_has_its_type() {
+    assert_eq!(lines(LEFT_OUT), [2, 4, 5, 7, 8, 12, 18, 19, 23]);
+}
+
+/// The official compiler gives TS2322 for all of them.
+const LEFT_OUT: &str = r#"const lit = { m() { return () => this.m(); }, n: 1 };
+const f: string = lit.m()()();
+const d2 = { m() { return 1; }, n() { return this.m(); } };
+const e2: string = d2.m();
+const e3: string = d2.n();
+const d4 = { n() { return this.m(); }, m() { return 1; }, get g() { return this.n(); } };
+const e4: string = d4.n();
+const e5: string = d4.g;
+class Point {
+  x = 1;
+}
+const wrong: number = Point.prototype;
+const right: Point = Point.prototype;
+function named(value: { name: string } | string): string {
+  return typeof value === "function" ? value.name : "none";
+}
+const shape = { side: 2, area(): number { return this.side * this.side; } };
+const area: string = shape.area();
+const wide = { side: 2, name(): string { return this.side; } };
+function read<T>(source = class { static held: T }): T {
+  return source.held;
+}
+const letter: number = read(class { static held = "hello" });
+export { area, e2, e3, e4, e5, f, letter, named, right, wide, wrong };
+"#;
+
 /// The official compiler gives TS2339 for the member of what `concat` gives.
 const NAMED_LIST: &str = r"interface Names extends Array<string> {
   owner: string;

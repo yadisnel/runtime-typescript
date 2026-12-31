@@ -851,6 +851,7 @@ impl FunctionCx<'_, '_> {
                 let Some(ty) = ty.and_then(|ty| self.cx.callable(ty)) else {
                     return self.fail(span, "a method without a type");
                 };
+                let ty = self.cx.coroutine_type(&source, ty)?;
                 (name.clone(), self.closure(&format!("{}.{name}", self.name), &source, ty)?)
             }
             Prop::Getter(getter) => return self.accessor_property(building, (&getter.key, &getter.function), GETTER),

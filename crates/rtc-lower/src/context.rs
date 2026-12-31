@@ -21,6 +21,7 @@ use crate::alloc::Held;
 use crate::assign::written_name;
 use crate::body::{Body, Var};
 use crate::captures::Captures;
+use crate::class_env::ClassRef;
 use crate::constants::Written;
 use crate::exceptions::Cleanup;
 use crate::inline::Marks;
@@ -257,6 +258,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The objects that are no list: those of a literal, and those that a question to the runtime found to be none, in
     /// the code that runs then.
     pub no_lists: HashSet<Value>,
+    /// The classes that a pattern takes apart.
+    pub classes: HashMap<Value, ClassRef>,
     /// The values that surely point to an object made here in the frame or in the arena.
     pub local: HashSet<Value>,
 }
@@ -429,6 +432,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             exact: HashMap::new(),
             exact_vars: HashMap::new(),
             no_lists: HashSet::new(),
+            classes: HashMap::new(),
         }
     }
 

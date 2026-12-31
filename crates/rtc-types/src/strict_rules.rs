@@ -11,19 +11,21 @@ use rtc_swc::ast::{
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::Diagnostic;
+use crate::arities::Functions;
 use crate::binder::offset;
 use crate::intern::{Interner, Type, TypeId, well_known};
 use crate::ir::{ClassIr, Program};
+use crate::strict_this::{ThisContext, accessor};
 use crate::walk::{Visit, walk_class, walk_expr, walk_function, walk_module, walk_stmt, walk_type};
 
 /// The strict-mode diagnostics of a checked program: `texts` are the sources of its files, by index. A diagnostic
 /// inside a top-level item that has a type error among `type_errors` is dropped.
 pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic]) -> Vec<Diagnostic> {
     let mut out = Vec::new();
-    let mut scratch = None;
+    let (mut scratch, functions) = (None, std::cell::OnceCell::new());
     // A declaration file declares the library's types; the rules are for the program's code.
     for module in program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")) {
-        let mut rules = Rules::new(program, module.file, &module.name, texts[module.file]);
+        let mut rules = Rules::new((program, &functions), module.file, &module.name, texts[module.file]);
         rules.scratch = scratch;
         rules.module_level(&module.ast);
         walk_module(&mut rules, &module.ast);
@@ -44,24 +46,6 @@ pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic
     out
 }
 
-/// The official number of `this` whose type is implicitly `any`.
-const FREE_THIS_OFFICIAL: u32 = 2683;
-/// The official number of a member read from a value that is `undefined`.
-const POSSIBLY_UNDEFINED_OFFICIAL: u32 = 2532;
-
-/// What `this` means where the walk is.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ThisContext {
-    /// The top level of a module.
-    Module,
-    /// A class member, or an arrow inside one.
-    Class,
-    /// A plain function.
-    Function,
-    /// A plain function that declares the type of `this` with a `this` parameter.
-    TypedFunction,
-}
-
 /// The walk of one module.
 pub(crate) struct Rules<'a> {
     pub program: &'a Program,
@@ -73,7 +57,7 @@ pub(crate) struct Rules<'a> {
     /// The types of the program and those that a relation adds when it expands an instance of a generic type. The copy
     /// is made once, for the first relation of the program.
     pub scratch: Option<Interner>,
-    this: Vec<ThisContext>,
+    pub this: Vec<ThisContext>,
     /// The labels around the walk, innermost last, each with whether it labels a loop.
     labels: Vec<(String, bool)>,
     /// How many functions enclose the walk.
@@ -83,9 +67,11 @@ pub(crate) struct Rules<'a> {
     /// For each class or object literal around the walk, how many functions enclosed it: a function met at that
     /// depth is one of its methods, where `this` has a known type.
     class_members: Vec<usize>,
-    /// For each entry of `class_members`, whether it is an object literal: a function expression there takes the
-    /// literal as `this`, while one written as a class field's value has a `this` of its own.
+    /// For each entry of `class_members`, whether it is an object literal: only its accessors have the literal as
+    /// `this`. A function written as a class field's value has a `this` of its own.
     object_members: Vec<bool>,
+    /// The getters and setters of the object literals around the walk.
+    accessors: Vec<Span>,
     /// For each function around the walk, whether it is a standard decorator.
     decorators: Vec<bool>,
     /// How many `satisfies` types enclose the walk: a type there checks a shape and gives no value a type.
@@ -96,10 +82,19 @@ pub(crate) struct Rules<'a> {
     pub filled_arrays: Vec<Span>,
     /// The names of modules that only say where a member is, as `shapes` in `shapes.area`.
     pub module_names: Vec<Span>,
+    /// The reads of `globalThis`, of a method, of a `prototype` or of a `constructor` that rt has where they are.
+    pub settled: Vec<Span>,
+    /// The functions of the program, for the `length` and the `name` of one.
+    pub functions_told: &'a std::cell::OnceCell<Functions<'a>>,
 }
 
 impl<'a> Rules<'a> {
-    fn new(program: &'a Program, file: usize, name: &'a str, text: &'a str) -> Self {
+    fn new(
+        (program, functions_told): (&'a Program, &'a std::cell::OnceCell<Functions<'a>>),
+        file: usize,
+        name: &'a str,
+        text: &'a str,
+    ) -> Self {
         Self {
             program,
             file,
@@ -113,9 +108,12 @@ impl<'a> Rules<'a> {
             function_names: Vec::new(),
             class_members: Vec::new(),
             object_members: Vec::new(),
+            accessors: Vec::new(),
             unique_symbols: Vec::new(),
             filled_arrays: Vec::new(),
             module_names: Vec::new(),
+            settled: Vec::new(),
+            functions_told,
             satisfies: 0,
             decorators: Vec::new(),
         }
@@ -530,6 +528,7 @@ impl<'a> Visit<'a> for Rules<'a> {
                     self.var_rule(var.span);
                 }
                 self.unique_symbol_constants(var);
+                crate::class_values::declared(self, var);
             }
             Decl::Fn(function) => {
                 self.function_names.push(function.ident.sym.to_string());
@@ -549,10 +548,25 @@ impl<'a> Visit<'a> for Rules<'a> {
         crate::walk::walk_decl(self, decl);
     }
 
+    fn pat(&mut self, pat: &'a Pat) {
+        match pat {
+            Pat::Object(pattern) => {
+                crate::detached::pattern_rule(self, pattern);
+                crate::class_values::pattern_rule(self, pattern);
+            }
+            Pat::Expr(target) => crate::tuple_rules::write_rule(self, target),
+            _ => {}
+        }
+        crate::walk::walk_pat(self, pat);
+    }
+
     fn function(&mut self, function: &'a Function) {
-        // A method of a class or of an object literal, or a function a standard decorator returns to stand for a
-        // member, has a known `this`.
-        let method = self.class_members.last() == Some(&self.functions) || self.decorators.last() == Some(&true);
+        // A method of a class, an accessor of an object literal, or a function a standard decorator returns to stand
+        // for a member, has a known `this`.
+        let is_member = self.class_members.last() == Some(&self.functions);
+        let of_literal =
+            is_member && self.object_members.last() == Some(&true) && !self.accessors.contains(&function.span);
+        let method = is_member && !of_literal || self.decorators.last() == Some(&true);
         self.decorators.push(is_decorator(function));
         for param in &function.params {
             self.parameter_decorators(&param.decorators);
@@ -562,6 +576,7 @@ impl<'a> Visit<'a> for Rules<'a> {
         self.this.push(match (method, typed) {
             (true, _) => ThisContext::Class,
             (false, true) => ThisContext::TypedFunction,
+            (false, false) if of_literal => ThisContext::LiteralMethod,
             (false, false) => ThisContext::Function,
         });
         self.functions += 1;
@@ -598,13 +613,6 @@ impl<'a> Visit<'a> for Rules<'a> {
         self.this.pop();
     }
 
-    fn pat(&mut self, pat: &'a Pat) {
-        if let Pat::Expr(target) = pat {
-            crate::tuple_rules::write_rule(self, target);
-        }
-        crate::walk::walk_pat(self, pat);
-    }
-
     fn ts_type(&mut self, ty: &'a TsType) {
         self.type_rules(ty);
         // `typeof this.x` reads `this` as an expression does.
@@ -623,13 +631,7 @@ impl<'a> Visit<'a> for Rules<'a> {
             && matches!(member.obj.as_ref(), Expr::This(_))
             && !self.has_this()
         {
-            self.free_this(member.span);
-            if self.this.last().is_none_or(|context| *context == ThisContext::Module)
-                && let Some(last) = self.out.last_mut()
-            {
-                // At the top level `this` is `undefined`.
-                last.official = POSSIBLY_UNDEFINED_OFFICIAL;
-            }
+            self.member_of_free_this(member.span);
             if let MemberProp::Computed(computed) = &member.prop {
                 self.expr(&computed.expr);
             }
@@ -647,10 +649,13 @@ impl<'a> Visit<'a> for Rules<'a> {
                 walk_expr(self, expr);
                 self.functions -= 1;
             }
-            Expr::Object(_) => {
+            Expr::Object(object) => {
+                let known = self.accessors.len();
+                self.accessors.extend(object.props.iter().filter_map(accessor));
                 self.class_members.push(self.functions);
                 self.object_members.push(true);
                 walk_expr(self, expr);
+                self.accessors.truncate(known);
                 self.object_members.pop();
                 self.class_members.pop();
             }
@@ -690,28 +695,6 @@ impl Rules<'_> {
                 _ => false,
             }
         })
-    }
-
-    /// Whether `this` has a type where the walk is.
-    fn has_this(&self) -> bool {
-        matches!(self.this.last(), Some(ThisContext::Class | ThisContext::TypedFunction))
-    }
-
-    /// `this` outside a class: the official compiler's TS2683 too in a function without a `this` parameter.
-    fn free_this(&mut self, span: Span) {
-        let context = *self.this.last().unwrap_or(&ThisContext::Module);
-        let label = if context == ThisContext::Module {
-            "'this' at the top level of a module"
-        } else {
-            "'this' in a plain function"
-        };
-        let message = "'this' outside a class has no known type".to_owned();
-        self.emit_at("strict::free-this", span, message, label.to_owned());
-        if context == ThisContext::Function
-            && let Some(last) = self.out.last_mut()
-        {
-            last.official = FREE_THIS_OFFICIAL;
-        }
     }
 }
 

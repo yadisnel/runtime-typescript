@@ -20,7 +20,7 @@ function ofAnything(value: {}): void {
   }
 }
 function named(value: { name: string } | string): string {
-  return typeof value === "function" ? value.name : "none";
+  return typeof value === "function" ? typeof value : "none";
 }
 function ofParameter<T>(value: T): void {
   if (typeof value === "function") {

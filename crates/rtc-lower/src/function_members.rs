@@ -3,7 +3,7 @@
 //! the environment of its closure, which has none.
 
 use rtc_analysis::escape::Region;
-use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Node, Param};
+use rtc_analysis::model::Param;
 use rtc_ir::{Field, Op, Signature, Type, Value};
 use rtc_swc::ast::{Expr, ExprOrSpread, MemberExpr, Pat};
 use rtc_swc::common::{Span, Spanned};
@@ -87,8 +87,8 @@ impl FunctionCx<'_, '_> {
         self.call_value_on(Some(given), closure, &member.obj, &rest).map(Some)
     }
 
-    /// The `name` or the `length` of a function, which its declaration tells; none for any other member. The function has
-    /// to be named where it is read: a value of a function type does not say which one it holds.
+    /// The `name` or the `length` of `new.target`; none for any other member. Linking wrote those of the functions that
+    /// the program names, and nothing tells that of a value of a function type.
     pub fn function_constant(&mut self, member: &MemberExpr) -> Lower<Option<Value>> {
         let Some(asked) = written_name(&member.prop).filter(|name| matches!(name.as_str(), "name" | "length")) else {
             return Ok(None);
@@ -97,53 +97,14 @@ impl FunctionCx<'_, '_> {
         if is_new_target(object) {
             return self.new_target_constant(&asked, member.span).map(Some);
         }
-        let functions = if let Some(class) = self.class_value(object)? {
+        if let Some(class) = self.class_value(object)? {
             if self.cx.has_static(class.class, &asked) {
                 return Ok(None);
             }
-            let info = self.cx.shared.model.classes[class.class].as_ref();
-            info.map(|info| (info.name.clone(), info.constructor)).into_iter().collect()
-        } else {
-            let ty = self.checked(object)?;
-            if !self.cx.is_callable(ty) {
-                return Ok(None);
-            }
-            self.functions_named(object)?
-        };
-        let model = self.cx.shared.model;
-        let known = |(name, id): &(String, FunctionId)| (name.clone(), arity(&model.functions[*id].params));
-        let mut known: Vec<(String, u32)> = functions.iter().map(known).collect();
-        known.dedup_by(|a, b| if asked == "name" { a.0 == b.0 } else { a.1 == b.1 });
-        let [(name, length)] = known.as_slice() else {
-            return self.fail(member.span, format!("the `{asked}` of a function that is not named here"));
-        };
-        Ok(Some(if asked == "name" { self.string(name) } else { self.number(f64::from(*length)) }))
-    }
-
-    /// The functions that `expr` may name, with their names: a declared one, the one a constant holds, or the methods of
-    /// the classes of an object.
-    fn functions_named(&mut self, expr: &Expr) -> Lower<Vec<(String, FunctionId)>> {
-        let model = self.cx.shared.model;
-        if let Some(symbol) = self.cx.named(expr) {
-            let id = model.function_of(symbol);
-            return Ok(id.map(|id| (model.functions[id].name.clone(), id)).into_iter().collect());
+        } else if !self.cx.is_callable(self.checked(object)?) {
+            return Ok(None);
         }
-        let Expr::Member(member) = expr else {
-            let node = Node::new(self.cx.file, expr.span());
-            let id = model.functions.iter().position(|function| function.node == node);
-            return Ok(id.map(|id| (String::new(), id)).into_iter().collect());
-        };
-        let Some(name) = written_name(&member.prop) else { return Ok(Vec::new()) };
-        let (classes, is_static) = if let Some(class) = self.class_value(&member.obj)? {
-            (vec![class.class], true)
-        } else {
-            let object = self.receiver(&member.obj)?;
-            let receivers = [self.checked(&member.obj)?];
-            let holders = self.holders(object, &receivers, Member::method(&name));
-            (holders.classes.iter().map(|key| self.cx.instance(*key).class).collect(), false)
-        };
-        let of = |class: ClassId| model.method(class, &name, FunctionKind::Method, is_static)?.function;
-        Ok(classes.into_iter().filter_map(of).map(|id| (name.clone(), id)).collect())
+        self.fail(member.span, format!("the `{asked}` of a function that is not named here"))
     }
 
     /// `closure` with `receiver` as its environment, if it is an object and the closure has none.

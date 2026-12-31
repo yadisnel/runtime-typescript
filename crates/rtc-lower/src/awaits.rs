@@ -14,6 +14,7 @@ use crate::body::to;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::exceptions::Exit;
 use crate::exprs::bare;
+use crate::functions::Source;
 use crate::promise_reads::CONVERTS;
 use crate::thenables::Settling;
 
@@ -48,6 +49,19 @@ impl ModuleCx<'_> {
         }
         let held: Vec<Type> = values.iter().map(|ty| if nothing(ty) { Type::Undefined } else { ty.clone() }).collect();
         self.union(&held)
+    }
+
+    /// The type of the code of `source`, a method of an object literal used as one of type `asked`: its own when it is
+    /// `async` or a generator and the result of `asked` is no promise nor an object of a generator.
+    pub(crate) fn coroutine_type(&mut self, source: &Source<'_>, asked: TypeId) -> Lower<TypeId> {
+        let Some(own) = self.program().coroutine_at(self.file, source.span) else { return Ok(asked) };
+        let ret = self.signature_of(asked, source.span)?.ret;
+        let is_given = if source.is_generator {
+            ret != Type::Void
+        } else {
+            self.members(&ret).iter().any(|member| matches!(member, Type::Promise(_)))
+        };
+        Ok(if is_given { asked } else { self.concrete(own) })
     }
 
     /// Whether `expr` is a call of `Promise.all` or of `Promise.allSettled`, which make a tuple for the literal they take.

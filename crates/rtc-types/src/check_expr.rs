@@ -1975,6 +1975,7 @@ impl Checker {
                 self.check_in_key(&binary.left, left);
                 let right = self.known(&binary.right, right);
                 self.check_in_operand(right, &binary.right);
+                self.record_global_test(binary);
                 well_known::BOOLEAN
             }
             _ => self.arithmetic(binary, left, right),

@@ -455,8 +455,8 @@ impl FunctionCx<'_, '_> {
                     AssignTargetPat::Invalid(invalid) => return self.fail(invalid.span, "an assignment to this"),
                 };
                 let value = self.expr(&assign.right)?;
-                let types = [self.checked(&assign.right)?];
-                self.bind(&pat, value, &types, Mode::Assign)?;
+                let ty = self.checked(&assign.right)?;
+                self.bind_to(&pat, (value, &assign.right), ty, Mode::Assign)?;
                 return Ok(value);
             }
         };

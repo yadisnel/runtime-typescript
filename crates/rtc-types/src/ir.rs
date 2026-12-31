@@ -224,6 +224,8 @@ pub(crate) struct Tables {
     pub contextual_this: HashSet<(usize, Span)>,
     /// The calls of `comptime` whose result is a copy of the constant.
     pub copied_results: HashSet<(usize, Span)>,
+    /// The tests `"name" in globalThis` of a name that the global scope has.
+    pub global_tests: HashSet<(usize, Span)>,
     /// The functions that are values with an object of their properties, by the sequence of the two.
     pub function_objects: HashSet<(usize, Span)>,
     /// The `Record` and the mapped types written with keys that name no property: `string`, `number` or a template.
@@ -239,6 +241,8 @@ pub(crate) struct Tables {
     contexts: HashMap<(usize, Span), TypeId>,
     /// The types of the functions with a body that have overloads, by the span of the function.
     implementations: HashMap<(usize, Span), TypeId>,
+    /// The types of the `async` and generator methods of object literals, by the span of the function.
+    coroutines: HashMap<(usize, Span), TypeId>,
     /// The files with a generator.
     generators: HashSet<usize>,
     /// What a `yield*` or a `for await` goes over, by the span of its expression.
@@ -262,6 +266,7 @@ enum Replaced {
     TypeArguments((usize, Span), TypeArguments),
     Context((usize, Span), TypeId),
     Implementation((usize, Span), TypeId),
+    Coroutine((usize, Span), TypeId),
 }
 
 /// The type arguments of a call or a `new` of generic code, written or inferred.
@@ -414,6 +419,13 @@ impl Tables {
         self.keep(before.map(|ty| Replaced::Implementation((file, span), ty)));
     }
 
+    /// Records the type that the function at `span` in `file`, an `async` or generator method of an object literal, has
+    /// by itself.
+    pub fn coroutine(&mut self, file: usize, span: Span, ty: TypeId) {
+        let before = self.coroutines.insert((file, span), ty);
+        self.keep(before.map(|ty| Replaced::Coroutine((file, span), ty)));
+    }
+
     /// Whether the function at `span` in `file` is the implementation of overloads.
     pub fn is_implementation(&self, file: usize, span: Span) -> bool {
         self.implementations.contains_key(&(file, span))
@@ -468,6 +480,9 @@ impl Tables {
                 Replaced::Implementation(key, ty) => {
                     self.implementations.insert(key, ty);
                 }
+                Replaced::Coroutine(key, ty) => {
+                    self.coroutines.insert(key, ty);
+                }
             }
         }
     }
@@ -476,6 +491,7 @@ impl Tables {
     pub fn map_types(&mut self, f: &mut impl FnMut(TypeId) -> TypeId) {
         let of_expressions = self.expr_types.values_mut().chain(self.contexts.values_mut());
         let of_functions = self.array_patterns.values_mut().chain(self.implementations.values_mut());
+        let of_functions = of_functions.chain(self.coroutines.values_mut());
         of_expressions.chain(of_functions).for_each(|ty| *ty = f(*ty));
         let instantiated = self.instantiations.iter_mut().flat_map(|i| &mut i.arguments);
         let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
@@ -711,9 +727,13 @@ impl Program {
 
     /// Takes every module out, those that nothing leads to included.
     pub(crate) fn take_modules(&mut self) -> Vec<ModuleIr> {
-        let mut modules = std::mem::take(&mut self.modules);
-        modules.append(&mut self.unused);
-        modules
+        self.join_unused();
+        std::mem::take(&mut self.modules)
+    }
+
+    /// Puts the modules that nothing leads to with the others.
+    pub(crate) fn join_unused(&mut self) {
+        self.modules.append(&mut self.unused);
     }
 
     /// `ty`, or the array of strings that the texts of a tagged template are.
@@ -868,6 +888,11 @@ impl Program {
         self.tables.contextual_this.contains(&(file, span))
     }
 
+    /// Whether the global scope has the name that the test `"name" in globalThis` at `span` asks for.
+    pub(crate) fn has_global(&self, file: usize, span: Span) -> bool {
+        self.tables.global_tests.contains(&(file, span))
+    }
+
     /// Whether the result of the call of `comptime` at `span` in the module of `file` is a copy of the constant, which
     /// the program may write; one that is not is the constant itself.
     #[must_use]
@@ -911,6 +936,13 @@ impl Program {
     #[must_use]
     pub fn implementation_at(&self, file: usize, span: Span) -> Option<TypeId> {
         self.tables.implementations.get(&(file, span)).copied()
+    }
+
+    /// The type that the function at `span` of the module of `file`, an `async` or generator method of an object
+    /// literal, has by itself: the type expected there may ask for no promise.
+    #[must_use]
+    pub fn coroutine_at(&self, file: usize, span: Span) -> Option<TypeId> {
+        self.tables.coroutines.get(&(file, span)).copied()
     }
 
     /// Which signature of its callee, by its index, the call or the `new` at `span` in the module of `file` goes through,

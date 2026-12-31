@@ -26,6 +26,16 @@ pub(crate) enum Mode {
 type Part = (Value, Vec<TypeId>);
 
 impl FunctionCx<'_, '_> {
+    /// Gives the names and the places of `pat` their parts of `value`, what `expr` gives.
+    pub fn bind_to(&mut self, pat: &Pat, (value, expr): (Value, &Expr), ty: TypeId, mode: Mode) -> Lower<()> {
+        if matches!(pat, Pat::Object(_))
+            && let Some(class) = self.class_with_statics(expr)?
+        {
+            self.classes.insert(value, class);
+        }
+        self.bind(pat, value, &[ty], mode)
+    }
+
     /// Gives the names and the places of `pat` their parts of `value`, which has one of the checker's types `types`.
     pub fn bind(&mut self, pat: &Pat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
         let span = pat.span();
@@ -141,16 +151,28 @@ impl FunctionCx<'_, '_> {
             Named::OneOf(key, keys) => {
                 let options: Vec<String> = keys.iter().map(Key::name).collect();
                 let of = options.iter().flat_map(|name| self.cx.properties(types, name)).map(|p| p.ty).collect();
-                let read = |f: &mut Self, position: usize| f.read_member(object, types, &options[position], span);
+                let read = |f: &mut Self, position: usize| f.read_part(object, types, &options[position], span);
                 Ok((self.choose((*key, keys), span, read)?, of))
             }
         }
     }
 
     fn property_part(&mut self, object: Value, types: &[TypeId], name: &str, span: Span) -> Lower<Part> {
-        let value = self.read_member(object, types, name, span)?;
+        let value = self.read_part(object, types, name, span)?;
         let of = self.cx.properties(types, name).into_iter().map(|p| p.ty).collect();
         Ok((value, of))
+    }
+
+    /// The member `name` of `object`, which may be a class.
+    fn read_part(&mut self, object: Value, types: &[TypeId], name: &str, span: Span) -> Lower<Value> {
+        let class = self.classes.get(&object).copied().or_else(|| match types {
+            [first, others @ ..] if others.iter().all(|other| other == first) => self.only_class(*first),
+            _ => None,
+        });
+        match class {
+            Some(class) => self.read_static(class, name, span),
+            None => self.read_member(object, types, name, span),
+        }
     }
 
     fn array_pattern(&mut self, pat: &ArrayPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {

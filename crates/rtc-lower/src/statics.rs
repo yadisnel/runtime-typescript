@@ -7,6 +7,7 @@ use rtc_analysis::uses::NameUse;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{ClassMember, Expr, Key};
 use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 
 use crate::calls::Arguments;
@@ -201,7 +202,11 @@ impl FunctionCx<'_, '_> {
         if !matches!(expr, Expr::Ident(_) | Expr::This(_)) {
             return None;
         }
-        let held = self.checked(expr).ok()?;
+        self.only_class(self.checked(expr).ok()?)
+    }
+
+    /// The class that a value of type `held` is, when it can be no other.
+    pub fn only_class(&self, held: TypeId) -> Option<ClassRef> {
         let class = self.cx.program().classes.iter().position(|class| class.value == held)?;
         let model = self.cx.shared.model;
         let inherits = |other: ClassId| other != class && model.ancestry(other).contains(&class);

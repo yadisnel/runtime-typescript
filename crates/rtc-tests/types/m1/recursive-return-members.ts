@@ -10,7 +10,7 @@ const c: string = id(1).again().again().x;
 class Box<T> { constructor(readonly v: T) {} chain() { return { v: this.v, next: () => this.chain() }; } get self() { return { v: this.v, me: () => this.self }; } }
 const d: string = new Box(1).chain().next().next().v;
 const e: string = new Box(1).self.me().v;
-const lit = { m() { return () => this.m(); }, n: 1 };
+const lit = new (class { m() { return () => this.m(); } n = 1; })();
 const f: string = lit.m()()();
 class F { next = () => this.next; }
 async function as1() { return { n: 1, more: () => as1() }; }

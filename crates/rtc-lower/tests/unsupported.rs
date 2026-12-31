@@ -45,7 +45,6 @@ fn a_construct_without_a_rule_is_named() {
             "class Box<T> { of?: T } const box: typeof Box = Box; new box<string>();",
             "a `new` of a generic class that is a value",
         ),
-        ("g: (n: number) => void", "g.name;", "the `name` of a function that is not named here"),
         ("g: (n: number) => void", "g.length;", "the `length` of a function that is not named here"),
         (
             "",
