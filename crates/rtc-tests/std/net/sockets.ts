@@ -77,6 +77,16 @@ export async function run(): Promise<string> {
     await echoed;
   }
 
+  {
+    using taking = tcp.listen("127.0.0.1", 0);
+    await using from = await tcp.connect("127.0.0.1", taking.localAddr.port);
+    await using to = await taking.accept();
+    await from.write("abcdef");
+    await from.close();
+    const parts = [to.read(new Uint8Array(2)), to.read(new Uint8Array(3)), to.read(), to.read()];
+    lines.push((await Promise.all(parts)).map((part) => part?.toText() ?? "end").join(" "));
+  }
+
   const one = udp.bind("127.0.0.1", 0);
   const other = udp.bind("127.0.0.1", 0, { broadcast: true });
   await one.send(Bytes.from("datagram"), "127.0.0.1", other.localAddr.port);

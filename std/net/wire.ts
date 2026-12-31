@@ -37,6 +37,8 @@ export class Wire {
   readonly #id: i64;
   /** What arrived and did not fit in the array of a `read`. */
   #rest: Bytes | null = null;
+  /** The end of the last `read` that was asked for, while it goes on. */
+  #last: Promise<void> | null = null;
 
   constructor(id: i64) {
     this.#id = id;
@@ -61,7 +63,23 @@ export class Wire {
     return data;
   }
 
+  /** Reads after the calls before, since what one of them leaves is for the next. */
   async read(buf?: Uint8Array): Promise<Bytes | null> {
+    const before = this.#last;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.#last = promise;
+    try {
+      await before;
+      return await this.#take(buf);
+    } finally {
+      if (this.#last === promise) {
+        this.#last = null;
+      }
+      resolve();
+    }
+  }
+
+  async #take(buf: Uint8Array | undefined): Promise<Bytes | null> {
     if (buf === undefined) {
       const rest = this.#rest;
       this.#rest = null;

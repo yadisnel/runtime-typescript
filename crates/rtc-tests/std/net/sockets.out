@@ -17,6 +17,7 @@ null null
 null
 gone NetError ENOENT connect
 through streams true
+ab cde f end
 datagram 127.0.0.1 true
 0
 group NetError EINVAL setsockopt
