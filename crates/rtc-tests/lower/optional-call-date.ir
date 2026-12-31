@@ -1946,15 +1946,15 @@ block2:
     call @"rt:lang/date.ts#Date.@constructor"(v4, v7, v8, v10)
     v11 = cast.ptr v4
     array_push v1, v11 span(4:16)
-    v12 = fconst.f64 0.0 span(5:8)
-    v13 = array_len v1 span(5:7)
+    v12 = fconst.f64 0.0 span(5:7)
+    v13 = array_len v1
     v14 = iconst.i64 0
     v15 = sitof.f64 v14
     v16 = fcmp.eq v15, v12
     branch v16, block6, block8
 block3(v17: union<0>):
-    v18 = fconst.f64 1.0 span(6:21)
-    v19 = array_len v1 span(6:20)
+    v18 = fconst.f64 1.0 span(6:20)
+    v19 = array_len v1
     v20 = iconst.i64 1
     v21 = sitof.f64 v20
     v22 = fcmp.eq v21, v18
@@ -2009,8 +2009,8 @@ block14:
     call_runtime rt_property_type_fail(v48)
     unreachable
 block15(v49: union<0>):
-    v50 = fconst.f64 0.0 span(7:18)
-    v51 = array_len v1 span(7:17)
+    v50 = fconst.f64 0.0 span(7:17)
+    v51 = array_len v1
     v52 = iconst.i64 0
     v53 = sitof.f64 v52
     v54 = fcmp.eq v53, v50

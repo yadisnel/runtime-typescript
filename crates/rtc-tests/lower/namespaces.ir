@@ -144,8 +144,8 @@ block18:
     v51 = strconst " " span(13:10)
     v52 = iconst.i8 1
     v53 = call_runtime rt_string_concat(v50, v51, v52)
-    v54 = fconst.f64 0.0 span(13:26)
-    v55 = array_len v5 span(13:25)
+    v54 = fconst.f64 0.0 span(13:25)
+    v55 = array_len v5
     v56 = iconst.i64 0
     v57 = sitof.f64 v56
     v58 = fcmp.eq v57, v54
@@ -182,8 +182,8 @@ block25(v71: str):
     v77 = instance_of v24, struct<2> span(13:39)
     branch v77, block27, block28
 block26(v78: array<f64>):
-    v79 = fconst.f64 0.0 span(13:41)
-    v80 = array_len v78 span(13:40)
+    v79 = fconst.f64 0.0 span(13:40)
+    v80 = array_len v78
     v81 = iconst.i64 0
     v82 = sitof.f64 v81
     v83 = fcmp.eq v82, v79

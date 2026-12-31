@@ -43,8 +43,8 @@ block2:
     v20 = strconst " "
     v21 = iconst.i8 1
     v22 = call_runtime rt_string_concat(v19, v20, v21)
-    v23 = fconst.f64 2.0 span(5:40)
-    v24 = array_len v1 span(5:39)
+    v23 = fconst.f64 2.0 span(5:39)
+    v24 = array_len v1
     v25 = iconst.i64 2
     v26 = sitof.f64 v25
     v27 = fcmp.eq v26, v23
@@ -81,8 +81,8 @@ block10(v40: str):
     v43 = strconst " "
     v44 = iconst.i8 1
     v45 = call_runtime rt_string_concat(v42, v43, v44)
-    v46 = fconst.f64 3.0 span(5:53)
-    v47 = array_len v1 span(5:52)
+    v46 = fconst.f64 3.0 span(5:52)
+    v47 = array_len v1
     v48 = iconst.i64 3
     v49 = sitof.f64 v48
     v50 = fcmp.eq v49, v46
@@ -152,8 +152,8 @@ block22:
     v89 = strconst " "
     v90 = iconst.i8 1
     v91 = call_runtime rt_string_concat(v88, v89, v90)
-    v92 = fconst.f64 0.0 span(8:38)
-    v93 = array_len v1 span(8:37)
+    v92 = fconst.f64 0.0 span(8:37)
+    v93 = array_len v1
     v94 = iconst.i64 0
     v95 = sitof.f64 v94
     v96 = fcmp.eq v95, v92

@@ -679,8 +679,8 @@ block92:
     unreachable
 block93:
     v293 = union_payload v281, 0
-    v294 = fconst.f64 1.0 span(43:29)
-    v295 = array_len v293 span(43:26)
+    v294 = fconst.f64 1.0
+    v295 = array_len v293
     v296 = iconst.i64 1
     v297 = sitof.f64 v296
     v298 = fcmp.eq v297, v294
@@ -737,8 +737,8 @@ block104:
     unreachable
 block105:
     v329 = union_payload v317, 0
-    v330 = fconst.f64 9.0 span(43:50)
-    v331 = array_len v329 span(43:47)
+    v330 = fconst.f64 9.0
+    v331 = array_len v329
     v332 = iconst.i64 9
     v333 = sitof.f64 v332
     v334 = fcmp.eq v333, v330
@@ -795,8 +795,8 @@ block116:
     unreachable
 block117:
     v365 = union_payload v353, 0
-    v366 = fconst.f64 1.0 span(43:72)
-    v367 = array_len v365 span(43:69)
+    v366 = fconst.f64 1.0
+    v367 = array_len v365
     v368 = iconst.i64 1
     v369 = sitof.f64 v368
     v370 = fcmp.eq v369, v366

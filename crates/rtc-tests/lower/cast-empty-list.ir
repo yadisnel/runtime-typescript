@@ -51,8 +51,8 @@ block0:
     v25 = strconst " "
     v26 = iconst.i8 1
     v27 = call_runtime rt_string_concat(v24, v25, v26)
-    v28 = fconst.f64 0.0 span(9:38)
-    v29 = array_len v7 span(9:37)
+    v28 = fconst.f64 0.0 span(9:37)
+    v29 = array_len v7
     v30 = iconst.i64 0
     v31 = sitof.f64 v30
     v32 = fcmp.eq v31, v28

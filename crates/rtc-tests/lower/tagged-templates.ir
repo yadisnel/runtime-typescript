@@ -178,8 +178,8 @@ block0:
     v2 = array_len v1
     v3 = sitof.f64 v2
     v4 = load_global 0 span(15:10)
-    v5 = fconst.f64 0.0 span(15:15)
-    v6 = array_len v4 span(15:14)
+    v5 = fconst.f64 0.0 span(15:14)
+    v6 = array_len v4
     v7 = iconst.i64 0
     v8 = sitof.f64 v7
     v9 = fcmp.eq v8, v5
@@ -629,8 +629,8 @@ block0:
     v3 = load_field v0, 0 span(25:20)
     jump block1(v3)
 block1(v4: str):
-    v5 = fconst.f64 0.0 span(25:33)
-    v6 = array_len v1 span(25:32)
+    v5 = fconst.f64 0.0 span(25:32)
+    v6 = array_len v1
     v7 = iconst.i64 0
     v8 = sitof.f64 v7
     v9 = fcmp.eq v8, v5
@@ -663,8 +663,8 @@ block8(v19: str):
     v24 = call_runtime rt_number_to_string(v2, v22, v23)
     v25 = iconst.i8 1
     v26 = call_runtime rt_string_concat(v21, v24, v25)
-    v27 = fconst.f64 1.0 span(25:52)
-    v28 = array_len v1 span(25:51)
+    v27 = fconst.f64 1.0 span(25:51)
+    v28 = array_len v1
     v29 = iconst.i64 1
     v30 = sitof.f64 v29
     v31 = fcmp.eq v30, v27

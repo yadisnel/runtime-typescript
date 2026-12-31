@@ -85,8 +85,8 @@ block12(v33: str):
     v44 = strconst " "
     v45 = iconst.i8 1
     v46 = call_runtime rt_string_concat(v43, v44, v45)
-    v47 = fconst.f64 1.0 span(14:40)
-    v48 = call_runtime rt_string_length(v0) span(14:39)
+    v47 = fconst.f64 1.0 span(14:39)
+    v48 = call_runtime rt_string_length(v0)
     v49 = iconst.i64 1
     v50 = sitof.f64 v49
     v51 = fcmp.eq v50, v47
@@ -118,8 +118,8 @@ block19(v62: str):
     v65 = strconst " "
     v66 = iconst.i8 1
     v67 = call_runtime rt_string_concat(v64, v65, v66)
-    v68 = fconst.f64 3.0 span(14:51)
-    v69 = call_runtime rt_string_length(v0) span(14:50)
+    v68 = fconst.f64 3.0 span(14:50)
+    v69 = call_runtime rt_string_length(v0)
     v70 = iconst.i64 3
     v71 = sitof.f64 v70
     v72 = fcmp.eq v71, v68
@@ -151,8 +151,8 @@ block26(v83: str):
     v86 = strconst " "
     v87 = iconst.i8 1
     v88 = call_runtime rt_string_concat(v85, v86, v87)
-    v89 = fconst.f64 0.5 span(14:62)
-    v90 = call_runtime rt_string_length(v0) span(14:61)
+    v89 = fconst.f64 0.5 span(14:61)
+    v90 = call_runtime rt_string_length(v0)
     v91 = ftosi.i64 v89
     v92 = sitof.f64 v91
     v93 = fcmp.eq v92, v89

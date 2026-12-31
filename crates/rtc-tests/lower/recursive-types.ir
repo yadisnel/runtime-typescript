@@ -372,8 +372,8 @@ block6(v28: union<1>):
     v45 = alloc_beside struct<3>, v35 span(56:26)
     store_field.barrier v45, 0, v35
     array_push v30, v45
-    v46 = fconst.f64 1.0 span(57:24)
-    v47 = array_len v30 span(57:23)
+    v46 = fconst.f64 1.0 span(57:23)
+    v47 = array_len v30
     v48 = iconst.i64 1
     v49 = sitof.f64 v48
     v50 = fcmp.eq v49, v46

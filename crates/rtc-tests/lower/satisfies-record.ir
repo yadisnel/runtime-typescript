@@ -87,8 +87,8 @@ block9:
     call_runtime rt_property_type_fail(v20)
     unreachable
 block10(v21: array<str>):
-    v22 = fconst.f64 0.0 span(23:49)
-    v23 = array_len v21 span(23:48)
+    v22 = fconst.f64 0.0 span(23:48)
+    v23 = array_len v21
     v24 = iconst.i64 0
     v25 = sitof.f64 v24
     v26 = fcmp.eq v25, v22
@@ -281,8 +281,8 @@ block41(v130: closure<(f64) -> f64>):
     v150 = iconst.i8 1
     v151 = call_runtime rt_string_concat(v148, v149, v150)
     v152 = load_global 2 span(28:49)
-    v153 = fconst.f64 1.0 span(28:55)
-    v154 = array_len v152 span(28:54)
+    v153 = fconst.f64 1.0 span(28:54)
+    v154 = array_len v152
     v155 = iconst.i64 1
     v156 = sitof.f64 v155
     v157 = fcmp.eq v156, v153

@@ -668,8 +668,8 @@ block9(v54: str):
     v73 = call_runtime rt_string_concat(v64, v71, v72)
     v74 = strconst "w" span(51:52)
     v75 = call @"main.ts#within<string>"(v74) span(51:45)
-    v76 = fconst.f64 1.0 span(51:57)
-    v77 = array_len v75 span(51:56)
+    v76 = fconst.f64 1.0 span(51:56)
+    v77 = array_len v75
     v78 = iconst.i64 1
     v79 = sitof.f64 v78
     v80 = fcmp.eq v79, v76

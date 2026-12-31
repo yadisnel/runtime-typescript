@@ -719,8 +719,8 @@ block14:
 fn @"main.ts#first<User>"(v0: array<ptr>) -> ptr span(main.ts:42:1) {
     local items v0
 block0:
-    v1 = fconst.f64 0.0 span(43:16)
-    v2 = array_len v0 span(43:15)
+    v1 = fconst.f64 0.0 span(43:15)
+    v2 = array_len v0
     v3 = iconst.i64 0
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v1

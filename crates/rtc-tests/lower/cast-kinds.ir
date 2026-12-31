@@ -216,8 +216,8 @@ block14:
     unreachable
 block15:
     v26 = union_payload v0, 0
-    v27 = fconst.f64 0.0 span(27:30)
-    v28 = array_len v26 span(27:29)
+    v27 = fconst.f64 0.0 span(27:29)
+    v28 = array_len v26
     v29 = iconst.i64 0
     v30 = sitof.f64 v29
     v31 = fcmp.eq v30, v27

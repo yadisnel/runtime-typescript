@@ -708,8 +708,8 @@ block44(v117: str):
     v130 = strconst " "
     v131 = iconst.i8 1
     v132 = call_runtime rt_string_concat(v129, v130, v131)
-    v133 = fconst.f64 0.0 span(29:42)
-    v134 = array_len v100 span(29:41)
+    v133 = fconst.f64 0.0 span(29:41)
+    v134 = array_len v100
     v135 = iconst.i64 0
     v136 = sitof.f64 v135
     v137 = fcmp.eq v136, v133
@@ -1029,8 +1029,8 @@ block109:
     call_runtime rt_property_type_fail(v308)
     unreachable
 block110(v309: array<f64>):
-    v310 = fconst.f64 1.0 span(38:39)
-    v311 = instance_of v296, struct<3> span(38:4)
+    v310 = fconst.f64 1.0
+    v311 = instance_of v296, struct<3>
     branch v311, block114, block115
 block111:
     v312 = cast.struct<9> v291 span(38:34)
@@ -1131,8 +1131,8 @@ block133:
     call_runtime rt_property_type_fail(v358)
     unreachable
 block134(v359: array<f64>):
-    v360 = fconst.f64 1.0 span(39:38)
-    v361 = array_len v359 span(39:37)
+    v360 = fconst.f64 1.0 span(39:37)
+    v361 = array_len v359
     v362 = iconst.i64 1
     v363 = sitof.f64 v362
     v364 = fcmp.eq v363, v360

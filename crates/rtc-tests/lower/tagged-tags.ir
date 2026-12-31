@@ -386,8 +386,8 @@ block25:
     v186 = strconst " "
     v187 = iconst.i8 1
     v188 = call_runtime rt_string_concat(v185, v186, v187)
-    v189 = fconst.f64 0.0 span(26:33)
-    v190 = array_len v146 span(26:32)
+    v189 = fconst.f64 0.0 span(26:32)
+    v190 = array_len v146
     v191 = iconst.i64 0
     v192 = sitof.f64 v191
     v193 = fcmp.eq v192, v189
@@ -453,8 +453,8 @@ block38:
     v229 = cast.array<ptr> v146
     v230 = load_elem v229, v228
     v231 = cast.array<str> v230
-    v232 = fconst.f64 0.0 span(26:57)
-    v233 = array_len v231 span(26:56)
+    v232 = fconst.f64 0.0 span(26:56)
+    v233 = array_len v231
     v234 = iconst.i64 0
     v235 = sitof.f64 v234
     v236 = fcmp.eq v235, v232

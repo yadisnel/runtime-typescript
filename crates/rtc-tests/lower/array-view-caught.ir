@@ -11,8 +11,8 @@ fn @main.ts#tried(v0: array<union<0>>, v1: union<0>) -> str span(main.ts:4:1) {
     local items v0
     local value v1
 block0:
-    v2 = fconst.f64 0.0 span(6:11)
-    v3 = iconst.i64 0 span(6:5)
+    v2 = fconst.f64 0.0 span(6:5)
+    v3 = iconst.i64 0
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v2
     v6 = array_len v0
@@ -96,8 +96,8 @@ block0:
     v28 = strconst " "
     v29 = iconst.i8 1
     v30 = call_runtime rt_string_concat(v27, v28, v29)
-    v31 = fconst.f64 0.0 span(17:80)
-    v32 = array_len v1 span(17:79)
+    v31 = fconst.f64 0.0 span(17:79)
+    v32 = array_len v1
     v33 = iconst.i64 0
     v34 = sitof.f64 v33
     v35 = fcmp.eq v34, v31
@@ -125,8 +125,8 @@ block6:
 block7(v45: str):
     v46 = iconst.i8 1
     v47 = call_runtime rt_string_concat(v30, v45, v46)
-    v48 = fconst.f64 1.0 span(17:91)
-    v49 = array_len v1 span(17:90)
+    v48 = fconst.f64 1.0 span(17:90)
+    v49 = array_len v1
     v50 = iconst.i64 1
     v51 = sitof.f64 v50
     v52 = fcmp.eq v51, v48

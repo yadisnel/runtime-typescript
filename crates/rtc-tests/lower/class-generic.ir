@@ -411,8 +411,8 @@ block27(v143: ptr):
     v155 = strconst "ab" span(111:38)
     v156 = cast.struct<10> v154 span(111:32)
     v157 = call @"main.ts#Reader<number>.twice"(v156, v155)
-    v158 = fconst.f64 1.0 span(111:44)
-    v159 = array_len v157 span(111:43)
+    v158 = fconst.f64 1.0 span(111:43)
+    v159 = array_len v157
     v160 = iconst.i64 1
     v161 = sitof.f64 v160
     v162 = fcmp.eq v161, v158
@@ -458,8 +458,8 @@ block36(v178: str):
     v184 = strconst "ab" span(111:73)
     v185 = cast.struct<12> v183 span(111:67)
     v186 = call @"main.ts#Reader<string>.twice"(v185, v184)
-    v187 = fconst.f64 1.0 span(111:79)
-    v188 = array_len v186 span(111:78)
+    v187 = fconst.f64 1.0 span(111:78)
+    v188 = array_len v186
     v189 = iconst.i64 1
     v190 = sitof.f64 v189
     v191 = fcmp.eq v190, v187

@@ -127,8 +127,8 @@ block2(v22: str):
     v35 = strconst " "
     v36 = iconst.i8 1
     v37 = call_runtime rt_string_concat(v34, v35, v36)
-    v38 = fconst.f64 2.0 span(27:75)
-    v39 = array_len v4 span(27:74)
+    v38 = fconst.f64 2.0 span(27:74)
+    v39 = array_len v4
     v40 = iconst.i64 2
     v41 = sitof.f64 v40
     v42 = fcmp.eq v41, v38
@@ -163,8 +163,8 @@ block9:
     unreachable
 block10:
     v56 = union_payload v43, 0
-    v57 = fconst.f64 0.0 span(27:79)
-    v58 = array_len v56 span(27:78)
+    v57 = fconst.f64 0.0 span(27:78)
+    v58 = array_len v56
     v59 = iconst.i64 0
     v60 = sitof.f64 v59
     v61 = fcmp.eq v60, v57
@@ -347,8 +347,8 @@ block9:
 fn @main.ts#again(v0: array<struct<0>>) -> f64 span(main.ts:30:1) {
     local items v0
 block0:
-    v1 = fconst.f64 0.0 span(31:20)
-    v2 = array_len v0 span(31:19)
+    v1 = fconst.f64 0.0 span(31:19)
+    v2 = array_len v0
     v3 = iconst.i64 0
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v1

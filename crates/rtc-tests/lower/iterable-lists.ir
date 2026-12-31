@@ -2144,8 +2144,8 @@ block9:
     store_field.barrier v203, 2, v199
     store_field.barrier v203, 3, v200
     v204 = call @"main.ts#from<string>"(v203)
-    v205 = fconst.f64 2.0 span(105:49)
-    v206 = array_len v204 span(105:48)
+    v205 = fconst.f64 2.0 span(105:48)
+    v206 = array_len v204
     v207 = iconst.i64 2
     v208 = sitof.f64 v207
     v209 = fcmp.eq v208, v205

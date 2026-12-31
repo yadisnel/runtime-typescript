@@ -113,8 +113,8 @@ fn @main.ts#swap(v0: array<union<0>>) -> void span(main.ts:18:1) {
     local items v0
     local first v26
 block0:
-    v1 = fconst.f64 0.0 span(19:23)
-    v2 = array_len v0 span(19:22)
+    v1 = fconst.f64 0.0 span(19:22)
+    v2 = array_len v0
     v3 = iconst.i64 0
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v1
@@ -164,9 +164,9 @@ block12:
     call_runtime rt_cast_fail(v25)
     unreachable
 block13(v26: union<0>):
-    v27 = fconst.f64 0.0 span(20:9)
-    v28 = fconst.f64 1.0 span(20:20)
-    v29 = array_len v0 span(20:19)
+    v27 = fconst.f64 0.0 span(20:3)
+    v28 = fconst.f64 1.0 span(20:19)
+    v29 = array_len v0
     v30 = iconst.i64 1
     v31 = sitof.f64 v30
     v32 = fcmp.eq v31, v28
@@ -237,8 +237,8 @@ block31:
     call_runtime rt_index_gap_fail(v54, v57)
     unreachable
 block32:
-    v60 = fconst.f64 1.0 span(21:9)
-    v61 = iconst.i64 1 span(21:3)
+    v60 = fconst.f64 1.0 span(21:3)
+    v61 = iconst.i64 1
     v62 = sitof.f64 v61
     v63 = fcmp.eq v62, v60
     v64 = array_len v0
@@ -326,8 +326,8 @@ fn @main.ts#turn(v0: array<array<union<0>>>) -> void span(main.ts:30:1) {
     local rows v0
     local last v19
 block0:
-    v1 = fconst.f64 1.0 span(31:21)
-    v2 = array_len v0 span(31:20)
+    v1 = fconst.f64 1.0 span(31:20)
+    v2 = array_len v0
     v3 = iconst.i64 1
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v1
@@ -362,9 +362,9 @@ block7:
     unreachable
 block8:
     v19 = union_payload v6, 0
-    v20 = fconst.f64 1.0 span(32:8)
-    v21 = fconst.f64 0.0 span(32:18)
-    v22 = array_len v0 span(32:17)
+    v20 = fconst.f64 1.0 span(32:3)
+    v21 = fconst.f64 0.0 span(32:17)
+    v22 = array_len v0
     v23 = iconst.i64 0
     v24 = sitof.f64 v23
     v25 = fcmp.eq v24, v21
@@ -420,8 +420,8 @@ block21:
     call_runtime rt_index_gap_fail(v40, v43)
     unreachable
 block22:
-    v46 = fconst.f64 0.0 span(33:8)
-    v47 = iconst.i64 0 span(33:3)
+    v46 = fconst.f64 0.0 span(33:3)
+    v47 = iconst.i64 0
     v48 = sitof.f64 v47
     v49 = fcmp.eq v48, v46
     v50 = array_len v0
@@ -505,8 +505,8 @@ block6:
     unreachable
 block7:
     v20 = union_payload v0, 0
-    v21 = fconst.f64 0.0 span(41:65)
-    v22 = array_len v20 span(41:64)
+    v21 = fconst.f64 0.0 span(41:64)
+    v22 = array_len v20
     v23 = iconst.i64 0
     v24 = sitof.f64 v23
     v25 = fcmp.eq v24, v21
@@ -557,15 +557,15 @@ fn @main.ts#anything(v0: array<union<3>>) -> str span(main.ts:44:1) {
     local items v0
     local first v6
 block0:
-    v1 = fconst.f64 0.0 span(45:23)
-    v2 = array_len v0 span(45:22)
+    v1 = fconst.f64 0.0 span(45:22)
+    v2 = array_len v0
     v3 = iconst.i64 0
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v1
     branch v5, block2, block4
 block1(v6: union<3>):
-    v7 = fconst.f64 0.0 span(46:9)
-    v8 = iconst.i64 0 span(46:3)
+    v7 = fconst.f64 0.0 span(46:3)
+    v8 = iconst.i64 0
     v9 = sitof.f64 v8
     v10 = fcmp.eq v9, v7
     v11 = array_len v0
@@ -647,9 +647,9 @@ block22(v39: str):
 fn @main.ts#objects(v0: array<union<4>>) -> f64 span(main.ts:50:1) {
     local items v0
 block0:
-    v1 = fconst.f64 0.0 span(51:9)
-    v2 = fconst.f64 1.0 span(51:20)
-    v3 = array_len v0 span(51:19)
+    v1 = fconst.f64 0.0 span(51:3)
+    v2 = fconst.f64 1.0 span(51:19)
+    v3 = array_len v0
     v4 = iconst.i64 1
     v5 = sitof.f64 v4
     v6 = fcmp.eq v5, v2
@@ -800,8 +800,8 @@ block0:
     v39 = strconst " "
     v40 = iconst.i8 1
     v41 = call_runtime rt_string_concat(v38, v39, v40)
-    v42 = fconst.f64 2.0 span(66:95)
-    v43 = array_len v1 span(66:94)
+    v42 = fconst.f64 2.0 span(66:94)
+    v43 = array_len v1
     v44 = iconst.i64 2
     v45 = sitof.f64 v44
     v46 = fcmp.eq v45, v42
@@ -835,8 +835,8 @@ block7(v59: str):
     v62 = cast.array<union<0>> v1 span(67:3)
     call @main.ts#swap(v62)
     v63 = strconst " " span(68:10)
-    v64 = fconst.f64 0.0 span(68:22)
-    v65 = array_len v1 span(68:21)
+    v64 = fconst.f64 0.0 span(68:21)
+    v65 = array_len v1
     v66 = iconst.i64 0
     v67 = sitof.f64 v66
     v68 = fcmp.eq v67, v64
@@ -867,8 +867,8 @@ block13:
 block14(v81: str):
     v82 = iconst.i8 1
     v83 = call_runtime rt_string_concat(v63, v81, v82)
-    v84 = fconst.f64 1.0 span(68:35)
-    v85 = array_len v1 span(68:34)
+    v84 = fconst.f64 1.0 span(68:34)
+    v85 = array_len v1
     v86 = iconst.i64 1
     v87 = sitof.f64 v86
     v88 = fcmp.eq v87, v84
@@ -902,8 +902,8 @@ block21(v101: str):
     v104 = strconst " "
     v105 = iconst.i8 1
     v106 = call_runtime rt_string_concat(v103, v104, v105)
-    v107 = fconst.f64 0.0 span(68:46)
-    v108 = array_len v4 span(68:45)
+    v107 = fconst.f64 0.0 span(68:45)
+    v108 = array_len v4
     v109 = iconst.i64 0
     v110 = sitof.f64 v109
     v111 = fcmp.eq v110, v107
@@ -950,8 +950,8 @@ block32(v130: str):
     v133 = strconst " "
     v134 = iconst.i8 1
     v135 = call_runtime rt_string_concat(v132, v133, v134)
-    v136 = fconst.f64 9.0 span(68:57)
-    v137 = array_len v4 span(68:56)
+    v136 = fconst.f64 9.0 span(68:56)
+    v137 = array_len v4
     v138 = iconst.i64 9
     v139 = sitof.f64 v138
     v140 = fcmp.eq v139, v136
@@ -997,7 +997,7 @@ block43(v159: str):
     v161 = call_runtime rt_string_concat(v135, v159, v160)
     v162 = iconst.i8 1 span(68:3)
     v163 = call_runtime rt_string_concat(v61, v161, v162)
-    v164 = fconst.f64 0.0 span(69:8)
+    v164 = fconst.f64 0.0 span(69:3)
     v165 = fconst.f64 7.0 span(69:13)
     v166 = make_union 0, 0, v165 span(69:3)
     v167 = iconst.i64 0
@@ -1033,8 +1033,8 @@ block50:
 block51:
     array_truncate v4, v174
     v179 = strconst " " span(71:10)
-    v180 = fconst.f64 0.0 span(71:22)
-    v181 = array_len v1 span(71:21)
+    v180 = fconst.f64 0.0 span(71:21)
+    v181 = array_len v1
     v182 = iconst.i64 0
     v183 = sitof.f64 v182
     v184 = fcmp.eq v183, v180
@@ -1096,8 +1096,8 @@ block59(v197: str):
     array_push v213, v219 span(72:16)
     v221 = cast.array<array<union<0>>> v213 span(73:3)
     call @main.ts#turn(v221)
-    v222 = fconst.f64 0.0 span(74:8)
-    v223 = array_len v213 span(74:7)
+    v222 = fconst.f64 0.0 span(74:7)
+    v223 = array_len v213
     v224 = iconst.i64 0
     v225 = sitof.f64 v224
     v226 = fcmp.eq v225, v222
@@ -1132,7 +1132,7 @@ block66:
     unreachable
 block67:
     v240 = union_payload v227, 0
-    v241 = fconst.f64 0.0 span(74:12)
+    v241 = fconst.f64 0.0
     v242 = fconst.f64 4.0 span(74:17)
     v243 = iconst.i64 0 span(74:3)
     v244 = sitof.f64 v243
@@ -1163,8 +1163,8 @@ block73:
     v254 = strconst " "
     v255 = iconst.i8 1
     v256 = call_runtime rt_string_concat(v253, v254, v255)
-    v257 = fconst.f64 1.0 span(75:34)
-    v258 = array_len v213 span(75:33)
+    v257 = fconst.f64 1.0 span(75:33)
+    v258 = array_len v213
     v259 = iconst.i64 1
     v260 = sitof.f64 v259
     v261 = fcmp.eq v260, v257
@@ -1210,7 +1210,7 @@ block81:
     v284 = call_runtime rt_string_concat(v211, v282, v283)
     v285 = iconst.i1 0 span(76:23)
     v286 = call @main.ts#chosen(v285) span(76:16)
-    v287 = fconst.f64 0.0 span(77:8)
+    v287 = fconst.f64 0.0 span(77:3)
     v288 = fconst.f64 5.0 span(77:13)
     v289 = make_union 0, 0, v288 span(77:3)
     v290 = iconst.i64 0
@@ -1237,8 +1237,8 @@ block87:
     v296 = strconst " " span(78:10)
     v297 = iconst.i1 1 span(78:21)
     v298 = call @main.ts#chosen(v297) span(78:14)
-    v299 = fconst.f64 0.0 span(78:27)
-    v300 = array_len v298 span(78:26)
+    v299 = fconst.f64 0.0 span(78:26)
+    v300 = array_len v298
     v301 = iconst.i64 0
     v302 = sitof.f64 v301
     v303 = fcmp.eq v302, v299
@@ -1285,8 +1285,8 @@ block98(v322: str):
     v325 = strconst " "
     v326 = iconst.i8 1
     v327 = call_runtime rt_string_concat(v324, v325, v326)
-    v328 = fconst.f64 0.0 span(78:38)
-    v329 = array_len v286 span(78:37)
+    v328 = fconst.f64 0.0 span(78:37)
+    v329 = array_len v286
     v330 = iconst.i64 0
     v331 = sitof.f64 v330
     v332 = fcmp.eq v331, v328
@@ -1377,8 +1377,8 @@ block109(v351: str):
     v397 = strconst " "
     v398 = iconst.i8 1
     v399 = call_runtime rt_string_concat(v396, v397, v398)
-    v400 = fconst.f64 0.0 span(79:76)
-    v401 = array_len v213 span(79:75)
+    v400 = fconst.f64 0.0 span(79:75)
+    v401 = array_len v213
     v402 = iconst.i64 0
     v403 = sitof.f64 v402
     v404 = fcmp.eq v403, v400
@@ -1413,8 +1413,8 @@ block116:
     unreachable
 block117:
     v418 = union_payload v405, 0
-    v419 = fconst.f64 0.0 span(79:80)
-    v420 = array_len v418 span(79:79)
+    v419 = fconst.f64 0.0 span(79:79)
+    v420 = array_len v418
     v421 = iconst.i64 0
     v422 = sitof.f64 v421
     v423 = fcmp.eq v422, v419
@@ -1454,7 +1454,7 @@ block124(v436: str):
     v444 = instance_of v443, struct<0> span(81:7)
     branch v444, block126, block127
 block125(v445: array<union<0>>):
-    v446 = fconst.f64 1.0 span(81:13)
+    v446 = fconst.f64 1.0 span(81:3)
     v447 = fconst.f64 6.0 span(81:18)
     v448 = make_union 0, 0, v447 span(81:3)
     v449 = iconst.i64 1
@@ -1487,8 +1487,8 @@ block132:
     unreachable
 block133:
     v458 = strconst " " span(82:10)
-    v459 = fconst.f64 1.0 span(82:22)
-    v460 = array_len v1 span(82:21)
+    v459 = fconst.f64 1.0 span(82:21)
+    v460 = array_len v1
     v461 = iconst.i64 1
     v462 = sitof.f64 v461
     v463 = fcmp.eq v462, v459

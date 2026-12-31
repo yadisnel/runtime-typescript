@@ -563,8 +563,8 @@ block0:
     v46 = iconst.i8 1
     v47 = call_runtime rt_string_concat(v44, v45, v46)
     v48 = load_global 0 span(97:28)
-    v49 = fconst.f64 1.0 span(97:33)
-    v50 = array_len v48 span(97:32)
+    v49 = fconst.f64 1.0 span(97:32)
+    v50 = array_len v48
     v51 = iconst.i64 1
     v52 = sitof.f64 v51
     v53 = fcmp.eq v52, v49
@@ -643,8 +643,8 @@ block15(v83: str):
     v98 = iconst.i8 1
     v99 = call_runtime rt_string_concat(v96, v97, v98)
     v100 = load_global 1 span(97:57)
-    v101 = fconst.f64 1.0 span(97:62)
-    v102 = array_len v100 span(97:61)
+    v101 = fconst.f64 1.0 span(97:61)
+    v102 = array_len v100
     v103 = iconst.i64 1
     v104 = sitof.f64 v103
     v105 = fcmp.eq v104, v101
@@ -683,8 +683,8 @@ block23:
     unreachable
 block24:
     v123 = union_payload v110, 0
-    v124 = fconst.f64 1.0 span(97:67)
-    v125 = array_len v123 span(97:64)
+    v124 = fconst.f64 1.0
+    v125 = array_len v123
     v126 = iconst.i64 1
     v127 = sitof.f64 v126
     v128 = fcmp.eq v127, v124
@@ -749,8 +749,8 @@ block31(v140: str):
     call @main.ts#each(v167) span(101:3)
     v168 = load_field v0, 0 span(104:3)
     v169 = load_global 1 span(104:13)
-    v170 = fconst.f64 0.0 span(104:18)
-    v171 = array_len v169 span(104:17)
+    v170 = fconst.f64 0.0 span(104:17)
+    v171 = array_len v169
     v172 = iconst.i64 0
     v173 = sitof.f64 v172
     v174 = fcmp.eq v173, v170
@@ -789,8 +789,8 @@ block39:
     unreachable
 block40:
     v192 = union_payload v179, 0
-    v193 = fconst.f64 1.0 span(104:23)
-    v194 = array_len v192 span(104:20)
+    v193 = fconst.f64 1.0
+    v194 = array_len v192
     v195 = iconst.i64 1
     v196 = sitof.f64 v195
     v197 = fcmp.eq v196, v193
@@ -1021,8 +1021,8 @@ block0:
     v9 = strconst " "
     v10 = iconst.i8 1
     v11 = call_runtime rt_string_concat(v8, v9, v10)
-    v12 = fconst.f64 0.0 span(102:37)
-    v13 = array_len v1 span(102:36)
+    v12 = fconst.f64 0.0 span(102:36)
+    v13 = array_len v1
     v14 = iconst.i64 0
     v15 = sitof.f64 v14
     v16 = fcmp.eq v15, v12
@@ -1096,8 +1096,8 @@ block0:
     v4 = iconst.i32 10 span(87:17)
     v5 = iconst.i8 1
     v6 = call_runtime rt_number_to_string(v3, v4, v5)
-    v7 = fconst.f64 0.0 span(87:41)
-    v8 = array_len v1 span(87:40)
+    v7 = fconst.f64 0.0 span(87:40)
+    v8 = array_len v1
     v9 = iconst.i64 0
     v10 = sitof.f64 v9
     v11 = fcmp.eq v10, v7
