@@ -33,3 +33,15 @@ true:
 
 The second parameter is the position in the array that the function would get: after a filter, how many elements the
 filter took before.
+
+## Numbers of the top level
+
+A release build puts the number of a module binding, such as `const DAY = 24 * 60 * 60`, in each place that reads it, once
+the functions are inlined. The memory of the core that has the binding is not read there. All of this is true of the
+binding:
+
+- The program stores it once, in the code that starts the modules and on every path of it.
+- What it stores is a number or an operation between numbers that are known, among them those of other bindings.
+
+Code that may run before the binding has its value still asks for it first, and throws its error. A build without
+`--release` keeps the reads: a change of the number would compile again each module that has one.
