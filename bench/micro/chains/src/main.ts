@@ -6,7 +6,10 @@ const TIMES = 100_000;
 const ROUNDS = 7;
 
 function chain(values: readonly number[]): number[] {
-  return values.map((value) => value * 3 + 1).filter((value) => value % 2 === 0).map((value) => value / 2);
+  return values
+    .map((value) => value * 3 + 1)
+    .filter((value) => value % 2 === 0)
+    .map((value) => value / 2);
 }
 
 function loop(values: readonly number[]): number[] {
@@ -20,7 +23,11 @@ function loop(values: readonly number[]): number[] {
   return out;
 }
 
-function timed(work: (values: readonly number[]) => number[], values: number[], expected: number): number {
+function timed(
+  work: (values: readonly number[]) => number[],
+  values: number[],
+  expected: number,
+): number {
   const begin = Date.now();
   let sum = 0;
   for (let time = 0; time < TIMES; time += 1) {

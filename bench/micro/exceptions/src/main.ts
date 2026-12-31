@@ -53,7 +53,11 @@ function timed(work: () => i32, expected: i32): number {
 }
 
 const value = plain();
-const times: { plain: number[]; inside: number[]; thrown: number[] } = { plain: [], inside: [], thrown: [] };
+const times: { plain: number[]; inside: number[]; thrown: number[] } = {
+  plain: [],
+  inside: [],
+  thrown: [],
+};
 for (let round = 0; round < ROUNDS; round += 1) {
   times.plain.push(timed(plain, value));
   times.inside.push(timed(inside, value));

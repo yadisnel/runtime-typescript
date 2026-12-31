@@ -54,7 +54,9 @@ function serve(): void {
   async function fortunes(): Promise<Response> {
     const rows: Fortune[] = await sql`select id, message from fortune`;
     const sorted = [...rows, ADDED].sort((a, b) => a.message < b.message ? -1 : 1);
-    const lines = sorted.map(({ id, message }) => `<tr><td>${id}</td><td>${Bun.escapeHTML(message)}</td></tr>`);
+    const lines = sorted.map(
+      ({ id, message }) => `<tr><td>${id}</td><td>${Bun.escapeHTML(message)}</td></tr>`,
+    );
     const page =
       "<!DOCTYPE html><html><head><title>Fortunes</title></head><body><table><tr><th>id</th><th>message</th></tr>" +
       `${lines.join("")}</table></body></html>`;

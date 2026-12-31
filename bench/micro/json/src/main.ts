@@ -20,12 +20,21 @@ interface Order {
 }
 
 function order(id: number): Order {
-  const lines = Array.from({ length: 3 }, (_, place) => ({
-    sku: `SKU-${id}-${place}`,
-    count: place + 1,
-    price: (id % 97) + 0.25 * place,
-  }));
-  return { id, customer: `Customer "${id}" ñ`, isPaid: id % 3 === 0, note: id % 5 === 0 ? null : "Leave it\nat the door", lines };
+  const lines = Array.from(
+    { length: 3 },
+    (_, place) => ({
+      sku: `SKU-${id}-${place}`,
+      count: place + 1,
+      price: (id % 97) + 0.25 * place,
+    }),
+  );
+  return {
+    id,
+    customer: `Customer "${id}" ñ`,
+    isPaid: id % 3 === 0,
+    note: id % 5 === 0 ? null : "Leave it\nat the door",
+    lines,
+  };
 }
 
 const orders = Array.from({ length: ORDERS }, (_, id) => order(id));
