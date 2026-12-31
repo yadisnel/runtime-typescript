@@ -12,11 +12,11 @@ import { fail } from "./failures.ts";
 import { tell } from "./kept.ts";
 import { Mismatch, onError, root, untrack } from "./signals.ts";
 
-const TAG = "rt-island";
+export const TAG = "rt-island";
 /** The module of an island and its name there. */
-const MODULE = "data-i";
+export const MODULE = "data-i";
 const LOAD = "data-l";
-const PROPS = "data-p";
+export const PROPS = "data-p";
 /** The name that the program gave it. */
 const NAME = "data-n";
 const READY = "data-r";

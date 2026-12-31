@@ -20,7 +20,7 @@ fn routed(files: &[(&str, &str)]) -> Router {
     let found = entries(&provider, "/p");
     let graph = build(&provider, &context, &found);
     let given = Given { styles: &|_| None, site: "https://shop.example", is_static: true };
-    styled_router(&graph, &found.routes, &found.slots, given).expect("a router")
+    styled_router(&graph, &found, given).expect("a router")
 }
 
 /// What needs a server in a project with `files`.

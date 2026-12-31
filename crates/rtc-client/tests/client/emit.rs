@@ -128,6 +128,26 @@ fn an_island_claims_the_nodes_of_the_server() {
 }
 
 #[test]
+fn the_private_names_of_a_class_are_short_in_release() {
+    let code = "class Counter {\n\
+                  #count = 0;\n\
+                  #step: number;\n\
+                  constructor(step: number) { this.#step = step; }\n\
+                  #add(): void { this.#count += this.#step; }\n\
+                  next(): number { this.#add(); return this.#count; }\n\
+                  static has(one: object): boolean { return #count in one; }\n\
+                }\n\
+                class Other { #step = 1; get step(): number { return this.#step; } }\n\
+                export function f(): number { return new Counter(2).next() + new Other().step; }\n";
+    let [development, release] = both(code);
+    assert!(development.contains("this.#count += this.#step"), "{development}");
+    for part in ["#e=0;#t;", "this.#t=e;", "#n(){this.#e+=this.#t;}", "this.#n();return this.#e;", "#e in e"] {
+        assert!(release.contains(part), "{part} in {release}");
+    }
+    assert!(release.contains("{#e=1;get step(){return this.#e;}}"), "each class has its own names: {release}");
+}
+
+#[test]
 fn the_variable_of_a_loop_does_not_hide_what_the_loop_goes_through() {
     let code = "export function f(all: string[]): void { for (const one of all) { console.log(one); } }\n";
     assert_eq!(body(code, true), "function e(e){for(const t of e){console.log(t);}}");

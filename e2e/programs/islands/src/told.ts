@@ -1,5 +1,6 @@
-/** What a person does on the page, and what the program is told of it: a line for each thing. */
-export const told = `<script type="module">
+/** What a person does on the page, and what the program is told of it: a line for each thing. It is a module of its own, for
+ * the policy of the page takes no code inside it. */
+export const told = `
 const said = [];
 const say = (what) => said.push(what);
 const until = async (right) => { while (!right()) { await new Promise((next) => setTimeout(next, 10)); } };
@@ -40,4 +41,4 @@ say("fields " + isReady(fields) + " " + shown());
 say("the island has " + fields.querySelector("output").textContent);
 say("end");
 await fetch("/seen", { method: "POST", body: said.join("\\n") });
-</script>`;
+`;

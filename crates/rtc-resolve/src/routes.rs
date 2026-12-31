@@ -24,6 +24,8 @@ pub struct Route {
     pub kind: EntryKind,
 }
 
+/// The mark of an intercepting folder that goes up a segment.
+const UP: &str = "(..)";
 /// The start of the name of the folder of a host: `(host=api.example.com)`.
 const HOST: &str = "(host=";
 
@@ -51,7 +53,8 @@ pub fn patterns(stem: &str) -> Vec<String> {
     let parts: Vec<&str> = stem.split('/').collect();
     for (i, part) in parts.iter().enumerate() {
         let last = i + 1 == parts.len();
-        if is_group(part) || (last && *part == "index") {
+        let part = climbed(&mut segments, part);
+        if is_group(part) || (last && part == "index") {
             continue;
         }
         if let Some(name) = part.strip_prefix("[[...").and_then(|p| p.strip_suffix("]]")) {
@@ -72,8 +75,56 @@ pub(crate) fn reserved(pattern: &str) -> Option<&'static str> {
 /// The pattern of a folder under `src/routes/`, for the scope of its middleware and layouts.
 #[must_use]
 pub fn folder_pattern(folder: &str) -> String {
-    let segments: Vec<String> = folder.split('/').filter(|p| !p.is_empty() && !is_group(p)).map(segment).collect();
+    let mut segments: Vec<String> = Vec::new();
+    for part in folder.split('/') {
+        let part = climbed(&mut segments, part);
+        if !part.is_empty() && !is_group(part) {
+            segments.push(segment(part));
+        }
+    }
     pattern(&segments)
+}
+
+/// The mark of an intercepting folder or file, `(.)`, `(..)` for each level or `(...)`, as how many segments its address goes up
+/// from that of the folder that it is in, none for the root; and the name behind the mark.
+pub(crate) fn above(part: &str) -> Option<(Option<usize>, &str)> {
+    let (levels, name) = if let Some(name) = part.strip_prefix("(...)") {
+        (None, name)
+    } else if let Some(name) = part.strip_prefix("(.)") {
+        (Some(0), name)
+    } else {
+        let name = part.trim_start_matches(UP);
+        (Some((part.len() - name.len()) / UP.len()), name)
+    };
+    (name.len() < part.len() && !name.is_empty()).then_some((levels, name))
+}
+
+/// Takes from `segments` what the mark of `part` goes up, and gives the name of `part`.
+fn climbed<'p>(segments: &mut Vec<String>, part: &'p str) -> &'p str {
+    let Some((levels, name)) = above(part) else { return part };
+    segments.truncate(levels.map_or(0, |levels| segments.len().saturating_sub(levels)));
+    name
+}
+
+/// Whether a mark in the path of a file under `src/routes/` goes up more segments than there are.
+pub(crate) fn is_above_the_root(path: &str) -> bool {
+    let mut count = 0;
+    path.split('/').any(|part| {
+        if let Some((Some(levels), _)) = above(part)
+            && levels > count
+        {
+            return true;
+        }
+        count += usize::from(!is_group(part));
+        false
+    })
+}
+
+/// Whether the addresses of `pattern` begin with the parameters of `folder`, in the same places.
+pub(crate) fn starts_like(pattern: &str, folder: &str) -> bool {
+    let (pattern, folder) = (key(pattern), key(folder));
+    let needed = folder.iter().rposition(|(rank, _)| *rank > 0).map_or(0, |last| last + 1);
+    pattern.len() >= needed && pattern[..needed] == folder[..needed]
 }
 
 /// Whether a folder is a group, `(name)`, or a slot, `@name`, which the URL leaves out.

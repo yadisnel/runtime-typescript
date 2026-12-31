@@ -20,7 +20,7 @@ fn routed(files: &[(&str, &str)]) -> Router {
     let found = entries(&provider, "/p");
     let graph = build(&provider, &context, &found);
     assert_eq!(graph.diagnostics, []);
-    router(&graph, &found.routes, &found.slots).expect("a router")
+    router(&graph, &found).expect("a router")
 }
 
 /// The lines of the router that have `part`.

@@ -8,11 +8,10 @@ use std::fmt::Write as _;
 use rtc_swc::ast::{Decl, Expr, ModuleDecl, ModuleItem, Pat, Stmt};
 use rtc_swc::common::Span;
 
+use crate::entries::Entries;
 use crate::graph::{Graph, GraphDiagnostic};
 use crate::router::{self, DEFAULT, exports, router};
-use crate::routes::Route;
 use crate::rules::Root;
-use crate::slots::Slot;
 
 /// The module that a program begins at.
 const MAIN: &str = "src/main.ts";
@@ -44,8 +43,7 @@ const MAIN_HEAD: &str = "import { type Candidate, host, whole } from \"rt:test/h
 const MAIN_END: &str = "host((folder) => whole(application, folder), FUNCTIONS);
 ";
 
-/// The text of the module for a project with the graph `graph` and the routes `routes`, whose layouts have `slots`; none
-/// without an application.
+/// The text of the module for a project with the graph `graph` and the entry points `entries`; none without an application.
 /// `back` is the way from the folder of the module to that of the project, such as `../../`.
 ///
 /// # Errors
@@ -55,13 +53,9 @@ const MAIN_END: &str = "host((folder) => whole(application, folder), FUNCTIONS);
 /// # Panics
 ///
 /// When the text of the router has not the head or the end that `router` writes, which is a defect of rt.
-pub fn hosted(
-    graph: &Graph,
-    (routes, slots): (&[Route], &[Slot]),
-    back: &str,
-) -> Result<Option<String>, GraphDiagnostic> {
+pub fn hosted(graph: &Graph, entries: &Entries, back: &str) -> Result<Option<String>, GraphDiagnostic> {
     let (imports, functions) = functions(graph, back);
-    if let Some(router) = router(graph, routes, slots) {
+    if let Some(router) = router(graph, entries) {
         if let Some(wrong) = router.diagnostics.into_iter().next() {
             return Err(wrong);
         }
@@ -75,7 +69,7 @@ pub fn hosted(
             let path = format!("{back}{}", graph.modules[*module].path);
             body = body.replacen(&format!(" from {specifier:?};"), &format!(" from {path:?};"), 1);
         }
-        let files: Vec<String> = routes.iter().map(|route| format!("  {:?},\n", route.file)).collect();
+        let files: Vec<String> = entries.routes.iter().map(|route| format!("  {:?},\n", route.file)).collect();
         let files = files.concat();
         let end = ROUTES_END.replace("{refusals}", refusals);
         let text =

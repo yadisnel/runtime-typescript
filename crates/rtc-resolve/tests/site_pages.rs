@@ -17,7 +17,7 @@ fn routed(files: &[(&str, &[u8])]) -> Router {
     let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
     let found = entries(&provider, "/p");
     let graph = build(&provider, &context, &found);
-    router(&graph, &found.routes, &found.slots).expect("a router")
+    router(&graph, &found).expect("a router")
 }
 
 fn assert_has(router: &Router, parts: &[&str]) {

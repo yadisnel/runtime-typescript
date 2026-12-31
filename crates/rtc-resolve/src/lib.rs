@@ -13,6 +13,7 @@ pub mod glob;
 pub mod graph;
 pub mod hash;
 pub mod hosted;
+pub mod intercepts;
 pub mod internal;
 mod marks;
 pub mod npm;

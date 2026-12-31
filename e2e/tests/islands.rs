@@ -24,9 +24,9 @@ fn the_islands_of_a_page_work_in_a_browser() {
         [
             "same nodes true",
             "Likes: 1few5ab",
-            "Likes: 2many5n1ab",
+            "Likes: 2many5n2ab",
             "the same row true",
-            "Likes: 3many5n2n1ab",
+            "Likes: 3many5n3n2ab",
             "islands 5",
             "waiting false false",
             "ready when idle true false",

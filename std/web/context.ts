@@ -184,8 +184,9 @@ class Shared {
   address: Address | undefined;
   holes: PageHoles | null = null;
   cookies: Cookies | undefined;
-  /** The pattern of its route, and what runs now. */
+  /** The pattern of its route, with the text of each of its parameters, and what runs now. */
   pattern = "";
+  texts: readonly string[] = [];
   kind: HandlerKind = "endpoint";
 
   constructor(ip: string, served: Served, mark?: string) {
@@ -407,8 +408,14 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     return this.#shared.pattern;
   }
 
-  route$(pattern: string): void {
+  /** The texts that the parameters of the pattern have. */
+  get texts$(): readonly string[] {
+    return this.#shared.texts;
+  }
+
+  route$(pattern: string, texts: readonly string[]): void {
     this.#shared.pattern = pattern;
+    this.#shared.texts = texts;
     this.#shared.served.route(pattern);
   }
 

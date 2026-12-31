@@ -14,7 +14,7 @@ use rtc_swc::common::{BytePos, DUMMY_SP, SourceMap};
 use rtc_syntax::parse::{FileKind, parse_whole};
 
 use crate::link::Chunk;
-use crate::{Code, Mapping, parens, rename, tree};
+use crate::{Code, Mapping, parens, privates, rename, tree};
 
 /// The tree of a file of `std/`.
 pub(crate) fn parse(text: &str) -> Option<Module> {
@@ -34,6 +34,9 @@ pub(crate) fn chunk(
     let imported: Vec<(u32, &str)> =
         imported.map(|(from, number)| (*number, exports[*from].get(number).map_or("", String::as_str))).collect();
     let names = rename::rename(&mut module, &imported, is_release);
+    if is_release {
+        privates::shorten(&mut module);
+    }
     parens::write(&mut module);
     let imports = chunk.imports.iter().map(|(from, numbers)| {
         let specifiers =

@@ -1,8 +1,7 @@
-import { type JSX, unsafeHTML } from "rt:ui";
+import type { JSX } from "rt:ui";
 
 import { Fields } from "./fields.tsx";
 import { Far, Idle, Likes, Still, Touched } from "./likes.tsx";
-import { told } from "./told.ts";
 
 export function Page(): JSX.Element {
   const props = { start: 1, since: new Date(5), names: ["a", "b"] };
@@ -17,7 +16,7 @@ export function Page(): JSX.Element {
         <Far {...props} />
         <Idle {...props} />
         <Fields />
-        {unsafeHTML(told)}
+        <script type="module" src="/told.js"></script>
       </body>
     </html>
   );

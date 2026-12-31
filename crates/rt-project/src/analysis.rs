@@ -162,7 +162,7 @@ fn own_files(graph: &Graph, typed: &[usize]) -> Vec<usize> {
 
 /// The router of the routes of `roots`, without one when they have problems, which go to `found`.
 fn routed(graph: &Graph, roots: &Entries, given: Given<'_>, found: &mut Vec<Diagnostic>) -> Option<Router> {
-    let router = styled_router(graph, &roots.routes, &roots.slots, given)?;
+    let router = styled_router(graph, roots, given)?;
     // A file that did not parse exports nothing that is known, and it has its own error.
     let known = router.diagnostics.iter().filter(|one| graph.modules[one.index].program.is_some());
     found.extend(known.map(of_graph));

@@ -25,6 +25,15 @@ const ASKED: Asked[] = [
   ["root,team/red,root@side:menu/red/holes", "/red/holes"],
   ["root,team/red,root@side:menu/red/late", "/red/late"],
   ["root,team/a%2Fb%2C--%3E", "/a%2Fb%2C--%3E/one"],
+  // What intercepts a page: in a slot, in the place of the content, and when the browser has something else.
+  ["root,root@side:menu/red/one", "/red/over"],
+  ["root,team/red,root@side:menu/red/one", "/red/over"],
+  ["root,!", "/red/over"],
+  ["other", "/red/over"],
+  ["", "/red/over"],
+  ["root", "/red/overfails"],
+  ["root,team/red", "/red/instead"],
+  ["root,team/blue", "/red/instead"],
 ];
 
 async function shown([known, path]: Asked): Promise<string> {
@@ -34,7 +43,9 @@ async function shown([known, path]: Asked): Promise<string> {
   const ctx = Ctx.of(request, {});
   const response = await answer(ctx);
   const headers = ctx.answered(response);
-  const what = `${response.status} ${headers.get("rt-segment") ?? "-"} ${headers.get("cache-control") ?? "-"}`;
+  const parts = ["rt-segment", "cache-control"].map((name) => headers.get(name) ?? "-");
+  const more = ["rt-over", "rt-transition"].filter((name) => headers.has(name));
+  const what = [response.status, ...parts, ...more.map((name) => `${name}=${headers.get(name)}`)].join(" ");
   return `${path} with [${known}]: ${what}\n${await response.text()}`;
 }
 
@@ -54,10 +65,14 @@ import {
   among,
   Arriving,
   begun,
+  beside,
   drawn,
   Failing,
+  instead,
   Layered,
   Loading,
+  moving,
+  over,
   Shown,
 } from "rt:ui/page";
 
@@ -152,10 +167,37 @@ async function lateHead(): Promise<Metadata> {
   return { description: "late" };
 }
 
+function Over({ ctx }: { ctx: Ctx }): JSX.Element {
+  if (ctx.url.pathname.endsWith("fails")) {
+    throw new Error("no photo");
+  }
+  return <dialog><Title>Over</Title>over {ctx.url.pathname}</dialog>;
+}
+
+/** What the router writes for a page that intercepts in the slot of the first layout. */
+async function inSlot(ctx: Ctx, values: readonly string[]): Promise<Response> {
+  return await drawn(ctx, (answer) =>
+    moving(answer, true, beside(answer, [["root", 0]], "side", values,
+      <Failing component={Whole} answer={answer} within={0}>
+        <Layered
+          answer={answer}
+          at={0}
+          slots={[{ name: "side", page: "over", content: <Shown component={Over} props={{ ctx }} /> }]}
+          layout={(children, slots) => <Shown component={Root} props={{ ctx, side: slots[0], children }} />}
+        >
+          <></>
+        </Layered>
+      </Failing>)), []);
+}
+
 /** What the router writes for `[team]/[page].tsx` with a `_layout.tsx` in each folder, a slot in the first one and error pages. */
 export async function answer(ctx: Ctx): Promise<Response> {
   const values = ctx.url.pathname.slice(1).split("/").map(decodeURIComponent);
   const name = values.at(-1) ?? "";
+  if (name.startsWith("over") && over(ctx, [["root", 0]], values)) {
+    return await inSlot(ctx, values);
+  }
+  const isInstead = name === "instead" && over(ctx, [["root", 0], ["team", 1]], values);
   const body = (page: JSX.Element, answer: Parameters<typeof Failing>[0]["answer"]): JSX.Element =>
     among(
       answer,
@@ -189,7 +231,10 @@ export async function answer(ctx: Ctx): Promise<Response> {
   }
   return await drawn(
     ctx,
-    (answer) => body(<Shown component={Page} props={{ ctx }} />, answer),
+    (answer) => {
+      const page = body(<Shown component={Page} props={{ ctx }} />, answer);
+      return isInstead ? instead(answer, page) : page;
+    },
     name === "late" ? [() => ({ title: "Late" }), lateHead] : [],
   );
 }

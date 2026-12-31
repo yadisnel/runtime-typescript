@@ -27,7 +27,7 @@ fn answers(files: &[(&str, &str)]) -> Vec<String> {
     assert_eq!(found.diagnostics, []);
     let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
     let graph = build(&provider, &context, &found);
-    let router = router(&graph, &found.routes, &found.slots).expect("a router");
+    let router = router(&graph, &found).expect("a router");
     assert_eq!(router.diagnostics, []);
     let text = lettered(&router.text);
     let calls = text.lines().filter(|line| line.contains("COVER$") && line.contains("PAGE$"));
@@ -139,7 +139,7 @@ fn the_page_of_an_error_has_the_default_page_of_the_slots() {
     ]);
     let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
     let graph = build(&provider, &context, &found);
-    let text = router(&graph, &found.routes, &found.slots).expect("a router").text;
+    let text = router(&graph, &found).expect("a router").text;
     assert!(text.contains("  const values: readonly string[] = [];\n  switch (covers) {"), "{text}");
     let text = lettered(&text);
     let line = text.lines().find(|line| line.contains("<Thrown")).expect("the page of an error");

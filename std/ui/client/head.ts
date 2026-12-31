@@ -1,14 +1,14 @@
 // The head of the page when the client router changes it.
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
+import { COMMENT, ELEMENT } from "./elements.ts";
 
-const COMMENT = 8;
-const ELEMENT = 1;
 /** The comments around what the pages give the head: the rest is of the layout. */
 const OPEN = "rt-h";
 const CLOSE = "/rt-h";
 const SHEET = "link[rel=stylesheet]";
+const STYLE = `style,${SHEET}`;
 /** What stays when its page goes: it may be of what is on the screen. */
-const STAYS = `style,link[rel=modulepreload],script:not([type="application/ld+json"]),${SHEET}`;
+const STAYS = `${STYLE},link[rel=modulepreload],script:not([type="application/ld+json"])`;
 
 /** What an element of the head says, without the nonce that a browser hides. */
 function textOf(element: DomElement): string {
@@ -33,6 +33,9 @@ function given(): DomElement[] {
 }
 
 function put(nodes: DomNode[]): void {
+  if (nodes.length === 0) {
+    return;
+  }
   const { head } = document;
   for (const node of [document.createComment(OPEN), ...nodes, document.createComment(CLOSE)]) {
     head.insertBefore(node, null);
@@ -41,9 +44,10 @@ function put(nodes: DomNode[]): void {
 
 function loaded(sheet: DomElement): Promise<void> {
   return new Promise((resolve) => {
-    sheet.addEventListener("load", () => resolve());
     // Without its styles the page is still a page.
-    sheet.addEventListener("error", () => resolve());
+    for (const name of ["load", "error"]) {
+      sheet.addEventListener(name, () => resolve());
+    }
   });
 }
 
@@ -69,21 +73,15 @@ export class Head {
 
   /** Loads the styles, which are there before what they are for. */
   async load(): Promise<void> {
-    const styles = this.#new.filter((element) => element.matches(`style,${SHEET}`));
-    if (styles.length > 0) {
-      const all = styles.filter((element) => element.matches(SHEET)).map(loaded);
-      put(styles);
-      await Promise.all(all);
-    }
+    const all = this.#new.filter((element) => element.matches(SHEET)).map(loaded);
+    put(this.#new.filter((element) => element.matches(STYLE)));
+    await Promise.all(all);
   }
 
   /** Puts the rest in the place of that of the page before. */
   show(): void {
-    this.#gone.forEach((element) => element.parentNode?.removeChild(element));
-    const rest = this.#new.filter((element) => !element.matches(`style,${SHEET}`));
-    if (rest.length > 0) {
-      put(rest);
-    }
+    this.#gone.forEach((element) => element.remove());
+    put(this.#new.filter((element) => !element.matches(STYLE)));
   }
 }
 
@@ -93,7 +91,7 @@ export function add(content: DomElement): void {
   if (title !== null) {
     given()
       .filter((element) => element.localName === "title")
-      .forEach((element) => element.parentNode?.removeChild(element));
+      .forEach((element) => element.remove());
   }
   put([...content.children]);
 }

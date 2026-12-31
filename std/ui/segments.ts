@@ -2,6 +2,9 @@
 import { elementAt } from "../lang/native.ts";
 import { type Element, Html, type Output } from "./html.ts";
 
+/** What the browser says after its marks when no page may intercept the one of the address. */
+const PLAIN = "!";
+
 /** What the compiler writes of a layout: the mark of its file, and how many values of the path are of its folder; -1 for all. */
 export type LayoutMark = readonly [file: string, values: i32];
 
@@ -36,6 +39,28 @@ function joined(values: readonly string[]): string {
   return values.map((value) => `/${encodeURIComponent(value)}`).join("");
 }
 
+/** The marks of `layouts` for a path with `values`; an empty one has nothing that tells it from others. */
+function marksOf(layouts: readonly LayoutMark[], values: readonly string[] | null): string[] {
+  return layouts.map(([file, count]) => {
+    if (count === 0) {
+      return file;
+    }
+    return values === null ? "" : file + joined(count < 0 ? values : values.slice(0, count));
+  });
+}
+
+/** Whether a browser with the parts `known` has `layouts`, of a path with `values`, on the screen. */
+export function hasLayouts(
+  known: readonly string[],
+  layouts: readonly LayoutMark[],
+  values: readonly string[],
+): boolean {
+  const marks = marksOf(layouts, values);
+  const own = known.filter((mark) => !mark.includes("@"));
+  // The browser asks for the page of the address itself.
+  return !own.includes(PLAIN) && marks.every((mark, at) => own.at(at) === mark);
+}
+
 /** The parts of a page that a request asks for: those that the browser does not have. */
 export class Segments {
   /** The marks that the browser has. */
@@ -46,6 +71,8 @@ export class Segments {
   #address = "";
   /** How many of the first layouts stay on the screen: they are rendered, and only what changes in them goes. */
   #kept: i32 = 0;
+  /** The slot of the last layout that is all that goes; empty when the rest goes too. */
+  #only = "";
   /** The parts of the layouts that stay. */
   #parts: Part[] = [];
 
@@ -60,12 +87,7 @@ export class Segments {
     values: readonly string[] | null,
     search: string,
   ): void {
-    this.#layouts = layouts.map(([file, count]) => {
-      if (count === 0) {
-        return file;
-      }
-      return values === null ? "" : file + joined(count < 0 ? values : values.slice(0, count));
-    });
+    this.#layouts = marksOf(layouts, values);
     this.#address = joined(values ?? []) + (search === "" ? "" : `?${encodeURIComponent(search)}`);
     const known = this.#known.filter((mark) => !mark.includes("@"));
     let kept: i32 = 0;
@@ -73,6 +95,11 @@ export class Segments {
       kept += 1;
     }
     this.#kept = kept;
+  }
+
+  /** Only what the slot `name` of the last layout shows goes, for the rest of the page is of another address. */
+  beside(name: string): void {
+    this.#only = name;
   }
 
   /** Whether the page has a layout that another page may have too. */
@@ -129,9 +156,20 @@ export class Segments {
   /** The parts that the browser needs, when the page is rendered; none when it needs the whole page. */
   async taken(): Promise<Taken | null> {
     const last = this.#kept - 1;
-    const isMain = (part: Part): boolean => part.at === last && !part.mark.includes("@");
+    const only = this.#only;
+    if (only !== "" && this.#kept < this.#layouts.length) {
+      // The page of an error is outside the slot.
+      return null;
+    }
+    const isMain = (part: Part): boolean =>
+      part.at === last &&
+      (
+        only === ""
+          ? !part.mark.includes("@")
+          : part.mark.startsWith(`${this.#markOf(last)}@${only}:`)
+      );
     const isNew = (part: Part): boolean =>
-      part.at <= last && part.mark.includes("@") && !this.#known.includes(part.mark);
+      only === "" && part.at <= last && part.mark.includes("@") && !this.#known.includes(part.mark);
     const parts = this.#parts.filter((part) => isMain(part) || isNew(part));
     if (last < 0 || !parts.some(isMain)) {
       return null;

@@ -2,8 +2,8 @@
 import type { Answer } from "./answers.ts";
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
 import { add, Head } from "./head.ts";
-import { release, scan } from "./hydrate.ts";
-import { matched, type Part, taken } from "./marks.ts";
+import { release, scan, TAG } from "./hydrate.ts";
+import { matched, type Part, slotOf, taken } from "./marks.ts";
 import { morph } from "./morph.ts";
 
 /** The place of what waits, `s1`, whose content comes in the `template` `t1` and its head in `h1`. */
@@ -31,8 +31,7 @@ export function bless(content: DomElement, nonce: string): void {
         script.setAttribute(name, value);
       }
       script.textContent = node.textContent;
-      node.parentNode?.insertBefore(script, node);
-      node.parentNode?.removeChild(node);
+      node.replaceWith(script);
     }
   }
 }
@@ -44,7 +43,7 @@ function contentOf(template: DomElement): DomElement {
 
 /** Ends the islands of what has left the page. */
 export function leave(content: DomElement): void {
-  for (const island of content.querySelectorAll("rt-island")) {
+  for (const island of content.querySelectorAll(TAG)) {
     release(island);
   }
 }
@@ -84,19 +83,29 @@ export class Swap {
     return true;
   }
 
-  /** Changes the page. */
-  show(): void {
+  /** The slot of its first part; empty when it is of a layout. */
+  get slot(): string {
+    const first = this.#parts[0];
+    return first === undefined ? "" : slotOf(first[0]);
+  }
+
+  /** Changes the page, or only the slots of its layouts. */
+  show(hasMain: boolean): void {
     this.#head?.show();
     for (const [part, before] of this.#parts) {
-      this.#put(before, taken(part));
+      if (hasMain || slotOf(part) !== "") {
+        this.#put(before, taken(part));
+      }
     }
   }
 
-  /** Changes only what is another thing, so that the islands with the same props stay as they are. */
-  update(): void {
+  /** Changes only what is another thing, so that the islands with the same props stay as they are. `kept` is a slot that stays. */
+  update(kept: string): void {
     this.#head?.show();
     for (const [part, before] of this.#parts) {
-      morph(before, part, (content) => this.#enter(content));
+      if (kept === "" || slotOf(part) !== kept) {
+        morph(before, part, (content) => this.#enter(content));
+      }
     }
   }
 

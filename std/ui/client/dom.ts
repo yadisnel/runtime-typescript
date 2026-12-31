@@ -35,6 +35,8 @@ export interface DomElement extends DomNode {
   matches(selectors: string): boolean;
   cloneNode(isDeep: boolean): DomElement;
   scrollIntoView(): void;
+  remove(): void;
+  replaceWith(node: DomNode): void;
   readonly style: { cssText: string };
   readonly children: Iterable<DomElement>;
   readonly attributes: Iterable<{ readonly name: string; readonly value: string }>;
@@ -120,6 +122,9 @@ export interface DomCredentials {
 export declare const document: DomDocument;
 export declare const location: {
   readonly href: string;
+  readonly origin: string;
+  readonly pathname: string;
+  readonly search: string;
   assign(url: string): void;
   replace(url: string): void;
   reload(): void;

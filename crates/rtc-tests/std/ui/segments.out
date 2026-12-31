@@ -60,5 +60,32 @@
 <template data-rt-head></template>
 <template data-rt-parts><!--rt-s:root@side:menu/a%2Fb%2C--%3E/one--><i>menu of /a%2Fb%2C--%3E/one</i><!--/rt-s:root@side:menu/a%2Fb%2C--%3E/one--><!--rt-s:team/a%2Fb%2C--%3E--><p>page /a%2Fb%2C--%3E/one</p><!--/rt-s:team/a%2Fb%2C--%3E--></template>
 
+/red/over with [root,root@side:menu/red/one]: 200 root private, no-store rt-over=1 rt-transition=1
+<template data-rt-head><title>Over</title></template>
+<template data-rt-parts><!--rt-s:root@side:over/red/over--><dialog>over /red/over</dialog><!--/rt-s:root@side:over/red/over--></template>
+
+/red/over with [root,team/red,root@side:menu/red/one]: 200 root private, no-store rt-over=1 rt-transition=1
+<template data-rt-head><title>Over</title></template>
+<template data-rt-parts><!--rt-s:root@side:over/red/over--><dialog>over /red/over</dialog><!--/rt-s:root@side:over/red/over--></template>
+
+/red/over with [root,!]: 200 root private, no-store
+<template data-rt-head></template>
+<template data-rt-parts><!--rt-s:root@side:menu/red/over--><i>menu of /red/over</i><!--/rt-s:root@side:menu/red/over--><!--rt-s:root--><section><!--rt-s:team/red--><p>page /red/over</p><!--/rt-s:team/red--></section><!--/rt-s:root--></template>
+
+/red/over with [other]: 200 - -
+<!DOCTYPE html><html><body><nav>/red/over</nav><aside><!--rt-s:root@side:menu/red/over--><i>menu of /red/over</i><!--/rt-s:root@side:menu/red/over--></aside><!--rt-s:root--><section><!--rt-s:team/red--><p>page /red/over</p><!--/rt-s:team/red--></section><!--/rt-s:root--></body></html>
+/red/over with []: 200 - -
+<!DOCTYPE html><html><body><nav>/red/over</nav><aside><!--rt-s:root@side:menu/red/over--><i>menu of /red/over</i><!--/rt-s:root@side:menu/red/over--></aside><!--rt-s:root--><section><!--rt-s:team/red--><p>page /red/over</p><!--/rt-s:team/red--></section><!--/rt-s:root--></body></html>
+/red/overfails with [root]: 500 - -
+<!DOCTYPE html><html><body>global no photo</body></html>
+/red/instead with [root,team/red]: 200 team/red private, no-store rt-over=0
+<template data-rt-head></template>
+<template data-rt-parts><!--rt-s:root@side:menu/red/instead--><i>menu of /red/instead</i><!--/rt-s:root@side:menu/red/instead--><!--rt-s:team/red--><p>page /red/instead</p><!--/rt-s:team/red--></template>
+
+/red/instead with [root,team/blue]: 200 root private, no-store
+<template data-rt-head></template>
+<template data-rt-parts><!--rt-s:root@side:menu/red/instead--><i>menu of /red/instead</i><!--/rt-s:root@side:menu/red/instead--><!--rt-s:root--><section><!--rt-s:team/red--><p>page /red/instead</p><!--/rt-s:team/red--></section><!--/rt-s:root--></template>
+
 null!Error: no page
 !Error: no menu
+!Error: no photo

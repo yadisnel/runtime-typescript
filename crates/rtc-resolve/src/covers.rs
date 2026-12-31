@@ -154,17 +154,20 @@ pub(crate) fn covers(graph: &Graph, sized: Sized<'_>, router: &mut Router) -> Ve
     covers
 }
 
+/// The list of the layouts among `around`, as the router writes it; none without one.
+pub(crate) fn layouts_of(around: &[(usize, &Cover)]) -> Option<String> {
+    let marks = around.iter().filter_map(|(_, cover)| cover.mark.as_ref());
+    let marks: Vec<String> = marks.map(|(mark, count)| format!("[{mark:?}, {count}]")).collect();
+    (!marks.is_empty()).then(|| format!("[{}]", marks.join(", ")))
+}
+
 /// Writes the start of the call that says which layouts are among `around`, if there is any, and gives what ends it. The page
 /// has the parameters `values`. The layouts from the first template on are made again on each navigation.
 pub(crate) fn write_layouts(router: &mut Router, around: &[(usize, &Cover)], values: &str) -> &'static str {
-    let marks = around.iter().filter_map(|(_, cover)| cover.mark.as_ref());
-    let marks: Vec<String> = marks.map(|(mark, count)| format!("[{mark:?}, {count}]")).collect();
-    if marks.is_empty() {
-        return "";
-    }
+    let Some(layouts) = layouts_of(around) else { return "" };
     let kept = around.iter().take_while(|(_, cover)| cover.kind != Kind::Template);
     let kept = kept.filter(|(_, cover)| cover.kind == Kind::Layout).count();
-    let _ = write!(router.text, "among(answer, [{}], {kept}, {values}, ", marks.join(", "));
+    let _ = write!(router.text, "among(answer, {layouts}, {kept}, {values}, ");
     ")"
 }
 

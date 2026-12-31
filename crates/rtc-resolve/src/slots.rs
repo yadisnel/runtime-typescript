@@ -8,6 +8,7 @@ use crate::codes::ROUTE_SLOT;
 use crate::covers::{Cover, Kind, around, wrapped};
 use crate::entries::{Diagnostic, EntryKind};
 use crate::graph::Graph;
+use crate::intercepts::Intercept;
 use crate::marks::mark;
 use crate::pages::Slotted;
 use crate::router::{File, Router, StylesOf};
@@ -64,11 +65,12 @@ pub(crate) fn slot_of(path: &str) -> Option<(&str, &str)> {
 pub(crate) fn marks(
     graph: &Graph,
     files: &[File],
-    slots: &[Slot],
+    (slots, intercepts): (&[Slot], &[Intercept]),
     places: &BTreeMap<&str, usize>,
 ) -> BTreeMap<usize, String> {
     let own =
         slots.iter().flat_map(|slot| slot.pages.iter().map(|page| page.file.as_str()).chain(slot.default.as_deref()));
+    let own = own.chain(intercepts.iter().filter(|one| one.slot.is_some()).map(|one| one.page.file.as_str()));
     let modules = own.filter_map(|file| Some(files[*places.get(file)?].module));
     modules.map(|module| (module, mark(graph, module))).collect()
 }
@@ -86,12 +88,33 @@ fn is_name(name: &str) -> bool {
         && !["children", "ctx"].contains(&name)
 }
 
-/// The slots of the pages `found` and of the `_default.tsx` files `defaults`. `layouts` has the files of the layouts. An
-/// address that only a slot has becomes one of `routes`, with the `_default.tsx` of the folder of the layout.
+/// Adds to `routes` the addresses that only `pages`, those of a slot, have: `main` answers them, when it is one of `defaults`.
+fn add_addresses(
+    pages: &[Route],
+    main: &str,
+    defaults: &[String],
+    routes: &mut Vec<Route>,
+    wrong: &mut impl FnMut(&str, String),
+) {
+    let has_main = defaults.iter().any(|path| path == main);
+    for page in pages {
+        if routes.iter().any(|route| route.host == page.host && is_same(&route.pattern, &page.pattern)) {
+            continue;
+        }
+        if has_main {
+            routes.push(Route { file: main.to_owned(), ..page.clone() });
+        } else {
+            wrong(&page.file, format!("no page has the address `{}`: write it, or `{main}`", page.pattern));
+        }
+    }
+}
+
+/// The slots of the pages `found`, of the intercepting ones and of the `_default.tsx` files `defaults`. `layouts` has the files
+/// of the layouts. An address that only a slot has becomes one of `routes`, with the `_default.tsx` of the folder of the layout.
 pub(crate) fn slots(
     found: Vec<Route>,
-    defaults: &[String],
-    layouts: &[String],
+    intercepts: &[Intercept],
+    (defaults, layouts): (&[String], &[String]),
     routes: &mut Vec<Route>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Vec<Slot> {
@@ -100,6 +123,14 @@ pub(crate) fn slots(
     for page in found {
         if let Some(key) = key(&page.file) {
             all.entry(key).or_default().0.push(page);
+        }
+    }
+    // A slot may have nothing else.
+    let mut only = BTreeMap::new();
+    for Intercept { page, parent, slot } in intercepts {
+        if let Some(name) = slot {
+            all.entry((parent.clone(), name.clone())).or_default();
+            only.entry((parent.clone(), name.clone())).or_insert(&page.file);
         }
     }
     for path in defaults {
@@ -114,7 +145,9 @@ pub(crate) fn slots(
     };
     let mut slots = Vec::new();
     for ((parent, name), (mut pages, default)) in all {
-        let file = pages.first().map(|page| page.file.clone()).or_else(|| default.clone()).unwrap_or_default();
+        let first = pages.first().map(|page| &page.file).or(default.as_ref());
+        let first = first.or_else(|| only.get(&(parent.clone(), name.clone())).copied());
+        let file = first.cloned().unwrap_or_default();
         if !is_name(&name) {
             wrong(&file, format!("`{name}` cannot be the name of a prop of the layout"));
         }
@@ -126,17 +159,8 @@ pub(crate) fn slots(
         for Diagnostic { file, message, .. } in same {
             wrong(&file, message);
         }
-        let main = format!("{parent}{DEFAULT_PAGE}");
-        for page in pages.iter().filter(|_| slot_of(&parent).is_none()) {
-            if routes.iter().any(|route| route.host == page.host && is_same(&route.pattern, &page.pattern)) {
-                continue;
-            }
-            if defaults.contains(&main) {
-                routes.push(Route { file: main.clone(), ..page.clone() });
-            } else {
-                let message = format!("no page has the address `{}`: write it, or `{main}`", page.pattern);
-                wrong(&page.file, message);
-            }
+        if slot_of(&parent).is_none() {
+            add_addresses(&pages, &format!("{parent}{DEFAULT_PAGE}"), defaults, routes, &mut wrong);
         }
         slots.push(Slot { parent, name, pages, default });
     }
@@ -157,6 +181,8 @@ pub(crate) struct Slots<'s> {
     /// Its address; none for a path without a route.
     pub pattern: Option<&'s str>,
     pub styles: &'s StylesOf<'s>,
+    /// The intercepting page of a slot, when it is the only one that is asked for.
+    pub only: Option<&'s Intercept>,
 }
 
 impl Slots<'_> {
@@ -191,7 +217,13 @@ impl Slots<'_> {
 
     /// The page of `slot` for the address: its file, its pattern and its place among those of the router.
     fn page<'p>(&'p self, slot: &'p Slot) -> Option<(&'p str, &'p str, usize)> {
-        let (file, pattern) = slot.page(self.host, self.pattern)?;
+        let own = self.only.and_then(|one| Some((format!("{}@{}/", one.parent, one.slot.as_ref()?), one)));
+        let (file, pattern) = match own {
+            Some((folder, one)) if folder == slot.folder() => (one.page.file.as_str(), one.page.pattern.as_str()),
+            // Those of the layouts inside the page have theirs.
+            Some((folder, _)) if !slot.parent.starts_with(&folder) => return None,
+            _ => slot.page(self.host, self.pattern)?,
+        };
         Some((file, pattern, *self.places.get(file)?))
     }
 

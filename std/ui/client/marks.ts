@@ -1,7 +1,7 @@
 // The parts of the page that the client router changes: two comments are around each one.
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
+import { COMMENT } from "./elements.ts";
 
-const COMMENT = 8;
 const COMMENTS = 128;
 const OPEN = "rt-s:";
 const CLOSE = "/rt-s:";
@@ -21,20 +21,18 @@ function dataOf(node: DomNode): string {
 /** The parts of the page by their marks, each one before those that it has inside. */
 export function onScreen(): Map<string, Part> {
   const parts = new Map<string, Part>();
-  const open = new Map<string, DomNode>();
   const comments = document.createTreeWalker(document, COMMENTS);
   for (let node = comments.nextNode(); node !== null; node = comments.nextNode()) {
     const data = dataOf(node);
     if (data.startsWith(OPEN)) {
       const mark = data.slice(OPEN.length);
-      open.set(mark, node);
       // The place of the outer ones is before that of their content.
       parts.set(mark, { start: node, end: node });
     } else if (data.startsWith(CLOSE)) {
       const mark = data.slice(CLOSE.length);
-      const start = open.get(mark);
-      if (start !== undefined) {
-        parts.set(mark, { start, end: node });
+      const part = parts.get(mark);
+      if (part !== undefined) {
+        parts.set(mark, { start: part.start, end: node });
       }
     }
   }
@@ -44,6 +42,12 @@ export function onScreen(): Map<string, Part> {
 /** What the place of a part has whatever it shows. */
 function placeOf(mark: string): string {
   return mark.replace(SLOT, "$1");
+}
+
+/** The place of a slot, which `part` is the content of; empty when it is that of a layout. */
+export function slotOf({ start }: Part): string {
+  const mark = dataOf(start);
+  return mark.includes("@") ? placeOf(mark) : "";
 }
 
 /** Each part of `content` with the one that has its place in the page; null when one has none. */

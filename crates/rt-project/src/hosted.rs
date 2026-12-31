@@ -25,6 +25,6 @@ pub fn hosted(
     // The tests are the ones that use the application.
     roots.entries.retain(|entry| entry.kind != EntryKind::Test);
     let graph = build_with(files, &context, &roots, &threads);
-    rtc_resolve::hosted::hosted(&graph, (&roots.routes, &roots.slots), back)
+    rtc_resolve::hosted::hosted(&graph, &roots, back)
         .map_err(|wrong| ProjectError::Missing(format!("{}: {}", wrong.module, wrong.message)))
 }

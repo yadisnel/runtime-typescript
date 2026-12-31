@@ -9,16 +9,16 @@ const MAIN_BUTTON = 0;
 /** What a link says of how to follow it. */
 export interface Follow {
   readonly to: URL;
-  readonly replace: boolean;
-  readonly scroll: boolean;
-  readonly transition: boolean;
+  readonly replace?: boolean;
+  readonly scroll?: boolean;
+  readonly transition?: boolean;
 }
 
 /** The page of this site that `link` goes to in this tab; null for another thing. */
 function pageOf(link: DomElement): URL | null {
   const target = link.getAttribute("target") ?? "";
   const to = new URL(link.getAttribute("href") ?? "", location.href);
-  const isHere = to.origin === new URL(location.href).origin && !link.hasAttribute("download");
+  const isHere = to.origin === location.origin && !link.hasAttribute("download");
   return isHere && (target === "" || target === "_self") ? to : null;
 }
 

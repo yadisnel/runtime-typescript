@@ -43,7 +43,7 @@ export async function run(): Promise<string> {
     "http://a.example:8080/users/7?key=secret",
     [["traceparent", PARENT]],
     async (ctx, served) => {
-      ctx.route$("/users/:id");
+      ctx.route$("/users/:id", ["7"]);
       served.status = 200;
       await trace.span("inside", async () => {});
     },

@@ -4,6 +4,7 @@
 
 import { detached } from "../core/native.ts";
 import { forgetFlash } from "../http/fn/flash_cookie.ts";
+import { i32 } from "../num/convert.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError, statusOf } from "../web/http_error.ts";
 import type { Metadata, ResolvedMetadata } from "../web/metadata.ts";
@@ -15,7 +16,7 @@ import { Holes } from "./holes.ts";
 import { type Child, type Element, errorOf, Html } from "./html.ts";
 import { headOf, type Step } from "./page_head.ts";
 import { filled, type Late, NO_STYLES, opened, type Styles } from "./render.ts";
-import { type LayoutMark, Segments, type SlotPart } from "./segments.ts";
+import { hasLayouts, type LayoutMark, Segments, type SlotPart } from "./segments.ts";
 
 const OK: i32 = 200;
 /** More layouts than a page has. */
@@ -25,6 +26,12 @@ const TYPE = "content-type";
 const HTML_TYPE = "text/html; charset=utf-8";
 /** Says that the answer is a part of the page, and which layout it goes in. */
 const SEGMENT = "rt-segment";
+/** Says that the page intercepts the one of the address: 1 in a slot, beside what is on the screen, and 0 in its place. */
+const OVER = "rt-over";
+const BESIDE = "1";
+const INSTEAD = "0";
+/** Says that the page comes with a transition. */
+const TRANSITION = "rt-transition";
 
 /**
  * The default export of a `_layout.tsx`.
@@ -82,6 +89,9 @@ export class Answer {
   hasBegun = false;
   /** The layouts of the page, and what the browser has of them. */
   readonly segments: Segments;
+  /** The value of `rt-over`; empty for the page of the address. */
+  over = "";
+  hasTransition = false;
 
   constructor(ctx: Ctx) {
     this.ctx = ctx;
@@ -117,6 +127,36 @@ export function among(
   page: Element,
 ): Element {
   answer.segments.among(layouts, fixed, values, answer.ctx.url.search);
+  return page;
+}
+
+/** Whether the browser shows `layouts`, so that a page of theirs intercepts the one of the address. */
+export function over(ctx: Ctx, layouts: readonly LayoutMark[], values: readonly string[]): boolean {
+  return hasLayouts(ctx.segments$, layouts, values);
+}
+
+/** Gives `page`, the `layouts` with an intercepting page in the slot `name` of the last one, which is all that goes. */
+export function beside(
+  answer: Answer,
+  layouts: readonly LayoutMark[],
+  name: string,
+  values: readonly string[],
+  page: Element,
+): Element {
+  answer.over = BESIDE;
+  answer.segments.beside(name);
+  return among(answer, layouts, i32(layouts.length), values, page);
+}
+
+/** Gives `page`, an intercepting one that takes the place of what its layout has. */
+export function instead(answer: Answer, page: Element): Element {
+  answer.over = INSTEAD;
+  return page;
+}
+
+/** Gives `page`, which says with `viewTransition` whether it comes with one. */
+export function moving(answer: Answer, hasTransition: boolean, page: Element): Element {
+  answer.hasTransition = hasTransition;
   return page;
 }
 
@@ -294,6 +334,12 @@ async function answered(
   headers.set(TYPE, HTML_TYPE);
   if (segment !== "") {
     headers.set(SEGMENT, segment);
+    if (answer.over !== "") {
+      headers.set(OVER, answer.over);
+    }
+    if (answer.hasTransition) {
+      headers.set(TRANSITION, "1");
+    }
     // Its address is not the one of the page.
     ctx.default$("cache-control", "private, no-store");
   }

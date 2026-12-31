@@ -182,6 +182,10 @@ name = "islands"
 path = "tests/islands.rs"
 
 [[test]]
+name = "navigation"
+path = "tests/navigation.rs"
+
+[[test]]
 name = "routes"
 path = "tests/routes.rs"
 

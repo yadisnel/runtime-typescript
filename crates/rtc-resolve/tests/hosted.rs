@@ -14,8 +14,7 @@ fn text_of(files: &[(&str, &str)]) -> Result<Option<String>, String> {
     let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
     let found = entries(&provider, "/p");
     let graph = build(&provider, &context, &found);
-    hosted(&graph, (&found.routes, &found.slots), "../../")
-        .map_err(|wrong| format!("{}: {}", wrong.module, wrong.message))
+    hosted(&graph, &found, "../../").map_err(|wrong| format!("{}: {}", wrong.module, wrong.message))
 }
 
 /// The application of a route inside a middleware, with a server function.

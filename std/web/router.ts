@@ -282,7 +282,7 @@ export function routed(
           within(ctx, elementAt(tree, place).scope, () => refusing(ctx, covers, missing)));
       }
       const { pattern, methods, scope } = elementAt(routes, found.route);
-      ctx.route$(pattern);
+      ctx.route$(pattern, found.values);
       const method = methodFor(methods, req.method);
       return method === undefined
         ? await within(ctx, scope, async () => withoutHandler(methods, req.method))
@@ -297,7 +297,7 @@ export function routed(
 }
 
 /** The name of each of `values`: a catch-all, which `names` marks with `*` and has at the end, has all that are left. */
-function namesOf(names: readonly string[], values: readonly string[]): string[] {
+export function namesOf(names: readonly string[], values: readonly string[]): string[] {
   return values.map((_, place) => {
     const name = elementAt(names, Math.min(place, names.length - 1));
     return name.startsWith("*") ? name.slice(1) : name;

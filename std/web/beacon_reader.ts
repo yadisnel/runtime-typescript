@@ -50,7 +50,7 @@ export function receive<T>(
 ): void {
   const limited = limiter({ limit: perMinute, window: Duration.minutes(1) });
   beacons.set(path, async (ctx, patternOf) => {
-    ctx.route$(path);
+    ctx.route$(path, []);
     if (ctx.method !== "POST") {
       throw new HttpError(NOT_ALLOWED, "POST only", { headers: [["allow", "POST"]] });
     }

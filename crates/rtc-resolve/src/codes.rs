@@ -49,6 +49,8 @@ pub const ROUTE_HOST: &str = "route::host";
 pub const ROUTE_RESERVED: &str = "route::reserved";
 /// A folder `@name` that no layout can get.
 pub const ROUTE_SLOT: &str = "route::slot";
+/// An intercepting page that no layout can show, or whose address has no page.
+pub const ROUTE_INTERCEPT: &str = "route::intercept";
 /// A call of `asset` whose path the build cannot read, or that is outside `assets/`.
 pub const ASSET_PATH: &str = "asset::path";
 /// A `Script` with `beforeInteractive` outside the first layout.

@@ -8,6 +8,7 @@ use rtc_syntax::parse::FileKind;
 
 use crate::codes::{NOT_FOUND, ROUTE_HOST, ROUTE_RESERVED, ROUTE_SLOT};
 use crate::covers::is_cover;
+use crate::intercepts::{self, Intercept};
 use crate::provider::SourceProvider;
 use crate::routes::{Route, folder_pattern, host, order, patterns, problem_of_host, reserved};
 use crate::slots::{Slot, is_default, slot_of, slots};
@@ -74,6 +75,8 @@ pub struct Entries {
     pub routes: Vec<Route>,
     /// The slots of the layouts.
     pub slots: Vec<Slot>,
+    /// The intercepting pages, those of the innermost layouts first.
+    pub intercepts: Vec<Intercept>,
     /// Problems, such as `route::duplicate`.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -133,6 +136,33 @@ pub fn text_of(path: &str) -> Option<&str> {
     path.strip_suffix(MADE).filter(|text| is_text(text))
 }
 
+/// Adds the routes of `entry` to those of `found`, or to `slotted` when it is of a slot. An intercepting page has its own list.
+fn add_routes(entry: &Entry, found: &mut Entries, slotted: &mut Vec<Route>) {
+    let Entry { path, kind, patterns } = entry;
+    let (EntryKind::Page | EntryKind::Endpoint | EntryKind::SiteFile | EntryKind::SocialImage) = *kind else { return };
+    let host = host(path.strip_prefix(ROUTES).unwrap_or_default()).map(str::to_owned);
+    let route =
+        |pattern: &String| Route { pattern: pattern.clone(), host: host.clone(), file: path.clone(), kind: *kind };
+    if let Some(prefix) = patterns.iter().find_map(|pattern| reserved(pattern)) {
+        let message = format!("the addresses under `{prefix}` are of the runtime; rename the folder");
+        found.diagnostics.push(Diagnostic { code: ROUTE_RESERVED, message, file: path.clone() });
+    }
+    let pages = patterns.iter().map(route).filter(|_| !is_default(path));
+    if intercepts::take(path, pages, *kind, (&mut found.intercepts, &mut found.diagnostics)) {
+        return;
+    }
+    let is_of_slot = slot_of(path).is_some();
+    let is_page = *kind == EntryKind::Page;
+    if is_of_slot && !is_page {
+        let message = "a slot has only pages, which are `.tsx` files".to_owned();
+        found.diagnostics.push(Diagnostic { code: ROUTE_SLOT, message, file: path.clone() });
+    }
+    let to = if is_of_slot { slotted } else { &mut found.routes };
+    if !is_default(path) && (is_page || !is_of_slot) {
+        to.extend(patterns.iter().map(route));
+    }
+}
+
 /// The entry points of the project in `project`.
 #[must_use]
 pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
@@ -145,29 +175,7 @@ pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
             if let Some(message) = problem_of_host(own) {
                 found.diagnostics.push(Diagnostic { code: ROUTE_HOST, message, file: path.clone() });
             }
-            if let EntryKind::Page | EntryKind::Endpoint | EntryKind::SiteFile | EntryKind::SocialImage = entry.kind {
-                let host = host(own).map(str::to_owned);
-                let route = |pattern: &String| Route {
-                    pattern: pattern.clone(),
-                    host: host.clone(),
-                    file: path.clone(),
-                    kind: entry.kind,
-                };
-                if let Some(prefix) = entry.patterns.iter().find_map(|pattern| reserved(pattern)) {
-                    let message = format!("the addresses under `{prefix}` are of the runtime; rename the folder");
-                    found.diagnostics.push(Diagnostic { code: ROUTE_RESERVED, message, file: path.clone() });
-                }
-                let is_of_slot = slot_of(&path).is_some();
-                let is_page = entry.kind == EntryKind::Page;
-                if is_of_slot && !is_page {
-                    let message = "a slot has only pages, which are `.tsx` files".to_owned();
-                    found.diagnostics.push(Diagnostic { code: ROUTE_SLOT, message, file: path.clone() });
-                }
-                let to = if is_of_slot { &mut slotted } else { &mut found.routes };
-                if !is_default(&path) && (is_page || !is_of_slot) {
-                    to.extend(entry.patterns.iter().map(route));
-                }
-            }
+            add_routes(&entry, &mut found, &mut slotted);
             found.entries.push(entry);
         }
     }
@@ -181,8 +189,10 @@ pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
     };
     let defaults = paths(&|entry| entry.kind == EntryKind::Page && is_default(&entry.path));
     let layouts = paths(&|entry| entry.kind == EntryKind::Layout);
-    found.slots = slots(slotted, &defaults, &layouts, &mut found.routes, &mut found.diagnostics);
+    let files = (defaults.as_slice(), layouts.as_slice());
+    found.slots = slots(slotted, &found.intercepts, files, &mut found.routes, &mut found.diagnostics);
     order(&mut found.routes, &mut found.diagnostics);
+    intercepts::check(&mut found.intercepts, &found.routes, &layouts, &mut found.diagnostics);
     found
 }
 

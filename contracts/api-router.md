@@ -246,6 +246,26 @@ src/routes/**/(.)segment/…, (..)segment, (...)segment
 
 During soft navigation a matching intercepting route renders instead of the target (a modal over the feed); a full load renders the target page.
 
+The mark says where the address of the page begins: `(.)` in the address of the folder that it is in, each `(..)` one segment
+above and `(...)` at the start. Groups and slots are no segments. `feed/@modal/(..)photo/[id].tsx` intercepts `/photo/:id` in the
+slot `@modal` of the layout of `feed`, and `feed/(..)photo/[id].tsx` does it in the place of its `children`.
+
+The page of a link is the intercepting one when all the layouts from the first to the one beside the folder are on the screen, by
+the marks that the router sends. Of two folders, the one of the innermost layout goes first. The middleware of the address and
+then that of the folder are around the page, and the layouts and the error pages of both folders too.
+
+- In a slot, only the slot changes: the answer has its part alone, with `rt-over: 1`, and the page beside it keeps its islands and
+  its scroll. The loaders of that page do not run. In the place of `children` the answer is as for any other page, with `rt-over: 0`.
+- The entry of the history says that its page intercepts. On back and forward the router goes there as from a link. For the other
+  entries it puts `!` after the marks, and the server gives the page of the address. A page that is loaded again is that
+  of the address.
+- When the next page is the one beside the slot, only the slots change. `refresh` asks for that page and then for the slot.
+- An error page outside the slot, or a redirect to another site, loads the address.
+
+A folder with a mark that nothing can show does not compile (`route::intercept`): the address has no page, there is no `_layout.tsx`
+beside it, the layout is inside a slot, the parameters of its folder are not at the start of the address, or another page
+intercepts the same address in the same layout. Such a folder has no `.ts` routes.
+
 ### `view transitions`
 
 ```ts
@@ -253,3 +273,6 @@ export const viewTransition = true; // or <Link viewTransition>
 ```
 
 Soft navigations run inside `document.startViewTransition` where supported, with `view-transition-name` from components.
+
+`viewTransition` of a page is for every soft navigation to it, back and forward too, and its answer has `rt-transition: 1`. That of
+a `Link` is for the navigations of the link. With `prefers-reduced-motion: reduce` the page changes at once.

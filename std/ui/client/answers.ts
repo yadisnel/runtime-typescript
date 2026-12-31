@@ -1,10 +1,10 @@
 // What the server answers to the client router, parsed as it comes.
 import { document, type DomElement, navigator, reportError } from "./dom.ts";
+import { ELEMENT } from "./elements.ts";
 import { onScreen } from "./marks.ts";
 
-const ELEMENT = 1;
 /** The nonce of the scripts and the styles of an answer, in its policy. */
-const NONCE = /\x27nonce-([^\x27]+)\x27/;
+const NONCE = /nonce-([^\x27]+)/;
 /** How long the page of a link waits for its click. */
 const FRESH_MILLIS = 30_000;
 const MOST_WAITING = 32;
@@ -16,6 +16,9 @@ export class Answer {
   /** The mark of the layout whose content changes; empty for a page that has to be loaded. */
   readonly mark: string;
   readonly nonce: string;
+  /** What the page intercepts: 1 when it is in a slot, 0 when it is not, and empty for the page of the address. */
+  readonly over: string;
+  readonly hasTransition: boolean;
   /** Another address, when the server sends the browser there. */
   readonly moved: string;
   readonly since: number = Date.now();
@@ -26,9 +29,10 @@ export class Answer {
   #wake = (): void => {};
 
   constructor({ headers, redirected, url }: Response) {
-    const isHtml = headers.get("content-type")?.startsWith("text/html") === true;
-    this.mark = isHtml ? headers.get("rt-segment") ?? "" : "";
+    this.mark = headers.get("rt-segment") ?? "";
     this.nonce = NONCE.exec(headers.get("content-security-policy") ?? "")?.[1] ?? "";
+    this.over = headers.get("rt-over") ?? "";
+    this.hasTransition = headers.has("rt-transition");
     this.moved = redirected ? url : "";
   }
 
@@ -67,9 +71,9 @@ export class Answer {
   /** The next `template`; null after the last one. */
   async next(): Promise<DomElement | null> {
     while (this.#templates.length === 0 && !this.#isWhole) {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      this.#wake = resolve;
-      await promise;
+      await new Promise<void>((resolve) => {
+        this.#wake = resolve;
+      });
     }
     return this.#templates.shift() ?? null;
   }
@@ -81,10 +85,22 @@ const waiting = new Map<string, Promise<Answer>>();
 const queue: string[] = [];
 let asking = 0;
 
+/** How a page is asked for. */
+export interface Asked {
+  /** Whether what is on the screen comes again: its slots too. */
+  readonly isUpdate?: boolean;
+  /** Whether it is the page of the address, which no other page intercepts. */
+  readonly isPlain?: boolean;
+}
+
 /** The address of the parts of the page `to` that are not on the screen. */
-function addressOf(to: URL): string {
+function addressOf(to: URL, { isUpdate = false, isPlain = false }: Asked): string {
   const { origin, pathname, search } = to;
-  const marks = encodeURIComponent([...onScreen().keys()].join(","));
+  const known = [...onScreen().keys()].filter((mark) => !isUpdate || !mark.includes("@"));
+  if (isPlain) {
+    known.push("!");
+  }
+  const marks = encodeURIComponent(known.join(","));
   return `${origin}${pathname}${search}${search === "" ? "?" : "&"}_rt_segments=${marks}`;
 }
 
@@ -100,17 +116,13 @@ async function fetched(address: string): Promise<Answer> {
 }
 
 /** The page `to`, which may be here already. */
-export async function answerOf(to: URL, isFresh: boolean): Promise<Answer> {
-  const address = addressOf(to);
+export async function answerOf(to: URL, asked: Asked): Promise<Answer> {
+  const address = addressOf(to, asked);
   const known = waiting.get(address);
   waiting.delete(address);
-  if (known !== undefined && !isFresh) {
-    const answer = await known.catch(() => null);
-    if (answer !== null && !answer.isBroken && Date.now() - answer.since < FRESH_MILLIS) {
-      return answer;
-    }
-  }
-  return await fetched(address);
+  const answer = await known?.catch(() => null);
+  const isFresh = answer?.isBroken === false && Date.now() - answer.since < FRESH_MILLIS;
+  return isFresh && asked.isUpdate !== true ? answer : await fetched(address);
 }
 
 function next(): void {
@@ -122,13 +134,9 @@ function next(): void {
     asking += 1;
     const answer = fetched(address);
     waiting.set(address, answer);
-    const ended = (): void => {
+    answer.catch(() => waiting.delete(address)).then(() => {
       asking -= 1;
       next();
-    };
-    answer.then(ended, () => {
-      waiting.delete(address);
-      ended();
     });
   }
 }
@@ -136,15 +144,13 @@ function next(): void {
 /** Asks for the page `to` before anybody goes there, unless the connection is a bad one or the person pays for it. */
 export function prefetch(to: URL): void {
   const { saveData = false, effectiveType = "" } = navigator.connection ?? {};
-  const address = addressOf(to);
+  const address = addressOf(to, {});
   if (saveData || effectiveType.endsWith("2g") || waiting.has(address) || queue.includes(address)) {
     return;
   }
-  for (const first of waiting.keys()) {
-    if (waiting.size < MOST_WAITING) {
-      break;
-    }
-    waiting.delete(first);
+  if (waiting.size >= MOST_WAITING) {
+    // The oldest ones are the first that nobody goes to, and any of them can be asked for again.
+    waiting.clear();
   }
   queue.push(address);
   next();

@@ -1,7 +1,8 @@
+import { elementAt } from "../lang/native.ts";
 // What a component knows of the page that it is in, and what takes an island to another one, on the server:
 // `std/ui/client/router.ts` has the ones of the browser.
 import type { Ctx } from "../web/context.ts";
-import { parametersOf } from "../web/router.ts";
+import { namesOf, parametersOf } from "../web/router.ts";
 import { requestOfComponent } from "./component.ts";
 import { escapedValue } from "./escape.ts";
 import type { TypedHref } from "./href.ts";
@@ -87,8 +88,23 @@ export function usePathname(): () => string {
   return () => path === "" ? "/" : path;
 }
 
+/** The names of the parameters of `pattern`: that of a catch-all keeps its `*`. */
+function parametersIn(pattern: string): string[] {
+  return pattern
+    .split("/")
+    .filter((part) => part.startsWith(":") || part.startsWith("*"))
+    .map((part) => part.startsWith(":") ? part.slice(1) : part);
+}
+
 /** The parameters of the path of `ctx`, each one with its texts. */
 function textsOf(ctx: Ctx): [name: string, text: string][] {
+  if (ctx.pattern$ !== "") {
+    const values = ctx.texts$;
+    return namesOf(parametersIn(ctx.pattern$), values).map((name, place) => [
+      name,
+      elementAt(values, place),
+    ]);
+  }
   const texts: [string, string][] = [];
   for (const [name, value] of Object.entries(ctx.params)) {
     const all: unknown[] = Array.isArray(value) ? value : [value];

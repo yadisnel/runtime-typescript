@@ -14,6 +14,7 @@ mod names;
 mod numbers;
 mod parens;
 mod print;
+mod privates;
 pub mod props;
 mod rename;
 mod stubs;

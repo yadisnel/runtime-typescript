@@ -7,9 +7,9 @@ import { fail } from "./failures.ts";
 import { isChanged } from "./kept.ts";
 import { effect, Mismatch, onCleanup, untrack } from "./signals.ts";
 
-const ELEMENT = 1;
+export const ELEMENT = 1;
 const TEXT = 3;
-const COMMENT = 8;
+export const COMMENT = 8;
 /** The comments around a value. */
 const START = "[";
 const END = "]";

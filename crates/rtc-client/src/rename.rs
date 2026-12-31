@@ -161,7 +161,7 @@ fn is_reserved(text: &str) -> bool {
 }
 
 /// The short name in place `at`.
-fn short(at: usize) -> String {
+pub(crate) fn short(at: usize) -> String {
     let mut out = String::from(char::from(FIRST[at % FIRST.len()]));
     let mut rest = at / FIRST.len();
     while rest > 0 {

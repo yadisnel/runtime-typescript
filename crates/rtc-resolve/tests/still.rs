@@ -16,7 +16,7 @@ fn routed(path: &str, text: &str) -> Router {
     let found = entries(&provider, "/p");
     let graph = build(&provider, &context, &found);
     assert_eq!(graph.diagnostics, []);
-    router(&graph, &found.routes, &found.slots).expect("a router")
+    router(&graph, &found).expect("a router")
 }
 
 /// What the router has against a page, with the text it is about.

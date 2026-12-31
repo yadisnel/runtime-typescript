@@ -1,5 +1,5 @@
 // The client router: it goes from a page to another one without loading what both have.
-import { type Answer, answerOf, prefetch } from "./answers.ts";
+import { type Answer, answerOf, type Asked, prefetch } from "./answers.ts";
 import {
   document,
   type DomElement,
@@ -17,8 +17,8 @@ import { Swap } from "./swap.ts";
 
 /** Where each entry of the history was scrolled to, by its key, in the storage of the tab. */
 const PLACES = "rt-scroll:";
-const HIDDEN =
-  "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+/** Nobody sees it, and it takes no place in the page. */
+const HIDDEN = "position:fixed;clip-path:inset(50%)";
 
 export interface NavigateOptions {
   replace?: boolean;
@@ -28,21 +28,21 @@ export interface NavigateOptions {
 /** What the history keeps of a page of the router. */
 interface Entry {
   readonly rt: string;
+  /** Whether its page intercepts the one of the address. */
+  readonly over?: boolean;
 }
 
 /** How a page takes the place of the one before. */
-interface Change {
+interface Change extends Asked {
   readonly history: "push" | "replace" | "none";
   readonly scroll: "start" | "stay" | "restore";
-  readonly transition: boolean;
-  /** Whether the server is asked again and the islands stay. */
-  readonly isUpdate: boolean;
+  readonly transition?: boolean;
 }
 
 /** What `routing.base_path` of `rt.toml` says, which the script of the runtime has. */
 export const base: string = document.querySelector("script[data-b]")?.getAttribute("data-b") ?? "";
 
-function pathOf({ pathname }: URL): string {
+function pathOf({ pathname }: { readonly pathname: string }): string {
   return pathname.slice(base.length) || "/";
 }
 
@@ -51,8 +51,8 @@ function paramsOfPage(): string {
   return document.querySelector("meta[name=rt-params]")?.getAttribute("content") ?? "";
 }
 
-const [path, setPath] = signal(pathOf(new URL(location.href)));
-const [search, setSearch] = signal(new URL(location.href).search);
+const [path, setPath] = signal(pathOf(location));
+const [search, setSearch] = signal(location.search);
 const [params, setParams] = signal(paramsOfPage());
 
 /** Tells the islands which page there is now. */
@@ -68,6 +68,10 @@ function tell(to: URL): void {
 let entry = "";
 /** The address of the page on the screen, without its hash. */
 let shown = "";
+/** The slot with a page that intercepts another one; empty without it. */
+let slot = "";
+/** The address of the page beside that slot, or of the one on the screen. */
+let under = "";
 /** Counts the changes of page: one that starts ends the ones before. */
 let turn = 0;
 let announcer: DomElement | null = null;
@@ -76,17 +80,32 @@ function without(hash: string): string {
   return hash.split("#", 1)[0] ?? "";
 }
 
-function keep(): void {
-  sessionStorage.setItem(PLACES + entry, `${self.scrollX} ${self.scrollY}`);
+/** Where the page is scrolled to. */
+function placeNow(): string {
+  return `${self.scrollX} ${self.scrollY}`;
 }
 
-/** Gives the entry on the screen a key, which it has already after the page was loaded again. */
-function named(): void {
-  const state = history.state as Entry | null;
-  entry = state?.rt ?? crypto.randomUUID();
-  if (state?.rt === undefined) {
+function keep(): void {
+  sessionStorage.setItem(PLACES + entry, placeNow());
+}
+
+function isOver(): boolean {
+  return (history.state as Entry | null)?.over === true;
+}
+
+/** The key of the entry on the screen, which it has already after the page was loaded again. */
+function keyOf(): string | undefined {
+  return (history.state as Entry | null)?.rt;
+}
+
+/** Gives the entry on the screen a key; whether it had one. */
+function named(): boolean {
+  const key = keyOf();
+  entry = key ?? crypto.randomUUID();
+  if (key === undefined) {
     history.replaceState({ rt: entry }, "", location.href);
   }
+  return key !== undefined;
 }
 
 /** Tells a screen reader which page there is now. */
@@ -101,20 +120,15 @@ function announce(): void {
   announcer.textContent = document.title;
 }
 
-function targetOf(to: URL): DomElement | null {
-  const id = decodeURIComponent(to.hash.slice(1));
-  return id === "" ? null : document.getElementById(id);
-}
-
 function scroll(to: URL, how: Change["scroll"]): void {
   if (how === "stay") {
     return;
   }
   const kept = how === "restore" ? sessionStorage.getItem(PLACES + entry) : null;
-  const target = targetOf(to);
+  const target = document.getElementById(decodeURIComponent(to.hash.slice(1)));
   if (kept !== null) {
-    const [x = "0", y = "0"] = kept.split(" ");
-    self.scrollTo(Number(x), Number(y));
+    const [x = 0, y = 0] = kept.split(" ").map(Number);
+    self.scrollTo(x, y);
   } else if (target !== null) {
     target.scrollIntoView();
   } else {
@@ -134,13 +148,12 @@ function load(to: URL, how: Change["history"]): void {
   }
 }
 
-function enter(to: URL, how: Change["history"]): void {
-  if (how === "push") {
+function enter(to: URL, how: Change["history"], over: boolean): void {
+  const isNew = how === "push";
+  if (isNew) {
     entry = crypto.randomUUID();
-    history.pushState({ rt: entry }, "", to.href);
-  } else if (how === "replace") {
-    history.replaceState({ rt: entry }, "", to.href);
   }
+  history[isNew ? "pushState" : "replaceState"]({ rt: entry, over }, "", to.href);
   // It is of each entry, and the browser would scroll before the page is another one.
   history.scrollRestoration = "manual";
 }
@@ -170,7 +183,7 @@ async function visit(to: URL, change: Change): Promise<void> {
   turn += 1;
   const own = turn;
   const isNow = (): boolean => own === turn;
-  const answer = await answerOf(to, change.isUpdate).catch(() => null);
+  const answer = await answerOf(to, change).catch(() => null);
   if (!isNow()) {
     return;
   }
@@ -181,39 +194,45 @@ async function visit(to: URL, change: Change): Promise<void> {
     return;
   }
   const swap = answer === null || answer.mark === "" ? null : new Swap(answer, watch);
-  const isReady = swap !== null && await swap.prepare();
+  const isReady = await swap?.prepare();
   if (!isNow()) {
     return;
   }
-  if (answer === null || swap === null || !isReady) {
+  if (answer === null || swap === null || isReady !== true) {
     load(to, change.history);
     return;
   }
-  if (change.isUpdate) {
+  if (change.isUpdate === true) {
     // An island that stays is beside what waits, so all of it goes at once.
     await follow(answer, swap, isNow);
     if (isNow()) {
-      swap.update();
+      swap.update(without(to.href) === shown ? "" : slot);
     }
     return;
   }
-  enter(to, change.history);
+  enter(to, change.history, answer.over !== "");
   shown = without(to.href);
+  const isBeside = answer.over === "1";
+  // The page beside the slot is still there.
+  const isClosing = slot !== "" && !isBeside && shown === under;
+  slot = isBeside ? swap.slot : "";
+  under = isBeside ? under : shown;
   await shownBy(
     () => {
-      swap.show();
+      swap.show(!isClosing);
       tell(to);
-      scroll(to, change.scroll);
+      scroll(to, isBeside && change.scroll === "start" ? "stay" : change.scroll);
     },
-    change.transition,
+    change.transition === true || answer.hasTransition,
   );
   announce();
-  const place = [self.scrollX, self.scrollY];
+  if (isClosing) {
+    return;
+  }
+  const place = placeNow();
   await follow(answer, swap, isNow);
   // What came late may be what was on the screen, if the person has not moved since.
-  if (
-    isNow() && change.scroll === "restore" && place[0] === self.scrollX && place[1] === self.scrollY
-  ) {
+  if (isNow() && change.scroll === "restore" && place === placeNow()) {
     scroll(to, "restore");
   }
 }
@@ -223,50 +242,47 @@ function clicked(event: Event): void {
   if (follow === null) {
     return;
   }
-  keep();
   if (follow.to.hash !== "" && without(follow.to.href) === shown) {
     // A place of this page is for the browser.
+    keep();
     return;
   }
   event.preventDefault();
   go(follow).catch(reportError);
 }
 
-async function go({ to, replace, scroll, transition }: Follow): Promise<void> {
+async function go(follow: Follow): Promise<void> {
+  const { to, replace = false, scroll = true, transition = false } = follow;
+  keep();
   const isSame = replace || to.href === location.href;
   await visit(to, {
     history: isSame ? "replace" : "push",
     scroll: scroll ? "start" : "stay",
     transition,
-    isUpdate: false,
   });
 }
 
 function moved(): void {
   // The entry is another one already, and the page is still where it was.
   if (without(location.href) === shown) {
-    const isKnown = (history.state as Entry | null)?.rt !== undefined;
-    named();
-    if (isKnown) {
+    if (named()) {
       scroll(new URL(location.href), "restore");
     }
     return;
   }
   keep();
   named();
-  const change = {
-    history: "none",
-    scroll: "restore",
-    transition: false,
-    isUpdate: false,
-  } as const;
+  const change = { history: "none", scroll: "restore", isPlain: !isOver() } as const;
   visit(new URL(location.href), change).catch(reportError);
 }
 
 /** Follows the links of the page. */
 export function start(): void {
-  named();
+  // A page that is loaded is always that of the address.
+  entry = keyOf() ?? crypto.randomUUID();
+  history.replaceState({ rt: entry }, "", location.href);
   shown = without(location.href);
+  under = shown;
   document.addEventListener("click", clicked);
   self.addEventListener("popstate", moved);
   self.addEventListener("pagehide", () => {
@@ -275,11 +291,7 @@ export function start(): void {
     history.scrollRestoration = "auto";
   });
   soft.router = {
-    go: (url) => {
-      keep();
-      const to = new URL(url, location.href);
-      go({ to, replace: false, scroll: true, transition: false }).catch(reportError);
-    },
+    go: (url) => go({ to: new URL(url, location.href) }).catch(reportError),
     refresh: () => refresh().catch(reportError),
   };
   watch(document);
@@ -288,8 +300,11 @@ export function start(): void {
 
 /** Asks again for the page on the screen, whose islands stay. */
 export async function refresh(): Promise<void> {
-  const change = { history: "none", scroll: "stay", transition: false, isUpdate: true } as const;
-  await visit(new URL(location.href), change);
+  const change = { history: "none", scroll: "stay", isUpdate: true } as const;
+  if (slot !== "") {
+    await visit(new URL(under), { ...change, isPlain: true });
+  }
+  await visit(new URL(location.href), { ...change, isPlain: !isOver() });
 }
 
 export interface Router {
@@ -305,10 +320,7 @@ function addressOf(href: string): URL {
 }
 
 const router: Router = {
-  async navigate(href, { replace = false, scroll = true } = {}) {
-    keep();
-    await go({ to: addressOf(href), replace, scroll, transition: false });
-  },
+  navigate: (href, options) => go({ ...options, to: addressOf(href) }),
   back: () => history.go(-1),
   forward: () => history.go(1),
   refresh,

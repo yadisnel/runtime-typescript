@@ -1,0 +1,9 @@
+error[route::intercept]: no page has the address `/photo/:id`, which a full load shows
+ --> src/routes/feed/@modal/(..)photo/[id].tsx:1:1
+  |
+1 | import type { Ctx } from "rt:http";
+  | ^
+  |
+  = help: Put the folder beside the `_layout.tsx` that shows the page, and write the page of the address too.
+
+1 error

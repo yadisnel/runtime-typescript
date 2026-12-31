@@ -1,7 +1,7 @@
 //! The middleware around each route: a `middleware.ts` covers the files of its folder and of those below.
 
 use crate::route_tree::{Node, Tree};
-use crate::routes::{folder_pattern, host, is_group};
+use crate::routes::{above, folder_pattern, host, is_group};
 
 /// The folder of the routes, with the `/` after it.
 const ROUTES: &str = "src/routes/";
@@ -37,14 +37,16 @@ impl Step {
         &self.folder
     }
 
-    /// The host and the pattern of the paths that it covers when they have no route. A folder with a group in its path
-    /// has none, for the URL does not say that it is there. Neither has one of a catch-all, nor `src`, which is around all
+    /// The host and the pattern of the paths that it covers when they have no route. A folder with a group or an
+    /// intercepting one in its path has none, for the URL does not say that it is there. Neither has one of a catch-all, nor `src`, which is around all
     /// the others.
     fn pattern(&self) -> Option<(Option<String>, String)> {
         let folder = self.folder.strip_prefix(ROUTES)?;
         let host = host(folder);
         let folder = host.and_then(|_| folder.split_once('/')).map_or(folder, |(_, folder)| folder);
-        let is_seen = |part: &str| !is_group(part) && !part.starts_with("[...") && !part.starts_with("[[...");
+        let is_seen = |part: &str| {
+            !is_group(part) && above(part).is_none() && !part.starts_with("[...") && !part.starts_with("[[...")
+        };
         folder.split('/').all(is_seen).then(|| (host.map(str::to_owned), folder_pattern(folder)))
     }
 }

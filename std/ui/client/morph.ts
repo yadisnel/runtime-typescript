@@ -1,20 +1,16 @@
 // Makes a part of the page say what the server says of it now, without touching what is the same (`refresh`).
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
-import { release } from "./hydrate.ts";
+import { ELEMENT } from "./elements.ts";
+import { MODULE, PROPS, release, TAG } from "./hydrate.ts";
 import type { Part } from "./marks.ts";
-
-const ELEMENT = 1;
-const ISLAND = "rt-island";
-/** What an island is, and its props. */
-const OF_ISLAND = ["data-i", "data-p"];
 
 /** Whether `node` may become `wanted`. */
 function isAlike(node: DomNode, wanted: DomNode): boolean {
-  if (node.nodeType !== wanted.nodeType || node.nodeType !== ELEMENT) {
+  if (node.nodeType !== ELEMENT || wanted.nodeType !== ELEMENT) {
     return node.nodeType === wanted.nodeType;
   }
   const [one, other] = [node as DomElement, wanted as DomElement];
-  const names = one.localName === ISLAND ? OF_ISLAND : ["id"];
+  const names = one.localName === TAG ? [MODULE, PROPS] : ["id"];
   return one.localName === other.localName &&
     names.every((name) => one.getAttribute(name) === other.getAttribute(name));
 }
@@ -54,7 +50,7 @@ function follow(
         if (text.data !== other.data) {
           text.data = other.data;
         }
-      } else if ((node as DomElement).localName !== ISLAND) {
+      } else if ((node as DomElement).localName !== TAG) {
         become(node as DomElement, wanted as DomElement);
         follow(node, [node.firstChild, null], [wanted.firstChild, null], enter);
       }
@@ -66,7 +62,7 @@ function follow(
     const next = node.nextSibling;
     if (node.nodeType === ELEMENT) {
       const gone = node as DomElement;
-      [gone, ...gone.querySelectorAll(ISLAND)].forEach(release);
+      [gone, ...gone.querySelectorAll(TAG)].forEach(release);
     }
     parent.removeChild(node);
     node = next;

@@ -14,8 +14,16 @@ async function shown<P extends object>(url: string, params: P): Promise<string> 
   }
 }
 
+/** The same for a request that the router has found the route of, where only the page has the parameters with their types. */
+async function routed(url: string, pattern: string, texts: string[]): Promise<string> {
+  const ctx = Ctx.of(new Request(url), {});
+  ctx.route$(pattern, texts);
+  return await page(ctx);
+}
+
 export async function run(): Promise<string> {
   const lines = [
+    await routed("https://a.example/teams/red/7", "/teams/:team/:id", ["red", "7"]),
     await shown("https://a.example/teams/red%20one/7?page=2&tag=a&tag=b", { team: "red one", id: "7" }),
     await shown("https://a.example/teams/x/8", { team: "a&b=c", id: "8" }),
     await shown("https://a.example/teams/x/8?page=many", { team: "x", id: "8" }),
