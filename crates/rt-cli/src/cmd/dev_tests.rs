@@ -1,3 +1,4 @@
+use std::net::Ipv4Addr;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::Path;
 use std::process::ExitStatus;
@@ -34,7 +35,7 @@ fn the_program_runs_as_the_command_line_says() {
 
 #[test]
 fn the_url_is_one_that_a_browser_can_open() {
-    let of = |host: &str| url((host.parse().expect("an address"), 80));
+    let of = |host: &str| url((host.parse().expect("an address"), 80, String::new()));
     for host in ["0.0.0.0", "::", "127.0.0.1", "::1"] {
         assert_eq!(of(host), "http://localhost:80/");
     }
@@ -44,6 +45,8 @@ fn the_url_is_one_that_a_browser_can_open() {
     );
     let given = place(&invocation("dev -C /nowhere --port 81 --host 192.0.2.1"));
     assert_eq!(url(given), "http://192.0.2.1:81/");
+    // Under a base, the root of the server is no page.
+    assert_eq!(url((Ipv4Addr::LOCALHOST.into(), 80, "/app".to_owned())), "http://localhost:80/app/");
 }
 
 #[test]
@@ -72,8 +75,11 @@ fn each_diagnostic_has_the_text_of_the_terminal() {
 #[test]
 fn what_the_program_reads_at_its_start_starts_it_again() {
     let read = ["/app/rt.config.toml", "/app/rt.config.development.toml", "/app/migrations/0001_users.up.sql"];
-    assert!(read.iter().all(|path| is_read(Path::new(path))));
-    assert!(!["/app/src/main.ts", "/app/rt.toml", "/app/assets/a.css"].iter().any(|path| is_read(Path::new(path))));
+    assert!(read.iter().all(|path| is_read(Path::new("/app"), Path::new(path))));
+    let not_read = ["/app/src/main.ts", "/app/rt.toml", "/app/assets/a.css", "/app/src/migrations/one.ts"];
+    assert!(!not_read.iter().any(|path| is_read(Path::new("/app"), Path::new(path))));
+    // The folder of the project may be in one with that name.
+    assert!(!is_read(Path::new("/migrations/app"), Path::new("/migrations/app/src/main.ts")));
 }
 
 #[test]

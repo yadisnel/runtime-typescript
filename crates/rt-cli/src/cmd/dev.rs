@@ -167,6 +167,8 @@ struct Session<'a> {
     hub: Hub,
     processes: Processes,
     changes: Changes,
+    /// The folder of the project.
+    project: PathBuf,
     /// The executable of the process that serves.
     serves: Stamp,
     /// What its pages have.
@@ -188,7 +190,8 @@ impl<'a> Session<'a> {
         let hub = folder.and_then(|folder| Ok((Hub::new(&folder.hub(), !invocation.has("--no-reload"))?, folder)));
         let failed = |error| Output::error(&format!("cannot make the sockets of `rt dev`: {error}"), exit::ENVIRONMENT);
         let (hub, folder) = hub.map_err(failed)?;
-        let options = Options { project: folders.first().cloned(), ..options(invocation)? };
+        let project = folders.first().cloned().unwrap_or_default();
+        let options = Options { project: Some(project.clone()), ..options(invocation)? };
         let processes = Processes::new(folder, options);
         let (changes, opens) = (Changes::new(folders), invocation.has("--open"));
         Ok(Self {
@@ -196,6 +199,7 @@ impl<'a> Session<'a> {
             hub,
             processes,
             changes,
+            project,
             serves: None,
             pages: Pages::default(),
             pending: Vec::new(),
@@ -249,7 +253,10 @@ impl<'a> Session<'a> {
         };
         let _ = made.output.print();
         let executable = stamp(&made.executable);
-        if executable == self.serves && self.processes.is_serving() && !changed.iter().any(|path| is_read(path)) {
+        if executable == self.serves
+            && self.processes.is_serving()
+            && !changed.iter().any(|path| is_read(&self.project, path))
+        {
             // A change of the program that came while the one before was built went in the same executable.
             let late = self.kept.take_if(|_| !self.pending.iter().all(|path| self.pages.takes(path)));
             late.map_or_else(|| self.hub.unchanged(), |build| self.hub.serves(build));
@@ -317,10 +324,10 @@ impl<'a> Session<'a> {
     }
 }
 
-/// Whether the program reads `path` when it starts.
-fn is_read(path: &Path) -> bool {
-    let path = path.to_string_lossy();
-    READ_AT_START.iter().any(|name| path.contains(&format!("/{name}")))
+/// Whether the program of `project` reads `path` when it starts.
+fn is_read(project: &Path, path: &Path) -> bool {
+    let inside = path.strip_prefix(project).unwrap_or(path).to_string_lossy();
+    READ_AT_START.iter().any(|name| inside.starts_with(name))
 }
 
 fn options(invocation: &Invocation) -> Result<Options, Output> {
@@ -351,25 +358,27 @@ fn told(status: ExitStatus) -> String {
     }
 }
 
-/// Where the program listens.
-fn place(invocation: &Invocation) -> (IpAddr, u16) {
+/// Where the program listens, and the path that its routes start with.
+fn place(invocation: &Invocation) -> (IpAddr, u16, String) {
     let manifest = project(invocation).ok().map(|project| project.manifest);
     let host = manifest.as_ref().and_then(|manifest| manifest.text("server.hostname").parse().ok());
     let port = manifest.as_ref().and_then(|manifest| manifest.number("server.port")?.try_into().ok());
+    let base = manifest.as_ref().map(|manifest| manifest.text("routing.base_path").to_owned()).unwrap_or_default();
     let given = |name| invocation.value(name);
     let variable = std::env::var(PORT_VARIABLE).ok().and_then(|port| port.parse().ok());
     (
         given("--host").and_then(|host| host.parse().ok()).or(host).unwrap_or(address::DEFAULT.ip()),
         given("--port").and_then(|port| port.parse().ok()).or(variable).or(port).unwrap_or(address::DEFAULT.port()),
+        base,
     )
 }
 
 /// Where the browser finds a program that listens on `host`: at this machine when that is all its addresses.
-fn url((host, port): (IpAddr, u16)) -> String {
+fn url((host, port, base): (IpAddr, u16, String)) -> String {
     match host {
-        host if host.is_unspecified() || host.is_loopback() => format!("http://localhost:{port}/"),
-        IpAddr::V6(host) => format!("http://[{host}]:{port}/"),
-        IpAddr::V4(host) => format!("http://{host}:{port}/"),
+        host if host.is_unspecified() || host.is_loopback() => format!("http://localhost:{port}{base}/"),
+        IpAddr::V6(host) => format!("http://[{host}]:{port}{base}/"),
+        IpAddr::V4(host) => format!("http://{host}:{port}{base}/"),
     }
 }
 
