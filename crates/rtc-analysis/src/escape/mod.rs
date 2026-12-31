@@ -158,8 +158,8 @@ pub fn analyze_following(
     };
     down.start(reach, handlers, &facts);
     down.run();
-    // A function nothing here calls is called by native code.
-    for id in &reach.functions {
+    // A function nothing here calls is called by native code. Those that it calls come after it: they have a caller.
+    for id in order.functions.iter().rev().filter(|id| reach.functions.contains(id)) {
         if !down.contexts.contains_key(id) {
             down.any_caller(*id);
             down.run();

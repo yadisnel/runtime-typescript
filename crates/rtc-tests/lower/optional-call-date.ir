@@ -1148,7 +1148,7 @@ block0:
     v7 = strconst "0" span(166:52)
     v8 = iconst.i1 0 span(166:57)
     v9 = uext.i8 v8 span(166:10)
-    v10 = iconst.i8 0
+    v10 = iconst.i8 1
     v11 = call_runtime rt_string_pad(v5, v6, v7, v9, v10)
     return v11 span(166:3)
 }
@@ -1763,10 +1763,10 @@ block2:
     v4 = call @"rt:lang/date.ts#toLocal"(v2) span(405:40)
     v5 = call @"rt:lang/date.ts#dateText"(v4) span(405:31)
     v6 = strconst " " span(405:28)
-    v7 = iconst.i8 1
+    v7 = iconst.i8 0
     v8 = call_runtime rt_string_concat(v5, v6, v7)
     v9 = call @"rt:lang/date.ts#timeText"(v2) span(405:58)
-    v10 = iconst.i8 1 span(405:28)
+    v10 = iconst.i8 0 span(405:28)
     v11 = call_runtime rt_string_concat(v8, v9, v10)
     jump block4(v11) span(405:12)
 block3:
