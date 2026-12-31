@@ -665,7 +665,9 @@ export function bigintElement<U>(value: U): bigint {
   if (typeof value === "boolean") {
     return value ? 1n : 0n;
   }
-  if (typeof value === "number" || typeof value === "symbol" || value === undefined || value === null) {
+  if (
+    typeof value === "number" || typeof value === "symbol" || value === undefined || value === null
+  ) {
     throw new TypeError(`Cannot convert ${String(value)} to a BigInt`);
   }
   // A sum with a text asks an object for its primitive value.
