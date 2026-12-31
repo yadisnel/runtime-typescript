@@ -1,31 +1,18 @@
-//! Who traces a process, from the text that Linux gives of it.
+//! Whether a debugger traces the process: what the runtime says, and nothing before it does.
 
-use rt_abi::debugger::has_tracer;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use rt_abi::debugger::set_traced;
 use rt_abi::entry::rt_debugger_attached;
 
-/// The first lines of `/proc/self/status`, with the process that traces it.
-fn status(tracer: &str) -> String {
-    format!(
-        "Name:\tapp\nUmask:\t0022\nState:\tR (running)\nPid:\t41\nPPid:\t7\nTracerPid:\t{tracer}\nUid:\t0\t0\t0\t0\n"
-    )
-}
+static IS_TRACED: AtomicBool = AtomicBool::new(false);
 
 #[test]
-fn a_process_has_a_tracer_when_its_status_names_one() {
-    assert!(has_tracer(&status("7")));
-    assert!(!has_tracer(&status("0")));
-}
-
-#[test]
-fn a_status_that_does_not_say_it_has_none() {
-    for text in ["", "Name:\tapp\nPid:\t41\n", &status(""), &status("many")] {
-        assert!(!has_tracer(text), "{text}");
+fn a_debugger_is_there_while_the_runtime_says_so() {
+    assert!(!rt_debugger_attached(), "nobody has said it");
+    set_traced(|| IS_TRACED.load(Ordering::Relaxed));
+    for is_traced in [true, false] {
+        IS_TRACED.store(is_traced, Ordering::Relaxed);
+        assert_eq!(rt_debugger_attached(), is_traced);
     }
-    // The name of a program is its own text.
-    assert!(!has_tracer(&status("0").replace("app", "TracerPid:\t7")));
-}
-
-#[test]
-fn nothing_traces_this_test() {
-    assert!(!rt_debugger_attached());
 }

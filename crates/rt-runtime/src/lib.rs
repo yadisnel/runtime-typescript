@@ -20,6 +20,7 @@ mod blocking;
 #[cfg(target_os = "linux")]
 pub mod calls;
 pub mod cores;
+pub mod debugger;
 #[cfg(target_os = "linux")]
 mod figures;
 pub mod handover;

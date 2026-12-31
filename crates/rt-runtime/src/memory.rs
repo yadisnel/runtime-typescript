@@ -133,6 +133,7 @@ pub fn use_collector() {
     rt_abi::time_entry::set_clocks(rt_abi::time_entry::Clocks { now, monotonic });
     rt_abi::rejection::set_report(unhandled);
     rt_abi::preempt::set_yield(crate::turns::leave);
+    rt_abi::debugger::set_traced(crate::debugger::is_attached);
     crate::timers::install();
     crate::jobs::install();
     crate::smp::install();
