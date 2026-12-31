@@ -17,7 +17,7 @@ export class Users {
 fn checked(rows: &QueryRows) -> Checked {
     let file = File { name: "main.ts", text: TEXT };
     let module = parse_file(TEXT.as_bytes(), FileKind::Ts).program;
-    check_queried(vec![Linked { file, module, imports: HashMap::new() }], "", None, rows)
+    check_queried(vec![Linked { file, module, imports: HashMap::new() }], "", None, rows, vec![0])
 }
 
 #[test]

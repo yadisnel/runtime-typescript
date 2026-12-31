@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_swc::ast::{Ident, Stmt};
 use rtc_swc::common::Span;
+use rtc_syntax::order::Order;
 
 use crate::names::{self, binding};
 use crate::unit::{Item, Key, Loader, Source, Unit, loads};
@@ -20,6 +21,8 @@ pub(crate) struct Chunk {
     pub files: Vec<(usize, usize)>,
     /// The variables that it takes from each other chunk, by its index: all of them are before this one.
     pub imports: BTreeMap<usize, BTreeSet<u32>>,
+    /// The chunks of `imports` in the order in which they run.
+    pub before: Vec<usize>,
     /// The chunks that its code loads with `import()`, which may be any of them.
     pub loads: BTreeSet<usize>,
     /// The variables that others take, each with the name that it has for them.
@@ -562,7 +565,31 @@ impl<'p, 'r> Linker<'p, 'r> {
                 chunk.stmts.push(stmt);
             }
         }
+        chunk.before = self.before(units, of_unit, &chunk.imports);
         chunk
+    }
+
+    /// The chunks of `imports`, which those of `units` take, in the order in which the modules of the program run: two
+    /// that load others may ask for the same ones in another order. The runtime and what else no module names go first.
+    fn before(
+        &self,
+        units: &[usize],
+        of_unit: &HashMap<usize, usize>,
+        imports: &BTreeMap<usize, BTreeSet<u32>>,
+    ) -> Vec<usize> {
+        let program = self.loader.program;
+        let after = |file: usize| program.module(file).map(|module| module.runs_after.clone()).unwrap_or_default();
+        let mut order = Order::default();
+        for unit in units {
+            if let Key::Program(file) = self.units[*unit].key {
+                order.add(file, &after);
+            }
+        }
+        let chunk_of = |file: &usize| of_unit.get(self.by_key.get(&self.loader.key_of(*file))?).copied();
+        let mut seen = HashSet::new();
+        let named = order.modules().iter().filter_map(chunk_of);
+        let named: Vec<usize> = named.filter(|chunk| imports.contains_key(chunk) && seen.insert(*chunk)).collect();
+        imports.keys().copied().filter(|chunk| !named.contains(chunk)).chain(named.iter().copied()).collect()
     }
 }
 

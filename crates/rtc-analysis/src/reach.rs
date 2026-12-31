@@ -145,15 +145,9 @@ fn exported(model: &Model<'_>, (module, name): (&str, &str)) -> Option<SymbolId>
 
 impl Walk<'_, '_> {
     fn start(&mut self, exports: &[(usize, String)]) {
-        let mut files = self.model.program.entries.clone();
-        let mut seen = BTreeSet::new();
-        while let Some(file) = files.pop() {
-            if seen.insert(file)
-                && let Some(module) = self.model.program.module(file)
-            {
-                files.extend(module.runs_after());
-                self.function(self.model.modules[&file]);
-            }
+        let program = self.model.program;
+        for module in program.modules.iter().filter(|module| program.runs(module.file)) {
+            self.function(self.model.modules[&module.file]);
         }
         for (file, name) in exports {
             if let Some(symbol) = self.model.export(*file, name) {

@@ -80,7 +80,7 @@ pub(crate) fn change(program: &mut Program, modules: &mut [ModuleIr]) {
         let mut uses = Uses { program, file, known, places, carried, in_place, made, files };
         change_module(&mut module.ast, &mut uses);
         let files = uses.files;
-        module.needs(files);
+        module.keeps(files);
     }
 }
 

@@ -2,13 +2,13 @@
 //! the module exports. The program of the server has the islands too, and there a function that loads a module only throws:
 //! nobody calls it, and what it does with the module needs no code. The module runs in no server.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::HashMap;
 
 use rtc_swc::ast::{
     ArrowFunctionBody, CallExpr, Callee, Class, Expr, Function, FunctionBody, Module, ReturnStmt, Stmt,
 };
 use rtc_swc::common::Span;
-use rtc_syntax::imports::{ImportKind, import_calls, import_source, imports};
+use rtc_syntax::imports::{import_calls, import_source};
 use rtc_syntax::walk::{Visit, walk_expr};
 use rtc_syntax::walk_mut::{Change, change_module, change_within};
 
@@ -17,8 +17,6 @@ use crate::intern::{TypeId, well_known};
 use crate::ir::{ModuleIr, Program};
 use crate::jsx_calls::ELEMENTS;
 use crate::jsx_tree::Tree;
-use crate::lang::is_core;
-use crate::library::ERRORS_NAME;
 use crate::links::Links;
 
 /// The function of [`ELEMENTS`] that throws, and its name in the code that calls it, which no program writes.
@@ -53,11 +51,8 @@ impl Checker {
         self.name_symbol(CALLED, symbol);
         self.check_expr(&made, None);
         self.pop_scope();
-        let file = self.file;
-        if !self.modules[file].imports.contains(&module) {
-            self.modules[file].imports.push(module);
-        }
-        self.declared.elements.calls.insert((file, span), made);
+        self.needs(module);
+        self.declared.elements.calls.insert((self.file, span), made);
     }
 }
 
@@ -65,60 +60,6 @@ impl Checker {
 pub(crate) fn loaded(links: &Links, file: usize, ast: &Module) -> Vec<(Span, usize)> {
     let sources = import_calls(ast).into_iter().filter_map(import_source);
     sources.filter_map(|src| Some((src.span, links.target(file, &src.value.to_string_lossy())?))).collect()
-}
-
-/// The files that the module `file` imports only for their types.
-pub(crate) fn only_typed(links: &Links, file: usize, ast: &Module) -> Vec<usize> {
-    let all = imports(ast);
-    let of = |kind: ImportKind| {
-        let some = all.iter().filter(move |import| import.kind == kind);
-        some.filter_map(|import| links.target(file, &import.specifier)).collect::<BTreeSet<usize>>()
-    };
-    of(ImportKind::Type).difference(&of(ImportKind::Value)).copied().collect()
-}
-
-/// The files of `modules`, in the order of their files, that no server runs: those that only imports of types and calls
-/// of `import()` lead to. The code that the compiler writes reads the modules of the language, which always run.
-pub(crate) fn asleep(modules: &[ModuleIr]) -> BTreeSet<usize> {
-    if modules.iter().all(|module| module.loads.is_empty() && module.only_typed.is_empty()) {
-        return BTreeSet::new();
-    }
-    let by_file: HashMap<usize, &ModuleIr> = modules.iter().map(|module| (module.file, module)).collect();
-    let all = |module: &ModuleIr| -> Vec<usize> { module.leads().collect() };
-    let run = |module: &ModuleIr| -> Vec<usize> { module.runs_after().collect() };
-    let named: HashSet<usize> = modules.iter().flat_map(all).collect();
-    // A circle that nothing leads to starts at its first file.
-    let (first, others): (Vec<usize>, Vec<usize>) =
-        modules.iter().map(|module| module.file).partition(|file| !named.contains(file));
-    let (mut starts, mut seen) = (Vec::new(), HashSet::new());
-    for file in first.into_iter().chain(others) {
-        if !seen.contains(&file) {
-            starts.push(file);
-            reach(&by_file, &all, file, &mut seen);
-        }
-    }
-    let of_language = modules.iter().filter(|module| is_core(&module.name) || module.name == ERRORS_NAME);
-    starts.extend(of_language.map(|module| module.file));
-    let mut runs = HashSet::new();
-    for file in starts {
-        reach(&by_file, &run, file, &mut runs);
-    }
-    modules.iter().map(|module| module.file).filter(|file| !runs.contains(file)).collect()
-}
-
-/// Adds to `seen` the file `from` and those that `next` leads to from it.
-fn reach(
-    modules: &HashMap<usize, &ModuleIr>,
-    next: &dyn Fn(&ModuleIr) -> Vec<usize>,
-    from: usize,
-    seen: &mut HashSet<usize>,
-) {
-    let mut pending = vec![from];
-    while let Some(file) = pending.pop() {
-        if seen.insert(file) {
-            pending.extend(modules.get(&file).into_iter().flat_map(|module| next(module)));
-        }
-    }
 }
 
 /// Makes each function that loads a module one that only throws.

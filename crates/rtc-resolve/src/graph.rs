@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use rtc_swc::ast::{Decl, Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleItem, Pat};
 use rtc_swc::common::BytePos;
 use rtc_syntax::imports::{Import, ImportKind, imports};
+use rtc_syntax::order::Order;
 use rtc_syntax::parse::{FileKind, Parsed, parse_file};
 
 use crate::assets;
@@ -381,27 +382,13 @@ fn value_targets(module: &GraphModule) -> impl Iterator<Item = usize> + '_ {
     module.imports.iter().filter(|e| e.kind == ImportKind::Value).filter_map(|e| e.target)
 }
 
-/// ECMAScript's order: depth first from each entry point, a module after the modules it imports.
+/// The modules that the entry points reach, in the order in which they run.
 fn post_order(graph: &Graph) -> Vec<usize> {
-    let mut seen = vec![false; graph.modules.len()];
-    let mut order = Vec::new();
+    let mut order = Order::default();
     for &entry in &graph.entries {
-        if seen[entry] {
-            continue;
-        }
-        seen[entry] = true;
-        let mut stack = vec![(entry, value_targets(&graph.modules[entry]).collect::<Vec<_>>().into_iter())];
-        while let Some((id, next)) = stack.last_mut() {
-            if let Some(child) = next.find(|t| !seen[*t]) {
-                seen[child] = true;
-                stack.push((child, value_targets(&graph.modules[child]).collect::<Vec<_>>().into_iter()));
-            } else {
-                order.push(*id);
-                stack.pop();
-            }
-        }
+        order.add(entry, &|id| value_targets(&graph.modules[id]).collect());
     }
-    order
+    order.modules().to_vec()
 }
 
 /// The groups of modules that import each other (Tarjan's strongly connected components over value imports).

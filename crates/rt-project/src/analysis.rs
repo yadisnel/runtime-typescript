@@ -524,7 +524,8 @@ fn check(graph: &mut Graph, sources: &[Source], router: Option<Router>, rows: &Q
         })
         .collect();
     let router = router.map(|router| typed_router(router, &place));
-    let mut checked = check_queried(program, RT_ENV, router.as_ref(), rows);
+    let order = graph.order.iter().filter_map(|id| place.get(id).copied()).collect();
+    let mut checked = check_queried(program, RT_ENV, router.as_ref(), rows, order);
     // What comes after the checker says where a module is in the project.
     // The module of the error classes, which the checker adds after them, has its own name.
     for module in &mut checked.program.modules {

@@ -41,9 +41,10 @@ pub(crate) fn chunk(
         privates::shorten(&mut module);
     }
     parens::write(&mut module);
-    let imports = chunk.imports.iter().map(|(from, numbers)| {
-        let specifiers =
-            numbers.iter().filter_map(|number| Some(import(exports[*from].get(number)?, names.get(number)?)));
+    let imports = chunk.before.iter().map(|from| {
+        let specifiers = chunk.imports[from]
+            .iter()
+            .filter_map(|number| Some(import(exports[*from].get(number)?, names.get(number)?)));
         import_from(&served[*from], specifiers.collect())
     });
     let imports: Vec<ModuleItem> = imports.collect();

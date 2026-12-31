@@ -1,117 +1,3 @@
-module "trace.ts"
-file "trace.ts"
-global 0 @trace.ts#trace: array<str>
-
-fn @trace.ts#note(v0: str) -> f64 span(trace.ts:3:8) {
-    local what v0
-block0:
-    v1 = load_global 0 span(4:3)
-    array_push.barrier v1, v0 span(4:9)
-    v2 = array_len v1
-    v3 = sitof.f64 v2
-    v4 = load_global 0 span(5:10)
-    v5 = array_len v4 span(5:16)
-    v6 = sitof.f64 v5
-    return v6 span(5:3)
-}
-
-fn @trace.ts#@init() -> void span(trace.ts:1:1) {
-block0:
-    v0 = iconst.i64 0 span(1:32)
-    v1 = alloc_heap array<str>, v0
-    store_global 0, v1 span(1:8)
-    return span(1:1)
-}
-module "settings.ts"
-file "settings.ts"
-global 0 @settings.ts#place: f64
-declare @trace.ts#note(str) -> f64
-runtime rt_string_concat(str, str, i8) -> str safepoint
-
-fn @settings.ts#read(v0: str) -> promise<str> async.heap.heap span(settings.ts:3:8) {
-    local name v0
-block0:
-    v1 = strconst "read " span(4:8)
-    v2 = iconst.i8 0
-    v3 = call_runtime rt_string_concat(v1, v0, v2)
-    v4 = call @trace.ts#note(v3) span(4:3)
-    v5 = promise_new.heap void span(5:3)
-    promise_resolve v5
-    suspend v5, block1
-block1:
-    v6 = strconst " is read" span(6:17)
-    v7 = iconst.i8 0 span(6:10)
-    v8 = call_runtime rt_string_concat(v0, v6, v7)
-    return v8 span(6:3)
-}
-
-fn @settings.ts#@init() -> void span(settings.ts:1:1) {
-block0:
-    v0 = strconst "settings" span(9:27)
-    v1 = call @trace.ts#note(v0) span(9:22)
-    store_global 0, v1 span(9:8)
-    return span(1:1)
-}
-module "rt:lang/native.ts"
-file "rt:lang/native.ts"
-
-fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
-block0:
-    return
-}
-module "rt:lang/math.ts"
-file "rt:lang/math.ts"
-
-fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
-block0:
-    return
-}
-module "rt:lang/symbol.ts"
-file "rt:lang/symbol.ts"
-shape 0 "@symbol" { description: union<0> }
-union 0 = str | undefined
-runtime rt_cast_fail(str) -> void safepoint
-runtime rt_string_concat(str, str, i8) -> str safepoint
-
-fn @"rt:lang/symbol.ts#toString"(v0: symbol) -> str span("rt:lang/symbol.ts":3:8) {
-    local self v0
-block0:
-    v1 = strconst "Symbol(" span(4:10)
-    v2 = cast.ptr v0 span(4:25)
-    v3 = cast.struct<0> v2
-    v4 = load_field v3, 0
-    v5 = union_tag v4 span(4:20)
-    v6 = iconst.i32 1
-    v7 = icmp.eq v5, v6
-    branch v7, block1, block2
-block1:
-    v8 = strconst "" span(4:40)
-    jump block3(v8) span(4:20)
-block2:
-    v9 = union_tag v4
-    v10 = iconst.i32 1
-    v11 = icmp.eq v9, v10
-    branch v11, block4, block5
-block3(v12: str):
-    v13 = iconst.i8 1 span(4:10)
-    v14 = call_runtime rt_string_concat(v1, v12, v13)
-    v15 = strconst ")"
-    v16 = iconst.i8 1
-    v17 = call_runtime rt_string_concat(v14, v15, v16)
-    return v17 span(4:3)
-block4:
-    v18 = strconst "string" span(4:20)
-    call_runtime rt_cast_fail(v18)
-    unreachable
-block5:
-    v19 = union_payload v4, 0
-    jump block3(v19)
-}
-
-fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
-block0:
-    return
-}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -265,6 +151,120 @@ block12(v20: str):
 }
 
 fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
+block0:
+    return
+}
+module "trace.ts"
+file "trace.ts"
+global 0 @trace.ts#trace: array<str>
+
+fn @trace.ts#note(v0: str) -> f64 span(trace.ts:3:8) {
+    local what v0
+block0:
+    v1 = load_global 0 span(4:3)
+    array_push.barrier v1, v0 span(4:9)
+    v2 = array_len v1
+    v3 = sitof.f64 v2
+    v4 = load_global 0 span(5:10)
+    v5 = array_len v4 span(5:16)
+    v6 = sitof.f64 v5
+    return v6 span(5:3)
+}
+
+fn @trace.ts#@init() -> void span(trace.ts:1:1) {
+block0:
+    v0 = iconst.i64 0 span(1:32)
+    v1 = alloc_heap array<str>, v0
+    store_global 0, v1 span(1:8)
+    return span(1:1)
+}
+module "settings.ts"
+file "settings.ts"
+global 0 @settings.ts#place: f64
+declare @trace.ts#note(str) -> f64
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @settings.ts#read(v0: str) -> promise<str> async.heap.heap span(settings.ts:3:8) {
+    local name v0
+block0:
+    v1 = strconst "read " span(4:8)
+    v2 = iconst.i8 0
+    v3 = call_runtime rt_string_concat(v1, v0, v2)
+    v4 = call @trace.ts#note(v3) span(4:3)
+    v5 = promise_new.heap void span(5:3)
+    promise_resolve v5
+    suspend v5, block1
+block1:
+    v6 = strconst " is read" span(6:17)
+    v7 = iconst.i8 0 span(6:10)
+    v8 = call_runtime rt_string_concat(v0, v6, v7)
+    return v8 span(6:3)
+}
+
+fn @settings.ts#@init() -> void span(settings.ts:1:1) {
+block0:
+    v0 = strconst "settings" span(9:27)
+    v1 = call @trace.ts#note(v0) span(9:22)
+    store_global 0, v1 span(9:8)
+    return span(1:1)
+}
+module "rt:lang/native.ts"
+file "rt:lang/native.ts"
+
+fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/math.ts"
+file "rt:lang/math.ts"
+
+fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/symbol.ts"
+file "rt:lang/symbol.ts"
+shape 0 "@symbol" { description: union<0> }
+union 0 = str | undefined
+runtime rt_cast_fail(str) -> void safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @"rt:lang/symbol.ts#toString"(v0: symbol) -> str span("rt:lang/symbol.ts":3:8) {
+    local self v0
+block0:
+    v1 = strconst "Symbol(" span(4:10)
+    v2 = cast.ptr v0 span(4:25)
+    v3 = cast.struct<0> v2
+    v4 = load_field v3, 0
+    v5 = union_tag v4 span(4:20)
+    v6 = iconst.i32 1
+    v7 = icmp.eq v5, v6
+    branch v7, block1, block2
+block1:
+    v8 = strconst "" span(4:40)
+    jump block3(v8) span(4:20)
+block2:
+    v9 = union_tag v4
+    v10 = iconst.i32 1
+    v11 = icmp.eq v9, v10
+    branch v11, block4, block5
+block3(v12: str):
+    v13 = iconst.i8 1 span(4:10)
+    v14 = call_runtime rt_string_concat(v1, v12, v13)
+    v15 = strconst ")"
+    v16 = iconst.i8 1
+    v17 = call_runtime rt_string_concat(v14, v15, v16)
+    return v17 span(4:3)
+block4:
+    v18 = strconst "string" span(4:20)
+    call_runtime rt_cast_fail(v18)
+    unreachable
+block5:
+    v19 = union_payload v4, 0
+    jump block3(v19)
+}
+
+fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
 block0:
     return
 }
@@ -800,12 +800,12 @@ block36:
 }
 module "rt:start"
 file "rt:start"
+declare @"rt:errors.ts#@init"() -> void
 declare @trace.ts#@init() -> void
 declare @settings.ts#@init() -> void
 declare @"rt:lang/native.ts#@init"() -> void
 declare @"rt:lang/math.ts#@init"() -> void
 declare @"rt:lang/symbol.ts#@init"() -> void
-declare @"rt:errors.ts#@init"() -> void
 declare @"rt:lang/intl.ts#@init"() -> void
 declare @"rt:lang/number.ts#@init"() -> void
 declare @"rt:lang/collections.ts#@init"() -> void
@@ -817,12 +817,12 @@ declare @main.ts#@init() -> promise<void>
 
 fn @"rt:start#@init"() -> promise<void> async.heap.heap span("rt:start":1:1) {
 block0:
+    call @"rt:errors.ts#@init"()
     call @trace.ts#@init()
     call @settings.ts#@init()
     call @"rt:lang/native.ts#@init"()
     call @"rt:lang/math.ts#@init"()
     call @"rt:lang/symbol.ts#@init"()
-    call @"rt:errors.ts#@init"()
     call @"rt:lang/intl.ts#@init"()
     call @"rt:lang/number.ts#@init"()
     call @"rt:lang/collections.ts#@init"()

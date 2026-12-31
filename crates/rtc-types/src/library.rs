@@ -122,10 +122,7 @@ impl Checker {
         let module = self.error_module(&ident.sym)?;
         let symbol = self.modules[module].scope.as_ref()?.value_of(&ident.sym)?;
         self.ir.reference(self.file, ident, symbol);
-        let imports = &mut self.modules[self.file].imports;
-        if !imports.contains(&module) {
-            imports.push(module);
-        }
+        self.needs(module);
         Some(self.symbols[symbol].ty)
     }
 

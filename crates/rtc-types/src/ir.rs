@@ -1,5 +1,5 @@
 //! The typed IR handed to the analysis (`contracts/typed-ir.md`): the modules with their syntax
-//! trees, in initialization order, the entry points, the symbols, the types, and side tables that give each
+//! trees, in initialization order, the symbols, the types, and side tables that give each
 //! expression its type after narrowing, each name reference its symbol and each call its resolved callee. The nodes
 //! keep their spans, which key the tables.
 
@@ -9,7 +9,9 @@ use std::mem::Discriminant;
 
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
 use rtc_swc::common::{Span, Spanned};
+use rtc_syntax::order::Order;
 
+use crate::application::APPLICATION;
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::lang_kinds::KindCall;
 use crate::library::ERRORS_NAME;
@@ -155,8 +157,11 @@ pub struct ModuleIr {
     pub run_imports: Vec<(Span, usize)>,
     /// The files that it loads with `import()`, each with the place of the text that names it. They are not in `imports`.
     pub loads: Vec<(Span, usize)>,
-    /// The files of `imports` that it imports only for their types.
-    pub(crate) only_typed: Vec<usize>,
+    /// The files that run before it, in their order: those of `imports` without the ones that it imports only for their
+    /// types, nor those that the code of the compiler reads.
+    pub runs_after: Vec<usize>,
+    /// The files of the language that the code of the compiler reads in it, which run before it too.
+    pub(crate) read: BTreeSet<usize>,
     /// Its exported names, each with the type of its value, or the type it names.
     pub exports: Vec<(String, TypeId)>,
     /// The exported names that are a value and also a type (a class, or a constant and an alias with one name), each
@@ -172,20 +177,35 @@ impl ModuleIr {
         self.imports.iter().copied().chain(self.loads.iter().map(|(_, file)| *file))
     }
 
-    /// The files that run before it: an import of types runs nothing.
-    pub fn runs_after(&self) -> impl Iterator<Item = usize> {
-        self.imports.iter().copied().filter(|file| !self.only_typed.contains(file))
+    /// Keeps `files` in the program, whose values the module reads although no import names them: they came to it from code
+    /// that ran before, so they do not change the order.
+    pub(crate) fn keeps(&mut self, files: impl IntoIterator<Item = usize>) {
+        for file in files {
+            if file != self.file && !self.imports.contains(&file) {
+                self.imports.push(file);
+            }
+        }
     }
 
-    /// Makes `files` run before it, since the code that the compiler wrote in it reads them.
+    /// Makes `files`, which are of the language, run before the module, since the code that the compiler wrote in it reads
+    /// them.
     pub(crate) fn needs(&mut self, files: impl IntoIterator<Item = usize>) {
-        for file in files.into_iter().filter(|file| *file != self.file).collect::<Vec<_>>() {
-            self.only_typed.retain(|typed| *typed != file);
-            self.imports.push(file);
-        }
-        self.imports.sort_unstable();
-        self.imports.dedup();
+        let file = self.file;
+        let files: Vec<usize> = files.into_iter().filter(|other| *other != file).collect();
+        self.keeps(files.iter().copied());
+        self.read.extend(files);
     }
+
+    /// The files that run before it. The modules of the language import each other in circles, which are entered by the
+    /// first of their files.
+    fn before(&self) -> Vec<usize> {
+        let all = self.runs_after.iter().chain(&self.read).copied();
+        if is_of_language(self) { all.collect::<BTreeSet<_>>().into_iter().collect() } else { all.collect() }
+    }
+}
+
+fn is_of_language(module: &ModuleIr) -> bool {
+    crate::lang::is_core(&module.name) || module.name == ERRORS_NAME
 }
 
 /// The key of an expression node: its file, its span and its kind, since a node and its only child may share a span.
@@ -568,11 +588,10 @@ pub struct Program {
     /// The modules of the toolchain that nothing leads to. [`Checked::link`](crate::Checked::link) uses those of the
     /// members that the program calls.
     unused: Vec<ModuleIr>,
-    /// The files that no server runs.
-    asleep: BTreeSet<usize>,
-    /// The files of the entry points: the modules no other module imports, or the first one when every module is
-    /// in a cycle.
-    pub entries: Vec<usize>,
+    /// The files that a server runs.
+    running: BTreeSet<usize>,
+    /// The order in which the module graph says that the files run, without those that the checker adds.
+    given: Option<Vec<usize>>,
     /// The symbols.
     pub symbols: Vec<SymbolInfo>,
     /// The types.
@@ -717,12 +736,13 @@ impl Program {
         instantiations: Vec<Instantiation>,
         classes: Vec<ClassIr>,
         tables: Tables,
+        given: Option<Vec<usize>>,
     ) -> Self {
         let mut out = Self {
             modules: Vec::new(),
             unused: Vec::new(),
-            asleep: BTreeSet::new(),
-            entries: Vec::new(),
+            running: BTreeSet::new(),
+            given,
             symbols,
             types,
             instantiations,
@@ -750,19 +770,46 @@ impl Program {
     /// lead to.
     #[must_use]
     pub fn runs(&self, file: usize) -> bool {
-        !self.asleep.contains(&file)
+        self.running.contains(&file)
     }
 
+    /// Puts the modules in the order in which they run: that of the graph, where each module comes after those of the
+    /// language that its code reads, and then the one of the application. The ones that no server runs go at the end.
     fn put_in_order(&mut self, mut modules: Vec<ModuleIr>) {
-        // The order depends on where a cycle is entered: at the first of the files.
         modules.sort_by_key(|m| m.file);
-        self.asleep = crate::lazy_imports::asleep(&modules);
-        let after = |m: &ModuleIr| (m.file, m.runs_after().collect());
-        let imports: Vec<(usize, Vec<usize>)> = modules.iter().map(after).collect();
-        let running: Vec<(usize, Vec<usize>)> = imports.iter().filter(|(file, _)| self.runs(*file)).cloned().collect();
-        let ((order, _), (_, entries)) = (initialization_order(&imports), initialization_order(&running));
-        modules.sort_by_key(|m| order.iter().position(|f| *f == m.file));
-        (self.modules, self.entries) = (modules, entries);
+        let of_file: HashMap<usize, &ModuleIr> = modules.iter().map(|m| (m.file, m)).collect();
+        let before = |file: usize| -> Vec<usize> {
+            let all = of_file.get(&file).map(|m| m.before()).unwrap_or_default();
+            all.into_iter().filter(|file| of_file.contains_key(file)).collect()
+        };
+        let mut order = Order::default();
+        if let Some(given) = &self.given {
+            let of_graph: HashSet<usize> = given.iter().copied().collect();
+            for &file in given.iter().filter(|file| of_file.contains_key(file)) {
+                // What it imports is there, or runs after it in a circle.
+                let read = &of_file[&file].read;
+                let is_added = |other: &usize| read.contains(other) || !of_graph.contains(other);
+                before(file).into_iter().filter(is_added).for_each(|other| order.add(other, &before));
+                order.add(file, &|_| Vec::new());
+            }
+            for module in modules.iter().filter(|m| m.name == APPLICATION) {
+                order.add(module.file, &before);
+            }
+        } else {
+            for file in entries(&modules) {
+                order.add(file, &before);
+            }
+        }
+        for module in modules.iter().filter(|m| is_of_language(m)) {
+            order.add(module.file, &before);
+        }
+        self.running = order.modules().iter().copied().collect();
+        for module in &modules {
+            order.add(module.file, &before);
+        }
+        let places: HashMap<usize, usize> = order.modules().iter().enumerate().map(|(at, file)| (*file, at)).collect();
+        modules.sort_by_key(|m| places[&m.file]);
+        self.modules = modules;
     }
 
     /// Gives the program these modules, without those of the toolchain that no other one leads to.
@@ -1116,43 +1163,22 @@ impl Program {
     }
 }
 
-/// The initialization order of modules given as `(file, imported files)`: each module after the modules it imports,
-/// in the order of the files otherwise; and the entry points, the modules nothing imports (the first module when
-/// every module is imported).
-fn initialization_order(modules: &[(usize, Vec<usize>)]) -> (Vec<usize>, Vec<usize>) {
-    let known: Vec<usize> = modules.iter().map(|(file, _)| *file).collect();
-    let imports = |file: usize| modules.iter().find(|(f, _)| *f == file).map_or(&[][..], |(_, i)| i.as_slice());
-    let mut order = Vec::new();
-    let mut visiting = Vec::new();
-    for &file in &known {
-        visit(file, &imports, &known, &mut visiting, &mut order);
+/// Where a program without a module graph starts: the files that no other one names, and the first one of each circle that
+/// nothing else leads to.
+fn entries(modules: &[ModuleIr]) -> Vec<usize> {
+    let leads: HashMap<usize, Vec<usize>> = modules.iter().map(|m| (m.file, m.leads().collect())).collect();
+    let next = |file: usize| leads.get(&file).cloned().unwrap_or_default();
+    let named: BTreeSet<usize> = leads.values().flatten().copied().collect();
+    let (first, others): (Vec<usize>, Vec<usize>) = modules.iter().map(|m| m.file).partition(|f| !named.contains(f));
+    let mut found = Vec::new();
+    let mut seen = Order::default();
+    for file in first.into_iter().chain(others) {
+        if !seen.modules().contains(&file) {
+            found.push(file);
+            seen.add(file, &next);
+        }
     }
-    let imported: Vec<usize> = modules.iter().flat_map(|(_, i)| i.iter().copied()).collect();
-    let mut entries: Vec<usize> = known.iter().copied().filter(|f| !imported.contains(f)).collect();
-    if entries.is_empty() {
-        entries.extend(known.first());
-    }
-    (order, entries)
-}
-
-/// Adds `file` to `order` after the modules it imports; a module met again on the path being walked closes a cycle
-/// and is not walked twice.
-fn visit<'a>(
-    file: usize,
-    imports: &impl Fn(usize) -> &'a [usize],
-    known: &[usize],
-    visiting: &mut Vec<usize>,
-    order: &mut Vec<usize>,
-) {
-    if order.contains(&file) || visiting.contains(&file) || !known.contains(&file) {
-        return;
-    }
-    visiting.push(file);
-    for &next in imports(file) {
-        visit(next, imports, known, visiting, order);
-    }
-    visiting.pop();
-    order.push(file);
+    found
 }
 
 #[cfg(test)]

@@ -1,6 +1,8 @@
 # Contract: the typed IR handed to the analysis
 
-- `Program`: modules in initialization order, entry points, a symbol table and a type table.
+- `Program`: modules in initialization order, a symbol table and a type table. The order is that of the module graph,
+  with the modules of the language before the first one that reads them and the one of the application last. `Program::runs(file)` says whether a server runs a
+  module; those that it does not run are after the others.
 - `TypeId`: an interned type; for generic code the IR keeps the generic body once and the list of instantiations
   reachable from the entry points, each with its type arguments.
 - Every expression node has its `TypeId` after narrowing and generic resolution at that use.

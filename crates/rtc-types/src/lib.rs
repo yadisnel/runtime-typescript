@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use rtc_syntax::imports::{ImportKind, imports};
 use rtc_syntax::parse::{FileKind, parse_file};
 
 pub use application::{APPLICATION, HANDLE, Origin, Router};
@@ -324,14 +325,16 @@ pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
 /// When `environment` or the text of `router` does not parse.
 #[must_use]
 pub fn check_routed(program: Vec<Linked<'_>>, environment: &str, router: Option<&Router>) -> Checked {
-    check_queried(program, environment, router, &QueryRows::new())
+    check_in_order(program, environment, router, (&QueryRows::new(), None))
 }
 
 /// The types of the rows that a database gives to the queries that write none, by the file and the first byte of each
 /// one. A type of a module is `import("…").Name`, with a specifier of the imports of the file.
 pub type QueryRows = HashMap<(usize, u32), String>;
 
-/// The same as [`check_routed`] with the types of the rows of the queries.
+/// The same as [`check_routed`] with the types of the rows of the queries, for a program whose modules run in `order`,
+/// which is that of the module graph. It has the modules that the settings of the project bring too, which no text
+/// imports.
 ///
 /// # Panics
 ///
@@ -342,10 +345,20 @@ pub fn check_queried(
     environment: &str,
     router: Option<&Router>,
     rows: &QueryRows,
+    order: Vec<usize>,
+) -> Checked {
+    check_in_order(program, environment, router, (rows, Some(order)))
+}
+
+fn check_in_order(
+    program: Vec<Linked<'_>>,
+    environment: &str,
+    router: Option<&Router>,
+    (rows, order): (&QueryRows, Option<Vec<usize>>),
 ) -> Checked {
     let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
     let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
-    check_with_links(&files, modules, Links::Resolved(imports), (Some((environment, rows)), router))
+    check_with_links(&files, modules, Links::Resolved(imports, order), (Some((environment, rows)), router))
 }
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
@@ -629,8 +642,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             let info = &checker.modules[file];
             let run_imports = ast.as_ref().map(|ast| run_imports(&checker.links, file, ast)).unwrap_or_default();
             let loads = ast.as_ref().map(|ast| lazy_imports::loaded(&checker.links, file, ast)).unwrap_or_default();
-            let only_typed =
-                ast.as_ref().map(|ast| lazy_imports::only_typed(&checker.links, file, ast)).unwrap_or_default();
+            let runs_after = ast.as_ref().map(|ast| runs_after(checker, file, ast)).unwrap_or_default();
             ast.map(|ast| ir::ModuleIr {
                 file,
                 name: info.name.clone(),
@@ -638,7 +650,8 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
                 imports: info.imports.clone(),
                 run_imports,
                 loads,
-                only_typed,
+                runs_after,
+                read: std::collections::BTreeSet::new(),
                 exports,
                 exported_types,
                 export_symbols,
@@ -661,14 +674,23 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     // The analysis, the lowering and the project copy the table.
     types.freeze();
     let instantiations = tables.take_instantiations();
+    let given = checker.links.order().map(<[usize]>::to_vec);
     let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
-    let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
+    let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables, given);
     program.template_texts = template_texts;
     program.enums = checker.enums();
     program.function_properties = function_properties;
     program.elements = std::mem::take(&mut checker.declared.elements.calls);
     program.library_generics = interfaces_of(checker, lang_classes::interfaces());
     program
+}
+
+/// The files that the module `file` imports for more than their types, in the order of its text, after those that its
+/// elements call.
+fn runs_after(checker: &binder::Checker, file: usize, ast: &rtc_swc::ast::Module) -> Vec<usize> {
+    let written = imports(ast).into_iter().filter(|import| import.kind == ImportKind::Value);
+    let written = written.filter_map(|import| checker.links.target(file, &import.specifier));
+    checker.modules[file].needed.iter().copied().chain(written).collect()
 }
 
 /// The files that the module `file` imports without names.

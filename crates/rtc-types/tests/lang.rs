@@ -118,7 +118,6 @@ fn a_program_has_the_modules_of_the_members_it_calls() {
     let own = ["rt:errors.ts".to_owned()];
     let expected = [&kinds[..], &own, &last, &[ARRAY.to_owned(), "main.ts".to_owned()]].concat();
     assert_eq!(names(&program), expected);
-    assert_eq!(program.entries, [0]);
     assert_eq!(names(&checked("export const n = [1, 2].length;\n")), ["main.ts"]);
     // It writes the name of a member, of an object of its own.
     let own = "class Own {\n  at(n: number): number {\n    return n;\n  }\n}\nexport const n = new Own().at(1);\n";

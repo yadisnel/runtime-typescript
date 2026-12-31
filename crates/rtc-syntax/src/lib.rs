@@ -9,6 +9,7 @@ pub mod docs;
 pub mod ext;
 pub mod imports;
 pub mod json;
+pub mod order;
 pub mod parse;
 pub mod walk;
 pub mod walk_mut;

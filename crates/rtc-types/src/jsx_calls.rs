@@ -121,9 +121,7 @@ impl Checker {
         self.pop_scope();
         let file = self.file;
         if self.diagnostics.len() == before {
-            if !self.modules[file].imports.contains(&module) {
-                self.modules[file].imports.push(module);
-            }
+            self.needs(module);
             self.declared.elements.calls.insert((file, expr.span()), made);
         }
     }

@@ -179,7 +179,7 @@ fn calls_resolve_to_their_callees() {
 }
 
 #[test]
-fn modules_come_after_what_they_import_and_entries_are_what_nothing_imports() {
+fn modules_come_after_what_they_import() {
     let program = check(&[
         File { name: "main.ts", text: "import { b } from \"./b\";\nexport const m = b;\n" },
         File { name: "b.ts", text: "export { c as b } from \"./c\";\n" },
@@ -189,13 +189,11 @@ fn modules_come_after_what_they_import_and_entries_are_what_nothing_imports() {
     .program;
     let order: Vec<&str> = program.modules.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(order, ["c.ts", "b.ts", "main.ts", "tool.ts"]);
-    assert_eq!(program.entries, [0, 3]);
     let cycle = check(&[
         File { name: "x.ts", text: "import { y } from \"./y\";\nexport const x = 1;\nexport { y };\n" },
         File { name: "y.ts", text: "import { x } from \"./x\";\nexport const y = 2;\nexport { x };\n" },
     ])
     .program;
-    assert_eq!(cycle.entries, [0]);
     let order: Vec<&str> = cycle.modules.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(order, ["y.ts", "x.ts"]);
     assert!(cycle.instantiations.is_empty());

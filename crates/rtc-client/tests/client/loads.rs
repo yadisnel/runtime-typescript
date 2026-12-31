@@ -121,3 +121,23 @@ fn a_loaded_module_may_export_any_name() {
     let named = "export const module = \"b\";\nexport const loaded = \"c\";\nexport const space = \"d\";\n";
     assert_eq!(printed("named", &[("main.ts", main), ("named.ts", named)]), ["abcd abcd"; 2]);
 }
+
+/// Each loaded module runs what it imports in the order of its text, whatever the order in the others.
+#[test]
+fn what_a_loaded_module_imports_runs_in_its_order() {
+    let main = "export async function f(): Promise<string> {\n\
+         \x20 const { right } = await import(\"./right.ts\");\n  const { left } = await import(\"./left.ts\");\n\
+         \x20 return `${right} ${left}`;\n}\n\
+         export async function other(): Promise<string> {\n  return (await import(\"./last.ts\")).last;\n}\n";
+    let files = [
+        ("main.ts", main),
+        (
+            "right.ts",
+            "import { first } from \"./first.ts\";\nimport { last } from \"./last.ts\";\nexport const right = first + last;\n",
+        ),
+        ("left.ts", "import { last } from \"./last.ts\";\nexport const left = last;\n"),
+        ("last.ts", "console.log(\"last\");\nexport const last = \"z\";\n"),
+        ("first.ts", "console.log(\"first\");\nexport const first = \"a\";\n"),
+    ];
+    assert_eq!(printed("siblings", &files), ["first last az z az z"; 2]);
+}

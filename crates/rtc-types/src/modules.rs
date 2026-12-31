@@ -49,6 +49,8 @@ pub(crate) struct ModuleInfo {
     pub type_star: Vec<usize>,
     /// The modules it imports or re-exports from.
     pub imports: Vec<usize>,
+    /// Those of the toolchain that the code made for it calls.
+    pub needed: Vec<usize>,
     /// The namespaces it exports, by name, with their index in the table of namespaces.
     pub namespaces: HashMap<String, usize>,
     /// The names its export lists rename: the local name of each exported one.
@@ -173,6 +175,15 @@ impl Checker {
     fn record_dependency(&mut self, index: usize, module: usize) {
         if !self.modules[index].imports.contains(&module) {
             self.modules[index].imports.push(module);
+        }
+    }
+
+    /// Records that the code made for the module being checked calls `module`.
+    pub(crate) fn needs(&mut self, module: usize) {
+        self.record_dependency(self.file, module);
+        let needed = &mut self.modules[self.file].needed;
+        if !needed.contains(&module) {
+            needed.push(module);
         }
     }
 

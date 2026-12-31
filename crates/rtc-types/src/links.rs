@@ -11,8 +11,8 @@ const EXTENSIONS: [&str; 4] = ["", ".ts", ".tsx", "/index.ts"];
 pub(crate) enum Links {
     /// The paths of the files, and the index of each one without the `/` it may start with.
     Names(Vec<String>, HashMap<String, usize>),
-    /// The module of each specifier, for each file.
-    Resolved(Vec<HashMap<String, usize>>),
+    /// The module of each specifier, for each file, and the order in which the graph says that the files run.
+    Resolved(Vec<HashMap<String, usize>>, Option<Vec<usize>>),
 }
 
 impl Links {
@@ -37,7 +37,7 @@ impl Links {
                     index.entry(format!("{specifier}.ts")).or_insert(target);
                 }
             }
-            Self::Resolved(of_file) => of_file.push(imports),
+            Self::Resolved(of_file, _) => of_file.push(imports),
         }
     }
 
@@ -46,11 +46,19 @@ impl Links {
         matches!(self, Self::Names(..))
     }
 
+    /// The order in which the module graph says that the files run.
+    pub fn order(&self) -> Option<&[usize]> {
+        match self {
+            Self::Resolved(_, order) => order.as_deref(),
+            Self::Names(..) => None,
+        }
+    }
+
     /// The module `specifier` names from the file `from`.
     pub fn target(&self, from: usize, specifier: &str) -> Option<usize> {
         match self {
             Self::Names(names, index) => by_name(index, &names[from], specifier),
-            Self::Resolved(of_file) => of_file[from].get(specifier).copied(),
+            Self::Resolved(of_file, _) => of_file[from].get(specifier).copied(),
         }
     }
 }
