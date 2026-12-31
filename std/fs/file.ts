@@ -38,6 +38,7 @@ import { wrapped } from "./native.ts";
 import { fromFileUrl } from "./path.ts";
 
 const BYTE_ORDER_MARK = "\ufeff";
+const UTF_8 = "utf-8";
 
 interface WriteOptions {
   mode?: i32;
@@ -86,7 +87,7 @@ export async function readFile(path: string | URL, options: { signal?: AbortSign
 }
 
 /**
- * The text of a whole file.
+ * The text of a whole file, in UTF-8 or in the encoding that you name.
  * @example
  * ```ts
  * await using file = await tempFile();
@@ -94,8 +95,13 @@ export async function readFile(path: string | URL, options: { signal?: AbortSign
  * console.log(await readText(file.path)); // hello
  * ```
  */
-export async function readText(path: string | URL): Promise<string> {
-  const text = (await readFile(path)).toText();
+export async function readText(path: string | URL, encoding: string = UTF_8): Promise<string> {
+  const decoder = encoding === UTF_8 ? undefined : new TextDecoder(encoding);
+  const bytes = await readFile(path);
+  if (decoder !== undefined) {
+    return decoder.decode(bytes.toUint8Array());
+  }
+  const text = bytes.toText();
   return text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text;
 }
 

@@ -1,0 +1,5 @@
+latin1: é€
+another: ERR_ENCODING_NOT_SUPPORTED
+a mark: "añ"
+two marks: "﻿a"
+watch: enough
